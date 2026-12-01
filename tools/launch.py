@@ -138,8 +138,8 @@ PROFILES: dict[str, dict] = {
 	},
 }
 
-# never part of the game: left out of a shadow project
-SKIP = {".git", ".github", ".claude", ".agents", "web", "matchmaker", "docs", "design", "changelog", "installer",
+# never part of the game: left out of a shadow project (as are dot folders but .godot)
+SKIP = {"web", "matchmaker", "docs", "design", "changelog", "installer",
 	"node_modules", "export", "build", "native"}
 OWN = {"project.godot", "override.cfg"}
 OUTPUT_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".exr", ".json", ".avi", ".ogv", ".wav", ".csv", ".txt", ".log"}
