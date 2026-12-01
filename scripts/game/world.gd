@@ -2202,8 +2202,25 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
+			var vslots := []
 			for i in m:
-				vehs[i].order_move(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0), foot_mode)
+				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
+			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+				# a long drive: a column, in order of march (the one furthest
+				# on leads), fanning out at the end from the outside in (see
+				# Vehicle.order_column)
+				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				var order := range(m)
+				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				var end := pos - face * (6.0 if n > 0 else 0.0)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				for i in range(1, m):
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+				stat("convoy")
+			else:
+				for i in m:
+					vehs[i].order_move(vslots[i], foot_mode)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos
