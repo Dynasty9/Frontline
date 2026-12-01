@@ -533,7 +533,18 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   they leapfrog, so nobody is ever in the open without a team covering him. The covering team's gunner puts a
   burst into the hedge or house where the enemy was last heard (*recon by fire*). Ordered to run (Shift) it
   just runs. A squad sent to hold somewhere a long way off gets there as a squad, then spreads into its
-  positions. On a long move, followers take nearby places relative to the leader’s next waypoint, including when a new order reverses their direction. The squad *clears* any house on that ground first: two men stack on the door, kick it in, go through
+  positions. On a long move it marches in formation the way Company of Heroes squads do (Jurney, *Company of
+  Heroes Squad Formations Explained*): every half second each man re-aims for his place round where the leader
+  will be about two seconds on along his route, turned to his heading there, so the squad keeps up with him and
+  swings round bends together. The shape suits the ground under the leader: a wide wedge in the open, a tight
+  wedge among walls and houses, a staggered column on a road (counters `march_wedge`, `march_tight`,
+  `march_column`). A place behind an obstacle isn't run for: a short search finds the nearest point to it he
+  can reach, so the squad squeezes through a gap and opens out past it. Each man's pace is nudged by how far
+  ahead or behind his place he is, the leader eases off for laggards, and each drifts a little about his place.
+  Each keeps his rank whatever the shape, taken at the order as the place nearest him (a new order that
+  reverses their direction included). A man whose place moves on keeps walking while his new route is worked
+  out, and short clear steps never wait in the route queue (`path_wait` counts soldier-ticks stood waiting for
+  a route). The squad *clears* any house on that ground first: two men stack on the door, kick it in, go through
   (a grenade first only if someone's known to be inside) and call "Clear!". If they never get in - the point man
   hit at the door, or pulled off it to drag a wounded mate in - another pair goes 45 seconds on, or, if the squad's
   men are in there by then, one of them has a look round and calls it.
@@ -1150,8 +1161,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   stop where he's sent. Wheeled vehicles steer like cars: a real turning circle from their wheelbase and
   steering lock, no turning on the spot, so a truck needs room to turn round. Tracked vehicles skid-steer:
   they pivot where they stand for a sharp turn but turn wider the faster they go. Weight sets how hard they
-  accelerate and brake. A spot close behind is backed into rather than reached by a loop; for one further
-  back the driver comes round on full lock (boats have handling of their own: see above); a vehicle keeps its
+  accelerate and brake. Each route gets a *turn plan* (as in Company of Heroes 3), made once so it never flips
+  between forward and reverse: a spot close behind (the whole route within 15 m) is backed into; further off it
+  turns round - a tracked hull pivots, a wheeled one comes round on full lock if that sweep is clear, makes a
+  three-point turn (or more legs) where it isn't, and backs along a lane or bridge too narrow to turn in until
+  there's room (counter `veh_kturn_leg`). Route corners are rounded to the arc it can drive wherever the arc is
+  clear, so it starts a turn before the corner; a spot inside its turning circle, off to the side, is stopped
+  short of rather than circled (boats have handling of their own: see above). Two or more ground vehicles
+  sent together on a long drive go as a *column*: the one furthest on leads and plans the route, the others
+  join it where it passes nearest them and keep a march interval behind whoever's in front, and near the end
+  they fan out to their spots from the outside in (counters `convoy`, `convoy_peel`). A vehicle keeps its
   distance behind one going its way, drives round one standing in the road and passes oncoming traffic on
   the right; supply trucks keep to the right-hand side of the road. Rounding a building or a hill it steers
   for the corner and turns there, never for a point of the road it can't drive straight at. A heavy tracked

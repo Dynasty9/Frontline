@@ -1031,4 +1031,7 @@ position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` che
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
 `tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
-corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck.
+corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck,
+`tests/vehicle-turnaround.test.mjs` sends wheeled vehicles to a spot behind them in a street and on a bridge
+(turn plans), `tests/vehicle-column.test.mjs` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
+checks a 400-man march doesn't leave men standing waiting for routes.
