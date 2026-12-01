@@ -1990,8 +1990,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
   drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
-- Ambient sound: wind that grows as you zoom out (air rushing past and a hollow howl, in irregular gusts), and
-  a distant battle (far-off artillery thumps, machine-gun bursts) that swells with the fighting.
+- Ambient sound: wind that grows a little as you zoom out (air rushing past and a hollow howl, in gentle,
+  irregular gusts: a bed under the battle, never a swell like surf), and a distant battle heard a gun at a time
+  (`Atmosphere._far_guns`: one of five far-off guns, single, paired or a ripple, or once the fighting is hot a far
+  machine-gun burst, at random times and pitches), the odd one every half a minute on a quiet field and one every few
+  seconds in the thick of it. No loop: the old eight-second one repeated its thumps and droned like the sea.
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
