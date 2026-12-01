@@ -29,6 +29,16 @@ var _foot_mode := -1  # foot pace on a shared travel order
 var _path_revision := 0
 var path_pending := false
 var path_destination := Vector3.INF
+## Driving in column (see order_column): the column's head, whose route it
+## joins, the vehicle ahead of it in the order of march, and its own spot
+## at the end of the move.
+var col_head: Vehicle = null
+var col_ahead: Vehicle = null
+var col_dest := Vector3.INF
+var col_end := Vector3.INF  # where the column's route ends (the middle of the spots)
+var col_route := PackedVector3Array()  # the head's route, once it has one
+var col_k := -1  # the head's route from here on is to be driven (-1: not joined yet)
+var _col_cap := INF  # the speed that keeps its interval behind the one ahead
 var target: Entity = null
 var forced_target: Entity = null
 var cannon_t := 2.0
@@ -491,6 +501,8 @@ func _crew_busy() -> bool:
 func order_move(p: Vector3, foot_mode := -1) -> void:
 	if _crew_busy():
 		return
+	col_head = null  # (any other order takes it out of a column)
+	_col_cap = INF
 	assault = false
 	if base() == "supply":
 		return
@@ -522,6 +534,89 @@ func order_move(p: Vector3, foot_mode := -1) -> void:
 		brain_state = ""
 		brain_hold = false
 		brain_resume = {}
+
+
+## Falls in behind `ahead` in a column led by `head`, for its own spot
+## `dest` at the end of the move: vehicles on the march as a column, the way
+## they take a road. The head plans the route; each of the others drives
+## (on a short route of its own) to where it meets that route, ahead of it,
+## and on along it, a march interval behind the one in front; near the end
+## each leaves the column for its spot. Nobody retraces another's way out of
+## a vehicle park, nobody plans the long route again, and at a bridge or a
+## gap in a wall they go through one after another, not side by side.
+##
+## The column's route runs to `end`, the middle of where they're all going,
+## and each leaves it for its own spot (the head too) as it nears the end:
+## the first there take the spots out at the edges, so the way down the
+## middle stays clear for those still coming up. (The head is the one with
+## no `ahead`.)
+func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3) -> void:
+	order_move(end)
+	if _crew_busy():
+		return
+	col_head = head
+	col_ahead = ahead
+	col_dest = dest
+	col_end = end
+	col_route = PackedVector3Array()
+	col_k = -1
+	if ahead == null:
+		return  # (the head drives its own route to the end)
+	# (it holds where it is until the head's route is known)
+	_path_revision += 1
+	path_pending = false
+	path = PackedVector3Array()
+	path_i = 0
+
+
+## Driving in column (see order_column).
+func _column_tick() -> void:
+	var h := col_head
+	var near := Defs.flat(col_end - position).length() < 30.0 or Defs.flat(col_dest - position).length() < 30.0
+	if not is_instance_valid(h) or h.gone or h.hp <= 0.0 or near:
+		# the column's broken up (the head's knocked out), or it's near
+		# enough: off to its own spot
+		var d := col_dest
+		col_head = null
+		_col_cap = INF
+		world.stat("convoy_peel")
+		order_move(d)
+		return
+	if h == self:
+		return
+	if col_k < 0:
+		if h.path_pending or h.path.is_empty():
+			return
+		# join the head's route at its nearest point ahead of the head's
+		# own place on it (or the last point, if it's further on already)
+		col_route = h.path.duplicate()
+		var best := col_route.size() - 1
+		var bd := INF
+		for k in range(mini(h.path_i, col_route.size() - 1), col_route.size()):
+			var dq := Defs.flat(col_route[k] - position).length_squared()
+			if dq < bd:
+				bd = dq
+				best = k
+		col_k = best + 1
+		_request_ground_path(col_route[best], 0.0)
+		return
+	if not path_pending and col_k < col_route.size():
+		path.append_array(col_route.slice(col_k))
+		col_k = col_route.size()
+	# keep a march interval behind whichever of the column is in front of it
+	# (not only the one it fell in behind: a quicker one may join the route
+	# further on)
+	_col_cap = INF
+	var fwd := Defs.dir_of(rotation.y)
+	for a: Vehicle in world.vehicles_near(position + fwd * 10.0, 14.0):
+		if a == self or a.gone or a.hp <= 0.0 or a.col_head != h:
+			continue
+		var rel := Defs.flat(a.position - position)
+		var dist := rel.length()
+		if dist < 0.1 or rel.dot(fwd) < dist * 0.7:
+			continue  # (not in front of it)
+		var gap := (_hull_size().z + a._hull_size().z) * 0.5 + 6.0
+		_col_cap = minf(_col_cap, maxf(0.0, dist - gap + maxf(0.0, a.speed)))
 
 
 ## Attack-move: drive on, but halt for a steady shot whenever there's something in range.
@@ -708,6 +803,8 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 
 func order_attack(t: Entity) -> void:
 	_foot_mode = -1
+	col_head = null
+	_col_cap = INF
 	forced_target = t
 	if base() == "attack_heli":
 		gs_dest = Vector3(t.position.x, 0.0, t.position.z)
@@ -723,6 +820,8 @@ func order_attack(t: Entity) -> void:
 
 func order_stop() -> void:
 	_foot_mode = -1
+	col_head = null
+	_col_cap = INF
 	_path_revision += 1
 	path_pending = false
 	path_destination = Vector3.INF
@@ -1161,6 +1260,14 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 	if i >= n - 1 and to_end < 1.8:
 		_coast(dt)
 		return n if absf(speed) < 0.4 else i
+	if i >= n - 1 and not is_tracked() and not is_boat() and to_end < _ground_turn_radius():
+		# the spot's within its turning circle and off to the side: steering
+		# for it on full lock only circles it for ever. A driver stops where
+		# he is, near enough.
+		var off_end := absf(wrapf(Defs.yaw_of(Defs.flat(pts[n - 1] - position)) - rotation.y - (PI if _rev else 0.0), -PI, PI))
+		if off_end > 1.1:
+			_coast(dt)
+			return n if absf(speed) < 0.4 else i
 	vmax *= world.terrain.speed_mul(position, true, is_tracked())
 	if _foot_mode >= 0:
 		vmax = minf(vmax, Soldier.SPEEDS[_foot_mode] * world.terrain.speed_mul(position, false))
@@ -1176,7 +1283,8 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 	if not world.nav.can_step(position, la, true, is_tracked()):
 		la = _clear_lookahead(pts, i, ld)
 	if may_reverse:
-		var sig := Vector4(pts[0].x, pts[0].z, pts[n - 1].x, pts[n - 1].z)
+		# (a route is known by its first two points: a column's grows at the far end)
+		var sig := Vector4(pts[0].x, pts[0].z, pts[mini(1, n - 1)].x, pts[mini(1, n - 1)].z)
 		if sig != _plan_sig:
 			_plan_sig = sig
 			_plan = _plan_turn(pts, i)
@@ -1242,7 +1350,7 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 		# A wheeled hull cannot pivot as its speed crosses zero.
 		yaw_rate = clampf(yaw_rate, -kmax * absf(speed), kmax * absf(speed))
 	if not _rev:
-		v_t = minf(minf(v_t, _avoid_cap), _traffic_limit(Defs.dir_of(rotation.y), v_t))
+		v_t = minf(minf(v_t, minf(_avoid_cap, _col_cap)), _traffic_limit(Defs.dir_of(rotation.y), v_t))
 	var want := -v_t if _rev else v_t
 	var rate: float = float(h[0]) if absf(want) > absf(speed) and signf(want) == signf(speed + want * 0.001) else float(h[1])
 	speed = move_toward(speed, want, rate * dt)
@@ -1289,6 +1397,8 @@ func _move_by(v: Vector3, dt: float) -> void:
 
 
 func _drive(dt: float) -> void:
+	if col_head != null:
+		_column_tick()
 	if track_broken or path_i >= path.size() or brain_hold:
 		_coast(dt)
 		_stuck_t = 0.0
