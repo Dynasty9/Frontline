@@ -444,103 +444,41 @@ func recompute_all() -> void:
 		for idx in n:
 			_recompute(idx)
 		return
-	var t := terrain
-	var has_slopes := t != null and not t.slopes.is_empty()
-	var slopes: PackedFloat32Array = t.slopes if t != null else PackedFloat32Array()
-	var vslopes: PackedFloat32Array = t.vehicle_slopes if t != null and not t.vehicle_slopes.is_empty() else slopes
-	var trench: PackedByteArray = t.trench if t != null else PackedByteArray()
-	var crater: PackedByteArray = t.crater if t != null else PackedByteArray()
-	var rubble: PackedByteArray = t.rubble if t != null else PackedByteArray()
-	var base: PackedByteArray = t.base if t != null else PackedByteArray()
-	var woods: PackedByteArray = t.woods if t != null else PackedByteArray()
-	var water = t.world.water if t != null else null
-	var iks := ikind
-	var vks := vkind
-	var tks := tkind
-	var i_solid := inf.solid
-	var i_weight := inf.weight
-	var v_solid := veh.solid
-	var v_weight := veh.weight
-	var t_solid := tracked.solid
-	var t_weight := tracked.weight
-	var hot := heat
-	for idx in n:
+	# What the per-cell pass can't do on a worker (calls and untyped values, see
+	# AGENTS.md on worker threads): the objects standing in cells, and which wet
+	# cells are too deep, worked out here first.
+	var job := NavRows.new(self)
+	for idx in cell_objs:
 		var ik := 0
 		var vk := 0
-		var tk := 0
-		if has_slopes:
-			var slope: float = slopes[idx]
-			ik = SOLID if slope > INF_SLOPE else FREE
-			var footprint: float = vslopes[idx]
-			vk = SOLID if footprint > WHEEL_SLOPE else FREE
-			tk = SOLID if footprint > TRACK_SLOPE else FREE
-		var objs = cell_objs.get(idx)
-		if objs != null:
-			for o in objs:
-				ik = maxi(ik, o[1])
-				vk = maxi(vk, o[2])
-				tk = maxi(tk, o[2])
-		# (a cell whose own ground is dry is never too deep: Water.cell_too_deep)
-		if water != null and (base[idx] == TerrainMap.WATER or base[idx] == TerrainMap.SHALLOW) and water.cell_too_deep(t.center(idx)):
-			ik = SOLID
-			vk = SOLID
-			tk = SOLID
-		iks[idx] = ik
-		vks[idx] = vk
-		tks[idx] = tk
-		var ti := 1.0
-		var tv := 1.0
-		if t != null:
-			# (TerrainMap.nav_weight and _surface_weight, written out)
-			var si := 1.0
-			var sv := 1.45
-			if trench[idx] > 0:
-				sv = 7.0
-				si = 0.7
-			elif crater[idx] > 0:
-				sv = 2.8
-				si = 1.2
-			elif rubble[idx] > 0:
-				sv = 2.2
-				si = 1.2
-			else:
-				var kind: int = base[idx]
-				if kind == TerrainMap.ROAD:
-					sv = 0.6
-					si = 0.85
-				elif kind == TerrainMap.MUD:
-					sv = 2.8
-					si = 1.25
-				elif kind == TerrainMap.SHALLOW:
-					sv = 4.0
-					si = 2.4
-				elif woods[idx] > 0:
-					sv = 2.6
-					si = 1.05
-			var ts: float = slopes[idx] if has_slopes else 0.0
-			ti = si * (1.0 + ts * 1.5)
-			tv = sv * (1.0 + ts * 3.0)
-		if hot[idx] > 0:
-			ti *= 8.0
-			tv *= 2.5
-		var x := idx % N
-		var y := idx / N
-		var rim := x < 3 or y < 3 or x >= N - 3 or y >= N - 3
-		i_solid[idx] = 1 if ik == SOLID else 0
-		i_weight[idx] = _INF_COST[ik] * ti
-		v_solid[idx] = 1 if vk == SOLID or rim else 0
-		v_weight[idx] = (1.0 if vk == FREE else 9.0) * tv
-		t_solid[idx] = 1 if tk == SOLID or rim else 0
-		t_weight[idx] = (1.0 if tk == FREE else 9.0) * tv
-	ikind = iks
-	vkind = vks
-	tkind = tks
-	inf.solid = i_solid
-	inf.weight = i_weight
-	veh.solid = v_solid
-	veh.weight = v_weight
-	tracked.solid = t_solid
-	tracked.weight = t_weight
+		for o in cell_objs[idx]:
+			ik = maxi(ik, o[1])
+			vk = maxi(vk, o[2])
+		job.obj_i[idx] = ik
+		job.obj_v[idx] = vk
+		job.has_obj[idx] = 1
+	var water = terrain.world.water if terrain != null else null
+	if water != null and not job.base.is_empty():
+		for idx in n:
+			var kind := job.base[idx]
+			if (kind == TerrainMap.WATER or kind == TerrainMap.SHALLOW) and water.cell_too_deep(terrain.center(idx)):
+				job.deep[idx] = 1
+	var bands := (N + NavRows.BAND - 1) >> 4
+	if OS.has_feature("nothreads"):
+		for b in bands:
+			job.band(b)
+	else:
+		var task := WorkerThreadPool.add_group_task(job.band, bands, -1, true, "Nav: cells")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	ikind = job.iks
+	vkind = job.vks
+	tkind = job.tks
+	inf.solid = job.i_solid
+	inf.weight = job.i_weight
+	veh.solid = job.v_solid
+	veh.weight = job.v_weight
+	tracked.solid = job.t_solid
+	tracked.weight = job.t_weight
 	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
 	for h in mirrors:
 		h._solid = (h.grid as NavRaster).solid
@@ -974,3 +912,122 @@ func _foot_clear(p: Vector3) -> bool:
 			if part.i == SOLID and Defs.point_in_obb(Vector2(p.x, p.z), part.c, part.h, part.yaw):
 				return false
 	return true
+
+
+## recompute_all's cells, a band of rows a task: _recompute's sums (and
+## TerrainMap.nav_weight's) over the grid, typed throughout and without
+## whole-number division, into arrays of its own (see AGENTS.md on workers).
+class NavRows:
+	const BAND := 16
+	var side: int
+	var has_slopes: bool
+	var slopes: PackedFloat32Array
+	var vslopes: PackedFloat32Array
+	var trench: PackedByteArray
+	var crater: PackedByteArray
+	var rubble: PackedByteArray
+	var base: PackedByteArray
+	var woods: PackedByteArray
+	var hot: PackedByteArray
+	var obj_i := PackedByteArray()
+	var obj_v := PackedByteArray()
+	var has_obj := PackedByteArray()
+	var deep := PackedByteArray()
+	var iks := PackedByteArray()
+	var vks := PackedByteArray()
+	var tks := PackedByteArray()
+	var i_solid := PackedByteArray()
+	var i_weight := PackedFloat32Array()
+	var v_solid := PackedByteArray()
+	var v_weight := PackedFloat32Array()
+	var t_solid := PackedByteArray()
+	var t_weight := PackedFloat32Array()
+
+	func _init(nav: Nav) -> void:
+		side = Nav.N
+		var t := nav.terrain
+		has_slopes = t != null and not t.slopes.is_empty()
+		slopes = t.slopes if t != null else PackedFloat32Array()
+		vslopes = t.vehicle_slopes if t != null and not t.vehicle_slopes.is_empty() else slopes
+		if t != null:
+			trench = t.trench
+			crater = t.crater
+			rubble = t.rubble
+			base = t.base
+			woods = t.woods
+		hot = nav.heat
+		var n := side * side
+		for a: PackedByteArray in [obj_i, obj_v, has_obj, deep, iks, vks, tks, i_solid, v_solid, t_solid]:
+			a.resize(n)
+			a.fill(0)
+		for a: PackedFloat32Array in [i_weight, v_weight, t_weight]:
+			a.resize(n)
+			a[0] = 0.0  # (its own buffer before the workers write to it)
+
+	func band(b: int) -> void:
+		var terrain_known := not base.is_empty()
+		for y in range(b * BAND, mini(side, (b + 1) * BAND)):
+			for x in side:
+				var idx := y * side + x
+				var ik := 0
+				var vk := 0
+				var tk := 0
+				if has_slopes:
+					var slope: float = slopes[idx]
+					ik = Nav.SOLID if slope > Nav.INF_SLOPE else Nav.FREE
+					var footprint: float = vslopes[idx]
+					vk = Nav.SOLID if footprint > Nav.WHEEL_SLOPE else Nav.FREE
+					tk = Nav.SOLID if footprint > Nav.TRACK_SLOPE else Nav.FREE
+				if has_obj[idx] != 0:
+					ik = maxi(ik, obj_i[idx])
+					vk = maxi(vk, obj_v[idx])
+					tk = maxi(tk, obj_v[idx])
+				if deep[idx] != 0:
+					ik = Nav.SOLID
+					vk = Nav.SOLID
+					tk = Nav.SOLID
+				iks[idx] = ik
+				vks[idx] = vk
+				tks[idx] = tk
+				var ti := 1.0
+				var tv := 1.0
+				if terrain_known:
+					# (TerrainMap.nav_weight and _surface_weight, written out)
+					var si := 1.0
+					var sv := 1.45
+					if trench[idx] > 0:
+						sv = 7.0
+						si = 0.7
+					elif crater[idx] > 0:
+						sv = 2.8
+						si = 1.2
+					elif rubble[idx] > 0:
+						sv = 2.2
+						si = 1.2
+					else:
+						var kind: int = base[idx]
+						if kind == TerrainMap.ROAD:
+							sv = 0.6
+							si = 0.85
+						elif kind == TerrainMap.MUD:
+							sv = 2.8
+							si = 1.25
+						elif kind == TerrainMap.SHALLOW:
+							sv = 4.0
+							si = 2.4
+						elif woods[idx] > 0:
+							sv = 2.6
+							si = 1.05
+					var ts: float = slopes[idx] if has_slopes else 0.0
+					ti = si * (1.0 + ts * 1.5)
+					tv = sv * (1.0 + ts * 3.0)
+				if hot[idx] > 0:
+					ti *= 8.0
+					tv *= 2.5
+				var rim := x < 3 or y < 3 or x >= side - 3 or y >= side - 3
+				i_solid[idx] = 1 if ik == Nav.SOLID else 0
+				i_weight[idx] = Nav._INF_COST[ik] * ti
+				v_solid[idx] = 1 if vk == Nav.SOLID or rim else 0
+				v_weight[idx] = (1.0 if vk == Nav.FREE else 9.0) * tv
+				t_solid[idx] = 1 if tk == Nav.SOLID or rim else 0
+				t_weight[idx] = (1.0 if tk == Nav.FREE else 9.0) * tv
