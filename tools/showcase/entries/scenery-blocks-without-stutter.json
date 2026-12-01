@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/scenery-blocks-without-stutter.md",
+  "summary": "Scenery blocks (houses, walls, trees) are merged a few pieces and one mesh a frame instead of in one frame; only not-yet-built scenery is sorted on a cell change.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: measured as stutter counts and frame percentiles over the same 1500 frames of an AI battle (seed 3, --fixed-fps 30, Low preset, camera panning across the town) before and after; the merged blocks are the same meshes as before, only made over more frames.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

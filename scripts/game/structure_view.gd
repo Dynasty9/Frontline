@@ -23,6 +23,33 @@ var _draw_waiting := {}
 var _draw_batches := {}
 var _draw_members := {}
 var _draw_broken := {}
+## Blocks being merged a few pieces a frame: draw cell -> BatchJob. Merging
+## a block reads every piece's triangles back, a millisecond or two apiece
+## (the graphics card is waited on for a piece it holds), and a block of
+## trees or houses at a town's edge is fifty pieces and more: done at once,
+## that was a frame of a fifth of a second every time a block came into view.
+var _batch_jobs := {}
+
+
+class BatchJob:
+	var cell: Vector2i
+	var origin: Vector3
+	var candidates: Array = []  # in the order they're taken (latecomers at the end)
+	var queued := {}  # eid: already a candidate
+	var next := 0
+	var groups := {}
+	var meshes := []
+	var members := {}
+	var structs := {}  # eid -> the piece
+	var models := {}  # eid -> the model its triangles were taken from
+	var dirty := false  # a member changed after its triangles were taken
+	# then its meshes, one a step, under a holder kept hidden till the last
+	var holder: Node3D
+	var keys: Array = []
+	var built := 0
+	var surfaces := {}
+	var casters: Array = []
+	var proxied := false
 ## Draw cell -> how many of its structures still wait for their models: a
 ## block is merged once none do (one merged late would stay out of it).
 var _pending_cells := {}
@@ -215,9 +242,17 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 	_pending_cells.clear()
 	order.clear()
 	head = 0
-	var nearby := wanted.values()
-	nearby.sort_custom(func(a, b): return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
-	for st: Structure in nearby:
+	# Only the pieces still to be built wait their turn, nearest first: the rest
+	# are shown already. Sorting all of a town's pieces each time the camera
+	# crossed a cell cost that frame some twenty milliseconds.
+	var waiting: Array[Structure] = []
+	for st: Structure in wanted.values():
+		if st.view_active:
+			request(st)
+		else:
+			waiting.append(st)
+	waiting.sort_custom(func(a, b): return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
+	for st: Structure in waiting:
 		request(st)
 
 static func intersects_view(midpoint: Vector3, extent: Vector3, planes: Array[Plane]) -> bool:
@@ -273,14 +308,20 @@ func _process(_dt: float) -> void:
 	_build_vehicles()
 
 
-## Merges the waiting blocks that are wholly built, for up to BATCH_BUDGET_US.
+## Merges the waiting blocks that are wholly built, a few pieces at a time,
+## for up to BATCH_BUDGET_US a frame (at least one piece, so a block always
+## gets on): the blocks begun first, then new ones.
 func merge_ready_blocks() -> void:
 	var started := Time.get_ticks_usec()
+	for cell: Vector2i in _batch_jobs.keys():
+		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+			return
+		_step_batch(_batch_jobs[cell], started)
 	for cell: Vector2i in _draw_waiting.keys():
 		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
 			break
-		if not _pending_cells.has(cell):
-			_build_draw_batch(cell)
+		if not _pending_cells.has(cell) and not _batch_jobs.has(cell):
+			_step_batch(_begin_batch(cell), started)
 
 
 func _draw_cell(st: Structure) -> Vector2i:
@@ -297,75 +338,165 @@ func _queue_draw_batch(st: Structure) -> void:
 	var cell := _draw_cell(st)
 	if _draw_broken.has(st.eid) or _draw_batches.has(cell):
 		return
+	var job: BatchJob = _batch_jobs.get(cell)
+	if job != null:
+		# (a block being merged takes it too, after the pieces it has; one
+		# whose meshes are being made is as good as made)
+		if job.holder == null and not job.queued.has(st.eid):
+			job.queued[st.eid] = true
+			job.candidates.append(st)
+		return
 	if not _draw_waiting.has(cell):
 		_draw_waiting[cell] = {}
 	(_draw_waiting[cell] as Dictionary)[st.eid] = st
 
 
+## Merges a block now, all of it (the tests; play merges a little a frame).
 func _build_draw_batch(cell: Vector2i) -> void:
-	var candidates: Array = (_draw_waiting[cell] as Dictionary).values()
+	_step_batch(_begin_batch(cell), -1)
+
+
+## A block's merge begun: its waiting pieces taken off the waiting list.
+func _begin_batch(cell: Vector2i) -> BatchJob:
+	var job := BatchJob.new()
+	job.cell = cell
+	job.origin = Vector3(cell.x * DRAW_CELL, 0, cell.y * DRAW_CELL)
+	var waiting: Dictionary = _draw_waiting.get(cell, {})
+	for id in waiting:
+		job.queued[id] = true
+		job.candidates.append(waiting[id])  # (it may have gone meanwhile: _take_triangles checks)
 	_draw_waiting.erase(cell)
-	var origin := Vector3(cell.x * DRAW_CELL, 0, cell.y * DRAW_CELL)
-	var groups := {}
-	var meshes := []
-	var members := {}
-	for st in candidates:
-		if not is_instance_valid(st) or st.gone or not _batchable(st) or _draw_cell(st) != cell:
-			continue
-		var own := {}
-		var parts := []
-		Mats._collect(st.model, Transform3D(Basis.IDENTITY, -origin) * st.transform * st.model.transform, own, parts, [], true, true, false)
-		var suitable := not own.is_empty()
-		for group: Dictionary in own.values():
-			if group.mat.get_shader_parameter("local_space") == true or group.mat.shader not in [Mats.shader(), Mats.foliage().shader]:
-				suitable = false
-		if not suitable:
-			continue
-		var ranges := []
-		for key in own:
-			ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, (own[key].v as PackedVector3Array).size()])
-			if not groups.has(key):
-				groups[key] = own[key]
-			else:
-				for attribute in ["v", "n", "c", "uv"]:
-					groups[key][attribute].append_array(own[key][attribute])
-		meshes.append_array(parts)
-		members[st.eid] = {"cell": cell, "meshes": parts, "ranges": ranges}
-	if members.size() < 2:
+	_batch_jobs[cell] = job
+	return job
+
+
+## The block's next pieces, while the frame's time lasts (`started` < 0: all
+## of it at once); with all of them in, its meshes, one a step (the biggest
+## alone is some tens of milliseconds), and then it is drawn.
+func _step_batch(job: BatchJob, started: int) -> void:
+	while job.holder == null and job.next < job.candidates.size():
+		var st = job.candidates[job.next]
+		job.next += 1
+		_take_triangles(job, st)
+		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+			return
+	if not _batch_current(job):
+		_drop_batch(job, true)
 		return
-	var holder := Node3D.new()
-	world.add_child(holder)
-	holder.position = origin
-	var surfaces := {}
-	# the block's opaque surfaces cast one shadow together (Mats._shadow_proxy)
-	var casters := Mats._shadow_casters(groups)
-	var proxied := casters.size() >= 2
-	for key in groups:
-		var group: Dictionary = groups[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = group.v
-		arrays[Mesh.ARRAY_NORMAL] = group.n
-		arrays[Mesh.ARRAY_COLOR] = group.c
-		if not group.uv.is_empty():
-			arrays[Mesh.ARRAY_TEX_UV] = group.uv
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-		var instance := MeshInstance3D.new()
-		instance.mesh = mesh
-		instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
-		instance.cast_shadow = group.shadow
-		if proxied and key in casters:
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(instance)
-		surfaces[key] = mesh
-	if proxied:
+	if job.holder == null:
+		if job.members.size() < 2:
+			_drop_batch(job, false)
+			return
+		job.holder = Node3D.new()
+		job.holder.visible = false
+		world.add_child(job.holder)
+		job.holder.position = job.origin
+		# the block's opaque surfaces cast one shadow together (Mats._shadow_proxy)
+		job.casters = Mats._shadow_casters(job.groups)
+		job.proxied = job.casters.size() >= 2
+		job.keys = job.groups.keys()
+	while job.built < job.keys.size():
+		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+			return
+		_make_batch_mesh(job, job.keys[job.built])
+		job.built += 1
+	if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		return  # (its shadow, next frame)
+	_batch_jobs.erase(job.cell)
+	_finish_batch(job)
+
+
+## Whether every piece whose triangles were taken is still as it was.
+func _batch_current(job: BatchJob) -> bool:
+	if job.dirty:
+		return false
+	for id in job.members:
+		var st = job.structs[id]
+		if not is_instance_valid(st) or st.gone or not _batchable(st) or st.model != job.models[id] or _draw_cell(st) != job.cell:
+			job.dirty = true
+			return false
+	return true
+
+
+## A block given up: what it made thrown away, and (if a piece changed while
+## it was being made) its pieces back on the waiting list to try again.
+func _drop_batch(job: BatchJob, retry: bool) -> void:
+	_batch_jobs.erase(job.cell)
+	if is_instance_valid(job.holder):
+		job.holder.queue_free()
+	if retry:
+		for st in job.candidates:
+			if is_instance_valid(st) and not st.gone:
+				_queue_draw_batch(st)
+
+
+## One of the block's merged meshes, under its (hidden) holder.
+func _make_batch_mesh(job: BatchJob, key) -> void:
+	var group: Dictionary = job.groups[key]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = group.v
+	arrays[Mesh.ARRAY_NORMAL] = group.n
+	arrays[Mesh.ARRAY_COLOR] = group.c
+	if not group.uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = group.uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
+	instance.cast_shadow = group.shadow
+	if job.proxied and key in job.casters:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	job.holder.add_child(instance)
+	job.surfaces[key] = mesh
+
+
+## One piece's triangles onto the block's merged meshes, if it's still one
+## for this block.
+func _take_triangles(job: BatchJob, st) -> void:
+	var cell := job.cell
+	var groups := job.groups
+	var origin := job.origin
+	if not is_instance_valid(st) or st.gone or not _batchable(st) or _draw_cell(st) != cell or job.members.has(st.eid):
+		return
+	var own := {}
+	var parts := []
+	Mats._collect(st.model, Transform3D(Basis.IDENTITY, -origin) * st.transform * st.model.transform, own, parts, [], true, true, false)
+	var suitable := not own.is_empty()
+	for group: Dictionary in own.values():
+		if group.mat.get_shader_parameter("local_space") == true or group.mat.shader not in [Mats.shader(), Mats.foliage().shader]:
+			suitable = false
+	if not suitable:
+		return
+	var ranges := []
+	for key in own:
+		ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, (own[key].v as PackedVector3Array).size()])
+		if not groups.has(key):
+			groups[key] = own[key]
+		else:
+			for attribute in ["v", "n", "c", "uv"]:
+				groups[key][attribute].append_array(own[key][attribute])
+	job.meshes.append_array(parts)
+	job.members[st.eid] = {"cell": cell, "meshes": parts, "ranges": ranges}
+	job.structs[st.eid] = st
+	job.models[st.eid] = st.model
+
+
+## The block finished: its shadow, its meshes shown and its pieces' own
+## hidden.
+func _finish_batch(job: BatchJob) -> void:
+	var cell := job.cell
+	var groups := job.groups
+	var members := job.members
+	var holder := job.holder
+	if job.proxied:
 		# where each caster's triangles start in the proxy, so a member leaving
 		# the block can be blanked out of it as out of the meshes it draws with
 		var starts := {}
 		var v := PackedVector3Array()
 		var n := PackedVector3Array()
-		for key in casters:
+		for key in job.casters:
 			starts[key] = v.size()
 			v.append_array(groups[key].v)
 			n.append_array(groups[key].n)
@@ -377,13 +508,14 @@ func _build_draw_batch(cell: Vector2i) -> void:
 				if starts.has(span[0]):
 					extra.append([proxy.mesh, int(starts[span[0]]) + int(span[1]), span[2]])
 			members[id]["proxy_ranges"] = extra
-	for mesh: MeshInstance3D in meshes:
+	for mesh: MeshInstance3D in job.meshes:
 		mesh.visible = false
-	_draw_batches[cell] = {"node": holder, "meshes": meshes, "members": members}
+	holder.visible = true
+	_draw_batches[cell] = {"node": holder, "meshes": job.meshes, "members": members}
 	for id in members:
 		var member: Dictionary = members[id]
 		for span: Array in member.ranges:
-			span[0] = surfaces[span[0]]
+			span[0] = job.surfaces[span[0]]
 		member.ranges.append_array(member.get("proxy_ranges", []))
 		member.erase("proxy_ranges")
 		_draw_members[id] = member
@@ -393,6 +525,9 @@ func _build_draw_batch(cell: Vector2i) -> void:
 func unbatch(st: Structure, leaving := false) -> void:
 	if leaving:
 		_draw_broken.erase(st.eid)
+	var job: BatchJob = _batch_jobs.get(_draw_cell(st))
+	if job != null and job.members.has(st.eid):
+		job.dirty = true
 	if not _draw_members.has(st.eid):
 		return
 	var member: Dictionary = _draw_members[st.eid]
