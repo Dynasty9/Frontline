@@ -343,7 +343,9 @@ func _ready() -> void:
 
 
 ## Scenarios that show something only one time of day shows (unless --mood says otherwise).
-const SCENARIO_MOODS := {"flares": "night"}
+## The fire scenario shows how fire spreads, not how men fight in the dark: at
+## night (its seed's own draw) the fight, and with it the spread, goes otherwise.
+const SCENARIO_MOODS := {"flares": "night", "fire": "dusk"}
 
 
 ## A game on this machine alone, as tests run one: a --scenario, an AI-vs-AI
@@ -633,8 +635,7 @@ var _sd_i := 0
 ## camera's focus - earth, stone, sandbags, wood, leaves, steel, a man - from
 ## a little way off (no damage). --shot-demo=hmg fires that gun only;
 ## --shot-demo-every=1.5 fires a volley at all of them at once that often;
-## --shot-demo-cannon also fires a tank gun now and then; --shot-demo-range=M
-## fires from M metres back (tracers' streaks at night).
+## --shot-demo-cannon also fires a tank gun now and then.
 func _shot_demo() -> void:
 	if world.time < _sd_next or world.cam == null:
 		return
@@ -649,7 +650,7 @@ func _shot_demo() -> void:
 	for i: int in pick:
 		var x := (i - 3) * 2.2
 		var to := c + Vector3(x + randf_range(-0.3, 0.3), 0.0 if i == 0 else randf_range(0.6, 1.2), -3.0 + randf_range(-0.3, 0.3))
-		var from := c + Vector3(x * 0.4 + (4.0 if i % 2 == 0 else -4.0), 1.3, float(args.get("shot-demo-range", 6.0)))
+		var from := c + Vector3(x * 0.4 + (4.0 if i % 2 == 0 else -4.0), 1.3, 6.0)
 		fx.play([fx.SHOT, from, to, kinds[i], snd, -1])
 	_sd_i += 1
 	if args.has("shot-demo-cannon") and (every > 0.5 or _sd_i % 40 == 0):
@@ -1214,10 +1215,46 @@ func _process(_dt: float) -> void:
 		set_meta("demoed", true)
 		var ddir := Defs.flat(world.cam.cam.global_transform.basis.x).normalized()
 		world.rules.demo_support(String(args["demo-support"]), world.cam.focus_pos, ddir)
+	# --research=KEY,KEY,...: those steps of the doctrine tree already done for
+	# the side the player is on (Coalition for observers), and --research-q=KEY
+	# under way at its first Research Post (pictures of the tree and the cards)
+	if args.has("research") and world.srv and world.time > 0.5 and not has_meta("researched"):
+		set_meta("researched", true)
+		var rt := maxi(world.local_team, 0)
+		for rk in String(args.research).split(","):
+			if rk != "" and Defs.UPGRADES.has(rk):
+				world.rules.apply_upgrade(rt, rk)
+		if args.has("research-q"):
+			for st in world.structures:
+				if st.skind == "research" and st.team == rt and st.built:
+					for rk in String(args["research-q"]).split(","):
+						st.queue_research(world.local_peer, rk)
+					break
 	if args.has("bot-cmds"):
 		_bot_cmds()
 	if args.has("bot-defense"):
 		_bot_defense()
+	# --hover=squad|vehicle: the cursor rests on the nearest of the player's
+	# own men (or vehicles) to the middle of the view (the hover cards)
+	if args.has("hover") and world.input and world.cam and world.time > 1.0:
+		var hv := String(args.hover)
+		var vsz2 := get_viewport().get_visible_rect().size
+		var best_d := INF
+		var best_p := Vector2(-1, -1)
+		for e in (world.vehicles if hv == "vehicle" else world.soldiers):
+			if e.team != world.local_team or not e.visible or e.gone:
+				continue
+			if hv != "vehicle" and (e.sid == 0 or e.life != 0):
+				continue
+			var hp3: Vector3 = e.position + Vector3(0, 0.9 if hv != "vehicle" else 1.2, 0)
+			if world.cam.cam.is_position_behind(hp3):
+				continue
+			var sp: Vector2 = world.cam.cam.unproject_position(hp3)
+			var d := sp.distance_to(vsz2 * Vector2(0.5, 0.45))
+			if d < best_d:
+				best_d = d
+				best_p = sp
+		world.input.debug_mouse = best_p
 	if args.has("cursor") and world.input:
 		var cv := String(args.cursor).split(",")
 		var vsz := get_viewport().get_visible_rect().size
@@ -1495,6 +1532,8 @@ func _process(_dt: float) -> void:
 		set_meta("hud_panel", true)
 		if String(args["hud-panel"]) == "over":
 			world.hud.show_game_over(maxi(world.local_team, 0))
+		elif String(args["hud-panel"]) == "doctrine":
+			world.hud.toggle_doctrine()
 		var hp: Control = {"settings": world.hud.settings_panel, "help": world.hud.help_panel, "menu": world.hud.menu_panel, "log": world.hud.log_panel}.get(String(args["hud-panel"]))
 		if hp == world.hud.menu_panel:
 			world.hud.toggle_menu()  # as Esc opens it, fitted to its rows
