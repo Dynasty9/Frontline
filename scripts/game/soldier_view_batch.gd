@@ -30,6 +30,7 @@ const BAKING_MAX := 4
 var _stand_in := {}
 var _detail_frame := -1
 var _detail_count := 0
+const DETAIL_BUILDS := 1
 var _active: Array[DrawGroup] = []
 var _expires_at := 0.0
 ## How long a frame may spend posing men past arm's length (Soldier._view_process),
@@ -66,12 +67,16 @@ func warming() -> bool:
 	return not _warmup.is_empty() or not _baking.is_empty()
 
 
+## Whether a man may have his full model built this frame: one a frame (a
+## full model, the skinned character with its rifle and clips, is some 25 ms;
+## two in a frame was a stutter each time a squad walked up to the camera).
+## The rest stand in the shared distant figures a frame or two longer.
 func acquire_detail_slot() -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
 		_detail_count = 0
-	if _detail_count >= 2:
+	if _detail_count >= DETAIL_BUILDS:
 		return false
 	_detail_count += 1
 	return true
