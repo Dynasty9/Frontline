@@ -884,7 +884,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
   wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out.
+  a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
+  the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
+  marks where the fire went; by day the sun swamps it.
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.
