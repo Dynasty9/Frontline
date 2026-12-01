@@ -185,6 +185,11 @@ func _exit_tree() -> void:
 	_baking.clear()
 
 
+## A pose made here and now (the tests: play bakes them on workers).
+func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> void:
+	poses[key] = Mats._bake_groups(_pose_groups(key, unit, team, posture, frame))
+
+
 ## The prototype of that kind of man in that pose, as the parts its distant
 ## mesh is made of (Mats.bake_mesh in two halves).
 func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
