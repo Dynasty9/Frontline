@@ -240,14 +240,6 @@ func build() -> void:
 		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
 			nav.benchmark(rng)
-		if OS.has_environment("FL_PATHSTRESS"):
-			var ps = load("res://scripts/game/_pathstress.gd").new()
-			ps.run.call_deferred(self)
-			set_meta("_ps", ps)
-		if OS.has_environment("FL_SQSTRESS"):
-			var ss = load("res://scripts/game/_squadstress.gd").new()
-			ss.run.call_deferred(self)
-			set_meta("_ss", ss)
 		for t in settings.get("ai_teams", []):
 			commanders.append(CommanderAI.new(self, int(t)))
 			if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
