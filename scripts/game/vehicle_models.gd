@@ -485,6 +485,12 @@ class Build:
 				else:
 					_stage = 1
 			1:
+				# The holder's merged meshes keep their triangles (Mats.keep_flat)
+				# until its distant mesh is gathered from them, next: read back
+				# from the graphics card, they were 5 to 30 ms a holder, on a
+				# frame of their own as a vehicle came into view.
+				var kept := Mats.keep_flat
+				Mats.keep_flat = not k.burnt
 				if k._parts.has(n):
 					k._parts.erase(n)
 					if _bake == null:
@@ -492,18 +498,20 @@ class Build:
 					_bake.commit(n)
 				_bake = null
 				k._merge_holder(n, _offs[_at])
+				Mats.keep_flat = kept
 				_stage = 2
 				if k.burnt:
 					_holder_done(true)
 			2:
 				_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
+				Mats.drop_flat(n)
 				if _lod.is_empty():
 					_holder_done(true)
 				elif now:
-					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0]))
+					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
 					_holder_done(true)
 				else:
-					_job = Mats.bake_groups_later(_lod[0])
+					_job = Mats.bake_groups_later(_lod[0], true)
 					_stage = 3
 			3:
 				if not Mats.bake_done(_job):
