@@ -222,6 +222,11 @@ var resupply_t := 0.0
 var think_t := 0.0
 var _path_pending := false
 var _path_revision := 0
+## Marching in formation, his squad nudges his pace to keep his place: a
+## little quicker when he's dropped behind it, a little slower when he's
+## got ahead (see Squad._follow_tick). It lapses unless renewed.
+var pace := 1.0
+var pace_until := -1.0
 var scan_n := 0
 var say_cd := 0.0
 var scream_t := 0.0
@@ -1500,7 +1505,14 @@ func _speed() -> float:
 		s *= 0.8
 	if stamina < 0.35:
 		s *= 0.65 + stamina  # blown: the sprint becomes a stagger
+	if world != null and world.time < pace_until:
+		s *= pace
 	return s
+
+
+func set_pace(p: float) -> void:
+	pace = p
+	pace_until = world.time + 0.75
 
 
 func _move_tick(dt: float, speed: float) -> bool:
@@ -2642,13 +2654,13 @@ func cmd_halt(face: Vector3) -> void:
 
 
 ## Keep station in the squad's formation (no change of task, no fuss).
-func follow_to(p: Vector3, mode: int, face: Vector3) -> void:
+func follow_to(p: Vector3, mode: int, face: Vector3, near := 3.0) -> void:
 	if not can_take_orders() or task != "":
 		return
 	hold_pos = p
 	hold_face = face
 	at_cover = false
-	if is_moving() and Defs.flat(goal - p).length() < 3.0:
+	if is_moving() and Defs.flat(goal - p).length() < near:
 		move_mode = mode
 		return
 	go_to(p, "slot", mode)
