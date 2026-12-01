@@ -151,6 +151,27 @@ func tick(dt: float, on: bool) -> void:
 			m.set_shader_parameter("flash_at", _flash_at)
 
 
+## The shade each plume throws (SmokeShadow): the tube's body as a blob,
+## centred a third of the way down the wind, at a third of its height. The
+## fog's density is extinction a metre: through the tube's middle, about its
+## density times the rags' average.
+func shadow_casters(sh: SmokeShadow) -> void:
+	var theta := atan2(_wind.y, _wind.x)
+	var w3 := Vector3(_wind.x, 0.0, _wind.y)
+	for pl in _p:
+		var v: FogVolume = pl[0]
+		if not v.visible:
+			continue
+		var m: ShaderMaterial = pl[1]
+		var dens := float(m.get_shader_parameter("density")) / _debug_k
+		if dens < 0.005:
+			continue
+		var sz := v.size
+		var c := v.position - w3 * (sz.x * 0.15) + Vector3.UP * (sz.y * (0.35 - 0.5))
+		var sc := sz.y * 0.11
+		sh.puff(c, sz.x * 0.22, sz.z * 0.13, sc, theta, dens * 2.2 * 0.35 * sc * 2.5, float(_p.find(pl)) * 0.77)
+
+
 ## Whatever's alight keeps a plume over it while it burns.
 func _fires() -> void:
 	if world.fx == null or world.fx.vfx == null:
@@ -213,6 +234,7 @@ uniform vec3 cam_pos = vec3(0.0);
 uniform float sun_k = 1.0;  // the smoke's brightness against the sun's strength in the fog
 uniform float flash = 0.0;  // a burst close by, this instant
 uniform vec3 flash_at = vec3(0.0);
+#include "res://scripts/game/air_lights.gdshaderinc"
 
 void fog() {
 	vec3 u = UVW;
@@ -246,5 +268,11 @@ void fog() {
 	float fd = distance(p, flash_at);
 	e += vec3(1.0, 0.7, 0.42) * flash * 40.0 / (1.0 + fd * fd * 0.04);
 	EMISSION = e * DENSITY;
+	// and the tracers' streaks through it (AirLights)
+	int nl = int(air_light_info.y);
+	if (nl > 0 && DENSITY > 1e-6) {
+		vec3 ld;
+		EMISSION += air_light(p, nl, ld) * air_light_glow(DENSITY);
+	}
 }
 """

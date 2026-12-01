@@ -141,6 +141,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
 game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
@@ -165,6 +166,7 @@ game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fire
 game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
 game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
 game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
+game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
 game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
@@ -313,6 +315,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       in a row across the camera's focus (visual test, no damage); a slow
                                                       --shot-demo-every fires one volley at all of them; -cannon adds a tank
                                                       gun and a rocket launch
+  [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
 --scenario=... --play                                 command the Coalition side of a scenario instead of watching
@@ -1022,7 +1025,10 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck.

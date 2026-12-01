@@ -1,8 +1,9 @@
 class_name Grass
 extends Node3D
 ## Instanced grass clumps, bushes and stones in 32 m chunks. Placement follows
-## the ground's biome map and avoids roads and building floors. Rebuilt
-## for the active camera first, with nearby off-screen chunks prepared between frames.
+## the ground's biome map and avoids roads and building floors. Chunks are
+## worked out on a worker thread (ChunkJob), the camera's view first and nearby
+## off-screen chunks after it; the main thread only makes their meshes.
 
 const CHUNK := 32.0
 var HALF := MapDims.HALF
@@ -140,18 +141,26 @@ func _view_process(dt: float) -> void:
 	if not camera:
 		return
 	_stream(camera.global_position)
-	_build_visible(camera)
+	if _chunk_task >= 0 and WorkerThreadPool.is_task_completed(_chunk_task):
+		WorkerThreadPool.wait_for_task_completion(_chunk_task)
+		_chunk_task = -1
+		_placed.append_array(_running)
+		_running.clear()
+	# The meshes for what's been worked out: a chunk or two a frame.
 	var started := Time.get_ticks_usec()
-	var n := 0
-	while not _queue.is_empty() and n < 2 and Time.get_ticks_usec() - started < 1000:
-		_build_chunk(_queue.pop_front())
-		n += 1
+	while not _placed.is_empty() and Time.get_ticks_usec() - started < FINISH_BUDGET_US:
+		_finish(_placed.pop_front())
+	if _chunk_task < 0 and not _queue.is_empty():
+		_dispatch(camera)
 
 
 func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)  # nothing may be left running on a worker
 		_task = -1
+	if _chunk_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_chunk_task)
+		_chunk_task = -1
 
 
 func _start_rebuild(first_view := false) -> void:
@@ -199,28 +208,49 @@ func _stream(pos: Vector3) -> void:
 	for x in range(maxi(-nc, center.x - REACH), mini(nc, center.x + REACH + 1)):
 		for z in range(maxi(-nc, center.y - REACH), mini(nc, center.y + REACH + 1)):
 			var key := Vector2i(x, z)
-			if not _built.has(key):
+			if not _built.has(key) and not _in_flight.has(key):
 				_queue.append(key)
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i): return (a - center).length_squared() < (b - center).length_squared())
 
 
-## The visible ground first, nearest first. The remaining queue preloads
-## around it. A camera cut used to build all of the view at once (a hundred
-## chunks, the better part of half a second in one frame); now a frame builds
-## what it can in VISIBLE_BUDGET_US and the rest of the view fills in from the
-## camera outwards over the next frames.
-const VISIBLE_BUDGET_US := 4000
+## The visible ground first, nearest first; the rest of the queue preloads
+## around it. A dense chunk is some 12 ms of script, and building them on the
+## main thread, a visible one and a preloaded one each frame, took 25 ms of
+## every frame the camera moved. Now one worker places a few chunks at a time
+## (one worker: the placement isn't all typed, see AGENTS.md on worker
+## threads) and the main thread spends FINISH_BUDGET_US a frame making meshes.
+const BATCH := 4  # chunks a job places
+const PICK_BUDGET_US := 1500  # finding which queued chunks are in view
+const FINISH_BUDGET_US := 2000
+
+var _chunk_task := -1
+var _running: Array[ChunkJob] = []  # on the worker
+var _placed: Array[ChunkJob] = []  # worked out, waiting for their meshes
+var _in_flight := {}  # Vector2i: taken off the queue, not built yet
+var _generation := 0  # a rebuild leaves the jobs already out to be thrown away
 
 
-func _build_visible(camera: Camera3D) -> void:
-	if _queue.is_empty():
-		return
+func _dispatch(camera: Camera3D) -> void:
+	for cell in _pick(camera):
+		_in_flight[cell] = true
+		_running.append(_job_for(cell))
+	if OS.has_feature("nothreads"):
+		_run_jobs(_running)
+		_placed.append_array(_running)
+		_running.clear()
+	else:
+		var jobs := _running.duplicate()
+		_chunk_task = WorkerThreadPool.add_task(_run_jobs.bind(jobs), false, "Grass: chunks")
+
+
+## The next batch, taken off the queue: what's in view first, nearest first.
+func _pick(camera: Camera3D) -> Array[Vector2i]:
 	var started := Time.get_ticks_usec()
 	var planes := camera.get_frustum()
 	var pos := camera.global_position
-	var built: Array[int] = []
+	var picked: Array[int] = []
 	for i in _queue.size():
-		if Time.get_ticks_usec() - started > VISIBLE_BUDGET_US:
+		if picked.size() >= BATCH or Time.get_ticks_usec() - started > PICK_BUDGET_US:
 			break
 		var cell: Vector2i = _queue[i]
 		var center := Vector3((cell.x + 0.5) * CHUNK, 0, (cell.y + 0.5) * CHUNK)
@@ -233,10 +263,53 @@ func _build_visible(camera: Camera3D) -> void:
 		if pos.distance_squared_to(pos.clamp(bounds.position, bounds.end)) > 182.0 * 182.0:
 			continue
 		if StructureView.intersects_view(bounds.get_center(), bounds.size * 0.5, planes):
-			_build_chunk(cell)
-			built.append(i)
-	for k in range(built.size() - 1, -1, -1):
-		_queue.remove_at(built[k])
+			picked.append(i)
+	# (the rest of the batch: the nearest still to come, in view or not)
+	for i in _queue.size():
+		if picked.size() >= BATCH:
+			break
+		if not picked.has(i):
+			picked.append(i)
+	picked.sort()
+	var cells: Array[Vector2i] = []
+	for k in range(picked.size() - 1, -1, -1):
+		cells.append(_queue[picked[k]])
+		_queue.remove_at(picked[k])
+	return cells
+
+
+static func _run_jobs(jobs: Array[ChunkJob]) -> void:
+	for job in jobs:
+		job.run()
+
+
+## A job with its own copies of all it reads (the main thread may change or
+## replace the originals while it runs).
+func _job_for(cell: Vector2i) -> ChunkJob:
+	var j := ChunkJob.new()
+	var w := atmo.world
+	j.cell = cell
+	j.generation = _generation
+	j.level = level
+	j.seed = int(w.settings.get("seed", 1))
+	j.half = HALF
+	j.town = w.town_rect
+	j.coast = w.water != null and not w.water.coast.is_empty()
+	j.blocked = _blocked
+	j.canopy = canopy_img if woodland else null
+	j.landform = w.terrain.landform
+	j.slopes = w.terrain.slopes
+	j.biome = atmo.biome_img
+	j.surface = atmo._surface_img
+	j.detail = atmo._detail_img
+	j.habitat = atmo._habitat
+	j.noise = FastNoiseLite.new()
+	j.noise.seed = _shrub_noise.seed
+	j.noise.frequency = _shrub_noise.frequency
+	if woodland:
+		j.trees = Woodland.trees_near(self, cell)
+		j.wood_aabbs = woodland.aabbs
+	return j
 
 
 func _clear() -> void:
@@ -247,6 +320,10 @@ func _clear() -> void:
 			node.queue_free()
 	_built.clear()
 	_queue.clear()
+	_generation += 1
+	_in_flight.clear()
+	_placed.clear()
+	_running.clear()
 	_center = Vector2i(999999, 999999)
 
 
@@ -373,11 +450,16 @@ func _near_bare(p: Vector3, r: float) -> bool:
 
 
 func _is_blocked(p: Vector3) -> bool:
-	var ix := floori(p.x) + MapDims.N / 2
-	var iz := floori(p.z) + MapDims.N / 2
+	return blocked_in(_blocked, p)
+
+
+## (on both threads: typed, and shifting rather than dividing; see ChunkJob)
+static func blocked_in(blocked: PackedByteArray, p: Vector3) -> bool:
+	var ix := floori(p.x) + (MapDims.N >> 1)
+	var iz := floori(p.z) + (MapDims.N >> 1)
 	if ix < 0 or iz < 0 or ix >= MapDims.N or iz >= MapDims.N:
 		return false
-	return _blocked[iz * MapDims.N + ix] == 1
+	return blocked[iz * MapDims.N + ix] == 1
 
 
 ## How near each texel of a size-by-size map grid is to the middle of a road,
@@ -438,86 +520,159 @@ static func pack_biome(source: Image, canopy: Image, roads := PackedByteArray())
 
 
 func canopy_at(p: Vector3) -> float:
-	if canopy_img == null or woodland == null:
-		return 0.0
-	var x := floori((p.x + HALF) * 0.5)
-	var z := floori((p.z + HALF) * 0.5)
-	if x < 0 or z < 0 or x >= canopy_img.get_width() or z >= canopy_img.get_height():
-		return 0.0
-	return canopy_img.get_pixel(x, z).r
+	return canopy_in(canopy_img if woodland else null, p)
 
 
-func _build_chunk(c: Vector2i) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(c) + int(atmo.world.settings.get("seed", 1))
-	var origin := Vector3(c.x * CHUNK, 0, c.y * CHUNK)
-	var density := 0.45 if level == 1 else 1.0
-	var count := int(CHUNK * CHUNK * density)
-	var town := atmo.world.town_rect.grow(12.0)
-	var xf := []
-	var cd := []
-	var bushes := []
-	var stones := []
-	# The ground's moisture on an 8 m lattice over the chunk, read between its
-	# corners for each clump (one lookup per clump would cost a frame).
-	var wet := PackedFloat32Array()
-	wet.resize(WET_CELLS * WET_CELLS)
-	for z in WET_CELLS:
-		for x in WET_CELLS:
-			wet[z * WET_CELLS + x] = atmo.meadow_moisture(origin + Vector3(x, 0, z) * (CHUNK / (WET_CELLS - 1)))
-	for i in count:
-		var p := origin + Vector3(rng.randf() * CHUNK, 0, rng.randf() * CHUNK)
-		if absf(p.x) > HALF + 14.0 or absf(p.z) > HALF + 14.0 or _is_blocked(p):
-			continue
-		if p.x > HALF - 1.0 and atmo.world.water and not atmo.world.water.coast.is_empty():
-			continue  # the sea, past the edge
-		var g := atmo.grass_amount(p)
-		var m := _wet_at(wet, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK)
-		# Damp ground grows thick, tall grass; a dry crest keeps thin short tufts.
-		var shade := canopy_at(p)
-		var lush := g * lerpf(0.55, 1.15, m) * lerpf(1.0, 0.16, shade)
-		if lush <= 0.001 or rng.randf() > lush * 0.92 + 0.04:
-			if rng.randf() < 0.004:
+static func canopy_in(img: Image, p: Vector3) -> float:
+	if img == null:
+		return 0.0
+	var x := floori((p.x + MapDims.HALF) * 0.5)
+	var z := floori((p.z + MapDims.HALF) * 0.5)
+	if x < 0 or z < 0 or x >= img.get_width() or z >= img.get_height():
+		return 0.0
+	return img.get_pixel(x, z).r
+
+
+## One chunk's grass, bushes and stones and its forest floor (Woodland.place),
+## placed on the worker from the job's own copies of what they grow on: the
+## blocked grid, canopy and biome images, the landform and the surface bake.
+## The same seed places the same plants as building on the main thread did.
+class ChunkJob:
+	var cell: Vector2i
+	var generation: int
+	var level: int
+	var seed: int
+	var half: float
+	var town: Rect2
+	var coast: bool
+	var blocked: PackedByteArray
+	var canopy: Image
+	var landform: Landform
+	var slopes: PackedFloat32Array
+	var biome: Image
+	var surface: Image
+	var detail: Image
+	var habitat: Vector3
+	var noise: FastNoiseLite
+	var trees: Array[Vector3] = []
+	var wood_aabbs: Array[AABB] = []
+	# what it worked out
+	var xf: Array = []
+	var cd: Array = []
+	var bush_xf: Array = []
+	var bush_cd: Array = []
+	var stone_xf: Array = []  # (standing on y 0: Grass._finish puts them on the ground)
+	var wood_xf: Array = []
+	var wood_cd: Array = []
+
+	func is_blocked(p: Vector3) -> bool:
+		return Grass.blocked_in(blocked, p)
+
+	func amount(p: Vector3) -> float:
+		return Atmosphere.grass_amount_of(landform, slopes, biome, p)
+
+	func moisture(p: Vector3) -> float:
+		return Atmosphere.moisture_of(surface, detail, landform, habitat, p)
+
+	func run() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(cell) + seed
+		var origin := Vector3(cell.x * CHUNK, 0, cell.y * CHUNK)
+		var density := 0.45 if level == 1 else 1.0
+		var count := int(CHUNK * CHUNK * density)
+		var grown := town.grow(12.0)
+		var bushes: Array[Vector3] = []
+		var stones: Array[Vector3] = []
+		# The ground's moisture on an 8 m lattice over the chunk, read between its
+		# corners for each clump (one lookup per clump would cost a frame).
+		var wet := PackedFloat32Array()
+		wet.resize(WET_CELLS * WET_CELLS)
+		for z in WET_CELLS:
+			for x in WET_CELLS:
+				wet[z * WET_CELLS + x] = moisture(origin + Vector3(x, 0, z) * (CHUNK / (WET_CELLS - 1)))
+		for i in count:
+			var p := origin + Vector3(rng.randf() * CHUNK, 0, rng.randf() * CHUNK)
+			if absf(p.x) > half + 14.0 or absf(p.z) > half + 14.0 or is_blocked(p):
+				continue
+			if p.x > half - 1.0 and coast:
+				continue  # the sea, past the edge
+			var g := amount(p)
+			var m := Grass._wet_at(wet, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK)
+			# Damp ground grows thick, tall grass; a dry crest keeps thin short tufts.
+			var shade := Grass.canopy_in(canopy, p)
+			var lush := g * lerpf(0.55, 1.15, m) * lerpf(1.0, 0.16, shade)
+			if lush <= 0.001 or rng.randf() > lush * 0.92 + 0.04:
+				if rng.randf() < 0.004:
+					stones.append(p)
+				continue
+			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m)
+			# Shorter urban grass exposes the soil and blade texture between clumps.
+			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
+			xf.append(Transform3D(basis, p))
+			cd.append(Color(g, rng.randf(), m, 0))
+			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
+				# grass grows up to a track's edge; a shrub would be cut back from it
+				if not _near_bare(p, 1.5):
+					bushes.append(p)
+			elif rng.randf() < 0.003:
 				stones.append(p)
-			continue
-		var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m)
-		# Shorter urban grass exposes the soil and blade texture between clumps.
-		var height := 0.45 if atmo.world.town_rect.has_area() and town.has_point(Vector2(p.x, p.z)) else 1.0
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
-		xf.append(Transform3D(basis, p))
-		cd.append(Color(g, rng.randf(), m, 0))
-		if rng.randf() < 0.035 and g > 0.6 and _shrub_noise.get_noise_2d(p.x, p.z) > 0.08:
-			# grass grows up to a track's edge; a shrub would be cut back from it
-			if not _near_bare(p, 1.5):
-				bushes.append(p)
-		elif rng.randf() < 0.003:
-			stones.append(p)
-	var nodes := []
-	if not xf.is_empty():
-		nodes.append(_mm(clump, mat, xf, cd, 105.0 if level == 2 else 75.0))
-	if not bushes.is_empty():
-		var bx := []
-		var bc := []
 		for p in bushes:
 			var s2 := rng.randf_range(0.7, 1.6)
-			bx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2, s2 * rng.randf_range(0.7, 1.0), s2)), p))
-			bc.append(Color(rng.randf(), rng.randf(), 0, 0))
-		var bn := _mm(bush, bush_mat, bx, bc, 170.0)
-		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		nodes.append(bn)
-	if not stones.is_empty():
-		var sx := []
-		var sc := []
+			bush_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2, s2 * rng.randf_range(0.7, 1.0), s2)), p))
+			bush_cd.append(Color(rng.randf(), rng.randf(), 0, 0))
 		for p in stones:
 			var s3 := rng.randf_range(0.15, 0.4)
-			sx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s3, s3 * 0.6, s3)), Vector3(p.x, atmo.world.ground_y(p) + s3 * 0.15, p.z)))
+			stone_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s3, s3 * 0.6, s3)), Vector3(p.x, s3 * 0.15, p.z)))
+		if not wood_aabbs.is_empty():
+			Woodland.place(self, wood_aabbs)
+
+	func _near_bare(p: Vector3, r: float) -> bool:
+		for d: Vector3 in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+			if is_blocked(p + d):
+				return true
+		return false
+
+
+## The meshes for a chunk the worker has placed, if it's still wanted.
+func _finish(job: ChunkJob) -> void:
+	var c := job.cell
+	if job.generation != _generation or _built.has(c):
+		return
+	_in_flight.erase(c)
+	if absi(c.x - _center.x) > REACH + 2 or absi(c.y - _center.y) > REACH + 2:
+		return  # (the camera has gone on: queued again if it comes back)
+	_built[c] = _nodes_for(job)
+
+
+## A chunk placed and built at once, on the main thread (the tests).
+func _build_chunk(c: Vector2i) -> void:
+	var job := _job_for(c)
+	job.run()
+	_built[c] = _nodes_for(job)
+
+
+func _nodes_for(job: ChunkJob) -> Array:
+	var nodes := []
+	if not job.xf.is_empty():
+		nodes.append(_mm(clump, mat, job.xf, job.cd, 105.0 if level == 2 else 75.0))
+	if not job.bush_xf.is_empty():
+		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
+		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		nodes.append(bn)
+	if not job.stone_xf.is_empty():
+		var sx := []
+		var sc := []
+		for pose: Transform3D in job.stone_xf:
+			pose.origin.y += atmo.world.ground_y(Vector3(pose.origin.x, 0, pose.origin.z))
+			sx.append(pose)
 			sc.append(Color(0, 0, 0, 0))
 		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
 		sn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		nodes.append(sn)
-	if woodland:
-		woodland.build(self, c, nodes)
-	_built[c] = nodes
+	if woodland and not job.wood_xf.is_empty():
+		woodland.add_nodes(self, job, nodes)
+	return nodes
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)
