@@ -4367,7 +4367,10 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		if _trench_step_hold <= 0.0:
 			model.trench_step = 0
 		# Keep the knees tucked until the body clears the wall, without changing combat timing.
-		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav.kind_at(position) == Nav.LOW))
+		# (A client has no navigation grid to see the wall in: there the vault ends with the
+		# act. Reading it unguarded was a script error every frame a man walked on from a
+		# vault in a solo battle, which stopped his posing.)
+		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
 		var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
 		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
 		model.position.y += _view_vault_lift
