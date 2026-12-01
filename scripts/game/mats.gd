@@ -2566,6 +2566,17 @@ void fragment() {
 	if (lit > 0.0) {
 		float room = fract(sin(dot(floor(wpos.xz * 0.6) + floor(wpos.y * 0.4), vec2(12.9898, 78.233))) * 43758.5453);
 		EMISSION = col_c * lit * window_glow * (0.4 + 0.75 * room);
+		// one house in seven has a fire in the grate, not a lamp: its windows
+		// flicker, redder (the same integer hash of its 4 m cell as
+		// WindowLights.hearth, so the light it throws outside flickers with it)
+		uvec2 hc = uvec2(ivec2(floor(wpos.xz * 0.25)) + 4096);
+		uint hh = (hc.x * 1597334677u) ^ (hc.y * 3812015801u);
+		hh = (hh ^ (hh >> 16u)) * 2246822519u;
+		hh ^= hh >> 13u;
+		if ((hh & 1023u) < 140u) {
+			float ph = float((hh >> 10u) & 255u) / 255.0 * 6.2832;
+			EMISSION *= vec3(1.0, 0.8, 0.6) * (0.8 + 0.12 * sin(TIME * 7.3 + ph) + 0.08 * sin(TIME * 17.9 + ph * 3.0));
+		}
 	}
 	// bump mapping from the pattern height (surface gradient); the height is
 	// band-limited above, so its screen-space slope is stable under motion

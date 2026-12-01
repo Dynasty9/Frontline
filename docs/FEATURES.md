@@ -1601,6 +1601,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
   shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
   millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  About one house in seven has a fire in the grate instead (`WindowLights.hearth`: an integer hash of its 4 m cell
+  that the glass's shader in Mats takes the same way, so glass and pool agree): its glass and its pool flicker, redder.
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
