@@ -1522,6 +1522,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   is a 2D scene of additive sprites drawn on the graphics card each frame (about 0.01 ms); it keeps the smoke's height
   too, so a hilltop or the air above a pall stays in the sun. Every surface reads it through the clouds' shade
   (`cloud_sun`), so it works whatever the Cloud shadows setting reaches. Looks only; not in the browser.
+- **Contact shadows** (`contact_shadow_fx.gd`; Graphics > Contact shadows, on from High, Forward+ only): the
+  sun's shadow map is a hand's width a texel at best and is pushed off the surfaces it falls on, so the shadow under
+  a man's boots, a bollard's foot or a kerb's edge came loose and small things looked pasted on. After the depth
+  pre-pass every pixel marches a short ray (a metre or two, a fixed share of the screen) towards the sun through the
+  depth buffer and asks whether anything drawn stands in its way within a thin shell behind it (Sousa, Kasyan and
+  Schulz, SIGGRAPH 2011; Bend Studio, SIGGRAPH 2023). The answer, and the depth it was worked out at, go into a
+  screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
+  and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
+  a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1571,6 +1580,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over a 3.6 km tile that drifts with the clouds and wraps round the camera, none within 360 m, where the falling
   streaks are): soft veils, uneven across, feathered into the cloud base and slanted by the wind, some trailing off
   before they reach the ground, under both renderers.
+  The battle's own lights light the smoke too (`air_lights.gd`): the smoke is drawn unshaded, so the engine's lights
+  never reach it, and each frame the sixteen lights that matter most to the camera (shell and muzzle flashes dying
+  away as their lights do, burning wrecks and houses, flares, the nearest street lamps, and tracers in flight, scored
+  by brightness, reach and distance, the nearest 24 steady lights looked at) go into a small texture every smoke
+  shader reads. The puffs are lit per vertex from the side the light is on, so a shell bursting among the smoke of
+  the last ones lights it from inside, a burning wreck lights the smoke drifting past it, and a muzzle flash lights
+  the gun's own smoke. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
+  layers and the plumes) add the eight brightest tracers' streaks themselves, as thick as the air they fly through:
+  faint in the night's haze, brighter through mist and smoke. The browser, with no volumetric fog and no flash lights,
+  still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
+  (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
+  `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1794,6 +1815,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     (centre-weighted) and follows it quickly towards a flash and slowly back into the dark (Pattanaik et al., SIGGRAPH
     2000), relative to the scene's own long-term level so a night battle stays night; at night, dusk and dawn colour
     drains towards a cool grey as the rods take over (the Purkinje shift, after Thompson, Shirley and Ferwerda 2002).
+    Each time of day is exposed a little brighter than its sky alone would suggest (a quarter brighter by day, a fifth
+    at dusk, hardly at all in snow and not at night), so a sunlit street's mid-tones sit where a photograph's do, and
+    the post pass split-tones the picture: cool shade and warm light, strongest with a low sun and hardly any under
+    cloud, keeping each pixel's brightness (and none for the black-and-white look); this works in the browser too.
     Film look adds halation and contrast-adaptive sharpening (AMD FidelityFX CAS). Every pass scrubs NaN and infinite
     pixels, so a bad one can't be smeared across the screen. The browser build has none of these (its renderer has
     no compositor) and hides them.

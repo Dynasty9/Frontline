@@ -85,6 +85,7 @@ var _d := {}
 var _mood_asked := ""  # the Time of day setting as the battle began: changing it mid-battle switches the mood live
 var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
 var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
+var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
 var heat := HeatHaze.new()  # what the heat haze bends the view over (only gathered while it's on)
 var _heat_t := 0.0
 var _phys_sky: ShaderMaterial
@@ -455,7 +456,7 @@ func _build_env() -> void:
 	env.ambient_light_sky_contribution = 0.85
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = float(_d.exposure)
+	env.tonemap_exposure = base_exposure()
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_strength = 1.0
@@ -1133,7 +1134,7 @@ func apply_mood(m: String) -> void:
 	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
 	_setup_rain()
 	_setup_snow()
-	env.tonemap_exposure = float(_d.exposure) * float(Settings.get_v("brightness"))
+	env.tonemap_exposure = base_exposure()
 	env.fog_light_color = _d.fog
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
@@ -1193,7 +1194,7 @@ func apply_settings() -> void:
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.4
 	env.tonemap_mode = [Environment.TONE_MAPPER_AGX, Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_FILMIC, Environment.TONE_MAPPER_REINHARDT][clampi(int(s.get_v("tonemap")), 0, 3)]
-	env.tonemap_exposure = float(_d.exposure) * float(s.get_v("brightness"))
+	env.tonemap_exposure = base_exposure()
 	_apply_look()
 	if world.cam and world.cam.cam:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
@@ -1235,6 +1236,7 @@ func apply_settings() -> void:
 		_apply_sky()
 	_apply_cinematic()
 	_apply_ssgi()
+	_apply_contact()
 	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
@@ -1510,7 +1512,44 @@ func apply_grade(look_i: int, contrast_mul: float, saturation_mul := 1.0) -> voi
 		sat = by_mood(SATURATION, 1.1)
 	env.adjustment_saturation = sat * saturation_mul
 	if post_rect and post_rect.material:
-		(post_rect.material as ShaderMaterial).set_shader_parameter("tint", lk[3])
+		var pm := post_rect.material as ShaderMaterial
+		pm.set_shader_parameter("tint", lk[3])
+		# a black-and-white look stays black and white
+		var k := clampf(sat * saturation_mul, 0.0, 1.0)
+		pm.set_shader_parameter("tone_lo", Vector3.ONE.lerp(_tone(0), k))
+		pm.set_shader_parameter("tone_hi", Vector3.ONE.lerp(_tone(1), k))
+
+
+## Split toning: a camera's film, and every graded war film after it, puts a
+## colour in the shade and its opposite in the light. Outdoors the eye half
+## sees it already: what the sun doesn't reach is lit by the blue sky alone,
+## what it does is lit by the sun as well. The grade leans into it, the
+## stronger the lower and warmer the sun: teal shade and amber light at
+## golden hour, hardly any under an overcast sky, a cold blue night. Each tone
+## keeps its brightness (luma 1), so it moves colour, not exposure.
+const TONES := {
+	"day": [Vector3(0.97, 1.0, 1.05), Vector3(1.03, 1.0, 0.95)],
+	"golden": [Vector3(0.94, 1.0, 1.09), Vector3(1.07, 0.99, 0.88)],
+	"dawn": [Vector3(0.96, 0.99, 1.08), Vector3(1.05, 0.99, 0.92)],
+	"dusk": [Vector3(0.98, 0.96, 1.09), Vector3(1.07, 0.99, 0.89)],
+	"overcast": [Vector3(0.99, 1.0, 1.02), Vector3(1.01, 1.0, 0.99)],
+	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
+	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
+	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
+	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+}
+
+
+## The split tone's shade (0) or light (1) for the mood, blended as the
+## moods are while the clock runs.
+func _tone(i: int) -> Vector3:
+	var v := Vector3.ZERO
+	for m in weights:
+		var t: Array = TONES.get(m, [Vector3.ONE, Vector3.ONE])
+		v += (t[i] as Vector3) * float(weights[m])
+	if v == Vector3.ZERO:
+		return Vector3.ONE
+	return v / v.dot(Vector3(0.2126, 0.7152, 0.0722))
 
 
 func _exit_tree() -> void:
@@ -1624,9 +1663,20 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 	return Vector4(fall if effects >= 1 and not vertex_lit else 0.0, fall if effects >= 1 else 0.0, fall if effects >= 2 else 0.0, clock)
 
 
+## How far the camera opens up over each mood's own exposure. The moods'
+## exposures were set by eye against the AgX tonemapper, and
+## measured they leave a sunlit town with its median pixel near 0.2 (sRGB),
+## where a photograph of a sunlit street, and the shooters players compare
+## this with, put it near 0.3 to 0.4: grass and walls that should read as
+## mid-tones sat in the shadows. Night keeps its own (it is meant to be
+## dark), and snow, which is bright already, opens up less.
+const EXPOSURE_LIFT := {"night": 1.0, "snow": 1.05, "dusk": 1.2}
+const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 func _process(_dt: float) -> void:
@@ -1688,6 +1738,7 @@ func _view_process(_dt: float) -> void:
 	_light_shadows_tick(real_dt)
 	_cine_tick(real_dt)
 	_ssgi_tick()
+	_contact_tick()
 	if _cine_ab_on:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
@@ -1893,6 +1944,36 @@ func _apply_ssgi() -> void:
 	ssgi.quality = q
 	ssgi.enabled = q > 0
 	ssgi.snap.enabled = q > 0 and not OS.has_environment("FL_DEBUG_SSGI_NOSNAP")  # (to time it)
+
+
+## Contact shadows: a compositor pass, so Forward+ only, and the light model
+## that applies them is Cloud shadows on everything's (CloudShadow).
+func _apply_contact() -> void:
+	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted()
+	if want and contact == null and world.has_view and ContactShadowFx.supported():
+		contact = ContactShadowFx.new()
+		_add_effect(contact)
+	if contact == null:
+		return
+	contact.enabled = want
+	_contact_tick()
+
+
+## How much of the sun a contact shadow takes. The sun's own shadow takes all
+## of it; a contact shadow is a touch lighter, since what throws it is often
+## thin (a blade, a wire, a rifle) and lets some round its edges.
+const CONTACT_STRENGTH := 0.85
+
+
+func _contact_tick() -> void:
+	if contact == null:
+		return
+	contact.to_sun = sun.global_transform.basis.z.normalized()
+	# under a low sun the shadow map's shadows already run long and soft, and
+	# with the sun gone (night) there is nothing to cast
+	var k := CONTACT_STRENGTH * clampf((float(_d.energy) - 0.3) / 0.5, 0.0, 1.0) if contact.enabled else 0.0
+	contact.strength = k
+	RenderingServer.global_shader_parameter_set(&"contact_shadow_on", Vector4(1.0 if contact.live and k > 0.0 else 0.0, 0, 0, 0))
 
 
 ## How far a ray looks for a surface to light it (m), and how strongly what it
@@ -3506,6 +3587,12 @@ void light() {
 #ifdef PROBE_LIGHT
 		cloud *= probe_sun();  // indoors, under a lifted roof (LightProbes)
 #endif
+#ifdef CLOUD_LIGHT
+		// what stands on it, close up (ContactShadowFx); grass and stones cast
+		// on the ground too, so it is taken softer here or every tuft sits in a
+		// black pool
+		cloud *= mix(1.0, contact_k, 0.6);
+#endif
 	}
 #ifdef PROBE_LIGHT
 	else if (LIGHT_IS_DIRECTIONAL) {
@@ -3737,6 +3824,8 @@ uniform float vignette = 0.32;
 uniform float grain = 0.022;
 uniform float fringe = 0.0012;
 uniform vec3 tint = vec3(1.0);
+uniform vec3 tone_lo = vec3(1.0);  // the time of day's split tone: the shade's colour
+uniform vec3 tone_hi = vec3(1.0);  // and the light's
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
@@ -3746,6 +3835,8 @@ void fragment() {
 	col.g = texture(screen_tex, uv).g;
 	col.b = texture(screen_tex, uv - c * fringe * r * 2.0).b;
 	col *= tint;
+	float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	col *= mix(tone_lo, tone_hi, smoothstep(0.06, 0.7, lum));
 	col *= 1.0 - vignette * smoothstep(0.35, 0.95, r);
 	float n = fract(sin(dot(uv * vec2(1931.0, 1087.0) + fract(TIME * 7.13) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
 	col += (n - 0.5) * grain;

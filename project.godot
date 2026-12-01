@@ -118,6 +118,14 @@ rain_cover_map={
 "value": Vector4(0, 0, 0, 0)
 }
 
+contact_shadow={
+"type": "sampler2D",
+"value": ""
+}
+contact_shadow_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cloud_noise={
 "type": "sampler2D",
 "value": ""
@@ -149,4 +157,12 @@ water_time={
 window_glow={
 "type": "float",
 "value": 0.0
+}
+air_lights={
+"type": "sampler2D",
+"value": ""
+}
+air_light_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
