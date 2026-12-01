@@ -8,6 +8,7 @@ enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
 	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED}
 enum Cov {NONE, LOW, LEAN, HIDE}
+const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category]. %s = the related entity's name.
 const DOING := [
 	["", "idle"], ["Moving", "move"], ["Running", "move"], ["Firing", "fight"], ["Suppressed", "stress"],
@@ -2386,7 +2387,7 @@ func _dive_from(p: Vector3) -> void:
 	var d := Defs.flat(position - p)
 	dive_dir = d.normalized() if d.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
 	_face_now(dive_dir)
-	dive_t = 0.5
+	dive_t = DIVE_SECONDS
 	act = Act.DIVE
 	world.stat("dive")
 	stop_moving()

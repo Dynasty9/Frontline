@@ -489,7 +489,11 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	if not actor.native_player.has_animation(PRONE_PACK + "Prone_Idle"):
 		_legacy_prone(dt)
 		return
-	prone_time += dt
+	var entry := PRONE_PACK + "Crouch_To_Prone" if actor.native_player.has_animation(PRONE_PACK + "Crouch_To_Prone") else PRONE_CLIP
+	var entry_length := actor.native_player.get_animation(entry).length
+	# A dive is over in half a second: the lie-down keeps pace with the body hitting
+	# the ground instead of kneeling slowly after he has already landed.
+	prone_time += dt * (maxf(1.0, entry_length * 0.85 / Soldier.DIVE_SECONDS) if act == Soldier.Act.DIVE else 1.0)
 	var moving := velocity.length() > 0.1
 	var backwards := velocity.z > 0.1
 	var motion := "Prone_Idle"
@@ -507,8 +511,6 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 		motion = "Prone_Firing_Rifle"
 	if not actor.native_player.has_animation(PRONE_PACK + motion): motion = "Prone_Idle"
 	var clip := PRONE_PACK + motion
-	var entry := PRONE_PACK + "Crouch_To_Prone" if actor.native_player.has_animation(PRONE_PACK + "Crouch_To_Prone") else PRONE_CLIP
-	var entry_length := actor.native_player.get_animation(entry).length
 	if prone_time < entry_length: clip = entry
 	if clip != prone_clip:
 		actor._begin_pose(10 if clip == entry else 30 + PRONE_MOTIONS.find(motion))
@@ -540,7 +542,7 @@ func advance_prone(dt: float, velocity := Vector3.ZERO, act := Soldier.Act.IDLE,
 	prone_backwards = backwards if moving else prone_backwards
 	state = motion
 
-func recover_prone(dt: float) -> bool:
+func recover_prone(dt: float, speed := 0.0) -> bool:
 	var clip := "mixamo_transition__Rifle_Prone_To_Kneel"
 	if actor.native_player.has_animation(PRONE_PACK + "Prone_To_Crouch_Transition"): clip = PRONE_PACK + "Prone_To_Crouch_Transition"
 	if not actor.native_player.has_animation(clip):
@@ -553,7 +555,9 @@ func recover_prone(dt: float) -> bool:
 		return false
 	prone_clip = clip
 	actor._begin_pose(38)
-	prone_recovery += dt
+	# Getting up to move off, he is on his feet in a few steps: the rise hurries with
+	# his pace so it never drags along the ground behind him.
+	prone_recovery += dt * (1.0 + clampf(speed, 0.0, 3.0) * 1.2)
 	actor.native_player.play(clip, 0.0)
 	actor.native_player.seek(minf(prone_recovery, animation.length), true)
 	actor._blend_pose(dt)
