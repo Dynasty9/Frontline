@@ -48,12 +48,12 @@ var rec_list: VBoxContainer
 var rec_msg: Label
 var rec_more: Button
 var rec_view: Control  # one battle's after-action report (StatsPanel), opened from the record
-var name_change: Button  # beside the menu's callsign, signed in: opens the rename in the record
-var rec_change: Button  # beside the record's callsign: opens the rename under it
-var rec_rename: VBoxContainer  # the rename: the new callsign, what changing it does, and the go-ahead
-var rec_rename_edit: LineEdit
-var rec_rename_go: Button
-var rec_rename_msg: Label
+var name_change: Button  # beside the menu's callsign, signed in: opens the rename in the account
+var acct_change: Button  # beside the account page's callsign: opens the rename under it
+var acct_rename: VBoxContainer  # the rename: the new callsign, what changing it does, and the go-ahead
+var acct_rename_edit: LineEdit
+var acct_rename_go: Button
+var acct_rename_msg: Label
 var _rec_before := ""  # the oldest battle shown (for "older battles")
 var _rec_n := 0  # the latest load (an older answer arriving late is dropped)
 # the rank and the insignia: the one worn on the account card, and the collection
@@ -183,7 +183,7 @@ func _ready() -> void:
 	name_change = UiKit.button("Change", "quiet", 0, 30)
 	name_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_change.tooltip_text = "Rename your account"
-	name_change.pressed.connect(func(): Sfx.ui("click"); _open_record(true))
+	name_change.pressed.connect(func(): Sfx.ui("click"); _open_insignia(true))
 	name_change.visible = false
 	nr.add_child(name_change)
 	main_box.add_child(nr)
@@ -1409,6 +1409,13 @@ func _build_account() -> void:
 	wv.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(wv)
 	acct_name = UiKit.caps("", 15, UiKit.TEXT, 600, 1)
+	# the name, like the insignia beside it, opens the account page
+	acct_name.mouse_filter = Control.MOUSE_FILTER_STOP
+	acct_name.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	acct_name.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			Sfx.ui("click")
+			_open_insignia())
 	wv.add_child(acct_name)
 	var rk := HBoxContainer.new()
 	rk.add_theme_constant_override("separation", 8)
@@ -1506,13 +1513,12 @@ func _on_account() -> void:
 	if on and Online.callsign != "":
 		name_edit.text = Online.callsign
 	name_edit.editable = not on
-	name_edit.tooltip_text = ("Your account's callsign (signed in as %s). Press Change to rename it." % Online.email) if on else "The name other players see. Sign in to keep it yours."
+	name_edit.tooltip_text = ("Your account's callsign (signed in as %s). Rename it in your account: Change, or your insignia top right." % Online.email) if on else "The name other players see. Sign in to keep it yours."
 	name_change.visible = on
-	if rec_title and on:
-		rec_title.text = Online.callsign.to_upper()
 	ins_tex.texture = Insignia.texture(Online.icon if on else Insignia.DEFAULT, 128)
 	ins_tex.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
-	ins_btn.tooltip_text = ("Wearing %s. Open your insignia to pick another." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
+	ins_btn.tooltip_text = ("Your account: your callsign and insignia (wearing %s)." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
+	acct_name.tooltip_text = "Your account: your callsign and insignia" if on else ""
 	rank_label.text = _rank_code(Online.rank) if on else ""
 	rank_label.tooltip_text = ("%s  \u00b7  rank %d of %d  \u00b7  %s" % [Insignia.rank_name(Online.rank), Online.rank, Insignia.MAX_RANK, _xp_text()]) if on else ""
 	acct_xp.text = _xp_text() if on else ""
@@ -1547,16 +1553,8 @@ func _build_record_panel() -> void:
 	rec_panel.add_child(v)
 	v.add_child(UiKit.caps("Service record", 12, UiKit.ACCENT))
 	v.add_child(_gap(6))
-	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", 12)
-	v.add_child(th)
 	rec_title = UiKit.caps("", 22, UiKit.TEXT, 600, 2)
-	th.add_child(rec_title)
-	rec_change = UiKit.button("Change callsign", "quiet", 0, 26)
-	rec_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rec_change.pressed.connect(func(): Sfx.ui("click"); _show_rename(true))
-	th.add_child(rec_change)
-	_build_rename(v)
+	v.add_child(rec_title)
 	v.add_child(_gap(16))
 	# the career: a label over its figure, no boxes
 	rec_tiles = GridContainer.new()
@@ -1591,25 +1589,25 @@ func _build_record_panel() -> void:
 	v.add_child(_actions(close, []))
 
 
-## The rename, under the callsign in the record: the new name, then plainly
+## The rename, under the callsign on the account page: the new name, then plainly
 ## what changing it does, then the go-ahead. A callsign is how other players
 ## know you, and the old one is free for anyone the moment it's let go, so
 ## it's never changed by accident.
 func _build_rename(v: VBoxContainer) -> void:
-	rec_rename = VBoxContainer.new()
-	rec_rename.add_theme_constant_override("separation", 6)
-	rec_rename.visible = false
-	v.add_child(rec_rename)
-	rec_rename.add_child(_gap(10))
-	rec_rename.add_child(UiKit.header("Rename your account"))
-	rec_rename_edit = LineEdit.new()
-	rec_rename_edit.max_length = 20
-	rec_rename_edit.placeholder_text = "New callsign"
-	rec_rename_edit.custom_minimum_size = Vector2(260, 30)
-	rec_rename_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rec_rename_edit.text_changed.connect(func(_t): _rename_check())
-	rec_rename_edit.text_submitted.connect(func(_t): _rename())
-	rec_rename.add_child(rec_rename_edit)
+	acct_rename = VBoxContainer.new()
+	acct_rename.add_theme_constant_override("separation", 6)
+	acct_rename.visible = false
+	v.add_child(acct_rename)
+	acct_rename.add_child(_gap(10))
+	acct_rename.add_child(UiKit.header("Rename your account"))
+	acct_rename_edit = LineEdit.new()
+	acct_rename_edit.max_length = 20
+	acct_rename_edit.placeholder_text = "New callsign"
+	acct_rename_edit.custom_minimum_size = Vector2(260, 30)
+	acct_rename_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	acct_rename_edit.text_changed.connect(func(_t): _rename_check())
+	acct_rename_edit.text_submitted.connect(func(_t): _rename())
+	acct_rename.add_child(acct_rename_edit)
 	var what := UiKit.label("\n".join([
 		"Every player sees the new name: in battles, on the leaderboards and on the website.",
 		"\u2022  Your rank, experience, insignia and service record stay with you.",
@@ -1618,32 +1616,32 @@ func _build_rename(v: VBoxContainer) -> void:
 	]), 12, UiKit.DIM)
 	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	what.custom_minimum_size = Vector2(560, 0)
-	rec_rename.add_child(what)
-	rec_rename_msg = UiKit.label("", 12, UiKit.DIM)
-	rec_rename_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rec_rename.add_child(rec_rename_msg)
+	acct_rename.add_child(what)
+	acct_rename_msg = UiKit.label("", 12, UiKit.DIM)
+	acct_rename_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	acct_rename.add_child(acct_rename_msg)
 	var cancel := UiKit.button("Cancel", "quiet")
 	cancel.pressed.connect(func(): Sfx.ui("click"); _show_rename(false))
-	rec_rename_go = UiKit.button("Rename", "primary")
-	rec_rename_go.pressed.connect(func(): Sfx.ui("click"); _rename())
-	rec_rename.add_child(_actions(cancel, [rec_rename_go]))
+	acct_rename_go = UiKit.button("Rename", "primary")
+	acct_rename_go.pressed.connect(func(): Sfx.ui("click"); _rename())
+	acct_rename.add_child(_actions(cancel, [acct_rename_go]))
 
 
 func _show_rename(on: bool) -> void:
-	rec_rename.visible = on
-	rec_change.visible = not on
+	acct_rename.visible = on
+	acct_change.visible = not on and Online.signed_in()
 	if on:
-		rec_rename_edit.text = Online.callsign
-		rec_rename_msg.text = ""
+		acct_rename_edit.text = Online.callsign
+		acct_rename_msg.text = ""
 		_rename_check()
-		rec_rename_edit.grab_focus()
-		rec_rename_edit.select_all()
+		acct_rename_edit.grab_focus()
+		acct_rename_edit.select_all()
 
 
 ## The go-ahead only for a name that could be one (the matchmaker's rule:
 ## 3-20 letters, digits, spaces, _ . or -) and isn't the one you have.
 func _rename_check() -> String:
-	var want := rec_rename_edit.text.strip_edges()
+	var want := acct_rename_edit.text.strip_edges()
 	var why := ""
 	if want == Online.callsign:
 		why = ""
@@ -1654,31 +1652,31 @@ func _rename_check() -> String:
 			if not (c in " _.-" or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")):
 				why = "Letters, digits, spaces, _ . or - only."
 				break
-	rec_rename_go.disabled = want == Online.callsign or why != ""
-	rec_rename_go.text = ("RENAME TO %s" % want.to_upper()) if not rec_rename_go.disabled else "RENAME"
-	rec_rename_msg.text = why
-	rec_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
+	acct_rename_go.disabled = want == Online.callsign or why != ""
+	acct_rename_go.text = ("RENAME TO %s" % want.to_upper()) if not acct_rename_go.disabled else "RENAME"
+	acct_rename_msg.text = why
+	acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
 	return why
 
 
 func _rename() -> void:
-	if not Online.signed_in() or rec_rename_go.disabled:
+	if not Online.signed_in() or acct_rename_go.disabled:
 		return
-	var want := rec_rename_edit.text.strip_edges()
-	rec_rename_go.disabled = true
-	rec_rename_msg.add_theme_color_override("font_color", UiKit.DIM)
-	rec_rename_msg.text = "Renaming..."
+	var want := acct_rename_edit.text.strip_edges()
+	acct_rename_go.disabled = true
+	acct_rename_msg.add_theme_color_override("font_color", UiKit.DIM)
+	acct_rename_msg.text = "Renaming..."
 	var r: Dictionary = await Online.rename(want)
 	if r.ok:
 		_show_rename(false)  # (account_changed has put the new name everywhere)
 		_say("You are now %s." % Online.callsign)
 	else:
-		rec_rename_go.disabled = false
-		rec_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
-		rec_rename_msg.text = String(r.error)
+		acct_rename_go.disabled = false
+		acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
+		acct_rename_msg.text = String(r.error)
 
 
-func _open_record(rename := false) -> void:
+func _open_record() -> void:
 	if not Online.signed_in():
 		_open_account()
 		return
@@ -1688,7 +1686,6 @@ func _open_record(rename := false) -> void:
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
 	Sfx.ui("ui_whoosh", -16.0)
 	rec_title.text = Online.callsign.to_upper()
-	_show_rename(rename)
 	_rec_tiles({})
 	_load_battles(true)
 	var n := _rec_n
@@ -1949,15 +1946,17 @@ func _xp_text() -> String:
 	return "%s/%s XP" % [Insignia.thousands(Online.xp - Online.rank_xp), Insignia.thousands(Online.next_xp - Online.rank_xp)]
 
 
-## The collection: who you are and how far you've come, then every insignia
-## by group. The unlocked can be worn; the rest are shown, locked, with what
-## unlocks them.
+## The account page, opened from your insignia or name top right: who you
+## are and how far you've come, your callsign (and renaming it), then every
+## insignia by group. The unlocked can be worn; the rest are shown, locked,
+## with what unlocks them. Signed out it's just the collection.
 func _build_insignia_panel() -> void:
 	ins_panel = _side_panel(1300, -330, 340)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ins_panel.add_child(v)
-	v.add_child(UiKit.caps("Insignia", 12, UiKit.ACCENT))
+	var kicker := UiKit.caps("Account", 12, UiKit.ACCENT)
+	v.add_child(kicker)
 	v.add_child(_gap(12))
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 18)
@@ -1969,8 +1968,15 @@ func _build_insignia_panel() -> void:
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_child(hv)
+	var nh := HBoxContainer.new()
+	nh.add_theme_constant_override("separation", 12)
+	hv.add_child(nh)
 	var nm := UiKit.caps("", 22, UiKit.TEXT, 600, 2)
-	hv.add_child(nm)
+	nh.add_child(nm)
+	acct_change = UiKit.button("Change callsign", "quiet", 0, 26)
+	acct_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	acct_change.pressed.connect(func(): Sfx.ui("click"); _show_rename(true))
+	nh.add_child(acct_change)
 	var rk := UiKit.mono_label("", 12, UiKit.ACCENT)
 	hv.add_child(rk)
 	var bar := _xp_bar(30, 7.0, 8.0)
@@ -1985,8 +1991,11 @@ func _build_insignia_panel() -> void:
 	sign.pressed.connect(func(): Sfx.ui("click"); _open_account())
 	sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(sign)
-	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign}
+	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign, "kicker": kicker}
+	_build_rename(v)
 	v.add_child(_gap(16))
+	v.add_child(UiKit.header("Insignia"))
+	v.add_child(_gap(4))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2059,10 +2068,11 @@ func _ins_tile(e: Dictionary) -> Button:
 	return b
 
 
-func _open_insignia() -> void:
+func _open_insignia(rename := false) -> void:
 	_close_panels()
 	_ins_msg.text = ""
 	_refresh_insignia()
+	_show_rename(rename and Online.signed_in())
 	ins_panel.visible = true
 	_settle(ins_panel)
 	UiFx.slide_in(ins_panel, 40.0, 0.32)
@@ -2089,6 +2099,9 @@ func _refresh_insignia() -> void:
 	(h.icon as TextureRect).texture = Insignia.texture(worn if worn != "" else Insignia.DEFAULT, 128)
 	(h.icon as TextureRect).modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 	(h.sign as Button).visible = not on
+	(h.kicker as Label).text = "ACCOUNT" if on else "INSIGNIA"
+	if not acct_rename.visible:
+		acct_change.visible = on
 	(h.rank as Label).visible = on
 	(h.bar as Control).visible = on
 	if on:

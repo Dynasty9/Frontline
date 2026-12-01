@@ -1,14 +1,14 @@
 {
   "entry": "changelog/unreleased/callsign-rename.md",
-  "summary": "Signed in, the menu's callsign field no longer renames your account as you type. Change it from your service record in the game, or your profile on the website, and both tell you what renaming does before it happens.",
+  "summary": "Your insignia and name top right open your account: your callsign and your insignia in one place. Renaming is done there (or on your profile on the website), and both tell you what it does before it happens.",
   "medium": "still",
-  "stage": "menu capture signed in against a local matchmaker (AUTH_BACKEND=memory): --rendering-method gl_compatibility --resolution 1600x900 -- --no-stun --matchmaker=http://127.0.0.1:8787 --login=raven@test.dev:password123 --signup=Raven --account=PATH --menu-panel=rename --menu-shot=PATH --shot-at=8 (Linux, Xvfb)",
-  "rationale": "The change is a layout and a piece of wording: one still shows the locked callsign field with Change beside it, and the rename under the service record with what renaming does. The website's confirmation is covered by the profile page's Storybook stories.",
+  "stage": "menu capture signed in against a local matchmaker (AUTH_BACKEND=memory): --rendering-method gl_compatibility --resolution 1600x900 -- --no-stun --matchmaker=http://127.0.0.1:8787 --login=raven@test.dev:password123 --signup=Raven --account=PATH --menu-panel=insignia and --menu-panel=rename --menu-shot=PATH --shot-at=8 (Linux, Xvfb); the two panels cropped (x620-1320, y100-800) side by side",
+  "rationale": "The change is a layout and a piece of wording: the account page as it opens, and with the rename open, side by side. The website's confirmation is covered by the profile page's Storybook stories.",
   "source_ref": "7567582a",
   "sources": [
     {
       "file": "changelog/unreleased/callsign-rename/rename-in-game.jpg",
-      "sha256": "3f7dd29d94fc7358ddf39e5ae6946e81f2f38d54336be5afe678ae2e85fa012c"
+      "sha256": "2d5d786147ee8e8d9ef820c2bc7faa6f822b9d1ffc15ec8c3b66fca1a6b83c74"
     }
   ],
   "output": null
