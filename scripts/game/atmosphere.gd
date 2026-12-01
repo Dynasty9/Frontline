@@ -1671,11 +1671,12 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 ## mid-tones sat in the shadows. Night keeps its own (it is meant to be
 ## dark), and snow, which is bright already, opens up less.
 const EXPOSURE_LIFT := {"night": 1.0, "snow": 1.05, "dusk": 1.2}
+const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, 1.25) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 func _process(_dt: float) -> void:
