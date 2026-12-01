@@ -1886,7 +1886,7 @@ func _light_shadows_tick(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, headlight_shadows, sun_disc).
+## (window_lights, room_lamps, headlight_shadows, sun_disc).
 var debug_off := &""
 
 

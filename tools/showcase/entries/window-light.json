@@ -13,6 +13,11 @@
       "file": "changelog/unreleased/window-light/window-light.jpg",
       "sha256": "5bdee2e3734e18a68c26daefd94964431efcb53a973cdffaea6d57b5c9c82685",
       "caption": "Rows of crops, off | on, each scaled to 640x360: --focus-town=-10,-6 --zoom=16 --pitch=-38 (x400-1120, y250-655); --focus-town --zoom=40 --pitch=-40 (x0-640, y380-740 and x1000-1600, y250-587)."
+    },
+    {
+      "file": "changelog/unreleased/window-light/room-lamp.jpg",
+      "sha256": "4569b7aeabc6ef9a4fda706b77b144fa5da985a509a3f929649101fabcce74ba",
+      "caption": "--scenario=breach --seed=3 --mood=night --preset=cinematic --set=eye_adapt:false --zoom=20 --pitch=-55, FL_DEBUG_FLIP=room_lamps held 5 s in (the fighter cell inside, the roof lifted): off | on, each cropped to x500-1200, y180-620."
     }
   ],
   "output": null

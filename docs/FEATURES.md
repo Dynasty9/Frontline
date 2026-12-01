@@ -1545,10 +1545,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   cast shadows, and the wall round the window and the frame's bars cut the pool to the window's shape; the rest
   are a soft cone the window's own size, which the wall's outer face, turned away from the lamp, never takes. A
   window keeps its light while it stays among the nearest and a newly lit one fades up, so pools don't pop as the
-  camera pans; a house gone dark or a roof lifted away lights nothing. Ten shadowed windows added about half a
+  camera pans; a house gone dark lights nothing. When men go into a house and its roof lifts away
+  (`Structure._roof_view`), a room with a lamp lit in it (a lit window under the roof's footprint) is lit from inside by
+  a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
+  shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
   millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
-  `FL_DEBUG_FLIP=window_lights` (or `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
+  `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and

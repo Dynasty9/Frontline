@@ -12,7 +12,8 @@ func _ready() -> void:
 func check() -> void:
 	var lamps := _check_recorded()
 	_check_pick(lamps)
-	print("WINDOW LIGHTS passed: recorded, picked, aimed")
+	_check_rooms(lamps)
+	print("WINDOW LIGHTS passed: recorded, picked, aimed, rooms")
 	get_tree().quit()
 
 
@@ -66,6 +67,32 @@ func _check_pick(lamps: Array) -> void:
 	wl._aim(1, picked["2:0"], 1.0, false)
 	assert(not wl._pool[1].shadow_enabled, "a light past the nearest few is soft, with no shadow map")
 	assert(wl._pool[1].spot_angle < l.spot_angle, "a soft light keeps to the window's size; a shadowed one spills and the wall cuts it")
+
+
+## A roof lifted away (men inside) over a house with a lamp lit is a room to
+## light; one still on, or over a house with no lamp lit, or gone dark, isn't.
+func _check_rooms(lamps: Array) -> void:
+	var wall := _house(10, Vector3(100, 0, 0), 0.0, lamps)  # (its lit window at (98.5, 1.5, 1.9))
+	var roof := _roof(11, Vector3(100, 0, 0))
+	var far_roof := _roof(12, Vector3(140, 0, 0))  # (nobody's lamp under it)
+	var shut := _roof(13, Vector3(100, 0, 0))
+	shut.model.visible = true
+	var open := WindowLights.open_rooms([far_roof, shut, wall, roof], Vector3(100, 0, 0), 4)
+	assert(open == [roof], "only the lifted roof over a lit window: %s" % [open])
+	wall.dark = true
+	assert(WindowLights.open_rooms([wall, roof], Vector3.ZERO, 4).is_empty(), "a house gone dark lights no room")
+
+
+func _roof(eid: int, at: Vector3) -> Structure:
+	var s := Structure.new()
+	s.eid = eid
+	s.skind = "roof"
+	s.size = Vector3(8, 2.6, 6)
+	s.position = at
+	s.model = Node3D.new()
+	s.model.visible = false
+	add_child(s.model)
+	return s
 
 
 func _house(eid: int, at: Vector3, yaw: float, lamps: Array) -> Structure:

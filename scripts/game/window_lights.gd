@@ -40,6 +40,14 @@ const RANGE := 10.0
 const COLOR := Color(1.0, 0.78, 0.56)
 ## How quickly a light handed a window fades up (per second).
 const FADE_IN := 4.0
+## Room lamps: when men go into a lived-in house and its roof lifts away (so
+## the commander can see them), the room with the lamp on is lit from inside,
+## warm, by a lamp under the ceiling; it casts shadows, so its light stays
+## within the walls and comes out only through the windows and doors. For the
+## nearest ROOMS houses so opened.
+const ROOMS := 2
+const ROOM_ENERGY := 1.6
+const ROOM_UP := 2.3  # (the lamp under a ground floor's ceiling, above the ground)
 
 var atmo: Atmosphere
 var _pool: Array[SpotLight3D] = []
@@ -48,6 +56,7 @@ var _keys: Array[String] = []
 var _fade := PackedFloat32Array()
 var _energy := PackedFloat32Array()
 var _t := 0.0
+var _rooms: Array[OmniLight3D] = []
 
 
 func setup(a: Atmosphere) -> void:
@@ -87,7 +96,8 @@ func tick(dt: float) -> void:
 	if want > 0:
 		picked = pick(atmo.world.structures_near(atmo.world.cam.focus_pos, REACH), atmo.world.cam.focus_pos, want)
 	if OS.has_environment("FL_DEBUG_WINDOW_LIGHTS"):
-		print("WINDOW_LIGHTS glow=%.2f want=%d shadowed=%d picked=%d" % [glow, want, shadowed, picked.size()])
+		print("WINDOW_LIGHTS t=%.1f glow=%.2f want=%d shadowed=%d picked=%d rooms=%d" % [atmo.world.time, glow, want, shadowed, picked.size(), _rooms.filter(func(r: OmniLight3D) -> bool: return r.visible).size()])
+	_light_rooms(glow if shadowed > 0 else 0.0)
 	# the nearest few cast shadows (pick lists them nearest first)
 	var shade := {}
 	for key: String in picked:
@@ -113,6 +123,74 @@ func tick(dt: float) -> void:
 		_keys[free] = key
 		_fade[free] = 0.0
 		_aim(free, picked[key], glow, shade.has(key))
+
+
+## Light the rooms of the nearest lived-in houses whose roofs have lifted away
+## (`glow` 0: none, as when the lights' shadows are off, since without one a
+## lamp in a room lights the street through its walls).
+func _light_rooms(glow: float) -> void:
+	var lit: Array = []
+	if atmo.debug_off == &"room_lamps":
+		glow = 0.0
+	if glow > 0.05 and atmo.world.cam != null:
+		lit = open_rooms(atmo.world.structures_near(atmo.world.cam.focus_pos, REACH), atmo.world.cam.focus_pos, ROOMS)
+	while _rooms.size() < lit.size():
+		var l := OmniLight3D.new()
+		l.light_color = COLOR
+		l.omni_attenuation = 1.3
+		l.shadow_enabled = true
+		l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+		l.light_size = 0.1
+		l.shadow_bias = 0.04
+		l.shadow_normal_bias = 1.0
+		l.light_volumetric_fog_energy = 0.0
+		add_child(l)
+		_rooms.append(l)
+	for i in _rooms.size():
+		var l := _rooms[i]
+		if i >= lit.size():
+			l.visible = false
+			continue
+		var roof: Structure = lit[i]
+		var at := roof.position
+		l.global_position = Vector3(at.x, atmo.world.ground_y(at) + ROOM_UP, at.z)
+		l.omni_range = maxf(roof.size.x, roof.size.z) * 0.75 + 1.5
+		l.light_energy = ROOM_ENERGY * glow
+		l.visible = true
+
+
+## The roofs among `structures`, nearest `focus` first (at most n), that are
+## lifted away (men inside) over a house with a lamp lit in it: a lit window
+## of a wall under the roof's footprint.
+static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
+	var roofs: Array = []
+	var walls: Array = []
+	for st in structures:
+		var s := st as Structure
+		if s == null or s.gone or s.dark or s.model == null:
+			continue
+		if s.skind == "roof" and not s.model.visible and not s.burnt:
+			roofs.append(s)
+		elif not s.lamps.is_empty():
+			walls.append(s)
+	var out: Array = []
+	for r: Structure in roofs:
+		var half := Vector2(r.size.x * 0.5 + 0.6, r.size.z * 0.5 + 0.6)
+		var c := Vector2(r.position.x, r.position.z)  # (an entity's position is the world's: see Structure._roof_view)
+		var lit := false
+		for w: Structure in walls:
+			var xf := w.model.global_transform
+			for lamp: Array in w.lamps:
+				var p: Vector3 = xf * (lamp[0] as Vector3)
+				if Defs.point_in_obb(Vector2(p.x, p.z), c, half, r.yaw):
+					lit = true
+					break
+			if lit:
+				break
+		if lit:
+			out.append(r)
+	out.sort_custom(func(a: Structure, b: Structure) -> bool: return a.position.distance_squared_to(focus) < b.position.distance_squared_to(focus))
+	return out.slice(0, n)
 
 
 ## The n lit windows nearest `focus` among `structures`, nearest first: key
