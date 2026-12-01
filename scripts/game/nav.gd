@@ -273,8 +273,14 @@ func find_boat_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## Builds the abstract graphs once the map is laid out.
 func finalize() -> void:
 	HNav.build_all([hnav_i, hnav_v, hnav_t])
-	for grid in [inf, veh, tracked]:
-		grid.build_regions()
+	# (the three grids' regions at once, each on a worker of its own)
+	var grids: Array[NavRaster] = [inf, veh, tracked]
+	if OS.has_feature("nothreads"):
+		for grid in grids:
+			grid.build_regions()
+	else:
+		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
+		WorkerThreadPool.wait_for_group_task_completion(task)
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
