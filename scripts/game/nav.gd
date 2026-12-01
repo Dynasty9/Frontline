@@ -45,7 +45,13 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 	var hierarchy: HNav = hnav_t if tracks else (hnav_v if vehicle else hnav_i)
 	var from := cell_of(unit.position)
 	var to := cell_of(destination)
-	var local_policy := care <= 0.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
+	# (A careful move weighs the danger of whole 16 m clusters, so a short
+	# clear step needs none of it - a follower keeping his place, a dash into
+	# cover - unless it's a retreat, which keeps well clear of known fire.
+	# Sending every such step to the queue for want of being in one cluster
+	# had men standing waiting for a route a few metres long whenever a lot
+	# of them were moving at once.)
+	var local_policy := care < 1.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
 	if local_policy and unit.position.distance_squared_to(destination) <= 16.0 * 16.0 and not grid.is_point_solid(from) and not grid.is_point_solid(to) and _line_free(unit.position, destination, vehicle, tracks):
 		cancel_path(id)
 		done.call(PackedVector3Array([Vector3(destination.x, 0, destination.z)]))

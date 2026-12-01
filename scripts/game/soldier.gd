@@ -1413,10 +1413,17 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	_path_revision += 1
 	var revision := _path_revision
 	_path_pending = true
-	path = PackedVector3Array()
+	# Keeping his place on the march, his spot moves on a few metres at a
+	# time: he keeps going the way he was while the new route's worked out,
+	# rather than stop dead for it. (A new order, or a fresh try at the same
+	# spot after being held up, does wait for the new route.)
+	var regoal := Defs.flat(p - goal).length()
+	var keep := kind == "slot" and goal_kind == "slot" and path_i < path.size() and regoal > 0.5 and regoal < 12.0
+	if not keep:
+		path = PackedVector3Array()
+		path_i = 0
 	_stuck_p = position
 	_stuck_t = 0.0
-	path_i = 0
 	goal = p
 	goal_kind = kind
 	move_mode = mode
@@ -1505,7 +1512,8 @@ func _move_tick(dt: float, speed: float) -> bool:
 
 
 func _move_tick_work(dt: float, speed: float) -> bool:
-	if _path_pending:
+	if _path_pending and path_i >= path.size():
+		world.stat("path_wait")  # (a tick stood still for want of a route)
 		return true  # callers must not finish a task while its route is queued
 	if path_i >= path.size():
 		return false
@@ -1515,6 +1523,7 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		if Defs.flat(position - _stuck_p).length() < 0.8 and slide_t <= 0.0:
 			world.stat("repath")
 			var g2 := path[path.size() - 1]
+			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
 			go_to(g2, goal_kind, move_mode)
 			return true  # replanning still counts as travelling to the task
 		_stuck_t = 0.0
@@ -1525,6 +1534,8 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	if d < 0.3:
 		path_i += 1
 		if path_i >= path.size():
+			if _path_pending:
+				return true  # (at the end of the old route: the new one's on its way)
 			_arrived()
 			return false
 		tgt = path[path_i]
@@ -1569,7 +1580,9 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	_last_dir = dir
 	var next := position + dir * step
 	if not world.nav.can_step(position, next):
-		go_to(path[path.size() - 1], goal_kind, move_mode)
+		var g3 := path[path.size() - 1]
+		path = PackedVector3Array()
+		go_to(g3, goal_kind, move_mode)
 		return true
 	position = next
 	var floor_y := _ground()
