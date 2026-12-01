@@ -26,6 +26,10 @@ const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 
 const CANNON_TRACER_SPEED := 950.0
+## A burst's flash in the volumetric fog, by day and by night (its
+## light_volumetric_fog_energy): enough after dark for a soft glow in the damp
+## air round it, too little by day to make a ball of the haze.
+const BURST_FOG := Vector2(0.5, 4.0)
 
 static func cannon_flight(from: Vector3, to: Vector3) -> float:
 	return from.distance_to(to) / CANNON_TRACER_SPEED
@@ -71,7 +75,7 @@ func _ready() -> void:
 		l.omni_range = 14.0
 		l.light_energy = 0.0
 		l.shadow_enabled = false
-		l.light_volumetric_fog_energy = 40.0  # (a burst's flash blooms in mist, haze and smoke)
+		l.light_volumetric_fog_energy = BURST_FOG.y  # (a burst's flash blooms in mist, haze and smoke: set by the light, see _light)
 		l.add_to_group(&"fx_light")  # (Atmosphere may lend it a shadow: Shadows from fire and flares)
 		l.set_meta(&"air_flash", true)  # (AirLights hears of its flashes as they happen)
 		add_child(l)
@@ -345,6 +349,9 @@ func _light(p: Vector3, energy: float, rng_m: float) -> void:
 	l.global_position = p + Vector3(0, 1.5, 0)
 	l.light_energy = energy
 	l.omni_range = rng_m
+	# (its bloom in the air: by day a burst's flash is a blink the daylight
+	# swamps, not a glowing ball of haze; after dark a soft glow round it)
+	l.light_volumetric_fog_energy = lerpf(BURST_FOG.x, BURST_FOG.y, gunfx.darkness() if gunfx else 1.0)
 
 
 func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on_hull := false) -> void:

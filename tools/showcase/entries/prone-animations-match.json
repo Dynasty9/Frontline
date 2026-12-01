@@ -1,0 +1,34 @@
+{
+  "entry": "changelog/unreleased/prone-animations-match.md",
+  "summary": "Soldiers going prone, crawling and getting up use the animation that matches what they are doing.",
+  "medium": "still",
+  "stage": "--scenario=attack --seed=3 battle frames (before/after columns) and the --scenario=poses --static gallery",
+  "rationale": "Matched frames of the same squad dive, a third of a second apart, show the rigid sliding plank and second lie-down before and the single captured lie-down after. A gallery still shows the sideways crawler turned toward his flank. A clip would show motion better, but the matched frame columns carry the claim at a fraction of the size.",
+  "source_ref": "5a8e1e89 (after) vs f66681de (before)",
+  "before_ref": "git archive of f66681de into a scratch copy with the same import cache, run side by side with the after build",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Windows, off-screen window, 1600x900, --fixed-fps 30, --perf=0 --nohud",
+    "command": "godot --fixed-fps 30 --path . -- --offscreen --scenario=attack --seed=3 --perf=0 --nohud --focus=-3.8,-39.5 --zoom=9 --pitch=-55 --shot-at=19.2 --shots=12 --shot-every=0.12 --quit-after=21 --screenshot=d.png",
+    "comparison": "Frames 0,2,3,4,6,9,11 cropped to (380,100)-(1180,330), stacked in time order; before left, after right",
+    "gallery": "godot --fixed-fps 30 --path . -- --offscreen --scenario=poses --static --perf=0 --nohud --focus=5,8 --zoom=9 --pitch=-60 --shot-at=5 --shots=4 --shot-every=0.4 --quit-after=8; frame 2, uncropped"
+  },
+  "validation": [
+    "Off-screen attack seed 3, 60 s at fixed 30 Hz: exit 0, no script errors",
+    "poses scenario expectation in tests/scenarios-ground.test.mjs passes",
+    "Instrumented 90 s attack run: dives and prone back-offs, flinches and wall crawls all take the captured prone path"
+  ],
+  "limitations": [
+    "View-only change: the headless test port does not animate soldiers, so no automated test covers it."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/prone-animations-match/squad-dive-before-after.jpg",
+      "sha256": "ca79b4ee64260db77c35e49ba34d74281fd2d3ca1f8e3b470541e50bb09479dc"
+    },
+    {
+      "file": "changelog/unreleased/prone-animations-match/crawl-to-flank.jpg",
+      "sha256": "f187bf8b4d26ee11b582b75c6127a205de88f9ddba8b41159af98d113bba0744"
+    }
+  ],
+  "output": null
+}

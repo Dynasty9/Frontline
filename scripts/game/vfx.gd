@@ -342,9 +342,13 @@ func _shader_mat(code: String) -> ShaderMaterial:
 
 
 ## How much of the sun and the sky lights smoke, and how far a fire lights
-## its surroundings, by mood (far more at night).
-const SMOKE_SUN := {"night": 0.45}
-const SMOKE_SKY := {"night": 0.6}
+## its surroundings, by mood (far more at night). At night the moon and the
+## sky's faint glow light dust and smoke as they light the ground round them:
+## a cloud reads a little darker than the moonlit field (as by day), never a
+## black hole in it. (The night's sky colours the smoke's ambient comes from
+## are far darker than the light the ground gets, hence more of both.)
+const SMOKE_SUN := {"night": 1.2}
+const SMOKE_SKY := {"night": 1.8}
 const FIRE_LIGHT := {"night": 2.6, "dusk": 1.5, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
 
 
