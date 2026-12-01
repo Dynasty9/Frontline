@@ -23,8 +23,9 @@ extends Node3D
 
 ## How many windows throw light at once, by the Effects setting (Low, Medium, High).
 const POOL := [0, 16, 40]
-## The browser draws every light per object: fewer.
-const WEB_POOL := 8
+## None in the browser: its renderer compiles shaders again for every new
+## light, a hitch mid-battle (as Headlights); the glass still glows there.
+const WEB_POOL := 0
 ## How many of the nearest cast shadows (the window's shape), by Shadows from fire and flares.
 const SHADOWED := [0, 4, 10]
 ## How far from the camera's focus a window may be and still light the street.

@@ -1539,7 +1539,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
   space), and ten times a second the windows nearest the camera's focus (within 80 m; 16 on Medium effects, 40 on
-  High, 8 in the browser) are each handed a spot light from a pool. The lamp hangs in the room 1.5 m behind the
+  High, none in the browser, whose renderer recompiles shaders for each new light) are each handed a spot light from a pool. The lamp hangs in the room 1.5 m behind the
   glass and a little above the window's head and shines out through it, so its light falls out and down onto the
   pavement, brighter in some rooms than others. With Shadows from fire and flares on, the nearest 4 (10 at its highest)
   cast shadows, and the wall round the window and the frame's bars cut the pool to the window's shape; the rest
