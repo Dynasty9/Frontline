@@ -91,9 +91,20 @@ static func shader(src: String, flags := 0, on := false) -> String:
 		tail = FOLDED
 	elif on and lit:
 		tail = DIM
+	elif on and own_light:
+		# (its light() takes the contact shadows from this: ContactShadowFx)
+		head += "varying float contact_k;\n"
+		tail = "contact_k = contact_sun(SCREEN_UV, -VERTEX.z);\n"
 	elif on and not own_light:
 		head += "varying float cloud_k;\n"
-		tail = "cloud_k = __SHARE__;\n"
+		# leaves and blades let the light through and are thinner than the
+		# depth buffer can tell, so a ray from one blade finds the next and the
+		# whole tuft goes dark: they take no contact shadows (the ground under
+		# them still does)
+		if flags & BACKLIGHT:
+			tail = "cloud_k = __SHARE__;\n"
+		else:
+			tail = "cloud_k = (__SHARE__) * contact_sun(SCREEN_UV, -VERTEX.z);\n"
 		if flags & NO_SPECULAR == 0:
 			head += "varying float cloud_specular;\n"
 			tail += "cloud_specular = SPECULAR;\n"
@@ -193,6 +204,20 @@ float cloud_only(vec3 p) {
 // (and the smoke's: SmokeShadow)
 float cloud_sun(vec3 p) {
 	return cloud_only(p) * smoke_sun(p);
+}
+
+// The contact shadows' share of the sun at this pixel (ContactShadowFx), for
+// a surface at this distance from the camera: one drawn in front of what the
+// image was worked out for (glass, smoke, water) takes none of it.
+global uniform sampler2D contact_shadow : filter_nearest, repeat_disable;
+global uniform vec4 contact_shadow_on;  // whether the image is there (x)
+
+float contact_sun(vec2 uv, float dist) {
+	if (contact_shadow_on.x <= 0.0) {
+		return 1.0;
+	}
+	vec2 m = textureLod(contact_shadow, uv, 0.0).rg;
+	return abs(m.g - dist) < 0.02 * dist + 0.06 ? m.r : 1.0;
 }
 """
 

@@ -118,6 +118,14 @@ rain_cover_map={
 "value": Vector4(0, 0, 0, 0)
 }
 
+contact_shadow={
+"type": "sampler2D",
+"value": ""
+}
+contact_shadow_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cloud_noise={
 "type": "sampler2D",
 "value": ""
