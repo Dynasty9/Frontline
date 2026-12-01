@@ -639,6 +639,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   as things are built, destroyed or cratered. Formation slots snap to the best cover nearby (Company of Heroes
   style) and soldiers look for craters, rubble and woods when there's no wall to hide behind.
 - Stuck watchdogs: infantry re-plan if they stop making progress; vehicles back off, turn and re-plan.
+- Routes are smoothed by the same rule men walk and crews drive by (a line may pass a blocked cell's corner, never
+  cut through it), starting from where the unit really stands, so no route has a leg its unit then refuses.
 - A wall's 1 m cell is blocked though the wall is thinner, so a man can stand in one (at a window, in a doorway,
   pressed into a corner by a blast). His route sets off from the nearest free cell he can step straight to, on his
   own side of the wall, not the nearest by the grid alone, which can be through it.
@@ -1151,8 +1153,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   accelerate and brake. A spot close behind is backed into rather than reached by a loop; for one further
   back the driver comes round on full lock (boats have handling of their own: see above); a vehicle keeps its
   distance behind one going its way, drives round one standing in the road and passes oncoming traffic on
-  the right; supply trucks keep to the right-hand side of the road. Hung up on something, it backs off, turns
-  and plans again. (Trucks are slower on the road than they were, so each load carries more.)
+  the right; supply trucks keep to the right-hand side of the road. Rounding a building or a hill it steers
+  for the corner and turns there, never for a point of the road it can't drive straight at. A heavy tracked
+  hull that catches something turning and moving at once still takes the turn on the spot, or the straight
+  move, whichever clears it. Hung up on something, it backs off (pulls forward, if it was backing in) with its
+  nose swinging towards its route, tries the other way if that got it nowhere, and plans again. (Trucks are slower on the road than they were, so each load carries more.)
 - **Vehicle gun handling.** Old tanks, modern MBTs, IFVs, AA mounts, artillery and aircraft
   have distinct traverse, acceleration and braking profiles ([rates and complete roster audit](VEHICLE_HANDLING.md)).
   Mounted machine guns must traverse onto the bearing before firing. Machine guns, autocannon and AA guns sit in

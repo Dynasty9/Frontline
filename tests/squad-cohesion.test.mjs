@@ -12,7 +12,8 @@ test("the whole squad stacks behind one wall during contact", async (t) => {
   await game.load({ scenario: "lean", seed: 2 });
   await game.step(12);
   const { soldiers } = await game.query("soldiers", { team: 0 });
-  const men = soldiers.filter((s) => s.life === "ALIVE");
+  // (under fire a man can be hit where he stacks: he's still there)
+  const men = soldiers.filter((s) => s.life !== "DEAD");
   assert.equal(men.length, 5);
   for (const man of men) {
     assert.ok(Math.abs(man.pos[0]) < 3.5, "every soldier stays within the middle wall's width");
