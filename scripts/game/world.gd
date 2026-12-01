@@ -523,6 +523,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
+	Structure.clear_tree_shapes()
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
