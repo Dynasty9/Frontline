@@ -118,6 +118,9 @@ var burn := 0.0  # how hard it's burning, 0..1 (every peer; see Fires)
 var burnt := false  # burnt out: a charred snag, a burnt-out car - it won't burn again
 var dark := false  # (a house's walls and roof) the lights are out: a ruin, or a house hit, holed or burning
 var _lit_glass := false  # (view) its model has a lamp lit behind glass somewhere, to put out when it goes dark
+## (view) Its lamp-lit windows as its model was built, in the model's space
+## (BuildingKit.lamp): WindowLights lights the street outside them by night.
+var lamps: Array = []
 var fire_k := ""  # (server) what it burns as, once lit (Fires.FUEL)
 var fuel := 0.0  # (server) seconds of full blaze left
 var fuel_max := 0.0
@@ -3829,7 +3832,9 @@ func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col = null,
 ## The construction kit for this model (see BuildingKit): straight into the
 ## bake for the scenery that is baked, else nodes under the model to be merged.
 func _kit(rng: RandomNumberGenerator) -> BuildingKit:
-	return BuildingKit.baked(_bake, rng) if _bake != null else BuildingKit.nodes(model, rng)
+	var k := BuildingKit.baked(_bake, rng) if _bake != null else BuildingKit.nodes(model, rng)
+	k.sink.lamps = lamps
+	return k
 
 
 ## A part in a flat colour (`sm`, from Res.mat) that _skin would put on one of
@@ -3853,6 +3858,7 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 
 
 func _build_model() -> void:
+	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
 	# (and the concrete bunker: its stains, which merge_static would leave as

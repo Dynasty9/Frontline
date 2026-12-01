@@ -79,6 +79,7 @@ var road_mat: ShaderMaterial
 var grass: Grass
 var mountain_clouds: Node3D
 var light_probes: LightProbes  # (view) the skylight and bounce of streets and rooms
+var window_lights: WindowLights  # (view) lamplight out of lit windows by dusk and night
 var forest: DistantForest
 var wildlife: Wildlife
 var _d := {}
@@ -116,6 +117,9 @@ func setup(w: World) -> void:
 	light_probes = LightProbes.new()
 	add_child(light_probes)
 	light_probes.setup(self)
+	window_lights = WindowLights.new()
+	window_lights.setup(self)
+	add_child(window_lights)
 	_build_post()
 	mountain_clouds = preload("res://scripts/game/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
@@ -1736,6 +1740,7 @@ func _view_process(_dt: float) -> void:
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
 	_light_shadows_tick(real_dt)
+	window_lights.tick(real_dt)
 	_cine_tick(real_dt)
 	_ssgi_tick()
 	_contact_tick()

@@ -1531,6 +1531,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
+  the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
+  builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
+  space), and ten times a second the windows nearest the camera's focus (within 80 m; 16 on Medium effects, 40 on
+  High, 8 in the browser) are each handed a spot light from a pool. The lamp hangs in the room 1.5 m behind the
+  glass and a little above the window's head and shines out through it, so its light falls out and down onto the
+  pavement, brighter in some rooms than others. With Shadows from fire and flares on, the nearest 4 (10 at its highest)
+  cast shadows, and the wall round the window and the frame's bars cut the pool to the window's shape; the rest
+  are a soft cone the window's own size, which the wall's outer face, turned away from the lamp, never takes. A
+  window keeps its light while it stays among the nearest and a newly lit one fades up, so pools don't pop as the
+  camera pans; a house gone dark or a roof lifted away lights nothing. Ten shadowed windows added about half a
+  millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick, `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off,
+  and `FL_DEBUG_WINDOW_FLIP_SHOT=PATH` holds the battle still and saves the same frame on, off and on again.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
