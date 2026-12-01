@@ -144,8 +144,6 @@ func setup(w: World) -> void:
 	if Sfx.enabled and world.has_view:
 		_wind = Sfx.make_ambience("wind", WIND_DB.x)
 		add_child(_wind)
-		_rumble = Sfx.make_ambience("rumble", RUMBLE_DB.x)
-		add_child(_rumble)
 		Music.play_cue("battle")
 	_setup_rain()
 	_setup_snow()
@@ -1715,15 +1713,36 @@ func _process(_dt: float) -> void:
 		world.vp("atmosphere", _t0)
 
 
-## Ambience levels (dB): wind from close in to zoomed right out; the distant
-## battle from a lull to the thick of it.
-const WIND_DB := Vector2(-19.0, -15.0)
-const RUMBLE_DB := Vector2(-14.0, -6.0)
+## The battle somewhere else, heard now and then: a far-off gun (Sfx far_gun_*)
+## or, once the fighting here is hot, a machine gun's burst, at random times and
+## pitches, more often and louder the hotter the battle. (Looks and sounds only:
+## the global generator, never the battle's seed.)
+func _far_guns(dt: float, hush: float) -> void:
+	_far_t -= dt
+	if _far_t > 0.0:
+		return
+	var every: Vector2 = (FAR_GUN_EVERY[0] as Vector2).lerp(FAR_GUN_EVERY[1], _activity)
+	_far_t = randf_range(every.x, every.y)
+	var vol := lerpf(FAR_GUN_DB.x, FAR_GUN_DB.y, _activity) - hush + randf_range(-4.0, 0.0)
+	if _activity > 0.3 and randf() < 0.3:
+		Sfx.play_far("far_mg_%d" % (randi() % 3), vol - 6.0, randf_range(0.85, 1.1), 0.0, &"Ambience")
+	else:
+		Sfx.play_far("far_gun_%d" % (randi() % 5), vol, randf_range(0.8, 1.15), 0.0, &"Ambience")
+
+
+## Ambience levels (dB): wind from close in to zoomed right out (a bed under
+## the battle, not over it: at -15 it swelled over everything like surf); the
+## distant battle's guns from a lull to the thick of it.
+const WIND_DB := Vector2(-24.0, -20.0)
+const FAR_GUN_DB := Vector2(-17.0, -9.0)
+## How long between the distant guns (s), from a lull (the odd one, far off)
+## to the thick of it.
+const FAR_GUN_EVERY := [Vector2(20.0, 50.0), Vector2(2.5, 7.0)]
 const SNOW_HUSH_DB := 4.0
 
 var _wind: AudioStreamPlayer
-var _rumble: AudioStreamPlayer
 var _activity := 0.0
+var _far_t := 8.0
 
 
 func _view_process(_dt: float) -> void:
@@ -1751,7 +1770,7 @@ func _view_process(_dt: float) -> void:
 				if now - float(h[2]) < 8.0:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
-		_rumble.volume_db = lerpf(RUMBLE_DB.x, RUMBLE_DB.y, _activity) - hush
+		_far_guns(_dt, hush)
 		Music.heat = _activity
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
