@@ -1868,6 +1868,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   in streaks. A battle that opens in the rain starts soaked; rain that sets in mid-battle wets things over 30 s,
   and they dry over three minutes once it stops. It costs a few instructions per pixel, so every preset has it,
   the browser too.
+- **No sun under a lid of cloud** (`Atmosphere.SUN_DISC`): in rain, overcast and snow the painted sky draws no sun's
+  disc (only the broad glow round where it is) and the sunlight throws no mirror highlight, since there is no disc to
+  mirror; wet glass, paint and puddles show the cloud from the sky's reflection instead. Before, a near-mirror wet
+  windscreen caught the light's highlight at thousands of times white and the lens flared from it (the engine hardly
+  widens a directional light's highlight for its angular size). Haze halves the glint; the light itself still lights,
+  and Time passes blends it with the mood. `FL_DEBUG_FLIP=sun_disc` shows a held frame with the old disc and without.
 - **Under a roof** (`rain_cover.gd`, `Mats.RAIN_COVER`): rain falls near enough straight down, so a roof (a
   house's, or the one on a barracks, factory or research post) keeps it off what's under it. Its walls stay dry up to the eaves, and its gable ends up under the barge
   boards, but for a ragged band about half a metre high at the foot of each outside wall that the drops splash

@@ -453,6 +453,7 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
@@ -518,6 +519,7 @@ func _build_env() -> void:
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
 	sun.light_angular_distance = float(_d.soft)
+	sun.light_specular = _sun_specular()
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -1091,6 +1093,17 @@ static func _flare_canopy() -> ArrayMesh:
 
 ## How much of the lamplight in windows shows in a mood: all of it at
 ## night, some at dusk and dawn, a little on a dark day, none in sunshine.
+## How much of a sun's disc there is to see, by mood. Under a lid of cloud there
+## is none, only a broad bright patch of sky round where it is, so the painted
+## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
+## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
+## flared the lens across the frame. (The sunlight itself still lights.)
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "snow": 0.0, "hazy": 0.5}
+## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
+## it was still a white-hot spot on wet glass (the engine hardly widens a
+## highlight for a broad light, and a near-mirror's peak runs to thousands);
+## what a wet windscreen shows under cloud is the cloud, from the sky's reflection.
+const DISC_SPECULAR := 0.0
 const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
 ## The painted sky's cloud, the volumetric haze's density, the colour
 ## grading's saturation and the stars, by mood (what
@@ -1132,6 +1145,7 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
@@ -1148,6 +1162,7 @@ func apply_mood(m: String) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
@@ -1340,6 +1355,7 @@ func _apply_light(st: Dictionary) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if int(Settings.get_v("shadows")) >= 1:
 		sun.light_angular_distance = _sun_soft()
 	rim.rotation_degrees = Vector3(-25.0, float(st.rim_azim), 0)
@@ -1423,9 +1439,16 @@ func _set_painted(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
+
+
+## How much of a mirror highlight the sunlight throws: all of it under a clear
+## sky, little under cloud (SUN_DISC).
+func _sun_specular() -> float:
+	return lerpf(DISC_SPECULAR, 1.0, by_mood(SUN_DISC, 1.0))
 
 
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
@@ -1863,7 +1886,7 @@ func _light_shadows_tick(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, headlight_shadows).
+## (window_lights, headlight_shadows, sun_disc).
 var debug_off := &""
 
 
@@ -1874,6 +1897,11 @@ func _debug_flip(path: String, what: StringName) -> void:
 	Engine.time_scale = 0.0
 	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
 		debug_off = step[1]
+		# (what the atmosphere itself sets once, not every frame)
+		if what == &"sun_disc":
+			var none := debug_off == what
+			sun.light_specular = 1.0 if none else _sun_specular()
+			sky_mat.set_shader_parameter("sun_disc", 1.0 if none else by_mood(SUN_DISC, 1.0))
 		for f in 45:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [path, step[0]])
@@ -2597,6 +2625,7 @@ uniform vec3 sun_col : source_color;
 uniform vec3 night_cloud : source_color;
 uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
+uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
@@ -2607,7 +2636,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		col = mix(horizon * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 + pow(sd, 18.0) * 0.45 + pow(sd, 3.0) * 0.12);
+	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12);
 	if (h > 0.0 && stars > 0.0) {
 		vec3 sd3 = normalize(d) * 420.0;
 		vec3 cell = floor(sd3);
