@@ -422,6 +422,131 @@ func terrain_changed(idx: int) -> void:
 	_recompute(idx)
 
 
+const _INF_COST: Array[float] = [1.0, 4.0, 7.0, 1.0]
+
+
+## Every cell worked out again, as _recompute does one: laying a map out holds
+## the navigation back and then releases every cell of it at once
+## (TerrainMap.release_nav). A million calls of _recompute, and of the five
+## helpers each one calls, were fifteen seconds of a host's loading; here the
+## same sums run once over the grid, written straight into the rasters (whose
+## regions and hierarchy aren't worked out yet, the hierarchy given the grids'
+## cells, as each mark_dirty would have mirrored them; if they are, cell by
+## cell as before).
+func recompute_all() -> void:
+	var n := N * N
+	var mirrors: Array = []
+	for h in [hnav_i, hnav_v, hnav_t]:
+		if h != null:
+			mirrors.append(h)
+	var settled := mirrors.any(func(h) -> bool: return h.built or not h._local.is_empty())
+	if not inf.regions.is_empty() or not veh.regions.is_empty() or not tracked.regions.is_empty() or settled:
+		for idx in n:
+			_recompute(idx)
+		return
+	var t := terrain
+	var has_slopes := t != null and not t.slopes.is_empty()
+	var slopes: PackedFloat32Array = t.slopes if t != null else PackedFloat32Array()
+	var vslopes: PackedFloat32Array = t.vehicle_slopes if t != null and not t.vehicle_slopes.is_empty() else slopes
+	var trench: PackedByteArray = t.trench if t != null else PackedByteArray()
+	var crater: PackedByteArray = t.crater if t != null else PackedByteArray()
+	var rubble: PackedByteArray = t.rubble if t != null else PackedByteArray()
+	var base: PackedByteArray = t.base if t != null else PackedByteArray()
+	var woods: PackedByteArray = t.woods if t != null else PackedByteArray()
+	var water = t.world.water if t != null else null
+	var iks := ikind
+	var vks := vkind
+	var tks := tkind
+	var i_solid := inf.solid
+	var i_weight := inf.weight
+	var v_solid := veh.solid
+	var v_weight := veh.weight
+	var t_solid := tracked.solid
+	var t_weight := tracked.weight
+	var hot := heat
+	for idx in n:
+		var ik := 0
+		var vk := 0
+		var tk := 0
+		if has_slopes:
+			var slope: float = slopes[idx]
+			ik = SOLID if slope > INF_SLOPE else FREE
+			var footprint: float = vslopes[idx]
+			vk = SOLID if footprint > WHEEL_SLOPE else FREE
+			tk = SOLID if footprint > TRACK_SLOPE else FREE
+		var objs = cell_objs.get(idx)
+		if objs != null:
+			for o in objs:
+				ik = maxi(ik, o[1])
+				vk = maxi(vk, o[2])
+				tk = maxi(tk, o[2])
+		# (a cell whose own ground is dry is never too deep: Water.cell_too_deep)
+		if water != null and (base[idx] == TerrainMap.WATER or base[idx] == TerrainMap.SHALLOW) and water.cell_too_deep(t.center(idx)):
+			ik = SOLID
+			vk = SOLID
+			tk = SOLID
+		iks[idx] = ik
+		vks[idx] = vk
+		tks[idx] = tk
+		var ti := 1.0
+		var tv := 1.0
+		if t != null:
+			# (TerrainMap.nav_weight and _surface_weight, written out)
+			var si := 1.0
+			var sv := 1.45
+			if trench[idx] > 0:
+				sv = 7.0
+				si = 0.7
+			elif crater[idx] > 0:
+				sv = 2.8
+				si = 1.2
+			elif rubble[idx] > 0:
+				sv = 2.2
+				si = 1.2
+			else:
+				var kind: int = base[idx]
+				if kind == TerrainMap.ROAD:
+					sv = 0.6
+					si = 0.85
+				elif kind == TerrainMap.MUD:
+					sv = 2.8
+					si = 1.25
+				elif kind == TerrainMap.SHALLOW:
+					sv = 4.0
+					si = 2.4
+				elif woods[idx] > 0:
+					sv = 2.6
+					si = 1.05
+			var ts: float = slopes[idx] if has_slopes else 0.0
+			ti = si * (1.0 + ts * 1.5)
+			tv = sv * (1.0 + ts * 3.0)
+		if hot[idx] > 0:
+			ti *= 8.0
+			tv *= 2.5
+		var x := idx % N
+		var y := idx / N
+		var rim := x < 3 or y < 3 or x >= N - 3 or y >= N - 3
+		i_solid[idx] = 1 if ik == SOLID else 0
+		i_weight[idx] = _INF_COST[ik] * ti
+		v_solid[idx] = 1 if vk == SOLID or rim else 0
+		v_weight[idx] = (1.0 if vk == FREE else 9.0) * tv
+		t_solid[idx] = 1 if tk == SOLID or rim else 0
+		t_weight[idx] = (1.0 if tk == FREE else 9.0) * tv
+	ikind = iks
+	vkind = vks
+	tkind = tks
+	inf.solid = i_solid
+	inf.weight = i_weight
+	veh.solid = v_solid
+	veh.weight = v_weight
+	tracked.solid = t_solid
+	tracked.weight = t_weight
+	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
+	for h in mirrors:
+		h._solid = (h.grid as NavRaster).solid
+		h._weight = (h.grid as NavRaster).weight
+
+
 ## A fire takes hold (d = 1) or goes out (d = -1) over the ground within r
 ## of p: routes planned from now on go round it.
 func stamp_heat(p: Vector3, r: float, d: int) -> void:

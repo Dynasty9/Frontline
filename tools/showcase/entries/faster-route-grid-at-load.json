@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-route-grid-at-load.md",
+  "summary": "TerrainMap.release_nav calls the new Nav.recompute_all when every cell is released: _recompute's sums inline over the grid into the rasters, the unbuilt hierarchy given the grids' arrays; md5 of all nav, raster and hierarchy arrays identical to the per-cell path.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with no visible difference: timed on a headless host (15.8 s to 1.5 s on seed 3, 16.9 s to 1.4 s on the Bridgehead mission) and checked byte-identical by hashing every array it writes on seeds 3, 7, 11 and Bridgehead.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
