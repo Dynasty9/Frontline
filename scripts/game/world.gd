@@ -259,6 +259,13 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		if mission == null and not settings.get("replay", false):
+			# the first supply trucks leave a few seconds in, both sides', a convoy
+			# at a time: their models built ahead (VehicleModels.take_spare), here
+			# while the battle loads, so the first convoy doesn't stop the picture
+			for side in 2:
+				VehicleModels.want_spare("truck", side)
+			VehicleModels.finish_spares()
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()

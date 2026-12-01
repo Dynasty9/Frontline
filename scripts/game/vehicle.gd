@@ -4177,7 +4177,10 @@ func _track_audio(dt: float, audible: bool, belt_speed: float, grade: float) -> 
 
 func _build_model() -> void:
 	var tc: Color = Defs.TEAM_COLORS[team] if team >= 0 else Color.WHITE
-	var k := VehicleModels.build(vkind, team, eid)
+	# (a spare built ahead if there is one: see VehicleModels.take_spare)
+	var k: VehicleModels = VehicleModels.take_spare(vkind, team) if team >= 0 and world.structure_view != null else null
+	if k == null:
+		k = VehicleModels.build(vkind, team, eid)
 	model = k.root
 	add_child(model)
 	if k.helm_seat.is_finite() and team >= 0:

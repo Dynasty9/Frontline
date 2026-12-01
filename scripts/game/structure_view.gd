@@ -46,6 +46,7 @@ const BATCH_BUDGET_US := 2000
 ## Structure._vehicle_model). Each frame gives the first of them this long.
 var _vehicle_jobs: Array = []
 const VEHICLE_BUDGET_US := 4000
+const SPARE_BUDGET_US := 2000
 
 func _ready() -> void:
 	process_priority = 20
@@ -56,6 +57,7 @@ func _exit_tree() -> void:
 	for job: Array in _vehicle_jobs:
 		(job[1] as VehicleModels.Build).abandon()
 	_vehicle_jobs.clear()
+	VehicleModels.clear_spares()
 
 
 ## Builds a vehicle model with that look for `st` over the next frames.
@@ -71,6 +73,10 @@ func build_vehicle(st: Structure, kind: String, vteam: int, vseed: int, is_burnt
 ## the scenery that waits for it (copies after the first) and into the stock.
 func _build_vehicles() -> void:
 	if _vehicle_jobs.is_empty():
+		# (nothing for the scenery: the spare vehicle models get on instead)
+		var spare_started := Time.get_ticks_usec()
+		VehicleModels.step_spares(SPARE_BUDGET_US)
+		world.vp("vehicle models", spare_started)
 		return
 	var started := Time.get_ticks_usec()
 	var job: Array = _vehicle_jobs[0]
