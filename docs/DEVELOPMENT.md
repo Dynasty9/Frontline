@@ -1023,7 +1023,10 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck.

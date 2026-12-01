@@ -17,8 +17,10 @@ scenarioTests([
       f.atLeast("plan_assault", 1, "the plan got to the assault");
       f.atLeast("plan_won", 1, "and they won it");
       f.atLeast("t0_hits", 1, "they hit the enemy");
+      // (one who fell back out of it, to his own lines, isn't holding it)
       const cell = await f.soldiers({ team: 1 });
-      assert.equal(cell.filter(fighting).length, 0, "nobody in the yard is still fighting");
+      const inYard = (s) => fighting(s) && dist(s.pos, [-2, -42]) < 25;
+      assert.equal(cell.filter(inYard).length, 0, "nobody in the yard is still fighting");
     },
   },
   {
