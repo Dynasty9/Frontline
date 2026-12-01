@@ -1856,7 +1856,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     tenths, so a still or panning camera keeps its fit and only zooming re-fits.
   - **Shadows from fire and flares**: explosions, muzzle flashes, burning wrecks, illumination flares and street lamps
     are in the `fx_light` group, and the two or six of them that light the most near the camera's focus are lent soft
-    (PCSS) cube-map shadows, re-picked ten times a second.
+    (PCSS) cube-map shadows, re-picked ten times a second. A shadow fades in and out over a third of a second
+    (`shadow_opacity`) rather than snapping on or off, and the lights shadowed now count for half again when the
+    next are picked, so two fires much alike don't trade the shadow back and forth as their flames flicker.
   - **Physical sky** (golden hour, dawn, dusk, haze): each view ray is marched through a spherical atmosphere with
     Rayleigh, Mie (Cornette-Shanks) and ozone, using Hillaire's coefficients ("A Scalable and Production Ready Sky and
     Atmosphere Rendering Technique", EGSR 2020, after Bruneton and Neyret 2008), with the sunlight reaching each sample

@@ -1966,9 +1966,16 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 const LIGHT_GROUP := &"fx_light"
 var _light_shadows_t := 0.0
 var _shadowed: Array[OmniLight3D] = []
+## Shadows coming and going: light -> 1 (fading in) or 0 (fading out). A
+## shadow handed to a light or taken away fades over SHADOW_FADE seconds
+## rather than snapping on or off as the camera pans or the fires flicker.
+var _shadow_fades := {}
+const SHADOW_FADE := 0.35
 
 
 func _light_shadows_tick(dt: float) -> void:
+	if not _shadow_fades.is_empty():
+		_fade_shadows(dt)
 	_light_shadows_t -= dt
 	if _light_shadows_t > 0.0:
 		return
@@ -1979,10 +1986,13 @@ func _light_shadows_tick(dt: float) -> void:
 		return
 	var picked: Array[OmniLight3D] = []
 	if want > 0:
-		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want)
+		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want, _shadowed)
 	for l in _shadowed:
 		if is_instance_valid(l) and not picked.has(l):
-			l.shadow_enabled = bool(l.get_meta(&"own_shadow", false))
+			if bool(l.get_meta(&"own_shadow", false)):
+				l.shadow_opacity = 1.0
+			else:
+				_shadow_fades[l] = 0.0
 	for l in picked:
 		if not l.has_meta(&"own_shadow"):
 			l.set_meta(&"own_shadow", l.shadow_enabled)
@@ -1991,8 +2001,27 @@ func _light_shadows_tick(dt: float) -> void:
 			l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 			l.shadow_bias = 0.08
 			l.shadow_normal_bias = 1.5
+		if not l.shadow_enabled:
+			l.shadow_opacity = 0.0
+		if l.shadow_opacity < 1.0:
+			_shadow_fades[l] = 1.0
 		l.shadow_enabled = true
 	_shadowed = picked
+
+
+func _fade_shadows(dt: float) -> void:
+	for k in _shadow_fades.keys():
+		if not is_instance_valid(k):
+			_shadow_fades.erase(k)
+			continue
+		var l: OmniLight3D = k
+		var to: float = _shadow_fades[l]
+		l.shadow_opacity = move_toward(l.shadow_opacity, to, dt / SHADOW_FADE)
+		if l.shadow_opacity == to:
+			_shadow_fades.erase(l)
+			if to == 0.0:
+				l.shadow_enabled = false
+				l.shadow_opacity = 1.0
 
 
 ## What a frozen A/B flip has turned off just now (FL_DEBUG_FLIP), or &"".
@@ -2024,8 +2053,10 @@ func _debug_flip(path: String, what: StringName) -> void:
 
 
 ## The n lights most worth a shadow: lit, within 150 m of the camera's focus,
-## and scored by what they light and how near the focus they light it.
-static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLight3D]:
+## and scored by what they light and how near the focus they light it. Those
+## in `keep` (the ones shadowed now) count for half again, so two fires much
+## alike don't trade the shadow back and forth as their flames flicker.
+static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = []) -> Array[OmniLight3D]:
 	var scored := []
 	for node in lights:
 		var l := node as OmniLight3D
@@ -2034,7 +2065,8 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLi
 		var d2 := l.global_position.distance_squared_to(focus)
 		if d2 > 22500.0:
 			continue
-		scored.append([l.light_energy * l.omni_range * l.omni_range / (400.0 + d2), l])
+		var score := l.light_energy * l.omni_range * l.omni_range / (400.0 + d2)
+		scored.append([score * 1.5 if keep.has(l) else score, l])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var out: Array[OmniLight3D] = []
 	for i in mini(n, scored.size()):
