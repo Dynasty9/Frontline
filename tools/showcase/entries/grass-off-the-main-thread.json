@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/grass-off-the-main-thread.md",
+  "summary": "Grass, bush, stone and forest-floor placement moves to a worker thread; the main thread only creates the meshes.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: measured with --perf-at in an AI battle (seed 3, Dense vegetation) before and after; a matched before/after render showed identical grass, so no picture adds anything.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -163,6 +163,15 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 - **Accounts** are optional (Supabase, through the matchmaker). Signed in, your callsign is yours: no other account can register it, and
   battles you host are listed under it with a tick. The account card top right of the main menu signs you in or
   makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg`.
+  - **The account page** opens from the insignia or the name on the account card: the rank, the way to the next and
+    the career at a glance, the service record and Sign out, the callsign as a setting, and the insignia collection
+    (pointing at one names it and says how it's unlocked). **Renaming** is deliberate: signed in, the menu's
+    callsign field shows the account's name and can't be typed in (Change beside it opens the rename). Change
+    replaces the setting with the rename: the name checked as it's typed, what stays (rank, XP, insignia, record)
+    beside what changes (the name everyone sees, the public page's address, the old callsign freed for anyone),
+    and a go-ahead naming the new callsign; the collection steps aside meanwhile. The website's profile asks to
+    confirm with the same account. Both say what it does first: rank, XP, insignia and record stay with the account, the public
+    page moves to the new name (old links stop working), and the old callsign is free for anyone to register.
   - **Players sign in with GitHub, on the website.** The game never asks for a password: Sign in opens the
     website with `?sign-in=<state>`, a random one-time value the game keeps (in `account.cfg` too, so it survives
     the game closing, for half an hour). The site sends the player to GitHub (OAuth with PKCE, through the
@@ -425,6 +434,10 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the doorway, back to the wall; pin out, he steps into the doorway and throws it in low under the lintel (or
   through a window), steps back against the wall for the bang, then goes in with a mate right behind him.
   If the door's shut he kicks it in first and only then pulls the pin. A new order waits until the grenade is in.
+  A stretch of wall blown down to rubble is a way in as good as a door (a house with both doors blown out still
+  gets cleared).
+  Once he's had a look round he calls the room: "Clear!" if there's nobody left on his feet in there (one he can
+  see outside, running off across the field, doesn't stop him; one in the next room makes it "Clear! Next room!").
 - **Doors.** Most houses' front doors are shut (double doors with panels and handles). Shut, they hide the room
   - nobody sees or shoots through them - and keep a grenade out. A man who walks into one in a fight kicks it
   in (a boot by the lock, the doors slam back against the wall inside, and whoever's in there hears it); with
@@ -529,8 +542,21 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   they leapfrog, so nobody is ever in the open without a team covering him. The covering team's gunner puts a
   burst into the hedge or house where the enemy was last heard (*recon by fire*). Ordered to run (Shift) it
   just runs. A squad sent to hold somewhere a long way off gets there as a squad, then spreads into its
-  positions. On a long move, followers take nearby places relative to the leader’s next waypoint, including when a new order reverses their direction. The squad *clears* any house on that ground first: two men stack on the door, kick it in, go through
-  (a grenade first only if someone's known to be inside) and call "Clear!".
+  positions. On a long move it marches in formation the way Company of Heroes squads do (Jurney, *Company of
+  Heroes Squad Formations Explained*): every half second each man re-aims for his place round where the leader
+  will be about two seconds on along his route, turned to his heading there, so the squad keeps up with him and
+  swings round bends together. The shape suits the ground under the leader: a wide wedge in the open, a tight
+  wedge among walls and houses, a staggered column on a road (counters `march_wedge`, `march_tight`,
+  `march_column`). A place behind an obstacle isn't run for: a short search finds the nearest point to it he
+  can reach, so the squad squeezes through a gap and opens out past it. Each man's pace is nudged by how far
+  ahead or behind his place he is, the leader eases off for laggards, and each drifts a little about his place.
+  Each keeps his rank whatever the shape, taken at the order as the place nearest him (a new order that
+  reverses their direction included). A man whose place moves on keeps walking while his new route is worked
+  out, and short clear steps never wait in the route queue (`path_wait` counts soldier-ticks stood waiting for
+  a route). The squad *clears* any house on that ground first: two men stack on the door, kick it in, go through
+  (a grenade first only if someone's known to be inside) and call "Clear!". If they never get in - the point man
+  hit at the door, or pulled off it to drag a wounded mate in - another pair goes 45 seconds on, or, if the squad's
+  men are in there by then, one of them has a look round and calls it.
 - **Near ambush.** Hit at 30 metres or less, a steady squad that isn't hopelessly outnumbered assaults straight
   into the ambush instead of lying in the killing zone.
 - **Stragglers and crews.** The last man of a squad attaches himself to the nearest friendly squad. A knocked-out
@@ -605,7 +631,7 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
 - **Drones.** The Coalition's AR-2 Darter and the Rebels' AR-2 Tayran are cheap quadcopters from the Helipad (from
   the start) that circle where they're sent and show 70 m round them; the armed MQ-12 Falcon and KH-3A Fenghuang see 75 m.
   Selecting a drone or recon vehicle shows its sight ring.
-- Jets and reconnaissance planes bank into curved approaches and departures. The A-10 eases into its climb.
+- Jets and reconnaissance planes bank into curved approaches, and a recon pass curves away again; bomb runs break away climbing and the A-10 pulls off in a climbing turn (see "Off-map support").
 - **Every aircraft spots.** A jet on a bomb run sees 70 m round it as it flies, a gun run 55 m, and an orbiting
   gunship or armed drone the 70 m circle its sensor turret is watching (and the ground beneath it). So an air strike
   also shows you what's around the target, and the minimap draws each aircraft with the ground it can see.
@@ -633,6 +659,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   as things are built, destroyed or cratered. Formation slots snap to the best cover nearby (Company of Heroes
   style) and soldiers look for craters, rubble and woods when there's no wall to hide behind.
 - Stuck watchdogs: infantry re-plan if they stop making progress; vehicles back off, turn and re-plan.
+- Routes are smoothed by the same rule men walk and crews drive by (a line may pass a blocked cell's corner, never
+  cut through it), starting from where the unit really stands, so no route has a leg its unit then refuses.
+- A wall's 1 m cell is blocked though the wall is thinner, so a man can stand in one (at a window, in a doorway,
+  pressed into a corner by a blast). His route sets off from the nearest free cell he can step straight to, on his
+  own side of the wall, not the nearest by the grid alone, which can be through it.
 
 **The map** (`mapgen.gd`, `landform.gd`, `towngen.gd`, `decor.gd`)
 - Town asphalt combines fine photographed aggregate with larger cracks and repairs, continuous across street junctions. Traffic wears it by lane: polished wheel paths, oil down each lane's middle, grit and damp in the gutters, with drain grates along the kerbs and manhole covers in the lanes. Repairs are saw-cut patches edged with sealant and cracks are filled with tar. Zebra crossings and parking lines are paint on that same asphalt, worn through in places, and junctions and markings take the rain as the roads do. Sidewalk slabs are shaded along the photograph's own stretcher-bond joints; the square is laid in larger slabs of the same concrete. Outside town every road is drawn by the terrain shader itself, not a mesh: the grass job rasterises each texel's nearness to a road (Grass.road_field) into the packed biome texture's blue, and in its alpha whether that road is gravelled (the civilian network; the sides' supply routes are earth). The ground blends the trail scan (terrain layer 11) in by its height against the turf's, and on gravel roads the aggregate scan (layer 12) over it, banked where no wheel runs, with potholes in clusters, with wandering wheel ruts and rolled shoulders in the normal and the meadow's rutted soil at the edges. The road ribbon draws only the town's asphalt. Asphalt cracks run along and across the street grid. At crossroads the kerb turns each corner on a 1.6 m radius (TownGen.CORNER_R; Decor builds the corner as a terrain-following fan of paving with asphalt in the bite). Car parks are kerbed on three sides, and playgrounds are surfaced in poured rubber crumb. Road and pavement normal maps follow their actual slopes. Photographic roof, concrete, wood and bark materials are calibrated to their intended colours, so grey roofs remain grey and terracotta stays distinct at distance.
@@ -875,7 +906,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
   wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out.
+  a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
+  the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
+  marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
+  patch on the ground under it, its fire's size, cooling as long as its last smoke (a wreck's, 150 s).
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.
@@ -1139,11 +1174,22 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   stop where he's sent. Wheeled vehicles steer like cars: a real turning circle from their wheelbase and
   steering lock, no turning on the spot, so a truck needs room to turn round. Tracked vehicles skid-steer:
   they pivot where they stand for a sharp turn but turn wider the faster they go. Weight sets how hard they
-  accelerate and brake. A spot close behind is backed into rather than reached by a loop; for one further
-  back the driver comes round on full lock (boats have handling of their own: see above); a vehicle keeps its
+  accelerate and brake. Each route gets a *turn plan* (as in Company of Heroes 3), made once so it never flips
+  between forward and reverse: a spot close behind (the whole route within 15 m) is backed into; further off it
+  turns round - a tracked hull pivots, a wheeled one comes round on full lock if that sweep is clear, makes a
+  three-point turn (or more legs) where it isn't, and backs along a lane or bridge too narrow to turn in until
+  there's room (counter `veh_kturn_leg`). Route corners are rounded to the arc it can drive wherever the arc is
+  clear, so it starts a turn before the corner; a spot inside its turning circle, off to the side, is stopped
+  short of rather than circled (boats have handling of their own: see above). Two or more ground vehicles
+  sent together on a long drive go as a *column*: the one furthest on leads and plans the route, the others
+  join it where it passes nearest them and keep a march interval behind whoever's in front, and near the end
+  they fan out to their spots from the outside in (counters `convoy`, `convoy_peel`). A vehicle keeps its
   distance behind one going its way, drives round one standing in the road and passes oncoming traffic on
-  the right; supply trucks keep to the right-hand side of the road. Hung up on something, it backs off, turns
-  and plans again. (Trucks are slower on the road than they were, so each load carries more.)
+  the right; supply trucks keep to the right-hand side of the road. Rounding a building or a hill it steers
+  for the corner and turns there, never for a point of the road it can't drive straight at. A heavy tracked
+  hull that catches something turning and moving at once still takes the turn on the spot, or the straight
+  move, whichever clears it. Hung up on something, it backs off (pulls forward, if it was backing in) with its
+  nose swinging towards its route, tries the other way if that got it nowhere, and plans again. (Trucks are slower on the road than they were, so each load carries more.)
 - **Vehicle gun handling.** Old tanks, modern MBTs, IFVs, AA mounts, artillery and aircraft
   have distinct traverse, acceleration and braking profiles ([rates and complete roster audit](VEHICLE_HANDLING.md)).
   Mounted machine guns must traverse onto the bearing before firing. Machine guns, autocannon and AA guns sit in
@@ -1275,9 +1321,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   it off and needs .50 cals, cannons, AA or rockets; tanks only fear anti-tank weapons.
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
-    Thunderbolt II** and **A-164 Wipeout gun runs** (in low and visible, nose down, walking a burst of 30 mm
-    through the target: the impacts land first, the BRRRT arrives after), **AC-130U Spooky** and the cheaper
-    **V-44X Blackfish** gunships (a left-hand orbit, port wing down, for 25 seconds, hunting anything in the
+    Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
+    through it: the impacts land first, the BRRRT arrives after), **AC-130U Spooky** and the cheaper
+    **V-44X Blackfish** gunships (a left-hand orbit, port wing down, for 26 seconds, hunting anything in the
     circle with the side-firing 105, 40 and 25/20 mm), **A-143 Buzzard** strafe, **A-149 Gryphon** precision strike,
     **MQ-4A Greyhawk** drone (circles firing guided missiles), **UCAV Sentinel** (two bombs, no warning to the
     enemy), **155 mm artillery** (eight heavy shells, visible arcs and a tearing whistle).
@@ -1287,6 +1333,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
   - Mortar and artillery shells are drawn a little larger than life with a smoke trail, so you can follow the arcs.
+  - **The aircraft fly as aeroplanes** (`FlightModel`, flown by `Projectile._fly`). The flight model is a pilot's
+    stick and throttle: the roll axis rolls it about its nose, the pitch axis asks the wing for g (neutral holds
+    1 g, full back the airframe's limit), and the lift, along the aircraft's own up, bends the flight path; so a
+    turn is a bank and a pull, a loop is a held pull, and inverted flight works. The wing gives no more than
+    (V / v_stall)^2 g, so a slow aeroplane sinks however hard it's pulled; thrust against drag (more of it
+    under load) and gravity along the path set the speed, so a dive gains it, a hard turn bleeds it, and speed
+    brakes are the throttle's negative half. The support aircraft fly it by autopilot (a heading, a climb, a
+    speed), banking no steeper than the wing can hold and climbing no steeper than the engine keeps up; a player
+    could set the stick and throttle directly. They hold their height over the ground ahead of them, so a ridge
+    is one smooth climb. Each runs in on a track that swings onto the line through the target (straight for
+    110 m either side, a gun run 280 m so it lines up before it rolls in; the bends lengthen with speed, so each
+    flies them at about 55 degrees of bank). A bomb run releases level at 60 m and breaks away in a climbing
+    turn at 65 degrees of bank; a gun run aims its fixed gun with the whole airframe, pushing over from 70 m
+    into a 12 to 15 degree dive, opening fire at 165 m slant range and walking the burst through by easing the
+    nose up, then pulling off in a climbing turn; a recon pass swings away again along its track; an orbiting
+    gunship runs in wings level, rolls into a pylon turn banked the 45 degrees its circle needs, and rolls out to
+    fly off climbing. The nose rides above the flight path by the angle of attack the wing's load needs.
+    Clients work out velocity and bank from the snapshots.
   - The AI calls them on dense groups of spotted enemies, never danger-close to its own troops, running gun runs
     in from its own lines.
 
@@ -1504,6 +1568,42 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   graphics setting (Cloud shadows on everything; on from High, and in Cinematic; off, the grass and bushes fold the
   shade into their colour instead), works in both renderers and is drawn only on each screen, never simulated.
   Vehicle windows and the opt-in mocap soldiers still take full sun.
+- **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
+  column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
+  them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of
+  optical depth on a small map (256 texels, over 256 m to 1 km round the camera's focus as it zooms out), each the
+  smoke's own squashed-ellipsoid shape projected along the sun's rays, so at midday the shade lies under the smoke and
+  at golden hour it stretches out long away from the sun, and darker, as the slanting rays cross more smoke. The map
+  is a 2D scene of additive sprites drawn on the graphics card each frame (about 0.01 ms); it keeps the smoke's height
+  too, so a hilltop or the air above a pall stays in the sun. Every surface reads it through the clouds' shade
+  (`cloud_sun`), so it works whatever the Cloud shadows setting reaches. Looks only; not in the browser.
+- **Contact shadows** (`contact_shadow_fx.gd`; Graphics > Contact shadows, on from High, Forward+ only): the
+  sun's shadow map is a hand's width a texel at best and is pushed off the surfaces it falls on, so the shadow under
+  a man's boots, a bollard's foot or a kerb's edge came loose and small things looked pasted on. After the depth
+  pre-pass every pixel marches a short ray (a metre or two, a fixed share of the screen) towards the sun through the
+  depth buffer and asks whether anything drawn stands in its way within a thin shell behind it (Sousa, Kasyan and
+  Schulz, SIGGRAPH 2011; Bend Studio, SIGGRAPH 2023). The answer, and the depth it was worked out at, go into a
+  screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
+  and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
+  a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
+  the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
+  builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
+  space), and ten times a second the windows nearest the camera's focus (within 80 m; 16 on Medium effects, 40 on
+  High, none in the browser, whose renderer recompiles shaders for each new light) are each handed a spot light from a pool. The lamp hangs in the room 1.5 m behind the
+  glass and a little above the window's head and shines out through it, so its light falls out and down onto the
+  pavement, brighter in some rooms than others. With Shadows from fire and flares on, the nearest 4 (10 at its highest)
+  cast shadows, and the wall round the window and the frame's bars cut the pool to the window's shape; the rest
+  are a soft cone the window's own size, which the wall's outer face, turned away from the lamp, never takes. A
+  window keeps its light while it stays among the nearest and a newly lit one fades up, so pools don't pop as the
+  camera pans; a house gone dark lights nothing. When men go into a house and its roof lifts away
+  (`Structure._roof_view`), a room with a lamp lit in it (a lit window under the roof's footprint) is lit from inside by
+  a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
+  shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
+  millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
+  `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
+  `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1544,8 +1644,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
-  camera (`headlights.gd`, a pair of narrow shadowless spot lights each for the six nearest on the move, none in the
-  browser) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
+  camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the
+  browser; with Shadows from fire and flares on, the nearest one or three vehicles' lamps cast shadows, so the grass,
+  a bush or a man in the beam shades the road ahead; and a pair of red tail lights at the back, with a faint red glow on
+  the ground behind) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
   edge, so each headlight draws its own: a glare spot on the lamp and a cone mesh whose shader follows the view ray
   through the cone (24 steps, stopped at the depth buffer) and adds up the light thrown back along it, bright by the
   lamp and dying away past about 15 m, with a firm edge; the spot light lays the pool on the road. A column's dust shows thinner after dark, when only the headlights light it. Under rain the
@@ -1553,6 +1655,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over a 3.6 km tile that drifts with the clouds and wraps round the camera, none within 360 m, where the falling
   streaks are): soft veils, uneven across, feathered into the cloud base and slanted by the wind, some trailing off
   before they reach the ground, under both renderers.
+  The battle's own lights light the smoke too (`air_lights.gd`): the smoke is drawn unshaded, so the engine's lights
+  never reach it, and each frame the sixteen lights that matter most to the camera (shell and muzzle flashes dying
+  away as their lights do, burning wrecks and houses, flares, the nearest street lamps, and tracers in flight, scored
+  by brightness, reach and distance, the nearest 24 steady lights looked at) go into a small texture every smoke
+  shader reads. The puffs are lit per vertex from the side the light is on, so a shell bursting among the smoke of
+  the last ones lights it from inside, a burning wreck lights the smoke drifting past it, and a muzzle flash lights
+  the gun's own smoke. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
+  layers and the plumes) add the eight brightest tracers' streaks themselves, as thick as the air they fly through:
+  faint in the night's haze, brighter through mist and smoke. The browser, with no volumetric fog and no flash lights,
+  still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
+  (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
+  `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1769,13 +1883,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Sun shafts are a radial blur of the open sky near the sun (Mitchell, GPU Gems 3, 2007). Lens flare and glare:
     a Karis-weighted bright pass (Jimenez, SIGGRAPH 2014) feeds ghosts and a halo mirrored through the lens centre
     (Hullin et al., SIGGRAPH 2011, as approximated in screen space by Chapman), anamorphic streaks from the hottest
-    cores only (Kawase's streak filter, GDC 2003), and the glare round each light lighting dust and grease on the
+    cores only (Kawase's streak filter, GDC 2003; the halo too, so the sun throws a ring and a nearby fire doesn't), and the glare round each light lighting dust and grease on the
     front glass. Local exposure pulls the scene's large-scale brightness towards its average and keeps the detail on
     top (Durand and Dorsey, SIGGRAPH 2002), with the base blurred cross-bilaterally at quarter resolution and brought
     back edge-aware (joint bilateral upsampling, Kopf et al., SIGGRAPH 2007). Eye adaptation meters the frame
     (centre-weighted) and follows it quickly towards a flash and slowly back into the dark (Pattanaik et al., SIGGRAPH
     2000), relative to the scene's own long-term level so a night battle stays night; at night, dusk and dawn colour
     drains towards a cool grey as the rods take over (the Purkinje shift, after Thompson, Shirley and Ferwerda 2002).
+    Each time of day is exposed a little brighter than its sky alone would suggest (a quarter brighter by day, a fifth
+    at dusk, hardly at all in snow and not at night), so a sunlit street's mid-tones sit where a photograph's do, and
+    the post pass split-tones the picture: cool shade and warm light, strongest with a low sun and hardly any under
+    cloud, keeping each pixel's brightness (and none for the black-and-white look); this works in the browser too.
     Film look adds halation and contrast-adaptive sharpening (AMD FidelityFX CAS). Every pass scrubs NaN and infinite
     pixels, so a bad one can't be smeared across the screen. The browser build has none of these (its renderer has
     no compositor) and hides them.
@@ -1808,6 +1926,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   in streaks. A battle that opens in the rain starts soaked; rain that sets in mid-battle wets things over 30 s,
   and they dry over three minutes once it stops. It costs a few instructions per pixel, so every preset has it,
   the browser too.
+- **No sun under a lid of cloud** (`Atmosphere.SUN_DISC`): in rain, overcast and snow the painted sky draws no sun's
+  disc (only the broad glow round where it is) and the sunlight throws no mirror highlight, since there is no disc to
+  mirror; wet glass, paint and puddles show the cloud from the sky's reflection instead. Before, a near-mirror wet
+  windscreen caught the light's highlight at thousands of times white and the lens flared from it (the engine hardly
+  widens a directional light's highlight for its angular size). Haze halves the glint; the light itself still lights,
+  and Time passes blends it with the mood. `FL_DEBUG_FLIP=sun_disc` shows a held frame with the old disc and without.
 - **Under a roof** (`rain_cover.gd`, `Mats.RAIN_COVER`): rain falls near enough straight down, so a roof (a
   house's, or the one on a barracks, factory or research post) keeps it off what's under it. Its walls stay dry up to the eaves, and its gable ends up under the barge
   boards, but for a ragged band about half a metre high at the foot of each outside wall that the drops splash

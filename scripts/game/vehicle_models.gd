@@ -152,6 +152,74 @@ static func look(kind: String, team: int, seed: int, is_burnt := false) -> Strin
 	return ""
 
 
+## Spare models of the vehicles a battle keeps sending (the supply trucks
+## every minute, the next tank of a kind), built ahead a piece a frame. A
+## side's vehicle can't share a model (its markings, its own kit), so each one
+## arriving built its own in the frame it came: a truck alone a tenth of a
+## second, and a convoy leaving a depot half a second, every minute. Now it
+## takes a finished spare (its kit laid out by the spare's seed rather than its
+## own number: the same standard kit, packed another way) and another is begun.
+static var _spares := {}  # "kind/team" -> Array of finished models, out of the tree
+static var _spare_jobs: Array = []  # [key, Build], the oldest first
+static var _spare_seed := 0
+const SPARES := {"truck": 3}  # how many to keep of a kind (others: one)
+
+
+## A finished spare for that kind and side (null if none is ready), and
+## another begun in its place.
+static func take_spare(kind: String, team: int) -> VehicleModels:
+	var key := "%s/%d" % [kind, team]
+	var ready: Array = _spares.get(key, [])
+	var k: VehicleModels = ready.pop_back() if not ready.is_empty() else null
+	want_spare(kind, team)
+	return k
+
+
+## Spares of that kind and side to be built, up to how many it keeps.
+static func want_spare(kind: String, team: int) -> void:
+	var key := "%s/%d" % [kind, team]
+	var have: int = (_spares.get(key, []) as Array).size()
+	for job: Array in _spare_jobs:
+		if job[0] == key:
+			have += 1
+	for i in int(SPARES.get(kind, 1)) - have:
+		_spare_seed += 1
+		_spare_jobs.append([key, start(kind, team, 7919 * _spare_seed + team)])
+
+
+## The spare being built gets on, for up to `budget_us`.
+static func step_spares(budget_us: int) -> void:
+	if _spare_jobs.is_empty():
+		return
+	var job: Array = _spare_jobs[0]
+	var build: Build = job[1]
+	if not build.step(budget_us):
+		return
+	_spare_jobs.pop_front()
+	if not _spares.has(job[0]):
+		_spares[job[0]] = []
+	(_spares[job[0]] as Array).append(build.k)
+
+
+## Every spare asked for, built now (while a battle loads).
+static func finish_spares() -> void:
+	while not _spare_jobs.is_empty():
+		step_spares(-1)
+
+
+## The battle is over: the spares go (they were never in the tree).
+static func clear_spares() -> void:
+	for job: Array in _spare_jobs:
+		(job[1] as Build).abandon()
+	_spare_jobs.clear()
+	for ready: Array in _spares.values():
+		for k: VehicleModels in ready:
+			if is_instance_valid(k.root):
+				k.root.free()
+	_spares.clear()
+	_spare_seed = 0
+
+
 ## A copy of the model with that look, or null if none is kept yet.
 static func stocked(look_key: String) -> VehicleModels:
 	var kept: VehicleModels = _stock.get(look_key)

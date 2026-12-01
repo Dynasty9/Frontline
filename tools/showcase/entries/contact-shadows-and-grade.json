@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/contact-shadows-and-grade.md",
+  "title": "Contact shadows, brighter daylight and a graded picture",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Grass, kerbs and kit sit on the ground with a fine shadow where they touch it, sunlit battles are a little brighter, and each time of day is graded with cool shade and warm light.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --preset=cinematic, fixed 30 Hz, shot at 4 s; contact shadows toggled with --set=contact_shadows:false in a matched second run, the time-of-day rows against a build of the merged lighting PRs before this change.",
+  "rationale": "Both changes are about how a still frame looks, so matched before/after stills show them; the contact shadows are a fine detail, so the sheet is a 1:1 crop where they show most (grass at the roots), and the grade is a whole-frame look, so whole frames at three times of day.",
+  "source_ref": "50b6d6af on dines/aaa-game-graphics-lighting-5c6420 with the exposure lift at x1.25 (Godot 4.7.2, Windows, RTX 3090); the before build is 651c08b6's merge of the lighting PRs. Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/contact-shadows-and-grade/contact-shadows.jpg",
+      "sha256": "50fe145a84a562ec51697b4ee3a9f14698caf937b670f60001d3af5933df4ae8",
+      "caption": "1:1 crops (x250-1050, y230-680) of two 1600x900 frames: --offscreen --nohud --scenario=town --seed=3 --preset=cinematic --mood=day --shot-at=4 --focus=-4,-14 --zoom=16 --pitch=-38, the left with --set=contact_shadows:false."
+    },
+    {
+      "file": "changelog/unreleased/contact-shadows-and-grade/time-of-day.jpg",
+      "sha256": "c5fa636431608bf260efd728bf1b8c69c2ff2f64e73e9a919857c23a02d9eafa",
+      "caption": "Rows of 1600x900 frames halved, before | after: --scenario=town --seed=3 --preset=cinematic --shot-at=4 --focus=-4,-20 --zoom=24 --pitch=-32 with --mood=day, golden and dusk. Median luma (sRGB) 0.384 -> 0.431, 0.269 -> 0.305, 0.123 -> 0.141."
+    }
+  ],
+  "output": null
+}

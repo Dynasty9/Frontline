@@ -280,7 +280,7 @@ func _ready() -> void:
 	for repeat in 2:
 		var nodes := []
 		grass.captured.clear()
-		grass.woodland.build(grass, Vector2i.ZERO, nodes)
+		woodland_build(grass, nodes)
 		var placements: Array = grass.captured.duplicate()
 		for transform: Transform3D in placements:
 			check(Vector2(transform.origin.x - tree.position.x, transform.origin.z - tree.position.z).length() <= 6.0, "Woodland details stay under real tree canopies")
@@ -295,7 +295,7 @@ func _ready() -> void:
 	Settings.v.wildlife = 0
 	grass.captured_materials.clear()
 	var quiet_woods := []
-	grass.woodland.build(grass, Vector2i.ZERO, quiet_woods)
+	woodland_build(grass, quiet_woods)
 	check(not grass.captured_materials.has(grass.woodland.materials[4]), "Wildlife off excludes woodland butterflies")
 	check(woodland_plants(quiet_woods, grass.woodland) == plant_sample, "Wildlife settings do not rearrange plants and deadwood")
 	for node: MultiMeshInstance3D in quiet_woods:
@@ -304,7 +304,7 @@ func _ready() -> void:
 	grass.captured_materials.clear()
 	Settings.v.wildlife = 2
 	atmosphere.mood = "rain"
-	grass.woodland.build(grass, Vector2i.ZERO, quiet_woods)
+	woodland_build(grass, quiet_woods)
 	check(not grass.captured_materials.has(grass.woodland.materials[4]), "Rain hides butterflies")
 	check(woodland_plants(quiet_woods, grass.woodland) == plant_sample, "Weather changes preserve plants and deadwood")
 	for node: MultiMeshInstance3D in quiet_woods:
@@ -313,16 +313,16 @@ func _ready() -> void:
 	Settings.v.wildlife = wildlife_setting
 	grass._blocked.fill(1)
 	var excluded := []
-	grass.woodland.build(grass, Vector2i.ZERO, excluded)
+	woodland_build(grass, excluded)
 	check(excluded.is_empty(), "Woodland details respect blocked ground")
 	grass._blocked.fill(0)
 	world.terrain.landform.heights.fill(54.0)
 	world.terrain.landform.peak = 100.0
-	grass.woodland.build(grass, Vector2i.ZERO, excluded)
+	woodland_build(grass, excluded)
 	check(excluded.is_empty(), "Barren alpine ground excludes woodland details even beside a tree")
 	world.terrain.landform.heights.fill(0.0)
 	world._shash_remove(tree)
-	grass.woodland.build(grass, Vector2i.ZERO, excluded)
+	woodland_build(grass, excluded)
 	check(excluded.is_empty(), "Open meadows do not receive woodland debris")
 	tree.free()
 	grass.free()
@@ -368,10 +368,18 @@ func check_visible_stream(atmo: Atmosphere) -> void:
 
 
 func visible_ready(grass: Grass, camera: Camera3D, cell: Vector2i) -> bool:
-	# Streaming deliberately yields after four milliseconds; OS preemption on a
-	# loaded machine must not turn its wall-clock budget into a placement failure.
+	# Each pass takes a batch off the queue, as one worker job would; picking
+	# yields after a budget, so a loaded machine gets eight passes.
 	for frame in 8:
-		grass._build_visible(camera)
+		for picked in grass._pick(camera):
+			grass._build_chunk(picked)
 		if grass._built.has(cell):
 			return true
 	return false
+
+
+# A chunk's forest floor as the worker places it and the main thread builds it.
+func woodland_build(grass: Grass, nodes: Array) -> void:
+	var job := grass._job_for(Vector2i.ZERO)
+	Woodland.place(job, grass.woodland.aabbs)
+	grass.woodland.add_nodes(grass, job, nodes)
