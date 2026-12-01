@@ -13,7 +13,9 @@ extends Node3D
 ## view ray through the cone and adds up the light the air throws back along
 ## it, brightest by the lamp and falling away down the beam, with a defined
 ## edge and stopped where the ray meets the ground or a wall. And a glare spot
-## on the lamp.
+## on the lamp. At the back, a pair of red tail lights and the faint red glow
+## they throw on the ground behind, so a column at night reads as a string of
+## white ahead and red behind.
 
 const SLOTS := 6
 ## Only vehicles this close to the camera (m) get a light.
@@ -21,10 +23,17 @@ const REACH := 240.0
 ## A vehicle keeps its lights on this long (s) after it last moved: a halt in a
 ## column doesn't switch the beams off and on.
 const LINGER := 5.0
+## How many of the nearest vehicles' lamps cast shadows, by Shadows from fire and
+## flares (Off, Nearest 2, Nearest 6): a bush or a man in the beam throws a long
+## shadow down the road ahead of it.
+const SHADOWED := [0, 1, 3]
 ## The beam: how far it carries (m) and its half-angle (degrees).
 const RANGE := 26.0
 const HALF := 14.0
 const COLOR := Color(1.0, 0.93, 0.82)  # (a halogen lamp's warm white, about 3200 K)
+const TAIL_COLOR := Color(1.0, 0.08, 0.04)  # (a red lens over a small bulb)
+## How strongly a beam shows in clear air, against through mist, dust or smoke (1).
+const BEAM_CLEAR := 0.5
 
 var world
 ## How dark it is (Atmosphere's LAMPLIGHT for the mood): the lights burn above 0.4.
@@ -32,6 +41,8 @@ var level := 0.0
 var _lights: Array[SpotLight3D] = []
 var _beams: Array[MeshInstance3D] = []  # each light's beam, then its glare
 var _on: Array = []  # the vehicle each light is on, or null
+var _tails: Array[MeshInstance3D] = []  # each vehicle's two tail-light glares
+var _tail_glow: Array[OmniLight3D] = []  # and the red they throw on the ground
 var _pick_t := 0.0
 var _t := 0.0
 ## (a peer isn't sent the vehicles' speeds, so whether each is on the move
@@ -68,6 +79,10 @@ func setup(w) -> void:
 		l.spot_attenuation = 1.7  # (bright on the road just ahead, fading with distance)
 		l.light_specular = 0.4
 		l.shadow_enabled = false
+		# (a lamp's reflector is a hand across, not a point: soft-edged shadows)
+		l.light_size = 0.12
+		l.shadow_bias = 0.05
+		l.shadow_normal_bias = 1.0
 		# (a little in the fog too, for the mist and dust round about)
 		l.light_volumetric_fog_energy = 10.0
 		l.visible = false
@@ -85,8 +100,33 @@ func setup(w) -> void:
 		l.add_child(glare)
 		_beams.append(beam)
 		_beams.append(glare)
+	var tail_mat := ShaderMaterial.new()
+	tail_mat.shader = gsh
+	tail_mat.set_shader_parameter("col", TAIL_COLOR)
+	var tail_mesh := QuadMesh.new()
+	tail_mesh.size = Vector2(0.7, 0.7)
 	for i in SLOTS:
 		_on.append(null)
+		for side in 2:
+			var t := MeshInstance3D.new()
+			t.mesh = tail_mesh
+			t.material_override = tail_mat
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			t.visible = false
+			add_child(t)
+			_tails.append(t)
+		var g := OmniLight3D.new()
+		g.light_color = TAIL_COLOR
+		g.omni_range = 4.5
+		g.omni_attenuation = 2.2  # (a soft pool fading out, not a lit patch with an edge)
+		g.light_specular = 0.2
+		g.shadow_enabled = false
+		# (no glow in the air: a few metres of faint red there are only the
+		# fog's coarse cells, square blotches behind every vehicle)
+		g.light_volumetric_fog_energy = 0.0
+		g.visible = false
+		add_child(g)
+		_tail_glow.append(g)
 
 
 func _process(dt: float) -> void:
@@ -98,24 +138,54 @@ func _process(dt: float) -> void:
 		_pick(on)
 	var dark := clampf((level - 0.4) / 0.4, 0.0, 1.0)
 	var energy := 9.0 * dark
+	# (the slots are nearest first: the nearest few vehicles' lamps cast shadows)
+	var shadowed := 0
+	if int(Settings.get_v("shadows")) > 0 and not (world.atmo and world.atmo.debug_off == &"headlight_shadows"):
+		shadowed = int(SHADOWED[clampi(int(Settings.get_v("light_shadows")), 0, 2)])
 	for i in SLOTS:
 		var v = _on[i]
 		if v == null or not is_instance_valid(v):
 			_on[i] = null
 			_lights[i * 2].visible = false
 			_lights[i * 2 + 1].visible = false
+			_tails[i * 2].visible = false
+			_tails[i * 2 + 1].visible = false
+			_tail_glow[i].visible = false
 			continue
 		var size: Vector3 = v.vdef.get("size", Vector3(2.3, 2.6, 6.0))
 		var xf: Transform3D = (v as Node3D).global_transform
+		# a beam shows by what's in the air for it to light: a soft shaft in
+		# clear night air, a bright one through mist, dust or smoke
+		var beam_k := dark * _air_k((v as Node3D).global_position)
 		for side in 2:
 			var l := _lights[i * 2 + side]
 			# (low on the front of the hull either side, dipped a little toward the road)
 			var at: Transform3D = xf * Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(size.x * (0.32 if side == 0 else -0.32), size.y * 0.36, -size.z * 0.5 - 0.15))
 			l.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
 			l.light_energy = energy
+			if l.shadow_enabled != (i < shadowed):
+				l.shadow_enabled = i < shadowed
 			l.visible = true
-			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", dark)
-			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", dark)
+			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", beam_k)
+			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", beam_k)
+			# the tail light at that side of the back, a little lower
+			var tail := _tails[i * 2 + side]
+			tail.global_position = xf * Vector3(size.x * (0.4 if side == 0 else -0.4), size.y * 0.32, size.z * 0.5 + 0.2)
+			tail.set_instance_shader_parameter(&"k", dark * 0.9)
+			tail.visible = true
+		var glow := _tail_glow[i]
+		glow.global_position = xf * Vector3(0.0, size.y * 0.25, size.z * 0.5 + 0.6)
+		glow.light_energy = 0.35 * dark
+		glow.visible = true
+
+
+## How much a beam shows at p, by what the weather grid holds there (AirLayers).
+func _air_k(p: Vector3) -> float:
+	var air = world.atmo.air if world.get("atmo") and world.atmo else null
+	if air == null or air.grid == null:
+		return 1.0
+	var a: Vector4 = air.grid.sample(p)
+	return clampf(BEAM_CLEAR + 0.5 * a.x + 4.0 * (a.z + a.w), BEAM_CLEAR, 1.0)
 
 
 ## The nearest vehicles on the move get the lights.
