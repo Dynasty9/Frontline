@@ -94,17 +94,23 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		_bands(job, "across_band", job.bands(N))
 		_bands(job, "down_band", job.bands(N))
 		vehicle_slopes = job.vehicle
-		for i in N * N:
-			_nav_refresh(i)
+		# (every cell to _nav_refresh, written out: four million calls on a big map)
+		if _nav_hold:
+			for i in N * N:
+				if _nav_held[i] == 0:
+					_nav_held[i] = 1
+					_nav_list.append(i)
+		elif world.nav:
+			for i in N * N:
+				world.nav.terrain_changed(i)
+	job.image = deform_img != null
+	if job.image:
+		job.pixels.resize(DN * DN * 2)
+		job.pixels[0] = 0.0
 	_bands(job, "deform_band", job.bands(DN))
 	dh = job.dh_out
 	if deform_img:
-		var pixels := PackedFloat32Array()
-		pixels.resize(DN * DN * 2)
-		for i in DN * DN:
-			pixels[i * 2] = dh[i]
-			pixels[i * 2 + 1] = job.geology[i]
-		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
+		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, job.pixels.to_byte_array())
 		deform_dirty.append(Rect2i(0, 0, DN, DN))
 	landform_progress = 1.0
 	version += 1
@@ -145,7 +151,8 @@ class LandformRows:
 	var across := PackedFloat32Array()
 	var vehicle := PackedFloat32Array()
 	var dh_out := PackedFloat32Array()
-	var geology := PackedFloat32Array()
+	var image := false
+	var pixels := PackedFloat32Array()  # the deform image's: the height and the geology, by turns
 
 	func _init(t: TerrainMap) -> void:
 		n = t.landform.n
@@ -163,8 +170,6 @@ class LandformRows:
 			a[0] = 0.0  # (its own buffer before the workers write to it)
 		dh_out.resize(dside * dside)
 		dh_out[0] = 0.0
-		geology.resize(dside * dside)
-		geology[0] = 0.0
 
 	func bands(rows: int) -> int:
 		return (rows + BAND - 1) >> 4
@@ -254,7 +259,9 @@ class LandformRows:
 							h = h + r * Landform.CRAG_METRES * lerpf(lerpf(crags[za + xa], crags[za + xb], ux), lerpf(crags[zb + xa], crags[zb + xb], ux), vz)
 				var d := z * dside + x
 				dh_out[d] = dh_in[d] + h
-				geology[d] = h
+				if image:
+					pixels[d + d] = dh_out[d]
+					pixels[d + d + 1] = h
 
 
 func slope_at(p: Vector3) -> float:
