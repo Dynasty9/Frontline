@@ -1675,7 +1675,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   shader and the buildings' and vehicles' surface shader each treat the eight streaks as lines of light, so a burst
   fired low throws a band of its colour along the ground under it and onto the walls and hulls beside it, a few
   metres wide and gone with the round. An engine light can't be a line, and one per tracer would be far too many;
-  this is a few texture reads a pixel, in both renderers. By day a tracer lights nothing you'd see
+  this is a few texture reads a pixel, in both renderers. Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
+  fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
+  materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest. By day a tracer lights nothing you'd see
   (`FL_DEBUG_TRACERS=S` fires a burst across the camera's focus every S seconds; `FL_DEBUG_FLIP=tracer_light`).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off

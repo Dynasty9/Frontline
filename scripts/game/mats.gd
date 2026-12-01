@@ -1522,7 +1522,7 @@ static func _preset(kind: String) -> Dictionary:
 			# stretched plastic film (silage wrap): smooth, a soft sheen
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"armor_glass":
 			# ballistic glass: laminated blocks a hand thick, green-dark through
 			# their depth, scuffed and filmed with dust out in the field
@@ -1533,7 +1533,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a room lamp seen through glass and curtains: warm, and at its
 			# brightest only just over the glow threshold, so a window gleams
 			# rather than flares)
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"track":
 			return {"pattern": TRACK, "col_a": Color(0.13, 0.12, 0.11), "col_b": Color(0.3, 0.27, 0.23), "rough": 0.7, "metal": 0.5, "bump": 2.0, "grime": 0.5, "local_space": true}
 		"camo_army":
@@ -1701,6 +1701,7 @@ uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the jo
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
 uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as the light goes
+uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool local_space = false;
 // Shared vehicle maps are linear data, projected in metres without mesh UVs.
@@ -2577,6 +2578,22 @@ void fragment() {
 		if ((hh & 1023u) < 140u) {
 			float ph = float((hh >> 10u) & 255u) / 255.0 * 6.2832;
 			EMISSION *= vec3(1.0, 0.8, 0.6) * (0.8 + 0.12 * sin(TIME * 7.3 + ph) + 0.08 * sin(TIME * 17.9 + ph * 3.0));
+		}
+	}
+	// A room on fire seen through its windows: the glass glows with the flames
+	// behind it, orange and never still, brightest at the window nearest the
+	// heart of the fire. Only a fire on the inside of the glass (one burning in
+	// the street just shines on it).
+	if (fire_glass > 0.0 && air_light_info.x > 0.5) {
+		float inside = air_fire_behind(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		if (inside > 0.01) {
+			// (the flames behind it rise and shift: brighter tongues climbing the pane)
+			vec2 fp = vec2(wpos.x + wpos.z, wpos.y) * vec2(2.3, 1.4);
+			float tongues = tnoise(fp + vec2(0.0, -TIME * 1.6)) * 0.65 + tnoise(fp * 2.1 + vec2(TIME * 0.4, -TIME * 2.7)) * 0.35;
+			float lick = 0.75 + 0.15 * sin(TIME * 9.1 + wpos.x * 1.3) + 0.1 * sin(TIME * 23.0 + wpos.z * 2.1 + wpos.y);
+			float k = clamp(inside * 0.5, 0.0, 1.0) * lick;
+			vec3 fire = mix(vec3(0.5, 0.06, 0.01), vec3(1.0, 0.4, 0.08), smoothstep(0.35, 0.75, tongues) * k) * k * (0.35 + 0.9 * tongues);
+			EMISSION += OUTPUT_IS_SRGB ? pow(fire, vec3(1.0 / 2.2)) : fire;
 		}
 	}
 	// bump mapping from the pattern height (surface gradient); the height is
