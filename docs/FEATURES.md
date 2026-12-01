@@ -725,8 +725,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   walls, fences down the sides, vegetable patches, washing lines and trees; some have a drive with the car on it.
   Inside, the rooms are furnished (a wardrobe, a bookcase, a kitchen, a settee, a table and chairs) and the shops
   fitted out (shelving down the middle and along the walls stocked with goods, a cooler of drinks, a greengrocer's
-  crates, a counter and till), seen when the roof lifts as men go in. Shops with awnings line the main street near the middle, most with flats over them. The floor above a ground
-  floor is looks only: it lifts off with the roof when men go in, and comes down when a wall under it is blown in.
+  crates, a counter and till), seen when the roof lifts as men go in. The floors above a ground floor are looks
+  only: they lift off with the roof when men go in, and come down when a wall under them is blown in.
+- The middle of town is built up as a high street (`TownGen._terrace`): along both main streets, from the
+  crossroads out to the side streets, terraces of shops with flats over them and the odd house among them stand
+  shoulder to shoulder on narrow plots (5 to 7.5 m, the corner ones wider), their fronts on the back of the
+  pavement, most of them two storeys and many three (`BuildingStoreys`, a floor at a time), now and then a shop of
+  one. Each row shares one depth, so its party walls meet: the wall between two is laid once and blind (no window
+  or door, on the ground floor or up the storeys over it), and a roof has a gable against its neighbour, never a
+  hip. Shopfronts, fascias, awnings and wares line the pavement; every few houses a paved passage runs through to
+  the concrete back yards, walled at the back with a gate and fenced from each other, the bins out in them.
+  Where the square or the corner house of the street round the corner is in the way, the row stops and takes up
+  again past it. The lamps there stand by the kerb, clear of the awnings, and the power runs under the
+  pavements: no poles. The playground, park, car park, allotments and bombed-out lot are among the houses further
+  out, where the lots and gardens of the suburbs begin.
 - A town square on one corner of the crossroads (fountain or war memorial, benches, planters, a flagpole, market
   stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
@@ -746,7 +758,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   finishes: new galvanised (compound walls), rusted and slack (farms, the Rebels), and the Coalition's dull issue
   wire. Concertina is razor tape whose clipped loops cross as it is pulled out.
 - Street lights down every street (they light up at dusk and at night), wooden utility poles carrying sagging
-  power lines with a drop to each house, fire hydrants, stop signs where side streets meet the main road, the
+  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road, the
   town's name on the way in and a bus stop; traffic lights at the central crossroads (dark, the power's off), a
   telephone box, post boxes, an advertising column on the square, hoardings over car parks and bombed-out lots,
   street names at the junctions, and belongings dropped on the pavements by people fleeing the fighting. Power

@@ -23,7 +23,9 @@ const SILL := 0.85
 ## windows in most bays, a string course at the floor and a band under the
 ## eaves. Curtains as the house hangs them; a lamp on in some rooms, unless
 ## the house is dark (`lamps` false: hit, or a ruin). True if a lamp is lit.
-static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true) -> bool:
+## `party`: the ends it shares with the house next door in a terrace (1 the
+## -x end, 2 the +x end), blind walls with no window in them.
+static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true, party := 0) -> bool:
 	var h := y1 - y0
 	k.box(Vector3(L - 0.4, 0.22, W - 0.4), Vector3(0, y0 - 0.1, 0), "plaster", Color(0.8, 0.78, 0.74))
 	var lit := false
@@ -39,9 +41,10 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 		var len: float = s[2]
 		var bays := maxi(1, int(round(len / 2.8)))
 		var xs: Array[float] = []
+		var blind := (si == 2 and (party & 1) != 0) or (si == 3 and (party & 2) != 0)
 		for i in bays:
 			# (every bay of the front and back has its window, most of the ends)
-			if rng.randf() < (0.92 if si < 2 else 0.55):
+			if rng.randf() < (0.92 if si < 2 else 0.55) and not blind:
 				xs.append((i + 0.5) * len / bays - len * 0.5)
 		# (its grime from a stream of its own, so the windows stay as they were)
 		var dirt := RandomNumberGenerator.new()
