@@ -1097,6 +1097,23 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
 	mesh.set_meta(&"src", arrays)
 
 
+## A plain box's arrays as the renderer gives them back: the unit box's,
+## read back once, its corners scaled. Plain boxes come in thousands of sizes
+## (BuildingKit.plain), each read back from the graphics card when merged,
+## half a millisecond apiece with the frame waiting on it: five seconds of
+## laying out a battlefield.
+static var _unit_box: Array = []
+
+
+static func _box_arrays(size: Vector3) -> Array:
+	if _unit_box.is_empty():
+		var unit := BoxMesh.new()
+		_unit_box = unit.surface_get_arrays(0)
+	var out := _unit_box.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -1106,6 +1123,10 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
 ## coordinates, colours a byte a channel), so they're packed and unpacked here
 ## the way it does it, to come out exactly as it would give them back.
 static func _arrays(mesh: Mesh, si: int) -> Array:
+	if si == 0 and mesh is BoxMesh:
+		var bm := mesh as BoxMesh
+		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
+			return _box_arrays(bm.size)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
