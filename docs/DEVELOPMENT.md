@@ -1034,4 +1034,5 @@ stranded by a removed deck recover to safe ground rather than starting an underw
 corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck,
 `tests/vehicle-turnaround.test.mjs` sends wheeled vehicles to a spot behind them in a street and on a bridge
 (turn plans), `tests/vehicle-column.test.mjs` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
-checks a 400-man march doesn't leave men standing waiting for routes.
+checks a 400-man march doesn't leave men standing waiting for routes; `tests/squad-leapfrog.test.mjs` marches a
+squad past low walls and checks men veer to them and the squad still arrives together.

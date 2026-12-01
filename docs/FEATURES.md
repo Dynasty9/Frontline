@@ -550,6 +550,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   `march_column`). A place behind an obstacle isn't run for: a short search finds the nearest point to it he
   can reach, so the squad squeezes through a gap and opens out past it. Each man's pace is nudged by how far
   ahead or behind his place he is, the leader eases off for laggards, and each drifts a little about his place.
+  Now and then a man veers off his place to a bit of cover he's passing (a wall, sandbags, a car), slowing a
+  little but never stopping, and falls back in past it (*soft leapfrogging*, counter `march_leapfrog`): at most a
+  third of the squad at once, each man not again for 9-15 s, the leader never.
   Each keeps his rank whatever the shape, taken at the order as the place nearest him (a new order that
   reverses their direction included). A man whose place moves on keeps walking while his new route is worked
   out, and short clear steps never wait in the route queue (`path_wait` counts soldier-ticks stood waiting for
