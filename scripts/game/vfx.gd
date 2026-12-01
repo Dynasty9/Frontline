@@ -16,6 +16,8 @@ const PLUMES := {"M": [1.0, 30, 13.0, 6, 16.0, 7.0], "L": [1.7, 52, 20.0, 10, 24
 const MAX_PLUMES := {"M": 8, "L": 6}
 const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
 
+## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
+static var _hide_screens := OS.has_environment("FL_DEBUG_SMOKE_HIDE")
 ## The browser build's renderer (OpenGL), which can't do everything Forward+ does.
 static var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
@@ -1636,7 +1638,9 @@ func make_smoke_screen() -> Node3D:
 func set_smoke_screen(h: Node3D, r: float) -> void:
 	var volume := h.get_node_or_null("ScreenVolume") as MeshInstance3D
 	if volume:
-		volume.visible = r > 0.3
+		# (FL_DEBUG_SMOKE_HIDE: the screen not drawn, its shadow still cast, to
+		# see and measure the ground under it)
+		volume.visible = r > 0.3 and not _hide_screens
 		if volume.visible:
 			volume.scale = Vector3(3.15, 1.36, 2.7) * r
 			volume.position = (Fires.WIND * 0.58 + Vector3.UP * 0.44) * r
@@ -1813,6 +1817,9 @@ varying float rnd;
 varying float soft_depth;
 varying vec3 lv;
 varying vec2 rcs;
+varying vec3 v_air;  // the battle's lights on this puff (AirLights)
+varying vec3 v_al;  // and where they come from (view space)
+#include "res://scripts/game/air_lights.gdshaderinc"
 
 void vertex() {
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
@@ -1826,6 +1833,16 @@ void vertex() {
 	rcs = vec2(cos(ang), sin(ang));
 	rnd = fract(sin(float(INSTANCE_ID) * 12.9898 + seed * 78.233) * 43758.5453);
 	lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+	v_air = vec3(0.0);
+	v_al = vec3(0.0, 0.0, 1.0);
+	int nl = int(air_light_info.x);
+	if (nl > 0) {
+		vec3 ad;
+		v_air = air_light(MODEL_MATRIX[3].xyz, nl, ad) * air_light_info.w;
+		vec3 av = mat3(VIEW_MATRIX) * ad;
+		float al = length(av);
+		v_al = al > 1e-5 ? av / al : vec3(0.0, 0.0, 1.0);
+	}
 }
 
 void fragment() {
@@ -1854,6 +1871,9 @@ void fragment() {
 	vec3 col = COLOR.rgb * albedo_tint * (sun_col * sun_energy * diff * occl + amb_col * amb_energy * (0.55 + 0.45 * n));
 	// The burning flare lights its freshest smoke, even under a dark sky.
 	col += COLOR.rgb * local_light * pow(1.0 - clamp(age, 0.0, 1.0), 1.5);
+	// a flash, a fire or a tracer close by (AirLights): lit from its side,
+	// the thick of it shading the far side
+	col += COLOR.rgb * albedo_tint * v_air * (clamp(dot(nv, v_al) * 0.6 + 0.4, 0.0, 1.0) * occl + 0.15);
 	float back = pow(clamp(-lv.z, 0.0, 1.0), 3.0) * (1.0 - shape) * shape * 2.0;
 	col += sun_col * sun_energy * back * 0.35 * COLOR.rgb;
 	float h = heat * pow(clamp(1.0 - age / max(heat_fade * (0.55 + 0.9 * rnd), 0.01), 0.0, 1.0), 1.4);
@@ -2164,6 +2184,27 @@ func plume(p: Vector3, size: float) -> void:
 		set_ratio(ps, clampf(fx * strength, 0.1, 1.0))
 		Mats.set_inst(ps, &"seed", randf() * 100.0)
 		set_emitting(ps, true)
+
+
+## (view) The strikes' pillars of smoke still standing, as [where, seconds
+## since it went up, how much smoke (0..1), how big]: the shade each throws
+## (SmokeShadow).
+func plume_columns() -> Array:
+	var out := []
+	for cls in _plumes:
+		var big := float(PLUMES[cls][0])
+		for e in _plumes[cls]:
+			var node: Node3D = e[0]
+			var t := float(e[1])
+			var emit := float(e[2])
+			var life := float(e[3])
+			var col: GeometryInstance3D = node.get_meta("col")
+			if not col.visible or t > emit + life:
+				continue
+			var amount := float(node.get_meta("strength", 1.0)) * smoothstep(0.0, 1.5, t) * (1.0 - smoothstep(emit * 0.6, emit + life * 0.6, t))
+			if amount > 0.02:
+				out.append([node.global_position, t, amount, big])
+	return out
 
 
 func _tick_plumes(dt: float) -> void:

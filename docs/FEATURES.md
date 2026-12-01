@@ -425,6 +425,10 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the doorway, back to the wall; pin out, he steps into the doorway and throws it in low under the lintel (or
   through a window), steps back against the wall for the bang, then goes in with a mate right behind him.
   If the door's shut he kicks it in first and only then pulls the pin. A new order waits until the grenade is in.
+  A stretch of wall blown down to rubble is a way in as good as a door (a house with both doors blown out still
+  gets cleared).
+  Once he's had a look round he calls the room: "Clear!" if there's nobody left on his feet in there (one he can
+  see outside, running off across the field, doesn't stop him; one in the next room makes it "Clear! Next room!").
 - **Doors.** Most houses' front doors are shut (double doors with panels and handles). Shut, they hide the room
   - nobody sees or shoots through them - and keep a grenade out. A man who walks into one in a fight kicks it
   in (a boot by the lock, the doors slam back against the wall inside, and whoever's in there hears it); with
@@ -530,7 +534,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   burst into the hedge or house where the enemy was last heard (*recon by fire*). Ordered to run (Shift) it
   just runs. A squad sent to hold somewhere a long way off gets there as a squad, then spreads into its
   positions. On a long move, followers take nearby places relative to the leader’s next waypoint, including when a new order reverses their direction. The squad *clears* any house on that ground first: two men stack on the door, kick it in, go through
-  (a grenade first only if someone's known to be inside) and call "Clear!".
+  (a grenade first only if someone's known to be inside) and call "Clear!". If they never get in - the point man
+  hit at the door, or pulled off it to drag a wounded mate in - another pair goes 45 seconds on, or, if the squad's
+  men are in there by then, one of them has a look round and calls it.
 - **Near ambush.** Hit at 30 metres or less, a steady squad that isn't hopelessly outnumbered assaults straight
   into the ambush instead of lying in the killing zone.
 - **Stragglers and crews.** The last man of a squad attaches himself to the nearest friendly squad. A knocked-out
@@ -633,6 +639,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   as things are built, destroyed or cratered. Formation slots snap to the best cover nearby (Company of Heroes
   style) and soldiers look for craters, rubble and woods when there's no wall to hide behind.
 - Stuck watchdogs: infantry re-plan if they stop making progress; vehicles back off, turn and re-plan.
+- A wall's 1 m cell is blocked though the wall is thinner, so a man can stand in one (at a window, in a doorway,
+  pressed into a corner by a blast). His route sets off from the nearest free cell he can step straight to, on his
+  own side of the wall, not the nearest by the grid alone, which can be through it.
 
 **The map** (`mapgen.gd`, `landform.gd`, `towngen.gd`, `decor.gd`)
 - Town asphalt combines fine photographed aggregate with larger cracks and repairs, continuous across street junctions. Traffic wears it by lane: polished wheel paths, oil down each lane's middle, grit and damp in the gutters, with drain grates along the kerbs and manhole covers in the lanes. Repairs are saw-cut patches edged with sealant and cracks are filled with tar. Zebra crossings and parking lines are paint on that same asphalt, worn through in places, and junctions and markings take the rain as the roads do. Sidewalk slabs are shaded along the photograph's own stretcher-bond joints; the square is laid in larger slabs of the same concrete. Outside town every road is drawn by the terrain shader itself, not a mesh: the grass job rasterises each texel's nearness to a road (Grass.road_field) into the packed biome texture's blue, and in its alpha whether that road is gravelled (the civilian network; the sides' supply routes are earth). The ground blends the trail scan (terrain layer 11) in by its height against the turf's, and on gravel roads the aggregate scan (layer 12) over it, banked where no wheel runs, with potholes in clusters, with wandering wheel ruts and rolled shoulders in the normal and the meadow's rutted soil at the edges. The road ribbon draws only the town's asphalt. Asphalt cracks run along and across the street grid. At crossroads the kerb turns each corner on a 1.6 m radius (TownGen.CORNER_R; Decor builds the corner as a terrain-following fan of paving with asphalt in the bite). Car parks are kerbed on three sides, and playgrounds are surfaced in poured rubber crumb. Road and pavement normal maps follow their actual slopes. Photographic roof, concrete, wood and bark materials are calibrated to their intended colours, so grey roofs remain grey and terracotta stays distinct at distance.
@@ -1522,6 +1531,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   graphics setting (Cloud shadows on everything; on from High, and in Cinematic; off, the grass and bushes fold the
   shade into their colour instead), works in both renderers and is drawn only on each screen, never simulated.
   Vehicle windows and the opt-in mocap soldiers still take full sun.
+- **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
+  column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
+  them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of
+  optical depth on a small map (256 texels, over 256 m to 1 km round the camera's focus as it zooms out), each the
+  smoke's own squashed-ellipsoid shape projected along the sun's rays, so at midday the shade lies under the smoke and
+  at golden hour it stretches out long away from the sun, and darker, as the slanting rays cross more smoke. The map
+  is a 2D scene of additive sprites drawn on the graphics card each frame (about 0.01 ms); it keeps the smoke's height
+  too, so a hilltop or the air above a pall stays in the sun. Every surface reads it through the clouds' shade
+  (`cloud_sun`), so it works whatever the Cloud shadows setting reaches. Looks only; not in the browser.
+- **Contact shadows** (`contact_shadow_fx.gd`; Graphics > Contact shadows, on from High, Forward+ only): the
+  sun's shadow map is a hand's width a texel at best and is pushed off the surfaces it falls on, so the shadow under
+  a man's boots, a bollard's foot or a kerb's edge came loose and small things looked pasted on. After the depth
+  pre-pass every pixel marches a short ray (a metre or two, a fixed share of the screen) towards the sun through the
+  depth buffer and asks whether anything drawn stands in its way within a thin shell behind it (Sousa, Kasyan and
+  Schulz, SIGGRAPH 2011; Bend Studio, SIGGRAPH 2023). The answer, and the depth it was worked out at, go into a
+  screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
+  and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
+  a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1571,6 +1598,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over a 3.6 km tile that drifts with the clouds and wraps round the camera, none within 360 m, where the falling
   streaks are): soft veils, uneven across, feathered into the cloud base and slanted by the wind, some trailing off
   before they reach the ground, under both renderers.
+  The battle's own lights light the smoke too (`air_lights.gd`): the smoke is drawn unshaded, so the engine's lights
+  never reach it, and each frame the sixteen lights that matter most to the camera (shell and muzzle flashes dying
+  away as their lights do, burning wrecks and houses, flares, the nearest street lamps, and tracers in flight, scored
+  by brightness, reach and distance, the nearest 24 steady lights looked at) go into a small texture every smoke
+  shader reads. The puffs are lit per vertex from the side the light is on, so a shell bursting among the smoke of
+  the last ones lights it from inside, a burning wreck lights the smoke drifting past it, and a muzzle flash lights
+  the gun's own smoke. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
+  layers and the plumes) add the eight brightest tracers' streaks themselves, as thick as the air they fly through:
+  faint in the night's haze, brighter through mist and smoke. The browser, with no volumetric fog and no flash lights,
+  still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
+  (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
+  `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1794,6 +1833,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     (centre-weighted) and follows it quickly towards a flash and slowly back into the dark (Pattanaik et al., SIGGRAPH
     2000), relative to the scene's own long-term level so a night battle stays night; at night, dusk and dawn colour
     drains towards a cool grey as the rods take over (the Purkinje shift, after Thompson, Shirley and Ferwerda 2002).
+    Each time of day is exposed a little brighter than its sky alone would suggest (a quarter brighter by day, a fifth
+    at dusk, hardly at all in snow and not at night), so a sunlit street's mid-tones sit where a photograph's do, and
+    the post pass split-tones the picture: cool shade and warm light, strongest with a low sun and hardly any under
+    cloud, keeping each pixel's brightness (and none for the black-and-white look); this works in the browser too.
     Film look adds halation and contrast-adaptive sharpening (AMD FidelityFX CAS). Every pass scrubs NaN and infinite
     pixels, so a bad one can't be smeared across the screen. The browser build has none of these (its renderer has
     no compositor) and hides them.
