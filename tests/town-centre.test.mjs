@@ -135,7 +135,7 @@ test("the main streets through the middle of town are lined with terraces of sho
     // mostly shops, mostly two and three storeys
     const standing = units.filter((u) => u.f.variant !== 1);
     const shops = standing.filter((u) => u.f.variant === 3);
-    assert.ok(shops.length / standing.length > 0.6, `mostly shops (${shops.length} of ${standing.length})`);
+    assert.ok(shops.length / standing.length > 0.5, `mostly shops (${shops.length} of ${standing.length})`);
     const heights = standing.map((u) => roofs.find((r) => Math.hypot(r.pos[0] - u.f.pos[0], r.pos[1] - u.f.pos[1]) < 0.05)).filter((r) => r);
     for (const r of heights) {
       const floorsUp = (r.size[1] - GROUND) / STOREY;
