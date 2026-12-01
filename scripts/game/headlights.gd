@@ -13,7 +13,9 @@ extends Node3D
 ## view ray through the cone and adds up the light the air throws back along
 ## it, brightest by the lamp and falling away down the beam, with a defined
 ## edge and stopped where the ray meets the ground or a wall. And a glare spot
-## on the lamp.
+## on the lamp. At the back, a pair of red tail lights and the faint red glow
+## they throw on the ground behind, so a column at night reads as a string of
+## white ahead and red behind.
 
 const SLOTS := 6
 ## Only vehicles this close to the camera (m) get a light.
@@ -29,6 +31,7 @@ const SHADOWED := [0, 1, 3]
 const RANGE := 26.0
 const HALF := 14.0
 const COLOR := Color(1.0, 0.93, 0.82)  # (a halogen lamp's warm white, about 3200 K)
+const TAIL_COLOR := Color(1.0, 0.08, 0.04)  # (a red lens over a small bulb)
 
 var world
 ## How dark it is (Atmosphere's LAMPLIGHT for the mood): the lights burn above 0.4.
@@ -36,6 +39,8 @@ var level := 0.0
 var _lights: Array[SpotLight3D] = []
 var _beams: Array[MeshInstance3D] = []  # each light's beam, then its glare
 var _on: Array = []  # the vehicle each light is on, or null
+var _tails: Array[MeshInstance3D] = []  # each vehicle's two tail-light glares
+var _tail_glow: Array[OmniLight3D] = []  # and the red they throw on the ground
 var _pick_t := 0.0
 var _t := 0.0
 ## (a peer isn't sent the vehicles' speeds, so whether each is on the move
@@ -93,8 +98,31 @@ func setup(w) -> void:
 		l.add_child(glare)
 		_beams.append(beam)
 		_beams.append(glare)
+	var tail_mat := ShaderMaterial.new()
+	tail_mat.shader = gsh
+	tail_mat.set_shader_parameter("col", TAIL_COLOR)
+	var tail_mesh := QuadMesh.new()
+	tail_mesh.size = Vector2(0.7, 0.7)
 	for i in SLOTS:
 		_on.append(null)
+		for side in 2:
+			var t := MeshInstance3D.new()
+			t.mesh = tail_mesh
+			t.material_override = tail_mat
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			t.visible = false
+			add_child(t)
+			_tails.append(t)
+		var g := OmniLight3D.new()
+		g.light_color = TAIL_COLOR
+		g.omni_range = 3.5
+		g.omni_attenuation = 1.6
+		g.light_specular = 0.2
+		g.shadow_enabled = false
+		g.light_volumetric_fog_energy = 2.0
+		g.visible = false
+		add_child(g)
+		_tail_glow.append(g)
 
 
 func _process(dt: float) -> void:
@@ -116,6 +144,9 @@ func _process(dt: float) -> void:
 			_on[i] = null
 			_lights[i * 2].visible = false
 			_lights[i * 2 + 1].visible = false
+			_tails[i * 2].visible = false
+			_tails[i * 2 + 1].visible = false
+			_tail_glow[i].visible = false
 			continue
 		var size: Vector3 = v.vdef.get("size", Vector3(2.3, 2.6, 6.0))
 		var xf: Transform3D = (v as Node3D).global_transform
@@ -130,6 +161,15 @@ func _process(dt: float) -> void:
 			l.visible = true
 			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", dark)
 			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", dark)
+			# the tail light at that side of the back, a little lower
+			var tail := _tails[i * 2 + side]
+			tail.global_position = xf * Vector3(size.x * (0.4 if side == 0 else -0.4), size.y * 0.32, size.z * 0.5 + 0.2)
+			tail.set_instance_shader_parameter(&"k", dark * 0.9)
+			tail.visible = true
+		var glow := _tail_glow[i]
+		glow.global_position = xf * Vector3(0.0, size.y * 0.25, size.z * 0.5 + 0.6)
+		glow.light_energy = 0.8 * dark
+		glow.visible = true
 
 
 ## The nearest vehicles on the move get the lights.

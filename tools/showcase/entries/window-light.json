@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/window-light.md",
-  "title": "Light from lit windows",
+  "title": "Lamplight at night: windows, headlights and tail lights",
   "version": "unreleased",
   "kind": "new",
-  "summary": "By dusk and night, a lamp left on in a house lights the street outside its window: a warm pool on the pavement, cut to the window's shape, that men crossing it are seen in.",
+  "summary": "By dusk and night, a lamp left on in a house lights the street outside its window in a warm pool cut to the window's shape, the nearest headlights cast shadows, and vehicles show red tail lights.",
   "medium": "still",
   "stage": "Battle off-screen: --aivai --seed=3 --mood=night --preset=cinematic --set=eye_adapt:false --focus-town, fixed 30 Hz; FL_DEBUG_FLIP=window_lights with FL_DEBUG_FLIP_SHOT holds the battle still 8 s in and saves the same frame with the window lights on, off and on again.",
   "rationale": "The change is how a still night frame is lit, so matched off/on stills from one frozen moment show it with nothing else moving; eye adaptation is held so the frame's exposure doesn't answer the new light and blur the comparison.",
