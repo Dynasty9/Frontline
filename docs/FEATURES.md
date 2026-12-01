@@ -1829,7 +1829,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Sun shafts are a radial blur of the open sky near the sun (Mitchell, GPU Gems 3, 2007). Lens flare and glare:
     a Karis-weighted bright pass (Jimenez, SIGGRAPH 2014) feeds ghosts and a halo mirrored through the lens centre
     (Hullin et al., SIGGRAPH 2011, as approximated in screen space by Chapman), anamorphic streaks from the hottest
-    cores only (Kawase's streak filter, GDC 2003), and the glare round each light lighting dust and grease on the
+    cores only (Kawase's streak filter, GDC 2003; the halo too, so the sun throws a ring and a nearby fire doesn't), and the glare round each light lighting dust and grease on the
     front glass. Local exposure pulls the scene's large-scale brightness towards its average and keeps the detail on
     top (Durand and Dorsey, SIGGRAPH 2002), with the base blurred cross-bilaterally at quarter resolution and brought
     back edge-aware (joint bilateral upsampling, Kopf et al., SIGGRAPH 2007). Eye adaptation meters the frame
