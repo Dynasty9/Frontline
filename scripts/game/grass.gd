@@ -231,6 +231,20 @@ var _generation := 0  # a rebuild leaves the jobs already out to be thrown away
 
 
 func _dispatch(camera: Camera3D) -> void:
+	for cell in _pick(camera):
+		_in_flight[cell] = true
+		_running.append(_job_for(cell))
+	if OS.has_feature("nothreads"):
+		_run_jobs(_running)
+		_placed.append_array(_running)
+		_running.clear()
+	else:
+		var jobs := _running.duplicate()
+		_chunk_task = WorkerThreadPool.add_task(_run_jobs.bind(jobs), false, "Grass: chunks")
+
+
+## The next batch, taken off the queue: what's in view first, nearest first.
+func _pick(camera: Camera3D) -> Array[Vector2i]:
 	var started := Time.get_ticks_usec()
 	var planes := camera.get_frustum()
 	var pos := camera.global_position
@@ -257,18 +271,11 @@ func _dispatch(camera: Camera3D) -> void:
 		if not picked.has(i):
 			picked.append(i)
 	picked.sort()
+	var cells: Array[Vector2i] = []
 	for k in range(picked.size() - 1, -1, -1):
-		var cell: Vector2i = _queue[picked[k]]
+		cells.append(_queue[picked[k]])
 		_queue.remove_at(picked[k])
-		_in_flight[cell] = true
-		_running.append(_job_for(cell))
-	if OS.has_feature("nothreads"):
-		_run_jobs(_running)
-		_placed.append_array(_running)
-		_running.clear()
-	else:
-		var jobs := _running.duplicate()
-		_chunk_task = WorkerThreadPool.add_task(_run_jobs.bind(jobs), false, "Grass: chunks")
+	return cells
 
 
 static func _run_jobs(jobs: Array[ChunkJob]) -> void:
@@ -635,6 +642,17 @@ func _finish(job: ChunkJob) -> void:
 	_in_flight.erase(c)
 	if absi(c.x - _center.x) > REACH + 2 or absi(c.y - _center.y) > REACH + 2:
 		return  # (the camera has gone on: queued again if it comes back)
+	_built[c] = _nodes_for(job)
+
+
+## A chunk placed and built at once, on the main thread (the tests).
+func _build_chunk(c: Vector2i) -> void:
+	var job := _job_for(c)
+	job.run()
+	_built[c] = _nodes_for(job)
+
+
+func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
 	if not job.xf.is_empty():
 		nodes.append(_mm(clump, mat, job.xf, job.cd, 105.0 if level == 2 else 75.0))
@@ -654,7 +672,7 @@ func _finish(job: ChunkJob) -> void:
 		nodes.append(sn)
 	if woodland and not job.wood_xf.is_empty():
 		woodland.add_nodes(self, job, nodes)
-	_built[c] = nodes
+	return nodes
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)
