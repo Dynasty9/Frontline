@@ -254,48 +254,64 @@ static func backdrop_image(seed_value: int) -> Image:
 
 ## 0..1 biome value at a world position (same data the ground shader uses).
 func biome_at(p: Vector3) -> float:
-	var u := int(floor(p.x + MapDims.BIOME * 0.5)) % MapDims.BIOME
-	var v := int(floor(p.z + MapDims.BIOME * 0.5)) % MapDims.BIOME
-	return biome_img.get_pixel(posmod(u, biome_img.get_width()), posmod(v, biome_img.get_height())).r
+	return biome_of(biome_img, p)
+
+
+## These lookups are static and take what they read, so that Grass can place a
+## chunk's plants on a worker thread from its own copies (Grass.ChunkJob) while
+## the main thread asks the same of the live ones. Lines two threads run at once
+## keep to typed values and never divide whole numbers (AGENTS.md, Worker threads).
+static func biome_of(img: Image, p: Vector3) -> float:
+	return img.get_pixel(posmod(floori(p.x + MapDims.BIOME * 0.5), img.get_width()), posmod(floori(p.z + MapDims.BIOME * 0.5), img.get_height())).r
 
 
 func grass_amount(p: Vector3) -> float:
+	return grass_amount_of(world.terrain.landform, world.terrain.slopes, biome_img, p)
+
+
+static func grass_amount_of(landform: Landform, slopes: PackedFloat32Array, biome: Image, p: Vector3) -> float:
 	var habitat := 1.0
-	if world.terrain.landform.peak > 1.0:
-		var height := world.terrain.landform.height(p)
-		var peak := world.terrain.landform.peak
+	if landform.peak > 1.0:
+		var height := landform.height(p)
+		var peak := landform.peak
 		habitat *= 1.0 - smoothstep(peak * 0.36, peak * 0.52, height)
-		habitat *= 1.0 - smoothstep(0.25, 0.5, world.terrain.slope_at(p))
-	var b := biome_at(p)
-	return (1.0 - smoothstep(0.62, 0.74, b)) * habitat
+		# (TerrainMap.slope_at)
+		var slope := 0.0
+		if not slopes.is_empty():
+			slope = slopes[clampi(floori(p.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N + clampi(floori(p.x + TerrainMap.H), 0, TerrainMap.N - 1)]
+		habitat *= 1.0 - smoothstep(0.25, 0.5, slope)
+	return (1.0 - smoothstep(0.62, 0.74, biome_of(biome, p))) * habitat
 
 
 ## The ground shader's meadow_moisture() on the CPU, for the grass clumps: 0 a
 ## dry crest, 1 a damp hollow or river bank. Before the surface is baked, 0.5.
 func meadow_moisture(p: Vector3) -> float:
-	if _surface_img == null or _detail_img == null:
+	return moisture_of(_surface_img, _detail_img, world.terrain.landform, _habitat, p)
+
+
+static func moisture_of(surface: Image, detail: Image, landform: Landform, toward: Vector3, p: Vector3) -> float:
+	if surface == null or detail == null:
 		return 0.5
-	var size := _surface_img.get_width()
-	var s := _bilinear(_surface_img, (p.x + MapDims.HALF) / MapDims.SIZE * size - 0.5, (p.z + MapDims.HALF) / MapDims.SIZE * size - 0.5, false)
+	var size := surface.get_width()
+	var s := _bilinear(surface, (p.x + MapDims.HALF) / MapDims.SIZE * size - 0.5, (p.z + MapDims.HALF) / MapDims.SIZE * size - 0.5, false)
 	var hollow := clampf((s.g - 0.5) * 5.0, -1.0, 1.0)
 	var damp := smoothstep(0.04, 0.5, s.a)
-	var landform: Landform = world.terrain.landform
 	var gx := (landform.height(p + Vector3.RIGHT) - landform.height(p - Vector3.RIGHT)) * 0.5
 	var gz := (landform.height(p + Vector3.BACK) - landform.height(p - Vector3.BACK)) * 0.5
 	var normal := Vector3(-gx, 1.0, -gz).normalized()
-	var toward_sun := Vector2(_habitat.x, _habitat.z)
+	var toward_sun := Vector2(toward.x, toward.z)
 	var sunward := Vector2(normal.x, normal.z).dot(toward_sun / maxf(toward_sun.length(), 0.001))
-	var warp := Vector2(_detail(p.x / 5000.0, p.z / 5000.0), _detail(p.x / 5000.0 + 0.43, p.z / 5000.0 + 0.43))
+	var warp := Vector2(_detail_of(detail, p.x / 5000.0, p.z / 5000.0), _detail_of(detail, p.x / 5000.0 + 0.43, p.z / 5000.0 + 0.43))
 	var q := Vector2(p.x, p.z) + (warp - Vector2(0.5, 0.5)) * 260.0
-	var soil := _detail(q.x / 1900.0 + 0.27, q.y / 1900.0 + 0.27) * 0.65 + _detail(q.x / 560.0 + 0.61, q.y / 560.0 + 0.61) * 0.35
+	var soil := _detail_of(detail, q.x / 1900.0 + 0.27, q.y / 1900.0 + 0.27) * 0.65 + _detail_of(detail, q.x / 560.0 + 0.61, q.y / 560.0 + 0.61) * 0.35
 	var thin := smoothstep(10.0, 55.0, landform.height(p)) * 0.35
 	return clampf(0.62 + hollow * 0.32 + damp * 0.42 - sunward * 1.5 - Vector2(gx, gz).length() * 0.2 + (soil - 0.5) * 1.3 - thin, 0.0, 1.0)
 
 
 ## The shader's repeating detail noise at a UV, filtered as a texture is.
-func _detail(u: float, v: float) -> float:
-	var w := _detail_img.get_width()
-	return _bilinear(_detail_img, u * w - 0.5, v * w - 0.5, true).r
+static func _detail_of(img: Image, u: float, v: float) -> float:
+	var w := img.get_width()
+	return _bilinear(img, u * w - 0.5, v * w - 0.5, true).r
 
 
 static func _bilinear(img: Image, x: float, y: float, wrap: bool) -> Color:
