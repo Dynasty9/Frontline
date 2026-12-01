@@ -25,6 +25,20 @@ const SOLDIER := "res://assets/local_mocap/character/Soldier.glb"
 const MANNEQUIN := BASE + "MotusMan/MotusMan_v55.fbx"
 const Rifle := preload("res://scripts/game/rifle_asset.gd")
 var gameplay_model := ""
+## The character and rifle scenes, held once loaded. A loaded resource stays in
+## Godot's cache only while something holds it, and an instance doesn't: every
+## soldier who came near enough to be drawn in full read his character (twice)
+## and his rifle back from disk, a fifth of a second and more of the frame.
+static var _held := {}
+
+
+static func scene(path: String) -> PackedScene:
+	var held: PackedScene = _held.get(path)
+	if held == null:
+		held = load(path) as PackedScene
+		if held != null:
+			_held[path] = held
+	return held
 
 
 func _init() -> void:

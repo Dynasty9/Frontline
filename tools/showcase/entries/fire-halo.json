@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/fire-halo.md",
+  "title": "No lens ring round a big fire",
+  "version": "unreleased",
+  "kind": "fixed",
+  "summary": "With Lens flare on, a burning tree or house close to the camera no longer throws a huge orange ring across the frame; the sun still flares as it did.",
+  "medium": "still",
+  "stage": "Game scenarios off-screen, Cinematic, dawn, fixed 30 Hz: --scenario=fire --seed=3 --focus=-22,-30 --zoom=14 --pitch=-12 --cam-yaw=1.2 at 4 s (a tree alight), and --scenario=town --seed=3 --focus=-4,-20 --zoom=10 --pitch=-3 --cam-yaw=-1.9 at 4 s (into the sun); before is the same build with cinematic_fx.gd from before the change.",
+  "rationale": "A fix to a still artefact and a check that it didn't take the intended effect with it: the fire shot shows the ring gone, the sun shot shows the sun's flare kept.",
+  "source_ref": "dines/aaa-lighting-2 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/fire-halo/fire-halo.jpg",
+      "sha256": "f4ea5e3a7cd6de7c05a073c5b5492c46968faee10f2ea603d215287e78fb1fd1",
+      "caption": "Four 1600x900 frames halved: rows fire, sun; columns before | after."
+    }
+  ],
+  "output": null
+}

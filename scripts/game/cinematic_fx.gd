@@ -857,6 +857,9 @@ void main() {
 		float hr = length((vec2(0.5) - h) * aspect) / (0.5 * P.sun.w);
 		float hw = pow(max(1.0 - hr, 0.0), 5.0);
 		vec3 halo = chroma(h, dir, texel.x * 6.0) * hw * vec3(1.0, 0.86, 0.7);
+		// (only from light far past white, as the streaks: the sun throws a ring,
+		// a fire filling a quarter of the frame never did through a real lens)
+		halo *= smoothstep(P.lens.w * 2.0, P.lens.w * 8.0, luma(halo) / max(hw, 1e-3) * P.tone.z);
 		col += (ghosts * 0.45 + halo * 0.35) * P.lens.x;
 	}
 	if (P.lens.y > 0.0) {

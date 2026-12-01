@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/no-sun-under-cloud.md",
+  "title": "No sun glare under a cloudy sky",
+  "version": "unreleased",
+  "kind": "fixed",
+  "summary": "In rain, overcast and snow the wet cars and streets no longer catch a hidden sun as a white-hot spot that flared rainbows across the screen.",
+  "medium": "still",
+  "stage": "Battle off-screen: --aivai --seed=3 --mood=rain --preset=cinematic --focus-town=-10,-6 --zoom=22 --pitch=-35, fixed 30 Hz; FL_DEBUG_FLIP=sun_disc with FL_DEBUG_FLIP_SHOT holds the battle still 8 s in and saves the same frame with the old sun disc and highlight and without.",
+  "rationale": "The bug is a still artefact (a hot spot and the lens flare it starts), so one frozen moment shown both ways is the clearest proof that it's gone and nothing else changed.",
+  "source_ref": "dines/aaa-lighting-2 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/no-sun-under-cloud/rain-glare.jpg",
+      "sha256": "89f899dd9aa5614cbcd415cdfdd50e265592e0e11dd5a1e552105f295426f522",
+      "caption": "Two 1600x900 frames halved, before | after, from one held moment."
+    }
+  ],
+  "output": null
+}
