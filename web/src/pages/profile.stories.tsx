@@ -57,7 +57,8 @@ export const Rename: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Rename…" }))
     // nothing changes until it's confirmed, having said what renaming does
     const dialog = within(await within(document.body).findByRole("dialog"))
-    await expect(dialog.getByText(/Links to the old one stop working/)).toBeVisible()
+    // Mounting precedes the dialog's opening animation (it fades in from 0). Wait for actual visibility.
+    await waitFor(() => expect(dialog.getByText(/Links to the old one stop working/)).toBeVisible())
     await userEvent.click(dialog.getByRole("button", { name: "Rename to Raven Six" }))
     await expect(await canvas.findByText(/You're Raven Six now/)).toBeVisible()
     await waitFor(() => expect(canvas.getByRole("button", { name: "Your account: Raven Six rank 6" })).toBeVisible())
