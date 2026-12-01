@@ -14,3 +14,5 @@ caption = "The same night moment with the window light off and on: the brick hou
 - With **Shadows from fire and flares** on, the nearest few windows cast real shadows, so the wall and the frame's
   bars cut the pool to the window's shape. The rest throw a soft pool.
 - A house that's been hit, or burnt to a ruin, puts its lamps out, and its pools go with them.
+- **Headlights cast shadows** too: with Shadows from fire and flares on, the nearest one or three vehicles on the move
+  light the road with grass, bushes and men shading it, instead of beams that shine through everything.

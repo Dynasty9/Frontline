@@ -21,6 +21,10 @@ const REACH := 240.0
 ## A vehicle keeps its lights on this long (s) after it last moved: a halt in a
 ## column doesn't switch the beams off and on.
 const LINGER := 5.0
+## How many of the nearest vehicles' lamps cast shadows, by Shadows from fire and
+## flares (Off, Nearest 2, Nearest 6): a bush or a man in the beam throws a long
+## shadow down the road ahead of it.
+const SHADOWED := [0, 1, 3]
 ## The beam: how far it carries (m) and its half-angle (degrees).
 const RANGE := 26.0
 const HALF := 14.0
@@ -68,6 +72,10 @@ func setup(w) -> void:
 		l.spot_attenuation = 1.7  # (bright on the road just ahead, fading with distance)
 		l.light_specular = 0.4
 		l.shadow_enabled = false
+		# (a lamp's reflector is a hand across, not a point: soft-edged shadows)
+		l.light_size = 0.12
+		l.shadow_bias = 0.05
+		l.shadow_normal_bias = 1.0
 		# (a little in the fog too, for the mist and dust round about)
 		l.light_volumetric_fog_energy = 10.0
 		l.visible = false
@@ -98,6 +106,10 @@ func _process(dt: float) -> void:
 		_pick(on)
 	var dark := clampf((level - 0.4) / 0.4, 0.0, 1.0)
 	var energy := 9.0 * dark
+	# (the slots are nearest first: the nearest few vehicles' lamps cast shadows)
+	var shadowed := 0
+	if int(Settings.get_v("shadows")) > 0 and not (world.atmo and world.atmo.debug_off == &"headlight_shadows"):
+		shadowed = int(SHADOWED[clampi(int(Settings.get_v("light_shadows")), 0, 2)])
 	for i in SLOTS:
 		var v = _on[i]
 		if v == null or not is_instance_valid(v):
@@ -113,6 +125,8 @@ func _process(dt: float) -> void:
 			var at: Transform3D = xf * Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(size.x * (0.32 if side == 0 else -0.32), size.y * 0.36, -size.z * 0.5 - 0.15))
 			l.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
 			l.light_energy = energy
+			if l.shadow_enabled != (i < shadowed):
+				l.shadow_enabled = i < shadowed
 			l.visible = true
 			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", dark)
 			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", dark)

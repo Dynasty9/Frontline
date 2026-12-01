@@ -47,34 +47,11 @@ var _keys: Array[String] = []
 var _fade := PackedFloat32Array()
 var _energy := PackedFloat32Array()
 var _t := 0.0
-## FL_DEBUG_WINDOW_FLIP_SHOT=PATH: FL_DEBUG_WINDOW_FLIP_AT seconds into the battle (8), the
-## battle holds still and the same frame is saved with the lights on, off and
-## on again (PATH_on.png, PATH_off.png, PATH_on2.png), then the game quits.
-var _flip_off := false
 
 
 func setup(a: Atmosphere) -> void:
 	atmo = a
 	name = "WindowLights"
-
-
-func _ready() -> void:
-	if OS.has_environment("FL_DEBUG_WINDOW_FLIP_SHOT"):
-		_flip(OS.get_environment("FL_DEBUG_WINDOW_FLIP_SHOT"))
-
-
-func _flip(path: String) -> void:
-	var at := float(OS.get_environment("FL_DEBUG_WINDOW_FLIP_AT")) if OS.has_environment("FL_DEBUG_WINDOW_FLIP_AT") else 8.0
-	while atmo == null or atmo.world == null or atmo.world.time < at:
-		await get_tree().process_frame
-	Engine.time_scale = 0.0
-	for step: Array in [["on", false], ["off", true], ["on2", false]]:
-		_flip_off = step[1]
-		_t = 0.0
-		for f in 45:
-			await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [path, step[0]])
-	get_tree().quit()
 
 
 func tick(dt: float) -> void:
@@ -98,7 +75,7 @@ func tick(dt: float) -> void:
 			if int(Settings.get_v("shadows")) > 0:
 				shadowed = int(SHADOWED[clampi(int(Settings.get_v("light_shadows")), 0, 2)])
 	# (FL_DEBUG_WINDOW_AB=off or =soft, to time what they cost)
-	if _flip_off:
+	if atmo.debug_off == &"window_lights":
 		want = 0
 	match OS.get_environment("FL_DEBUG_WINDOW_AB"):
 		"off":

@@ -1543,8 +1543,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   window keeps its light while it stays among the nearest and a newly lit one fades up, so pools don't pop as the
   camera pans; a house gone dark or a roof lifted away lights nothing. Ten shadowed windows added about half a
   millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
-  `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick, `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off,
-  and `FL_DEBUG_WINDOW_FLIP_SHOT=PATH` holds the battle still and saves the same frame on, off and on again.
+  `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
+  `FL_DEBUG_FLIP=window_lights` (or `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
+  `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1585,8 +1586,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
-  camera (`headlights.gd`, a pair of narrow shadowless spot lights each for the six nearest on the move, none in the
-  browser) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
+  camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the
+  browser; with Shadows from fire and flares on, the nearest one or three vehicles' lamps cast shadows, so the grass,
+  a bush or a man in the beam shades the road ahead) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
   edge, so each headlight draws its own: a glare spot on the lamp and a cone mesh whose shader follows the view ray
   through the cone (24 steps, stopped at the depth buffer) and adds up the light thrown back along it, bright by the
   lamp and dying away past about 15 m, with a firm edge; the spot light lays the pool on the road. A column's dust shows thinner after dark, when only the headlights light it. Under rain the

@@ -120,6 +120,8 @@ func setup(w: World) -> void:
 	window_lights = WindowLights.new()
 	window_lights.setup(self)
 	add_child(window_lights)
+	if OS.has_environment("FL_DEBUG_FLIP_SHOT"):
+		_debug_flip(OS.get_environment("FL_DEBUG_FLIP_SHOT"), StringName(OS.get_environment("FL_DEBUG_FLIP")))
 	_build_post()
 	mountain_clouds = preload("res://scripts/game/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
@@ -1853,6 +1855,28 @@ func _light_shadows_tick(dt: float) -> void:
 			l.shadow_normal_bias = 1.5
 		l.shadow_enabled = true
 	_shadowed = picked
+
+
+## What a frozen A/B flip has turned off just now (FL_DEBUG_FLIP), or &"".
+## FL_DEBUG_FLIP=what with FL_DEBUG_FLIP_SHOT=PATH: FL_DEBUG_FLIP_AT seconds
+## into the battle (8) the battle holds still and the same frame is saved as
+## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
+## PATH_on2.png), then the game quits. `what` is a name the feature checks for
+## (window_lights, headlight_shadows).
+var debug_off := &""
+
+
+func _debug_flip(path: String, what: StringName) -> void:
+	var at := float(OS.get_environment("FL_DEBUG_FLIP_AT")) if OS.has_environment("FL_DEBUG_FLIP_AT") else 8.0
+	while world == null or world.time < at:
+		await get_tree().process_frame
+	Engine.time_scale = 0.0
+	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
+		debug_off = step[1]
+		for f in 45:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [path, step[0]])
+	get_tree().quit()
 
 
 ## The n lights most worth a shadow: lit, within 150 m of the camera's focus,
