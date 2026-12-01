@@ -4,6 +4,7 @@ extends RefCounted
 
 var meshes: Array[Mesh] = []
 var materials: Array[ShaderMaterial] = []
+var aabbs: Array[AABB] = []  # the meshes' bounds, read on Grass's worker thread (place)
 
 func setup() -> void:
 	meshes = [preload("res://assets/foliage/woodland/fern_02-0.res"), preload("res://assets/foliage/woodland/dead_tree_trunk_02-0.res"), _litter(), _fungi(), _butterfly(), preload("res://assets/foliage/woodland/fern_02-1.res"), preload("res://assets/foliage/woodland/tree_stump_01-0.res"), preload("res://assets/foliage/woodland/nettle_plant-0.res"), preload("res://assets/foliage/woodland/nettle_plant-4.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-0.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-2.res"), preload("res://assets/foliage/woodland/grass_medium_01-3.res"), preload("res://assets/foliage/woodland/grass_medium_01-4.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-trunk.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-trunk.res")]
@@ -27,32 +28,45 @@ func setup() -> void:
 		else:
 			material.set_shader_parameter("surface", preload("res://assets/foliage/broadleaf.png"))
 		materials.append(material)
+		aabbs.append(meshes[i].get_aabb())
 
-func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
+
+## The trees whose floor reaches into a chunk (main thread: the world's index).
+static func trees_near(grass: Grass, cell: Vector2i) -> Array[Vector3]:
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var trees: Array[Vector3] = []
 	for tree in grass.atmo.world.structures_near(origin + Vector3(16, 0, 16), 32.0):
 		if tree.skind == "tree" and (int(tree.variant) & 16) == 0:
 			trees.append(tree.position)
+	return trees
+
+
+## Where the forest floor's plants go in a chunk: on Grass's worker thread, from
+## the job's own copies of the ground (Grass.ChunkJob), never the live world.
+static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
+	var cell := job.cell
+	var trees := job.trees
 	if trees.is_empty():
 		return
+	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(cell) + int(grass.atmo.world.settings.get("seed", 1)) + 81731
+	rng.seed = hash(cell) + job.seed + 81731
 	var transforms := []
 	var colors := []
-	for i in meshes.size():
+	for i in aabbs.size():
 		transforms.append([])
 		colors.append([])
-	for i in (1200 if grass.level == 2 else 400):
+	for i in (1200 if job.level == 2 else 400):
 		var p := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
-		if absf(p.x) >= grass.HALF or absf(p.z) >= grass.HALF or grass._is_blocked(p) or grass.atmo.grass_amount(p) <= 0.1:
+		if absf(p.x) >= job.half or absf(p.z) >= job.half or job.is_blocked(p):
 			continue
+		# (the trees before the ground: a far cheaper test, and drawing nothing from the generator)
 		var distance := INF
 		for tree: Vector3 in trees:
 			distance = minf(distance, Vector2(p.x - tree.x, p.z - tree.z).length())
-		if distance < 0.65 or distance > 6.0:
+		if distance < 0.65 or distance > 6.0 or job.amount(p) <= 0.1:
 			continue
-		var patch := grass._shrub_noise.get_noise_2d(p.x * 2.5, p.z * 2.5)
+		var patch := job.noise.get_noise_2d(p.x * 2.5, p.z * 2.5)
 		if rng.randf() > smoothstep(-0.4, 0.25, patch):
 			continue
 		var choice := rng.randf()
@@ -77,7 +91,7 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 			kind = 17
 		elif choice > 0.48:
 			kind = 7 if rng.randf() < 0.65 else 8
-		var damp := grass.atmo.meadow_moisture(p)
+		var damp := job.moisture(p)
 		if kind in [0, 3, 5] and damp < 0.25:
 			continue
 		var yaw := rng.randf() * TAU
@@ -91,12 +105,12 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 		elif kind == 5:
 			scale = rng.randf_range(1.2, 2.0)
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * rng.randf_range(0.8, 1.15), scale))
-		var bounds := meshes[kind].get_aabb()
+		var bounds := aabbs[kind]
 		var clear := true
 		# Sample the complete footprint, including the ends of four-metre fallen trunks.
 		for x in range(floori(bounds.position.x * scale), ceili(bounds.end.x * scale) + 1):
 			for z in range(floori(bounds.position.z * scale), ceili(bounds.end.z * scale) + 1):
-				if grass._is_blocked(p + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)):
+				if job.is_blocked(p + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)):
 					clear = false
 		if not clear:
 			continue
@@ -113,7 +127,7 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 	var obstacles := []
 	for kind in [1, 6, 9, 10]:
 		for pose: Transform3D in transforms[kind]:
-			obstacles.append([pose.affine_inverse(), meshes[kind].get_aabb()])
+			obstacles.append([pose.affine_inverse(), aabbs[kind]])
 	for kind in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
 		for index in range(transforms[kind].size() - 1, -1, -1):
 			var pose: Transform3D = transforms[kind][index]
@@ -130,7 +144,7 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 				break
 	# Broad root skirts bury the seam where a tree's vertical trunk meets the soil.
 	for tree: Vector3 in trees:
-		if floori(tree.x / Grass.CHUNK) != cell.x or floori(tree.z / Grass.CHUNK) != cell.y or grass._is_blocked(tree) or grass.atmo.grass_amount(tree) <= 0.1:
+		if floori(tree.x / Grass.CHUNK) != cell.x or floori(tree.z / Grass.CHUNK) != cell.y or job.is_blocked(tree) or job.amount(tree) <= 0.1:
 			continue
 		var scale := rng.randf_range(0.55, 0.8)
 		transforms[6].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scale, 0.24, scale)), Vector3(tree.x, -0.04, tree.z)))
@@ -139,7 +153,15 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 		var well := rng.randf_range(1.0, 1.7)
 		transforms[18].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(well, 1.0, well)), Vector3(tree.x, 0, tree.z)))
 		colors[18].append(Color(rng.randf(), rng.randf(), 0.5, 0))
-	for i in meshes.size():
+	job.wood_xf = transforms
+	job.wood_cd = colors
+
+
+## The forest floor's meshes for what place() worked out (main thread).
+func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
+	var transforms := job.wood_xf
+	var colors := job.wood_cd
+	for i in transforms.size():
 		if transforms[i].is_empty():
 			continue
 		# Reserve fauna placements even when hidden, so weather and Wildlife settings

@@ -59,7 +59,8 @@ func _ready() -> void:
 	_footprint()
 	_water()
 	_regions()
-	print("TRAVERSAL passed: vehicle classes, water depth, swept movement, bridges, stale routes, connectivity")
+	_corners()
+	print("TRAVERSAL passed: vehicle classes, water depth, swept movement, bridges, stale routes, connectivity, corners")
 	get_tree().quit()
 
 
@@ -169,4 +170,67 @@ func _footprint() -> void:
 	w.nav.terrain_changed(i)
 	assert(w.terrain.slopes[i] < Nav.WHEEL_SLOPE, "The centre of the hull is flat")
 	assert(w.nav.vkind_at(p, true) == Nav.SOLID, "The adjacent cliff still blocks the hull footprint")
+	w.free()
+
+
+## A blocked cell, for every movement class (as a wall or a cliff leaves it).
+func _block(w: World, c: Vector2i) -> void:
+	var i := c.y * Nav.N + c.x
+	w.nav.ikind[i] = Nav.SOLID
+	w.nav.vkind[i] = Nav.SOLID
+	w.nav.tkind[i] = Nav.SOLID
+	for g: NavRaster in [w.nav.inf, w.nav.veh, w.nav.tracked]:
+		g.set_point_solid(c, true)
+	for h: HNav in [w.nav.hnav_i, w.nav.hnav_v, w.nav.hnav_t]:
+		h.mark_dirty(c)
+
+
+## Going past a blocked cell's corner is allowed; going through it, or
+## between two blocked cells that meet at a corner, is not. And the planner
+## smooths routes by the same rule the men walk and the crews drive by, so
+## no route it hands out has a leg they then refuse (they'd ask for the same
+## route again and never move).
+func _corners() -> void:
+	var w := World.new()
+	w.srv = true
+	w.settings = {"seed": 5}
+	w.rng.seed = int(OS.get_environment("FL_TRAVERSAL_SEED")) if OS.has_environment("FL_TRAVERSAL_SEED") else 5
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	w.nav = Nav.new()
+	w.nav.terrain = w.terrain
+	_block(w, Vector2i(32, 32))  # the cell from (0, 0) to (1, 1)
+	var past := [Vector3(0.98, 0, 1.12), Vector3(1.12, 0, 0.98)]  # by its corner, outside it
+	var through := [Vector3(0.88, 0, 1.02), Vector3(1.02, 0, 0.88)]  # across its corner
+	for vehicle in [false, true]:
+		assert(w.nav.can_step(past[0], past[1], vehicle), "Passing a blocked cell's corner is a step a unit can take")
+		assert(not w.nav.can_step(through[0], through[1], vehicle), "Cutting through a blocked cell's corner is not")
+		assert(w.nav._line_free(past[0], past[1], vehicle) and not w.nav._line_free(through[0], through[1], vehicle), "Smoothing judges corners as movement does")
+	_block(w, Vector2i(33, 33))
+	for vehicle in [false, true]:
+		assert(not w.nav.can_step(past[0], past[1], vehicle), "Nobody slips between two blocked cells meeting at a corner")
+	# scattered obstacles: every leg of every route is one the unit can take
+	for k in 260:
+		_block(w, Vector2i(w.rng.randi_range(4, 59), w.rng.randi_range(4, 59)))
+	w.nav.finalize()
+	for mode in 3:
+		var vehicle := mode > 0
+		var tracks := mode == 2
+		var g: NavRaster = w.nav.tracked if tracks else (w.nav.veh if vehicle else w.nav.inf)
+		var routes := 0
+		for k in 200:
+			var a := Vector2i(w.rng.randi_range(4, 59), w.rng.randi_range(4, 59))
+			var b := Vector2i(w.rng.randi_range(4, 59), w.rng.randi_range(4, 59))
+			if g.is_point_solid(a) or g.is_point_solid(b):
+				continue
+			var from := w.nav.center(a) + Vector3(0.21, 0, -0.17)
+			var pts := w.nav.find_path(from, w.nav.center(b), vehicle, -1, 0.0, tracks)
+			if pts.is_empty():
+				continue
+			routes += 1
+			var prev := from
+			for q in pts:
+				assert(w.nav.can_step(prev, q, vehicle, tracks), "Route leg %s -> %s (%s) must be one the unit can take" % [prev, q, ["foot", "wheels", "tracks"][mode]])
+				prev = q
+		assert(routes > 100, "Most trips across scattered obstacles find a route")
 	w.free()

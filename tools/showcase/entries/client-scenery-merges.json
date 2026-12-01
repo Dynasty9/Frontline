@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/client-scenery-merges.md",
+  "summary": "Merged meshes of batched scenery kinds keep their flat triangle arrays (Mats.keep_flat) when built for a view, so StructureView's block merges read no meshes back from the renderer.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: measured in a single-player battle following a squad (seed 3, Low preset) before and after, with static memory checked unchanged; the merged blocks are the same meshes.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
