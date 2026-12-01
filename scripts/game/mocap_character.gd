@@ -29,7 +29,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	if not ResourceLoader.exists(asset):
 		push_error("Character source missing: " + asset)
 		return false
-	character = (load(asset) as PackedScene).instantiate()
+	character = Assets.scene(asset).instantiate()
 	for camera in character.find_children("*", "Camera3D", true, false):
 		camera.free()
 	add_child(character)

@@ -45,7 +45,13 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 	var hierarchy: HNav = hnav_t if tracks else (hnav_v if vehicle else hnav_i)
 	var from := cell_of(unit.position)
 	var to := cell_of(destination)
-	var local_policy := care <= 0.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
+	# (A careful move weighs the danger of whole 16 m clusters, so a short
+	# clear step needs none of it - a follower keeping his place, a dash into
+	# cover - unless it's a retreat, which keeps well clear of known fire.
+	# Sending every such step to the queue for want of being in one cluster
+	# had men standing waiting for a route a few metres long whenever a lot
+	# of them were moving at once.)
+	var local_policy := care < 1.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
 	if local_policy and unit.position.distance_squared_to(destination) <= 16.0 * 16.0 and not grid.is_point_solid(from) and not grid.is_point_solid(to) and _line_free(unit.position, destination, vehicle, tracks):
 		cancel_path(id)
 		done.call(PackedVector3Array([Vector3(destination.x, 0, destination.z)]))
@@ -565,6 +571,11 @@ func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, t
 	var pts: Array = []
 	for c in ids:
 		pts.append(center(c))
+	if ids[0] == a and cell_of(from) == a and pts.size() > 1:
+		# He sets off from where he stands, not from the middle of his cell:
+		# smooth from there, or the first leg is checked along a line he
+		# never walks, and can clip a corner the one he does walk can't
+		pts[0] = Vector3(from.x, 0.0, from.z)
 	if end_exact and ids[ids.size() - 1] == b:
 		pts[pts.size() - 1] = Vector3(to.x, 0.0, to.z)
 	elif not end_exact and ids[ids.size() - 1] == b and Defs.flat(center(b) - to).length() < 1.7 and can_step(center(b), to, vehicle, tracks):
@@ -609,6 +620,18 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 		if absi(p.x - q.x) <= 1 and absi(p.y - q.y) <= 1:
 			if g.is_point_solid(p) or g.is_point_solid(q):
 				return []
+			if p.x != q.x and p.y != q.y:
+				# A diagonal step runs through the corner between the two cells
+				# beside it, so both must be clear to take it (as on the cluster
+				# grids, and as can_step walks it); with one clear, go by it.
+				var sx := Vector2i(q.x, p.y)
+				var sz := Vector2i(p.x, q.y)
+				var ox := not g.is_point_solid(sx)
+				var oz := not g.is_point_solid(sz)
+				if not ox and not oz:
+					return []
+				if not (ox and oz):
+					out.append(sx if ox else sz)
 			out.append(q)
 			continue
 		var cp := h.cluster_of(p)
@@ -634,9 +657,25 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 	# (nor climb out over the parapet where the route keeps to a trench: a
 	# man going along the line goes round the traverses, under cover)
 	var mind_trench: bool = not vehicle and terrain != null and terrain.trench[terrain.idx_of(a)] > 0 and terrain.trench[terrain.idx_of(b)] > 0
-	for s in range(1, steps):
-		var p := a + d * (float(s) / steps)
+	var previous := ca
+	var previous_point := a
+	# (the far end is checked only for the corner it's reached across: the
+	# end itself may be a cover spot inside a wall's padding)
+	for s in range(1, steps + 1):
+		var p := b if s == steps else a + d * (float(s) / steps)
 		var c := cell_of(p)
+		if c.x != previous.x and c.y != previous.y:
+			# across a cell corner: the side cell the line passes through must
+			# be clear too, by the same rule can_step walks it by
+			var side := _corner_side(previous_point, p, previous, c)
+			if side != 1 and arr[previous.y * N + c.x] != FREE:
+				return false
+			if side != 0 and arr[c.y * N + previous.x] != FREE:
+				return false
+		if s == steps:
+			break
+		previous = c
+		previous_point = p
 		if arr[c.y * N + c.x] != FREE:
 			return false
 		if terrain and terrain.world.water and terrain.world.water.too_deep(p):
@@ -693,6 +732,33 @@ func benchmark(rng: RandomNumberGenerator) -> void:
 			ratio += lh / maxf(lf, 1.0)
 			worst = maxf(worst, lh / maxf(lf, 1.0))
 		print("HPA %s: %d trips, length x%.3f avg (worst x%.2f), %d fails, flat %.2f ms/trip, hier %.2f ms/trip, %.0f%% of path on roads (roads are %.0f%% of the map)" % ["veh" if vehicle else "inf", n, ratio / maxf(n, 1), worst, fails, t_flat / 1000.0 / maxf(n, 1), t_hier / 1000.0 / maxf(n, 1), 100.0 * on_road / maxf(1, cells), 100.0 * road_total / float(N * N)])
+	# Every leg of a finished route must be one the unit can really take:
+	# a leg the planner allows and the walker or driver refuses strands him.
+	for mode in 3:
+		var vehicle := mode > 0
+		var tracks := mode == 2
+		var g := tracked if tracks else (veh if vehicle else inf)
+		var routes := 0
+		var bad := 0
+		for k in 300:
+			var a := Vector2i(rng.randi_range(4, N - 5), rng.randi_range(4, N - 5))
+			var b := Vector2i(rng.randi_range(4, N - 5), rng.randi_range(4, N - 5))
+			if g.is_point_solid(a) or g.is_point_solid(b):
+				continue
+			var from := center(a)
+			var p := find_path(from, center(b), vehicle, -1, 0.0, tracks)
+			if p.is_empty():
+				continue
+			routes += 1
+			var prev := from
+			for q in p:
+				if not can_step(prev, q, vehicle, tracks):
+					bad += 1
+					if bad <= 3:
+						print("  unwalkable leg %s -> %s" % [prev, q])
+					break
+				prev = q
+		print("ROUTES %s: %d routes, %d with a leg the unit can't take" % [["inf", "wheels", "tracks"][mode], routes, bad])
 
 
 func _plen(p: Array[Vector2i]) -> float:
@@ -718,16 +784,47 @@ func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool
 		if (vkind_at(p, tracks) == SOLID) if vehicle else not _foot_clear(p):
 			return false
 		if c.x != previous.x and c.y != previous.y:
-			var x := center(Vector2i(c.x, previous.y))
-			var z := center(Vector2i(previous.x, c.y))
+			# Into a diagonal neighbour: the line passes through one of the two
+			# cells beside the corner on the way, and that one must be clear.
+			# (Testing both refused a step that only passed near a blocked
+			# cell: the planner's smoothing had already found that line clear,
+			# so a man asked for the same route again and stood there, and a
+			# vehicle ground against nothing. Two blocked cells meeting at a
+			# corner still can't be slipped between: the line enters one.)
+			var side := _corner_side(previous_point, p, previous, c)
 			if vehicle:
-				if vkind_at(x, tracks) == SOLID or vkind_at(z, tracks) == SOLID:
+				if side != 1 and vkind_at(center(Vector2i(c.x, previous.y)), tracks) == SOLID:
 					return false
-			elif not _foot_clear(Vector3(p.x, 0, previous_point.z)) or not _foot_clear(Vector3(previous_point.x, 0, p.z)):
+				if side != 0 and vkind_at(center(Vector2i(previous.x, c.y)), tracks) == SOLID:
+					return false
+			elif side == 2:
+				if not _foot_clear(Vector3(p.x, 0, previous_point.z)) or not _foot_clear(Vector3(previous_point.x, 0, p.z)):
+					return false
+			elif not _foot_clear(_corner_point(previous_point, p, previous, c)):
 				return false
 		previous = c
 		previous_point = p
 	return true
+
+
+## Where a line from p0 (in cell a) to p1 (in its diagonal neighbour b)
+## crosses the corner between them: 0 through the cell beside it in x first
+## (b.x, a.y), 1 through the one in z first (a.x, b.y), 2 exactly through the
+## corner point (both count).
+func _corner_side(p0: Vector3, p1: Vector3, a: Vector2i, b: Vector2i) -> int:
+	var tx := (float(maxi(a.x, b.x)) - H - p0.x) / (p1.x - p0.x)
+	var tz := (float(maxi(a.y, b.y)) - H - p0.z) / (p1.z - p0.z)
+	if absf(tx - tz) < 0.0001:
+		return 2
+	return 0 if tx < tz else 1
+
+
+## A point of the line p0-p1 inside the side cell it crosses the corner
+## through (halfway between the two cell edges it crosses).
+func _corner_point(p0: Vector3, p1: Vector3, a: Vector2i, b: Vector2i) -> Vector3:
+	var tx := (float(maxi(a.x, b.x)) - H - p0.x) / (p1.x - p0.x)
+	var tz := (float(maxi(a.y, b.y)) - H - p0.z) / (p1.z - p0.z)
+	return p0.lerp(p1, (tx + tz) * 0.5)
 
 
 ## Cover anchors may enter a wall's planning padding, but never the wall itself.

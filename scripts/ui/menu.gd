@@ -48,6 +48,19 @@ var rec_list: VBoxContainer
 var rec_msg: Label
 var rec_more: Button
 var rec_view: Control  # one battle's after-action report (StatsPanel), opened from the record
+var name_change: Button  # beside the menu's callsign, signed in: opens the rename in the account
+# the account page's callsign: the setting, and the rename that takes its place
+var acct_sec: VBoxContainer  # the callsign's section (signed in only)
+var acct_row: HBoxContainer  # the setting: the callsign, what it's for, Change
+var acct_callsign: Label
+var acct_note: Label  # under the callsign: what it's for, or that it was just renamed
+var acct_change: Button
+var acct_rename: VBoxContainer  # the rename: the new callsign, what changing it does, and the go-ahead
+var acct_rename_edit: LineEdit
+var acct_rename_from: Label  # RENAME RAVEN TO, over the field
+var acct_rename_len: Label  # 6/20
+var acct_rename_msg: Label  # the rule, or what's wrong with the name typed
+var acct_rename_go: Button
 var _rec_before := ""  # the oldest battle shown (for "older battles")
 var _rec_n := 0  # the latest load (an older answer arriving late is dropped)
 # the rank and the insignia: the one worn on the account card, and the collection
@@ -60,6 +73,10 @@ var _ins_head: Dictionary = {}  # the collection's header: icon, name, rank, bar
 var _ins_tiles := {}  # id -> the tile's button
 var _ins_counts := {}  # group -> its "7/50" count in the group's header
 var _ins_msg: Label
+var _ins_sec: VBoxContainer  # the collection, which steps aside while the callsign is being changed
+var _ins_total: Label  # the collection's count: unlocked of all
+var _ins_gap: Control  # holds the foot down while the collection steps aside
+var _ins_foot: HBoxContainer
 var _ins_load: Array = []  # tiles still waiting for their picture (a few are drawn each frame)
 var _ins_pending := ""  # an insignia being put on, until the matchmaker answers
 var _mm_busy := false  # Find Match is working through battles
@@ -171,7 +188,16 @@ func _ready() -> void:
 	foot_gap.custom_minimum_size = Vector2(0, 20)
 	foot_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_box.add_child(foot_gap)
-	main_box.add_child(_row("Callsign", _make_name_edit()))
+	var nr := _row("Callsign", _make_name_edit())
+	# signed in, the callsign is the account's: the field only shows it, and
+	# changing it is done on purpose, in the account's record
+	name_change = UiKit.button("Change", "quiet", 0, 30)
+	name_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_change.tooltip_text = "Rename your account"
+	name_change.pressed.connect(func(): Sfx.ui("click"); _open_insignia(true))
+	name_change.visible = false
+	nr.add_child(name_change)
+	main_box.add_child(nr)
 
 	status = UiKit.label("", 13, UiKit.BAD)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -580,6 +606,10 @@ func _deploy() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (visible and ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE):
 		return
+	if ins_panel and ins_panel.visible and acct_rename and acct_rename.visible:
+		_show_rename(false)  # (Esc backs out of the rename before it shuts the page)
+		get_viewport().set_input_as_handled()
+		return
 	for p: Control in [rec_view, account_panel, ins_panel, rec_panel, host_panel, ms_panel, op_panel]:
 		if p and p.visible:
 			p.visible = false
@@ -720,25 +750,10 @@ func _make_name_edit() -> LineEdit:
 	name_edit.max_length = 20
 	# a mono line over a rule (the theme's field), the accent while it's edited
 	name_edit.custom_minimum_size = Vector2(220, 30)
+	# signed out it's any name you like; signed in it's locked to the account's
+	# (_on_account), so a stray keystroke never renames anyone
 	name_edit.text_changed.connect(func(t): Net.my_name = t if t.strip_edges() != "" else "Commander")
-	# signed in, the callsign belongs to the account: changing it here renames it
-	name_edit.text_submitted.connect(func(_t): _rename())
-	name_edit.focus_exited.connect(_rename)
 	return name_edit
-
-
-func _rename() -> void:
-	var want := name_edit.text.strip_edges()
-	if not Online.signed_in() or want == Online.callsign or want == "":
-		return
-	_say("Renaming...")
-	var r: Dictionary = await Online.rename(want)
-	if r.ok:
-		_say("You are now %s." % Online.callsign)
-	else:
-		name_edit.text = Online.callsign
-		Net.my_name = Online.callsign
-		_say(String(r.error), true)
 
 
 ## A field with its label: faint capitals beside the field's underline.
@@ -1409,6 +1424,13 @@ func _build_account() -> void:
 	wv.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(wv)
 	acct_name = UiKit.caps("", 15, UiKit.TEXT, 600, 1)
+	# the name, like the insignia beside it, opens the account page
+	acct_name.mouse_filter = Control.MOUSE_FILTER_STOP
+	acct_name.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	acct_name.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			Sfx.ui("click")
+			_open_insignia())
 	wv.add_child(acct_name)
 	var rk := HBoxContainer.new()
 	rk.add_theme_constant_override("separation", 8)
@@ -1439,9 +1461,7 @@ func _build_account() -> void:
 	acct_secondary.pressed.connect(func():
 		Sfx.ui("click")
 		if Online.signed_in():
-			Online.sign_out()
-			_close_panels()
-			_say("Signed out. You can still play online under any callsign.")
+			_sign_out()
 		else:
 			_open_account(true))
 	row.add_child(acct_secondary)
@@ -1505,10 +1525,13 @@ func _on_account() -> void:
 	acct_secondary.visible = on or not Online.web_sign_in
 	if on and Online.callsign != "":
 		name_edit.text = Online.callsign
-	name_edit.tooltip_text = ("Signed in as %s. Change it here to rename your account." % Online.email) if on else ""
+	name_edit.editable = not on
+	name_edit.tooltip_text = ("Your account's callsign (signed in as %s). Rename it in your account: Change, or your insignia top right." % Online.email) if on else "The name other players see. Sign in to keep it yours."
+	name_change.visible = on
 	ins_tex.texture = Insignia.texture(Online.icon if on else Insignia.DEFAULT, 128)
 	ins_tex.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
-	ins_btn.tooltip_text = ("Wearing %s. Open your insignia to pick another." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
+	ins_btn.tooltip_text = ("Your account: your callsign and insignia (wearing %s)." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
+	acct_name.tooltip_text = "Your account: your callsign and insignia" if on else ""
 	rank_label.text = _rank_code(Online.rank) if on else ""
 	rank_label.tooltip_text = ("%s  \u00b7  rank %d of %d  \u00b7  %s" % [Insignia.rank_name(Online.rank), Online.rank, Insignia.MAX_RANK, _xp_text()]) if on else ""
 	acct_xp.text = _xp_text() if on else ""
@@ -1577,6 +1600,183 @@ func _build_record_panel() -> void:
 	var close := UiKit.button("Close", "quiet")
 	close.pressed.connect(func(): rec_panel.visible = false)
 	v.add_child(_actions(close, []))
+
+
+## The callsign on the account page, as a setting: what it is and what it's
+## for, and Change. Change opens the rename in its place: the new name
+## checked as it's typed, then what renaming keeps and what it changes, side
+## by side, then the go-ahead naming the new callsign. A callsign is how other
+## players know you, and the old one is free for anyone the moment it's let
+## go, so it's never changed by accident.
+func _build_callsign(v: VBoxContainer) -> void:
+	acct_sec = VBoxContainer.new()
+	acct_sec.add_theme_constant_override("separation", 0)
+	v.add_child(acct_sec)
+	acct_sec.add_child(UiKit.header("Callsign"))
+	# the setting: the name in mono, what it's for, Change on the right
+	acct_row = HBoxContainer.new()
+	acct_row.add_theme_constant_override("separation", 16)
+	acct_row.custom_minimum_size = Vector2(0, 52)
+	acct_sec.add_child(acct_row)
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 2)
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acct_row.add_child(rv)
+	acct_callsign = UiKit.mono_label("", 16, UiKit.TEXT)
+	rv.add_child(acct_callsign)
+	acct_note = UiKit.label("", 12, UiKit.FAINT)
+	acct_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(acct_note)
+	acct_change = UiKit.button("Change", "secondary", 96, 30)
+	acct_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	acct_change.pressed.connect(func(): Sfx.ui("click"); _show_rename(true))
+	acct_row.add_child(acct_change)
+
+	# the rename, in the setting's place
+	acct_rename = VBoxContainer.new()
+	acct_rename.add_theme_constant_override("separation", 0)
+	acct_rename.visible = false
+	acct_sec.add_child(acct_rename)
+	acct_rename.add_child(_gap(12))
+	acct_rename_from = UiKit.caps("", 11, UiKit.FAINT)
+	acct_rename.add_child(acct_rename_from)
+	acct_rename.add_child(_gap(2))
+	var fr := HBoxContainer.new()
+	fr.add_theme_constant_override("separation", 12)
+	acct_rename.add_child(fr)
+	acct_rename_edit = LineEdit.new()
+	acct_rename_edit.max_length = 20
+	acct_rename_edit.custom_minimum_size = Vector2(300, 32)
+	acct_rename_edit.add_theme_font_override("font", UiKit.mono())
+	acct_rename_edit.add_theme_font_size_override("font_size", 16)
+	acct_rename_edit.text_changed.connect(func(_t): _rename_check())
+	acct_rename_edit.text_submitted.connect(func(_t): _rename())
+	fr.add_child(acct_rename_edit)
+	acct_rename_len = UiKit.mono_label("", 11, UiKit.FAINT)
+	acct_rename_len.size_flags_vertical = Control.SIZE_SHRINK_END
+	fr.add_child(acct_rename_len)
+	acct_rename_msg = UiKit.mono_label("", 11, UiKit.FAINT)
+	acct_rename.add_child(_gap(4))
+	acct_rename.add_child(acct_rename_msg)
+	acct_rename.add_child(_gap(16))
+	# what renaming does: what stays with you, and what changes (the caution)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	acct_rename.add_child(cols)
+	cols.add_child(_rename_col("Stays with you", UiKit.DIM, [
+		"Your rank and experience",
+		"Your insignia",
+		"Your service record",
+	]))
+	cols.add_child(_rename_col("▲ Changes", UiKit.WARN, [
+		"Every player sees the new name, in battle and on the leaderboards.",
+		"Your page on the website moves. Links to the old one stop working.",
+		"Your old callsign is released. Anyone can take it.",
+	]))
+	acct_rename.add_child(_gap(18))
+	var cancel := UiKit.button("Cancel", "quiet")
+	cancel.pressed.connect(func(): Sfx.ui("click"); _show_rename(false))
+	acct_rename_go = UiKit.primary_button("Rename", 190, 36, 13)
+	acct_rename_go.pressed.connect(func(): Sfx.ui("click"); _rename())
+	acct_rename.add_child(_actions(cancel, [acct_rename_go]))
+
+
+## One side of what renaming does: a label in its colour over a line each.
+func _rename_col(title: String, col: Color, lines: Array) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 5)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_stretch_ratio = 0.6 if col != UiKit.WARN else 1.0
+	c.add_child(UiKit.caps(title, 11, col))
+	var r := ColorRect.new()
+	r.color = UiKit.fa(col, 0.35)
+	r.custom_minimum_size = Vector2(0, 1)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(r)
+	for t: String in lines:
+		var l := UiKit.label(t, 12, UiKit.TEXT if col == UiKit.WARN else UiKit.DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		c.add_child(l)
+	return c
+
+
+## The setting as it stands: the callsign, and a line under it (what it's for,
+## or what just happened to it).
+func _refresh_callsign(note := "", good := false) -> void:
+	acct_callsign.text = Online.callsign
+	acct_note.text = note if note != "" else "How other players know you. No one else can take it while it's yours."
+	acct_note.add_theme_color_override("font_color", UiKit.GOOD if good else UiKit.FAINT)
+
+
+## The rename open (or shut): it takes the setting's place, and the
+## collection steps aside while it's open, so only the decision is on screen.
+func _show_rename(on: bool) -> void:
+	on = on and Online.signed_in()
+	acct_rename.visible = on
+	acct_row.visible = not on
+	if _ins_sec:
+		_ins_sec.visible = not on
+		_ins_gap.visible = on
+		_ins_foot.visible = not on  # (one way out while it's open: Cancel, or Esc)
+	if on:
+		acct_rename_from.text = "RENAME %s TO" % Online.callsign.to_upper()
+		acct_rename_edit.text = Online.callsign
+		_rename_check()
+		acct_rename_edit.grab_focus()
+		acct_rename_edit.select_all()
+		UiFx.slide_in(acct_rename, 4.0, 0.12)
+	elif acct_rename_edit and acct_rename_edit.has_focus():
+		acct_rename_edit.release_focus()
+
+
+## The go-ahead only for a name that could be one (the matchmaker's rule:
+## 3-20 letters, digits, spaces, _ . or -) and isn't the one you have; it
+## names the callsign you'd become, so the click says what it does.
+func _rename_check() -> String:
+	var want := acct_rename_edit.text.strip_edges()
+	var why := ""
+	if want.length() < 3:
+		why = "AT LEAST 3 CHARACTERS"
+	else:
+		for c in want:
+			if not (c in " _.-" or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")):
+				why = "LETTERS, DIGITS, SPACES, _ . - ONLY"
+				break
+	var same := want == Online.callsign
+	acct_rename_go.disabled = same or why != ""
+	acct_rename_go.text = "RENAME" if acct_rename_go.disabled else "RENAME TO %s" % want.to_upper()
+	acct_rename_len.text = "%d/20" % want.length()
+	acct_rename_msg.text = why if why != "" else ("YOUR CALLSIGN NOW" if same else "3-20 · LETTERS, DIGITS, SPACES, _ . -")
+	acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD if why != "" else UiKit.FAINT)
+	return why
+
+
+func _rename() -> void:
+	if not Online.signed_in() or acct_rename_go.disabled:
+		return
+	var want := acct_rename_edit.text.strip_edges()
+	var was := Online.callsign
+	acct_rename_go.disabled = true
+	acct_rename_go.text = "RENAMING..."
+	acct_rename_edit.editable = false
+	var r: Dictionary = await Online.rename(want)
+	acct_rename_edit.editable = true
+	if r.ok:
+		# (account_changed has put the new name everywhere)
+		_show_rename(false)
+		_refresh_callsign("Renamed from %s. Other players see %s from your next battle." % [was, Online.callsign], true)
+		_say("You are now %s." % Online.callsign)
+	else:
+		_rename_check()
+		acct_rename_msg.text = String(r.error).to_upper()
+		acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
+
+
+func _sign_out() -> void:
+	Online.sign_out()
+	_close_panels()
+	_say("Signed out. You can still play online under any callsign.")
 
 
 func _open_record() -> void:
@@ -1849,79 +2049,143 @@ func _xp_text() -> String:
 	return "%s/%s XP" % [Insignia.thousands(Online.xp - Online.rank_xp), Insignia.thousands(Online.next_xp - Online.rank_xp)]
 
 
-## The collection: who you are and how far you've come, then every insignia
-## by group. The unlocked can be worn; the rest are shown, locked, with what
-## unlocks them.
+## The account page, opened from your insignia or name top right. Who you are
+## and how far you've come at the head, with the account's own actions (the
+## record, signing out) beside it; then your callsign, as a setting; then the
+## insignia to wear. Signed out it's just the collection, and the way in.
 func _build_insignia_panel() -> void:
 	ins_panel = _side_panel(1300, -330, 340)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ins_panel.add_child(v)
-	v.add_child(UiKit.caps("Insignia", 12, UiKit.ACCENT))
-	v.add_child(_gap(12))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 4)
+	v.add_child(top)
+	var kicker := UiKit.caps("Account", 12, UiKit.ACCENT)
+	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(kicker)
+	var recb := UiKit.button("Service record", "quiet", 0, 26)
+	recb.pressed.connect(func(): Sfx.ui("click"); _open_record())
+	top.add_child(recb)
+	var outb := UiKit.button("Sign out", "quiet", 0, 26)
+	outb.pressed.connect(func(): Sfx.ui("click"); _sign_out())
+	top.add_child(outb)
+	v.add_child(_gap(14))
+
+	# the head: the insignia worn, large; the callsign; the rank and the way
+	# to the next; the career in three figures
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 18)
+	head.add_theme_constant_override("separation", 22)
 	v.add_child(head)
-	var big := _ins_rect(Insignia.DEFAULT, 92)
+	var big := _ins_rect(Insignia.DEFAULT, 104)
 	head.add_child(big)
 	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 4)
+	hv.add_theme_constant_override("separation", 0)
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_child(hv)
-	var nm := UiKit.caps("", 22, UiKit.TEXT, 600, 2)
+	var nm := UiKit.caps("", 26, UiKit.TEXT, 600, 2)
 	hv.add_child(nm)
-	var rk := UiKit.mono_label("", 12, UiKit.ACCENT)
+	var rk := UiKit.caps("", 12, UiKit.ACCENT)
 	hv.add_child(rk)
+	hv.add_child(_gap(8))
+	var br := HBoxContainer.new()
+	br.add_theme_constant_override("separation", 10)
+	hv.add_child(br)
 	var bar := _xp_bar(30, 7.0, 8.0)
-	hv.add_child(bar)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	br.add_child(bar)
 	var xpl := UiKit.mono_label("", 11, UiKit.DIM)
-	xpl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hv.add_child(xpl)
-	var rec := UiKit.mono_label("", 11, UiKit.FAINT)
+	xpl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	br.add_child(xpl)
+	var rec := UiKit.label("", 12, UiKit.FAINT)
 	rec.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hv.add_child(rec)
+	hv.add_child(_gap(10))
+	var figs := HBoxContainer.new()
+	figs.add_theme_constant_override("separation", 30)
+	hv.add_child(figs)
+	var fig := {}
+	for k in ["Battles", "Won", "Wearing"]:
+		var fv := VBoxContainer.new()
+		fv.add_theme_constant_override("separation", 0)
+		fv.add_child(UiKit.caps(k, 11, UiKit.FAINT))
+		var val := UiKit.mono_label("", 14, UiKit.TEXT) if k != "Wearing" else UiKit.caps("", 14, UiKit.TEXT)
+		fv.add_child(val)
+		figs.add_child(fv)
+		fig[k] = val
 	var sign := UiKit.button("Sign in", "secondary", 0, 30)
 	sign.pressed.connect(func(): Sfx.ui("click"); _open_account())
 	sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(sign)
-	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign}
-	v.add_child(_gap(16))
+	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign,
+		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
+		"acts": [recb, outb], "bar_row": br}
+	v.add_child(_gap(22))
+	_build_callsign(v)
+
+	# the collection: one header with the count, each group a line of capitals
+	# and what it's for, then its patches
+	_ins_sec = VBoxContainer.new()
+	_ins_sec.add_theme_constant_override("separation", 0)
+	_ins_sec.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_ins_sec)
+	_ins_sec.add_child(_gap(20))
+	var ih := UiKit.header("Insignia", "0/0")
+	_ins_total = ih.get_node("Count")
+	_ins_sec.add_child(ih)
+	_ins_sec.add_child(_gap(10))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(scroll)
+	_ins_sec.add_child(scroll)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 8)
+	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	for g in Insignia.GROUPS:
-		# each group: a header with how many are unlocked, what they're for, the patches
 		if list.get_child_count() > 0:
-			list.add_child(_gap(8))
-		var gh := UiKit.header(String(g[1]), "0/0")
-		_ins_counts[g[0]] = gh.get_node("Count")
-		list.add_child(gh)
+			list.add_child(_gap(12))
+		var gh := HBoxContainer.new()
+		gh.add_theme_constant_override("separation", 8)
+		gh.add_child(UiKit.caps(String(g[1]), 11, UiKit.DIM))
+		var cnt := UiKit.mono_label("0/0", 11, UiKit.FAINT)
+		gh.add_child(cnt)
+		_ins_counts[g[0]] = cnt
 		var gb := UiKit.label(String(g[2]), 12, UiKit.FAINT)
-		gb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		list.add_child(gb)
+		gb.clip_text = true
+		gb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		gb.tooltip_text = String(g[2])
+		gb.mouse_filter = Control.MOUSE_FILTER_PASS
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gh.add_child(gb)
+		list.add_child(gh)
 		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 5)
-		flow.add_theme_constant_override("v_separation", 5)
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
 		list.add_child(flow)
 		for e: Dictionary in Insignia.all():
 			if Insignia.group(String(e.id)) == g[0]:
 				flow.add_child(_ins_tile(e))
+	_ins_gap = Control.new()
+	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_ins_gap.visible = false
+	v.add_child(_ins_gap)
 	v.add_child(_gap(12))
+	# the foot: Close, and the insignia under the hand (its name and what
+	# unlocks it) or what just happened
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	v.add_child(foot)
+	_ins_foot = foot
 	var close := UiKit.button("Close", "quiet")
 	close.pressed.connect(func(): ins_panel.visible = false)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(close)
-	_ins_msg = UiKit.label("", 13, UiKit.DIM)
-	_ins_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ins_msg = UiKit.label("", 12, UiKit.DIM)
+	_ins_msg.clip_text = true
+	_ins_msg.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_ins_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ins_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ins_msg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1954,15 +2218,20 @@ func _ins_tile(e: Dictionary) -> Button:
 	lock.offset_bottom = 19
 	b.add_child(lock)
 	b.pressed.connect(func(): _pick_insignia(id))
+	# detail is one hover away (docs/UI.md): the name and how it's had, in the foot
+	b.mouse_entered.connect(func(): _ins_hover(id))
+	b.mouse_exited.connect(func(): if _ins_msg.get_meta("hover", "") == id: _ins_msg.text = "")
 	_ins_tiles[id] = b
 	_ins_load.append(id)
 	return b
 
 
-func _open_insignia() -> void:
+func _open_insignia(rename := false) -> void:
 	_close_panels()
 	_ins_msg.text = ""
 	_refresh_insignia()
+	_refresh_callsign()
+	_show_rename(rename)
 	ins_panel.visible = true
 	_settle(ins_panel)
 	UiFx.slide_in(ins_panel, 40.0, 0.32)
@@ -1989,22 +2258,25 @@ func _refresh_insignia() -> void:
 	(h.icon as TextureRect).texture = Insignia.texture(worn if worn != "" else Insignia.DEFAULT, 128)
 	(h.icon as TextureRect).modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 	(h.sign as Button).visible = not on
-	(h.rank as Label).visible = on
-	(h.bar as Control).visible = on
+	for b: Button in h.acts:
+		b.visible = on
+	(h.bar_row as Control).visible = on
+	(h.figs as Control).visible = on
+	(h.record as Label).visible = not on
+	acct_sec.visible = on
 	if on:
 		(h.name as Label).text = Online.callsign
-		(h.rank as Label).text = "%s \u00b7 RANK %d/%d" % [_rank_code(rank), rank, Insignia.MAX_RANK]
-		var nxt := "" if Online.next_xp < 0 else " \u00b7 %s TO %s" % [Insignia.thousands(Online.next_xp - Online.xp), _rank_code(rank + 1)]
-		(h.xp as Label).text = _xp_text() + nxt
-		(h.record as Label).text = ("%d BATTLES \u00b7 %d WON \u00b7 WEARING %s" % [Online.fought, Online.wins, String(Insignia.find(worn).get("n", ""))]).to_upper()
+		(h.rank as Label).text = "%s  \u00b7  RANK %d OF %d" % [Insignia.rank_name(rank).to_upper(), rank, Insignia.MAX_RANK]
+		(h.xp as Label).text = _xp_text() + ("" if Online.next_xp < 0 else "  \u00b7  %s TO %s" % [Insignia.thousands(Online.next_xp - Online.xp), _rank_code(rank + 1)])
+		(h.battles as Label).text = "%d" % Online.fought
+		(h.won as Label).text = "%d" % Online.wins
+		(h.wearing as Label).text = String(Insignia.find(worn).get("n", "")).to_upper()
+		if not acct_rename.visible:
+			acct_callsign.text = Online.callsign
 	else:
 		(h.name as Label).text = "Not signed in"
-		(h.xp as Label).text = "Sign in and play: every battle earns XP, and a win half as much again."
-		(h.record as Label).text = "Fifty ranks from Recruit to General of the Army, each with its own patch."
-	# figures in mono while signed in; signed out, the two lines are sentences
-	for l: Label in [h.xp, h.record]:
-		l.add_theme_font_override("font", UiKit.mono() if on else UiKit.font())
-		l.add_theme_font_size_override("font_size", 11 if on else 12)
+		(h.rank as Label).text = ""
+		(h.record as Label).text = "Sign in and play: every battle earns XP, and a win half as much again. Fifty ranks from Recruit to General of the Army, each with its own patch."
 	_set_bar(h.bar as Range)
 	var have := {}
 	var total := {}
@@ -2031,13 +2303,29 @@ func _refresh_insignia() -> void:
 		if open and not sel:
 			how += " Click to wear it." if on else " Sign in to wear it."
 		t.tooltip_text = "%s\n%s\n%s" % [String(e.n), String(e.d), how]
+	var n_have := 0
+	var n_all := 0
 	for g in Insignia.GROUPS:
 		(_ins_counts[g[0]] as Label).text = "%d/%d" % [int(have.get(g[0], 0)), int(total.get(g[0], 0))]
+		n_have += int(have.get(g[0], 0))
+		n_all += int(total.get(g[0], 0))
+	_ins_total.text = "%d/%d UNLOCKED" % [n_have, n_all]
+
+
+func _ins_hover(id: String) -> void:
+	var e := Insignia.find(id)
+	var on := Online.signed_in()
+	var how := "Wearing it." if on and id == Online.icon else Insignia.unlock_text(id)
+	if on and id != Online.icon and Insignia.unlocked(id, Online.rank):
+		how = "Click to wear it."
+	_ins_msg.text = "%s  \u00b7  %s" % [String(e.n).to_upper(), how]
+	_ins_msg.set_meta("hover", id)
 
 
 ## Put an insignia on: shown at once, and taken back if the matchmaker says no.
 func _pick_insignia(id: String) -> void:
 	var e := Insignia.find(id)
+	_ins_msg.set_meta("hover", "")  # (what the click did stays when the hand moves on)
 	if not Online.signed_in():
 		_ins_msg.text = "Sign in to wear an insignia. Every account starts with the ten starter patches."
 		return

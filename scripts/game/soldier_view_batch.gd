@@ -18,10 +18,26 @@ var prototypes := {}
 var _types := {}
 var _next_pose := 0
 var _warmup: Array = []
+## Poses whose distant meshes are being made on a worker: [key, Mats job,
+## team, a standing-still pose].
+## Making one (welding and simplifying its levels of detail) took 10 to 25 ms,
+## a pose a frame, fifteen poses for every new kind of man to come into the
+## battle: a run of slow frames each time reinforcements of a new kind arrived.
+var _baking: Array = []
+const BAKING_MAX := 4
+## Team -> a pose that is ready (another kind's standing still) for men whose
+## own aren't yet: a few pixels tall at that range, for a few frames.
+var _stand_in := {}
 var _detail_frame := -1
 var _detail_count := 0
 var _active: Array[DrawGroup] = []
 var _expires_at := 0.0
+## How long a frame may spend posing men past arm's length (Soldier._view_process),
+## the time spent this frame, and where the men left waiting begin, so they go
+## first next frame (an animation budget, as big battles in games keep).
+const POSE_BUDGET_US := 3000
+var _pose_spent := 0
+var _pose_from := 0
 
 
 func prepare(unit: String, team: int) -> void:
@@ -38,8 +54,16 @@ func prepare(unit: String, team: int) -> void:
 			_warmup.append([base + posture * 5 + frame, unit, team, posture, frame])
 
 
+func may_pose() -> bool:
+	return _pose_spent < POSE_BUDGET_US
+
+
+func posed(usec: int) -> void:
+	_pose_spent += usec
+
+
 func warming() -> bool:
-	return not _warmup.is_empty()
+	return not _warmup.is_empty() or not _baking.is_empty()
 
 
 func acquire_detail_slot() -> bool:
@@ -62,16 +86,26 @@ func _process(dt: float) -> void:
 	# Keep individual smoothing and poses, but pay frame bookkeeping once per army.
 	if world.has_view and world.soldier_view == self:
 		var blend := 1.0 - exp(-dt * 14.0)
-		for soldier: Soldier in world.soldiers:
+		var men := world.soldiers.size()
+		var from := _pose_from if _pose_from < men else 0
+		_pose_spent = 0
+		_pose_from = -1
+		for k in men:
+			var i := from + k
+			if i >= men:
+				i -= men
+			var soldier: Soldier = world.soldiers[i]
 			if not soldier.gone:
 				soldier._view_process(dt, blend)
+			if _pose_from < 0 and _pose_spent >= POSE_BUDGET_US:
+				_pose_from = i + 1
+		if _pose_from < 0:
+			_pose_from = 0
 		world.vp("soldiers", started)
 		started = Time.get_ticks_usec()
 	# Bake one pose per frame while loading, rather than baking a whole new
 	# stance for hundreds of men on the frame they first take cover.
-	if not _warmup.is_empty():
-		var pose: Array = _warmup.pop_front()
-		_make_pose(pose[0], pose[1], pose[2], pose[3], pose[4])
+	_bake_poses()
 	var previous_groups := _active
 	_active = []
 	for group: DrawGroup in previous_groups:
@@ -103,7 +137,9 @@ func _process(dt: float) -> void:
 		if not poses.has(key):
 			key = base
 			if not poses.has(key):
-				continue
+				key = _stand_in.get(s.team, -1)
+				if key < 0:
+					continue
 		var group := _group_for(key, cell)
 		var mm: MultiMesh = group.mm
 		var slot: int = group.count
@@ -150,7 +186,39 @@ static func _cell_visible(cell: Vector2i, planes: Array[Plane]) -> bool:
 	return true
 
 
+## The poses that are ready taken in, and the next one begun on a worker.
+func _bake_poses() -> void:
+	for i in range(_baking.size() - 1, -1, -1):
+		var job: Dictionary = _baking[i][1]
+		if Mats.bake_done(job):
+			var key: int = _baking[i][0]
+			poses[key] = Mats.bake_result(job)
+			var team: int = _baking[i][2]
+			if _baking[i][3] and not _stand_in.has(team):
+				_stand_in[team] = key
+			_baking.remove_at(i)
+	if _warmup.is_empty() or _baking.size() >= BAKING_MAX:
+		return
+	var pose: Array = _warmup.pop_front()
+	var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
+	_baking.append([pose[0], Mats.bake_groups_later(groups), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+
+
+func _exit_tree() -> void:
+	# (a distant mesh still being worked out on a worker is waited for)
+	for baking: Array in _baking:
+		Mats.bake_result(baking[1])
+	_baking.clear()
+
+
+## A pose made here and now (the tests: play bakes them on workers).
 func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> void:
+	poses[key] = Mats._bake_groups(_pose_groups(key, unit, team, posture, frame))
+
+
+## The prototype of that kind of man in that pose, as the parts its distant
+## mesh is made of (Mats.bake_mesh in two halves).
+func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
 	var prototype_key := key - posture * 5 - frame
 	var prototype: SoldierModel = prototypes.get(prototype_key)
 	if prototype == null:
@@ -165,8 +233,9 @@ func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> 
 	if frame > 0:
 		for i in frame * 2:
 			prototype.pose(0.0625, Soldier.Life.ALIVE, posture, Soldier.Act.WALK, 2.6, false, false)
-	var mesh := Mats.bake_mesh(prototype)
-	poses[key] = mesh
+	var groups := {}
+	Mats._collect(prototype, Transform3D.IDENTITY, groups, [], [], true, true, true)
+	return groups
 
 
 func _group_for(pose: int, cell: Vector2i) -> DrawGroup:

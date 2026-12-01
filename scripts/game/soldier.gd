@@ -8,6 +8,7 @@ enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
 	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED}
 enum Cov {NONE, LOW, LEAN, HIDE}
+const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category, code]. %s = the related
 ## entity's name; the code (eight letters at most) is what a man's cell on
 ## the squad card has room for, the full text its tooltip.
@@ -224,6 +225,11 @@ var resupply_t := 0.0
 var think_t := 0.0
 var _path_pending := false
 var _path_revision := 0
+## Marching in formation, his squad nudges his pace to keep his place: a
+## little quicker when he's dropped behind it, a little slower when he's
+## got ahead (see Squad._follow_tick). It lapses unless renewed.
+var pace := 1.0
+var pace_until := -1.0
 var scan_n := 0
 var say_cd := 0.0
 var scream_t := 0.0
@@ -1420,10 +1426,17 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	_path_revision += 1
 	var revision := _path_revision
 	_path_pending = true
-	path = PackedVector3Array()
+	# Keeping his place on the march, his spot moves on a few metres at a
+	# time: he keeps going the way he was while the new route's worked out,
+	# rather than stop dead for it. (A new order, or a fresh try at the same
+	# spot after being held up, does wait for the new route.)
+	var regoal := Defs.flat(p - goal).length()
+	var keep := kind == "slot" and goal_kind == "slot" and path_i < path.size() and regoal > 0.5 and regoal < 12.0
+	if not keep:
+		path = PackedVector3Array()
+		path_i = 0
 	_stuck_p = position
 	_stuck_t = 0.0
-	path_i = 0
 	goal = p
 	goal_kind = kind
 	move_mode = mode
@@ -1500,7 +1513,14 @@ func _speed() -> float:
 		s *= 0.8
 	if stamina < 0.35:
 		s *= 0.65 + stamina  # blown: the sprint becomes a stagger
+	if world != null and world.time < pace_until:
+		s *= pace
 	return s
+
+
+func set_pace(p: float) -> void:
+	pace = p
+	pace_until = world.time + 0.75
 
 
 func _move_tick(dt: float, speed: float) -> bool:
@@ -1512,7 +1532,8 @@ func _move_tick(dt: float, speed: float) -> bool:
 
 
 func _move_tick_work(dt: float, speed: float) -> bool:
-	if _path_pending:
+	if _path_pending and path_i >= path.size():
+		world.stat("path_wait")  # (a tick stood still for want of a route)
 		return true  # callers must not finish a task while its route is queued
 	if path_i >= path.size():
 		return false
@@ -1522,6 +1543,7 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		if Defs.flat(position - _stuck_p).length() < 0.8 and slide_t <= 0.0:
 			world.stat("repath")
 			var g2 := path[path.size() - 1]
+			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
 			go_to(g2, goal_kind, move_mode)
 			return true  # replanning still counts as travelling to the task
 		_stuck_t = 0.0
@@ -1532,6 +1554,8 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	if d < 0.3:
 		path_i += 1
 		if path_i >= path.size():
+			if _path_pending:
+				return true  # (at the end of the old route: the new one's on its way)
 			_arrived()
 			return false
 		tgt = path[path_i]
@@ -1576,7 +1600,9 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	_last_dir = dir
 	var next := position + dir * step
 	if not world.nav.can_step(position, next):
-		go_to(path[path.size() - 1], goal_kind, move_mode)
+		var g3 := path[path.size() - 1]
+		path = PackedVector3Array()
+		go_to(g3, goal_kind, move_mode)
 		return true
 	position = next
 	var floor_y := _ground()
@@ -2393,7 +2419,7 @@ func _dive_from(p: Vector3) -> void:
 	var d := Defs.flat(position - p)
 	dive_dir = d.normalized() if d.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
 	_face_now(dive_dir)
-	dive_t = 0.5
+	dive_t = DIVE_SECONDS
 	act = Act.DIVE
 	world.stat("dive")
 	stop_moving()
@@ -2636,13 +2662,13 @@ func cmd_halt(face: Vector3) -> void:
 
 
 ## Keep station in the squad's formation (no change of task, no fuss).
-func follow_to(p: Vector3, mode: int, face: Vector3) -> void:
+func follow_to(p: Vector3, mode: int, face: Vector3, near := 3.0) -> void:
 	if not can_take_orders() or task != "":
 		return
 	hold_pos = p
 	hold_face = face
 	at_cover = false
-	if is_moving() and Defs.flat(goal - p).length() < 3.0:
+	if is_moving() and Defs.flat(goal - p).length() < near:
 		move_mode = mode
 		return
 	go_to(p, "slot", mode)
@@ -4298,13 +4324,17 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	var cm := station if not at_pit else null
 	if view_camera != null and cm == null:
 		var every := 1
+		var cd := view_camera.global_position.distance_to(position)
 		if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
 			every = 6
 		else:
-			var cd := view_camera.global_position.distance_to(position)
 			every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
 		_pose_skip += 1
-		if _pose_skip < every:
+		# Beyond arm's length he also waits while the frame's posing time is
+		# spent (SoldierViewBatch.may_pose): his time adds up, and his next pose
+		# catches it up. A slower computer poses the middle distance less often
+		# rather than every frame taking longer.
+		if _pose_skip < every or (cd > 25.0 and world.soldier_view != null and not world.soldier_view.may_pose()):
 			if station == null and not model.crew:
 				var offset := body_offset
 				offset.origin.y += _view_vault_lift
@@ -4374,12 +4404,18 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		if _trench_step_hold <= 0.0:
 			model.trench_step = 0
 		# Keep the knees tucked until the body clears the wall, without changing combat timing.
-		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav.kind_at(position) == Nav.LOW))
+		# (A client has no navigation grid to see the wall in: there the vault ends with the
+		# act. Reading it unguarded was a script error every frame a man walked on from a
+		# vault in a solo battle, which stopped his posing.)
+		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
 		var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
 		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
 		model.position.y += _view_vault_lift
 		if _view_vault: view_act = Act.VAULT
 	var ladder_target = task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
+	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if world.soldier_view != null:
+		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
 	ring.visible = selected

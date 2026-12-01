@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/callsign-rename.md",
+  "summary": "Your insignia and name top right open your account: your callsign and your insignia in one place. Renaming is done there (or on your profile on the website), and both tell you what it does before it happens.",
+  "medium": "still",
+  "stage": "menu captures signed in against a local matchmaker (AUTH_BACKEND=memory): --rendering-method gl_compatibility --resolution 1600x900 -- --no-stun --matchmaker=http://127.0.0.1:8787 --login=raven@test.dev:password123 --signup=Raven --account=PATH --menu-shot=PATH --shot-at=8 with --menu-panel=insignia; --menu-panel=rename --rename-text=Kestrel; and the same after the rename went through (Linux, Xvfb). Panels cropped (x630-1310, y110-800) side by side.",
+  "rationale": "The change is a screen's layout and wording, so one sheet of its three states (the page, the rename open, renamed) shows it. The website's confirmation is covered by the profile page's Storybook stories.",
+  "source_ref": "7567582a",
+  "sources": [
+    {
+      "file": "changelog/unreleased/callsign-rename/rename-in-game.jpg",
+      "sha256": "3138ab4170ecc7702b8ddf2ae772c0764dbc3528dc5d184ff5ccd724fe589467"
+    }
+  ],
+  "output": null
+}

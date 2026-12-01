@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/solo-vaulting-pose-fix.md",
+  "summary": "Soldier._view_process no longer reads world.nav on a client (it is null there): the vault's tucked knees end with the act instead.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible fix to a script error (a null navigation grid on clients); a solo battle with the camera following a squad ran with the error and without it, and there is nothing to show but its absence.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
