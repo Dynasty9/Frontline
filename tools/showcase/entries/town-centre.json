@@ -1,0 +1,20 @@
+{
+  "entry": "changelog/unreleased/town-centre.md",
+  "summary": "The middle of town is built up as a high street: terraces of shops with flats over them, two and three storeys, shoulder to shoulder on the back of the pavement along both main streets.",
+  "medium": "still",
+  "stage": "main.gd off-screen screenshot (seed-3 battle, High, day)",
+  "rationale": "Appearance and layout change: matched seed-3 cameras show the town from the battle camera (where the change reads as a town centre instead of houses in big lots) and down a main street from the crossroads (the street walled in by shopfronts). Nothing moves differently, so stills prove it.",
+  "source_ref": "0677bc2240706fe62bf89af082792887bc513028",
+  "before_ref": "37464cbbd246b60d2584e88687c46a3b11c6787f",
+  "sources": [
+    {
+      "file": "changelog/unreleased/town-centre/comparison.jpg",
+      "sha256": "d0f1180ba0264d9c76aed6308c784f8085f01b6413fee5a7ae5ad1164ac465c1"
+    },
+    {
+      "file": "changelog/unreleased/town-centre/capture.json",
+      "sha256": "d2bd9114a9fe79612e3f88f2d8a6e3a219230d9353b150d1d52f372428674762"
+    }
+  ],
+  "output": null
+}
