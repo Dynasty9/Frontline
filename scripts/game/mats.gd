@@ -895,8 +895,11 @@ static func _bake_groups(groups: Dictionary) -> ArrayMesh:
 
 ## The same, started on a worker thread: welding and simplifying a car took
 ## 25-65 ms in one call, too long for a frame. Poll bake_done(job), then
-## bake_result(job), both on the main thread.
-static func bake_groups_later(groups: Dictionary) -> Dictionary:
+## bake_result(job), both on the main thread. `unit_normals`: the groups'
+## normals were kept as they were merged (keep_flat), still scaled by their
+## parts, where read back from the renderer they'd be unit length; the worker
+## makes them so, as the simplifier weighs them by angle.
+static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dictionary:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
@@ -904,10 +907,10 @@ static func bake_groups_later(groups: Dictionary) -> Dictionary:
 	var importer := ImporterMesh.new()
 	var arrays := _distant_arrays(groups)
 	if OS.has_feature("web"):
-		_make_distant(arrays, importer, distant_material())  # (no threads in a browser)
+		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material()), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -1029,7 +1032,12 @@ static func distant_material() -> ShaderMaterial:
 ## reuses transformed vertices without changing the pose. (Welded from the
 ## arrays themselves: a mesh read back from the graphics card waits on it.)
 ## Run on a worker by bake_groups_later: method calls only, on its own objects.
-static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial) -> void:
+static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals := false) -> void:
+	if unit_normals:
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in normals.size():
+			normals[i] = normals[i].normalized()
+		arrays[Mesh.ARRAY_NORMAL] = normals
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()

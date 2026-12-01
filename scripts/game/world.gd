@@ -271,6 +271,7 @@ func build() -> void:
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
+		soldier_view.prime_kinds()
 		if not InfantryAssets.gameplay_model.is_empty():
 			# The first soldier drawn in full loads the infantry character, its
 			# rifle and its clips, a second and more: here, behind the loading
