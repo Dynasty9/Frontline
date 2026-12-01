@@ -84,42 +84,177 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		landform_progress = 1.0
 		return
 	landform.prepare_crags(crags and String(world.settings.get("mission", "")) == "")
-	slopes.resize(N * N)
-	for z in N:
-		for x in N:
-			var i := z * N + x
-			slopes[i] = landform.slope(Vector3(x + 0.5 - H, 0, z + 0.5 - H))
-		landform_progress = 0.2 * (z + 1.0) / N
+	var job := LandformRows.new(self)
+	_bands(job, "slope_band", job.bands(N))
+	slopes = job.slopes
+	landform_progress = 0.2
 	# Only the host routes vehicles; clients still need heights and slopes for the view.
 	if world.srv:
 		# A conservative eight-metre envelope stays safe when a hull turns across a slope.
-		var horizontal := PackedFloat32Array()
-		horizontal.resize(N * N)
-		vehicle_slopes.resize(N * N)
-		for z in N:
-			for x in N:
-				var steep := 0.0
-				for xx in range(maxi(0, x - 4), mini(N, x + 5)):
-					steep = maxf(steep, slopes[z * N + xx])
-				horizontal[z * N + x] = steep
-		for z in N:
-			for x in N:
-				var steep := 0.0
-				for zz in range(maxi(0, z - 4), mini(N, z + 5)):
-					steep = maxf(steep, horizontal[zz * N + x])
-				vehicle_slopes[z * N + x] = steep
-				_nav_refresh(z * N + x)
-	for z in DN:
-		for x in DN:
-			var i := z * DN + x
-			var h := landform.height(Vector3((x + 0.5) / DRES - H, 0, (z + 0.5) / DRES - H))
-			dh[i] += h
-			if deform_img:
-				deform_img.set_pixel(x, z, Color(dh[i], h, 0))
-		landform_progress = 0.2 + 0.8 * (z + 1.0) / DN
+		_bands(job, "across_band", job.bands(N))
+		_bands(job, "down_band", job.bands(N))
+		vehicle_slopes = job.vehicle
+		for i in N * N:
+			_nav_refresh(i)
+	_bands(job, "deform_band", job.bands(DN))
+	dh = job.dh_out
 	if deform_img:
+		var pixels := PackedFloat32Array()
+		pixels.resize(DN * DN * 2)
+		for i in DN * DN:
+			pixels[i * 2] = dh[i]
+			pixels[i * 2 + 1] = job.geology[i]
+		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
 		deform_dirty.append(Rect2i(0, 0, DN, DN))
+	landform_progress = 1.0
 	version += 1
+
+
+## Bands of a job's rows: shared out over the worker threads from the main
+## thread, in turn on any other (a client lays its ground out on a worker).
+func _bands(job: LandformRows, method: String, count: int) -> void:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id() and not OS.has_feature("nothreads"):
+		var task := WorkerThreadPool.add_group_task(Callable(job, method), count, -1, true, "Landform")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for b in count:
+			job.call(method, b)
+
+
+## The landform's samples, a band of rows at a time: the slope of every cell
+## (Landform.slope), the vehicles' eight-metre envelope of it, and the ground's
+## height at every half metre (Landform.height) added to the deformation. A
+## million slopes and four million heights, a method call each, were five
+## seconds of laying out a map, and of joining one. The sums are Landform's,
+## written out (the same float32 roundings, so the same ground to the bit);
+## typed throughout and without whole-number division, for the worker threads
+## (see AGENTS.md). Each band writes only its own rows of arrays of its own.
+class LandformRows:
+	const BAND := 16
+	var n: int
+	var half: float
+	var heights: PackedFloat32Array
+	var rocky: PackedFloat32Array
+	var crags: PackedFloat32Array
+	var side: int
+	var off: float
+	var dside: int
+	var dres: float
+	var dh_in: PackedFloat32Array
+	var slopes := PackedFloat32Array()
+	var across := PackedFloat32Array()
+	var vehicle := PackedFloat32Array()
+	var dh_out := PackedFloat32Array()
+	var geology := PackedFloat32Array()
+
+	func _init(t: TerrainMap) -> void:
+		n = t.landform.n
+		half = t.landform.half
+		heights = t.landform.heights
+		rocky = t.landform.rocky
+		crags = Landform._crags
+		side = TerrainMap.N
+		off = TerrainMap.H
+		dside = TerrainMap.DN
+		dres = float(TerrainMap.DRES)
+		dh_in = t.dh
+		for a: PackedFloat32Array in [slopes, across, vehicle]:
+			a.resize(side * side)
+			a[0] = 0.0  # (its own buffer before the workers write to it)
+		dh_out.resize(dside * dside)
+		dh_out[0] = 0.0
+		geology.resize(dside * dside)
+		geology[0] = 0.0
+
+	func bands(rows: int) -> int:
+		return (rows + BAND - 1) >> 4
+
+	## Landform.slope: Landform.smooth_height two metres either side, across and
+	## down (written out four times: a method call a sample doesn't share out
+	## over the threads).
+	func slope_band(b: int) -> void:
+		var top := n - 1.0
+		var last := n - 2
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			var pz := z + 0.5 - off
+			for x in side:
+				var px := x + 0.5 - off
+				var fx := clampf((px + 2.0 + half) / Landform.STEP, 0.0, top)
+				var fz := clampf((pz + half) / Landform.STEP, 0.0, top)
+				var cx := mini(int(fx), last)
+				var cz := mini(int(fz), last)
+				var i := cz * n + cx
+				var east := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fx = clampf((px - 2.0 + half) / Landform.STEP, 0.0, top)
+				cx = mini(int(fx), last)
+				i = cz * n + cx
+				var west := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fx = clampf((px + half) / Landform.STEP, 0.0, top)
+				fz = clampf((pz + 2.0 + half) / Landform.STEP, 0.0, top)
+				cx = mini(int(fx), last)
+				cz = mini(int(fz), last)
+				i = cz * n + cx
+				var south := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fz = clampf((pz - 2.0 + half) / Landform.STEP, 0.0, top)
+				cz = mini(int(fz), last)
+				i = cz * n + cx
+				var north := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				slopes[z * side + x] = Vector2(east - west, south - north).length() * 0.25
+
+	func across_band(b: int) -> void:
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			var row := z * side
+			for x in side:
+				var steep := 0.0
+				for xx in range(maxi(0, x - 4), mini(side, x + 5)):
+					steep = maxf(steep, slopes[row + xx])
+				across[row + x] = steep
+
+	func down_band(b: int) -> void:
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			for x in side:
+				var steep := 0.0
+				for zz in range(maxi(0, z - 4), mini(side, z + 5)):
+					steep = maxf(steep, across[zz * side + x])
+				vehicle[z * side + x] = steep
+
+	func deform_band(b: int) -> void:
+		var empty := heights.is_empty()
+		var rocks := not rocky.is_empty()
+		var mask := Landform.CRAG_CELLS - 1
+		for z in range(b * BAND, mini(dside, (b + 1) * BAND)):
+			var pz := (z + 0.5) / dres - off
+			for x in dside:
+				var px := (x + 0.5) / dres - off
+				# (Landform.height)
+				var h := 0.0
+				if not empty:
+					var fx := clampf((px + half) / Landform.STEP, 0.0, n - 1.0)
+					var fz := clampf((pz + half) / Landform.STEP, 0.0, n - 1.0)
+					var cx := mini(int(fx), n - 2)
+					var cz := mini(int(fz), n - 2)
+					var i := cz * n + cx
+					var tx := fx - cx
+					var tz := fz - cz
+					h = lerpf(lerpf(heights[i], heights[i + 1], tx), lerpf(heights[i + n], heights[i + n + 1], tx), tz)
+					if rocks:
+						var r := lerpf(lerpf(rocky[i], rocky[i + 1], tx), lerpf(rocky[i + n], rocky[i + n + 1], tx), tz)
+						if r > 0.0:
+							# (Landform._crag_at)
+							var u := px * 2.0
+							var v := pz * 2.0
+							var x0 := floori(u)
+							var z0 := floori(v)
+							var ux := u - x0
+							var vz := v - z0
+							var xa := x0 & mask
+							var xb := (x0 + 1) & mask
+							var za := (z0 & mask) * Landform.CRAG_CELLS
+							var zb := ((z0 + 1) & mask) * Landform.CRAG_CELLS
+							h = h + r * Landform.CRAG_METRES * lerpf(lerpf(crags[za + xa], crags[za + xb], ux), lerpf(crags[zb + xa], crags[zb + xb], ux), vz)
+				var d := z * dside + x
+				dh_out[d] = dh_in[d] + h
+				geology[d] = h
 
 
 func slope_at(p: Vector3) -> float:
