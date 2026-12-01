@@ -188,7 +188,9 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		var p := l.global_position
 		var e := l.light_energy
 		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd)
-	for t in _tracers:
+	# (FL_DEBUG_FLIP=tracer_light: the tracers light nothing, for comparisons)
+	var tracers_lit: bool = world.atmo == null or world.atmo.debug_off != &"tracer_light"
+	for t in (_tracers if tracers_lit else []):
 		var age := gun_now - float(t[5])
 		var run := float(t[4]) * age
 		var total := float(t[2])

@@ -1687,7 +1687,8 @@ uniform float grime = 0.5;
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-""" + THAW_GLSL + """uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
+""" + THAW_GLSL + """#include "res://scripts/game/air_lights.gdshaderinc"
+uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
 uniform bool worn_armour = false;
@@ -2819,6 +2820,13 @@ void fragment() {
 		CLEARCOAT *= 1.0 - settled;
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
+	}
+	// after dark a burst of tracer lights the walls and hulls it passes, as it
+	// does the ground (Atmosphere's ground shader)
+	if (air_light_info.x > 0.5) {
+		vec3 lin = OUTPUT_IS_SRGB ? pow(ALBEDO, vec3(2.2)) : ALBEDO;
+		vec3 tl = lin * air_tracer_light(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		EMISSION += OUTPUT_IS_SRGB ? pow(tl, vec3(1.0 / 2.2)) : tl;
 	}
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }

@@ -90,11 +90,11 @@ vec3 air_tracer_light(vec3 p, vec3 n) {
 		q += s * clamp(dot(p - q, s) / max(dot(s, s), 1e-4), 0.0, 1.0);
 		vec3 d = q - p;
 		float d2 = dot(d, d);
-		if (d2 < 49.0) {
-			float w = 1.0 - d2 / 49.0;
+		if (d2 < 25.0) {
+			float w = 1.0 - d2 / 25.0;
 			float lambert = max(dot(n, d * inversesqrt(d2 + 1e-4)), 0.0);
 			// (the colour came in at a twenty-fifth of the streak's own: see AirLights)
-			sum += b.rgb * 18.0 * lambert * w * w / (1.0 + d2 * 0.8);
+			sum += b.rgb * 11.0 * lambert * w * w / (1.0 + d2 * 1.2);
 		}
 	}
 	return sum * night;

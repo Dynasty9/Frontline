@@ -1758,6 +1758,25 @@ func _far_guns(dt: float, hush: float) -> void:
 	_heard.append([secs, snd, vol - (secs - 1.5) * 0.8, pitch])
 
 
+## FL_DEBUG_TRACERS=S: a machine gun's burst across the camera's focus every S
+## seconds, low over the ground and past whatever stands there (a look at what
+## the tracers light).
+var _debug_tracers := float(OS.get_environment("FL_DEBUG_TRACERS")) if OS.has_environment("FL_DEBUG_TRACERS") else 0.0
+var _debug_tracer_t := 0.0
+
+
+func _debug_burst(dt: float) -> void:
+	_debug_tracer_t -= dt
+	if _debug_tracer_t > 0.0:
+		return
+	_debug_tracer_t = _debug_tracers
+	var f := world.cam.focus_pos
+	var from := Vector3(f.x - 30.0, world.ground_y(f) + 1.0, f.z + randf_range(-1.0, 1.0))
+	var to := Vector3(f.x + 30.0, world.ground_y(f) + 0.6, f.z + randf_range(-3.0, 3.0))
+	var gf: GunFx = world.fx.gunfx
+	gf.tracer(from, to, GunFx.TRACER_COLS[0], 780.0 * 0.011, 0.05, 780.0, 0.0, 6.0)
+
+
 ## The far guns' flashes on the skyline: towards it, its age, how bright.
 var _gf_dir := Vector2(0, 1)
 var _gf_age := 9.0
@@ -1846,6 +1865,8 @@ func _view_process(_dt: float) -> void:
 		_far_guns(_dt, hush)
 		Music.heat = _activity
 	_gun_flash_tick(_dt)
+	if _debug_tracers > 0.0 and world.fx and world.fx.gunfx:
+		_debug_burst(_dt)
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
 		_flares_tick()
@@ -1992,8 +2013,6 @@ func _debug_flip(path: String, what: StringName) -> void:
 	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
 		debug_off = step[1]
 		# (what the atmosphere itself sets once, not every frame)
-		if what == &"tracer_light":
-			ground_mat.set_shader_parameter("tracer_light", 0.0 if debug_off == what else 1.0)
 		if what == &"sun_disc":
 			var none := debug_off == what
 			sun.light_specular = 1.0 if none else _sun_specular()
@@ -2941,7 +2960,6 @@ uniform vec3 sun_tint : source_color = vec3(1.0);
 uniform float bump = 0.85;
 uniform float snow_line = 10000.0;
 uniform float wet = 0.0;
-uniform float tracer_light = 1.0;  // (0 for a frozen A/B flip: Atmosphere.debug_off)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
 #include "res://scripts/game/air_lights.gdshaderinc"
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -3749,7 +3767,7 @@ void fragment() {
 	// after dark a burst of tracer lights the ground it skims over (the engine's
 	// lights can't be a line, and there would be far too many of them)
 	if (air_light_info.x > 0.5) {
-		vec3 tl = col * air_tracer_light(wpos, n) * tracer_light;
+		vec3 tl = col * air_tracer_light(wpos, n);
 		EMISSION += OUTPUT_IS_SRGB ? pow(tl, vec3(1.0 / 2.2)) : tl;
 	}
 }
