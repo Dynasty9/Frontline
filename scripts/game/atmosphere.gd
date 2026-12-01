@@ -1797,7 +1797,7 @@ func _gun_flash_tick(dt: float) -> void:
 	if k <= 0.002:
 		k = 0.0
 		_gf_k = 0.0
-	var v := Vector4(_gf_dir.x, _gf_dir.y, 10.0, k)
+	var v := Vector4(_gf_dir.x, _gf_dir.y, 90.0, k)
 	sky_mat.set_shader_parameter("gunflash", v)
 	if _phys_sky:
 		_phys_sky.set_shader_parameter("gunflash", v)
@@ -1844,8 +1844,8 @@ func _view_process(_dt: float) -> void:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
 		_far_guns(_dt, hush)
-		_gun_flash_tick(_dt)
 		Music.heat = _activity
+	_gun_flash_tick(_dt)
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
 		_flares_tick()
@@ -1979,7 +1979,8 @@ func _light_shadows_tick(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash).
+## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash,
+## tracer_light).
 var debug_off := &""
 
 
@@ -1991,6 +1992,8 @@ func _debug_flip(path: String, what: StringName) -> void:
 	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
 		debug_off = step[1]
 		# (what the atmosphere itself sets once, not every frame)
+		if what == &"tracer_light":
+			ground_mat.set_shader_parameter("tracer_light", 0.0 if debug_off == what else 1.0)
 		if what == &"sun_disc":
 			var none := debug_off == what
 			sun.light_specular = 1.0 if none else _sun_specular()
@@ -2757,8 +2760,8 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		// low cloud above it lit for an instant, warm
 		vec2 hd = d.xz / max(length(d.xz), 1e-4);
 		float az = pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z);
-		float low = exp(-max(h, 0.0) * 16.0) * smoothstep(-0.08, 0.0, h);
-		float under = c * exp(-max(h, 0.0) * 5.0);
+		float low = exp(-max(h, 0.0) * 40.0) * smoothstep(-0.04, 0.0, h);
+		float under = c * exp(-max(h, 0.0) * 9.0) * pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z * 0.5);
 		col += vec3(1.0, 0.6, 0.3) * gunflash.w * az * (low + under * 1.6);
 	}
 	return col;
@@ -2938,7 +2941,9 @@ uniform vec3 sun_tint : source_color = vec3(1.0);
 uniform float bump = 0.85;
 uniform float snow_line = 10000.0;
 uniform float wet = 0.0;
+uniform float tracer_light = 1.0;  // (0 for a frozen A/B flip: Atmosphere.debug_off)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
+#include "res://scripts/game/air_lights.gdshaderinc"
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
@@ -3740,6 +3745,12 @@ void fragment() {
 		float grey_wood = wood_floor * snow_cover * 0.8;
 		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
 		EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
+	}
+	// after dark a burst of tracer lights the ground it skims over (the engine's
+	// lights can't be a line, and there would be far too many of them)
+	if (air_light_info.x > 0.5) {
+		vec3 tl = col * air_tracer_light(wpos, n) * tracer_light;
+		EMISSION += OUTPUT_IS_SRGB ? pow(tl, vec3(1.0 / 2.2)) : tl;
 	}
 }
 

@@ -67,3 +67,35 @@ void air_light_top(vec3 p, int n, out vec4 top, out vec3 col) {
 float air_light_glow(float thick) {
 	return air_light_info.z * min(1.0, 0.008 / max(thick, 1e-6));
 }
+
+// The tracers' light on the ground (and whatever else takes it) at p, facing
+// n: each streak a line of light a metre or two up, the ground under it lit
+// in a swathe as it passes, warm or green with its colour. They come first in
+// the list, so the loop stops at the first that isn't one. Night's share
+// only: by day a tracer lights nothing you'd see.
+vec3 air_tracer_light(vec3 p, vec3 n) {
+	vec3 sum = vec3(0.0);
+	int count = min(int(air_light_info.x), 8);
+	float night = smoothstep(0.1, 0.35, air_light_info.w);
+	if (night <= 0.0) {
+		return sum;
+	}
+	for (int i = 0; i < count; i++) {
+		vec4 b = texelFetch(air_lights, ivec2(i, 1), 0);
+		if (b.w < 0.5) {
+			break;
+		}
+		vec3 q = texelFetch(air_lights, ivec2(i, 0), 0).xyz;
+		vec3 s = texelFetch(air_lights, ivec2(i, 2), 0).xyz - q;
+		q += s * clamp(dot(p - q, s) / max(dot(s, s), 1e-4), 0.0, 1.0);
+		vec3 d = q - p;
+		float d2 = dot(d, d);
+		if (d2 < 49.0) {
+			float w = 1.0 - d2 / 49.0;
+			float lambert = max(dot(n, d * inversesqrt(d2 + 1e-4)), 0.0);
+			// (the colour came in at a twenty-fifth of the streak's own: see AirLights)
+			sum += b.rgb * 18.0 * lambert * w * w / (1.0 + d2 * 0.8);
+		}
+	}
+	return sum * night;
+}
