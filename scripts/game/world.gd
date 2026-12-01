@@ -264,6 +264,15 @@ func build() -> void:
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
+		if not InfantryAssets.gameplay_model.is_empty():
+			# The first soldier drawn in full loads the infantry character, its
+			# rifle and its clips, a second and more: here, behind the loading
+			# screen, not when the first man walks up to the camera.
+			var warm := SoldierModel.new()
+			warm.host_world = self
+			add_child(warm)
+			warm.build("rifleman", 0, 1)
+			warm.queue_free()
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
