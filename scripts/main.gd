@@ -954,9 +954,9 @@ func _process(_dt: float) -> void:
 			var mu := String(args["menu-update"]).split(",")
 			var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
 			Updater.pretend(mu[0], st)
-		# --menu-panel=browse|host|account|record|settings|insignia|op: the server browser,
-		# the host setup, the sign-in panel, the service record (signed in), the settings,
-		# the insignia, Play vs AI's new operation
+		# --menu-panel=browse|host|account|record|rename|settings|insignia|op: the server browser,
+		# the host setup, the sign-in panel, the service record (signed in; rename: the account
+		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
 		if args.has("menu-panel") and menu and menu.browser and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
 			set_meta("panel_open", true)
 			match String(args["menu-panel"]):
@@ -964,6 +964,12 @@ func _process(_dt: float) -> void:
 					menu._open_account()
 				"record":
 					menu._open_record()
+				"rename":
+					# (--rename-text=NAME: as if that had been typed into it)
+					menu._open_insignia(true)
+					if args.has("rename-text"):
+						menu.acct_rename_edit.text = String(args["rename-text"])
+						menu._rename_check()
 				"settings":
 					menu.open_settings()
 					menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))

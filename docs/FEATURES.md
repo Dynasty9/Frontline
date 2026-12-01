@@ -163,6 +163,15 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 - **Accounts** are optional (Supabase, through the matchmaker). Signed in, your callsign is yours: no other account can register it, and
   battles you host are listed under it with a tick. The account card top right of the main menu signs you in or
   makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg`.
+  - **The account page** opens from the insignia or the name on the account card: the rank, the way to the next and
+    the career at a glance, the service record and Sign out, the callsign as a setting, and the insignia collection
+    (pointing at one names it and says how it's unlocked). **Renaming** is deliberate: signed in, the menu's
+    callsign field shows the account's name and can't be typed in (Change beside it opens the rename). Change
+    replaces the setting with the rename: the name checked as it's typed, what stays (rank, XP, insignia, record)
+    beside what changes (the name everyone sees, the public page's address, the old callsign freed for anyone),
+    and a go-ahead naming the new callsign; the collection steps aside meanwhile. The website's profile asks to
+    confirm with the same account. Both say what it does first: rank, XP, insignia and record stay with the account, the public
+    page moves to the new name (old links stop working), and the old callsign is free for anyone to register.
   - **Players sign in with GitHub, on the website.** The game never asks for a password: Sign in opens the
     website with `?sign-in=<state>`, a random one-time value the game keeps (in `account.cfg` too, so it survives
     the game closing, for half an hour). The site sends the player to GitHub (OAuth with PKCE, through the
