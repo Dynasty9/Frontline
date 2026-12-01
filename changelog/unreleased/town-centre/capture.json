@@ -34,5 +34,5 @@
       ]
     }
   ],
-  "notes": "Before is claude/parked-cars (PR #262) as this change was branched from it; after is this change. The same seed-3 battle map and the same cameras, rendered one at a time in a hidden window, no retouching. Each half is scaled to 792 px wide on the sheet."
+  "notes": "Before is the parked-cars change (PR #262, before_ref) this change was branched from; after is this change. The same seed-3 battle map and the same cameras, rendered one at a time in a hidden window, no retouching. Each half is scaled to 792 px wide on the sheet."
 }
