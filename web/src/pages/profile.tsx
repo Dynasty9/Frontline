@@ -7,6 +7,15 @@ import { Collection, Profile } from "@/components/insignia"
 import { PlayerAvatar } from "@/components/player-avatar"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { usePageTitle } from "@/hooks/use-page-title"
@@ -252,25 +261,43 @@ function Sessions() {
   )
 }
 
+/** What renaming does, said before it's done: a callsign is how other players know you. */
+const RENAME_EFFECTS = [
+  "Your rank, experience, insignia and service record stay with you.",
+  "Your public page moves to the new name. Links to the old one stop working.",
+  "Your old callsign is released: anyone can take it, and you may not get it back.",
+]
+
+/**
+ * Renaming the account: the new name, then a confirmation that says plainly
+ * what changing it does. The same rename is in the game, under the service record.
+ */
 function CallsignForm({ user }: { user: User }) {
   const { rename } = useAccount()
   const id = useId()
   const [name, setName] = useState(user.callsign)
+  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
-  const changed = name.trim() !== user.callsign
+  const want = name.trim()
+  const changed = want !== user.callsign
 
-  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const ask = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (saving || !changed) return
-    setSaving(true)
     setResult(null)
-    const err = await rename(name)
+    setConfirming(true)
+  }
+
+  const go = async () => {
+    setConfirming(false)
+    setSaving(true)
+    const err = await rename(want)
     setSaving(false)
     setResult(
       err
         ? { ok: false, text: err }
-        : { ok: true, text: `You're ${name.trim()} now. The game picks it up the next time it starts.` }
+        : { ok: true, text: `You're ${want} now. The game picks it up the next time it starts.` }
     )
   }
 
@@ -279,8 +306,12 @@ function CallsignForm({ user }: { user: User }) {
       <h2 id={`${id}-title`} className="text-xl font-semibold">
         Callsign
       </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        The name every player sees: in battles, on the leaderboards and on your page. It's yours alone while you keep
+        it.
+      </p>
       <Card className="mt-3 gap-3 p-4 text-sm">
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <form onSubmit={ask} className="flex flex-wrap items-end gap-3">
           <div className="min-w-48 flex-1 space-y-1.5">
             <Label htmlFor={`${id}-callsign`}>Your callsign</Label>
             <Input
@@ -300,11 +331,11 @@ function CallsignForm({ user }: { user: User }) {
             />
           </div>
           <Button type="submit" disabled={saving || !changed} className="h-9 px-4 font-semibold">
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Renaming…" : "Rename…"}
           </Button>
         </form>
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          3 to 20 letters, digits, spaces, _ . or -. It's the name beside the battles you host.
+          3 to 20 letters, digits, spaces, _ . or -. You'll be asked to confirm before anything changes.
         </p>
         {result &&
           (result.ok ? (
@@ -319,6 +350,32 @@ function CallsignForm({ user }: { user: User }) {
             </p>
           ))}
       </Card>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold">
+              Rename {user.callsign} to {want}?
+            </DialogTitle>
+            <DialogDescription>
+              Every player will see you as {want}: in battles, on the leaderboards and on this site.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2 text-xs/relaxed text-muted-foreground">
+            {RENAME_EFFECTS.map((t) => (
+              <li key={t} className="flex items-start gap-2">
+                <WarningIcon className="mt-0.5 size-4 shrink-0 text-foreground" />
+                {t}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep {user.callsign}</Button>
+            </DialogClose>
+            <Button onClick={go}>Rename to {want}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

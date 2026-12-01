@@ -48,6 +48,12 @@ var rec_list: VBoxContainer
 var rec_msg: Label
 var rec_more: Button
 var rec_view: Control  # one battle's after-action report (StatsPanel), opened from the record
+var name_change: Button  # beside the menu's callsign, signed in: opens the rename in the record
+var rec_change: Button  # beside the record's callsign: opens the rename under it
+var rec_rename: VBoxContainer  # the rename: the new callsign, what changing it does, and the go-ahead
+var rec_rename_edit: LineEdit
+var rec_rename_go: Button
+var rec_rename_msg: Label
 var _rec_before := ""  # the oldest battle shown (for "older battles")
 var _rec_n := 0  # the latest load (an older answer arriving late is dropped)
 # the rank and the insignia: the one worn on the account card, and the collection
@@ -171,7 +177,16 @@ func _ready() -> void:
 	foot_gap.custom_minimum_size = Vector2(0, 20)
 	foot_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_box.add_child(foot_gap)
-	main_box.add_child(_row("Callsign", _make_name_edit()))
+	var nr := _row("Callsign", _make_name_edit())
+	# signed in, the callsign is the account's: the field only shows it, and
+	# changing it is done on purpose, in the account's record
+	name_change = UiKit.button("Change", "quiet", 0, 30)
+	name_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_change.tooltip_text = "Rename your account"
+	name_change.pressed.connect(func(): Sfx.ui("click"); _open_record(true))
+	name_change.visible = false
+	nr.add_child(name_change)
+	main_box.add_child(nr)
 
 	status = UiKit.label("", 13, UiKit.BAD)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -720,25 +735,10 @@ func _make_name_edit() -> LineEdit:
 	name_edit.max_length = 20
 	# a mono line over a rule (the theme's field), the accent while it's edited
 	name_edit.custom_minimum_size = Vector2(220, 30)
+	# signed out it's any name you like; signed in it's locked to the account's
+	# (_on_account), so a stray keystroke never renames anyone
 	name_edit.text_changed.connect(func(t): Net.my_name = t if t.strip_edges() != "" else "Commander")
-	# signed in, the callsign belongs to the account: changing it here renames it
-	name_edit.text_submitted.connect(func(_t): _rename())
-	name_edit.focus_exited.connect(_rename)
 	return name_edit
-
-
-func _rename() -> void:
-	var want := name_edit.text.strip_edges()
-	if not Online.signed_in() or want == Online.callsign or want == "":
-		return
-	_say("Renaming...")
-	var r: Dictionary = await Online.rename(want)
-	if r.ok:
-		_say("You are now %s." % Online.callsign)
-	else:
-		name_edit.text = Online.callsign
-		Net.my_name = Online.callsign
-		_say(String(r.error), true)
 
 
 ## A field with its label: faint capitals beside the field's underline.
@@ -1505,7 +1505,11 @@ func _on_account() -> void:
 	acct_secondary.visible = on or not Online.web_sign_in
 	if on and Online.callsign != "":
 		name_edit.text = Online.callsign
-	name_edit.tooltip_text = ("Signed in as %s. Change it here to rename your account." % Online.email) if on else ""
+	name_edit.editable = not on
+	name_edit.tooltip_text = ("Your account's callsign (signed in as %s). Press Change to rename it." % Online.email) if on else "The name other players see. Sign in to keep it yours."
+	name_change.visible = on
+	if rec_title and on:
+		rec_title.text = Online.callsign.to_upper()
 	ins_tex.texture = Insignia.texture(Online.icon if on else Insignia.DEFAULT, 128)
 	ins_tex.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 	ins_btn.tooltip_text = ("Wearing %s. Open your insignia to pick another." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
@@ -1543,8 +1547,16 @@ func _build_record_panel() -> void:
 	rec_panel.add_child(v)
 	v.add_child(UiKit.caps("Service record", 12, UiKit.ACCENT))
 	v.add_child(_gap(6))
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 12)
+	v.add_child(th)
 	rec_title = UiKit.caps("", 22, UiKit.TEXT, 600, 2)
-	v.add_child(rec_title)
+	th.add_child(rec_title)
+	rec_change = UiKit.button("Change callsign", "quiet", 0, 26)
+	rec_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rec_change.pressed.connect(func(): Sfx.ui("click"); _show_rename(true))
+	th.add_child(rec_change)
+	_build_rename(v)
 	v.add_child(_gap(16))
 	# the career: a label over its figure, no boxes
 	rec_tiles = GridContainer.new()
@@ -1579,7 +1591,94 @@ func _build_record_panel() -> void:
 	v.add_child(_actions(close, []))
 
 
-func _open_record() -> void:
+## The rename, under the callsign in the record: the new name, then plainly
+## what changing it does, then the go-ahead. A callsign is how other players
+## know you, and the old one is free for anyone the moment it's let go, so
+## it's never changed by accident.
+func _build_rename(v: VBoxContainer) -> void:
+	rec_rename = VBoxContainer.new()
+	rec_rename.add_theme_constant_override("separation", 6)
+	rec_rename.visible = false
+	v.add_child(rec_rename)
+	rec_rename.add_child(_gap(10))
+	rec_rename.add_child(UiKit.header("Rename your account"))
+	rec_rename_edit = LineEdit.new()
+	rec_rename_edit.max_length = 20
+	rec_rename_edit.placeholder_text = "New callsign"
+	rec_rename_edit.custom_minimum_size = Vector2(260, 30)
+	rec_rename_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rec_rename_edit.text_changed.connect(func(_t): _rename_check())
+	rec_rename_edit.text_submitted.connect(func(_t): _rename())
+	rec_rename.add_child(rec_rename_edit)
+	var what := UiKit.label("\n".join([
+		"Every player sees the new name: in battles, on the leaderboards and on the website.",
+		"\u2022  Your rank, experience, insignia and service record stay with you.",
+		"\u2022  Your page on the website moves to the new name. Links to the old one stop working.",
+		"\u2022  Your old callsign is released: anyone can take it, and you may not get it back.",
+	]), 12, UiKit.DIM)
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	what.custom_minimum_size = Vector2(560, 0)
+	rec_rename.add_child(what)
+	rec_rename_msg = UiKit.label("", 12, UiKit.DIM)
+	rec_rename_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rec_rename.add_child(rec_rename_msg)
+	var cancel := UiKit.button("Cancel", "quiet")
+	cancel.pressed.connect(func(): Sfx.ui("click"); _show_rename(false))
+	rec_rename_go = UiKit.button("Rename", "primary")
+	rec_rename_go.pressed.connect(func(): Sfx.ui("click"); _rename())
+	rec_rename.add_child(_actions(cancel, [rec_rename_go]))
+
+
+func _show_rename(on: bool) -> void:
+	rec_rename.visible = on
+	rec_change.visible = not on
+	if on:
+		rec_rename_edit.text = Online.callsign
+		rec_rename_msg.text = ""
+		_rename_check()
+		rec_rename_edit.grab_focus()
+		rec_rename_edit.select_all()
+
+
+## The go-ahead only for a name that could be one (the matchmaker's rule:
+## 3-20 letters, digits, spaces, _ . or -) and isn't the one you have.
+func _rename_check() -> String:
+	var want := rec_rename_edit.text.strip_edges()
+	var why := ""
+	if want == Online.callsign:
+		why = ""
+	elif want.length() < 3:
+		why = "At least 3 characters."
+	else:
+		for c in want:
+			if not (c in " _.-" or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")):
+				why = "Letters, digits, spaces, _ . or - only."
+				break
+	rec_rename_go.disabled = want == Online.callsign or why != ""
+	rec_rename_go.text = ("RENAME TO %s" % want.to_upper()) if not rec_rename_go.disabled else "RENAME"
+	rec_rename_msg.text = why
+	rec_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
+	return why
+
+
+func _rename() -> void:
+	if not Online.signed_in() or rec_rename_go.disabled:
+		return
+	var want := rec_rename_edit.text.strip_edges()
+	rec_rename_go.disabled = true
+	rec_rename_msg.add_theme_color_override("font_color", UiKit.DIM)
+	rec_rename_msg.text = "Renaming..."
+	var r: Dictionary = await Online.rename(want)
+	if r.ok:
+		_show_rename(false)  # (account_changed has put the new name everywhere)
+		_say("You are now %s." % Online.callsign)
+	else:
+		rec_rename_go.disabled = false
+		rec_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
+		rec_rename_msg.text = String(r.error)
+
+
+func _open_record(rename := false) -> void:
 	if not Online.signed_in():
 		_open_account()
 		return
@@ -1589,6 +1688,7 @@ func _open_record() -> void:
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
 	Sfx.ui("ui_whoosh", -16.0)
 	rec_title.text = Online.callsign.to_upper()
+	_show_rename(rename)
 	_rec_tiles({})
 	_load_battles(true)
 	var n := _rec_n

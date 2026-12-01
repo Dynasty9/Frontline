@@ -36,7 +36,7 @@ export const SignedIn: Story = {
     await expect(canvas.getByText("Corporal I")).toBeVisible()
     await expect(canvas.getByLabelText("Your callsign")).toHaveValue("Raven")
     // nothing to save until it changes
-    await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled()
+    await expect(canvas.getByRole("button", { name: "Rename…" })).toBeDisabled()
     await expect(canvas.getByRole("button", { name: /^Night Watch\. Wearing it/ })).toHaveAttribute(
       "aria-pressed",
       "true"
@@ -54,9 +54,29 @@ export const Rename: Story = {
     const field = await canvas.findByLabelText("Your callsign")
     await userEvent.clear(field)
     await userEvent.type(field, "Raven Six")
-    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Rename…" }))
+    // nothing changes until it's confirmed, having said what renaming does
+    const dialog = within(await within(document.body).findByRole("dialog"))
+    await expect(dialog.getByText(/Links to the old one stop working/)).toBeVisible()
+    await userEvent.click(dialog.getByRole("button", { name: "Rename to Raven Six" }))
     await expect(await canvas.findByText(/You're Raven Six now/)).toBeVisible()
     await waitFor(() => expect(canvas.getByRole("button", { name: "Your account: Raven Six rank 6" })).toBeVisible())
+  },
+}
+
+/** Changing your mind at the confirmation: nothing is renamed. */
+export const RenameCancelled: Story = {
+  beforeEach: [mockMatchmaker({ health, me: player }), signedIn(player)],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const field = await canvas.findByLabelText("Your callsign")
+    await userEvent.clear(field)
+    await userEvent.type(field, "Raven Six")
+    await userEvent.click(canvas.getByRole("button", { name: "Rename…" }))
+    await userEvent.click(await within(document.body).findByRole("button", { name: "Keep Raven" }))
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull())
+    await expect(canvas.queryByText(/You're Raven Six now/)).toBeNull()
+    await expect(canvas.getByRole("button", { name: "Your account: Raven rank 6" })).toBeVisible()
   },
 }
 
@@ -68,7 +88,8 @@ export const RenameTaken: Story = {
     const field = await canvas.findByLabelText("Your callsign")
     await userEvent.clear(field)
     await userEvent.type(field, "Kestrel")
-    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Rename…" }))
+    await userEvent.click(await within(document.body).findByRole("button", { name: "Rename to Kestrel" }))
     await expect(await canvas.findByRole("alert")).toHaveTextContent("That callsign is taken.")
     await expect(canvas.getByRole("button", { name: "Your account: Raven rank 6" })).toBeVisible()
   },
