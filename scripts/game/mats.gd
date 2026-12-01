@@ -644,6 +644,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		# one mesh, a surface per material: one render instance to move, not a dozen
 		var am2 := ArrayMesh.new()
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var flat := {}
 		for key in groups:
 			var g2: Dictionary = groups[key]
 			var arrays2 := []
@@ -653,10 +654,14 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			arrays2[Mesh.ARRAY_COLOR] = g2.c
 			if not g2.uv.is_empty():
 				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
+			if keep_flat:
+				flat[am2.get_surface_count()] = _flat_of(g2)
 			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2)
 			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if g2.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if keep_flat:
+			am2.set_meta(&"flat", flat)
 		var mi2 := MeshInstance3D.new()
 		mi2.mesh = am2
 		mi2.cast_shadow = shadow
@@ -681,6 +686,8 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			arrays[Mesh.ARRAY_TEX_UV] = g.uv
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if keep_flat:
+			am.set_meta(&"flat", {0: _flat_of(g)})
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
 		mi.material_override = g.mat if g.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g.mat)
@@ -690,6 +697,25 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		root.add_child(mi)
 	if proxied:
 		_shadow_proxy(root, groups, casters)
+
+
+## Whether the merged meshes being made keep the triangles they were made of,
+## already flat (see _flat), for when they're merged again: scenery merged into
+## blocks as the camera comes near (StructureView). Without them each one is
+## read back from the graphics card, a millisecond and more apiece with the
+## frame waiting. A mesh read back once kept them the same way, so this holds
+## nothing that merging didn't, only sooner. (Only while a view builds that
+## scenery: a host builds the whole map's models before it has a view, and
+## every one keeping its triangles would hold a gigabyte more.)
+static var keep_flat := false
+
+
+## A merge group's triangles as _flat gives a surface's.
+static func _flat_of(g: Dictionary) -> Array:
+	var v: PackedVector3Array = g.v
+	var c: PackedColorArray = g.c
+	var uv: PackedVector2Array = g.uv
+	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null]
 
 
 # --- shadow proxies ---------------------------------------------------------------------

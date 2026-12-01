@@ -3861,6 +3861,7 @@ func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
 	# (and the concrete bunker: its stains, which merge_static would leave as
 	# a draw call each, go into its merged meshes with the rest)
 	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) else null
@@ -4320,6 +4321,7 @@ func _build_model() -> void:
 		_bake.commit(model)
 		_bake = null
 	Mats.merge_static(model, keep)
+	Mats.keep_flat = false
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 

@@ -19,6 +19,9 @@ var _camera_projection := Projection()
 var _camera_id := 0
 var _terrain_rise := -1.0
 const DRAW_CELL := 64.0
+## The scenery merged into blocks (whose models, built for a view, keep their
+## triangles for it: Mats.keep_flat).
+const BATCHED_KINDS: Array[String] = ["house_wall", "floor", "crates", "low_wall", "tree"]
 var _draw_waiting := {}
 var _draw_batches := {}
 var _draw_members := {}
@@ -288,7 +291,7 @@ func _draw_cell(st: Structure) -> Vector2i:
 
 
 func _batchable(st: Structure) -> bool:
-	return st.view_active and st.model != null and st.team < 0 and st.built and not st.burnt and st.burn <= 0.0 and st._char <= 0.0 and st.toss == null and st.skind in ["house_wall", "floor", "crates", "low_wall", "tree"]
+	return st.view_active and st.model != null and st.team < 0 and st.built and not st.burnt and st.burn <= 0.0 and st._char <= 0.0 and st.toss == null and st.skind in BATCHED_KINDS
 
 
 func _queue_draw_batch(st: Structure) -> void:
