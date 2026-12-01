@@ -965,7 +965,11 @@ func _process(_dt: float) -> void:
 				"record":
 					menu._open_record()
 				"rename":
+					# (--rename-text=NAME: as if that had been typed into it)
 					menu._open_insignia(true)
+					if args.has("rename-text"):
+						menu.acct_rename_edit.text = String(args["rename-text"])
+						menu._rename_check()
 				"settings":
 					menu.open_settings()
 					menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))

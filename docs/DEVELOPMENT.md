@@ -634,7 +634,7 @@ Set `FL_DEBUG_ONLINE=1` to print what STUN saw, who the host punches towards, an
 exercise the hole-punching path, give the joiner the matchmaker's LAN address instead of `127.0.0.1` (it then only
 connects if your router loops traffic back in, "hairpinning", which many don't). `--no-stun` skips STUN for offline
 runs, `--login=EMAIL:PASSWORD` (plus `--signup=CALLSIGN` to create the account) signs in first, `--account=PATH`
-keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|rename|settings|insignia` opens those panels (`rename`: the account page with its callsign rename open)
+keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|rename|settings|insignia` opens those panels (`rename`: the account page with its callsign rename open, `--rename-text=NAME` as if typed into it)
 for screenshots (`--host-mode=coop|versus|mission` for the host setup, `--browse-pick=TEXT` to choose a battle in the
 browser, `--open-battle` to open the newest battle on the service record). `--host --list` also beacons on the LAN
 (UDP 7787), so a second copy's server browser lists it even with a dead `--matchmaker`. Test runs keep no service
