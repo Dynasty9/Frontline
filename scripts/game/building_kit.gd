@@ -27,6 +27,11 @@ class Sink:
 	## (a roof) makes one mesh per surface and shadow setting, so a few tiny
 	## shadowless parts would cost it a draw call each for nothing.
 	var cast_all := false
+	## The lamp-lit openings among the parts, each [middle, outward, size,
+	## mullions, transom] in the sink's space: WindowLights throws their light
+	## out into the street by night. (A builder that wants them hands in its
+	## own array.)
+	var lamps: Array = []
 
 
 var sink: Sink
@@ -94,6 +99,15 @@ func on_face(p: Vector3, out: Vector3) -> BuildingKit:
 ## Where a point in this kit's frame lies in the sink's (the model's) space.
 func to_model(p: Vector3) -> Vector3:
 	return frame * p
+
+
+## A lamp-lit opening of `size` (width, height) whose glass is centred on `c`
+## in this kit's frame, facing +z: recorded for WindowLights, which lights the
+## street outside it by night. `mullions` and `transom` (0..1, <0 none) are its
+## glazing bars, which the light throws as shadows.
+func lamp(c: Vector3, size: Vector2, mullions := 1, transom := 0.7) -> void:
+	var xf := sink.at * frame
+	sink.lamps.append([xf * c, xf.basis.z.normalized(), size, mullions, transom])
 
 
 # --- parts ------------------------------------------------------------------------------

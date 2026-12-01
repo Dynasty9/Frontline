@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldiers-close-up-without-stutter.md",
+  "summary": "InfantryAssets.scene holds the character and rifle PackedScenes so each close-up soldier model instantiates them instead of reloading them; the first skinned model is built while the battle loads.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: soldier model builds timed before and after (290 ms to 25 ms each), and a single-player battle following a squad (seed 3, Low preset) measured for its worst frame and stutters; the soldiers look the same.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
