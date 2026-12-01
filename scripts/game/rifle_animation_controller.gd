@@ -21,10 +21,22 @@ var crouch_blends: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var crouch_strides: Array[float] = []
 var crouch_offsets: Array[float] = []
 const LOCOMOTION := ["rifle_aiming_idle", "walking", "rifle_run", "walking_backwards", "run_backwards", "strafe_left", "strafe_right"]
-static var locomotion_graph: AnimationNodeBlendTree
 static var foot_path_cache := {}
 var foot_paths := {}
-var locomotion_tree: AnimationTree
+# A clip's bone poses sampled once per character model (Baked), so a man's
+# pose is a few table reads and blends. Seeking the AnimationPlayer (and an
+# AnimationTree for blends) for every clip he mixed cost some 2 ms a man, and
+# a battle poses a dozen men a frame.
+static var _bakes := {}  # model asset -> {clip: Baked}
+static var _setups := {}  # model asset -> what setup() measures by seeking clips
+var _clips := {}  # clip -> Baked, this man's shortcut into _bakes
+# A mix of clips is built as the AnimationTree mixed them: each clip's offset
+# from the bind pose, by its share of the weight (rotations one after another).
+var _rest_pos := PackedVector3Array()
+var _rest_rot: Array[Quaternion] = []
+var _rest_inv: Array[Quaternion] = []
+var _mix_pos := PackedVector3Array()
+var _mix_rot: Array[Quaternion] = []
 var blend_weights: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var actor: SkinnedRifleman
 var phase := 0.0
@@ -43,7 +55,6 @@ var action_weight := 0.0
 var state := "Idle"
 var poses: Array[Transform3D] = []
 var upper: Array[bool] = []
-var loop_starts := {}
 var phase_offsets := {}
 var stride_lengths := {}
 var blend_velocity := Vector3.ZERO
@@ -74,6 +85,16 @@ func setup(character: SkinnedRifleman) -> void:
 	actor = character
 	poses.resize(actor.skeleton.get_bone_count())
 	_crouch_poses.resize(poses.size())
+	_rest_pos.resize(poses.size())
+	_rest_rot.resize(poses.size())
+	_rest_inv.resize(poses.size())
+	_mix_pos.resize(poses.size())
+	_mix_rot.resize(poses.size())
+	for i in poses.size():
+		var rest := actor.skeleton.get_bone_rest(i)
+		_rest_pos[i] = rest.origin
+		_rest_rot[i] = rest.basis.get_rotation_quaternion()
+		_rest_inv[i] = _rest_rot[i].inverse()
 
 	upper.resize(poses.size())
 	for i in poses.size():
@@ -82,21 +103,25 @@ func setup(character: SkinnedRifleman) -> void:
 			if parent == int(actor.bones["Spine"]): upper[i] = true
 			parent = actor.skeleton.get_bone_parent(parent)
 	socket = actor.native_socket
+	# Where each clip's left swing peaks, and the grip, are the same for every
+	# man wearing this model: seeking through them all (some 450 seeks) once a
+	# man was a hitch each time soldiers came close.
+	var measured: Dictionary = _setups.get(actor.model_asset, {})
 	for clip in LOCOMOTION:
-		_sample(clip, 0.0)
-		var start: Array[Transform3D] = []
-		for i in poses.size(): start.append(actor.skeleton.get_bone_pose(i))
-		loop_starts[clip] = start
 		if clip == "rifle_aiming_idle":
-			support_grip = (actor.joint("RightHand") * socket).affine_inverse() * actor.joint("LeftHand")
-			# Seat the glove under this M4 handguard, within reach throughout the run.
-			support_grip.origin += Vector3(0.0, 0.04, -0.03)
+			if measured.is_empty():
+				_sample(clip, 0.0)
+				support_grip = (actor.joint("RightHand") * socket).affine_inverse() * actor.joint("LeftHand")
+				# Seat the glove under this M4 handguard, within reach throughout the run.
+				support_grip.origin += Vector3(0.0, 0.04, -0.03)
 			continue
 		var animation := actor.native_player.get_animation(PACK + clip)
 		var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 		var stride := (actor.skeleton.global_basis * travel).length()
 		# shortcut: in-place clips need an authored stride when they replace these traveling clips.
 		stride_lengths[clip] = stride if stride > 0.1 else 1.8
+		if not measured.is_empty():
+			continue
 		# These packs start on different feet. Align the left swing apex before
 		# blending directions or speeds so the legs do not cancel each other.
 		var length := actor.native_player.get_animation(PACK + clip).length
@@ -114,6 +139,8 @@ func setup(character: SkinnedRifleman) -> void:
 			var animation := actor.native_player.get_animation(clip)
 			var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
 			crouch_strides.append(maxf(0.3, (actor.skeleton.global_basis * travel).length()))
+			if not measured.is_empty():
+				continue
 			var peak := -INF
 			var offset := 0.0
 			for frame in 32:
@@ -124,13 +151,19 @@ func setup(character: SkinnedRifleman) -> void:
 					peak = height
 					offset = frame / 32.0
 			crouch_offsets.append(offset)
-	if locomotion_graph == null: locomotion_graph = _locomotion_graph()
-	locomotion_tree = AnimationTree.new()
-	actor.add_child(locomotion_tree)
-	locomotion_tree.anim_player = locomotion_tree.get_path_to(actor.native_player)
-	locomotion_tree.tree_root = locomotion_graph
-	locomotion_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	locomotion_tree.active = true
+	if measured.is_empty():
+		_setups[actor.model_asset] = {"grip": support_grip, "phases": phase_offsets, "crouch": crouch_offsets}
+		# (the first man's tables for what anyone might do next, rather than a
+		# hitch the first time someone crouches or reloads)
+		var common: Array[String] = [PACK + "reloading", "mixamo_activities__Rifle_Stand_To_Kneel", "mixamo_activities__Rifle_Kneel_To_Stand"]
+		if has_crouch_pack:
+			for direction in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
+		for clip in common:
+			if actor.native_player.has_animation(clip): _clip(clip)
+	else:
+		support_grip = measured.grip
+		phase_offsets = measured.phases
+		crouch_offsets.assign(measured.crouch)
 	if not foot_path_cache.has(actor.model_asset):
 		var paths := {}
 		for clip in LOCOMOTION:
@@ -179,30 +212,6 @@ func _blend_foot_paths() -> void:
 			var index: int = actor.bones[prefix + suffix]
 			poses[index] = actor.skeleton.get_bone_pose(index)
 
-static func _locomotion_graph() -> AnimationNodeBlendTree:
-	var graph := AnimationNodeBlendTree.new()
-	var previous := ""
-	for clip in LOCOMOTION:
-		for suffix in ["", "_start"]:
-			var animation := AnimationNodeAnimation.new()
-			animation.animation = PACK + clip
-			graph.add_node(clip + suffix, animation)
-			var seek := AnimationNodeTimeSeek.new()
-			seek.explicit_elapse = false
-			graph.add_node(clip + suffix + "_seek", seek)
-			graph.connect_node(clip + suffix + "_seek", 0, clip + suffix)
-		graph.add_node(clip + "_seam", AnimationNodeBlend2.new())
-		graph.connect_node(clip + "_seam", 0, clip + "_seek")
-		graph.connect_node(clip + "_seam", 1, clip + "_start_seek")
-		if previous == "": previous = clip + "_seam"
-		else:
-			graph.add_node(clip + "_mix", AnimationNodeBlend2.new())
-			graph.connect_node(clip + "_mix", 0, previous)
-			graph.connect_node(clip + "_mix", 1, clip + "_seam")
-			previous = clip + "_mix"
-	graph.connect_node("output", 0, previous)
-	return graph
-
 func request_action(next: String) -> bool:
 	if actor.dead or action != "": return false
 	action = next
@@ -248,34 +257,105 @@ func _sample(clip: String, seconds: float) -> void:
 	actor.native_player.play(PACK + clip, 0.0)
 	actor.native_player.seek(seconds, true)
 
+
+## Every bone's local pose through one clip, FPS frames a second (the captures'
+## own rate) and the clip's last instant, for one character model.
+class Baked:
+	const FPS := 30.0
+	var length := 0.0
+	var frames := 1  # intervals: frames + 1 poses of every bone
+	var bones := 0
+	var poses: Array[Transform3D] = []
+	var pos := PackedVector3Array()  # the same poses as their position and rotation tracks
+	var rot: Array[Quaternion] = []
+
+	## Where a time falls in the table: whole part the frame, fraction the
+	## blend to the next (clamped to the clip).
+	func frame_of(seconds: float) -> float:
+		return minf(clampf(seconds / length, 0.0, 1.0) * frames, frames - 0.0001) if length > 0.0 else 0.0
+
+
+func _clip(clip: String) -> Baked:
+	var baked: Baked = _clips.get(clip)
+	if baked != null:
+		return baked
+	var shared: Dictionary = _bakes.get_or_add(actor.model_asset, {})
+	baked = shared.get(clip)
+	if baked == null:
+		baked = Baked.new()
+		var animation := actor.native_player.get_animation(clip)
+		var skeleton := actor.skeleton
+		baked.length = animation.length
+		baked.frames = maxi(1, ceili(animation.length * Baked.FPS))
+		baked.bones = skeleton.get_bone_count()
+		baked.poses.resize((baked.frames + 1) * baked.bones)
+		baked.pos.resize(baked.poses.size())
+		baked.rot.resize(baked.poses.size())
+		# (the skeleton is posed again by whoever asked for the clip)
+		for frame in baked.frames + 1:
+			actor.native_player.play(clip, 0.0)
+			actor.native_player.seek(animation.length * frame / baked.frames, true)
+			for i in baked.bones:
+				var k := frame * baked.bones + i
+				baked.poses[k] = skeleton.get_bone_pose(i)
+				baked.pos[k] = skeleton.get_bone_pose_position(i)
+				baked.rot[k] = skeleton.get_bone_pose_rotation(i)
+		shared[clip] = baked
+	_clips[clip] = baked
+	return baked
+
+
+## The clips' poses mixed by blend_weights, each eased back to its first frame
+## over the last tenth of its cycle so the loop closes without a pop. One clip
+## is read straight from its table; several are mixed as the AnimationTree's
+## Blend2 chain did (deterministic: offsets from the bind pose, by weight).
 func _locomotion_pose() -> void:
 	var count := 0
-	for weight in blend_weights:
-		if weight > 0.0001: count += 1
 	var total := 0.0
+	for weight in blend_weights:
+		if weight > 0.0001:
+			count += 1
+			total += weight
+	if count == 0:
+		return
+	var bones := poses.size()
+	if count > 1:
+		for bone in bones:
+			_mix_pos[bone] = Vector3.ZERO
+			_mix_rot[bone] = Quaternion.IDENTITY
 	for i in LOCOMOTION.size():
+		var weight := blend_weights[i]
+		if weight <= 0.0001: continue
 		var clip: String = LOCOMOTION[i]
-		var weight := blend_weights[i] if blend_weights[i] > 0.0001 else 0.0
-		total += weight
-		if count > 1 and i > 0:
-			locomotion_tree.set("parameters/" + clip + "_mix/blend_amount", weight / total if total > 0.0 else 0.0)
-		if weight == 0.0: continue
-		var animation := actor.native_player.get_animation(PACK + clip)
+		var baked := _clip(PACK + clip)
 		var cycle := fposmod(phase + float(phase_offsets.get(clip, 0.0)), 1.0)
-		var seconds := fposmod(elapsed, animation.length) if i == 0 else cycle * animation.length
+		var seconds := fposmod(elapsed, baked.length) if i == 0 else cycle * baked.length
 		var seam := smoothstep(0.90, 1.0, cycle) if i != 0 else 0.0
-		# One clip needs no blend graph; mixed clips share one native skeleton update.
+		var at := baked.frame_of(seconds)
+		var a := int(at) * bones
+		var f := at - floorf(at)
 		if count == 1:
-			_sample(clip, seconds)
-			for bone in poses.size():
-				var sample := actor.skeleton.get_bone_pose(bone)
-				poses[bone] = sample.interpolate_with(loop_starts[clip][bone], seam) if seam > 0.0 else sample
+			var table := baked.poses
+			for bone in bones:
+				var sample := table[a + bone].interpolate_with(table[a + bones + bone], f)
+				poses[bone] = sample.interpolate_with(table[bone], seam) if seam > 0.0 else sample
 			return
-		locomotion_tree.set("parameters/" + clip + "_seek/seek_request", seconds)
-		locomotion_tree.set("parameters/" + clip + "_start_seek/seek_request", 0.0)
-		locomotion_tree.set("parameters/" + clip + "_seam/blend_amount", seam)
-	locomotion_tree.advance(0.0)
-	for bone in poses.size(): poses[bone] = actor.skeleton.get_bone_pose(bone)
+		var share := weight / total
+		_mix(baked, a, f, share * (1.0 - seam))
+		if seam > 0.0: _mix(baked, 0, 0.0, share * seam)
+	for bone in bones:
+		poses[bone] = Transform3D(Basis((_rest_rot[bone] * _mix_rot[bone]).normalized()), _rest_pos[bone] + _mix_pos[bone])
+
+## One sampled clip's part in a mix: its offset from the bind pose, by weight.
+func _mix(baked: Baked, a: int, f: float, weight: float) -> void:
+	if weight <= 0.0: return
+	var bones := poses.size()
+	var pos := baked.pos
+	var rot := baked.rot
+	for bone in bones:
+		_mix_pos[bone] += (pos[a + bone].lerp(pos[a + bones + bone], f) - _rest_pos[bone]) * weight
+		var q := rot[a + bone].slerp(rot[a + bones + bone], f)
+		_mix_rot[bone] = (_mix_rot[bone] * Quaternion.IDENTITY.slerp(_rest_inv[bone] * q, weight)).normalized()
 
 func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, reload_progress := -1.0) -> void:
 	if actor.dead:
@@ -331,12 +411,15 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 				crouch_blends[index] = lerpf(crouch_blends[index], target, 1.0 - exp(-6.0 * dt))
 				if crouch_blends[index] < 0.0001: continue
 				total += crouch_blends[index]
-				var clip: String = CROUCH_PACK + CROUCH_DIRECTIONS[index]
-				actor.native_player.play(clip, 0.0)
-				actor.native_player.seek(fposmod(crouch_phase + crouch_offsets[index], 1.0) * actor.native_player.get_animation(clip).length, true)
-				for i in poses.size():
+				var baked := _clip(CROUCH_PACK + CROUCH_DIRECTIONS[index])
+				var at := baked.frame_of(fposmod(crouch_phase + crouch_offsets[index], 1.0) * baked.length)
+				var bones := poses.size()
+				var a := int(at) * bones
+				var f := at - floorf(at)
+				var table := baked.poses
+				for i in bones:
 					if not upper[i]:
-						var sample := actor.skeleton.get_bone_pose(i)
+						var sample := table[a + i].interpolate_with(table[a + bones + i], f)
 						_crouch_poses[i] = sample if total == crouch_blends[index] else _crouch_poses[i].interpolate_with(sample, crouch_blends[index] / total)
 		else:
 			# A stopped crouch keeps its captured phase; reuse only the pre-contact local pose.
@@ -366,11 +449,15 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 			var hips: int = actor.bones["Hips"]
 			var spine: int = actor.bones["Spine"]
 			var aim := poses[hips].basis * poses[spine].basis
-			actor.native_player.play(stance_clip, 0.0)
-			actor.native_player.seek(minf(stance_clock, stance_length), true)
-			for i in poses.size():
+			var baked := _clip(stance_clip)
+			var at := baked.frame_of(minf(stance_clock, stance_length))
+			var bones := poses.size()
+			var a := int(at) * bones
+			var f := at - floorf(at)
+			var table := baked.poses
+			for i in bones:
 				if upper[i]: continue
-				var sample := actor.skeleton.get_bone_pose(i)
+				var sample := table[a + i].interpolate_with(table[a + bones + i], f)
 				if stance_clock < 0.12 and stance_from.size() == poses.size():
 					sample = stance_from[i].interpolate_with(sample, smoothstep(0.0, 0.12, stance_clock))
 				poses[i] = poses[i].interpolate_with(sample, stance_weight)
@@ -393,15 +480,20 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 			if grounded:
 				jump_landing_time = maxf(jump_landing_time, 0.0) + dt
 				t = lerpf(1.0, length, clampf(jump_landing_time / 0.18, 0.0, 1.0)) if action_clip == JUMP_CLIP else length
-		actor.native_player.play(action_clip, 0.0)
-		actor.native_player.seek(t, true)
-		var action_hips := actor.skeleton.get_bone_pose(int(actor.bones["Hips"])).basis
+		var baked := _clip(action_clip)
+		var bones := poses.size()
+		var at := baked.frame_of(t)
+		var a := int(at) * bones
+		var f := at - floorf(at)
+		var table := baked.poses
+		var hips_index: int = actor.bones["Hips"]
+		var action_hips := table[a + hips_index].interpolate_with(table[a + bones + hips_index], f).basis
 		action_weight = minf(smoothstep(0.0, 0.18, t), 1.0 - smoothstep(length - 0.22, length, t))
 		if action == "rifle_jump":
 			action_weight = smoothstep(0.0, 0.08, action_time) * (1.0 - smoothstep(0.0, 0.18, maxf(jump_landing_time, 0.0)))
-		for i in poses.size():
+		for i in bones:
 			if action == "reloading" and not upper[i]: continue
-			var sample := actor.skeleton.get_bone_pose(i)
+			var sample := table[a + i].interpolate_with(table[a + bones + i], f)
 			if action == "reloading" and i == int(actor.bones["Spine"]):
 				sample.basis = poses[int(actor.bones["Hips"])].basis.inverse() * action_hips * sample.basis
 			# The collision body supplies jump height, avoiding double root lift.
