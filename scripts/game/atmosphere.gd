@@ -1742,8 +1742,65 @@ func _far_guns(dt: float, hush: float) -> void:
 	var vol := lerpf(FAR_GUN_DB.x, FAR_GUN_DB.y, _activity) - hush + randf_range(-4.0, 0.0)
 	if _activity > 0.3 and randf() < 0.3:
 		Sfx.play_far("far_mg_%d" % (randi() % 3), vol - 6.0, randf_range(0.85, 1.1), 0.0, &"Ambience")
-	else:
-		Sfx.play_far("far_gun_%d" % (randi() % 5), vol, randf_range(0.8, 1.15), 0.0, &"Ambience")
+		return
+	var snd := "far_gun_%d" % (randi() % 5)
+	var pitch := randf_range(0.8, 1.15)
+	var dark: float = smoothstep(0.3, 0.9, by_mood(LAMPLIGHT, 0.0))
+	if dark <= 0.0 or debug_off == &"gun_flash":
+		Sfx.play_far(snd, vol, pitch, 0.0, &"Ambience")
+		return
+	# After dark the gun is seen before it's heard: its flash on the skyline
+	# over towards the other battle, and the sound a few seconds behind (a
+	# kilometre every three), the louder the nearer.
+	var secs := randf_range(1.5, 6.0)
+	var ang := _front + randf_range(-0.9, 0.9)
+	_gun_flash_at(Vector2(sin(ang), cos(ang)), dark * lerpf(0.5, 0.18, (secs - 1.5) / 4.5) * randf_range(0.6, 1.0))
+	_heard.append([secs, snd, vol - (secs - 1.5) * 0.8, pitch])
+
+
+## The far guns' flashes on the skyline: towards it, its age, how bright.
+var _gf_dir := Vector2(0, 1)
+var _gf_age := 9.0
+var _gf_k := 0.0
+## Where the other battle is (radians round from +z): the flashes keep to that
+## side of the sky. Sounds still to arrive: [seconds, name, dB, pitch].
+var _front := randf() * TAU
+var _heard: Array = []
+
+
+func _gun_flash_at(dir: Vector2, k: float) -> void:
+	_gf_dir = dir
+	_gf_age = 0.0
+	_gf_k = k
+
+
+## A gun's flash lasts a blink: a sharp flare and the glow dying with it, and
+## the battery's next gun a third of a second behind. (FL_DEBUG_GUNFLASH=K
+## holds one up, K bright, for a look at it.)
+func _gun_flash_tick(dt: float) -> void:
+	for i in range(_heard.size() - 1, -1, -1):
+		var h: Array = _heard[i]
+		h[0] = float(h[0]) - dt
+		if float(h[0]) <= 0.0:
+			Sfx.play_far(h[1], h[2], h[3], 0.0, &"Ambience")
+			_heard.remove_at(i)
+	var k := 0.0
+	if OS.has_environment("FL_DEBUG_GUNFLASH"):
+		k = float(OS.get_environment("FL_DEBUG_GUNFLASH")) if debug_off != &"gun_flash" else 0.0
+		var fwd := -world.cam.cam.global_basis.z  # (held up where the camera looks)
+		_gf_dir = Vector2(fwd.x, fwd.z).normalized()
+	elif _gf_age < 1.5:
+		_gf_age += dt
+		k = _gf_k * (exp(-_gf_age * 7.0) + 0.6 * exp(-absf(_gf_age - 0.35) * 14.0))
+	if k <= 0.002 and _gf_k <= 0.0:
+		return
+	if k <= 0.002:
+		k = 0.0
+		_gf_k = 0.0
+	var v := Vector4(_gf_dir.x, _gf_dir.y, 10.0, k)
+	sky_mat.set_shader_parameter("gunflash", v)
+	if _phys_sky:
+		_phys_sky.set_shader_parameter("gunflash", v)
 
 
 ## Ambience levels (dB): wind from close in to zoomed right out (a bed under
@@ -1787,6 +1844,7 @@ func _view_process(_dt: float) -> void:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
 		_far_guns(_dt, hush)
+		_gun_flash_tick(_dt)
 		Music.heat = _activity
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
@@ -1921,7 +1979,7 @@ func _light_shadows_tick(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, room_lamps, headlight_shadows, sun_disc).
+## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash).
 var debug_off := &""
 
 
@@ -2662,6 +2720,7 @@ uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
 uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
+uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
 vec3 painted_sky(vec3 d, vec3 L, float time) {
@@ -2683,13 +2742,24 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		float band = fbm(vec2(d.x * 3.0 + d.z, d.y * 6.0) * 2.0);
 		col += vec3(0.04, 0.05, 0.08) * smoothstep(0.55, 0.9, band) * stars * smoothstep(0.1, 0.5, h);
 	}
+	float c = 0.0;
 	if (h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
-		float c = fbm(uv * 1.6);
+		c = fbm(uv * 1.6);
 		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
 		vec3 cl = mix(horizon * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
+	}
+	if (gunflash.w > 0.0) {
+		// a gun firing beyond the hills: no flash to see, only the glow it
+		// throws up on the haze along the skyline, and the undersides of the
+		// low cloud above it lit for an instant, warm
+		vec2 hd = d.xz / max(length(d.xz), 1e-4);
+		float az = pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z);
+		float low = exp(-max(h, 0.0) * 16.0) * smoothstep(-0.08, 0.0, h);
+		float under = c * exp(-max(h, 0.0) * 5.0);
+		col += vec3(1.0, 0.6, 0.3) * gunflash.w * az * (low + under * 1.6);
 	}
 	return col;
 }
