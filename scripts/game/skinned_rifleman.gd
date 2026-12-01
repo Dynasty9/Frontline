@@ -97,7 +97,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	if not ResourceLoader.exists(model_asset):
 		push_error("Character asset missing: " + model_asset)
 		return false
-	visual = (load(model_asset) as PackedScene).instantiate()
+	visual = Assets.scene(model_asset).instantiate()
 	add_child(visual)
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):

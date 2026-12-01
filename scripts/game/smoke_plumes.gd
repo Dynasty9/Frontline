@@ -110,6 +110,9 @@ func tick(dt: float, on: bool) -> void:
 	# (a burst's light is gone in a tenth of a second; the fog's blending over
 	# frames draws it out a little more)
 	var flash := _flash_size * exp(-_flash_age * 22.0) if _flash_age < 0.3 else 0.0
+	# (and by day the sun and sky swamp it: the pall hardly shows it)
+	if flash > 0.0 and world.get("fx") and world.fx and world.fx.gunfx:
+		flash *= lerpf(AirLights.DAY_K, 1.0, world.fx.gunfx.darkness())
 	for pl in _p:
 		var v: FogVolume = pl[0]
 		if not v.visible:
@@ -265,8 +268,10 @@ void fog() {
 	// a burst's flash on the pall round it, falling off quickly from where it
 	// went up (the fire's own light on its smoke is the smoke particles':
 	// Vfx._smoke_glow)
+	// (hot within a few metres of it and dim at the pall's far reaches, not a
+	// glowing ball the size of the pall)
 	float fd = distance(p, flash_at);
-	e += vec3(1.0, 0.7, 0.42) * flash * 40.0 / (1.0 + fd * fd * 0.04);
+	e += vec3(1.0, 0.75, 0.5) * flash * 24.0 / (1.0 + fd * fd * 0.2);
 	EMISSION = e * DENSITY;
 	// and the tracers' streaks through it (AirLights)
 	int nl = int(air_light_info.y);

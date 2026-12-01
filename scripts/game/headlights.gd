@@ -32,6 +32,8 @@ const RANGE := 26.0
 const HALF := 14.0
 const COLOR := Color(1.0, 0.93, 0.82)  # (a halogen lamp's warm white, about 3200 K)
 const TAIL_COLOR := Color(1.0, 0.08, 0.04)  # (a red lens over a small bulb)
+## How strongly a beam shows in clear air, against through mist, dust or smoke (1).
+const BEAM_CLEAR := 0.5
 
 var world
 ## How dark it is (Atmosphere's LAMPLIGHT for the mood): the lights burn above 0.4.
@@ -115,11 +117,13 @@ func setup(w) -> void:
 			_tails.append(t)
 		var g := OmniLight3D.new()
 		g.light_color = TAIL_COLOR
-		g.omni_range = 3.5
-		g.omni_attenuation = 1.6
+		g.omni_range = 4.5
+		g.omni_attenuation = 2.2  # (a soft pool fading out, not a lit patch with an edge)
 		g.light_specular = 0.2
 		g.shadow_enabled = false
-		g.light_volumetric_fog_energy = 2.0
+		# (no glow in the air: a few metres of faint red there are only the
+		# fog's coarse cells, square blotches behind every vehicle)
+		g.light_volumetric_fog_energy = 0.0
 		g.visible = false
 		add_child(g)
 		_tail_glow.append(g)
@@ -150,6 +154,9 @@ func _process(dt: float) -> void:
 			continue
 		var size: Vector3 = v.vdef.get("size", Vector3(2.3, 2.6, 6.0))
 		var xf: Transform3D = (v as Node3D).global_transform
+		# a beam shows by what's in the air for it to light: a soft shaft in
+		# clear night air, a bright one through mist, dust or smoke
+		var beam_k := dark * _air_k((v as Node3D).global_position)
 		for side in 2:
 			var l := _lights[i * 2 + side]
 			# (low on the front of the hull either side, dipped a little toward the road)
@@ -159,8 +166,8 @@ func _process(dt: float) -> void:
 			if l.shadow_enabled != (i < shadowed):
 				l.shadow_enabled = i < shadowed
 			l.visible = true
-			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", dark)
-			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", dark)
+			_beams[(i * 2 + side) * 2].set_instance_shader_parameter(&"k", beam_k)
+			_beams[(i * 2 + side) * 2 + 1].set_instance_shader_parameter(&"k", beam_k)
 			# the tail light at that side of the back, a little lower
 			var tail := _tails[i * 2 + side]
 			tail.global_position = xf * Vector3(size.x * (0.4 if side == 0 else -0.4), size.y * 0.32, size.z * 0.5 + 0.2)
@@ -168,8 +175,17 @@ func _process(dt: float) -> void:
 			tail.visible = true
 		var glow := _tail_glow[i]
 		glow.global_position = xf * Vector3(0.0, size.y * 0.25, size.z * 0.5 + 0.6)
-		glow.light_energy = 0.8 * dark
+		glow.light_energy = 0.35 * dark
 		glow.visible = true
+
+
+## How much a beam shows at p, by what the weather grid holds there (AirLayers).
+func _air_k(p: Vector3) -> float:
+	var air = world.atmo.air if world.get("atmo") and world.atmo else null
+	if air == null or air.grid == null:
+		return 1.0
+	var a: Vector4 = air.grid.sample(p)
+	return clampf(BEAM_CLEAR + 0.5 * a.x + 4.0 * (a.z + a.w), BEAM_CLEAR, 1.0)
 
 
 ## The nearest vehicles on the move get the lights.

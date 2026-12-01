@@ -66,7 +66,9 @@ var bt_cd := {}
 var ambush := false  # defending and not yet seen: holding fire till they're close
 var ambush_t := 0.0  # the first volley (until then)
 var fired_on_t := -99.0  # the last round at any of its men (frees "return fire": Soldier.may_fire)
-var _offsets := {}  # eid -> Vector2(side, back) behind the leader
+var _rank := {}  # eid -> his place in the marching formation (see _march_offset)
+var _shape := "wedge"  # the marching formation: "wedge", "tight" or "column"
+var _shape_vote := ""  # the shape the ground called for last time (it changes on a second call)
 # how it moves and makes ground its own (see Tactics)
 var technique := ""  # "" travelling, "bound" bounding overwatch
 var ow_team := 0  # bounding: which fire team is moving (the other covers it)
@@ -439,23 +441,33 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 	travel = ld != null and ld in mems and mems.size() > 1 and Defs.flat(pos - centroid()).length() > 26.0
 	travel_mode = mode
 	if travel:
-		# the leader heads for his spot; the others keep their place in a compact group behind him
+		# the leader heads for his spot; the others fall in on him in a
+		# marching formation (see _follow_tick)
 		ld.cmd_move(final_slots[ld.eid], mode, facing)
-		_offsets.clear()
+		_rank.clear()
 		var head := _travel_heading(ld)
 		var side := head.cross(Vector3.UP)
 		var followers := mems.duplicate()
 		followers.erase(ld)
+		_shape = _ground_shape(ld.position, head)
+		_shape_vote = _shape
 		var places := []
 		for k in followers.size():
-			var angle := k * 2.399963
-			var radius := minf(3.5, sqrt(float(k + 1)) * 1.4)
-			places.append(ld.position + side * cos(angle) * radius - head * (3.8 + sin(angle) * radius))
-		# Keep each follower on the near side of the group when a new order turns it around.
-		var assigned := _assign(places, followers)
-		for i in followers.size():
-			var offset: Vector3 = assigned[i] - ld.position
-			_offsets[followers[i].eid] = Vector2(offset.dot(side), -offset.dot(head))
+			var o := _march_offset(_shape, k)
+			places.append(ld.position + side * o.x - head * o.y)
+		# Each takes the place nearest him, so nobody runs across the group to
+		# reach his (and keeps that rank, whatever shape the ground calls for).
+		var free := range(places.size())
+		for m in followers:
+			var bi := 0
+			var bd := INF
+			for j in free.size():
+				var dq: float = Defs.flat(places[free[j]] - m.position).length_squared()
+				if dq < bd:
+					bd = dq
+					bi = j
+			_rank[m.eid] = free[bi]
+			free.remove_at(bi)
 		_follow_tick()
 	else:
 		for i in mems.size():
@@ -471,8 +483,21 @@ func _travel_heading(ld: Soldier) -> Vector3:
 	return to.normalized() if to.length_squared() > 0.01 else facing
 
 
-## Travelling in formation: every half second the men re-aim for their place
-## behind the leader; laggards run, and the leader eases off if they fall behind.
+## Travelling in formation, as Company of Heroes squads march: every half
+## second each man re-aims for his place, taken not from where the leader
+## is but from where he'll be a couple of seconds on along his route, turned
+## to the way he'll be heading then. So the men keep up with him rather than
+## trail him, and swing round a bend together.
+## - The shape suits the ground under the leader's feet: a wide wedge in the
+##   open, a tight one among walls and houses, a staggered column on a road.
+## - A place behind a wall or a building isn't run for: he takes the nearest
+##   point to it he can reach from the leader's way (a short search, only
+##   when the straight line's blocked), so the squad squeezes through a gap
+##   and opens out again past it.
+## - Each man's pace is nudged by how far ahead or behind his place he is,
+##   along the line of march, so the shape holds without the stop-start of
+##   men breaking into a run and halting; the leader eases off for laggards.
+## - Each drifts a little about his place, so they don't march like a drill.
 func _follow_tick() -> void:
 	var ld := get_leader()
 	if ld == null:
@@ -487,19 +512,150 @@ func _follow_tick() -> void:
 		return
 	var head := _travel_heading(ld)
 	var side := head.cross(Vector3.UP)
-	var max_lag := 0.0
+	# where he'll be in two seconds, and which way he'll be facing
+	var ahead := _leader_ahead(ld, clampf(ld._speed() * 2.0, 4.0, 12.0))
+	var fp: Vector3 = ahead[0]
+	var fh: Vector3 = ahead[1]
+	var fs := fh.cross(Vector3.UP)
+	var shape := _ground_shape(fp, fh)
+	if shape != _shape:
+		if shape == _shape_vote:
+			_shape = shape  # (twice running: not just a doorway or a patch of road)
+		_shape_vote = shape
+	else:
+		_shape_vote = shape
+	world.stat("march_" + _shape)
+	var max_behind := 0.0
 	for m in members:
-		if m == ld or not m.can_take_orders() or m.detached or not _offsets.has(m.eid):
+		if m == ld or not m.can_take_orders() or m.detached or not _rank.has(m.eid):
 			continue
-		var o: Vector2 = _offsets[m.eid]
-		var tgt := world.nav.nearest_walkable(ld.position + side * o.x - head * o.y)
-		if not world.nav._line_free(ld.position, tgt, false):
-			tgt = ld.position  # file through the same gap before spreading out again
+		var o := _march_offset(_shape, int(_rank[m.eid])) + _drift_of(m.eid)
+		var ideal := fp + fs * o.x - fh * o.y
+		var tgt := _reachable_place(fp, ideal)
+		# his pace: by how far he's ahead of (or behind) his place round the
+		# leader as he stands now, along the way the leader's going
+		var now := ld.position + side * o.x - head * o.y
+		var along := Defs.flat(m.position - now).dot(head)
+		max_behind = maxf(max_behind, -along)
 		var lag := Defs.flat(tgt - m.position).length()
-		max_lag = maxf(max_lag, lag)
-		m.follow_to(tgt, 2 if lag > 9.0 else (maxi(travel_mode, 1) if lag > 3.5 else travel_mode), facing)
-	# don't run off and leave them
-	ld.move_mode = 0 if max_lag > 8.0 else travel_mode
+		var mode := travel_mode
+		if lag > 14.0:
+			mode = 2
+		elif lag > 9.0:
+			mode = maxi(travel_mode, 1)
+		m.set_pace(clampf(1.0 - 0.1 * along, 0.75, 1.3))
+		m.follow_to(tgt, mode, facing, 1.5)
+	# don't run off and leave them: ease off for a laggard, walk for a straggler
+	ld.move_mode = 0 if max_behind > 14.0 else travel_mode
+	ld.set_pace(clampf(1.0 - 0.04 * maxf(0.0, max_behind - 4.0), 0.7, 1.0))
+
+
+## How far a man has wandered off his exact place in the formation (up to
+## 0.8 m): a slow, smooth wander of his own, worked out from who he is and
+## the clock (so it takes nothing from the battle's random numbers, and a
+## seed replays it exactly).
+func _drift_of(eid: int) -> Vector2:
+	var t := world.time * 0.35
+	var a := float(eid) * 1.618
+	return Vector2(sin(t + a) + 0.5 * sin(t * 2.3 + a * 3.1), cos(t * 0.8 + a * 2.0) + 0.5 * sin(t * 1.7 + a * 0.7)) * 0.55
+
+
+## Where the leader will be `dist` metres on along his route, and the way
+## he'll be heading there.
+func _leader_ahead(ld: Soldier, dist: float) -> Array:
+	var p := Defs.flat(ld.position)
+	var dir := _travel_heading(ld)
+	var left := dist
+	for i in range(ld.path_i, ld.path.size()):
+		var q := Defs.flat(ld.path[i])
+		var seg := q - p
+		var l := seg.length()
+		if l < 0.01:
+			continue
+		dir = seg / l
+		if l >= left:
+			return [p + dir * left, dir]
+		left -= l
+		p = q
+	return [p, dir]
+
+
+## The marching formation's places behind the leader, as (to his right,
+## behind him) in metres: the k-th man's, k counting from 0.
+static func _march_offset(shape: String, k: int) -> Vector2:
+	var row := k / 2 + 1
+	var hand := -1.0 if k % 2 == 0 else 1.0
+	match shape:
+		"column":
+			# a staggered file, both sides of the road in turn
+			return Vector2(hand * 1.2, (k + 1) * 2.4)
+		"tight":
+			return Vector2(hand * row * 1.4, row * 2.0)
+	return Vector2(hand * row * 2.8, row * 2.3)
+
+
+## The formation the ground at p (heading `dir`) calls for: a staggered
+## column on a road, a tight wedge where walls, houses or steep ground hem
+## it in, a wide wedge in the open.
+func _ground_shape(p: Vector3, dir: Vector3) -> String:
+	var t: TerrainMap = world.terrain
+	if t.base[t.idx_of(p)] == TerrainMap.ROAD and t.base[t.idx_of(p + dir * 6.0)] == TerrainMap.ROAD:
+		return "column"
+	var blocked := 0
+	for k in 12:
+		var a := k * TAU / 12.0
+		if world.nav.kind_at(p + Vector3(cos(a), 0, sin(a)) * 5.0) == Nav.SOLID:
+			blocked += 1
+	return "tight" if blocked >= 3 else "wedge"
+
+
+## The place to make for: `ideal` if the leader's way reaches it in a
+## straight line, otherwise the nearest point to it a short search from
+## `from` reaches (64 cells: the far side of a long wall is out of reach,
+## and so he stays on the leader's side of it).
+func _reachable_place(from: Vector3, ideal: Vector3) -> Vector3:
+	var nav: Nav = world.nav
+	if nav.walkable(ideal) and nav._line_free(from, ideal, false):
+		return ideal
+	var g: NavRaster = nav.inf
+	var start := nav.cell_of(from)
+	var aim := nav.cell_of(ideal)
+	if g.is_point_solid(start):
+		return from
+	var best := start
+	var bd := Vector2(start - aim).length_squared()
+	var seen := {start: true}
+	var open: Array[Vector2i] = [start]
+	var steps := 0
+	while not open.is_empty() and steps < 64:
+		# (greedy: always on from the open cell nearest the place)
+		var bi := 0
+		var bo := INF
+		for i in open.size():
+			var dq := Vector2(open[i] - aim).length_squared()
+			if dq < bo:
+				bo = dq
+				bi = i
+		var c: Vector2i = open[bi]
+		open.remove_at(bi)
+		steps += 1
+		if bo < bd:
+			bd = bo
+			best = c
+			if c == aim:
+				break
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var q := Vector2i(c.x + dx, c.y + dz)
+				if seen.has(q) or g.is_point_solid(q):
+					continue
+				if dx != 0 and dz != 0 and (g.is_point_solid(Vector2i(c.x + dx, c.y)) or g.is_point_solid(Vector2i(c.x, c.y + dz))):
+					continue
+				seen[q] = true
+				open.append(q)
+	return ideal if best == aim else nav.center(best)
 
 
 ## A standing order for every man in it (Soldier.set_standing): his stance

@@ -1995,18 +1995,55 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
 ## starts out empty.
+##
+## A tree is one of TREE_SHAPES shapes of its kind, its id choosing which and
+## turning and sizing it, and it draws with that shape's meshes. Building every
+## tree from its scanned parts (tens of thousands of leaf-card corners) took
+## some 15 ms a tree: half a minute of a host's loading, a slow frame for each
+## tree a client streamed in, and a read-back of each from the graphics card
+## when the trees were merged into blocks. A wood of shared shapes, turned and
+## sized, is how a game's forest is usually planted.
 static func tree_model(root: Node3D, id: int, v: int) -> void:
-	_snag = (v & 16) != 0
-	v &= 15
-	var rng := RandomNumberGenerator.new()
-	rng.seed = id * 7919 + v
-	var bake := Mats.Bake.new()
-	if v == 2 or (v == 0 and (id * 2654435761) % 100 < 34):
-		_conifer(bake, rng)
-	else:
-		_broadleaf(bake, rng, v == 1)
-	_snag = false
-	bake.commit(root)
+	var snag := (v & 16) != 0
+	var kind := v & 15
+	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
+	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
+	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
+	var template: Node3D = _tree_shapes.get(key)
+	if template == null:
+		template = Node3D.new()
+		_snag = snag
+		var rng := RandomNumberGenerator.new()
+		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
+		var bake := Mats.Bake.new()
+		if conifer:
+			_conifer(bake, rng)
+		else:
+			_broadleaf(bake, rng, kind == 1)
+		_snag = false
+		bake.commit(template)
+		_tree_shapes[key] = template
+	# its own turn about the trunk, and a tenth bigger or smaller
+	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
+	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size, size)), Vector3.ZERO)
+	for part: Node3D in template.get_children():
+		var copy := part.duplicate() as Node3D
+		for meta in part.get_meta_list():
+			copy.set_meta(meta, part.get_meta(meta))
+		copy.transform = pose * part.transform
+		root.add_child(copy)
+
+
+const TREE_SHAPES := 24
+static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
+
+
+## The battle is over: the shapes go with it (they were never in the tree).
+static func clear_tree_shapes() -> void:
+	for template: Node3D in _tree_shapes.values():
+		template.free()
+	_tree_shapes.clear()
 
 
 static var _snag := false  # building a burnt tree: charred limbs, no leaves
@@ -3884,6 +3921,7 @@ func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
 	# (and the concrete bunker: its stains, which merge_static would leave as
 	# a draw call each, go into its merged meshes with the rest)
 	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) else null
@@ -4343,6 +4381,7 @@ func _build_model() -> void:
 		_bake.commit(model)
 		_bake = null
 	Mats.merge_static(model, keep)
+	Mats.keep_flat = false
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 
