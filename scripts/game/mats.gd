@@ -1399,7 +1399,7 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
 		"road_paint":
 			# Markings on the road: a thin film over the asphalt, worn by traffic.
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.9, 0.9, 0.87), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
 		"curbstone":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"concrete_floor":
@@ -1877,6 +1877,14 @@ void fragment() {
 		vec3 road = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		float grain = tnoise(wpos.xz * 22.0) * 0.6 + tnoise(wpos.xz * 7.0) * 0.4;
 		float worn = smoothstep(0.60, 0.78, tfbm(wpos.xz * 0.7 + 3.1) + (tnoise(wpos.xz * 9.0) - 0.5) * 0.25);
+		// and all over it the film has chipped, a few centimetres at a time,
+		// most where it has worn most: too fine to see from far off, where it
+		// only greys the line as a whole
+		float chip_n = tnoise(wpos.xz * 31.0) * 0.65 + tnoise(wpos.xz * 83.0 + 5.3) * 0.35;
+		float chip_px = length(fwidth(wpos.xz)) * 31.0;
+		float chips = smoothstep(0.66, 0.7, chip_n) * (0.4 + 0.6 * smoothstep(0.35, 0.7, tfbm(wpos.xz * 0.5 + 7.0)));
+		chips = mix(chips, 0.16, smoothstep(0.4, 1.5, chip_px));
+		worn = max(worn, chips * 0.85);
 		col = mix(col_a * (0.86 + 0.2 * grain) * mix(1.0, 0.82, smoothstep(0.4, 0.8, tfbm(wpos.xz * 0.35))), road / max(tint.rgb, vec3(0.05)), worn * 0.9);
 		paint_worn = worn;
 		street_tar *= worn;

@@ -38,6 +38,10 @@ const PARK_LANE := 2.2
 const BAY_L := 5.8  # a parking bay marked out in a parking lane: its length along it (room to pull in and out)
 const BAY_W := PARK_LANE  # and its width: the lane's
 const PARK_OUT := CURB + PARK_LANE - BAY_W * 0.5  # a car parked in one: its middle from the middle of the road
+const BUILD_L := 2.6  # a kerb build-out between runs of bays: its length along the kerb
+## The decor that lies flat on the ground or hangs overhead: nothing stands
+## on it, nothing need keep clear of it.
+const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "wire", "drop", "garden", "soft"]
 
 var mg  # MapGen
 var world
@@ -1498,6 +1502,8 @@ func _yard_free(p: Vector3, half: Vector2, yaw: float, margin: float, near: Arra
 ## or hangs overhead)
 static func _scenery_points(e: Array) -> Array:
 	var kind := String(e[0])
+	if kind in FLAT_DECOR:
+		return []
 	var p: Vector3 = e[1]
 	match kind:
 		"fence":
@@ -1513,8 +1519,6 @@ static func _scenery_points(e: Array) -> Array:
 		"tractor":
 			var ax := Basis(Vector3.UP, float(e[2])).z * 1.3
 			return [[p, 1.1], [p + ax, 1.1], [p - ax, 1.1]]
-		"yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "drive", "path", "pave", "lot_pave", "wire", "drop", "garden", "soft":
-			return []
 	if Decor.BREAKABLE.has(kind):
 		var sz: Vector3 = Decor.BREAKABLE[kind][0]
 		return [[p, minf(maxf(sz.x, sz.z) * 0.5, 2.0)]]
@@ -1607,18 +1611,20 @@ func roadside(cars: int, wrecks: int) -> void:
 				wrecks -= 1
 
 
-## Parking bays marked out in the main streets' parking lanes by the shops,
-## where people left their cars to shop the morning the fighting came: short
-## runs of bays, a car in about half of them, facing the way the traffic ran
-## on its side (the odd one the other way), now and then one burnt out where
-## it stood. Anywhere else a car stands in its driveway or a car park (Lots),
-## not in the street, and the side streets have no parking lane. No bay is
-## painted in a junction's mouth, on a zebra, across a driveway's dropped kerb
-## or by a hydrant. Both traffic lanes stay open past them: a lorry or a tank
-## still gets down the street (a car is rough going to a driver, who can shove
-## through it but would rather not; to a rifleman it's cover). Battles only (a
-## mission dresses its own streets), from a stream of their own and after the
-## rest of the scenery, so the map is otherwise as it was.
+## Parking bays marked out down the main streets' parking lanes, as a town
+## marks its high street: runs of bays wherever a car may stand, each run with
+## its blue P sign where the traffic comes to it and, a long one, its ticket
+## machine on the pavement, kerb build-outs with street trees at their ends.
+## About three bays in five still have the car someone left there the morning
+## the fighting came, facing the way the traffic ran on its side (the odd one
+## the other way), now and then one burnt out where it stood. Anywhere else a car stands in its driveway or a car park (Lots), not
+## in the street, and the side streets have no parking lane. No bay is painted
+## in a junction's mouth, on a zebra, across a driveway's dropped kerb, by a
+## hydrant or at the bus stop. Both traffic lanes stay open past them: a lorry
+## or a tank still gets down the street (a car is rough going to a driver, who
+## can shove through it but would rather not; to a rifleman it's cover).
+## Battles only (a mission dresses its own streets), from a stream of their
+## own and after the rest of the scenery, so the map is otherwise as it was.
 func kerbside() -> void:
 	var kr := RandomNumberGenerator.new()
 	kr.seed = int(absf(center.x) * 11.0) * 7919 + int(absf(center.z) * 11.0) * 31 + 113
@@ -1635,78 +1641,141 @@ func kerbside() -> void:
 				keep_off.append([e[1], 2.5, false])
 			"bus_stop":
 				keep_off.append([e[1], 7.0, false])
-	# every kerb of the main streets near the middle, where the shops are,
-	# tried in turn (shuffled from this stream: Array.shuffle draws on the
-	# global generator) until the town has its two to four runs
-	var kerbs: Array = []
+	# every kerb of both main streets, from one junction's mouth to the next
 	for pc: Array in pieces:
-		var a: Vector3 = pc[0]
-		var b: Vector3 = pc[1]
-		if pc[2] and a.lerp(b, 0.5).distance_to(center) <= 44.0:
-			kerbs.append([pc, 0])
-			kerbs.append([pc, 1])
-	for i in range(kerbs.size() - 1, 0, -1):
-		var j := kr.randi_range(0, i)
-		var swap: Array = kerbs[i]
-		kerbs[i] = kerbs[j]
-		kerbs[j] = swap
-	var want := kr.randi_range(2, 4)
-	var runs := 0
-	for kerb: Array in kerbs:
-		if runs >= want:
-			break
-		var pc: Array = kerb[0]
-		var si: int = kerb[1]
+		if not pc[2]:
+			continue
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
 		var L := a.distance_to(b)
-		var s := -1.0 if si == 0 else 1.0
-		var n := _perp(d) * s  # (s = 1: the right-hand side going along d)
-		var t0 := _mouth(a, d, n) + kr.randf_range(0.0, 1.5)
-		var t1 := L - _mouth(b, -d, n)
-		# the longest run (of three or four bays, two at a pinch) that fits
-		# between the no-parking spots, as near the junction as it can be
-		var count := kr.randi_range(3, 4)
-		var at := -1.0
-		while at < 0.0 and count >= 2:
-			var t := t0
-			while t + count * BAY_L <= t1:
-				if _kerb_free(a, d, n, t, t + count * BAY_L, keep_off):
-					at = t
-					break
-				t += 1.0
-			if at < 0.0:
-				count -= 1
-		if at < 0.0:
-			continue
-		runs += 1
-		# which of its bays are taken: about half, never none or all of them
-		var cars: Array[bool] = []
-		for i in count:
-			cars.append(kr.randf() < 0.5)
-		if not true in cars:
-			cars[kr.randi() % count] = true
-		elif not false in cars:
-			cars[kr.randi() % count] = false
-		var yaw_d := yaw_along(d)
-		# (which way across the bay, in its own frame, the traffic lane lies:
-		# its marks run from the lane's line toward the kerb)
-		var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
-		for i in count:
-			var bp := a + d * (at + (i + 0.5) * BAY_L) + n * PARK_OUT
-			_d("bays", bp, yaw_d, Vector3(BAY_L, out, 1.0 if i == count - 1 else 0.0))
-			world.stat("parking_bay")
-			if not cars[i]:
+		for s: float in [-1.0, 1.0]:
+			var n := _perp(d) * s  # (s = 1: the right-hand side going along d)
+			var t := _mouth(a, d, n) + kr.randf_range(0.0, 1.0)
+			var t1 := L - _mouth(b, -d, n)
+			var runs: Array[Vector2] = []
+			while t + BAY_L <= t1:
+				# as many bays as fit before the next no-parking spot, four at
+				# most before the lining leaves a gap (half the time room for a
+				# build-out and its tree)
+				var count := 0
+				while count < 4 and t + (count + 1) * BAY_L <= t1 and _kerb_free(a, d, n, t, t + (count + 1) * BAY_L, keep_off):
+					count += 1
+				if count == 0:
+					t += 0.5
+					continue
+				_bay_run(a, d, n, s, t, count, kr)
+				runs.append(Vector2(t, t + count * BAY_L))
+				t += count * BAY_L + (BUILD_L + 0.2 if kr.randf() < 0.5 else kr.randf_range(0.6, 1.5))
+			_buildouts(a, d, n, L, runs, keep_off, kr)
+
+
+## The kerb build-outs at the ends of a kerb's runs of bays (`runs`, [from,
+## to] along the street from `a`): the pavement brought out across the
+## parking lane to the lane's line, kerbed on three sides, a street tree in
+## an iron grate in each, as a high street's parking is framed. Where there's
+## room: clear of the next run, a junction's corner, a zebra, a driveway, a
+## hydrant and the bus stop. Most of them have their tree.
+func _buildouts(a: Vector3, d: Vector3, n: Vector3, L: float, runs: Array[Vector2], keep_off: Array, kr: RandomNumberGenerator) -> void:
+	# (from the end of a junction's corner, or a metre short of a bend's or
+	# the town's end)
+	var lo := WALK + _arm(a, n) + 0.1 if _has_dir(a, n) else 1.0
+	var b := a + d * L
+	var hi := L - (WALK + _arm(b, n) + 0.1 if _has_dir(b, n) else 1.0)
+	var yaw_d := yaw_along(d)
+	var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
+	var depth := PARK_LANE - 0.25
+	var done: Array[Vector2] = []
+	for i in runs.size():
+		# before the run and after it; a build-out runs on to the corner, or
+		# the run before, rather than leave a sliver of the lane between
+		var spans: Array[Vector2] = [Vector2(runs[i].x - 0.1 - BUILD_L, runs[i].x - 0.1), Vector2(runs[i].y + 0.1, runs[i].y + 0.1 + BUILD_L)]
+		var before := runs[i - 1].y + 0.1 if i > 0 else lo
+		if spans[0].x - before < 2.5:
+			spans[0].x = before
+		var after := runs[i + 1].x - 0.1 if i < runs.size() - 1 else hi
+		if after - spans[1].y < 2.5:
+			spans[1].y = after
+		for sp: Vector2 in spans:
+			if sp.x < lo - 0.01 or sp.y > hi + 0.01 or sp.y - sp.x < BUILD_L - 0.01 or sp.y - sp.x > BUILD_L + 2.6:
 				continue
-			var p := bp + d * kr.randf_range(-0.15, 0.15)
-			var facing := d * s if kr.randf() < 0.85 else -d * s
-			var yaw := Defs.yaw_of(facing) + kr.randf_range(-0.02, 0.02)
-			var v := kr.randi() % 5
-			var extra := {"variant": v + 6, "burnt": true} if kr.randf() < 0.12 else {"variant": v}
-			if mg._is_free(p, Vector2(1.0, 2.3), yaw, 0.15, false):
-				mg._spawn("car", p, yaw, -1, extra)
-				world.stat("kerb_car")
+			if done.any(func(q: Vector2) -> bool: return sp.x < q.y - 0.05 and sp.y > q.x + 0.05):
+				continue
+			if not _kerb_free(a, d, n, sp.x, sp.y, keep_off) or kr.randf() < 0.2:
+				continue
+			done.append(sp)
+			var length := sp.y - sp.x
+			var c := a + d * (sp.x + sp.y) * 0.5 + n * (CURB + PARK_LANE - depth * 0.5)
+			_d("buildout", c, yaw_d, Vector3(length, depth, out))
+			world.stat("kerb_buildout")
+			if kr.randf() < 0.85 and mg._is_free(c, Vector2(0.3, 0.3), 0.0, 0.1, false):
+				mg._spawn("tree", c, kr.randf() * TAU, -1, {"variant": 4})
+				world.stat("street_tree")
+
+
+## One run of `count` bays on side `n` of the main street from `a` along `d`,
+## starting `at` along it: the bays, a car in three in five, the run's P sign on
+## the pavement where the traffic on this side comes to it, and on a run of
+## three or more its ticket machine by the middle bay.
+func _bay_run(a: Vector3, d: Vector3, n: Vector3, s: float, at: float, count: int, kr: RandomNumberGenerator) -> void:
+	var yaw_d := yaw_along(d)
+	# (which way across the bay, in its own frame, the traffic lane lies: its
+	# marks run from the lane's line toward the kerb)
+	var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
+	var burnt_before := false
+	for i in count:
+		var bp := a + d * (at + (i + 0.5) * BAY_L) + n * PARK_OUT
+		_d("bays", bp, yaw_d, Vector3(BAY_L, out, 1.0 if i == count - 1 else 0.0))
+		world.stat("parking_bay")
+		if kr.randf() >= 0.6:
+			burnt_before = false
+			continue
+		var p := bp + d * kr.randf_range(-0.15, 0.15)
+		var facing := d * s if kr.randf() < 0.85 else -d * s
+		var yaw := Defs.yaw_of(facing) + kr.randf_range(-0.02, 0.02)
+		# (mostly the family hatchbacks and estates a town drives, few of the
+		# sporty ones: a street of those read as a rally)
+		var v: int = [0, 0, 0, 1, 1, 2, 3, 4][kr.randi() % 8]
+		# (now and then one burnt out, never two side by side)
+		var burnt := kr.randf() < 0.07 and not burnt_before
+		burnt_before = burnt
+		var extra := {"variant": v + 6, "burnt": true} if burnt else {"variant": v}
+		if mg._is_free(p, Vector2(1.0, 2.3), yaw, 0.15, false):
+			mg._spawn("car", p, yaw, -1, extra)
+			world.stat("kerb_car")
+	# the sign at the end the traffic on this side reaches first, just behind
+	# the kerb, its face to the oncoming cars
+	var kerb := CURB + PARK_LANE + 0.18
+	var start := at if s > 0.0 else at + count * BAY_L
+	var sign_at := _kerb_spot(a + d * start + n * (kerb + 0.3), d, 0.9)
+	if sign_at.is_finite():
+		_d("sign_park", sign_at, Defs.yaw_of(-d * s))
+	if count >= 3:
+		var mid := _kerb_spot(a + d * (at + count * BAY_L * 0.5) + n * (kerb + 0.45), d, 1.2)
+		if mid.is_finite():
+			_d("pay_station", mid, Defs.yaw_of(-n))
+			_reserve(mid, Vector2(0.3, 0.25), yaw_d)
+
+
+## A spot on the pavement for a sign or a machine near `p`, slid along the kerb
+## (`d`) up to a couple of metres clear of the furniture already there (lamps,
+## poles, hydrants, bins, signs: anything standing, `r` apart); INF if none.
+func _kerb_spot(p: Vector3, d: Vector3, r: float) -> Vector3:
+	for slide: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
+		var q := p + d * slide
+		var clear := true
+		for e: Array in decor:
+			var at: Vector3 = e[1]
+			if absf(at.x - q.x) > r + 0.6 or absf(at.z - q.z) > r + 0.6:
+				continue
+			if String(e[0]) in FLAT_DECOR:
+				continue
+			if Defs.flat(at - q).length() < r:
+				clear = false
+				break
+		if clear:
+			return q
+	return Vector3.INF
 
 
 ## How far from a street's end node to keep parking bays clear on side `n`
@@ -1717,7 +1786,7 @@ func kerbside() -> void:
 func _mouth(node: Vector3, d: Vector3, n: Vector3) -> float:
 	var dirs: Dictionary = node_dirs.get(_key(node), {})
 	if dirs.size() >= 3 or (dirs.size() == 2 and not dirs.has(_dkey(-d))):
-		return WALK + _arm(node, n) + (6.0 if _has_dir(node, n) or dirs.size() >= 3 else 2.0)
+		return WALK + _arm(node, n) + (4.0 if _has_dir(node, n) or dirs.size() >= 3 else 2.0)
 	if dirs.size() <= 1:
 		return 5.0
 	return 0.5
@@ -1737,6 +1806,42 @@ func _kerb_free(a: Vector3, d: Vector3, n: Vector3, from: float, to: float, keep
 		if along > from - float(k[1]) and along < to + float(k[1]):
 			return false
 	return true
+
+
+## How the town's junctions and crossings are marked, as its highways
+## department marks them: a stop line across a side street's lane where it
+## meets a street it gives way to (by its STOP sign), one across each main
+## street's lane before the zebra at the lights, and at both ends of each zebra
+## the kerb dropped flush with the road, for prams and wheelchairs, with a pad
+## of blistered tactile paving behind it that a blind man's cane and feet find
+## the crossing by. Every map (a mission's town has its crossings too), after
+## the rest of the decor, so every older piece keeps its look (the kerbs it
+## drops keep their places in the list).
+func crossings() -> void:
+	for pc in pieces:
+		if pc[2]:
+			continue
+		var a: Vector3 = pc[0]
+		var b: Vector3 = pc[1]
+		var d := (b - a).normalized()
+		for e in [[b, d], [a, -d]]:
+			var node: Vector3 = e[0]
+			var dir: Vector3 = e[1]
+			if (node_dirs.get(_key(node), {}) as Dictionary).size() >= 3:
+				# (a metre short of the kerb line of the street it meets, across
+				# the lane from the crown of the road to the kerb)
+				var right := dir.cross(Vector3.UP)
+				_d("stop_line", node - dir * (CURB + _arm(node, right) + 1.0) + right * ROAD_HW * 0.5, yaw_along(right), ROAD_HW - 0.3)
+	for d4: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var zebra := center + d4 * (7.0 + PARK_LANE)
+		# the traffic coming in to the lights stops a metre and a half short of
+		# the zebra's stripes (2.6 m across), its line over the traffic lane only
+		var right := (-d4).cross(Vector3.UP)
+		_d("stop_line", zebra + d4 * 2.8 + right * CURB * 0.5, yaw_along(right), CURB - 0.3)
+		for s: float in [-1.0, 1.0]:
+			var n := _perp(d4) * s
+			_curb_crossing(zebra + n * (FRONT + PARK_LANE), n, d4, 3.0)
+			_d("tactile", zebra + n * (CURB + PARK_LANE + 0.18 + 0.4), yaw_along(d4), Vector3(2.8, 0.0, 0.8))
 
 
 ## Keep the scattered scenery out of town and off the roads; hand the street

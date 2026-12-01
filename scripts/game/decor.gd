@@ -39,6 +39,7 @@ const BREAKABLE := {
 	"trough": [Vector3(2.0, 0.75, 0.62), 150.0], "plough": [Vector3(2.5, 1.2, 1.2), 300.0],
 	"harrow": [Vector3(2.4, 0.3, 1.6), 200.0], "churn_stand": [Vector3(2.5, 1.7, 1.0), 80.0],
 	"hen_house": [Vector3(3.6, 1.6, 3.0), 40.0], "barrow": [Vector3(0.7, 0.7, 1.5), 20.0],
+	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 }
 
 var world
@@ -565,6 +566,57 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			_m(Res.box(Vector3(float(ex), 0.01, 0.12)), "road_paint", Vector3(0, 0.044, 0), Color(0.86, 0.86, 0.82), Vector3.ZERO, false, true)
 		"street_wide":
 			pass  # (how wide a main street is: the road itself is drawn that wide, Atmosphere.make_road_mesh)
+		"stop_line":
+			# where the traffic stops at a junction or the lights (TownGen.
+			# crossings): a broad bar across its lane, the paint as old as the
+			# lane lines'
+			_m(Res.box(Vector3(float(ex), 0.01, 0.3)), "road_paint", Vector3(0, 0.044, 0), Color(0.86, 0.86, 0.82), Vector3.ZERO, false, true)
+		"tactile":
+			# blistered paving behind a dropped kerb at a zebra (TownGen.
+			# crossings): buff slabs 0.4 m square on the lowered pavement, each
+			# with its rows of flat-topped blisters
+			var pad: Vector3 = ex
+			var nx := maxi(1, roundi(pad.x / 0.4))
+			var nz := maxi(1, roundi(pad.z / 0.4))
+			for i in nx:
+				for j in nz:
+					var c := Vector3((i + 0.5) * pad.x / nx - pad.x * 0.5, 0.0, (j + 0.5) * pad.z / nz - pad.z * 0.5)
+					var tone := Res.vary(Color(0.6, 0.54, 0.4), 0.04, rng)
+					_m(Res.box(Vector3(pad.x / nx - 0.012, 0.016, pad.z / nz - 0.012)), "curbstone", c + Vector3(0, 0.038, 0), tone, Vector3.ZERO, false, true)
+					# (laid flat on the slab, not drawn over the ground: too small to
+					# follow it, and too many to cut)
+					for bx in 4:
+						for bz in 4:
+							_m(Res.box(Vector3(0.045, 0.008, 0.045)), "curbstone", c + Vector3((bx - 1.5) * 0.09, 0.05, (bz - 1.5) * 0.09), tone.lightened(0.05), Vector3.ZERO, false)
+		"buildout":
+			# a kerb build-out across a main street's parking lane at the end of
+			# a run of bays (TownGen._buildouts): the pavement brought out to
+			# the lane's line and kerbed on its three sides (`ex.z` says which
+			# way, in its frame, the road lies), and in it the street tree's pit
+			# under a cast-iron grate of bars
+			var bo: Vector3 = ex
+			_m(Res.box(Vector3(bo.x, 0.12, bo.y)), "pavement", Vector3(0, 0.06, 0), null, Vector3.ZERO, false, true)
+			_m(Res.box(Vector3(bo.x, 0.17, 0.18)), "curbstone", Vector3(0, 0.085, bo.z * (bo.y * 0.5 - 0.09)), null, Vector3.ZERO, false, true)
+			for x: float in [-1.0, 1.0]:
+				_m(Res.box(Vector3(0.18, 0.17, bo.y - 0.18)), "curbstone", Vector3(x * (bo.x * 0.5 - 0.09), 0.085, -bo.z * 0.09), null, Vector3.ZERO, false, true)
+			_m(Res.box(Vector3(1.0, 0.01, 1.0)), "earth", Vector3(0, 0.118, 0), Color(0.16, 0.12, 0.08), Vector3.ZERO, false)
+			var iron := Color(0.14, 0.13, 0.12)
+			for e: float in [-0.48, 0.48]:
+				_m(Res.box(Vector3(1.0, 0.025, 0.05)), "steel", Vector3(0, 0.125, e), iron, Vector3.ZERO, false)
+				_m(Res.box(Vector3(0.05, 0.025, 1.0)), "steel", Vector3(e, 0.125, 0), iron, Vector3.ZERO, false)
+			for i in 7:
+				var z := -0.36 + i * 0.12
+				if absf(z) < 0.2:
+					for x: float in [-0.3, 0.3]:
+						_m(Res.box(Vector3(0.26, 0.02, 0.035)), "steel", Vector3(x, 0.124, z), iron, Vector3.ZERO, false)
+				else:
+					_m(Res.box(Vector3(0.9, 0.02, 0.035)), "steel", Vector3(0, 0.124, z), iron, Vector3.ZERO, false)
+		"sign_park":
+			# (BuildingKerbside)
+			BuildingKerbside.parking_sign(BuildingKit.baked(_bake, rng, _at))
+		"pay_station":
+			# (BuildingKerbside)
+			BuildingKerbside.pay_station(BuildingKit.baked(_bake, rng, _at))
 		"lamp":
 			# a street lamp (BuildingKerbside): a village's on a wooden pole, or a
 			# town's steel column; its lens glows where its head hangs

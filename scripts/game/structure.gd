@@ -1981,7 +1981,8 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 
 ## A tree. Its id decides the look, so every peer builds the same one and
 ## the tree that falls when it is felled is the one that stood: broadleaf
-## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer. With 16 set the
+## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
+## 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
 ## fire has been through it: the same tree as a bare black snag. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
@@ -1992,7 +1993,7 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id * 7919 + v
 	var bake := Mats.Bake.new()
-	if v == 2 or (v != 1 and (id * 2654435761) % 100 < 34):
+	if v == 2 or (v == 0 and (id * 2654435761) % 100 < 34):
 		_conifer(bake, rng)
 	else:
 		_broadleaf(bake, rng, v == 1)

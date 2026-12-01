@@ -161,6 +161,8 @@ func generate() -> void:
 	# (the farmyards' kit last of all: everything before it lies as it did)
 	tg.farmyards()
 	_spawn_late()
+	# (the junctions' and crossings' markings last: TownGen.crossings)
+	tg.crossings()
 	world.set_decor(tg.decor, tg.rect)
 
 	world.terrain.release_nav()
