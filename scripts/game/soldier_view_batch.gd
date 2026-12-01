@@ -32,6 +32,12 @@ var _detail_frame := -1
 var _detail_count := 0
 var _active: Array[DrawGroup] = []
 var _expires_at := 0.0
+## How long a frame may spend posing men past arm's length (Soldier._view_process),
+## the time spent this frame, and where the men left waiting begin, so they go
+## first next frame (an animation budget, as big battles in games keep).
+const POSE_BUDGET_US := 3000
+var _pose_spent := 0
+var _pose_from := 0
 
 
 func prepare(unit: String, team: int) -> void:
@@ -46,6 +52,14 @@ func prepare(unit: String, team: int) -> void:
 	for posture in 3:
 		for frame in 5:
 			_warmup.append([base + posture * 5 + frame, unit, team, posture, frame])
+
+
+func may_pose() -> bool:
+	return _pose_spent < POSE_BUDGET_US
+
+
+func posed(usec: int) -> void:
+	_pose_spent += usec
 
 
 func warming() -> bool:
@@ -72,9 +86,21 @@ func _process(dt: float) -> void:
 	# Keep individual smoothing and poses, but pay frame bookkeeping once per army.
 	if world.has_view and world.soldier_view == self:
 		var blend := 1.0 - exp(-dt * 14.0)
-		for soldier: Soldier in world.soldiers:
+		var men := world.soldiers.size()
+		var from := _pose_from if _pose_from < men else 0
+		_pose_spent = 0
+		_pose_from = -1
+		for k in men:
+			var i := from + k
+			if i >= men:
+				i -= men
+			var soldier: Soldier = world.soldiers[i]
 			if not soldier.gone:
 				soldier._view_process(dt, blend)
+			if _pose_from < 0 and _pose_spent >= POSE_BUDGET_US:
+				_pose_from = i + 1
+		if _pose_from < 0:
+			_pose_from = 0
 		world.vp("soldiers", started)
 		started = Time.get_ticks_usec()
 	# Bake one pose per frame while loading, rather than baking a whole new

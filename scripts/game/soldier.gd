@@ -4317,13 +4317,17 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	var cm := station if not at_pit else null
 	if view_camera != null and cm == null:
 		var every := 1
+		var cd := view_camera.global_position.distance_to(position)
 		if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
 			every = 6
 		else:
-			var cd := view_camera.global_position.distance_to(position)
 			every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
 		_pose_skip += 1
-		if _pose_skip < every:
+		# Beyond arm's length he also waits while the frame's posing time is
+		# spent (SoldierViewBatch.may_pose): his time adds up, and his next pose
+		# catches it up. A slower computer poses the middle distance less often
+		# rather than every frame taking longer.
+		if _pose_skip < every or (cd > 25.0 and world.soldier_view != null and not world.soldier_view.may_pose()):
 			if station == null and not model.crew:
 				var offset := body_offset
 				offset.origin.y += _view_vault_lift
@@ -4403,5 +4407,8 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		if _view_vault: view_act = Act.VAULT
 	var ladder_target = task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
+	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if world.soldier_view != null:
+		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
 	ring.visible = selected
