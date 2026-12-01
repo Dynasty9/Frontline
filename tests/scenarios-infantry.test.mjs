@@ -47,8 +47,10 @@ scenarioTests([
       f.atLeast(/^(door_kicked|breach_door_kick)$/, 1, "and kicked the door in");
       f.atLeast("room_entry", 1, "and went in room by room");
       f.atLeast("house_cleared", 1, "and called the house clear");
+      // (one who got out and fell back to his own lines isn't holding it)
       const cell = await f.soldiers({ team: 1 });
-      assert.equal(cell.filter(fighting).length, 0, "nobody in the house is still fighting");
+      const atHouse = (s) => fighting(s) && dist(s.pos, [7, -31]) < 25;
+      assert.equal(cell.filter(atHouse).length, 0, "nobody in the house is still fighting");
     },
   },
   {
