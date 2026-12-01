@@ -290,6 +290,11 @@ func _erode(seed_value: int, branching := false) -> void:
 				total += weight
 	for i in weights.size():
 		weights[i] /= total
+	# (each brush cell as an offset in the height grid, for the inner loop)
+	var steps := PackedInt32Array()
+	for o in offsets:
+		steps.append(o.y * n + o.x)
+	var brush_cells := steps.size()
 	for drop in int(n * n * 0.5):
 		var p := Vector2(rain.randf_range(3.0 + margin, n - 4.0 - margin), rain.randf_range(3.0 + margin, n - 4.0 - margin))
 		var direction := Vector2.ZERO
@@ -297,7 +302,19 @@ func _erode(seed_value: int, branching := false) -> void:
 		var water := 1.0
 		var sediment := 0.0
 		for age in 45:
-			var old := _sample(p)
+			# (_sample and _deposit written out: a third of a million drops' steps,
+			# each two samples and often a deposit, were most of laying out the
+			# hills; the same sums, rounded alike, so the same hills)
+			var sx := clampi(int(p.x), 0, n - 2)
+			var sz := clampi(int(p.y), 0, n - 2)
+			var sfx := p.x - sx
+			var sfz := p.y - sz
+			var si := sz * n + sx
+			var ha := heights[si]
+			var hb := heights[si + 1]
+			var hc := heights[si + n]
+			var hd := heights[si + n + 1]
+			var old := Vector3(lerpf(hb - ha, hd - hc, sfz), lerpf(lerpf(ha, hb, sfx), lerpf(hc, hd, sfx), sfz), lerpf(hc - ha, hd - hb, sfx))
 			direction = direction * 0.25 - Vector2(old.x, old.z) * 0.75
 			if direction.length_squared() < 0.000001:
 				break
@@ -305,18 +322,35 @@ func _erode(seed_value: int, branching := false) -> void:
 			var next := p + direction
 			if next.x < 3.0 + margin or next.y < 3.0 + margin or next.x >= n - 4.0 - margin or next.y >= n - 4.0 - margin:
 				break
-			var delta := _sample(next).y - old.y
+			sx = clampi(int(next.x), 0, n - 2)
+			sz = clampi(int(next.y), 0, n - 2)
+			sfx = next.x - sx
+			sfz = next.y - sz
+			si = sz * n + sx
+			ha = heights[si]
+			hb = heights[si + 1]
+			hc = heights[si + n]
+			hd = heights[si + n + 1]
+			var delta := Vector3(0.0, lerpf(lerpf(ha, hb, sfx), lerpf(hc, hd, sfx), sfz), 0.0).y - old.y
 			var capacity := maxf(-delta, 0.02) * speed * water * 3.0
 			if sediment > capacity or delta > 0.0:
 				var deposit := minf(delta, sediment) if delta > 0.0 else (sediment - capacity) * 0.3
-				_deposit(p, deposit)
+				var dx := int(p.x)
+				var dz := int(p.y)
+				var dfx := p.x - dx
+				var dfz := p.y - dz
+				var di := dz * n + dx
+				heights[di] += deposit * (1.0 - dfx) * (1.0 - dfz) * reserve[di]
+				heights[di + 1] += deposit * dfx * (1.0 - dfz) * reserve[di + 1]
+				heights[di + n] += deposit * (1.0 - dfx) * dfz * reserve[di + n]
+				heights[di + n + 1] += deposit * dfx * dfz * reserve[di + n + 1]
 				sediment -= deposit
 			else:
 				var amount := minf((capacity - sediment) * 0.24, -delta)
 				var cell := Vector2i(p)
-				for j in offsets.size():
-					var q := cell + offsets[j]
-					var i := q.y * n + q.x
+				var at := cell.y * n + cell.x
+				for j in brush_cells:
+					var i := at + steps[j]
 					var removed := minf(heights[i], amount * weights[j]) * reserve[i]
 					heights[i] -= removed
 					sediment += removed
