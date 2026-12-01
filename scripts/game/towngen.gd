@@ -1765,7 +1765,9 @@ func roadside(cars: int, wrecks: int) -> void:
 		var poly: PackedVector3Array = main_road if rng.randf() < 0.5 else cross_road
 		var i := rng.randi_range(3, poly.size() - 4)
 		var p := poly[i]
-		if rect.has_point(Vector2(p.x, p.z)):
+		# (out of town: a main street ends right on its edge, and a car left on
+		# the verge there would stand in the street's parking lane)
+		if rect.grow(4.0).has_point(Vector2(p.x, p.z)):
 			continue
 		var t := Defs.flat(poly[i + 1] - poly[i - 1]).normalized()
 		var n := _perp(t) * (1.0 if rng.randf() < 0.5 else -1.0)
