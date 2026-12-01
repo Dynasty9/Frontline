@@ -189,6 +189,7 @@ func _make_textures() -> void:
 			simg.set_pixel(x, y, Color(v + 0.012, v + 0.008, v, al * (0.9 + cr * 0.1)))
 	simg.generate_mipmaps()
 	scorch_tex = ImageTexture.create_from_image(simg)
+	_make_ember_textures()
 	_make_crater_textures()
 
 
@@ -889,7 +890,83 @@ var flame_mat: ShaderMaterial
 var fire_light := 1.0  # how much a fire lights its surroundings (far more at night)
 var _char_shader: Shader
 var _smoulders: Array = []  # [holder, t, secs]
-var _ground_fires: Array = []  # [holder, t, life, radius, scars done]
+var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
+## Embers: ground a grass fire has burnt over smoulders for a while after the
+## flames have gone by, glowing through the ash in cracks and spots that
+## flicker and die away as they cool. At night that glow is what's left of a
+## burnt field: a dull red scatter where the fire went, brightest just behind
+## its front. A decal of glowing cracks over the burn (emissive only, ground
+## only), growing with the fire and fading out EMBER_LIFE seconds after it's
+## done. By day the sun swamps it, as it does a real one. Looks only.
+const EMBER_LIFE := 75.0
+## How brightly fresh embers glow (the decal's emission energy).
+const EMBER_GLOW := 1.5
+var _embers: Array = []  # [decal, age, flicker seed, life]: fires that have gone out, cooling
+var ember_tex: ImageTexture  # the glow: hot cracks and spots in a ragged disc
+var ember_mask: ImageTexture  # where it glows (the decal's albedo alpha: black ash under the glow)
+
+
+## The embers' textures: a cellular pattern's cell edges are the cracks
+## between clods of ash, where the heat shows; spots of coal in the cells; the
+## whole in a ragged disc like the scorch's. Its colour runs from deep red at
+## the faint edges to orange where it's hottest.
+func _make_ember_textures() -> void:
+	var es := 128
+	var glow := Image.create(es, es, false, Image.FORMAT_RGBA8)
+	var mask := Image.create(es, es, false, Image.FORMAT_RGBA8)
+	var cells := FastNoiseLite.new()
+	cells.noise_type = FastNoiseLite.TYPE_CELLULAR
+	cells.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	cells.frequency = 0.09
+	cells.seed = 7
+	var blot := FastNoiseLite.new()
+	blot.frequency = 0.05
+	blot.fractal_octaves = 3
+	blot.seed = 11
+	for y in es:
+		for x in es:
+			var p := Vector2(x - es * 0.5, y - es * 0.5) / (es * 0.5)
+			var r := p.length()
+			var disc := clampf((0.85 + blot.get_noise_2d(x, y) * 0.25 - r) / 0.2, 0.0, 1.0)
+			# (cell edges: the sub of the two nearest distances is small along an edge)
+			var crack := 1.0 - clampf((cells.get_noise_2d(x, y) + 1.0) * 4.5, 0.0, 1.0)
+			var coal := clampf(blot.get_noise_2d(x * 3.1 + 40.0, y * 3.1) * 3.0 - 1.0, 0.0, 1.0)
+			# (most of the burn is grey ash already: the glow lies in scattered patches of it)
+			var patchy := clampf(blot.get_noise_2d(x * 0.8 + 90.0, y * 0.8) * 2.5 + 0.1, 0.0, 1.0)
+			var k := clampf(maxf(crack * 0.7, coal) * patchy * disc, 0.0, 1.0)
+			var hot := Color(0.9, 0.06, 0.01).lerp(Color(1.0, 0.32, 0.05), k * k)
+			glow.set_pixel(x, y, Color(hot.r * k, hot.g * k, hot.b * k, 1.0))
+			mask.set_pixel(x, y, Color(0.02, 0.015, 0.012, clampf(k * 1.6, 0.0, 1.0) * disc))
+	glow.generate_mipmaps()
+	mask.generate_mipmaps()
+	ember_tex = ImageTexture.create_from_image(glow)
+	ember_mask = ImageTexture.create_from_image(mask)
+
+
+## A patch of embers `d` across at p (ground only), not yet glowing.
+func _ember_decal(p: Vector3, d: float) -> Decal:
+	var dc := Decal.new()
+	dc.texture_albedo = ember_mask
+	dc.texture_emission = ember_tex
+	dc.emission_energy = 0.0
+	dc.albedo_mix = 1.0
+	dc.cull_mask = Res.GROUND_DECAL_LAYER
+	dc.upper_fade = 0.4
+	dc.lower_fade = 0.4
+	dc.distance_fade_enabled = true
+	dc.distance_fade_begin = 170.0
+	dc.distance_fade_length = 40.0
+	dc.size = Vector3(d, 1.0, d)
+	add_child(dc)
+	dc.global_position = p
+	dc.rotation.y = randf() * TAU
+	return dc
+
+
+## How embers flicker as the air over them stirs: two slow waves out of step,
+## one per patch.
+static func ember_flicker(t: float, seed_k: float) -> float:
+	return 0.78 + 0.14 * sin(t * 2.3 + seed_k * 6.0) + 0.08 * sin(t * 5.7 + seed_k * 13.0)
 
 
 ## A fire filling the box `ext` (half extents) around the holder: flames,
@@ -1071,10 +1148,18 @@ func set_fire(h: Node3D, f: float) -> void:
 
 ## The fire's out: what's left smoulders for `secs`, the smoke thinning
 ## away, then the holder frees itself.
-func smoulder(h: Node3D, secs: float) -> void:
+## Unless `embers` is false, the ground under it smoulders as long (a patch the
+## fire's size, as a grass fire leaves: see EMBER_LIFE).
+func smoulder(h: Node3D, secs: float, embers := true) -> void:
 	if h == null or not is_instance_valid(h):
 		return
 	set_burning(h, 0.0, 0.5)
+	if embers and h.has_meta("ext") and Settings.get_v("decals"):
+		var ext: Vector3 = h.get_meta("ext")
+		var at := h.global_position
+		var dc := _ember_decal(Vector3(at.x, at.y - ext.y, at.z), maxf(ext.x, ext.z) * 2.6)
+		dc.emission_energy = EMBER_GLOW
+		_embers.append([dc, 0.0, randf(), maxf(EMBER_LIFE, secs)])
 	if h.get_parent() != self:
 		var xf := h.global_transform
 		h.get_parent().remove_child(h)
@@ -1133,7 +1218,9 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 func ground_fire(p: Vector3, r: float, life: float) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
-		smoulder(old[0], 8.0)
+		smoulder(old[0], 8.0, false)
+		if old[5] != null and is_instance_valid(old[5]):
+			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
 	add_child(h)
 	h.global_position = Vector3(p.x, 0.25, p.z)
@@ -1156,9 +1243,11 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
 	Mats.set_inst(sm, &"density", 0.6)
 	set_fire(h, 1.0)
-	_ground_fires.append([h, 0.0, life, r, 0])
+	var embers: Decal = null
 	if Settings.get_v("decals"):
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
+		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
+	_ground_fires.append([h, 0.0, life, r, 0, embers])
 
 
 ## Something burnt through falls in: a shower of sparks and a gust of ash and
@@ -1702,6 +1791,19 @@ func _view_process(dt: float) -> void:
 		if a <= 0.0:
 			dc.queue_free()
 			_decals.remove_at(i)
+	for i in range(_embers.size() - 1, -1, -1):
+		var em: Array = _embers[i]
+		em[1] = float(em[1]) + dt
+		var dc_e: Decal = em[0]
+		var cool := 1.0 - float(em[1]) / float(em[3])
+		if cool <= 0.0 or not is_instance_valid(dc_e):
+			if is_instance_valid(dc_e):
+				dc_e.queue_free()
+			_embers.remove_at(i)
+			continue
+		# (cooling: bright at first, the last of it a dull red speckle)
+		dc_e.emission_energy = EMBER_GLOW * cool * cool * cool * ember_flicker(_rig_clock, float(em[2]))
+		dc_e.modulate.a = minf(1.0, cool * 3.0)
 	for i in range(_timed.size() - 1, -1, -1):
 		var tb: Array = _timed[i]
 		if not is_instance_valid(tb[0]):
@@ -1756,14 +1858,21 @@ func _view_process(dt: float) -> void:
 		gf[1] = float(gf[1]) + dt
 		var u := float(gf[1]) / float(gf[2])
 		var r: float = gf[3]
+		var ember: Decal = gf[5] if gf[5] != null and is_instance_valid(gf[5]) else null
 		if u >= 1.0 or not is_instance_valid(hg):
 			_ground_fires.remove_at(i)
 			if is_instance_valid(hg):
-				smoulder(hg, 12.0)
+				smoulder(hg, 12.0, false)
+			if ember:
+				_embers.append([ember, 0.0, randf(), EMBER_LIFE])
 			continue
 		# the fire front creeps outward, leaving black ground and no grass
 		var gfl := hg.get_node("Fire") as GeometryInstance3D
 		var ring := r * (0.4 + 0.6 * sqrt(u))
+		if ember:
+			# the burnt ground behind the front glows, coming up as it's burnt over
+			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
+			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(_rig_clock, float(i) * 0.37)
 		pm_set(gfl, &"emission_ring_radius", ring)
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)

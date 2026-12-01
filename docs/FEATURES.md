@@ -886,7 +886,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
   wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out.
+  a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
+  the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
+  marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
+  patch on the ground under it, its fire's size, cooling as long as its last smoke (a wreck's, 150 s).
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.
@@ -1554,6 +1558,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
+  the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
+  builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
+  space), and ten times a second the windows nearest the camera's focus (within 80 m; 16 on Medium effects, 40 on
+  High, none in the browser, whose renderer recompiles shaders for each new light) are each handed a spot light from a pool. The lamp hangs in the room 1.5 m behind the
+  glass and a little above the window's head and shines out through it, so its light falls out and down onto the
+  pavement, brighter in some rooms than others. With Shadows from fire and flares on, the nearest 4 (10 at its highest)
+  cast shadows, and the wall round the window and the frame's bars cut the pool to the window's shape; the rest
+  are a soft cone the window's own size, which the wall's outer face, turned away from the lamp, never takes. A
+  window keeps its light while it stays among the nearest and a newly lit one fades up, so pools don't pop as the
+  camera pans; a house gone dark lights nothing. When men go into a house and its roof lifts away
+  (`Structure._roof_view`), a room with a lamp lit in it (a lit window under the roof's footprint) is lit from inside by
+  a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
+  shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
+  millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
+  `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
+  `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1594,8 +1616,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
-  camera (`headlights.gd`, a pair of narrow shadowless spot lights each for the six nearest on the move, none in the
-  browser) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
+  camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the
+  browser; with Shadows from fire and flares on, the nearest one or three vehicles' lamps cast shadows, so the grass,
+  a bush or a man in the beam shades the road ahead; and a pair of red tail lights at the back, with a faint red glow on
+  the ground behind) glow in it: soft halos round the lamps, a brief bloom with each flash. The fog's grid can't hold a beam's
   edge, so each headlight draws its own: a glare spot on the lamp and a cone mesh whose shader follows the view ray
   through the cone (24 steps, stopped at the depth buffer) and adds up the light thrown back along it, bright by the
   lamp and dying away past about 15 m, with a firm edge; the spot light lays the pool on the road. A column's dust shows thinner after dark, when only the headlights light it. Under rain the
@@ -1831,7 +1855,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Sun shafts are a radial blur of the open sky near the sun (Mitchell, GPU Gems 3, 2007). Lens flare and glare:
     a Karis-weighted bright pass (Jimenez, SIGGRAPH 2014) feeds ghosts and a halo mirrored through the lens centre
     (Hullin et al., SIGGRAPH 2011, as approximated in screen space by Chapman), anamorphic streaks from the hottest
-    cores only (Kawase's streak filter, GDC 2003), and the glare round each light lighting dust and grease on the
+    cores only (Kawase's streak filter, GDC 2003; the halo too, so the sun throws a ring and a nearby fire doesn't), and the glare round each light lighting dust and grease on the
     front glass. Local exposure pulls the scene's large-scale brightness towards its average and keeps the detail on
     top (Durand and Dorsey, SIGGRAPH 2002), with the base blurred cross-bilaterally at quarter resolution and brought
     back edge-aware (joint bilateral upsampling, Kopf et al., SIGGRAPH 2007). Eye adaptation meters the frame
@@ -1874,6 +1898,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   in streaks. A battle that opens in the rain starts soaked; rain that sets in mid-battle wets things over 30 s,
   and they dry over three minutes once it stops. It costs a few instructions per pixel, so every preset has it,
   the browser too.
+- **No sun under a lid of cloud** (`Atmosphere.SUN_DISC`): in rain, overcast and snow the painted sky draws no sun's
+  disc (only the broad glow round where it is) and the sunlight throws no mirror highlight, since there is no disc to
+  mirror; wet glass, paint and puddles show the cloud from the sky's reflection instead. Before, a near-mirror wet
+  windscreen caught the light's highlight at thousands of times white and the lens flared from it (the engine hardly
+  widens a directional light's highlight for its angular size). Haze halves the glint; the light itself still lights,
+  and Time passes blends it with the mood. `FL_DEBUG_FLIP=sun_disc` shows a held frame with the old disc and without.
 - **Under a roof** (`rain_cover.gd`, `Mats.RAIN_COVER`): rain falls near enough straight down, so a roof (a
   house's, or the one on a barracks, factory or research post) keeps it off what's under it. Its walls stay dry up to the eaves, and its gable ends up under the barge
   boards, but for a ragged band about half a metre high at the foot of each outside wall that the drops splash

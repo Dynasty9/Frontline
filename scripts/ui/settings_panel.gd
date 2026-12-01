@@ -91,7 +91,7 @@ func _ready() -> void:
 		["head", "", "Detail"],
 		["option", "shadows", "Shadow quality", Settings.LABELS.shadows, "Sun shadow resolution, cascades and softness."],
 		["check", "shadow_fit", "Adaptive shadows", null, "Fits the sun's shadows to the ground the camera can see, so close in they are several times sharper. Costs next to nothing."],
-		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. Each one costs a little."],
+		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. By night the nearest lit windows throw their own shape onto the street, and the nearest headlights shadow the road. Each one costs a little."],
 		["option", "aniso", "Texture filtering", Settings.LABELS.aniso, "Anisotropic filtering keeps ground textures crisp at a glancing angle."],
 		["option", "lod", "View distance / detail", Settings.LABELS.lod, "How far away models keep their full detail. Near also hides distant scenery forests."],
 		["option", "grass", "Vegetation", Settings.LABELS.grass, "Swaying grass blades across the battlefield."],
