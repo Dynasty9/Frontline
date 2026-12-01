@@ -887,7 +887,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
-  marks where the fire went; by day the sun swamps it.
+  marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
+  patch on the ground under it, its fire's size, cooling as long as its last smoke (a wreck's, 150 s).
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.

@@ -901,7 +901,7 @@ var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (D
 const EMBER_LIFE := 75.0
 ## How brightly fresh embers glow (the decal's emission energy).
 const EMBER_GLOW := 1.5
-var _embers: Array = []  # [decal, age, flicker seed]: fires that have gone out, cooling
+var _embers: Array = []  # [decal, age, flicker seed, life]: fires that have gone out, cooling
 var ember_tex: ImageTexture  # the glow: hot cracks and spots in a ragged disc
 var ember_mask: ImageTexture  # where it glows (the decal's albedo alpha: black ash under the glow)
 
@@ -1148,10 +1148,18 @@ func set_fire(h: Node3D, f: float) -> void:
 
 ## The fire's out: what's left smoulders for `secs`, the smoke thinning
 ## away, then the holder frees itself.
-func smoulder(h: Node3D, secs: float) -> void:
+## Unless `embers` is false, the ground under it smoulders as long (a patch the
+## fire's size, as a grass fire leaves: see EMBER_LIFE).
+func smoulder(h: Node3D, secs: float, embers := true) -> void:
 	if h == null or not is_instance_valid(h):
 		return
 	set_burning(h, 0.0, 0.5)
+	if embers and h.has_meta("ext") and Settings.get_v("decals"):
+		var ext: Vector3 = h.get_meta("ext")
+		var at := h.global_position
+		var dc := _ember_decal(Vector3(at.x, at.y - ext.y, at.z), maxf(ext.x, ext.z) * 2.6)
+		dc.emission_energy = EMBER_GLOW
+		_embers.append([dc, 0.0, randf(), maxf(EMBER_LIFE, secs)])
 	if h.get_parent() != self:
 		var xf := h.global_transform
 		h.get_parent().remove_child(h)
@@ -1210,9 +1218,9 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 func ground_fire(p: Vector3, r: float, life: float) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
-		smoulder(old[0], 8.0)
+		smoulder(old[0], 8.0, false)
 		if old[5] != null and is_instance_valid(old[5]):
-			_embers.append([old[5], 0.0, randf()])
+			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
 	add_child(h)
 	h.global_position = Vector3(p.x, 0.25, p.z)
@@ -1787,7 +1795,7 @@ func _view_process(dt: float) -> void:
 		var em: Array = _embers[i]
 		em[1] = float(em[1]) + dt
 		var dc_e: Decal = em[0]
-		var cool := 1.0 - float(em[1]) / EMBER_LIFE
+		var cool := 1.0 - float(em[1]) / float(em[3])
 		if cool <= 0.0 or not is_instance_valid(dc_e):
 			if is_instance_valid(dc_e):
 				dc_e.queue_free()
@@ -1854,9 +1862,9 @@ func _view_process(dt: float) -> void:
 		if u >= 1.0 or not is_instance_valid(hg):
 			_ground_fires.remove_at(i)
 			if is_instance_valid(hg):
-				smoulder(hg, 12.0)
+				smoulder(hg, 12.0, false)
 			if ember:
-				_embers.append([ember, 0.0, randf()])
+				_embers.append([ember, 0.0, randf(), EMBER_LIFE])
 			continue
 		# the fire front creeps outward, leaving black ground and no grass
 		var gfl := hg.get_node("Fire") as GeometryInstance3D
