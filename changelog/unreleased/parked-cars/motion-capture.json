@@ -1,12 +1,12 @@
 {
-  "before_ref": "f48b0f43d6c68f4b58a69fd540b7db514ce56795",
-  "source_ref": "fc3c27314e171bc255f2edd36e34d260ae9fb08c",
-  "harness_sha256": "3fdaf78ca26d96ad93f9ab7842e919a0ff734e91b259673d0a6cf7d3402255cd",
+  "before_ref": "2e4e7d219c814e97029197551529981de2d45d77",
+  "source_ref": "2a9120f3f1a839a19ad24d6be4a68f5367188dcc",
+  "harness_sha256": "d4b59566d72ac39c09fc0a738199b8ebd8594a6f30aef0bf05bb11d018054d17",
   "engine": "Godot 4.7.2 Windows, Forward+, Vulkan 1.4 on an NVIDIA GeForce RTX 3090",
-  "capture_shutdown": "Both town runs exited 0 after frames and metadata were saved, with renderer resource-leak diagnostics at shutdown. Not clean lifecycle tests.",
-  "comparison": "Actual main (f48b0f4) versus this branch with the parking lanes (fc3c273). Re-recorded with the same harness, cameras and settings as the earlier clip (main 6399514 versus the kerbside bays at 175e258), which the parking lanes replaced.",
+  "capture_shutdown": "Both runs exited 0 after frames and metadata were saved, with renderer resource-leak diagnostics at shutdown. Not clean lifecycle tests.",
+  "comparison": "Actual main (2e4e7d2) versus this branch with bays down the parking lanes, build-outs with street trees and marked crossings (2a9120f). Re-recorded with the same harness stage, cameras and settings as the earlier clip (main f48b0f4 versus the parking lanes at fc3c273), which this round replaced; this branch's harness (main's utility stage merged in) was used for both runs.",
   "capture": {
-    "exposure": 1.0,
+    "exposure": 1.25,
     "fps": 12,
     "mood": "day",
     "preset": "low",
@@ -14,7 +14,7 @@
     "resolution": "(1280, 720)",
     "seed": 3,
     "simulation": "Held at two seconds; native wind and water remain animated. Not a combat or performance benchmark.",
-    "source_ref": "fc3c27314e171bc255f2edd36e34d260ae9fb08c",
+    "source_ref": "2a9120f3f1a839a19ad24d6be4a68f5367188dcc",
     "stage": "parking",
     "sun": "[X: (0.819152, 0.0, 0.573576), Y: (0.451984, 0.615662, -0.645501), Z: (-0.353129, 0.788011, 0.50432), O: (0.0, 0.0, 0.0)]",
     "tonemap": 4,
@@ -161,7 +161,7 @@
     ]
   },
   "baseline_capture": {
-    "exposure": 1.0,
+    "exposure": 1.25,
     "fps": 12,
     "mood": "day",
     "preset": "low",
@@ -169,7 +169,7 @@
     "resolution": "(1280, 720)",
     "seed": 3,
     "simulation": "Held at two seconds; native wind and water remain animated. Not a combat or performance benchmark.",
-    "source_ref": "f48b0f43d6c68f4b58a69fd540b7db514ce56795",
+    "source_ref": "2e4e7d219c814e97029197551529981de2d45d77",
     "stage": "parking",
     "sun": "[X: (0.819152, 0.0, 0.573576), Y: (0.451984, 0.615662, -0.645501), Z: (-0.353129, 0.788011, 0.50432), O: (0.0, 0.0, 0.0)]",
     "tonemap": 4,
@@ -319,7 +319,7 @@
   "notes": [
     "All 96 recorded camera transforms (both views), the seed, exposure, sun transform and the two-second held simulation time match exactly between main and the branch.",
     "Startup camera was positioned at the requested bays to avoid warming a wide initial view.",
-    "Low settings used. The seed-3 parking placement, determinism and building-component tests pass.",
-    "The earlier clip's capture (main 6399514 versus 175e258, Linux, Mesa llvmpipe) is in the history of this file."
+    "Low settings used. The seed-3 kerbside, determinism, replay and building-component tests pass.",
+    "The earlier clips' captures (main f48b0f4 versus fc3c273; main 6399514 versus 175e258) are in the history of this file."
   ]
 }
