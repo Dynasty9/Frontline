@@ -1467,6 +1467,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   is a 2D scene of additive sprites drawn on the graphics card each frame (about 0.01 ms); it keeps the smoke's height
   too, so a hilltop or the air above a pall stays in the sun. Every surface reads it through the clouds' shade
   (`cloud_sun`), so it works whatever the Cloud shadows setting reaches. Looks only; not in the browser.
+- **Contact shadows** (`contact_shadow_fx.gd`; Graphics > Contact shadows, on from High, Forward+ only): the
+  sun's shadow map is a hand's width a texel at best and is pushed off the surfaces it falls on, so the shadow under
+  a man's boots, a bollard's foot or a kerb's edge came loose and small things looked pasted on. After the depth
+  pre-pass every pixel marches a short ray (a metre or two, a fixed share of the screen) towards the sun through the
+  depth buffer and asks whether anything drawn stands in its way within a thin shell behind it (Sousa, Kasyan and
+  Schulz, SIGGRAPH 2011; Bend Studio, SIGGRAPH 2023). The answer, and the depth it was worked out at, go into a
+  screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
+  and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
+  a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
@@ -1751,6 +1760,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     (centre-weighted) and follows it quickly towards a flash and slowly back into the dark (Pattanaik et al., SIGGRAPH
     2000), relative to the scene's own long-term level so a night battle stays night; at night, dusk and dawn colour
     drains towards a cool grey as the rods take over (the Purkinje shift, after Thompson, Shirley and Ferwerda 2002).
+    Each time of day is exposed a little brighter than its sky alone would suggest (a quarter brighter by day, a fifth
+    at dusk, hardly at all in snow and not at night), so a sunlit street's mid-tones sit where a photograph's do, and
+    the post pass split-tones the picture: cool shade and warm light, strongest with a low sun and hardly any under
+    cloud, keeping each pixel's brightness (and none for the black-and-white look); this works in the browser too.
     Film look adds halation and contrast-adaptive sharpening (AMD FidelityFX CAS). Every pass scrubs NaN and infinite
     pixels, so a bad one can't be smeared across the screen. The browser build has none of these (its renderer has
     no compositor) and hides them.
