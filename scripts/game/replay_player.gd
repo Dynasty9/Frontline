@@ -28,11 +28,12 @@ var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
-	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 15 only added a
-	# live message (battle moments, never recorded), so 14's recordings are
-	# 15's. This is a replay-only adapter, not permission for old clients to
-	# join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 15 and (protocol == 13 or protocol == 14)))
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14, 15 and 16
+	# record the same entities (15 added the flare effect and the rules of night,
+	# 16 only a live message, battle moments, never recorded), so their
+	# recordings play as they were. This is a replay-only adapter, not permission
+	# for old clients to join a current multiplayer game.
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 16 and (protocol == 13 or protocol == 14 or protocol == 15)))
 
 func _ready() -> void:
 	layer = 30
