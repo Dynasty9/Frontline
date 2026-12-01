@@ -1298,7 +1298,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of
-  blistered paint; embers glow in the seams while it burns. Tyres and canvas burn away and a wheeled hull settles on
+  blistered paint; while it burns the steel round the heart of the fire is red hot, dull red in broad patches that
+  breathe as the flames shift and orange where it burns hottest, with the cracks in the char brighter still, fading to
+  black as the fire dies. Tyres and canvas burn away and a wheeled hull settles on
   its rims, the grass is burnt flat and the ground blackened a couple of metres out all round it, and torn-off pieces
   lie round it. A tank or IFV whose ammunition goes up (more likely the harder it was hit) has its turret blown clean
   off: it rises through a 1.6-second arc and settles for 0.7 seconds a few metres away, upside down, on its side
@@ -1669,6 +1671,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
   (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
   `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
+  The same tracers light what they fly past after dark (`air_tracer_light` in `air_lights.gdshaderinc`): the ground
+  shader and the buildings' and vehicles' surface shader each treat the eight streaks as lines of light, so a burst
+  fired low throws a band of its colour along the ground under it and onto the walls and hulls beside it, a few
+  metres wide and gone with the round. An engine light can't be a line, and one per tracer would be far too many;
+  this is a few texture reads a pixel, in both renderers. By day a tracer lights nothing you'd see
+  (`FL_DEBUG_TRACERS=S` fires a burst across the camera's focus every S seconds; `FL_DEBUG_FLIP=tracer_light`).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1997,6 +2005,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (`Atmosphere._far_guns`: one of five far-off guns, single, paired or a ripple, or once the fighting is hot a far
   machine-gun burst, at random times and pitches), the odd one every half a minute on a quiet field and one every few
   seconds in the thick of it. No loop: the old eight-second one repeated its thumps and droned like the sea.
+  After dark the gun is seen before it's heard: its flash lights the skyline over towards the other battle (one side
+  of the sky for the whole battle), a warm glow on the haze along the horizon and the undersides of the low cloud
+  over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
+  seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
+  `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).

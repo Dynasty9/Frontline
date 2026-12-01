@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/tracer-light.md",
+  "title": "Tracers light what they fly past",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "After dark a burst of tracer throws a band of its colour along the ground under it and onto the walls and hulls beside it, gone with the round.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=high --focus=4,-12 --zoom=14 --pitch=-24, fixed 30 Hz; FL_DEBUG_TRACERS=0.03 fires a burst across the focus, FL_DEBUG_FLIP=tracer_light FL_DEBUG_FLIP_AT=5 freezes one moment and saves it without and with the tracers' light.",
+  "rationale": "Tracer light is a lighting change at one instant, so a frozen off/on pair of the same frame shows exactly what it adds.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/tracer-light/tracer-light.jpg",
+      "sha256": "e30ceda5f96836568c4d7d41cb07797bc9a9ffdc694c220923fa9e9a875620c3",
+      "caption": "Two 1600x900 frames (off, on) cropped to x0-1000, y300-900 and scaled to 560 wide, side by side."
+    }
+  ],
+  "output": null
+}
