@@ -141,6 +141,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
 game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
@@ -165,6 +166,7 @@ game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fire
 game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
 game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
 game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
+game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
 game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
@@ -362,6 +364,13 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=cache                                      an ammo cache filling an empty-handed squad, then blown up (cache_draw,
                                                       cache_cook_off); a Rebel cell half under a camouflage net, half in the open
 FL_DEBUG_WORKS=1 (env)                                with --scenario=cache: who's under the net and seen, who's filled up
+--scenario=flares                                     a night attack on a line of walls: the commander puts star shells up
+                                                      over it (ai_illum, flare_burst, seen_by_flare); played at night unless
+                                                      --mood says otherwise (--mood works for any test run and test-port load)
+FL_DEBUG_FLARES=1 (env)                               print each illumination flare as it bursts: where, when, how long
+                                                      (with a window: where the ground 0-200 m from it is on screen, to measure)
+FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
+                                                      the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
@@ -460,7 +469,11 @@ main menu (nothing a test drives needs it, and leaving it out saves a second or 
 
 The tests live in `tests/` (Node, no dependencies): `tests/lib/game.mjs` starts a headless game, connects and
 wraps the commands, and each `*.test.mjs` is a `node:test` file. Run them with `npm test` in `tests/`, with
-`GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes the games' output). A test looks like this:
+`GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes the games' output). On Windows or Linux, build
+the native extension first, as CI does (`python tools/build_native.py`, then `--import`): without it the game runs
+its GDScript fallbacks (as on macOS and in a browser), which keep the rules but can tip a close fight the other way,
+so a scenario's counters can fall short of what CI saw. The first game each file starts warns when it isn't loaded.
+A test looks like this:
 
 ```js
 const game = await Game.start();
@@ -489,7 +502,7 @@ run side by side too (determinism.test.mjs: the full-map battle, the longest tes
 
 | command | fields | answers |
 | --- | --- | --- |
-| `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless` |
+| `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless`, `native` (the native extension is loaded) |
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose` | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
@@ -1012,7 +1025,10 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck.

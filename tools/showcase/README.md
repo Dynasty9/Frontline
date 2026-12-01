@@ -83,6 +83,13 @@ before and after revisions; differences in source revision must be recorded in t
 godot --path . --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --offscreen --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-prefix=build/terrain/review
 ```
 
+Use `--capture-set=hq-roadside` for labeled command-height and close views of
+both generated HQ variants, framed from their roadside entrances. Add
+`--capture-orbit --capture-clip=all --capture-frames=30 --fixed-fps 15` for
+two seconds of matching camera motion per view. Keep `--fixed-fps` before `--`
+as an engine argument. This holds simulation at two seconds without moving
+structures or changing the generated map.
+
 Add `--capture-set=town` for street detail, the town entrance, an overview and a
 residential driveway. `--capture-set=roads` frames country shoulders close and
 at tactical distance, followed by the town entrance. `--capture-set=road-types`
@@ -247,6 +254,19 @@ It records two four-second views for `stones`, `shore` and `town`, or three view
 for `environment`. The simulation is held at two seconds; camera, wind and water
 remain animated. This is not a combat demonstration or a performance benchmark.
 The normal camera clearance remains active. Inspect each view before publishing.
+
+For bounded captures, `--motion-frames=N`, `--motion-fps=N` and
+`--motion-warmup=N` control each view; match `--fixed-fps` to the motion FPS.
+`--motion-defer-draw` finishes scenery preparation before enabling rendering.
+Each view saves a checkpoint and its camera transforms; `--motion-only-view=N`
+selects one view. Set `FL_CAPTURE_REF` to the rendering commit and keep each
+revision's output directory separate. Match the recorded transforms, seed,
+exposure and lighting before making a before/after clip.
+
+`--motion-stage=utility` selects an actual farm transformer without a
+pole-to-pole wire connection, then a separate generated connected roadside span.
+It records the farm establishing view, transformer fittings and connected span;
+it does not construct or infer an electrical network.
 
 ```sh
 godot --path . --fixed-fps 30 --resolution 1280x720 --script tools/showcase/environment-motion.gd -- --aivai --seed=3 --offscreen --nohud --set=perf:0 --preset=high --mood=day --motion-stage=stones --motion-output=build/media-review

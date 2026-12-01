@@ -170,7 +170,11 @@ func _run(req: Dictionary) -> bool:
 func _answer(cmd: String, req: Dictionary) -> Variant:
 	match cmd:
 		"hello":
-			return {"version": Updater.version, "net": Net.NET_VERSION, "tps": TPS, "headless": DisplayServer.get_name() == "headless"}
+			# native: the numeric extension (tools/build_native.py) is loaded. Without
+			# it the game falls back on GDScript perception and AStar3D routes, as it
+			# does on macOS and in a browser: a fight goes another way than in CI.
+			var native := ClassDB.class_exists("PerceptionSearch") and ClassDB.class_exists("RouteGraph") and ClassDB.class_exists("FormationGround")
+			return {"version": Updater.version, "net": Net.NET_VERSION, "tps": TPS, "headless": DisplayServer.get_name() == "headless", "native": native}
 		"errors":
 			return {"count": TestRun.script_errors, "recent": TestRun.recent}
 		"console":
@@ -203,6 +207,17 @@ func _ai(w: World) -> Array:
 		out.append({"team": c.team, "level": c.level, "skill": snappedf(c.skill, 0.01), "think": snappedf(c.think_every, 0.01),
 			"flanks": c.flanks, "ambushes": c.ambushes, "scouts": c.scouts, "retreat_at": snappedf(c.retreat_at, 0.01),
 			"supply": snappedf(w.rules.ai_supply(c.team), 0.01)})
+	return out
+
+
+## The illumination flares in the air: where each one's chute is and how bright it burns.
+func _flares(w: World) -> Array:
+	var out := []
+	for f in w.flares.list:
+		var age := w.time - float(f.t0)
+		var c := Flares.chute_at(f.p, age, float(f.ph))
+		out.append({"id": int(f.id), "team": int(f.team), "pos": _xz(c), "height": snappedf(c.y - w.ground_y(c), 0.1),
+			"age": snappedf(age, 0.1), "brightness": snappedf(Flares.brightness(age, float(f.life)), 0.01)})
 	return out
 
 
@@ -298,6 +313,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 			return {"t": w.time, "winner": w.winner, "seed": int(w.settings.get("seed", 0)), "scenario": String(w.settings.get("scenario", "")),
 				"mission": String(w.settings.get("mission", "")), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
 				"structures": w.structures.size(), "squads": w.squads.size(), "supply": [w.rules.supply_total(0), w.rules.supply_total(1)],
+				"dark": w.dark, "flares": _flares(w),
 				"mission_info": _plain(w.mission_info), "ai": _ai(w)}
 		"squads":
 			for sq in w.squads.values():
@@ -312,7 +328,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"id": s.eid, "type": s.utype, "team": s.team, "squad": s.sid, "life": Soldier.Life.keys()[s.life],
 						"hp": snappedf(s.hp, 0.1), "pos": _xz(s.position), "posture": Soldier.Post.keys()[s.posture], "task": s.task,
 						"riding": s.riding.eid if is_instance_valid(s.riding) else 0, "stance": s.stance, "roe": s.roe,
-						"in_trench": w.in_trench(s.position)})
+						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)]})
 		"vehicles":
 			for v in w.vehicles:
 				if (team == -9 or v.team == team) and (kind == "" or v.vkind == kind) and (ids.is_empty() or ids.has(v.eid)):

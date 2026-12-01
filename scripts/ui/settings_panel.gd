@@ -8,8 +8,8 @@ extends PanelContainer
 
 signal closed
 
-const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
-const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder"]
+const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "snow"]
+const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Snow"]
 const RES_NAMES := ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]
 
 var _rows := {}  # key -> control
@@ -91,7 +91,7 @@ func _ready() -> void:
 		["head", "", "Detail"],
 		["option", "shadows", "Shadow quality", Settings.LABELS.shadows, "Sun shadow resolution, cascades and softness."],
 		["check", "shadow_fit", "Adaptive shadows", null, "Fits the sun's shadows to the ground the camera can see, so close in they are several times sharper. Costs next to nothing."],
-		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. Each one costs a little."],
+		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. By night the nearest lit windows throw their own shape onto the street, and the nearest headlights shadow the road. Each one costs a little."],
 		["option", "aniso", "Texture filtering", Settings.LABELS.aniso, "Anisotropic filtering keeps ground textures crisp at a glancing angle."],
 		["option", "lod", "View distance / detail", Settings.LABELS.lod, "How far away models keep their full detail. Near also hides distant scenery forests."],
 		["option", "grass", "Vegetation", Settings.LABELS.grass, "Swaying grass blades across the battlefield."],
@@ -112,6 +112,7 @@ func _ready() -> void:
 		["check", "terrain_reflections", "Mountain reflections", null, "Cached distant terrain reflected in water. Does not reflect moving units; approximate near shorelines."],
 		["check", "alpine_haze", "Alpine distance haze", null, "Stronger atmospheric depth between mountain ranges."],
 		["check", "cloud_shadows", "Cloud shadows on everything", null, "The drifting shade of the clouds falls on soldiers, vehicles, buildings, trees and roads as well as the ground, taking their sunlight but not the sky's, so nothing stays sunlit in it. Off, only the ground, grass and bushes darken."],
+		["check", "contact_shadows", "Contact shadows", null, "Sharp little shadows where things meet the ground and each other, too fine for the sun's shadow map: under boots, bollards, kerbs, sandbags and tufts of grass, so nothing looks pasted on. Needs Cloud shadows on everything."],
 		["check", "ssr", "Screen-space reflections", null, "Puddles and wet ground reflect fire, flares and the sky."],
 		["check", "vol_fog", "Volumetric fog & smoke", null, "Light shafts, haze and smoke screens you can't see through."],
 		["head", "", "Anti-aliasing & upscaling"],
@@ -154,6 +155,7 @@ func _ready() -> void:
 		["note", "ui_note", "", null, ""],
 		["check", "labels", "Unit activity labels", null, "Close up: each soldier's name and what he's doing. Further out: a status icon per man."],
 		["check", "bubbles", "Speech bubbles", null, "Shouts, radio calls and the men's banter."],
+		["check", "hud_calm", "Quiet side panels", null, "The order of battle and the fire missions step back while you look at the battle, and come up as the cursor goes to them."],
 		["check", "cover_preview", "Cover preview", null, "Pips under the cursor showing the cover each man will take (green heavy, yellow light, red exposed)."],
 		["check", "coop_show", "Co-commanders' views and cursors", null, "In co-op: where the other commanders on your side are looking, their cursors, what they've selected and what they're lining up, in their colours. (Pings and the Command Net show either way.)"],
 		["check", "reduce_motion", "Reduce motion", null, "Panels cut straight in instead of typing or counting on, and warnings don't flicker."],
@@ -200,7 +202,7 @@ func _ready() -> void:
 ## would cost a browser too much; and the page decides the game's size and
 ## when it draws.
 const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "sharpen", "dof", "resolution", "vsync",
-	"light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
+	"light_shadows", "contact_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
 ## Settings only a Mac has a use for: elsewhere a trackpad scrolls like a wheel.
 const ONLY_ON_MAC := ["scroll_mode"]
 

@@ -69,6 +69,42 @@ rain_wet={
 "type": "float",
 "value": 0.0
 }
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+snow_thaw_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 rain_fx={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
@@ -82,6 +118,14 @@ rain_cover_map={
 "value": Vector4(0, 0, 0, 0)
 }
 
+contact_shadow={
+"type": "sampler2D",
+"value": ""
+}
+contact_shadow_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cloud_noise={
 "type": "sampler2D",
 "value": ""
@@ -93,6 +137,18 @@ cloud_shadow={
 cloud_sun_disc={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
+}
+smoke_shadow={
+"type": "sampler2D",
+"value": ""
+}
+smoke_shadow_map={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+smoke_shadow_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 water_time={
 "type": "float",

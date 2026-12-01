@@ -27,11 +27,19 @@ class Sink:
 	## (a roof) makes one mesh per surface and shadow setting, so a few tiny
 	## shadowless parts would cost it a draw call each for nothing.
 	var cast_all := false
+	## The lamp-lit openings among the parts, each [middle, outward, size,
+	## mullions, transom] in the sink's space: WindowLights throws their light
+	## out into the street by night. (A builder that wants them hands in its
+	## own array.)
+	var lamps: Array = []
 
 
 var sink: Sink
 var frame := Transform3D.IDENTITY
 var rng: RandomNumberGenerator
+## A side's disruptive paint over what this kit builds (Camo.painted), or -1:
+## a field work (the bunker) is painted over, the base's buildings and the town's are not.
+var paint := -1
 
 static var _shapes := {}
 static var _plates := {}
@@ -71,6 +79,7 @@ func moved(xf: Transform3D) -> BuildingKit:
 	k.sink = sink
 	k.rng = rng
 	k.frame = frame * xf
+	k.paint = paint
 	return k
 
 
@@ -92,12 +101,23 @@ func to_model(p: Vector3) -> Vector3:
 	return frame * p
 
 
+## A lamp-lit opening of `size` (width, height) whose glass is centred on `c`
+## in this kit's frame, facing +z: recorded for WindowLights, which lights the
+## street outside it by night. `mullions` and `transom` (0..1, <0 none) are its
+## glazing bars, which the light throws as shadows.
+func lamp(c: Vector3, size: Vector2, mullions := 1, transom := 0.7) -> void:
+	var xf := sink.at * frame
+	sink.lamps.append([xf * c, xf.basis.z.normalized(), size, mullions, transom])
+
+
 # --- parts ------------------------------------------------------------------------------
 
 ## A mesh under the surface `kind`, placed by `xf` in the kit's frame, tinted
 ## to `col` (or the surface's own colour), casting a shadow or not.
 func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow := true) -> void:
 	sink.parts += 1
+	if paint >= 0:
+		kind = Camo.painted(kind, paint)
 	shadow = shadow or sink.cast_all
 	var tint := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	var placed := frame * xf

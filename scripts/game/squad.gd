@@ -74,8 +74,9 @@ var ow_t := 0.0
 var ow_rbf_t := 0.0  # recon by fire: not before
 var then_defend: Array = []  # [pos, face]: a hold order, once it's got there as a squad
 var cleared := {}  # house (floor) eid -> when it was cleared
+var clearing := {}  # house (floor) eid -> when a pair was sent to clear it (till it's called clear)
 var bt_clear: Array = []
-var clear_call: Array = []  # [man, time]: he calls "Clear!" once he's had a look
+var clear_call: Array = []  # [man, time, house]: he calls "Clear!" once he's had a look
 var ambush_plan = null  # AmbushPlan it's carrying out (untyped: may be dropped)
 var halt_then: Array = []
 
@@ -786,11 +787,12 @@ func order_fire_mission(p: Vector3, kind: String) -> void:
 	if not has_mortar():
 		return
 	fire_queue.clear()
-	for i in 4:
+	# (star shells go up two at a time, one after the other as the first burns)
+	for i in 2 if kind == "illum" else 4:
 		fire_queue.append([p, kind])
 	for m in alive_members():
 		if int(m.udef.get("mortar", 0)) > 0:
-			m.say("Fire mission, %s. Copy!" % ("smoke" if kind == "smoke" else "HE"), true)
+			m.say("Fire mission, %s. Copy!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 			m.mortar_cd = 0.0
 			break
 

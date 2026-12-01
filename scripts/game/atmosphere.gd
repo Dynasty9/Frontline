@@ -14,12 +14,17 @@ const MOODS := {
 		"horizon": Color(0.88, 0.58, 0.45), "fog": Color(0.48, 0.42, 0.44), "fog_d": 0.002, "ambient": 0.4, "soft": 1.2, "clouds": 0.2, "exposure": 1.2},
 	"overcast": {"elev": 60.0, "azim": -20.0, "sun": Color(0.86, 0.89, 0.94), "energy": 0.9, "zenith": Color(0.5, 0.53, 0.58),
 		"horizon": Color(0.72, 0.74, 0.76), "fog": Color(0.66, 0.68, 0.7), "fog_d": 0.0035, "ambient": 0.85, "soft": 7.0, "clouds": 0.0, "exposure": 1.1},
-	"night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.55, 0.66, 0.98), "energy": 0.26, "zenith": Color(0.008, 0.012, 0.03),
+	"night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.55, 0.66, 0.98), "energy": 0.4, "zenith": Color(0.008, 0.012, 0.03),
 		"horizon": Color(0.045, 0.06, 0.1), "fog": Color(0.05, 0.065, 0.1), "fog_d": 0.0022, "ambient": 0.2, "soft": 0.5, "clouds": 0.12, "exposure": 1.6},
 	"rain": {"elev": 58.0, "azim": 15.0, "sun": Color(0.74, 0.78, 0.84), "energy": 0.75, "zenith": Color(0.27, 0.3, 0.34),
 		"horizon": Color(0.46, 0.49, 0.52), "fog": Color(0.42, 0.45, 0.48), "fog_d": 0.0038, "ambient": 0.8, "soft": 6.0, "clouds": 0.0, "exposure": 1.2},
 	"hazy": {"elev": 38.0, "azim": 25.0, "sun": Color(1.0, 0.9, 0.76), "energy": 1.7, "zenith": Color(0.42, 0.52, 0.66),
 		"horizon": Color(0.82, 0.8, 0.74), "fog": Color(0.8, 0.77, 0.7), "fog_d": 0.0042, "ambient": 0.65, "soft": 1.5, "clouds": 0.25, "exposure": 1.05},
+	# a winter's day under a lid of snow cloud: no shadows to speak of, the light
+	# coming off a pale sky and back off the snow, cold and blue-grey, and the
+	# falling snow closing the distance in
+	"snow": {"elev": 34.0, "azim": 30.0, "sun": Color(0.8, 0.85, 0.95), "energy": 0.55, "zenith": Color(0.5, 0.55, 0.63),
+		"horizon": Color(0.76, 0.79, 0.83), "fog": Color(0.7, 0.73, 0.78), "fog_d": 0.0046, "ambient": 0.95, "soft": 9.0, "clouds": 0.0, "exposure": 1.0},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -28,6 +33,8 @@ const MOODS := {
 const HAZE_STRENGTH := 0.25
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
+## How often a random battle's weather is snow (see pick_mood).
+const SNOW_CHANCE := 0.06
 
 var world: World
 var mood := "golden"
@@ -43,6 +50,11 @@ static func pick_mood(settings: Dictionary) -> String:
 		# weight the prettier moods a bit higher
 		var bag := ["golden", "golden", "day", "day", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
 		pick = bag[r.randi() % bag.size()]
+		# Now and then it snows instead: a second draw, so every other seed keeps
+		# the weather it always had, and never over a seed that rains (the rain
+		# damps the fires, Fires.wet, and snow changes no rules).
+		if pick != "rain" and r.randf() < SNOW_CHANCE:
+			pick = "snow"
 		if not MOODS.has(pick):
 			pick = MOODS.keys()[0]
 	return pick
@@ -67,12 +79,14 @@ var road_mat: ShaderMaterial
 var grass: Grass
 var mountain_clouds: Node3D
 var light_probes: LightProbes  # (view) the skylight and bounce of streets and rooms
+var window_lights: WindowLights  # (view) lamplight out of lit windows by dusk and night
 var forest: DistantForest
 var wildlife: Wildlife
 var _d := {}
 var _mood_asked := ""  # the Time of day setting as the battle began: changing it mid-battle switches the mood live
 var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
 var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
+var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
 var heat := HeatHaze.new()  # what the heat haze bends the view over (only gathered while it's on)
 var _heat_t := 0.0
 var _phys_sky: ShaderMaterial
@@ -103,6 +117,11 @@ func setup(w: World) -> void:
 	light_probes = LightProbes.new()
 	add_child(light_probes)
 	light_probes.setup(self)
+	window_lights = WindowLights.new()
+	window_lights.setup(self)
+	add_child(window_lights)
+	if OS.has_environment("FL_DEBUG_FLIP_SHOT"):
+		_debug_flip(OS.get_environment("FL_DEBUG_FLIP_SHOT"), StringName(OS.get_environment("FL_DEBUG_FLIP")))
 	_build_post()
 	mountain_clouds = preload("res://scripts/game/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
@@ -129,6 +148,7 @@ func setup(w: World) -> void:
 		add_child(_rumble)
 		Music.play_cue("battle")
 	_setup_rain()
+	_setup_snow()
 
 
 # --- noise textures shared by the ground shader and grass placement -------------
@@ -433,6 +453,7 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
@@ -442,7 +463,7 @@ func _build_env() -> void:
 	env.ambient_light_sky_contribution = 0.85
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = float(_d.exposure)
+	env.tonemap_exposure = base_exposure()
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_strength = 1.0
@@ -498,6 +519,7 @@ func _build_env() -> void:
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
 	sun.light_angular_distance = float(_d.soft)
+	sun.light_specular = _sun_specular()
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -512,7 +534,7 @@ func _build_env() -> void:
 	rim = DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
 	rim.light_color = Color(0.6, 0.72, 0.95)
-	rim.light_energy = 0.28 if mood != "overcast" else 0.12
+	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	rim.shadow_enabled = false
 	rim.light_specular = 0.3
 	rim.light_volumetric_fog_energy = 0.0
@@ -858,68 +880,126 @@ void fragment() {
 """
 
 
-# --- night: illumination flares drifting down over the fighting ----------------
+# --- snow: flakes drifting down around the camera ------------------------------
+
+var _snowfall: Snowfall
+
+
+func _setup_snow() -> void:
+	var want := mood == "snow" and world.has_view
+	if not want:
+		if _snowfall:
+			_snowfall.queue_free()
+			_snowfall = null
+		return
+	if _snowfall == null:
+		_snowfall = Snowfall.new()
+		add_child(_snowfall)
+
+
+# --- illumination flares (Flares): drifting down, swinging under their chutes ----
 
 static var _flare_canopy_mesh: ArrayMesh
-var _flare_t := 3.0
-var _flares: Array = []  # [root, light, age, life, glow, trail, canopy]
+var _flare_glow_mat: ShaderMaterial
+var _flare_views := {}  # flare id -> [root, hang, light, glow, trail, charge]
+## Magnesium burns a hard, cold, bluish white, far whiter than fire; the light
+## is the brightest thing on a night battlefield.
+const FLARE_COLOR := Color(0.80, 0.88, 1.0)
+## Energy at the charge, falling off with the square of the distance as real
+## light does (measured, flare 47 m up: the ground under it about eight times
+## the moonlit ground's brightness, a third of that 50 m out, the dark again
+## past 100 m). Low, near the end of its burn, it glares and the shadows run long.
+const FLARE_ENERGY := 3000.0
+const FLARE_DECAY := 2.0
+const FLARE_RANGE := 160.0
+## (its light in the volumetric fog: the falloff makes it fierce close to the
+## charge, a halo round it, and faint shafts further off)
+const FLARE_FOG := 0.03
 
 
-func _flares_tick(dt: float) -> void:
-	_flare_t -= dt
-	if _flare_t <= 0.0 and _flares.size() < 3 and by_mood(FLARES, 0.0) >= 0.6:
-		_flare_t = randf_range(5.0, 11.0)
-		var p := world.cam.focus_pos
-		if world.director and not world.director.hot.is_empty():
-			var now := Time.get_ticks_msec() / 1000.0
-			var recent := []
-			for h in world.director.hot:
-				if now - float(h[2]) < 25.0:
-					recent.append(h[0])
-			if not recent.is_empty():
-				p = recent[randi() % recent.size()]
-		_spawn_flare(p + Vector3(randf_range(-25, 25), 0, randf_range(-25, 25)))
-	for i in range(_flares.size() - 1, -1, -1):
-		var f: Array = _flares[i]
-		f[2] += dt
-		var root: Node3D = f[0]
-		var age: float = f[2]
-		var life: float = f[3]
-		root.position.y = maxf(world.ground_y(root.position) + 0.15, root.position.y - dt * 1.3)
-		root.position += Fires.WIND * dt * 0.6
-		# The canopy and its lines sway together about the suspended charge.
-		root.rotation.z = sin(age * 1.4) * 0.08
-		var fade := clampf((life - age) / 3.0, 0.0, 1.0) * clampf(age * 2.0, 0.0, 1.0)
-		var l: OmniLight3D = f[1]
-		l.light_energy = fade * (7.0 + 1.0 * sin(age * 23.0) + 0.6 * sin(age * 37.0))
-		(f[4] as MeshInstance3D).scale = Vector3.ONE * (0.65 + 0.06 * sin(age * 31.0)) * fade
-		if age >= life and is_instance_valid(f[5]):
-			for emitter: GeometryInstance3D in (f[5] as Node3D).get_children():
+## Each flare in the air (world.flares, the same on every player's machine)
+## drawn where it is now: the chute, the shroud lines and the burning charge
+## swinging under them, its light (with a shadow, for the nearest, so the
+## shadows of everything below swing and stretch as it goes), the white glare
+## round it, and the smoke it trails.
+func _flares_tick() -> void:
+	world.flares.tick()
+	if _debug_flares_hide:
+		return  # (FL_DEBUG_FLARES_HIDE: the same battle with no flare drawn, for before/after renders)
+	if _debug_flares and fmod(world.time, 0.5) < 0.034 and not world.flares.list.is_empty():
+		_debug_flare_samples()
+	var live := {}
+	for f in world.flares.list:
+		var id := int(f.id)
+		var age := world.time - float(f.t0)
+		if age < 0.0:
+			continue
+		live[id] = true
+		var v: Array = _flare_views.get(id, [])
+		if v.is_empty():
+			v = _make_flare()
+			_flare_views[id] = v
+		var ph := float(f.ph)
+		var life := float(f.life)
+		var root: Node3D = v[0]
+		var hang: Node3D = v[1]
+		var b := Flares.brightness(age, life)
+		var at := Flares.chute_at(f.p, age, ph)
+		# (it comes down to the ground in the end, burnt out, the chute over it)
+		at.y = maxf(at.y, world.ground_y(at) + (float(Defs.FLARE.line) + 0.3 if b > 0.0 else 0.3))
+		root.position = at
+		# the canopy, the lines and the charge swing together about the chute
+		var down := Flares.swing(age, ph).normalized()
+		hang.quaternion = Quaternion(Vector3.DOWN, down)
+		# a magnesium flare flickers fast and unevenly as it burns
+		var flick := 0.86 + 0.06 * sin(age * 23.0 + ph) + 0.05 * sin(age * 37.3 + ph * 3.0) + 0.04 * sin(age * 61.7)
+		var l: OmniLight3D = v[2]
+		l.light_energy = FLARE_ENERGY * b * flick
+		l.visible = b > 0.0
+		var glow: MeshInstance3D = v[3]
+		glow.visible = b > 0.0
+		glow.scale = Vector3.ONE * (2.4 + 0.25 * sin(age * 31.0)) * b
+		var charge: MeshInstance3D = v[5]
+		charge.visible = b > 0.0
+		if age >= life and is_instance_valid(v[4]):
+			for emitter: GeometryInstance3D in (v[4] as Node3D).get_children():
 				Vfx.set_emitting(emitter, false)
-		if age > life + 4.0:
-			root.queue_free()
-			_flares.remove_at(i)
+	for id in _flare_views.keys():
+		if not live.has(id):
+			(_flare_views[id][0] as Node3D).queue_free()
+			_flare_views.erase(id)
 
 
-func _spawn_flare(p: Vector3) -> void:
+var _debug_flares := OS.has_environment("FL_DEBUG_FLARES")
+var _debug_flares_hide := OS.has_environment("FL_DEBUG_FLARES_HIDE")
+
+
+## FL_DEBUG_FLARES: where on the screen the ground lies 0, 25, 50, 100 and 200 m
+## from the point under the first flare (on the far side of it from the camera, so
+## all of them are in view), to measure its
+## light's falloff in a render.
+func _debug_flare_samples() -> void:
+	var f: Dictionary = world.flares.list[0]
+	var age := world.time - float(f.t0)
+	var c := Flares.charge_at(f.p, age, float(f.ph))
+	var cam := world.cam.cam
+	var away := Vector3(c.x - cam.global_position.x, 0.0, c.z - cam.global_position.z).normalized()
+	var sw := Flares.swing(age, float(f.ph))
+	var line := "FLARESAMPLE t=%.2f age=%.1f/%.1f height=%.1f swing=(%.2f, %.2f) at=(%.0f, %.0f)" % [world.time, age, float(f.life), c.y - world.ground_y(c), sw.x, sw.z, c.x, c.z]
+	for d: float in [0.0, 25.0, 50.0, 100.0, 200.0]:
+		var q := Vector3(c.x, 0.0, c.z) + away * d
+		q.y = world.ground_y(q)
+		var sp := cam.unproject_position(q)
+		line += " d%d=(%d,%d)%s" % [int(d), int(sp.x), int(sp.y), "" if cam.is_position_in_frustum(q) else "!"]
+	print(line)
+
+
+func _make_flare() -> Array:
+	var line_l := float(Defs.FLARE.line)
 	var root := Node3D.new()
 	add_child(root)
-	root.position = Vector3(p.x, world.ground_y(p) + 36.0, p.z)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.86, 0.62)
-	l.omni_range = 70.0
-	l.omni_attenuation = 0.9
-	l.light_energy = 0.0
-	l.shadow_enabled = _flares.size() < 2 and int(Settings.get_v("shadows")) >= 2
-	l.light_volumetric_fog_energy = 2.0
-	l.add_to_group(LIGHT_GROUP)
-	root.add_child(l)
-	var glow := MeshInstance3D.new()
-	glow.mesh = world.fx.vfx.quad if world.fx and world.fx.vfx else QuadMesh.new()
-	glow.material_override = world.fx.vfx.flash_mat if world.fx and world.fx.vfx else null
-	Mats.set_inst(glow, &"rays", 0.5)
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(glow)
+	var hang := Node3D.new()
+	root.add_child(hang)
 	var chute := MeshInstance3D.new()
 	chute.mesh = _flare_canopy()
 	var cloth := StandardMaterial3D.new()
@@ -927,22 +1007,64 @@ func _spawn_flare(p: Vector3) -> void:
 	cloth.roughness = 0.95
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cloth.vertex_color_use_as_albedo = true
+	# (lit from below by its own charge: the cloth glows through)
+	cloth.backlight_enabled = true
+	cloth.backlight = Color(0.5, 0.48, 0.45)
 	chute.material_override = cloth
-	chute.position = Vector3(0, 2.4, 0)
-	root.add_child(chute)
-	# Suspension lines meet the cloth rim and stay attached as it sways.
+	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)
+	hang.add_child(chute)
+	# shroud lines from the canopy's rim down to the charge
+	var end := Vector3(0, -line_l, 0)
 	for i in 8:
 		var a := i * TAU / 8.0
 		var seam := pow(absf(sin(a * 6.0)), 2.0)
 		var radius := 0.9 * (1.0 - 0.035 * seam)
-		var end := Vector3(cos(a) * radius, 2.4 + 0.045 * seam, sin(a) * radius)
-		var line := Res.mi(root, Res.cyl(0.003, 0.003, end.length(), 4), Mats.get_mat("canvas_white"), end * 0.5)
-		line.quaternion = Quaternion(Vector3.UP, end.normalized())
-	var tr: Node3D
+		var rim := Vector3(cos(a) * radius, 0.045 * seam, sin(a) * radius)
+		var seg := end - rim
+		var line := Res.mi(hang, Res.cyl(0.004, 0.004, seg.length(), 4), Mats.get_mat("canvas_white"), rim + seg * 0.5)
+		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
+	charge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := OmniLight3D.new()
+	l.light_color = FLARE_COLOR
+	l.omni_range = FLARE_RANGE
+	l.omni_attenuation = FLARE_DECAY
+	l.light_energy = 0.0
+	l.light_size = 0.15
+	l.light_specular = 0.6
+	# the nearest two cast shadows if shadows are on at all ("Shadows from fire
+	# and flares" may lend more): what makes a flare is its shadows moving
+	l.shadow_enabled = _flare_views.size() < 2 and int(Settings.get_v("shadows")) >= 1 and not OS.has_feature("web")
+	l.shadow_bias = 0.06
+	l.shadow_normal_bias = 1.2
+	l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+	# lights the air round it in the volumetric fog (AirLayers): a halo, and
+	# shafts where the trees and houses stand in its way
+	l.light_volumetric_fog_energy = FLARE_FOG
+	l.add_to_group(LIGHT_GROUP)
+	l.position = end + Vector3(0, -0.3, 0)  # (just under the charge: its own lines and can don't shadow everything)
+	hang.add_child(l)
+	var glow := MeshInstance3D.new()
+	if world.fx and world.fx.vfx:
+		glow.mesh = world.fx.vfx.quad
+		if _flare_glow_mat == null:
+			_flare_glow_mat = world.fx.vfx.flash_mat.duplicate()
+			_flare_glow_mat.set_shader_parameter("col", Color(0.9, 0.93, 1.0))
+			_flare_glow_mat.set_shader_parameter("intensity", 9.0)
+		glow.material_override = _flare_glow_mat
+	else:
+		glow.mesh = QuadMesh.new()
+	Mats.set_inst(glow, &"rays", 0.6)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.position = end
+	hang.add_child(glow)
+	var tr: Node3D = null
 	if world.fx and world.fx.vfx:
 		tr = world.fx.vfx.make_flare_trail()
-		root.add_child(tr)
-	_flares.append([root, l, 0.0, randf_range(20.0, 26.0), glow, tr, chute])
+		tr.position = end
+		hang.add_child(tr)
+	return [root, hang, l, glow, tr, charge]
 
 
 ## A sewn canopy has a rounded crown and scalloped gores, open underneath.
@@ -971,15 +1093,25 @@ static func _flare_canopy() -> ArrayMesh:
 
 ## How much of the lamplight in windows shows in a mood: all of it at
 ## night, some at dusk and dawn, a little on a dark day, none in sunshine.
-const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12}
+## How much of a sun's disc there is to see, by mood. Under a lid of cloud there
+## is none, only a broad bright patch of sky round where it is, so the painted
+## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
+## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
+## flared the lens across the frame. (The sunlight itself still lights.)
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "snow": 0.0, "hazy": 0.5}
+## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
+## it was still a white-hot spot on wet glass (the engine hardly widens a
+## highlight for a broad light, and a near-mirror's peak runs to thousands);
+## what a wet windscreen shows under cloud is the cloud, from the sky's reflection.
+const DISC_SPECULAR := 0.0
+const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
 ## The painted sky's cloud, the volumetric haze's density, the colour
-## grading's saturation, the stars and the night's flares, by mood (what
+## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "day": 0.3}
-const VOLUME_FOG := {"hazy": 0.003}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "snow": 1.0, "day": 0.3}
+const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
 const SATURATION := {"golden": 1.05, "dusk": 1.05, "dawn": 1.05}
 const STARS := {"night": 1.0}
-const FLARES := {"night": 1.0}
 
 
 static func lamplight(m: String) -> float:
@@ -1013,6 +1145,7 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
@@ -1020,7 +1153,8 @@ func apply_mood(m: String) -> void:
 	Mats.set_shared(road_mat, &"wet", 1.0 if mood == "rain" else 0.0)
 	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
 	_setup_rain()
-	env.tonemap_exposure = float(_d.exposure) * float(Settings.get_v("brightness"))
+	_setup_snow()
+	env.tonemap_exposure = base_exposure()
 	env.fog_light_color = _d.fog
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
@@ -1028,10 +1162,11 @@ func apply_mood(m: String) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_energy = 0.28 if mood != "overcast" else 0.12
+	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", _d.fog)
@@ -1080,7 +1215,7 @@ func apply_settings() -> void:
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.4
 	env.tonemap_mode = [Environment.TONE_MAPPER_AGX, Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_FILMIC, Environment.TONE_MAPPER_REINHARDT][clampi(int(s.get_v("tonemap")), 0, 3)]
-	env.tonemap_exposure = float(_d.exposure) * float(s.get_v("brightness"))
+	env.tonemap_exposure = base_exposure()
 	_apply_look()
 	if world.cam and world.cam.cam:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
@@ -1122,6 +1257,7 @@ func apply_settings() -> void:
 		_apply_sky()
 	_apply_cinematic()
 	_apply_ssgi()
+	_apply_contact()
 	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
@@ -1219,6 +1355,7 @@ func _apply_light(st: Dictionary) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if int(Settings.get_v("shadows")) >= 1:
 		sun.light_angular_distance = _sun_soft()
 	rim.rotation_degrees = Vector3(-25.0, float(st.rim_azim), 0)
@@ -1302,9 +1439,16 @@ func _set_painted(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
+
+
+## How much of a mirror highlight the sunlight throws: all of it under a clear
+## sky, little under cloud (SUN_DISC).
+func _sun_specular() -> float:
+	return lerpf(DISC_SPECULAR, 1.0, by_mood(SUN_DISC, 1.0))
 
 
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
@@ -1397,12 +1541,51 @@ func apply_grade(look_i: int, contrast_mul: float, saturation_mul := 1.0) -> voi
 		sat = by_mood(SATURATION, 1.1)
 	env.adjustment_saturation = sat * saturation_mul
 	if post_rect and post_rect.material:
-		(post_rect.material as ShaderMaterial).set_shader_parameter("tint", lk[3])
+		var pm := post_rect.material as ShaderMaterial
+		pm.set_shader_parameter("tint", lk[3])
+		# a black-and-white look stays black and white
+		var k := clampf(sat * saturation_mul, 0.0, 1.0)
+		pm.set_shader_parameter("tone_lo", Vector3.ONE.lerp(_tone(0), k))
+		pm.set_shader_parameter("tone_hi", Vector3.ONE.lerp(_tone(1), k))
+
+
+## Split toning: a camera's film, and every graded war film after it, puts a
+## colour in the shade and its opposite in the light. Outdoors the eye half
+## sees it already: what the sun doesn't reach is lit by the blue sky alone,
+## what it does is lit by the sun as well. The grade leans into it, the
+## stronger the lower and warmer the sun: teal shade and amber light at
+## golden hour, hardly any under an overcast sky, a cold blue night. Each tone
+## keeps its brightness (luma 1), so it moves colour, not exposure.
+const TONES := {
+	"day": [Vector3(0.97, 1.0, 1.05), Vector3(1.03, 1.0, 0.95)],
+	"golden": [Vector3(0.94, 1.0, 1.09), Vector3(1.07, 0.99, 0.88)],
+	"dawn": [Vector3(0.96, 0.99, 1.08), Vector3(1.05, 0.99, 0.92)],
+	"dusk": [Vector3(0.98, 0.96, 1.09), Vector3(1.07, 0.99, 0.89)],
+	"overcast": [Vector3(0.99, 1.0, 1.02), Vector3(1.01, 1.0, 0.99)],
+	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
+	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
+	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
+	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+}
+
+
+## The split tone's shade (0) or light (1) for the mood, blended as the
+## moods are while the clock runs.
+func _tone(i: int) -> Vector3:
+	var v := Vector3.ZERO
+	for m in weights:
+		var t: Array = TONES.get(m, [Vector3.ONE, Vector3.ONE])
+		v += (t[i] as Vector3) * float(weights[m])
+	if v == Vector3.ZERO:
+		return Vector3.ONE
+	return v / v.dot(Vector3(0.2126, 0.7152, 0.0722))
 
 
 func _exit_tree() -> void:
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
+	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
+	Mats.set_melt(PackedVector4Array())  # nor its thaws
 	RenderingServer.global_shader_parameter_set(&"rain_fx", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"rain_cover_map", Vector4.ZERO)
 
@@ -1428,6 +1611,42 @@ func _wet_tick(dt: float) -> void:
 		rain_wet = maxf(want, rain_wet - dt / DRY_OUT)
 	if rain_wet != was:
 		RenderingServer.global_shader_parameter_set(&"rain_wet", rain_wet)
+
+
+## How deep the snow lies on everything (the `snow_cover` global the ground,
+## the roads, the grass, the trees and the shared surfaces read): a battle
+## that opens in the snow has had it falling all night, so it starts covered;
+## snow that sets in mid-battle settles over four minutes, first in the
+## hollows and on the flat, and thaws over a quarter of an hour once it stops.
+const SNOW_IN := 240.0
+const THAW := 900.0
+var snow_cover := -1.0
+var snow_melt: SnowMelt
+var snow_drift: SnowDrift
+
+
+func _snow_tick(dt: float) -> void:
+	var want := 1.0 if mood == "snow" else 0.0
+	var was := snow_cover
+	if snow_cover < 0.0:
+		snow_cover = want
+	elif want > snow_cover:
+		snow_cover = minf(want, snow_cover + dt / SNOW_IN)
+	else:
+		snow_cover = maxf(want, snow_cover - dt / THAW)
+	if snow_cover != was:
+		RenderingServer.global_shader_parameter_set(&"snow_cover", snow_cover)
+	# the heat of fires and engines melting it (looks only)
+	if snow_cover > 0.0 and world and world.has_view and world.loaded:
+		if snow_melt == null:
+			snow_melt = SnowMelt.new(self)
+		snow_melt.tick(dt)
+		# and the wind heaping it against walls and hedges
+		if snow_drift == null:
+			snow_drift = SnowDrift.new()
+			add_child(snow_drift)
+			snow_drift.setup(self)
+		snow_drift.tick(dt)
 
 
 ## The rain as it falls on things (the `rain_fx` global, Mats.RAIN_DROPS): it
@@ -1473,9 +1692,20 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 	return Vector4(fall if effects >= 1 and not vertex_lit else 0.0, fall if effects >= 1 else 0.0, fall if effects >= 2 else 0.0, clock)
 
 
+## How far the camera opens up over each mood's own exposure. The moods'
+## exposures were set by eye against the AgX tonemapper, and
+## measured they leave a sunlit town with its median pixel near 0.2 (sRGB),
+## where a photograph of a sunlit street, and the shooters players compare
+## this with, put it near 0.3 to 0.4: grass and walls that should read as
+## mid-tones sat in the shadows. Night keeps its own (it is meant to be
+## dark), and snow, which is bright already, opens up less.
+const EXPOSURE_LIFT := {"night": 1.0, "snow": 1.05, "dusk": 1.2}
+const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 func _process(_dt: float) -> void:
@@ -1489,6 +1719,7 @@ func _process(_dt: float) -> void:
 ## battle from a lull to the thick of it.
 const WIND_DB := Vector2(-19.0, -15.0)
 const RUMBLE_DB := Vector2(-14.0, -6.0)
+const SNOW_HUSH_DB := 4.0
 
 var _wind: AudioStreamPlayer
 var _rumble: AudioStreamPlayer
@@ -1504,11 +1735,14 @@ func _view_process(_dt: float) -> void:
 	CloudShadow.tick(_dt)
 	CloudShadow.set_sun(sun)
 	_wet_tick(_dt)
+	_snow_tick(_dt)
 	if world.cam == null:
 		return
 	if _wind:
 		var z := clampf((world.cam.dist - 15.0) / 60.0, 0.0, 1.0)
-		_wind.volume_db = lerpf(WIND_DB.x, WIND_DB.y, z)
+		# snow lying deep soaks up sound: the wind and the battle are hushed
+		var hush := snow_cover * SNOW_HUSH_DB if snow_cover > 0.0 else 0.0
+		_wind.volume_db = lerpf(WIND_DB.x, WIND_DB.y, z) - hush
 		var act := 0.0
 		if world.director:
 			var now := Time.get_ticks_msec() / 1000.0
@@ -1517,19 +1751,25 @@ func _view_process(_dt: float) -> void:
 				if now - float(h[2]) < 8.0:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
-		_rumble.volume_db = lerpf(RUMBLE_DB.x, RUMBLE_DB.y, _activity)
+		_rumble.volume_db = lerpf(RUMBLE_DB.x, RUMBLE_DB.y, _activity) - hush
 		Music.heat = _activity
-	if mood == "night" or not _flares.is_empty():
-		_flares_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.0)
+	# (a world put together by hand, as a test fixture's, may have no flares)
+	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
+		_flares_tick()
 	if _rain:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
+	if _snowfall:
+		_snowfall.follow(world.cam.cam)
 	_apply_haze(world.cam.dist)
 	var real_dt := _dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
 	_light_shadows_tick(real_dt)
+	if window_lights:
+		window_lights.tick(real_dt)
 	_cine_tick(real_dt)
 	_ssgi_tick()
+	_contact_tick()
 	if _cine_ab_on:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
@@ -1641,6 +1881,33 @@ func _light_shadows_tick(dt: float) -> void:
 	_shadowed = picked
 
 
+## What a frozen A/B flip has turned off just now (FL_DEBUG_FLIP), or &"".
+## FL_DEBUG_FLIP=what with FL_DEBUG_FLIP_SHOT=PATH: FL_DEBUG_FLIP_AT seconds
+## into the battle (8) the battle holds still and the same frame is saved as
+## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
+## PATH_on2.png), then the game quits. `what` is a name the feature checks for
+## (window_lights, room_lamps, headlight_shadows, sun_disc).
+var debug_off := &""
+
+
+func _debug_flip(path: String, what: StringName) -> void:
+	var at := float(OS.get_environment("FL_DEBUG_FLIP_AT")) if OS.has_environment("FL_DEBUG_FLIP_AT") else 8.0
+	while world == null or world.time < at:
+		await get_tree().process_frame
+	Engine.time_scale = 0.0
+	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
+		debug_off = step[1]
+		# (what the atmosphere itself sets once, not every frame)
+		if what == &"sun_disc":
+			var none := debug_off == what
+			sun.light_specular = 1.0 if none else _sun_specular()
+			sky_mat.set_shader_parameter("sun_disc", 1.0 if none else by_mood(SUN_DISC, 1.0))
+		for f in 45:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [path, step[0]])
+	get_tree().quit()
+
+
 ## The n lights most worth a shadow: lit, within 150 m of the camera's focus,
 ## and scored by what they light and how near the focus they light it.
 static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLight3D]:
@@ -1663,7 +1930,7 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLi
 ## How far the eye has gone over to its rods (night vision), by mood.
 const NIGHT_VISION := {"night": 0.8, "dusk": 0.18, "dawn": 0.12, "rain": 0.06}
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "snow": 0.05, "night": 0.3}
 
 
 ## Photo mode's own camera-and-lens choices, over the player's settings while
@@ -1735,6 +2002,36 @@ func _apply_ssgi() -> void:
 	ssgi.quality = q
 	ssgi.enabled = q > 0
 	ssgi.snap.enabled = q > 0 and not OS.has_environment("FL_DEBUG_SSGI_NOSNAP")  # (to time it)
+
+
+## Contact shadows: a compositor pass, so Forward+ only, and the light model
+## that applies them is Cloud shadows on everything's (CloudShadow).
+func _apply_contact() -> void:
+	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted()
+	if want and contact == null and world.has_view and ContactShadowFx.supported():
+		contact = ContactShadowFx.new()
+		_add_effect(contact)
+	if contact == null:
+		return
+	contact.enabled = want
+	_contact_tick()
+
+
+## How much of the sun a contact shadow takes. The sun's own shadow takes all
+## of it; a contact shadow is a touch lighter, since what throws it is often
+## thin (a blade, a wire, a rifle) and lets some round its edges.
+const CONTACT_STRENGTH := 0.85
+
+
+func _contact_tick() -> void:
+	if contact == null:
+		return
+	contact.to_sun = sun.global_transform.basis.z.normalized()
+	# under a low sun the shadow map's shadows already run long and soft, and
+	# with the sun gone (night) there is nothing to cast
+	var k := CONTACT_STRENGTH * clampf((float(_d.energy) - 0.3) / 0.5, 0.0, 1.0) if contact.enabled else 0.0
+	contact.strength = k
+	RenderingServer.global_shader_parameter_set(&"contact_shadow_on", Vector4(1.0 if contact.live and k > 0.0 else 0.0, 0, 0, 0))
 
 
 ## How far a ray looks for a surface to light it (m), and how strongly what it
@@ -2328,6 +2625,7 @@ uniform vec3 sun_col : source_color;
 uniform vec3 night_cloud : source_color;
 uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
+uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
@@ -2338,7 +2636,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		col = mix(horizon * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 + pow(sd, 18.0) * 0.45 + pow(sd, 3.0) * 0.12);
+	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12);
 	if (h > 0.0 && stars > 0.0) {
 		vec3 sd3 = normalize(d) * 420.0;
 		vec3 cell = floor(sd3);
@@ -2535,14 +2833,15 @@ uniform vec3 sun_tint : source_color = vec3(1.0);
 uniform float bump = 0.85;
 uniform float snow_line = 10000.0;
 uniform float wet = 0.0;
+global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
 uniform float sea_x = 1e9;
-// CLOUD_SHADOW
+""" + SnowMelt.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
-
+""" + SnowLie.GLSL + """
 varying vec3 wpos;
 varying float puddle;
 varying float terrain_sun;
@@ -2732,7 +3031,8 @@ void fragment() {
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
 	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
-	float hd = dfm(p) - geology;
+	float here = dfm(p);
+	float hd = here - geology;
 	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
 	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
 	// (linear colours: freshly turned earth is dark, the bottom blackened)
@@ -2919,7 +3219,9 @@ void fragment() {
 	// The slope over twenty metres: ledges and benches on a crag read as part of it.
 	// (the distant ranges' faces are read over forty, their mesh being coarser)
 	float wide_step = edge >= __MAP_HALF__ ? 40.0 : 10.0;
-	float wide = length(vec2(dfm(p + vec2(wide_step, 0.0)) - dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)) - dfm(p - vec2(0.0, wide_step)))) / (2.0 * wide_step);
+	// (kept: the snow reads the lie of the land from them too, SnowLie)
+	vec4 around = vec4(dfm(p + vec2(wide_step, 0.0)), dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)), dfm(p - vec2(0.0, wide_step)));
+	float wide = length(vec2(around.x - around.y, around.z - around.w)) / (2.0 * wide_step);
 	// Ledges among the crags hold only thin turf between stones, not lush lawn.
 	float ledge = smoothstep(0.35, 0.75, wide) * smoothstep(8.0, 20.0, geology);
 	float stony = max(smoothstep(0.04, 0.35, cover), ledge) * (1.0 - exposed);
@@ -2929,6 +3231,7 @@ void fragment() {
 		moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
 	}
 	// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
+	float wood_floor = 0.0;
 	if (terrain_detail) {
 		float woodland;
 		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
@@ -2954,6 +3257,7 @@ void fragment() {
 			moss_n = normalize(mix(moss_n, litter_n, litter_blend));
 		}
 		exposed *= 1.0 - woodland * 0.85;
+		wood_floor = woodland;
 	} else if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
 		// Keep shaded woodland soil when the expensive terrain layers are disabled.
 		vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
@@ -2961,6 +3265,7 @@ void fragment() {
 		woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
 		moss = mix(moss, mix(vec3(0.055, 0.043, 0.025), moss * 0.55, d2), woodland * 0.85);
 		exposed *= 1.0 - woodland * 0.85;
+		wood_floor = woodland;
 	}
 	// Gullies drop their load where they reach gentler ground: pale fans of washed
 	// soil and gravel below the crags, as on any eroded hillside.
@@ -2984,6 +3289,12 @@ void fragment() {
 	// The country roads are gravel over packed fines: two lanes of wheel paths
 	// pressed smooth, loose stone banked on the crown and swept to the
 	// shoulders, and the shoulders roll off into the turf.
+	// (and for the snow: how much of the ground here is road, its wheel ruts,
+	// and the grass down a track's crown)
+	float road_track = 0.0;
+	float road_rut = 0.0;
+	float road_crown = 0.0;
+	float road_edge = -9.0;  // (metres in from where the wheels' wear gives out)
 	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
 		vec2 road_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
 		vec2 texel = 1.0 / vec2(textureSize(biome_tex, 0));
@@ -3098,6 +3409,10 @@ void fragment() {
 			exposed *= 1.0 - track;
 			// rain lies in the ruts first
 			puddle = max(puddle, wet * track * smoothstep(0.5, 0.7, rut * mix(0.45, 0.3, gravelled) + d1 * 0.55));
+			road_track = track;
+			road_rut = rut;
+			road_crown = crown_grass;
+			road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
 		}
 	}
 	vec3 alpine = mix(moss, rock, exposed);
@@ -3129,6 +3444,76 @@ void fragment() {
 	snow *= 1.0 - scoured * smoothstep(0.22, 0.95, slope) * mix(0.88, 0.25, flow);
 	snow = height_blend(rock_sample.a, scree_sample.a, snow);
 	snow *= clean;
+	// Snow weather: a fresh fall lies white over the gentler ground, deep and
+	// smooth in the hollows and the lee of the hills, thin on the rises facing
+	// the wind, the ridges and the slopes facing the sun (SnowLie), and thin
+	// under the trees, whose crowns caught most of it. Where it's thin what
+	// stands in it pokes through, in clumps: the tussocks of a meadow, stones,
+	// dead stalks, the litter under the trees; where it's deep the open ground
+	// is clean. It slides off the steep, which stand out dark. Whatever has
+	// been churned since it fell shows through as dark mud flecked with grey
+	// slush: the bowl of a shell hole and the earth it threw out, and the soft
+	// ground of a bog that boots and wheels have worked. (The tracks' own
+	// prints draw over it: Vfx.tread_print.)
+	float fall = 0.0;
+	float slush = 0.0;
+	float thawed = 0.0;
+	float lie = 1.0;
+	float road_slush = 0.0;
+	float road_bank = 0.0;
+	if (snow_cover > 0.0) {
+		lie = snow_lie(p, here, around, wide_step, snow_sun());
+		lie += smoothstep(0.1, 0.6, flow) * 0.35 + max(0.0, cavity) * 0.3;
+		lie -= wood_floor * 0.4;
+		// (a fresh fall fills the hollows first)
+		float depth = lie * snow_cover;
+		float clump = smoothstep(0.4, 0.8, d2 * 0.65 + d1 * 0.35 + meadow_turf * 0.12 + wood_floor * 0.25);
+		float tussock = d3 * 0.4 + texture(detail_tex, p / 0.55 + 0.13).r * 0.6;
+		float poke = tussock * mix(0.3, 1.5, clump);
+		float lies = 1.0 - smoothstep(0.32, 0.95, slope + (patch - 0.5) * 0.3);
+		// (a bog shows wet only in spots, where the water stands through)
+		float boggy = mud_cover * smoothstep(0.62, 0.8, d2 * 0.5 + d1 * 0.3 + d3 * 0.2) * smoothstep(1.3, 0.6, lie);
+		float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + (d3 - 0.5) * 0.3);
+		// (dusted at the edges, not cut out; and further off, where a tussock
+		// is smaller than a pixel, a gradual thinning rather than a hard line)
+		float soft = 0.3 + clamp(length(fwidth(p)) * 0.15, 0.0, 0.6);
+		float cover_amt = smoothstep(-0.04, soft, depth - poke * 0.85);
+		// (even where it's scoured, snow stays in the hollows between the tussocks)
+		cover_amt = max(cover_amt, (1.0 - tussock) * 0.65 * smoothstep(-0.6, 0.3, depth));
+		fall = cover_amt * lies * (1.0 - wm.a) * (1.0 - wet_sand);
+		slush = fall * churned * smoothstep(0.3, 0.75, d2 * 0.6 + d3 * 0.4);
+		fall *= 1.0 - churned;
+		// Heat melts it (SnowMelt): round a fire down to bare, wet earth with
+		// a rim of grey slush, under an idling engine to a damp, dark patch.
+		if (melt_n > 0) {
+			float melted = snow_melted(p, (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.12);
+			float bare = smoothstep(0.55, 0.8, melted);
+			float thin = smoothstep(0.1, 0.5, melted);
+			slush = max(slush * (1.0 - bare), fall * thin * (1.0 - bare) * (0.6 + 0.4 * d2));
+			fall *= 1.0 - thin;
+			thawed = bare * lies * (1.0 - wm.a) * min(1.0, snow_cover * 4.0);
+		}
+		// A dirt road is a lane of slush between white verges: the wheels keep
+		// the ruts open down to dark, wet mud, and the lane between them holds
+		// a thin, trodden cover. (The town's streets are ploughed: ROAD_SHADER.)
+		if (road_track > 0.001) {
+			road_slush = fall * smoothstep(0.2, 0.6, road_rut) * road_track;
+			fall *= (1.0 - road_track * 0.3 * (1.0 - road_crown)) * (1.0 - road_slush * 0.92);
+		}
+		// (and the plough has heaped what it cleared in a low bank along each
+		// side, just past the lane's edge: some 20 cm, shaded as a ridge)
+		road_bank = fall * exp(-pow((road_edge + 0.3) / 0.45, 2.0)) * 0.2 * (0.7 + 0.6 * d3);
+		snow = max(snow, fall);
+		// (under the snow the grass has died back to a dull winter brown: where
+		// it shows through, it's straw and dead stalks, not a summer lawn)
+		// (and in the open, bleached pale: dead straw stands out of snow light
+		// and warm, not as dark holes)
+		vec3 winter = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7);
+		winter = mix(winter, vec3(0.2, 0.18, 0.145) * (0.8 + 0.4 * d3), 0.85 * (1.0 - wood_floor));
+		// (under the trees, a floor of dead leaves and needles, not the meadow's rows)
+		winter = mix(winter, vec3(0.085, 0.065, 0.045) * (0.7 + 0.6 * d3), 0.8 * wood_floor);
+		col = mix(col, winter, snow_cover * mix(0.75, 0.95, wood_floor) * (1.0 - exposed * clean));
+	}
 	// Wind ripples are resolved only while they cover several pixels.
 	float snow_phase = dot(p, vec2(0.8, 0.6)) * 1.3 + (macro - 0.5) * 7.0 + patch * 9.0;
 	float snow_resolved = 1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase));
@@ -3137,16 +3522,50 @@ void fragment() {
 	vec3 snow_color = mix(vec3(0.65, 0.75, 0.84), vec3(0.88, 0.90, 0.92), smoothstep(-0.3, 0.6, lee + macro));
 	vec3 snow_n = geometric;
 	vec2 snow_data = vec2(1.0, mix(0.68, 0.94, macro));
+	// Sastrugi: where the wind has packed the snow thin and hard it carves it
+	// into low ridges along its line, a metre or two apart (shading, not
+	// marks); deep in a hollow it lies smooth.
+	vec2 sas_w = vec2(0.924, 0.382);
+	vec2 sas_q = vec2(dot(p, sas_w) / 9.0, dot(p, vec2(-sas_w.y, sas_w.x)) / 1.7);
+	// (none under the trees, where the wind can't get at it)
+	float sas_keep = (1.0 - smoothstep(0.08, 0.3, length(fwidth(sas_q)))) * (1.0 - smoothstep(0.75, 1.35, lie)) * snow * (1.0 - wood_floor);
+	// (one read: its slope comes from the pixel's neighbours, surface_relief)
+	float sas_h = terrain_detail ? texture(detail_tex, sas_q + 0.29).r : 0.5;
 	if (terrain_detail && snow > 0.001) {
 		// Metre-scale powder and dirty melt edges stay separate from broad wind drifts.
+		// (the scan read a second time at another size and angle and swapped in
+		// patches, so its grain doesn't march across a field in rows)
 		vec3 snow_uv = wpos / 2.0;
 		vec4 powder = surface_color(3.0, snow_uv, weights);
 		snow_data = surface_data(3.0, snow_uv, weights, geometric, snow_n);
-		snow_color = min(powder.rgb * 1.8, vec3(0.9)) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
-		float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height);
+		vec2 snow_uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 3.1 + 0.37;
+		float swap = smoothstep(0.35, 0.65, texture(detail_tex, p / 13.0 + 0.61).r) * weights.y;
+		// (its colour only, unbranched: the GI and shadow passes run this shader too,
+		// and a branch with a second normal read there cost several milliseconds)
+		vec4 other = texture(material_colors, vec3(snow_uv2, 3.0));
+		if (OUTPUT_IS_SRGB) {
+			other.rgb = mix(other.rgb / 12.92, pow((other.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), other.rgb));
+		}
+		powder = mix(powder, other, swap);
+		// (and its dimples softened: pressed into a whole field they read as a pattern)
+		float grain = min(dot(powder.rgb, vec3(0.2126, 0.7152, 0.0722)) * 2.0, 1.0);
+		snow_color = vec3(0.9) * mix(1.0, grain, 0.45) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
+		// (deep, smooth snow in the hollows is the brightest; wind-packed, a shade greyer)
+		snow_color *= mix(0.93, 1.03, smoothstep(0.5, 1.4, lie)) * (1.0 + (sas_h - 0.5) * 0.08 * sas_keep);
+		float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height) * (1.0 - fall);
 		snow_color *= mix(vec3(1.0), vec3(0.64, 0.62, 0.59), melt * 0.55);
 	}
+	// (a road's cover trodden grey, whiter on a track's crown where no wheel runs)
+	vec3 trodden = mix(vec3(0.3, 0.3, 0.31), vec3(0.62, 0.64, 0.67), smoothstep(0.3, 0.8, d2 * 0.6 + d3 * 0.4));
+	snow_color = mix(snow_color, trodden, road_track * (1.0 - road_crown * 0.6) * 0.75 * step(0.0001, snow_cover));
+	// (the ruts' mud soaked dark with the meltwater)
+	col = mix(col, col * 0.45 * vec3(1.0, 0.92, 0.82), road_slush);
 	col = mix(col, snow_color * (0.94 + d3 * 0.06 + snow_ripple * 0.018), snow);
+	// (linear: wet grey slush over the dark of the churned earth)
+	col = mix(col, vec3(0.16, 0.165, 0.17) * (0.8 + 0.4 * d3), slush * 0.65);
+	// (the thawed ground soaked dark, the grass under it flattened and gone to
+	// a dull winter brown: not a summer lawn)
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7), thawed * 0.75) * (1.0 - thawed * 0.4);
 	vec2 material_data = mix(moss_data, rock_data, exposed);
 	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
 	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
@@ -3173,6 +3592,9 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
 	ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
 	ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
+	ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
+	ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
+	ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
 	SPECULAR = mix(0.25, 0.38, wet);
 	float e = 0.12;
 	float hc = hgt(p);
@@ -3191,6 +3613,9 @@ void fragment() {
 	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
 	n = normalize(mix(n, normalize(mix(geometric, snow_n, 0.6)), snow * 0.9));
 	n = surface_relief(n, snow_ripple * 0.065 + scree_sample.a * 0.025, snow);
+	// (the sastrugi, some five centimetres deep)
+	n = surface_relief(n, sas_h * 0.05, sas_keep);
+	n = surface_relief(n, road_bank, 1.0);
 	n = normalize(mix(n, shore_normal, shore_stone));
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
 	// The rain rings the standing water and, faintly, wet bare soil. Further
@@ -3204,6 +3629,13 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// CLOUD_FRAGMENT cloud_sun(wpos)
+	// (in snow the crowns are laden and the floor white, so the light under a
+	// wood is grey, not the green the probes' leaves give it in summer)
+	if (snow_cover > 0.0 && wood_floor > 0.0) {
+		float grey_wood = wood_floor * snow_cover * 0.8;
+		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
+		EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
+	}
 }
 
 void light() {
@@ -3213,6 +3645,12 @@ void light() {
 		cloud = cloud_sun(wpos);
 #ifdef PROBE_LIGHT
 		cloud *= probe_sun();  // indoors, under a lifted roof (LightProbes)
+#endif
+#ifdef CLOUD_LIGHT
+		// what stands on it, close up (ContactShadowFx); grass and stones cast
+		// on the ground too, so it is taken softer here or every tuft sits in a
+		// black pool
+		cloud *= mix(1.0, contact_k, 0.6);
 #endif
 	}
 #ifdef PROBE_LIGHT
@@ -3241,6 +3679,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, specular_schlick_ggx;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 uniform float wet = 0.0;
+global uniform float snow_cover;  // (see the ground shader)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 town = vec4(0.0);  // min x, min z, max x, max z: streets here are asphalt
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
@@ -3249,7 +3688,7 @@ instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-// CLOUD_SHADOW
+""" + SnowMelt.GLSL + """// CLOUD_SHADOW
 // STREET_SURFACE
 // RAIN_DROPS
 varying vec3 wpos;
@@ -3260,6 +3699,16 @@ void vertex() {
 	float unpaved = 1.0 - smoothstep(-0.5, 0.5, min(town_inside.x, town_inside.y)) * country;
 	float camber = 0.045 * (1.0 - smoothstep(0.0, 0.5, abs(UV.x - 0.5))) * unpaved;
 	VERTEX.y += h + camber; wpos.y += h + camber;
+}
+// A height `bank` metres above the road shades it as a low ridge (world normal in and out).
+vec3 bank_relief(vec3 normal, float bank) {
+	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
+	vec3 face = normalize(cross(dx, dy));
+	face *= sign(dot(face, normal));
+	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
+	float det = dot(dx, r1);
+	vec3 gradient = sign(det) * (dFdx(bank) * r1 + dFdy(bank) * r2);
+	return normalize(normal - gradient / max(abs(det), 0.000001));
 }
 void fragment() {
 	if (texture(trench_mask, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
@@ -3288,6 +3737,15 @@ void fragment() {
 	SPECULAR = 0.3;
 	mat3 ground_basis = ground_surface_basis(wpos);
 	NORMAL = normalize((VIEW_MATRIX * vec4(ground_basis[2], 0.0)).xyz);
+	// In snow the town's streets have been ploughed (below): how much has
+	// fallen here, less what a fire or an engine has melted (SnowMelt).
+	float lying = 0.0;
+	float bank = 0.0;
+	if (snow_cover > 0.0) {
+		lying = smoothstep(0.0, 0.35, snow_cover * 1.3 - 0.3 + (n2 - 0.5) * 0.4);
+		float melted = melt_n > 0 ? snow_melted(wpos.xz, (n2 - 0.5) * 0.3 + (n - 0.5) * 0.1) : 0.0;
+		lying *= 1.0 - smoothstep(0.1, 0.6, melted);
+	}
 	// in town: patched asphalt between the curbs, a dashed centre line
 	vec2 inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
 	float distance = min(inside.x, inside.y);
@@ -3374,6 +3832,15 @@ void fragment() {
 		vec2 rain = street_wetness(wet, street_puddle(street_noise, wpos.xz) + wheel * 0.06 + gutter * 0.1);
 		pud2 = rain.y * (1.0 - metal_part);
 		asph *= 1.0 - rain.x * 0.45;
+		// in snow the street has been ploughed: the snow thrown to the kerbs in
+		// a low, rough bank, the wheel paths slush, black and wet, and a thin
+		// grey film scraped flat between them and down the crown
+		float heap = lying * (1.0 - smoothstep(0.2, 0.85 + (n2 - 0.5) * 0.35, kerb)) * (1.0 - metal_part * 0.6);
+		float lane_snow = lying * clamp((1.0 - wheel) * 0.45 - oil * 0.2, 0.0, 1.0) * (1.0 - metal_part * 0.6) * (1.0 - heap);
+		asph = mix(asph, asph * 0.5, lying * wheel);
+		asph = mix(asph, vec3(0.3, 0.31, 0.32) * (0.85 + 0.3 * n3), lane_snow);
+		asph = mix(asph, vec3(0.78, 0.8, 0.84) * (0.9 + 0.12 * n3), smoothstep(0.0, 0.25, heap));
+		bank = mix(bank, heap * 0.24 * (0.7 + 0.6 * n), paved);
 		ALBEDO = mix(asph, asph * 0.4, pud2);
 		vec4 surface = texture(paving_surface, wpos.xz / 2.2);
 		vec3 normal = surface.rgb * 2.0 - 1.0;
@@ -3382,10 +3849,19 @@ void fragment() {
 		float asphalt_rough = clamp(surface.a, 0.65, 1.0) - wheel * 0.1 - tar * 0.3 + gutter * 0.05 + leaves * 0.15;
 		asphalt_rough = mix(asphalt_rough, 0.58, dash);
 		asphalt_rough = mix(asphalt_rough, mix(0.5, 0.8, slot), metal_part);
-		ROUGHNESS = mix(ROUGHNESS, mix(mix(asphalt_rough, 0.3, rain.x), 0.03, pud2), paved);
+		float street_rough = mix(asphalt_rough, 0.3, rain.x);
+		street_rough = mix(street_rough, 0.32, lying * wheel);
+		street_rough = mix(street_rough, 0.85, max(lane_snow, heap));
+		ROUGHNESS = mix(ROUGHNESS, mix(street_rough, 0.03, pud2), paved);
 		SPECULAR = mix(SPECULAR, mix(0.4, 0.5, pud2), paved);
 		METALLIC = metal_part * 0.45 * paved;
 		ALPHA = paved;
+	}
+	if (snow_cover > 0.0) {
+		// (the plough's banks: shaded as a low ridge, lit on one side)
+		vec3 bn = bank_relief(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), bank);
+		NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
+		ALBEDO = mix(ALBEDO, vec3(0.8, 0.82, 0.86), smoothstep(0.05, 0.12, bank) * (1.0 - paved) * 0.6);
 	}
 	// the rain rings the puddles, and faintly the wet film on the road
 	float ring_on = mix(max(pud, wet * 0.2), max(pud2, wet * 0.25), paved);
@@ -3407,6 +3883,8 @@ uniform float vignette = 0.32;
 uniform float grain = 0.022;
 uniform float fringe = 0.0012;
 uniform vec3 tint = vec3(1.0);
+uniform vec3 tone_lo = vec3(1.0);  // the time of day's split tone: the shade's colour
+uniform vec3 tone_hi = vec3(1.0);  // and the light's
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
@@ -3416,6 +3894,8 @@ void fragment() {
 	col.g = texture(screen_tex, uv).g;
 	col.b = texture(screen_tex, uv - c * fringe * r * 2.0).b;
 	col *= tint;
+	float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	col *= mix(tone_lo, tone_hi, smoothstep(0.06, 0.7, lum));
 	col *= 1.0 - vignette * smoothstep(0.35, 0.95, r);
 	float n = fract(sin(dot(uv * vec2(1931.0, 1087.0) + fract(TIME * 7.13) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
 	col += (n - 0.5) * grain;
