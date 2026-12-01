@@ -1,10 +1,66 @@
 {
   "entry": "changelog/unreleased/scenery-blocks-without-stutter.md",
   "summary": "Scenery blocks (houses, walls, trees) are merged a few pieces and one mesh a frame instead of in one frame; only not-yet-built scenery is sorted on a cell change.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "A frame-time change: measured as stutter counts and frame percentiles over the same 1500 frames of an AI battle (seed 3, --fixed-fps 30, Low preset, camera panning across the town) before and after; the merged blocks are the same meshes as before, only made over more frames.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "medium": "motion",
+  "stage": "neutral scenery handoff fixture",
+  "rationale": "A frame-time change: measured as stutter counts and frame percentiles over the same 1500 frames of an AI battle (seed 3, --fixed-fps 30, Low preset, camera panning across the town) before and after; the merged blocks are the same meshes as before, only made over more frames. Supplemental matched native motion demonstrates continuity of scenery coverage only, not those performance results.",
+  "source_ref": "b51a5693108c02a434976380bb3bf325f7e3ffbc",
+  "sources": [
+    {
+      "file": "changelog/unreleased/scenery-blocks-without-stutter/handoff.webm",
+      "sha256": "ee50992c95a2d965275c71797c2cdf47e837394504eb4556b47bbe8db63b6a6d"
+    },
+    {
+      "file": "changelog/unreleased/scenery-blocks-without-stutter/handoff.jpg",
+      "sha256": "8f3a74a158a16b995da8b8b5f0c0f092bedba6b12505a1581e33a652968df646"
+    }
+  ],
+  "output": "changelog/unreleased/scenery-blocks-without-stutter/handoff.jpg",
+  "capture": {
+    "baseline_ref": "2e4e7d219c814e97029197551529981de2d45d77",
+    "head_ref": "b51a5693108c02a434976380bb3bf325f7e3ffbc",
+    "engine": "Godot 4.7.2 ed1daf0bf",
+    "renderer": "Compatibility, Mesa llvmpipe LLVM 19.1.7 software",
+    "scenario": "Neutral two-house fixture; three low walls and three trees. QuietWorld disables simulation. No actors.",
+    "seed": "Stable model IDs 100 through 117 and fixed variants; both pre-handoff views are pixel-identical outside the label.",
+    "camera": [
+      48,
+      32,
+      52
+    ],
+    "look_at": [
+      17,
+      2,
+      16
+    ],
+    "fov": 48,
+    "sun_rotation_degrees": [
+      -45,
+      -32,
+      0
+    ],
+    "sun_energy": 1.1,
+    "source_dimensions": [
+      1600,
+      900
+    ],
+    "frame_rate": 15,
+    "frames": 90,
+    "duration_seconds": 6,
+    "warmup_draws": 12,
+    "handoff_requested_frame": 15,
+    "main_batch_visible_frame": 15,
+    "head_batch_visible_frame": 24,
+    "originals_visible_during_build": true,
+    "covered_models_each_frame": 18,
+    "batched_models": 16,
+    "individual_roofs": 2,
+    "composition": "Identical crop (480,170)-(1280,670) from each native frame, scaled to 640x400 side by side. Labels read actual logged batch state. No retiming or altered scenery.",
+    "command": "DISPLAY=:101 XAUTHORITY=<private-auth> LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=3 FL_CAPTURE_REF=<ref> <Godot4.7.2> --path <exact-ref-worktree> --rendering-method gl_compatibility --resolution 1600x900 --fixed-fps 15 --audio-driver Dummy tools/showcase/local-handoff.tscn -- --review-out=<capture-folder>",
+    "fixture_script": "extends Node3D\n\nclass QuietWorld extends World:\n\tfunc _ready() -> void: pass\n\nvar pieces: Array[Structure] = []\nvar view: StructureView\nvar out := \"\"\nvar label: Label\n\nfunc piece(w: World, kind: String, at: Vector3, size: Vector3, variant: int, yaw := 0.0) -> void:\n\tvar st := Structure.new()\n\tst.process_mode = Node.PROCESS_MODE_DISABLED\n\tst.world = w\n\tst.eid = 100 + pieces.size()\n\tst.skind = kind\n\tst.team = -1\n\tst.built = true\n\tst.view_active = true\n\tst.position = at\n\tst.rotation.y = yaw\n\tst.size = size\n\tw.add_child(st)\n\tst.model = Structure.preview_model(kind, -1, variant, size, false, st.eid)\n\tst.add_child(st.model)\n\tpieces.append(st)\n\nfunc meshes(n: Node, found: Array[MeshInstance3D]) -> void:\n\tif n is MeshInstance3D: found.append(n)\n\tfor c in n.get_children(): meshes(c, found)\n\nfunc _ready() -> void:\n\tTestRun.watch()\n\tfor arg in OS.get_cmdline_user_args():\n\t\tif arg.begins_with(\"--review-out=\"): out = arg.get_slice(\"=\",1)\n\tassert(not out.is_empty())\n\tDirAccess.make_dir_recursive_absolute(out)\n\tvar w := QuietWorld.new()\n\tw.process_mode = Node.PROCESS_MODE_DISABLED\n\tadd_child(w)\n\tview = StructureView.new()\n\tview.world = w\n\tw.structure_view = view\n\tw.add_child(view)\n\tfor center in [Vector3(12,0,12), Vector3(24,0,18)]:\n\t\tpiece(w,\"floor\",center,Vector3(6,0.06,5),0)\n\t\tpiece(w,\"house_wall\",center+Vector3(0,0,-2.5),Vector3(6,0,0.4),1)\n\t\tpiece(w,\"house_wall\",center+Vector3(0,0,2.5),Vector3(6,0,0.4),2,PI)\n\t\tpiece(w,\"house_wall\",center+Vector3(-3,0,0),Vector3(5,0,0.4),1,PI*.5)\n\t\tpiece(w,\"house_wall\",center+Vector3(3,0,0),Vector3(5,0,0.4),0,-PI*.5)\n\t\tpiece(w,\"roof\",center,Vector3(6,3,5),1)\n\tfor x in [7.0,12.0,17.0]: piece(w,\"low_wall\",Vector3(x,0,23),Vector3(4,1,0.5),0)\n\tfor x in [5.0,20.0,31.0]: piece(w,\"tree\",Vector3(x,0,9),Vector3.ZERO,0)\n\tvar env := Environment.new()\n\tenv.background_mode = Environment.BG_COLOR\n\tenv.background_color = Color(0.38,0.42,0.46)\n\tenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR\n\tenv.ambient_light_color = Color(0.8,0.85,0.9)\n\tenv.ambient_light_energy = 0.65\n\tenv.tonemap_mode = Environment.TONE_MAPPER_FILMIC\n\tvar we := WorldEnvironment.new()\n\twe.environment = env\n\tadd_child(we)\n\tvar sun := DirectionalLight3D.new()\n\tsun.rotation_degrees = Vector3(-45,-32,0)\n\tsun.light_energy = 1.1\n\tsun.shadow_enabled = true\n\tadd_child(sun)\n\tvar ground := MeshInstance3D.new()\n\tvar plane := PlaneMesh.new()\n\tplane.size = Vector2(70,60)\n\tground.mesh = plane\n\tvar material := StandardMaterial3D.new()\n\tmaterial.albedo_color = Color(.32,.34,.29)\n\tmaterial.roughness = 1\n\tground.material_override = material\n\tground.position = Vector3(18,-.02,16)\n\tadd_child(ground)\n\tvar camera := Camera3D.new()\n\tcamera.position = Vector3(48,32,52)\n\tadd_child(camera)\n\tcamera.fov = 48\n\tcamera.look_at(Vector3(17,2,16))\n\tget_viewport().msaa_3d = Viewport.MSAA_4X\n\tvar canvas := CanvasLayer.new()\n\tadd_child(canvas)\n\tlabel = Label.new()\n\tlabel.position = Vector2(18,14)\n\tlabel.add_theme_font_size_override(\"font_size\",22)\n\tcanvas.add_child(label)\n\tvar has_jobs := view.get_property_list().any(func(p: Dictionary) -> bool: return p.name == \"_batch_jobs\")\n\tfor warm in 12: await RenderingServer.frame_post_draw\n\tvar records: Array = []\n\tfor frame in 90:\n\t\tif frame == 15:\n\t\t\tfor st in pieces: view.request(st)\n\t\tif frame >= 15: view.merge_ready_blocks()\n\t\tvar original := 0\n\t\tvar assigned := 0\n\t\tvar covered := 0\n\t\tfor st in pieces:\n\t\t\tvar parts: Array[MeshInstance3D] = []\n\t\t\tmeshes(st.model,parts)\n\t\t\tvar own := parts.any(func(m: MeshInstance3D) -> bool: return m.is_visible_in_tree())\n\t\t\tvar batched := view._draw_members.has(st.eid)\n\t\t\tif own: original += 1\n\t\t\tif batched:\n\t\t\t\tassigned += 1\n\t\t\t\tvar member: Dictionary = view._draw_members[st.eid]\n\t\t\t\tassert(view._draw_batches[member.cell].node.is_visible_in_tree())\n\t\t\tassert(own or batched, \"A scenery model lost both drawing paths\")\n\t\t\tcovered += 1\n\t\tvar jobs: Dictionary = view.get(\"_batch_jobs\") if has_jobs else {}\n\t\tvar stages: Array = []\n\t\tfor job in jobs.values():\n\t\t\tif job.holder != null: assert(not job.holder.visible)\n\t\t\tstages.append({\"read\":job.next,\"total\":job.candidates.size(),\"meshes_built\":job.built,\"mesh_groups\":job.keys.size(),\"holder_hidden\":job.holder == null or not job.holder.visible})\n\t\tvar phase := \"Individual meshes\" if frame < 15 else (\"Batch visible\" if not view._draw_batches.is_empty() else \"Building batch; originals visible\")\n\t\tlabel.text = \"NATIVE SCENERY FIXTURE | software Compatibility | no actors or simulation\\n\" + phase + \" | assigned to batch: %d/%d | roofs remain individual\" % [assigned,pieces.size()]\n\t\tawait RenderingServer.frame_post_draw\n\t\tassert(get_viewport().get_texture().get_image().save_png(out.path_join(\"frame-%04d.png\" % frame)) == OK)\n\t\trecords.append({\"frame\":frame,\"phase\":phase,\"original_models\":original,\"batch_members\":assigned,\"covered_models\":covered,\"jobs\":stages})\n\tassert(view._draw_members.size() == pieces.size()-2, \"All eligible walls, floors and trees must hand off\")\n\tFileAccess.open(out.path_join(\"handoff.json\"),FileAccess.WRITE).store_string(JSON.stringify({\"source\":OS.get_environment(\"FL_CAPTURE_REF\"),\"camera\":str(camera.transform),\"fov\":camera.fov,\"sun\":str(sun.transform),\"renderer\":RenderingServer.get_current_rendering_method(),\"drawn_frames\":Engine.get_frames_drawn(),\"records\":records},\"  \"))\n\tprint(\"HANDOFF PASS members=\",view._draw_members.size(),\" drawn=\",Engine.get_frames_drawn())\n\tif Music._task >= 0:\n\t\tWorkerThreadPool.wait_for_task_completion(Music._task)\n\t\tMusic._task = -1\n\tTestRun.quit(get_tree())\n",
+    "fixture_scene": "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://tools/showcase/local-handoff.gd\" id=\"1\"]\n[node name=\"Review\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n",
+    "composition_script": "from pathlib import Path\nfrom PIL import Image,ImageDraw,ImageFont\nimport json\nsrc=Path('/workspace/captures/pr318-review');out=Path('/workspace/captures/pr318-media')\nfont=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',26)\nsmall=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',23)\nrecords={side:json.loads((src/side/'handoff.json').read_text())['records'] for side in ['main','head']}\nfor n in range(90):\n im=Image.new('RGB',(1280,544),'#171d26');d=ImageDraw.Draw(im)\n for i,(side,title) in enumerate([('main','Main 2e4e7d21'),('head','PR 318 b51a5693')]):\n  x=i*640\n  frame=Image.open(src/side/f'frame-{n:04d}.png').crop((480,170,1280,670)).resize((640,400),Image.Resampling.LANCZOS)\n  im.paste(frame,(x,80));r=records[side][n]\n  d.text((x+16,8),title,font=font,fill='white')\n  state='Individual meshes' if n<15 else ('Batch visible: 16 models' if r['batch_members'] else 'Building batch; originals visible')\n  d.text((x+16,43),state,font=small,fill='#e5e9ee')\n d.text((18,488),'Native fixture | software Compatibility | scenery stays visible',font=font,fill='white')\n d.text((18,519),'Same camera and light; no actors. Capture-step indicator, not a performance measurement.',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',20),fill='#cbd2db')\n im.save(out/'frames'/f'frame-{n:04d}.png')\n if n==21:\n  im.save(out/'handoff.jpg',quality=90)\n  im.resize((800,340),Image.Resampling.LANCZOS).save(out/'embed-800.jpg',quality=90)\n",
+    "encode_command": "ffmpeg -framerate 15 -i frames/frame-%04d.png -an -c:v libvpx-vp9 -threads 3 -crf 25 -b:v 0 -pix_fmt yuv420p handoff.webm",
+    "limitations": "No hardware, Forward+, FPS, full-town streaming or battle-workload validation. Assertions check per-model drawing paths; visual sampling checks before, during and after."
+  }
 }
