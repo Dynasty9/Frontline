@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/distant-soldiers-baked-alongside.md",
+  "summary": "SoldierViewBatch bakes its distant poses' levels of detail on workers (Mats.bake_groups_later), up to four at once, with another kind's standing pose standing in until a man's own is ready.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: the stutters when a new kind of soldier first appears, measured by the console's hitch attribution in an AI battle on the Low preset (seed 3) before and after; the baked figures are the same meshes as before.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -755,7 +755,7 @@ func scenario(sname: String) -> void:
 				[[P.STAND, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0], [P.STAND, A.RELOAD, 0, 0.0], [P.STAND, A.WALK, 0, 1.6], [P.STAND, A.RUN, 0, 4.8], [P.STAND, A.THROW, 0, 0.0]],
 				[[P.CROUCH, A.IDLE, 0, 0.0], [P.CROUCH, A.SHOOT, 0, 0.0], [P.CROUCH, A.WALK, 0, 1.5], [P.LEAN_L, A.SHOOT, 0, 0.0], [P.LEAN_R, A.SHOOT, 0, 0.0], [P.CROUCH, A.RELOAD, 0, 0.0]],
 				[[P.PRONE, A.IDLE, 0, 0.0], [P.PRONE, A.SHOOT, 0, 0.0], [P.PRONE, A.CRAWL, 0, 1.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0]],
-				[[P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.STAND, A.IDLE, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75], [P.CROUCH, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75]],
+				[[P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.STAND, A.IDLE, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75], [P.CROUCH, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75, 0, 0, 1.57]],
 			]
 			# a low wall in front of the over-the-wall men
 			for wx in [-7.5, -4.5, 4.5]:

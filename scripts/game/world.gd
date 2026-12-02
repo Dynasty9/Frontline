@@ -260,11 +260,27 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		if mission == null and not settings.get("replay", false):
+			# the first supply trucks leave a few seconds in, both sides', a convoy
+			# at a time: their models built ahead (VehicleModels.take_spare), here
+			# while the battle loads, so the first convoy doesn't stop the picture
+			for side in 2:
+				VehicleModels.want_spare("truck", side)
+			VehicleModels.finish_spares()
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
+		if not InfantryAssets.gameplay_model.is_empty():
+			# The first soldier drawn in full loads the infantry character, its
+			# rifle and its clips, a second and more: here, behind the loading
+			# screen, not when the first man walks up to the camera.
+			var warm := SoldierModel.new()
+			warm.host_world = self
+			add_child(warm)
+			warm.build("rifleman", 0, 1)
+			warm.queue_free()
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -526,6 +542,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
+	Structure.clear_tree_shapes()
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -2212,8 +2229,25 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
+			var vslots := []
 			for i in m:
-				vehs[i].order_move(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0), foot_mode)
+				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
+			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+				# a long drive: a column, in order of march (the one furthest
+				# on leads), fanning out at the end from the outside in (see
+				# Vehicle.order_column)
+				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				var order := range(m)
+				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				var end := pos - face * (6.0 if n > 0 else 0.0)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				for i in range(1, m):
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+				stat("convoy")
+			else:
+				for i in m:
+					vehs[i].order_move(vslots[i], foot_mode)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos

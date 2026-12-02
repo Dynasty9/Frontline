@@ -49,6 +49,8 @@ static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> voi
 	var fp := Vector3(c.x, c.y, -inset)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
 	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.4), opts.get("cracked", 0.5), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
+	if opts.get("lit", false):
+		k.lamp(fp, size, mullions, transom)
 	if opts.get("curtains", "") != "":
 		BuildingFurnishings.curtains(k, fp, size, opts.curtains, opts.get("curtain", BuildingFurnishings.FABRICS[0]))
 	if opts.get("shutters") is Color:
@@ -96,6 +98,8 @@ static func shopfront(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> 
 	var fp := Vector3(c.x, c.y, -0.05)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
 	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.45), opts.get("cracked", 0.6), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
+	if opts.get("lit", false):
+		k.lamp(fp, size, mullions, transom)
 
 
 ## The sill under an opening whose bottom is at `y`: from the frame out past

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/units-stop-getting-stuck.md",
+  "summary": "Men and vehicles no longer stall at the corners of buildings, the shoulders of hills and the ends of bridges.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A movement reliability fix: the evidence is measured. The pull request gives routes checked against movement on a battle map, squads and vehicles ordered across three battle maps (arrivals and hang-ups, before and after), and tests/fixtures/bridge-approach.tscn, where 10 of 12 vehicles stalled at a parapet's end before and all 12 reach the deck after.",
+  "source_ref": "dines/intelligent-mccarthy-f3i3of",
+  "sources": [],
+  "output": null
+}
