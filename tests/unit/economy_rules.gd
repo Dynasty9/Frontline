@@ -1,17 +1,10 @@
-extends Node
+extends UnitTest
 ## The economy's rules on their own (no battle): what research the old
 ## vehicles need, how much of a dump a taker gets, and how big HQ's loads are
-## for a side behind on towns. Prints ECONOMY passed, or what failed.
-
-var failed := []
+## for a side behind on towns.
 
 
-func check(ok: bool, what: String) -> void:
-	if not ok:
-		failed.append(what)
-
-
-func _ready() -> void:
+func test_tier_gates_captured_dumps_and_hq_priority_follow_the_rules() -> void:
 	var world := World.new()
 	var r := Rules.new(world)
 	# the doctrine tree: tanks, IFVs and attack helicopters each come with their own step
@@ -79,9 +72,3 @@ func _ready() -> void:
 	check(r.hq_load(0) == Defs.SUPPLY_PER_TRUCK[0], "the side ahead loses nothing")
 	st.free()
 	world.free()
-	if failed.is_empty():
-		print("ECONOMY passed")
-	else:
-		for f in failed:
-			print("ECONOMY failed: ", f)
-	get_tree().quit()

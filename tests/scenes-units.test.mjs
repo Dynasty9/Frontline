@@ -10,4 +10,5 @@ describe("units", { concurrency: 3 }, () => {
   scene("mission climaxes wait for their promised outcome", "fixtures/mission-pacing.tscn", /MISSION_PACING passed/, { engine: ["--quit-after", "3"] });
   scene("blocked sight reuse requires unchanged geometry and never caches smoke", "fixtures/perception-recheck.tscn", /PERCEPTION_RECHECK passed/);
   scene("men on the march veer to cover they pass and the squad still arrives together", "fixtures/squad-leapfrog.tscn", /SQUAD_LEAPFROG passed/, { engine: ["--fixed-fps", "30", "--quit-after", "3000"], args: ["--static", "--scenario=trenches", "--seed=3"], timeout: 180_000 });
+  scene("followers choose nearby places on the new heading when a long order reverses", "fixtures/squad-turn.tscn", /SQUAD_TURN passed/, { engine: ["--fixed-fps", "30", "--quit-after", "300"], args: ["--static", "--scenario=trenches", "--seed=3"] });
 });

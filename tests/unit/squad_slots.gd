@@ -1,4 +1,4 @@
-extends Node
+extends UnitTest
 
 class Ground extends RefCounted:
 	var has_view := false
@@ -9,15 +9,8 @@ class Ground extends RefCounted:
 	func structures_near(_p: Vector3, _r: float) -> Array:
 		return walls
 
-var checks := 0
-func check(ok: bool, what: String) -> void:
-	checks += 1
-	if not ok:
-		push_error(what)
-		TestRun.fail()
 
-func _ready() -> void:
-	TestRun.watch()
+func test_squad_formations_stay_compact_and_on_the_same_side_of_walls() -> void:
 	var w := Ground.new()
 	w.terrain = TerrainMap.new(w)
 	var c := Vector3(0.5, 0, 2.5)
@@ -89,5 +82,3 @@ func _ready() -> void:
 	check(Cover.mat_of(tall) == Cover.HARD, "rear row does not change the wall's bullet resistance")
 	tall.free()
 	w.terrain = null
-	print("SQUADCOHESION %d checks, %d failures" % [checks, TestRun.failures])
-	TestRun.quit(get_tree())

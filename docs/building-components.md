@@ -597,7 +597,7 @@ concertina's coils, sandbags, HESCO cells, the camouflage net itself, trees, car
 ## Checking
 
 `node --test tests/scenes-world.test.mjs` (from `tests/`, with `GODOT` set) runs
-`tests/fixtures/building-components.tscn`: every component builds finite geometry as nodes and into a bake, a
+`tests/unit/building_components.gd`: every component builds finite geometry as nodes and into a bake, a
 doorway's passage and a window's openings are clear of their dressing, shared shapes are shared, house walls and
 garden walls stay batchable, and every building kind and scenery kind still builds its model.
 

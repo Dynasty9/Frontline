@@ -300,7 +300,7 @@ aircraft sensor drums, DShK-pattern guns with cooling fins, box launchers with t
 sideways launch tubes, lofted exhaust suppressors, faceted armoured wheel arches, fender-mounted fuel
 drums and aircraft drop tanks, and civilian beacons and light bars (cylinders and boxes, not domes).
 Inspect the parts with `--surface-shared-parts` in the vehicle showcase. Validate with
-`tests/fixtures/vehicle-shared-parts.tscn` (fold, muzzle, envelope and wreck checks for each builder) and
+`tests/unit/vehicle_shared_parts.gd` (fold, muzzle, envelope and wreck checks for each builder) and
 the socket fixture, alongside the vehicle tests listed above.
 
 Across 135 models (`tools/vehicles/construction-metrics.tscn`, before and after on the same engine),
@@ -366,8 +366,8 @@ Fixes found along the way:
   normal, inside the hull.
 - The Stalker's glacis grille sat 4 cm inside the plate.
 
-Validate with `tests/fixtures/vehicle-parts-hull.tscn`, `tests/fixtures/vehicle-parts-trucks.tscn` and
-`tests/fixtures/vehicle-parts-aircraft.tscn` (fold, envelope, wreck-glass and compatibility checks for every builder;
+Validate with `tests/unit/vehicle_parts_hull.gd`, `tests/unit/vehicle_parts_trucks.gd` and
+`tests/unit/vehicle_parts_aircraft.gd` (fold, envelope, wreck-glass and compatibility checks for every builder;
 `FL_DEBUG_PART_BOUNDS=1` prints bounds and vertex counts) with the socket fixture and the vehicle tests above.
 
 Across 135 models, nodes, meshes and wheel/rotor registrations are unchanged; mesh surfaces rise 0.6% and
@@ -449,8 +449,8 @@ Fixes found along the way:
 - Every shared seat's back leaned toward its sitter; it leans away, headrest and all.
 - Lamp lenses no longer survive on wrecked dome lights, and sealed-beam headlamps cost half the ribs.
 
-Validate with `tests/fixtures/vehicle-parts-gear.tscn`, `tests/fixtures/vehicle-parts-cabin.tscn`, `tests/fixtures/vehicle-parts-trim.tscn`,
-`tests/fixtures/vehicle-parts-arms.tscn` and `tests/fixtures/vehicle-parts-airframe.tscn` (fold, envelope and wreck checks for
+Validate with `tests/unit/vehicle_parts_gear.gd`, `tests/unit/vehicle_parts_cabin.gd`, `tests/unit/vehicle_parts_trim.gd`,
+`tests/unit/vehicle_parts_arms.gd` and `tests/unit/vehicle_parts_airframe.gd` (fold, envelope and wreck checks for
 every builder; `FL_DEBUG_PART_BOUNDS=1` prints bounds and vertex counts) with the socket fixture and the
 vehicle tests above.
 
@@ -502,7 +502,7 @@ Fixes found along the way:
 - The Mohawk's rescue-hoist cable was drawn as a pitot boom; it hangs a cable and hook block.
 - The Sochor's turret vents stood 6 cm off the leaning side, and the SURC's roof grab rail overhung its posts.
 
-Validate with `tests/fixtures/vehicle-parts-stowage.tscn` (drums and carriers at every site, live and wrecked), the
+Validate with `tests/unit/vehicle_parts_stowage.gd` (drums and carriers at every site, live and wrecked), the
 socket fixture and the vehicle tests above.
 
 Across 135 models, nodes, meshes and wheel/rotor registrations are unchanged; near-mesh vertices rise 2.3%
@@ -1254,7 +1254,7 @@ where the area runs out behind the grips (the gun swung back over his spot) he s
 roomier side. An area of no size is one spot on `on`: a man in a hatch (the Humvee's turret, the Prowler's ring),
 turning with it. Without one he stands behind the grips at arm's length, wherever they are. A gun worked from a
 seat (the Prowler AT's passenger swing-arm gun) sets `k.gunner_seated` and gets no figure, as there's no seated
-pose. `tests/fixtures/gun-crews.tscn` holds every land vehicle with a gunner to having a floor for him.
+pose. `tests/unit/gun_crews.gd` holds every land vehicle with a gunner to having a floor for him.
 
 Pedestal guns stand tall: the technical's DShK, the Offroad's and the Prowler's .50 carry their bores 0.4 to 0.5 m
 over the cab roof (or the cage), the grips 1.3 to 1.4 m over the floor the gunner stands on. The Humvee's gunner's

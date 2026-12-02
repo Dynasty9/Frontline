@@ -1,6 +1,6 @@
-extends Node
+extends UnitTest
 
-func _ready() -> void:
+func test_a_soldier_caught_in_a_fire_is_burned_and_flees_while_a_distant_one_is_safe() -> void:
 	MapDims.N = 64
 	MapDims.SIZE = 64.0
 	MapDims.HALF = 32.0
@@ -33,5 +33,3 @@ func _ready() -> void:
 	assert(caught.is_moving() and caught.move_mode == 2 and caught.goal.x > caught.position.x)
 	assert(not safe.is_moving())
 	world.free()
-	print("FIRE_ESCAPE passed")
-	get_tree().quit()

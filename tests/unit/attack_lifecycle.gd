@@ -1,6 +1,6 @@
-extends Node
+extends UnitTest
 
-func _ready() -> void:
+func test_a_squad_lost_mid_attack_is_struck_off_and_the_attack_ends_without_it() -> void:
 	var world := World.new()
 	var squad := Squad.new()
 	squad.world = world
@@ -24,5 +24,3 @@ func _ready() -> void:
 	plan._finish(false)
 	assert(plan.done and world.stats.get("plan_failed", 0) == 1)
 	world.free()
-	print("ATTACK_LIFECYCLE passed")
-	get_tree().quit()
