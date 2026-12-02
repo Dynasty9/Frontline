@@ -189,6 +189,30 @@ static func surround(k: BuildingKit, c: Vector3, w: float, h: float, material: S
 	k.part(mesh, "stone" if stone else BuildingMaterials.trim(material, "head"), Transform3D(Basis.IDENTITY, c), col)
 
 
+## An iron guard across the foot of a window `w` wide whose sill is at `c`
+## (on the face): a rail on brackets a hand out from the wall, its bars
+## between a bottom rail just over the sill and a top rail half a metre up,
+## a ring in the middle. One cached shape a width, in black paint.
+static func guard(k: BuildingKit, c: Vector3, w: float) -> void:
+	var gw := w + 0.12
+	var mesh := BuildingKit.shape("guard|%.2f" % gw, func() -> Array:
+		var out: Array = []
+		for y: float in [0.06, 0.5]:
+			out.append(BuildingKit.piece(Vector3(gw, 0.025, 0.02), Vector3(0, y, 0.13)))
+		var n := int(round(gw / 0.11))
+		for i in n + 1:
+			out.append(BuildingKit.piece(Vector3(0.014, 0.44, 0.014), Vector3(-gw * 0.5 + i * gw / n, 0.28, 0.13)))
+		for sx: float in [-1.0, 1.0]:
+			for y: float in [0.06, 0.5]:
+				out.append(BuildingKit.piece(Vector3(0.02, 0.02, 0.13), Vector3(sx * gw * 0.5, y, 0.065)))
+		# (the ring in the middle, as a square of flat bar)
+		for r: Array in [[Vector3(0.16, 0.014, 0.012), Vector3(0, 0.2, 0.13)], [Vector3(0.16, 0.014, 0.012), Vector3(0, 0.36, 0.13)],
+				[Vector3(0.014, 0.16, 0.012), Vector3(-0.08, 0.28, 0.13)], [Vector3(0.014, 0.16, 0.012), Vector3(0.08, 0.28, 0.13)]]:
+			out.append(BuildingKit.piece(r[0], r[1]))
+		return out)
+	k.part(mesh, "paint", Transform3D(Basis.IDENTITY, c), IRON)
+
+
 ## A window frame `w` x `h` round its opening (centred), with `mullions`
 ## upright bars and a transom at `transom` of its height (none below 0).
 static func frame_shape(w: float, h: float, mullions: int, transom: float) -> ArrayMesh:

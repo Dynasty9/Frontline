@@ -2211,18 +2211,29 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 		if rng.randf() < 0.6 and not barn:
 			var z := W * 0.18
 			var cx := rng.randf_range(-L * 0.3, L * 0.3)
+			var stack_col := Res.vary(BuildingMaterials.color("brick"), 0.08, rng)
+			var stack := Vector2(0.6, 0.6)
+			# two gabled roofs in five carry the stack on a gable wall, astride
+			# the ridge, as a cottage's fireplace on its end wall does (a stream
+			# of its own, so the roof's other draws are as they were)
+			var where := RandomNumberGenerator.new()
+			where.seed = rng.seed ^ 0x9ab1e5
+			if not hipped and where.randf() < 0.4:
+				cx = (fx - 0.3) * (-1.0 if where.randf() < 0.5 else 1.0)
+				z = 0.0
+				stack = Vector2(0.6, 0.9)
 			# seated on the lowest point of the roof under it
 			var foot := INF
-			for px: float in [cx - 0.3, cx + 0.3]:
-				for pz: float in [z - 0.3, z + 0.3]:
+			for px: float in [cx - stack.x * 0.5, cx + stack.x * 0.5]:
+				for pz: float in [z - stack.y * 0.5, z + stack.y * 0.5]:
 					foot = minf(foot, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
 			foot -= 0.05
 			# (the covering's top anywhere over the walls, for the lead round it)
 			var cover := float(_roof_form.th) / cos(deg_to_rad(pitch))
 			var roof_top := func(px: float, pz: float) -> float:
 				return BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped) + cover
-			BuildingFittings.chimney(k, Vector3(cx, foot, z), Vector2(0.6, 0.6), h + rise + 0.5,
-				"brick", Res.vary(BuildingMaterials.color("brick"), 0.08, rng), 2, roof_top)
+			BuildingFittings.chimney(k, Vector3(cx, foot, z), stack, h + rise + 0.5,
+				"brick", stack_col, 2, roof_top)
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
 				# lashed to the stack, above its pots
