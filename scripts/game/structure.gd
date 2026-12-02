@@ -109,6 +109,9 @@ var entry := -1
 ## (a shop's walls) fitted out inside as a shop's, not a house's: shelving
 ## where a house has its wardrobe, a blind or nothing at its windows.
 var shop := false
+## (a house's long wall) which of its ends is a corner of the house, which it
+## closes and dresses (BuildingWalls.corner): 1 its -x end, 2 its +x end.
+var ends := 0
 var door_shut := false  # (a house's doorway) its doors are shut: the first man through kicks them in, or just opens them
 var _door_kicked := false
 var _door_leaves: Array = []  # (view) the door leaves: [hinge pivot, how far it swings open]
@@ -220,6 +223,8 @@ func apply_props(d: Dictionary) -> void:
 		entry = d.entry
 	if d.has("shop"):
 		shop = d.shop
+	if d.has("ends"):
+		ends = d.ends
 	if d.has("zc"):
 		zone_c = d.zc
 		zone_r = d.zr
@@ -271,6 +276,8 @@ func get_props() -> Dictionary:
 		d["entry"] = entry
 	if shop:
 		d["shop"] = true
+	if ends > 0:
+		d["ends"] = ends
 	if is_finite(wreck_turret_yaw):
 		d["wreck_turret_yaw"] = wreck_turret_yaw
 		d["bent_skirts"] = bent_skirts
@@ -1042,6 +1049,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		var sw := shop_window_w(L)
 		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
 	BuildingWalls.face(k, L, 3.0, material, wall, gaps, {"band": 2.9})
+	for e in 2:
+		if ends & (1 << e):
+			BuildingWalls.corner(k, L, -1.0 if e == 0 else 1.0, 3.0, material, wall, 0.34, 2.9)
 	# the foundation, below the ground where it's level, showing where the
 	# ground falls away under a house on a slope
 	k.box(Vector3(L, 0.5, 0.42), Vector3(0, -0.25, -0.2), "concrete", Color(0.5, 0.49, 0.46))
@@ -1935,11 +1945,12 @@ func _swing_leaves(kicked: bool) -> void:
 
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
-static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false) -> Node3D:
+static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0) -> Node3D:
 	var st := Structure.new()
 	st.eid = id
 	st.dark = dark
 	st.shop = shop
+	st.ends = corner_ends
 	st.skind = kind
 	st.team = side
 	st.variant = v

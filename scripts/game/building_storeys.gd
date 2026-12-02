@@ -47,6 +47,11 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 		var dirt := RandomNumberGenerator.new()
 		dirt.seed = rng.seed ^ (0x51d1e5 + si)
 		wall(fk, len, h, xs, material, col, dirt)
+		if si < 2:
+			# (the long walls close the corners and dress them, as the
+			# ground floor's do)
+			for side: float in [-1.0, 1.0]:
+				BuildingWalls.corner(fk, len, side, h, material, col, 0.0, h - 0.1)
 		for x in xs:
 			var opts := {"material": material, "wall": col, "frame": trim, "curtains": curtains, "curtain": fabric}
 			if rng.randf() < 0.3:

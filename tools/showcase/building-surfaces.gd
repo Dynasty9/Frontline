@@ -528,9 +528,11 @@ func _rotated(n: Node3D) -> Node3D:
 ## A house wall's preview, its lamps out (`dark`: a ruin's) and fitted out
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
-func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false) -> Node3D:
+func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0) -> Node3D:
 	var script: Script = load("res://scripts/game/structure.gd")
 	for m: Dictionary in script.get_script_method_list():
+		if m.name == "preview_model" and (m.args as Array).size() >= 9:
+			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends])
 		if m.name == "preview_model" and (m.args as Array).size() >= 8:
 			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop])
 		if m.name == "preview_model" and (m.args as Array).size() >= 7:
@@ -566,7 +568,14 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 				heap.rotation.y = yaw
 				root.add_child(heap)
 				continue
-			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3)
+			# (the corners the long walls close, as MapGen marks them)
+			var ends := 0
+			if si < 2:
+				if k == 0:
+					ends |= 1 if si == 1 else 2
+				if k == segs - 1:
+					ends |= 2 if si == 1 else 1
+			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends)
 			wall.position = lp
 			wall.rotation.y = yaw
 			root.add_child(wall)
@@ -607,7 +616,14 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 				variant = 1
 			if si == 1 and n > 0 and k == k0 + (n >> 1):
 				variant = 2  # (the wing's back door)
-			walls.append([lp, s[2] + (PI if si == 0 or si == 2 else 0.0), seg_len, variant])
+			# (the corners the long walls close, as MapGen marks them)
+			var ends := 0
+			if si < 2 and not (si == 1 and k >= k0 and k < k0 + n):
+				if k == 0:
+					ends |= 1 if si == 1 else 2
+				if k == segs - 1:
+					ends |= 2 if si == 1 else 1
+			walls.append([lp, s[2] + (PI if si == 0 or si == 2 else 0.0), seg_len, variant, ends])
 	if n > 0:
 		var x0 := -w * 0.5 + k0 * bay
 		var x1 := x0 + n * bay
@@ -628,7 +644,7 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 		root.add_child(wr)
 	for i in walls.size():
 		var wl: Array = walls[i]
-		var wall := Structure.preview_model("house_wall", -1, wl[3], Vector3(wl[2], float(color), 0.4), wl[3] == 2, 100 + i)
+		var wall := _wall(wl[3], Vector3(wl[2], float(color), 0.4), wl[3] == 2, 100 + i, false, false, wl[4] if wl.size() > 4 else 0)
 		wall.position = wl[0]
 		wall.rotation.y = wl[1]
 		root.add_child(wall)
