@@ -883,13 +883,13 @@ const BAKED_KEEP := 1024
 ## for a tank, and every tank of a kind is built of the same parts: so each
 ## mesh is made once, and a part with the same triangles, colours and paint
 ## shares it.
-static func _bake_groups(groups: Dictionary) -> ArrayMesh:
+static func _bake_groups(groups: Dictionary, unit_normals := false) -> ArrayMesh:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
 		return known
 	var importer := ImporterMesh.new()
-	_make_distant(_distant_arrays(groups), importer, distant_material())
+	_make_distant(_distant_arrays(groups), importer, distant_material(), unit_normals)
 	return _keep_baked(key, importer)
 
 
@@ -1097,6 +1097,15 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 		own[si] = out
 		mesh.set_meta(&"flat", own)
 	return out
+
+
+## Lets the meshes under `node` forget the triangles keep_flat had them keep,
+## once nothing more is to be made of them.
+static func drop_flat(node: Node) -> void:
+	for child in node.get_children():
+		var mi := child as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
+			mi.mesh.remove_meta(&"flat")
 
 
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
