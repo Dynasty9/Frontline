@@ -1997,6 +1997,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
   drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
+  cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
+  late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise
+  as they bound. Frightened, the birds nearest the danger go up first and the rest follow in a wave; coming down,
+  the front ones land first, about where each was in the flock. A feeding flock works slowly across the field in
+  one direction, the starlings and pigeons left at the back flying over the rest to the front, and birds look up
+  now and then. Ducks fly in a line or a ragged V and paddle in file. Fish are shoals of small fish packed close or
+  two to four big ones about loosely together; each swims in flicks and glides, and a fright scatters the shoal
+  outward in a burst before it closes up again. Buzzards and gulls climb circling in rising air, then glide off
+  straight, sinking, to the next; crows go in twos and threes, and companions share a circle and leave it one after
+  another. Dolphins weave and change places in the pod, a calf staying close.
 - Ambient sound: wind that grows as you zoom out (air rushing past and a hollow howl, in irregular gusts), and
   a distant battle (far-off artillery thumps, machine-gun bursts) that swells with the fighting.
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless

@@ -21,7 +21,7 @@ extends Node3D
 
 ## The meshes, one MultiMesh each, and how many each can draw.
 enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN}
-const CAPS := [160, 16, 24, 32, 12, 64, 16]  # (the living and the dead)
+const CAPS := [160, 16, 24, 32, 12, 112, 16]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
 enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON}
@@ -440,6 +440,12 @@ class Flock:
 	var ph := PackedFloat32Array()  # wing beat
 	var lag := PackedFloat32Array()  # each one's moment's delay
 	var sp := PackedFloat32Array()  # palette row (as the shader takes it)
+	var v := PackedVector3Array()  # each one's own velocity in the air
+	var dst := PackedVector3Array()  # on the ground: where a short flight to the front of the flock ends
+	var bh := PackedFloat32Array()  # each one's heading in the air last frame (how hard it's turning)
+	var bank := PackedFloat32Array()  # how far each is banked over
+	var fdir := 0.0  # on the ground: the way the flock works across the field as it feeds
+	var k := 0.0  # its own offset in time
 
 	func _init(is_duck: bool) -> void:
 		duck = is_duck
@@ -456,6 +462,10 @@ class Flock:
 		lag.remove_at(i)
 		peck.remove_at(i)
 		sp.remove_at(i)
+		v.remove_at(i)
+		dst.remove_at(i)
+		bh.remove_at(i)
+		bank.remove_at(i)
 		n -= 1
 		if n <= 0:
 			on = false
@@ -472,6 +482,10 @@ class Flock:
 		lag.resize(k)
 		peck.resize(k)
 		sp.resize(k)
+		v.resize(k)
+		dst.resize(k)
+		bh.resize(k)
+		bank.resize(k)
 
 
 func _flock(f: Flock, dt: float) -> void:
@@ -520,6 +534,14 @@ func _feed(f: Flock, dt: float) -> void:
 	if f.duck:
 		f.gy = _surf(f.c)
 	var vis := _seen(f.c, 6.0, SEE_SMALL)
+	if vis and landed and not f.duck:
+		# a feeding flock works its way slowly across the field, all one way
+		# (starlings steadily, pigeons less so, sparrows hardly at all), and turns
+		# when the good ground runs out
+		var fw := Vector3(-sin(f.fdir), 0.0, -cos(f.fdir))
+		f.c += fw * (0.22 if f.kind == STARLING else (0.12 if f.kind == PIGEON else 0.05)) * dt
+		if _scanned and not _feeding(f.c + fw * 3.0):
+			f.fdir += (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(1.6, 2.6)
 	var b: Batch = _b[DUCK if f.duck else SONG]
 	for i in f.n:
 		if not vis:
@@ -533,15 +555,27 @@ func _feed(f: Flock, dt: float) -> void:
 		q.y = f.gy if f.duck else _gy(q)
 		var pitch := 0.0
 		var h := f.hop[i]
+		var wing := 0.5
+		var fold := 1.0
 		if h < 1.0:
-			if f.peck[i] == 1:
-				pitch = -sin(PI * h) * (1.4 if f.duck else 0.7)
-			else:
-				q.y += sin(PI * h) * 0.05
+			match f.peck[i]:
+				1:
+					pitch = -sin(PI * h) * (1.4 if f.duck else 0.7)
+				2:
+					# a short flight over the others, wings going
+					q.y += sin(PI * h) * 0.45 * sqrt(f.sz)
+					f.ph[i] += dt * TAU * 11.0
+					wing = 0.5 + 0.5 * sin(f.ph[i])
+					fold = 0.0
+					pitch = 0.25 * cos(PI * h)
+				3:
+					pitch = sin(PI * h) * 0.4  # head up, looking round
+				_:
+					q.y += sin(PI * h) * 0.05
 		if f.duck:
 			q.y += 0.012 * sin(t * 2.1 + i)
 		if landed:
-			b.put(q, Basis.from_euler(Vector3(pitch, f.yaw[i], 0.0)), f.sz, Color(0.5, f.sp[i], 1.0, 0.0))
+			b.put(q, Basis.from_euler(Vector3(pitch, f.yaw[i], 0.0)), f.sz, Color(wing, f.sp[i], fold, 0.0))
 		else:
 			# coming down: from where it was in the air to its spot, wings beating, then folded
 			var k := smoothstep(0.0, 1.0, clampf((f.mix - f.lag[i]) / (1.0 - f.lag[i]), 0.0, 1.0))
@@ -557,25 +591,48 @@ func _feed(f: Flock, dt: float) -> void:
 			_call(song, f.p[rng.randi() % f.n], -9.0, rng.randf_range(0.92, 1.12))
 
 
-## A small bird on the ground: now and then a hop (back towards the others if
-## it's strayed) or a peck at something.
+## A small bird on the ground: now and then a hop (mostly the way the flock is
+## working, back towards the others if it's strayed), a peck at something, or
+## a look round. A starling or a pigeon that has fallen behind flies over the
+## rest to the front, so the flock rolls across the field.
 func _hop(f: Flock, i: int, dt: float) -> void:
 	if f.hop[i] < 1.0:
-		f.hop[i] = minf(1.0, f.hop[i] + dt / (0.18 if f.peck[i] == 0 else 0.35))
-		if f.peck[i] == 0:
+		var pk := f.peck[i]
+		f.hop[i] = minf(1.0, f.hop[i] + dt / (0.18 if pk == 0 else (0.35 if pk == 1 else (0.6 if pk == 2 else 0.9))))
+		if pk == 0:
 			var y := f.yaw[i]
 			f.p[i] += Vector3(-sin(y), 0.0, -cos(y)) * (0.8 if f.kind == PIGEON else 1.1) * dt
+		elif pk == 2:
+			f.p[i] = f.was[i].lerp(f.dst[i], smoothstep(0.0, 1.0, f.hop[i]))
 		return
 	f.act[i] -= dt
 	if f.act[i] > 0.0:
 		return
 	f.act[i] = rng.randf_range(0.3, 1.8)
 	f.hop[i] = 0.0
-	if rng.randf() < 0.55:
+	var fw := Vector3(-sin(f.fdir), 0.0, -cos(f.fdir))
+	var to := f.c - f.p[i]
+	var ahead := -to.dot(fw)
+	var roll := rng.randf()
+	if f.kind != SPARROW and ahead < -2.2 and roll < 0.5:
+		# left at the back: over the others to the front
+		f.peck[i] = 2
+		f.was[i] = f.p[i]
+		var side := Vector3(-fw.z, 0.0, fw.x)
+		f.dst[i] = f.c + fw * rng.randf_range(1.2, 2.6) * sqrt(f.sz) + side * rng.randf_range(-1.8, 1.8) * sqrt(f.sz)
+		if not _feeding(f.dst[i]):
+			f.peck[i] = 1  # (nowhere to come down there: a peck instead)
+			return
+		var go := f.dst[i] - f.p[i]
+		f.yaw[i] = atan2(-go.x, -go.z)
+	elif roll < 0.12:
+		f.peck[i] = 3  # (a look round for danger)
+	elif roll < 0.6:
 		f.peck[i] = 0
-		var to := f.c - f.p[i]
-		if Vector2(to.x, to.z).length() > 2.8:
+		if Vector2(to.x, to.z).length() > 2.8 * sqrt(f.sz):
 			f.yaw[i] = atan2(-to.x, -to.z) + rng.randf_range(-0.5, 0.5)
+		elif f.kind != SPARROW and rng.randf() < 0.6:
+			f.yaw[i] = f.fdir + rng.randf_range(-0.8, 0.8)
 		else:
 			f.yaw[i] += rng.randf_range(-1.3, 1.3)
 	else:
@@ -598,6 +655,12 @@ func _paddle(f: Flock, i: int, dt: float) -> void:
 		var to := f.c - f.p[i]
 		if not _fresh(f.p[i] + fw * 1.2) or Vector2(to.x, to.z).length() > 4.5:
 			f.yaw[i] = atan2(-to.x, -to.z) + rng.randf_range(-0.4, 0.4)
+		elif i > 0 and rng.randf() < 0.45:
+			# ducks swim one after another: in behind the next one along
+			var ly := f.yaw[i - 1]
+			var go := f.p[i - 1] + Vector3(sin(ly), 0.0, cos(ly)) * 0.9 - f.p[i]
+			if Vector2(go.x, go.z).length() > 0.4:
+				f.yaw[i] = atan2(-go.x, -go.z)
 		elif rng.randf() < 0.3:
 			f.peck[i] = 1
 			f.hop[i] = 0.0
@@ -611,7 +674,9 @@ func _fly(f: Flock, dt: float) -> void:
 		f.leaving = true  # (the camera has gone elsewhere)
 	if not f.leaving:
 		var dh := wrapf(atan2(-to.x, -to.z) - f.hd, -PI, PI)
-		f.turn = clampf(dh * 1.6, -1.8, 1.8)
+		# (a flock on its way wanders a little either side of the line, never straight)
+		var wander := sin(t * 0.6 + f.k) * 0.5 * clampf((dist - 25.0) / 30.0, 0.0, 1.0)
+		f.turn = clampf(dh * 1.6 + wander, -1.8, 1.8)
 	else:
 		f.turn = lerpf(f.turn, 0.0, dt)
 	f.hd += f.turn * dt
@@ -639,31 +704,76 @@ func _fly(f: Flock, dt: float) -> void:
 	var vis := _seen(f.c, 12.0, SEE_SMALL * 1.2)
 	var hb := Basis(Vector3.UP, f.hd)
 	var b: Batch = _b[DUCK if f.duck else SONG]
-	var pitch := atan2(f.vy, fs) * 0.6
-	var roll := f.turn * 0.35
+	var fv := Vector3(-sin(f.hd) * fs, f.vy, -cos(f.hd) * fs)  # the flock's own way and speed
+	var idt := 1.0 / maxf(dt, 0.001)
 	for i in f.n:
 		if not vis:
 			f.p[i] = f.c + hb * f.slot[i]  # (out of sight: just where it is)
+			f.v[i] = fv
+			f.bh[i] = f.hd
 			continue
 		f.ph[i] += rate
 		var k := 1.0
 		if k0 < 1.0:
 			k = smoothstep(0.0, 1.0, clampf((k0 - f.lag[i]) / (1.0 - f.lag[i]), 0.0, 1.0))
-		var q := f.c + hb * (f.slot[i] + Vector3(sin(t * 1.3 + i * 1.7), sin(t * 1.9 + i * 2.3) * 0.5, cos(t * 1.1 + i * 0.9)) * 0.45)
-		if k < 1.0:
-			q = f.was[i].lerp(q, k) + Vector3(0.0, sin(PI * k) * 0.6, 0.0)
-		f.p[i] = q
+		# wing beats: sparrows bound (a burst of beats, then wings shut, dipping
+		# as they glide), starlings and pigeons beat and glide, ducks beat steadily
 		var flap := sin(f.ph[i])
 		var fold := 0.0
-		if k >= 1.0 and not f.duck:
+		var dip := 0.0
+		if not f.duck:
 			var cyc := fmod(f.ph[i] / TAU + f.lag[i] * 7.0, 6.0)
-			if f.kind == SPARROW and fmod(cyc, 4.0) > 3.0:
-				flap = 0.2
-				fold = 0.85
-			elif f.kind != SPARROW and cyc > 4.5:
+			if f.kind == SPARROW:
+				var c4 := fmod(cyc, 4.0)
+				dip = 0.35 * sin(c4 / 4.0 * TAU)
+				if c4 > 3.0 and k >= 1.0:
+					flap = 0.2
+					fold = 0.85
+			elif cyc > 4.5 and k >= 1.0:
 				flap = 0.1  # gliding
-		b.put(q, Basis.from_euler(Vector3(pitch + (1.0 - k) * 0.7, f.hd + sin(t * 2.0 + i) * 0.08, roll)), f.sz,
+		var q: Vector3
+		if k < 1.0:
+			# taking off: up from the ground into its place, each a moment after the last
+			q = f.was[i].lerp(f.c + hb * f.slot[i], k) + Vector3(0.0, sin(PI * k) * 0.6, 0.0)
+			f.v[i] = (q - f.p[i]) * idt if k > 0.0 else fv * 0.2
+			f.p[i] = q
+		else:
+			q = _steer(f, i, hb, fv, dip, dt)
+		var vel := f.v[i]
+		var hz := Vector2(vel.x, vel.z).length()
+		var yaw := atan2(-vel.x, -vel.z) if hz > 0.6 else f.hd
+		# banked over by how hard it's turning, as a bird leans into a turn
+		var yr := wrapf(yaw - f.bh[i], -PI, PI) * idt
+		f.bh[i] = yaw
+		f.bank[i] = lerpf(f.bank[i], clampf(yr * hz / 9.8, -1.1, 1.1), minf(1.0, dt * 8.0))
+		var pitch := clampf(atan2(vel.y, maxf(hz, 1.0)), -0.7, 0.7) * 0.7
+		b.put(q, Basis.from_euler(Vector3(pitch + (1.0 - k) * 0.7, yaw, -f.bank[i])), f.sz,
 			Color(0.5 + 0.5 * flap * (0.85 if f.duck else 1.0), f.sp[i], fold, 0.0))
+
+
+## One bird in a flock in the air. Nobody leads: each steers for its own place
+## in the flock (which swings round as the flock turns, so the ones on the
+## outside of a turn go wide and the inside ones bunch up), tries to match the
+## others' speed, and keeps a wingspan off whoever is beside it. Each answers a
+## moment late, so the flock stretches, bunches and ripples as it turns.
+func _steer(f: Flock, i: int, hb: Basis, fv: Vector3, dip: float, dt: float) -> Vector3:
+	var me := f.p[i]
+	var wob := Vector3(sin(t * 1.3 + i * 1.7), sin(t * 1.9 + i * 2.3) * 0.5, cos(t * 1.1 + i * 0.9)) * 0.45
+	var tgt := f.c + hb * (f.slot[i] + wob) + Vector3(0.0, dip, 0.0)
+	var acc := (tgt - me) * 2.6 + (fv - f.v[i]) * 2.4
+	var room := 0.45 * f.sz * f.sz
+	for j in f.n:
+		if j == i:
+			continue
+		var d := me - f.p[j]
+		var dd := d.length_squared()
+		if dd < room and dd > 1e-6:
+			acc += d * ((room - dd) / dd) * 2.5
+	acc = acc.limit_length(40.0)
+	var nv := f.v[i] + acc * dt
+	nv = nv.limit_length(f.speed * 1.5 + 3.0)
+	f.v[i] = nv
+	return me + nv * dt
 
 
 ## Up and away from what frightened them (from_p), towards somewhere quieter
@@ -675,11 +785,22 @@ func _take_off(f: Flock, from_p: Vector3, fright := true) -> void:
 	f.air = true
 	f.mix = 0.0
 	f.alarm = 0.0
+	# frightened, the nearest go first and the rest after them, a wave going
+	# through the flock away from the danger; moving on, they go up as they like
+	var near := INF
+	if fright:
+		for i in f.n:
+			near = minf(near, _d2(f.p[i], from_p))
+		near = sqrt(near)
 	for i in f.n:
 		var q := f.p[i]
 		q.y = f.gy if f.duck else _gy(q)
 		f.was[i] = q
-		f.lag[i] = rng.randf_range(0.0, 0.35)
+		f.v[i] = Vector3.ZERO
+		if fright:
+			f.lag[i] = clampf((sqrt(_d2(q, from_p)) - near) * 0.07, 0.0, 0.3) + rng.randf_range(0.0, 0.05)
+		else:
+			f.lag[i] = rng.randf_range(0.0, 0.35)
 	var away := f.c - from_p
 	away.y = 0.0
 	if away.length() < 0.1:
@@ -727,13 +848,18 @@ func _land(f: Flock) -> void:
 	f.mix = 0.0
 	f.stay = rng.randf_range(20.0, 60.0)
 	f.gy = _surf(f.goal) if f.duck else _gy(f.goal)
-	var spread := 3.5 if f.duck else 2.4
+	# each comes down about where it was in the flock, the ones in front first
+	var hb := Basis(Vector3.UP, f.hd)
+	var deep := 4.0 * sqrt(f.sz)
+	var jit := 1.2 if f.duck else 0.7
 	for i in f.n:
 		f.was[i] = f.p[i]
-		var q := f.goal + Vector3(rng.randf_range(-spread, spread), 0, rng.randf_range(-spread, spread))
+		var sl := f.slot[i]
+		var q := f.goal + hb * Vector3(sl.x, 0.0, sl.z) * (0.6 if f.duck else 0.8) + Vector3(rng.randf_range(-jit, jit), 0, rng.randf_range(-jit, jit))
 		if f.duck and not _fresh(q):
 			q = f.goal
 		f.p[i] = q
+		f.lag[i] = clampf((sl.z / deep + 1.0) * 0.15, 0.0, 0.3) + rng.randf_range(0.0, 0.05)
 		f.yaw[i] = f.hd + rng.randf_range(-1.2, 1.2)
 		f.act[i] = rng.randf_range(0.5, 2.0)
 		f.hop[i] = 1.0
@@ -741,6 +867,7 @@ func _land(f: Flock) -> void:
 		if f.duck and cam_pos.distance_to(q) < 80.0 and _wv() != null:
 			_wv().foam(q, 0.7, 1.4, WaterView.RING)
 	f.c = f.goal
+	f.fdir = f.hd + rng.randf_range(-0.6, 0.6)  # (on across the field the way they came in)
 
 
 func _spawn_flock(f: Flock) -> void:
@@ -766,12 +893,24 @@ func _spawn_flock(f: Flock) -> void:
 	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING else 1.0)
 	f.cruise = rng.randf_range(5.0, 8.0) if f.duck else rng.randf_range(5.0, 12.0)
 	f.speed = rng.randf_range(13.0, 16.0) if f.duck else rng.randf_range(9.0, 12.0)
-	var spread := Vector3(2.4, 0.9, 2.4) if f.duck else Vector3(2.8, 1.2, 2.8) * sqrt(f.sz)
+	# a loose cloud, wider than it is tall and longer than it is wide, thicker
+	# in the middle; starlings bunch closer than sparrows. Ducks fly in a line
+	# or a ragged V, each just off the wing of the one ahead.
+	var spread := Vector3(2.6, 0.9, 3.2) * sqrt(f.sz) * (0.8 if f.kind == STARLING else 1.0)
+	f.k = rng.randf() * 100.0
+	var arm := 1.0 if rng.randf() < 0.5 else -1.0
 	for i in f.n:
 		f.sp[i] = ((DRAKE if rng.randf() < 0.5 else HEN) if f.duck else f.kind) / 8.0
-		f.slot[i] = Vector3(rng.randf_range(-1, 1) * spread.x, rng.randf_range(-1, 1) * spread.y, rng.randf_range(-1, 1) * spread.z)
+		if f.duck:
+			var rank := (i + 1) >> 1
+			var side := arm if i % 2 == 1 or rng.randf() < 0.3 else -arm
+			f.slot[i] = Vector3(side * rank * 1.0, rank * 0.12, rank * 1.4) + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.2, 0.2))
+		else:
+			var u := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+			f.slot[i] = u * u.length() * 0.8 * spread  # (more of them towards the middle)
 		f.ph[i] = rng.randf() * TAU
 		f.lag[i] = rng.randf_range(0.0, 0.35)
+		f.bank[i] = 0.0
 	f.on = true
 	f.leaving = false
 	f.goal = spot
@@ -798,13 +937,20 @@ func _spawn_flock(f: Flock) -> void:
 	var to := spot - f.c
 	f.hd = atan2(-to.x, -to.z)
 	f.turn = 0.0
+	var hb := Basis(Vector3.UP, f.hd)
+	for i in f.n:
+		f.p[i] = f.c + hb * f.slot[i]
+		f.v[i] = Vector3(-sin(f.hd), 0.0, -cos(f.hd)) * f.speed
+		f.bh[i] = f.hd
 
 
 # --- soaring birds and bats ----------------------------------------------------------------------
 
 ## A crow, gull or buzzard turning circles on the air, or a bat flitting
 ## about low down: a point going round a circle whose middle drifts, the
-## bird pointed and banked along its own path.
+## bird pointed and banked along its own path. Buzzards and gulls ride the
+## rising air, climbing in circles and then gliding off straight to the next;
+## crows go about in twos and threes, gulls and buzzards often with company.
 class Soarer:
 	var kind := CROW
 	var on := false
@@ -827,6 +973,14 @@ class Soarer:
 	var k := 0.0  # its own offset in time
 	var shown := true  # drawn last frame (off the screen it's moved every other frame)
 	var owed := 0.0  # time it hasn't been moved for
+	var lead = null  # (Soarer) the one it keeps company with, if any
+	var dalt := 0.0  # how much higher than that one it keeps
+	var alt0 := 25.0  # its height when it came
+	var thermal := 20.0  # how much longer it circles in this current of air
+	var glide := 0.0  # gliding straight on to the next for this much longer
+	var pend := false  # about to glide: coming round to face the way
+	var gdir := Vector3.ZERO  # the way it means to glide
+	var gt := 0.0  # and for how long
 
 
 func _soar(s: Soarer, dt: float) -> void:
@@ -855,9 +1009,12 @@ func _soar(s: Soarer, dt: float) -> void:
 				_fright("soarer", "aircraft")
 				_scare(s, _threats[i])
 				break
+	if not bat and s.want and s.scared <= 0.0:
+		_thermal(s, dt)
 	s.c += s.drift * dt
 	var spin := 1.0 + (0.7 * sin(t * 2.7 + s.k) if bat else 0.0)
-	s.a += s.w * spin * dt
+	if s.glide <= 0.0:
+		s.a += s.w * spin * dt
 	var rr := s.r * ((0.55 + 0.45 * sin(t * 1.3 + s.k * 3.0)) if bat else 1.0)
 	s.climb = maxf(0.0, s.climb - dt * 0.08)
 	var h := s.alt + (1.6 * sin(t * 2.1 + s.k) if bat else 2.5 * sin(t * 0.13 + s.k)) + s.climb * 22.0
@@ -911,8 +1068,91 @@ func _soar(s: Soarer, dt: float) -> void:
 	b.put(s.p, bas, SOAR_SIZE[s.kind], Color(0.5 + 0.5 * flap, s.kind / 8.0, 0.0, 0.0))
 
 
-## Off and away from what frightened it (from_p), climbing and beating hard.
-func _scare(s: Soarer, from_p: Vector3) -> void:
+## Riding the air: a buzzard or a gull goes up turning circles in a rising
+## current of warm air, and near the top sets off in a long, straight, sinking
+## glide to find the next, always leaving as it comes round to face the way it
+## means to go. Birds in company share the current, going round the same way a
+## little above or below each other, and leave it one after another.
+func _thermal(s: Soarer, dt: float) -> void:
+	var ld = s.lead
+	if ld != null and not ld.on:
+		s.lead = null  # (on its own now: it finds its own air)
+		s.thermal = rng.randf_range(5.0, 20.0)
+		ld = null
+	if s.glide > 0.0:
+		s.glide -= dt
+		s.alt = maxf(s.alt0 - 8.0, s.alt - 0.8 * dt)
+		if s.glide <= 0.0:
+			_end_glide(s)
+		return
+	if s.pend:
+		if _tangent(s).dot(s.gdir) > 0.9:
+			_start_glide(s, s.gt)
+		return
+	if ld != null:
+		if ld.scared > 0.0:
+			return
+		if ld.glide > 0.0:
+			# the other has gone: after it, the same way, as soon as it comes round
+			s.pend = true
+			s.gdir = ld.drift.normalized()
+			s.gt = ld.glide + rng.randf_range(0.5, 2.0)
+			return
+		if not ld.pend:
+			s.c = s.c.move_toward(ld.c, 2.5 * dt)
+			s.drift = ld.drift
+		s.alt = move_toward(s.alt, ld.alt + s.dalt, dt)
+		return
+	if s.kind != BUZZARD and s.kind != GULL:
+		return
+	s.thermal -= dt
+	s.alt = minf(s.alt0 + 18.0, s.alt + 0.45 * dt)
+	if s.thermal <= 0.0:
+		s.thermal = rng.randf_range(15.0, 35.0)
+		# on towards the camera's surroundings, if it's drifted off to the edge of them
+		var to := focus - s.c
+		to.y = 0.0
+		var a := rng.randf() * TAU
+		if to.length() > reach * 0.4:
+			a = atan2(to.z, to.x) + rng.randf_range(-0.7, 0.7)
+		s.gdir = Vector3(cos(a), 0.0, sin(a))
+		s.gt = rng.randf_range(6.0, 12.0)
+		s.pend = true
+
+
+## The way it's going round its circle.
+static func _tangent(s: Soarer) -> Vector3:
+	return Vector3(-sin(s.a), 0.0, cos(s.a)) * signf(s.w)
+
+
+## Out of the circle into a straight glide, without a kink: on the way it's going.
+func _start_glide(s: Soarer, secs: float) -> void:
+	s.drift = _tangent(s) * absf(s.w) * s.r
+	s.glide = secs
+	s.pend = false
+
+
+## Into a new circle, which it joins going the way it was gliding.
+func _end_glide(s: Soarer) -> void:
+	var u := s.drift.normalized()
+	var sg := signf(s.w)
+	s.a = atan2(-u.x * sg, u.z * sg)
+	s.c = Vector3(s.p.x - cos(s.a) * s.r, 0.0, s.p.z - sin(s.a) * s.r)
+	s.drift = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 1.2
+	s.glide = 0.0
+	s.alt0 = s.alt
+
+
+## Off and away from what frightened it (from_p), climbing and beating hard;
+## those with it go too.
+func _scare(s: Soarer, from_p: Vector3, spread := true) -> void:
+	if s.glide > 0.0:
+		_end_glide(s)
+	s.pend = false
+	if spread and s.kind != BAT:
+		for o: Soarer in _soarers:
+			if o != s and o.on and o.scared <= 0.0 and (o.lead == s or s.lead == o or (s.lead != null and o.lead == s.lead)):
+				_scare(o, from_p, false)
 	var away := s.p - from_p
 	away.y = 0.0
 	if away.length() < 0.1:
@@ -925,6 +1165,13 @@ func _scare(s: Soarer, from_p: Vector3) -> void:
 
 func _spawn_soarer(s: Soarer) -> void:
 	var bat := s.kind == BAT
+	for o: Soarer in _soarers:
+		if o.lead == s:
+			o.lead = null  # (that one's gone: this is another bird)
+	s.lead = null
+	s.glide = 0.0
+	s.pend = false
+	s.thermal = rng.randf_range(5.0, 30.0)
 	var sea := not world.water.coast.is_empty() and absf(world.water.coast_x(focus.z) - focus.x) < reach
 	if not bat:
 		s.kind = GULL if sea and rng.randf() < 0.75 else (BUZZARD if rng.randf() < 0.35 else CROW)
@@ -961,7 +1208,51 @@ func _spawn_soarer(s: Soarer) -> void:
 		if _unseen(s.p, 400.0) and (not bat or _field(c)):
 			break
 	s.hd = s.a
+	s.alt0 = s.alt
 	s.on = true
+	if not bat:
+		_company(s)
+
+
+## Others of its kind that come with it: a crow's mate or two close behind it
+## on the same circle, gulls or a second buzzard in the same rising air.
+func _company(s: Soarer) -> void:
+	var most := 1 if s.kind == BUZZARD else (2 if s.kind == CROW else 3)
+	var crow := s.kind == CROW
+	var sp := absf(s.w) * s.r
+	for o: Soarer in _soarers:
+		if most <= 0:
+			return
+		if o == s or o.on or not o.want or rng.randf() < 0.4:
+			continue
+		o.kind = s.kind
+		o.r = s.r * (rng.randf_range(0.85, 1.15) if crow else rng.randf_range(0.7, 1.3))
+		o.w = sp / o.r * signf(s.w)
+		o.dalt = rng.randf_range(-3.0, 4.0) if crow else rng.randf_range(-8.0, 10.0)
+		o.alt = s.alt + o.dalt
+		o.a = s.a - signf(s.w) * (rng.randf_range(0.2, 0.5) if crow else rng.randf_range(0.6, PI))
+		o.c = s.c
+		o.p = o.c + Vector3(cos(o.a) * o.r, o.alt, sin(o.a) * o.r)
+		if not _unseen(o.p, 400.0):
+			continue
+		for q: Soarer in _soarers:
+			if q.lead == o:
+				q.lead = null
+		o.lead = s
+		o.drift = s.drift
+		o.alt0 = o.alt
+		o.k = rng.randf() * 100.0
+		o.hd = o.a
+		o.climb = 0.0
+		o.scared = 0.0
+		o.flap = 0.0
+		o.rest = rng.randf_range(0.5, 4.0)
+		o.glide = 0.0
+		o.pend = false
+		o.thermal = 999.0
+		o.cry = rng.randf_range(6.0, 18.0)
+		o.on = true
+		most -= 1
 
 
 # --- rats and hares -------------------------------------------------------------------------------
@@ -1166,13 +1457,19 @@ func _hare_spot(q: Vector3) -> bool:
 
 # --- fish -----------------------------------------------------------------------------------------
 
-## A few fish swimming together under the surface, keeping to water deep
-## enough to hide in; now and then one jumps.
+## Fish under the surface: a shoal of small fish keeping close, or a few big
+## ones going about loosely together, keeping to water deep enough to hide in;
+## now and then one jumps. Each fish steers for its own place in the group and
+## swims as fish do, a flick of the tail and a glide, a flick and a glide, so
+## the group is never quite the same shape twice. Frightened, they burst away
+## from it all at once and come back together a few seconds later.
 class School:
 	var on := false
 	var want := false
 	var wait := 0.0  # until it next looks for somewhere to appear
 	var sea := false
+	var big := false  # a few big fish (not a shoal of small ones)
+	var sz := 1.0
 	var c := Vector3.ZERO
 	var yaw := 0.0
 	var aim := 0.0
@@ -1182,20 +1479,38 @@ class School:
 	var look_t := 0.0
 	var sy := INF  # the surface over it (worked out every other frame)
 	var n := 0
-	var off := PackedVector3Array()
-	var ph := PackedFloat32Array()
+	var off := PackedVector3Array()  # each one's place in the group
+	var p := PackedVector3Array()  # where each one is
+	var v := PackedVector3Array()  # and how it's moving
+	var fy := PackedFloat32Array()  # its heading
+	var ph := PackedFloat32Array()  # its tail
 	var depth := PackedFloat32Array()
+	var go := PackedFloat32Array()  # how long the flick of its tail (> 0) or its glide (< 0) has to run
 	var jumper := -1  # the one in the air
 	var jt := 0.0
 	var j0 := Vector3.ZERO
 	var jv := Vector3.ZERO
 	var next_jump := 10.0
 
+	func resize(k: int) -> void:
+		n = k
+		off.resize(k)
+		p.resize(k)
+		v.resize(k)
+		fy.resize(k)
+		ph.resize(k)
+		depth.resize(k)
+		go.resize(k)
+
 	## One of them gone (killed).
 	func remove(i: int) -> void:
 		off.remove_at(i)
+		p.remove_at(i)
+		v.remove_at(i)
+		fy.remove_at(i)
 		ph.remove_at(i)
 		depth.remove_at(i)
+		go.remove_at(i)
 		if jumper == i:
 			jumper = -1
 		elif jumper > i:
@@ -1220,9 +1535,9 @@ func _swim(s: School, dt: float) -> void:
 	s.dart -= dt
 	s.turn_t -= dt
 	if s.turn_t <= 0.0:
-		s.turn_t = rng.randf_range(1.0, 3.5)
+		s.turn_t = rng.randf_range(1.0, 3.5) * (2.0 if s.big else 1.0)
 		s.aim = s.yaw + rng.randf_range(-0.9, 0.9)
-	var sp := s.speed + (2.4 if s.dart > 0.0 else 0.0)
+	var sp := s.speed + (2.0 if s.dart > 0.0 else 0.0)
 	# a look ahead a few times a second (it goes no more than a metre between)
 	s.look_t -= dt
 	if s.look_t <= 0.0:
@@ -1243,21 +1558,30 @@ func _swim(s: School, dt: float) -> void:
 		s.aim += PI * 0.5
 		s.look_t = 0.0
 	var vis := _seen(s.c, 3.0, SEE_FISH)
+	var hb := Basis(Vector3.UP, s.yaw)
 	# a jump: up out of the water in an arc and back in with a splash
 	s.next_jump -= dt
 	if s.next_jump <= 0.0:
-		s.next_jump = rng.randf_range(6.0, 25.0)
+		s.next_jump = rng.randf_range(6.0, 25.0) * (1.6 if s.big else 1.0)
 		if vis and s.jumper < 0 and cam_pos.distance_to(s.c) < 90.0:
 			s.jumper = rng.randi() % s.n
 			s.jt = 0.0
-			s.j0 = s.c + Basis(Vector3.UP, s.yaw) * s.off[s.jumper]
+			s.j0 = s.p[s.jumper]
 			s.j0.y = _surf(s.j0)
-			s.jv = fw * rng.randf_range(1.0, 2.0) + Vector3(0.0, rng.randf_range(2.6, 3.6), 0.0)
+			var jf := Vector3(-sin(s.fy[s.jumper]), 0.0, -cos(s.fy[s.jumper]))
+			s.jv = jf * rng.randf_range(1.0, 2.0) + Vector3(0.0, rng.randf_range(2.6, 3.6), 0.0)
 			if _wv():
-				_wv().foam(s.j0, 0.35, 1.0, WaterView.RING)
+				_wv().foam(s.j0, 0.35 * s.sz, 1.0, WaterView.RING)
+	var sv := fw * sp
 	if not vis:
+		for i in s.n:
+			if i != s.jumper:
+				s.p[i] = s.c + hb * s.off[i]  # (out of sight: just where it is)
+				s.v[i] = sv
+				s.fy[i] = s.yaw
+		if s.jumper >= 0:
+			s.jumper = -1
 		return
-	var hb := Basis(Vector3.UP, s.yaw)
 	var b: Batch = _b[FISH]
 	var pal := (C_SEAFISH if s.sea else C_FISH) / 8.0
 	# (under the surface as it is just now: the swell drops it in the troughs; too
@@ -1266,28 +1590,93 @@ func _swim(s: School, dt: float) -> void:
 		s.sy = _surf(s.c)  # (every other frame: the swell is dear to work out)
 	var surf := s.sy
 	var bed := world.terrain.deform_at(s.c) + 0.12
+	var room := 0.3 * s.sz * s.sz  # (squared: how close another may come)
+	var wide := 0.35 if not s.big else 0.9
 	for i in s.n:
-		s.ph[i] += dt * TAU * (1.6 + sp * 2.2)
 		if i == s.jumper:
+			s.ph[i] += dt * TAU * 4.0
 			s.jt += dt
 			var jp := s.j0 + s.jv * s.jt + Vector3(0.0, -4.9 * s.jt * s.jt, 0.0)
 			var vy := s.jv.y - 9.8 * s.jt
 			var hs := Vector2(s.jv.x, s.jv.z).length()
-			b.put(jp, Basis.from_euler(Vector3(atan2(vy, hs), s.yaw, 0.0)), 1.0, Color(fmod(s.ph[i] * 2.0 / TAU, 1.0), pal, 0.06, 0.0))
+			b.put(jp, Basis.from_euler(Vector3(atan2(vy, hs), s.fy[i], 0.0)), s.sz, Color(fmod(s.ph[i] * 2.0 / TAU, 1.0), pal, 0.06, 0.0))
 			if s.jt > 0.2 and jp.y < _surf(jp):
 				s.jumper = -1
+				s.p[i] = Vector3(jp.x, 0.0, jp.z)
+				s.v[i] = Vector3(s.jv.x, 0.0, s.jv.z)
 				if _wv():
-					_wv().foam(jp, 0.5, 1.4, WaterView.RING)
-				_call("plop", jp, -8.0, rng.randf_range(0.85, 1.2), true)
+					_wv().foam(jp, 0.5 * s.sz, 1.4, WaterView.RING)
+				_call("plop", jp, -8.0 + 3.0 * (s.sz - 1.0), rng.randf_range(0.85, 1.2) / sqrt(s.sz), true)
 			continue
-		var q := s.c + hb * s.off[i] + Vector3(sin(t * 0.8 + i * 2.1), 0.0, cos(t * 0.7 + i * 1.3)) * 0.25
-		q.y = clampf(surf - s.depth[i], bed, surf - 0.35)
-		b.put(q, Basis(Vector3.UP, s.yaw + sin(t * 1.7 + i) * 0.18), 1.0, Color(fmod(s.ph[i] / TAU, 1.0), pal, 0.025 + 0.01 * minf(sp, 2.0), 0.0))
+		# a flick of the tail, then a glide; frightened, it flicks and flicks
+		var flick := _fish_flick(s, i, dt)
+		var me := s.p[i]
+		var tgt := s.c + hb * (s.off[i] + Vector3(sin(t * 0.5 + i * 2.1), 0.0, cos(t * 0.43 + i * 1.3)) * wide)
+		var to := tgt - me
+		to.y = 0.0
+		var acc := Vector3.ZERO
+		if flick:
+			acc = to * 1.4 + (sv - s.v[i]) * 1.6
+		else:
+			acc = to * 0.35 - s.v[i] * 0.45  # (gliding: slowing, drifting round towards its place)
+		for j in s.n:
+			if j == i:
+				continue
+			var d := me - s.p[j]
+			d.y = 0.0
+			var dd := d.length_squared()
+			if dd < room and dd > 1e-6:
+				acc += d * ((room - dd) / dd) * 2.0
+		var nv := s.v[i] + acc.limit_length(25.0) * dt
+		nv = nv.limit_length(4.5 if s.dart > 0.0 else 2.0 + sp)
+		var np := me + nv * dt
+		if _in_map(np) and world.terrain.base[world.terrain.idx_of(np)] >= TerrainMap.WATER:
+			s.p[i] = np
+			s.v[i] = nv
+		else:
+			s.v[i] = -nv * 0.3  # (the bank: it turns back)
+		var hz := Vector2(nv.x, nv.z).length()
+		if hz > 0.08:
+			s.fy[i] = lerp_angle(s.fy[i], atan2(-nv.x, -nv.z), minf(1.0, dt * (7.0 if flick else 3.0)))
+		s.ph[i] += dt * TAU * ((2.2 + hz * 2.5) if flick else 0.6)
+		var q := s.p[i]
+		q.y = clampf(surf - s.depth[i] - 0.1 * sin(t * 0.3 + i), bed, surf - 0.35)
+		b.put(q, Basis(Vector3.UP, s.fy[i]), s.sz, Color(fmod(s.ph[i] / TAU, 1.0), pal, (0.03 + 0.008 * minf(hz, 2.5)) if flick else 0.008, 0.0))
 
 
+## Whether fish i is beating its tail just now (not gliding): it beats for a
+## moment, glides for a little longer, and beats again. `go` counts down the
+## beat (> 0) or the glide (< 0).
+func _fish_flick(s: School, i: int, dt: float) -> bool:
+	if s.dart > 0.0:
+		return true
+	var g := s.go[i]
+	if g > 0.0:
+		g -= dt
+		if g <= 0.0:
+			g = -rng.randf_range(0.3, 1.1) * (1.6 if s.big else 1.0)
+	else:
+		g += dt
+		if g >= 0.0:
+			g = rng.randf_range(0.25, 0.5) * (1.4 if s.big else 1.0)
+	s.go[i] = g
+	return g > 0.0
+
+
+## Frightened by something at from_p: every fish bursts straight away from it
+## at once, the group flying apart, and then they find each other again.
 func _dart(s: School, from_p: Vector3) -> void:
 	s.dart = 1.6
 	s.aim = _yaw_away(s.c, from_p)
+	for i in s.n:
+		var away := s.p[i] - from_p
+		away.y = 0.0
+		var out := s.p[i] - s.c
+		out.y = 0.0
+		var dir := (away.normalized() + out.normalized() * 0.6).normalized()
+		if dir.length_squared() < 0.5:
+			dir = Vector3(-sin(s.aim), 0.0, -cos(s.aim))
+		s.v[i] = dir * rng.randf_range(2.8, 4.2)
 
 
 func _spawn_school(s: School) -> void:
@@ -1296,17 +1685,30 @@ func _spawn_school(s: School) -> void:
 		if _fish_water(q):
 			s.c = q
 			s.sea = _sea(q)
-			s.n = rng.randi_range(3, 6)
-			s.off.resize(s.n)
-			s.ph.resize(s.n)
-			s.depth.resize(s.n)
-			for i in s.n:
-				s.off[i] = Vector3(rng.randf_range(-0.8, 0.8), 0.0, rng.randf_range(-1.2, 1.2))
-				s.ph[i] = rng.randf() * TAU
-				s.depth[i] = rng.randf_range(0.45, 1.0)
+			# mostly shoals of small fish; now and then a few big ones about together
+			s.big = rng.randf() < 0.3
+			var li := level - 1
+			if s.big:
+				s.resize(rng.randi_range(2, 4))
+				s.sz = rng.randf_range(1.25, 1.55)
+				s.speed = rng.randf_range(0.3, 0.55)
+			else:
+				s.resize(rng.randi_range(5, 8) + li * 4)
+				s.sz = rng.randf_range(0.6, 0.8)
+				s.speed = rng.randf_range(0.5, 0.95)
+			var spread := Vector2(1.6, 2.4) if s.big else Vector2(0.55, 0.9) * sqrt(s.n / 6.0)
 			s.yaw = rng.randf() * TAU
 			s.aim = s.yaw
-			s.speed = rng.randf_range(0.4, 0.9)
+			var hb := Basis(Vector3.UP, s.yaw)
+			for i in s.n:
+				s.off[i] = Vector3(rng.randf_range(-spread.x, spread.x), 0.0, rng.randf_range(-spread.y, spread.y))
+				s.p[i] = q + hb * s.off[i]
+				s.v[i] = Vector3(-sin(s.yaw), 0.0, -cos(s.yaw)) * s.speed
+				s.fy[i] = s.yaw
+				s.ph[i] = rng.randf() * TAU
+				s.depth[i] = rng.randf_range(0.45, 1.0) + (0.2 if s.big else 0.0)
+				s.go[i] = -rng.randf_range(0.01, 1.0)
+			s.dart = 0.0
 			s.jumper = -1
 			s.next_jump = rng.randf_range(3.0, 20.0)
 			s.on = true
@@ -1398,7 +1800,7 @@ func _pod(s: Pod, dt: float) -> void:
 			s.dur[i] = rng.randf_range(2.8, 4.2)
 			s.leap[i] = 1 if rng.randf() < 0.1 else 0
 		s.beat[i] += dt * TAU * (1.2 + sp * 0.12)
-		var q := s.c + hb * s.off[i]
+		var q := _dolphin_at(s, hb, i)
 		var y := _breath_y(s.cyc[i], s.leap[i] == 1)
 		# a splash as it breaks the surface (a big one, leaping) and as it goes back in
 		var top := y + 0.2 * s.size[i]
@@ -1415,6 +1817,14 @@ func _pod(s: Pod, dt: float) -> void:
 		var pitch := atan2((_breath_y(s.cyc[i] + 0.01, s.leap[i] == 1) - y) / (0.01 * s.dur[i]), sp)
 		var bas := Basis.from_euler(Vector3(pitch, s.yaw, sin(s.beat[i] * 0.3 + i) * 0.08))
 		b.put(q, bas, s.size[i], Color(fmod(s.beat[i] / TAU, 1.0), C_DOLPHIN / 8.0, 0.09, 1.0))
+
+
+## Where dolphin i is (on the surface's plane): its place in the pod, which it
+## doesn't keep to exactly - they weave in and out and change places, a calf
+## keeping close by its mother.
+func _dolphin_at(s: Pod, hb: Basis, i: int) -> Vector3:
+	var w := 0.35 if s.size[i] < 0.7 else 1.0
+	return s.c + hb * (s.off[i] + Vector3(sin(t * 0.31 + i * 2.3) * 1.3, 0.0, sin(t * 0.23 + i * 1.7) * 1.8) * w)
 
 
 ## A dolphin's height against the surface (its middle) through a breath: up
@@ -1536,12 +1946,11 @@ func _shot(a: Vector3, b: Vector3) -> void:
 	for sc: School in _schools:
 		if not sc.on or not wet or _d2(sc.c, b) > 6.0 * 6.0:
 			continue
-		var hb := Basis(Vector3.UP, sc.yaw)
 		for i in range(sc.n - 1, -1, -1):
-			var q := sc.c + hb * sc.off[i]
-			if _d2(q, b) < 0.45 * 0.45:
+			var q := sc.p[i]
+			if _d2(q, b) < pow(0.45 * sc.sz, 2.0):
 				q.y = _surf(q) - sc.depth[i]
-				_kill(FISH, q, Vector3.ZERO, sc.yaw, 1.0, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
+				_kill(FISH, q, Vector3.ZERO, sc.fy[i], sc.sz, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
 				sc.remove(i)
 		if sc.on:
 			_dart(sc, b)
@@ -1553,7 +1962,7 @@ func _shot(a: Vector3, b: Vector3) -> void:
 			var y := _breath_y(pd.cyc[i], pd.leap[i] == 1)
 			if y < -0.5:
 				continue  # (under the water: the round never gets to it)
-			var q := pd.c + hb * pd.off[i]
+			var q := _dolphin_at(pd, hb, i)
 			q.y = _surf(q) + y
 			var hr: float = HIT_R[DOLPHIN] * pd.size[i]
 			if _seg_d2(a, ab, ll, q) < hr * hr:
@@ -1605,19 +2014,18 @@ func _blast(p: Vector3, size: float) -> void:
 		for sc: School in _schools:
 			if not sc.on or _d2(sc.c, p) > pow(fr + 3.0, 2.0):
 				continue
-			var hb := Basis(Vector3.UP, sc.yaw)
 			for i in range(sc.n - 1, -1, -1):
-				var q := sc.c + hb * sc.off[i]
+				var q := sc.p[i]
 				if _d2(q, p) < fr * fr:
 					q.y = _surf(q) - sc.depth[i]
-					_kill(FISH, q, Vector3.ZERO, sc.yaw + rng.randf_range(-1, 1), 1.0, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
+					_kill(FISH, q, Vector3.ZERO, sc.fy[i] + rng.randf_range(-1, 1), sc.sz, Color(0.0, (C_SEAFISH if sc.sea else C_FISH) / 8.0, 0.0, 0.0))
 					sc.remove(i)
 		for pd: Pod in _pods:
 			if not pd.on:
 				continue
 			var hb := Basis(Vector3.UP, pd.yaw)
 			for i in range(pd.n - 1, -1, -1):
-				var q := pd.c + hb * pd.off[i]
+				var q := _dolphin_at(pd, hb, i)
 				if _d2(q, p) < pow(1.5 + 2.0 * size, 2.0):
 					q.y = _surf(q) + _breath_y(pd.cyc[i], pd.leap[i] == 1)
 					_kill(DOLPHIN, q, Vector3.ZERO, pd.yaw, pd.size[i], Color(0.0, C_DOLPHIN / 8.0, 0.0, 1.0))
