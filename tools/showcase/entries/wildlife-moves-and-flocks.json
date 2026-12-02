@@ -3,7 +3,7 @@
   "summary": "Wildlife flocks, shoals and soaring birds steer as individuals instead of moving as rigid groups.",
   "medium": "motion",
   "stage": "tools/showcase/wildlife-motion.gd",
-  "rationale": "Movement is the change, so a matched before/after clip shows it. Both sides were recorded with tools/showcase/wildlife-motion.gd (naval scenario, seed 3, day, Low preset, wildlife Plenty, 854x480 at fixed 30 Hz, software renderer). One starling flock is put down on the same open ground, frightened at 3 s and followed against the sky. 'Before' is origin/main (f58517e) with the same stage script and the same FL_WILDLIFE_FOLLOW camera change, so the framing matches and only the animals' behaviour differs.",
+  "rationale": "Movement is the change, so a matched before/after clip shows it. Both sides were recorded with tools/showcase/wildlife-motion.gd (naval scenario, seed 3, day, Low preset, wildlife Plenty, 854x480 at fixed 30 Hz, software renderer). One starling flock is put down on the same open ground, frightened at 3 s and followed against the sky. 'Before' is origin/main (f58517e) with the same stage script and the same FL_WILDLIFE_FOLLOW camera change, so the framing matches and only the animals' behaviour differs. flock.gif is a 6 s, 10 fps cut of the same clip so it plays inline on the pull request. Fish are left out: under the software renderer the Low preset draws the water opaque, so a fish clip would show nothing. It needs a GPU and a higher water setting.",
   "source_ref": "HEAD",
   "sources": [],
   "output": null
