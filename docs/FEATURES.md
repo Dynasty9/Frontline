@@ -852,14 +852,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   supply. (Missions don't have them; the dumps use their own random numbers, so a seed's map is otherwise
   unchanged.)
 - Houses are rendered and painted (nine old paint colours, from limewash to a faded pink or sage), bare brick or rough stone (three shades of each), and dressed as they're built: a darker plinth and a
-  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows),
+  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
+  of the windows and doors (a band of smooth render on two in three rendered houses, dressed stones long and short on stone ones),
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
-  Pitched roofs bear on the walls with a fascia, barge boards, gutters and downpipes, a round-tiled ridge and
+  Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
+  of mortar), gutters and downpipes, a round-tiled ridge and
   often a chimney with its pots; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
-  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves and damp at the foot, with the odd run down from a gutter; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
+  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale
+  with the salts it dried out along it and green where it never dries; rendered walls have been made good in patches, some left bare cement and some painted
+  a fresher shade, a hairline crack round each; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
   of their own lengths and shades) in pale lime mortar. Flat roofs are felted black or green-grey, bare concrete or old asphalt, and carry rain stains, patched membrane, moss along a parapet and vent pipes; flat roofs have a coped parapet, scuppers with a hopper and downpipe, and the
   water tanks, air conditioners and dishes on them. Stone garden and field walls are random rubble (field stones of every size, longer than tall, rounded, each its own tone, pointed with darker mortar: the surface `fieldstone`) finished along the top with field stones set on edge, tall and short in turn (cock and hen), or brick-on-edge
   over a blue-brick base. Houses look lived in: drapes, blinds and nets in the windows, flowers in window boxes,

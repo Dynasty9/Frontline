@@ -1489,7 +1489,7 @@ func _church_wall_detail(rng: RandomNumberGenerator, L: float, ci: int, wall: Co
 			_church_lights(room, 2.0, 3.0, rng, false)
 		2:
 			var w := 1.9
-			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": "church", "wall": wall, "frame": CHURCH_DRESS})
+			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": "church", "wall": wall, "frame": CHURCH_DRESS, "surround": false})
 			# the pointed arch over it, the tympanum dark in it
 			k.prism(Vector3(w, 0.7, 0.04), Vector3(0, 2.2 + 0.35, -0.04), "plain_dark", Color(0.12, 0.1, 0.09))
 			for sx: float in [-1.0, 1.0]:
