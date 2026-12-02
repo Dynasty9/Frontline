@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/wildlife-moves-and-flocks.md",
-  "summary": "Wildlife flocks, shoals and soaring birds steer as individuals (flocking, flick-and-glide swimming, thermal soaring, companions) instead of moving as rigid groups.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "A motion change that a still cannot show. It was checked with FL_DEBUG_WILDLIFE on the naval scenario (seed 3, wildlife Plenty): flocks, soaring birds with companions, a hare and fish were drawn at 0.5-0.7 ms a frame with no script errors. The change was made where only a software renderer was available, which can't record smooth footage, so the entry uses text until a WebM of a flock turning and a shoal scattering can be recorded on a GPU machine.",
+  "summary": "Wildlife flocks, shoals and soaring birds steer as individuals instead of moving as rigid groups.",
+  "medium": "motion",
+  "stage": "tools/showcase/wildlife-motion.gd",
+  "rationale": "Movement is the change, so a matched before/after clip shows it. Both sides were recorded with tools/showcase/wildlife-motion.gd (naval scenario, seed 3, day, Low preset, wildlife Plenty, 854x480 at fixed 30 Hz, software renderer). One starling flock is put down on the same open ground, frightened at 3 s and followed against the sky. 'Before' is origin/main (f58517e) with the same stage script and the same FL_WILDLIFE_FOLLOW camera change, so the framing matches and only the animals' behaviour differs.",
   "source_ref": "HEAD",
   "sources": [],
   "output": null

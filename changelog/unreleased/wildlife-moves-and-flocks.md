@@ -2,6 +2,11 @@
 title = "Birds, fish and dolphins move like the real thing"
 summary = "Flocks swirl and ripple instead of moving as one rigid block, shoals scatter and regroup, and buzzards ride the rising air in company."
 kind = "improved"
+
+[[videos]]
+file = "flock.webm"
+poster = "flock.jpg"
+caption = "The same starlings frightened off the same field, before and after. Before, the flock lifts and flies as one rigid block. After, it rises in a wave and spreads into a loose cloud that shifts as each bird keeps its own place."
 +++
 
 - **Flocks in the air** have no leader. Each bird keeps its own place in a loose cloud and catches up a moment
