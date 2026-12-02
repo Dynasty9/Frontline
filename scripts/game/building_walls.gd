@@ -125,7 +125,7 @@ static func quoins(k: BuildingKit, x: float, height: float, side: float, col: Co
 	k.part(mesh, kind, Transform3D(b, at), col.lightened(0.1) if kind == "stone" else col)
 
 
-## Which houses have their corners picked out: every stone house, and half the
+## Which houses have their corners picked out: every stone house, and two in three
 ## rendered ones (by the house's colour, so its four corners and the storey
 ## over them agree), in the pale paint their window surrounds are.
 static func quoined(material: String, col: Color) -> bool:
@@ -133,7 +133,7 @@ static func quoined(material: String, col: Color) -> bool:
 		"stone":
 			return true
 		"render":
-			return (col.to_rgba32() >> 8) % 2 == 0
+			return ((hash(col) >> 3) & 1) == 1
 	return false
 
 

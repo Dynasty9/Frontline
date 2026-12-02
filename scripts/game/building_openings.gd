@@ -126,12 +126,32 @@ static func head(k: BuildingKit, x: float, y: float, w: float, material: String,
 			var sc := wall.lightened(0.08)
 			k.box(Vector3(w + 0.3, 0.22, 0.035), Vector3(x, y + 0.11, 0.0175), "stone", sc)
 			k.box(Vector3(0.16, 0.28, 0.06), Vector3(x, y + 0.13, 0.03), "stone", sc.lightened(0.05))
-		"brick", "cast", "panels":
+		"brick":
+			if soldiers(wall):
+				# a soldier course: bricks on end over the opening, a shade
+				# darker and a little proud, in one cached shape a width
+				var n := int(ceil((w + 0.2) / 0.075))
+				var mesh := BuildingKit.shape("soldiers|%d" % n, func() -> Array:
+					var out: Array = []
+					for i in n:
+						out.append(BuildingKit.piece(Vector3(0.067, 0.215, 0.02), Vector3((i - (n - 1) * 0.5) * 0.075, 0.1075, 0.01), Vector3.ZERO, true))
+					return out)
+				k.part(mesh, "brick", Transform3D(Basis.IDENTITY, Vector3(x, y, 0.0)), wall.darkened(0.12))
+			else:
+				k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
+		"cast", "panels":
 			k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
 		_:
 			# (picked out with the surround, where there is one)
 			var hc := wall.lerp(SURROUND, 0.65) if surrounds(material) else BuildingMaterials.trim_color(material, wall, -0.1)
 			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, hc)
+
+
+## Whether a brick house of colour `wall` carries its walls over its openings
+## on soldier courses (bricks on end) rather than cast lintels: two shades in three,
+## by the colour, so every opening of a house agrees.
+static func soldiers(wall: Color) -> bool:
+	return ((hash(wall) >> 3) & 1) == 1
 
 
 ## Whether a house in `material` and colour `wall` dresses its windows and

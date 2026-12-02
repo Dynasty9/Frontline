@@ -1099,6 +1099,17 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		for b: Array in _body:
 			rects.append(b[0])
 		BuildingWeathering.grime(k, L, 2.9, rects, surf, tone, 1.0 if rendered else 0.55, grime)
+	# a crack up or down from a window's corner in the render (a stream of its
+	# own): one window in four
+	if variant == 1 and rendered:
+		var settle := RandomNumberGenerator.new()
+		settle.seed = rng.seed ^ 0x5e771e
+		if settle.randf() < 0.25:
+			var sx := -1.0 if settle.randf() < 0.5 else 1.0
+			if settle.randf() < 0.6:
+				BuildingWeathering.crack(k, Vector2(sx * 0.73, 2.13), sx, 2.84, wall, settle)
+			else:
+				BuildingWeathering.crack(k, Vector2(sx * 0.76, 0.93), sx, 0.36, wall, settle)
 	if war.randf() < 0.22:
 		BuildingWeathering.pocks(k, Vector2(war.randf_range(-L * 0.35, L * 0.35), war.randf_range(1.0, 2.2)), war.randf_range(0.5, 1.1), war.randi_range(8, 20), chips, war, gaps, L * 0.5)
 	if variant == 0 and war.randf() < 0.07:
@@ -2206,8 +2217,12 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 				for pz: float in [z - 0.3, z + 0.3]:
 					foot = minf(foot, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
 			foot -= 0.05
+			# (the covering's top anywhere over the walls, for the lead round it)
+			var cover := float(_roof_form.th) / cos(deg_to_rad(pitch))
+			var roof_top := func(px: float, pz: float) -> float:
+				return BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped) + cover
 			BuildingFittings.chimney(k, Vector3(cx, foot, z), Vector2(0.6, 0.6), h + rise + 0.5,
-				"brick", Res.vary(BuildingMaterials.color("brick"), 0.08, rng))
+				"brick", Res.vary(BuildingMaterials.color("brick"), 0.08, rng), 2, roof_top)
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
 				# lashed to the stack, above its pots
@@ -2271,6 +2286,19 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 				# (in clumps, thickest in the middle)
 				var spots := 0.35 + 0.65 * mottle[roundi(v * 14.0) * 15 + roundi(u * 14.0)]
 				return clampf((1.0 - d) * 1.6, 0.0, 1.0) * spots, 14, 14)
+		# tiles shaken off by the blasts round about or slipped (a stream of
+		# its own): a few places on most tiled roofs, each in its own slope
+		var shaken := RandomNumberGenerator.new()
+		shaken.seed = rng.seed ^ 0x511b7e
+		for i in (shaken.randi_range(0, 5) if not barn else 0):
+			var side := -1.0 if shaken.randf() < 0.5 else 1.0
+			var lz := side * fz * shaken.randf_range(0.25, 0.85)
+			var room := (fx - fz + absf(lz) - 0.9) if hipped else (L * 0.5 - 0.6)
+			if room <= 0.0:
+				continue
+			var lx := shaken.randf_range(-room, room)
+			var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+			BuildingWeathering.slipped(on, shaken, tint, side)
 	else:
 		# (years of weather on it, from a stream of its own)
 		var flat_wear := RandomNumberGenerator.new()
