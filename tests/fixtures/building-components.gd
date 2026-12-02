@@ -120,6 +120,27 @@ func _part_boxes(node: Node3D, parent: Transform3D, out: Array[AABB]) -> void:
 			_part_boxes(child, xf, out)
 
 
+## The upward faces of what's built under `node` that are wholly higher than
+## `y`: [how deep (in z) the deepest of them is, how many there are].
+func _tops_above(node: Node3D, parent: Transform3D, y: float) -> Vector2:
+	var xf := parent * node.transform
+	var out := Vector2.ZERO
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var n := (f[i + 1] - f[i]).cross(f[i + 2] - f[i])
+			if n.length() < 1e-8 or absf(n.normalized().y) < 0.9 or minf(f[i].y, minf(f[i + 1].y, f[i + 2].y)) <= y:
+				continue
+			out.x = maxf(out.x, maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) - minf(f[i].z, minf(f[i + 1].z, f[i + 2].z)))
+			out.y += 1
+	for child in node.get_children():
+		if child is Node3D:
+			var sub := _tops_above(child, xf, y)
+			out = Vector2(maxf(out.x, sub.x), out.y + sub.y)
+	return out
+
+
 ## How high the triangles `tris` stand over (p.x, p.z), from p.y (or -1).
 func _top_at(tris: PackedVector3Array, p: Vector3) -> float:
 	var top := -1.0
@@ -542,6 +563,17 @@ func _ready() -> void:
 			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
 			rw.free()
 			lw.free()
+	# ... and a weatherboarded one burns rather than breaks: above where it may
+	# break off (RUIN_LOW and a little) it's a frame and its boards, so nothing
+	# up there has a top deeper than a stud (the old crown stood in blocks the
+	# wall's whole depth, flat-topped like a battlement)
+	var tmb_ci := BuildingMaterials.HOUSE.find("timber")
+	for tmb_v in 4:
+		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
+		# (a shop's front stands whole, its plate on the head of its window)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
+		tmb_w.free()
 	# ... along its courses: brick at its bed joints (a fourteenth of a metre
 	# apart in the world, wherever the wall's foot is), stone at its three
 	# course heights in turn, from where its body stops to where it stood.

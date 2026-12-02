@@ -1226,7 +1226,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				BuildingOpenings.leaf(BuildingKit.nodes(pv, rng), Vector2(0.88, 2.06), "ledged" if barn else "panelled", dc, -sx)
 				_door_leaves.append([pv, a])
 	if _ruined:
-		_ruin_crown(_kit(rng), L, material, wall, crown, null if barn else BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()], rng)
+		_ruin_crown(_kit(rng), L, material, wall, crown, null if barn else BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()], rng, gaps)
 	_wall_fixtures(k, rng, L, barn, ivied, lamp_side)
 	# a ruined or shelled house sheds debris at the foot of its walls, and a
 	# shot-out window its glass on the ground under it (a stream of its own,
@@ -3535,7 +3535,7 @@ static func _ruin_courses(finish: String, foot: float) -> PackedFloat32Array:
 ## A ruin's wall's broken top along its `L`, as runs [x0, x1, base, top,
 ## colour]: its masonry stands on its body (or on an opening's head, where
 ## that's higher) and breaks off along its courses, a column at a time (a half
-## brick wide, a stone's length, a board's width), stepping back a course or
+## brick wide, a stone's length), stepping back a course or
 ## two at a time between what still stands to the old top and where it fell
 ## in to its body. Which is which follows how walls come down: the ends (the
 ## piers, the corners) hold best, the masonry over an opening goes first once
@@ -3544,12 +3544,14 @@ func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: Ra
 	var crown := RandomNumberGenerator.new()
 	crown.seed = rng.seed ^ 0x4c7a91d3
 	var finish: String = BuildingMaterials.value(material, "finish", "render")
+	if finish == "boards":
+		return _ruin_burn(L, wall, gaps, crown)
 	var foot: float = global_position.y if is_inside_tree() else position.y
 	var levels := _ruin_courses(finish, foot)
 	var half := L * 0.5
 	# the columns, edge to edge: at the parts' and openings' edges, and
 	# between them a half brick apart (under render, its brick), a stone's
-	# length, a board's width
+	# length (a weatherboarded wall burns instead: _ruin_burn)
 	var edges: Array[float] = [half]
 	for g: Rect2 in gaps:
 		edges.append_array([g.position.x, g.end.x])
@@ -3661,6 +3663,77 @@ func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: Ra
 	return runs
 
 
+## A weatherboarded ruin's broken top, as runs (as _ruin_profile's, a tenth
+## of a metre wide): a timber frame doesn't break along its courses, it burns,
+## down to a line that wanders along the wall. It stands highest at the
+## corners (their posts are the heaviest timbers in it), lowest over an
+## opening, and some bays burned harder than others; never below what hangs
+## or stands on it (RUIN_LOW, a little over an opening's head).
+func _ruin_burn(L: float, wall: Color, gaps: Array, crown: RandomNumberGenerator) -> Array:
+	var half := L * 0.5
+	var blast := crown.randf()
+	var knots: Array[Vector2] = [Vector2(-half, RUIN_TOP - crown.randf() * (0.1 + 0.4 * blast))]
+	var kx := -half + crown.randf_range(0.5, 1.0)
+	while kx < half - 0.4:
+		knots.append(Vector2(kx, lerpf(RUIN_TOP, RUIN_CUT, clampf(crown.randf() * 0.7 + blast * 0.45, 0.0, 1.0))))
+		kx += crown.randf_range(0.6, 1.2)
+	knots.append(Vector2(half, RUIN_TOP - crown.randf() * (0.1 + 0.4 * blast)))
+	for g: Rect2 in gaps:
+		var notch := Vector2(g.get_center().x + crown.randf_range(-0.2, 0.2), g.end.y + crown.randf_range(0.3, 0.5))
+		var kept: Array[Vector2] = [notch]
+		for kn in knots:
+			if absf(kn.x - notch.x) > 0.35 or absf(kn.x) >= half - 0.01:
+				kept.append(kn)
+		knots = kept
+	knots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var n := maxi(1, ceili(L / 0.1))
+	var w := L / float(n)
+	var drift := 0.0
+	var runs: Array = []
+	for i in n:
+		var x0 := -half + float(i) * w
+		var x1 := x0 + w
+		var mid := (x0 + x1) * 0.5
+		var want := knots[-1].y
+		for j in range(1, knots.size()):
+			if mid <= knots[j].x:
+				want = lerpf(knots[j - 1].y, knots[j].y, clampf((mid - knots[j - 1].x) / maxf(knots[j].x - knots[j - 1].x, 0.01), 0.0, 1.0))
+				break
+		# (the line wanders: the fire ate further where it found dry wood or
+		# a draught)
+		drift = drift * 0.8 + crown.randf_range(-0.09, 0.09)
+		var top := want + drift + crown.randf_range(-0.04, 0.04)
+		var base := _ruin_base(gaps, mid)
+		var low := RUIN_LOW
+		for g: Rect2 in gaps:
+			if x1 > g.position.x - 0.17 and x0 < g.end.x + 0.17:
+				low = maxf(low, g.end.y + 0.3)
+		# (and where it stopped short of what must stand, it still wanders)
+		top = RUIN_TOP if variant == 3 else clampf(maxf(top, low + absf(drift) * 0.6 + crown.randf_range(0.0, 0.05)), low, RUIN_TOP)
+		if top > base + 0.01:
+			runs.append([x0, x1, base, top, _crown_color(mid, wall)])
+	return runs
+
+
+## What a ruin's wall's crown stands on at `x`: its body (RUIN_CUT), or the
+## head over an opening, where that's higher.
+static func _ruin_base(gaps: Array, x: float) -> float:
+	var base := RUIN_CUT
+	for g: Rect2 in gaps:
+		if x > g.position.x and x < g.end.x and g.end.y > base:
+			base = g.end.y
+	return base
+
+
+## How high a ruin's wall stands at `x` (from its runs), or `base` where
+## nothing stands.
+static func _ruin_top_at(runs: Array, x: float, base: float) -> float:
+	for r: Array in runs:
+		if x >= float(r[0]) and x < float(r[1]):
+			return float(r[3])
+	return base
+
+
 ## The colour a ruin's wall's part at `x` was drawn in (see _crown_parts).
 func _crown_color(x: float, fallback: Color) -> Color:
 	for p: Array in _crown_parts:
@@ -3695,7 +3768,7 @@ static func _crown_low(runs: Array, a: float, b: float) -> float:
 ## and where the wall still stands to the eaves the joists that bore on it
 ## are charred stubs in their pockets, the plaster round them sooted: the fire
 ## burned in the roof, so that's where the scorch is.
-func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: Array, paint: Variant, rng: RandomNumberGenerator) -> void:
+func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: Array, paint: Variant, rng: RandomNumberGenerator, gaps: Array = []) -> void:
 	var bits := RandomNumberGenerator.new()
 	bits.seed = rng.seed ^ 0x2b7e1516
 	var finish: String = BuildingMaterials.value(material, "finish", "render")
@@ -3705,19 +3778,15 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 	var brick := Res.vary(BuildingMaterials.color("brick"), 0.08, bits)
 	# (render is a couple of centimetres on its brick)
 	var th := 0.37 if rendered else 0.4
-	for r: Array in runs:
-		var x0: float = r[0]
-		var x1: float = r[1]
-		var base: float = r[2]
-		var top: float = r[3]
-		k.block(Vector3(x1 - x0, top - base, th), Vector3((x0 + x1) * 0.5, (base + top) * 0.5, 0.0), core, brick if rendered else r[4])
-		if finish == "boards":
-			# the laps carried on up, the boards' ends charred
-			var y := 0.34 + ceilf((base + 0.03 - 0.34) / 0.24) * 0.24
-			while y < top - 0.03:
-				k.block(Vector3(x1 - x0, 0.022, 0.016), Vector3((x0 + x1) * 0.5, y, th * 0.5 + 0.008), surface, (r[4] as Color).darkened(0.22), Vector3.ZERO, false)
-				y += 0.24
-			k.block(Vector3(x1 - x0, 0.05, th + 0.012), Vector3((x0 + x1) * 0.5, top - 0.024, 0.0), "burnt", BuildingWeathering.CHAR.lerp(r[4], 0.25), Vector3.ZERO, false)
+	if finish == "boards":
+		_ruin_timber(k, L, material, wall, gaps, runs, bits, th, paint is Color)
+	else:
+		for r: Array in runs:
+			var x0: float = r[0]
+			var x1: float = r[1]
+			var base: float = r[2]
+			var top: float = r[3]
+			k.block(Vector3(x1 - x0, top - base, th), Vector3((x0 + x1) * 0.5, (base + top) * 0.5, 0.0), core, brick if rendered else r[4])
 	# render outside and plaster in, spalled back from the break: patches of
 	# it over the brick, each its own width, as high as the brick under all
 	# of it less how far it's come away there (wandering along the wall, and
@@ -3822,6 +3891,187 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 				func(_p: Vector2) -> Color: return tone, Color(0.08, 0.075, 0.07), func(u: float, v: float) -> float:
 					var across := 1.0 - absf(u * 2.0 - 1.0)
 					return pow(across, 0.7) * pow(v, 1.4) * 1.2, 4, 4, 3, 0.009)
+
+
+## A weatherboarded ruin's wall above its body (its `runs`, from _ruin_burn),
+## in a kit at the wall's middle (local +z out): what a timber frame looks
+## like once the fire has been through it. The studs stand charred, each to
+## its own height, some above the boards and some burned to stumps, their
+## tops gone to a point (charcoal eats in from both faces); the boards nailed
+## across them are each burned back to their own length along the line the
+## fire reached, the paint blistered dark near it, the ends charred and
+## ragged (the upper edge goes first: flames climb); here and there a board
+## that lost its nails at one end hangs off the other; and where the frame
+## stood on the wall's body, or on an opening's head, a charred plate.
+func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps: Array, runs: Array, bits: RandomNumberGenerator, th: float, lined: bool) -> void:
+	var half := L * 0.5
+	var face := th * 0.5
+	var surface := BuildingMaterials.surface(material)
+	var pitch: float = BuildingMaterials.value(material, "boards", 0.24)
+	var char_col := BuildingWeathering.CHAR
+	var timber := Color(0.16, 0.12, 0.09)
+	# the plate: in lengths, no length across an opening's edge
+	var edges: Array[float] = [-half, half]
+	for g: Rect2 in gaps:
+		edges.append_array([clampf(g.position.x, -half, half), clampf(g.end.x, -half, half)])
+	edges.sort()
+	for i in edges.size() - 1:
+		var x := edges[i]
+		while x < edges[i + 1] - 0.02:
+			var w := minf(bits.randf_range(0.3, 0.8), edges[i + 1] - x)
+			if edges[i + 1] - (x + w) < 0.1:
+				w = edges[i + 1] - x
+			var base := _ruin_base(gaps, x + w * 0.5)
+			var ph := bits.randf_range(0.02, 0.06)
+			k.block(Vector3(w, ph, th - 0.02), Vector3(x + w * 0.5, base + ph * 0.5 - 0.005, -0.01), "burnt", char_col.darkened(0.45).lerp(timber, bits.randf_range(0.0, 0.2)),
+				Vector3(bits.randf_range(-0.03, 0.03), 0.0, bits.randf_range(-0.02, 0.02)), false)
+			x += w
+	# and on it what fell into the wall as it burned: charred ends of
+	# boards and laths, lying every way
+	for i in int(L * 1.5):
+		var bx := bits.randf_range(-half + 0.2, half - 0.2)
+		var bl := bits.randf_range(0.12, 0.35)
+		k.block(Vector3(bl, bits.randf_range(0.02, 0.035), bits.randf_range(0.05, 0.1)), Vector3(bx, _ruin_base(gaps, bx) + 0.05, bits.randf_range(-face + 0.12, face - 0.12)), "burnt",
+			char_col.lerp(timber, bits.randf_range(0.0, 0.3)), Vector3(bits.randf_range(-0.15, 0.15), bits.randf() * TAU, bits.randf_range(-0.1, 0.1)), false)
+	# the studs: one at each end, either side of an opening, and a stride
+	# apart between (as a carpenter sets them out, near enough)
+	var studs: Array[float] = [-half + 0.035, half - 0.035]
+	for g: Rect2 in gaps:
+		for e: float in [g.position.x - 0.03, g.end.x + 0.03]:
+			if e > -half + 0.1 and e < half - 0.1:
+				studs.append(e)
+	var sx := -half + bits.randf_range(0.45, 0.62)
+	while sx < half - 0.25:
+		var clear := true
+		for s: float in studs:
+			if absf(s - sx) < 0.22:
+				clear = false
+		if clear:
+			studs.append(sx)
+		sx += bits.randf_range(0.52, 0.64)
+	# (a stud a hand deep behind the boards; a house's wall is framed again
+	# behind the plaster of its rooms, a barn's isn't)
+	var rows: Array[float] = [face - 0.022 - 0.045]
+	if lined:
+		rows.append(-face + 0.045)
+	for s: float in studs:
+		var base := _ruin_base(gaps, s)
+		var line := _ruin_top_at(runs, s, base)
+		var corner := absf(s) > half - 0.06
+		var top := line + bits.randf_range(-0.05, 0.3) + (0.15 if corner else 0.0)
+		if not corner and bits.randf() < 0.25:
+			top = base + bits.randf_range(0.06, 0.3)  # burned to a stump
+		top = minf(top, RUIN_TOP - 0.03)
+		if top - base < 0.05:
+			continue
+		var sc := char_col.lerp(timber, bits.randf_range(0.05, 0.35))
+		var lean := bits.randf_range(-0.035, 0.035)
+		for z: float in rows:
+			var st := top if z == rows[0] else minf(top, base + (top - base) * bits.randf_range(0.6, 1.0))
+			k.block(Vector3(0.045, st - base, 0.09), Vector3(s, (base + st) * 0.5, z), "burnt", sc, Vector3(0, 0, lean), false)
+			k.block(Vector3(0.032, 0.032, 0.09), Vector3(s - sin(lean) * (st - base) * 0.5, st, z), "burnt", sc, Vector3(0, 0, PI * 0.25), false)
+	# the boards, course by course from the body's top: present where the
+	# fire's line stays above most of the board's height (each board its own
+	# share of it), clear of an opening
+	var ends: Array = []  # the burned ends: [x, which way the burn is, bottom, top, colour]
+	var yb := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
+	var step := 0.05
+	while yb < RUIN_TOP - 0.02:
+		var lo := maxf(yb, RUIN_CUT)
+		var hi := minf(yb + pitch, RUIN_TOP)
+		if hi - lo < 0.05:
+			yb += pitch
+			continue
+		var need := lo + (hi - lo) * bits.randf_range(0.45, 0.85)
+		var spans: Array[Vector2] = []
+		var a := NAN
+		var x := -half
+		while x < half - 0.001:
+			var mid := x + step * 0.5
+			var ok := _ruin_top_at(runs, mid, RUIN_CUT) >= need and _ruin_base(gaps, mid) <= lo + 0.03
+			for g: Rect2 in gaps:
+				if mid > g.position.x and mid < g.end.x and lo < g.end.y and hi > g.position.y:
+					ok = false
+			if ok and is_nan(a):
+				a = x
+			elif not ok and not is_nan(a):
+				spans.append(Vector2(a, x))
+				a = NAN
+			x += step
+		if not is_nan(a):
+			spans.append(Vector2(a, half))
+		for si in spans.size():
+			# (each board burned back as far as it did, not to a line: one
+			# that caught well goes shorter than the one over it)
+			var sp: Vector2 = spans[si]
+			var moved := Vector2(sp.x + bits.randf_range(-0.12, 0.22), sp.y - bits.randf_range(-0.12, 0.22))
+			moved = Vector2(maxf(moved.x, -half), minf(moved.y, half))
+			if sp.x <= -half + 0.001:
+				moved.x = sp.x
+			if sp.y >= half - 0.001:
+				moved.y = sp.y
+			for g: Rect2 in gaps:
+				if lo < g.end.y and hi > g.position.y and moved.x < g.end.x and moved.y > g.position.x:
+					moved = sp
+			if moved.y - moved.x >= 0.08:
+				sp = moved
+			if sp.y - sp.x < 0.08:
+				continue
+			var mid := (sp.x + sp.y) * 0.5
+			# (blistered dark where the fire came close)
+			var near := 1.0
+			var cx := sp.x + 0.025
+			while cx < sp.y:
+				near = minf(near, (_ruin_top_at(runs, cx, RUIN_CUT) - hi) / 0.3)
+				cx += step
+			var col := _crown_color(mid, wall).lerp(char_col, clampf(1.0 - near, 0.0, 1.0) * 0.45)
+			k.block(Vector3(sp.y - sp.x, hi - lo, 0.022), Vector3(mid, (lo + hi) * 0.5, face - 0.011), surface, col, Vector3.ZERO, false)
+			if absf(lo - yb) < 0.001:
+				k.block(Vector3(sp.y - sp.x, 0.022, 0.016), Vector3(mid, yb, face + 0.008), surface, col.darkened(0.22), Vector3.ZERO, false)
+			for e: Vector2 in [Vector2(sp.x, -1.0), Vector2(sp.y, 1.0)]:
+				# (how far it could reach on before the wall's end or an
+				# opening: there it was sawn, not burned)
+				var room := half - 0.01 - e.y * e.x
+				for g: Rect2 in gaps:
+					if lo < g.end.y and hi > g.position.y:
+						var edge := g.position.x if e.y > 0.0 else g.end.x
+						var d := (edge - e.x) * e.y
+						if d > -0.01:
+							room = minf(room, d - 0.01)
+				if room < 0.04:
+					continue
+				# the end charred and tapering, ragged in strips: the flames
+				# climbed, so the upper edge burned back furthest and the
+				# lower reaches on past it
+				var cl := minf(bits.randf_range(0.03, 0.08), (sp.y - sp.x) * 0.3)
+				k.block(Vector3(cl, hi - lo, 0.024), Vector3(e.x - e.y * cl * 0.5, (lo + hi) * 0.5, face - 0.011), "burnt", char_col, Vector3.ZERO, false)
+				var reach := minf(bits.randf_range(0.06, 0.22), room)
+				var sh := (hi - lo) / 3.0
+				for j in 3:
+					var rj := minf(reach * (1.0 - float(j) / 3.0) * bits.randf_range(0.7, 1.15), room)
+					if rj > 0.015:
+						# (each strip off square a little: charcoal splits along the grain)
+						k.block(Vector3(rj, sh * 1.15, 0.02), Vector3(e.x + e.y * rj * 0.5, lo + sh * (float(j) + 0.5), face - 0.011), "burnt", char_col.lerp(timber, bits.randf_range(0.0, 0.25)),
+							Vector3(0, 0, bits.randf_range(-0.14, 0.14)), false)
+				ends.append([e.x, e.y, lo, hi, col])
+		yb += pitch
+	# a board or two hanging by one end from a nail on a stud, the rest of it
+	# swung down across the burned bay in front of the boards below
+	for i in mini(ends.size(), bits.randi_range(0, 2)):
+		var e: Array = ends[bits.randi() % ends.size()]
+		var dir: float = e[1]
+		var pivot := Vector2(float(e[0]) - dir * 0.04, float(e[3]) + pitch * 0.4)
+		if pivot.y > RUIN_TOP - 0.05:
+			continue
+		var l := minf(bits.randf_range(0.5, 1.1), half - 0.06 - dir * pivot.x)
+		if l < 0.35:
+			continue
+		var tilt := minf(bits.randf_range(0.45, 1.2), asin(clampf((pivot.y - (RUIN_CUT - 0.3)) / l, 0.0, 1.0)))
+		var along := Vector2(dir * cos(tilt), -sin(tilt))
+		var c := pivot + along * l * 0.5
+		k.block(Vector3(l, pitch * 0.92, 0.02), Vector3(c.x, c.y, face + 0.022), surface, (e[4] as Color).lerp(char_col, 0.3), Vector3(0, 0, -tilt * dir), false)
+		var tip := pivot + along * (l - 0.04)
+		k.block(Vector3(0.09, pitch * 0.8, 0.022), Vector3(tip.x, tip.y, face + 0.022), "burnt", char_col, Vector3(0, 0, -tilt * dir), false)
 
 
 ## (server) This wall's or roof's lamps are out (see house_dark). Whether

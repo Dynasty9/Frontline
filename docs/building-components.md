@@ -265,7 +265,7 @@ square-edged, its inside lining stopped there; each of its parts that stood high
 drawn in (`_crown_parts`), and its broken crown is that part's own masonry carried on up in the same surface and
 colour, so the break reads as the same wall and not as lumps laid on it.
 
-`_ruin_profile` works out the break: columns a half brick wide (a stone's length, a board's width) between the
+`_ruin_profile` works out the break: columns a half brick wide (a stone's length) between the
 parts' and openings' edges, each standing to one of the wall's bed joints (`_ruin_courses`: brick every fourteenth
 of a metre and stone at its three course heights, where the surface lays them out in the world, so a course breaks
 off whole along its joint). Knots along the wall say roughly how high it stands: highest at the ends (the piers and
@@ -275,16 +275,25 @@ than one above both, and here and there a brick or a stone is knocked out. It ne
 (2.25 m, over the cupboards, clocks and lamps that hang or stand on it) or an opening's head, and a shop's front
 stands whole under its fascia.
 
+A weatherboarded wall doesn't break, it burns (`_ruin_burn`): its break is a line the fire reached, a tenth of a
+metre at a time, from the same knots, wandering up and down along the wall, held to the same floor (`RUIN_LOW`, an
+opening's head). `_ruin_timber` draws what a timber frame looks like after the fire, not the wall's body carried
+on up: its studs (one at each end, either side of an opening, about 0.6 m apart between, a second row behind the
+plaster of a house's rooms) charred and standing each to its own height, some above the boards, some burned to
+stumps, their tops gone to a point; the boards nailed across them, course by course, each burned back to its own
+length near that line, blistered dark where the fire came close, their ends charred and ragged in strips (the
+upper edge goes first, flames climb); a board or two hanging off one nail across the burned bay; and on the wall's
+body, where the frame stood, a charred plate with burned ends of boards fallen onto it.
+
 `_ruin_crown` builds it. Under render the break is the brick the render was laid on, set in by the render's
 thickness; the render outside and the room's plaster inside have spalled back from the break in ragged patches,
-each its own width, wandering lower and higher along the wall. Boards carry their laps up and are charred at their
-ends. A broken brick or stone lies loose on a step here and there, more lie flat at the wall's foot on either side
+each its own width, wandering lower and higher along the wall. A broken brick or stone lies loose on a step here and there, more lie flat at the wall's foot on either side
 (a slab of render among them, none in a doorway), and where the wall still stands to the eaves a joist that bore on
 it is a charred stub in its pocket with soot up the plaster under it: the fire was in the roof, so that's where the
 scorch is. Nothing hangs on a ruin's face above where it may break (no air conditioner up on it, no dish, no hood
 over the door), and the war's marks keep to its body. The wall's parts, its cover, stay whole: all of the crown is
-above a standing man's eyes. Render a rendered, a brick and a stone one with
-`--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin`; the town views `ruin` and `ruin-command` show one
+above a standing man's eyes. Render a rendered, a brick, a stone and a weatherboarded one with
+`--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber`; the town views `ruin` and `ruin-command` show one
 in the world.
 
 ## Barns
