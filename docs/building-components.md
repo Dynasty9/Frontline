@@ -153,6 +153,15 @@ the war's stains at 6 mm), so the joins between the parts a wall is built of no 
 face; its amount wanders along a wall but is the same at both ends, so the walls of a house meet with no step.
 Boards and sheet, whose laps stand proud, carry none.
 
+Under both lies what the surface itself draws (`wall_wear` in `Mats`' surface shader, on the `masonry` surfaces:
+plaster, brick, stone and the church's stone): damp up from the ground to a tide line that wanders along the wall
+(a fifth of a metre to near a metre above the ground the wall stands on, ragged by a hand's breadth), darker and
+blotchy under it and green in places, with the salts it carried up dried pale along the line (`salts`); and on
+render (`patches`), one panel of wall in six made good, a squarish patch cut back to sound render, either bare
+cement grey or painted again a fresher shade, a hairline round it that fades out before it could thicken into a
+line at a distance. All of it is read off the wall's place in the world, so it costs nothing to build, every peer
+draws it the same, and walls batched together keep it.
+
 ## Street furniture
 
 A town's streets carry more than lamps and poles (`BuildingStreet`, laid by `TownGen._street_furniture` once
@@ -390,6 +399,16 @@ in half of them. Each keeps within the room `_wall_fixtures` gives it, 0.6 m cle
 downpipes come down), and none goes on a wall with ivy; a barn gets only its meter and tap. The fixture checks
 each one's reach and that some plain walls carry one. Render a house showing them with
 `--building-kinds=house_fixtures` in the studio stage.
+
+## Window and door surrounds
+
+A house's windows and doors (and its storey's windows) are dressed up their sides as its material says
+(`BuildingOpenings.surrounds`, by the house's colour so all its walls agree): every stone house has dressed jambs,
+long and short blocks as its quoins are, and two in three rendered houses a band of smooth render a hand wide from
+sill to head, a shade off the wall; brick and the rest show the brick of the reveal. A doorway's stand proud of
+the plinth. One cached shape a size (`surround`), so a wall is one part more. A tiled gable's verge tiles run on
+`BuildingRoofs.VERGE` past its barge boards on a bed of lime mortar that shows as a pale line under them, and its
+ridge runs out over them.
 
 ## Openings stay open
 

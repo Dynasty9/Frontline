@@ -1477,9 +1477,9 @@ static func _preset(kind: String) -> Dictionary:
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
 		"plaster":
-			return {"photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			return {"masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
 		"brick":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
+			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"asphalt":
@@ -1523,11 +1523,11 @@ static func _preset(kind: String) -> Dictionary:
 			# each part is a stone of its own, its shade in its vertex colours
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 1.6, "grime": 0.7, "seams": 0.0}
 		"stone":
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
+			return {"masonry": 0.8, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
 		"church_stone":
 			# a church's walls: coursed rubble, the stones smaller and more
 			# varied than a house's, a little lichen and grime in the joints
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
+			return {"masonry": 0.7, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
 		"rubble":
 			return {"pattern": STONE, "col_a": Color(0.55, 0.52, 0.47), "col_b": Color(0.36, 0.34, 0.3), "col_c": Color(0.5, 0.33, 0.25), "rough": 0.95, "bump": 2.4, "grime": 0.5, "scale": 2.0}
 		"roof_tile":
@@ -1767,6 +1767,9 @@ uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
 uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
+uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
+uniform float salts = 0.0;  // how pale the salts dry along the damp's tide line
+uniform float patches = 0.0;  // render made good in patches
 uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as the light goes
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool local_space = false;
@@ -1847,6 +1850,45 @@ float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) {
 // How much of a feature `period` units across survives at this pixel
 // footprint: 1 when it spans 5+ pixels, 0 when it's under 1.5.
 float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px, 1e-5)); }
+// What the years do to a house wall (the "masonry" surfaces): x how damp it is
+// from the ground up, y the line of salts the damp leaves where it dries, z
+// inside a patch of newer render (`patched` its hairline round the edge), w
+// which patch (0..1). `pos` is in the world, `up` its height above the ground,
+// `lw` and `px` the height and length a pixel spans. All of it is the wall's
+// place in the world, so every peer draws the same house the same way.
+vec4 wall_wear(vec3 pos, vec3 an, float up, float lw, float px, out float patched) {
+	float along = an.x > an.z ? pos.z : pos.x;
+	// Water wicks up out of the ground into brick and render to a tide line
+	// that wanders along the wall (higher where the ground under it holds the
+	// wet), its edge ragged by a hand's breadth either way, dark below it and
+	// blotchy, and where it dries the salts it carried up bloom pale along it.
+	float tide = mix(0.35, 1.1, smoothstep(0.25, 0.8, tnoise(vec2(along * 0.31, 3.7))))
+		+ (tnoise(vec2(along * 2.3, up * 1.1 + 7.1)) - 0.5) * 0.16;
+	float damp = (1.0 - smoothstep(tide - 0.12 - lw, tide + lw, up)) * (0.5 + 0.5 * smoothstep(0.3, 0.7, tnoise(vec2(along, up) * 2.7 + 1.7)));
+	float salt = (1.0 - smoothstep(0.0, 0.06 + lw * 1.5, abs(up - tide - 0.03))) * smoothstep(0.35, 0.75, tnoise(vec2(along * 4.0, up * 6.0) + 4.2));
+	// Render that blew or was shot off has been made good in patches a metre
+	// or so across, one in a few panels of wall: squarish, as a plasterer cuts
+	// back to sound render, with a hairline where the new meets the old.
+	vec2 cs = vec2(1.9, 1.3);
+	vec2 q = vec2(along, pos.y) / cs;
+	q.x += floor(q.y) * 0.37;
+	vec2 cell = floor(q);
+	float pick = h12(cell + 13.7);
+	float inside = 0.0;
+	patched = 0.0;
+	if (pick < 0.24) {
+		vec2 a = vec2(h12(cell + 2.3), h12(cell + 5.9)) * 0.3 + 0.08;
+		vec2 b = 1.0 - vec2(h12(cell + 8.1), h12(cell + 1.3)) * 0.3 - 0.08;
+		vec2 rag = vec2(tnoise(vec2(along, pos.y) * 5.0 + 3.0), tnoise(vec2(along, pos.y) * 5.0 + 9.0)) - 0.5;
+		vec2 g = fract(q) + rag * 0.045 / cs;
+		vec2 d = min(g - a, b - g) * cs;  // (metres in from its nearest edges)
+		float e = min(d.x, d.y);
+		float aa = px * 1.2 + 0.002;
+		inside = smoothstep(-aa, aa, e);
+		patched = 1.0 - smoothstep(0.002 + aa, 0.006 + aa * 2.0, abs(e));
+	}
+	return vec4(damp, salt, inside, pick / 0.24);
+}
 // CAMO_PRINT
 
 // The atlas contains the hull and the rotating turret in their own local frames.
@@ -2534,6 +2576,10 @@ void fragment() {
 	else if (pattern != 18 && pattern != 22 && pattern != 23) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
+	// (a pixel's span of the wall, for its wear's edges: taken out here, where
+	// every pixel still runs the same code)
+	float wear_lw = fwidth(wpos.y);
+	float wear_px = max(fwidth(wpos.x), fwidth(wpos.z));
 	if (vehicle_surface) {
 		if (grime > 0.0 && surface_mud > 0.0) {
 			// Tracks and tyres throw mud up the lower hull: a wet crust low down,
@@ -2575,8 +2621,24 @@ void fragment() {
 	} else {
 		float low = 1.0 - smoothstep(0.0, 0.9, weather_pos.y - ground_y);
 		float gn = tnoise(uv * 2.0 + off);
-		dirt = low * grime * (0.6 + 0.4 * gn);
+		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (masonry > 0.0 && an.y < 0.6) {
+			float crack = 0.0;
+			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);
+			// patched render: bare grey cement where it was never painted
+			// over, the rest the paint again but fresher; a hairline round it
+			// (gone at a distance, before it could thicken into a line)
+			vec3 cement = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.78, 0.78, 0.75) * (0.9 + 0.2 * tnoise(wpos.xy * 9.0 + wpos.zy * 9.0));
+			vec3 fresh = mix(col * 1.14, cement, step(0.5, fract(wear.w * 7.31)));
+			col = mix(col, fresh, wear.z * patches);
+			col *= 1.0 - crack * patches * 0.3 * (1.0 - smoothstep(0.003, 0.01, wear_px));
+			// the damp, its salts, and green where it never dries
+			float green = smoothstep(0.55, 0.8, tnoise(vec2(wpos.x + wpos.z, wpos.y * 2.5) * 1.3 + 11.0));
+			col = mix(col, col * mix(vec3(0.42), vec3(0.36, 0.45, 0.27), green), wear.x * masonry);
+			col = mix(col, mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.25, 0.7), wear.y * masonry * salts);
+			r = mix(r, r * 0.86, wear.x * masonry);
+		}
 	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
