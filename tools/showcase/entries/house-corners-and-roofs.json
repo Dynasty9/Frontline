@@ -1,0 +1,16 @@
+{
+  "entry": "changelog/unreleased/house-corners-and-roofs.md",
+  "summary": "Quoined corners, tiled ridges and hips, flashed chimneys, shaken tiles, soldier courses and render cracks on the town's houses.",
+  "medium": "still",
+  "stage": "--scenario=town --seed=3 --mood=golden (look profile, High); tools/showcase/building-surfaces.tscn --building-kinds=house_plans",
+  "rationale": "Appearance change: one matched sheet, before (main 07878462) and after: the town from the battle camera (--focus=-4,-20 --zoom=24 --pitch=-32), a street close up (--focus=-11,-25 --zoom=8 --pitch=-16), both --shot-at=8, and the studio's house plans (two storeys, stone, render and brick) cropped to the houses.",
+  "source_ref": "bd6d7340532060e858d67a71d7519dda6b98e299",
+  "before_ref": "07878462",
+  "sources": [
+    {
+      "file": "changelog/unreleased/house-corners-and-roofs/comparison.jpg",
+      "sha256": "f5a92d3c2f913faf3f0cd74a87a8c771d6b1c03e95ea56776fed9e57c319f4d5"
+    }
+  ],
+  "output": null
+}
