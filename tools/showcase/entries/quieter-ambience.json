@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/quieter-ambience.md",
+  "title": "No more surf and droning rumble under every battle",
+  "version": "unreleased",
+  "kind": "fixed",
+  "summary": "The wind no longer swells like waves on a beach under everything, and the distant battle is now the odd far-off gun, more often as the fighting heats up, instead of a low drone and the same five thumps every eight seconds.",
+  "medium": "measurement",
+  "stage": "Movie-writer capture of what the player hears (48 kHz PCM pulled from the AVI), and --sound-dump of the synthesised ambience.",
+  "rationale": "A mix fix is shown by measured levels and spectra under the same conditions before and after; a recording of a quiet field would mostly be silence, which is the point.",
+  "source_ref": "dines/aaa-lighting-2",
+  "capture": {
+    "machine": "Windows, Godot 4.7.2, off-screen, 320x180, --preset=low --set=volume:0.8,vol_music:0",
+    "command": "--write-movie calm.avi --quit-after 2400 -- --offscreen --aivai --seed=3 --mood=day (the first 40 s, before the fighting), before and after; --sound-dump for the wind and distant-gun sounds",
+    "control": "The same seed, camera and settings both ways; only the ambience changed.",
+    "caveat": "Quiet-field levels before -> after, A-weighted: -45.6 -> -49.5, -46.0 -> -51.4 dB; energy below 150 Hz 31% -> 1%. The wind loop's gust swing (10th to 90th percentile of quarter-second RMS) 5.4 -> 3.0 dB."
+  },
+  "sources": [],
+  "output": null
+}
