@@ -1770,23 +1770,9 @@ func _far_guns(dt: float, hush: float) -> void:
 
 ## FL_DEBUG_TRACERS=S: a machine gun's burst across the camera's focus every S
 ## seconds, low over the ground and past whatever stands there (a look at what
-## the tracers light).
+## the tracers do in the mist and smoke).
 var _debug_tracers := float(OS.get_environment("FL_DEBUG_TRACERS")) if OS.has_environment("FL_DEBUG_TRACERS") else 0.0
 var _debug_tracer_t := 0.0
-## FL_DEBUG_ROCKETS=S: a rocket across the camera's focus every S seconds, a
-## metre and a half up (a look at what its motor lights). Host only.
-var _debug_rockets := float(OS.get_environment("FL_DEBUG_ROCKETS")) if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
-var _debug_rocket_t := 0.0
-
-
-func _debug_rocket(dt: float) -> void:
-	_debug_rocket_t -= dt
-	if _debug_rocket_t > 0.0:
-		return
-	_debug_rocket_t = _debug_rockets
-	var f := world.cam.focus_pos
-	var from := Vector3(f.x - 40.0, world.ground_y(f) + 1.5, f.z)
-	world.spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from, "vel": Vector3(60.0, 0.0, 0.0), "thrower": -1})
 
 
 func _debug_burst(dt: float) -> void:
@@ -1891,8 +1877,6 @@ func _view_process(_dt: float) -> void:
 	_gun_flash_tick(_dt)
 	if _debug_tracers > 0.0 and world.fx and world.fx.gunfx:
 		_debug_burst(_dt)
-	if _debug_rockets > 0.0 and world.srv:
-		_debug_rocket(_dt)
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
 		_flares_tick()

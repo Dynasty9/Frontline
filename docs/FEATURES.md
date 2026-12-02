@@ -1674,9 +1674,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
   (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
   `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
-  A tracer lights nothing round it (its burning tip is far too small); a rocket's or missile's motor does: it carries
-  a real flickering light behind its nozzle that lights the ground and walls it passes for several metres
-  (`Projectile._motor`; `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds). Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
+  A tracer lights nothing round it: its burning tip is far too small. Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
   (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
