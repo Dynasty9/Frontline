@@ -464,6 +464,22 @@ func _check_light_picking() -> void:
 	assert(Atmosphere.pick_shadowed(lights, Vector3.ZERO, 6).size() == 3)
 	for l in lights:
 		l.free()
+	# two fires much alike: the one already shadowed keeps it while the other's
+	# flames flicker a little above it, and loses it only to one far brighter
+	var a := OmniLight3D.new()
+	var b := OmniLight3D.new()
+	for l: OmniLight3D in [a, b]:
+		l.omni_range = 14.0
+		add_child(l)
+		l.global_position = Vector3(5, 1, 0)
+	a.light_energy = 5.0
+	b.light_energy = 4.6
+	assert(Atmosphere.pick_shadowed([a, b], Vector3.ZERO, 1) == [a])
+	assert(Atmosphere.pick_shadowed([a, b], Vector3.ZERO, 1, [b]) == [b], "the shadowed one keeps its shadow")
+	a.light_energy = 9.0
+	assert(Atmosphere.pick_shadowed([a, b], Vector3.ZERO, 1, [b]) == [a])
+	a.free()
+	b.free()
 
 
 func _check_sky() -> void:
