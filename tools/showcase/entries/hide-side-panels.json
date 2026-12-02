@@ -1,0 +1,16 @@
+{
+  "entry": "changelog/unreleased/hide-side-panels.md",
+  "summary": "Edge panels hide until the cursor reaches their edge; new alarms and warnings still show.",
+  "medium": "still",
+  "stage": "game capture at 1920x1080, --perf=0, --mission=bridgehead --play --shot-at=40 with --cursor=0.55,0.5 (battlefield) or --cursor=0.08,0.3 (left edge); the alarm frame adds a scratch-only staged PINNED alarm and warning at 36 s (FL_DEMO_ALARM patch, not in the repo)",
+  "rationale": "A layout change: four matched frames of the same moment show the panels before, hidden, revealed by the cursor, and the alarm path. The alarm frame is staged because the mission had no fight by 40 s; the alarm logic is covered by the UI layout test.",
+  "source_ref": "e870d0982ee7c30b1ea59ba7c701e8b8620ff352 + working tree",
+  "before_ref": "e870d0982ee7c30b1ea59ba7c701e8b8620ff352",
+  "sources": [
+    {
+      "file": "changelog/unreleased/hide-side-panels/comparison.jpg",
+      "sha256": "160261183f6ba228ece4d9f96eaa0624d616628f4043d422f8a5cf5e42205947"
+    }
+  ],
+  "output": null
+}
