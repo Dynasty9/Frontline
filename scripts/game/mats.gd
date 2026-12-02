@@ -1093,8 +1093,12 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
 ## so merging it never has to read it back from the renderer (see _arrays).
-static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
+## `stored`: its normals and colours were made as the renderer stores them
+## (stored_normal, stored_color), so they're given back as they are.
+static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void:
 	mesh.set_meta(&"src", arrays)
+	if stored:
+		mesh.set_meta(&"stored", true)
 
 
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
@@ -1111,27 +1115,53 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 	var src: Array = mesh.get_meta(&"src")
 	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
+	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"stored")
+		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
 		var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
 		var pn := PackedVector3Array()
 		pn.resize(sn.size())
+		# (a face's corners share its normal and a part's its colour: each is
+		# worked out again only when it changes)
+		var last_n := Vector3.INF
+		var stored_n := Vector3.ZERO
 		for i in sn.size():
-			# (scaled in single precision, as the renderer does; truncated to 16
-			# bits, which makes nothing of the not-a-number a zero normal gives)
-			var e := sn[i].octahedron_encode() * 65535.0
-			var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
-			var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
-			pn[i] = Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+			var sv := sn[i]
+			if sv != last_n:
+				last_n = sv
+				stored_n = stored_normal(sv)
+			pn[i] = stored_n
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
 		var pc := PackedColorArray()
 		pc.resize(sc.size())
+		var last_c := Color(INF, INF, INF, INF)
+		var stored_c := Color()
 		for i in sc.size():
 			var c := sc[i]
-			pc[i] = Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
+			if c != last_c:
+				last_c = c
+				stored_c = stored_color(c)
+			pc[i] = stored_c
 		out[Mesh.ARRAY_COLOR] = pc
 	return out
+
+
+## A normal as the renderer stores it and gives it back: scaled in single
+## precision, as the renderer does, and truncated to 16 bits, which makes
+## nothing of the not-a-number a zero normal gives.
+static func stored_normal(n: Vector3) -> Vector3:
+	var e := n.octahedron_encode() * 65535.0
+	var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	return Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+
+
+## A vertex colour as the renderer stores it and gives it back (see _byte).
+static func stored_color(c: Color) -> Color:
+	return Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
 
 
 ## A colour channel as the renderer stores it: a byte, truncated.
