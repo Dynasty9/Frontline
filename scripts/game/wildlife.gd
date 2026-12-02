@@ -189,7 +189,8 @@ func _process(dt: float) -> void:
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
-			world.cam.focus(world.cam.focus_pos.lerp(Vector3(q.x, 0.0, q.z), minf(1.0, dt * 3.0)))
+			# (at its own height: a flock in the air, a soaring bird, framed against the sky)
+			world.cam.focus(world.cam.focus_pos.lerp(q, minf(1.0, dt * 3.0)))
 
 
 ## (FL_DEBUG_WILDLIFE) Every five seconds: what it costs, how many of each are
