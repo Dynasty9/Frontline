@@ -78,11 +78,14 @@ func _check_paths() -> void:
 	assert(not off.contains("cloud_") and not off.contains("void light()"), "off, the surfaces light as before")
 	var lit := _per_pixel(true)
 	var on := CloudShadow.shader(src, CloudShadow.CLEARCOAT, true)
-	assert(on.contains("void light()") and on.contains("cloud_k = cloud_sun(wpos);") and on.contains("cloud_coat = vec2(CLEARCOAT"))
+	assert(on.contains("void light()") and on.contains("cloud_k = (cloud_sun(wpos)) * contact_sun(SCREEN_UV, -VERTEX.z);") and on.contains("cloud_coat = vec2(CLEARCOAT"))
+	assert(on.contains("float contact_sun("), "the surfaces take the contact shadows (ContactShadowFx)")
 	assert(not on.contains("// CLOUD_"))
 	# leaves and grass: light through them, and grass has no specular
 	var grass := CloudShadow.shader(Grass.GRASS_SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR, true)
 	assert(grass.contains("#define CLOUD_BACKLIGHT") and grass.contains("#define CLOUD_NO_SPECULAR") and not grass.contains("cloud_specular ="))
+	# (but not the contact shadows: a ray from one blade finds the next)
+	assert(not grass.contains("* contact_sun("), "grass takes no contact shadows")
 	# with the setting off, grass and bushes still darken, through the albedo
 	var folded := CloudShadow.shader(Grass.GRASS_SHADER, CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD, false)
 	assert(folded.contains("cloud_v = cloud_sun(o);") and folded.contains("ALBEDO *= OUTPUT_IS_SRGB") and not folded.contains("void light()"))
@@ -91,6 +94,8 @@ func _check_paths() -> void:
 	# the ground lights itself, and keeps its clouds with the setting off
 	var ground := CloudShadow.shader(Atmosphere.GROUND_SHADER, CloudShadow.OWN_LIGHT, false)
 	assert(ground.contains("float cloud_sun(") and not ground.contains("CLOUD_ON") and ground.count("void light()") == 1)
+	var ground_on := CloudShadow.shader(Atmosphere.GROUND_SHADER, CloudShadow.OWN_LIGHT, true)
+	assert(ground_on.contains("contact_k = contact_sun(SCREEN_UV, -VERTEX.z);"), "the ground takes the contact shadows in its own light()")
 	# the sun is told apart by the direction the atmosphere sets every frame: the
 	# ground's own sun_direction waits for the terrain bake, which a flat map never runs
 	assert(ground.contains("cloud_is_sun(LIGHT, VIEW_MATRIX)"))

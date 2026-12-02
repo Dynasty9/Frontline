@@ -8,6 +8,7 @@ enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
 	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED}
 enum Cov {NONE, LOW, LEAN, HIDE}
+const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category]. %s = the related entity's name.
 const DOING := [
 	["", "idle"], ["Moving", "move"], ["Running", "move"], ["Firing", "fight"], ["Suppressed", "stress"],
@@ -222,6 +223,11 @@ var resupply_t := 0.0
 var think_t := 0.0
 var _path_pending := false
 var _path_revision := 0
+## Marching in formation, his squad nudges his pace to keep his place: a
+## little quicker when he's dropped behind it, a little slower when he's
+## got ahead (see Squad._follow_tick). It lapses unless renewed.
+var pace := 1.0
+var pace_until := -1.0
 var scan_n := 0
 var say_cd := 0.0
 var scream_t := 0.0
@@ -1226,6 +1232,7 @@ func scan_candidates() -> Array:
 	var out := []
 	var p := position
 	var r := sight_range()
+	var night := Vision.night_share(world, team)
 	if world.perception:
 		var ids: PackedInt32Array = world.perception.nearest(p.x, p.z, team, r)
 		for id in ids:
@@ -1234,7 +1241,10 @@ func scan_candidates() -> Array:
 				if e is Soldier and (e.life not in [Life.ALIVE, Life.DOWNED] or (e.life == Life.DOWNED and world.time - e.last_shot_t > 2.0)):
 					continue
 				var diff := e.position - p
-				out.append([diff.x * diff.x + diff.z * diff.z, e])
+				var dd := diff.x * diff.x + diff.z * diff.z
+				if night < 1.0 and e is Soldier and dd > r * r * night * night and not world.rules.seen_in_dark(e):
+					continue  # (out in the dark, and not giving himself away)
+				out.append([dd, e])
 		return out
 	var limit := maxf(r, 85.0) ** 2
 	var cell := Vector2i(floori(p.x / World.HCELL), floori(p.z / World.HCELL))
@@ -1264,6 +1274,8 @@ func scan_candidates() -> Array:
 					rr *= 0.7
 				if d2 > rr * rr:
 					continue
+				if night < 1.0 and d2 > rr * rr * night * night and not world.rules.seen_in_dark(s):
+					continue  # at night a man in the dark is seen only close to, unless a flare lights him or he fires
 			elif e is Vehicle:
 				var v := e as Vehicle
 				if not v.is_air() and world.terrain.netted[world.terrain.idx_of(ep)] > 0 and d2 > maxf(r, 85.0) ** 2 * 0.25:
@@ -1407,10 +1419,17 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	_path_revision += 1
 	var revision := _path_revision
 	_path_pending = true
-	path = PackedVector3Array()
+	# Keeping his place on the march, his spot moves on a few metres at a
+	# time: he keeps going the way he was while the new route's worked out,
+	# rather than stop dead for it. (A new order, or a fresh try at the same
+	# spot after being held up, does wait for the new route.)
+	var regoal := Defs.flat(p - goal).length()
+	var keep := kind == "slot" and goal_kind == "slot" and path_i < path.size() and regoal > 0.5 and regoal < 12.0
+	if not keep:
+		path = PackedVector3Array()
+		path_i = 0
 	_stuck_p = position
 	_stuck_t = 0.0
-	path_i = 0
 	goal = p
 	goal_kind = kind
 	move_mode = mode
@@ -1487,7 +1506,14 @@ func _speed() -> float:
 		s *= 0.8
 	if stamina < 0.35:
 		s *= 0.65 + stamina  # blown: the sprint becomes a stagger
+	if world != null and world.time < pace_until:
+		s *= pace
 	return s
+
+
+func set_pace(p: float) -> void:
+	pace = p
+	pace_until = world.time + 0.75
 
 
 func _move_tick(dt: float, speed: float) -> bool:
@@ -1499,7 +1525,8 @@ func _move_tick(dt: float, speed: float) -> bool:
 
 
 func _move_tick_work(dt: float, speed: float) -> bool:
-	if _path_pending:
+	if _path_pending and path_i >= path.size():
+		world.stat("path_wait")  # (a tick stood still for want of a route)
 		return true  # callers must not finish a task while its route is queued
 	if path_i >= path.size():
 		return false
@@ -1509,6 +1536,7 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 		if Defs.flat(position - _stuck_p).length() < 0.8 and slide_t <= 0.0:
 			world.stat("repath")
 			var g2 := path[path.size() - 1]
+			path = PackedVector3Array()  # (a fresh route from here, not more of this one)
 			go_to(g2, goal_kind, move_mode)
 			return true  # replanning still counts as travelling to the task
 		_stuck_t = 0.0
@@ -1519,6 +1547,8 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	if d < 0.3:
 		path_i += 1
 		if path_i >= path.size():
+			if _path_pending:
+				return true  # (at the end of the old route: the new one's on its way)
 			_arrived()
 			return false
 		tgt = path[path_i]
@@ -1563,7 +1593,9 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	_last_dir = dir
 	var next := position + dir * step
 	if not world.nav.can_step(position, next):
-		go_to(path[path.size() - 1], goal_kind, move_mode)
+		var g3 := path[path.size() - 1]
+		path = PackedVector3Array()
+		go_to(g3, goal_kind, move_mode)
 		return true
 	position = next
 	var floor_y := _ground()
@@ -2380,7 +2412,7 @@ func _dive_from(p: Vector3) -> void:
 	var d := Defs.flat(position - p)
 	dive_dir = d.normalized() if d.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
 	_face_now(dive_dir)
-	dive_t = 0.5
+	dive_t = DIVE_SECONDS
 	act = Act.DIVE
 	world.stat("dive")
 	stop_moving()
@@ -2623,13 +2655,13 @@ func cmd_halt(face: Vector3) -> void:
 
 
 ## Keep station in the squad's formation (no change of task, no fuss).
-func follow_to(p: Vector3, mode: int, face: Vector3) -> void:
+func follow_to(p: Vector3, mode: int, face: Vector3, near := 3.0) -> void:
 	if not can_take_orders() or task != "":
 		return
 	hold_pos = p
 	hold_face = face
 	at_cover = false
-	if is_moving() and Defs.flat(goal - p).length() < 3.0:
+	if is_moving() and Defs.flat(goal - p).length() < near:
 		move_mode = mode
 		return
 	go_to(p, "slot", mode)
@@ -3870,7 +3902,8 @@ func _mortar_pit_tick(dt: float, st: Structure) -> void:
 	_face(dir, dt)
 	if absf(wrapf(Defs.yaw_of(dir) - rotation.y, -PI, PI)) > 0.035:
 		return
-	mortar_cd = world.time + _pit_delay
+	# (the second star shell waits till the first is well alight: one burns as the next comes)
+	mortar_cd = world.time + (ILLUM_GAP if _pit_kind == "illum" and _next_illum(st.fire_queue) else _pit_delay)
 	last_shot_t = world.time
 	world.combat.fire_mortar(self, st.position + Vector3(0, 1.0, 0), _pit_aim, _pit_kind)
 	_pit_aim = Vector3.INF
@@ -3907,6 +3940,15 @@ func _at_post_tick(dt: float, st: Structure) -> void:
 	say("Missile away!" if team == Defs.ARMY else "Recoilless, fire!")
 
 
+## Seconds between one star shell of a fire mission and the next: the next
+## goes up as the first is half burnt, so the ground stays lit.
+const ILLUM_GAP := 18.0
+
+
+static func _next_illum(queue: Array) -> bool:
+	return not queue.is_empty() and String(queue[0][1]) == "illum"
+
+
 ## Mobile mortar teams: fire missions first, otherwise shell spotted enemies.
 func _try_mortar() -> bool:
 	if mortar_rounds <= 0 or world.time < mortar_cd or is_moving() or squad == null:
@@ -3930,7 +3972,7 @@ func _try_mortar() -> bool:
 		if tp == Vector3.INF:
 			return false
 	mortar_rounds -= 1
-	mortar_cd = world.time + 3.5
+	mortar_cd = world.time + (ILLUM_GAP if kind == "illum" and _next_illum(squad.fire_queue) else 3.5)
 	_begin_action("mortar", 1.0, {"pos": tp, "kind": kind})
 	if world.rng.randf() < 0.4:
 		say(_pick(["Rounds out!", "Firing for effect!", "Hang it!"]))
@@ -4275,13 +4317,17 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	var cm := station if not at_pit else null
 	if view_camera != null and cm == null:
 		var every := 1
+		var cd := view_camera.global_position.distance_to(position)
 		if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
 			every = 6
 		else:
-			var cd := view_camera.global_position.distance_to(position)
 			every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
 		_pose_skip += 1
-		if _pose_skip < every:
+		# Beyond arm's length he also waits while the frame's posing time is
+		# spent (SoldierViewBatch.may_pose): his time adds up, and his next pose
+		# catches it up. A slower computer poses the middle distance less often
+		# rather than every frame taking longer.
+		if _pose_skip < every or (cd > 25.0 and world.soldier_view != null and not world.soldier_view.may_pose()):
 			if station == null and not model.crew:
 				var offset := body_offset
 				offset.origin.y += _view_vault_lift
@@ -4351,12 +4397,18 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		if _trench_step_hold <= 0.0:
 			model.trench_step = 0
 		# Keep the knees tucked until the body clears the wall, without changing combat timing.
-		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav.kind_at(position) == Nav.LOW))
+		# (A client has no navigation grid to see the wall in: there the vault ends with the
+		# act. Reading it unguarded was a script error every frame a man walked on from a
+		# vault in a solo battle, which stopped his posing.)
+		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
 		var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
 		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
 		model.position.y += _view_vault_lift
 		if _view_vault: view_act = Act.VAULT
 	var ladder_target = task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
+	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if world.soldier_view != null:
+		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
 	ring.visible = selected

@@ -342,6 +342,12 @@ func _ready() -> void:
 			Net.lobby_updated.connect(_lobby_test_actions)
 
 
+## Scenarios that show something only one time of day shows (unless --mood says otherwise).
+## The fire scenario shows how fire spreads, not how men fight in the dark: at
+## night (its seed's own draw) the fight, and with it the spread, goes otherwise.
+const SCENARIO_MOODS := {"flares": "night", "fire": "dusk"}
+
+
 ## A game on this machine alone, as tests run one: a --scenario, an AI-vs-AI
 ## battle (--aivai) or a mission (--mission; on its own it plays itself, --play
 ## to command it). `a` holds the switches without their dashes; the test port
@@ -378,6 +384,10 @@ func start_local(a: Dictionary) -> void:
 			else:
 				Net.set_setting("ai_difficulty", part.strip_edges())
 	Net.set_setting("ai_difficulty_teams", per)
+	# --mood=night (a test port's load takes it too): the battle's time of day,
+	# else a scenario's own (one shown best in it), else the player's setting
+	# (set every time, as the rest: one load after another in one process)
+	Net.set_setting("mood", String(a.get("mood", SCENARIO_MOODS.get(String(a.get("scenario", "")), Settings.get_v("mood")))))
 	if a.has("scenario"):
 		# --play: command the Coalition side yourself instead of watching
 		Net.set_setting("scenario", String(a.scenario))
@@ -625,7 +635,8 @@ var _sd_i := 0
 ## camera's focus - earth, stone, sandbags, wood, leaves, steel, a man - from
 ## a little way off (no damage). --shot-demo=hmg fires that gun only;
 ## --shot-demo-every=1.5 fires a volley at all of them at once that often;
-## --shot-demo-cannon also fires a tank gun now and then.
+## --shot-demo-cannon also fires a tank gun now and then; --shot-demo-range=M
+## fires from M metres back (tracers' streaks at night).
 func _shot_demo() -> void:
 	if world.time < _sd_next or world.cam == null:
 		return
@@ -640,7 +651,7 @@ func _shot_demo() -> void:
 	for i: int in pick:
 		var x := (i - 3) * 2.2
 		var to := c + Vector3(x + randf_range(-0.3, 0.3), 0.0 if i == 0 else randf_range(0.6, 1.2), -3.0 + randf_range(-0.3, 0.3))
-		var from := c + Vector3(x * 0.4 + (4.0 if i % 2 == 0 else -4.0), 1.3, 6.0)
+		var from := c + Vector3(x * 0.4 + (4.0 if i % 2 == 0 else -4.0), 1.3, float(args.get("shot-demo-range", 6.0)))
 		fx.play([fx.SHOT, from, to, kinds[i], snd, -1])
 	_sd_i += 1
 	if args.has("shot-demo-cannon") and (every > 0.5 or _sd_i % 40 == 0):
@@ -944,9 +955,9 @@ func _process(_dt: float) -> void:
 			var mu := String(args["menu-update"]).split(",")
 			var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
 			Updater.pretend(mu[0], st)
-		# --menu-panel=browse|host|account|record|settings|insignia|op: the server browser,
-		# the host setup, the sign-in panel, the service record (signed in), the settings,
-		# the insignia, Play vs AI's new operation
+		# --menu-panel=browse|host|account|record|rename|settings|insignia|op: the server browser,
+		# the host setup, the sign-in panel, the service record (signed in; rename: the account
+		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
 		if args.has("menu-panel") and menu and menu.browser and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
 			set_meta("panel_open", true)
 			match String(args["menu-panel"]):
@@ -954,6 +965,12 @@ func _process(_dt: float) -> void:
 					menu._open_account()
 				"record":
 					menu._open_record()
+				"rename":
+					# (--rename-text=NAME: as if that had been typed into it)
+					menu._open_insignia(true)
+					if args.has("rename-text"):
+						menu.acct_rename_edit.text = String(args["rename-text"])
+						menu._rename_check()
 				"settings":
 					menu.open_settings()
 					menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))

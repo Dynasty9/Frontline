@@ -141,6 +141,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
 game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
@@ -165,6 +166,7 @@ game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fire
 game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
 game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
 game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
+game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
 game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
@@ -313,6 +315,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       in a row across the camera's focus (visual test, no damage); a slow
                                                       --shot-demo-every fires one volley at all of them; -cannon adds a tank
                                                       gun and a rocket launch
+  [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
 --scenario=... --play                                 command the Coalition side of a scenario instead of watching
@@ -361,6 +364,13 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=cache                                      an ammo cache filling an empty-handed squad, then blown up (cache_draw,
                                                       cache_cook_off); a Rebel cell half under a camouflage net, half in the open
 FL_DEBUG_WORKS=1 (env)                                with --scenario=cache: who's under the net and seen, who's filled up
+--scenario=flares                                     a night attack on a line of walls: the commander puts star shells up
+                                                      over it (ai_illum, flare_burst, seen_by_flare); played at night unless
+                                                      --mood says otherwise (--mood works for any test run and test-port load)
+FL_DEBUG_FLARES=1 (env)                               print each illumination flare as it bursts: where, when, how long
+                                                      (with a window: where the ground 0-200 m from it is on screen, to measure)
+FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
+                                                      the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
@@ -625,7 +635,7 @@ Set `FL_DEBUG_ONLINE=1` to print what STUN saw, who the host punches towards, an
 exercise the hole-punching path, give the joiner the matchmaker's LAN address instead of `127.0.0.1` (it then only
 connects if your router loops traffic back in, "hairpinning", which many don't). `--no-stun` skips STUN for offline
 runs, `--login=EMAIL:PASSWORD` (plus `--signup=CALLSIGN` to create the account) signs in first, `--account=PATH`
-keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|settings|insignia` opens those panels
+keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|rename|settings|insignia` opens those panels (`rename`: the account page with its callsign rename open, `--rename-text=NAME` as if typed into it)
 for screenshots (`--host-mode=coop|versus|mission` for the host setup, `--browse-pick=TEXT` to choose a battle in the
 browser, `--open-battle` to open the newest battle on the service record). `--host --list` also beacons on the LAN
 (UDP 7787), so a second copy's server browser lists it even with a dead `--matchmaker`. Test runs keep no service
@@ -848,6 +858,35 @@ symbols have distinct atlas cells. Run `godot --path . scripts/test/visibility_t
 to also sample their actual fill opacity. The test is headless-compatible; its two pixel checks run only
 with a display. Fog-of-war sight and server enemy filtering are deliberately unchanged.
 
+### Launching for a test
+
+`tools/launch.py` runs the game for a test with as little of the machine as that kind of test needs, and
+without disturbing anyone using the computer. `python tools/launch.py PROFILE [options] -- GAME SWITCHES`:
+
+| Profile | For | Runs |
+| --- | --- | --- |
+| `sim` | logic: AI, scenarios, missions, the test port, host/client | `--headless --fixed-fps 30` |
+| `shot` | screenshots, interface layout, camera and key tests | hidden window, Low preset, 1280x720 |
+| `look` | judging visuals | hidden window, High preset, 1600x900 |
+| `web` | the browser build's look | hidden window, Compatibility renderer with per-vertex lighting (ANGLE on Windows) |
+| `live` | watching it yourself | a normal window with sound |
+
+Every profile but `live` plays no sound (`--audio-driver Dummy`; `--write-movie` still records the game's audio) and
+runs below normal CPU priority for its whole run (a windowed Godot raises its own priority as it starts; the
+launcher lowers it again). On Windows the hidden window lives on a desktop of its own that is never shown
+(CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
+takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
+back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+minimized, unfocusable window that `--offscreen` moves off the desktop.
+
+`web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow
+of the checkout in the temp folder: its own `project.godot` and `override.cfg`, and links to everything else,
+`.godot` included (nothing is copied or imported). Options: `--res`, `--preset`, `--max-fps` (60 by default on
+hidden windows), `--scene`/`--script`, `--engine=ARG`, `--priority normal`, `--import`, `--timeout`, `--dry-run`.
+Relative output paths after `--` are made absolute against the folder the launcher ran from. `npm test` in
+`tests/` runs its games below normal priority too (`tests/lib/low-priority.mjs`; `FL_TEST_PRIORITY=normal` opts out).
+
 ### Off-screen screenshots
 
 `--screenshot=FILE.png --shot-at=SECONDS` (with `--shots=N --shot-every=S` for a series) saves frames and quits. Frame the shot with `--focus=X,Z --zoom=M --pitch=DEG --cam-yaw=RAD`, and hide the interface with `--nohud`. `--manual=category,key,side` opens a Field Manual page. Photo mode's own
@@ -1015,7 +1054,14 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck,
+`tests/vehicle-turnaround.test.mjs` sends wheeled vehicles to a spot behind them in a street and on a bridge
+(turn plans), `tests/vehicle-column.test.mjs` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
+checks a 400-man march doesn't leave men standing waiting for routes; `tests/squad-leapfrog.test.mjs` marches a
+squad past low walls and checks men veer to them and the squad still arrives together.

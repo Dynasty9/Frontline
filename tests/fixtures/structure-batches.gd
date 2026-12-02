@@ -66,8 +66,10 @@ func check_shadow_proxies(w: World, view: StructureView) -> void:
 	view.merge_ready_blocks()
 	assert(not view._draw_batches.has(cell), "A block with pieces still to build waits for them")
 	view._take(late.eid)
-	view.merge_ready_blocks()
-	assert(view._draw_batches.has(cell), "A wholly built block merges at once")
+	# (a few pieces a frame: a frame's time may run out before the last)
+	for frame in 10:
+		view.merge_ready_blocks()
+	assert(view._draw_batches.has(cell), "A wholly built block merges within a few frames")
 	var block: Node3D = view._draw_batches[cell].node
 	assert(proxies(block).size() == 1, "A merged block casts one shadow")
 	for c: MeshInstance3D in block.get_children():

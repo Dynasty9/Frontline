@@ -644,6 +644,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		# one mesh, a surface per material: one render instance to move, not a dozen
 		var am2 := ArrayMesh.new()
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var flat := {}
 		for key in groups:
 			var g2: Dictionary = groups[key]
 			var arrays2 := []
@@ -653,10 +654,14 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			arrays2[Mesh.ARRAY_COLOR] = g2.c
 			if not g2.uv.is_empty():
 				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
+			if keep_flat:
+				flat[am2.get_surface_count()] = _flat_of(g2)
 			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2)
 			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if g2.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if keep_flat:
+			am2.set_meta(&"flat", flat)
 		var mi2 := MeshInstance3D.new()
 		mi2.mesh = am2
 		mi2.cast_shadow = shadow
@@ -681,6 +686,8 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			arrays[Mesh.ARRAY_TEX_UV] = g.uv
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if keep_flat:
+			am.set_meta(&"flat", {0: _flat_of(g)})
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
 		mi.material_override = g.mat if g.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g.mat)
@@ -690,6 +697,25 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		root.add_child(mi)
 	if proxied:
 		_shadow_proxy(root, groups, casters)
+
+
+## Whether the merged meshes being made keep the triangles they were made of,
+## already flat (see _flat), for when they're merged again: scenery merged into
+## blocks as the camera comes near (StructureView). Without them each one is
+## read back from the graphics card, a millisecond and more apiece with the
+## frame waiting. A mesh read back once kept them the same way, so this holds
+## nothing that merging didn't, only sooner. (Only while a view builds that
+## scenery: a host builds the whole map's models before it has a view, and
+## every one keeping its triangles would hold a gigabyte more.)
+static var keep_flat := false
+
+
+## A merge group's triangles as _flat gives a surface's.
+static func _flat_of(g: Dictionary) -> Array:
+	var v: PackedVector3Array = g.v
+	var c: PackedColorArray = g.c
+	var uv: PackedVector2Array = g.uv
+	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null]
 
 
 # --- shadow proxies ---------------------------------------------------------------------
@@ -857,20 +883,23 @@ const BAKED_KEEP := 1024
 ## for a tank, and every tank of a kind is built of the same parts: so each
 ## mesh is made once, and a part with the same triangles, colours and paint
 ## shares it.
-static func _bake_groups(groups: Dictionary) -> ArrayMesh:
+static func _bake_groups(groups: Dictionary, unit_normals := false) -> ArrayMesh:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
 		return known
 	var importer := ImporterMesh.new()
-	_make_distant(_distant_arrays(groups), importer, distant_material())
+	_make_distant(_distant_arrays(groups), importer, distant_material(), unit_normals)
 	return _keep_baked(key, importer)
 
 
 ## The same, started on a worker thread: welding and simplifying a car took
 ## 25-65 ms in one call, too long for a frame. Poll bake_done(job), then
-## bake_result(job), both on the main thread.
-static func bake_groups_later(groups: Dictionary) -> Dictionary:
+## bake_result(job), both on the main thread. `unit_normals`: the groups'
+## normals were kept as they were merged (keep_flat), still scaled by their
+## parts, where read back from the renderer they'd be unit length; the worker
+## makes them so, as the simplifier weighs them by angle.
+static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dictionary:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
@@ -878,10 +907,10 @@ static func bake_groups_later(groups: Dictionary) -> Dictionary:
 	var importer := ImporterMesh.new()
 	var arrays := _distant_arrays(groups)
 	if OS.has_feature("web"):
-		_make_distant(arrays, importer, distant_material())  # (no threads in a browser)
+		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material()), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -1003,7 +1032,12 @@ static func distant_material() -> ShaderMaterial:
 ## reuses transformed vertices without changing the pose. (Welded from the
 ## arrays themselves: a mesh read back from the graphics card waits on it.)
 ## Run on a worker by bake_groups_later: method calls only, on its own objects.
-static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial) -> void:
+static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals := false) -> void:
+	if unit_normals:
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in normals.size():
+			normals[i] = normals[i].normalized()
+		arrays[Mesh.ARRAY_NORMAL] = normals
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()
@@ -1065,10 +1099,40 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	return out
 
 
+## Lets the meshes under `node` forget the triangles keep_flat had them keep,
+## once nothing more is to be made of them.
+static func drop_flat(node: Node) -> void:
+	for child in node.get_children():
+		var mi := child as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
+			mi.mesh.remove_meta(&"flat")
+
+
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
 ## so merging it never has to read it back from the renderer (see _arrays).
-static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
+## `stored`: its normals and colours were made as the renderer stores them
+## (stored_normal, stored_color), so they're given back as they are.
+static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void:
 	mesh.set_meta(&"src", arrays)
+	if stored:
+		mesh.set_meta(&"stored", true)
+
+
+## A plain box's arrays as the renderer gives them back: the unit box's,
+## read back once, its corners scaled. Plain boxes come in thousands of sizes
+## (BuildingKit.plain), each read back from the graphics card when merged,
+## half a millisecond apiece with the frame waiting on it: five seconds of
+## laying out a battlefield.
+static var _unit_box: Array = []
+
+
+static func _box_arrays(size: Vector3) -> Array:
+	if _unit_box.is_empty():
+		var unit := BoxMesh.new()
+		_unit_box = unit.surface_get_arrays(0)
+	var out := _unit_box.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
 
 
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
@@ -1080,32 +1144,62 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
 ## coordinates, colours a byte a channel), so they're packed and unpacked here
 ## the way it does it, to come out exactly as it would give them back.
 static func _arrays(mesh: Mesh, si: int) -> Array:
+	if si == 0 and mesh is BoxMesh:
+		var bm := mesh as BoxMesh
+		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
+			return _box_arrays(bm.size)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
 	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
+	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"stored")
+		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
 		var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
 		var pn := PackedVector3Array()
 		pn.resize(sn.size())
+		# (a face's corners share its normal and a part's its colour: each is
+		# worked out again only when it changes)
+		var last_n := Vector3.INF
+		var stored_n := Vector3.ZERO
 		for i in sn.size():
-			# (scaled in single precision, as the renderer does; truncated to 16
-			# bits, which makes nothing of the not-a-number a zero normal gives)
-			var e := sn[i].octahedron_encode() * 65535.0
-			var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
-			var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
-			pn[i] = Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+			var sv := sn[i]
+			if sv != last_n:
+				last_n = sv
+				stored_n = stored_normal(sv)
+			pn[i] = stored_n
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
 		var pc := PackedColorArray()
 		pc.resize(sc.size())
+		var last_c := Color(INF, INF, INF, INF)
+		var stored_c := Color()
 		for i in sc.size():
 			var c := sc[i]
-			pc[i] = Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
+			if c != last_c:
+				last_c = c
+				stored_c = stored_color(c)
+			pc[i] = stored_c
 		out[Mesh.ARRAY_COLOR] = pc
 	return out
+
+
+## A normal as the renderer stores it and gives it back: scaled in single
+## precision, as the renderer does, and truncated to 16 bits, which makes
+## nothing of the not-a-number a zero normal gives.
+static func stored_normal(n: Vector3) -> Vector3:
+	var e := n.octahedron_encode() * 65535.0
+	var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	return Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+
+
+## A vertex colour as the renderer stores it and gives it back (see _byte).
+static func stored_color(c: Color) -> Color:
+	return Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
 
 
 ## A colour channel as the renderer stores it: a byte, truncated.
