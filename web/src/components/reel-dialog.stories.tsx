@@ -23,6 +23,12 @@ export const Open: Story = {
       "/media/vehicles.mp4"
     )
     await expect(screen.getByLabelText("Vehicle roll call", { selector: "video" })).toHaveProperty("loop", true)
+    await userEvent.click(screen.getByRole("button", { name: "Light and weather" }))
+    await expect(screen.getByLabelText("Light and weather", { selector: "video" })).toHaveAttribute(
+      "src",
+      "/media/look.mp4"
+    )
+    await expect(screen.getByLabelText("Light and weather", { selector: "video" })).toHaveProperty("muted", true)
     await userEvent.click(screen.getByRole("button", { name: "Battle highlights" }))
     await expect(screen.getByLabelText("Battle highlights", { selector: "video" })).toHaveAttribute(
       "src",

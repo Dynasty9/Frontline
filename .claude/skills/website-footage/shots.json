@@ -102,6 +102,78 @@
       "args": ["--mission=skyhook", "--pitch=-24"],
       "shows": ["helicopter", "sling load", "river and bridge", "outpost", "overcast"],
       "about": "Overcast. The Mohawk lifts off right by the camera about 2.7-4.5 s in; the Nyx crosses the river on its sling about 35 s."
+    },
+    "look-dawn": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=dawn", "--zoom=48", "--pitch=-22", "--cam-yaw=0.6", "--pan=0.8,0"],
+      "shows": ["town", "dawn", "long shadows"],
+      "about": "Dawn over the town square: low pink sun, long shadows, street lights still on."
+    },
+    "look-day": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=day", "--zoom=32", "--pitch=-30", "--cam-yaw=2.2", "--pan=0,0.6"],
+      "shows": ["town", "midday", "hard shadows"],
+      "about": "High sun close over the square: crisp contact shadows under trees, lamps and the statue."
+    },
+    "look-golden": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=golden", "--zoom=36", "--pitch=-18", "--cam-yaw=-0.6", "--pan=0.6,0.3"],
+      "shows": ["town", "golden hour", "long shadows"],
+      "about": "Golden hour, low over the rooftops."
+    },
+    "look-hazy": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=hazy", "--zoom=70", "--pitch=-16", "--cam-yaw=1.4", "--pan=1.0,0"],
+      "shows": ["town", "countryside", "haze", "aerial perspective"],
+      "about": "A wide, hazy view across the town into the fields."
+    },
+    "look-overcast": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=overcast", "--zoom=40", "--pitch=-26", "--cam-yaw=3.0", "--pan=0.5,0.5"],
+      "shows": ["town", "overcast", "soft light"],
+      "about": "Flat, soft overcast light."
+    },
+    "look-rain": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=rain", "--zoom=30", "--pitch=-24", "--cam-yaw=0.2", "--pan=0.6,0"],
+      "shows": ["town", "rain", "wet streets", "reflections"],
+      "about": "Rain: streaks in the air, wet roads and pavements that mirror the sky."
+    },
+    "look-snow": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=40", "--pitch=-24", "--cam-yaw=1.0", "--pan=0.7,0.2"],
+      "shows": ["town", "snow", "snowfall"],
+      "about": "Snow on the roofs, the square and the fields, and snow falling."
+    },
+    "look-snow-low": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=26", "--pitch=-16", "--cam-yaw=-1.2", "--pan=0.5,0"],
+      "shows": ["town", "snow", "snowfall", "close"],
+      "about": "Snow, low and close in a street."
+    },
+    "look-dusk": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=dusk", "--zoom=44", "--pitch=-20", "--cam-yaw=-1.6", "--pan=0.6,0"],
+      "shows": ["town", "dusk", "street lights"],
+      "about": "Dusk: the sky going red, lamps coming on."
+    },
+    "look-night": {
+      "frames": 390,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=night", "--zoom=34", "--pitch=-22", "--cam-yaw=0.6", "--pan=0.5,0"],
+      "shows": ["town", "night", "street lights", "lit windows"],
+      "about": "Night: pools of lamplight and lit windows."
+    },
+    "look-smoke": {
+      "frames": 600,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=golden", "--zoom=52", "--pitch=-28", "--cam-yaw=0.4", "--pan=0.4,0", "--demo-support=smoke", "--demo-at=2"],
+      "shows": ["town", "golden hour", "smoke screen", "smoke shadows"],
+      "about": "A smoke screen drifts over the square at golden hour and throws its shadow on the ground."
+    },
+    "look-night-fire": {
+      "frames": 600,
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=night", "--zoom=50", "--pitch=-24", "--cam-yaw=2.6", "--pan=0.5,0", "--demo-support=artillery", "--demo-at=3"],
+      "shows": ["town", "night", "artillery", "fire light", "smoke"],
+      "about": "Artillery on the town at night: flashes, then fires lighting the smoke."
     }
   },
   "outputs": {
@@ -213,6 +285,29 @@
         { "take": "ac130-night", "from": 15.8, "to": 19.0, "caption": "[AC-130 cannon fire over the town at night]" },
         { "take": "night-barrage", "from": 12.2, "to": 17.8, "caption": "[A rocket barrage slams into the town]" }
       ]
+    },
+    "look": {
+      "use": "'Watch the footage' > 'Light and weather': one town from dawn to night, in haze, rain and snow, with smoke shadows and fires at night. Silent, looping.",
+      "size": [1280, 720],
+      "kbps": 1400,
+      "max_kb": 8000,
+      "fade": 8,
+      "loop_fade": 12,
+      "grade": {"contrast": 1.06, "saturation": 1.08},
+      "cuts": [
+        {"take": "look-dawn", "from": 2.5, "to": 6.0},
+        {"take": "look-day", "from": 2.5, "to": 6.0},
+        {"take": "look-golden", "from": 3.0, "to": 6.5},
+        {"take": "look-hazy", "from": 3.0, "to": 6.5},
+        {"take": "look-overcast", "from": 3.0, "to": 6.3},
+        {"take": "look-rain", "from": 4.0, "to": 7.8},
+        {"take": "look-snow", "from": 3.0, "to": 6.5},
+        {"take": "look-snow-low", "from": 6.0, "to": 9.5},
+        {"take": "look-smoke", "from": 13.0, "to": 17.0},
+        {"take": "look-dusk", "from": 3.0, "to": 6.5},
+        {"take": "look-night", "from": 3.0, "to": 6.5},
+        {"take": "look-night-fire", "from": 14.6, "to": 18.2}
+      ]
     }
   },
   "stills": {
@@ -247,6 +342,7 @@
       "take": "a10",
       "at": 10.4,
       "use": "The reel's poster (overrides its first frame)"
-    }
+    },
+    "look": {"take": "look-golden", "at": 4.5, "use": "The light-and-weather film's poster"}
   }
 }
