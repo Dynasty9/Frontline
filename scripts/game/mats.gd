@@ -897,7 +897,7 @@ static func _bake_groups(groups: Dictionary, unit_normals := false) -> ArrayMesh
 ## 25-65 ms in one call, too long for a frame. Poll bake_done(job), then
 ## bake_result(job), both on the main thread. `unit_normals`: the groups'
 ## normals were kept as they were merged (keep_flat), still scaled by their
-## parts, where read back from the renderer they'd be unit length; the bake
+## parts, where read back from the renderer they'd be unit length; the worker
 ## makes them so, as the simplifier weighs them by angle.
 static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dictionary:
 	var key := _bake_key(groups)
