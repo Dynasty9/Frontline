@@ -12,6 +12,14 @@ on:
   push:
     branches: [main]
 
+# a newer push to a pull request replaces its older run
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   changelog:
     runs-on: ubuntu-latest
