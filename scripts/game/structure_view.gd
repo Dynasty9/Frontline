@@ -80,6 +80,13 @@ const MESH_CAP := 65536
 ## Structure._vehicle_model). Each frame gives the first of them this long.
 var _vehicle_jobs: Array = []
 const VEHICLE_BUDGET_US := 4000
+## The big one-off buildings (each side's headquarters, the church, the
+## bases' buildings) are built while the battle loads, one a frame, wherever
+## they stand, and hidden till they come into view: a headquarters is a fifth
+## of a second to build, a whole frame's hitch the first time the camera
+## passed it. (A model, once built, stays when it goes out of view.)
+const PRIME_KINDS: Array[String] = ["depot", "church", "fob", "barracks", "factory", "research"]
+var _prime: Array[Structure] = []
 const SPARE_BUDGET_US := 2000
 
 func _ready() -> void:
@@ -140,6 +147,8 @@ func _build_vehicles() -> void:
 
 func add(st: Structure) -> void:
 	_probes_changed(st)
+	if st.model == null and not world.loaded and st.skind in PRIME_KINDS:
+		_prime.append(st)
 	# Hosts already built these models while generating the authoritative map.
 	if st.view_active:
 		resident[st.eid] = st
@@ -207,7 +216,19 @@ func _take(id: int) -> Structure:
 	return st
 
 func warming() -> bool:
-	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty()
+	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty() or not _prime.is_empty()
+
+
+## The next of the big buildings built while loading (see PRIME_KINDS).
+func _prime_next() -> void:
+	while not _prime.is_empty():
+		var st: Structure = _prime.pop_back()
+		if not is_instance_valid(st) or st.gone or st.model != null or st.view_active:
+			continue
+		st.set_view_active(true)
+		if not resident.has(st.eid):
+			st.set_view_active(false)  # (built, and hidden till it comes into view)
+		return
 
 func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 	var next := Vector2i(floori(pos.x / CELL), floori(pos.z / CELL))
@@ -301,6 +322,8 @@ func _process(_dt: float) -> void:
 					_take(st.eid)
 					st.set_view_active(true)
 					_queue_draw_batch(st)
+	if not world.loaded and not _prime.is_empty():
+		_prime_next()
 	var count := 0
 	while head < order.size() and count < 4 and Time.get_ticks_usec() - started < 2000:
 		var id := order[head]
