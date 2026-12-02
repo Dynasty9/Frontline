@@ -14,7 +14,7 @@ const TERRACOTTA := Color(0.56, 0.3, 0.2)
 ## Lead flashing, weathered to its dull blue-grey.
 const LEAD := Color(0.4, 0.42, 0.44)
 ## The cement a chimney's pots are bedded in.
-const FLAUNCHING := Color(0.55, 0.54, 0.5)
+const FLAUNCHING := Color(0.42, 0.41, 0.38)
 const DRUMS := [Color(0.24, 0.32, 0.42), Color(0.5, 0.17, 0.12), Color(0.3, 0.33, 0.2), Color(0.58, 0.45, 0.14), Color(0.42, 0.42, 0.4)]
 
 

@@ -552,7 +552,7 @@ static func slipped(k: BuildingKit, rng: RandomNumberGenerator, col: Color, down
 	var gaps := rng.randi_range(1, 3)
 	var x0 := -(gaps - 1) * TILE.x * 0.5
 	for i in gaps:
-		k.plate(Vector3(TILE.x - 0.02, 0.004, TILE.y - 0.02), Vector3(x0 + i * TILE.x, 0.003, 0), "paint", FELT)
+		k.plate(Vector3(TILE.x - 0.02, 0.004, TILE.y - 0.02), Vector3(x0 + i * TILE.x, 0.003, 0), "roof_tile", FELT)
 		if rng.randf() < 0.55:
 			var at := Vector3(x0 + i * TILE.x + rng.randf_range(-0.08, 0.08), 0.02, down * rng.randf_range(0.3, 0.75))
 			k.plate(Vector3(TILE.x, 0.014, TILE.y), at, "paint", col.darkened(rng.randf_range(0.0, 0.15)), Vector3(down * rng.randf_range(0.04, 0.1), rng.randf_range(-0.5, 0.5), 0))
@@ -560,7 +560,8 @@ static func slipped(k: BuildingKit, rng: RandomNumberGenerator, col: Color, down
 	if rng.randf() < 0.5:
 		k.plate(Vector3(TILE.x - 0.01, 0.006, TILE.y - 0.01), Vector3(x0 + gaps * TILE.x, 0.004, 0), "paint", col.lightened(0.1))
 
-## A roof tile's size on the slope (across, up), and the felt under them.
+## A roof tile's size on the slope (across, up), and the felt under them
+## (in the tiles' own surface, as dark as it goes: a gap in the roof's shade).
 const TILE := Vector2(0.27, 0.19)
 const FELT := Color(0.045, 0.04, 0.037)
 

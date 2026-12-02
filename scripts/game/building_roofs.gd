@@ -73,7 +73,8 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 	# the ridge
 	match BuildingMaterials.value(covering, "ridge", "round"):
 		"round":
-			k.cyl(0.11, 0.11, run + verge * 2.0, Vector3(0, eave + rise - 0.03, 0), kind, col.darkened(0.22), Vector3(0, 0, PI * 0.5), 8)
+			var ry := eave + rise - 0.03
+			ridge_tiles(k, Vector3(-(run * 0.5 + verge), ry, 0), Vector3(run * 0.5 + verge, ry, 0), 0.11, kind, col.darkened(0.22), 8)
 		"capping":
 			for s: float in [-1.0, 1.0]:
 				k.plate(Vector3(run + 0.02, 0.014, 0.34), Vector3(0, eave + rise + 0.008 - 0.17 * sin(t), s * 0.17 * cos(t)), "steel", col.darkened(0.15), Vector3(s * t, 0, 0), true)
@@ -138,9 +139,9 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 	var tile := col.darkened(0.22)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.rod(Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 6)
+			ridge_tiles(k, Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 6)
 	if half > 0.05:
-		k.rod(Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile, 8)
+		ridge_tiles(k, Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile, 8)
 	# fascia boards and gutters round all four sides
 	for q in 4:
 		var turn := Basis(Vector3.UP, q * PI * 0.5)
@@ -156,6 +157,36 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 			var s: float = dp[1]
 			BuildingFittings.downpipe(k, Vector3(x, low - 0.12, s * (ez + 0.07)), Vector3(x, 0.12, s * (fz + 0.06)))
 	return fz * tn + lift
+
+
+## Ridge (or hip) tiles from `a` to `b`, `r` round: half-round tiles a
+## hand under half a metre long, each a little narrower at its far end where
+## the next one's socket laps over it, bedded on mortar that shows as a pale
+## ring at every joint. Two cached shapes a length: the tiles and the joints.
+static func ridge_tiles(k: BuildingKit, a: Vector3, b: Vector3, r: float, kind: String, col: Color, segs := 8) -> void:
+	var ln := snappedf(a.distance_to(b), 0.05)
+	if ln < 0.1:
+		return
+	var n := maxi(1, int(round(ln / RIDGE_TILE)))
+	var tl := ln / n
+	var tiles := BuildingKit.shape("ridge|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
+		var out: Array = []
+		for i in n:
+			out.append([Res.cyl(r * 0.94, r, tl - 0.01, segs), Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + (i + 0.5) * tl, 0))])
+		return out)
+	var xf := Transform3D(BuildingKit.aim(b - a), (a + b) * 0.5)
+	k.part(tiles, kind, xf, col)
+	if n > 1:
+		var joints := BuildingKit.shape("ridge_joints|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
+			var out: Array = []
+			for i in range(1, n):
+				out.append([Res.cyl(r * 1.02, r * 1.02, 0.025, segs), Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + i * tl, 0))])
+			return out)
+		k.part(joints, "paint", xf, MORTAR.darkened(0.3), false)
+
+
+## How long a ridge tile is.
+const RIDGE_TILE := 0.45
 
 
 ## The height of a pitched roof's underside at (x, z) over walls whose outer
