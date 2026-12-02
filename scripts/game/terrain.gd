@@ -943,8 +943,11 @@ func release_nav() -> void:
 	_nav_list = PackedInt32Array()
 	_nav_held = PackedByteArray()
 	if world.nav:
-		for i in cells:
-			world.nav.terrain_changed(i)
+		if cells.size() == N * N:
+			world.nav.recompute_all()  # (every cell: the whole grid in one pass)
+		else:
+			for i in cells:
+				world.nav.terrain_changed(i)
 
 
 # --- craters (destructible ground) ---------------------------------------------------------
