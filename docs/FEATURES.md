@@ -1499,7 +1499,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder.
+  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
+  what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
+  brown.
 - **Snow** (`Atmosphere.MOODS.snow`, `snowfall.gd`, the `snow_cover` global; `Atmosphere._snow_tick`): a flat, cold
   winter light, the sun weak behind cloud and its shadows barely there, a pale blue-grey sky and the haze closing in.
   Flakes drift down with the wind (`Fires.WIND`) in a box of air the shader wraps round the view, so they keep their
