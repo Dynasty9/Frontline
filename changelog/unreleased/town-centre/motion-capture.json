@@ -1,0 +1,135 @@
+{
+  "head": "2d6f60b78b73febdacfb936972430067e08edfb5",
+  "target": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8",
+  "declared_target": "claude/parked-cars",
+  "merge_base": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8",
+  "integration": "Target already ancestor; local git merge --no-commit --no-ff returned Already up to date. No conflicts or resolution edits.",
+  "head_tree": "72639e0a4c2c63b539cdba12484be4b6204bac0f",
+  "target_tree": "9fb7157722982717d3aa2bfb9a6744960d2da36f",
+  "historical_still_before": "37464cbbd246b60d2584e88687c46a3b11c6787f",
+  "historical_still_after": "0677bc2240706fe62bf89af082792887bc513028",
+  "historical_still_sha256": "d0f1180ba0264d9c76aed6308c784f8085f01b6413fee5a7ae5ad1164ac465c1",
+  "owner_comments": 0,
+  "owner_review_comments": 0,
+  "production_diff": "",
+  "fixture": "Direct TownGen seed 3 at origin; flat ground/road bed; disabled simulation. Not historical battle reenactment.",
+  "harness_sha256": "c0fa351dc365771d2bca87ad9fd7735e9e6d80d6b10f80836f3e545565e41d95",
+  "engine": "Godot 4.7.2 ed1daf0bf",
+  "renderer": "Compatibility / OpenGL 4.5 / Mesa 25.0.7 llvmpipe LLVM 19.1.7 software",
+  "camera": {
+    "high_distance": 60,
+    "high_pitch_degrees": -45,
+    "high_yaw_radians": 0.7,
+    "fov_degrees": 55,
+    "low_position_start": [
+      -2,
+      4,
+      30
+    ],
+    "low_position_end": [
+      -2,
+      4,
+      18
+    ],
+    "low_look_at": [
+      1,
+      3,
+      -14
+    ]
+  },
+  "lighting": {
+    "sun_rotation_degrees": [
+      -45,
+      -32,
+      0
+    ],
+    "sun_energy": 1.1,
+    "ambient_energy": 0.6,
+    "tone_mapper": "Filmic",
+    "exposure": "unchanged default"
+  },
+  "capture": {
+    "source_resolution": [
+      1280,
+      720
+    ],
+    "fps": 15,
+    "frames": 120,
+    "high_frames": 40,
+    "low_frames": 80,
+    "warmup_frames": 15,
+    "msaa": "4x",
+    "command_template": "DISPLAY=:101 XAUTHORITY=<private-local-auth> LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=3 XDG_DATA_HOME=<isolated-data> XDG_CONFIG_HOME=<isolated-config> XDG_CACHE_HOME=<isolated-cache> FL_CAPTURE_REF=<exact-ref> FL_TOWN_CAPTURE=<output> <Godot4.7.2> --path <worktree> --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 15 --audio-driver Dummy tools/showcase/local-neutral-town.tscn"
+  },
+  "restrictions": "No production changes, live-game startup, actors, simulation ticks, combat, tactical tests, AIVAI, push, retarget or remote workflow runs.",
+  "checks": {
+    "matching_120_camera_transforms": true,
+    "matching_square": true,
+    "matching_optics": true,
+    "native_drawn_frames_each": [
+      134,
+      134
+    ],
+    "decode": "ffmpeg full decode exit 0",
+    "playback": {
+      "duration": 8,
+      "width": 1280,
+      "height": 476,
+      "full_playback": {
+        "ended": true,
+        "time": 8,
+        "frames": 120,
+        "dropped": 0,
+        "error": null
+      },
+      "seeks": [
+        0.3,
+        2.6,
+        2.8,
+        5,
+        7.8
+      ]
+    },
+    "whitespace": "both worktrees git diff --check exit 0",
+    "production_sources": "tracked diff empty in both worktrees",
+    "imports": "Godot 4.7.2 import completed with no script/parse errors",
+    "final_remote_refs": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8\trefs/heads/claude/parked-cars\n2d6f60b78b73febdacfb936972430067e08edfb5\trefs/heads/dines/town-centre\n"
+  },
+  "assets": {
+    "town-centre-motion.webm": {
+      "sha256": "7ce2a1f646f5c4214d0bfa4436156733d45a95c3c767285b37b7fc34938cb584",
+      "bytes": 2351076
+    },
+    "town-centre-motion.jpg": {
+      "sha256": "37c47da4cb88b5f38863b2b1a7bc5ab6268956cd6a538a28a3cc29633ec141c5",
+      "bytes": 168611
+    },
+    "neutral-town.gd": {
+      "sha256": "c0fa351dc365771d2bca87ad9fd7735e9e6d80d6b10f80836f3e545565e41d95",
+      "bytes": 4297
+    },
+    "compose.py": {
+      "sha256": "7dac18d1671159be6a515f02901fee88e3d1600cdf2a1e0adf1485ebb128fd78",
+      "bytes": 1120
+    }
+  },
+  "observations": [
+    "Current-head fixture has tighter and taller shopfronts around the same open square; visible from high view and street glide.",
+    "No camera intersection or disappearing facade observed in sampled opening, cut, midpoint and end frames.",
+    "No perceptible facade shimmer in inspected frames; this does not establish hardware/Forward+ temporal quality.",
+    "Parked-car panel stippling appears on both sides, most apparent near the start of the low glide. Cause not isolated.",
+    "Both captures completed all frames and returned exit 0, with no in-capture script errors. Both reported resource/RID leaks during renderer shutdown after CAPTURE PASS; teardown is not clean."
+  ],
+  "limits": [
+    "Software Compatibility only; no Forward+ or hardware evidence",
+    "Neutral seed-3 town generator at origin; not full battle seed-3 reenactment",
+    "Flat ground and road beds; isolated light, no atmosphere or full terrain integration",
+    "No actors, simulation or gameplay tests",
+    "Original historical still preserved unchanged; it uses 37464cbb before and 0677bc22 after, not these current refs",
+    "Local artifact only; not published, not merge or performance signoff"
+  ],
+  "fixture_script": "extends Node3D\nclass QuietWorld extends World:\n\tvar specimens: Array[Structure] = []\n\tfunc _ready() -> void: pass\n\tfunc spawn(kind: String, props: Dictionary) -> Entity:\n\t\tassert(kind == \"structure\")\n\t\tvar st := Structure.new()\n\t\tst.process_mode = Node.PROCESS_MODE_DISABLED\n\t\tst.eid = 100 + specimens.size()\n\t\tst.apply_props(props)\n\t\tst.team = -1\n\t\tif st.size == Vector3.ONE:\n\t\t\tmatch st.skind:\n\t\t\t\t\"car\": st.size = Vector3(1.8,1.5,4.2)\n\t\t\t\t\"tree\": st.size = Vector3(.6,5,.6)\n\t\t\t\t\"crates\": st.size = Vector3(2.5 if st.variant == 1 else 1.2,1.2,1.25)\n\t\tst._define_parts()\n\t\tst.foot = Vector2(st.size.x*.5,st.size.z*.5)\n\t\tspecimens.append(st)\n\t\treturn st\n\nfunc _ready() -> void:\n\tTestRun.watch()\n\tvar output := OS.get_environment(\"FL_TOWN_CAPTURE\")\n\tDirAccess.make_dir_recursive_absolute(output)\n\tvar w := QuietWorld.new()\n\tw.process_mode = Node.PROCESS_MODE_DISABLED\n\tw.has_view = false\n\tw.settings = {\"seed\":3}\n\tw.rng.seed = 3\n\tadd_child(w)\n\tw.terrain = TerrainMap.new(w)\n\tw.terrain.hold_nav()\n\tw.water = WaterMap.new(w)\n\tvar mg := MapGen.new(w)\n\tvar tg := TownGen.new(mg)\n\ttg.plan_town(Vector3.ZERO)\n\tw.roads = [[],[],tg.build_roads(Vector3(0,0,116),Vector3(0,0,-116))]\n\ttg.streetscape()\n\ttg.lots()\n\ttg.finish(false)\n\ttg.kerbside()\n\tmg._spawn_late()\n\tprint(\"LAYOUT READY structures=\",w.specimens.size(),\" decor=\",tg.decor.size(),\" square=\",tg.square)\n\tfor st in w.specimens:\n\t\tadd_child(st)\n\t\tst._build_model()\n\t\tst._update_visual()\n\tvar decor := Decor.new()\n\tdecor.process_mode = Node.PROCESS_MODE_DISABLED\n\tadd_child(decor)\n\tdecor.build(w,tg.decor)\n\tprint(\"MODELS READY\")\n\tvar ground := MeshInstance3D.new()\n\tvar plane := PlaneMesh.new()\n\tplane.size = Vector2(180,180)\n\tground.mesh = plane\n\tvar mat := StandardMaterial3D.new()\n\tmat.albedo_color = Color(.24,.29,.19)\n\tmat.roughness = 1\n\tground.material_override = mat\n\tground.position.y = -.025\n\tadd_child(ground)\n\t# Neutral flat road beds under the generated kerbs; no terrain simulation.\n\tfor pc in tg.pieces:\n\t\tvar road := MeshInstance3D.new()\n\t\tvar mesh := PlaneMesh.new()\n\t\tvar a: Vector3 = pc[0]\n\t\tvar b: Vector3 = pc[1]\n\t\tmesh.size = Vector2(a.distance_to(b),2*(TownGen.CURB+(TownGen.PARK_LANE if pc[2] else 0)))\n\t\troad.mesh = mesh\n\t\tvar asphalt := StandardMaterial3D.new()\n\t\tasphalt.albedo_color = Color(.10,.11,.12)\n\t\tasphalt.roughness = .95\n\t\troad.material_override = asphalt\n\t\troad.position = (a+b)*.5\n\t\troad.rotation.y = TownGen.yaw_along((b-a).normalized())\n\t\tadd_child(road)\n\tvar env := Environment.new()\n\tenv.background_mode = Environment.BG_COLOR\n\tenv.background_color = Color(.48,.58,.67)\n\tenv.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR\n\tenv.ambient_light_color = Color(.8,.85,.9)\n\tenv.ambient_light_energy = .6\n\tenv.tonemap_mode = Environment.TONE_MAPPER_FILMIC\n\tvar we := WorldEnvironment.new()\n\twe.environment = env\n\tadd_child(we)\n\tvar sun := DirectionalLight3D.new()\n\tsun.rotation_degrees = Vector3(-45,-32,0)\n\tsun.light_energy = 1.1\n\tsun.shadow_enabled = true\n\tadd_child(sun)\n\tvar camera := Camera3D.new()\n\tadd_child(camera)\n\tcamera.fov = 55\n\tcamera.position = Vector3(sin(.7),1,cos(.7)).normalized()*60\n\tcamera.look_at(Vector3.ZERO)\n\tget_viewport().msaa_3d = Viewport.MSAA_4X\n\tfor i in 15: await RenderingServer.frame_post_draw\n\tget_viewport().get_texture().get_image().save_png(output.path_join(\"checkpoint.png\"))\n\tvar poses: Array = []\n\tfor frame in 120:\n\t\tif frame >= 40:\n\t\t\tvar t := float(frame-40)/79.0\n\t\t\tcamera.position = Vector3(-2.0,4.0,30.0-12.0*t)\n\t\t\tcamera.look_at(Vector3(1,3,-14))\n\t\tawait RenderingServer.frame_post_draw\n\t\tget_viewport().get_texture().get_image().save_png(output.path_join(\"frame-%04d.png\"%frame))\n\t\tposes.append(str(camera.transform))\n\tFileAccess.open(output.path_join(\"capture.json\"),FileAccess.WRITE).store_string(JSON.stringify({\"ref\":OS.get_environment(\"FL_CAPTURE_REF\"),\"seed\":3,\"square\":str(tg.square),\"models\":w.specimens.size(),\"decor\":tg.decor.size(),\"camera\":poses,\"fov\":55,\"renderer\":RenderingServer.get_current_rendering_method(),\"drawn_frames\":Engine.get_frames_drawn(),\"scene\":\"Neutral direct TownGen fixture; no battle initialization or simulation; flat neutral road beds\"},\"  \"))\n\tprint(\"CAPTURE PASS drawn=\",Engine.get_frames_drawn())\n\tif Music._task >= 0:\n\t\tWorkerThreadPool.wait_for_task_completion(Music._task)\n\t\tMusic._task = -1\n\tTestRun.quit(get_tree())\n",
+  "fixture_scene": "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://tools/showcase/local-neutral-town.gd\" id=\"1\"]\n[node name=\"NeutralTown\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\n",
+  "composition_script": "from PIL import Image,ImageDraw,ImageFont\nfrom pathlib import Path\np=Path('/workspace/captures/pr333')\nfont=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',26)\nsmall=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',21)\nfor n in range(120):\n im=Image.new('RGB',(1280,476),'#171d26');d=ImageDraw.Draw(im)\n for i,(side,label) in enumerate([('target','Current target aba2ccf3'),('head','Town centre 2d6f60b7')]):\n  im.paste(Image.open(p/side/f'frame-{n:04d}.png').resize((640,360),Image.Resampling.LANCZOS),(i*640,48))\n  d.text((i*640+16,10),label,font=font,fill='white')\n d.text((16,417),'Seed 3 neutral town | matched high view' if n<40 else 'Seed 3 neutral town | matched low street glide',font=font,fill='white')\n d.text((16,450),'Software llvmpipe Compatibility \u2022 flat fixture \u2022 no actors or simulation \u2022 not historical battle footage',font=small,fill='#cbd2db')\n im.save(p/'composed'/f'frame-{n:04d}.png')\n if n in [0,40,80,119]:im.resize((800,298),Image.Resampling.LANCZOS).save(p/f'embedded-{n}.jpg',quality=92)\n if n==80:im.save(p/'town-centre-motion.jpg',quality=92)\n",
+  "encode_command": "ffmpeg -framerate 15 -i composed/frame-%04d.png -an -c:v libvpx-vp9 -threads 3 -crf 25 -b:v 0 -pix_fmt yuv420p town-centre-motion.webm"
+}
