@@ -119,6 +119,7 @@ func _ready() -> void:
 		["option", "aa", "Anti-aliasing", Settings.LABELS.aa, "MSAA + SMAA keeps textures sharp and steady while the camera moves; TAA is smoother when still but smears in motion."],
 		["option", "upscaler", "Upscaler", Settings.LABELS.upscaler, "FSR 1 upscales when render scale is below 100%. FSR 2 is temporal: sharpest, with its own anti-aliasing."],
 		["slider", "scale", "Render scale", [0.5, 1.0, 0.05], "Below 100% renders fewer pixels and upscales them."],
+		["check", "dyn_res", "Dynamic resolution", null, "While the graphics card can't keep up with the frame rate, the scene is drawn at a lower render scale (down to 50%) and upscaled, and the scale climbs back to Render scale as it catches up. Only the graphics card's own time counts, so a busy battle on a slow processor isn't blurred for nothing."],
 		["slider", "sharpen", "Sharpening", [0.0, 1.0, 0.05], "FSR sharpening strength."],
 	])
 	_pages["lighting"] = _page(stack, [
@@ -201,7 +202,7 @@ func _ready() -> void:
 ## the camera and lens passes; marching the physical sky and shadowing fires
 ## would cost a browser too much; and the page decides the game's size and
 ## when it draws.
-const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "sharpen", "dof", "resolution", "vsync",
+const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "dyn_res", "sharpen", "dof", "resolution", "vsync",
 	"light_shadows", "contact_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
 ## Settings only a Mac has a use for: elsewhere a trackpad scrolls like a wheel.
 const ONLY_ON_MAC := ["scroll_mode"]

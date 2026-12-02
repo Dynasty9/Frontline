@@ -361,7 +361,11 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
   own settings are measured again every few steps, so a battle that changes as it runs doesn't skew the answer,
   and the middle frame of each measure is taken, so the stutter of a setting rebuilding (water, grass) doesn't
   count against it. It also tries the battle paused (how much of each frame is the battle itself) and the
-  interface hidden, and puts everything back at the end.
+  interface hidden, and puts everything back at the end. Dynamic resolution is held off while it runs.
+- **Dynamic resolution** (Settings > Graphics, on in the Low preset): while the graphics card's own time for a frame
+  passes 85% of what the frame rate allows (60 FPS, or the frame limit), the 3D scene is drawn at a lower render
+  scale, 5% every half second down to 50%, and upscaled as Render scale is; under 60% it climbs back to Render scale.
+  Only the card's time counts, so a frame held up by the processor never softens the picture.
 - **`graph`** pins a panel of every frame of the last ten seconds, each a column stacked by what its time went on
   (game logic, view scripts, the renderer, the rest), the GPU's time as a line over it, and each stutter marked.
 - **`hitches`** lists the latest stutters (frames far longer than those round them, or over a threshold you give)
