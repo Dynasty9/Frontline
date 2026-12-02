@@ -1,0 +1,180 @@
+extends SceneTree
+## Matched wildlife clips for the changelog: a flock of starlings feeding in
+## the open, frightened into the air and followed against the sky, or a shoal
+## of fish in a pond seen from above, frightened and coming back together.
+## Run at fixed 30 Hz in the game's project (the same stage records an older
+## build, for a before and after):
+##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
+##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12
+## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
+
+const STARLING := 1
+
+
+func _initialize() -> void:
+	call_deferred("capture")
+
+
+func capture() -> void:
+	var stage := "birds"
+	var out := "build/wildlife"
+	var seconds := 12.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wl-stage="):
+			stage = arg.get_slice("=", 1)
+		elif arg.begins_with("--wl-out="):
+			out = arg.get_slice("=", 1)
+		elif arg.begins_with("--wl-seconds="):
+			seconds = float(arg.get_slice("=", 1))
+	DirAccess.make_dir_recursive_absolute(out)
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	while game.world == null or game.world.time < 2.0 or game.world.atmo == null or game.world.atmo.wildlife == null:
+		await process_frame
+	var world = game.world
+	var wl = world.atmo.wildlife
+	world.cam.set_process(false)
+	world.cam.edge_pan = false
+	world.cam.cam.fov = 40.0
+	if world.director:
+		world.director.active = false
+	for i in 30:
+		await process_frame  # (the wildlife settles in round the camera)
+	var cam: Camera3D = world.cam.cam
+	var frames := int(seconds * 30.0)
+	if stage == "fish":
+		await _fish(world, wl, cam, frames, out)
+	else:
+		await _birds(world, wl, cam, frames, out)
+	print("WILDLIFE_STAGE done %d frames" % frames)
+	quit()
+
+
+## Open feeding ground well away from every man and vehicle.
+func _quiet_spot(world, wl) -> Vector3:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var lim: float = MapDims.HALF * 0.8
+	for k in 4000:
+		var q := Vector3(rng.randf_range(-lim, lim), 0.0, rng.randf_range(-lim, lim))
+		if not wl._feeding(q) or not wl._field(q):
+			continue
+		var ok := true
+		for s in world.soldiers:
+			if not s.gone and Vector2(s.position.x - q.x, s.position.z - q.z).length() < 120.0:
+				ok = false
+				break
+		if ok:
+			for v in world.vehicles:
+				if not v.gone and Vector2(v.position.x - q.x, v.position.z - q.z).length() < 160.0:
+					ok = false
+					break
+		if ok:
+			return q
+	return Vector3.ZERO
+
+
+func _birds(world, wl, cam: Camera3D, frames: int, out: String) -> void:
+	var p := _quiet_spot(world, wl)
+	world.cam.focus_pos = p
+	world.cam.dist = 30.0
+	await process_frame
+	# one flock, of starlings, down feeding there; every other one gone
+	for g in wl._flocks:
+		g.on = false
+	var f = wl._flocks[0]
+	f.want = true
+	var first: bool = wl._first
+	wl._first = true
+	while not f.on:
+		wl._spawn_flock(f)
+	wl._first = first
+	f.kind = STARLING
+	f.sz = 1.25
+	for i in f.n:
+		f.sp[i] = STARLING / 8.0
+	f.c = p
+	f.goal = p
+	f.hd = 0.6
+	wl._land(f)
+	f.mix = 1.0
+	f.stay = 999.0
+	var gy: float = world.ground_y(p)
+	var eye := p + Vector3(-11.0, 1.6, 7.0)
+	eye.y = gy + 1.6
+	var look := Vector3(p.x, gy + 0.3, p.z)
+	var scared := false
+	for n in frames:
+		var t := n / 30.0
+		for g in wl._flocks:
+			if g != f:
+				g.on = false
+		if t >= 3.0 and not scared:
+			scared = true
+			wl.startle(p + Vector3(-14.0, 0.0, 6.0), 30.0)
+		if f.on and f.air:
+			# after the flock: from a little below and off to one side, the sky behind it
+			var want: Vector3 = f.c + Vector3(-13.0, -3.5, 9.0)
+			want.y = maxf(want.y, world.ground_y(want) + 1.4)
+			eye = eye.lerp(want, minf(1.0, 1.4 / 30.0))
+			look = look.lerp(f.c, minf(1.0, 4.0 / 30.0))
+		world.cam.focus_pos = look
+		cam.global_transform = Transform3D(Basis.looking_at(look - eye), eye)
+		await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
+
+
+func _fish(world, wl, cam: Camera3D, frames: int, out: String) -> void:
+	# the pond nearest the middle of the map with water deep enough for fish
+	var best := Vector3.INF
+	for pd in world.water.ponds:
+		var c: Vector3 = pd.c
+		if wl._fish_water(c) and (best.x == INF or c.length() < best.length()):
+			best = c
+	if best.x == INF:
+		for r in world.water.rivers:
+			var pts: PackedVector3Array = r.pts
+			for q in pts:
+				if wl._fish_water(q):
+					best = q
+					break
+			if best.x != INF:
+				break
+	world.cam.focus_pos = best
+	world.cam.dist = 14.0
+	await process_frame
+	for g in wl._schools:
+		g.on = false
+	var s = wl._schools[0]
+	s.want = true
+	wl.reach = 6.0  # (it comes up right there)
+	var tries := 0
+	while tries < 400:
+		tries += 1
+		wl._spawn_school(s)
+		if s.on and ("big" not in s or not s.big):
+			break
+		s.on = false
+	var surf: float = wl._surf(s.c)
+	var eye := s.c + Vector3(0.0, 5.5, 2.2)
+	eye.y = surf + 5.5
+	var look := Vector3(s.c.x, surf - 0.6, s.c.z)
+	var scared := false
+	for n in frames:
+		var t := n / 30.0
+		for g in wl._schools:
+			if g != s:
+				g.on = false
+		s.next_jump = 99.0
+		if t >= 3.0 and not scared:
+			scared = true
+			wl._dart(s, s.c + Vector3(1.5, 0.0, 1.0))
+		var c: Vector3 = s.c
+		look = look.lerp(Vector3(c.x, surf - 0.6, c.z), minf(1.0, 2.0 / 30.0))
+		eye = Vector3(look.x, surf + 5.5, look.z + 2.2)
+		world.cam.focus_pos = look
+		cam.global_transform = Transform3D(Basis.looking_at(look - eye), eye)
+		await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
