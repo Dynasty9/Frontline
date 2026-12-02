@@ -228,14 +228,32 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 		bounds = bounds.grow(CELL)
 		low = Vector2i(floori(bounds.position.x / CELL), floori(bounds.position.y / CELL))
 		high = Vector2i(floori(bounds.end.x / CELL), floori(bounds.end.y / CELL))
+	# Preload roofs and shadows from valley floors through the highest hillside.
+	var extent := Vector3(CELL, 80.0 + terrain_rise * 0.5, CELL)
+	var mid_y := 48.0 + terrain_rise * 0.5
 	for z in range(low.y, high.y + 1):
-		for x in range(low.x, high.x + 1):
-			var key := Vector2i(x, z)
-			# Preload roofs and shadows from valley floors through the highest hillside.
-			var midpoint := Vector3((x + 0.5) * CELL, 48.0 + terrain_rise * 0.5, (z + 0.5) * CELL)
-			var extent := Vector3(CELL, 80.0 + terrain_rise * 0.5, CELL)
+		# Each plane's test is linear along a row, so it bounds the cells that
+		# can pass; those (and one more each way, for the rounding) are tested
+		# as before. The far plane's reach made the box around the view two
+		# thousand cells and more, a millisecond of every frame the camera
+		# moved, where a score or so can be seen.
+		var x0 := low.x
+		var x1 := high.x
+		var mid_z := (z + 0.5) * CELL
+		for plane in planes:
+			var a := plane.normal.x * CELL
+			if absf(a) < 0.000001:
+				continue
+			var b := plane.normal.x * 0.5 * CELL + plane.normal.y * mid_y + plane.normal.z * mid_z - plane.d
+			var bound := (plane.normal.abs().dot(extent) - b) / a
+			if a > 0.0:
+				x1 = mini(x1, floori(bound) + 1)
+			else:
+				x0 = maxi(x0, ceili(bound) - 1)
+		for x in range(x0, x1 + 1):
+			var midpoint := Vector3((x + 0.5) * CELL, mid_y, mid_z)
 			if intersects_view(midpoint, extent, planes):
-				visible_cells[key] = true
+				visible_cells[Vector2i(x, z)] = true
 	if visible_cells == active and not resident.is_empty():
 		return
 	active = visible_cells
