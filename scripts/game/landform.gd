@@ -295,6 +295,23 @@ func _erode(seed_value: int, branching := false) -> void:
 	for o in offsets:
 		steps.append(o.y * n + o.x)
 	var brush_cells := steps.size()
+	if ClassDB.class_exists("LandformErosion") and not OS.has_environment("FL_GD_EROSION"):
+		# The same rain in the native extension, where there is one (Windows and
+		# Linux): the same drops from the same generator and the same sums to
+		# the bit, in a twentieth of the time (ten seconds of laying out a 2 km
+		# map). FL_GD_EROSION keeps it here, to compare.
+		var starts := PackedFloat32Array()
+		starts.resize(int(n * n * 0.5) * 2)
+		for drop in int(n * n * 0.5):
+			var p := Vector2(rain.randf_range(3.0 + margin, n - 4.0 - margin), rain.randf_range(3.0 + margin, n - 4.0 - margin))
+			starts[drop * 2] = p.x
+			starts[drop * 2 + 1] = p.y
+		var eroded: PackedFloat32Array = ClassDB.instantiate("LandformErosion").erode(heights, reserve, n, starts, steps, weights, margin)
+		if eroded.size() == heights.size():
+			heights = eroded
+			return
+		push_error("Landform: the native erosion refused its inputs")
+		rain.seed = seed_value  # (the same drops again, here)
 	for drop in int(n * n * 0.5):
 		var p := Vector2(rain.randf_range(3.0 + margin, n - 4.0 - margin), rain.randf_range(3.0 + margin, n - 4.0 - margin))
 		var direction := Vector2.ZERO

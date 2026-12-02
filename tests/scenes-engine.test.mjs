@@ -14,6 +14,7 @@ describe("engine", { concurrency: 3 }, () => {
     ["client_loading", "loading shows its progress and client construction follows generation"],
     ["field_manual_entry", "the Field Manual opens on the category and entry asked for"],
     ["grass_stream", "grass keeps its triangle budget, its roots on the ground and its tips in the wind"],
+    ["landform_erosion", "the native rain lays out the same hills as the script's own, to the bit"],
     ["impact_response", "hits push the body away, the same at any frame rate, and stay bounded"],
     ["local_server", "a local game simulates in a separate server process and replicates its world"],
     ["map_placement", "indexed placement agrees with exhaustive overlap checks"],
