@@ -532,7 +532,8 @@ func gone_entity(eid: int) -> Entity:
 ## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
 ## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
 ## on the screen, so a render catches a rocket in flight where it looks (its
-## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless for a recoilless round.
+## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless, atgm or sam for the
+## others (a missile steers for a point 35 m past the focus, a little high).
 var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
 var _debug_rocket_at := 1.0
 
@@ -548,8 +549,8 @@ func _debug_rocket_pass() -> void:
 	var from := at - across * 25.0
 	from.y = ground_y(from) + 1.6
 	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
-	var speed := 90.0 if kind == "recoilless" else 60.0
-	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0})
+	var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, ground_y(at) + 2.5, 0)})
 	fx_event([Fx.LAUNCH, from, across])
 
 

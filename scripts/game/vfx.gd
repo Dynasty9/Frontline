@@ -1329,22 +1329,37 @@ func make_gun_smoke() -> GeometryInstance3D:
 	return part(p)
 
 
-## Rocket / missile exhaust trail (continuous, world space).
-func make_trail() -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 180.0, 0.1, 0.5, Vector3(0.2, 0.5, 0.1), 0.35, 0.6)
+## Rocket / missile exhaust trail (continuous, world space): the dense white
+## smoke a motor pours out, a hand thick at the nozzle and swelling to a metre
+## and more as it hangs behind, then thinning away on the wind. Its first two
+## metres or so glow with the motor's heat; the flame's light on the rest of
+## it comes from AirLights (Projectile.motor). `speed` (m/s) sets how many
+## puffs it lays, about one every 20 cm (fewer in the browser, whose
+## particles are worked on the CPU), so the trail is a line and not a
+## string of beads; `along` makes its emitter a box down its local Z, which
+## its owner stretches each frame over the way it flew (emission_box_extents).
+const TRAIL_LIFE := 2.4
+
+
+func make_trail(speed := 60.0, along := false) -> GeometryInstance3D:
+	var pm := _pm(Vector3.UP, 180.0, 0.05, 0.3, WIND * 0.25 + Vector3(0, 0.25, 0), 0.9, 1.2)
 	pm.damping_min = 1.0
 	pm.damping_max = 2.0
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.0)])
-	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.75, 0.74, 0.72, 0.0), Color(0.75, 0.74, 0.72, 0.6), Color(0.8, 0.79, 0.77, 0.0)])
-	var t := _sys(70, 1.6, pm, smoke_mat)
+	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.1, 1.0), Vector2(1, 2.4)])
+	pm.color_ramp = _ramp([0.0, 0.01, 0.35, 1.0], [Color(0.88, 0.87, 0.85, 0.2), Color(0.88, 0.87, 0.85, 0.42), Color(0.84, 0.83, 0.81, 0.26), Color(0.8, 0.79, 0.77, 0.0)])
+	if along:
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(0.03, 0.03, 0.03)
+	var rate := clampf((speed if speed > 0.0 else 60.0) / 0.2, 40.0, 150.0 if gl else 360.0) * maxf(0.5, Settings.fx_mult())
+	var t := _sys(int(rate * TRAIL_LIFE), TRAIL_LIFE, pm, smoke_mat)
 	t.one_shot = false
 	t.explosiveness = 0.0
 	t.randomness = 0.1
 	t.fixed_fps = 0
-	t.visibility_aabb = AABB(Vector3(-60, -10, -60), Vector3(120, 40, 120))
-	Mats.set_inst(t, &"heat", 0.9)
-	Mats.set_inst(t, &"heat_fade", 0.06)
-	Mats.set_inst(t, &"density", 0.8)
+	t.visibility_aabb = AABB(Vector3(-120, -20, -120), Vector3(240, 60, 240))
+	Mats.set_inst(t, &"heat", 0.6)
+	Mats.set_inst(t, &"heat_fade", 0.035 / TRAIL_LIFE)
+	Mats.set_inst(t, &"density", 0.85)
 	t.emitting = true
 	return part(t)
 
