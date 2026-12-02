@@ -119,7 +119,7 @@ jobs:
         run: |
           set -o pipefail
           fail=0
-          for test in structure_index perception_index navigation_budget client_loading terrain_loading update_sidecars terrain_updates squad_assessment map_placement snapshot_index terrain_cover soldier_batch structure_view grass_stream field_manual_entry support_demo support_input aircraft_flight; do
+          for test in structure_index perception_index landform_erosion navigation_budget client_loading terrain_loading update_sidecars terrain_updates squad_assessment map_placement snapshot_index terrain_cover soldier_batch structure_view grass_stream field_manual_entry support_demo support_input aircraft_flight; do
             echo "::group::$test"
             code=0
             timeout 120 ~/godot/godot --headless --path . res://tests/${test}_test.tscn 2>&1 | tee ci-logs/${test}.log || code=$?
