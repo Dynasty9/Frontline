@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/clip-list-kept.md",
+  "summary": "MixamoClips keeps the clip list (files) and the gameplay subset install loads (_paths_for) for the run instead of listing the pack folders for every skinned soldier built.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing new to see: 40 full-detail soldier models built in a row, timed per kind (skinned riflemen, medics and fighters 16 to 12 ms; total 448 to 409 ms), found with Godot's script profiler (MixamoClips.files 3.5 ms a call).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
