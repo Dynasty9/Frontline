@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-box-readbacks.md",
+  "summary": "Mats._arrays gives an unsubdivided BoxMesh the unit BoxMesh's read-back arrays with its vertices scaled, instead of reading each size back from the renderer.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with no visible difference: all 10,542 boxes of a seed-3 battlefield compared array by array against a real read-back (identical), an md5 of every flattened array identical, and the flattening's time measured (8.5 s to 3.9 s).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
