@@ -187,7 +187,8 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 			continue
 		var p := l.global_position
 		var e := l.light_energy
-		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd)
+		# (a fire's own glow says so: glass with it burning behind glows, Mats)
+		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
 	for t in _tracers:
 		var age := gun_now - float(t[5])
 		var run := float(t[4]) * age
@@ -236,7 +237,7 @@ func _slot(n: int, k: int) -> int:
 
 ## One candidate: a point (a == b) or a line from a to b, `rng_m` across,
 ## of `col` (linear, energy in it). Kept only if it's among the MAX best.
-func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: bool, line: bool, cam: Vector3, fwd: Vector3) -> void:
+func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: bool, line: bool, cam: Vector3, fwd: Vector3, fire := false) -> void:
 	var to := a - cam
 	var d2 := to.length_squared()
 	if d2 > REACH * REACH or to.dot(fwd) < -rng_m:
@@ -270,7 +271,7 @@ func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: boo
 	_cand[o + 8] = b.x
 	_cand[o + 9] = b.y
 	_cand[o + 10] = b.z
-	_cand[o + 11] = 0.0
+	_cand[o + 11] = 1.0 if fire else 0.0
 
 
 func _upload(n: int, nf: int) -> void:

@@ -13,7 +13,8 @@ func check() -> void:
 	var lamps := _check_recorded()
 	_check_pick(lamps)
 	_check_rooms(lamps)
-	print("WINDOW LIGHTS passed: recorded, picked, aimed, rooms")
+	_check_hearths()
+	print("WINDOW LIGHTS passed: recorded, picked, aimed, rooms, hearths")
 	get_tree().quit()
 
 
@@ -81,6 +82,24 @@ func _check_rooms(lamps: Array) -> void:
 	assert(open == [roof], "only the lifted roof over a lit window: %s" % [open])
 	wall.dark = true
 	assert(WindowLights.open_rooms([wall, roof], Vector3.ZERO, 4).is_empty(), "a house gone dark lights no room")
+
+
+## About one house in seven has a fire in the grate: the same answer for the
+## same 4 m cell every time (the glass's shader hashes it the same way), a
+## phase within a turn, and the flicker never dark nor brighter than the lamp.
+func _check_hearths() -> void:
+	var fires := 0
+	for x in 40:
+		for z in 40:
+			var ph := WindowLights.hearth(Vector3(x * 4.0 - 80.0, 1.5, z * 4.0 - 80.0))
+			assert(ph == WindowLights.hearth(Vector3(x * 4.0 - 79.0, 3.0, z * 4.0 - 78.5)), "one cell, one answer")
+			if ph >= 0.0:
+				fires += 1
+				assert(ph <= TAU)
+	assert(fires > 160 and fires < 290, "about one in seven: %d of 1600" % fires)
+	for i in 200:
+		var f := WindowLights.flicker(i * 0.037, 1.3)
+		assert(f >= 0.6 and f <= 1.0)
 
 
 func _roof(eid: int, at: Vector3) -> Structure:
