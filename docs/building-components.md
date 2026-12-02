@@ -403,12 +403,41 @@ each one's reach and that some plain walls carry one. Render a house showing the
 ## Window and door surrounds
 
 A house's windows and doors (and its storey's windows) are dressed up their sides as its material says
-(`BuildingOpenings.surrounds`, by the house's colour so all its walls agree): every stone house has dressed jambs,
-long and short blocks as its quoins are, and two in three rendered houses a band of smooth render a hand wide from
-sill to head, a shade off the wall; brick and the rest show the brick of the reveal. A doorway's stand proud of
-the plinth. One cached shape a size (`surround`), so a wall is one part more. A tiled gable's verge tiles run on
-`BuildingRoofs.VERGE` past its barge boards on a bed of lime mortar that shows as a pale line under them, and its
-ridge runs out over them.
+(`BuildingOpenings.surrounds`): every stone house has dressed jambs, long and short blocks as its quoins are, and
+every rendered house a band of smooth render a hand wide from sill to head, picked out in a pale paint
+(`SURROUND`, the head band with it); brick and the rest show the brick of the reveal. A doorway's stand proud of
+the plinth. One cached shape a size (`surround`), so a wall is one part more. Two brick houses in three
+(`soldiers`, by the house's colour so all its openings agree) carry their walls over the openings on a soldier
+course, bricks on end a shade darker, rather than a cast lintel.
+
+## Corners
+
+A house's long walls run across its corners and its end walls fit between them, so the corner itself (the end
+wall's thickness by the long wall's) belongs to neither. MapGen marks the long walls' end bays (`Structure.ends`,
+replicated; nothing else changes and no random numbers are drawn) and those bays close the corner
+(`BuildingWalls.corner`): the masonry to the eaves, the plinth and the band carried round it, and the corner
+dressed: dressed quoins long and short up a stone house, bonded round the corner (each face starts the other
+way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), a corner board on
+boards. A storey's long walls close and dress its corners the same way. Quoins are one cached shape a height.
+
+## Roofs close up
+
+A tiled roof's ridge and hips are tiles, not a pipe (`BuildingRoofs.ridge_tiles`): half-round lengths of 0.45 m,
+each a little narrower at the end the next one's socket laps over, on mortar that shows as a ring at every joint
+(two cached shapes a length). A tiled gable's verge tiles run on `BuildingRoofs.VERGE` past its barge boards on a
+bed of lime mortar that shows as a pale line under them, and the ridge runs out over them. Most tiled roofs have
+lost a few tiles to the blasts round about or to rusted nails (`BuildingWeathering.slipped`, a stream of its own:
+up to five places, each in its own slope): a gap or two along a course, dark where the felt shows, the tile that
+came out often lying askew a little below. A chimney's pots are bedded in a slope of cement, black round their
+mouths, some taller and some under a cowl (by where the stack stands, so the roof's draws are as they were), and
+lead is flashed round the stack where it comes through the tiles, following the slope: an apron, a back gutter
+and steps up the sides. All of it is in surfaces a roof already has (the tiles' and the trim's paint), so a roof
+is as many meshes as before.
+
+## Cracks
+
+One rendered window in four has a crack running off its head or its sill at a slant, stepping as it goes, up to the
+eaves or down to the plinth (`BuildingWeathering.crack`, a stream of its own): hairline runs flat on the face.
 
 ## Openings stay open
 

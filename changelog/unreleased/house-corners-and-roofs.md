@@ -1,0 +1,19 @@
++++
+title = "Quoined corners, tiled ridges and shaken roofs"
+summary = "Houses have finished corners, ridges and hips of real tiles, chimneys flashed in lead, and roofs missing the tiles the shelling shook off."
+kind = "improved"
+
+[[screenshots]]
+file = "comparison.jpg"
+caption = "The same street before (left) and after (right)"
++++
+
+- **Corners:** house corners are closed and finished. Stone houses have dressed quoins bonded round the corner,
+  most rendered houses have quoins picked out in pale paint, and the plinth and the band under the eaves run round
+  the corner. Two-storey houses carry them up both floors.
+- **Roofs:** ridges and hips are rows of half-round tiles on mortar instead of a smooth pipe. Most tiled roofs have
+  lost a few tiles, leaving dark gaps, sometimes with the loose tile lying askew below.
+- **Chimneys:** pots sit in a bed of cement and are black round the top, some are taller or have a cowl, and lead
+  flashing runs round the stack where it comes through the tiles.
+- **Brick and render:** most brick houses have a row of bricks on end over their windows and doors, every rendered
+  house has its window surrounds picked out in pale paint, and here and there a crack runs off a window.

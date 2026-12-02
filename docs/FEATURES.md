@@ -853,12 +853,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   unchanged.)
 - Houses are rendered and painted (nine old paint colours, from limewash to a faded pink or sage), bare brick or rough stone (three shades of each), and dressed as they're built: a darker plinth and a
   band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
-  of the windows and doors (a band of smooth render on two in three rendered houses, dressed stones long and short on stone ones),
+  of the windows and doors (a band of smooth render picked out in pale paint on rendered houses, dressed stones long and short on stone ones),
+  soldier courses of bricks on end over the openings of most brick houses, the corners closed and dressed (dressed quoins
+  up stone houses, quoins picked out in paint on most rendered ones, the plinth and the band carried round), a crack
+  running off the odd window in the render,
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
   Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
-  of mortar), gutters and downpipes, a round-tiled ridge and
-  often a chimney with its pots; they're pitched differently, about a third are hipped (pyramids over square
+  of mortar), gutters and downpipes, a ridge and hips of half-round tiles on mortar and
+  often a chimney with its pots (bedded in cement, sooted, some taller or cowled, lead flashed round the stack);
+  most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
   barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale
