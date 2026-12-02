@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/rocket-light.md",
+  "title": "Rockets light what they fly past",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "At night an RPG's or a missile's motor throws a flickering orange light on the ground and walls for metres round it as it flies.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=high --focus=4,-12 --zoom=14 --pitch=-24, fixed 30 Hz; FL_DEBUG_ROCKETS=3 fires a rocket across the focus every 3 s; a sequence --shot-at=6 --shots=24 --shot-every=0.05, frames 12, 14 and 16.",
+  "rationale": "A rocket's light moves with it, so three frames of one pass show the light travelling along the road.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rocket-light/rocket-light.jpg",
+      "sha256": "23f5c60298eb12106da602c1be8dc0d6df76369cd63f51b65329836870abe64e",
+      "caption": "Three 1600x900 frames cropped to x200-1100, y250-756 and scaled to 560 wide, side by side."
+    }
+  ],
+  "output": null
+}

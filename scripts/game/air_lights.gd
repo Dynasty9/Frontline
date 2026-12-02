@@ -39,8 +39,6 @@ const SMOKE_K := 0.35
 const DAY_K := 0.1  # (the smoke's share by day, against SMOKE_K at night)
 ## Tracers kept in flight for the glow (the oldest is dropped).
 const TRACERS := 48
-## How much of a tracer lights things: the pellet burning at its head (m).
-const TRACER_GLOW_M := 1.0
 ## How far (m) a light may be from the camera and still count, and how many
 ## of the steady ones (the nearest) are looked at each frame.
 const REACH := 320.0
@@ -191,9 +189,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		var e := l.light_energy
 		# (a fire's own glow says so: glass with it burning behind glows, Mats)
 		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
-	# (FL_DEBUG_FLIP=tracer_light: the tracers light nothing, for comparisons)
-	var tracers_lit: bool = world.atmo == null or world.atmo.debug_off != &"tracer_light"
-	for t in (_tracers if tracers_lit else []):
+	for t in _tracers:
 		var age := gun_now - float(t[5])
 		var run := float(t[4]) * age
 		var total := float(t[2])
@@ -201,11 +197,10 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		var ign := minf(float(t[6]), total)
 		if age < 0.0 or run < ign:
 			continue
-		# the light comes from the burning pellet at the streak's head alone: the
-		# streak behind it is the eye holding the light a moment, and lights
-		# nothing. A metre of it, dimming as it goes into what it hit
+		# the air round the burning streak itself, a little longer (the eye
+		# holds it a moment), dimming as it goes into what it hit
 		var head := minf(total, run)
-		var tail := clampf(run - TRACER_GLOW_M, ign, total)
+		var tail := clampf(run - lit * 1.3, ign, total)
 		var fade := clampf((total - clampf(run - lit, ign, total)) / maxf(lit, 1.0), 0.0, 1.0)
 		if head - tail < 0.5 or fade <= 0.0:
 			continue

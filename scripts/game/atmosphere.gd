@@ -2055,8 +2055,7 @@ func _fade_shadows(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash,
-## tracer_light).
+## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash).
 var debug_off := &""
 
 
@@ -3029,7 +3028,6 @@ uniform float bump = 0.85;
 uniform float snow_line = 10000.0;
 uniform float wet = 0.0;
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-#include "res://scripts/game/air_lights.gdshaderinc"
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
@@ -3831,12 +3829,6 @@ void fragment() {
 		float grey_wood = wood_floor * snow_cover * 0.8;
 		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
 		EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
-	}
-	// after dark a burst of tracer lights the ground it skims over (the engine's
-	// lights can't be a line, and there would be far too many of them)
-	if (air_light_info.x > 0.5) {
-		vec3 tl = col * air_tracer_light(wpos, n);
-		EMISSION += OUTPUT_IS_SRGB ? pow(tl, vec3(1.0 / 2.2)) : tl;
 	}
 }
 

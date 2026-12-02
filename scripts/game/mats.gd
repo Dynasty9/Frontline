@@ -2838,13 +2838,6 @@ void fragment() {
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
 	}
-	// after dark a burst of tracer lights the walls and hulls it passes, as it
-	// does the ground (Atmosphere's ground shader)
-	if (air_light_info.x > 0.5) {
-		vec3 lin = OUTPUT_IS_SRGB ? pow(ALBEDO, vec3(2.2)) : ALBEDO;
-		vec3 tl = lin * air_tracer_light(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
-		EMISSION += OUTPUT_IS_SRGB ? pow(tl, vec3(1.0 / 2.2)) : tl;
-	}
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
