@@ -2,8 +2,8 @@
   "entry": "changelog/unreleased/ruin-walls.md",
   "summary": "A ruined house's walls broken off along their tops in their own brick or stone, the render spalled back off the brick.",
   "medium": "motion",
-  "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, wide and close); tests/fixtures/environment-views.gd (town: ruin, ruin-command); tools/showcase/ruin-room-motion.tscn",
-  "rationale": "Appearance change: matched before/after studio ruins in render, brick and stone and a ruin in the town on the same seed, then the break close up in each material and from the command camera, where it has to read as the wall's own top. The additional matched native-model orbit isolates interior plaster coverage; existing town and masonry stills are preserved. The wide segment uses the game's default 55 m perspective camera, 48\u00b0 field of view and zoom-dependent pitch; the fine plaster detail is clearest in the close orbit. Supplemental owner-review footage compares uneven material edges below the exposed top courses and at the patch beneath the window, retaining previous evidence.",
+  "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, wide and close); tests/fixtures/environment-views.gd (town: ruin, ruin-command); tools/showcase/ruin-room-motion.tscn; tools/showcase/building-surfaces.tscn (house_ruin_timber, wide and close)",
+  "rationale": "Appearance change: matched before/after studio ruins in render, brick and stone and a ruin in the town on the same seed, then the break close up in each material and from the command camera, where it has to read as the wall's own top. The additional matched native-model orbit isolates interior plaster coverage; existing town and masonry stills are preserved. The wide segment uses the game's default 55 m perspective camera, 48° field of view and zoom-dependent pitch; the fine plaster detail is clearest in the close orbit. Supplemental owner-review footage compares uneven material edges below the exposed top courses and at the patch beneath the window, retaining previous evidence. Owner review found the weatherboarded ruin too blocky: a matched before/after still of the studio timber ruin (wide, then close on its frame) shows its walls burned down to charred studs and raggedly burned boards instead of full-depth stepped blocks.",
   "source_ref": "60855f918e3557d69322cddcbaca7cc280e8f858",
   "before_ref": "4060ca89d5ed44c692992a23343300c2abdbceb2",
   "sources": [
@@ -14,6 +14,10 @@
     {
       "file": "changelog/unreleased/ruin-walls/close-up.jpg",
       "sha256": "bac68b963079111d2b4fa8d2acc69b214cac55ed9104c3aec869dc28cc296cb2"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/timber.jpg",
+      "sha256": "9cda44011d94bde57a66e13753bba01aa888d653889a4ef77097352a94ab1ccc"
     },
     {
       "file": "changelog/unreleased/ruin-walls/capture.json",
@@ -50,5 +54,25 @@
     "before_ref": "e45a726045e7e863b437de2d997668c01b19f72b",
     "source_ref": "72be765cabbbd452e59e90032096645bc5ffc818",
     "capture": "changelog/unreleased/ruin-walls/edge-motion-capture.json"
+  },
+  "timber_review": {
+    "before_ref": "297066cdc3a92f1fcf31ef57da14fac6474b910f",
+    "source_ref": "497944ee4bedde35387510dd6b3c3c270f32a60a",
+    "still": "changelog/unreleased/ruin-walls/timber.jpg",
+    "stage": "tools/showcase/building-surfaces.tscn",
+    "subject": "house_ruin_timber",
+    "capture": "godot --path . tools/showcase/building-surfaces.tscn -- --building-out=DIR --building-kinds=house_ruin_timber --building-single [--building-match=capture.json]",
+    "framing": {
+      "wide": "the stage's own framing for house_ruin_timber, matched between builds",
+      "close": [
+        2.6,
+        2.45,
+        3.0,
+        3.6,
+        44.4353141784668
+      ]
+    },
+    "renderer": "Forward+ (also checked: Compatibility on native OpenGL)",
+    "note": "The before build is before_ref with only the studio's house_ruin_timber subject added. The studio's subject label is covered by the BEFORE/AFTER tag."
   }
 }
