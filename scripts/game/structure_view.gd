@@ -53,6 +53,10 @@ class BatchJob:
 	var surfaces := {}
 	var casters: Array = []
 	var proxied := false
+	var spill := {}  # a material's key -> how many meshes it has spilled into
+	var shadows: Array = []  # the shadow proxies to make, each a list of caster keys
+	var shadows_made := 0
+	var shadow_at := {}  # caster key -> [its proxy's mesh, where its triangles start]
 ## Draw cell -> how many of its structures still wait for their models: a
 ## block is merged once none do (one merged late would stay out of it).
 var _pending_cells := {}
@@ -67,12 +71,22 @@ var _vis_dirty := true
 ## second: now the nearest go first and the rest follow over the next frames.
 const VISIBLE_BUDGET_US := 6000
 const BATCH_BUDGET_US := 2000
+## The most corners in one of a block's merged meshes or shadow proxies (so
+## making one is a few milliseconds, not a frame's worth).
+const MESH_CAP := 65536
 ## Vehicle models (parked cars, hulks) being built a piece at a time, oldest
 ## first: [look, VehicleModels.Build, [[structure, its model holder]...]], so
 ## the scenery that waits on one look gets the one model (see
 ## Structure._vehicle_model). Each frame gives the first of them this long.
 var _vehicle_jobs: Array = []
 const VEHICLE_BUDGET_US := 4000
+## The big one-off buildings (each side's headquarters, the church, the
+## bases' buildings) are built while the battle loads, one a frame, wherever
+## they stand, and hidden till they come into view: a headquarters is a fifth
+## of a second to build, a whole frame's hitch the first time the camera
+## passed it. (A model, once built, stays when it goes out of view.)
+const PRIME_KINDS: Array[String] = ["depot", "church", "fob", "barracks", "factory", "research"]
+var _prime: Array[Structure] = []
 const SPARE_BUDGET_US := 2000
 
 func _ready() -> void:
@@ -133,6 +147,8 @@ func _build_vehicles() -> void:
 
 func add(st: Structure) -> void:
 	_probes_changed(st)
+	if st.model == null and not world.loaded and st.skind in PRIME_KINDS:
+		_prime.append(st)
 	# Hosts already built these models while generating the authoritative map.
 	if st.view_active:
 		resident[st.eid] = st
@@ -200,7 +216,19 @@ func _take(id: int) -> Structure:
 	return st
 
 func warming() -> bool:
-	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty()
+	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty() or not _prime.is_empty()
+
+
+## The next of the big buildings built while loading (see PRIME_KINDS).
+func _prime_next() -> void:
+	while not _prime.is_empty():
+		var st: Structure = _prime.pop_back()
+		if not is_instance_valid(st) or st.gone or st.model != null or st.view_active:
+			continue
+		st.set_view_active(true)
+		if not resident.has(st.eid):
+			st.set_view_active(false)  # (built, and hidden till it comes into view)
+		return
 
 func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 	var next := Vector2i(floori(pos.x / CELL), floori(pos.z / CELL))
@@ -228,14 +256,32 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 		bounds = bounds.grow(CELL)
 		low = Vector2i(floori(bounds.position.x / CELL), floori(bounds.position.y / CELL))
 		high = Vector2i(floori(bounds.end.x / CELL), floori(bounds.end.y / CELL))
+	# Preload roofs and shadows from valley floors through the highest hillside.
+	var extent := Vector3(CELL, 80.0 + terrain_rise * 0.5, CELL)
+	var mid_y := 48.0 + terrain_rise * 0.5
 	for z in range(low.y, high.y + 1):
-		for x in range(low.x, high.x + 1):
-			var key := Vector2i(x, z)
-			# Preload roofs and shadows from valley floors through the highest hillside.
-			var midpoint := Vector3((x + 0.5) * CELL, 48.0 + terrain_rise * 0.5, (z + 0.5) * CELL)
-			var extent := Vector3(CELL, 80.0 + terrain_rise * 0.5, CELL)
+		# Each plane's test is linear along a row, so it bounds the cells that
+		# can pass; those (and one more each way, for the rounding) are tested
+		# as before. The far plane's reach made the box around the view two
+		# thousand cells and more, a millisecond of every frame the camera
+		# moved, where a score or so can be seen.
+		var x0 := low.x
+		var x1 := high.x
+		var mid_z := (z + 0.5) * CELL
+		for plane in planes:
+			var a := plane.normal.x * CELL
+			if absf(a) < 0.000001:
+				continue
+			var b := plane.normal.x * 0.5 * CELL + plane.normal.y * mid_y + plane.normal.z * mid_z - plane.d
+			var bound := (plane.normal.abs().dot(extent) - b) / a
+			if a > 0.0:
+				x1 = mini(x1, floori(bound) + 1)
+			else:
+				x0 = maxi(x0, ceili(bound) - 1)
+		for x in range(x0, x1 + 1):
+			var midpoint := Vector3((x + 0.5) * CELL, mid_y, mid_z)
 			if intersects_view(midpoint, extent, planes):
-				visible_cells[key] = true
+				visible_cells[Vector2i(x, z)] = true
 	if visible_cells == active and not resident.is_empty():
 		return
 	active = visible_cells
@@ -294,6 +340,8 @@ func _process(_dt: float) -> void:
 					_take(st.eid)
 					st.set_view_active(true)
 					_queue_draw_batch(st)
+	if not world.loaded and not _prime.is_empty():
+		_prime_next()
 	var count := 0
 	while head < order.size() and count < 4 and Time.get_ticks_usec() - started < 2000:
 		var id := order[head]
@@ -404,13 +452,18 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.casters = Mats._shadow_casters(job.groups)
 		job.proxied = job.casters.size() >= 2
 		job.keys = job.groups.keys()
+		if job.proxied:
+			_plan_shadows(job)
 	while job.built < job.keys.size():
 		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
 			return
 		_make_batch_mesh(job, job.keys[job.built])
 		job.built += 1
-	if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
-		return  # (its shadow, next frame)
+	while job.shadows_made < job.shadows.size():
+		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+			return
+		_make_batch_shadow(job, job.shadows[job.shadows_made])
+		job.shadows_made += 1
 	_batch_jobs.erase(job.cell)
 	_finish_batch(job)
 
@@ -479,43 +532,80 @@ func _take_triangles(job: BatchJob, st) -> void:
 	if not suitable:
 		return
 	var ranges := []
-	for key in own:
-		ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, (own[key].v as PackedVector3Array).size()])
+	for material_key in own:
+		var count := (own[material_key].v as PackedVector3Array).size()
+		var key = _mesh_key(job, material_key, count)
+		ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, count])
 		if not groups.has(key):
-			groups[key] = own[key]
+			groups[key] = own[material_key]
 		else:
 			for attribute in ["v", "n", "c", "uv"]:
-				groups[key][attribute].append_array(own[key][attribute])
+				groups[key][attribute].append_array(own[material_key][attribute])
 	job.meshes.append_array(parts)
 	job.members[st.eid] = {"cell": cell, "meshes": parts, "ranges": ranges}
 	job.structs[st.eid] = st
 	job.models[st.eid] = st.model
 
 
-## The block finished: its shadow, its meshes shown and its pieces' own
-## hidden.
+## Which of a material's meshes a piece's `count` triangles' corners go into:
+## a new one once the last would pass MESH_CAP. A block of trees was one leaf
+## mesh of 300,000 corners, a 20 ms step to make on its own (and its shadow
+## another); a piece always goes whole into one, so it can still be blanked out.
+func _mesh_key(job: BatchJob, material_key, count: int):
+	var n: int = job.spill.get(material_key, 0)
+	var key = material_key if n == 0 else "%s#%d" % [material_key, n]
+	if job.groups.has(key) and (job.groups[key].v as PackedVector3Array).size() + count > MESH_CAP:
+		n += 1
+		job.spill[material_key] = n
+		key = "%s#%d" % [material_key, n]
+	return key
+
+
+## The block's casters in shadow proxies of up to MESH_CAP corners each.
+func _plan_shadows(job: BatchJob) -> void:
+	var chunk := []
+	var corners := 0
+	for key in job.casters:
+		var count := (job.groups[key].v as PackedVector3Array).size()
+		if not chunk.is_empty() and corners + count > MESH_CAP:
+			job.shadows.append(chunk)
+			chunk = []
+			corners = 0
+		chunk.append(key)
+		corners += count
+	if not chunk.is_empty():
+		job.shadows.append(chunk)
+
+
+## One of the block's shadow proxies, under its (hidden) holder: where each
+## caster's triangles start in it noted, so a member leaving the block can be
+## blanked out of it as out of the meshes it draws with.
+func _make_batch_shadow(job: BatchJob, keys: Array) -> void:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var starts := {}
+	for key in keys:
+		starts[key] = v.size()
+		v.append_array(job.groups[key].v)
+		n.append_array(job.groups[key].n)
+	var proxy := Mats.shadow_proxy_node(v, n, true)
+	job.holder.add_child(proxy)
+	for key in keys:
+		job.shadow_at[key] = [proxy.mesh, starts[key]]
+
+
+## The block finished: its meshes shown and its pieces' own hidden.
 func _finish_batch(job: BatchJob) -> void:
 	var cell := job.cell
-	var groups := job.groups
 	var members := job.members
 	var holder := job.holder
 	if job.proxied:
-		# where each caster's triangles start in the proxy, so a member leaving
-		# the block can be blanked out of it as out of the meshes it draws with
-		var starts := {}
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		for key in job.casters:
-			starts[key] = v.size()
-			v.append_array(groups[key].v)
-			n.append_array(groups[key].n)
-		var proxy := Mats.shadow_proxy_node(v, n, true)
-		holder.add_child(proxy)
 		for id in members:
 			var extra := []
 			for span: Array in members[id].ranges:
-				if starts.has(span[0]):
-					extra.append([proxy.mesh, int(starts[span[0]]) + int(span[1]), span[2]])
+				if job.shadow_at.has(span[0]):
+					var at: Array = job.shadow_at[span[0]]
+					extra.append([at[0], int(at[1]) + int(span[1]), span[2]])
 			members[id]["proxy_ranges"] = extra
 	for mesh: MeshInstance3D in job.meshes:
 		mesh.visible = false

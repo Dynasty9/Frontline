@@ -1,143 +1,76 @@
 name: Check
 
-# The game: every script compiles, a few scenarios and a mission run headless
-# without a script error, and the tests in tests/ drive it through its test
-# port. The website and the matchmaker have their own workflows (web.yml,
-# matchmaker.yml).
+# The game: every script compiles (the import in .github/actions/godot), and
+# everything in tests/ passes: the tests that drive the game through its test
+# port, and the tables of scenes that check themselves (scenes-*.test.mjs: the
+# fixtures, the engine regressions, the infantry animation, the updater and the
+# game's own command line). One runner, `node --test`, runs them all, here as
+# locally, split into shards that run side by side.
+#
+# Changes that can't reach the game (the website, the matchmaker, docs,
+# changelog entries, artwork, the installers) don't run it: the website and the
+# matchmaker have their own workflows (web.yml, matchmaker.yml), and guards.yml
+# checks every change, whatever it touches.
 
 on:
   push:
     branches: [main]
+    paths:
+      - "**"
+      - "!web/**"
+      - "!matchmaker/**"
+      - "!docs/**"
+      - "!design/**"
+      - "!installer/**"
+      - "!changelog/**"
+      - "!.agents/**"
+      - "!**/*.md"
+      - "!.github/**"
+      - .github/workflows/check.yml
+      - .github/actions/godot/**
   pull_request:
+    paths:
+      - "**"
+      - "!web/**"
+      - "!matchmaker/**"
+      - "!docs/**"
+      - "!design/**"
+      - "!installer/**"
+      - "!changelog/**"
+      - "!.agents/**"
+      - "!**/*.md"
+      - "!.github/**"
+      - .github/workflows/check.yml
+      - .github/actions/godot/**
+  workflow_dispatch:
+
+# a newer push to a pull request replaces its older run
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  model-names:
-    name: No model names or unreviewed attribution
+  # Node's --test-shard deals the test files out between the shards in turn.
+  # Add a shard if they creep up.
+  tests:
+    name: Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
-      - name: Test the content guard
-        run: python3 -m unittest discover -s .github/scripts -p 'test_model_names.py'
-      - name: Check tracked project text
-        run: python3 .github/scripts/check_model_names.py
-
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      GODOT_VERSION: 4.7.2
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build numeric simulation extension
-        run: |
-          rustup toolchain install 1.94.0 --profile minimal
-          python3 tools/build_native.py
-
-      - name: Cache Godot
-        id: cache-godot
-        uses: actions/cache@v4
-        with:
-          path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}
-
-      - name: Download Godot
-        if: steps.cache-godot.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/godot
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip -d ~/godot
-          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
-
-      - name: Import and compile every script
-        run: |
-          ~/godot/godot --headless --path . --import 2>&1 | tee import.log
-          if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
-
-      - name: Bundled infantry assets and action transitions
-        run: |
-          set -o pipefail
-          timeout 120 ~/godot/godot --headless --path . --script tests/mocap/pack_check.gd 2>&1 | tee infantry-pack.log
-          if grep -E "SCRIPT ERROR|ERROR:" infantry-pack.log || ! grep -q "PACK CHECK PASS" infantry-pack.log; then exit 1; fi
-          for scene in captured_actions relaxed_actions injured_actions; do
-            timeout 120 ~/godot/godot --headless --fixed-fps 60 --path . tests/mocap/${scene}.tscn -- --swat-units 2>&1 | tee ${scene}.log
-            if grep -E "SCRIPT ERROR|ERROR:" ${scene}.log || ! grep -q "PASS" ${scene}.log; then exit 1; fi
-          done
-
-      - name: Watchtower ladder approach and exit
-        run: |
-          set -o pipefail
-          timeout 180 ~/godot/godot --headless --path . --fixed-fps 30 tests/mocap/ladder_traversal.tscn -- --scenario=motion --seed=3 --skinned-units --swat-units --port=7981 2>&1 | tee ladder.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" ladder.log || ! grep -q "LIVE LADDER PASS" ladder.log; then exit 1; fi
-
-      - name: Animation movement regressions
-        run: |
-          set -o pipefail
-          for scene in backstep_safety simulation_clock; do
-            timeout 120 ~/godot/godot --headless --path . --quit-after 600 tests/mocap/${scene}.tscn 2>&1 | tee ${scene}.log
-            if grep -E "SCRIPT ERROR|Parse Error|ERROR:" ${scene}.log || ! grep -q "PASS" ${scene}.log; then exit 1; fi
-          done
-          timeout 180 ~/godot/godot --headless --path . --fixed-fps 30 tests/mocap/backstep_game.tscn -- --scenario=motion --seed=3 --no-stun --quit-after=20 2>&1 | tee backstep_game.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" backstep_game.log || ! grep -q "GAME BACKSTEP.*pass=true" backstep_game.log; then exit 1; fi
-
-      - name: Simulation scaling regressions
-        run: |
-          set -o pipefail
-          for test in structure_index perception_index navigation_budget client_loading terrain_loading update_sidecars terrain_updates squad_assessment map_placement snapshot_index terrain_cover soldier_batch structure_view grass_stream field_manual_entry support_demo support_input aircraft_flight; do
-            timeout 120 ~/godot/godot --headless --path . res://tests/${test}_test.tscn 2>&1 | tee ${test}.log
-            if grep -E "SCRIPT ERROR|Parse Error|failures=[1-9]" ${test}.log; then exit 1; fi
-          done
-
-      # Installing an update (one executable, or a Mac's app, which is a folder)
-      # and reading frontline:// links the way each system hands them over, in
-      # a scratch folder: the Mac's side of the updater gets checked here too
-      - name: Platform test (updates and links)
-        run: |
-          set -o pipefail
-          timeout 60 ~/godot/godot --headless --path . -- --platform-test 2>&1 | tee run_platform.log
-          if grep -q "SCRIPT ERROR" run_platform.log || ! grep -qE "^PLATFORMTEST [0-9]+/[0-9]+ passed" run_platform.log; then exit 1; fi
-
-      # Each run steps the game exactly as it plays (--fixed-fps 30: one 1/30 s
-      # tick a frame, as fast as the runner goes) and fails by its exit code: a
-      # script error anywhere, or a run that never finishes. Errors while the
-      # autoloads start come before the game counts them, hence the grep too.
-      - name: Smoke test (headless scenarios)
-        run: |
-          set -o pipefail
-          fail=0
-          for s in attack naval sling; do
-            echo "::group::scenario $s"
-            code=0
-            timeout 240 ~/godot/godot --headless --fixed-fps 30 --path . -- --scenario=$s --seed=1 --stats=20 --quit-after=40 2>&1 | tee run_$s.log || code=$?
-            echo "::endgroup::"
-            if [ $code -ne 0 ] || grep -q "SCRIPT ERROR" run_$s.log || ! grep -q "^FINAL" run_$s.log; then
-              echo "::error::scenario $s failed (exit code $code)"
-              grep -E "SCRIPT ERROR|TESTRUN" run_$s.log | head -20
-              fail=1
-            fi
-          done
-          exit $fail
-
-      - name: Smoke test (a mission, playing itself)
-        run: |
-          set -o pipefail
-          # the 1 km map takes a while to lay out on a CI runner; the mission's
-          # first minute (the sling lift) is enough to catch a broken script
-          code=0
-          timeout 420 ~/godot/godot --headless --fixed-fps 30 --path . -- --mission=skyhook --stats=30 --quit-after=60 2>&1 | tee run_mission.log || code=$?
-          if [ $code -ne 0 ] || grep -q "SCRIPT ERROR" run_mission.log || ! grep -q "^FINAL" run_mission.log; then
-            echo "::error::the mission failed (exit code $code)"
-            grep -E "SCRIPT ERROR|TESTRUN" run_mission.log | head -20
-            exit 1
-          fi
+      - uses: ./.github/actions/godot
 
       - uses: actions/setup-node@v7
         with:
           node-version: 24
 
-      # tests/: each starts headless games and drives them through the test port
-      # (scripts/test/test_port.gd): orders, exact steps, questions, fingerprints
-      - name: Tests (through the test port)
+      - name: Tests
         working-directory: tests
-        run: GODOT=~/godot/godot node --test
+        run: GODOT=~/godot/godot node --test --test-shard=${{ matrix.shard }}/4

@@ -78,10 +78,13 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 			if not Mats.per_material:
 				c = c.srgb_to_linear()
 			at.append(Vector3(p.x, p.y, z))
-			shade.append(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K))
+			# (as the renderer will keep it, once a corner: the bake takes it as
+			# it is rather than working out each corner of each cell again)
+			shade.append(Mats.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
 	var v3 := PackedVector3Array()
 	var n3 := PackedVector3Array()
 	var c3 := PackedColorArray()
+	var facing := Mats.stored_normal(Vector3.BACK)
 	for j in rows:
 		for i in cols:
 			var a0 := j * (cols + 1) + i
@@ -90,7 +93,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 				for q: int in tri:
 					v3.append(at[q])
 					c3.append(shade[q])
-					n3.append(Vector3.BACK)
+					n3.append(facing)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v3
@@ -98,7 +101,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 	arrays[Mesh.ARRAY_COLOR] = c3
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	Mats.keep_arrays(mesh, arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 

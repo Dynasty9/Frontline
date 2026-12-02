@@ -17,6 +17,8 @@ const GLASS := Color(0.08, 0.1, 0.12)
 ## glass keeps GLASS, so a lamp's glow stays as it was).
 const PANE := Color(0.15, 0.17, 0.19)
 const IRON := Color(0.17, 0.16, 0.15)
+## The pale paint a rendered house's window surrounds are picked out in.
+const SURROUND := Color(0.86, 0.84, 0.79)
 
 
 ## A window: `c` is the middle of the opening on the face, `size` its width
@@ -32,6 +34,7 @@ const IRON := Color(0.17, 0.16, 0.15)
 ##   curtains     "drapes", "blind" or "nets" (BuildingFurnishings.curtains), in `curtain` colour
 ##   lit          a lamp on in the room: the whole panes glow by night (the `window_lit` glass)
 ##   sill, head   false for none
+##   surround     jambs dressed round it (surround(); by default as the house's material and colour say)
 static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> void:
 	var material: String = opts.get("material", "plaster")
 	var wall: Color = opts.get("wall", BuildingMaterials.color(material))
@@ -46,6 +49,8 @@ static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> voi
 		sill(k, c.x, c.y - h * 0.5, w, inset, material, wall)
 	if opts.get("head", true):
 		head(k, c.x, c.y + h * 0.5, w, material, wall)
+	if opts.get("surround", surrounds(material)):
+		surround(k, Vector3(c.x, c.y - h * 0.5, 0), w, h, material, wall, false)
 	var fp := Vector3(c.x, c.y, -inset)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
 	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.4), opts.get("cracked", 0.5), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
@@ -124,7 +129,44 @@ static func head(k: BuildingKit, x: float, y: float, w: float, material: String,
 		"brick", "cast", "panels":
 			k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
 		_:
-			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, BuildingMaterials.trim_color(material, wall, -0.1))
+			# (picked out with the surround, where there is one)
+			var hc := wall.lerp(SURROUND, 0.65) if surrounds(material) else BuildingMaterials.trim_color(material, wall, -0.1)
+			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, hc)
+
+
+## Whether a house in `material` and colour `wall` dresses its windows and
+## doors with surrounds: stone houses dressed jambs, as their quoins are, and
+## rendered ones a smooth band of render; brick and the rest none (their
+## reveals are the brick itself).
+static func surrounds(material: String) -> bool:
+	return BuildingMaterials.value(material, "finish", "render") in ["stone", "render"]
+
+
+## The surround up both sides of an opening `w` wide and `h` tall whose foot
+## is at `c` (on the face): what makes a window read as set into a wall rather
+## than painted on it. On render a band of smooth render a hand wide, picked
+## out in pale paint and proud of the wall, from the sill to the head; on stone dressed
+## blocks long and short in turn, as the quoins are. A doorway's (`door`) start
+## at the ground and stand proud of the plinth. One cached shape a size.
+static func surround(k: BuildingKit, c: Vector3, w: float, h: float, material: String, wall: Color, door: bool) -> void:
+	var stone: bool = BuildingMaterials.value(material, "finish", "render") == "stone"
+	var depth := 0.06 if door else (0.03 if stone else 0.022)
+	var mesh := BuildingKit.shape("surround|%s|%.2f|%.2f|%.3f" % ["stone" if stone else "render", w, h, depth], func() -> Array:
+		var out: Array = []
+		for sx: float in [-1.0, 1.0]:
+			if stone:
+				var n := maxi(2, int(round(h / 0.25)))
+				var bh := h / n
+				for i in n:
+					var bw := 0.26 if i % 2 == 0 else 0.16
+					out.append(BuildingKit.piece(Vector3(bw, bh - 0.008, depth), Vector3(sx * (w * 0.5 + bw * 0.5), (i + 0.5) * bh, depth * 0.5), Vector3.ZERO, true))
+			else:
+				out.append(BuildingKit.piece(Vector3(0.08, h, depth), Vector3(sx * (w * 0.5 + 0.04), h * 0.5, depth * 0.5)))
+		return out)
+	# (render surrounds are picked out in a pale paint, as the bands round a
+	# rendered house's windows are)
+	var col := wall.lightened(0.08) if stone else wall.lerp(SURROUND, 0.65)
+	k.part(mesh, "stone" if stone else BuildingMaterials.trim(material, "head"), Transform3D(Basis.IDENTITY, c), col)
 
 
 ## A window frame `w` x `h` round its opening (centred), with `mullions`
@@ -238,6 +280,8 @@ static func doorway(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> vo
 	k.part(door_frame_shape(w, h), opts.get("frame_kind", "paint"), Transform3D(Basis.IDENTITY, c + Vector3(0, 0, -inset)), opts.get("frame", Color(0.86, 0.85, 0.8)))
 	if opts.get("head", true):
 		head(k, c.x, c.y + h, w, material, wall)
+	if opts.get("surround", surrounds(material)):
+		surround(k, c, w, h, material, wall, true)
 	if opts.get("step", true):
 		var sk: String = "stone" if BuildingMaterials.value(material, "finish", "") == "stone" else "concrete"
 		var scol := Color(0.6, 0.58, 0.54)

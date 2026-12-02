@@ -361,7 +361,11 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
   own settings are measured again every few steps, so a battle that changes as it runs doesn't skew the answer,
   and the middle frame of each measure is taken, so the stutter of a setting rebuilding (water, grass) doesn't
   count against it. It also tries the battle paused (how much of each frame is the battle itself) and the
-  interface hidden, and puts everything back at the end.
+  interface hidden, and puts everything back at the end. Dynamic resolution is held off while it runs.
+- **Dynamic resolution** (Settings > Graphics, on in the Low preset): while the graphics card's own time for a frame
+  passes 85% of what the frame rate allows (60 FPS, or the frame limit), the 3D scene is drawn at a lower render
+  scale, 5% every half second down to 50%, and upscaled as Render scale is; under 60% it climbs back to Render scale.
+  Only the card's time counts, so a frame held up by the processor never softens the picture.
 - **`graph`** pins a panel of every frame of the last ten seconds, each a column stacked by what its time went on
   (game logic, view scripts, the renderer, the rest), the GPU's time as a line over it, and each stutter marked.
 - **`hitches`** lists the latest stutters (frames far longer than those round them, or over a threshold you give)
@@ -550,6 +554,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   `march_column`). A place behind an obstacle isn't run for: a short search finds the nearest point to it he
   can reach, so the squad squeezes through a gap and opens out past it. Each man's pace is nudged by how far
   ahead or behind his place he is, the leader eases off for laggards, and each drifts a little about his place.
+  Now and then a man veers off his place to a bit of cover he's passing (a wall, sandbags, a car), slowing a
+  little but never stopping, and falls back in past it (*soft leapfrogging*, counter `march_leapfrog`): at most a
+  third of the squad at once, each man not again for 9-15 s, the leader never.
   Each keeps his rank whatever the shape, taken at the order as the place nearest him (a new order that
   reverses their direction included). A man whose place moves on keeps walking while his new route is worked
   out, and short clear steps never wait in the route queue (`path_wait` counts soldier-ticks stood waiting for
@@ -845,14 +852,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   supply. (Missions don't have them; the dumps use their own random numbers, so a seed's map is otherwise
   unchanged.)
 - Houses are rendered and painted (nine old paint colours, from limewash to a faded pink or sage), bare brick or rough stone (three shades of each), and dressed as they're built: a darker plinth and a
-  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows),
+  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
+  of the windows and doors (a band of smooth render on two in three rendered houses, dressed stones long and short on stone ones),
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
-  Pitched roofs bear on the walls with a fascia, barge boards, gutters and downpipes, a round-tiled ridge and
+  Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
+  of mortar), gutters and downpipes, a round-tiled ridge and
   often a chimney with its pots; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
-  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves and damp at the foot, with the odd run down from a gutter; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
+  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale
+  with the salts it dried out along it and green where it never dries; rendered walls have been made good in patches, some left bare cement and some painted
+  a fresher shade, a hairline crack round each; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
   of their own lengths and shades) in pale lime mortar. Flat roofs are felted black or green-grey, bare concrete or old asphalt, and carry rain stains, patched membrane, moss along a parapet and vent pipes; flat roofs have a coped parapet, scuppers with a hopper and downpipe, and the
   water tanks, air conditioners and dishes on them. Stone garden and field walls are random rubble (field stones of every size, longer than tall, rounded, each its own tone, pointed with darker mortar: the surface `fieldstone`) finished along the top with field stones set on edge, tall and short in turn (cock and hen), or brick-on-edge
   over a blue-brick base. Houses look lived in: drapes, blinds and nets in the windows, flowers in window boxes,
@@ -1301,7 +1312,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of
-  blistered paint; embers glow in the seams while it burns. Tyres and canvas burn away and a wheeled hull settles on
+  blistered paint; while it burns the steel round the heart of the fire is red hot, dull red in broad patches that
+  breathe as the flames shift and orange where it burns hottest, with the cracks in the char brighter still, fading to
+  black as the fire dies. Tyres and canvas burn away and a wheeled hull settles on
   its rims, the grass is burnt flat and the ground blackened a couple of metres out all round it, and torn-off pieces
   lie round it. A tank or IFV whose ammunition goes up (more likely the harder it was hit) has its turret blown clean
   off: it rises through a 1.6-second arc and settles for 0.7 seconds a few metres away, upside down, on its side
@@ -1500,7 +1513,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder.
+  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
+  what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
+  brown.
 - **Snow** (`Atmosphere.MOODS.snow`, `snowfall.gd`, the `snow_cover` global; `Atmosphere._snow_tick`): a flat, cold
   winter light, the sun weak behind cloud and its shadows barely there, a pale blue-grey sky and the haze closing in.
   Flakes drift down with the wind (`Fires.WIND`) in a box of air the shader wraps round the view, so they keep their
@@ -1604,6 +1620,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
   shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
   millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  About one house in seven has a fire in the grate instead (`WindowLights.hearth`: an integer hash of its 4 m cell
+  that the glass's shader in Mats takes the same way, so glass and pool agree): its glass and its pool flicker, redder.
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
@@ -1670,6 +1688,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
   (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
   `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
+  A tracer lights nothing round it: its burning tip is far too small. Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
+  fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
+  materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
+  (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1849,7 +1871,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     tenths, so a still or panning camera keeps its fit and only zooming re-fits.
   - **Shadows from fire and flares**: explosions, muzzle flashes, burning wrecks, illumination flares and street lamps
     are in the `fx_light` group, and the two or six of them that light the most near the camera's focus are lent soft
-    (PCSS) cube-map shadows, re-picked ten times a second.
+    (PCSS) cube-map shadows, re-picked ten times a second. A shadow fades in and out over a third of a second
+    (`shadow_opacity`) rather than snapping on or off, and the lights shadowed now count for half again when the
+    next are picked, so two fires much alike don't trade the shadow back and forth as their flames flicker.
   - **Physical sky** (golden hour, dawn, dusk, haze): each view ray is marched through a spherical atmosphere with
     Rayleigh, Mie (Cornette-Shanks) and ozone, using Hillaire's coefficients ("A Scalable and Production Ready Sky and
     Atmosphere Rendering Technique", EGSR 2020, after Bruneton and Neyret 2008), with the sunlight reaching each sample
@@ -1993,8 +2017,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
   drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
-- Ambient sound: wind that grows as you zoom out (air rushing past and a hollow howl, in irregular gusts), and
-  a distant battle (far-off artillery thumps, machine-gun bursts) that swells with the fighting.
+- Ambient sound: wind that grows a little as you zoom out (air rushing past and a hollow howl, in gentle,
+  irregular gusts: a bed under the battle, never a swell like surf), and a distant battle heard a gun at a time
+  (`Atmosphere._far_guns`: one of five far-off guns, single, paired or a ripple, or once the fighting is hot a far
+  machine-gun burst, at random times and pitches), the odd one every half a minute on a quiet field and one every few
+  seconds in the thick of it. No loop: the old eight-second one repeated its thumps and droned like the sea.
+  After dark the gun is seen before it's heard: its flash lights the skyline over towards the other battle (one side
+  of the sky for the whole battle), a warm glow on the haze along the horizon and the undersides of the low cloud
+  over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
+  seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
+  `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).

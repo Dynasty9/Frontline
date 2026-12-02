@@ -500,6 +500,21 @@ script error, two that must agree) gets them from `Game.startMany(n)`, which sta
 start-ups overlap. `node --test` runs the files side by side, and tests inside a `describe(..., { concurrency: true })`
 run side by side too (determinism.test.mjs: the full-map battle, the longest test, runs alongside everything else).
 
+A check that needs no orders, only a scene that sets itself up and checks itself (most of `tests/fixtures/`,
+the `tests/*_test.tscn` regressions, the infantry animation in `tests/mocap/`), isn't a file of its own but a row
+in a table: `tests/scenes-vehicles.test.mjs`, `scenes-units`, `scenes-world` or `scenes-engine`. A row is a title,
+the scene, and the line it prints when every check held; `tests/lib/scene.mjs` runs it and fails it on a non-zero
+exit code, any `SCRIPT ERROR`, `SHADER ERROR`, `Parse Error` or `Assertion failed`, a missing pass line, or a
+run that doesn't end by itself:
+
+```js
+scene("the navigation cache keeps LRU order", "fixtures/navigation-lru.tscn", /NAV_LRU passed/);
+scene("a mission plays itself", "--", /^FINAL/m, { engine: ["--fixed-fps", "30"], args: ["--mission=skyhook"] });
+```
+
+`node --test --test-name-pattern="LRU" scenes-world.test.mjs` runs one row. CI runs everything in `tests/` and
+nothing else, split four ways (`node --test --test-shard=1/4` is one quarter).
+
 | command | fields | answers |
 | --- | --- | --- |
 | `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless`, `native` (the native extension is loaded) |
@@ -852,11 +867,40 @@ service that's `railway logs --service matchmaker | grep -E "^(error|script|shad
 
 ### Visibility regression checks
 
-`tests/visibility.test.mjs` checks every lighting mood across close and map-wide camera distances,
+`scripts/test/visibility_test.tscn` checks every lighting mood across close and map-wide camera distances,
 including a bound on atmospheric optical depth, and checks that transparent world symbols and solid map
 symbols have distinct atlas cells. Run `godot --path . scripts/test/visibility_test.tscn` with a renderer
 to also sample their actual fill opacity. The test is headless-compatible; its two pixel checks run only
 with a display. Fog-of-war sight and server enemy filtering are deliberately unchanged.
+
+### Launching for a test
+
+`tools/launch.py` runs the game for a test with as little of the machine as that kind of test needs, and
+without disturbing anyone using the computer. `python tools/launch.py PROFILE [options] -- GAME SWITCHES`:
+
+| Profile | For | Runs |
+| --- | --- | --- |
+| `sim` | logic: AI, scenarios, missions, the test port, host/client | `--headless --fixed-fps 30` |
+| `shot` | screenshots, interface layout, camera and key tests | hidden window, Low preset, 1280x720 |
+| `look` | judging visuals | hidden window, High preset, 1600x900 |
+| `web` | the browser build's look | hidden window, Compatibility renderer with per-vertex lighting (ANGLE on Windows) |
+| `live` | watching it yourself | a normal window with sound |
+
+Every profile but `live` plays no sound (`--audio-driver Dummy`; `--write-movie` still records the game's audio) and
+runs below normal CPU priority for its whole run (a windowed Godot raises its own priority as it starts; the
+launcher lowers it again). On Windows the hidden window lives on a desktop of its own that is never shown
+(CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
+takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
+back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+minimized, unfocusable window that `--offscreen` moves off the desktop.
+
+`web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow
+of the checkout in the temp folder: its own `project.godot` and `override.cfg`, and links to everything else,
+`.godot` included (nothing is copied or imported). Options: `--res`, `--preset`, `--max-fps` (60 by default on
+hidden windows), `--scene`/`--script`, `--engine=ARG`, `--priority normal`, `--import`, `--timeout`, `--dry-run`.
+Relative output paths after `--` are made absolute against the folder the launcher ran from. `npm test` in
+`tests/` runs its games below normal priority too (`tests/lib/low-priority.mjs`; `FL_TEST_PRIORITY=normal` opts out).
 
 ### Off-screen screenshots
 
@@ -937,7 +981,7 @@ Enemy visibility uses sampled terrain rays; the visual fog uses a cached pixel-r
 
 The host transmits elevation samples with the static map and recordings save them. Protocol 12 prevents
 older builds from joining elevated maps. Empty samples preserve flat scenarios and older recordings.
-`tests/landform.test.mjs` checks deterministic generation, malformed samples, sight, navigation, craters,
+`tests/fixtures/landform.tscn` checks deterministic generation, malformed samples, sight, navigation, craters,
 infantry grounding, truck slope limits, helicopter crossings/landings and serialization. Replay tests exercise
 both flat scenarios and generated mountains. Run the full scenario suite and the long mission suite too.
 
@@ -1030,8 +1074,9 @@ through the corner point exactly). Route smoothing (`Nav._line_free`) uses the s
 position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
-corners; `tests/bridge-approach.test.mjs` drives vehicles round a bridge parapet's end onto the deck,
-`tests/vehicle-turnaround.test.mjs` sends wheeled vehicles to a spot behind them in a street and on a bridge
-(turn plans), `tests/vehicle-column.test.mjs` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
-checks a 400-man march doesn't leave men standing waiting for routes.
+`tests/fixtures/traversal.tscn` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/fixtures/bridge-approach.tscn` drives vehicles round a bridge parapet's end onto the deck,
+`tests/fixtures/vehicle-turnaround.tscn` sends wheeled vehicles to a spot behind them in a street and on a bridge
+(turn plans), `tests/fixtures/vehicle-column.tscn` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
+checks a 400-man march doesn't leave men standing waiting for routes; `tests/fixtures/squad-leapfrog.tscn` marches a
+squad past low walls and checks men veer to them and the squad still arrives together.
