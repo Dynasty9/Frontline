@@ -384,6 +384,8 @@ func _check_air_lights() -> void:
 	al.tick(0.0, 0.05)
 	assert(al.count == 2 and al.fog_count == 1, "the tracer glows in the fog (%d, %d)" % [al.count, al.fog_count])
 	assert(al._buf[al._slot(0, 7)] == 1.0 and is_equal_approx(al._buf[al._slot(0, 0)], -10.0), "first, a line, its head 40 m along")
+	# only the burning tip lights things: a metre of it, not the 9 m streak behind
+	assert(is_equal_approx(al._buf[al._slot(0, 8)], -10.0 - AirLights.TRACER_GLOW_M), "the light runs a metre back from the head, not the streak (%s)" % al._buf[al._slot(0, 8)])
 	for i in 40:
 		al.flash(Vector3(i * 3.0 - 60.0, 1, -i * 2.0), hot, 3.0, 10.0, 7.0)
 	al.tick(0.0, 0.05)

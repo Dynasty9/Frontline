@@ -1675,10 +1675,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
   `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
   The same tracers light what they fly past after dark (`air_tracer_light` in `air_lights.gdshaderinc`): the ground
-  shader and the buildings' and vehicles' surface shader each treat the eight streaks as lines of light, so a burst
-  fired low throws a band of its colour along the ground under it and onto the walls and hulls beside it, a few
-  metres wide and gone with the round. An engine light can't be a line, and one per tracer would be far too many;
-  this is a few texture reads a pixel, in both renderers. Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
+  shader and the buildings' and vehicles' surface shader each take the burning pellet at each of the eight streaks'
+  heads (its last metre, `AirLights.TRACER_GLOW_M`; the streak behind is the eye's afterimage and lights nothing), so
+  a round fired low throws a small pool of its colour on the ground and walls within a couple of metres, moving with
+  it. One engine light per tracer would be far too many; this is a few texture reads a pixel, in both renderers. A
+  rocket's or missile's motor, far brighter, carries a real flickering light behind its nozzle that lights the
+  ground and walls it passes for several metres (`Projectile._motor`; `FL_DEBUG_ROCKETS=S` fires one across the
+  camera's focus every S seconds). Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest. By day a tracer lights nothing you'd see
   (`FL_DEBUG_TRACERS=S` fires a burst across the camera's focus every S seconds; `FL_DEBUG_FLIP=tracer_light`).

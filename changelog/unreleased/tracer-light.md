@@ -1,13 +1,15 @@
 +++
-title = "Tracers light what they fly past"
-summary = "After dark a burst of tracer throws a band of its colour along the ground under it and onto the walls and hulls beside it, gone with the round."
+title = "Tracers and rockets light what they fly past"
+summary = "After dark a tracer's burning tip throws a small pool of its colour on the ground and walls it skims, and a rocket's motor lights the ground for metres round it as it flies."
 kind = "new"
 
 [[screenshots]]
 file = "tracer-light.jpg"
-caption = "Machine-gun tracer at night over a village road: before (left) and now (right), the same frozen moment"
+caption = "Night over a village road: a tracer's light as first made (left), the small pool its tip throws now (middle), and a rocket's motor lighting the road (right)"
 +++
 
-- **Tracers light what they fly past**: at night a tracer fired low lights a band of the ground under it a few
-  metres wide in its own colour, red or green, and the walls and vehicles beside it, moving with the round and gone
-  when it lands. By day the sun swamps it, as it would a real one. It works in the browser too.
+- **Tracers and rockets light what they fly past**: at night a tracer fired low throws a small pool of its colour,
+  red or green, on the ground and walls within a couple of metres of its burning tip, moving with the round. The
+  streak behind it lights nothing, as with a real tracer: only the tip burns. A rocket's or missile's motor is far
+  brighter: its flickering orange light reaches the ground and walls several metres round it as it flies. By day the
+  sun swamps both, as it would in life. Tracer light works in the browser too.

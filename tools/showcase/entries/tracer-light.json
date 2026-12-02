@@ -1,18 +1,18 @@
 {
   "entry": "changelog/unreleased/tracer-light.md",
-  "title": "Tracers light what they fly past",
+  "title": "Tracers and rockets light what they fly past",
   "version": "unreleased",
   "kind": "new",
-  "summary": "After dark a burst of tracer throws a band of its colour along the ground under it and onto the walls and hulls beside it, gone with the round.",
+  "summary": "After dark a tracer's burning tip throws a small pool of its colour on the ground and walls it skims, and a rocket's motor lights the ground for metres round it as it flies.",
   "medium": "still",
-  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=high --focus=4,-12 --zoom=14 --pitch=-24, fixed 30 Hz; FL_DEBUG_TRACERS=0.03 fires a burst across the focus, FL_DEBUG_FLIP=tracer_light FL_DEBUG_FLIP_AT=5 freezes one moment and saves it without and with the tracers' light.",
-  "rationale": "Tracer light is a lighting change at one instant, so a frozen off/on pair of the same frame shows exactly what it adds.",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=high --focus=4,-12 --zoom=14 --pitch=-24, fixed 30 Hz. Tracer frames at 5 s with FL_DEBUG_TRACERS=0.03 (a burst across the focus), on the branch before and after the tip-only change; rocket frame from a 0.05 s sequence from 6 s with FL_DEBUG_ROCKETS=3 (a rocket across the focus), frame 14.",
+  "rationale": "Light from a tracer or rocket is a lighting change at one instant, so the same frame before and after (and a rocket mid-flight) shows what it lights and how far.",
   "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
   "sources": [
     {
       "file": "changelog/unreleased/tracer-light/tracer-light.jpg",
-      "sha256": "e30ceda5f96836568c4d7d41cb07797bc9a9ffdc694c220923fa9e9a875620c3",
-      "caption": "Two 1600x900 frames (off, on) cropped to x0-1000, y300-900 and scaled to 560 wide, side by side."
+      "sha256": "00eb62f48fde271570d23958c7d4dccb6fd10f2af3f015941bf6670e861c5568",
+      "caption": "Three 1600x900 frames (tracer before, tracer now, rocket) cropped to x0-1000, y300-900 and scaled to 560 wide, side by side."
     }
   ],
   "output": null

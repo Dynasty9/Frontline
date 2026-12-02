@@ -50,6 +50,11 @@ var _visual_launch_bound := false
 var model: Node3D
 var smoke_fx: Node3D
 var trail: GeometryInstance3D
+## A rocket's or missile's motor lights what it flies past: the ground under a
+## low RPG, a wall beside it, its own smoke trail (AirLights, from fx_light).
+var _motor: OmniLight3D
+var _motor_t := 0.0
+const MOTOR_LIGHT := 3.5
 var _vis := true
 
 
@@ -658,6 +663,10 @@ func _view_process(dt: float) -> void:
 			model.look_at(model.global_position + fwd, Vector3.UP)
 		if not srv:
 			net_pos += vel * dt
+		if _motor:
+			# a solid motor's flame gutters fast
+			_motor_t += dt
+			_motor.light_energy = MOTOR_LIGHT * (0.8 + 0.12 * sin(_motor_t * 53.0) + 0.08 * sin(_motor_t * 31.0 + 1.3))
 	if smoke_fx:
 		world.fx.vfx.set_smoke_screen(smoke_fx, smoke_r)
 
@@ -762,6 +771,17 @@ func _build_model() -> void:
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_trail()
 				add_child(trail)
+			if not Vfx.gl:  # (no lights in the browser build: see Fx)
+				_motor = OmniLight3D.new()
+				_motor.light_color = Color(1.0, 0.62, 0.3)
+				_motor.light_energy = MOTOR_LIGHT
+				_motor.light_specular = 0.3
+				_motor.omni_range = 9.0
+				_motor.omni_attenuation = 1.4
+				_motor.shadow_enabled = false
+				_motor.position = Vector3(0, 0, 0.6)  # (behind the nozzle: the model faces -z)
+				_motor.add_to_group(&"fx_light")  # (Atmosphere may lend it a shadow: Shadows from fire and flares)
+				model.add_child(_motor)
 
 
 

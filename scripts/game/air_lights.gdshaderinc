@@ -69,8 +69,8 @@ float air_light_glow(float thick) {
 }
 
 // The tracers' light on the ground (and whatever else takes it) at p, facing
-// n: each streak a line of light a metre or two up, the ground under it lit
-// in a swathe as it passes, warm or green with its colour. They come first in
+// n: the burning pellet at each streak's head (a metre of it), a small pool of
+// its colour on whatever it passes within a couple of metres. They come first in
 // the list, so the loop stops at the first that isn't one. Night's share
 // only: by day a tracer lights nothing you'd see.
 vec3 air_tracer_light(vec3 p, vec3 n) {
@@ -90,11 +90,13 @@ vec3 air_tracer_light(vec3 p, vec3 n) {
 		q += s * clamp(dot(p - q, s) / max(dot(s, s), 1e-4), 0.0, 1.0);
 		vec3 d = q - p;
 		float d2 = dot(d, d);
-		if (d2 < 25.0) {
-			float w = 1.0 - d2 / 25.0;
+		// a tracer's pellet is a small flare, not a lamp: a pool of its colour on
+		// what it passes within a couple of metres, nothing beyond
+		if (d2 < 6.25) {
+			float w = 1.0 - d2 / 6.25;
 			float lambert = max(dot(n, d * inversesqrt(d2 + 1e-4)), 0.0);
 			// (the colour came in at a twenty-fifth of the streak's own: see AirLights)
-			sum += b.rgb * 11.0 * lambert * w * w / (1.0 + d2 * 1.2);
+			sum += b.rgb * 5.0 * lambert * w * w / (1.0 + d2 * 2.0);
 		}
 	}
 	return sum * night;

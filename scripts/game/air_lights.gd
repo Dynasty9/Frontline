@@ -39,6 +39,8 @@ const SMOKE_K := 0.35
 const DAY_K := 0.1  # (the smoke's share by day, against SMOKE_K at night)
 ## Tracers kept in flight for the glow (the oldest is dropped).
 const TRACERS := 48
+## How much of a tracer lights things: the pellet burning at its head (m).
+const TRACER_GLOW_M := 1.0
 ## How far (m) a light may be from the camera and still count, and how many
 ## of the steady ones (the nearest) are looked at each frame.
 const REACH := 320.0
@@ -199,10 +201,11 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		var ign := minf(float(t[6]), total)
 		if age < 0.0 or run < ign:
 			continue
-		# the air round the burning streak itself, a little longer (the eye
-		# holds it a moment), dimming as it goes into what it hit
+		# the light comes from the burning pellet at the streak's head alone: the
+		# streak behind it is the eye holding the light a moment, and lights
+		# nothing. A metre of it, dimming as it goes into what it hit
 		var head := minf(total, run)
-		var tail := clampf(run - lit * 1.3, ign, total)
+		var tail := clampf(run - TRACER_GLOW_M, ign, total)
 		var fade := clampf((total - clampf(run - lit, ign, total)) / maxf(lit, 1.0), 0.0, 1.0)
 		if head - tail < 0.5 or fade <= 0.0:
 			continue
