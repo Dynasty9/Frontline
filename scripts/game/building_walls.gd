@@ -155,8 +155,11 @@ static func corner(k: BuildingKit, length: float, side: float, height: float, ma
 	var end := k.on_face(Vector3(edge, 0, 0), Vector3(side, 0, 0))
 	var inward := side  # (along the end face's x)
 	if plinth_h > 0.0:
-		plinth(k.at_point(Vector3(side * (length * 0.5 + 0.125), 0, 0)), 0.25, plinth_h, material, col)
-		plinth(end.at_point(Vector3(inward * 0.2, 0, 0)), 0.4, plinth_h, material, col)
+		# (the plinth round it as the faces' own are made, in plain blocks)
+		var pk := BuildingMaterials.trim(material, "base")
+		var pc := BuildingMaterials.trim_color(material, col, BuildingMaterials.value(material, "base_tone", -0.3)) if pk == surf else Color(0.5, 0.49, 0.46)
+		k.block(Vector3(0.25, plinth_h, 0.05), Vector3(side * (length * 0.5 + 0.125), plinth_h * 0.5, 0.025), pk, pc)
+		end.block(Vector3(0.4, plinth_h, 0.05), Vector3(inward * 0.2, plinth_h * 0.5, 0.025), pk, pc)
 	if band_y > 0.0:
 		band(k.at_point(Vector3(side * (length * 0.5 + 0.12), 0, 0)), 0.24, band_y, material, col)
 		band(end.at_point(Vector3(inward * 0.2, 0, 0)), 0.4, band_y, material, col)

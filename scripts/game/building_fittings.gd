@@ -96,12 +96,12 @@ static func chimney(k: BuildingKit, base: Vector3, size: Vector2, top: float, ma
 	for i in pots:
 		var x := base.x + (float(i) - (pots - 1) * 0.5) * size.x * 0.45
 		var ph := 0.34 if (pick + i) % 3 != 0 else 0.5
-		k.cyl(0.13, 0.2, 0.07, Vector3(x, top + 0.105, base.z), "concrete", FLAUNCHING, Vector3.ZERO, 6, false)
+		k.cyl(0.13, 0.2, 0.07, Vector3(x, top + 0.105, base.z), "paint", FLAUNCHING, Vector3.ZERO, 6, false)
 		k.cyl(0.1, 0.11, ph, Vector3(x, top + 0.07 + ph * 0.5, base.z), "paint", TERRACOTTA.darkened(0.06 * ((pick >> i) % 3)), Vector3.ZERO, 6)
 		k.cyl(0.103, 0.103, 0.07, Vector3(x, top + 0.035 + ph, base.z), "paint", SOOT.lerp(TERRACOTTA, 0.25), Vector3.ZERO, 6, false)
 		if (pick >> (i + 2)) % 4 == 0:
 			# a cowl against the downdraught: a hood on its stays
-			k.cyl(0.15, 0.07, 0.12, Vector3(x, top + 0.07 + ph + 0.12, base.z), "metal_dark", IRON, Vector3.ZERO, 6, false)
+			k.cyl(0.15, 0.07, 0.12, Vector3(x, top + 0.07 + ph + 0.12, base.z), "paint", IRON, Vector3.ZERO, 6, false)
 		else:
 			k.cyl(0.07, 0.07, 0.01, Vector3(x, top + 0.075 + ph, base.z), "paint", Color(0.04, 0.04, 0.04), Vector3.ZERO, 6, false)
 	if roof.is_valid():
@@ -110,12 +110,12 @@ static func chimney(k: BuildingKit, base: Vector3, size: Vector2, top: float, ma
 		for sz: float in [-1.0, 1.0]:
 			var z := base.z + sz * hz
 			var y: float = maxf(roof.call(base.x - hx, z), roof.call(base.x + hx, z))
-			k.plate(Vector3(hx * 2.0 + 0.02, 0.16, 0.012), Vector3(base.x, y + 0.05, z + sz * 0.006), "steel", LEAD)
+			k.plate(Vector3(hx * 2.0 + 0.02, 0.16, 0.012), Vector3(base.x, y + 0.05, z + sz * 0.006), "paint", LEAD)
 		for sx: float in [-1.0, 1.0]:
 			var x := base.x + sx * (hx + 0.006)
 			var a := Vector3(x, float(roof.call(x, base.z - hz)) + 0.05, base.z - hz - 0.012)
 			var b := Vector3(x, float(roof.call(x, base.z + hz)) + 0.05, base.z + hz + 0.012)
-			k.beam(a, b, 0.012, 0.16, "steel", LEAD)
+			k.beam(a, b, 0.012, 0.16, "paint", LEAD)
 
 
 ## A tall works chimney from `base`: tapered, banded with iron hoops, a cap
