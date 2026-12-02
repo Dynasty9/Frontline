@@ -205,7 +205,13 @@ func _ready() -> void:
 	Settings.v.alpine_haze = true
 	world.terrain.landform.peak = 0.0
 	atmosphere._apply_haze(600.0)
-	assert(atmosphere.env.fog_height_density == 0.0, "Flat scenarios retain their existing atmosphere")
+	assert(atmosphere.env.fog_height_density > 0.0 and float(atmosphere.ground_mat.get_shader_parameter("terrain_air")) > 0.0, "Lowland scenery round a flat field fades into the haze too")
+	assert(atmosphere.snow_line() >= 9999.0, "A flat field's scenery is lowland, with no snow")
+	world.terrain.landform.peak = 80.0
+	assert(atmosphere.snow_line() == 150.0, "Mountain maps keep their snow line")
+	atmosphere._d = Atmosphere.MOODS["dusk"]
+	var air := atmosphere.air_tint()
+	assert(air.r > (Atmosphere.MOODS["dusk"].fog as Color).r and air.r < (Atmosphere.MOODS["dusk"].horizon as Color).r, "Distant air leans from the fog toward the sky at the horizon")
 	Settings.v.alpine_haze = haze_before
 	atmosphere.free()
 	var geology := Landform.new(64)

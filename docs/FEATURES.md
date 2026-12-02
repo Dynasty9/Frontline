@@ -698,6 +698,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   shade steep faces with finer crags still, so their snow and bare rock lie in ribs and gullies.
 - Distant woods grow in broad, warped stands from just above the water to the treeline, climbing higher and
   steeper in the gullies than on the spurs, and take the same distance haze as the ground beneath them.
+- A battlefield with no mountains of its own (the test scenarios' level fields) is ringed by lowland country
+  instead of a bare plain: low swells just past the boundary, a belt of hills behind them and a ridge against the
+  sky, each layer taller and broader than the one in front, shaped from the map seed. Woods stand back from the
+  boundary behind a ragged edge, and broken hedgerow tree lines cross the fields toward them. All of it is scenery
+  outside the playable map: nothing in the simulation, pathing or line of sight sees it.
+- The far land's haze takes the colour of the sky just above the horizon (warm gold at golden hour, rose at dusk)
+  rather than the grey of the fog, on lowland and mountain maps alike.
 - Distant scenery composes surveyed Mont Blanc, Matterhorn and Jungfrau ridge shapes into seeded fictional mountain groups and low passes, with floating-point heights and a finer indexed mesh at Medium/Far detail. Coastal scenery continues into an irregular shoreline and a coarse ocean surface beyond the detailed battlefield water. Boundary rivers extend into curved scenery pools with matching beds and banks; these extensions leave authoritative water shapes and navigation unchanged. Reusable cliff forms have uneven shoulders and irregular drainage cuts before erosion.
 - Coastal scenery continues through a broad water channel to outer islands, with gentler foothills and a coarse ocean horizon beyond the terrain. The channel is entirely outside the playable boundary; inland maps keep their land backdrop. Shared shoreline masks, seed phase and beach/seabed profiles keep scenery ground and water continuous across the playable edge.
 - Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail. Localized 3D cloud banks and thin trailing ridge mist sit beyond the playable boundary, with shaded bases, soft edges and lighting matched to the weather. A baked 64³ R8 noise volume avoids runtime generation; scene-depth termination prevents clouds behind mountains showing through them. Stronger aerial perspective is masked to distant scenery, preserving foreground contrast. Mountain clouds have independent Off/Low/Medium/High/Ultra settings (8/12/20/32 samples), work in Compatibility, and stop drifting with reduced motion. They do not affect visibility rules.
@@ -712,7 +719,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Stones at the mountain foot have irregular broken faces instead of flattened round primitives.
 - Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.
 - Moss and soil blend into exposed stone on slopes, with baked slab fractures, broken mineral beds, sheltered weathering, loose-stone pockets and snow on high sheltered ground. A cached downhill catchment mask places runoff stains and retained snow in connected gullies; it shares the existing surface textures and leaves gameplay elevations unchanged.
-- Optional alpine haze takes on the sky colour and settles lightly into lower valleys.
+- Optional Distance haze (on mountain and lowland maps alike) takes on the sky colour and settles lightly into lower valleys.
 - Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.
 - Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.
 - Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.
