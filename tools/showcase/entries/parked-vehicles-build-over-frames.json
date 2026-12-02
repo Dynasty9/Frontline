@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/parked-vehicles-build-over-frames.md",
+  "summary": "Structure._vehicle_model queues streamed parked vehicles without a stock look under a '#eid' key (built by StructureView's budgeted vehicle jobs, never stocked); wrecks without a look still build at once.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change shown by the FL_DEBUG_MODELS trace (a tractor queued and built in 5-10 ms steps instead of 84-137 ms in one frame); the vehicles look the same.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

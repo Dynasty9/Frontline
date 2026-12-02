@@ -228,8 +228,8 @@ static func stocked(look_key: String) -> VehicleModels:
 
 ## Keeps a copy of a finished model to copy for its look.
 static func stock(look_key: String, k: VehicleModels) -> void:
-	if look_key == "" or _stock.has(look_key):
-		return
+	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
+		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
 		for kept: VehicleModels in _stock.values():
 			kept.root.free()

@@ -3594,8 +3594,12 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var k := VehicleModels.stocked(look) if look != "" else null
 	var how := "copied"
 	if k == null:
-		if look != "" and _streamed and world != null and world.loaded and world.structure_view != null:
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look)
+		if (look != "" or skind != "wreck") and _streamed and world != null and world.loaded and world.structure_view != null:
+			# (one that can't be shared, a tractor or a van whose seed shapes more
+			# than its paint, is built over the frames too, under a key of its own
+			# that never goes into the stock: built in the frame, it was 40-95 ms;
+			# a wreck's hulk is told apart by more than the queue passes on)
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid)
 			how = "queued"
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
