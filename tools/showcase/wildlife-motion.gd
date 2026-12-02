@@ -158,7 +158,7 @@ func _fish(world, wl, cam: Camera3D, frames: int, out: String) -> void:
 			break
 		s.on = false
 	var surf: float = wl._surf(s.c)
-	var eye := s.c + Vector3(0.0, 5.5, 2.2)
+	var eye: Vector3 = s.c + Vector3(0.0, 5.5, 2.2)
 	eye.y = surf + 5.5
 	var look := Vector3(s.c.x, surf - 0.6, s.c.z)
 	var scared := false
