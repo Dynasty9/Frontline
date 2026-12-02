@@ -103,6 +103,10 @@ var bent_skirts := 0
 ## (a roof over a house's wing) the roof whose looks it shares, so its
 ## covering, tint and pitch match the house's: that roof's eid (0: its own)
 var look := 0
+## (a roof over a house in a terrace) which of its ends it shares with the
+## house next door: 1 the -x end, 2 the +x end (MapGen._house). Its storeys
+## have no windows there, and it has a gable there, never a hip.
+var party := 0
 ## (a furnished floor) which of its walls the door is in: 0 the front (-z), 1
 ## the back, 2 the -x end, 3 the +x end; -1 not known. It's laid out from it.
 var entry := -1
@@ -216,6 +220,8 @@ func apply_props(d: Dictionary) -> void:
 		door_shut = d.door
 	if d.has("look"):
 		look = d.look
+	if d.has("party"):
+		party = d.party
 	if d.has("entry"):
 		entry = d.entry
 	if d.has("shop"):
@@ -267,6 +273,8 @@ func get_props() -> Dictionary:
 		d["zr"] = zone_r
 	if look > 0:
 		d["look"] = look
+	if party > 0:
+		d["party"] = party
 	if entry >= 0:
 		d["entry"] = entry
 	if shop:
@@ -2166,7 +2174,7 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 		var form := RandomNumberGenerator.new()
 		form.seed = rng.seed ^ 0x40f5ca1e
 		var pitch := form.randf_range(24.0, 36.0)
-		var hipped := form.randf() < 0.35 and not barn
+		var hipped := form.randf() < 0.35 and not barn and party == 0
 		if barn:
 			pitch += 4.0
 		var fx := L * 0.5 + 0.2
@@ -2793,9 +2801,10 @@ func _fall_in(rammed := false) -> void:
 	world.despawn(self)
 
 
-## A second storey under the roof of a house that has one (its eaves above
-## the ground floor's): see BuildingStoreys. From a stream of its own, so the
-## roof on it is as it would be on one storey.
+## The storeys under the roof of a house that has them (its eaves above the
+## ground floor's: one, or two over a shop in the middle of town): see
+## BuildingStoreys. From a stream of its own, so the roof on it is as it would
+## be on one storey.
 func _storey_model(rng: RandomNumberGenerator) -> void:
 	var ci: int = variant / 2
 	var material := BuildingMaterials.house(ci)
@@ -2804,9 +2813,15 @@ func _storey_model(rng: RandomNumberGenerator) -> void:
 	up.seed = rng.seed ^ 0x5702e7
 	var k := _kit(up)
 	k.sink.cast_all = true
-	# (its lamps out with the rest of the house's when it goes dark)
-	if BuildingStoreys.upper(k, size.x, size.z, BuildingStoreys.GROUND, size.y, material, wall_col, HOUSE_TRIMS[ci % HOUSE_TRIMS.size()], up, not dark):
-		_lit_glass = true
+	# (its lamps out with the rest of the house's when it goes dark; a floor
+	# at a time, the first as it would be with no more over it)
+	var floors := maxi(1, roundi((size.y - BuildingStoreys.GROUND) / BuildingStoreys.STOREY))
+	var y := BuildingStoreys.GROUND
+	for i in floors:
+		var top := size.y if i == floors - 1 else y + BuildingStoreys.STOREY
+		if BuildingStoreys.upper(k, size.x, size.z, y, top, material, wall_col, HOUSE_TRIMS[ci % HOUSE_TRIMS.size()], up, not dark, party):
+			_lit_glass = true
+		y = top
 
 
 ## Builders and repairers call this. amount = work-seconds.

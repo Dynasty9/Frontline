@@ -388,7 +388,9 @@ func _street_lights() -> void:
 			if (t < 7.0 + _arm(a, n) and _has_dir(a, n)) or (L - t < 7.0 + _arm(b, n) and _has_dir(b, n)):
 				t += 17.0
 				continue
-			var p := a + d * t + n * (4.3 + _wide(pc))
+			# (in the middle of town by the kerb, clear of the shops' awnings;
+			# elsewhere at the back of the pavement, by the garden fences)
+			var p := a + d * t + n * ((CURB + 0.45 if _core(pc) else 4.3) + _wide(pc))
 			_d("lamp", p, yaw_along(-n))
 			_reserve(p, Vector2(0.3, 0.3), 0.0)
 			t += 17.0
@@ -400,6 +402,8 @@ func _town_poles() -> void:
 	for pc in pieces:
 		if not pc[2] and rng.randf() < 0.4:
 			continue
+		if _core(pc):
+			continue  # (the middle of town has its cables under the pavements)
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -455,7 +459,7 @@ func _street_bits() -> void:
 	# a bus stop on one of the main street's outer stretches
 	var outer := []
 	for pc in pieces:
-		if pc[2] and ((pc[0] as Vector3).distance_to(center) > S - 1.0 or (pc[1] as Vector3).distance_to(center) > S - 1.0):
+		if pc[2] and not _core(pc):
 			outer.append(pc)
 	if not outer.is_empty():
 		var pc2: Array = outer[rng.randi() % outer.size()]
@@ -478,6 +482,16 @@ func lots() -> void:
 	# then every street's lots, main streets first so the corner houses face them
 	var order := pieces.duplicate()
 	order.sort_custom(func(x, y): return int(x[2]) > int(y[2]))
+	# the middle of town first: the main streets' inner stretches built up
+	# as a high street, shop by shop shoulder to shoulder; the yards behind
+	# them once they all stand, so none runs into the next street's backs
+	for pc in order:
+		if _core(pc):
+			for s: float in [-1.0, 1.0]:
+				_terrace(pc, _perp(((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()) * s)
+	_back_yards()
+	# (the playground, the park, the car park, the allotments and the bombed
+	# site go in among the houses further out)
 	var specials := ["playground", "park", "parking", "garden", "garden", "ruin"]
 	for i in range(specials.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -486,6 +500,8 @@ func lots() -> void:
 		specials[j] = t
 	var lot_i := 0
 	for pc in order:
+		if _core(pc):
+			continue
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -503,15 +519,22 @@ func lots() -> void:
 				var front := a + d * (t + W * 0.5) + n * (FRONT + _wide(pc))
 				var near := front.distance_to(center) < 36.0
 				_depth = LOT_D
+				var room := false
 				for dep_try in [LOT_D, 11.0, 9.4]:
 					_depth = dep_try
 					if _lot_free(front, n, d, W):
+						room = true
 						break
+				if not room:
+					# (something's in the way, the yards behind a terrace round the
+					# corner say: the plot starts a little further on)
+					t += 1.0
+					continue
 				var kind := "house"
 				lot_i += 1
 				if near and pc[2] and rng.randf() < 0.6:
 					kind = "shop"
-				elif lot_i % 4 == 2 and not specials.is_empty() and W >= 11.0:
+				elif lot_i % 4 == 2 and not specials.is_empty() and W >= 11.0 and front.distance_to(center) > 44.0:
 					kind = specials.pop_back()
 					if kind in ["playground", "park"] and W < 13.0:
 						specials.append(kind)
@@ -534,6 +557,144 @@ func lots() -> void:
 				t += W + rng.randf_range(0.0, 1.0)
 	_drops()
 	_water_tower()
+
+
+## Whether street piece `pc` is in the middle of town: a main street's stretch
+## between the crossroads and the side streets, built up as a high street
+## (_terrace), not in lots.
+func _core(pc: Array) -> bool:
+	return pc[2] and (pc[0] as Vector3).distance_to(center) < S + 1.0 and (pc[1] as Vector3).distance_to(center) < S + 1.0
+
+
+## The houses of the terraces, for their yards (_back_yards): [front, n, d,
+## width, how far back from the front their back wall stands, shop].
+var _units: Array = []
+
+
+## Side `n` of a main street's stretch through the middle of town, built up
+## as a town builds its high street: a terrace of shops with flats over them
+## and the odd house among them, each on a narrow plot, shoulder to shoulder
+## (a party wall between each and the next: MapGen._house), their fronts on the
+## back of the pavement, two or three storeys and now and then one, from the
+## corner of the street it crosses to the next. Every few a passage between
+## two through to the yards behind (and to the backs of the houses on the
+## next street), as a terrace has its alleys; where the square, or the corner
+## house of the street round the corner, is in the way, the row stops and
+## takes up again past it. Their shopfronts, awnings and what they put out
+## on the pavement as any shop's (_lot_house); the yards later (_back_yards).
+func _terrace(pc: Array, n: Vector3) -> void:
+	var a: Vector3 = pc[0]
+	var b: Vector3 = pc[1]
+	var d := (b - a).normalized()
+	var L := a.distance_to(b)
+	var wide := _wide(pc)
+	# (the end walls' faces on the back of the pavement of the street crossing
+	# at a corner)
+	var t0 := WALK + _arm(a, n) + 0.2 if _has_dir(a, n) else 0.5
+	var t1 := L - (WALK + _arm(b, n) + 0.2) if _has_dir(b, n) else L - 0.5
+	var axis := atan2(n.x, n.z)  # (local +z away from the street, as a house's)
+	# (which of a house's ends, -x or +x, comes first along the street)
+	var first_end := 1 if Vector3(n.z, 0, -n.x).dot(d) > 0.0 else 2
+	var last_end := 3 - first_end
+	# one depth all along, so the party walls meet; the front walls' faces on
+	# the back of the pavement
+	var dep := snappedf(rng.randf_range(9.0, 10.5), 0.1)
+	var setback := -0.2
+	var t := t0
+	var prev_end := -INF
+	var row := 0
+	var alley_every := rng.randi_range(2, 4)
+	while t1 - t >= 4.6:
+		var w := snappedf(rng.randf_range(5.0, 7.4), 0.1)
+		if t1 - t - w < 4.6:
+			w = minf(t1 - t, 12.0)  # (the last on the corner takes up what's left)
+		# a passage after this one, where there's room for more past it
+		var alley := row + 1 >= alley_every and t1 - (t + w) > 10.0
+		var more := not alley and t1 - (t + w) >= 4.6
+		var party := 0
+		var shared := 0
+		if absf(prev_end - t) < 0.01:
+			party |= first_end
+			shared |= first_end
+		if more:
+			party |= last_end
+		var shop := rng.randf() < 0.78
+		var r := rng.randf()
+		# (two or three storeys, a shop now and then only the one)
+		var storeys := 3 if r < 0.38 else (1 if r > 0.92 and shop else 2)
+		var front := a + d * (t + w * 0.5) + n * (FRONT + wide)
+		var hc := front + n * (setback + dep * 0.5)
+		var plan := {"shop": shop, "terrace": true, "party": party, "shared": shared, "storeys": storeys}
+		var entrances: Array[Vector3] = []
+		_wing_at = []
+		if not mg._house(hc, w, dep, axis, 1.0, false, 0.08, entrances, false, plan):
+			# (no room: the square, or the corner of the street round the corner)
+			t += 0.5
+			prev_end = -INF
+			continue
+		world.stat("terrace_unit")
+		if storeys == 3:
+			world.stat("terrace_three_storeys")
+		if shop:
+			var shop_kind := rng.randi() % 5
+			_d("awning", hc - n * dep * 0.5, axis, Vector3(w - 0.6, int(plan.get("color", -1)) + 1, shop_kind))
+			_shop_wares(hc, n, w, dep, shop_kind, entrances)
+		_units.append([front, n, d, w, setback + dep, shop])
+		prev_end = t + w
+		t += w
+		row += 1
+		if alley:
+			# the passage: paved, from the pavement through to the yards
+			var gap := snappedf(rng.randf_range(2.2, 2.8), 0.1)
+			_d("path", a + d * (t + gap * 0.5) + n * (FRONT + wide + LOT_D * 0.5 - 0.2), axis, Vector3(gap - 0.4, 0, LOT_D + 0.4))
+			world.stat("terrace_alley")
+			t += gap
+			prev_end = -INF
+			row = 0
+			alley_every = rng.randi_range(2, 4)
+
+
+## The yards behind the terraces: a concrete yard to each, as deep as the lot
+## (shallower where the backs of the next street's houses or another
+## terrace's corner are in the way), a brick wall along its back with a gate
+## out to the alley, close-boarded fences between it and the next, and the
+## bins. Laid once every terrace stands.
+func _back_yards() -> void:
+	for u: Array in _units:
+		var front: Vector3 = u[0]
+		var n: Vector3 = u[1]
+		var d: Vector3 = u[2]
+		var w: float = u[3]
+		var back: float = float(u[4]) + 0.2  # (the back wall's face)
+		var yaw_d := yaw_along(d)
+		var axis := atan2(n.x, n.z)
+		var yd := 0.0
+		for want: float in [LOT_D - back, 3.2, 2.0]:
+			if want > 1.2 and mg._is_free(front + n * (back + want * 0.5), Vector2(w * 0.5 - 0.15, want * 0.5 - 0.05), yaw_d, 0.0, false):
+				yd = want
+				break
+		if yd <= 0.0:
+			continue
+		var yc := front + n * (back + yd * 0.5)
+		_d("drive", yc, axis, Vector3(w - 0.2, 0, yd - 0.1))
+		_reserve(yc, Vector2(w * 0.5, yd * 0.5), yaw_d)
+		# its back wall (brick), a gap in it for the gate
+		var gate := rng.randf_range(-w * 0.25, w * 0.25)
+		for e: float in [-1.0, 1.0]:
+			var x0 := -w * 0.5 if e < 0.0 else gate + 0.6
+			var x1 := gate - 0.6 if e < 0.0 else w * 0.5
+			if x1 - x0 > 0.6:
+				world.spawn("structure", {"skind": "low_wall", "pos": front + n * (back + yd - 0.25) + d * ((x0 + x1) * 0.5), "yaw": yaw_d, "size": Vector3(x1 - x0, 1.0, 0.5), "variant": 2})
+		# the fences either side (shared: put up once)
+		var timber := BuildingFences.code(BuildingFences.CLOSE_BOARD, rng.randi() % 4)
+		for e: float in [-1.0, 1.0]:
+			var sp := front + d * (w * 0.5 * e) + n * (back + yd * 0.5 - 0.25)
+			var key := _key(sp)
+			if yd > 1.5 and not _fence_keys.has(key):
+				_fence_keys[key] = true
+				_d("fence", sp, yaw_along(n), Vector3(yd - 0.6, 1.8, timber))
+		if rng.randf() < 0.6:
+			_d("bins", front + n * (back + 0.6) + d * (w * 0.5 - 0.7) * (1.0 if rng.randf() < 0.5 else -1.0), axis, rng.randi_range(1, 2) * 10 + rng.randi() % BuildingYards.BIN_COLS.size())
 
 
 func _lot_free(front: Vector3, n: Vector3, d: Vector3, W: float) -> bool:
@@ -1019,6 +1180,11 @@ func _street_furniture() -> void:
 			var k: String = e[0]
 			if k == "drive":
 				drives.append(e)
+			elif k == "awning":
+				# (nothing tall under a shop's awning: kept off the pavement it
+				# shades, 1.35 m out from the shopfront, as a drive is)
+				var width: float = (e[3] as Vector3).x
+				drives.append([k, (e[1] as Vector3) + Basis(Vector3.UP, float(e[2])) * Vector3(0, 0, -0.75), e[2], Vector3(width, 0, 1.5)])
 			elif not k in ["walk", "walk_corner", "curb", "junction", "zebra", "pave", "lot_pave", "yard", "wire", "drop", "garden", "fence", "soft"]:
 				taken.append([e[1], 1.0])
 	var clear := func(p: Vector3, r: float) -> bool:
@@ -1599,7 +1765,9 @@ func roadside(cars: int, wrecks: int) -> void:
 		var poly: PackedVector3Array = main_road if rng.randf() < 0.5 else cross_road
 		var i := rng.randi_range(3, poly.size() - 4)
 		var p := poly[i]
-		if rect.has_point(Vector2(p.x, p.z)):
+		# (out of town: a main street ends right on its edge, and a car left on
+		# the verge there would stand in the street's parking lane)
+		if rect.grow(4.0).has_point(Vector2(p.x, p.z)):
 			continue
 		var t := Defs.flat(poly[i + 1] - poly[i - 1]).normalized()
 		var n := _perp(t) * (1.0 if rng.randf() < 0.5 else -1.0)
