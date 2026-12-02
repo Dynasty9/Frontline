@@ -1,7 +1,7 @@
 {
   "head": "2d6f60b78b73febdacfb936972430067e08edfb5",
   "target": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8",
-  "declared_target": "claude/parked-cars",
+  "declared_target": "Frontline parking PR #262",
   "merge_base": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8",
   "integration": "Target already ancestor; local git merge --no-commit --no-ff returned Already up to date. No conflicts or resolution edits.",
   "head_tree": "72639e0a4c2c63b539cdba12484be4b6204bac0f",
@@ -93,7 +93,7 @@
     "whitespace": "both worktrees git diff --check exit 0",
     "production_sources": "tracked diff empty in both worktrees",
     "imports": "Godot 4.7.2 import completed with no script/parse errors",
-    "final_remote_refs": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8\trefs/heads/claude/parked-cars\n2d6f60b78b73febdacfb936972430067e08edfb5\trefs/heads/dines/town-centre\n"
+    "verified_remote_commits": {"parking_pr_262": "aba2ccf3a337a895c799100ef94eefbbf30cf1d8", "town_centre_pr_333": "2d6f60b78b73febdacfb936972430067e08edfb5"}
   },
   "assets": {
     "town-centre-motion.webm": {

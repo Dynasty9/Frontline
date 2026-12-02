@@ -25,7 +25,7 @@
     },
     {
       "file": "changelog/unreleased/town-centre/motion-capture.json",
-      "sha256": "026fed3f7b547ed429a3df21fbaf81ac62719bd24e321c6aec263a33f70ec215"
+      "sha256": "dd62162c853a6add28545c7ef34568049b7725ed5c15465212c367d3a1ba832f"
     }
   ],
   "output": "changelog/unreleased/town-centre/town-centre-motion.jpg",
