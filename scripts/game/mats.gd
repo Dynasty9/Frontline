@@ -892,20 +892,23 @@ const BAKED_KEEP := 1024
 ## for a tank, and every tank of a kind is built of the same parts: so each
 ## mesh is made once, and a part with the same triangles, colours and paint
 ## shares it.
-static func _bake_groups(groups: Dictionary) -> ArrayMesh:
+static func _bake_groups(groups: Dictionary, unit_normals := false) -> ArrayMesh:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
 		return known
 	var importer := ImporterMesh.new()
-	_make_distant(_distant_arrays(groups), importer, distant_material())
+	_make_distant(_distant_arrays(groups), importer, distant_material(), unit_normals)
 	return _keep_baked(key, importer)
 
 
 ## The same, started on a worker thread: welding and simplifying a car took
 ## 25-65 ms in one call, too long for a frame. Poll bake_done(job), then
-## bake_result(job), both on the main thread.
-static func bake_groups_later(groups: Dictionary) -> Dictionary:
+## bake_result(job), both on the main thread. `unit_normals`: the groups'
+## normals were kept as they were merged (keep_flat), still scaled by their
+## parts, where read back from the renderer they'd be unit length; the worker
+## makes them so, as the simplifier weighs them by angle.
+static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dictionary:
 	var key := _bake_key(groups)
 	var known: ArrayMesh = _baked.get(key)
 	if known != null:
@@ -913,10 +916,10 @@ static func bake_groups_later(groups: Dictionary) -> Dictionary:
 	var importer := ImporterMesh.new()
 	var arrays := _distant_arrays(groups)
 	if OS.has_feature("web"):
-		_make_distant(arrays, importer, distant_material())  # (no threads in a browser)
+		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material()), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -1038,7 +1041,12 @@ static func distant_material() -> ShaderMaterial:
 ## reuses transformed vertices without changing the pose. (Welded from the
 ## arrays themselves: a mesh read back from the graphics card waits on it.)
 ## Run on a worker by bake_groups_later: method calls only, on its own objects.
-static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial) -> void:
+static func _make_distant(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals := false) -> void:
+	if unit_normals:
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in normals.size():
+			normals[i] = normals[i].normalized()
+		arrays[Mesh.ARRAY_NORMAL] = normals
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()
@@ -1100,10 +1108,40 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	return out
 
 
+## Lets the meshes under `node` forget the triangles keep_flat had them keep,
+## once nothing more is to be made of them.
+static func drop_flat(node: Node) -> void:
+	for child in node.get_children():
+		var mi := child as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
+			mi.mesh.remove_meta(&"flat")
+
+
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
 ## so merging it never has to read it back from the renderer (see _arrays).
-static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
+## `stored`: its normals and colours were made as the renderer stores them
+## (stored_normal, stored_color), so they're given back as they are.
+static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void:
 	mesh.set_meta(&"src", arrays)
+	if stored:
+		mesh.set_meta(&"stored", true)
+
+
+## A plain box's arrays as the renderer gives them back: the unit box's,
+## read back once, its corners scaled. Plain boxes come in thousands of sizes
+## (BuildingKit.plain), each read back from the graphics card when merged,
+## half a millisecond apiece with the frame waiting on it: five seconds of
+## laying out a battlefield.
+static var _unit_box: Array = []
+
+
+static func _box_arrays(size: Vector3) -> Array:
+	if _unit_box.is_empty():
+		var unit := BoxMesh.new()
+		_unit_box = unit.surface_get_arrays(0)
+	var out := _unit_box.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
 
 
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
@@ -1115,32 +1153,62 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array) -> void:
 ## coordinates, colours a byte a channel), so they're packed and unpacked here
 ## the way it does it, to come out exactly as it would give them back.
 static func _arrays(mesh: Mesh, si: int) -> Array:
+	if si == 0 and mesh is BoxMesh:
+		var bm := mesh as BoxMesh
+		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
+			return _box_arrays(bm.size)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
 	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
+	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"stored")
+		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
 		var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
 		var pn := PackedVector3Array()
 		pn.resize(sn.size())
+		# (a face's corners share its normal and a part's its colour: each is
+		# worked out again only when it changes)
+		var last_n := Vector3.INF
+		var stored_n := Vector3.ZERO
 		for i in sn.size():
-			# (scaled in single precision, as the renderer does; truncated to 16
-			# bits, which makes nothing of the not-a-number a zero normal gives)
-			var e := sn[i].octahedron_encode() * 65535.0
-			var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
-			var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
-			pn[i] = Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+			var sv := sn[i]
+			if sv != last_n:
+				last_n = sv
+				stored_n = stored_normal(sv)
+			pn[i] = stored_n
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
 		var pc := PackedColorArray()
 		pc.resize(sc.size())
+		var last_c := Color(INF, INF, INF, INF)
+		var stored_c := Color()
 		for i in sc.size():
 			var c := sc[i]
-			pc[i] = Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
+			if c != last_c:
+				last_c = c
+				stored_c = stored_color(c)
+			pc[i] = stored_c
 		out[Mesh.ARRAY_COLOR] = pc
 	return out
+
+
+## A normal as the renderer stores it and gives it back: scaled in single
+## precision, as the renderer does, and truncated to 16 bits, which makes
+## nothing of the not-a-number a zero normal gives.
+static func stored_normal(n: Vector3) -> Vector3:
+	var e := n.octahedron_encode() * 65535.0
+	var ex := 0 if is_nan(e.x) else int(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	return Vector3.octahedron_decode(Vector2(ex / 65535.0, ey / 65535.0))
+
+
+## A vertex colour as the renderer stores it and gives it back (see _byte).
+static func stored_color(c: Color) -> Color:
+	return Color(_byte(c.r) / 255.0, _byte(c.g) / 255.0, _byte(c.b) / 255.0, _byte(c.a) / 255.0)
 
 
 ## A colour channel as the renderer stores it: a byte, truncated.
@@ -1418,9 +1486,9 @@ static func _preset(kind: String) -> Dictionary:
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
 		"plaster":
-			return {"photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			return {"masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
 		"brick":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
+			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"asphalt":
@@ -1473,11 +1541,11 @@ static func _preset(kind: String) -> Dictionary:
 			# each part is a stone of its own, its shade in its vertex colours
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 1.6, "grime": 0.7, "seams": 0.0}
 		"stone":
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
+			return {"masonry": 0.8, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
 		"church_stone":
 			# a church's walls: coursed rubble, the stones smaller and more
 			# varied than a house's, a little lichen and grime in the joints
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
+			return {"masonry": 0.7, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
 		"rubble":
 			return {"pattern": STONE, "col_a": Color(0.55, 0.52, 0.47), "col_b": Color(0.36, 0.34, 0.3), "col_c": Color(0.5, 0.33, 0.25), "rough": 0.95, "bump": 2.4, "grime": 0.5, "scale": 2.0}
 		"roof_tile":
@@ -1540,7 +1608,7 @@ static func _preset(kind: String) -> Dictionary:
 			# stretched plastic film (silage wrap): smooth, a soft sheen
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"armor_glass":
 			# ballistic glass: laminated blocks a hand thick, green-dark through
 			# their depth, scuffed and filmed with dust out in the field
@@ -1551,7 +1619,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a room lamp seen through glass and curtains: warm, and at its
 			# brightest only just over the glow threshold, so a window gleams
 			# rather than flares)
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"track":
 			return {"pattern": TRACK, "col_a": Color(0.13, 0.12, 0.11), "col_b": Color(0.3, 0.27, 0.23), "rough": 0.7, "metal": 0.5, "bump": 2.0, "grime": 0.5, "local_space": true}
 		"camo_army":
@@ -1705,7 +1773,8 @@ uniform float grime = 0.5;
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-""" + THAW_GLSL + """uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
+""" + THAW_GLSL + """#include "res://scripts/game/air_lights.gdshaderinc"
+uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
 uniform bool worn_armour = false;
@@ -1717,7 +1786,11 @@ uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
 uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
+uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
+uniform float salts = 0.0;  // how pale the salts dry along the damp's tide line
+uniform float patches = 0.0;  // render made good in patches
 uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as the light goes
+uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool local_space = false;
 // Shared vehicle maps are linear data, projected in metres without mesh UVs.
@@ -1797,6 +1870,45 @@ float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) {
 // How much of a feature `period` units across survives at this pixel
 // footprint: 1 when it spans 5+ pixels, 0 when it's under 1.5.
 float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px, 1e-5)); }
+// What the years do to a house wall (the "masonry" surfaces): x how damp it is
+// from the ground up, y the line of salts the damp leaves where it dries, z
+// inside a patch of newer render (`patched` its hairline round the edge), w
+// which patch (0..1). `pos` is in the world, `up` its height above the ground,
+// `lw` and `px` the height and length a pixel spans. All of it is the wall's
+// place in the world, so every peer draws the same house the same way.
+vec4 wall_wear(vec3 pos, vec3 an, float up, float lw, float px, out float patched) {
+	float along = an.x > an.z ? pos.z : pos.x;
+	// Water wicks up out of the ground into brick and render to a tide line
+	// that wanders along the wall (higher where the ground under it holds the
+	// wet), its edge ragged by a hand's breadth either way, dark below it and
+	// blotchy, and where it dries the salts it carried up bloom pale along it.
+	float tide = mix(0.35, 1.1, smoothstep(0.25, 0.8, tnoise(vec2(along * 0.31, 3.7))))
+		+ (tnoise(vec2(along * 2.3, up * 1.1 + 7.1)) - 0.5) * 0.16;
+	float damp = (1.0 - smoothstep(tide - 0.12 - lw, tide + lw, up)) * (0.5 + 0.5 * smoothstep(0.3, 0.7, tnoise(vec2(along, up) * 2.7 + 1.7)));
+	float salt = (1.0 - smoothstep(0.0, 0.06 + lw * 1.5, abs(up - tide - 0.03))) * smoothstep(0.35, 0.75, tnoise(vec2(along * 4.0, up * 6.0) + 4.2));
+	// Render that blew or was shot off has been made good in patches a metre
+	// or so across, one in a few panels of wall: squarish, as a plasterer cuts
+	// back to sound render, with a hairline where the new meets the old.
+	vec2 cs = vec2(1.9, 1.3);
+	vec2 q = vec2(along, pos.y) / cs;
+	q.x += floor(q.y) * 0.37;
+	vec2 cell = floor(q);
+	float pick = h12(cell + 13.7);
+	float inside = 0.0;
+	patched = 0.0;
+	if (pick < 0.24) {
+		vec2 a = vec2(h12(cell + 2.3), h12(cell + 5.9)) * 0.3 + 0.08;
+		vec2 b = 1.0 - vec2(h12(cell + 8.1), h12(cell + 1.3)) * 0.3 - 0.08;
+		vec2 rag = vec2(tnoise(vec2(along, pos.y) * 5.0 + 3.0), tnoise(vec2(along, pos.y) * 5.0 + 9.0)) - 0.5;
+		vec2 g = fract(q) + rag * 0.045 / cs;
+		vec2 d = min(g - a, b - g) * cs;  // (metres in from its nearest edges)
+		float e = min(d.x, d.y);
+		float aa = px * 1.2 + 0.002;
+		inside = smoothstep(-aa, aa, e);
+		patched = 1.0 - smoothstep(0.002 + aa, 0.006 + aa * 2.0, abs(e));
+	}
+	return vec4(damp, salt, inside, pick / 0.24);
+}
 // CAMO_PRINT
 
 // The atlas contains the hull and the rotating turret in their own local frames.
@@ -2533,6 +2645,10 @@ void fragment() {
 	else if (pattern != 18 && pattern != 22 && pattern != 23 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
+	// (a pixel's span of the wall, for its wear's edges: taken out here, where
+	// every pixel still runs the same code)
+	float wear_lw = fwidth(wpos.y);
+	float wear_px = max(fwidth(wpos.x), fwidth(wpos.z));
 	if (vehicle_surface) {
 		if (grime > 0.0 && surface_mud > 0.0) {
 			// Tracks and tyres throw mud up the lower hull: a wet crust low down,
@@ -2574,8 +2690,24 @@ void fragment() {
 	} else {
 		float low = 1.0 - smoothstep(0.0, 0.9, weather_pos.y - ground_y);
 		float gn = tnoise(uv * 2.0 + off);
-		dirt = low * grime * (0.6 + 0.4 * gn);
+		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (masonry > 0.0 && an.y < 0.6) {
+			float crack = 0.0;
+			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);
+			// patched render: bare grey cement where it was never painted
+			// over, the rest the paint again but fresher; a hairline round it
+			// (gone at a distance, before it could thicken into a line)
+			vec3 cement = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.78, 0.78, 0.75) * (0.9 + 0.2 * tnoise(wpos.xy * 9.0 + wpos.zy * 9.0));
+			vec3 fresh = mix(col * 1.14, cement, step(0.5, fract(wear.w * 7.31)));
+			col = mix(col, fresh, wear.z * patches);
+			col *= 1.0 - crack * patches * 0.3 * (1.0 - smoothstep(0.003, 0.01, wear_px));
+			// the damp, its salts, and green where it never dries
+			float green = smoothstep(0.55, 0.8, tnoise(vec2(wpos.x + wpos.z, wpos.y * 2.5) * 1.3 + 11.0));
+			col = mix(col, col * mix(vec3(0.42), vec3(0.36, 0.45, 0.27), green), wear.x * masonry);
+			col = mix(col, mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.25, 0.7), wear.y * masonry * salts);
+			r = mix(r, r * 0.86, wear.x * masonry);
+		}
 	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
@@ -2635,6 +2767,33 @@ void fragment() {
 	if (lit > 0.0) {
 		float room = fract(sin(dot(floor(wpos.xz * 0.6) + floor(wpos.y * 0.4), vec2(12.9898, 78.233))) * 43758.5453);
 		EMISSION = col_c * lit * window_glow * (0.4 + 0.75 * room);
+		// one house in seven has a fire in the grate, not a lamp: its windows
+		// flicker, redder (the same integer hash of its 4 m cell as
+		// WindowLights.hearth, so the light it throws outside flickers with it)
+		uvec2 hc = uvec2(ivec2(floor(wpos.xz * 0.25)) + 4096);
+		uint hh = (hc.x * 1597334677u) ^ (hc.y * 3812015801u);
+		hh = (hh ^ (hh >> 16u)) * 2246822519u;
+		hh ^= hh >> 13u;
+		if ((hh & 1023u) < 140u) {
+			float ph = float((hh >> 10u) & 255u) / 255.0 * 6.2832;
+			EMISSION *= vec3(1.0, 0.8, 0.6) * (0.8 + 0.12 * sin(TIME * 7.3 + ph) + 0.08 * sin(TIME * 17.9 + ph * 3.0));
+		}
+	}
+	// A room on fire seen through its windows: the glass glows with the flames
+	// behind it, orange and never still, brightest at the window nearest the
+	// heart of the fire. Only a fire on the inside of the glass (one burning in
+	// the street just shines on it).
+	if (fire_glass > 0.0 && air_light_info.x > 0.5) {
+		float inside = air_fire_behind(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		if (inside > 0.01) {
+			// (the flames behind it rise and shift: brighter tongues climbing the pane)
+			vec2 fp = vec2(wpos.x + wpos.z, wpos.y) * vec2(2.3, 1.4);
+			float tongues = tnoise(fp + vec2(0.0, -TIME * 1.6)) * 0.65 + tnoise(fp * 2.1 + vec2(TIME * 0.4, -TIME * 2.7)) * 0.35;
+			float lick = 0.75 + 0.15 * sin(TIME * 9.1 + wpos.x * 1.3) + 0.1 * sin(TIME * 23.0 + wpos.z * 2.1 + wpos.y);
+			float k = clamp(inside * 0.5, 0.0, 1.0) * lick;
+			vec3 fire = mix(vec3(0.5, 0.06, 0.01), vec3(1.0, 0.4, 0.08), smoothstep(0.35, 0.75, tongues) * k) * k * (0.35 + 0.9 * tongues);
+			EMISSION += OUTPUT_IS_SRGB ? pow(fire, vec3(1.0 / 2.2)) : fire;
+		}
 	}
 	// bump mapping from the pattern height (surface gradient); the height is
 	// band-limited above, so its screen-space slope is stable under motion

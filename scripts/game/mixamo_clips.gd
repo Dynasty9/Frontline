@@ -5,7 +5,15 @@ const STEP_UP := "mixamo_rifle_locomotion__jump_up"
 const STEP_DOWN := "mixamo_rifle_locomotion__jump_down"
 const ROOT := "res://assets/local_mocap/mixamo/"
 
+## Every clip in the packs, by key (read only: it's kept). The folders were
+## listed again for each man whose full model was built, three or four
+## milliseconds of the frame he walked up to the camera.
+static var _files := {}
+static var _paths := {}  # gameplay (bool) -> the clips install loads
+
 static func files() -> Dictionary:
+	if not _files.is_empty():
+		return _files
 	var result := {}
 	for folder in ["shooter", "basic_shooter", "activities", "rifle_locomotion", "pro_rifle", "prone", "pistol", "injured", "gestures"]:
 		if not DirAccess.dir_exists_absolute(ROOT + folder):
@@ -17,14 +25,23 @@ static func files() -> Dictionary:
 	for file in ["Rifle Kneel To Prone.fbx", "Rifle Prone To Kneel.fbx", "Rifle Crouch Walk.fbx", "Rifle Put Away.fbx", "Grab Rifle From Back.fbx", "Put Back Rifle.fbx"]:
 		if ResourceLoader.exists(ROOT + file):
 			result["mixamo_transition__" + file.get_basename().replace(" ", "_")] = ROOT + file
+	_files = result
 	return result
 
-static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
-	var paths := files()
+## The clips install loads (read only: kept, as files() is).
+static func _paths_for(gameplay: bool) -> Dictionary:
+	if _paths.has(gameplay):
+		return _paths[gameplay]
+	var paths := files().duplicate()
 	if gameplay:
 		for key in paths.keys():
 			if key in [STEP_UP, STEP_DOWN]: continue
 			if not key.begins_with("mixamo_gestures__") and not key.begins_with("mixamo_injured__") and not key.begins_with("mixamo_prone__") and not key.begins_with("mixamo_basic_shooter__") and not key.begins_with("mixamo_activities__") and not key.begins_with("mixamo_transition__") and not key.begins_with("mixamo_rifle_locomotion__walk_crouching_"): paths.erase(key)
+	_paths[gameplay] = paths
+	return paths
+
+static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
+	var paths := _paths_for(gameplay)
 	actor.native_player = AnimationPlayer.new()
 	actor.native_player.name = "MixamoClips"
 	actor.add_child(actor.native_player)

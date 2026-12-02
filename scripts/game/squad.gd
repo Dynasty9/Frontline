@@ -69,6 +69,8 @@ var fired_on_t := -99.0  # the last round at any of its men (frees "return fire"
 var _rank := {}  # eid -> his place in the marching formation (see _march_offset)
 var _shape := "wedge"  # the marching formation: "wedge", "tight" or "column"
 var _shape_vote := ""  # the shape the ground called for last time (it changes on a second call)
+var _leap := {}  # eid -> [cover point, until]: veering to cover on the march (see _soft_leap)
+var _leap_next := {}  # eid -> not before (each man's own interval)
 # how it moves and makes ground its own (see Tactics)
 var technique := ""  # "" travelling, "bound" bounding overwatch
 var ow_team := 0  # bounding: which fire team is moving (the other covers it)
@@ -445,6 +447,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 		# marching formation (see _follow_tick)
 		ld.cmd_move(final_slots[ld.eid], mode, facing)
 		_rank.clear()
+		_leap.clear()
 		var head := _travel_heading(ld)
 		var side := head.cross(Vector3.UP)
 		var followers := mems.duplicate()
@@ -526,12 +529,27 @@ func _follow_tick() -> void:
 		_shape_vote = shape
 	world.stat("march_" + _shape)
 	var max_behind := 0.0
+	var leaping := 0
+	for k in _leap:
+		if world.time < float(_leap[k][1]):
+			leaping += 1
+	var followers := 0
+	for m in members:
+		if m != ld and m.can_take_orders() and not m.detached and _rank.has(m.eid):
+			followers += 1
 	for m in members:
 		if m == ld or not m.can_take_orders() or m.detached or not _rank.has(m.eid):
 			continue
 		var o := _march_offset(_shape, int(_rank[m.eid])) + _drift_of(m.eid)
 		var ideal := fp + fs * o.x - fh * o.y
 		var tgt := _reachable_place(fp, ideal)
+		var leap := _soft_leap(m, ideal, fh, leaping < maxi(1, followers / 3))
+		if leap != Vector3.INF:
+			# veering to the cover: most of the way to it, a little slower,
+			# but never stopping (the squad's on the move)
+			if not _leap.has(m.eid) or float(_leap[m.eid][1]) <= world.time:
+				leaping += 1
+			tgt = tgt.lerp(leap, 0.8)
 		# his pace: by how far he's ahead of (or behind) his place round the
 		# leader as he stands now, along the way the leader's going
 		var now := ld.position + side * o.x - head * o.y
@@ -543,11 +561,42 @@ func _follow_tick() -> void:
 			mode = 2
 		elif lag > 9.0:
 			mode = maxi(travel_mode, 1)
-		m.set_pace(clampf(1.0 - 0.1 * along, 0.75, 1.3))
+		m.set_pace(clampf(1.0 - 0.1 * along, 0.75, 1.3) * (0.9 if leap != Vector3.INF else 1.0))
 		m.follow_to(tgt, mode, facing, 1.5)
 	# don't run off and leave them: ease off for a laggard, walk for a straggler
 	ld.move_mode = 0 if max_behind > 14.0 else travel_mode
 	ld.set_pace(clampf(1.0 - 0.04 * maxf(0.0, max_behind - 4.0), 0.7, 1.0))
+
+
+## Soft leapfrogging, as Company of Heroes squads move (Jurney): on the
+## march a man now and then veers off his place to a bit of cover close by
+## it - a wall, sandbags, a car - and on past it back into his place, never
+## stopping. It's what a soldier does crossing ground where he might be shot
+## at, and it makes the squad look awake. The cover he's making for, or INF.
+## Ahead of him along the march and in plain reach only; a third of the
+## squad at most at once (`may`), and each man not again for 9 to 15 s (his
+## own interval, from who he is: no draw on the battle's random numbers).
+func _soft_leap(m: Soldier, place: Vector3, head: Vector3, may: bool) -> Vector3:
+	var cur: Array = _leap.get(m.eid, [])
+	if not cur.is_empty() and world.time < float(cur[1]):
+		var q: Vector3 = cur[0]
+		if Defs.flat(q - m.position).length() > 1.6 and Defs.flat(q - m.position).dot(head) > -1.0:
+			return q
+		_leap.erase(m.eid)  # (got there, or it's fallen behind him: back to his place)
+		return Vector3.INF
+	if not may or world.time < float(_leap_next.get(m.eid, 0.0)):
+		return Vector3.INF
+	_leap_next[m.eid] = world.time + 9.0 + fmod(float(m.eid) * 2.7183, 6.0)
+	var found := Cover.best_near(world, place, 6.0, place + head * 40.0, [])
+	if found.is_empty():
+		return Vector3.INF
+	var q2: Vector3 = found[0]
+	var rel := Defs.flat(q2 - m.position)
+	if rel.dot(head) < 1.0 or rel.length() > 9.0 or not world.nav._line_free(m.position, q2, false):
+		return Vector3.INF
+	_leap[m.eid] = [q2, world.time + 4.0]
+	world.stat("march_leapfrog")
+	return q2
 
 
 ## How far a man has wandered off his exact place in the formation (up to
