@@ -1,9 +1,8 @@
 name: Set up Godot and the game
 description: >-
   Builds (or restores) the numeric simulation extension, fetches Godot, and
-  imports the project, failing if any script doesn't compile. Every Godot job
-  in check.yml starts with this, so each runs on its own runner in parallel.
-  Leaves Godot at ~/godot/godot.
+  imports the project, failing if any script doesn't compile. Each of
+  check.yml's shards starts with this. Leaves Godot at ~/godot/godot.
 
 inputs:
   godot-version:
@@ -55,6 +54,5 @@ runs:
     - name: Import and compile every script
       shell: bash
       run: |
-        mkdir -p ci-logs
-        ~/godot/godot --headless --path . --import 2>&1 | tee ci-logs/import.log
-        if grep -E "SCRIPT ERROR|Parse Error" ci-logs/import.log; then exit 1; fi
+        ~/godot/godot --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+        ! grep -E "SCRIPT ERROR|Parse Error" "$RUNNER_TEMP/import.log"
