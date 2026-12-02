@@ -104,6 +104,7 @@ const REVEAL_HOLD := 6.0  # seconds everything stays up as a battle opens, to se
 var reveal := {"top": 1.0, "left": 1.0, "map": 1.0, "right": 1.0}  # 1 up, 0 out of sight
 var _reveal_t := 0.0
 var alarms: HudAlarms
+var pin: HudPin  # the clock and the PANELS switch, always on screen
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
@@ -339,6 +340,11 @@ func _ready() -> void:
 	alarms.hud = self
 	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
 	root.add_child(alarms)
+	# ...and one switch that is never hidden, to pin them all up
+	pin = HudPin.new()
+	pin.hud = self
+	pin.size = Vector2(180, HudPin.H)
+	root.add_child(pin)
 
 	# off-map support: one button per power, stacked above the minimap
 	support_box = VBoxContainer.new()
@@ -987,6 +993,17 @@ func _update_calm(rdt: float) -> void:
 			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
 			changed = true
 	alarms.position = orbat.position
+	# the switch: top centre, under the observer's bar when that's up there
+	var pw := pin.need_w() if pin.need_w() > 0.0 else 160.0
+	var py := 12.0
+	if obs_bar.visible and not _obs_low:
+		py = obs_bar.position.y + obs_bar.size.y + 6.0
+	pin.size = Vector2(pw, HudPin.H)
+	pin.position = Vector2(roundf((vs.x - pw) * 0.5), py)
+	var sec := int(world.time)
+	if sec != int(pin.get_meta("sec", -1)):
+		pin.set_meta("sec", sec)
+		pin.queue_redraw()
 	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
 	alarms.tick(rdt)
 	toasts.reveal = float(reveal["right"])

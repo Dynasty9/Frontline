@@ -297,6 +297,17 @@ func _run() -> void:
 		alarms._note("veh:%d" % i, "IMMOBILISED", t0, seen)
 	_check("no more than a few alarms at once", alarms.current().size() == HudAlarms.MAX_ROWS)
 	alarms.free()
+	# the PANELS switch pins the hidden panels up, and lets them go again
+	var was_hidden: bool = Settings.get_v("hud_hide")
+	Settings.v["hud_hide"] = true
+	var pin := HudPin.new()
+	_check("panels hide by default", not HudPin.pinned())
+	pin.toggle()
+	_check("the switch pins the panels up", HudPin.pinned())
+	pin.toggle()
+	_check("pressed again, they hide again", not HudPin.pinned())
+	Settings.v["hud_hide"] = was_hidden
+	pin.free()
 	# the log out of sight keeps only what can't wait
 	var quiet_log := HudToasts.new()
 	stage.add_child(quiet_log)

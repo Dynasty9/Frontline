@@ -172,8 +172,10 @@ map and behind any dialog. The selection and the orders aren't edge panels: they
 selected. What can't wait still gets through: a caution or warning (and a teammate's chat) stays in the log's
 place, and a squad newly pinned, routing or short of ammunition, or a vehicle newly immobilised or badly hit,
 gets a line where the ORBAT would be for six seconds (`HudAlarms`), once per new alarm; click it to pick the
-unit. Settings > Interface > Hide side panels turns this off (then Quiet side panels steps the left column back
-to half strength instead).
+unit. One thing never hides: the PANELS switch, top centre (`HudPin`), with the battle clock beside it while the
+status line is away. Pressed (or its key, Show side panels, if bound), it pins every panel up, lit in the
+accent and underlined; pressed again, they hide. It is the same as Settings > Interface > Hide side panels (with
+the panels pinned, Quiet side panels steps the left column back to half strength).
 
 Say a thing when it's new or when it needs the commander, then get out of the way. An order is drawn for a moment
 as it's given and again only while its unit is selected or under the hand (`HudOverlay.order_alpha`); a row of the
