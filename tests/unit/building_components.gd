@@ -676,13 +676,30 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for bonp: Vector2 in BuildingFittings.BOLLARD_BODY:
 		if bonp.y > 0.7 and bonp.y < 0.775:
 			bonk = maxf(bonk, bonp.x)
+	var bocos := cos(PI / BuildingFittings.BOLLARD_SIDES)
 	var boband := 0
 	for bomi in bok.sink.root.get_children():
-		if bomi is MeshInstance3D and (bomi as MeshInstance3D).mesh is CylinderMesh and absf((bomi as MeshInstance3D).position.y - bopv - 0.7375) < 0.01:
-			var bocm := (bomi as MeshInstance3D).mesh as CylinderMesh
-			boband += 1
-			check(bocm.top_radius * cos(PI / bocm.radial_segments) > bonk + 0.0005, "a bollard's band clears its neck (%.4f over %.4f)" % [bocm.top_radius, bonk])
+		if bomi is MeshInstance3D:
+			var boab := (bomi as MeshInstance3D).mesh.get_aabb()
+			if absf(boab.position.y - BuildingFittings.BOLLARD_BAND[1]) < 0.001 and absf(boab.end.y - BuildingFittings.BOLLARD_BAND[2]) < 0.001:
+				boband += 1
+				check(boab.end.x * bocos > bonk + 0.0005, "a bollard's band clears its neck (%.4f over %.4f)" % [boab.end.x, bonk])
 	check(boband == 1, "a bollard has its band (%d)" % boband)
+	# What throws its shadow (eight sides, cheaper than the casting) stays
+	# inside the casting all the way up: never seen.
+	var boat := func(boprof: Array, boyy: float) -> float:
+		for boi in boprof.size() - 1:
+			var boa: Vector2 = boprof[boi]
+			var bob2: Vector2 = boprof[boi + 1]
+			if boyy >= boa.y and boyy <= bob2.y and bob2.y > boa.y:
+				return lerpf(boa.x, bob2.x, (boyy - boa.y) / (bob2.y - boa.y))
+		return -1.0
+	var bocast := BuildingFittings.BOLLARD_FOOT + BuildingFittings.BOLLARD_BODY + BuildingFittings.BOLLARD_KNOB
+	var boworst := INF
+	for boy in range(0, 93):
+		var bo_y := boy * 0.01
+		boworst = minf(boworst, float(boat.call(bocast, bo_y)) * bocos - float(boat.call(BuildingFittings.BOLLARD_SHADOW, bo_y)))
+	check(boworst > 0.0005, "a bollard's shadow caster stays inside its casting (%.4f m to spare)" % boworst)
 	bok.sink.root.free()
 	# Utility poles: a pole (with or without its transformer) keeps to its
 	# crossarm's span and under its cap, and an insulator stands at every

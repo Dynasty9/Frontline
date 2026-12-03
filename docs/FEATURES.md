@@ -1833,8 +1833,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   room's colour is held to at least a quarter's reflectance in its own hue: contact shadows lift instead of staying
   black. Not level ground's, or a man's or a vehicle's: a cast shadow there is lit by the shade's light alone, so the
   estimate is right, and held up to a quarter the dark grass and near-black gear of a squad took several times their
-  own share and lifted grey. Nor gloss paint's (roughness about 0.16-0.3; glass, smoother, and wet walls, at 0.3,
-  keep the floor): a dark glossy thing is dark because it is, and the square's black bollards came out tan. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
+  own share and lifted grey. Nor gloss black paint's (roughness 0.165-0.235, the bollards'; glass, smoother, and
+  parked cars' paint and rain-wet walls, rougher, keep the floor): a dark glossy thing is dark because it is, and the
+  square's black bollards came out tan. There the bounce is laid on at half its colour too, since it is pushed
+  towards its source's colour past what that shows. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
   depth against the sunlit ground beside it (its rays run into the next blades of grass, and overstate what reaches
   it); walls and what stands in their shade keep the full light. A pixel brighter than the sky light alone could make it is taken to be in the sun and its colour is
   read against sky and sun together, so sunlit surfaces aren't veiled. The bounce is laid on at twice physical

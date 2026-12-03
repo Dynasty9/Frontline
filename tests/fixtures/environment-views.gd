@@ -207,6 +207,24 @@ func capture() -> void:
 				target.y = world.ground_y(corner_post) + float(s[4])
 				views.append([s[0], corner_post, 5.0, -30.0, 0.7])
 				eyes[s[0]] = [eye, target]
+		# the parked car nearest the middle, from a squad's height and from the
+		# pavement beside it: glossy paint in the shade of the street
+		var parked = null
+		var middle := Vector3(world.town_rect.get_center().x, 0, world.town_rect.get_center().y)
+		for st in world.structures_near(middle, 80.0):
+			if st.skind == "car" and (parked == null or st.position.distance_to(middle) < parked.position.distance_to(middle)):
+				parked = st
+		if parked != null:
+			views.append(["parked", parked.position, 12.0, -38.0, parked.yaw + 0.9])
+			var flank: Vector3 = Basis(Vector3.UP, parked.yaw) * Vector3(1, 0, 0)
+			for parked_side in [1.0, -1.0]:
+				var eye: Vector3 = parked.position + flank * 4.5 * parked_side + Basis(Vector3.UP, parked.yaw) * Vector3(0, 0, 1.5)
+				eye.y = world.ground_y(eye) + 1.6
+				var target: Vector3 = parked.position
+				target.y = world.ground_y(parked.position) + 0.7
+				var parked_view := "parked-eye" if parked_side > 0.0 else "parked-eye-far"
+				views.append([parked_view, parked.position, 5.0, -30.0, 0.7])
+				eyes[parked_view] = [eye, target]
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
 		var fittings = load("res://scripts/game/trench_fittings.gd")

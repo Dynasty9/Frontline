@@ -207,15 +207,21 @@ The town square's monuments are `BuildingSquare`'s:
   under it. The canopies are `AWNINGS`.
 - **The bollards** (`BuildingFittings.bollard`, Decor `bollard`), 1.6 m apart along the two sides that meet the
   streets (`TownGen._square` stands every other one; `square_posts` puts in the ones between last of all, where
-  nothing stands, so every older piece of the town keeps its place and its look): one turned casting of the old
-  pattern (`BOLLARD_BODY`, revolved and cached as one shape: a plinth with a rounded arris, a cove, a shaft
-  tapering a little, a collar of bead and fillets, a recessed neck, a second bead under a moulded cornice, a dome
-  rising to a knop), 0.95 m over the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is
-  under them, `BOLLARD_PAVING`) and is bedded in a ring of dark mortar. Gloss black (`iron_black`: no metal,
-  smooth, so the sky and the sun show in it), the plinth kicked and dusty (`iron_black_worn`), a band of
-  reflective sheeting round the neck (`reflective`) with its overlap. The fixture checks it stands 0.9-1 m over
-  the paving, set into it and not under it. Render a row with `--building-kinds=bollards`; the town views include
-  them (`bollards`, `bollards-near`, `bollard-eye`, `bollard-close`, `bollard-foot`).
+  nothing stands, so every older piece of the town keeps its place and its look), each with its carriageway side
+  (+z) to the street: one turned casting of the old pattern (`BOLLARD_BODY`, revolved on twelve sides and cached
+  as one shape: a plinth with a rounded arris, a cove, a shaft tapering a little, a bead between fillets, a
+  recessed neck, a second bead under a moulded cornice, a dome rising to a knob), 0.95 m over the paving and 0.18
+  m across the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`) and is bedded in a
+  ring of dark mortar. Gloss black (`iron_black`: no metal, smooth, so the sky and the sun show in it), the plinth
+  kicked and dusty (`iron_black_worn`), the knob rubbed through to burnished iron (`iron_polished`), a band of
+  reflective sheeting round the neck (`reflective`), grubbier along its lower edge, with its overlap. It wears
+  where a real one does, from its own generator: chips through to the iron at bumper height on the carriageway
+  side, the bigger ones weeping rust, a scrape or two; now and then a plinth scraped, a band half peeled, a post a
+  degree out of plumb. Its shadow comes from eight sides hidden inside it (`BOLLARD_SHADOW`), not the casting:
+  about 2,300 vertices a post with the shadow. The fixture checks it stands 0.9-1 m over the paving, set into it
+  and not under it, its band clear of the neck and the shadow caster inside the casting. Render a row with
+  `--building-kinds=bollards`; the town views include them (`bollards`, `bollards-near`, `bollard-eye`,
+  `bollard-close`, `bollard-foot`) and a parked car (`parked`, `parked-eye`, `parked-eye-far`).
 
 Bronze is a surface of its own (`bronze`): verdigris, worn through in patches to the darker metal, with runs of dirt
 down it. Render them with

@@ -1059,9 +1059,10 @@ func _square(c: Vector3, q: Vector3) -> void:
 	# market stalls along one side, bollards where it meets the streets
 	for i in 3:
 		_d("stall", c + Vector3(q.x * (1.8 - i * 3.0), 0, q.z * 7.6), PI if q.z > 0 else 0.0, rng.randi() % 4)
+	# (each with its carriageway side, its +z, to the street: see square_posts)
 	for i in 6:
-		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2))
-		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6))
+		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2), Defs.yaw_of(Vector3(q.x, 0, 0)))
+		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6), Defs.yaw_of(Vector3(0, 0, q.z)))
 	_d("transformer", c + Vector3(q.x * 9.0, 0, q.z * 9.0), 0.0)
 
 
@@ -1701,9 +1702,12 @@ func square_posts() -> void:
 		return
 	for i in 5:
 		var t := -6.4 + i * 3.2
-		for p: Vector3 in [square + Vector3(-square_q.x * 9.6, 0, t), square + Vector3(t, 0, -square_q.z * 9.6)]:
-			if _post_room(p):
-				_d("bollard", p)
+		var row_x := square + Vector3(-square_q.x * 9.6, 0, t)
+		if _post_room(row_x):
+			_d("bollard", row_x, Defs.yaw_of(Vector3(square_q.x, 0, 0)))
+		var row_z := square + Vector3(t, 0, -square_q.z * 9.6)
+		if _post_room(row_z):
+			_d("bollard", row_z, Defs.yaw_of(Vector3(0, 0, square_q.z)))
 
 
 ## (for square_posts: room for a post at `p`, clear of what's built and of the
