@@ -1,10 +1,10 @@
 {
   "entry": "changelog/unreleased/research-post.md",
-  "summary": "The research post as a precast block fitted out: felted and drained roof, a grey satellite terminal on a ballast frame, glazing with blinds, stencilled markings, weathered T-walls, generator on its pad.",
+  "summary": "The research post as a precast block fitted out: felted and drained roof, a grey satellite terminal on a ballast frame, glazing set back in its reveal with slatted blinds, stencilled markings, weathered T-walls, generator on its pad.",
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd (--capture-set=research, seed 3, battle camera); tools/showcase/building-surfaces.tscn (research:0, front and rear, close-ups)",
-  "rationale": "An appearance change, so matched before/after pairs from the same camera on main and this branch: the post in a seed-3 battle from its commander's camera and from its door side, and the studio's front and back quarters close up; the pairs are native-resolution crops round the post. One unpaired sheet of close-ups shows the details (T-walls and plate, the roof's terminal and tray, the generator's switch, the glazing) that no before has. The earlier motion clip showed the first version of this pass and is retired.",
-  "source_ref": "a2974c893d1cf7d7b5bab80e232d89c07561075d",
+  "rationale": "An appearance change, so matched before/after pairs from the same camera on main and this branch: the post in a seed-3 battle from its commander's camera and from its door side, and the studio's front and back quarters close up; the pairs are native-resolution crops round the post. One unpaired sheet of close-ups shows the details (T-walls and plate, the roof's terminal and tray, the generator's switch, the glazing in its reveal) that no before has. The earlier motion clip showed the first version of this pass and is retired.",
+  "source_ref": "e3f90e43bcc1b9d7994acd5f0d8bc986857b4eb0",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
@@ -13,7 +13,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/battle-after.jpg",
-      "sha256": "bb7c97b9fae4a50414677db88bdbf90f650a21547cae14e71207fdfcdbf2b9db"
+      "sha256": "d41b42eba85c873487b107b4a364a8ffead6a43c0b84184cf6583a15ca96b363"
     },
     {
       "file": "changelog/unreleased/research-post/door-side-before.jpg",
@@ -21,7 +21,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/door-side-after.jpg",
-      "sha256": "2d5698f71821001a85642bd1df130f9d8ecd26a424f0f25047fde7a5e691e4a6"
+      "sha256": "c85950957c9fc6d8f8869f884225903a5c6b947abd501ce14ebfbb0ffa72bf78"
     },
     {
       "file": "changelog/unreleased/research-post/front-before.jpg",
@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/front-after.jpg",
-      "sha256": "0fd1ac53cc3e3fe82b45871db0cdd47c56cb8d7d11c2f261f277314f86abfae9"
+      "sha256": "b2818274d446500078606479513015079eccb25fb078c0e3d116873a7cca1a7b"
     },
     {
       "file": "changelog/unreleased/research-post/back-before.jpg",
@@ -37,15 +37,15 @@
     },
     {
       "file": "changelog/unreleased/research-post/back-after.jpg",
-      "sha256": "80a0e04dd600b813b44d98dc7bdb156d98de089a875fa61b67252645c75eee31"
+      "sha256": "b8329d89800b0c2221fe63ff3348d2fc309f0151593fab6fc342d08b24ffe127"
     },
     {
       "file": "changelog/unreleased/research-post/details.jpg",
-      "sha256": "48ef414852d7d614d528f06a93d234b045de26a6fd17e817130d83a6fb33411d"
+      "sha256": "6027910686b5e132a924d960098560a76ad3051d8f01e54a1d2000557127eeda"
     },
     {
       "file": "changelog/unreleased/research-post/capture.json",
-      "sha256": "a020d66d8dc664bf687802d4c84fa211b9196609839b7dcf6b3d780d1edaa7f3"
+      "sha256": "272a5fc8df0c6597c4234a86450b0a455348e152f649c5b4125440fd1721690d"
     }
   ],
   "output": null

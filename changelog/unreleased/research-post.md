@@ -30,8 +30,8 @@ caption = "Details: the T-walls and the door's plate, the roof's tray and termin
 
 - **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated
   sheet), grimed under the slab, its number stencilled front and back in the armies' stencil type.
-- **The windows** are glazing in grey frames, the glass a dull grey-blue with the sky in it, roller blinds drawn
-  part way down most panes.
+- **The windows** stand a hand back in the wall over a cast sill, their grey frames proud of the glass, the glass
+  catching the sky, venetian blinds let down part way behind most panes.
 - **On the roof:** a parapet and coping, a dull felt membrane lapped every metre and turned up the parapet, with
   ponding marks, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, and lightning protection down
   to an earth pit.
