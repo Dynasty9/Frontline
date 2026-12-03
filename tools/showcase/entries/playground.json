@@ -2,22 +2,22 @@
   "entry": "changelog/unreleased/playground.md",
   "summary": "A town playground built like the real thing: ten years old, on a worn rubber floor.",
   "medium": "still",
-  "stage": "tests/fixtures/environment-views.gd (--capture-set=town, views playground and playground-battle) on the generated town (seed 1) for main and this branch, as capture.json records; tools/showcase/building-surfaces.tscn (playground) for the equipment",
-  "rationale": "The change is in how the playground looks, most of all from the battle camera, so matched stills lead: the town's own playground on the same map and seed, close up and as a 1:1 crop of the default battle camera (the owner's concern), then the equipment and its floor in the studio. Nothing moves, so no clip.",
-  "source_ref": "50d9c470e295c890d1f1d7218b5d4248f9ac57be",
+  "stage": "tests/fixtures/environment-views.gd (--capture-set=town: the playground close up, at the battle camera, and its kit from the RTS camera's nearest) on the generated town (seed 1) for main and this branch, as capture.json records",
+  "rationale": "The change is in how the playground looks, most of all from the battle camera, so matched stills lead: the town's own playground on the same map and seed, close up and as a 1:1 crop of the default battle camera (the owner's concern), then the kit from the RTS camera's nearest in the battle's own light, four 1:1 crops. Nothing moves, so no clip.",
+  "source_ref": "f4aab0f35c3feee973b2bf5100d2a6888c171055",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/playground/comparison.jpg",
-      "sha256": "5753e7269bc73edff508bdf12cbb83abb6fc1e821c65260feeda93493a9c26ae"
+      "sha256": "b1aadf048557e674702aa3188de82bdc6b3cd999c6332128f9f8e79c206b2c65"
     },
     {
       "file": "changelog/unreleased/playground/equipment.jpg",
-      "sha256": "5855cff8f0725dc5819cc2636ea3f83f6eb17ebb0cbc8ace9134e5eaf4c487a7"
+      "sha256": "fa47ce3e5c18ff1a4a6b7d25fcd18f504e58280686d23d08ade9f43808b2418f"
     },
     {
       "file": "changelog/unreleased/playground/capture.json",
-      "sha256": "5462bf77315a6acf9ed13c64b2ad371ac71708a508bd4a147a830e1f8b1085b9"
+      "sha256": "661ecf979211682433e9dfb4c492b4b9332dc5b677f248f61da2a114b2d652eb"
     }
   ],
   "output": null

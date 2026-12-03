@@ -1,10 +1,10 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "50d9c470e295c890d1f1d7218b5d4248f9ac57be",
+  "source_ref": "f4aab0f35c3feee973b2bf5100d2a6888c171055",
   "engine": "Godot 4.7.2 stable ed1daf0bf, Forward+, Windows (NVIDIA RTX 3090)",
-  "stage": "tests/fixtures/environment-views.gd as of source_ref (--capture-set=town, views playground and playground-battle), run against each checkout; tools/showcase/building-surfaces.tscn",
-  "command": "godot --path CHECKOUT --resolution 1600x900 --script SOURCE_CHECKOUT/tests/fixtures/environment-views.gd -- --aivai --seed=1 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=playground,playground-battle --capture-prefix=OUTPUT (through tools/launch.py look: a hidden window, High graphics)",
-  "views": "The town's soft piece (the playground's floor; seed 1 has the town's one playground, a 17 m by 14.5 m lot) as the focus: playground at 15 m, pitch -42, yaw 0.7; playground-battle at 55 m, pitch -44.1, yaw 0.7 (RtsCamera.pitch_for(55) at the default zoom). main has no playground views of its own, so the before run takes the fixture from source_ref by its path.",
+  "stage": "tests/fixtures/environment-views.gd as of source_ref (--capture-set=town, views playground, playground-battle, playground-swing, playground-slide, playground-spring-rider and playground-roundabout), run against each checkout",
+  "command": "godot --path CHECKOUT --resolution 1600x900 --script SOURCE_CHECKOUT/tests/fixtures/environment-views.gd -- --aivai --seed=1 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=playground,playground-battle,playground-swing,playground-slide,playground-spring-rider,playground-roundabout --capture-prefix=OUTPUT (through tools/launch.py look: a hidden window, High graphics)",
+  "views": "The town's soft piece (the playground's floor; seed 1 has the town's one playground, a 17 m by 14.5 m lot) as the focus: playground at 15 m, pitch -42, yaw 0.7; playground-battle at 55 m, pitch -44.1, yaw 0.7 (RtsCamera.pitch_for(55) at the default zoom). playground-swing, -slide, -spring-rider and -roundabout focus on that piece at the RTS camera's nearest (asked 7.5 m), pitch -30, yaw 0.7. main has no playground views of its own, so the before run takes the fixture from source_ref by its path.",
   "comparisons": [
     {
       "subjects": [
@@ -21,11 +21,17 @@
       "subjects": [
         "playground"
       ],
+      "views": [
+        "playground-swing",
+        "playground-slide",
+        "playground-spring-rider",
+        "playground-roundabout"
+      ],
       "file": "equipment.jpg",
-      "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-kinds=playground --building-single --building-match=MATCH (MATCH: an earlier run's capture.json with cameras.playground = [0.3, 1.0, 0.4, 8.4, 52.364], the equipment framed closer)",
+      "layout": "2 x 2: from each view an unscaled 800x450 crop, (400, 330) to (1200, 780), round the piece the camera is focused on; labels in Arial Narrow Bold",
       "after_only": true
     }
   ],
-  "notes": "Before is main (3a0832ce), after is this branch with main merged, the floor and ageing pass and the grain, worn-hole, leaf and equipment pass (50d9c470). Same map, same seed, same lot and layout, so the equipment, its colours and the floor are what differ. The orbit clip of the scenery fixture was dropped: it showed nothing the stills don't.",
-  "composition": "PIL: comparison rows labelled in Arial Narrow, JPEG quality 82; the studio render cropped to (0, 50, 1600, 900), JPEG quality 84"
+  "notes": "Before is main (3a0832ce), after is this branch with main merged and its passes on the floor, the kit and its weathering (source_ref). Same map, same seed, same lot and layout, so the equipment, its colours and the floor are what differ. The equipment is shown in the town's own light rather than the studio (whose dithered soft shadows and bare floor round the lot were artefacts of the stage). The orbit clip of the scenery fixture was dropped: it showed nothing the stills don't.",
+  "composition": "PIL: comparison rows labelled in Arial Narrow, JPEG quality 82; the equipment sheet JPEG quality 84"
 }
