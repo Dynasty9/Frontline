@@ -348,51 +348,66 @@ static func house_number(k: BuildingKit, p: Vector3, n: int, plate: Color, figur
 ## With `halo` (the colour of what it's sprayed on) the overspray round it: a
 ## fringe of the paint thinned into that colour. One cached flat mesh a text.
 static func stencil(k: BuildingKit, text: String, h: float, col: Color, halo: Variant = null) -> void:
-	var strokes := _stencil_strokes(text, h)
 	if halo is Color:
 		# (two fringes, the outer fainter: the mist of paint round each stroke)
 		for f: Array in [[0.26, 0.22], [0.2, 0.48]]:
-			k.part(_stencil_mesh(text, h, strokes, float(f[0])), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0055 + float(f[1]) * 0.002)), (halo as Color).lerp(col, float(f[1])), false)
+			k.part(_stencil_mesh(text, h, float(f[0])), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0055 + float(f[1]) * 0.002)), (halo as Color).lerp(col, float(f[1])), false)
 	# (clear of the grime laid over a face at 2 to 4 mm)
-	k.part(_stencil_mesh(text, h, strokes, 0.14), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), col, false)
+	k.part(_stencil_mesh(text, h, 0.14), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), col, false)
 
 
 static var _stencils := {}
 
 
-## (the flat mesh of `strokes`, `width` of the height wide, cached a text)
-static func _stencil_mesh(text: String, h: float, strokes: Array, width: float) -> ArrayMesh:
+## (`text`'s flat mesh in strokes `width` of the height wide, `h` tall and
+## centred on the origin, cached a text: each character's triangles, cached a
+## character, scaled and laid side by side, so a building's own number costs
+## no stroking)
+static func _stencil_mesh(text: String, h: float, width: float) -> ArrayMesh:
 	var key := "stencil|%s|%.3f|%.2f" % [text, h, width]
 	var m: ArrayMesh = _stencils.get(key)
 	if m != null:
 		return m
-	var tris := VehicleMarkings.stroke_triangles(strokes, h * width, h * width * 0.5)
+	var total := -0.22
+	for i in text.length():
+		total += float(_glyph(text[i], width)[0]) + 0.22
+	var x := -total * 0.5
 	var v := PackedVector3Array()
+	for i in text.length():
+		var g := _glyph(text[i], width)
+		v.append_array(Transform3D(Basis.from_scale(Vector3(h, h, 1.0)), Vector3(x * h, -0.5 * h, 0)) * (g[1] as PackedVector3Array))
+		x += float(g[0]) + 0.22
 	var n := PackedVector3Array()
-	for i in range(0, tris.size(), 3):
-		BuildingKit._tri(v, n, Vector3(tris[i].x, tris[i].y, 0), Vector3(tris[i + 1].x, tris[i + 1].y, 0), Vector3(tris[i + 2].x, tris[i + 2].y, 0), Vector3.BACK)
+	n.resize(v.size())
+	n.fill(Vector3.BACK)
 	m = BuildingKit._commit(v, n)
 	_stencils[key] = m
 	return m
 
 
-## `text`'s strokes [a, b] (centre lines), `h` tall and centred on the
-## origin: each character's polylines from _stencil_glyph laid side by side.
-static func _stencil_strokes(text: String, h: float) -> Array:
-	var glyphs: Array = []
-	var total := 0.0
-	for i in text.length():
-		var g := _stencil_glyph(text[i])
-		glyphs.append(g)
-		total += float(g[0]) + (0.22 if i < text.length() - 1 else 0.0)
-	var x := -total * 0.5
-	var out: Array = []
-	for g: Array in glyphs:
-		for line: PackedVector2Array in g[1]:
-			for j in line.size() - 1:
-				out.append([Vector2(x + line[j].x, line[j].y - 0.5) * h, Vector2(x + line[j + 1].x, line[j + 1].y - 0.5) * h])
-		x += float(g[0]) + 0.22
-	return out
+## A character's [width, triangles] in strokes `width` of its height wide,
+## a unit tall from its baseline at its cell's left (cached).
+static func _glyph(ch: String, width: float) -> Array:
+	var key := "%s|%.2f" % [ch, width]
+	var g: Array = _glyphs.get(key, [])
+	if not g.is_empty():
+		return g
+	var shape := _stencil_glyph(ch)
+	var strokes: Array = []
+	for line: PackedVector2Array in shape[1]:
+		for j in line.size() - 1:
+			strokes.append([line[j], line[j + 1]])
+	var tris := VehicleMarkings.stroke_triangles(strokes, width, width * 0.5)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in range(0, tris.size(), 3):
+		BuildingKit._tri(v, n, Vector3(tris[i].x, tris[i].y, 0), Vector3(tris[i + 1].x, tris[i + 1].y, 0), Vector3(tris[i + 2].x, tris[i + 2].y, 0), Vector3.BACK)
+	g = [float(shape[0]), v]
+	_glyphs[key] = g
+	return g
+
+
+static var _glyphs := {}
 
 
 ## A character of the stencil type as [width, polylines], in units of its

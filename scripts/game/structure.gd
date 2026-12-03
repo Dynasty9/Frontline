@@ -4158,9 +4158,9 @@ static func _anchor_discs(flen: float, inner: float, outer: float) -> ArrayMesh:
 	for j in 4:
 		for e: float in [-0.3, 0.3]:
 			var c := Vector3((j - 1.5) * flen * 0.25 + e * flen * 0.25, 3.02, 0)
-			for i in 10:
-				var d0 := Vector3(cos(TAU * i / 10.0), sin(TAU * i / 10.0), 0)
-				var d1 := Vector3(cos(TAU * (i + 1) / 10.0), sin(TAU * (i + 1) / 10.0), 0)
+			for i in 8:
+				var d0 := Vector3(cos(TAU * i / 8.0), sin(TAU * i / 8.0), 0)
+				var d1 := Vector3(cos(TAU * (i + 1) / 8.0), sin(TAU * (i + 1) / 8.0), 0)
 				BuildingKit._tri(v, n, c + d0 * inner, c + d0 * outer, c + d1 * outer, Vector3.BACK)
 				if inner > 0.0:
 					BuildingKit._tri(v, n, c + d0 * inner, c + d1 * outer, c + d1 * inner, Vector3.BACK)
