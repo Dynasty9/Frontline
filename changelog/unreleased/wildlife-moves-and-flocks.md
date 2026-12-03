@@ -11,7 +11,9 @@ caption = "The same starlings frightened off the same field, before and after. B
 
 - **Flocks in the air** have no leader. Each bird keeps its own place in a loose cloud and catches up a moment
   late, so the flock stretches, bunches and ripples as it turns, with every bird banking into the turn.
-  Sparrows dip and rise as they fly. Before, the whole flock turned as one rigid shape.
+  Sparrows dip and rise as they fly. Wings bend through each beat, birds beat harder climbing away and mostly
+  glide on the way down, and each one flares its wings to brake as it lands. Before, the whole flock turned
+  as one rigid shape.
 - **Taking off and landing**: frightened, the birds nearest the danger go up first and the rest follow in a
   wave. Coming down, the front of the flock lands first, and each bird lands about where it was flying instead
   of crossing over the others.
