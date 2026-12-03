@@ -1,6 +1,6 @@
 +++
 title = "Posts, pipes and wheels are made without asking the graphics card"
-summary = "Every straight cylinder in a model (fence posts, pipes, barrels, wheels, gun barrels) used to be read back from the graphics card when its model was put together: now it's worked out from one kept cylinder of its kind, the same to the bit. About half a second off loading a town battle, and less stutter when new vehicles and buildings come into view."
+summary = "Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view."
 kind = "improved"
 +++
 
