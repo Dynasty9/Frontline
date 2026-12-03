@@ -1,39 +1,14 @@
-// Engine-level checks, each a scene of its own or the game run with switches
-// (lib/scene.mjs runs one): the indexes, caches and budgets the simulation
-// scales by, the bundled infantry animation, the updater and links, and the
-// game's own command line playing a scenario and a mission. A new one is a row.
+// Engine-level checks that need a Godot of their own (lib/scene.mjs runs one):
+// a second process, the bundled infantry animation, the updater and links, and
+// the game's own command line playing a scenario and a mission. Logic that
+// can be checked on its own classes belongs in tests/unit/ instead.
 import { describe } from "node:test";
 import { scene } from "./lib/scene.mjs";
 
 // three at a time, as a file of its own each used to be
 describe("engine", { concurrency: 3 }, () => {
-  // The simulation's indexes, caches and budgets: each scene sets up the work and
-  // compares the fast path with doing it the slow, obvious way
-  for (const [name, title] of [
-    ["aircraft_flight", "support aircraft fly as aeroplanes: stick, banked turns, gun runs and breaks"],
-    ["client_loading", "loading shows its progress and client construction follows generation"],
-    ["field_manual_entry", "the Field Manual opens on the category and entry asked for"],
-    ["grass_stream", "grass keeps its triangle budget, its roots on the ground and its tips in the wind"],
-    ["landform_erosion", "the native rain lays out the same hills as the script's own, to the bit"],
-    ["impact_response", "hits push the body away, the same at any frame rate, and stay bounded"],
-    ["local_server", "a local game simulates in a separate server process and replicates its world"],
-    ["map_placement", "indexed placement agrees with exhaustive overlap checks"],
-    ["navigation_budget", "navigation connects clusters, shares corridors and keeps routes through danger changes"],
-    ["perception_index", "the perception index finds what a full scan finds"],
-    ["snapshot_index", "scenery refresh stays bounded and initial state stays private"],
-    ["soldier_batch", "soldier batches draw distant poses cheaply, with mesh detail levels and spatial batches"],
-    ["squad_assessment", "shared squad assessments expire and new contacts count at once"],
-    ["structure_index", "building changes never leave the structure index stale"],
-    ["structure_view", "only nearby scenery delays loading, and scenery follows the camera across the map"],
-    ["support_demo", "the support demo launches a real aircraft and keeps it in frame"],
-    ["support_input", "aiming a support mission follows the drag and sends its direction on release"],
-    ["terrain_cover", "bounded cover changes agree with recomputing it all"],
-    ["terrain_loading", "a client's ground heights and slopes match the host's"],
-    ["terrain_updates", "craters across a texture or collision boundary update both sides"],
-    ["update_sidecars", "an update replaces the executable and its native sidecars"],
-  ]) {
-    scene(`${title} (${name}_test)`, `${name}_test.tscn`, /failures=0\b| 0 failures|passed/);
-  }
+  // A local game: the server runs as a second process, as the menu's Play does
+  scene("a local game simulates in a separate server process and replicates its world", "local_server_test.tscn", /LOCAL_SERVER_TEST failures=0/);
 
   // Bundled infantry animation: the pack imports cleanly, and the captured,
   // relaxed and injured actions, the ladder and stepping back all play through.
