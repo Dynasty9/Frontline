@@ -153,7 +153,8 @@ func capture() -> void:
 		# a research post for each side where its commander puts one (behind
 		# its first base, facing the enemy as the AI turns it), built, then
 		# seen as the commander sees it, closer from its door side and from its
-		# back; the battle opens hours before any is built, so it's put up here
+		# back, and close by its door; the battle opens hours before any is
+		# built, so it's put up here
 		views = []
 		# (TrenchNet by path: a class named here would compile before the
 		# autoloads it leans on exist)
@@ -177,6 +178,8 @@ func capture() -> void:
 			views.append([name + "command", post.position, 55.0, -52.0, yaw])
 			views.append([name + "front", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + PI + 0.6])
 			views.append([name + "rear", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + 0.6])
+			# and close, low over the T-walls: the glazing in its reveal by daylight
+			views.append([name + "close", post.position + Vector3(0, 2.0, 0), 11.0, -16.0, yaw + PI + 0.75])
 	if "--capture-set=hq-roadside" in OS.get_cmdline_user_args():
 		# The generated HQ's local +x is the roadside; +z is its own rear.
 		# Match both variants in the same generated world without moving them.

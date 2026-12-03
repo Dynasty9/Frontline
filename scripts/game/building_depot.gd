@@ -256,8 +256,10 @@ static func jersey(k: BuildingKit, length: float, col := Color(0.6, 0.59, 0.55))
 static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: RandomNumberGenerator) -> void:
 	var key := "twall|%.2f|%.2f" % [length, h]
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	var foot := PackedVector2Array([Vector2(-0.42, 0.0), Vector2(0.42, 0.0), Vector2(0.42, 0.11), Vector2(0.15, 0.3),
-		Vector2(-0.15, 0.3), Vector2(-0.42, 0.11)])
+	# (a tall wall, an "Alaska" of twelve feet, stands on a wider foot)
+	var toe := 0.42 if h < 2.5 else 0.62
+	var foot := PackedVector2Array([Vector2(-toe, 0.0), Vector2(toe, 0.0), Vector2(toe, 0.11), Vector2(0.15, 0.3),
+		Vector2(-0.15, 0.3), Vector2(-toe, 0.11)])
 	var stem := PackedVector2Array([Vector2(-0.15, 0.29), Vector2(0.15, 0.29), Vector2(0.11, h - 0.035), Vector2(0.075, h),
 		Vector2(-0.075, h), Vector2(-0.11, h - 0.035)])
 	# (the foot a shade dirtier than the stem: the mud lies on it)
@@ -289,20 +291,27 @@ static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: Ra
 			BuildingWeathering.stain(fk, Rect2(-length * 0.5 + 0.01, 0.0, length - 0.02, 0.45), "precast", tone, Color(0.6, 0.53, 0.44), func(_u: float, v: float) -> float:
 				return pow(1.0 - v, 1.4) * splash, 4, 3, 11, 0.002)
 		# the rust the rain has carried down from each loop (stopping above
-		# the mud, whose stain it would otherwise cut across)
+		# the mud, whose stain it would otherwise cut across): a brown run,
+		# broad and dark under the loop, wandering and thinning as it goes
+		# down and fading out unevenly
 		for lx: float in [-length * 0.3, length * 0.3]:
-			var run := wear.randf_range(0.5, 1.0) * (slope - 0.6)
-			var strength := wear.randf_range(0.65, 0.95)
-			BuildingWeathering.stain(fk, Rect2(lx * s - 0.07, slope - 0.03 - run, 0.14, run), "precast", tone, Color(0.6, 0.42, 0.28), func(u: float, v: float) -> float:
-				var across := 1.0 - absf(u * 2.0 - 1.0)
-				return across * pow(v, 0.7) * strength, 3, 5, 7, 0.004)
+			var run := wear.randf_range(0.4, 1.0) * (slope - 0.6)
+			var strength := wear.randf_range(0.75, 1.0)
+			var ph := wear.randf() * TAU
+			var lean2 := wear.randf_range(-0.25, 0.25)
+			BuildingWeathering.stain(fk, Rect2(lx * s - 0.1, slope - 0.03 - run, 0.2, run), "precast", tone, Color(0.6, 0.48, 0.37), func(u: float, v: float) -> float:
+				var width := 0.25 + 0.55 * v
+				var centre := 0.5 + (1.0 - v) * lean2 + 0.08 * sin(v * 11.0 + ph)
+				var across := clampf(1.0 - absf(u - centre) / (width * 0.5), 0.0, 1.0)
+				var patchy := 0.7 + 0.3 * sin(v * 23.0 + ph * 2.0)
+				return across * pow(v, 1.3) * patchy * strength, 5, 8, 7, 0.004)
 	# the loops: bent bar standing out of the top (one cached shape, a
 	# twelfth of a turned ring's triangles)
 	var loop := BuildingKit.shape("twall_loop", func() -> Array:
 		return [BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(-0.045, 0.035, 0)), BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(0.045, 0.035, 0)),
 			BuildingKit.piece(Vector3(0.106, 0.016, 0.016), Vector3(0, 0.07, 0))])
 	for lx: float in [-length * 0.3, length * 0.3]:
-		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), BuildingFittings.RUST, false)
+		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), Color(0.27, 0.21, 0.17), false)
 	# chips knocked off the top arrises at the ends: the paler concrete inside
 	for i in 2:
 		var e := 1.0 if wear.randf() < 0.5 else -1.0

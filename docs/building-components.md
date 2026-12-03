@@ -531,7 +531,8 @@ Render them with `--building-kinds=bales`.
 A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre
 thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`),
 built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
-under a slab whose edge shows as a band below the parapet. `Structure._research_dress` fits it out:
+under a slab whose edge shows as a band below the parapet. Each panel has its lifting inserts cast into its top, the
+plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
 - **The roof:** a parapet with its coping; the deck under a mineral felt membrane (the `felt` surface: dull, finely
   mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
   rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out); scuppers
@@ -542,18 +543,21 @@ under a slab whose edge shows as a band below the parapet. `Structure._research_
   steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
   the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
   stands (`_tray`) to the hood where they go down through the roof.
-- **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, its grey
-  frames proud of the glass; the glass the houses' reflective pane (`ribbon` with no `glass`, glazed by the post
-  in one pane a run behind the frames); a venetian blind let down part way behind most panes
+- **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, laid out
+  from the panels' joints (two panes a panel, a mullion at every joint), its grey frames proud of the glass; the
+  glass the houses' reflective surface in a grey-blue (`ribbon` with no `glass`, glazed by the post in one pane a
+  run behind the frames: seen from above, a pane reflects the ground, and the tint stands in for the sky); a
+  venetian blind let down part way behind most panes
   (the `glass_blind` surface: the glass's sheen over slats a couple of inches apart, a bottom rail), a pane or two
   left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
   window and up to the gland where it goes in; the building's number stencilled front and back
   (`BuildingFittings.stencil`); grime gathered under the slab (`BuildingWeathering.grime`), never across the glass
   or the door.
-- **At the door:** two precast T-walls (`BuildingDepot.t_wall`: a tapering stem on a foot whose top falls to its
-  toes, lifting loops, form-tie holes and the form's panel line, rust run down from the loops, mud splashed up the
-  outer face and over the foot, a chipped arris), darker than the building and set a little out of line; a hood
-  and a lamp over the door, the leaf painted, the step cast with the panels; the post's plate beside it, a red
+- **At the door:** two twelve-foot precast T-walls on a slab (`BuildingDepot.t_wall`: a tapering stem on a foot
+  whose top falls to its toes, wider for a tall wall, lifting loops, form-tie holes and the form's panel line, brown
+  rust wandering and thinning down from the loops, mud splashed up the outer face and over the foot, a chipped
+  arris), darker than the building and set a little out of line; a hood and a lamp over the door, the leaf painted
+  with its hinges, lever, kick plate and closer, the step cast with the panels; the post's plate beside it, a red
   band over white stencilled RESTRICTED / NO ENTRY.
 - **The generator:** on a concrete pad, in its canopy on skids, with doors, louvres, the radiator's grille at its
   end, lifting rails on top, its exhaust with soot round it.
@@ -564,7 +568,7 @@ stencil's bridges held its islands in, as one flat mesh a text.
 
 A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
 one cached mesh a size: `reflector`) in a matte light grey (`DISH`: a white dish would focus the sun on its feed),
-its rim rolled into a bead and its back a shade darker. One under half a metre is an offset dish, its LNB on an arm
+its rim rolled into a bead and its back a shade darker (a big one's back framed by four ribs out from the hub). One under half a metre is an offset dish, its LNB on an arm
 up from its lower rim; a bigger one is prime focus, deeper, its feed horn, LNB and transmitter held at the focus on
 four thin struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather than
 through a roof's membrane (flat house roofs' dishes have one too). The post's model is baked, as the concrete

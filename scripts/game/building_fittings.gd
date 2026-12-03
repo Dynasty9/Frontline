@@ -222,6 +222,10 @@ static func ac_unit(k: BuildingKit, base: Vector3, yaw := 0.0, col := Color(0.78
 	for x: float in [-0.3, 0.3]:
 		a.plate(Vector3(0.06, 0.06, 0.52), Vector3(x, 0.03, 0), "metal_dark", Color(0.3, 0.3, 0.29), Vector3.ZERO, true)
 	a.box(Vector3(0.8, 0.55, 0.32), Vector3(0, 0.335, 0), "paint", col)
+	# the coil it draws its air through, across its back and down its left
+	# end behind a wire guard: a dark finned panel
+	a.plate(Vector3(0.72, 0.46, 0.006), Vector3(0, 0.335, -0.162), "metal_dark", Color(0.2, 0.21, 0.2))
+	a.plate(Vector3(0.006, 0.46, 0.26), Vector3(-0.402, 0.335, 0), "metal_dark", Color(0.2, 0.21, 0.2))
 	a.cyl(0.19, 0.19, 0.02, Vector3(-0.1, 0.335, 0.162), "plain_dark", Color(0.06, 0.06, 0.06), Vector3(PI * 0.5, 0, 0), 14, false)
 	a.part(BuildingKit.ring(0.17, 0.2), "metal_dark", Mats.place(Vector3(-0.1, 0.335, 0.168), Vector3(PI * 0.5, 0, 0)), Color(0.35, 0.35, 0.34), false)
 	a.plate(Vector3(0.38, 0.016, 0.01), Vector3(-0.1, 0.335, 0.172), "metal_dark", Color(0.35, 0.35, 0.34))
@@ -394,7 +398,7 @@ static func water_tank(k: BuildingKit, base: Vector3, r := 0.45, h := 1.0, col :
 
 ## A dish reflector's matte light grey (a white dish would focus the sun on its
 ## feed, so they're painted flat and pale, and the years grey them).
-const DISH := Color(0.6, 0.61, 0.59)
+const DISH := Color(0.5, 0.51, 0.49)
 
 
 ## A satellite dish at `base` aimed by `aim` (pitch, yaw, roll of its
@@ -429,6 +433,17 @@ static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 
 	d.cyl(hub * 0.9, hub, hub, Vector3(0, -t - hub * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
 	k.bar(head, place * Vector3(0, -t - hub, 0), pr * 1.4, pr * 1.4, "galvanised", galv)
 	var depth := r * deep
+	if big:
+		# the back frame the reflector's petals are bolted to: four ribs out
+		# from the hub, each in two lengths that follow the bowl's curve a
+		# hand behind it
+		for i in 4:
+			var a := PI * 0.25 + i * PI * 0.5
+			var pts: Array[Vector3] = []
+			for u: float in [0.1, 0.45, 0.8]:
+				pts.append(Vector3(cos(a) * r * u, depth * u * u - t - 0.035, sin(a) * r * u))
+			for j in 2:
+				d.bar(pts[j], pts[j + 1], 0.035, 0.05, "galvanised", galv)
 	var grey := Color(0.24, 0.25, 0.25)
 	if big:
 		var f := r * r / (4.0 * depth)
@@ -463,7 +478,7 @@ static func reflector(r: float, deep: float, rim := false) -> ArrayMesh:
 	var depth := r * deep
 	var t := maxf(0.005, r * 0.01)
 	var b := maxf(0.008, r * 0.022)
-	var segs := 24 if big else 16
+	var segs := 40 if big else 24
 	var p := PackedVector2Array()
 	if not rim:
 		var rings := 5 if big else 3

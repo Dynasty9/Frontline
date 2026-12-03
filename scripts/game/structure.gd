@@ -1952,7 +1952,8 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 		var uk := rk.at_point(Vector3(sin(a) * (ix * 0.5 - 0.005), roof, cos(a) * (iz * 0.5 - 0.005)), Vector3(0, a, 0))
 		uk.plate(Vector3(along, 0.26, 0.01), Vector3(0, 0.13, 0), "felt", felt.darkened(0.06))
 		uk.plate(Vector3(along, 0.03, 0.01), Vector3(0, 0.25, -0.01), "galvanised", galv.darkened(0.1))
-	BuildingRoofs.flat_wear(rk, ix - 0.4, iz - 0.4, deck, wear, felt, false, "felt")
+	# (its stains laid just over the laps, so none shows through)
+	BuildingRoofs.flat_wear(rk, ix - 0.4, iz - 0.4, deck + 0.004, wear, felt, false, "felt")
 	# the roof falls to two of its edges: a scupper through the parapet at
 	# the end of each, clear of the glass, a hopper under each spout and the
 	# downpipe down to a shoe at the foot of the wall
@@ -1998,16 +1999,23 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# a second, smaller dish on a pole clamped to the parapet at the back
 	# corner, looking the same way as the big one (the same satellites)
 	var pole := Vector3(-size.x * 0.5 + 0.55, deck, size.z * 0.5 - 0.07)
-	BuildingFittings.dish(rk, pole, 0.42, Vector3(0.9, 0.12, 0.0), Color(0.8, 0.8, 0.77), 0.95)
+	BuildingFittings.dish(rk, pole, 0.42, Vector3(0.9, 0.12, 0.0), BuildingFittings.DISH.darkened(0.08), 0.95)
 	for cy: float in [0.12, 0.32]:
 		rk.bar(pole + Vector3(0, cy, 0), pole + Vector3(0, cy, 0.04), 0.05, 0.03, "galvanised", galv)
 		rk.plate(Vector3(0.12, 0.08, 0.012), pole + Vector3(0, cy, 0.046), "galvanised", galv.darkened(0.1))
 	# the T-walls before the door (in the face kit's own x the door is 1.5 m
 	# along), the hood over it and its lamp, the post's plate beside it
 	var front := rk.on_face(Vector3(0, 0, -size.z * 0.5), Vector3(0, 0, -1))
+	# the post stands on a concrete apron half a metre wide, and the
+	# T-walls (twelve-foot "Alaska" walls, as such doors have) on a slab
+	var apron := Color(0.47, 0.45, 0.41)
+	for e: float in [-1.0, 1.0]:
+		rk.block(Vector3(size.x + 1.0, 0.08, 0.5), Vector3(0, -0.01, e * (size.z * 0.5 + 0.25)), "precast", apron)
+		rk.block(Vector3(0.5, 0.08, size.z), Vector3(e * (size.x * 0.5 + 0.25), -0.01, 0), "precast", apron)
+	front.block(Vector3(2.9, 0.08, 1.75), Vector3(1.5, -0.01, 0.5 + 0.875), "precast", apron.darkened(0.04))
 	for i in 2:
 		var tx := 1.5 + (i - 0.5) * 1.27
-		BuildingDepot.t_wall(front.at_point(Vector3(tx, 0, 1.4 + 0.035 * i), Vector3(0, 0.02 - 0.035 * i, 0)), 1.25, 2.0, Color(0.44, 0.43, 0.4).darkened(0.05 * i), wear)
+		BuildingDepot.t_wall(front.at_point(Vector3(tx, 0.03, 1.4 + 0.035 * i), Vector3(0, 0.02 - 0.035 * i, 0)), 1.25, 3.66, Color(0.44, 0.43, 0.4).darkened(0.05 * i), wear)
 	front.plate(Vector3(1.5, 0.035, 0.5), Vector3(1.5, 2.42, 0.25), "galvanised", galv, Vector3(0.1, 0, 0), true)
 	for bx: float in [0.8, 2.2]:
 		front.bar(Vector3(bx, 2.15, 0.01), Vector3(bx, 2.4, 0.46), 0.03, 0.03, "galvanised", galv.darkened(0.1), false)
@@ -2089,7 +2097,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 ## the membrane.
 func _tray(k: BuildingKit, a: Vector3, b: Vector3) -> void:
 	var ln := a.distance_to(b)
-	var galv := Color(0.45, 0.46, 0.44)
+	var galv := Color(0.56, 0.57, 0.55)
 	var lift := 0.16
 	var tk := k.at_point((a + b) * 0.5 + Vector3(0, lift, 0), Vector3(0, atan2(b.x - a.x, b.z - a.z), 0))
 	var key := "tray|%.2f" % snappedf(ln, 0.05)
@@ -2100,10 +2108,10 @@ func _tray(k: BuildingKit, a: Vector3, b: Vector3) -> void:
 			out.append(BuildingKit.piece(Vector3(0.004, 0.06, l), Vector3(s * 0.1, 0.03, 0)))
 			out.append(BuildingKit.piece(Vector3(0.02, 0.004, l), Vector3(s * 0.09, 0.002, 0)))
 		for i in int(l / 0.45):
-			out.append(BuildingKit.piece(Vector3(0.2, 0.012, 0.025), Vector3(0, 0.006, -l * 0.5 + 0.225 + i * 0.45)))
+			out.append(BuildingKit.piece(Vector3(0.2, 0.018, 0.045), Vector3(0, 0.009, -l * 0.5 + 0.225 + i * 0.45)))
 		return out), "galvanised", Transform3D.IDENTITY, galv)
-	tk.block(Vector3(0.12, 0.03, ln - 0.04), Vector3(-0.01, 0.027, 0), "rubber", Color(0.07, 0.07, 0.07))
-	tk.block(Vector3(0.05, 0.025, ln - 0.04), Vector3(0.055, 0.025, 0), "rubber", Color(0.05, 0.05, 0.05))
+	# (the cables bunched along one side, the rungs showing past them)
+	tk.block(Vector3(0.07, 0.03, ln - 0.04), Vector3(-0.05, 0.033, 0), "rubber", Color(0.07, 0.07, 0.07))
 	var n := maxi(1, roundi(ln / 1.1))
 	for i in n + 1:
 		var z := lerpf(-ln * 0.5 + 0.1, ln * 0.5 - 0.1, float(i) / n)
@@ -4510,13 +4518,15 @@ func _build_model() -> void:
 				var out: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][face]
 				var flen := size.x if face < 2 else size.z
 				var fk := rk.on_face(out * Vector3(size.x * 0.5, 0, size.z * 0.5), out)
-				var band := Vector2(flen * 0.8, 0.7)
-				var bx := 0.0
+				# (the panels' joints a quarter of the face apart, a mullion at
+				# each: two panes to a panel, six along a side, three on the
+				# front, where the door is beyond the band's end)
+				var step := flen / 8.0
+				var panes := 3 if face == 0 else 6
+				var band := Vector2(panes * step + 0.05, 0.7)
+				var bx := -1.5 * step if face == 0 else 0.0
 				var gaps: Array = []
 				if face == 0:
-					# (the door is under the band's end on the front: the band stops short)
-					band.x = flen * 0.5
-					bx = -flen * 0.4 + band.x * 0.5
 					gaps.append(Rect2(1.5 - 0.7, 0.0, 1.4, 2.2))
 				gaps.append(Rect2(bx - band.x * 0.5, 2.1 - band.y * 0.5, band.x, band.y))
 				# the walls: precast panels a quarter of a metre thick round the
@@ -4528,17 +4538,25 @@ func _build_model() -> void:
 					fk.block(Vector3(flen, strip.y - strip.x, WALL_T), Vector3(0, (strip.x + strip.y) * 0.5, -WALL_T * 0.5), "precast", wc)
 				for pier: Vector2 in [Vector2(-flen * 0.5, bx - band.x * 0.5), Vector2(bx + band.x * 0.5, flen * 0.5)]:
 					fk.block(Vector3(pier.y - pier.x, band.y, WALL_T), Vector3((pier.x + pier.y) * 0.5, 2.1, -WALL_T * 0.5), "precast", wc)
-				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.3})
+				# (its plinth the dirt of the rain splashed off the apron)
+				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.0})
+				BuildingWalls.plinth(fk, flen, 0.3, "precast", Color(0.47, 0.43, 0.37), gaps)
+				# the lifting inserts cast into each panel's top
+				fk.part(BuildingKit.shape("research_inserts|%.2f" % flen, func() -> Array:
+					var out2: Array = []
+					for j in 4:
+						for e: float in [-0.3, 0.3]:
+							out2.append(BuildingKit.piece(Vector3(0.05, 0.05, 0.004), Vector3((j - 1.5) * flen * 0.25 + e * flen * 0.25, 3.02, 0.002)))
+					return out2), "plain_dark", Transform3D.IDENTITY, Color(0.26, 0.26, 0.24), false)
 				# the glazing a hand back in its reveal over a cast sill that
 				# throws the rain off the wall: grey powder-coated frames
 				# standing proud of the glass (the houses' panes, the sky in
 				# them), and a slatted blind let down part way behind most panes
 				var lit := rng.randf() < 0.8
-				var panes := maxi(2, int(band.x / 0.9))
 				var back := -REVEAL - 0.035
 				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
 				fk.block(Vector3(band.x + 0.1, 0.06, REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
-				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", BuildingOpenings.PANE)
+				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", Color(0.3, 0.34, 0.38))
 				var pw := (band.x - 0.05) / panes
 				for i in panes:
 					var drop := blinds.randf()
@@ -4552,11 +4570,21 @@ func _build_model() -> void:
 					BuildingOpenings.doorway(fk, Vector3(1.5, 0, 0), Vector2(1.3, 2.1), {"material": "precast", "wall": wc, "inset": -0.05,
 						"frame_kind": "metal_dark", "frame": Color(0.25, 0.26, 0.26)})
 					BuildingOpenings.leaf(fk.at_point(Vector3(1.5 - 0.62, 0, 0.03)), Vector2(1.22, 2.04), "steel", Color(0.34, 0.37, 0.33), 1.0, "plain")
+					# what a man sees of a steel door: its three hinges, the
+					# lever on its rose, a kick plate worn bright, the closer
+					for hy: float in [0.3, 1.05, 1.8]:
+						fk.cyl(0.02, 0.02, 0.13, Vector3(0.9, hy, 0.06), "metal_dark", Color(0.22, 0.22, 0.21), Vector3.ZERO, 6, false)
+					fk.block(Vector3(0.06, 0.16, 0.012), Vector3(1.98, 1.02, 0.058), "galvanised", Color(0.46, 0.47, 0.45))
+					fk.block(Vector3(0.13, 0.025, 0.03), Vector3(1.93, 1.0, 0.075), "galvanised", Color(0.5, 0.51, 0.49))
+					fk.block(Vector3(1.1, 0.24, 0.004), Vector3(1.5, 0.15, 0.054), "galvanised", Color(0.48, 0.49, 0.47))
+					fk.block(Vector3(0.3, 0.06, 0.06), Vector3(1.1, 1.95, 0.085), "metal_dark", Color(0.24, 0.25, 0.24))
 			BuildingFittings.dish(rk, Vector3(1.5, 3.412, 1.5), 1.2, Vector3(0.75, 0, 0.25), BuildingFittings.DISH, 0.9, true)
 			BuildingFittings.mast(rk, Vector3(-2.2, 3.4, -2.2), 4.0, 3, 0.4, Color(0.3, 0.31, 0.32), 0.22, 3.4, [0.55])
-			BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.6, 0.6, 0.58))
+			BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.52, 0.53, 0.5))
 			_research_dress(rk, wc, rng)
-			_flag = _box(Vector3(-1.75, 6.9, -2.2), Vector3(0.8, 0.5, 0.04), tc)
+			# (the flag hangs in folds, not as a board)
+			_flag = Res.mi(model, BuildingFurnishings.drape_shape(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-1.75, 6.9, -2.2))
+			_flag.scale = Vector3(1.0, 1.0, 1.3)
 		"depot":
 			# a side's headquarters: two containers either side of a yard under a
 			# net, the command post at the back of it, a barrier at the gate
