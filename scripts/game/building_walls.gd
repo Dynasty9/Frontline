@@ -125,16 +125,23 @@ static func quoins(k: BuildingKit, x: float, height: float, side: float, col: Co
 	k.part(mesh, kind, Transform3D(b, at), col.lightened(0.1) if kind == "stone" else col)
 
 
-## Which houses have their corners picked out: every stone house, and two in three
+## Which houses have their corners picked out: every stone house, two in three
 ## rendered ones (by the house's colour, so its four corners and the storey
-## over them agree), in the pale paint their window surrounds are.
+## over them agree) in the pale paint their window surrounds are, and a brick
+## shade in three in a pale stone.
 static func quoined(material: String, col: Color) -> bool:
 	match BuildingMaterials.value(material, "finish", "render"):
 		"stone":
 			return true
 		"render":
 			return ((hash(col) >> 3) & 1) == 1
+		"brick":
+			return ((hash(col) >> 4) & 1) == 1
 	return false
+
+
+## The pale stone a brick house's corners are dressed in.
+const BRICK_DRESSING := Color(0.62, 0.59, 0.52)
 
 
 ## A house's corner at this face's `side` end (-1 or +1), where the face's
@@ -168,6 +175,11 @@ static func corner(k: BuildingKit, length: float, side: float, height: float, ma
 		"stone":
 			quoins(k, edge, top, side, col, plinth_h)
 			quoins(end, 0.0, top, -inward, col, plinth_h, "stone", false)
+		"brick":
+			# (some brick houses are dressed in a pale stone at the corners)
+			if quoined(material, col):
+				quoins(k, edge, top, side, BRICK_DRESSING, plinth_h)
+				quoins(end, 0.0, top, -inward, BRICK_DRESSING, plinth_h, "stone", false)
 		"render":
 			if quoined(material, col):
 				var paint := col.lerp(BuildingOpenings.SURROUND, 0.65)

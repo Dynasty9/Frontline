@@ -249,7 +249,16 @@ static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, tra
 			var mid := fp + Vector3((x0 + x1) * 0.5, (float(r[0]) + float(r[1])) * 0.5, 0)
 			var roll := k.rng.randf()
 			if roll < whole:
-				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, PANE if glass == "glass" else GLASS)
+				# (old glass: each pane catches the sky a little differently,
+				# a shade lighter or darker, greener or bluer: hashed from the
+				# wall and the pane, so no random number is drawn for it)
+				var pane: Color = GLASS
+				if glass == "glass":
+					var hv := hash(Vector3i(k.rng.seed & 0xffffff, ci, int(r[0] * 100.0)))
+					pane = PANE * (0.8 + 0.5 * float(hv & 255) / 255.0)
+					pane.g *= 0.96 + 0.08 * float((hv >> 8) & 255) / 255.0
+					pane.a = 1.0
+				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, pane)
 				if tape:
 					# taped against the blast: a cross of paper tape corner to corner
 					var ang := atan2(cell.y, cell.x)
