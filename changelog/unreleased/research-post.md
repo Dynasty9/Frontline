@@ -28,17 +28,16 @@ file = "details.jpg"
 caption = "Details: by daylight in a battle, its door side with the T-walls and its stencilled number; the roof's tray and terminal; the generator, sooted round its stack, and its switch; the long side's glazing and blinds from a man's height"
 +++
 
-- **The block** is precast concrete panels with sealed joints and round lifting anchors in a weathered warm grey (it
-  was clad in corrugated sheet), grimed under the slab and muddied at its foot, on a concrete apron, its number
-  sprayed front and back through a stencil: round-bowled figures broken by the stencil's bridges, the overspray
-  round them.
+- **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated
+  sheet), grimed under the slab and muddied at its foot, on a concrete apron, its number stencilled front and back
+  in round-bowled figures.
 - **The windows** stand a hand back in the wall over a cast sill, a mullion at every panel joint, their grey
-  frames proud of glass that shows the sky, venetian blinds of evenly spaced slats let down part way behind most
-  panes.
+  frames proud of glass that holds the sky's reflection over a dark line of trees, venetian blinds let down part
+  way behind all but one pane or so a side.
 - **On the roof:** a parapet under a weathered coping, a dull felt membrane lapped every metre and turned up the
   parapet, with ponding marks, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, an air conditioner with its
-  coil, lightning protection down to an earth pit, and a faded flag hanging in soft folds from the mast.
-- **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed back frame,
+  coil, lightning protection down to an earth pit, and a faded flag drooping from the mast.
+- **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed grey back,
   its feed horn and transmitter held on four thin struts, set by a jack on its pole, on a ballast frame weighed down
   with concrete blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites. Dishes on houses are proper
   bowls too.
@@ -47,5 +46,5 @@ caption = "Details: by daylight in a battle, its door side with the T-walls and 
 - **At the door:** two twelve-foot precast T-walls on a slab, with lifting loops, rust run down from them, mud
   splashed up their foot and arrises chipped pale where the crane's chains caught them; a hood and a lamp over the door, its hinges, lever, kick plate and
   closer, a precast step, and a plate stencilled RESTRICTED / NO ENTRY.
-- **The generator** stands on a concrete pad in its canopy: doors, louvres, the radiator's grille, lifting rails,
-  its faded roof blackened round and downwind of the exhaust. Its cable runs to a switch on the wall and on in a conduit.
+- **The generator** stands on a concrete pad in its canopy: doors with their seams and handles, louvres, the
+  radiator's grille, lifting rails, its faded roof blackened round the exhaust. Its cable runs to a switch on the wall and on in a conduit.
