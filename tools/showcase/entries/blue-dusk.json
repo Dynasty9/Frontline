@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/blue-dusk.md",
+  "title": "Dusk: an orange sun against a blue sky",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Dusk no longer turns the whole field one muddy brown: the low sun burns orange on what it reaches, the far side of the sky holds the earth's cold blue shadow, and the shade goes blue with it.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=dusk --preset=high, fixed 30 Hz, shot at 8 s; top row --focus=-22,-30 --zoom=14 --pitch=-12 --cam-yaw=4.34 (away from the sun), bottom row --focus=-4,-20 --zoom=24 --pitch=-32. Before is the branch before the change, after is with it, same flags.",
+  "rationale": "A time-of-day grade is a still look, so the same frames before and after show it; one view puts the anti-sun sky in frame, the other the ground's shade.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/blue-dusk/blue-dusk.jpg",
+      "sha256": "40101d033a13cd51c5c11effc71a653b06c576e32cb338145baab652946df59f",
+      "caption": "Four 1600x900 frames scaled to 560 wide: before and after side by side, two rows."
+    }
+  ],
+  "output": null
+}

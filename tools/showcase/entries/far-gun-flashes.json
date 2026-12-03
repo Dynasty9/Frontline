@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/far-gun-flashes.md",
+  "title": "Far-off guns flash on the night skyline",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "After dark the distant battle's guns are seen before they're heard: a warm flash along the horizon that lights the low cloud over it, the boom a few seconds later.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=high --focus=0,0 --zoom=40 --pitch=-10, fixed 30 Hz, shot at 4 s; FL_DEBUG_GUNFLASH=0 and =1 (a flash held at full strength where the camera looks; in play they blink, most dimmer).",
+  "rationale": "A flash lasts a blink, so a still held at its peak against the same sky without it shows the look; the timing is described in the entry.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/far-gun-flashes/far-gun-flash.jpg",
+      "sha256": "a7803a80486a733049dae4dfb29879c02c6e274ed9b0344cbe29ce8812416964",
+      "caption": "Two 1600x900 frames cropped to x200-1400, y0-560 and scaled to 560 wide, side by side."
+    }
+  ],
+  "output": null
+}

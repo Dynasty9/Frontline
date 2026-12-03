@@ -10,8 +10,11 @@ const MOODS := {
 		"horizon": Color(0.92, 0.78, 0.62), "fog": Color(0.8, 0.74, 0.66), "fog_d": 0.0016, "ambient": 0.45, "soft": 0.8, "clouds": 0.3, "exposure": 1.05},
 	"dawn": {"elev": 12.0, "azim": 70.0, "sun": Color(1.0, 0.72, 0.58), "energy": 1.9, "zenith": Color(0.2, 0.3, 0.52),
 		"horizon": Color(0.9, 0.7, 0.62), "fog": Color(0.72, 0.68, 0.68), "fog_d": 0.0021, "ambient": 0.5, "soft": 1.0, "clouds": 0.25, "exposure": 1.15},
-	"dusk": {"elev": 9.0, "azim": -95.0, "sun": Color(1.0, 0.62, 0.42), "energy": 1.9, "zenith": Color(0.14, 0.19, 0.38),
-		"horizon": Color(0.88, 0.58, 0.45), "fog": Color(0.48, 0.42, 0.44), "fog_d": 0.002, "ambient": 0.4, "soft": 1.2, "clouds": 0.2, "exposure": 1.2},
+	# dusk: a hot low sun against the cold blue of the sky's half that has lost
+	# it, so what the sun reaches burns orange and the shade goes blue (a brown
+	# haze and a dim fill used to turn the whole field one muddy brown)
+	"dusk": {"elev": 9.0, "azim": -95.0, "sun": Color(1.0, 0.6, 0.36), "energy": 2.7, "zenith": Color(0.15, 0.23, 0.48),
+		"horizon": Color(0.86, 0.56, 0.42), "fog": Color(0.38, 0.41, 0.52), "fog_d": 0.002, "ambient": 0.55, "soft": 1.2, "clouds": 0.2, "exposure": 1.4},
 	"overcast": {"elev": 60.0, "azim": -20.0, "sun": Color(0.86, 0.89, 0.94), "energy": 0.9, "zenith": Color(0.5, 0.53, 0.58),
 		"horizon": Color(0.72, 0.74, 0.76), "fog": Color(0.66, 0.68, 0.7), "fog_d": 0.0035, "ambient": 0.85, "soft": 7.0, "clouds": 0.0, "exposure": 1.1},
 	"night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.55, 0.66, 0.98), "energy": 0.4, "zenith": Color(0.008, 0.012, 0.03),
@@ -144,8 +147,6 @@ func setup(w: World) -> void:
 	if Sfx.enabled and world.has_view:
 		_wind = Sfx.make_ambience("wind", WIND_DB.x)
 		add_child(_wind)
-		_rumble = Sfx.make_ambience("rumble", RUMBLE_DB.x)
-		add_child(_rumble)
 		Music.play_cue("battle")
 	_setup_rain()
 	_setup_snow()
@@ -172,7 +173,9 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	backdrop_tex = ImageTexture.create_from_image(backdrop_image(n.seed))
+	# (a scenario's level field: the land round it is lowland, not mountains)
+	var lowland := String(world.settings.get("scenario", "")) != ""
+	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -238,8 +241,58 @@ static func backdrop_image(seed_value: int) -> Image:
 	var elevations := catchment.get_data().to_float32_array()
 	for i in elevations.size():
 		elevations[i] = pow(smoothstep(0.18, 0.88, elevations[i]), 2.2) * 440.0
+	return _with_drainage(values, elevations)
+
+
+## Lowland country round a level field (see backdrop() in BACKDROP_HEIGHT): low
+## swells past the boundary, a belt of hills behind them, a ridge against the sky,
+## each layer taller and broader than the one in front, as a lowland horizon is
+## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
+## shader reads one texel for them as it does for the mountains.
+static func lowland_image(seed_value: int) -> Image:
+	var layers: Array[FastNoiseLite] = []
+	for i in 4:
+		var noise := FastNoiseLite.new()
+		noise.seed = seed_value + 2311 + i * 97
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+		noise.frequency = [1.0 / 260.0, 1.0 / 620.0, 1.0 / 900.0, 1.0 / 1500.0][i]
+		layers.append(noise)
+	# A second octave on the ridge so its crest line breaks into tops and saddles.
+	layers[2].fractal_type = FastNoiseLite.FRACTAL_FBM
+	layers[2].fractal_octaves = 3
+	var span := MapDims.SIZE + 3600.0
+	var elevations := PackedFloat32Array()
+	elevations.resize(256 * 256)
+	for z in 256:
+		for x in 256:
+			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * span - Vector2.ONE * (MapDims.HALF + 1800.0)
+			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
+			if edge <= 0.0:
+				continue
+			var rise := smoothstep(-0.4, 0.5, layers[3].get_noise_2d(p.x, p.y))
+			var swell := (layers[0].get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 9.0 * smoothstep(20.0, 260.0, edge)
+			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
+			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
+			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
+			elevations[z * 256 + x] = swell + hills + ridge
+	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
+	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	var values := fine.get_data().to_float32_array()
+	for i in values.size():
+		values[i] /= LOWLAND_SPAN
+	return _with_drainage(values, elevations)
+
+
+## How tall the lowland's heights can run (m): its texels hold height / this.
+const LOWLAND_SPAN := 200.0
+
+
+## The scenery's map: heights (0..1) in red, and in green how much water drains
+## through each place (from `elevations`, 256 x 256 metres), so the woods can climb its gullies.
+static func _with_drainage(values: PackedFloat32Array, elevations: PackedFloat32Array) -> Image:
 	var drainage := Landform.bake_drainage(elevations, 256, 4.0)
-	catchment = Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
+	var catchment := Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
 	catchment.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	drainage = catchment.get_data().to_float32_array()
 	var packed := PackedFloat32Array()
@@ -247,7 +300,7 @@ static func backdrop_image(seed_value: int) -> Image:
 	for i in values.size():
 		packed[i * 2] = values[i]
 		packed[i * 2 + 1] = drainage[i]
-	img = Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
+	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
 	img.generate_mipmaps()
 	return img
 
@@ -464,6 +517,7 @@ func _build_env() -> void:
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
+	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("ground_col", Color(0.24, 0.23, 0.2))
 	sky_mat.set_shader_parameter("night_cloud", Color(0.06, 0.06, 0.06).linear_to_srgb())
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
@@ -639,7 +693,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("material_surfaces", materials[1])
 	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
+	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	ground.material_override = ground_mat
@@ -1126,7 +1180,11 @@ const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "ove
 ## isn't listed takes the default given where it's used).
 const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "snow": 1.0, "day": 0.3}
 const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
-const SATURATION := {"golden": 1.05, "dusk": 1.05, "dawn": 1.05}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05}
+## How far the painted sky's horizon away from the sun cools into the earth's
+## shadow: the warm glow all round used to light dusk's shade the same brown
+## as its sunlight, and the whole field went one muddy colour.
+const EARTH_SHADOW := {"dusk": 1.0}
 const STARS := {"night": 1.0}
 
 
@@ -1158,6 +1216,7 @@ func apply_mood(m: String) -> void:
 	_surface_baked = false
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
+	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
@@ -1185,10 +1244,10 @@ func apply_mood(m: String) -> void:
 	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
+	ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
@@ -1387,10 +1446,10 @@ func _apply_light(st: Dictionary) -> void:
 	CloudShadow.set_strength(float(_d.clouds))
 	if ground_mat:
 		ground_mat.set_shader_parameter("sun_tint", _d.tint)
-		ground_mat.set_shader_parameter("air_color", _d.fog)
+		ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
@@ -1452,6 +1511,7 @@ func _set_painted(m: ShaderMaterial) -> void:
 	var up := float(_clock.up)
 	m.set_shader_parameter("zenith", _d.zenith)
 	m.set_shader_parameter("horizon", _d.horizon)
+	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
@@ -1576,7 +1636,7 @@ const TONES := {
 	"day": [Vector3(0.97, 1.0, 1.05), Vector3(1.03, 1.0, 0.95)],
 	"golden": [Vector3(0.94, 1.0, 1.09), Vector3(1.07, 0.99, 0.88)],
 	"dawn": [Vector3(0.96, 0.99, 1.08), Vector3(1.05, 0.99, 0.92)],
-	"dusk": [Vector3(0.98, 0.96, 1.09), Vector3(1.07, 0.99, 0.89)],
+	"dusk": [Vector3(0.9, 0.98, 1.16), Vector3(1.1, 0.98, 0.84)],
 	"overcast": [Vector3(0.99, 1.0, 1.02), Vector3(1.01, 1.0, 0.99)],
 	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
@@ -1731,15 +1791,112 @@ func _process(_dt: float) -> void:
 		world.vp("atmosphere", _t0)
 
 
-## Ambience levels (dB): wind from close in to zoomed right out; the distant
-## battle from a lull to the thick of it.
-const WIND_DB := Vector2(-19.0, -15.0)
-const RUMBLE_DB := Vector2(-14.0, -6.0)
+## The battle somewhere else, heard now and then: a far-off gun (Sfx far_gun_*)
+## or, once the fighting here is hot, a machine gun's burst, at random times and
+## pitches, more often and louder the hotter the battle. (Looks and sounds only:
+## the global generator, never the battle's seed.)
+func _far_guns(dt: float, hush: float) -> void:
+	_far_t -= dt
+	if _far_t > 0.0:
+		return
+	var every: Vector2 = (FAR_GUN_EVERY[0] as Vector2).lerp(FAR_GUN_EVERY[1], _activity)
+	_far_t = randf_range(every.x, every.y)
+	var vol := lerpf(FAR_GUN_DB.x, FAR_GUN_DB.y, _activity) - hush + randf_range(-4.0, 0.0)
+	if _activity > 0.3 and randf() < 0.3:
+		Sfx.play_far("far_mg_%d" % (randi() % 3), vol - 6.0, randf_range(0.85, 1.1), 0.0, &"Ambience")
+		return
+	var snd := "far_gun_%d" % (randi() % 5)
+	var pitch := randf_range(0.8, 1.15)
+	var dark: float = smoothstep(0.3, 0.9, by_mood(LAMPLIGHT, 0.0))
+	if dark <= 0.0 or debug_off == &"gun_flash":
+		Sfx.play_far(snd, vol, pitch, 0.0, &"Ambience")
+		return
+	# After dark the gun is seen before it's heard: its flash on the skyline
+	# over towards the other battle, and the sound a few seconds behind (a
+	# kilometre every three), the louder the nearer.
+	var secs := randf_range(1.5, 6.0)
+	var ang := _front + randf_range(-0.9, 0.9)
+	_gun_flash_at(Vector2(sin(ang), cos(ang)), dark * lerpf(0.5, 0.18, (secs - 1.5) / 4.5) * randf_range(0.6, 1.0))
+	_heard.append([secs, snd, vol - (secs - 1.5) * 0.8, pitch])
+
+
+## FL_DEBUG_TRACERS=S: a machine gun's burst across the camera's focus every S
+## seconds, low over the ground and past whatever stands there (a look at what
+## the tracers do in the mist and smoke).
+var _debug_tracers := float(OS.get_environment("FL_DEBUG_TRACERS")) if OS.has_environment("FL_DEBUG_TRACERS") else 0.0
+var _debug_tracer_t := 0.0
+
+
+func _debug_burst(dt: float) -> void:
+	_debug_tracer_t -= dt
+	if _debug_tracer_t > 0.0:
+		return
+	_debug_tracer_t = _debug_tracers
+	var f := world.cam.focus_pos
+	var from := Vector3(f.x - 30.0, world.ground_y(f) + 1.0, f.z + randf_range(-1.0, 1.0))
+	var to := Vector3(f.x + 30.0, world.ground_y(f) + 0.6, f.z + randf_range(-3.0, 3.0))
+	var gf: GunFx = world.fx.gunfx
+	gf.tracer(from, to, GunFx.TRACER_COLS[0], 780.0 * 0.011, 0.05, 780.0, 0.0, 6.0)
+
+
+## The far guns' flashes on the skyline: towards it, its age, how bright.
+var _gf_dir := Vector2(0, 1)
+var _gf_age := 9.0
+var _gf_k := 0.0
+## Where the other battle is (radians round from +z): the flashes keep to that
+## side of the sky. Sounds still to arrive: [seconds, name, dB, pitch].
+var _front := randf() * TAU
+var _heard: Array = []
+
+
+func _gun_flash_at(dir: Vector2, k: float) -> void:
+	_gf_dir = dir
+	_gf_age = 0.0
+	_gf_k = k
+
+
+## A gun's flash lasts a blink: a sharp flare and the glow dying with it, and
+## the battery's next gun a third of a second behind. (FL_DEBUG_GUNFLASH=K
+## holds one up, K bright, for a look at it.)
+func _gun_flash_tick(dt: float) -> void:
+	for i in range(_heard.size() - 1, -1, -1):
+		var h: Array = _heard[i]
+		h[0] = float(h[0]) - dt
+		if float(h[0]) <= 0.0:
+			Sfx.play_far(h[1], h[2], h[3], 0.0, &"Ambience")
+			_heard.remove_at(i)
+	var k := 0.0
+	if OS.has_environment("FL_DEBUG_GUNFLASH"):
+		k = float(OS.get_environment("FL_DEBUG_GUNFLASH")) if debug_off != &"gun_flash" else 0.0
+		var fwd := -world.cam.cam.global_basis.z  # (held up where the camera looks)
+		_gf_dir = Vector2(fwd.x, fwd.z).normalized()
+	elif _gf_age < 1.5:
+		_gf_age += dt
+		k = _gf_k * (exp(-_gf_age * 7.0) + 0.6 * exp(-absf(_gf_age - 0.35) * 14.0))
+	if k <= 0.002 and _gf_k <= 0.0:
+		return
+	if k <= 0.002:
+		k = 0.0
+		_gf_k = 0.0
+	var v := Vector4(_gf_dir.x, _gf_dir.y, 90.0, k)
+	sky_mat.set_shader_parameter("gunflash", v)
+	if _phys_sky:
+		_phys_sky.set_shader_parameter("gunflash", v)
+
+
+## Ambience levels (dB): wind from close in to zoomed right out (a bed under
+## the battle, not over it: at -15 it swelled over everything like surf); the
+## distant battle's guns from a lull to the thick of it.
+const WIND_DB := Vector2(-24.0, -20.0)
+const FAR_GUN_DB := Vector2(-17.0, -9.0)
+## How long between the distant guns (s), from a lull (the odd one, far off)
+## to the thick of it.
+const FAR_GUN_EVERY := [Vector2(20.0, 50.0), Vector2(2.5, 7.0)]
 const SNOW_HUSH_DB := 4.0
 
 var _wind: AudioStreamPlayer
-var _rumble: AudioStreamPlayer
 var _activity := 0.0
+var _far_t := 8.0
 
 
 func _view_process(_dt: float) -> void:
@@ -1767,8 +1924,11 @@ func _view_process(_dt: float) -> void:
 				if now - float(h[2]) < 8.0:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
-		_rumble.volume_db = lerpf(RUMBLE_DB.x, RUMBLE_DB.y, _activity) - hush
+		_far_guns(_dt, hush)
 		Music.heat = _activity
+	_gun_flash_tick(_dt)
+	if _debug_tracers > 0.0 and world.fx and world.fx.gunfx:
+		_debug_burst(_dt)
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
 		_flares_tick()
@@ -1868,9 +2028,16 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 const LIGHT_GROUP := &"fx_light"
 var _light_shadows_t := 0.0
 var _shadowed: Array[OmniLight3D] = []
+## Shadows coming and going: light -> 1 (fading in) or 0 (fading out). A
+## shadow handed to a light or taken away fades over SHADOW_FADE seconds
+## rather than snapping on or off as the camera pans or the fires flicker.
+var _shadow_fades := {}
+const SHADOW_FADE := 0.35
 
 
 func _light_shadows_tick(dt: float) -> void:
+	if not _shadow_fades.is_empty():
+		_fade_shadows(dt)
 	_light_shadows_t -= dt
 	if _light_shadows_t > 0.0:
 		return
@@ -1881,10 +2048,13 @@ func _light_shadows_tick(dt: float) -> void:
 		return
 	var picked: Array[OmniLight3D] = []
 	if want > 0:
-		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want)
+		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want, _shadowed)
 	for l in _shadowed:
 		if is_instance_valid(l) and not picked.has(l):
-			l.shadow_enabled = bool(l.get_meta(&"own_shadow", false))
+			if bool(l.get_meta(&"own_shadow", false)):
+				l.shadow_opacity = 1.0
+			else:
+				_shadow_fades[l] = 0.0
 	for l in picked:
 		if not l.has_meta(&"own_shadow"):
 			l.set_meta(&"own_shadow", l.shadow_enabled)
@@ -1893,8 +2063,27 @@ func _light_shadows_tick(dt: float) -> void:
 			l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 			l.shadow_bias = 0.08
 			l.shadow_normal_bias = 1.5
+		if not l.shadow_enabled:
+			l.shadow_opacity = 0.0
+		if l.shadow_opacity < 1.0:
+			_shadow_fades[l] = 1.0
 		l.shadow_enabled = true
 	_shadowed = picked
+
+
+func _fade_shadows(dt: float) -> void:
+	for k in _shadow_fades.keys():
+		if not is_instance_valid(k):
+			_shadow_fades.erase(k)
+			continue
+		var l: OmniLight3D = k
+		var to: float = _shadow_fades[l]
+		l.shadow_opacity = move_toward(l.shadow_opacity, to, dt / SHADOW_FADE)
+		if l.shadow_opacity == to:
+			_shadow_fades.erase(l)
+			if to == 0.0:
+				l.shadow_enabled = false
+				l.shadow_opacity = 1.0
 
 
 ## What a frozen A/B flip has turned off just now (FL_DEBUG_FLIP), or &"".
@@ -1902,7 +2091,7 @@ func _light_shadows_tick(dt: float) -> void:
 ## into the battle (8) the battle holds still and the same frame is saved as
 ## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
 ## PATH_on2.png), then the game quits. `what` is a name the feature checks for
-## (window_lights, room_lamps, headlight_shadows, sun_disc).
+## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash).
 var debug_off := &""
 
 
@@ -1925,8 +2114,10 @@ func _debug_flip(path: String, what: StringName) -> void:
 
 
 ## The n lights most worth a shadow: lit, within 150 m of the camera's focus,
-## and scored by what they light and how near the focus they light it.
-static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLight3D]:
+## and scored by what they light and how near the focus they light it. Those
+## in `keep` (the ones shadowed now) count for half again, so two fires much
+## alike don't trade the shadow back and forth as their flames flicker.
+static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = []) -> Array[OmniLight3D]:
 	var scored := []
 	for node in lights:
 		var l := node as OmniLight3D
@@ -1935,7 +2126,8 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLi
 		var d2 := l.global_position.distance_squared_to(focus)
 		if d2 > 22500.0:
 			continue
-		scored.append([l.light_energy * l.omni_range * l.omni_range / (400.0 + d2), l])
+		var score := l.light_energy * l.omni_range * l.omni_range / (400.0 + d2)
+		scored.append([score * 1.5 if keep.has(l) else score, l])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var out: Array[OmniLight3D] = []
 	for i in mini(n, scored.size()):
@@ -2256,6 +2448,10 @@ func _heat_tick(c: Camera3D, dt: float) -> void:
 const HEAT_BEND := 0.22
 
 
+## How far the distant air's colour leans from the fog toward the horizon sky.
+const AIR_SKY := 0.6
+
+
 ## No lower clamp: distant command cameras otherwise look through an ever
 ## thicker veil. Mood still sets the colour and relative amount of haze.
 static func haze_distance_factor(distance: float) -> float:
@@ -2287,13 +2483,22 @@ func _update_terrain_probe(refresh := false) -> void:
 		add_child(_terrain_probe)
 
 
+## The colour of the air the distance fades into. Far land takes the sky's colour
+## just above the horizon (the light scattered toward the eye along the way), so at
+## golden hour it fades to warm gold and at dusk to rose, rather than a grey band
+## under a coloured sky; the fog colour keeps it from glowing brighter than the land.
+func air_tint() -> Color:
+	return (_d.fog as Color).lerp(_d.horizon as Color, AIR_SKY)
+
+
 func _apply_haze(distance: float) -> void:
 	var k := haze_distance_factor(distance)
 	var volume_k := k
 	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
-	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain and world.terrain.landform.peak > 1.0:
+	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
+	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k = maxf(k, 0.3 * pow(1.0 - downward, 2.0))
 		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
@@ -2438,6 +2643,14 @@ func build_water(w: WaterMap) -> void:
 		grass.request_rebuild(0.5)
 
 
+## Where the snow lies on the mountains, which also tells every shader drawing the
+## scenery (ground, woods, light bake) which country it is: out of reach on a map
+## with no mountains, where the scenery is lowland hills instead (see backdrop()).
+func snow_line() -> float:
+	var form: Landform = world.terrain.landform
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
+
+
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
 func _bake_scenery(toward_light: Vector3) -> void:
 	if _scenery_bake == null:
@@ -2461,7 +2674,7 @@ func _bake_scenery(toward_light: Vector3) -> void:
 	_scenery_material.set_shader_parameter("deform_tex", deform_tex)
 	_scenery_material.set_shader_parameter("sea_x", ground_mat.get_shader_parameter("sea_x"))
 	_scenery_material.set_shader_parameter("scenery_coast_phase", ground_mat.get_shader_parameter("scenery_coast_phase"))
-	_scenery_material.set_shader_parameter("snow_line", maxf(150.0, world.terrain.landform.peak * 0.55) if world.terrain.landform.peak > 1.0 else 10000.0)
+	_scenery_material.set_shader_parameter("snow_line", snow_line())
 	_scenery_material.set_shader_parameter("sun_direction", toward_light)
 	_scenery_bake.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -2472,6 +2685,14 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
+		# A scenario's flat field has no geology to bake, but the lowland round it
+		# still wants its light and shade, and its woods.
+		_bake_scenery(sun.basis.z)
+		forest = DistantForest.new()
+		add_child(forest)
+		forest.setup(self)
+		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
@@ -2505,7 +2726,7 @@ func _update_deform(dt: float) -> void:
 		post.set_shader_parameter("grain", 0.006)
 		post.set_shader_parameter("vignette", 0.15)
 	if not tm.deform_dirty.is_empty() and _deform_t <= 0.0:
-		ground_mat.set_shader_parameter("snow_line", maxf(150.0, tm.landform.peak * 0.55) if tm.landform.peak > 1.0 else 10000.0)
+		ground_mat.set_shader_parameter("snow_line", snow_line())
 		_deform_t = 0.22
 		for rect: Rect2i in tm.deform_dirty:
 			_deform_tiles.mark_dirty(rect)
@@ -2643,13 +2864,24 @@ uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
 uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
+uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
+uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
 vec3 painted_sky(vec3 d, vec3 L, float time) {
 	float h = d.y;
-	vec3 col = mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
+	// with the sun just down or about to go, only its side of the sky keeps the
+	// fire: the far side holds the earth's shadow, a cold blue-violet band, and
+	// that half of the sky is what lights the shade blue
+	vec3 hz = horizon;
+	if (far_side > 0.0) {
+		float toward = dot(normalize(d.xz + vec2(1e-4)), normalize(L.xz + vec2(1e-4))) * 0.5 + 0.5;
+		vec3 away = vec3(0.55, 0.5, 0.95) * dot(horizon, vec3(0.3, 0.5, 0.2)) * 0.8;
+		hz = mix(horizon, mix(away, horizon, smoothstep(0.2, 0.85, toward)), far_side);
+	}
+	vec3 col = mix(hz, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
 	if (h < 0.0) {
-		col = mix(horizon * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
+		col = mix(hz * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
 	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12);
@@ -2664,13 +2896,24 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		float band = fbm(vec2(d.x * 3.0 + d.z, d.y * 6.0) * 2.0);
 		col += vec3(0.04, 0.05, 0.08) * smoothstep(0.55, 0.9, band) * stars * smoothstep(0.1, 0.5, h);
 	}
+	float c = 0.0;
 	if (h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
-		float c = fbm(uv * 1.6);
+		c = fbm(uv * 1.6);
 		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
-		vec3 cl = mix(horizon * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
+		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
+	}
+	if (gunflash.w > 0.0) {
+		// a gun firing beyond the hills: no flash to see, only the glow it
+		// throws up on the haze along the skyline, and the undersides of the
+		// low cloud above it lit for an instant, warm
+		vec2 hd = d.xz / max(length(d.xz), 1e-4);
+		float az = pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z);
+		float low = exp(-max(h, 0.0) * 40.0) * smoothstep(-0.04, 0.0, h);
+		float under = c * exp(-max(h, 0.0) * 9.0) * pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z * 0.5);
+		col += vec3(1.0, 0.6, 0.3) * gunflash.w * az * (low + under * 1.6);
 	}
 	return col;
 }
@@ -2708,6 +2951,7 @@ void sky() {
 """
 
 const BACKDROP_HEIGHT := WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + """
+const float LOWLAND_SPAN = 200.0;  // (Atmosphere.LOWLAND_SPAN)
 // Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
 // (a sine-free hash, steady at these coordinates on every GPU), scenery only.
 float crag_hash(vec2 c) {
@@ -2740,17 +2984,23 @@ float backdrop(vec2 p) {
 	float shore = scenery_shore(p, sea_x);
 	float coast = 1.0 - smoothstep(shore - 90.0, shore, p.x);
 	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float mountain = textureLod(backdrop_tex, uv, 0.0).r;
-	float hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
-	// Tall massifs belong behind the water and foothills, leaving the near valley open.
-	hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
-	// The survey's broad ridges break into crags in proportion to the massif.
-	hills *= 1.0 + scenery_crags(p) * 0.12;
-	// Saddles notch the high ridges, so a massif shows several tops rather than one
-	// cone (they only cut down: the scenery stays within its height bounds).
-	hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
-	float land = hills * smoothstep(8.0, 900.0, edge) * coast * (1.0 - step(9999.0, snow_line))
-		* (1.0 - smoothstep(1450.0, 1800.0, edge));
+	float hills;
+	if (snow_line >= 9999.0) {
+		// Lowland country round a level field (Atmosphere.lowland_image).
+		hills = textureLod(backdrop_tex, uv, 0.0).r * LOWLAND_SPAN;
+	} else {
+		float mountain = textureLod(backdrop_tex, uv, 0.0).r;
+		hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
+		// Tall massifs belong behind the water and foothills, leaving the near valley open.
+		hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
+		// The survey's broad ridges break into crags in proportion to the massif.
+		hills *= 1.0 + scenery_crags(p) * 0.12;
+		// Saddles notch the high ridges, so a massif shows several tops rather than one
+		// cone (they only cut down: the scenery stays within its height bounds).
+		hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
+		hills *= smoothstep(8.0, 900.0, edge);
+	}
+	float land = hills * coast * (1.0 - smoothstep(1450.0, 1800.0, edge));
 	if (p.x > shore - 14.0) { land = min(land, scenery_sea_bed(p.x - shore)); }
 	float channel = scenery_buffer_into(p, sea_x);
 	land = mix(land, min(land, -4.0), smoothstep(-180.0, 180.0, channel) * smoothstep(0.0, 120.0, edge));
@@ -2766,7 +3016,9 @@ float forest_habitat(vec2 p, float height, float gradient) {
 	float gully = smoothstep(0.08, 0.55, textureLod(backdrop_tex, uv, 0.0).g);
 	float steep = mix(0.45, 1.2, gully);
 	float line = treeline - 45.0 + gully * 40.0;
-	return smoothstep(0.5, 2.5, height) * (1.0 - smoothstep(line, line + 23.0, height))
+	// (lowland fields lie barely above the water, and their hedges grow right down to it)
+	float above_water = snow_line >= 9999.0 ? smoothstep(-0.5, 0.2, height) : smoothstep(0.5, 2.5, height);
+	return above_water * (1.0 - smoothstep(line, line + 23.0, height))
 		* (1.0 - smoothstep(steep, steep + 0.4, gradient))
 		* (1.0 - smoothstep(scenery_shore(p, sea_x) - 60.0, scenery_shore(p, sea_x) - 40.0, p.x));
 }

@@ -96,7 +96,7 @@ its panel `scripts/ui/photo_panel.gd`):
 
 The test switches `--photo-at=S --photo=key:value,... --photo-shot=PATH --photo-capture --photo-quit` open it in a
 run and save the screen or a picture (listed with the other screenshot flags in `docs/DEVELOPMENT.md`), and
-`tests/fixtures/photo-mode.gd` checks that entering and leaving put everything back.
+`tests/unit/photo_mode.gd` checks that entering and leaving put everything back.
 
 ## Multiplayer in detail
 
@@ -361,7 +361,11 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
   own settings are measured again every few steps, so a battle that changes as it runs doesn't skew the answer,
   and the middle frame of each measure is taken, so the stutter of a setting rebuilding (water, grass) doesn't
   count against it. It also tries the battle paused (how much of each frame is the battle itself) and the
-  interface hidden, and puts everything back at the end.
+  interface hidden, and puts everything back at the end. Dynamic resolution is held off while it runs.
+- **Dynamic resolution** (Settings > Graphics, on in the Low preset): while the graphics card's own time for a frame
+  passes 85% of what the frame rate allows (60 FPS, or the frame limit), the 3D scene is drawn at a lower render
+  scale, 5% every half second down to 50%, and upscaled as Render scale is; under 60% it climbs back to Render scale.
+  Only the card's time counts, so a frame held up by the processor never softens the picture.
 - **`graph`** pins a panel of every frame of the last ten seconds, each a column stacked by what its time went on
   (game logic, view scripts, the renderer, the rest), the GPU's time as a line over it, and each stutter marked.
 - **`hitches`** lists the latest stutters (frames far longer than those round them, or over a threshold you give)
@@ -550,6 +554,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   `march_column`). A place behind an obstacle isn't run for: a short search finds the nearest point to it he
   can reach, so the squad squeezes through a gap and opens out past it. Each man's pace is nudged by how far
   ahead or behind his place he is, the leader eases off for laggards, and each drifts a little about his place.
+  Now and then a man veers off his place to a bit of cover he's passing (a wall, sandbags, a car), slowing a
+  little but never stopping, and falls back in past it (*soft leapfrogging*, counter `march_leapfrog`): at most a
+  third of the squad at once, each man not again for 9-15 s, the leader never.
   Each keeps his rank whatever the shape, taken at the order as the place nearest him (a new order that
   reverses their direction included). A man whose place moves on keeps walking while his new route is worked
   out, and short clear steps never wait in the route queue (`path_wait` counts soldier-ticks stood waiting for
@@ -691,6 +698,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   shade steep faces with finer crags still, so their snow and bare rock lie in ribs and gullies.
 - Distant woods grow in broad, warped stands from just above the water to the treeline, climbing higher and
   steeper in the gullies than on the spurs, and take the same distance haze as the ground beneath them.
+- A battlefield with no mountains of its own (the test scenarios' level fields) is ringed by lowland country
+  instead of a bare plain: low swells just past the boundary, a belt of hills behind them and a ridge against the
+  sky, each layer taller and broader than the one in front, shaped from the map seed. Woods stand back from the
+  boundary behind a ragged edge, and broken hedgerow tree lines cross the fields toward them. All of it is scenery
+  outside the playable map: nothing in the simulation, pathing or line of sight sees it.
+- The far land's haze takes the colour of the sky just above the horizon (warm gold at golden hour, rose at dusk)
+  rather than the grey of the fog, on lowland and mountain maps alike.
 - Distant scenery composes surveyed Mont Blanc, Matterhorn and Jungfrau ridge shapes into seeded fictional mountain groups and low passes, with floating-point heights and a finer indexed mesh at Medium/Far detail. Coastal scenery continues into an irregular shoreline and a coarse ocean surface beyond the detailed battlefield water. Boundary rivers extend into curved scenery pools with matching beds and banks; these extensions leave authoritative water shapes and navigation unchanged. Reusable cliff forms have uneven shoulders and irregular drainage cuts before erosion.
 - Coastal scenery continues through a broad water channel to outer islands, with gentler foothills and a coarse ocean horizon beyond the terrain. The channel is entirely outside the playable boundary; inland maps keep their land backdrop. Shared shoreline masks, seed phase and beach/seabed profiles keep scenery ground and water continuous across the playable edge.
 - Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail. Localized 3D cloud banks and thin trailing ridge mist sit beyond the playable boundary, with shaded bases, soft edges and lighting matched to the weather. A baked 64³ R8 noise volume avoids runtime generation; scene-depth termination prevents clouds behind mountains showing through them. Stronger aerial perspective is masked to distant scenery, preserving foreground contrast. Mountain clouds have independent Off/Low/Medium/High/Ultra settings (8/12/20/32 samples), work in Compatibility, and stop drifting with reduced motion. They do not affect visibility rules.
@@ -705,7 +719,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Stones at the mountain foot have irregular broken faces instead of flattened round primitives.
 - Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.
 - Moss and soil blend into exposed stone on slopes, with baked slab fractures, broken mineral beds, sheltered weathering, loose-stone pockets and snow on high sheltered ground. A cached downhill catchment mask places runoff stains and retained snow in connected gullies; it shares the existing surface textures and leaves gameplay elevations unchanged.
-- Optional alpine haze takes on the sky colour and settles lightly into lower valleys.
+- Optional Distance haze (on mountain and lowland maps alike) takes on the sky colour and settles lightly into lower valleys.
 - Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.
 - Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.
 - Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.
@@ -845,14 +859,27 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   supply. (Missions don't have them; the dumps use their own random numbers, so a seed's map is otherwise
   unchanged.)
 - Houses are rendered and painted (nine old paint colours, from limewash to a faded pink or sage), bare brick or rough stone (three shades of each), and dressed as they're built: a darker plinth and a
-  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows),
+  band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
+  of the windows and doors (a band of smooth render picked out in pale paint on rendered houses, dressed stones long and short on stone ones),
+  soldier courses of bricks on end over the openings of most brick houses, the corners closed and dressed (dressed quoins
+  up stone houses, quoins picked out in paint on most rendered ones and in pale stone on some brick ones, the plinth
+  and the band carried round, a wing's far corners too), old window glass a shade different pane to pane, a crack
+  running off the odd window in the render,
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
-  Pitched roofs bear on the walls with a fascia, barge boards, gutters and downpipes, a round-tiled ridge and
-  often a chimney with its pots; they're pitched differently, about a third are hipped (pyramids over square
+  Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
+  of mortar), gutters and downpipes, a ridge and hips of half-round tiles on mortar and
+  often a chimney with its pots (bedded in cement, sooted, some taller or cowled, lead flashed round the stack; on
+  some gabled roofs it stands on the gable wall astride the ridge); grass grows in the gutters of a house in three,
+  and the downpipes run out over gullies; upper storeys have shutters on some houses and iron guards across their
+  front windows on others;
+  most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below, and some are
+  patched with newer tiles; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
-  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves and damp at the foot, with the odd run down from a gutter; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
+  barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale
+  with the salts it dried out along it and green where it never dries; rendered walls have been made good in patches, some left bare cement and some painted
+  a fresher shade, a hairline crack round each; brick is old red-brown, and stone is coursed rubble (courses of three heights, stones
   of their own lengths and shades) in pale lime mortar. Flat roofs are felted black or green-grey, bare concrete or old asphalt, and carry rain stains, patched membrane, moss along a parapet and vent pipes; flat roofs have a coped parapet, scuppers with a hopper and downpipe, and the
   water tanks, air conditioners and dishes on them. Stone garden and field walls are random rubble (field stones of every size, longer than tall, rounded, each its own tone, pointed with darker mortar: the surface `fieldstone`) finished along the top with field stones set on edge, tall and short in turn (cock and hen), or brick-on-edge
   over a blue-brick base. Houses look lived in: drapes, blinds and nets in the windows, flowers in window boxes,
@@ -1298,7 +1325,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of
-  blistered paint; embers glow in the seams while it burns. Tyres and canvas burn away and a wheeled hull settles on
+  blistered paint; while it burns the steel round the heart of the fire is red hot, dull red in broad patches that
+  breathe as the flames shift and orange where it burns hottest, with the cracks in the char brighter still, fading to
+  black as the fire dies. Tyres and canvas burn away and a wheeled hull settles on
   its rims, the grass is burnt flat and the ground blackened a couple of metres out all round it, and torn-off pieces
   lie round it. A tank or IFV whose ammunition goes up (more likely the harder it was hit) has its turret blown clean
   off: it rises through a 1.6-second arc and settles for 0.7 seconds a few metres away, upside down, on its side
@@ -1497,7 +1526,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder.
+  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
+  what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
+  brown.
 - **Snow** (`Atmosphere.MOODS.snow`, `snowfall.gd`, the `snow_cover` global; `Atmosphere._snow_tick`): a flat, cold
   winter light, the sun weak behind cloud and its shadows barely there, a pale blue-grey sky and the haze closing in.
   Flakes drift down with the wind (`Fires.WIND`) in a box of air the shader wraps round the view, so they keep their
@@ -1601,6 +1633,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a shadowed omni light under its ceiling (`WindowLights.open_rooms`, the nearest two, only while the lights cast
   shadows, since without one it would light the street through the walls). Ten shadowed windows added about half a
   millisecond to the shadow pass and nothing measurable to the frame (RTX 3090, a night town at 1600x900).
+  About one house in seven has a fire in the grate instead (`WindowLights.hearth`: an integer hash of its 4 m cell
+  that the glass's shader in Mats takes the same way, so glass and pool agree): its glass and its pool flicker, redder.
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
@@ -1667,6 +1701,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
   (`FL_DEBUG_AIR_FLIP_LIGHTS` flips it in a frozen moment; with `FL_DEBUG_AIR_AB` it times the frame with and without;
   `FL_DEBUG_AIR_LIGHTS=K` prints what's lit and thickens the streaks K times).
+  A tracer lights nothing round it: its burning tip is far too small. Glass reads the list too: a fire's own glow behind a pane (on the inside of it, so a
+  fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
+  materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
+  (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -1846,7 +1884,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     tenths, so a still or panning camera keeps its fit and only zooming re-fits.
   - **Shadows from fire and flares**: explosions, muzzle flashes, burning wrecks, illumination flares and street lamps
     are in the `fx_light` group, and the two or six of them that light the most near the camera's focus are lent soft
-    (PCSS) cube-map shadows, re-picked ten times a second.
+    (PCSS) cube-map shadows, re-picked ten times a second. A shadow fades in and out over a third of a second
+    (`shadow_opacity`) rather than snapping on or off, and the lights shadowed now count for half again when the
+    next are picked, so two fires much alike don't trade the shadow back and forth as their flames flicker.
   - **Physical sky** (golden hour, dawn, dusk, haze): each view ray is marched through a spherical atmosphere with
     Rayleigh, Mie (Cornette-Shanks) and ozone, using Hillaire's coefficients ("A Scalable and Production Ready Sky and
     Atmosphere Rendering Technique", EGSR 2020, after Bruneton and Neyret 2008), with the sunlight reaching each sample
@@ -1990,8 +2030,27 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
   drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
-- Ambient sound: wind that grows as you zoom out (air rushing past and a hollow howl, in irregular gusts), and
-  a distant battle (far-off artillery thumps, machine-gun bursts) that swells with the fighting.
+  How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
+  cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
+  late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise
+  as they bound. Frightened, the birds nearest the danger go up first and the rest follow in a wave; coming down,
+  the front ones land first, about where each was in the flock. A feeding flock works slowly across the field in
+  one direction, the starlings and pigeons left at the back flying over the rest to the front, and birds look up
+  now and then. Ducks fly in a line or a ragged V and paddle in file. Fish are shoals of small fish packed close or
+  two to four big ones about loosely together; each swims in flicks and glides, and a fright scatters the shoal
+  outward in a burst before it closes up again. Buzzards and gulls climb circling in rising air, then glide off
+  straight, sinking, to the next; crows go in twos and threes, and companions share a circle and leave it one after
+  another. Dolphins weave and change places in the pod, a calf staying close.
+- Ambient sound: wind that grows a little as you zoom out (air rushing past and a hollow howl, in gentle,
+  irregular gusts: a bed under the battle, never a swell like surf), and a distant battle heard a gun at a time
+  (`Atmosphere._far_guns`: one of five far-off guns, single, paired or a ripple, or once the fighting is hot a far
+  machine-gun burst, at random times and pitches), the odd one every half a minute on a quiet field and one every few
+  seconds in the thick of it. No loop: the old eight-second one repeated its thumps and droned like the sea.
+  After dark the gun is seen before it's heard: its flash lights the skyline over towards the other battle (one side
+  of the sky for the whole battle), a warm glow on the haze along the horizon and the undersides of the low cloud
+  over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
+  seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
+  `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
@@ -2270,7 +2329,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   spout off water - shown when the round gets there, not when it's fired. Now and then one skips off steel, stone
   or the ground. A tank's gun throws out a fireball of burning gas that's full size within a frame or two and
   rolls into a cloud of smoke left hanging in front of the gun, with burning flecks and the blast driving dust
-  off the ground; a rocket's back-blast burns into a cloud behind the launcher. The smoke is shaded as a volume
+  off the ground; a rocket's back-blast burns into a cloud behind the launcher. In flight an RPG round,
+  recoilless round, ATGM or SAM shows what real footage does (`Projectile._build_rocket`): a small white-hot
+  flame flickering at the nozzle and a dense white trail laid along the whole path it flew each frame (so it's a
+  line, not a string of puffs, at any frame rate), swelling to a metre or two as it hangs and thins on the wind. The
+  first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
+  the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
+  dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
+  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
+  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.
@@ -2499,7 +2566,7 @@ Alpine stone clusters combine slabs, blocks and small fragments in shared batche
 
 Daylight uses a bundled CC0 photographic cloud panorama, aligned with the sun and cached for sky lighting and reflections. Other lighting moods retain their procedural skies.
 
-Generated towns have distinct garden plots, narrow foundation aprons and paths leading to their generated front or side doors. Front fences leave pedestrian and driveway openings. Driveway aprons continue across sidewalks through lowered kerbs with sloping shoulders; grass stays out of the crossing. Paving follows immutable terrain elevation and retains crater cutouts; street furniture and both wire endpoints carry authoritative ground heights. Long fences are broken into short, independently destructible sections. Streets and junctions share scanned asphalt; sidewalks, drives and door paths use scanned paving slabs. CC0 photographs include mipmapped normal and roughness maps, with source credits in assets/town/LICENSE.md. Meadow and garden turf combines photographic soil/blade detail with moisture variation from sheltered soil and exposed patches. Grass uses thirty pointed blades per ninety-triangle clump, with shorter clumps in towns; grass stays outside the carriageway. Blades are drawn a little broader and taller than real grass, and meadow shrubs are dense balls of leaf cards rather than the open scanned shrubs of the woods: anything finer falls below a pixel from the battle camera and the meadow reads as bare ground (tests/grass_stream_test.gd holds both to that).
+Generated towns have distinct garden plots, narrow foundation aprons and paths leading to their generated front or side doors. Front fences leave pedestrian and driveway openings. Driveway aprons continue across sidewalks through lowered kerbs with sloping shoulders; grass stays out of the crossing. Paving follows immutable terrain elevation and retains crater cutouts; street furniture and both wire endpoints carry authoritative ground heights. Long fences are broken into short, independently destructible sections. Streets and junctions share scanned asphalt; sidewalks, drives and door paths use scanned paving slabs. CC0 photographs include mipmapped normal and roughness maps, with source credits in assets/town/LICENSE.md. Meadow and garden turf combines photographic soil/blade detail with moisture variation from sheltered soil and exposed patches. Grass uses thirty pointed blades per ninety-triangle clump, with shorter clumps in towns; grass stays outside the carriageway. Blades are drawn a little broader and taller than real grass, and meadow shrubs are dense balls of leaf cards rather than the open scanned shrubs of the woods: anything finer falls below a pixel from the battle camera and the meadow reads as bare ground (tests/unit/grass_stream.gd holds both to that).
 
 Town entrances blend gravel into asphalt through irregular edges. Local repair patches, staining, aged tile roofs, concrete roof slabs and weathered timber fences use bundled CC0 scans with mipmapped relief; metal fences retain rust and worn paint.
 
