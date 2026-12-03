@@ -77,7 +77,7 @@ class Geo:
 	static var _up := Mats.stored_normal(Vector3.UP)  # (straight up, as the renderer stores it)
 
 	## A triangle facing up whose corners carry their own colours (each
-	## made with Mats.stored_color).
+	## from Mats.stored_color).
 	func shaded(a: Vector3, b: Vector3, d: Vector3, ca: Color, cb: Color, cd: Color) -> void:
 		stored = true
 		var flip := (b - a).cross(d - a).y > 0.0
