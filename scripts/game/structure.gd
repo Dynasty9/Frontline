@@ -4531,18 +4531,14 @@ func _build_model() -> void:
 				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.3})
 				# the glazing a hand back in its reveal over a cast sill that
 				# throws the rain off the wall: grey powder-coated frames
-				# standing proud of the glass, the glass the sky's grey-blue,
-				# darker towards its foot where it shows the ground, and a
-				# slatted blind let down part way behind most panes
+				# standing proud of the glass (the houses' panes, the sky in
+				# them), and a slatted blind let down part way behind most panes
 				var lit := rng.randf() < 0.8
 				var panes := maxi(2, int(band.x / 0.9))
 				var back := -REVEAL - 0.035
 				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
 				fk.block(Vector3(band.x + 0.1, 0.06, REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
-				var glass := "window_lit" if lit else "glass"
-				var pane := Mats.tint_for(glass, BuildingOpenings.PANE)
-				BuildingWeathering.stain(fk.at_point(Vector3(0, 0, back - 0.026)), Rect2(bx - band.x * 0.5 + 0.02, lo + 0.02, band.x - 0.04, band.y - 0.04), glass,
-					func(_p: Vector2) -> Color: return pane, Color(0.62, 0.64, 0.68), func(_u: float, v: float) -> float: return (1.0 - v) * 0.7, 1, 2, 0)
+				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", BuildingOpenings.PANE)
 				var pw := (band.x - 0.05) / panes
 				for i in panes:
 					var drop := blinds.randf()

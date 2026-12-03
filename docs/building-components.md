@@ -543,8 +543,8 @@ under a slab whose edge shows as a band below the parapet. `Structure._research_
   the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
   stands (`_tray`) to the hood where they go down through the roof.
 - **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, its grey
-  frames proud of the glass; the glass (`ribbon` with no `glass`, glazed by the post as one vertex-coloured quad a
-  run) darker towards its foot, where it shows the ground; a venetian blind let down part way behind most panes
+  frames proud of the glass; the glass the houses' reflective pane (`ribbon` with no `glass`, glazed by the post
+  in one pane a run behind the frames); a venetian blind let down part way behind most panes
   (the `glass_blind` surface: the glass's sheen over slats a couple of inches apart, a bottom rail), a pane or two
   left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
   window and up to the gland where it goes in; the building's number stencilled front and back
