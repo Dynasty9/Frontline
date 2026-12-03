@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "aed321aaee7bdf7b9597807e69f344186194517c",
+  "source_ref": "630cff3d738642f25096a857047b27413b136a0f",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "renderer": "Forward+, High preset, 1600x900 (also checked: Compatibility on native OpenGL)",
   "stage": "tools/showcase/building-surfaces.tscn; tests/fixtures/environment-views.gd",
@@ -86,7 +86,7 @@
       ]
     }
   },
-  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered (colour 1) 15761 / 25687, rendered (colour 3) 10481 / 20407, brick 13809 / 20965, stone 15677 / 23025, weatherboard 10224 / 17199 (at most 1.95x)",
+  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered (colour 1) 15761 / 25871, rendered (colour 3) 10481 / 20591, brick 13809 / 21149, stone 15677 / 23209, weatherboard 10224 / 18568 (at most 1.97x)",
   "town_views": {
     "t-ruin.png": {
       "focus": "(4.35, 0.0, 31.0)",
