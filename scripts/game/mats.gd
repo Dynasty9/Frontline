@@ -33,6 +33,7 @@ const RUBBER_CRUMB := 23
 const FIELDSTONE := 24
 const TACTILE := 25
 const OIL := 26
+const SHEETING := 27
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
@@ -1591,10 +1592,16 @@ static func _preset(kind: String) -> Dictionary:
 		"plain_dark":
 			return {"pattern": PLAIN, "col_a": Color(0.18, 0.18, 0.18), "rough": 0.8, "bump": 0.2, "grime": 0.2}
 		"sheeting":
-			# a road sign's reflective sheeting: flat colour under a satin film,
-			# with no paint to wear through to bare metal in patches (its base
-			# dark enough that a sign's red tints to a deep red, not a coral)
-			return {"pattern": PLAIN, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.5, "bump": 0.0, "grime": 0.0}
+			# a road sign's retroreflective sheeting (the SHEETING pattern): a
+			# satin film with no paint to wear through to bare metal in patches
+			# (its base dark enough that a sign's red tints to a deep red, not a
+			# coral, and a blue to a deep blue)
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.4, "bump": 0.0, "grime": 0.0}
+		"aluminium":
+			# a sign's mill-finish aluminium blank, and the galvanised tube and
+			# fittings it hangs by: dull grey metal, mottled where its oxide has
+			# grown unevenly, brighter in patches; nothing to rust or chip
+			return {"pattern": PAINT, "col_a": Color(0.58, 0.59, 0.6), "col_b": Color(0.64, 0.65, 0.66), "rough": 0.55, "metal": 0.45, "bump": 0.0, "grime": 0.5, "rust": 0.0, "scale": 1.2}
 		"bronze":
 			# cast bronze gone green with weather (a statue, a plaque): the
 			# verdigris clouded with the darker bronze where the rain doesn't
@@ -2392,6 +2399,21 @@ void fragment() {
 	} else if (pattern == 14) {
 		col = col_a * (0.95 + 0.08 * tnoise(uv * 30.0));
 		h = 0.5;
+	} else if (pattern == 27) {
+		// A road sign's retroreflective sheeting: a smooth film over a layer of
+		// tiny prisms, sealed in cells a few millimetres across. Up close the
+		// seals quilt the face in a faint diamond lattice and each cell's
+		// prisms catch the light a little differently; a few metres off they
+		// are finer than a pixel and fade to the film's own colour (keep)
+		// before they could shimmer.
+		vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * (0.7071 / 0.007);
+		vec2 f = fract(q);
+		float kc = keep(0.007, px);
+		float seal = (1.0 - smoothstep(0.0, 0.12, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)))) * kc;
+		float glint = (h12(floor(q)) - 0.5) * kc;
+		col = col_a * (1.0 - 0.018 * seal) * (1.0 + 0.03 * glint);
+		r = rough + glint * 0.12 + seal * 0.05;
+		h = 0.5;
 	} else {
 		col = col_a * (0.92 + 0.12 * tnoise(uv * 5.0 + off));
 		h = 0.5 + tnoise(uv * 20.0) * 0.1;
@@ -2610,6 +2632,21 @@ void fragment() {
 	}
 	col *= tint.rgb;
 	if (use_vcolor) { col *= COLOR.rgb * vcolor_k; }
+	if (pattern == 27) {
+		// A sign's years on it (after the part's colour, which they act on):
+		// the sun bleaches a coloured film's dye toward a paler, pinker red (or
+		// a greyer blue), in patches as its batches and the shade it had fell,
+		// while white only dulls; a film of road grime settles over it all,
+		// and the rain runs it down the face in faint streaks.
+		float peak = max(col.r, max(col.g, col.b));
+		float bleach = mix(0.02, 0.13, smoothstep(0.3, 0.72, tfbm(uv * 2.4 + 5.1)));
+		col += (vec3(peak) - col) * bleach * 0.3;
+		float run = smoothstep(0.55, 0.85, tnoise(vec2(uv.x * 38.0, uv.y * 1.4 + 3.3)))
+			* smoothstep(0.4, 0.75, tnoise(vec2(uv.x * 9.0, uv.y * 3.2 + 1.7))) * keep(0.026, px);
+		float filmed = 0.03 + 0.04 * tnoise(uv * 7.0 + 2.1) + 0.12 * run;
+		col = mix(col, vec3(0.085, 0.08, 0.07), filmed);
+		r = mix(r, 0.8, filmed);
+	}
 	if (paint_on) {
 		vec3 meant = col_a * tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
 		col = camo_paint(col, meant, wpos, tn, wpos.y - ground_y, r, m);

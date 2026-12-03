@@ -160,10 +160,12 @@ func capture() -> void:
 				views.append([name + "-roadside-command", st.position + frame * Vector3(3, 0, 1), 50.0, -52.0, float(st.yaw) + 0.85])
 				views.append([name + "-roadside-close", st.position + frame * Vector3(7, 0, 1.5), 22.0, -32.0, float(st.yaw) + 1.05])
 	# (FL_ONLY_VIEW="name,x,z,distance,pitch,yaw": just that view, to match a
-	# camera another revision chose)
+	# camera another revision chose; several separated by ";")
 	if OS.has_environment("FL_ONLY_VIEW"):
-		var f := OS.get_environment("FL_ONLY_VIEW").split(",")
-		views = [[f[0], Vector3(float(f[1]), 0, float(f[2])), float(f[3]), float(f[4]), float(f[5])]]
+		views = []
+		for one in OS.get_environment("FL_ONLY_VIEW").split(";"):
+			var f := one.split(",")
+			views.append([f[0], Vector3(float(f[1]), 0, float(f[2])), float(f[3]), float(f[4]), float(f[5])])
 	if "--capture-set=trenches" in OS.get_cmdline_user_args():
 		views = [["trenches", Vector3(0, 0, -28), 24.0, -48.0, 0.5]]
 	if "--capture-set=fortifications" in OS.get_cmdline_user_args():

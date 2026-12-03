@@ -334,6 +334,14 @@ harness controls also retain the newer zoom/probe options. These historical
 clips isolate the surface-history fix and do not validate later renderer edits.
 Do not grade the comparison or use software capture time as GPU performance.
 
+### Stop and parking signs
+
+`--building-single --building-kinds=stop_sign_face,stop_sign_back,stop_sign_edge,kerbside_stop,parking_sign_face`
+renders the stop sign's face in the sun (orthographic, 1 m high), its back with the rails and clamps, its edge
+seen along the face (the folded rim), the face in its own shade at an angle, and the parking sign's face. Seed 3's
+junctions from the game's camera come from `tests/fixtures/environment-views.gd` with `--capture-set=town` and
+`FL_ONLY_VIEW="stop20,36.2,3.2,20,-39,0.25;stop55,27.8,-13.2,55,-44,2.9"` (several views separated by `;`).
+
 ### Stop-sign motion review
 
 Use `--building-single --building-kinds=stop_sign_face --building-stop-review`
@@ -346,4 +354,5 @@ existing stage seed 5; light and exposure stay fixed. `motion-capture.json` reco
 every camera/light transform. Retain the first-frame checkpoint and compare those
 records before encoding. A centered 800 by 450 crop from each 1600 by 900 frame
 keeps the native pixel scale in a side-by-side clip. Default-distance evidence
-shows the octagon and white word shape, not readable individual letters.
+shows the octagon and white word shape, not readable individual letters. (A review
+stage: the stop-sign entry now ships stills only.)

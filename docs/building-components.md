@@ -550,11 +550,19 @@ The pieces at the kerb are `BuildingKerbside`'s:
 - **The square's lanterns** (`lantern_post`): a fluted cast post, its ladder bar, a glazed lantern with its roof
   and finial.
 - **A pillar hydrant** (`hydrant`): flange, barrel, bonnet, and outlets with chained caps.
-- **A stop sign** (`stop_sign`): the octagon with STOP in its white border, standing off its post on brackets,
-  its back bare galvanised steel. Its face is `sheeting` (a sign's reflective film: flat colour, no paint to wear
-  through), and STOP is one cached part every sign shares (`stop_letters`): flat ribbons along each letter's centre
-  line (lines and Bezier curves) in the highway sans road signs use, a third of the sign's height, 3 mm proud of
-  the red. The fixture checks it lies in front of the face and inside the border.
+- **A stop sign** (`stop_sign`): a 750 mm octagon with die-cut rounded corners, its 25 mm white border and the
+  red inside it meeting edge to edge on one plane (`_octagon_mesh`: the red's outline is the border's inner edge
+  point for point), the aluminium blank behind them with its edge folded back 22 mm (`stop_blank`), clamped to a
+  galvanised post by two rails across its back, each with a saddle, a strap round the post and two nuts; a cap on
+  the post, a concrete collar at its foot, the maker's label on the back. Each one stands a degree or so out of
+  plumb and turned a little on its post. Its face is `sheeting` (the `SHEETING` pattern: a retroreflective film
+  as light grey and deep red as the real film, its prism cells a faint lattice up close that fades out before it
+  could shimmer, sun-bleached in patches, a film of road grime and faint rain streaks; no paint to wear
+  through), and STOP is one cached part every sign shares (`stop_letters`, from `sign_word`): flat ribbons along
+  each letter's centre line (lines and Bezier curves) in the highway sans road signs use, a third of the sign's
+  height, 3 mm proud of the red. The fixture checks it lies in front of the face and inside the border, measured in
+  the sign's own frame, that the red meets the border exactly, and that the post stands on the ground. The
+  parking signs' P and the pay stations' are `sign_word("P", ...)`, the same type on the same sheeting.
 - **A mailbox on its post** (`mailbox`), with its flag up or down.
 - **The electricity board's cabinet** (`cabinet`), with louvres, doors and a danger plate.
 
