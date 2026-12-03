@@ -541,6 +541,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var gk := kit()
 		BuildingAirfield.helipad(gk, Vector3(10, 3, 10), side, gk.rng, Fires.WIND, hp_ground)
 		var hp_pads := 0
+		var hp_pits := 0
 		for hp_child in gk.sink.root.get_children():
 			var hp_mi := hp_child as MeshInstance3D
 			if hp_mi == null or hp_mi.mesh == null or hp_mi.material_override == null:
@@ -553,7 +554,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					var hp_top := hp_mi.transform * Vector3(hp_corner.x, hp_box.end.y, hp_corner.z)
 					var hp_over := hp_top.y - float(hp_ground.call(hp_top))
 					check(hp_over > 0.0 and hp_over < 0.32, "a helipad lies on its ground at its corners (%d: %.3f at %s)" % [side, hp_over, hp_top])
-			elif hp_kind == "gravel":
+			elif hp_kind in ["gravel", "earth"] and hp_mi.mesh is ArrayMesh:
 				var hp_verts: PackedVector3Array = hp_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 				var hp_stray := 0
 				for hp_v in hp_verts:
@@ -561,12 +562,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					if hp_v.y > hp_g + 0.34 or hp_v.y < hp_g - 0.35:
 						hp_stray += 1
 				check(hp_stray == 0, "a helipad's bed runs from the pad down to the ground (%d: %d stray)" % [side, hp_stray])
-			elif hp_kind == "bank":
+			elif hp_mi.material_override == TrenchNet.bank_material(false):
 				# (level, at its highest corner's height: never sunk into the ground)
+				hp_pits += 1
 				var hp_at := hp_mi.transform.origin
 				var hp_rise := hp_at.y - float(hp_ground.call(hp_at))
 				check(hp_rise > -0.01 and hp_rise < 0.25, "the fuel pit stands on the ground (%.3f)" % hp_rise)
-		check(hp_pads == 1, "a helipad has one pad (%d)" % hp_pads)
+		check(hp_pads == 1 and hp_pits == (1 if side == 0 else 0), "a helipad has one pad, the Coalition's a fuel pit (%d, %d)" % [hp_pads, hp_pits])
 		gk.sink.root.free()
 	# Turning either pad must not turn its windsock away from the shared wind.
 	for side in 2:

@@ -422,7 +422,17 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	# liner over the pit's floor, up its inside face and over its crest
 	var pit := Vector2(L * 0.5 + 0.3, W * 0.5 + 0.3)
 	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.12, 0.1), Vector2(0.25, 0.21), Vector2(0.38, 0.28), Vector2(0.5, 0.3), Vector2(0.63, 0.27), Vector2(0.8, 0.14), Vector2(1.0, 0.0), Vector2(1.3, -0.4)])
-	b.part(_ring_sweep("berm", pit, bank), "bank", Transform3D.IDENTITY, Color(0.34, 0.3, 0.21), true)
+	var berm := _ring_sweep("berm", pit, bank)
+	if b.sink.root != null:
+		# (the same earth as every other work's banks: TrenchNet's, as
+		# WorksModels.berms puts on a bunker's)
+		var earth := MeshInstance3D.new()
+		earth.mesh = berm
+		earth.transform = b.frame
+		earth.material_override = TrenchNet.bank_material(false)
+		b.sink.root.add_child(earth)
+	else:
+		b.part(berm, "bank", Transform3D.IDENTITY, Color(0.34, 0.3, 0.21), true)
 	var liner := PackedVector2Array([Vector2(-0.32, 0.008), Vector2(0.0, 0.012), Vector2(0.12, 0.112), Vector2(0.25, 0.222), Vector2(0.38, 0.292), Vector2(0.47, 0.312)])
 	b.part(_ring_sweep("liner", pit, liner), "bladder", Transform3D.IDENTITY, Color(0.075, 0.08, 0.075), false)
 	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.075, 0.08, 0.075))
