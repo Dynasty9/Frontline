@@ -37,7 +37,8 @@ caption = "The break up close in brick, stone and weatherboard, and the ruin in 
   rough, with crumbs of mortar in their joints; at a broken end, the bricks' ends. A few bricks lie knocked askew on
   the break, and a stone house's top course is its own stones, settled askew, one here and there gone.
 - **The break is the wall's own masonry.** On a rendered house it's the brick under the render, the render broken
-  back off it to a jagged edge, a sheet of it peeling away.
+  back off it raggedly in bites large and small, its thickness showing as a pale lip of fresh break, a sheet of it
+  peeling away and a flake hanging on here and there.
 - **Inside, the plaster has flaked off** across the ruined wall in larger flakes and fine chips, peeling unevenly
   below the break and around the windows, and the brick it shows is the same brick as the break, its courses running
   on up into it. Wherever plaster or render has come off a wall it's that brick, whatever colour was painted over it.

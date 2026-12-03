@@ -4,7 +4,7 @@
   "medium": "still",
   "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
   "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard), the room side of the rendered ruin close and well lit (the plaster flaking off the brick the break is made of: the owner asked for the inner walls to flake), and the rendered wall's break close (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone.",
-  "source_ref": "ef3173b4d670fc955b3fdb4b34fbdaa6346452a8",
+  "source_ref": "2e6ff3a1e498d536022d62cd7d8b24ee8fc5c0d3",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
@@ -13,7 +13,7 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/command-after.jpg",
-      "sha256": "a7b3d07cd300727249efd4859ca2c2debd803437f1072d9930e215c91962e657"
+      "sha256": "b17f2237868998d8052eb4e6c71aa3edd4f9ad3d390d88c65b6906c2be31d3f5"
     },
     {
       "file": "changelog/unreleased/ruin-walls/houses-before.jpg",
@@ -21,7 +21,7 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/houses-after.jpg",
-      "sha256": "a6f9c6a3288669af6a667e87a5e01b45e418b759ee8224d9198bdba8733adf25"
+      "sha256": "ef9b80e8b97ac59f76cfd107f9d0395fee156d2e54a80375d433cc2497c636d9"
     },
     {
       "file": "changelog/unreleased/ruin-walls/room-before.jpg",
@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/room-after.jpg",
-      "sha256": "6e3cfbd384de7e00525da9e39701f1bb5597fd57b39bd0929c0629010e3af6a8"
+      "sha256": "6d04834034f78e5a8d4186417373838960501df64556970b7d8c4979093f6e95"
     },
     {
       "file": "changelog/unreleased/ruin-walls/render-before.jpg",
@@ -37,15 +37,15 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/render-after.jpg",
-      "sha256": "cca390072a7539c780b249e015f369f22b8d04a9c747c1e3e37e3bc8e92ce3cd"
+      "sha256": "9154a3c0f3b990fcdf1148574cf6473a64cd8c9697f861badb9eabcca6bf8565"
     },
     {
       "file": "changelog/unreleased/ruin-walls/close-up.jpg",
-      "sha256": "da2fc657abac8e0b644d5a12ced2f8ca523b336dc4925a9216ea5e08195c62bc"
+      "sha256": "d149a047764a04e43cdd7fd24c9ec6913ee583cb4d3fa1c2217c2584cbb0212d"
     },
     {
       "file": "changelog/unreleased/ruin-walls/capture.json",
-      "sha256": "298c34f912f4105292f366aadfba986bf9d8885923abb54a7f1988c203dc34d5"
+      "sha256": "2d017a16a670db84d03dae56fd8ed728b2377fb6ca066a0febf2171e454b1bdb"
     }
   ],
   "output": null
