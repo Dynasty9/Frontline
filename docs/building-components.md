@@ -529,32 +529,42 @@ Render them with `--building-kinds=bales`.
 ## The research post
 
 A research post (Structure `research`) is a precast block: its walls are cast concrete panels with sealed joints
-(the `precast` surface), under a slab whose edge shows as a band below the parapet. `Structure._research_dress`
-fits it out:
-- **The roof:** a parapet with its coping; the deck under a mineral felt membrane, lapped every metre and turned up
-  the parapet's inside under a bar, with the ponding rings, patches and moss of a few winters
-  (`BuildingRoofs.flat_wear`, its vents left out); scuppers through the parapet at two corners to hoppers and
-  downpipes; a hatch on its curb, mushroom vents, the air conditioner, the guyed mast; lightning protection (an air
-  terminal at each corner, tape along the coping, the down conductor to a test clamp and an earth pit).
+(the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`), under a slab whose edge shows as a
+band below the parapet. `Structure._research_dress` fits it out:
+- **The roof:** a parapet with its coping; the deck under a mineral felt membrane (the `felt` surface: dull, finely
+  mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
+  rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out); scuppers
+  through the parapet at two corners to hoppers and downpipes; a hatch on its curb, mushroom vents, the air
+  conditioner, the guyed mast; lightning protection (an air terminal at each corner, tape along the coping, the
+  down conductor to a test clamp and an earth pit).
 - **The satellite terminal:** a 2.4 m prime-focus dish (`BuildingFittings.dish` with `frame`) on a ballast frame of
   steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
   the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
   stands (`_tray`) to the hood where they go down through the roof.
-- **The walls:** the generator's cable to a switch on the side wall, and from it a conduit in saddles under the
-  window and up to the gland where it goes in; the building's number stencilled front and back
-  (`BuildingFittings.stencil`); grime gathered under the slab and splashed up the foot
-  (`BuildingWeathering.grime`), never across the glass or the door.
+- **The walls:** ribbon glazing in grey frames, the glass a dull grey-blue (`BuildingOpenings.ribbon`'s `glass`),
+  a roller blind drawn part way down most panes; the generator's cable to a switch on the side wall, and from it a
+  conduit under the window and up to the gland where it goes in; the building's number stencilled front and back
+  (`BuildingFittings.stencil`); grime gathered under the slab (`BuildingWeathering.grime`), never across the glass
+  or the door.
 - **At the door:** two precast T-walls (`BuildingDepot.t_wall`: a tapering stem on a foot whose top falls to its
-  toes, lifting loops, form-tie holes, rust run down from the loops), set a little out of line; a hood and a lamp
-  over the door, the leaf painted; the post's plate beside it.
-- **The generator:** on a concrete pad, in its canopy on skids, with doors and latches, louvres, the radiator's
-  grille at its end, a lifting frame on top, its exhaust with soot round it.
+  toes, lifting loops, form-tie holes and the form's panel line, rust run down from the loops, mud splashed up the
+  outer face and over the foot, a chipped arris), darker than the building and set a little out of line; a hood
+  and a lamp over the door, the leaf painted, the step cast with the panels; the post's plate beside it, a red
+  band over white stencilled RESTRICTED / NO ENTRY.
+- **The generator:** on a concrete pad, in its canopy on skids, with doors, louvres, the radiator's grille at its
+  end, lifting rails on top, its exhaust with soot round it.
+
+Lettering on buildings (`BuildingFittings.stencil`) is the armies' stencil type the vehicles' tactical numbers use
+(`VehicleMarkings`, "tactical"): heavy square bars whose uprights stop short of the top and bottom bars where the
+stencil's bridges held its islands in, as one flat mesh a text.
 
 A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
-one cached mesh a size: `reflector`) with its rim rolled into a bead. One under half a metre is an offset dish, its
-LNB on an arm up from its lower rim; a bigger one is prime focus, deeper, its feed horn, LNB and transmitter held at
-the focus on four struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather
-than through a roof's membrane (flat house roofs' dishes have one too). Render the post with
+one cached mesh a size: `reflector`) in a matte light grey (`DISH`: a white dish would focus the sun on its feed),
+its rim rolled into a bead and its back a shade darker. One under half a metre is an offset dish, its LNB on an arm
+up from its lower rim; a bigger one is prime focus, deeper, its feed horn, LNB and transmitter held at the focus on
+four thin struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather than
+through a roof's membrane (flat house roofs' dishes have one too). The post's model is baked, as the concrete
+bunker's is, so its stains merge with the rest rather than costing a draw call each. Render the post with
 `--building-kinds=research:0,research:1` (`--building-rear` for the back), and in a seed-3 battle from the battle
 camera with `--capture-set=research` of `tests/fixtures/environment-views.gd` (a post is put up behind each side's
 first base, as its commander would).

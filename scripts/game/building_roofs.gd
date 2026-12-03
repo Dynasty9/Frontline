@@ -298,18 +298,19 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 ## into it).
 ## `cover` is the deck's colour, so the stains fade into it and the patches
 ## are of the same stuff, newer. `vents`: the odd vent pipe through it (a roof
-## whose plant is laid out by its builder has its own).
-static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true) -> void:
+## whose plant is laid out by its builder has its own); `surface` the deck's
+## (a felted roof's stains are felt).
+static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete") -> void:
 	# the deck as a face: x along, face y toward -z, out of it up
 	var deck := k.at_point(Vector3(0, y, 0), Vector3(-PI * 0.5, 0, 0))
-	var tint := Mats.tint_for("roof_concrete", cover)
+	var tint := Mats.tint_for(surface, cover)
 	var white := func(_p: Vector2) -> Color: return tint
 	for i in rng.randi_range(1, 3):
 		var r := rng.randf_range(0.6, 1.4)
 		var c := Vector2(rng.randf_range(-L * 0.5 + r, L * 0.5 - r), rng.randf_range(-W * 0.5 + r, W * 0.5 - r))
 		var ph := rng.randf() * TAU
 		var tone: Color = Color(0.5, 0.5, 0.48) if rng.randf() < 0.6 else Color(0.52, 0.6, 0.4)
-		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), "roof_concrete", white, tone, func(u: float, v: float) -> float:
+		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, func(u: float, v: float) -> float:
 			var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
 			var d := q.length() * (1.0 + 0.2 * sin(q.angle() * 3.0 + ph))
 			# (a tide mark: darkest at its edge, where the water dried last)
@@ -317,7 +318,7 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 	for i in rng.randi_range(0, 2):
 		var s := Vector2(rng.randf_range(0.8, 2.0), rng.randf_range(0.6, 1.4))
 		var p := Vector3(rng.randf_range(-L * 0.5 + s.x * 0.6, L * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-W * 0.5 + s.y * 0.6, W * 0.5 - s.y * 0.6))
-		k.plate(Vector3(s.x, 0.006, s.y), Vector3(p.x, y + p.y, p.z), "roof_concrete", cover.darkened(0.3).lightened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf_range(-0.08, 0.08) + (PI * 0.5 if rng.randf() < 0.3 else 0.0), 0))
+		k.plate(Vector3(s.x, 0.006, s.y), Vector3(p.x, y + p.y, p.z), surface, cover.darkened(0.3).lightened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf_range(-0.08, 0.08) + (PI * 0.5 if rng.randf() < 0.3 else 0.0), 0))
 	if rng.randf() < 0.6:
 		# moss along the foot of one parapet
 		var along := L if rng.randf() < 0.5 else W
@@ -327,7 +328,7 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		var moss := deck.at_point(Vector3(0, 0, 0), Vector3(0, 0, turn))
 		var lo := rng.randf_range(-0.4, 0.1) * along
 		var hi := lo + rng.randf_range(0.3, 0.6) * along
-		BuildingWeathering.stain(moss, Rect2(lo, e * off - (0.7 if e > 0.0 else 0.0), hi - lo, 0.7), "roof_concrete", white, Color(0.45, 0.58, 0.28), func(u: float, v: float) -> float:
+		BuildingWeathering.stain(moss, Rect2(lo, e * off - (0.7 if e > 0.0 else 0.0), hi - lo, 0.7), surface, white, Color(0.45, 0.58, 0.28), func(u: float, v: float) -> float:
 			var wall := v if e > 0.0 else 1.0 - v
 			return pow(wall, 1.5) * (1.0 - absf(u * 2.0 - 1.0)) * 1.4, 8, 4, 15 - (8 if e > 0.0 else 4))
 	if not vents:

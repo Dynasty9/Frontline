@@ -547,14 +547,21 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(rdb.position.y >= 2.999 and rdb.end.y < 6.0 and rdb.size.x < 2.9 and rdb.size.z < 2.9, "a roof dish stands on its frame on the deck (%s)" % rdb)
 	rdk.sink.root.free()
 	for rr: float in [0.3, 1.2]:
-		var rfa := BuildingFittings.reflector(rr, 0.3 if rr > 0.5 else 0.2).surface_get_arrays(0)
-		var rfv: PackedVector3Array = rfa[Mesh.ARRAY_VERTEX]
-		var rfn: PackedVector3Array = rfa[Mesh.ARRAY_NORMAL]
-		var rf_wrong := 0
-		for i in range(0, rfv.size(), 3):
-			if (rfv[i + 1] - rfv[i]).cross(rfv[i + 2] - rfv[i]).dot(rfn[i] + rfn[i + 1] + rfn[i + 2]) > 0.0:
-				rf_wrong += 1
-		check(rfn[0].y > 0.9 and rf_wrong == 0, "a dish's reflector faces its boresight, wound as it's shaded (r %.1f: %d wrong)" % [rr, rf_wrong])
+		for rf_rim: bool in [false, true]:
+			var rfa := BuildingFittings.reflector(rr, 0.3 if rr > 0.5 else 0.2, rf_rim).surface_get_arrays(0)
+			var rfv: PackedVector3Array = rfa[Mesh.ARRAY_VERTEX]
+			var rfn: PackedVector3Array = rfa[Mesh.ARRAY_NORMAL]
+			var rf_wrong := 0
+			for i in range(0, rfv.size(), 3):
+				if (rfv[i + 1] - rfv[i]).cross(rfv[i + 2] - rfv[i]).dot(rfn[i] + rfn[i + 1] + rfn[i + 2]) > 0.0:
+					rf_wrong += 1
+			check((rf_rim or rfn[0].y > 0.9) and rf_wrong == 0, "a dish's reflector faces its boresight, wound as it's shaded (r %.1f, rim %s: %d wrong)" % [rr, rf_rim, rf_wrong])
+	# Stencilled lettering is real geometry, flat on its face and the size asked
+	var rsk := kit()
+	BuildingFittings.stencil(rsk, "R-654", 0.3, Color(0.1, 0.1, 0.1))
+	var rsb := _hull(rsk.sink.root)
+	check(rsb.size.y > 0.28 and rsb.size.y < 0.36 and rsb.size.x > 0.8 and rsb.size.x < 1.3 and rsb.size.z < 0.001, "a stencil is lettering of the height asked, flat on its face (%s)" % rsb)
+	rsk.sink.root.free()
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's;

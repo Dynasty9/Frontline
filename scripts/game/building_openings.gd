@@ -336,8 +336,13 @@ static func doorway(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> vo
 	if opts.get("surround", surrounds(material)):
 		surround(k, c, w, h, material, wall, true)
 	if opts.get("step", true):
-		var sk: String = "stone" if BuildingMaterials.value(material, "finish", "") == "stone" else "concrete"
+		var finish: String = BuildingMaterials.value(material, "finish", "")
+		var sk: String = "stone" if finish == "stone" else "concrete"
 		var scol := Color(0.6, 0.58, 0.54)
+		if finish == "panels":
+			# (a precast building's step is cast with its panels)
+			sk = "precast"
+			scol = wall.darkened(0.1)
 		k.box(Vector3(w + 0.4, 0.14, 0.6), c + Vector3(0, 0.07, 0.3), sk, scol)
 	if opts.get("hood", false):
 		BuildingRoofs.canopy(k.at_point(c + Vector3(0, h + 0.3, 0)), w + 0.6, 0.7, opts.get("hood_covering", "roof_tile"), opts.get("hood_col", BuildingMaterials.color("roof_tile")), opts.get("frame", Color(0.86, 0.85, 0.8)))
@@ -464,9 +469,10 @@ static func louvre(k: BuildingKit, c: Vector3, size: Vector2, col: Color, kind :
 
 
 ## A band of glazing `size` centred on `c`, `panes` wide: head and sill
-## rails, mullions, the glass behind them, a flashing over the sill.
-static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false) -> void:
-	k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", GLASS)
+## rails, mullions, the glass behind them (tinted `glass`), a flashing over
+## the sill.
+static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false, glass := GLASS) -> void:
+	k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", glass)
 	k.part(BuildingKit.shape("ribbon|%.2f|%.2f|%d" % [size.x, size.y, panes], func() -> Array:
 		var out: Array = []
 		for sy: float in [-1.0, 1.0]:
