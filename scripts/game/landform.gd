@@ -406,7 +406,8 @@ var _discs := PackedFloat64Array()
 
 
 func _reserve_noted() -> void:
-	if ClassDB.class_exists("LandformReserve") and not OS.has_environment("FL_GD_RESERVE"):
+	# (the extension's bindings belong to the main thread)
+	if ClassDB.class_exists("LandformReserve") and not OS.has_environment("FL_GD_RESERVE") and OS.get_thread_caller_id() == OS.get_main_thread_id():
 		var out: Array = ClassDB.instantiate("LandformReserve").call("reserve_discs", reserve, calm, n, half, STEP, _discs)
 		if out.size() == 2:
 			reserve = out[0]
