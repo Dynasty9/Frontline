@@ -542,8 +542,8 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
   clear of grass; a militia's slab has the grass up to its edge. A pad built mid-battle asks for the grass to be laid
   out again (`World`), as a bunker does.
 - **The pad.** A regular army's is AM-2 aluminium landing mat, 38 mm thick, with tapered ramp panels staked along its
-  edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few bites with earth and
-  lumps of it lying in them.
+  edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few rounded, ragged
+  bites (in 5 cm steps, the arris rounded down to the broken face) with earth, lumps and rubble lying in them.
 - **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 27 and
   28; `pad_mark` in the surface shader is the 6.8 m touchdown circle, the 3.2 m H and the pad's number, 1 to 4, by
   the pad's place in the world: a stencilled "P" and the figure, on the slab stencilled on again since and spared
@@ -566,15 +566,18 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
 - **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, two with their
   chains still shackled on and lying where they were dropped (`BuildingAirfield._chain_mesh`: links lying flat and
   on edge in turn), or the militia's half-buried tyres, their sidewalls painted white and the blocks of their treads left black; a
-  standard windsock (3.6 m sock, 0.9 m throat, five bands) on a 5 m galvanised mast hinged at its foot (a militia's is
-  a scaffold pipe in a drum of concrete), its throat hoop and a second hoop inside it hung from a spine and two
-  stays off the swivel, the sock tapering to half its throat, flying with the weather's wind and filled by its
+  standard windsock (3.6 m sock, 0.9 m throat, five bands, a faded orange) on a 5 m galvanised mast hinged at its
+  foot (a militia's is a 48 mm scaffold tube in an old drum of concrete), its thin galvanised throat hoop and a
+  second hoop inside it hung from a spine and two stays off the swivel's collar, the sock tapering to half its throat, flying with the weather's wind and filled by its
   breeze (`Fires.BREEZE`, a gust either way): held round between the hoops, and past the frame, the less wind, the
-  more it hangs (some 60 degrees at the tail in a breeze of 0.4), its slack fabric collapsing flat and folding in
-  deep creases, its normals the folded cloth's own so they take the light; the fuel: a pillow tank in a
+  more it bends over where the air gives out and hangs (some 60 degrees at the tail in a breeze of 0.4), its slack
+  fabric collapsing flat, twisting, creased sharp in three big folds and pinched every metre or so, its normals the
+  folded cloth's own so they take the light; the fuel: a pillow tank (its welded seams across its top, webbing handles round its flange) in a
   lined pit inside a rounded earth bank 0.6 m high, battered back outside and rounded round its corners, its line
-  wandering (the earthworks' bank material), the liner rucked up the inside and over the crest under two staggered
-  courses of the game's own sandbags (`Structure._pillow`), a bag laid round each corner, each bag sized, slumped,
+  wandering, clods on its outer face and its foot run out ragged (the earthworks' bank material, grown over
+  toward its foot through its UVs as a trench's banks are), the liner rucked up the inside and over the crest under two staggered
+  courses of sandbags (`BuildingAirfield._bag_mesh`: the game's bag shape with its seam's welt and its neck tied
+  off in a tuft), a bag laid round each corner, each bag sized, slumped,
   turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid beside it bonded to
   a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
   its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh

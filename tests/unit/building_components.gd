@@ -562,7 +562,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					if hp_v.y > hp_g + 0.34 or hp_v.y < hp_g - 0.35:
 						hp_stray += 1
 				check(hp_stray == 0, "a helipad's bed runs from the pad down to the ground (%d: %d stray)" % [side, hp_stray])
-			elif hp_mi.material_override == TrenchNet.bank_material(false):
+			elif hp_mi.material_override is ShaderMaterial and (hp_mi.material_override as ShaderMaterial).shader == TrenchNet.bank_material(false).shader:
 				# (level, at its highest corner's height: never sunk into the ground)
 				hp_pits += 1
 				var hp_at := hp_mi.transform.origin
