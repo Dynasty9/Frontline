@@ -206,7 +206,7 @@ func _bake_poses() -> void:
 		return
 	var pose: Array = _warmup.pop_front()
 	var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
-	_baking.append([pose[0], Mats.bake_groups_later(groups), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+	_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
 
 
 func _exit_tree() -> void:
@@ -221,17 +221,40 @@ func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> 
 	poses[key] = Mats._bake_groups(_pose_groups(key, unit, team, posture, frame))
 
 
-## The prototype of that kind of man in that pose, as the parts its distant
-## mesh is made of (Mats.bake_mesh in two halves).
-func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
-	var prototype_key := key - posture * 5 - frame
-	var prototype: SoldierModel = prototypes.get(prototype_key)
+## The prototype of every kind of man either side fields, built behind the
+## loading screen: building one is 10 to 30 ms, and it came on the frame that
+## kind first came into sight (the first mortarman, the first drone operator).
+func prime_kinds() -> void:
+	for unit: String in Defs.UNITS:
+		var side := int((Defs.UNITS[unit] as Dictionary).get("team", -1))
+		for team in 2:
+			if side < 0 or side == team:
+				_prototype(unit, team)
+
+
+## The hidden model a kind of man's distant poses are taken from.
+func _prototype(unit: String, team: int) -> SoldierModel:
+	var key := "%s/%d" % [unit, team]
+	var prototype: SoldierModel = prototypes.get(key)
 	if prototype == null:
 		prototype = SoldierModel.new()
 		add_child(prototype)
+		# Its parts keep their triangles as they're merged (Mats.keep_flat), so
+		# gathering them for each pose never reads them back from the graphics
+		# card: another dozen milliseconds, those were.
+		var kept := Mats.keep_flat
+		Mats.keep_flat = true
 		prototype.build(unit, team, 71)
+		Mats.keep_flat = kept
 		prototype.visible = false
-		prototypes[prototype_key] = prototype
+		prototypes[key] = prototype
+	return prototype
+
+
+## The prototype of that kind of man in that pose, as the parts its distant
+## mesh is made of (Mats.bake_mesh in two halves).
+func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
+	var prototype := _prototype(unit, team)
 	# Settle the stance, then sample a walk cycle at a repeatable phase.
 	for i in 4:
 		prototype.pose(0.25, Soldier.Life.ALIVE, posture, Soldier.Act.IDLE, 0.0, false, false)

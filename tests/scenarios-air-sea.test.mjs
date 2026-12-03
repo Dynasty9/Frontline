@@ -82,6 +82,7 @@ scenarioTests([
     scenario: "naval",
     seed: 1,
     secs: 60,
+    arena: false, // (the sea and the boats' runs reach past an arena's edge)
     does: "boats on the sea: the patrol ship sinks the Rebel boats, the RHIB lands its squad",
     check: async (f, t) => {
       await t.test("the patrol ship sinks the Rebel boats and stays afloat", async () => {

@@ -11,6 +11,10 @@ extends RefCounted
 
 const IRON := Color(0.21, 0.22, 0.21)  # painted cast iron (gutters, downpipes)
 const TERRACOTTA := Color(0.56, 0.3, 0.2)
+## Lead flashing, weathered to its dull blue-grey.
+const LEAD := Color(0.4, 0.42, 0.44)
+## The cement a chimney's pots are bedded in.
+const FLAUNCHING := Color(0.42, 0.41, 0.38)
 const DRUMS := [Color(0.24, 0.32, 0.42), Color(0.5, 0.17, 0.12), Color(0.3, 0.33, 0.2), Color(0.58, 0.45, 0.14), Color(0.42, 0.42, 0.4)]
 
 
@@ -68,24 +72,54 @@ static func downpipe(k: BuildingKit, top: Vector3, bottom: Vector3, r := 0.04, c
 	for i in n:
 		var y := bottom.y + 0.6 + i * run / n
 		k.plate(Vector3(w + 0.03, 0.045, w + 0.03) + Vector3(absf(back.z), 0, absf(back.x)) * 0.08, Vector3(bottom.x, y, bottom.z) - back * 0.012, "paint", col.darkened(0.15))
+	# the shoe at its foot throws the water out over a gully: a trap in the
+	# ground under a square grating
 	var foot := bottom + Vector3(0, 0.14, 0)
-	k.bar(foot, foot - back * 0.15 + Vector3(0, -0.1, 0), w, w, "paint", col, false)
+	k.bar(foot, foot + back * 0.15 + Vector3(0, -0.1, 0), w, w, "paint", col, false)
+	var gully := Vector3(bottom.x, bottom.y - 0.09, bottom.z) + back * 0.17
+	k.plate(Vector3(0.3, 0.07, 0.3), gully, "paint", col.darkened(0.35))
 
 
 # --- chimneys, flues and stacks ----------------------------------------------------------
 
 ## A brick chimney stack from `base` (inside the roof) up to `top`: the stack,
-## an oversailing course near the top, a cast cap and its pots.
-static func chimney(k: BuildingKit, base: Vector3, size: Vector2, top: float, material := "brick", col := Color(0.56, 0.3, 0.21), pots := 2) -> void:
+## an oversailing course near the top, a cast cap and its pots bedded in a
+## slope of cement (the flaunching), black round their mouths, now and then
+## one taller or under a cowl. Given `roof` (the covering's top at a point x,
+## z: a Callable), the lead flashed round it where it comes through: an apron
+## down the low side, a back gutter on the high, steps up the sides.
+static func chimney(k: BuildingKit, base: Vector3, size: Vector2, top: float, material := "brick", col := Color(0.56, 0.3, 0.21), pots := 2, roof := Callable()) -> void:
 	var h := top - base.y
 	var kind := BuildingMaterials.surface(material)
 	k.box(Vector3(size.x, h, size.y), base + Vector3(0, h * 0.5, 0), kind, col)
 	k.box(Vector3(size.x + 0.08, 0.1, size.y + 0.08), Vector3(base.x, top - 0.16, base.z), kind, col.darkened(0.08))
 	k.box(Vector3(size.x + 0.1, 0.07, size.y + 0.1), Vector3(base.x, top + 0.035, base.z), kind, col.darkened(0.25))
+	# (which pots are taller or cowled goes by where the stack stands, so the
+	# roof's own draws stay as they were)
+	var pick := absi(int(base.x * 37.0) * 13 + int(base.z * 53.0) * 7)
 	for i in pots:
 		var x := base.x + (float(i) - (pots - 1) * 0.5) * size.x * 0.45
-		k.cyl(0.1, 0.11, 0.34, Vector3(x, top + 0.24, base.z), "paint", TERRACOTTA, Vector3.ZERO, 6)
-		k.cyl(0.07, 0.07, 0.01, Vector3(x, top + 0.415, base.z), "paint", Color(0.04, 0.04, 0.04), Vector3.ZERO, 6, false)
+		var ph := 0.34 if (pick + i) % 3 != 0 else 0.5
+		k.cyl(0.13, 0.2, 0.07, Vector3(x, top + 0.105, base.z), "paint", FLAUNCHING, Vector3.ZERO, 6, false)
+		k.cyl(0.1, 0.11, ph, Vector3(x, top + 0.07 + ph * 0.5, base.z), "paint", TERRACOTTA.darkened(0.06 * ((pick >> i) % 3)), Vector3.ZERO, 6)
+		k.cyl(0.103, 0.103, 0.07, Vector3(x, top + 0.035 + ph, base.z), "paint", SOOT.lerp(TERRACOTTA, 0.25), Vector3.ZERO, 6, false)
+		if (pick >> (i + 2)) % 4 == 0:
+			# a cowl against the downdraught: a hood on its stays
+			k.cyl(0.15, 0.07, 0.12, Vector3(x, top + 0.07 + ph + 0.12, base.z), "paint", IRON, Vector3.ZERO, 6, false)
+		else:
+			k.cyl(0.07, 0.07, 0.01, Vector3(x, top + 0.075 + ph, base.z), "paint", Color(0.04, 0.04, 0.04), Vector3.ZERO, 6, false)
+	if roof.is_valid():
+		var hx := size.x * 0.5 + 0.015
+		var hz := size.y * 0.5 + 0.015
+		for sz: float in [-1.0, 1.0]:
+			var z := base.z + sz * hz
+			var y: float = maxf(roof.call(base.x - hx, z), roof.call(base.x + hx, z))
+			k.plate(Vector3(hx * 2.0 + 0.02, 0.16, 0.012), Vector3(base.x, y + 0.05, z + sz * 0.006), "paint", LEAD)
+		for sx: float in [-1.0, 1.0]:
+			var x := base.x + sx * (hx + 0.006)
+			var a := Vector3(x, float(roof.call(x, base.z - hz)) + 0.05, base.z - hz - 0.012)
+			var b := Vector3(x, float(roof.call(x, base.z + hz)) + 0.05, base.z + hz + 0.012)
+			k.beam(a, b, 0.012, 0.16, "paint", LEAD)
 
 
 ## A tall works chimney from `base`: tapered, banded with iron hoops, a cap

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
+
+const game = sharedGame({ arena: 512 });
 
 // Four hundred men ordered off at once. Followers keeping their places ask
 // for short routes all the time: a short clear step must not wait in the
@@ -8,8 +10,6 @@ import { Game } from "./lib/game.mjs";
 // walking while his new route's worked out. Standing still for want of a
 // route was about 16 seconds a man in the first minute; now it's a blink.
 test("a mass move doesn't leave men standing waiting for routes", async (t) => {
-  const game = await Game.start();
-  t.after(() => game.close());
   await game.load({ scenario: "stress", units: 400, stress_mode: "march", seed: 3 });
   await game.step(30);
   const { counters } = await game.stats();
