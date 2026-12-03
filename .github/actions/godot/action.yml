@@ -1,0 +1,58 @@
+name: Set up Godot and the game
+description: >-
+  Builds (or restores) the numeric simulation extension, fetches Godot, and
+  imports the project, failing if any script doesn't compile. Each of
+  check.yml's shards starts with this. Leaves Godot at ~/godot/godot.
+
+inputs:
+  godot-version:
+    description: The Godot release to test against
+    default: 4.7.2
+
+runs:
+  using: composite
+  steps:
+    # The extension is cached by what it's built from: a change to native/ or
+    # the build script rebuilds it, anything else reuses the last build (cargo
+    # alone would rebuild the crate anyway, since a fresh checkout's files are
+    # all newer than the cached ones)
+    - name: Restore the simulation extension
+      id: cache-native
+      uses: actions/cache@v4
+      with:
+        path: |
+          bin/native
+          frontline_sim.gdextension
+        key: native-${{ runner.os }}-${{ hashFiles('native/Cargo.lock', 'native/Cargo.toml', 'native/rust-toolchain.toml', 'native/src/**', 'tools/build_native.py') }}
+
+    - name: Build the simulation extension
+      if: steps.cache-native.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        rustup toolchain install 1.94.0 --profile minimal
+        python3 tools/build_native.py
+
+    - name: Cache Godot
+      id: cache-godot
+      uses: actions/cache@v4
+      with:
+        path: ~/godot
+        key: godot-${{ inputs.godot-version }}
+
+    - name: Download Godot
+      if: steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GODOT_VERSION: ${{ inputs.godot-version }}
+      run: |
+        mkdir -p ~/godot
+        curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+        unzip -q godot.zip -d ~/godot
+        rm godot.zip
+        mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+
+    - name: Import and compile every script
+      shell: bash
+      run: |
+        ~/godot/godot --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+        ! grep -E "SCRIPT ERROR|Parse Error" "$RUNNER_TEMP/import.log"

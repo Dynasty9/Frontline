@@ -4,17 +4,11 @@
 // head-on and never scouts; a veteran looks more often. Only the extremes
 // touch supply, and only for a side no player commands.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame();
 
 const commanders = async () => {
   const { ai } = await game.query("world");

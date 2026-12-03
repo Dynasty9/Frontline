@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/dynamic-resolution.md",
+  "summary": "Settings.dyn_res steps the root viewport's scaling_3d_scale down 5% every half second (to 50%) while the measured GPU frame time passes 85% of the frame budget, and back up to the Render scale setting under 60%.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A setting whose effect depends on the graphics card: verified by its FL_DEBUG_DYNRES trace (a 240 FPS budget took the scale from 100% to 50% within seconds; at 60 FPS on this card it stayed at 100%); a still of a softer frame would show only that it is softer.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

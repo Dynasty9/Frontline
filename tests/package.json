@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --import ./lib/low-priority.mjs --test"
   },
   "license": "MIT"
 }

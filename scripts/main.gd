@@ -134,7 +134,10 @@ func _ready() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if args.has("managed-server"):
 		Net.game_start.connect(_on_game_start)
-		LocalServer.start_child(String(args["managed-server"]))
+		if args.has("standby"):
+			LocalServer.wait_child(String(args["managed-server"]))
+		else:
+			LocalServer.start_child(String(args["managed-server"]))
 		return
 	if args.has("offscreen") and DisplayServer.get_name() != "headless":
 		# renders for tooling (model sheets): the window starts minimized (the
@@ -206,8 +209,12 @@ func _ready() -> void:
 		layer.layer = 10
 		add_child(layer)
 		layer.add_child(menu)
-		# the rest of the game compiles while the title plays
+		# the rest of the game compiles while the title plays, and then a
+		# battle's simulation is started, ready for when one is (not in a
+		# test run unless it asks: --prewarm)
 		GameScripts.compile_in_background()
+		if args.is_empty() or args.has("prewarm"):
+			LocalServer.want_standby()
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
 	if args.has("menu-cursor"):
 		var mc := String(args["menu-cursor"]).split(",")
@@ -277,6 +284,11 @@ func _ready() -> void:
 	elif args.has("replay"):
 		open_replay(String(args.replay))
 	elif args.has("local-server"):
+		if args.has("prewarm"):
+			# --prewarm=S: the battle started S seconds after the menu, as a
+			# player would, its simulation started in the meantime
+			LocalServer.want_standby()
+			await get_tree().create_timer(float(args.prewarm)).timeout
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
@@ -873,6 +885,8 @@ func return_to_menu(msg: String) -> void:
 		push_error("Benchmark interrupted: " + msg)
 		get_tree().quit(1)
 	LocalServer.stop()
+	if args.is_empty() or args.has("prewarm"):
+		LocalServer.want_standby()  # (the next battle's)
 	if _curtains:
 		_intro()
 	if not args.has("timescale"):

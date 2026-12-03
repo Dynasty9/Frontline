@@ -16,6 +16,11 @@
 //     },
 //   ]);
 //
+// Each row is laid out on a 512 m arena rather than the full map (Game.start's
+// `arena`: the set piece is the same, and loads in a fraction of the time);
+// `arena: false` for one that needs the full map (the sea, or a fight that
+// goes another way on the arena).
+//
 // Optional: `load` (more load fields, e.g. { static: true }), `begin(f)` (a
 // look at the field as it's laid out, before time moves), `every` and
 // `during(f, t)` (a look every so many seconds on the way, for what doesn't
@@ -24,9 +29,9 @@
 // `check` gets the test context too, for subtests that are todo on their own.
 // Every row also fails on a script error during it.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./game.mjs";
+import { sharedGame } from "./game.mjs";
 
 /** A man out of the fight: dead, given up, taken prisoner, or down and bleeding. */
 export const out = (s) => s.life !== "ALIVE" && s.life !== "HIDDEN";
@@ -106,17 +111,11 @@ export class Field {
 
 /** Registers one test per row, all played in one game started for the file. */
 export function scenarioTests(rows) {
-  let game;
-  before(async () => {
-    game = await Game.start();
-  });
-  after(async () => {
-    if (game) assert.equal(await game.close(), 0, "the game's exit code");
-  });
+  const game = sharedGame({ arena: 512 });
   for (const row of rows) {
     test(`${row.scenario}: ${row.does}`, { todo: row.todo }, async (t) => {
       const errors = game.errors;
-      await game.load({ scenario: row.scenario, seed: row.seed, ...row.load });
+      await game.load({ scenario: row.scenario, seed: row.seed, ...(row.arena === false ? { map_size: 1024 } : {}), ...row.load });
       const f = new Field(game);
       if (row.begin) await row.begin(f);
       const every = row.during ? (row.every ?? 1) : row.secs;
