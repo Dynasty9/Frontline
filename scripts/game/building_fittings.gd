@@ -342,27 +342,139 @@ static func house_number(k: BuildingKit, p: Vector3, n: int, plate: Color, figur
 
 
 ## `text` stencilled in paint on a face, `h` tall and centred on the face
-## kit's origin, laid just proud of it: the armies' stencil type (the
-## vehicles' tactical figures and capitals, VehicleMarkings), heavy square
-## bars whose uprights stop short of the top and bottom bars where the
-## stencil card's bridges held its islands in. One cached flat mesh a text.
-static func stencil(k: BuildingKit, text: String, h: float, col: Color) -> void:
-	var key := "stencil|%s|%.3f" % [text, h]
-	var m: ArrayMesh = _stencils.get(key)
-	if m == null:
-		var spec: Dictionary = VehicleMarkings.LETTERING["tactical"]
-		var tris := VehicleMarkings.stroke_triangles(VehicleMarkings.digit_strokes(text, h, Vector2.ZERO, "tactical"), h * float(spec.stroke), h * float(spec.get("extend", 0.0)))
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		for i in range(0, tris.size(), 3):
-			BuildingKit._tri(v, n, Vector3(tris[i].x, tris[i].y, 0), Vector3(tris[i + 1].x, tris[i + 1].y, 0), Vector3(tris[i + 2].x, tris[i + 2].y, 0), Vector3.BACK)
-		m = BuildingKit._commit(v, n)
-		_stencils[key] = m
+## kit's origin, laid just proud of it, in the army's stencil type: strokes a
+## seventh of the height, round bowls on the figures and capitals, broken by
+## the bridges that held the stencil card's islands in (see _stencil_glyph).
+## With `halo` (the colour of what it's sprayed on) the overspray round it: a
+## fringe of the paint thinned into that colour. One cached flat mesh a text.
+static func stencil(k: BuildingKit, text: String, h: float, col: Color, halo: Variant = null) -> void:
+	var strokes := _stencil_strokes(text, h)
+	if halo is Color:
+		# (two fringes, the outer fainter: the mist of paint round each stroke)
+		for f: Array in [[0.26, 0.22], [0.2, 0.48]]:
+			k.part(_stencil_mesh(text, h, strokes, float(f[0])), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0055 + float(f[1]) * 0.002)), (halo as Color).lerp(col, float(f[1])), false)
 	# (clear of the grime laid over a face at 2 to 4 mm)
-	k.part(m, "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.006)), col, false)
+	k.part(_stencil_mesh(text, h, strokes, 0.14), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), col, false)
 
 
 static var _stencils := {}
+
+
+## (the flat mesh of `strokes`, `width` of the height wide, cached a text)
+static func _stencil_mesh(text: String, h: float, strokes: Array, width: float) -> ArrayMesh:
+	var key := "stencil|%s|%.3f|%.2f" % [text, h, width]
+	var m: ArrayMesh = _stencils.get(key)
+	if m != null:
+		return m
+	var tris := VehicleMarkings.stroke_triangles(strokes, h * width, h * width * 0.5)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in range(0, tris.size(), 3):
+		BuildingKit._tri(v, n, Vector3(tris[i].x, tris[i].y, 0), Vector3(tris[i + 1].x, tris[i + 1].y, 0), Vector3(tris[i + 2].x, tris[i + 2].y, 0), Vector3.BACK)
+	m = BuildingKit._commit(v, n)
+	_stencils[key] = m
+	return m
+
+
+## `text`'s strokes [a, b] (centre lines), `h` tall and centred on the
+## origin: each character's polylines from _stencil_glyph laid side by side.
+static func _stencil_strokes(text: String, h: float) -> Array:
+	var glyphs: Array = []
+	var total := 0.0
+	for i in text.length():
+		var g := _stencil_glyph(text[i])
+		glyphs.append(g)
+		total += float(g[0]) + (0.22 if i < text.length() - 1 else 0.0)
+	var x := -total * 0.5
+	var out: Array = []
+	for g: Array in glyphs:
+		for line: PackedVector2Array in g[1]:
+			for j in line.size() - 1:
+				out.append([Vector2(x + line[j].x, line[j].y - 0.5) * h, Vector2(x + line[j + 1].x, line[j + 1].y - 0.5) * h])
+		x += float(g[0]) + 0.22
+	return out
+
+
+## A character of the stencil type as [width, polylines], in units of its
+## height from its baseline: the stroke's centre line, a stroke's half-width
+## in from the cell's edges. Bowls are arcs; where a stroke would close an
+## island (an 0, a 6, an 8, an R, a D) it stops short and leaves the bridge.
+static func _stencil_glyph(ch: String) -> Array:
+	match ch:
+		"0", "O":
+			var w := 0.6 if ch == "0" else 0.7
+			var cx := w * 0.5
+			return [w, [_arc(cx, 0.5, cx - 0.07, 0.43, 104.0, 256.0), _arc(cx, 0.5, cx - 0.07, 0.43, -76.0, 76.0)]]
+		"1":
+			return [0.34, [PackedVector2Array([Vector2(0.27, 0.07), Vector2(0.27, 0.93), Vector2(0.07, 0.78)])]]
+		"2":
+			var two := _arc(0.3, 0.7, 0.23, 0.23, 160.0, -30.0)
+			two.append_array(PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.53, 0.07)]))
+			return [0.6, [two]]
+		"3":
+			var three := _arc(0.3, 0.72, 0.22, 0.21, 155.0, -90.0)
+			three.append_array(_arc(0.3, 0.29, 0.23, 0.22, 90.0, -155.0))
+			return [0.6, [three]]
+		"4":
+			return [0.6, [PackedVector2Array([Vector2(0.42, 0.07), Vector2(0.42, 0.93)]), PackedVector2Array([Vector2(0.34, 0.86), Vector2(0.07, 0.32), Vector2(0.56, 0.32)])]]
+		"5":
+			return [0.6, [PackedVector2Array([Vector2(0.53, 0.93), Vector2(0.1, 0.93), Vector2(0.08, 0.55)]), _arc(0.29, 0.32, 0.24, 0.25, 150.0, -150.0)]]
+		"6", "9":
+			var lines := [_arc(0.33, 0.5, 0.26, 0.43, 55.0, 200.0), _arc(0.3, 0.28, 0.23, 0.21, -175.0, 105.0)]
+			if ch == "9":
+				for i in lines.size():
+					var turned := PackedVector2Array()
+					for p: Vector2 in lines[i]:
+						turned.append(Vector2(0.6 - p.x, 1.0 - p.y))
+					lines[i] = turned
+			return [0.6, lines]
+		"7":
+			return [0.6, [PackedVector2Array([Vector2(0.06, 0.93), Vector2(0.54, 0.93), Vector2(0.2, 0.07)])]]
+		"8":
+			return [0.6, [_arc(0.3, 0.73, 0.2, 0.2, 104.0, 256.0), _arc(0.3, 0.73, 0.2, 0.2, -76.0, 76.0),
+				_arc(0.3, 0.28, 0.23, 0.21, 104.0, 256.0), _arc(0.3, 0.28, 0.23, 0.21, -76.0, 76.0)]]
+		"R":
+			var bowl := PackedVector2Array([Vector2(0.16, 0.93)])
+			bowl.append_array(_arc(0.29, 0.72, 0.24, 0.21, 90.0, -90.0))
+			bowl.append(Vector2(0.16, 0.51))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), bowl, PackedVector2Array([Vector2(0.3, 0.51), Vector2(0.54, 0.07)])]]
+		"D":
+			var d := PackedVector2Array([Vector2(0.16, 0.93)])
+			d.append_array(_arc(0.26, 0.5, 0.27, 0.43, 90.0, -90.0))
+			d.append(Vector2(0.16, 0.07))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), d]]
+		"C":
+			return [0.6, [_arc(0.33, 0.5, 0.26, 0.43, 50.0, 310.0)]]
+		"S":
+			var ess := _arc(0.3, 0.72, 0.22, 0.21, 15.0, 270.0)
+			ess.append_array(_arc(0.3, 0.29, 0.23, 0.22, 90.0, -165.0))
+			return [0.6, [ess]]
+		"E":
+			return [0.58, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.16, 0.93), Vector2(0.53, 0.93)]),
+				PackedVector2Array([Vector2(0.16, 0.5), Vector2(0.43, 0.5)]), PackedVector2Array([Vector2(0.16, 0.07), Vector2(0.53, 0.07)])]]
+		"T":
+			return [0.6, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.57, 0.93)]), PackedVector2Array([Vector2(0.3, 0.84), Vector2(0.3, 0.07)])]]
+		"I":
+			return [0.14, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)])]]
+		"N":
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.12, 0.84), Vector2(0.48, 0.16)]),
+				PackedVector2Array([Vector2(0.53, 0.07), Vector2(0.53, 0.93)])]]
+		"Y":
+			return [0.6, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.3, 0.5), Vector2(0.57, 0.93)]), PackedVector2Array([Vector2(0.3, 0.5), Vector2(0.3, 0.07)])]]
+		"-":
+			return [0.46, [PackedVector2Array([Vector2(0.07, 0.48), Vector2(0.39, 0.48)])]]
+	return [0.18, []]
+
+
+## Points round an ellipse centred on (`cx`, `cy`), `rx` by `ry`, from `a0`
+## to `a1` degrees (90 the top), a step every fifteen degrees or so.
+static func _arc(cx: float, cy: float, rx: float, ry: float, a0: float, a1: float) -> PackedVector2Array:
+	var steps := maxi(2, ceili(absf(a1 - a0) / 15.0))
+	var out := PackedVector2Array()
+	for i in steps + 1:
+		var a := deg_to_rad(lerpf(a0, a1, float(i) / steps))
+		out.append(Vector2(cx + rx * cos(a), cy + ry * sin(a)))
+	return out
 
 
 ## A letterbox on the wall at `p` (its middle, on the face): the box, its

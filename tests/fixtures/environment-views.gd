@@ -180,6 +180,8 @@ func capture() -> void:
 			views.append([name + "rear", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + 0.6])
 			# and close, low over the T-walls: the glazing in its reveal by daylight
 			views.append([name + "close", post.position + Vector3(0, 2.0, 0), 11.0, -16.0, yaw + PI + 0.75])
+			# and its glazed side from a man's height (placed below)
+			views.append([name + "glazing", post.position, 20.0, -30.0, yaw])
 	if "--capture-set=hq-roadside" in OS.get_cmdline_user_args():
 		# The generated HQ's local +x is the roadside; +z is its own rear.
 		# Match both variants in the same generated world without moving them.
@@ -465,6 +467,16 @@ func capture() -> void:
 					world.cam.cam.global_position = eye
 					world.cam.cam.look_at(target)
 					break
+		if String(view[0]).begins_with("research") and String(view[0]).ends_with("-glazing"):
+			# a research post's glazed -x side from 9 m out at a man's eye, a
+			# little toward its door end (the RTS camera keeps well above that)
+			var b := Basis(Vector3.UP, float(view[4]))
+			var target: Vector3 = view[1] + b * Vector3(-3.2, 0, -0.5)
+			target.y = world.ground_y(target) + 2.0
+			var eye: Vector3 = view[1] + b * Vector3(-9.5, 0, -3.0)
+			eye.y = world.ground_y(eye) + 1.75
+			world.cam.cam.global_position = eye
+			world.cam.cam.look_at(target)
 		if view[0] in ["house-kerb", "brick-kerb", "stone-kerb"]:
 			# square on to the wall from 7 m out (its outside is its +z)
 			var wall: Vector3 = view[1]

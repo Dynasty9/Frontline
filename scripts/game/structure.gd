@@ -1937,6 +1937,8 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 		var pk := rk.at_point(at, Vector3(0, a, 0))
 		pk.box(Vector3(along, 0.42, 0.16), Vector3(0, 0.21, 0), "precast", wc.darkened(0.04))
 		BuildingWalls.coping(pk, along + 0.04, 0.22, 0.42, "precast", wc)
+		# (its outer arris worn round by the weather, catching the light)
+		pk.plate(Vector3(along + 0.1, 0.03, 0.003), Vector3(0, 0.4950, 0.1450), "precast", wc.lightened(0.2), Vector3(-PI * 0.25, 0, 0))
 	# the membrane: mineral felt, its laps a metre apart, turned up the
 	# parapet under a bar, and the ponding and patches of a few winters
 	var felt := Color(0.32, 0.33, 0.31)
@@ -1999,7 +2001,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# a second, smaller dish on a pole clamped to the parapet at the back
 	# corner, looking the same way as the big one (the same satellites)
 	var pole := Vector3(-size.x * 0.5 + 0.55, deck, size.z * 0.5 - 0.07)
-	BuildingFittings.dish(rk, pole, 0.42, Vector3(0.9, 0.12, 0.0), BuildingFittings.DISH.darkened(0.08), 0.95)
+	BuildingFittings.dish(rk, pole, 0.42, Vector3(0.9, 0.12, 0.0), BuildingFittings.DISH.darkened(0.14), 0.95)
 	for cy: float in [0.12, 0.32]:
 		rk.bar(pole + Vector3(0, cy, 0), pole + Vector3(0, cy, 0.04), 0.05, 0.03, "galvanised", galv)
 		rk.plate(Vector3(0.12, 0.08, 0.012), pole + Vector3(0, cy, 0.046), "galvanised", galv.darkened(0.1))
@@ -2031,7 +2033,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	var number := rng.randi_range(101, 989)
 	var back := rk.on_face(Vector3(0, 0, size.z * 0.5), Vector3(0, 0, 1))
 	for sk: BuildingKit in [front.at_point(Vector3(-1.6, 2.82, 0.0)), back.at_point(Vector3(1.3, 2.82, 0.0))]:
-		BuildingFittings.stencil(sk, "R-%d" % number, 0.3, Color(0.1, 0.1, 0.09))
+		BuildingFittings.stencil(sk, "R-%d" % number, 0.3, Color(0.1, 0.1, 0.09), wc)
 	# lightning protection: an air terminal at each corner of the parapet,
 	# copper tape along the coping between them, and the down conductor
 	# down the front corner to its test clamp and the earth pit at its foot
@@ -2084,11 +2086,19 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	BuildingOpenings.louvre(gen.at_point(Vector3(-0.805, 0, 0), Vector3(0, -PI * 0.5, 0)), Vector3(0, 0.65, 0), Vector2(0.7, 0.6), Color(0.12, 0.12, 0.11), "metal_dark")
 	for sz: float in [-0.25, 0.25]:
 		gen.plate(Vector3(1.2, 0.05, 0.05), Vector3(0, 1.17, sz), "paint", olive.darkened(0.15), Vector3.ZERO, true)
-	BuildingFittings.flue(gen, Vector3(0.55, 1.145, 0.25), 0.045, 0.4, Color(0.16, 0.15, 0.14), "metal_dark")
+	BuildingFittings.flue(gen, Vector3(0.5, 1.145, 0.0), 0.045, 0.4, Color(0.16, 0.15, 0.14), "metal_dark")
 	var top := gen.at_point(Vector3(0, 1.146, 0), Vector3(-PI * 0.5, 0, 0))
-	var paint := Mats.tint_for("paint", olive.darkened(0.1))
-	BuildingWeathering.stain(top, Rect2(0.15, -0.48, 0.75, 0.6), "paint", func(_p: Vector2) -> Color: return paint, Color(0.18, 0.17, 0.15), func(u: float, v: float) -> float:
-		return clampf(1.0 - Vector2((u - 0.53) * 1.6, (v - 0.38) * 1.3).length(), 0.0, 1.0) * 0.9, 5, 5, 15, 0.003)
+	# (its soot over the canopy's roof: black round the stack, and blown off
+	# downwind across it in a plume that thins as it spreads, on paint the
+	# sun has faded and the dust dulled, as a roof's paint goes first: dark
+	# soot on the dark olive of the sides wouldn't show)
+	var dull := Mats.tint_for("plain", olive.lightened(0.14))
+	var soot := func(u: float, v: float) -> float:
+		var d := Vector2(-0.82 + u * 1.64 - 0.5, -0.47 + v * 0.94)
+		var drift := clampf(-d.x / 1.2, 0.0, 1.0)
+		var plume := exp(-d.y * d.y / (0.012 + 0.05 * drift)) * (1.0 - drift) if d.x < 0.0 else 0.0
+		return maxf(exp(-d.length_squared() / 0.06), plume) * 0.95
+	BuildingWeathering.stain(top, Rect2(-0.82, -0.47, 1.64, 0.94), "plain", func(_p: Vector2) -> Color: return dull, Color(0.06, 0.058, 0.05), soot, 10, 6, 15, 0.003)
 
 
 ## A ladder cable tray along the roof from `a` to `b` (on the deck, level):
@@ -4136,11 +4146,80 @@ func _recolor() -> void:
 		_flag.material_override = Res.mat(_flag_color(), 0.8)
 
 
+## The research post's lifting anchors along a face `flen` long, two to a
+## panel near its top: flat rings from `inner` to `outer` round each (a
+## disc if `inner` is 0), facing out of the face. Cached.
+static func _anchor_discs(flen: float, inner: float, outer: float) -> ArrayMesh:
+	var key := "%.2f|%.4f|%.4f" % [flen, inner, outer]
+	if _anchors.has(key):
+		return _anchors[key]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for j in 4:
+		for e: float in [-0.3, 0.3]:
+			var c := Vector3((j - 1.5) * flen * 0.25 + e * flen * 0.25, 3.02, 0)
+			for i in 10:
+				var d0 := Vector3(cos(TAU * i / 10.0), sin(TAU * i / 10.0), 0)
+				var d1 := Vector3(cos(TAU * (i + 1) / 10.0), sin(TAU * (i + 1) / 10.0), 0)
+				BuildingKit._tri(v, n, c + d0 * inner, c + d0 * outer, c + d1 * outer, Vector3.BACK)
+				if inner > 0.0:
+					BuildingKit._tri(v, n, c + d0 * inner, c + d1 * outer, c + d1 * inner, Vector3.BACK)
+	var m := BuildingKit._commit(v, n)
+	_anchors[key] = m
+	return m
+
+
+static var _anchors := {}
+
+
+## A flag `size` long and deep on its halyard in light air (cached): the
+## hoist straight down the halyard from the origin, the cloth out along +x,
+## two soft folds running back from it that deepen toward the fly, and the
+## fly dropping as the wind fails to hold it out. Both faces, smooth.
+static func _cloth(size: Vector2) -> ArrayMesh:
+	var key := "%.2f|%.2f" % [size.x, size.y]
+	if _cloths.has(key):
+		return _cloths[key]
+	var nx := 12
+	var ny := 6
+	var grid := PackedVector3Array()
+	for j in ny + 1:
+		var v := float(j) / ny
+		for i in nx + 1:
+			var u := float(i) / nx
+			var fold := 0.075 * smoothstep(0.0, 0.45, u) * (0.75 + 0.25 * v) * sin(TAU * (1.05 * u - 0.18 * v) + 0.5)
+			grid.append(Vector3(u * size.x * (1.0 - 0.07 * u * v), -v * size.y * (1.0 - 0.12 * u) - 0.09 * u * u, fold))
+	var at := func(i: int, j: int) -> Vector3: return grid[clampi(j, 0, ny) * (nx + 1) + clampi(i, 0, nx)]
+	var normals := PackedVector3Array()
+	for j in ny + 1:
+		for i in nx + 1:
+			var du: Vector3 = at.call(i + 1, j) - at.call(i - 1, j)
+			var dv: Vector3 = at.call(i, j + 1) - at.call(i, j - 1)
+			normals.append(dv.cross(du).normalized())
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	for j in ny:
+		for i in nx:
+			var q := [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i]
+			for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+				var pts := [grid[tri[0]], grid[tri[1]], grid[tri[2]]]
+				BuildingKit._smooth_tri(verts, norms, pts, [normals[tri[0]], normals[tri[1]], normals[tri[2]]])
+				BuildingKit._smooth_tri(verts, norms, pts, [-normals[tri[0]], -normals[tri[1]], -normals[tri[2]]])
+	var m := BuildingKit._commit(verts, norms)
+	_cloths[key] = m
+	return m
+
+
+static var _cloths := {}
+
+
 ## Flags and markings in the side's colour, but faded cloth, not plastic; a
-## town nobody holds flies its own colours.
+## town nobody holds flies its own colours. (The research post's flag, seen
+## close against grey concrete, is the bleached bunting of a flag that's
+## flown all season.)
 func _flag_color() -> Color:
 	if team >= 0:
-		return Defs.TEAM_COLORS[team].lerp(Color(0.45, 0.45, 0.42), 0.35).darkened(0.12)
+		return Defs.TEAM_COLORS[team].lerp(Color(0.45, 0.45, 0.42), 0.68 if skind == "research" else 0.35).darkened(0.12)
 	return C_TOWN_FLAG if skind == "town" else Color.WHITE
 
 
@@ -4541,13 +4620,11 @@ func _build_model() -> void:
 				# (its plinth the dirt of the rain splashed off the apron)
 				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.0})
 				BuildingWalls.plinth(fk, flen, 0.3, "precast", Color(0.47, 0.43, 0.37), gaps)
-				# the lifting inserts cast into each panel's top
-				fk.part(BuildingKit.shape("research_inserts|%.2f" % flen, func() -> Array:
-					var out2: Array = []
-					for j in 4:
-						for e: float in [-0.3, 0.3]:
-							out2.append(BuildingKit.piece(Vector3(0.05, 0.05, 0.004), Vector3((j - 1.5) * flen * 0.25 + e * flen * 0.25, 3.02, 0.002)))
-					return out2), "plain_dark", Transform3D.IDENTITY, Color(0.26, 0.26, 0.24), false)
+				# the lifting anchors cast into each panel's top: the round
+				# recess the crane's hook went into, the smooth ring of the
+				# former round it (clear of the grime, at 2 to 4 mm)
+				fk.part(_anchor_discs(flen, 0.0, 0.0225), "plain_dark", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), Color(0.1, 0.1, 0.09), false)
+				fk.part(_anchor_discs(flen, 0.0225, 0.04), "precast", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), wc.lightened(0.1), false)
 				# the glazing a hand back in its reveal over a cast sill that
 				# throws the rain off the wall: grey powder-coated frames
 				# standing proud of the glass (the houses' panes, the sky in
@@ -4556,7 +4633,7 @@ func _build_model() -> void:
 				var back := -REVEAL - 0.035
 				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
 				fk.block(Vector3(band.x + 0.1, 0.06, REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
-				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", Color(0.3, 0.34, 0.38))
+				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", Color(0.33, 0.37, 0.41))
 				var pw := (band.x - 0.05) / panes
 				for i in panes:
 					var drop := blinds.randf()
@@ -4578,13 +4655,12 @@ func _build_model() -> void:
 					fk.block(Vector3(0.13, 0.025, 0.03), Vector3(1.93, 1.0, 0.075), "galvanised", Color(0.5, 0.51, 0.49))
 					fk.block(Vector3(1.1, 0.24, 0.004), Vector3(1.5, 0.15, 0.054), "galvanised", Color(0.48, 0.49, 0.47))
 					fk.block(Vector3(0.3, 0.06, 0.06), Vector3(1.1, 1.95, 0.085), "metal_dark", Color(0.24, 0.25, 0.24))
-			BuildingFittings.dish(rk, Vector3(1.5, 3.412, 1.5), 1.2, Vector3(0.75, 0, 0.25), BuildingFittings.DISH, 0.9, true)
+			BuildingFittings.dish(rk, Vector3(1.5, 3.412, 1.5), 1.2, Vector3(0.75, 0, 0.25), BuildingFittings.DISH.darkened(0.12), 0.9, true)
 			BuildingFittings.mast(rk, Vector3(-2.2, 3.4, -2.2), 4.0, 3, 0.4, Color(0.3, 0.31, 0.32), 0.22, 3.4, [0.55])
 			BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.52, 0.53, 0.5))
 			_research_dress(rk, wc, rng)
-			# (the flag hangs in folds, not as a board)
-			_flag = Res.mi(model, BuildingFurnishings.drape_shape(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-1.75, 6.9, -2.2))
-			_flag.scale = Vector3(1.0, 1.0, 1.3)
+			# (the flag on the mast's halyard, lifting a little in the air)
+			_flag = Res.mi(model, _cloth(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-2.15, 7.2, -2.2), Vector3(0, 0.35, 0))
 		"depot":
 			# a side's headquarters: two containers either side of a yard under a
 			# net, the command post at the back of it, a barrier at the gate

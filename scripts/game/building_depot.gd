@@ -312,12 +312,22 @@ static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: Ra
 			BuildingKit.piece(Vector3(0.106, 0.016, 0.016), Vector3(0, 0.07, 0))])
 	for lx: float in [-length * 0.3, length * 0.3]:
 		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), Color(0.27, 0.21, 0.17), false)
-	# chips knocked off the top arrises at the ends: the paler concrete inside
+	# chips knocked off the top arrises where the crane's chains caught
+	# them: the paler concrete inside, broken across the chamfer and a
+	# little way down the face below it, and off the ends
+	for i in 3:
+		var side := 1.0 if wear.randf() < 0.5 else -1.0
+		var run := wear.randf_range(0.1, 0.2)
+		var x := wear.randf_range(-0.5, 0.5) * (length - run - 0.1)
+		var fall := wear.randf_range(0.03, 0.07)
+		var pale := col.lightened(wear.randf_range(0.2, 0.28))
+		k.plate(Vector3(run, 0.05, 0.003), Vector3(x, h - 0.016, side * 0.094), "precast", pale, Vector3(-side * PI * 0.25, 0, 0))
+		k.plate(Vector3(run * wear.randf_range(0.5, 0.8), fall, 0.003), Vector3(x + wear.randf_range(-0.02, 0.02), h - 0.035 - fall * 0.5, side * 0.112), "precast", pale.darkened(0.06))
 	for i in 2:
 		var e := 1.0 if wear.randf() < 0.5 else -1.0
 		var side := 1.0 if wear.randf() < 0.5 else -1.0
-		var chip := Vector2(wear.randf_range(0.05, 0.1), wear.randf_range(0.04, 0.07))
-		k.plate(Vector3(0.003, chip.x, chip.y), Vector3(e * (length * 0.5 - 0.0045), h - 0.04 - chip.x * 0.5 - wear.randf() * 0.25, side * (0.1 - chip.y * 0.5)), "precast", col.lightened(0.16))
+		var chip := Vector2(wear.randf_range(0.07, 0.14), wear.randf_range(0.05, 0.08))
+		k.plate(Vector3(0.003, chip.x, chip.y), Vector3(e * (length * 0.5 - 0.0045), h - 0.04 - chip.x * 0.5 - wear.randf() * 0.25, side * (0.1 - chip.y * 0.5)), "precast", col.lightened(0.22))
 
 
 ## A diesel generator on skids, in its olive canopy: louvres down its sides,
