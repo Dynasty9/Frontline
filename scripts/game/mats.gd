@@ -1144,6 +1144,38 @@ static func _box_arrays(size: Vector3) -> Array:
 	return out
 
 
+## A straight cylinder's arrays as the renderer gives them back: the unit
+## cylinder's with as many sides, rings and caps, read back once, its corners
+## scaled. A cylinder's corners are its sides' sines and cosines times its
+## radius, at plus and minus half its height (and nought, with a ring), and
+## its normals point straight out whatever its size, so they come out the
+## same to the bit; a battlefield's posts, pipes, barrels and wheels were a
+## thousand readbacks, half a millisecond each.
+static var _unit_cylinders := {}
+
+
+static func _cylinder_arrays(cm: CylinderMesh) -> Array:
+	var key := "%d|%d|%d%d%d%d|%s" % [cm.radial_segments, cm.rings, int(cm.cap_top), int(cm.cap_bottom), int(cm.flip_faces), int(cm.add_uv2), str(cm.uv2_padding)]
+	var unit: Array = _unit_cylinders.get(key, [])
+	if unit.is_empty():
+		var u := CylinderMesh.new()
+		u.top_radius = 1.0
+		u.bottom_radius = 1.0
+		u.height = 1.0
+		u.radial_segments = cm.radial_segments
+		u.rings = cm.rings
+		u.cap_top = cm.cap_top
+		u.cap_bottom = cm.cap_bottom
+		u.flip_faces = cm.flip_faces
+		u.add_uv2 = cm.add_uv2
+		u.uv2_padding = cm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_cylinders[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -1157,6 +1189,10 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var bm := mesh as BoxMesh
 		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
 			return _box_arrays(bm.size)
+	if si == 0 and mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
+			return _cylinder_arrays(cm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
