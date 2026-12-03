@@ -252,6 +252,16 @@ static func _ribbon(line: PackedVector2Array, width: float, closed: bool, v: Pac
 			n.append_array([Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD])
 
 
+## Strokes over a unit glyph (x0, y0, x1, y1, y up) for S, T, O, P: the
+## parking signs' P (a stop sign is lettered in its own type: stop_letters).
+const STOP_GLYPHS := [
+	[[0.0, 0.0, 1.0, 0.18], [0.72, 0.0, 1.0, 0.5], [0.0, 0.41, 1.0, 0.59], [0.0, 0.5, 0.28, 1.0], [0.0, 0.82, 1.0, 1.0]],
+	[[0.36, 0.0, 0.64, 1.0], [0.0, 0.82, 1.0, 1.0]],
+	[[0.0, 0.0, 0.28, 1.0], [0.72, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 0.18], [0.0, 0.82, 1.0, 1.0]],
+	[[0.0, 0.0, 0.28, 1.0], [0.0, 0.82, 1.0, 1.0], [0.0, 0.41, 1.0, 0.59], [0.72, 0.5, 1.0, 1.0]],
+]
+
+
 ## One letter of STOP_GLYPHS (`g`) `w` wide and `h` high, centred on `c` on a
 ## sign's face (facing -z), standing out a hair from it.
 static func glyph(k: BuildingKit, g: int, c: Vector3, w: float, h: float, col: Color) -> void:
