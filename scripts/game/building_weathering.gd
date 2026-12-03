@@ -344,12 +344,15 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 					nm = -nm
 				BuildingKit._tri(v, n, tri[0], tri[1], tri[2], nm)
 	# (dust and grit: the broken pieces are on it)
-	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, brick.lerp(MORTAR, 0.6) if bricky or stony else Color(0.5, 0.46, 0.41))
+	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, brick.lerp(MORTAR, 0.45) if bricky or stony else Color(0.5, 0.46, 0.41))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
 		return p.y
 	# lumps of brick (some still mortared together) and of concrete and stone
-	for i in rng.randi_range(16, 26):
+	# (a brick wall's in bricks: half as many again, as they're smaller than
+	# lumps, for as much brick on the heap)
+	var lumps_n := rng.randi_range(16, 26)
+	for i in lumps_n + (lumps_n >> 1) if bricky else lumps_n:
 		var x := rng.randf_range(-L * 0.42, L * 0.42)
 		var z := rng.randf_range(-D * 0.38, D * 0.38)
 		var s := rng.randf_range(0.8, 2.0)
