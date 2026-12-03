@@ -1,0 +1,38 @@
+{
+  "before_ref": "37464cbbd246b60d2584e88687c46a3b11c6787f",
+  "source_ref": "0677bc2240706fe62bf89af082792887bc513028",
+  "engine": "Godot 4.7.2 stable ed1daf0bf",
+  "renderer": "forward_plus",
+  "resolution": [
+    1600,
+    900
+  ],
+  "stage": "main.gd off-screen screenshot (seed-3 battle, High, day)",
+  "comparisons": [
+    {
+      "subjects": [
+        "the town from the battle camera"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --quit-after=5 --focus=0,0 --zoom=60 --pitch=-45 --cam-yaw=0.7",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "down a main street from the crossroads"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --quit-after=5 --focus=0,0 --focus-town=0,0 --zoom=30 --pitch=-14 --cam-yaw=0",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    }
+  ],
+  "notes": "Before is the parked-cars change (PR #262, before_ref) this change was branched from; after is this change. The same seed-3 battle map and the same cameras, rendered one at a time in a hidden window, no retouching. Each half is scaled to 792 px wide on the sheet."
+}

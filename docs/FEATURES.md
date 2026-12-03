@@ -784,8 +784,21 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   walls, fences down the sides, vegetable patches, washing lines and trees; some have a drive with the car on it.
   Inside, the rooms are furnished (a wardrobe, a bookcase, a kitchen, a settee, a table and chairs) and the shops
   fitted out (shelving down the middle and along the walls stocked with goods, a cooler of drinks, a greengrocer's
-  crates, a counter and till), seen when the roof lifts as men go in. Shops with awnings line the main street near the middle, most with flats over them. The floor above a ground
-  floor is looks only: it lifts off with the roof when men go in, and comes down when a wall under it is blown in.
+  crates, a counter and till), seen when the roof lifts as men go in. The floors above a ground floor are looks
+  only: they lift off with the roof when men go in, and come down when a wall under them is blown in.
+- The middle of town is built up as a high street (`TownGen._terrace`): along both main streets, from the
+  crossroads out to the side streets, terraces of shops with flats over them and the odd house among them stand
+  shoulder to shoulder on narrow plots (5 to 7.5 m, the corner ones wider), their fronts on the back of the
+  pavement, most of them two storeys and many three (`BuildingStoreys`, a floor at a time), now and then a shop of
+  one. Each row shares one depth, so its party walls meet: the wall between two is laid once and blind (no window
+  or door, on the ground floor or up the storeys over it), the fronts run on across it with no quoins at the join,
+  and a roof has a gable against its neighbour, never a hip nor a chimney stack on it. Shopfronts, fascias,
+  awnings and wares line the pavement; every few houses a paved passage runs through to the concrete back yards,
+  walled at the back with a gate and fenced from each other, the bins out in them.
+  Where the square or the corner house of the street round the corner is in the way, the row stops and takes up
+  again past it. The lamps there stand by the kerb, clear of the awnings, and the power runs under the
+  pavements: no poles. The playground, park, car park, allotments and bombed-out lot are among the houses further
+  out, where the lots and gardens of the suburbs begin.
 - A town square on one corner of the crossroads (fountain or war memorial, benches, planters, a flagpole, market
   stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
@@ -805,11 +818,36 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   finishes: new galvanised (compound walls), rusted and slack (farms, the Rebels), and the Coalition's dull issue
   wire. Concertina is razor tape whose clipped loops cross as it is pulled out.
 - Street lights down every street (they light up at dusk and at night), wooden utility poles carrying sagging
-  power lines with a drop to each house, fire hydrants, stop signs where side streets meet the main road, the
+  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road, the
   town's name on the way in and a bus stop; traffic lights at the central crossroads (dark, the power's off), a
   telephone box, post boxes, an advertising column on the square, hoardings over car parks and bombed-out lots,
   street names at the junctions, and belongings dropped on the pavements by people fleeing the fighting. Power
   lines also run along the country roads.
+- The two main streets are wider than the side streets by a parking lane down each side (`TownGen.PARK_LANE`, 2.2
+  m), outside the two traffic lanes and marked off from them by a solid line (`TownGen._lane_lines`), the dashed
+  centre line down the middle; their kerbs, pavements, lamps and lots stand that much further back, and the road
+  surface is drawn as wide (`Atmosphere.make_road_mesh`, from the `street_wide` decor), narrowing back to the
+  country road past the edge of town. Side streets have no room to park. Parking bays are marked out down the
+  parking lanes wherever a car may stand (`TownGen.kerbside`, battles only: a mission dresses its own streets), in
+  runs of up to four, each run with a blue P sign where its traffic comes to it and, a long one, a pay-and-display
+  machine on the pavement (`BuildingKerbside.parking_sign`, `pay_station`). Kerb build-outs bring the pavement out
+  across the lane at the ends of the runs, most with a street tree in an iron grate (`TownGen._buildouts`; the tree
+  is a structure, tree variant 4, always a broadleaf). About three bays in five still have a car, mostly the
+  ordinary hatchbacks and estates, each facing the way the traffic ran on its side (a few the other way), now and
+  then one burnt out where it stood (never two side by side). The bays look used (Decor "bays"): their lines are
+  older paint than the traffic's, each line worn its own amount and worn through in ragged patches at the end by the
+  lane, where every car parking there runs over it, with a dirty gutter along the kerb and oil soaked into the road
+  down each bay, faint where the cars stood and darker drips under their engines (Mats "oil": a film drawn over the
+  road, its vertex alpha fading from the heart of a stain to a ragged rim). Anywhere else a car stands in its
+  driveway or a car park, not in the street. No bay is painted in a junction's mouth, on a zebra, across a
+  driveway's dropped kerb, by a hydrant or at the bus stop. Both traffic lanes stay open past them, so a lorry or a
+  tank still gets down the street. To infantry the cars are cover, and they burn like the cars in the drives.
+- Junctions and crossings are marked (`TownGen.crossings`, on every map): a stop line across a side street's lane by
+  its STOP sign, one across each main street's lane before the zebra at the lights, and at both ends of each zebra
+  the kerb dropped flush with the road and a pad of buff blistered tactile paving behind it (Mats "tactile": the
+  slabs' domes are drawn by the pattern, six rows of six to the 0.4 m slab, the slabs laid on the same grid in the
+  world so no joint cuts a dome). The road paint is a dull white that has chipped all over, a few centimetres at a
+  time, besides the wear where the tyres run.
 - **1 x 1 km** (`map_dims.gd`: every size, grid, mask and texture derives from one constant). The HQs sit
   at the north and south edges, their starting FOBs some 940 m apart, so a battle has room to move: fights for
   the villages, farms, woods and river line on the way in, then the town.
