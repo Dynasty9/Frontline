@@ -359,8 +359,9 @@ static func door_frame_shape(w: float, h: float) -> ArrayMesh:
 ## leaf running out along `toward` = -1 or +1 on x), `size` its width and
 ## height. style: "panelled" (rails, stiles, fielded panels both faces),
 ## "ledged" (boards on ledges and braces, a thumb latch), "steel" (a plate on
-## a stiffened frame, lever handle, heavy hinges).
-static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, toward := 1.0) -> void:
+## a stiffened frame, lever handle, heavy hinges; `kind` its surface: bare dark
+## steel, or painted).
+static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, toward := 1.0, kind := "metal_dark") -> void:
 	var mid := Transform3D(Basis.IDENTITY, Vector3(toward * size.x * 0.5, 0, 0))
 	var free := toward * (size.x - 0.09)
 	match style:
@@ -370,7 +371,7 @@ static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, towar
 			k.cyl(0.012, 0.012, 0.09, Vector3(free, 1.0, 0.03), "metal_dark", IRON, Vector3(PI * 0.5, 0, 0), 6, false)
 			k.part(BuildingKit.ring(0.025, 0.04), "metal_dark", Mats.place(Vector3(free, 0.92, 0.04), Vector3(PI * 0.5, 0, 0)), IRON, false)
 		"steel":
-			k.part(leaf_shape(size, "steel"), "metal_dark", mid, col)
+			k.part(leaf_shape(size, "steel"), kind, mid, col)
 			for y: float in [0.25, size.y * 0.5, size.y - 0.25]:
 				k.cyl(0.022, 0.022, 0.16, Vector3(0, y, 0.0), "steel", IRON, Vector3.ZERO, 8, false)
 			k.plate(Vector3(0.14, 0.03, 0.03), Vector3(free + toward * 0.03, 1.0, 0.045), "steel", Color(0.5, 0.5, 0.48))

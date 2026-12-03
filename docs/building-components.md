@@ -528,13 +528,36 @@ Render them with `--building-kinds=bales`.
 
 ## The research post
 
-A research post (Structure `research`) dresses its precast block (`Structure._research_dress`):
-- **The roof:** a parapet with its coping, a hatch and vents, and a cable tray on posts from the mast and the dish to
-  the hatch.
-- **The walls:** a conduit down the side wall to the generator, with a junction box on it, and a dish on a bracket
-  on the back wall.
-- **At the door:** a precast blast wall, and the post's plate beside it.
-- **The generator:** in its canopy on skids, with louvres and its exhaust.
+A research post (Structure `research`) is a precast block: its walls are cast concrete panels with sealed joints
+(the `precast` surface), under a slab whose edge shows as a band below the parapet. `Structure._research_dress`
+fits it out:
+- **The roof:** a parapet with its coping; the deck under a mineral felt membrane, lapped every metre and turned up
+  the parapet's inside under a bar, with the ponding rings, patches and moss of a few winters
+  (`BuildingRoofs.flat_wear`, its vents left out); scuppers through the parapet at two corners to hoppers and
+  downpipes; a hatch on its curb, mushroom vents, the air conditioner, the guyed mast; lightning protection (an air
+  terminal at each corner, tape along the coping, the down conductor to a test clamp and an earth pit).
+- **The satellite terminal:** a 2.4 m prime-focus dish (`BuildingFittings.dish` with `frame`) on a ballast frame of
+  steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
+  the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
+  stands (`_tray`) to the hood where they go down through the roof.
+- **The walls:** the generator's cable to a switch on the side wall, and from it a conduit in saddles under the
+  window and up to the gland where it goes in; the building's number stencilled front and back
+  (`BuildingFittings.stencil`); grime gathered under the slab and splashed up the foot
+  (`BuildingWeathering.grime`), never across the glass or the door.
+- **At the door:** two precast T-walls (`BuildingDepot.t_wall`: a tapering stem on a foot whose top falls to its
+  toes, lifting loops, form-tie holes, rust run down from the loops), set a little out of line; a hood and a lamp
+  over the door, the leaf painted; the post's plate beside it.
+- **The generator:** on a concrete pad, in its canopy on skids, with doors and latches, louvres, the radiator's
+  grille at its end, a lifting frame on top, its exhaust with soot round it.
+
+A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
+one cached mesh a size: `reflector`) with its rim rolled into a bead. One under half a metre is an offset dish, its
+LNB on an arm up from its lower rim; a bigger one is prime focus, deeper, its feed horn, LNB and transmitter held at
+the focus on four struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather
+than through a roof's membrane (flat house roofs' dishes have one too). Render the post with
+`--building-kinds=research:0,research:1` (`--building-rear` for the back), and in a seed-3 battle from the battle
+camera with `--capture-set=research` of `tests/fixtures/environment-views.gd` (a post is put up behind each side's
+first base, as its commander would).
 
 ## Utility poles
 
@@ -650,9 +673,10 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingRoofs.flat`, `mono`, `canopy`, `sawtooth` | Flat house roofs; watchtower roof; barracks porch and house door hoods; factory north lights |
 | `BuildingFittings` rainwater goods | Every pitched and flat house roof, the barracks, the boat shed |
 | `BuildingFittings.chimney`, `flue`, `stack`, `steel_stack`, `pipe` | House chimneys; barracks stove, bunker vent, factory cowls, generator exhaust; the components sheet's brick works chimney; the factory's boiler stack and pipe runs |
-| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes) |
+| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes on poles, walls and ballast frames) |
 | `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
 | `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingDepot.t_wall` | The research post's blast wall |
 | `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |
 | `BuildingPillbox.walls`, `roof`, `embrasure`, `door`, `weather` | The Coalition's concrete bunker |

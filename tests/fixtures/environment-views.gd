@@ -149,6 +149,34 @@ func capture() -> void:
 				views.append([hq + "rear", st.position, 26.0, -36.0, float(st.yaw) + 0.55])
 				views.append([hq + "front", st.position, 26.0, -36.0, float(st.yaw) + PI + 0.55])
 				views.append([hq + "plan", st.position, 34.0, -89.0, float(st.yaw)])
+	if "--capture-set=research" in OS.get_cmdline_user_args():
+		# a research post for each side where its commander puts one (behind
+		# its first base, facing the enemy as the AI turns it), built, then
+		# seen as the commander sees it, closer from its door side and from its
+		# back; the battle opens hours before any is built, so it's put up here
+		views = []
+		# (TrenchNet by path: a class named here would compile before the
+		# autoloads it leans on exist)
+		var trench_net = load("res://scripts/game/trench_net.gd")
+		for team in 2:
+			var fobs: Array = world.rules.fobs(team)
+			if fobs.is_empty():
+				continue
+			var fwd := Vector3.FORWARD if team == 0 else Vector3.BACK
+			var yaw: float = trench_net.snap_yaw(atan2(-fwd.x, -fwd.z))  # (as Defs.yaw_of)
+			var spot := Vector3.INF
+			for ring in 6:
+				for step in 12:
+					var p: Vector3 = fobs[0].position + fwd.rotated(Vector3.UP, PI + (step - 5.5) * 0.25) * (18.0 + ring * 4.0)
+					p = trench_net.snap_foot(p, "research", yaw)
+					if spot == Vector3.INF and world.placement_error(team, "research", p, yaw) == "":
+						spot = p
+			assert(spot != Vector3.INF, "Found no room for a research post")
+			var post = world.spawn("structure", {"skind": "research", "team": team, "pos": spot, "yaw": yaw, "built": true, "progress": 1.0})
+			var name := "research%d-" % team
+			views.append([name + "command", post.position, 55.0, -52.0, yaw])
+			views.append([name + "front", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + PI + 0.6])
+			views.append([name + "rear", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + 0.6])
 	if "--capture-set=hq-roadside" in OS.get_cmdline_user_args():
 		# The generated HQ's local +x is the roadside; +z is its own rear.
 		# Match both variants in the same generated world without moving them.

@@ -297,8 +297,9 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 ## are BuildingWeathering.stain on the deck (its own surface, so they fade
 ## into it).
 ## `cover` is the deck's colour, so the stains fade into it and the patches
-## are of the same stuff, newer.
-static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47)) -> void:
+## are of the same stuff, newer. `vents`: the odd vent pipe through it (a roof
+## whose plant is laid out by its builder has its own).
+static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true) -> void:
 	# the deck as a face: x along, face y toward -z, out of it up
 	var deck := k.at_point(Vector3(0, y, 0), Vector3(-PI * 0.5, 0, 0))
 	var tint := Mats.tint_for("roof_concrete", cover)
@@ -329,6 +330,8 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		BuildingWeathering.stain(moss, Rect2(lo, e * off - (0.7 if e > 0.0 else 0.0), hi - lo, 0.7), "roof_concrete", white, Color(0.45, 0.58, 0.28), func(u: float, v: float) -> float:
 			var wall := v if e > 0.0 else 1.0 - v
 			return pow(wall, 1.5) * (1.0 - absf(u * 2.0 - 1.0)) * 1.4, 8, 4, 15 - (8 if e > 0.0 else 4))
+	if not vents:
+		return
 	for i in rng.randi_range(0, 2):
 		BuildingFittings.flue(k, Vector3(rng.randf_range(-L * 0.4, L * 0.4), y, rng.randf_range(-W * 0.4, W * 0.4)), 0.05, rng.randf_range(0.4, 0.7))
 

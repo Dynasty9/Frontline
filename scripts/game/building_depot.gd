@@ -244,7 +244,46 @@ static func jersey(k: BuildingKit, length: float, col := Color(0.6, 0.59, 0.55))
 		k.plate(Vector3(0.62, 0.08, 0.3), Vector3(0, 0.06, sz), "plain_dark", Color(0.08, 0.08, 0.08))
 
 
-## A diesel generator on skids, in its olive canopy: louvres down its sides,
+## A precast T-wall section (a "Texas" barrier) `length` along x and `h`
+## tall, its feet at y = 0: the stem tapering as it rises off a foot whose top
+## falls away to its toes, the stem's top chamfered; two lifting loops of bent
+## bar cast into its top, the holes the form ties left in rows down its faces,
+## and rust run down from the loops (how far, from `wear`). One cached mesh a
+## size: a crane sets them side by side and the caller sets each a little out
+## of line.
+static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: RandomNumberGenerator) -> void:
+	var key := "twall|%.2f|%.2f" % [length, h]
+	var turn := Basis(Vector3.UP, PI * 0.5)
+	k.part(BuildingKit.shape(key, func() -> Array:
+		var foot := PackedVector2Array([Vector2(-0.42, 0.0), Vector2(0.42, 0.0), Vector2(0.42, 0.11), Vector2(0.15, 0.3),
+			Vector2(-0.15, 0.3), Vector2(-0.42, 0.11)])
+		var stem := PackedVector2Array([Vector2(-0.15, 0.29), Vector2(0.15, 0.29), Vector2(0.11, h - 0.035), Vector2(0.075, h),
+			Vector2(-0.075, h), Vector2(-0.11, h - 0.035)])
+		return [[BuildingKit.extrusion(key + "|foot", foot, length), Transform3D(turn, Vector3.ZERO)],
+			[BuildingKit.extrusion(key + "|stem", stem, length - 0.012), Transform3D(turn, Vector3.ZERO)]]), "precast", Transform3D.IDENTITY, col)
+	# the form ties' holes, two rows a face (on the stem's slope)
+	var lean := atan2(0.04, h - 0.325)
+	k.part(BuildingKit.shape(key + "|ties", func() -> Array:
+		var out: Array = []
+		for y: float in [0.7, h - 0.55]:
+			var half := lerpf(0.15, 0.11, (y - 0.29) / (h - 0.325)) + 0.001
+			for x: float in [-length * 0.3, length * 0.3]:
+				for s: float in [-1.0, 1.0]:
+					out.append(BuildingKit.piece(Vector3(0.032, 0.032, 0.004), Vector3(x, y, s * half), Vector3(-s * lean, 0, 0)))
+		return out), "plain_dark", Transform3D.IDENTITY, Color(0.09, 0.09, 0.085), false)
+	var tint := Mats.tint_for("precast", col)
+	var tone := func(_p: Vector2) -> Color: return tint
+	for lx: float in [-length * 0.3, length * 0.3]:
+		k.part(BuildingKit.ring(0.035, 0.055), "steel", Mats.place(Vector3(lx, h + 0.005, 0), Vector3(PI * 0.5, 0, 0)), BuildingFittings.RUST, false)
+		# the rust the rain has carried down from the loop, down each face
+		for s: float in [-1.0, 1.0]:
+			var run := wear.randf_range(0.35, 1.0) * (h - 0.6)
+			var strength := wear.randf_range(0.45, 0.85)
+			var fk := k.at_point(Vector3(0, 0.29, s * 0.15), Vector3(-lean, 0.0 if s > 0.0 else PI, 0))
+			var top := (h - 0.325) / cos(lean) - 0.03
+			BuildingWeathering.stain(fk, Rect2(lx * s - 0.07, top - run, 0.14, run), "precast", tone, Color(0.66, 0.5, 0.36), func(u: float, v: float) -> float:
+				var across := 1.0 - absf(u * 2.0 - 1.0)
+				return across * pow(v, 0.8) * strength, 3, 5, 7, 0.004)
 ## the exhaust stack with its rain cap, the cable off it to a drum (`drum`).
 static func generator(k: BuildingKit, col := OLIVE, drum := true) -> void:
 	for sz: float in [-1.0, 1.0]:

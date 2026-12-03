@@ -289,10 +289,10 @@ static func wall_unit(k: BuildingKit, p: Vector3, col := Color(0.8, 0.8, 0.77)) 
 static func wall_dish(k: BuildingKit, p: Vector3, aim := Vector3(0.9, 0.0, 0), col := Color(0.82, 0.82, 0.8)) -> void:
 	var steel := Color(0.45, 0.45, 0.44)
 	k.plate(Vector3(0.16, 0.24, 0.012), p + Vector3(0, 0, 0.006), "steel", steel)
-	k.bar(p + Vector3(0, 0, 0.012), p + Vector3(0, 0, 0.34), 0.04, 0.04, "steel", steel, false)
-	dish(k, p + Vector3(0, -0.02, 0.34), 0.3, aim, col, 0.14)
+	k.bar(p + Vector3(0, 0, 0.012), p + Vector3(0, 0, 0.32), 0.04, 0.04, "steel", steel, false)
+	dish(k, p + Vector3(0, -0.02, 0.32), 0.3, aim, col, 0.14)
 	var black := Color(0.08, 0.08, 0.08)
-	k.rod(p + Vector3(0.03, -0.02, 0.33), p + Vector3(0.1, -0.14, 0.012), 0.005, "rubber", black, 4, false)
+	k.rod(p + Vector3(0.03, -0.02, 0.31), p + Vector3(0.1, -0.14, 0.012), 0.005, "rubber", black, 4, false)
 	k.rod(p + Vector3(0.1, -0.14, 0.012), Vector3(p.x + 0.1, maxf(0.9, p.y - 1.2), 0.012), 0.005, "rubber", black, 4, false)
 
 
@@ -337,6 +337,27 @@ static func house_number(k: BuildingKit, p: Vector3, n: int, plate: Color, figur
 			k.plate(Vector3(hi.x - lo.x, hi.y - lo.y, 0.002), p + Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0.016), "paint", figure, Vector3.ZERO, false)
 
 
+## A number stencilled on a wall in paint, `n` in figures `h` tall centred
+## on the face kit's origin (the house numbers' seven-segment figures, a
+## stencil's own blocky shapes, laid on just proud of the face).
+static func stencil(k: BuildingKit, n: int, h: float, col: Color) -> void:
+	var digits := str(n)
+	var cw := h * 0.6
+	var gap := h * 0.3
+	var span := digits.length() * cw + (digits.length() - 1) * gap
+	for i in digits.length():
+		var x0 := -span * 0.5 + i * (cw + gap)
+		var lit: int = _FIGURES[digits.unicode_at(i) - 48]
+		for s in 7:
+			if (lit & (1 << s)) == 0:
+				continue
+			var r: Array = _SEGMENTS[s]
+			var lo := Vector2(x0 + r[0] * h, r[1] * h - h * 0.5)
+			var hi := Vector2(x0 + r[2] * h, r[3] * h - h * 0.5)
+			# (clear of the grime laid over the face at 2 to 4 mm)
+			k.plate(Vector3(hi.x - lo.x, hi.y - lo.y, 0.002), Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0.006), "paint", col, Vector3.ZERO, false)
+
+
 ## A letterbox on the wall at `p` (its middle, on the face): the box, its
 ## lid sloped over the slot to shed the rain, the name card.
 static func letterbox(k: BuildingKit, p: Vector3, col: Color) -> void:
@@ -368,16 +389,105 @@ static func water_tank(k: BuildingKit, base: Vector3, r := 0.45, h := 1.0, col :
 	k.rod(base + Vector3(r * 0.95, lift + 0.12, 0), base + Vector3(r * 1.2, 0.02, 0), 0.025, "metal_dark", Color(0.3, 0.3, 0.3), 6, false)
 
 
-## A satellite dish at `base` aimed by `aim` (pitch, yaw): a post, the
-## bracket, the dish with its rim, the feed arm and the receiver at its focus.
-static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 0.6, 0), col := Color(0.82, 0.82, 0.8), post := 0.45) -> void:
-	var pr := 0.03 if post < 0.6 else 0.08
-	k.cyl(pr, pr * 1.15, post, base + Vector3(0, post * 0.5, 0), "steel", Color(0.45, 0.45, 0.44), Vector3.ZERO, 6)
-	var d := k.at_point(base + Vector3(0, post + 0.05, 0), aim)
-	d.cyl(r, r * 0.14, r * 0.3, Vector3(0, 0, 0), "paint", col, Vector3.ZERO, 14)
-	d.part(BuildingKit.ring(r - 0.015, r + 0.01), "paint", Mats.place(Vector3(0, r * 0.15, 0)), col.darkened(0.08), false)
-	d.rod(Vector3(0, r * 0.15, -r * 0.96), Vector3(0, r * 0.7, -r * 0.04), 0.012, "steel", Color(0.4, 0.4, 0.4), 4, false)
-	d.plate(Vector3(0.06, 0.1, 0.06), Vector3(0, r * 0.75, 0), "plain_dark", Color(0.15, 0.15, 0.15), Vector3.ZERO, true)
+## A satellite dish at `base` aimed by `aim` (pitch, yaw, roll of its
+## boresight from straight up): its pole, the mount head clamped on top, the
+## reflector on its hub, and the feed. A small dish (a house's, `r` under half
+## a metre) is an offset dish, its LNB on an arm up from its lower rim; a big
+## one is a terminal's prime-focus dish, deeper, its feed horn and the boxes
+## behind it (LNB, transmitter) held at the focus on four struts from the rim,
+## its elevation set by a screw jack from the pole to its back. `frame`: it
+## stands on a flat roof as such things do, on a ballast frame (steel sections
+## on rubber pads weighed down with concrete blocks) rather than through the
+## membrane.
+static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 0.6, 0), col := Color(0.82, 0.82, 0.8), post := 0.45, frame := false) -> void:
+	var big := r > 0.5
+	var galv := Color(0.46, 0.47, 0.45)
+	var pr := 0.03 if not big else 0.05
+	if frame:
+		post -= 0.12
+		base = _ballast_frame(k, base, maxf(0.9, r * 1.4), pr)
+	k.cyl(pr, pr, post, base + Vector3(0, post * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
+	var head := base + Vector3(0, post, 0)
+	k.cyl(pr + 0.014, pr + 0.014, 0.06 + r * 0.12, head - Vector3(0, 0.03 + r * 0.06, 0), "galvanised", galv.darkened(0.12), Vector3.ZERO, 8)
+	var deep := 0.3 if big else 0.2
+	var t := maxf(0.005, r * 0.01)
+	var hub := maxf(0.04, r * 0.1)
+	var place := Mats.place(head + Basis.from_euler(aim) * Vector3(0, hub + t + 0.01, 0), aim)
+	var d := k.moved(place)
+	d.part(reflector(r, deep), "plain", Transform3D.IDENTITY, col)
+	# the hub the reflector is bolted to, and the bracket back to the head
+	d.cyl(hub * 0.9, hub, hub, Vector3(0, -t - hub * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
+	k.bar(head, place * Vector3(0, -t - hub, 0), pr * 1.4, pr * 1.4, "galvanised", galv)
+	var depth := r * deep
+	var grey := Color(0.24, 0.25, 0.25)
+	if big:
+		var f := r * r / (4.0 * depth)
+		for i in 4:
+			var a := PI * 0.25 + i * PI * 0.5
+			d.rod(Vector3(cos(a) * r * 0.93, depth * 0.865 + 0.01, sin(a) * r * 0.93), Vector3(cos(a) * 0.05, f + 0.12, sin(a) * 0.05), 0.012, "galvanised", galv, 4)
+		# the feed horn looking down into the dish, the LNB and the
+		# transmitter (BUC) behind it, the cable down a strut
+		d.cyl(0.035, 0.075, 0.13, Vector3(0, f + 0.065, 0), "plain", col.darkened(0.08), Vector3.ZERO, 10)
+		d.box(Vector3(0.1, 0.16, 0.1), Vector3(0, f + 0.21, 0), "plain_dark", grey)
+		d.box(Vector3(0.2, 0.12, 0.14), Vector3(0.0, f + 0.33, 0.04), "plain", col.darkened(0.15))
+		d.rod(Vector3(0.03, f + 0.3, 0.1), Vector3(cos(PI * 0.75) * r * 0.9, depth * 0.81 + 0.03, sin(PI * 0.75) * r * 0.9), 0.008, "rubber", Color(0.06, 0.06, 0.06), 4, false)
+		# the elevation jack: from a clamp low on the pole to the back of
+		# the dish's lower half
+		var low := head - Vector3(0, minf(post * 0.7, r * 0.5), 0)
+		k.cyl(pr + 0.012, pr + 0.012, 0.08, low, "galvanised", galv.darkened(0.12), Vector3.ZERO, 8)
+		k.rod(low, place * Vector3(0, depth * 0.36 - t - 0.02, r * 0.6), 0.022, "galvanised", galv, 6)
+		return
+	# an offset dish: the arm up from its lower rim to the LNB at its focus
+	var lnb := Vector3(0, r * 0.95, r * 0.42)
+	d.bar(Vector3(0, depth * 0.85, r * 0.9), lnb + Vector3(0, -0.04, 0.02), 0.022, 0.016, "galvanised", galv)
+	d.cyl(0.022, 0.03, 0.05, lnb + Vector3(0, -0.02, 0), "plain", col.darkened(0.05), Vector3(-0.35, 0, 0), 8, false)
+	d.box(Vector3(0.05, 0.1, 0.06), lnb + Vector3(0, 0.05, 0.01), "plain_dark", grey, Vector3(-0.35, 0, 0))
+
+
+## A dish's reflector of radius `r` (one cached mesh a size): a bowl pressed
+## `deep` (its depth over its radius), the rim rolled into a bead round its
+## edge to stiffen it, the back a skin's thickness under the face.
+static func reflector(r: float, deep: float) -> ArrayMesh:
+	var big := r > 0.5
+	var depth := r * deep
+	var t := maxf(0.005, r * 0.01)
+	var b := maxf(0.008, r * 0.022)
+	var rings := 6 if big else 3
+	var p := PackedVector2Array()
+	for i in rings + 1:
+		var u := float(i) / rings
+		p.append(Vector2(r * u, depth * u * u))
+	# (round the bead clockwise from its top, so its outside stays on the left)
+	for deg: float in ([45.0, 0.0, -45.0, -90.0, -135.0] if big else [0.0, -90.0]):
+		p.append(Vector2(r, depth - b) + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * b)
+	for i in range(rings, -1, -1):
+		var u := float(i) / rings * (r - b) / r
+		p.append(Vector2(r * u, depth * u * u - t))
+	return BuildingKit.lathe("dish|%.3f|%.2f" % [r, deep], p, 28 if big else 20)
+
+
+## The ballast frame a mast or dish stands on on a flat roof, at `base`
+## (the roof's top), `span` across: two steel channels on rubber pads, two
+## cross members with the foot plate the pole of radius `pr` is bolted to,
+## concrete blocks laid along them. Returns where the pole stands.
+static func _ballast_frame(k: BuildingKit, base: Vector3, span: float, pr: float) -> Vector3:
+	var galv := Color(0.44, 0.45, 0.43)
+	var h := 0.12
+	for sx: float in [-1.0, 1.0]:
+		var x := sx * span * 0.4
+		for sz: float in [-1.0, 1.0]:
+			k.plate(Vector3(0.14, 0.012, 0.14), base + Vector3(x, 0.006, sz * span * 0.42), "rubber", Color(0.07, 0.07, 0.07), Vector3.ZERO, true)
+		k.block(Vector3(0.08, 0.06, span), base + Vector3(x, 0.042, 0), "galvanised", galv)
+		k.block(Vector3(span * 0.8 + 0.08, 0.05, 0.08), base + Vector3(0, 0.097, sx * span * 0.22), "galvanised", galv)
+		# the blocks, three a side, laid along each channel's outer flange
+		for i in 3:
+			var z := (i - 1) * span * 0.3 + (0.04 if sx > 0.0 else -0.04)
+			k.block(Vector3(0.22, 0.1, 0.42), base + Vector3(x + sx * 0.16, 0.05, z), "precast", Color(0.5, 0.49, 0.46).darkened(0.05 * ((i + int(sx) + 3) % 3)))
+	k.plate(Vector3(0.36, 0.016, span * 0.44 + 0.08), base + Vector3(0, h + 0.008, 0), "galvanised", galv.darkened(0.08), Vector3.ZERO, true)
+	for c in 4:
+		var a := PI * 0.25 + c * PI * 0.5
+		k.cyl(0.012, 0.012, 0.04, base + Vector3(cos(a) * (pr + 0.05), h + 0.03, sin(a) * (pr + 0.05)), "metal_dark", Color(0.3, 0.3, 0.29), Vector3.ZERO, 6, false)
+	return base + Vector3(0, h + 0.016, 0)
 
 
 ## A pipe run from `a` to `b` held off a wall, `wall` the offset from its
