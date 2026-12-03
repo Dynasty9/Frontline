@@ -1489,6 +1489,13 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.072, 0.075, 0.07), "col_b": Color(0.16, 0.165, 0.155), "rough": 0.5, "metal": 0.5, "bump": 0.3, "grime": 0.12}
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
+		"ruin_render":
+			# a ruin's render outside: the same, but with no patches made good
+			# in cement, whose hairline squares read beside its broken edge as
+			# a second, drawn break (Structure._face_surface)
+			var rr := _preset("plaster")
+			rr["patches"] = 0.0
+			return rr
 		"ruin_plaster_stone":
 			# a ruined stone house's rooms: under the plaster its rubble stone,
 			# squared roughly and laid in rough courses, in the stone's colour
@@ -2094,11 +2101,11 @@ void fragment() {
 			float streak = tfbm(vec2(uv.x * 3.0, uv.y * 0.35) + off);
 			pl = mix(pl, col_d, smoothstep(0.5, 0.8, streak) * 0.45);
 			// (soot lies patchy and streaked, never one flat black)
-			pl *= 1.0 + smoke * (tnoise(vec2(uv.x * 1.6, uv.y * 0.9) + off + 3.1) - 0.5) * 1.4;
+			pl *= 1.0 + smoke * ((tnoise(vec2(uv.x * 1.6, uv.y * 0.9) + off + 3.1) - 0.5) * 1.3 + (tnoise(vec2(uv.x * 7.0, uv.y * 2.5) + 9.4) - 0.5) * 0.5);
 			// (the brick is brick whatever was painted over it: the part's
 			// tint is the paint's, so it's taken back out of the brick)
 			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
-			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55) * mix(vec3(1.0), vec3(0.13, 0.115, 0.1), smoke), chip);
+			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55) * mix(vec3(1.0), vec3(0.2, 0.18, 0.16), smoke), chip);
 			h = mix(0.9 + tnoise(uv * 18.0) * 0.1 + lip * 0.1, bh * 0.6 - lip_shade * 0.2, chip);
 			r = mix(rough, 0.95, chip);
 		}
@@ -2209,20 +2216,23 @@ void fragment() {
 				// photograph's own along the course, read from inside the row's
 				// bricks across it, so none of the photograph's joints cross a
 				// bed)
-				surf_uv = vec2(along, wpos.y - 0.036 + (abs(fract(across * 4.5) * 2.0 - 1.0) - 0.5) * 0.028) * scale;
 				float rowc = across / 0.1125;
 				float crow = floor(rowc);
 				float stag = mod(crow, 2.0) * 0.5;
 				float alc = along / 0.225 + stag;
 				vec2 cellf = vec2(fract(alc), fract(rowc));
 				float cx = (floor(alc) + 0.5 - stag) * 0.225;
+				// (its relief read from inside one of the photograph's bricks,
+				// a brick's bed's worth of it to each cell, not drawn out across
+				// the wall)
+				surf_uv = vec2(cx - 0.09 + cellf.x * 0.18, wpos.y - 0.036 + (cellf.y - 0.5) * 0.04) * scale;
 				// (the photograph's pale, salted bricks would read white from
 				// above: each bed is the clay's own colour, a shade lighter or
 				// darker brick to brick, a quarter of the photograph's there)
 				vec3 bcol = mix(photo_mean * (0.78 + 0.44 * h12(vec2(floor(alc), crow) + 7.7)), textureLod(photo_color, vec2(cx, wpos.y - 0.036) * scale, 3.5).rgb, 0.25);
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
 				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
-				float grain = clamp(dot(texture(photo_color, surf_uv + vec2(0.37, 0.11)).rgb, vec3(0.333)) / max(dot(photo_mean, vec3(0.333)), 0.01), 0.55, 1.45);
+				float grain = 0.82 + 0.36 * tnoise(vec2(along, across) * 38.0 + 6.1);
 				float jw = 0.045;
 				float inb = smoothstep(0.0, jw, cellf.x) * smoothstep(1.0, 1.0 - jw, cellf.x) * smoothstep(0.0, jw * 2.0, cellf.y) * smoothstep(1.0, 1.0 - jw * 2.0, cellf.y);
 				inb = mix(1.0, inb, keep(0.02, px));

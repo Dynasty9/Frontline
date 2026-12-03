@@ -340,8 +340,9 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
 		return Vector3(x, maxf(0.0, maxf(body, crown) + rough), z)
-	# (its surface shaded smooth across the grid, not in facets: a heap of
-	# small broken stuff, its texture rubble's own)
+	# (its surface shaded smooth across the grid, not in facets: dust and
+	# small broken stuff, the concrete photograph's grit, which no slope
+	# draws out into streaks)
 	var pts := PackedVector3Array()
 	for j in nz + 1:
 		for i in nx + 1:
@@ -368,7 +369,7 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 				else:
 					v.append_array([a, b, c])
 					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
-	k.part(BuildingKit._commit(v, n), "fieldstone", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
+	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
 		return p.y
@@ -769,12 +770,12 @@ static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGen
 		var r := minf(rng.randf_range(1.1, 2.3), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
 		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.001 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.6, 0.95)),
-			Color(0.33, 0.32, 0.3).darkened(rng.randf_range(0.0, 0.25)), rng)
+			Color(0.33, 0.32, 0.3).darkened(rng.randf_range(0.0, 0.25)), rng, Color(0.24, 0.232, 0.222))
 	for i in rng.randi_range(4, 6):
 		var r := minf(rng.randf_range(0.6, 1.4), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
 		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.0012 + film * 0.0008 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.55, 0.9)),
-			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng)
+			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng, Color(0.3, 0.29, 0.275))
 	for i in rng.randi_range(2, 4):
 		var ln := rng.randf_range(1.8, minf(3.6, size.x))
 		var c := Vector3(rng.randf_range(-hx, hx) * 0.7, top, rng.randf_range(-hz, hz) * 0.7)
@@ -819,8 +820,10 @@ static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGen
 
 
 ## A drift of ash or soot lying flat at `c`, about `r` across each way (x
-## and z), of no particular shape: a ragged outline round its middle.
-static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomNumberGenerator) -> void:
+## and z), of no particular shape: a ragged outline round its middle, its
+## colour `col` thinning out over its outer half to `under` (what it lies
+## on, as near as a colour gets it), so it has no edge.
+static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomNumberGenerator, under := Color(0.2, 0.195, 0.188)) -> void:
 	var n := 12
 	var ph := rng.randf() * TAU
 	var rim: Array[Vector3] = []
@@ -828,11 +831,41 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 		var a := TAU * i / n
 		var f := (0.62 + 0.38 * (0.5 + 0.5 * sin(a * 3.0 + ph))) * rng.randf_range(0.75, 1.15)
 		rim.append(Vector3(cos(a) * r.x * f, 0.0, sin(a) * r.y * f))
+	var pack := func(cc: Color) -> Color:
+		var t := Mats.tint_for("concrete", cc)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+	var inner: Color = pack.call(col)
+	var outer: Color = pack.call(under)
 	var v := PackedVector3Array()
 	var nm := PackedVector3Array()
+	var cs := PackedColorArray()
+	var up := Mats.stored_normal(Vector3.UP)
 	for i in n:
-		BuildingKit._tri(v, nm, Vector3.ZERO, rim[i], rim[(i + 1) % n], Vector3.UP)
-	k.part(BuildingKit._commit(v, nm), "concrete", Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), col, false)
+		var j := i + 1 if i + 1 < n else 0
+		var m0: Vector3 = rim[i] * 0.5
+		var m1: Vector3 = rim[j] * 0.5
+		for tri: Array in [[Vector3.ZERO, m0, m1, inner, inner, inner], [m0, rim[i], rim[j], inner, outer, outer], [m0, rim[j], m1, inner, outer, inner]]:
+			var a: Vector3 = tri[0]
+			var b: Vector3 = tri[1]
+			var d: Vector3 = tri[2]
+			if (b - a).cross(d - a).y > 0.0:
+				v.append_array([a, d, b])
+				cs.append_array([tri[3], tri[5], tri[4]])
+			else:
+				v.append_array([a, b, d])
+				cs.append_array([tri[3], tri[4], tri[5]])
+			nm.append_array([up, up, up])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nm
+	arrays[Mesh.ARRAY_COLOR] = cs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays, true)
+	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
 
 
 ## What fell on the floor of a burned room along the foot of a wall

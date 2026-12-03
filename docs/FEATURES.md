@@ -935,7 +935,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the face and the room's side each at its own height with the broken core between them, a stone house's top course
   its own loose stones, the brick stepping back a course and a half brick at a time on its own joints, the render broken back off the brick
   under it in rounded bites with hairline cracks running down from them (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
-  frame, hollow between its skins, its boards burned back raggedly and some hanging loose, scorched black to
+  frame, hollow between its skins, its boards burned back raggedly, scorched black to
   blistered for a metre and more below the burn, standing highest at the corners and lowest over the
   windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
   rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
