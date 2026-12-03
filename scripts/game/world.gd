@@ -1270,8 +1270,12 @@ func _client_ready() -> void:
 	if not srv:
 		return
 	var p := multiplayer.get_remote_sender_id()
+	if p in ready_peers:
+		# (again: it has all of the battlefield it was sent, see _tell_had)
+		_join_had[p] = true
+		return
 	# only players the lobby let in (not a peer that never said who it was)
-	if p in ready_peers or not Net.players.has(p):
+	if not Net.players.has(p):
 		return
 	var t0 := Time.get_ticks_usec()
 	var view := view_of(p)
@@ -1322,14 +1326,7 @@ func _join_finish(p: int) -> void:
 
 
 var _join_held: Array[int] = []  # peers sent the battlefield mid-build, their join's end held (see build)
-var _join_had := {}  # those of them that have said they have all of it (_rpc_join_had)
-
-
-## (host) A peer sent the battlefield mid-build has all of it.
-@rpc("any_peer", "call_remote", "reliable")
-func _rpc_join_had() -> void:
-	if srv:
-		_join_had[multiplayer.get_remote_sender_id()] = true
+var _join_had := {}  # those of them that have said they have all of it (see _tell_had)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1602,12 +1599,13 @@ func _rpc_join_ents(pk: Array) -> void:
 	_tell_had()
 
 
-## (client) Tells the host once it has every entity it said it was sending
-## (a host sending them mid-build waits for the word: see build).
+## (client) Tells the host once it has every entity it said it was sending,
+## by saying it's ready again (a host sending them mid-build waits for the
+## word: see build; any other has answered already, and lets it go).
 func _tell_had() -> void:
 	if _join_got == _join_n and multiplayer.has_multiplayer_peer():
 		_join_got = -1  # (said)
-		_rpc_join_had.rpc_id(1)
+		_client_ready.rpc_id(1)
 
 
 var _join_got := 0
