@@ -156,10 +156,13 @@ func generate() -> void:
 		_alpine_scatter(tg.decor, area)
 		var dumps := world.rules.town_list.filter(func(t: Structure) -> bool: return t.variant == 1)
 		tg.military_fences(r.depots, dumps)
+		tg.kerbside()
 	tg._road_verges()
 	# (the farmyards' kit last of all: everything before it lies as it did)
 	tg.farmyards()
 	_spawn_late()
+	# (the junctions' and crossings' markings last: TownGen.crossings)
+	tg.crossings()
 	world.set_decor(tg.decor, tg.rect)
 
 	world.terrain.release_nav()
@@ -1251,10 +1254,25 @@ func _smooth(pts: Array) -> PackedVector3Array:
 ## wall, its walls and roof drawn from the plan's own "seed". Where the wing
 ## went is left in it as "built_wing" [centre, half size, yaw], so the yard
 ## keeps clear of it.
+## A house in a terrace (TownGen._terrace: "terrace" in its plan) stands
+## shoulder to shoulder with its neighbours: it takes up no more than its own
+## width, its door is in its front, and "party" (1: the -x end, 2: the +x end)
+## says which of its ends it shares. The neighbour already built there has
+## laid that wall ("shared": it isn't laid twice); an end it shares with the
+## next one along is laid blind, no window or door in it. Its roof is told
+## (Structure party), so the storeys over it are blind there too and the roof
+## has a gable on it, not a hip.
 func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yard := true, ruin_p := 0.35, entrances: Array[Vector3] = [], barn := false, plan := {}) -> bool:
 	var half := Vector2(w * 0.5 + 0.3, d * 0.5 + 0.3)
-	if not _is_free(c, half, axis, 1.0):
+	var terrace: bool = plan.get("terrace", false)
+	if terrace:
+		half = Vector2(w * 0.5, d * 0.5 + 0.1)
+		if not _is_free(c, Vector2(w * 0.5 - 0.1, d * 0.5 + 0.1), axis, 0.0):
+			return false
+	elif not _is_free(c, half, axis, 1.0):
 		return false
+	var party: int = plan.get("party", 0)
+	var shared: int = plan.get("shared", 0)
 	var b := Basis(Vector3.UP, axis)
 	# the wing: the bays of the back wall it spans are laid as they always
 	# were (the same random numbers), only out at its far end; its sides, its
@@ -1296,7 +1314,7 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 	# a shop's front is its windows and its door, all on the street (decided
 	# after the draws above, so the map's random numbers stay as they were)
 	var shopfront: bool = plan.get("shop", false) and street_side > 0.0 and not barn
-	if shopfront:
+	if shopfront or terrace:
 		door_side = 0
 	# (a ruin's floor is marked, so it's drawn with the roof fallen in on it;
 	# a barn's, so it's bare and strewn with straw, and fitted out as a barn)
@@ -1327,6 +1345,11 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 		var segs := maxi(1, int(round(L / 2.8)))
 		var seg_len := L / segs
 		var door_i := rng.randi() % segs if si == door_side else -1
+		# (an end shared with a neighbour: laid once, by whichever is built first)
+		var end_bit := 1 if si == 2 else (2 if si == 3 else 0)
+		if (shared & end_bit) != 0:
+			continue
+		var blind := (party & end_bit) != 0
 		for k in segs:
 			var local_off := (k + 0.5) * seg_len - L * 0.5
 			var lp: Vector3 = s[0] + (Vector3(local_off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, local_off))
@@ -1346,6 +1369,8 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 				entrances.append(wp)
 			elif seg_len > 2.0 and rng.randf() < 0.5:
 				variant = 1
+			if blind:
+				variant = 0
 			if shopfront and si == 0 and variant != 2:
 				variant = 3  # (a display window: see Structure)
 				world.stat("shop_window")
@@ -1362,6 +1387,26 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 			var wall := {"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": shut, "dark": ruined}
 			if plan.get("shop", false) and not barn:
 				wall["shop"] = true
+			# (the long walls run across the corners: their end bays close and
+			# dress them; where a wing stands out from the back, the bays at the
+			# ends of its far wall close its corners instead. Wall +x runs with
+			# the house's on the back, against it on the front. An end it
+			# shares in a terrace is no corner: the front runs on into the
+			# next house's.)
+			if si < 2:
+				var ends := 0
+				if si == 1 and k >= wk0 and k < wk0 + wk:
+					if k == wk0:
+						ends |= 1
+					if k == wk0 + wk - 1:
+						ends |= 2
+				else:
+					if k == 0 and (party & 1) == 0:
+						ends |= 1 if si == 1 else 2
+					if k == segs - 1 and (party & 2) == 0:
+						ends |= 2 if si == 1 else 1
+				if ends > 0:
+					wall["ends"] = ends
 			world.spawn("structure", wall)
 	# a roof on every house still standing: tiled and pitched, or flat (over
 	# a storey above the ground floor, where it has one)
@@ -1369,8 +1414,11 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 	var roof_id := 0
 	if not ruined:
 		flat = rng.randf() < 0.4
-		var eaves := BuildingStoreys.GROUND + (BuildingStoreys.STOREY if int(plan.get("storeys", 1)) > 1 and not barn else 0.0)
-		roof_id = world.spawn("structure", {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d), "variant": color * 2 + (1 if flat and not barn else 0)}).eid
+		var eaves := BuildingStoreys.GROUND + (BuildingStoreys.STOREY * (int(plan.get("storeys", 1)) - 1) if not barn else 0.0)
+		var roof := {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d), "variant": color * 2 + (1 if flat and not barn else 0)}
+		if party > 0:
+			roof["party"] = party
+		roof_id = world.spawn("structure", roof).eid
 	if not ruined and int(plan.get("storeys", 1)) > 1 and not barn:
 		world.stat("house_two_storeys")
 	if wk > 0:

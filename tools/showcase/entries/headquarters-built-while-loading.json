@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/headquarters-built-while-loading.md",
+  "summary": "StructureView queues depots, the church and base buildings added before the client is loaded and builds one a frame while loading (warming() waits for them), hiding those not yet in view.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing new to see: in a solo Low-preset battle the depot's 214-304 ms build, the church's 25-65 ms and the FOBs' moved into loading (traced per build), and the run's worst frame went from 238 to 82 ms.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

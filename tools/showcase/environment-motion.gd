@@ -49,6 +49,9 @@ func capture() -> void:
 			views = [["Town square camera: bollards at the paving edge", Vector3(-1,0,12), 10.0, -26.0, 2.6],
 				["Decorative collar contact with generated paving", close + Vector3.UP * 0.35, 3.0, -22.0, 2.6, true]]
 			print("MOTION_BOLLARD position=", close)
+		"parking":
+			views = [["Seed 3: occupied and empty bays", Vector3(-6.8,0,20.3), 19.0, -36.0, -1.0],
+				["Street clearance at command height", Vector3(-6.8,0,20.3), 38.0, -50.0, -1.0]]
 		"utility":
 			var poles := []
 			var wires := []

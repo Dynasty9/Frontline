@@ -8,18 +8,12 @@
 // fight and the first pairs sent to clear it are hit at the door: the next
 // go is through the gap where the west door stood.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
 import { dist, fighting, within } from "./lib/expect.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame();
 
 for (const seed of [5, 8]) {
   test(`the church is cleared by its west door and its south door (seed ${seed})`, async () => {

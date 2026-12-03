@@ -15,10 +15,17 @@ const GRID := 8
 static var CELL := 128.0
 
 
-static func configure(metres: int) -> void:
+## Map sizes a battle can be. A scenario may also be an arena (ARENAS): a
+## small square holding nothing but its set piece, which builds its grids in a
+## tenth of the time, so a test of it loads in a moment.
+const SIZES := [1024, 2048, 3072]
+const ARENAS := [256, 512]
+
+
+static func configure(metres: int, arena_ok := false) -> void:
 	# Every peer configures this before allocating its world. Keep terrain and
 	# hierarchy boundaries aligned, and reject arbitrary network dimensions.
-	N = metres if metres in [1024, 2048, 3072] else 1024
+	N = metres if metres in SIZES or (arena_ok and metres in ARENAS) else 1024
 	HALF = N * 0.5
 	SIZE = float(N)
 	BIOME = N
