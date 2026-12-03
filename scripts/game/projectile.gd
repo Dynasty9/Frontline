@@ -887,7 +887,7 @@ func _grenade_view(dt: float) -> void:
 			if near and _wisp_t <= 0.0:
 				_wisp_t = 0.035
 				var jet := (_tumbler.global_basis.y.normalized() * Vector3(1, 0.3, 1) + Vector3(0, 0.55, 0)).normalized()
-				world.fx.gunfx.puff(at + jet * 0.12, jet * randf_range(3.0, 6.5) + GunFx._jit(0.5), 0.05, randf_range(0.45, 0.8), randf_range(0.9, 1.5), Color(0.8, 0.8, 0.78, 0.5), 4.0, 0.5, 0.0, 0.9)
+				world.fx.gunfx.puff(at + jet * 0.12, jet * randf_range(3.0, 6.5) + GunFx._jit(0.5), 0.05, randf_range(0.45, 0.8), randf_range(0.9, 1.5), Color(0.6, 0.6, 0.58, 0.36), 4.0, 0.5, 0.0, 0.9)
 
 
 ## (view) It lands: a knock, a spurt of dust and a few grains off the ground.
