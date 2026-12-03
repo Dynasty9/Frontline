@@ -1,5 +1,5 @@
 {
-  "source_ref": "d646a239dfb3e0f110eb62ac7bb5da5f32758821",
+  "source_ref": "f3e9da19f679e30cd3f6a10b6533ac0232ffe49c",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "stage": "tests/fixtures/environment-views.gd --capture-set=helipad",
