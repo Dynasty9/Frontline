@@ -272,6 +272,10 @@ func build() -> void:
 		var tn := Time.get_ticks_msec()
 		nav.finalize()
 		_pump = Callable()
+		for p in _join_held:
+			if p in ready_peers:
+				_join_finish(p)
+		_join_held.clear()
 		_load_mark("navigation ready")
 		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
@@ -1283,9 +1287,22 @@ func _client_ready() -> void:
 		pk = _pack(recs.slice(i, i + JOIN_PACK))
 		rpc_id(p, "_rpc_join_ents", pk)
 		sent += (pk[1] as PackedByteArray).size()
-	rpc_id(p, "_rpc_join_end")
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
+	ready_peers.append(p)
+	if _pump.is_valid():
+		# (answered while the build goes on: the word that that's all waits
+		# for the end of it, so the player can't finish loading, and give an
+		# order, before the routes it would follow are there)
+		_join_held.append(p)
+	else:
+		_join_finish(p)
+
+
+## The end of a peer's join: word that that's all there is, and the mission
+## or the outcome if there is one.
+func _join_finish(p: int) -> void:
+	rpc_id(p, "_rpc_join_end")
 	if not mission_info.is_empty():
 		rpc_id(p, "_rpc_mission", mission_info)
 	if winner >= 0:
@@ -1293,7 +1310,9 @@ func _client_ready() -> void:
 		# the end screen)
 		rpc_id(p, "_rpc_report", battle.report(-1))
 		rpc_id(p, "_rpc_over", winner)
-	ready_peers.append(p)
+
+
+var _join_held: Array[int] = []  # peers sent the battlefield mid-build, their join's end held (see build)
 
 
 @rpc("authority", "call_remote", "reliable")
