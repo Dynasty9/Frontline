@@ -540,12 +540,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# blank's), since the sign stands a little out of true on its post. The
 	# border and the red meet edge to edge on one plane, the blank's fold runs
 	# back from their edge, and the post's foot stands on the ground.
-	# A sign's wear (scratches, a sticker's remnant: the ring of its glue
-	# round the paper), where it has any, lies level with the legend, in the
-	# red and clear of the word, and never over another mark (seed 4 has both).
-	var stp_marks := [BuildingKerbside._sticker_glue(), BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
+	# A sign's wear (its gouges), where it has any, lies level with the legend,
+	# in the red and clear of the word, and never over another mark.
+	var stp_marks := [BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
 	var stp_worn := 0
-	for stp_seed in 6:
+	for stp_seed in 8:
 		var stp_k := kit()
 		stp_k.rng.seed = stp_seed
 		BuildingKerbside.stop_sign(stp_k, stp_k.rng)
@@ -591,7 +590,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var stp_all := _bounds(stp_k.sink.root, Transform3D.IDENTITY)
 		check(stp_all.position.y > -0.005 and stp_all.position.y < 0.002, "a stop sign's post stands on the ground (%s)" % stp_all)
 		stp_k.sink.root.free()
-	check(stp_worn >= 2, "some stop signs carry wear (%d marks over six seeds)" % stp_worn)
+	check(stp_worn >= 2 and stp_worn <= 6, "some stop signs carry wear, not all (%d marks over eight seeds)" % stp_worn)
 	# The border and the red: one plane, the red's edge the clean white's inner
 	# edge exactly (no gap to see through, no overlap to flicker); the white
 	# and its two bands of road dirt tile the border, the dirt only along its
@@ -639,7 +638,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			check(absf(pks_mid.x) + pks_wb.size.x * 0.5 <= 0.21 and absf(pks_mid.y) + pks_wb.size.y * 0.5 <= 0.08 and pks_wb.end.z < -0.0575 and pks_wb.size.z < 0.0005, "a parking plate's hours lie inside its border, in front of it (%s)" % pks_wb)
 	check(pks_lines == 2, "a parking plate has its hours in two lines (%d)" % pks_lines)
 	var pks_clamp := BuildingKit.shape("sign_clamp|%.3f|%.3f" % [0.03, 0.054], func() -> Array: return [])
-	check(int(pks_meshes.get(pks_clamp, 0)) == 3, "a parking sign hangs on three shared clamps (%d)" % int(pks_meshes.get(pks_clamp, 0)))
+	check(int(pks_meshes.get(pks_clamp, 0)) == 2, "a parking sign hangs on two shared clamps, one a panel (%d)" % int(pks_meshes.get(pks_clamp, 0)))
 	pks_k.sink.root.free()
 	# The water tower stands on its piers within its footprint, its finial at
 	# 13.5 m or so.

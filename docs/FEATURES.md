@@ -793,7 +793,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   finishes: new galvanised (compound walls), rusted and slack (farms, the Rebels), and the Coalition's dull issue
   wire. Concertina is razor tape whose clipped loops cross as it is pulled out.
 - Street lights down every street (they light up at dusk and at night), wooden utility poles carrying sagging
-  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road (lettered in road-sign type on weathered reflective sheeting, the aluminium sign clamped to its post on rails, some scratched or with a sticker's remnant), the
+  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road (lettered in road-sign type on weathered reflective sheeting, the aluminium sign clamped to its post on rails, some gouged), the
   town's name on the way in and a bus stop; traffic lights at the central crossroads (dark, the power's off), a
   telephone box, post boxes, an advertising column on the square, hoardings over car parks and bombed-out lots,
   street names at the junctions, and belongings dropped on the pavements by people fleeing the fighting. Power

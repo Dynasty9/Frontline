@@ -19,6 +19,8 @@ const COMPONENTS := ["wall_plaster", "wall_brick", "wall_stone", "wall_timber", 
 	"dish", "mast", "drum", "crate", "pallet", "wire_cable", "wire_barbed", "wire_topping", "fence_picket", "fence_post_rail",
 	"fence_railings", "fence_close_board", "fence_paling", "fence_chain_link", "fence_bow_top", "fence_security", "fence_panels", "fence_improvised"]
 
+## The stage seed a stop sign is gouged below its word with (stop_sign_worn).
+const WORN := 4
 var output := "/tmp/building-surfaces"
 var kinds: Array[String] = []
 var single := false
@@ -199,8 +201,7 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		camera.look_at(center)
 	if kind in ["stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "parking_sign_face"]:
 		# the stop sign close enough to read its lettering's shapes: its face
-		# a little off square with the sun on it (one with a sticker's remnant
-		# and scratches), its bare back in the sun, or its edge seen along the
+		# a little off square with the sun on it (one gouged low down), its bare back in the sun, or its edge seen along the
 		# face (the folded rim, the clamps behind); the parking sign's face as
 		# the stop sign's
 		center = Vector3(0, 2.12 if kind == "parking_sign_face" else 2.15, 0)
@@ -437,8 +438,8 @@ func _subject(kind: String) -> Node3D:
 		"kerbside_stop", "kerbside_lamp_joint", "stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "stop_sign_full", "parking_sign_face":
 			var detail := Node3D.new()
 			var rng := RandomNumberGenerator.new()
-			# (seed 4 gives a sign both a sticker's remnant and scratches)
-			rng.seed = 4 if kind == "stop_sign_worn" else 5
+			# (seed WORN gives a sign gouges below its word)
+			rng.seed = WORN if kind == "stop_sign_worn" else 5
 			var kit := BuildingKit.nodes(detail, rng)
 			if kind == "kerbside_lamp_joint": BuildingKerbside.column(kit)
 			elif kind == "parking_sign_face": BuildingKerbside.parking_sign(kit)

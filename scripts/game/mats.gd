@@ -2431,9 +2431,18 @@ void fragment() {
 		// sheet is flat.
 		float mot = tfbm(uv * 1.8 + off + 3.3);
 		float roll = (tnoise(vec2(uv.x * 0.25, uv.y * 170.0)) - 0.5) * keep(1.0 / 170.0, px) * seams;
-		col = col_a * (0.92 + 0.16 * mot) * (1.0 + roll * 0.07);
+		col = col_a * (0.88 + 0.24 * mot) * (1.0 + roll * 0.07);
 		r = rough + (0.5 - mot) * 0.16 - roll * 0.08;
 		h = 0.5;
+		if (seams > 0.5) {
+			// a sheet's years out of doors: its oxide grown in chalky pale
+			// blooms, and dark tide marks where the rain dried on it in runs
+			float bloom = smoothstep(0.55, 0.78, tfbm(uv * 3.2 + 7.7));
+			col = mix(col, col * 1.1 + vec3(0.03), bloom * 0.6);
+			r = mix(r, 0.82, bloom);
+			float tide = smoothstep(0.6, 0.85, tnoise(vec2(uv.x * 14.0, uv.y * 1.6 + 2.9))) * keep(0.07, px);
+			col *= 1.0 - tide * 0.2;
+		}
 		if (seams < 0.5) {
 			// hot-dip zinc's spangle: crystals a couple of centimetres across,
 			// each turned its own way to the light, so each its own sheen (gone
@@ -2680,7 +2689,7 @@ void fragment() {
 		// while white only dulls; a film of road grime settles over it all,
 		// and the rain runs it down the face in faint streaks.
 		float peak = max(col.r, max(col.g, col.b));
-		float bleach = 0.01 + 0.085 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
+		float bleach = 0.01 + 0.06 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
 		col += (vec3(peak) - col) * bleach;
 		float run = smoothstep(0.5, 0.82, tnoise(vec2(uv.x * 38.0, uv.y * 1.2 + 3.3)))
 			* smoothstep(0.35, 0.7, tnoise(vec2(uv.x * 9.0, uv.y * 2.6 + 1.7))) * keep(0.026, px);
@@ -2695,9 +2704,10 @@ void fragment() {
 		// on whatever faces up: a rail's top edge, the fold along a sign's top.
 		float spray = 1.0 - smoothstep(1.2, 2.7, wpos.y - ground_y);
 		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
-		float dirtied = clamp(spray * 0.3 + settled * 0.42, 0.0, 0.6);
-		// (road grime is a dark brown-grey: it darkens a red, never pinks it)
-		col = mix(col, vec3(0.04, 0.034, 0.026), dirtied);
+		float dirtied = clamp(spray * 0.42 + settled * 0.42, 0.0, 0.6);
+		// (road grime is a dark brown: it darkens and browns a red, never
+		// pinks it, and browns a white)
+		col = mix(col, vec3(0.085, 0.058, 0.034), dirtied);
 		r = mix(r, 0.8, dirtied);
 		m *= 1.0 - dirtied;
 	}
