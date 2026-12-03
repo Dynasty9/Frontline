@@ -317,10 +317,11 @@ static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: Ra
 	# little way down the face below it, and off the ends
 	for i in 3:
 		var side := 1.0 if wear.randf() < 0.5 else -1.0
-		var run := wear.randf_range(0.1, 0.2)
-		var x := wear.randf_range(-0.5, 0.5) * (length - run - 0.1)
-		var fall := wear.randf_range(0.03, 0.07)
-		var pale := col.lightened(wear.randf_range(0.2, 0.28))
+		var run := wear.randf_range(0.12, 0.22)
+		# (two at the top corners, where a chain bears hardest)
+		var x := (length * 0.5 - run * 0.5 - 0.008) * (1.0 if i == 0 else -1.0) if i < 2 else wear.randf_range(-0.5, 0.5) * (length - run - 0.1)
+		var fall := wear.randf_range(0.04, 0.08)
+		var pale := col.lightened(wear.randf_range(0.28, 0.36))
 		k.plate(Vector3(run, 0.05, 0.003), Vector3(x, h - 0.016, side * 0.094), "precast", pale, Vector3(-side * PI * 0.25, 0, 0))
 		k.plate(Vector3(run * wear.randf_range(0.5, 0.8), fall, 0.003), Vector3(x + wear.randf_range(-0.02, 0.02), h - 0.035 - fall * 0.5, side * 0.112), "precast", pale.darkened(0.06))
 	for i in 2:

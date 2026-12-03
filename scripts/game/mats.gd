@@ -1556,7 +1556,7 @@ static func _preset(kind: String) -> Dictionary:
 			# a flat roof's mineral felt: dull granules too fine to see from a
 			# few metres, the faint mottling of a membrane laid in rolls and
 			# weathered unevenly, no aggregate flecks, no joints
-			return {"pattern": CONCRETE, "col_a": Color(0.32, 0.33, 0.31), "col_b": Color(0.27, 0.28, 0.26), "rough": 0.97, "bump": 0.35, "grime": 0.15, "pitting": 0.0, "seams": 0.0, "scale": 1.6}
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.35, 0.33), "col_b": Color(0.24, 0.25, 0.23), "rough": 0.97, "bump": 0.7, "grime": 0.4, "pitting": 0.0, "seams": 0.0, "scale": 2.2}
 		"fence_wood", "fence_rail":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
 		"fence_painted":

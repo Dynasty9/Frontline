@@ -1955,7 +1955,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 		uk.plate(Vector3(along, 0.26, 0.01), Vector3(0, 0.13, 0), "felt", felt.darkened(0.06))
 		uk.plate(Vector3(along, 0.03, 0.01), Vector3(0, 0.25, -0.01), "galvanised", galv.darkened(0.1))
 	# (its stains laid just over the laps, so none shows through)
-	BuildingRoofs.flat_wear(rk, ix - 0.4, iz - 0.4, deck + 0.004, wear, felt, false, "felt")
+	BuildingRoofs.flat_wear(rk, ix - 0.4, iz - 0.4, deck + 0.004, wear, felt, false, "felt", true)
 	# the roof falls to two of its edges: a scupper through the parapet at
 	# the end of each, clear of the glass, a hopper under each spout and the
 	# downpipe down to a shoe at the foot of the wall
@@ -2094,7 +2094,26 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	BuildingOpenings.louvre(gen.at_point(Vector3(-0.836, 0, 0), Vector3(0, -PI * 0.5, 0)), Vector3(0, 0.65, 0), Vector2(0.7, 0.6), Color(0.12, 0.12, 0.11), "metal_dark")
 	for sz: float in [-0.25, 0.25]:
 		gen.plate(Vector3(1.2, 0.05, 0.05), Vector3(0, 1.17, sz), "paint", olive.darkened(0.15), Vector3.ZERO, true)
-	BuildingFittings.flue(gen, Vector3(0.5, 1.145, 0.0), 0.045, 0.4, Color(0.16, 0.15, 0.14), "metal_dark")
+	# the exhaust: a short stack clamped to its outlet, a flap of a rain cap
+	# hinged on its mouth and propped open by the gas (a mushroom cowl is a
+	# building's flue, not an engine's)
+	var stack := Color(0.16, 0.15, 0.14)
+	gen.cyl(0.055, 0.055, 0.04, Vector3(0.5, 1.165, 0.0), "metal_dark", stack.lightened(0.1), Vector3.ZERO, 10, false)
+	gen.cyl(0.04, 0.04, 0.3, Vector3(0.5, 1.295, 0.0), "metal_dark", stack, Vector3.ZERO, 10)
+	gen.cyl(0.05, 0.05, 0.006, Vector3(0.504, 1.469, 0.0), "metal_dark", stack.darkened(0.3), Vector3(0, 0, 0.5), 10, false)
+	gen.cyl(0.006, 0.006, 0.05, Vector3(0.46, 1.448, 0.0), "metal_dark", stack, Vector3(PI * 0.5, 0, 0), 6, false)
+	# what makes a field set of it: lifting eyes on the roof, the fuel cap,
+	# its data plate by the controls, its rating stencilled on a door
+	gen.part(BuildingKit.shape("gen_eyes", func() -> Array:
+		var out: Array = []
+		for ex: float in [-0.35, 0.15]:
+			out.append(BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(ex - 0.03, 1.18, 0)))
+			out.append(BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(ex + 0.03, 1.18, 0)))
+			out.append(BuildingKit.piece(Vector3(0.076, 0.016, 0.016), Vector3(ex, 1.215, 0)))
+		return out), "steel", Transform3D.IDENTITY, Color(0.3, 0.3, 0.28))
+	gen.cyl(0.04, 0.04, 0.035, Vector3(-0.6, 1.162, 0.3), "metal_dark", Color(0.12, 0.12, 0.11), Vector3.ZERO, 8, false)
+	gen.plate(Vector3(0.14, 0.09, 0.004), Vector3(-0.5, 0.96, 0.454), "galvanised", Color(0.62, 0.62, 0.58))
+	BuildingFittings.stencil(gen.at_point(Vector3(-0.36, 0.86, 0.452)), "10 KW", 0.07, Color(0.78, 0.76, 0.66))
 	var top := gen.at_point(Vector3(0, 1.146, 0), Vector3(-PI * 0.5, 0, 0))
 	# (its soot over the canopy's roof: black round the stack, and blown off
 	# downwind across it in a plume that thins as it spreads, on paint the
@@ -4181,23 +4200,26 @@ static var _anchors := {}
 
 
 ## A flag `size` long and deep on its halyard in light air (cached): the
-## hoist straight down the halyard from the origin, the cloth out along +x,
-## soft folds running back from it that deepen toward the fly, and the fly
-## sagging well down and gathering as the air fails to hold it out, so it
-## hangs like cloth from any side. Both faces, smooth.
+## hoist straight down the halyard from the origin, the cloth falling from
+## the hoist's top mostly downward, its top edge some 40 degrees off the
+## vertical (+x the way it falls out), the fly gathered a little shorter than
+## the hoist and folded in soft waves that deepen toward it. Both faces,
+## smooth-shaded.
 static func _cloth(size: Vector2) -> ArrayMesh:
 	var key := "%.2f|%.2f" % [size.x, size.y]
 	if _cloths.has(key):
 		return _cloths[key]
 	var nx := 12
 	var ny := 6
+	var fall := deg_to_rad(38.0)
 	var grid := PackedVector3Array()
 	for j in ny + 1:
 		var v := float(j) / ny
 		for i in nx + 1:
 			var u := float(i) / nx
-			var fold := 0.1 * smoothstep(0.0, 0.4, u) * (0.7 + 0.3 * v) * sin(TAU * (1.25 * u - 0.22 * v) + 0.5)
-			grid.append(Vector3(u * size.x * (1.0 - 0.12 * u * v), -v * size.y * (1.0 - 0.22 * u) - 0.24 * u * u, fold))
+			var fold := 0.09 * smoothstep(0.0, 0.35, u) * (0.8 + 0.2 * v) * sin(TAU * 1.3 * u + 0.6 + 0.8 * v)
+			var along := u * size.x
+			grid.append(Vector3(along * sin(fall) * (1.0 - 0.1 * v), -along * cos(fall) - v * size.y * (1.0 - 0.2 * u), fold))
 	var at := func(i: int, j: int) -> Vector3: return grid[clampi(j, 0, ny) * (nx + 1) + clampi(i, 0, nx)]
 	var normals := PackedVector3Array()
 	for j in ny + 1:
@@ -4681,8 +4703,15 @@ func _build_model() -> void:
 			BuildingFittings.mast(rk, Vector3(-2.2, 3.4, -2.2), 4.0, 3, 0.4, Color(0.3, 0.31, 0.32), 0.22, 3.4, [0.55])
 			BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.52, 0.53, 0.5))
 			_research_dress(rk, wc, rng)
-			# (the flag on the mast's halyard, lifting a little in the air)
-			_flag = Res.mi(model, _cloth(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-2.15, 7.2, -2.2), Vector3(0, 0.35, 0))
+			# (the flag on the mast's halyard, hanging in light air, the line
+			# from the pulley at the mast's head to its top clip and on down
+			# from its bottom clip to the cleat; a cloth so thin casts no
+			# shadow worth the speckle it throws on itself)
+			_flag = Res.mi(model, _cloth(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-2.12, 7.2, -2.2), Vector3(0, 0.35, 0), false)
+			var line := Color(0.7, 0.68, 0.6)
+			rk.rod(Vector3(-2.15, 7.38, -2.2), Vector3(-2.12, 7.2, -2.2), 0.006, "canvas", line, 3, false)
+			rk.rod(Vector3(-2.12, 6.7, -2.2), Vector3(-2.125, 4.64, -2.2), 0.006, "canvas", line, 3, false)
+			rk.plate(Vector3(0.03, 0.12, 0.03), Vector3(-2.13, 4.6, -2.2), "metal_dark", Color(0.18, 0.18, 0.17))
 		"depot":
 			# a side's headquarters: two containers either side of a yard under a
 			# net, the command post at the back of it, a barrier at the gate

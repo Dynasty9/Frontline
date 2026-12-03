@@ -300,7 +300,7 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 ## are of the same stuff, newer. `vents`: the odd vent pipe through it (a roof
 ## whose plant is laid out by its builder has its own); `surface` the deck's
 ## (a felted roof's stains are felt).
-static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete") -> void:
+static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete", tide := false) -> void:
 	# the deck as a face: x along, face y toward -z, out of it up
 	var deck := k.at_point(Vector3(0, y, 0), Vector3(-PI * 0.5, 0, 0))
 	var tint := Mats.tint_for(surface, cover)
@@ -310,11 +310,16 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		var c := Vector2(rng.randf_range(-L * 0.5 + r, L * 0.5 - r), rng.randf_range(-W * 0.5 + r, W * 0.5 - r))
 		var ph := rng.randf() * TAU
 		var tone: Color = Color(0.5, 0.5, 0.48) if rng.randf() < 0.6 else Color(0.52, 0.6, 0.4)
+		# (`tide`: a membrane's pond, dried, leaves a grey-brown ring of silt
+		# where its edge stood, barely darker inside, and no algae)
+		if tide:
+			tone = Color(0.62, 0.56, 0.47)
+		var fill := 0.15 if tide else 0.6
 		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, func(u: float, v: float) -> float:
 			var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
 			var d := q.length() * (1.0 + 0.2 * sin(q.angle() * 3.0 + ph))
 			# (a tide mark: darkest at its edge, where the water dried last)
-			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * 0.6 + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * 0.4, 11, 11)
+			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * fill + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * (1.0 - fill), 15 if tide else 11, 15 if tide else 11)
 	for i in rng.randi_range(0, 2):
 		var s := Vector2(rng.randf_range(0.8, 2.0), rng.randf_range(0.6, 1.4))
 		var p := Vector3(rng.randf_range(-L * 0.5 + s.x * 0.6, L * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-W * 0.5 + s.y * 0.6, W * 0.5 - s.y * 0.6))

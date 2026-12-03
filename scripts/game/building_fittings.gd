@@ -476,6 +476,11 @@ static func _stencil_glyph(ch: String) -> Array:
 				PackedVector2Array([Vector2(0.53, 0.07), Vector2(0.53, 0.93)])]]
 		"Y":
 			return [0.6, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.3, 0.5), Vector2(0.57, 0.93)]), PackedVector2Array([Vector2(0.3, 0.5), Vector2(0.3, 0.07)])]]
+		"K":
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.53, 0.93), Vector2(0.17, 0.46)]),
+				PackedVector2Array([Vector2(0.27, 0.58), Vector2(0.54, 0.07)])]]
+		"W":
+			return [0.74, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.2, 0.07), Vector2(0.37, 0.62), Vector2(0.54, 0.07), Vector2(0.71, 0.93)])]]
 		"-":
 			return [0.46, [PackedVector2Array([Vector2(0.07, 0.48), Vector2(0.39, 0.48)])]]
 	return [0.18, []]
@@ -578,7 +583,8 @@ static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 
 		var f := r * r / (4.0 * depth)
 		for i in 4:
 			var a := PI * 0.25 + i * PI * 0.5
-			d.rod(Vector3(cos(a) * r * 0.93, depth * 0.865 + 0.01, sin(a) * r * 0.93), Vector3(cos(a) * 0.05, f + 0.12, sin(a) * 0.05), 0.008, "plain", col.darkened(0.06), 4)
+			# (25 mm tubes: thinner ones break up into dots at any distance)
+			d.rod(Vector3(cos(a) * r * 0.93, depth * 0.865 + 0.01, sin(a) * r * 0.93), Vector3(cos(a) * 0.05, f + 0.12, sin(a) * 0.05), 0.0125, "plain", col.darkened(0.06), 6)
 		# the feed horn looking down into the dish, the LNB and the
 		# transmitter (BUC) behind it, the cable down a strut
 		d.cyl(0.035, 0.075, 0.13, Vector3(0, f + 0.065, 0), "plain", col.darkened(0.08), Vector3.ZERO, 10)

@@ -533,12 +533,14 @@ thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete
 built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
 under a slab whose edge shows as a band below the parapet. Each panel's two lifting anchors near its top are
 grouted over (round mortar patches a shade paler than the grimed wall), the plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
-- **The roof:** a parapet with its coping, the coping's outer arris worn round and catching the light; the deck under a mineral felt membrane (the `felt` surface: dull, finely
+- **The roof:** a parapet with its coping, the coping's outer arris worn round and catching the light; the deck under a mineral felt membrane (the `felt` surface: dull,
   mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
-  rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out); scuppers
+  rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out, its ponds
+  with `tide`: dried grey-brown silt rings rather than the algae of a concrete roof's); scuppers
   through the parapet at two corners to hoppers and downpipes; a hatch on its curb, mushroom vents, the air
-  conditioner, the guyed mast with the side's flag on its halyard (`Structure._cloth`: a soft cloth with two folds
-  and a drooping fly, faded further than other buildings' flags); lightning protection (an air terminal at each corner, tape along the coping, the
+  conditioner, the guyed mast with the side's flag on its halyard (`Structure._cloth`: a smooth cloth hanging from
+  the hoist's top in light air, its folds running down it, faded further than other buildings' flags; the line
+  runs from the mast head to its clips and down to a cleat); lightning protection (an air terminal at each corner, tape along the coping, the
   down conductor to a test clamp and an earth pit).
 - **The satellite terminal:** a 2.4 m prime-focus dish (`BuildingFittings.dish` with `frame`) on a ballast frame of
   steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
@@ -558,13 +560,14 @@ grouted over (round mortar patches a shade paler than the grimed wall), the plin
   or the door.
 - **At the door:** two twelve-foot precast T-walls on a slab (`BuildingDepot.t_wall`: a tapering stem on a foot
   whose top falls to its toes, wider for a tall wall, lifting loops, form-tie holes and the form's panel line, brown
-  rust wandering and thinning down from the loops, mud splashed up the outer face and over the foot, arrises
-  chipped pale across the top chamfer and down the face where the crane's chains caught them), darker than the building and set a little out of line; a hood and a lamp over the door, the leaf painted
+  rust wandering and thinning down from the loops, mud splashed up the outer face and over the foot, its top
+  corners chipped pale across the chamfer and down the face where the crane's chains caught them), darker than the building and set a little out of line; a hood and a lamp over the door, the leaf painted
   with its hinges, lever, kick plate and closer, the step cast with the panels; the post's plate beside it, a red
   band over white stencilled RESTRICTED / NO ENTRY.
 - **The generator:** on a concrete pad, in its canopy on skids, with doors, louvres, the radiator's grille at its
   end, standing proud of the canopy with their dark throats behind the slats, the doors' seams, handles and locks,
-  lifting rails on top, its exhaust between them, the canopy's roof faded and dusty and blackened round and
+  a data plate and its rating stencilled on a door, lifting rails and eyes and a fuel cap on top, its exhaust
+  between the rails under a flap rain cap hinged on its mouth, the canopy's roof faded and dusty and blackened round and
   downwind of the stack.
 
 Lettering on buildings (`BuildingFittings.stencil`) is a stencil type of its own (`_stencil_glyph`), not the vehicles'
