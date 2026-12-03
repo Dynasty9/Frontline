@@ -35,6 +35,16 @@ static func ivy(k: BuildingKit, x: float, width: float, height: float, rng: Rand
 		x += rng.randf_range(-0.22, 0.22)
 
 
+## Grass and weeds rooted in the silt of a gutter from `a` to `b` (its top
+## along its middle), in a few tufts: a house nobody has cleared the gutters
+## of in years.
+static func gutter_weeds(k: BuildingKit, a: Vector3, b: Vector3, rng: RandomNumberGenerator) -> void:
+	for i in rng.randi_range(1, 4):
+		var p := a.lerp(b, rng.randf_range(0.1, 0.9))
+		var h := rng.randf_range(0.08, 0.18)
+		_leaves(k, p + Vector3(0, h * 0.6, 0), Vector3(rng.randf_range(0.12, 0.26), h, 0.07), WEEDS[rng.randi() % WEEDS.size()])
+
+
 ## Weeds along the foot of a face `length` long, in tufts, stopping at the
 ## openings in `gaps` (no weeds across a doorstep).
 static func weeds(k: BuildingKit, length: float, gaps: Array, rng: RandomNumberGenerator, z := 0.1) -> void:

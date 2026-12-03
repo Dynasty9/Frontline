@@ -2191,6 +2191,11 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			"ang": 0.0 if long_x else PI * 0.5, "th": BuildingMaterials.value(covering, "thickness", 0.09)}
 		var ropts := {"gable_material": material, "gable_col": wall_col, "trim": trim, "gable_inset": -0.07, "gutters": true,
 			"downpipes": [[end, 1.0], [-end, -1.0]], "wall_face": fz, "wall_face_x": fx}
+		# (grass in the gutters of a house in three, from a stream of its own)
+		var silt := RandomNumberGenerator.new()
+		silt.seed = rng.seed ^ 0x6e7d5
+		if silt.randf() < 0.35:
+			ropts["weeds"] = silt
 		var rise := BuildingRoofs.hip(k, L, W, h, pitch, 0.35, covering, tint, ropts) if hipped else BuildingRoofs.gable(k, L, W, h, pitch, 0.35, covering, tint, ropts)
 		if barn:
 			# a loft door high in each gable end, a hoist beam over it

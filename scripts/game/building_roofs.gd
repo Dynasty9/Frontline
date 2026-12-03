@@ -27,6 +27,7 @@ const MORTAR := Color(0.66, 0.64, 0.6)
 ##   trim                       fascia and barge-board colour
 ##   gutters                    gutters along both eaves
 ##   downpipes                  [x, side] pairs: a downpipe from that end of that eave
+##   weeds                      a generator: grass grows in the gutters (BuildingWeathering.gutter_weeds)
 ##   wall_face                  half-depth to the walls' outer faces
 ##   gable_inset                how far in from x = ±L/2 the gables stand (0.12)
 static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
@@ -93,6 +94,8 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 		var gz := reach + 0.07
 		for s: float in [-1.0, 1.0]:
 			BuildingFittings.gutter(k, Vector3(-run * 0.5, gy, s * gz), Vector3(run * 0.5, gy, s * gz), Vector3(0, 0, s))
+			if opts.get("weeds") is RandomNumberGenerator:
+				BuildingWeathering.gutter_weeds(k, Vector3(-run * 0.5, gy, s * gz), Vector3(run * 0.5, gy, s * gz), opts.weeds)
 		for dp: Array in opts.get("downpipes", []):
 			var x: float = dp[0]
 			var s: float = dp[1]
@@ -151,6 +154,8 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 		if opts.get("gutters", false):
 			var gz := reach + 0.07
 			BuildingFittings.gutter(k, turn * Vector3(-run * 0.5, low - 0.1, gz), turn * Vector3(run * 0.5, low - 0.1, gz), turn * Vector3(0, 0, 1))
+			if opts.get("weeds") is RandomNumberGenerator:
+				BuildingWeathering.gutter_weeds(k, turn * Vector3(-run * 0.5, low - 0.1, gz), turn * Vector3(run * 0.5, low - 0.1, gz), opts.weeds)
 	if opts.get("gutters", false):
 		for dp: Array in opts.get("downpipes", []):
 			var x: float = dp[0]

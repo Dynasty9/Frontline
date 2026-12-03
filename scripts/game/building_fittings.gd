@@ -72,8 +72,12 @@ static func downpipe(k: BuildingKit, top: Vector3, bottom: Vector3, r := 0.04, c
 	for i in n:
 		var y := bottom.y + 0.6 + i * run / n
 		k.plate(Vector3(w + 0.03, 0.045, w + 0.03) + Vector3(absf(back.z), 0, absf(back.x)) * 0.08, Vector3(bottom.x, y, bottom.z) - back * 0.012, "paint", col.darkened(0.15))
+	# the shoe at its foot throws the water out over a gully: a trap in the
+	# ground under a square grating
 	var foot := bottom + Vector3(0, 0.14, 0)
-	k.bar(foot, foot - back * 0.15 + Vector3(0, -0.1, 0), w, w, "paint", col, false)
+	k.bar(foot, foot + back * 0.15 + Vector3(0, -0.1, 0), w, w, "paint", col, false)
+	var gully := Vector3(bottom.x, bottom.y - 0.09, bottom.z) + back * 0.17
+	k.plate(Vector3(0.3, 0.07, 0.3), gully, "paint", col.darkened(0.35))
 
 
 # --- chimneys, flues and stacks ----------------------------------------------------------
