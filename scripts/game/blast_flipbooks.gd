@@ -196,7 +196,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 		lead = 0.11 if kind == "core" else 0.08
 		b.start -= lead
 		b.life += lead
-	b.material.set_shader_parameter("burn", (0.12 if kind == "core_frag" else 0.24 * sqrt(maxf(size, 0.4))) if core else 0.0)
+	b.material.set_shader_parameter("burn", (0.18 if kind == "core_frag" else 0.24 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)

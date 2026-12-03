@@ -455,6 +455,7 @@ func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:
 	if distance < 230.0:
 		gunfx.impact(HIT_METAL, p, normal, 1.35, distance)
 		gunfx.light(p + normal * 0.12, 0.75, 0.85)
+		gunfx.plate_strike(p, normal, distance)
 	_tank_sound("hull_strike", p, distance, bus)
 
 

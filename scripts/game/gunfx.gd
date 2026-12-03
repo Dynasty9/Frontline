@@ -671,6 +671,29 @@ func ricochet(p: Vector3, dir: Vector3, bright: bool, delay := 0.0) -> void:
 	flash(p, 0.08, 0.03, Color(1.0, 0.82, 0.55, 1.0), delay)
 
 
+## A shell or a rocket striking armour plate: for an instant the steel at
+## the strike is white-hot, and what it throws off is burning metal - a
+## shower of sparks fanning out from the plate, the heavier drops of it
+## arcing away and going out as they fall, and a puff of grey smoke and
+## scale knocked off the hull.
+func plate_strike(p: Vector3, normal: Vector3, cam_d: float) -> void:
+	var fx := Settings.fx_mult() * clampf(1.4 - cam_d / 160.0, 0.35, 1.0)
+	var n := normal.normalized() if normal.length() > 0.01 else Vector3.UP
+	var gy := ground_y(p)
+	flash(p + n * 0.1, 0.55, 0.07, Color(1.0, 0.86, 0.6, 1.0))
+	flash(p + n * 0.1, 1.3, 0.11, Color(1.0, 0.7, 0.4, 0.25))
+	for i in int(22.0 * fx):
+		# the fan off the plate: fast, short-lived, close to its surface
+		var d := (n * randf_range(0.15, 1.0) + _jit(1.0)).normalized()
+		spark(p + n * 0.05, d * randf_range(9.0, 26.0), randf_range(0.12, 0.35), HOT, 0.012, 0.016, 2.2, 9.8, gy)
+	for i in int(9.0 * fx):
+		# the drops of burning steel: slower, falling in arcs, cooling as they go
+		var d := (n + Vector3(0, 0.5, 0) + _jit(0.8)).normalized()
+		spark(p + n * 0.05, d * randf_range(4.0, 10.0), randf_range(0.6, 1.25), Color(1.0, 0.5, 0.18, 0.9), 0.016, 0.01, 0.5, 9.8, gy)
+	for i in int(3.0 * fx) + 1:
+		puff(p + n * 0.15, n * randf_range(1.5, 4.0) + _jit(0.8), 0.12, randf_range(0.5, 0.9), randf_range(1.0, 1.8), Color(0.3, 0.3, 0.3, 0.4), 4.0, 0.3, 0.0, 0.8)
+
+
 ## A tank's main gun: a flash of fire the size of a car, gone in a blink, the
 ## burning gas rolling out ahead in a fireball that turns to smoke, flecks of
 ## burning propellant, a great cloud left hanging in front of the gun and,

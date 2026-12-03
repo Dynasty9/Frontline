@@ -684,7 +684,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
 	pm_set(layers.flash, &"scale_max", 8.0 * flash_scale)
-	var flash_life := 0.055 if kind == "frag" else (0.08 if kind == "he" else 0.09)
+	var flash_life := 0.075 if kind == "frag" else (0.08 if kind == "he" else 0.09)
 	(layers.flash as Node).set(&"lifetime", flash_life)
 	if world and world.fx and world.fx.gunfx:
 		# The shared analytic flash starts immediately. A very short GPU emitter
