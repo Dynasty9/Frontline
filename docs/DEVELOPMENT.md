@@ -38,6 +38,11 @@ and includes native Windows/Linux libraries. Do not commit generated binaries.
 Desktop solo menu actions do this automatically; `--host` retains the public host
 path. Local sessions bind loopback, require a random session token and protocol
 version, and stop when the owner exits. Logs are under `user://local_servers/`.
+The menu keeps the next battle's child started in standby (`--managed-server=PATH
+--standby`: it compiles, then waits for `PATH.json`), so Start doesn't wait for a
+compile; test runs don't, unless given `--prewarm` (with `--local-server`,
+`--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
+stops writing its heartbeat quits after a minute.
 
 Run a measured 500-unit case with:
 
@@ -55,18 +60,18 @@ sets the render resolution; `--preset=high` is the runner's non-persistent defau
 For direct runs use `--scenario=stress --units=500 --map-size=2048 --seed=3`,
 `--perf-at=15 --perf-duration=10 --perf-json=ABSOLUTE_PATH`, and a unique `--port`.
 
-Regression scenes: `tests/structure_index_test.tscn`,
-`tests/perception_index_test.tscn`, `tests/navigation_budget_test.tscn`, and
+Regression tests: `tests/unit/structure_index.gd`,
+`tests/unit/perception_index.gd`, `tests/unit/navigation_budget.gd`, and
 `tests/local_server_test.tscn`. The last launches a child and checks commands,
 pause/resume, ownership after reconnect, and process cleanup.
-`tests/client_loading_test.tscn` covers updates arriving before entity construction;
-`tests/map_placement_test.tscn` compares indexed placement with exhaustive overlap checks.
-`tests/snapshot_index_test.tscn` verifies bounded scenery refresh and initial-state privacy.
-`tests/terrain_cover_test.tscn` compares bounded cover changes with exhaustive recomputation.
-`tests/soldier_batch_test.tscn` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
-`tests/terrain_updates_test.tscn` checks texture/collision seams and mesh boundaries;
-`tests/squad_assessment_test.tscn` checks shared assessment expiry and immediate
-new-contact handling. `tests/update_sidecars_test.tscn` checks executable/native
+`tests/unit/client_loading.gd` covers updates arriving before entity construction;
+`tests/unit/map_placement.gd` compares indexed placement with exhaustive overlap checks.
+`tests/unit/snapshot_index.gd` verifies bounded scenery refresh and initial-state privacy.
+`tests/unit/terrain_cover.gd` compares bounded cover changes with exhaustive recomputation.
+`tests/unit/soldier_batch.gd` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
+`tests/unit/terrain_updates.gd` checks texture/collision seams and mesh boundaries;
+`tests/unit/squad_assessment.gd` checks shared assessment expiry and immediate
+new-contact handling. `tests/unit/update_sidecars.gd` checks executable/native
 library update staging. Run the full local suite with `python tools/check_scaling.py
 --godot C:/path/to/Godot_console.exe`.
 
@@ -141,6 +146,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
 game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
@@ -165,6 +171,7 @@ game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fire
 game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
 game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
 game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
+game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
 game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
@@ -246,7 +253,7 @@ and the starting/ending battle times record the measurement boundary. Use an adv
 run (the existing `FL_DEBUG_TOD` diagnostics separate step/rebake frames from other frames)
 for that work; this report does not establish its cost.
 
-Run `godot --headless --path . res://tests/structure_index_test.tscn` for building-index
+Run `godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=structure_index` for building-index
 lifecycle checks and a same-process FOB lookup comparison with 1,000 scenery objects.
 See [simulation scaling](SIMULATION_SCALING.md) for the performance investigation and
 the proposed route to larger maps and a separate simulation process.
@@ -313,6 +320,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       in a row across the camera's focus (visual test, no damage); a slow
                                                       --shot-demo-every fires one volley at all of them; -cannon adds a tank
                                                       gun and a rocket launch
+  [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
 --scenario=... --play                                 command the Coalition side of a scenario instead of watching
@@ -361,6 +369,13 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=cache                                      an ammo cache filling an empty-handed squad, then blown up (cache_draw,
                                                       cache_cook_off); a Rebel cell half under a camouflage net, half in the open
 FL_DEBUG_WORKS=1 (env)                                with --scenario=cache: who's under the net and seen, who's filled up
+--scenario=flares                                     a night attack on a line of walls: the commander puts star shells up
+                                                      over it (ai_illum, flare_burst, seen_by_flare); played at night unless
+                                                      --mood says otherwise (--mood works for any test run and test-port load)
+FL_DEBUG_FLARES=1 (env)                               print each illumination flare as it bursts: where, when, how long
+                                                      (with a window: where the ground 0-200 m from it is on screen, to measure)
+FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
+                                                      the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
@@ -457,43 +472,110 @@ so the game must run with `--fixed-fps 30`; between commands it holds still. `--
 and prints `TESTPORT listening 127.0.0.1:PORT`. The game quits when the test hangs up. A test-port game has no
 main menu (nothing a test drives needs it, and leaving it out saves a second or so of every start).
 
-The tests live in `tests/` (Node, no dependencies): `tests/lib/game.mjs` starts a headless game, connects and
-wraps the commands, and each `*.test.mjs` is a `node:test` file. Run them with `npm test` in `tests/`, with
-`GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes the games' output). On Windows or Linux, build
-the native extension first, as CI does (`python tools/build_native.py`, then `--import`): without it the game runs
-its GDScript fallbacks (as on macOS and in a browser), which keep the rules but can tip a close fight the other way,
-so a scenario's counters can fall short of what CI saw. The first game each file starts warns when it isn't loaded.
-A test looks like this:
+The tests live in `tests/` (Node, no dependencies), and come in three kinds, from the cheapest up. Pick the
+cheapest that can show what you're checking:
 
-```js
-const game = await Game.start();
-await game.load({ scenario: "attack", seed: 3, static: true });
-const { squads } = await game.query("squads", { team: 0 });
-await game.order(0, "assault", { squads: squads.map((s) => s.id), pos: v3(-2, -42) });
-await game.step(60);
-assert.ok((await game.stats()).counters.plan_assault >= 1);
-assert.equal(await game.close(), 0);
+| kind | where | what it costs | for |
+| --- | --- | --- | --- |
+| unit test | `tests/unit/*.gd` | milliseconds: all of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
+| scene | a row in `tests/scenes-*.test.mjs` | a Godot of its own | what needs a loaded scenario, rendering, a server process or the real `main.gd` |
+| test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
+
+Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
+the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
+then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
+but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
+file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways
+(`node --test --test-shard=1/4` is one quarter).
+
+#### Unit tests
+
+A file in `tests/unit/` extends `UnitTest` (`scripts/test/unit_test.gd`), and each method named `test_*` is a test:
+
+```gdscript
+extends UnitTest
+
+func test_despawn_leaves_the_index() -> void:
+	var w := World.new()
+	...
+	check(not floor in w.structures_near(Vector3.ZERO, 20.0), "despawn removes it")
+	eq(w.structures.size(), 0, "structures left")
+	near(hit.position, Vector3(4, 0, 2), 0.01, "where the round struck")
+	w.free()
 ```
 
-A check that fails throws before the `close()` at the end, and a game left running would keep `node --test` waiting
-for ever (in CI, until the job times out). So `game.mjs` adds an `after` hook to each test file that closes whatever
-games its tests left running. A test that starts a game of its own can close it sooner, failed or not, with
-`t.after(() => game.close())` (boats.test.mjs).
+`scripts/test/unit_runner.tscn` runs every one in a single Godot, each on a fresh instance of its file added to the
+tree, so a test may add children and await frames. A test fails on any error while it runs: a failed `check`, `eq` or
+`near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
+a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
+`Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own:
+
+```
+cd tests && node --test unit.test.mjs                   # all of them, about a minute and a half
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named
+FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
+godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
+```
+
+#### Scenes
+
+A check that needs a Godot of its own but gives no orders (a scene that loads a scenario, renders, or runs a server
+process, and checks itself) is a row in a table: `tests/scenes-vehicles.test.mjs`, `scenes-units`, `scenes-world` or
+`scenes-engine`. A row is a title, the scene, and the line it prints when every check held; `tests/lib/scene.mjs` runs
+it and fails it on a non-zero exit code, any `SCRIPT ERROR`, `SHADER ERROR`, `Parse Error` or `Assertion failed`, a
+missing pass line, or a run that doesn't end by itself:
+
+```js
+scene("a tank stops its hull at a parapet", "fixtures/tracked-building-contact.tscn", /TRACKED_CONTACT passed/,
+  { engine: ["--fixed-fps", "30", "--quit-after", "900"], args: ["--scenario=trenches", "--seed=3", "--static"] });
+scene("a mission plays itself", "--", /^FINAL/m, { engine: ["--fixed-fps", "30"], args: ["--mission=skyhook"] });
+```
+
+`node --test --test-name-pattern="tracked" scenes-vehicles.test.mjs` runs one row.
+
+#### Test-port tests
+
+A test that gives orders drives a game through the test port:
+
+```js
+const game = sharedGame({ arena: 512 });  // one game for the file: started before its tests, closed (exit code 0) after
+
+test("an assault on the yard is planned and carried", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const { squads } = await game.query("squads", { team: 0 });
+  await game.order(0, "assault", { squads: squads.map((s) => s.id), pos: v3(-2, -42) });
+  await game.step(60);
+  assert.ok((await game.stats()).counters.plan_assault >= 1);
+});
+```
 
 What a test pays for before it plays a second: starting a game takes several seconds (the engine compiles every
-script first), and every `load` builds a battle from nothing, on the full-size map even for a scenario: a few
-seconds, most of it the hierarchical nav (`HNav.build_all`), and 10-20 s for a whole battle or mission map. So a
-test file starts one game and loads it afresh for each of its tests: `Game.start()` in `before`, `close()` (and its
-exit code) in `after`, as [tests/attack.test.mjs](../tests/attack.test.mjs) does. A seed replays the same in any
-game, so the tests still don't depend on each other. A test that needs games of its own (one that ends in a
-script error, two that must agree) gets them from `Game.startMany(n)`, which starts them together so their
-start-ups overlap. `node --test` runs the files side by side, and tests inside a `describe(..., { concurrency: true })`
-run side by side too (determinism.test.mjs: the full-map battle, the longest test, runs alongside everything else).
+script first), and every `load` builds a battle from nothing: a few seconds on the full map, most of it the
+hierarchical nav (`HNav.build_all`), and 10-20 s for a whole battle or mission map. So a file starts one game
+(`sharedGame()`) and loads it afresh for each of its tests; a seed replays the same in any game, so the tests still
+don't depend on each other.
+
+**Arenas.** A scenario is a set piece in the middle of the map, so it doesn't need the full 1024 m: `map_size: 256` or
+`512` in a scenario's load (`--map-size=512` on the command line) lays it out on an arena that small, which loads in a
+few hundred milliseconds. Only a scenario can be an arena (`MapDims.ARENAS`); a battle or mission always gets a full
+map. `sharedGame({ arena: 512 })` (or `Game.start`'s) loads every scenario of the file on one unless the load says
+`map_size: 1024`, and the scenario tables use one for every row but those marked `arena: false`. A fight that's close
+can go another way on an arena (the ground under it differs): a test whose outcome changes loads the full map, with a
+note why. `FL_NO_ARENA=1` loads full maps throughout, to see that a test holds on both.
+
+A test that needs games of its own (one that ends in a script error, two that must agree) gets them from
+`Game.startMany(n)`, which starts them together so their start-ups overlap. A check that fails throws before a test's
+own `close()`, and a game left running would keep `node --test` waiting for ever, so `game.mjs` adds an `after` hook to
+each file that closes whatever games its tests left running; a test can close one sooner with
+`t.after(() => game.close())`. `node --test` runs the files side by side, and tests inside a
+`describe(..., { concurrency: true })` run side by side too (determinism.test.mjs: the full-map battle, the longest
+test, runs alongside everything else).
 
 | command | fields | answers |
 | --- | --- | --- |
 | `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless`, `native` (the native extension is loaded) |
-| `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`; `victory` (`fobs`: the old rule), `victory_from`, `victory_grace` (seconds: when resolve starts to drain, how long a wrecked FOB stays a base) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
+| `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena); `victory` (`fobs`: the old rule), `victory_from`, `victory_grace` (seconds: when resolve starts to drain, how long a wrecked FOB stays a base) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
 | `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size` |
@@ -532,7 +614,8 @@ armour, air and sea, the ground and what's built on it); each file plays its row
 `f` holds the behaviour counters at the end (`f.n(key)`, `f.atLeast(key, n, why)`, `f.never(key, why)`, `f.sum(/re/)`)
 and asks the test port's queries (`f.soldiers`, `f.vehicles`, `f.squads`, `f.structures`, with `{ team, kind, ids }`).
 For what leaves no counter behind, `begin(f)` looks at the field before time moves and `during(f, t)` every `every`
-seconds on the way. A script error during a row fails it; `load` adds load fields (`{ static: true }`).
+seconds on the way. A script error during a row fails it; `load` adds load fields (`{ static: true }`). Each row
+plays on a 512 m arena (see "Arenas" above); `arena: false` puts one on the full map, with a note why.
 
 To add a scenario, or change what one does: run it with a few seeds (`--scenario=X --seed=N --stats=20`, or
 `game.stats()` and queries from a scratch script) and look at what happens. Then write down what it's for, the behaviour
@@ -627,7 +710,7 @@ Set `FL_DEBUG_ONLINE=1` to print what STUN saw, who the host punches towards, an
 exercise the hole-punching path, give the joiner the matchmaker's LAN address instead of `127.0.0.1` (it then only
 connects if your router loops traffic back in, "hairpinning", which many don't). `--no-stun` skips STUN for offline
 runs, `--login=EMAIL:PASSWORD` (plus `--signup=CALLSIGN` to create the account) signs in first, `--account=PATH`
-keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|settings|insignia` opens those panels
+keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|rename|settings|insignia` opens those panels (`rename`: the account page with its callsign rename open, `--rename-text=NAME` as if typed into it)
 for screenshots (`--host-mode=coop|versus|mission` for the host setup, `--browse-pick=TEXT` to choose a battle in the
 browser, `--open-battle` to open the newest battle on the service record). `--host --list` also beacons on the LAN
 (UDP 7787), so a second copy's server browser lists it even with a dead `--matchmaker`. Test runs keep no service
@@ -844,11 +927,40 @@ service that's `railway logs --service matchmaker | grep -E "^(error|script|shad
 
 ### Visibility regression checks
 
-`tests/visibility.test.mjs` checks every lighting mood across close and map-wide camera distances,
+`scripts/test/visibility_test.tscn` checks every lighting mood across close and map-wide camera distances,
 including a bound on atmospheric optical depth, and checks that transparent world symbols and solid map
 symbols have distinct atlas cells. Run `godot --path . scripts/test/visibility_test.tscn` with a renderer
 to also sample their actual fill opacity. The test is headless-compatible; its two pixel checks run only
 with a display. Fog-of-war sight and server enemy filtering are deliberately unchanged.
+
+### Launching for a test
+
+`tools/launch.py` runs the game for a test with as little of the machine as that kind of test needs, and
+without disturbing anyone using the computer. `python tools/launch.py PROFILE [options] -- GAME SWITCHES`:
+
+| Profile | For | Runs |
+| --- | --- | --- |
+| `sim` | logic: AI, scenarios, missions, the test port, host/client | `--headless --fixed-fps 30` |
+| `shot` | screenshots, interface layout, camera and key tests | hidden window, Low preset, 1280x720 |
+| `look` | judging visuals | hidden window, High preset, 1600x900 |
+| `web` | the browser build's look | hidden window, Compatibility renderer with per-vertex lighting (ANGLE on Windows) |
+| `live` | watching it yourself | a normal window with sound |
+
+Every profile but `live` plays no sound (`--audio-driver Dummy`; `--write-movie` still records the game's audio) and
+runs below normal CPU priority for its whole run (a windowed Godot raises its own priority as it starts; the
+launcher lowers it again). On Windows the hidden window lives on a desktop of its own that is never shown
+(CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
+takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
+back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+minimized, unfocusable window that `--offscreen` moves off the desktop.
+
+`web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow
+of the checkout in the temp folder: its own `project.godot` and `override.cfg`, and links to everything else,
+`.godot` included (nothing is copied or imported). Options: `--res`, `--preset`, `--max-fps` (60 by default on
+hidden windows), `--scene`/`--script`, `--engine=ARG`, `--priority normal`, `--import`, `--timeout`, `--dry-run`.
+Relative output paths after `--` are made absolute against the folder the launcher ran from. `npm test` in
+`tests/` runs its games below normal priority too (`tests/lib/low-priority.mjs`; `FL_TEST_PRIORITY=normal` opts out).
 
 ### Off-screen screenshots
 
@@ -887,7 +999,7 @@ Use `--record-replay=FOLDER` to save a test battle, and `--replay=FOLDER` to wat
 
 ## Additional scaling diagnostics
 
-`tests/structure_view_test.tscn` checks deferred scenery construction, camera-cell
+`tests/unit/structure_view.gd` checks deferred scenery construction, camera-cell
 changes, removal, cached-model activation, host collision retention, and construction finishing outside the visible region.
 The rendered `tests/fixtures/terrain-materials.tscn` also compares tinted roofs before and after
 batching in both renderers; packed tints retain the renderer's colour space and their full bright range.
@@ -929,7 +1041,7 @@ Enemy visibility uses sampled terrain rays; the visual fog uses a cached pixel-r
 
 The host transmits elevation samples with the static map and recordings save them. Protocol 12 prevents
 older builds from joining elevated maps. Empty samples preserve flat scenarios and older recordings.
-`tests/landform.test.mjs` checks deterministic generation, malformed samples, sight, navigation, craters,
+`tests/unit/landform.gd` checks deterministic generation, malformed samples, sight, navigation, craters,
 infantry grounding, truck slope limits, helicopter crossings/landings and serialization. Replay tests exercise
 both flat scenarios and generated mountains. Run the full scenario suite and the long mission suite too.
 
@@ -1017,7 +1129,14 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/unit/traversal.gd` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/fixtures/bridge-approach.tscn` drives vehicles round a bridge parapet's end onto the deck,
+`tests/fixtures/vehicle-turnaround.tscn` sends wheeled vehicles to a spot behind them in a street and on a bridge
+(turn plans), `tests/fixtures/vehicle-column.tscn` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
+checks a 400-man march doesn't leave men standing waiting for routes; `tests/fixtures/squad-leapfrog.tscn` marches a
+squad past low walls and checks men veer to them and the squad still arrives together.

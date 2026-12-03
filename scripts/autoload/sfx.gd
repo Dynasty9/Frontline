@@ -117,6 +117,7 @@ func _recipes() -> Array:
 		["launch", _whoosh],
 		["thud", _thud],
 		["click", _click],
+		["squelch", _squelch],
 		["objective", _chime.bind([660.0, 880.0])],
 		["objective_done", _chime.bind([660.0, 880.0, 1320.0])],
 		["objective_failed", _chime.bind([520.0, 390.0])],
@@ -132,7 +133,14 @@ func _recipes() -> Array:
 		["big_boom", _boom.bind(2.6, 1.0, 38.0)],
 		["rotor", _rotor_loop],
 		["wind", _wind_loop],
-		["rumble", _rumble_loop],
+		["far_gun_0", _far_gun],
+		["far_gun_1", _far_gun],
+		["far_gun_2", _far_gun],
+		["far_gun_3", _far_gun],
+		["far_gun_4", _far_gun],
+		["far_mg_0", _far_mg],
+		["far_mg_1", _far_mg],
+		["far_mg_2", _far_mg],
 		["rain", _rain_loop],
 		["thunder", _thunder],
 		["brrt", _burst.bind(2.65, 65.0, 0.16, 1.0, 1.55)],
@@ -534,61 +542,65 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		# the rush: noise between ~250 Hz and ~1.5 kHz
 		lp += (w - lp) * 0.28
 		hp += (lp - hp) * 0.07
-		s[i] = band * 0.22 * (0.55 + 0.45 * g) + (lp - hp) * 0.35 * (0.35 + 0.65 * g * g)
+		# (the rush swells only a little with the gusts: a deep swell of broad
+		# noise, coming and going every few seconds, is what surf sounds like)
+		s[i] = band * 0.22 * (0.55 + 0.45 * g) + (lp - hp) * 0.35 * (0.7 + 0.3 * g)
 	return _wav(_normalize(_seamless(s, fade), -20.0), true)
 
 
-## The battle somewhere else: muffled artillery thumps with long tails, far-off
-## machine-gun bursts, and a faint low murmur between them (8 s loop).
-func _rumble_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
-	var secs := 8.0
+## The battle somewhere else, a gun at a time: one far-off thump, muffled by
+## the kilometres between (nothing much above a few hundred hertz), with a long
+## rolling tail as it echoes off the hills; some guns fire a pair or a ripple.
+## Each recipe name seeds its own, so the five variants differ. Played now and
+## then by Atmosphere (more often the hotter the battle), never as a loop: a
+## loop's pattern of thumps came round every eight seconds, and its bed of low
+## noise between them sounded like surf.
+func _far_gun(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var secs := rng.randf_range(2.6, 3.6)
 	var n := int(secs * RATE)
-	var fade := int(0.5 * RATE)
 	var s := PackedFloat32Array()
-	s.resize(n + fade)
-	var lp := 0.0
-	var lp2 := 0.0
-	var hp := 0.0
-	for i in n + fade:
-		lp += ((rng.randf() * 2.0 - 1.0) - lp) * 0.03
-		lp2 += (lp - lp2) * 0.03
-		hp += (lp2 - hp) * 0.012
-		s[i] = lp2 - hp
-	s = _seamless(s, fade)
-	# distant guns, one in each fifth of the loop so they never bunch up (a tail
-	# running past the end carries on at the start: it's a loop)
-	for j in 5:
-		var k0 := int((j * secs / 5.0 + rng.randf_range(0.0, secs / 5.0 - 0.6)) * RATE)
-		var amp := rng.randf_range(0.35, 1.0)
-		var f0 := rng.randf_range(42.0, 62.0)
+	s.resize(n)
+	var shots := 1 if rng.randf() < 0.6 else rng.randi_range(2, 3)
+	var at := 0.0
+	for j in shots:
+		var k0 := int(at * RATE)
+		var amp := rng.randf_range(0.6, 1.0) * (1.0 if j == 0 else 0.7)
+		var f0 := rng.randf_range(40.0, 60.0)
 		var a := 0.0
 		var b := 0.0
-		for i in int(2.2 * RATE):
-			var t := float(i) / RATE
-			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.08
-			b += (a - b) * 0.08
-			var env := (1.0 - exp(-t * 60.0)) * exp(-t * 2.6)
-			s[(k0 + i) % n] += (b * 6.0 + sin(TAU * f0 * t) * 0.3 * exp(-t * 5.0)) * env * amp
-	# a machine gun firing a long way off
-	for j in 3:
-		var t0 := rng.randf_range(0.0, secs)
-		var rate := rng.randf_range(8.0, 12.0)
-		var amp := rng.randf_range(0.04, 0.09)
-		for q in rng.randi_range(4, 9):
-			var k0 := int((t0 + q / rate + rng.randf_range(0.0, 0.01)) * RATE)
-			var a := 0.0
-			for i in int(0.08 * RATE):
-				a += ((rng.randf() * 2.0 - 1.0) - a) * 0.25
-				s[(k0 + i) % n] += a * exp(-float(i) / RATE * 55.0) * amp
-	# take out what's below hearing: it only reads as pressure, like surf
-	# (run round the loop twice so the filter starts where it ends)
+		for i in range(k0, n):
+			var t := float(i - k0) / RATE
+			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.07
+			b += (a - b) * 0.07
+			# a soft onset (the crack is lost at this range), then the roll
+			var env := (1.0 - exp(-t * 40.0)) * (exp(-t * 3.2) + 0.25 * exp(-t * 0.9))
+			s[i] += (b * 6.0 + sin(TAU * f0 * t) * 0.35 * exp(-t * 4.0)) * env * amp
+		at += rng.randf_range(0.35, 0.9)
+	# take out what's below hearing (it only reads as pressure), and fade the end
 	var h := 0.0
-	for pass_i in 2:
-		for i in n:
-			h += (s[i] - h) * 0.01
-			if pass_i == 1:
-				s[i] -= h
-	return _wav(_normalize(s, -22.0), true)
+	for i in n:
+		h += (s[i] - h) * 0.01
+		s[i] -= h
+		s[i] *= clampf(float(n - i) / (0.3 * RATE), 0.0, 1.0)
+	return _wav(_normalize(s, -18.0))
+
+
+## A machine gun firing a long way off: a short burst of dull taps.
+func _far_mg(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var rate := rng.randf_range(8.0, 12.0)
+	var taps := rng.randi_range(4, 10)
+	var n := int((float(taps) / rate + 0.3) * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for q in taps:
+		var k0 := int((float(q) / rate + rng.randf_range(0.0, 0.012)) * RATE)
+		var a := 0.0
+		var b := 0.0
+		for i in range(k0, mini(n, k0 + int(0.12 * RATE))):
+			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.3
+			b += (a - b) * 0.3
+			s[i] += b * exp(-float(i - k0) / RATE * 45.0) * rng.randf_range(0.8, 1.0)
+	return _wav(_normalize(s, -22.0))
 
 
 ## Rain: dense hiss with patter (seamless 3 s loop).
@@ -739,6 +751,27 @@ func _click(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in n:
 		var t := float(i) / RATE
 		s[i] = sin(TAU * 1600.0 * t) * exp(-t * 120.0) * 0.5
+	return _wav(s)
+
+
+## A radio keying up: a key click, a breath of band-limited hiss with the
+## carrier's whine under it, and the hiss cut off - how a transmission opens
+## on the command net.
+func _squelch(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.16 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var hp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		lp += (noise - lp) * 0.35  # take the top off
+		var band := lp - hp
+		hp += (lp - hp) * 0.06  # and the bottom
+		var env := minf(1.0, t * 400.0) * (1.0 - smoothstep(0.1, 0.16, t))
+		var click := sin(TAU * 2400.0 * t) * exp(-t * 260.0) * 0.45
+		s[i] = band * env * 0.55 + sin(TAU * 1150.0 * t) * env * 0.05 + click
 	return _wav(s)
 
 

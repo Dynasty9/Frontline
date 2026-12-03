@@ -254,8 +254,8 @@ func _check_setting_off() -> void:
 			# (the engine keeps them in single precision)
 			_check(what + ": its colour and strength", before.sun.light_color.is_equal_approx(d.sun) and is_equal_approx(before.sun.light_energy, float(d.energy)))
 			_check(what + ": the air, the sky's light and the exposure", before.env.fog_light_color.is_equal_approx(d.fog)
-				and is_equal_approx(before.env.ambient_light_energy, float(d.ambient)) and is_equal_approx(before.env.tonemap_exposure, float(d.exposure)))
-			_check(what + ": the grade", is_equal_approx(before.env.adjustment_saturation, 1.05 if m in ["golden", "dusk", "dawn"] else 1.1))
+				and is_equal_approx(before.env.ambient_light_energy, float(d.ambient)) and is_equal_approx(before.env.tonemap_exposure, float(d.exposure) * float(Atmosphere.EXPOSURE_LIFT.get(m, Atmosphere.EXPOSURE_LIFT_ELSE))))
+			_check(what + ": the grade", is_equal_approx(before.env.adjustment_saturation, float(Atmosphere.SATURATION.get(m, 1.1))))
 			var sky := before.env.sky.sky_material as ShaderMaterial
 			var physical: bool = phys and PhysicalSky.MOODS.has(m)
 			_check(what + ": its own sky", (sky == before._phys_sky) == physical and (sky == before._photo_sky) == (m == "day" and not physical)

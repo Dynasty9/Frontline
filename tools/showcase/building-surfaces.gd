@@ -26,6 +26,7 @@ var components := false
 var view_direction := Vector3(1.0, 0.7, -1.35)
 var night := false  # --building-night: the lamps on, the sun down
 var motion := false
+var orbit_review := false
 var motion_cells := []
 var cameras := {}  # subject -> [centre x, y, z, size, distance] as framed (in capture.json)
 var framing := {}  # the same, read from an earlier run's capture.json (--building-match)
@@ -44,6 +45,9 @@ func _ready() -> void:
 			output = arg.trim_prefix("--building-out=")
 		elif arg.begins_with("--building-kinds="):
 			kinds.assign(arg.trim_prefix("--building-kinds=").split(","))
+		elif arg == "--building-orbit-review":
+			orbit_review = true
+			motion = true
 		elif arg == "--building-motion":
 			motion = true
 		elif arg == "--building-single":
@@ -64,8 +68,8 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("window_glow", 1.0 if night else 0.0)
 	DirAccess.make_dir_recursive_absolute(output)
 	var manifest := {"renderer": RenderingServer.get_current_rendering_method(), "subjects": kinds, "single": single,
-		"components": components, "view_direction": str(view_direction), "motion": motion,
-		"motion_frames": 48 if motion else 0, "motion_stage": "Orthographic native component fixture; fixed exposure, grazing directional light" if motion else ""}
+		"components": components, "view_direction": str(view_direction), "motion": motion, "orbit_review": orbit_review,
+		"motion_frames": 48 if motion else 0, "motion_stage": ("Orthographic native component fixture; fixed exposure and lighting, camera orbit" if orbit_review else "Orthographic native component fixture; fixed exposure, grazing directional light") if motion else ""}
 	FileAccess.open(output.path_join("capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "\t"))
 	var per_page := 1 if single else (6 if components else 6)
 	for start in range(0, kinds.size(), per_page):
@@ -176,6 +180,11 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		center = Vector3(float(m[0]), float(m[1]), float(m[2]))
 		camera.size = float(m[3])
 		camera.position = center + view_direction.normalized() * float(m[4])
+		camera.look_at(center)
+	if kind in ["kerbside_stop", "kerbside_lamp_joint"]:
+		center = Vector3(0, 2.15, 0) if kind == "kerbside_stop" else Vector3(0.9, 6.24, 0)
+		camera.size = 1.25 if kind == "kerbside_stop" else 1.8
+		camera.position = center + Vector3(1.7, 0.65, -3.5)
 		camera.look_at(center)
 	cameras[kind] = [center.x, center.y, center.z, camera.size, camera.position.distance_to(center)]
 	motion_cells.append({"camera": camera, "sun": sun, "center": center, "size": camera.size})
@@ -299,6 +308,23 @@ func _subject(kind: String) -> Node3D:
 				street.call("belongings", k.at_point(Vector3(-4.6, 0, -1.4)), rng)
 				street.call("belongings", k.at_point(Vector3(-1.2, 0, -1.6)), rng)
 			return kit_root
+		"poles":
+			# the overhead line along a verge: a plain pole, one carrying the
+			# street's transformer, another plain, the wires strung between
+			var line := Node3D.new()
+			var lr := RandomNumberGenerator.new()
+			lr.seed = 5
+			var lk := BuildingKit.nodes(line, lr)
+			if ResourceLoader.exists("res://scripts/game/building_utility.gd"):
+				var utility: Variant = load("res://scripts/game/building_utility.gd")
+				for i in 3:
+					utility.call("pole", lk.at_point(Vector3(-9.0 + i * 9.0, 0, 0)), i == 1, lr)
+			for i in 2:
+				for z: float in [-0.8, 0.0, 0.8]:
+					var pts := BuildingWire.catenary(Vector3(-9.0 + i * 9.0, 7.66, z), Vector3(i * 9.0, 7.66, z), 0.31, 12)
+					for j in range(1, pts.size()):
+						lk.rod(pts[j - 1], pts[j], 0.008, "metal_dark", Color(0.1, 0.1, 0.1))
+			return line
 		"shop_rooms":
 			# two shops with their roofs off, as when men are inside (as they
 			# were before, where shops had no fitting out of their own: a
@@ -383,6 +409,32 @@ func _subject(kind: String) -> Node3D:
 					br.seed = 3 + i
 					farm.call("bales", BuildingKit.nodes(row, br).at_point(Vector3(-4.5 + i * 3.0, 0, 0), Vector3(0, 0.3 * i, 0)), 3 - i % 2, i >= 2, br)
 			return row
+		"kerbside_stop", "kerbside_lamp_joint":
+			var detail := Node3D.new()
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			var kit := BuildingKit.nodes(detail, rng)
+			if kind == "kerbside_stop": BuildingKerbside.stop_sign(kit, rng)
+			else: BuildingKerbside.column(kit)
+			return detail
+		"kerbside":
+			# street lamps, a lantern, a hydrant, a stop sign, a mailbox and the
+			# electricity cabinet, where BuildingKerbside has them
+			var kerb := Node3D.new()
+			if ResourceLoader.exists("res://scripts/game/building_kerbside.gd"):
+				var kb: GDScript = load("res://scripts/game/building_kerbside.gd")
+				var kr := RandomNumberGenerator.new()
+				kr.seed = 5
+				var kk := BuildingKit.nodes(kerb, kr)
+				kk.box(Vector3(14.0, 0.12, 5.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
+				kb.call("column", kk.at_point(Vector3(-6.0, 0, 1.2)))
+				kb.call("pole_lamp", kk.at_point(Vector3(-3.4, 0, 1.6)))
+				kb.call("lantern_post", kk.at_point(Vector3(-0.8, 0, 1.0)))
+				kb.call("hydrant", kk.at_point(Vector3(1.0, 0, -0.6)))
+				kb.call("stop_sign", kk.at_point(Vector3(2.6, 0, -0.8), Vector3(0, -0.6, 0)), kr)
+				kb.call("mailbox", kk.at_point(Vector3(4.2, 0, -0.6)), Color(0.15, 0.25, 0.45), true)
+				kb.call("cabinet", kk.at_point(Vector3(6.0, 0, 0.6)))
+			return kerb
 		"water_tower":
 			# the town's water tower (BuildingLandmarks, where it exists)
 			var wt := Node3D.new()
@@ -476,9 +528,11 @@ func _rotated(n: Node3D) -> Node3D:
 ## A house wall's preview, its lamps out (`dark`: a ruin's) and fitted out
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
-func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false) -> Node3D:
+func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0) -> Node3D:
 	var script: Script = load("res://scripts/game/structure.gd")
 	for m: Dictionary in script.get_script_method_list():
+		if m.name == "preview_model" and (m.args as Array).size() >= 9:
+			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends])
 		if m.name == "preview_model" and (m.args as Array).size() >= 8:
 			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop])
 		if m.name == "preview_model" and (m.args as Array).size() >= 7:
@@ -514,7 +568,14 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 				heap.rotation.y = yaw
 				root.add_child(heap)
 				continue
-			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3)
+			# (the corners the long walls close, as MapGen marks them)
+			var ends := 0
+			if si < 2:
+				if k == 0:
+					ends |= 1 if si == 1 else 2
+				if k == segs - 1:
+					ends |= 2 if si == 1 else 1
+			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends)
 			wall.position = lp
 			wall.rotation.y = yaw
 			root.add_child(wall)
@@ -555,7 +616,19 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 				variant = 1
 			if si == 1 and n > 0 and k == k0 + (n >> 1):
 				variant = 2  # (the wing's back door)
-			walls.append([lp, s[2] + (PI if si == 0 or si == 2 else 0.0), seg_len, variant])
+			# (the corners the long walls close, as MapGen marks them)
+			var ends := 0
+			if si == 1 and k >= k0 and k < k0 + n:
+				if k == k0:
+					ends |= 1
+				if k == k0 + n - 1:
+					ends |= 2
+			elif si < 2:
+				if k == 0:
+					ends |= 1 if si == 1 else 2
+				if k == segs - 1:
+					ends |= 2 if si == 1 else 1
+			walls.append([lp, s[2] + (PI if si == 0 or si == 2 else 0.0), seg_len, variant, ends])
 	if n > 0:
 		var x0 := -w * 0.5 + k0 * bay
 		var x1 := x0 + n * bay
@@ -576,7 +649,7 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 		root.add_child(wr)
 	for i in walls.size():
 		var wl: Array = walls[i]
-		var wall := Structure.preview_model("house_wall", -1, wl[3], Vector3(wl[2], float(color), 0.4), wl[3] == 2, 100 + i)
+		var wall := _wall(wl[3], Vector3(wl[2], float(color), 0.4), wl[3] == 2, 100 + i, false, false, wl[4] if wl.size() > 4 else 0)
 		wall.position = wl[0]
 		wall.rotation.y = wl[1]
 		root.add_child(wall)
@@ -700,8 +773,13 @@ func _motion(kind: String) -> void:
 		for cell: Dictionary in motion_cells:
 			var camera: Camera3D = cell.camera
 			var sun: DirectionalLight3D = cell.sun
-			camera.size = float(cell.size) * lerpf(1.0, 3.5, phase)
-			sun.rotation_degrees = Vector3(-12.0, lerpf(-38.0, 142.0, phase), 0)
+			if orbit_review:
+				var angle := lerpf(-0.65, 0.65, phase)
+				camera.position = cell.center + Vector3(sin(angle) * 4.0, 0.65, -cos(angle) * 4.0)
+				camera.look_at(cell.center)
+			else:
+				camera.size = float(cell.size) * lerpf(1.0, 3.5, phase)
+				sun.rotation_degrees = Vector3(-12.0, lerpf(-38.0, 142.0, phase), 0)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		assert(get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.png" % frame)) == OK)

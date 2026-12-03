@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/battle-server-ready-early.md",
+  "summary": "LocalServer keeps a standby child (--managed-server=PATH --standby) from once the menu's compile finishes: it compiles World on a thread and polls for its session's .json; launch() hands it the battle instead of starting a process.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: Start to the server laying out its map went from the child's boot and compile (12 s alone on an idle machine, 28-96 s under load) to 0.3 s with a compiled standby; tests/local_server_test checks the hand-over.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

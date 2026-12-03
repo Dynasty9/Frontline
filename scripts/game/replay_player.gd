@@ -28,9 +28,11 @@ var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
-	# v2.0.0 recordings predate the six-byte vehicle aim. This is a replay-only
-	# adapter, not permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 14 and protocol == 13))
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 and 15 record
+	# the same entities (15 only added the flare effect and the rules of night),
+	# so a 14 recording plays as it was. This is a replay-only adapter, not
+	# permission for old clients to join a current multiplayer game.
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 15 and (protocol == 13 or protocol == 14)))
 
 func _ready() -> void:
 	layer = 30
@@ -442,6 +444,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["look"] = 0  # (a wing's roof: the roof whose looks it shares)
 		prop_types.structure["entry"] = 0  # (a furnished floor: the wall its door is in)
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
+		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
 		if key == "toss":

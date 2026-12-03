@@ -51,6 +51,11 @@ var nav: Nav
 var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
+var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
+## they look at is lit by a flare or gives itself away firing. From the battle's
+## mood, which every player has from the host.
+var dark := false
 var fx: Fx
 var phys: PhysicsFx  # ragdolls, thrown chunks, tossed props (clients only)
 var cam: RtsCamera
@@ -121,7 +126,7 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)))
+	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -144,6 +149,8 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
+	dark = Atmosphere.pick_mood(settings) == "night"
+	flares = Flares.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
 	# Joining), out of sight under the loading screen: drawing it meanwhile only
@@ -252,11 +259,28 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		if mission == null and not settings.get("replay", false):
+			# the first supply trucks leave a few seconds in, both sides', a convoy
+			# at a time: their models built ahead (VehicleModels.take_spare), here
+			# while the battle loads, so the first convoy doesn't stop the picture
+			for side in 2:
+				VehicleModels.want_spare("truck", side)
+			VehicleModels.finish_spares()
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
+		soldier_view.prime_kinds()
+		if not InfantryAssets.gameplay_model.is_empty():
+			# The first soldier drawn in full loads the infantry character, its
+			# rifle and its clips, a second and more: here, behind the loading
+			# screen, not when the first man walks up to the camera.
+			var warm := SoldierModel.new()
+			warm.host_world = self
+			add_child(warm)
+			warm.build("rifleman", 0, 1)
+			warm.queue_free()
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -505,6 +529,31 @@ func gone_entity(eid: int) -> Entity:
 	return null
 
 
+## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
+## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
+## on the screen, so a render catches a rocket in flight where it looks (its
+## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless, atgm or sam for the
+## others (a missile steers for a point 35 m past the focus, a little high).
+var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
+var _debug_rocket_at := 1.0
+
+
+func _debug_rocket_pass() -> void:
+	if time < _debug_rocket_at:
+		return
+	_debug_rocket_at = time + _debug_rockets
+	var at := cam.focus_pos if cam else Vector3.ZERO
+	var across := Vector3.RIGHT
+	if cam and cam.cam:
+		across = Defs.flat(cam.cam.global_basis.x).normalized()
+	var from := at - across * 25.0
+	from.y = ground_y(from) + 1.6
+	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
+	var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, ground_y(at) + 2.5, 0)})
+	fx_event([Fx.LAUNCH, from, across])
+
+
 func _sweep_graveyard() -> void:
 	while not _graveyard.is_empty() and _graveyard[0][1] < time:
 		var e = _graveyard.pop_front()[0]
@@ -516,6 +565,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
+	Structure.clear_tree_shapes()
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -823,6 +873,9 @@ func _simulate(dt: float) -> void:
 			e.sim(dt)
 	tp = _p("structures", tp)
 	fires.tick(dt)
+	flares.tick()
+	if _debug_rockets > 0.0:
+		_debug_rocket_pass()
 	tp = _p("fire", tp)
 	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
 		for e in arr:
@@ -2073,6 +2126,8 @@ func team_of_peer(peer: int) -> int:
 func send_cmd(d: Dictionary) -> void:
 	if settings.get("replay", false):
 		return
+	if hud and not (d.get("vehicles", []) as Array).is_empty() and (d.get("squads", []) as Array).is_empty():
+		hud.vehicle_ack(d)  # (squads answer when their order arrives back: Hud._track_orders)
 	if srv:
 		execute_cmd(local_peer, d)
 	else:
@@ -2192,8 +2247,25 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
+			var vslots := []
 			for i in m:
-				vehs[i].order_move(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0), foot_mode)
+				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
+			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+				# a long drive: a column, in order of march (the one furthest
+				# on leads), fanning out at the end from the outside in (see
+				# Vehicle.order_column)
+				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				var order := range(m)
+				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				var end := pos - face * (6.0 if n > 0 else 0.0)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				for i in range(1, m):
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+				stat("convoy")
+			else:
+				for i in m:
+					vehs[i].order_move(vslots[i], foot_mode)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos

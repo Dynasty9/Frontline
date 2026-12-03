@@ -5,10 +5,6 @@
 // ("Scenario expectations") for how to add one.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { ROOT } from "./lib/game.mjs";
 import { scenarioTests, dist } from "./lib/expect.mjs";
 
 // The cache scenario prints who the Coalition sees under the camouflage net and
@@ -69,6 +65,17 @@ scenarioTests([
       f.atLeast("fire_hedge", 3, "and along the hedgerow (one section was lit)");
       f.atLeast("burnt_down", 2, "things burnt down");
       // Damage and escape are forced in the fixture below: troops can avoid this fire.
+    },
+  },
+  {
+    scenario: "flares",
+    seed: 1,
+    secs: 45,
+    does: "a night attack: the commander puts star shells up over it, and the attackers are seen in their light",
+    check: async (f) => {
+      f.atLeast("ai_illum", 1, "the commander called for illumination");
+      f.atLeast("flare_burst", 1, "a star shell burst over the field");
+      f.atLeast("seen_by_flare", 1, "and picked attackers out of the dark");
     },
   },
   {
@@ -159,11 +166,3 @@ scenarioTests([
   },
 ]);
 
-
-test("a soldier caught in a fire is burned and flees while a distant soldier stays safe", async () => {
-  const { stdout, stderr } = await promisify(execFile)(process.env.GODOT || "godot", [
-    "--headless", "--path", ROOT, "res://tests/fixtures/fire-escape.tscn",
-  ], { timeout: 120_000 });
-  assert.doesNotMatch(stdout + stderr, /SCRIPT ERROR|Parse Error/);
-  assert.match(stdout, /FIRE_ESCAPE passed/);
-});

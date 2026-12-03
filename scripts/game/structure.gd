@@ -109,6 +109,9 @@ var entry := -1
 ## (a shop's walls) fitted out inside as a shop's, not a house's: shelving
 ## where a house has its wardrobe, a blind or nothing at its windows.
 var shop := false
+## (a house's long wall) which of its ends is a corner of the house, which it
+## closes and dresses (BuildingWalls.corner): 1 its -x end, 2 its +x end.
+var ends := 0
 var door_shut := false  # (a house's doorway) its doors are shut: the first man through kicks them in, or just opens them
 var _door_kicked := false
 var _door_leaves: Array = []  # (view) the door leaves: [hinge pivot, how far it swings open]
@@ -118,6 +121,9 @@ var burn := 0.0  # how hard it's burning, 0..1 (every peer; see Fires)
 var burnt := false  # burnt out: a charred snag, a burnt-out car - it won't burn again
 var dark := false  # (a house's walls and roof) the lights are out: a ruin, or a house hit, holed or burning
 var _lit_glass := false  # (view) its model has a lamp lit behind glass somewhere, to put out when it goes dark
+## (view) Its lamp-lit windows as its model was built, in the model's space
+## (BuildingKit.lamp): WindowLights lights the street outside them by night.
+var lamps: Array = []
 var fire_k := ""  # (server) what it burns as, once lit (Fires.FUEL)
 var fuel := 0.0  # (server) seconds of full blaze left
 var fuel_max := 0.0
@@ -217,6 +223,8 @@ func apply_props(d: Dictionary) -> void:
 		entry = d.entry
 	if d.has("shop"):
 		shop = d.shop
+	if d.has("ends"):
+		ends = d.ends
 	if d.has("zc"):
 		zone_c = d.zc
 		zone_r = d.zr
@@ -268,6 +276,8 @@ func get_props() -> Dictionary:
 		d["entry"] = entry
 	if shop:
 		d["shop"] = true
+	if ends > 0:
+		d["ends"] = ends
 	if is_finite(wreck_turret_yaw):
 		d["wreck_turret_yaw"] = wreck_turret_yaw
 		d["bent_skirts"] = bent_skirts
@@ -914,9 +924,9 @@ func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
 		world.rules.notify(peer, team, "Out of mortar range (30-160 m).")
 		return
 	fire_queue.clear()
-	for i in 6:
+	for i in 2 if kind == "illum" else 6:
 		fire_queue.append([pos, kind])
-	gunner.say("Fire mission, %s! Rounds out!" % ("smoke" if kind == "smoke" else "HE"), true)
+	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 
 
 func front_dir() -> Vector3:
@@ -1039,6 +1049,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		var sw := shop_window_w(L)
 		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
 	BuildingWalls.face(k, L, 3.0, material, wall, gaps, {"band": 2.9})
+	for e in 2:
+		if ends & (1 << e):
+			BuildingWalls.corner(k, L, -1.0 if e == 0 else 1.0, 3.0, material, wall, 0.34, 2.9)
 	# the foundation, below the ground where it's level, showing where the
 	# ground falls away under a house on a slope
 	k.box(Vector3(L, 0.5, 0.42), Vector3(0, -0.25, -0.2), "concrete", Color(0.5, 0.49, 0.46))
@@ -1086,6 +1099,17 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		for b: Array in _body:
 			rects.append(b[0])
 		BuildingWeathering.grime(k, L, 2.9, rects, surf, tone, 1.0 if rendered else 0.55, grime)
+	# a crack up or down from a window's corner in the render (a stream of its
+	# own): one window in four
+	if variant == 1 and rendered:
+		var settle := RandomNumberGenerator.new()
+		settle.seed = rng.seed ^ 0x5e771e
+		if settle.randf() < 0.25:
+			var sx := -1.0 if settle.randf() < 0.5 else 1.0
+			if settle.randf() < 0.6:
+				BuildingWeathering.crack(k, Vector2(sx * 0.73, 2.13), sx, 2.84, wall, settle)
+			else:
+				BuildingWeathering.crack(k, Vector2(sx * 0.76, 0.93), sx, 0.36, wall, settle)
 	if war.randf() < 0.22:
 		BuildingWeathering.pocks(k, Vector2(war.randf_range(-L * 0.35, L * 0.35), war.randf_range(1.0, 2.2)), war.randf_range(0.5, 1.1), war.randi_range(8, 20), chips, war, gaps, L * 0.5)
 	if variant == 0 and war.randf() < 0.07:
@@ -1486,7 +1510,7 @@ func _church_wall_detail(rng: RandomNumberGenerator, L: float, ci: int, wall: Co
 			_church_lights(room, 2.0, 3.0, rng, false)
 		2:
 			var w := 1.9
-			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": "church", "wall": wall, "frame": CHURCH_DRESS})
+			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": "church", "wall": wall, "frame": CHURCH_DRESS, "surround": false})
 			# the pointed arch over it, the tympanum dark in it
 			k.prism(Vector3(w, 0.7, 0.04), Vector3(0, 2.2 + 0.35, -0.04), "plain_dark", Color(0.12, 0.1, 0.09))
 			for sx: float in [-1.0, 1.0]:
@@ -1932,11 +1956,12 @@ func _swing_leaves(kicked: bool) -> void:
 
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
-static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false) -> Node3D:
+static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0) -> Node3D:
 	var st := Structure.new()
 	st.eid = id
 	st.dark = dark
 	st.shop = shop
+	st.ends = corner_ends
 	st.skind = kind
 	st.team = side
 	st.variant = v
@@ -1976,18 +2001,55 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
 ## starts out empty.
+##
+## A tree is one of TREE_SHAPES shapes of its kind, its id choosing which and
+## turning and sizing it, and it draws with that shape's meshes. Building every
+## tree from its scanned parts (tens of thousands of leaf-card corners) took
+## some 15 ms a tree: half a minute of a host's loading, a slow frame for each
+## tree a client streamed in, and a read-back of each from the graphics card
+## when the trees were merged into blocks. A wood of shared shapes, turned and
+## sized, is how a game's forest is usually planted.
 static func tree_model(root: Node3D, id: int, v: int) -> void:
-	_snag = (v & 16) != 0
-	v &= 15
-	var rng := RandomNumberGenerator.new()
-	rng.seed = id * 7919 + v
-	var bake := Mats.Bake.new()
-	if v == 2 or (v != 1 and (id * 2654435761) % 100 < 34):
-		_conifer(bake, rng)
-	else:
-		_broadleaf(bake, rng, v == 1)
-	_snag = false
-	bake.commit(root)
+	var snag := (v & 16) != 0
+	var kind := v & 15
+	var conifer := kind == 2 or (kind != 1 and (id * 2654435761) % 100 < 34)
+	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
+	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
+	var template: Node3D = _tree_shapes.get(key)
+	if template == null:
+		template = Node3D.new()
+		_snag = snag
+		var rng := RandomNumberGenerator.new()
+		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
+		var bake := Mats.Bake.new()
+		if conifer:
+			_conifer(bake, rng)
+		else:
+			_broadleaf(bake, rng, kind == 1)
+		_snag = false
+		bake.commit(template)
+		_tree_shapes[key] = template
+	# its own turn about the trunk, and a tenth bigger or smaller
+	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
+	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size, size)), Vector3.ZERO)
+	for part: Node3D in template.get_children():
+		var copy := part.duplicate() as Node3D
+		for meta in part.get_meta_list():
+			copy.set_meta(meta, part.get_meta(meta))
+		copy.transform = pose * part.transform
+		root.add_child(copy)
+
+
+const TREE_SHAPES := 24
+static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
+
+
+## The battle is over: the shapes go with it (they were never in the tree).
+static func clear_tree_shapes() -> void:
+	for template: Node3D in _tree_shapes.values():
+		template.free()
+	_tree_shapes.clear()
 
 
 static var _snag := false  # building a burnt tree: charred limbs, no leaves
@@ -2129,6 +2191,11 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			"ang": 0.0 if long_x else PI * 0.5, "th": BuildingMaterials.value(covering, "thickness", 0.09)}
 		var ropts := {"gable_material": material, "gable_col": wall_col, "trim": trim, "gable_inset": -0.07, "gutters": true,
 			"downpipes": [[end, 1.0], [-end, -1.0]], "wall_face": fz, "wall_face_x": fx}
+		# (grass in the gutters of a house in three, from a stream of its own)
+		var silt := RandomNumberGenerator.new()
+		silt.seed = rng.seed ^ 0x6e7d5
+		if silt.randf() < 0.35:
+			ropts["weeds"] = silt
 		var rise := BuildingRoofs.hip(k, L, W, h, pitch, 0.35, covering, tint, ropts) if hipped else BuildingRoofs.gable(k, L, W, h, pitch, 0.35, covering, tint, ropts)
 		if barn:
 			# a loft door high in each gable end, a hoist beam over it
@@ -2149,18 +2216,35 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 		if rng.randf() < 0.6 and not barn:
 			var z := W * 0.18
 			var cx := rng.randf_range(-L * 0.3, L * 0.3)
+			var stack_col := Res.vary(BuildingMaterials.color("brick"), 0.08, rng)
+			var stack := Vector2(0.6, 0.6)
+			# two gabled roofs in five carry the stack on a gable wall, astride
+			# the ridge, as a cottage's fireplace on its end wall does (a stream
+			# of its own, so the roof's other draws are as they were)
+			var where := RandomNumberGenerator.new()
+			where.seed = rng.seed ^ 0x9ab1e5
+			if not hipped and where.randf() < 0.4:
+				cx = (fx - 0.3) * (-1.0 if where.randf() < 0.5 else 1.0)
+				z = 0.0
+				stack = Vector2(0.6, 0.9)
 			# seated on the lowest point of the roof under it
 			var foot := INF
-			for px: float in [cx - 0.3, cx + 0.3]:
-				for pz: float in [z - 0.3, z + 0.3]:
+			for px: float in [cx - stack.x * 0.5, cx + stack.x * 0.5]:
+				for pz: float in [z - stack.y * 0.5, z + stack.y * 0.5]:
 					foot = minf(foot, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
 			foot -= 0.05
-			BuildingFittings.chimney(k, Vector3(cx, foot, z), Vector2(0.6, 0.6), h + rise + 0.5,
-				"brick", Res.vary(BuildingMaterials.color("brick"), 0.08, rng))
+			# (the covering's top anywhere over the walls, for the lead round it)
+			var cover := float(_roof_form.th) / cos(deg_to_rad(pitch))
+			var roof_top := func(px: float, pz: float) -> float:
+				return BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped) + cover
+			BuildingFittings.chimney(k, Vector3(cx, foot, z), stack, h + rise + 0.5,
+				"brick", stack_col, 2, roof_top)
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
 				# lashed to the stack, above its pots
-				BuildingFurnishings.aerial(k, Vector3(cx + 0.33, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
+				# (on the inner side of a stack on the gable, so it stays over the roof)
+				var ax := cx - 0.33 if cx > fx - 0.5 else cx + 0.33
+				BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
 		elif aerial and not barn:
 			var ax := L * 0.38 if not hipped else maxf(0.0, fx - fz - 0.2)
 			BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.06, 0), 1.4, life.randf_range(-0.6, 0.6))
@@ -2220,6 +2304,33 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 				# (in clumps, thickest in the middle)
 				var spots := 0.35 + 0.65 * mottle[roundi(v * 14.0) * 15 + roundi(u * 14.0)]
 				return clampf((1.0 - d) * 1.6, 0.0, 1.0) * spots, 14, 14)
+		# tiles shaken off by the blasts round about or slipped (a stream of
+		# its own): a few places on most tiled roofs, each in its own slope
+		var shaken := RandomNumberGenerator.new()
+		shaken.seed = rng.seed ^ 0x511b7e
+		for i in (shaken.randi_range(0, 5) if not barn else 0):
+			var side := -1.0 if shaken.randf() < 0.5 else 1.0
+			var lz := side * fz * shaken.randf_range(0.25, 0.85)
+			var room := (fx - fz + absf(lz) - 0.9) if hipped else (L * 0.5 - 0.6)
+			if room <= 0.0:
+				continue
+			var lx := shaken.randf_range(-room, room)
+			var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+			BuildingWeathering.slipped(on, shaken, tint, side)
+		# and a roof in four mended in a patch or two of newer tiles (a stream
+		# of its own)
+		var mend := RandomNumberGenerator.new()
+		mend.seed = rng.seed ^ 0x3e711e
+		if not barn and mend.randf() < 0.25:
+			for i in mend.randi_range(1, 2):
+				var side := -1.0 if mend.randf() < 0.5 else 1.0
+				var lz := side * fz * mend.randf_range(0.3, 0.7)
+				var room := (fx - fz + absf(lz) - 1.4) if hipped else (L * 0.5 - 1.2)
+				if room <= 0.0:
+					continue
+				var lx := mend.randf_range(-room, room)
+				var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+				BuildingWeathering.retiled(on, mend, tint)
 	else:
 		# (years of weather on it, from a stream of its own)
 		var flat_wear := RandomNumberGenerator.new()
@@ -2981,9 +3092,10 @@ func queue_research(peer: int, item: String) -> void:
 	var def: Dictionary = Defs.UPGRADES[item]
 	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
 		return
-	if def.has("requires") and not world.rules.has_upgrade(team, String(def.requires)):
-		world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(def.requires))])
-		return
+	for rq in Defs.requires_of(item):
+		if not world.rules.has_upgrade(team, String(rq)):
+			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
+			return
 	for q in queue:
 		if q.item == item:
 			return
@@ -3554,8 +3666,12 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var k := VehicleModels.stocked(look) if look != "" else null
 	var how := "copied"
 	if k == null:
-		if look != "" and _streamed and world != null and world.loaded and world.structure_view != null:
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look)
+		if (look != "" or skind != "wreck") and _streamed and world != null and world.loaded and world.structure_view != null:
+			# (one that can't be shared, a tractor or a van whose seed shapes more
+			# than its paint, is built over the frames too, under a key of its own
+			# that never goes into the stock: built in the frame, it was 40-95 ms;
+			# a wreck's hulk is told apart by more than the queue passes on)
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid)
 			how = "queued"
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
@@ -3805,7 +3921,7 @@ func _mk(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col = null, 
 ## their models that end up merged straight into the merged meshes (see
 ## Mats.Bake), with the surfaces _skin would have given them. The rest are made
 ## as nodes as ever: the door leaves (they swing), anything glassy or glowing.
-const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "medic_tent", "church"]
+const BAKED := ["house_wall", "low_wall", "floor", "rubble", "crates", "roof", "depot", "medic_tent", "church"]
 var _bake: Mats.Bake = null
 
 
@@ -3829,7 +3945,9 @@ func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col = null,
 ## The construction kit for this model (see BuildingKit): straight into the
 ## bake for the scenery that is baked, else nodes under the model to be merged.
 func _kit(rng: RandomNumberGenerator) -> BuildingKit:
-	return BuildingKit.baked(_bake, rng) if _bake != null else BuildingKit.nodes(model, rng)
+	var k := BuildingKit.baked(_bake, rng) if _bake != null else BuildingKit.nodes(model, rng)
+	k.sink.lamps = lamps
+	return k
 
 
 ## A part in a flat colour (`sm`, from Res.mat) that _skin would put on one of
@@ -3853,8 +3971,10 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 
 
 func _build_model() -> void:
+	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
 	# (and the concrete bunker: its stains, which merge_static would leave as
 	# a draw call each, go into its merged meshes with the rest)
 	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) else null
@@ -3882,6 +4002,8 @@ func _build_model() -> void:
 			col = Res.vary(col, 0.05, rng)
 		if skind == "rubble":
 			continue  # (drawn as a heap, below)
+		if skind == "depot":
+			continue  # (its containers and command post stand where its parts are, below)
 		if skind == "medic_tent":
 			continue  # (its tent stands where its part is, below)
 		if skind == "house_wall":
@@ -4001,15 +4123,12 @@ func _build_model() -> void:
 			for x in [-2.2, 2.2]:
 				for z in [-2.2, 2.2]:
 					_mk(Res.cyl(0.06, 0.06, 3.6, 6), "wood_dark", Vector3(x * 1.6, 1.8, z * 1.6))
+			# (pitched over the corner poles and the block, a little higher in the
+			# middle, its skirts hanging down to head height all round)
 			var net := MeshInstance3D.new()
-			var nm := PlaneMesh.new()
-			nm.size = Vector2(8.6, 8.6)
-			nm.subdivide_width = 8
-			nm.subdivide_depth = 8
-			net.mesh = nm
-			net.material_override = Mats.netting()
-			Mats.set_inst(net, &"tint", Color(0.3, 0.34, 0.2) if team != 1 else Color(0.44, 0.39, 0.27))
-			net.position = Vector3(0, 3.45, 0)
+			net.mesh = WorksModels.net_mesh(eid % 2, 4.6, 3.52, 3.85, 3.45, 1.7)
+			net.material_override = Mats.netting_tent(9.2)
+			Camo.dress_net(net, 1 if team == 1 else 0)
 			model.add_child(net)
 			var fk := _kit(rng)
 			# the net's corner poles guyed out to pegs
@@ -4168,10 +4287,12 @@ func _build_model() -> void:
 			BuildingFittings.flue(rk, Vector3(size.x * 0.5 + 1.4, 1.0, 1.7), 0.05, 0.45)
 			_flag = _box(Vector3(-1.75, 6.9, -2.2), Vector3(0.8, 0.5, 0.04), tc)
 		"depot":
-			for i in 6:
-				Res.mi(model, Res.cyl(0.08, 0.08, 1.6, 6), Res.mat(C_WOOD), Vector3(-9 + i * 3.6, 0.8, -6))
-			Res.mi(model, Res.cyl(0.06, 0.06, 9.0, 6), Res.mat(Color(0.7, 0.7, 0.7)), Vector3(0, 4.5, 0))
-			_flag = _box(Vector3(0.9, 8.4, 0), Vector3(1.8, 1.0, 0.05), tc)
+			# a side's headquarters: two containers either side of a yard under a
+			# net, the command post at the back of it, a barrier at the gate
+			# (BuildingDepot; they stand where its parts are)
+			var hoist := BuildingDepot.compound(_kit(rng), size if size.z > 5.0 else Vector3(17, 3, 11), team, tc, rng)
+			BuildingDepot.net(model, team)
+			_flag = _box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
 			_add_label(display_name(), 10.0)
 		"sandbags":
 			WorksModels.apron(model, size.x * 0.5 + 0.25, 0.75)
@@ -4251,6 +4372,8 @@ func _build_model() -> void:
 				# the steel doors open at the back, a whip aerial; the grime of a
 				# season and the bullet strikes round the slits
 				var bk := _kit(rng)
+				if team == 0:
+					bk.paint = team  # (the Coalition's painted over in its camouflage)
 				var wc := BuildingPillbox.CONCRETE
 				BuildingPillbox.walls(bk, parts, wc)
 				BuildingPillbox.roof(bk, BuildingPillbox.WEATHERED, rng)
@@ -4311,6 +4434,7 @@ func _build_model() -> void:
 		_bake.commit(model)
 		_bake = null
 	Mats.merge_static(model, keep)
+	Mats.keep_flat = false
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 
@@ -4538,6 +4662,15 @@ static func _skinnable(sm: StandardMaterial3D) -> bool:
 
 
 func _surf_kind(c: Color, mesh: Mesh) -> String:
+	var kind := _plain_surf_kind(c, mesh)
+	# (the Coalition's concrete bunker is painted over in its camouflage, as
+	# pillboxes were; the base's barracks, works and labs keep their own paint)
+	if skind == "bunker" and team == 0:
+		return Camo.painted("precast" if kind == "concrete" else kind, team)
+	return kind
+
+
+func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var v := maxf(c.r, maxf(c.g, c.b))
 	var dark := v < 0.16
 	match skind:

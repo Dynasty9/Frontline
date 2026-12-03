@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-erosion.md",
+  "summary": "Landform._erode writes out _sample and _deposit (same float32 roundings) and walks its brush by precomputed grid offsets.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with no visible difference: timed (2.63 s to 1.95 s, seed 3) and checked identical by an md5 of the finished heights on seeds 3 and 7 and the Bridgehead mission.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

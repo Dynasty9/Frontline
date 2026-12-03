@@ -153,6 +153,15 @@ the war's stains at 6 mm), so the joins between the parts a wall is built of no 
 face; its amount wanders along a wall but is the same at both ends, so the walls of a house meet with no step.
 Boards and sheet, whose laps stand proud, carry none.
 
+Under both lies what the surface itself draws (`wall_wear` in `Mats`' surface shader, on the `masonry` surfaces:
+plaster, brick, stone and the church's stone): damp up from the ground to a tide line that wanders along the wall
+(a fifth of a metre to near a metre above the ground the wall stands on, ragged by a hand's breadth), darker and
+blotchy under it and green in places, with the salts it carried up dried pale along the line (`salts`); and on
+render (`patches`), one panel of wall in six made good, a squarish patch cut back to sound render, either bare
+cement grey or painted again a fresher shade, a hairline round it that fades out before it could thicken into a
+line at a distance. All of it is read off the wall's place in the world, so it costs nothing to build, every peer
+draws it the same, and walls batched together keep it.
+
 ## Street furniture
 
 A town's streets carry more than lamps and poles (`BuildingStreet`, laid by `TownGen._street_furniture` once
@@ -391,6 +400,60 @@ downpipes come down), and none goes on a wall with ivy; a barn gets only its met
 each one's reach and that some plain walls carry one. Render a house showing them with
 `--building-kinds=house_fixtures` in the studio stage.
 
+## Window and door surrounds
+
+A house's windows and doors (and its storey's windows) are dressed up their sides as its material says
+(`BuildingOpenings.surrounds`): every stone house has dressed jambs, long and short blocks as its quoins are, and
+every rendered house a band of smooth render a hand wide from sill to head, picked out in a pale paint
+(`SURROUND`, the head band with it); brick and the rest show the brick of the reveal. A doorway's stand proud of
+the plinth. One cached shape a size (`surround`), so a wall is one part more. Two brick houses in three
+(`soldiers`, by the house's colour so all its openings agree) carry their walls over the openings on a soldier
+course, bricks on end a shade darker, rather than a cast lintel.
+
+## Corners
+
+A house's long walls run across its corners and its end walls fit between them, so the corner itself (the end
+wall's thickness by the long wall's) belongs to neither. MapGen marks the long walls' end bays (`Structure.ends`,
+replicated and in the replay's schema; nothing else changes and no random numbers are drawn), and where a wing
+stands out from the back the bays at the ends of its far wall instead; those bays close the corner
+(`BuildingWalls.corner`): the masonry to the eaves, the plinth and the band carried round it, and the corner
+dressed: dressed quoins long and short up a stone house, bonded round the corner (each face starts the other
+way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), pale stone quoins
+on a brick shade in three (`BRICK_DRESSING`), a corner board on boards. A storey's long walls close and dress its corners the same way. Quoins are one cached shape a height.
+
+## Roofs close up
+
+A tiled roof's ridge and hips are tiles, not a pipe (`BuildingRoofs.ridge_tiles`): half-round lengths of 0.45 m,
+each a little narrower at the end the next one's socket laps over, on mortar that shows as a band at every joint
+(two cached shapes a length). Only the arc that shows is built, a little more than half round so it beds onto the
+slopes, five faces round: about 1,800 vertices a roof. A tiled gable's verge tiles run on `BuildingRoofs.VERGE` past its barge boards on a
+bed of lime mortar that shows as a pale line under them, and the ridge runs out over them. Most tiled roofs have
+lost a few tiles to the blasts round about or to rusted nails (`BuildingWeathering.slipped`, a stream of its own:
+up to five places, each in its own slope): a gap or two along a course, dark where the felt shows, the tile that
+came out often lying askew a little below; a roof in four has been mended in a patch or two of newer tiles, a
+shade brighter and warmer than the rest (`retiled`, a stream of its own). A chimney's pots are bedded in a slope of cement, black round their
+mouths, some taller and some under a cowl (by where the stack stands, so the roof's draws are as they were), and
+lead is flashed round the stack where it comes through the tiles, following the slope: an apron, a back gutter
+and steps up the sides. Two gabled roofs in five carry the stack on a gable wall instead, astride the ridge, as
+a cottage's fireplace on its end wall does (a stream of its own). A house in three has grass growing in its gutters
+(`BuildingWeathering.gutter_weeds`, the only part of this in a surface of its own: the leaf cards), and every
+downpipe's shoe throws the water out over a gully. All the rest is in surfaces a roof already has (the tiles' and
+the trim's paint), so most roofs are as many meshes as before.
+
+A storey's windows are dressed outside from a stream of their own: two houses in five have shutters up there, in
+one paint and style for the house, and a house in three an iron guard across the foot of each front window
+(`BuildingOpenings.guard`, one cached shape a width).
+
+## Glass
+
+Each whole pane of a house's window is a shade of its own, lighter or darker, greener or bluer, as old glass
+catches the sky (hashed from the wall and the pane, so no random number is drawn for it).
+
+## Cracks
+
+One rendered window in four has a crack running off its head or its sill at a slant, stepping as it goes, up to the
+eaves or down to the plinth (`BuildingWeathering.crack`, a stream of its own): hairline runs flat on the face.
+
 ## Openings stay open
 
 The holes in a wall are the builder's: its collision parts leave them. Dressings must not fill them. Pass the
@@ -399,6 +462,44 @@ them, as a real wall's do. Frames sit back in the reveal (`inset`); on a solid b
 negative inset so the frame stands proud of the face and glaze it fully (`glazing = 1.0`), since a missing pane
 would show the block behind. Door leaves that swing are built in their own hinge kit (`BuildingKit.nodes(pivot)`);
 `BuildingOpenings.leaf` runs the leaf out along `toward` from the hinge line.
+
+## Headquarters
+
+A side's HQ (Structure `depot`) is drawn by `BuildingDepot.compound` where its three solid parts stand. It faces the
+way the battle puts it: twelve metres in from its own edge of the map, the enemy ahead (-z), its back to the map's
+edge (+z), and the road up from the rear running past its +x side (`TownGen.build_roads`). So its wall and the
+command post's slits face the enemy, and its gate, vehicle park, the command post's door and the flag face the rear
+and the road, where traffic comes from and where the side's own commander first looks at it from (the battle opens
+on the HQ's yaw).
+- **Two 20-foot containers** (`BuildingDepot.container`, an ISO 1C box 6.06 by 2.44 by 2.59 m) on sleepers either side
+  of the yard. Each has corrugated walls between the frame's corner posts and rails, a casting at each corner,
+  forklift pockets, and doors with four locking bars and their number plate. The left one is the signals office,
+  turned so its window with its shutter, air conditioner and cable run face the generators behind it, aerials on its
+  roof. The right one is the stores, its doors towards the gate. A regular army's are olive, tan or grey (`ARMY`), a
+  militia's rust, faded blue, teal or a grey-white off the docks (`COMMERCIAL`).
+- **The command post** (`BuildingDepot.command_post`): precast panels under a slab, two courses of sandbags round its
+  roof, vision slits with steel shutters (two towards the enemy), a guyed mast and a satellite dish weighted with
+  sandbags on the roof. Its steel door is at the back behind a sandbagged blast wall open towards the vehicle park,
+  with the side's board beside it and a floodlight over it. Sandbags are `BuildingDepot.sandbags`, laid in courses
+  of Structure's filled-sack mesh with the joints broken.
+- **The front:** a wall facing the enemy just out from the yard, with returns back along both sides to the
+  containers' ends. An army's is HESCO (`BuildingDepot.hesco`, MIL 1 cells, one cached mesh per surface for a
+  whole run); a militia's is runs of sandbags (`bag_run`, cached) with earth-filled drums between them.
+- **The yard** behind it, under a camouflage net draped from its spreaders down onto the wall's top and down its open
+  sides (`BuildingDepot.net`, its own node, since netting doesn't bake): the map table with the set and benches, a
+  board of maps, the radio desk along the stores, crated stores, rations and water on pallets.
+- **The power**, behind the signals office: two generators on a concrete pad (`generator`), cables along the ground
+  (`ground_cable`) to a distribution board on the command post and into the office, fuel drums on a spill pallet,
+  jerrycans, an extinguisher, and the long-range biconical aerial (`bicone`).
+- **The entry**, behind the stores off the road: the drive in, a barrier across the lane (`boom`), the guard's booth
+  sandbagged on its outward sides (`guard_post`), a stop board facing the road, a concrete barrier (`jersey`; drums
+  for a militia) between the wall's end and the gate, and the vehicle park on a hardstand with wheel stops, a water
+  trailer (`water_trailer`) and a light tower (`light_tower`). The flag stands by the command post's door.
+
+The parts stay as they were, so the HQ plays the same; its model is baked. Render both sides' with
+`--building-kinds=depot:0,depot:1` in the studio stage (add `--building-rear` for the side its commander sees), and
+both in the map with `--capture-set=hq` of `tests/fixtures/environment-views.gd`: each from its commander's opening
+view, closer from the same side, from the enemy's side and from above.
 
 ## The field hospital
 
@@ -424,6 +525,37 @@ there are three.
   a soft sheen), their ends puckered with folds round a darker middle.
 
 Render them with `--building-kinds=bales`.
+
+## Utility poles
+
+The overhead line's poles (Decor `pole`) are `BuildingUtility.pole`. The wires Decor strings at 7.66 m still meet
+the cups of the three pin insulators.
+- **The pole** is tapered and creosoted timber, darker where it stands in the ground, under a weather cap. Its
+  crossarm sits on two galvanised braces.
+- **Fittings**: staggered steps start out of a child's reach, the number plate and the yellow danger plate are at
+  eye height, and a bare copper earth wire is stapled flat down the far side into the ground.
+- **With its transformer** (Decor `ex` 1), the pole carries a finned tank on a platform of channels, with bushings
+  on top, a fuse for each on the crossarm, and its cable clipped flat down the pole into the ground.
+- **What comes down a pole** is one plain wire a centimetre or so across, lying on the wood along an edge of it
+  (`on_pole`) and straight, as the pole's taper is, with no guard or conduit standing off it. The fixture keeps
+  everything below the plates within a couple of centimetres of the pole.
+
+Render them with `--building-kinds=poles`.
+
+## At the kerb
+
+The pieces at the kerb are `BuildingKerbside`'s:
+- **A town's street lamp** (`column`): a steel column with its service door, an outreach arm and a cast lantern.
+- **A village's lamp** (`pole_lamp`): an enamelled shade on a bracket off a wooden pole.
+- **The square's lanterns** (`lantern_post`): a fluted cast post, its ladder bar, a glazed lantern with its roof
+  and finial.
+- **A pillar hydrant** (`hydrant`): flange, barrel, bonnet, and outlets with chained caps.
+- **A stop sign** (`stop_sign`): the octagon with STOP in its white border, standing off its post on brackets,
+  its back bare galvanised steel.
+- **A mailbox on its post** (`mailbox`), with its flag up or down.
+- **The electricity board's cabinet** (`cabinet`), with louvres, doors and a danger plate.
+
+Decor's lenses glow where the lamps' heads hang. Render them with `--building-kinds=kerbside`.
 
 ## The vehicle works
 
@@ -509,8 +641,9 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingFittings` rainwater goods | Every pitched and flat house roof, the barracks, the boat shed |
 | `BuildingFittings.chimney`, `flue`, `stack`, `steel_stack`, `pipe` | House chimneys; barracks stove, bunker vent, factory cowls, generator exhaust; the components sheet's brick works chimney; the factory's boiler stack and pipe runs |
 | `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes) |
-| `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB and research post masts; FOB and bunker aerials; town dump, barracks, Coalition dock flagpoles; bridge and quay lamps |
-| `BuildingFittings.drum`, `crate`, `pallet` | FOB, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
+| `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |
 | `BuildingPillbox.walls`, `roof`, `embrasure`, `door`, `weather` | The Coalition's concrete bunker |
 | `BuildingCargo.stack`, `shipping_crate`, `ammo_box`, `pallet_load`, `ammo_row` | Cover crate stacks, the town's supply dumps, the FOB's stores |
@@ -526,8 +659,8 @@ concertina's coils, sandbags, HESCO cells, the camouflage net itself, trees, car
 
 ## Checking
 
-`node --test tests/building-components.test.mjs` (from `tests/`, with `GODOT` set) runs
-`tests/fixtures/building-components.tscn`: every component builds finite geometry as nodes and into a bake, a
+`node --test tests/scenes-world.test.mjs` (from `tests/`, with `GODOT` set) runs
+`tests/unit/building_components.gd`: every component builds finite geometry as nodes and into a bake, a
 doorway's passage and a window's openings are clear of their dressing, shared shapes are shared, house walls and
 garden walls stay batchable, and every building kind and scenery kind still builds its model.
 

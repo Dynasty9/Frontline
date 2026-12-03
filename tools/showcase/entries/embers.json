@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/embers.md",
+  "title": "Embers where a grass fire has been",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "Ground a grass fire has burnt over smoulders afterwards, glowing red through the ash in cracks and coals that flicker and cool over a minute or so: at night, a burnt field shows where the fire went.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=cinematic --focus=0,-34 --zoom=22 --pitch=-50, fixed 30 Hz, shot at 10, 30 and 60 s; a scratch copy alone calls Vfx.ground_fire(0, -34, r 9 m, 25 s) a second in, since no scenario starts a grass fire on cue.",
+  "rationale": "Embers are a change over time after a fire, so a strip of three moments of one fire (burning, glowing, cooling) shows what's new better than an off/on pair, where the off frame would just be dark ash.",
+  "source_ref": "dines/aaa-lighting-2 (Godot 4.7.2, Windows, RTX 3090), with the scratch fire trigger. Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/embers/embers.jpg",
+      "sha256": "8f36c029bd7eae447a57567006338380e0ddfd4748835078257118a1defa0c52",
+      "caption": "Three 1600x900 frames cropped to x300-1300, y100-767 and scaled to 500x333: 10 s (burning), 30 s and 60 s (the fire out at 26 s)."
+    }
+  ],
+  "output": null
+}
