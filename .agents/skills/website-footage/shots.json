@@ -689,7 +689,7 @@
     },
     "look-snow-low": {
       "frames": 390,
-      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=26", "--pitch=-16", "--cam-yaw=-1.2", "--pan=0.5,0"],
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=34", "--pitch=-20", "--cam-yaw=-1.2", "--pan=0.5,0"],
       "shows": ["town", "snow", "snowfall", "close"],
       "about": "Snow, low and close in a street."
     },
@@ -710,12 +710,6 @@
       "args": ["--aivai", "--seed=3", "--focus-town", "--mood=golden", "--zoom=52", "--pitch=-28", "--cam-yaw=0.4", "--pan=0.4,0", "--demo-support=smoke", "--demo-at=2"],
       "shows": ["town", "golden hour", "smoke screen", "smoke shadows"],
       "about": "A smoke screen drifts over the square at golden hour and throws its shadow on the ground."
-    },
-    "look-night-fire": {
-      "frames": 600,
-      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=night", "--zoom=50", "--pitch=-24", "--cam-yaw=2.6", "--pan=0.5,0", "--demo-support=artillery", "--demo-at=3"],
-      "shows": ["town", "night", "artillery", "fire light", "smoke"],
-      "about": "Artillery on the town at night: flashes, then fires lighting the smoke."
     }
   },
   "outputs": {
@@ -1007,7 +1001,7 @@
       ]
     },
     "look": {
-      "use": "'Watch the footage' > 'Light and weather': one town from dawn to night, in haze, rain and snow, with smoke shadows and fires at night. Silent, looping.",
+      "use": "'Watch the footage' > 'Light and weather': one town from dawn to night, in haze, rain and snow, with a smoke screen's shadow. Silent, looping.",
       "size": [1280, 720],
       "kbps": 1400,
       "max_kb": 8000,
@@ -1025,8 +1019,7 @@
         {"take": "look-snow-low", "from": 6.0, "to": 9.5},
         {"take": "look-smoke", "from": 13.0, "to": 17.0},
         {"take": "look-dusk", "from": 3.0, "to": 6.5},
-        {"take": "look-night", "from": 3.0, "to": 6.5},
-        {"take": "look-night-fire", "from": 14.6, "to": 18.2}
+        {"take": "look-night", "from": 3.0, "to": 6.5}
       ]
     }
   },
