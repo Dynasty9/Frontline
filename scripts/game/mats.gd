@@ -31,6 +31,8 @@ const WEATHERED_PHOTO := 21
 const ROAD_PAINT := 22
 const RUBBER_CRUMB := 23
 const FIELDSTONE := 24
+const TACTILE := 25
+const OIL := 26
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
@@ -498,6 +500,13 @@ static func paving(kind: String) -> ShaderMaterial:
 		# (above the ribbons, so their gutters and edges never show through a
 		# junction; paint above both)
 		m.render_priority = 0 if kind == "asphalt" else 1
+	elif kind == "oil":
+		# a stain soaked into the road: drawn over the road and its paint, as
+		# thick as the film the pattern leaves (none at its rim)
+		var sh := Shader.new()
+		sh.code = m.shader.code.replace("ALBEDO = col;", "ALBEDO = col; ALPHA = film;")
+		m.shader = sh
+		m.render_priority = 2
 	m.set_shader_parameter("crater_cut", true)
 	m.set_shader_parameter("crater_half", MapDims.HALF)
 	if _crater_tex:
@@ -511,7 +520,7 @@ static func paving(kind: String) -> ShaderMaterial:
 ## Rain on the streets: the paving laid over the road ribbons (junctions,
 ## markings, car parks) darkens and holds puddles just as the ribbons do.
 static func set_street_wet(value: float) -> void:
-	for kind in ["asphalt", "road_paint"]:
+	for kind in ["asphalt", "road_paint", "oil"]:
 		for m in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
@@ -1493,7 +1502,16 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
 		"road_paint":
 			# Markings on the road: a thin film over the asphalt, worn by traffic.
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.9, 0.9, 0.87), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+		"oil":
+			# Oil soaked into the road under parked cars (Decor "bays"): its
+			# merged mesh's vertex alpha is how thick, from the drip's heart to
+			# its rim; the road's own grain shows through it (Mats.paving).
+			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+		"tactile":
+			# Blister paving behind a dropped kerb: cast concrete slabs studded
+			# with domes (the pattern draws them; Decor "tactile" lays the slabs).
+			return {"pattern": TACTILE, "col_a": Color(0.6, 0.53, 0.4), "rough": 0.86, "bump": 0.35, "grime": 0.0}
 		"curbstone":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"concrete_floor":
@@ -1961,6 +1979,7 @@ void fragment() {
 	float m = metal;
 	float street_tar = 0.0;
 	float paint_worn = 0.0;
+	float film = 1.0;  // an oil stain's thickness here (OIL): what of it covers the road
 	if (pattern == 1 || pattern == 2) {
 		// brick (pattern 2 = plaster with chipped areas showing brick)
 		vec2 bs = vec2(0.25, 0.085);
@@ -2023,14 +2042,62 @@ void fragment() {
 		col *= 1.0 - trodden * 0.22;
 		r = mix(rough, rough - 0.2, trodden);
 		h = grain;
+	} else if (pattern == 25) {
+		// Blister paving: a cast slab studded with flat-topped domes 25 mm
+		// across in rows 67 mm apart, six by six to the 0.4 m slab (Decor
+		// lays the slabs on the same grid in the world, so no joint cuts a
+		// dome). Close to, each dome catches the light on one flank and has a
+		// rim of grit round its foot; further off they only grain the slab.
+		float pitch_px = length(fwidth(wpos.xz)) * 15.0;
+		float kd = smoothstep(0.6, 0.2, pitch_px);
+		vec2 f = fract(wpos.xz * 15.0) - 0.5;
+		float d = length(f);
+		float dome = 1.0 - smoothstep(0.1, 0.2, d);
+		float foot = smoothstep(0.17, 0.21, d) * (1.0 - smoothstep(0.21, 0.3, d));
+		float mottle = tfbm(wpos.xz * 1.6 + 9.0);
+		col = col_a * (0.9 + 0.16 * mottle) * (0.96 + 0.08 * tnoise(wpos.xz * 37.0));
+		col *= mix(0.97, 1.0 + 0.05 * dome - 0.14 * foot, kd);
+		r = mix(rough, rough - 0.12 * dome, kd);
+		h = mix(0.5, dome, kd);
+	} else if (pattern == 26) {
+		// Oil dripped from the sumps of the cars parked here, soaked into the
+		// road: near black at the heart of a drip, spread at its edge into a
+		// brown stain the weather has faded, the road's grain through it
+		// where it's thin. The vertex alpha falls from the heart to the rim.
+		float spread = tfbm(wpos.xz * 1.8 + 3.3);
+		float fine = tnoise(wpos.xz * 11.0 + 1.7);
+		// (a stain has an edge: oil spreads to a ragged rim and stops)
+		float soak = COLOR.a * (0.5 + spread) + (fine - 0.5) * 0.2 - 0.12;
+		film = smoothstep(0.0, 0.06, soak) * clamp(0.25 + soak * 1.1, 0.0, 1.0);
+		col = mix(col_b, col_a, smoothstep(0.35, 0.8, film));
+		h = 0.5;
 	} else if (pattern == 22) {
 		// Road paint is a thin film laid on the asphalt: it takes the stone's
 		// grain, and tyres wear it through to the road beneath, most where they
 		// run over it most.
 		vec3 road = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		float grain = tnoise(wpos.xz * 22.0) * 0.6 + tnoise(wpos.xz * 7.0) * 0.4;
-		float worn = smoothstep(0.60, 0.78, tfbm(wpos.xz * 0.7 + 3.1) + (tnoise(wpos.xz * 9.0) - 0.5) * 0.25);
-		col = mix(col_a * (0.86 + 0.2 * grain) * mix(1.0, 0.82, smoothstep(0.4, 0.8, tfbm(wpos.xz * 0.35))), road / max(tint.rgb, vec3(0.05)), worn * 0.9);
+		// A line the cars run over more than the traffic does (the end of a
+		// bay's line by the lane, where every car parking there drives over
+		// it) says how much more in its vertex alpha (Decor "bays"); tyres
+		// leave it greyed with rubber there too.
+		float extra = 1.0 - (use_vcolor ? COLOR.a : tint.a);
+		float wear_n = tfbm(wpos.xz * 0.7 + 3.1) + (tnoise(wpos.xz * 9.0) - 0.5) * 0.25;
+		float worn = smoothstep(0.60, 0.78, wear_n);
+		// (there it's worn right through in ragged patches, the stone bare
+		// between islands of paint, not thinned all over)
+		float through = smoothstep(0.62, 0.68, wear_n * 0.5 + extra * 0.75 + (tnoise(wpos.xz * 17.0) - 0.5) * 0.4 + (tnoise(wpos.xz * 43.0 + 2.7) - 0.5) * 0.16);
+		worn = max(worn, through * smoothstep(0.0, 0.05, extra));
+		// and all over it the film has chipped, a few centimetres at a time,
+		// most where it has worn most: too fine to see from far off, where it
+		// only greys the line as a whole
+		float chip_n = tnoise(wpos.xz * 31.0) * 0.65 + tnoise(wpos.xz * 83.0 + 5.3) * 0.35;
+		float chip_px = length(fwidth(wpos.xz)) * 31.0;
+		float chips = smoothstep(0.66, 0.7, chip_n) * (0.4 + 0.6 * smoothstep(0.35, 0.7, tfbm(wpos.xz * 0.5 + 7.0)));
+		chips = mix(chips, 0.16, smoothstep(0.4, 1.5, chip_px));
+		worn = max(worn, chips * (0.85 + extra * 0.6));
+		float rubber = extra * (0.5 + 0.5 * tfbm(wpos.xz * 1.9 + 4.4));
+		col = mix(col_a * (0.82 + 0.26 * grain) * mix(1.0, 0.82, smoothstep(0.4, 0.8, tfbm(wpos.xz * 0.35))) * (1.0 - rubber * 0.3), road / max(tint.rgb, vec3(0.05)), worn * 0.94);
 		paint_worn = worn;
 		street_tar *= worn;
 		h = 0.5;
@@ -2590,7 +2657,7 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern != 18 && pattern != 22 && pattern != 23) { col *= 0.88 + 0.24 * macro; }
+	else if (pattern != 18 && pattern != 22 && pattern != 23 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
 	// (a pixel's span of the wall, for its wear's edges: taken out here, where
@@ -2659,17 +2726,19 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
-	if ((pattern >= 18 && pattern <= 20 || pattern == 22) && an.y > 0.5) {
+	if ((pattern >= 18 && pattern <= 20 || pattern == 22 || pattern == 26) && an.y > 0.5) {
 		vec2 puv = wpos.xz / 2.2;
 		if (pattern == 19 || pattern == 20) { puv = uv; }
 		vec4 surface = texture(photo_surface, puv);
 		vec3 normal = surface.rgb * 2.0 - 1.0;
-		normal.xy *= pattern == 22 ? mix(0.08, 0.18, paint_worn) : 0.18;
+		normal.xy *= pattern == 22 ? mix(0.12, 0.18, paint_worn) : 0.18;
 		NORMAL = normalize((VIEW_MATRIX * vec4(ground_surface_basis(wpos) * normal, 0.0)).xyz);
 		ROUGHNESS = clamp(surface.a, 0.65, 1.0);
 		// tar is smoother than the aggregate; paint smoother still where it's whole
 		ROUGHNESS = mix(ROUGHNESS, 0.5, street_tar * 0.7);
 		if (pattern == 22) { ROUGHNESS = mix(0.58, ROUGHNESS, paint_worn); }
+		// (oil is smoother than the stone it soaks: a dull sheen where it's thick)
+		if (pattern == 26) { ROUGHNESS = mix(ROUGHNESS, rough, smoothstep(0.3, 0.9, film)); }
 	}
 	if (pattern == 21 || pattern == 2) {
 		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : uv + off * 0.03);
@@ -2687,7 +2756,7 @@ void fragment() {
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;
-	if ((pattern == 18 || pattern == 22) && wet > 0.0) {
+	if ((pattern == 18 || pattern == 22 || pattern == 26) && wet > 0.0) {
 		// as the road ribbons do it: darkened by the rain, puddles in the dips
 		vec3 soaked = ALBEDO;
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked / 12.92, pow((soaked + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), soaked)); }
@@ -2763,7 +2832,7 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, surface_glaze, 0.0, 0.0)).xyz);
 	}
 	// Street paving already receives the same wetness as the road ribbons above.
-	if (rain_wet > 0.0 && pattern != 18 && pattern != 22) {
+	if (rain_wet > 0.0 && pattern != 18 && pattern != 22 && pattern != 26) {
 		// Out in the rain everything takes a film of water (after Lagarde,
 		// "Water drop 2b: dynamic rain and its effects", 2013). Rough, porous
 		// stuff (cloth, timber, concrete, earth on a track) soaks it up and

@@ -103,6 +103,10 @@ var bent_skirts := 0
 ## (a roof over a house's wing) the roof whose looks it shares, so its
 ## covering, tint and pitch match the house's: that roof's eid (0: its own)
 var look := 0
+## (a roof over a house in a terrace) which of its ends it shares with the
+## house next door: 1 the -x end, 2 the +x end (MapGen._house). Its storeys
+## have no windows there, and it has a gable there, never a hip.
+var party := 0
 ## (a furnished floor) which of its walls the door is in: 0 the front (-z), 1
 ## the back, 2 the -x end, 3 the +x end; -1 not known. It's laid out from it.
 var entry := -1
@@ -219,6 +223,8 @@ func apply_props(d: Dictionary) -> void:
 		door_shut = d.door
 	if d.has("look"):
 		look = d.look
+	if d.has("party"):
+		party = d.party
 	if d.has("entry"):
 		entry = d.entry
 	if d.has("shop"):
@@ -272,6 +278,8 @@ func get_props() -> Dictionary:
 		d["zr"] = zone_r
 	if look > 0:
 		d["look"] = look
+	if party > 0:
+		d["party"] = party
 	if entry >= 0:
 		d["entry"] = entry
 	if shop:
@@ -408,6 +416,13 @@ func on_despawn() -> void:
 
 # --- parts ---------------------------------------------------------------------
 
+## Which of the five cars a parked car is (its body and paint): `variant`,
+## less the 6 it gains when it burns out, so a burnt-out hatchback is still a
+## hatchback's shell. (Variant 5, a farm's tractor, takes the first car's paint.)
+func _car_kind() -> int:
+	return (variant - 6 if variant >= 6 else variant) % 5
+
+
 func _part(p: Vector3, s: Vector3, nav: int, veh: int, cover := true, col := true, color := C_STONE, r := 0.0) -> Dictionary:
 	return {"p": p, "s": s, "nav": nav, "veh": veh, "cover": cover, "col": col, "color": color, "r": r}
 
@@ -521,7 +536,7 @@ func _define_parts() -> void:
 					_part(Vector3(-0.6, 1.8, 0), Vector3(1.2, 1.2, 1.2), Nav.FREE, Nav.FREE, false, true, C_WOOD.darkened(0.1), 0.15),
 				]
 		"car":
-			var c: Color = CAR_COLORS[variant % CAR_COLORS.size()]
+			var c: Color = CAR_COLORS[_car_kind()]
 			parts = [
 				_part(Vector3(0, 0.55, 0), Vector3(1.8, 0.8, 4.2), Nav.SOLID, Nav.LOW, true, true, c),
 				_part(Vector3(0, 1.18, 0.25), Vector3(1.6, 0.5, 2.1), Nav.FREE, Nav.FREE, false, true, c.darkened(0.15)),
@@ -2025,7 +2040,8 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 
 ## A tree. Its id decides the look, so every peer builds the same one and
 ## the tree that falls when it is felled is the one that stood: broadleaf
-## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer. With 16 set the
+## (a third are conifers); variant 1 is an orchard tree, 2 an alpine conifer,
+## 4 a street tree (always a broadleaf: a town plants limes and planes). With 16 set the
 ## fire has been through it: the same tree as a bare black snag. Every part
 ## of it is merged, so the parts go straight into the merged meshes (a
 ## battlefield has over a thousand trees, of twenty-odd parts each); `root`
@@ -2041,7 +2057,7 @@ static func preview_parts(kind: String, sz: Vector3, v := 0) -> Array:
 static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var snag := (v & 16) != 0
 	var kind := v & 15
-	var conifer := kind == 2 or (kind != 1 and (id * 2654435761) % 100 < 34)
+	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
 	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
 	var template: Node3D = _tree_shapes.get(key)
@@ -2209,7 +2225,7 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 		var form := RandomNumberGenerator.new()
 		form.seed = rng.seed ^ 0x40f5ca1e
 		var pitch := form.randf_range(24.0, 36.0)
-		var hipped := form.randf() < 0.35 and not barn
+		var hipped := form.randf() < 0.35 and not barn and party == 0
 		if barn:
 			pitch += 4.0
 		var fx := L * 0.5 + 0.2
@@ -2249,13 +2265,20 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			var stack := Vector2(0.6, 0.6)
 			# two gabled roofs in five carry the stack on a gable wall, astride
 			# the ridge, as a cottage's fireplace on its end wall does (a stream
-			# of its own, so the roof's other draws are as they were)
+			# of its own, so the roof's other draws are as they were); never on
+			# an end shared in a terrace, where the next roof runs on over it
+			# (the gables are the house's ends only when the ridge runs along x)
 			var where := RandomNumberGenerator.new()
 			where.seed = rng.seed ^ 0x9ab1e5
 			if not hipped and where.randf() < 0.4:
-				cx = (fx - 0.3) * (-1.0 if where.randf() < 0.5 else 1.0)
-				z = 0.0
-				stack = Vector2(0.6, 0.9)
+				var shares := party if long_x else 0
+				var e := -1.0 if where.randf() < 0.5 else 1.0
+				if (shares & (1 if e < 0.0 else 2)) != 0:
+					e = -e
+				if (shares & (1 if e < 0.0 else 2)) == 0:
+					cx = (fx - 0.3) * e
+					z = 0.0
+					stack = Vector2(0.6, 0.9)
 			# seated on the lowest point of the roof under it
 			var foot := INF
 			for px: float in [cx - stack.x * 0.5, cx + stack.x * 0.5]:
@@ -2885,9 +2908,10 @@ func _fall_in(rammed := false) -> void:
 	world.despawn(self)
 
 
-## A second storey under the roof of a house that has one (its eaves above
-## the ground floor's): see BuildingStoreys. From a stream of its own, so the
-## roof on it is as it would be on one storey.
+## The storeys under the roof of a house that has them (its eaves above the
+## ground floor's: one, or two over a shop in the middle of town): see
+## BuildingStoreys. From a stream of its own, so the roof on it is as it would
+## be on one storey.
 func _storey_model(rng: RandomNumberGenerator) -> void:
 	var ci: int = variant / 2
 	var material := BuildingMaterials.house(ci)
@@ -2896,9 +2920,15 @@ func _storey_model(rng: RandomNumberGenerator) -> void:
 	up.seed = rng.seed ^ 0x5702e7
 	var k := _kit(up)
 	k.sink.cast_all = true
-	# (its lamps out with the rest of the house's when it goes dark)
-	if BuildingStoreys.upper(k, size.x, size.z, BuildingStoreys.GROUND, size.y, material, wall_col, HOUSE_TRIMS[ci % HOUSE_TRIMS.size()], up, not dark):
-		_lit_glass = true
+	# (its lamps out with the rest of the house's when it goes dark; a floor
+	# at a time, the first as it would be with no more over it)
+	var floors := maxi(1, roundi((size.y - BuildingStoreys.GROUND) / BuildingStoreys.STOREY))
+	var y := BuildingStoreys.GROUND
+	for i in floors:
+		var top := size.y if i == floors - 1 else y + BuildingStoreys.STOREY
+		if BuildingStoreys.upper(k, size.x, size.z, y, top, material, wall_col, HOUSE_TRIMS[ci % HOUSE_TRIMS.size()], up, not dark, party):
+			_lit_glass = true
+		y = top
 
 
 ## Builders and repairers call this. amount = work-seconds.
@@ -4790,11 +4820,11 @@ func _build_model() -> void:
 		"car":
 			# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
 			# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
-			var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][variant % 5]
+			var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][_car_kind()]
 			if civ_key in VmCiv.KEYS:
 				_vehicle_model(civ_key, -1, eid, variant >= 6)
 			else:
-				var ck := VehicleModels.build_car(variant % 5, parts[0].color, variant >= 6)
+				var ck := VehicleModels.build_car(_car_kind(), parts[0].color, variant >= 6)
 				model.add_child(ck.root)
 		"wreck":
 			var kind := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")

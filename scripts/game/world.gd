@@ -126,7 +126,7 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)))
+	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -1393,6 +1393,12 @@ func set_decor(d: Array, r: Rect2) -> void:
 	_decor_node = Decor.new()
 	add_child(_decor_node)
 	_decor_node.build(self, decor)
+	if _road_meshes[2]:
+		# (the town's main streets are drawn as wide as the decor says they
+		# are: Atmosphere.make_road_mesh)
+		_road_meshes[2].queue_free()
+		_road_meshes[2] = null
+		_rebuild_roads()
 	if atmo:
 		atmo.set_town(town_rect)
 		if atmo.grass:
