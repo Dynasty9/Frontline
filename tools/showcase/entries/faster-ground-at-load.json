@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-ground-at-load.md",
+  "summary": "TerrainMap.install_landform computes slopes, the vehicle slope envelope and the deformation heights in TerrainMap.LandformRows bands (Landform's sums inlined, typed, on WorkerThreadPool from the main thread), building the deform image in one set_data.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with no visible difference: timed (headless host 5.5 s to 0.6 s, windowed 5.8 s to 0.95 s) and checked byte-identical by hashing slopes, vehicle slopes, the deformation heights and the deform image against the old code.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -52,6 +52,7 @@ var count := 0  # how many lit the air last frame (for --stats)
 var fog_count := 0
 var _flashes: Array = []  # [pos, colour (linear, times energy), energy, range, decay a second, linger]
 var _tracers: Array = []  # [from, dir, total, lit length, speed, t0, ignition, colour]
+var _motors: Array = []  # [node, colour (linear, times energy), energy, range]
 var _steady: Array[Light3D] = []
 var _steady_t := 0.0
 var _img: Image
@@ -106,6 +107,13 @@ func flash(p: Vector3, col: Color, energy: float, rng_m: float, decay: float) ->
 	_flashes.append([p, col.srgb_to_linear(), energy, rng_m, decay])
 
 
+## A rocket motor burning at `n` for as long as `n` is in the scene (and
+## shown): its flame lights the smoke round it, its own trail first, where
+## the trail is youngest.
+func motor(n: Node3D, col: Color, energy: float, rng_m: float) -> void:
+	_motors.append([n, col.srgb_to_linear() * energy, energy, rng_m])
+
+
 ## A tracer leaving `from` for `to` at `t0` on GunFx's clock (see GunFx.tracer):
 ## the lit `lit` metres of it run along at `speed`.
 func tracer(from: Vector3, to: Vector3, col: Color, lit: float, speed: float, t0: float, ignition: float) -> void:
@@ -143,6 +151,10 @@ func _tick(dt: float, gun_now: float) -> void:
 		var t: Array = _tracers[i]
 		if float(t[4]) * (gun_now - float(t[5])) - float(t[3]) >= float(t[2]):
 			_tracers.remove_at(i)
+	for i in range(_motors.size() - 1, -1, -1):
+		var m: Array = _motors[i]
+		if not is_instance_valid(m[0]) or not (m[0] as Node3D).is_inside_tree():
+			_motors.remove_at(i)
 	var cam: Camera3D = world.cam.cam if world.cam else null
 	if not on or cam == null or Settings.fx_mult() < 0.5:
 		_upload(0, 0)
@@ -187,7 +199,13 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 			continue
 		var p := l.global_position
 		var e := l.light_energy
-		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd)
+		# (a fire's own glow says so: glass with it burning behind glows, Mats)
+		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
+	for m in _motors:
+		var n := m[0] as Node3D
+		if n.is_visible_in_tree():
+			var p := n.global_position
+			_offer(p, p, float(m[3]), m[1], float(m[2]), false, false, cam, fwd)
 	for t in _tracers:
 		var age := gun_now - float(t[5])
 		var run := float(t[4]) * age
@@ -236,7 +254,7 @@ func _slot(n: int, k: int) -> int:
 
 ## One candidate: a point (a == b) or a line from a to b, `rng_m` across,
 ## of `col` (linear, energy in it). Kept only if it's among the MAX best.
-func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: bool, line: bool, cam: Vector3, fwd: Vector3) -> void:
+func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: bool, line: bool, cam: Vector3, fwd: Vector3, fire := false) -> void:
 	var to := a - cam
 	var d2 := to.length_squared()
 	if d2 > REACH * REACH or to.dot(fwd) < -rng_m:
@@ -270,7 +288,7 @@ func _offer(a: Vector3, b: Vector3, rng_m: float, col: Color, e: float, fog: boo
 	_cand[o + 8] = b.x
 	_cand[o + 9] = b.y
 	_cand[o + 10] = b.z
-	_cand[o + 11] = 0.0
+	_cand[o + 11] = 1.0 if fire else 0.0
 
 
 func _upload(n: int, nf: int) -> void:

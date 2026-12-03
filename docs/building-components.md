@@ -153,6 +153,15 @@ the war's stains at 6 mm), so the joins between the parts a wall is built of no 
 face; its amount wanders along a wall but is the same at both ends, so the walls of a house meet with no step.
 Boards and sheet, whose laps stand proud, carry none.
 
+Under both lies what the surface itself draws (`wall_wear` in `Mats`' surface shader, on the `masonry` surfaces:
+plaster, brick, stone and the church's stone): damp up from the ground to a tide line that wanders along the wall
+(a fifth of a metre to near a metre above the ground the wall stands on, ragged by a hand's breadth), darker and
+blotchy under it and green in places, with the salts it carried up dried pale along the line (`salts`); and on
+render (`patches`), one panel of wall in six made good, a squarish patch cut back to sound render, either bare
+cement grey or painted again a fresher shade, a hairline round it that fades out before it could thicken into a
+line at a distance. All of it is read off the wall's place in the world, so it costs nothing to build, every peer
+draws it the same, and walls batched together keep it.
+
 ## Street furniture
 
 A town's streets carry more than lamps and poles (`BuildingStreet`, laid by `TownGen._street_furniture` once
@@ -391,6 +400,60 @@ downpipes come down), and none goes on a wall with ivy; a barn gets only its met
 each one's reach and that some plain walls carry one. Render a house showing them with
 `--building-kinds=house_fixtures` in the studio stage.
 
+## Window and door surrounds
+
+A house's windows and doors (and its storey's windows) are dressed up their sides as its material says
+(`BuildingOpenings.surrounds`): every stone house has dressed jambs, long and short blocks as its quoins are, and
+every rendered house a band of smooth render a hand wide from sill to head, picked out in a pale paint
+(`SURROUND`, the head band with it); brick and the rest show the brick of the reveal. A doorway's stand proud of
+the plinth. One cached shape a size (`surround`), so a wall is one part more. Two brick houses in three
+(`soldiers`, by the house's colour so all its openings agree) carry their walls over the openings on a soldier
+course, bricks on end a shade darker, rather than a cast lintel.
+
+## Corners
+
+A house's long walls run across its corners and its end walls fit between them, so the corner itself (the end
+wall's thickness by the long wall's) belongs to neither. MapGen marks the long walls' end bays (`Structure.ends`,
+replicated and in the replay's schema; nothing else changes and no random numbers are drawn), and where a wing
+stands out from the back the bays at the ends of its far wall instead; those bays close the corner
+(`BuildingWalls.corner`): the masonry to the eaves, the plinth and the band carried round it, and the corner
+dressed: dressed quoins long and short up a stone house, bonded round the corner (each face starts the other
+way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), pale stone quoins
+on a brick shade in three (`BRICK_DRESSING`), a corner board on boards. A storey's long walls close and dress its corners the same way. Quoins are one cached shape a height.
+
+## Roofs close up
+
+A tiled roof's ridge and hips are tiles, not a pipe (`BuildingRoofs.ridge_tiles`): half-round lengths of 0.45 m,
+each a little narrower at the end the next one's socket laps over, on mortar that shows as a band at every joint
+(two cached shapes a length). Only the arc that shows is built, a little more than half round so it beds onto the
+slopes, five faces round: about 1,800 vertices a roof. A tiled gable's verge tiles run on `BuildingRoofs.VERGE` past its barge boards on a
+bed of lime mortar that shows as a pale line under them, and the ridge runs out over them. Most tiled roofs have
+lost a few tiles to the blasts round about or to rusted nails (`BuildingWeathering.slipped`, a stream of its own:
+up to five places, each in its own slope): a gap or two along a course, dark where the felt shows, the tile that
+came out often lying askew a little below; a roof in four has been mended in a patch or two of newer tiles, a
+shade brighter and warmer than the rest (`retiled`, a stream of its own). A chimney's pots are bedded in a slope of cement, black round their
+mouths, some taller and some under a cowl (by where the stack stands, so the roof's draws are as they were), and
+lead is flashed round the stack where it comes through the tiles, following the slope: an apron, a back gutter
+and steps up the sides. Two gabled roofs in five carry the stack on a gable wall instead, astride the ridge, as
+a cottage's fireplace on its end wall does (a stream of its own). A house in three has grass growing in its gutters
+(`BuildingWeathering.gutter_weeds`, the only part of this in a surface of its own: the leaf cards), and every
+downpipe's shoe throws the water out over a gully. All the rest is in surfaces a roof already has (the tiles' and
+the trim's paint), so most roofs are as many meshes as before.
+
+A storey's windows are dressed outside from a stream of their own: two houses in five have shutters up there, in
+one paint and style for the house, and a house in three an iron guard across the foot of each front window
+(`BuildingOpenings.guard`, one cached shape a width).
+
+## Glass
+
+Each whole pane of a house's window is a shade of its own, lighter or darker, greener or bluer, as old glass
+catches the sky (hashed from the wall and the pane, so no random number is drawn for it).
+
+## Cracks
+
+One rendered window in four has a crack running off its head or its sill at a slant, stepping as it goes, up to the
+eaves or down to the plinth (`BuildingWeathering.crack`, a stream of its own): hairline runs flat on the face.
+
 ## Openings stay open
 
 The holes in a wall are the builder's: its collision parts leave them. Dressings must not fill them. Pass the
@@ -610,8 +673,8 @@ concertina's coils, sandbags, HESCO cells, the camouflage net itself, trees, car
 
 ## Checking
 
-`node --test tests/building-components.test.mjs` (from `tests/`, with `GODOT` set) runs
-`tests/fixtures/building-components.tscn`: every component builds finite geometry as nodes and into a bake, a
+`node --test tests/scenes-world.test.mjs` (from `tests/`, with `GODOT` set) runs
+`tests/unit/building_components.gd`: every component builds finite geometry as nodes and into a bake, a
 doorway's passage and a window's openings are clear of their dressing, shared shapes are shared, house walls and
 garden walls stay batchable, and every building kind and scenery kind still builds its model.
 

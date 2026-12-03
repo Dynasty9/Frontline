@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldiers-veer-to-cover-on-the-march.md",
+  "summary": "On the march, men now and then veer to cover they pass and fall back into place, never stopping.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A small behaviour added to the marching formation and measured: 12 rifle squads sent 150-300 m on two battle maps made 26 and 9 leapfrogs, with arrival times (75.8 s, 85.7 s) and spread (5.4 m, 5.3 m) unchanged. tests/fixtures/squad-leapfrog.tscn shows men reaching walls beside the march.",
+  "source_ref": "dines/intelligent-mccarthy-f3i3of",
+  "sources": [],
+  "output": null
+}

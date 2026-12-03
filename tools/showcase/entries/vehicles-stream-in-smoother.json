@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/vehicles-stream-in-smoother.md",
+  "summary": "VehicleModels.Build merges each holder with Mats.keep_flat so distance_lod_parts gathers kept triangles instead of reading the merged meshes back, then drops them (Mats.drop_flat); the distant bake makes the kept normals unit length.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing new to see: the distant-mesh step of in-battle vehicle builds measured in a solo Low-preset battle (steps over 4 ms 25 to 5, 262 to 63 ms in all, worst 30 to 18 ms), and the vehicle test suites pass.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

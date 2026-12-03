@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/native-erosion.md",
+  "summary": "Landform._erode hands its drops to LandformErosion in the Rust extension when it's loaded: starts drawn from the same generator in GDScript, the same f64/f32 sums, bit-identical heights.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: heights hashed identical with and without the extension (aivai seeds 3, 7 and 11 at 1, 1.5 and 2 km, Bridgehead, Beachhead) and erosion timed at 1.9 to 0.08 s (1 km) and 10 to 0.39 s (2 km); tests/landform_erosion_test compares both rains in CI.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

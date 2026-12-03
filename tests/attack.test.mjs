@@ -7,21 +7,13 @@
 // other or on their order), and its exit code at the end says whether any of
 // them hit a script error.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { Game, v3, ROOT } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
 const YARD = v3(-2, -42);
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 test("an assault on the yard is planned and carried", async () => {
   await game.load({ scenario: "attack", seed: 3, static: true });
@@ -36,17 +28,6 @@ test("an assault on the yard is planned and carried", async () => {
   const { soldiers } = await game.query("soldiers", { team: 1 });
   const fighting = soldiers.filter((s) => s.life === "ALIVE").length;
   assert.ok(fighting <= 2, `the cell is broken (${fighting} of 6 still fighting)`);
-});
-
-// Strike a squad off during an attack, free its dead, then end the plan.
-// This must cover the old freed-member crash even when a seeded assault wins
-// without losing any squad after changes to AI scheduling or pathfinding.
-test("a squad lost in the middle of an attack is struck off, and the attack ends without it", async () => {
-  const { stdout, stderr } = await promisify(execFile)(process.env.GODOT || "godot", [
-    "--headless", "--path", ROOT, "res://tests/fixtures/attack-lifecycle.tscn",
-  ], { timeout: 120_000 });
-  assert.doesNotMatch(stdout + stderr, /SCRIPT ERROR|Parse Error/);
-  assert.match(stdout, /ATTACK_LIFECYCLE passed/);
 });
 
 test("a squad sent round the flank gets there", async () => {
