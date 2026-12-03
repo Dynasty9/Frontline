@@ -71,6 +71,10 @@ var _vis_dirty := true
 ## second: now the nearest go first and the rest follow over the next frames.
 const VISIBLE_BUDGET_US := 6000
 const BATCH_BUDGET_US := 2000
+## Behind the loading screen there's no frame to keep smooth: the pieces in
+## view are built and merged several to a frame, where the battle's budgets
+## took one a frame (most take more than 2 ms) and held the screen up seconds.
+const LOADING_BUDGET_US := 12000
 ## The most corners in one of a block's merged meshes or shadow proxies (so
 ## making one is a few milliseconds, not a frame's worth).
 const MESH_CAP := 65536
@@ -219,6 +223,34 @@ func warming() -> bool:
 	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty() or not _prime.is_empty()
 
 
+## (loading) The pieces still waiting, nearest the camera first: since the
+## camera goes to the base as soon as it's there (World._load_tick), they're
+## asked for as the host's entities come in, in no order, and a block is
+## merged only once all of it is built.
+func _sort_waiting() -> void:
+	var focus: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
+	var keyed: Array = []
+	for i in range(head, order.size()):
+		var st: Structure = pending.get(order[i])
+		if st != null:
+			keyed.append([Vector2(st.position.x - focus.x, st.position.z - focus.z).length_squared(), order[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	order.resize(head)
+	for k: Array in keyed:
+		order.append(k[1])
+	_sorted_n = order.size()
+	_sort_frame = Engine.get_process_frames()
+
+
+var _sorted_n := 0
+var _sort_frame := -100
+
+
+## How long merging may take this frame (see LOADING_BUDGET_US).
+func _batch_budget() -> int:
+	return LOADING_BUDGET_US if not world.loaded else BATCH_BUDGET_US
+
+
 ## The next of the big buildings built while loading (see PRIME_KINDS).
 func _prime_next() -> void:
 	while not _prime.is_empty():
@@ -342,8 +374,11 @@ func _process(_dt: float) -> void:
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
 		_prime_next()
+	if not world.loaded and order.size() != _sorted_n and Engine.get_process_frames() >= _sort_frame + 10:
+		_sort_waiting()
 	var count := 0
-	while head < order.size() and count < 4 and Time.get_ticks_usec() - started < 2000:
+	var loading := not world.loaded
+	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < (LOADING_BUDGET_US if loading else 2000):
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
@@ -371,11 +406,11 @@ func _process(_dt: float) -> void:
 func merge_ready_blocks() -> void:
 	var started := Time.get_ticks_usec()
 	for cell: Vector2i in _batch_jobs.keys():
-		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_step_batch(_batch_jobs[cell], started)
 	for cell: Vector2i in _draw_waiting.keys():
-		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if Time.get_ticks_usec() - started > _batch_budget():
 			break
 		if not _pending_cells.has(cell) and not _batch_jobs.has(cell):
 			_step_batch(_begin_batch(cell), started)
@@ -435,7 +470,7 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		var st = job.candidates[job.next]
 		job.next += 1
 		_take_triangles(job, st)
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 	if not _batch_current(job):
 		_drop_batch(job, true)
@@ -455,12 +490,12 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		if job.proxied:
 			_plan_shadows(job)
 	while job.built < job.keys.size():
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_make_batch_mesh(job, job.keys[job.built])
 		job.built += 1
 	while job.shadows_made < job.shadows.size():
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_make_batch_shadow(job, job.shadows[job.shadows_made])
 		job.shadows_made += 1

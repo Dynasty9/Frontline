@@ -444,6 +444,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["look"] = 0  # (a wing's roof: the roof whose looks it shares)
 		prop_types.structure["entry"] = 0  # (a furnished floor: the wall its door is in)
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
+		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
 		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
@@ -568,9 +569,9 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if not item[1].is_finite() or item[1].length() > 100000 or not is_finite(item[2]):
 			return false
-		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave"] and not item[3] is Vector3:
+		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave", "bays", "street_wide", "tactile", "buildout"] and not item[3] is Vector3:
 			return false
-		if item[0] in ["zebra", "stall", "hay"] and item[3] != null and not (item[3] is int or item[3] is float):
+		if item[0] in ["zebra", "stall", "hay", "lane_edge", "stop_line"] and item[3] != null and not (item[3] is int or item[3] is float):
 			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false

@@ -71,6 +71,29 @@ the entry's folder. Multiple `[[videos]]` blocks appear in order below the scree
 them inline; GitHub release notes and `CHANGELOG.md` include both the website player link and a
 direct link to each MP4, WebM or GIF file.
 
+## Before and after
+
+When a change is best shown by the same view before and after it, give the pair as a **comparison** rather than
+pasting the two halves into one screenshot. Every comparison is then shown the same way everywhere: on the website,
+one picture over the other with a divider to drag between them, labelled **Before** on the left and **After** on
+the right; in the GitHub release notes and `CHANGELOG.md`, side by side under those same two headings.
+
+```toml
+[[comparisons]]
+before = "smoke-before.jpg"
+after = "smoke-after.jpg"
+caption = "Smoke now hangs low and drifts downwind instead of rising straight up."
+```
+
+- **Take both from the same place**: the same scenario, seed, time, camera (`--focus`, `--zoom`, `--pitch`,
+  `--cam-yaw`) and size, so that only the change differs between them. Render "before" from the commit before
+  yours (or `main`) and "after" from your branch.
+- **Don't write "before" and "after" on the pictures**, or draw a divider into them: the labels are added for you.
+- **The caption** says what changed between the two, in one sentence. It's required.
+- Both pictures follow the screenshot format and size limits, live in the entry's folder, and must be two
+  different files. Several `[[comparisons]]` blocks appear in order, after the entry's clips and before its
+  screenshots.
+
 ## What happens at release
 
 Releasing is **Actions > Release > Run workflow** on `main` (pick `patch`, `minor` or `major`, and optionally a

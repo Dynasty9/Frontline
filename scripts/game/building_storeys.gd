@@ -25,7 +25,9 @@ const SHUTTERS := [Color(0.24, 0.36, 0.27), Color(0.31, 0.39, 0.46), Color(0.36,
 ## windows in most bays, a string course at the floor and a band under the
 ## eaves. Curtains as the house hangs them; a lamp on in some rooms, unless
 ## the house is dark (`lamps` false: hit, or a ruin). True if a lamp is lit.
-static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true) -> bool:
+## `party`: the ends it shares with the house next door in a terrace (1 the
+## -x end, 2 the +x end), blind walls with no window in them.
+static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, material: String, col: Color, trim: Color, rng: RandomNumberGenerator, lamps := true, party := 0) -> bool:
 	var h := y1 - y0
 	k.box(Vector3(L - 0.4, 0.22, W - 0.4), Vector3(0, y0 - 0.1, 0), "plaster", Color(0.8, 0.78, 0.74))
 	var lit := false
@@ -49,9 +51,10 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 		var len: float = s[2]
 		var bays := maxi(1, int(round(len / 2.8)))
 		var xs: Array[float] = []
+		var blind := (si == 2 and (party & 1) != 0) or (si == 3 and (party & 2) != 0)
 		for i in bays:
 			# (every bay of the front and back has its window, most of the ends)
-			if rng.randf() < (0.92 if si < 2 else 0.55):
+			if rng.randf() < (0.92 if si < 2 else 0.55) and not blind:
 				xs.append((i + 0.5) * len / bays - len * 0.5)
 		# (its grime from a stream of its own, so the windows stay as they were)
 		var dirt := RandomNumberGenerator.new()
@@ -59,9 +62,13 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 		wall(fk, len, h, xs, material, col, dirt)
 		if si < 2:
 			# (the long walls close the corners and dress them, as the
-			# ground floor's do)
+			# ground floor's do; not where the house shares its end with the
+			# next in a terrace. The front is turned round: its -x is the
+			# house's +x.)
 			for side: float in [-1.0, 1.0]:
-				BuildingWalls.corner(fk, len, side, h, material, col, 0.0, h - 0.1)
+				var end_bit := 1 if (side < 0.0) == (si == 1) else 2
+				if (party & end_bit) == 0:
+					BuildingWalls.corner(fk, len, side, h, material, col, 0.0, h - 0.1)
 		for x in xs:
 			var opts := {"material": material, "wall": col, "frame": trim, "curtains": curtains, "curtain": fabric}
 			if rng.randf() < 0.3:
