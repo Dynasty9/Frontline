@@ -2854,6 +2854,10 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
+// (the browser's renderer has no texture unit to spare for it: no field tracks or debris there)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
+#endif
 uniform float sea_x = 1e9;
 """ + SnowMelt.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
@@ -3181,6 +3185,26 @@ void fragment() {
 		vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
 		moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
 	}
+	// Low ground holds the water: where the land dips a hand or more below the
+	// ground a few metres round (the landform's own hollows, not shell holes) the
+	// turf is trodden to dark, damp mud, and in rain it fills to a puddle.
+	// Grass.ChunkJob.hollow() keeps the grass clumps out of the same places.
+	float hollow = 0.0;
+	if (edge < __MAP_HALF__ - 8.0) {
+		vec2 sink_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+		float sink_r = 6.0 / __MAP_SIZE__;
+		float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
+			+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
+		hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
+			* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
+	}
+	if (hollow > 0.001) {
+		vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
+		float sump_light = dot(scan_linear(sump.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+		vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
+		moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
+		puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
+	}
 	vec3 rock_n; vec3 scree_n; vec3 moss_n;
 	vec2 rock_data = surface_data(0.0, rock_uv, weights, geometric, rock_n);
 	if (terrain_detail) {
@@ -3431,6 +3455,71 @@ void fragment() {
 			road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
 		}
 	}
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// Round the fields the farm's tractor has driven its headland, a few metres
+	// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
+	// apart pressed into the turf, the grass standing between them, broken where
+	// the ground was firm and deepest where it was soft. Rain lies in them first.
+	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
+		vec2 lane_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+		vec4 ground_marks = texture(ground_wear, lane_uv);
+		float lane_near = ground_marks.r;
+		if (lane_near > 0.6) {
+			float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
+			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.14;
+			float lane_w = mix(0.26, 0.38, texture(detail_tex, p / 6.3 + 0.57).r);
+			float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
+			float soft = smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45);
+			float wheel = exp(-lk * lk) * soft * meadow_turf * (1.0 - road_track);
+			if (wheel > 0.001) {
+				vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
+				float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+				// (pressed: darker and smoother than the soil of a track worn bare)
+				vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
+				// the turf at its edges is flattened and bruised, not torn away
+				float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
+				moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
+				moss = mix(moss, pressed, bare);
+				moss_data = mix(moss_data, vec2(moss_data.x, 0.75), bare);
+				vec2 texel = 1.0 / vec2(textureSize(ground_wear, 0));
+				vec2 lane_down = vec2(texture(ground_wear, lane_uv - vec2(texel.x, 0.0)).r - texture(ground_wear, lane_uv + vec2(texel.x, 0.0)).r,
+					texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
+				vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
+				// (a rut a few centimetres deep)
+				moss_n = track_normal(moss_n, lane_out, 0.07 * 2.0 * lk / lane_w * exp(-lk * lk), soft * meadow_turf);
+				exposed *= 1.0 - bare;
+				puddle = max(puddle, wet * smoothstep(0.35, 0.75, wheel * soft));
+			}
+		}
+		// Round the buildings and walls the ground is strewn with what they've
+		// shed (GroundClutter.paint): grit and plaster dust under the eaves, a
+		// fallen house's spill of broken brick, the stones at a field wall's foot,
+		// trodden earth round a post. Ragged at its edge; the debris lies in the
+		// gravel scan's stones, coloured by what it came from.
+		float debris = smoothstep(0.12, 0.6, ground_marks.g + (texture(detail_tex, p / 1.9 + 0.67).r - 0.5) * 0.55 + (d2 - 0.5) * 0.25);
+		if (debris > 0.001) {
+			vec3 grit_uv = wpos / 0.6 + vec3(0.31, 0.0, 0.53);
+			vec4 grit = surface_color(12.0, grit_uv, weights);
+			vec3 grit_n;
+			vec2 grit_data = surface_data(12.0, grit_uv, weights, geometric, grit_n);
+			// (the gravel scan's mean linear luminance is some 0.4)
+			float grit_light = dot(scan_linear(grit.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.4;
+			float db_what = ground_marks.b;
+			vec3 db_brick = vec3(0.11, 0.05, 0.032);
+			vec3 db_plaster = vec3(0.15, 0.138, 0.115);
+			vec3 db_stone = vec3(0.1, 0.095, 0.085);
+			vec3 db_earth = vec3(0.075, 0.06, 0.043);
+			vec3 db_tint = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, db_what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, db_what)), smoothstep(0.33, 0.67, db_what));
+			vec3 rubble = db_tint * pow(clamp(grit_light, 0.25, 2.0), 0.7) * (1.0 - wet * 0.3);
+			// (grit, not slabs: the grains thin out into the turf at its edge)
+			float strewn = clamp(debris * (0.45 + grit.a * 0.75), 0.0, 1.0);
+			moss = mix(moss, rubble, strewn);
+			moss_data = mix(moss_data, vec2(grit_data.x, 0.92), strewn);
+			moss_n = normalize(mix(moss_n, grit_n, strewn * 0.6));
+			exposed *= 1.0 - strewn;
+		}
+	}
+#endif
 	vec3 alpine = mix(moss, rock, exposed);
 	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
 	col = mix(col, alpine, clean);

@@ -1,0 +1,29 @@
++++
+title = "Litter, tracks and puddles on the battlefield"
+summary = "The ground is no longer a clean lawn: rubble and grit round the houses and walls, clods and stones on bare soil, a farmer's tractor tracks round the fields, and muddy hollows that fill with puddles in the rain."
+kind = "improved"
+
+[[screenshots]]
+file = "farm.jpg"
+caption = "Before (left) and after (right), the same fields by day and in rain: tractor tracks inside the field walls, and a muddy hollow that fills with a puddle in the rain"
+
+[[screenshots]]
+file = "hamlet.jpg"
+caption = "Before and after round a ruined house at golden hour and by day: grit and dust round its walls, broken brick, slates and boards in the grass"
+
+[[screenshots]]
+file = "attack.jpg"
+caption = "Before and after from the commander's camera over open ground at golden hour, and closer in by day: clods and pebbles on the bare earth"
++++
+
+- **Round the buildings:** chips of brick, plaster and slate, boards and lumps of fallen wall lie round every house,
+  over a skirt of grit and dust the colour of what it's built of, and much more round a house that's fallen in.
+  Stones lie at the feet of the stone field walls, split boards and dug earth round the military's posts, torn
+  panels round the burnt-out wrecks.
+- **On bare ground:** clods and pebbles over bare and churned soil.
+- **Round the fields:** a tractor's track runs along the inside of the field walls and hedges, two wheel lines
+  pressed into the grass. Rain lies in them first.
+- **In the hollows:** the bottoms of shallow dips are trodden to mud, and fill with puddles in the rain.
+- It's all for looks: none of it blocks movement, gives cover or hides anyone. It follows the Grass setting and
+  is gone where a shell or a trench digs the ground out. The browser version has the litter and the puddles but
+  not the field tracks or the grit round the buildings.
