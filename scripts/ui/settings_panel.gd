@@ -110,7 +110,7 @@ func _ready() -> void:
 		["check", "gi", "Global illumination", null, "SDFGI: full bounced lighting. Expensive."],
 		["check", "phys_sky", "Physical sky", null, "At golden hour, dawn, dusk and in haze the sky is worked out from how sunlight scatters in the air: deep blue overhead, a reddened sun, the earth's shadow rising at dusk. The sky lights the battlefield too, so shade turns sky-blue while the sunlit side glows."],
 		["check", "terrain_reflections", "Mountain reflections", null, "Cached distant terrain reflected in water. Does not reflect moving units; approximate near shorelines."],
-		["check", "alpine_haze", "Alpine distance haze", null, "Stronger atmospheric depth between mountain ranges."],
+		["check", "alpine_haze", "Distance haze", null, "Stronger atmospheric depth toward the horizon, in the sky's colour."],
 		["check", "cloud_shadows", "Cloud shadows on everything", null, "The drifting shade of the clouds falls on soldiers, vehicles, buildings, trees and roads as well as the ground, taking their sunlight but not the sky's, so nothing stays sunlit in it. Off, only the ground, grass and bushes darken."],
 		["check", "contact_shadows", "Contact shadows", null, "Sharp little shadows where things meet the ground and each other, too fine for the sun's shadow map: under boots, bollards, kerbs, sandbags and tufts of grass, so nothing looks pasted on. Needs Cloud shadows on everything."],
 		["check", "ssr", "Screen-space reflections", null, "Puddles and wet ground reflect fire, flares and the sky."],

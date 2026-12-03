@@ -698,6 +698,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   shade steep faces with finer crags still, so their snow and bare rock lie in ribs and gullies.
 - Distant woods grow in broad, warped stands from just above the water to the treeline, climbing higher and
   steeper in the gullies than on the spurs, and take the same distance haze as the ground beneath them.
+- A battlefield with no mountains of its own (the test scenarios' level fields) is ringed by lowland country
+  instead of a bare plain: low swells just past the boundary, a belt of hills behind them and a ridge against the
+  sky, each layer taller and broader than the one in front, shaped from the map seed. Woods stand back from the
+  boundary behind a ragged edge, and broken hedgerow tree lines cross the fields toward them. All of it is scenery
+  outside the playable map: nothing in the simulation, pathing or line of sight sees it.
+- The far land's haze takes the colour of the sky just above the horizon (warm gold at golden hour, rose at dusk)
+  rather than the grey of the fog, on lowland and mountain maps alike.
 - Distant scenery composes surveyed Mont Blanc, Matterhorn and Jungfrau ridge shapes into seeded fictional mountain groups and low passes, with floating-point heights and a finer indexed mesh at Medium/Far detail. Coastal scenery continues into an irregular shoreline and a coarse ocean surface beyond the detailed battlefield water. Boundary rivers extend into curved scenery pools with matching beds and banks; these extensions leave authoritative water shapes and navigation unchanged. Reusable cliff forms have uneven shoulders and irregular drainage cuts before erosion.
 - Coastal scenery continues through a broad water channel to outer islands, with gentler foothills and a coarse ocean horizon beyond the terrain. The channel is entirely outside the playable boundary; inland maps keep their land backdrop. Shared shoreline masks, seed phase and beach/seabed profiles keep scenery ground and water continuous across the playable edge.
 - Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail. Localized 3D cloud banks and thin trailing ridge mist sit beyond the playable boundary, with shaded bases, soft edges and lighting matched to the weather. A baked 64³ R8 noise volume avoids runtime generation; scene-depth termination prevents clouds behind mountains showing through them. Stronger aerial perspective is masked to distant scenery, preserving foreground contrast. Mountain clouds have independent Off/Low/Medium/High/Ultra settings (8/12/20/32 samples), work in Compatibility, and stop drifting with reduced motion. They do not affect visibility rules.
@@ -712,7 +719,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Stones at the mountain foot have irregular broken faces instead of flattened round primitives.
 - Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.
 - Moss and soil blend into exposed stone on slopes, with baked slab fractures, broken mineral beds, sheltered weathering, loose-stone pockets and snow on high sheltered ground. A cached downhill catchment mask places runoff stains and retained snow in connected gullies; it shares the existing surface textures and leaves gameplay elevations unchanged.
-- Optional alpine haze takes on the sky colour and settles lightly into lower valleys.
+- Optional Distance haze (on mountain and lowland maps alike) takes on the sky colour and settles lightly into lower valleys.
 - Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.
 - Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.
 - Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.
@@ -890,12 +897,21 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   unchanged.)
 - Houses are rendered and painted (nine old paint colours, from limewash to a faded pink or sage), bare brick or rough stone (three shades of each), and dressed as they're built: a darker plinth and a
   band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
-  of the windows and doors (a band of smooth render on two in three rendered houses, dressed stones long and short on stone ones),
+  of the windows and doors (a band of smooth render picked out in pale paint on rendered houses, dressed stones long and short on stone ones),
+  soldier courses of bricks on end over the openings of most brick houses, the corners closed and dressed (dressed quoins
+  up stone houses, quoins picked out in paint on most rendered ones and in pale stone on some brick ones, the plinth
+  and the band carried round, a wing's far corners too), old window glass a shade different pane to pane, a crack
+  running off the odd window in the render,
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
   Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
-  of mortar), gutters and downpipes, a round-tiled ridge and
-  often a chimney with its pots; they're pitched differently, about a third are hipped (pyramids over square
+  of mortar), gutters and downpipes, a ridge and hips of half-round tiles on mortar and
+  often a chimney with its pots (bedded in cement, sooted, some taller or cowled, lead flashed round the stack; on
+  some gabled roofs it stands on the gable wall astride the ridge); grass grows in the gutters of a house in three,
+  and the downpipes run out over gullies; upper storeys have shutters on some houses and iron guards across their
+  front windows on others;
+  most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below, and some are
+  patched with newer tiles; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
   barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale
@@ -2339,7 +2355,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   spout off water - shown when the round gets there, not when it's fired. Now and then one skips off steel, stone
   or the ground. A tank's gun throws out a fireball of burning gas that's full size within a frame or two and
   rolls into a cloud of smoke left hanging in front of the gun, with burning flecks and the blast driving dust
-  off the ground; a rocket's back-blast burns into a cloud behind the launcher. The smoke is shaded as a volume
+  off the ground; a rocket's back-blast burns into a cloud behind the launcher. In flight an RPG round,
+  recoilless round, ATGM or SAM shows what real footage does (`Projectile._build_rocket`): a small white-hot
+  flame flickering at the nozzle and a dense white trail laid along the whole path it flew each frame (so it's a
+  line, not a string of puffs, at any frame rate), swelling to a metre or two as it hangs and thins on the wind. The
+  first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
+  the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
+  dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
+  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
+  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.
