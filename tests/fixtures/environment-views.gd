@@ -213,6 +213,14 @@ func capture() -> void:
 					var look_yaw := atan2(downhill.x, downhill.z) if downhill.length() > 0.01 else pad_yaw
 					views.append(["coalition-pad-slope", sloped.position, 18.0, -26.0, look_yaw])
 					print("CAPTURE helipad slope ", sloped.position, " rise=", fall)
+	if "--capture-set=helipad" in OS.get_cmdline_user_args():
+		# (the grass is laid out again round the new pads, World asks for it:
+		# wait for that before the first view, or it races the rebuild)
+		var pad_grass = world.atmo.grass
+		for i in 900:
+			await process_frame
+			if i > 30 and pad_grass._rebuild_t <= 0.0 and pad_grass._task < 0:
+				break
 	# (FL_ONLY_VIEW="name,x,z,distance,pitch,yaw": just that view, to match a
 	# camera another revision chose)
 	if OS.has_environment("FL_ONLY_VIEW"):
