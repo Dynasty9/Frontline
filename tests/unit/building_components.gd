@@ -531,7 +531,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			if hp_mi != null and hp_mi.mesh != null and not hp_mi.mesh.has_meta(&"windsock"):
 				var hp_box := hp_mi.transform * hp_mi.mesh.get_aabb()
 				hp_fit = hp_box if hp_fit.size == Vector3.ZERO else hp_fit.merge(hp_box)
-		check(hp_fit.position.x >= -9.6 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
+		check(hp_fit.position.x >= -9.8 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
 		hpk.sink.root.free()
 	# On sloping, uneven ground the pad is laid to the ground's fall: no corner
 	# sinks into it or stands far off it, its bed runs between the pad's edge

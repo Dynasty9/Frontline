@@ -2419,8 +2419,10 @@ void fragment() {
 		r = mix(r, 0.96, dust * 0.8);
 		m = mix(m, 0.0, dust);
 		if (an.y < 0.5) {
-			// (the pad's edges: its section, dusty)
-			col = mix(base * 0.62, col_d * 0.8, 0.35);
+			// (the pad's edges: its section, dusty; an old slab's broken face
+			// shows the stones in it)
+			float grain = tnoise(vec2(tp.x + tp.z, tp.y) * 38.0);
+			col = pattern == 28 ? col_a * 0.58 * mix(vec3(0.82, 0.78, 0.72), vec3(1.3, 1.27, 1.2), step(0.58, grain)) * (0.85 + 0.3 * tnoise(vec2(tp.x + tp.z, tp.y) * 9.0)) : mix(base * 0.62, col_d * 0.8, 0.35);
 			m = metal;
 			r = rough;
 			h = 0.5;

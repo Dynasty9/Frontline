@@ -565,9 +565,10 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
   a scaffold pipe in a drum of concrete), its throat hoop and a second hoop inside it hung from a spine and two
   stays off the swivel, the sock tapering to half its throat and creased, the sock flying with the weather's wind and filled by its breeze (`Fires.BREEZE`, a gust either way): the
   less wind, the more the sock droops past the frame and its slack fabric folds flat; the fuel: a pillow tank in a
-  lined pit inside a continuous earth wall 0.7 m high (the earthworks' bank), the liner over its crest held down by
-  a row of sandbags (two deep at the corners), and a pump skid beside it bonded to
-  a grounding rod (a militia's drums on a pallet with a hand pump in one), the hose run onto the pad to the nozzle on
+  lined pit inside a rounded earth bank 0.6 m high, battered back outside and rounded round its corners, its line
+  wandering (the earthworks' bank material), the liner rucked up the inside and over the crest under a row of the
+  game's own sandbags (`Structure._pillow`, each one different), and a pump skid beside it bonded to
+  a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
   its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh
   (`BuildingAirfield.flag_mesh`) turned to the wind.
 

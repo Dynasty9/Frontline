@@ -56,7 +56,7 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 	# mat's ramps come down onto the gravel, the slab stands a little proud
 	var top := 0.038 if army else 0.1
 	var edge := hs + 0.3 if army else hs
-	var lip := 0.004 if army else 0.055
+	var lip := 0.004 if army else 0.02
 	if army:
 		_mat(pk, hs)
 	else:
@@ -97,8 +97,8 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 				var chain := PackedVector3Array()
 				for c in 9:
 					var along := c * 0.17
-					chain.append(at + lay * along + lay.cross(Vector3.UP) * sin(c * 1.3 + i) * 0.12 + Vector3(0, 0.012, 0))
-				pk.part(BuildingKit.tube_mesh(chain, 0.009, 4), "steel", Transform3D.IDENTITY, Color(0.36, 0.35, 0.33), false)
+					chain.append(at + lay * along + lay.cross(Vector3.UP) * sin(c * 1.3 + i) * 0.12 + Vector3(0, 0.018, 0))
+				pk.part(BuildingKit.tube_mesh(chain, 0.017, 5), "galvanised", Transform3D.IDENTITY, Color(0.62, 0.62, 0.6), false)
 				pk.block(Vector3(0.05, 0.03, 0.1), chain[chain.size() - 1] + Vector3(0, 0.005, 0), "steel", Color(0.3, 0.3, 0.29), Vector3(0, -a, 0), false)
 	else:
 		# a militia marks its edge with old tyres, stood on their treads half
@@ -211,10 +211,15 @@ static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void
 		var at: Vector3 = bite[0]
 		var turn: Basis = bite[1]
 		var b: Vector3 = bite[2]
-		k.part(Res.dome(1.0, 10), "earth", Transform3D(turn * Basis.from_scale(Vector3(b.y * 0.9, 0.06, b.z * 0.9 + 0.08)), at + Vector3(0, 0.0, 0)), Color(0.3, 0.25, 0.18), false)
+		# (the earth it broke away to lies a hand below the slab's foot there,
+		# so the broken face shows the slab's whole thickness)
+		k.part(Res.dome(1.0, 10), "earth", Transform3D(turn * Basis.from_scale(Vector3(b.y * 0.95, 0.05, b.z * 0.9 + 0.12)), at + Vector3(0, -0.11, 0)), Color(0.27, 0.23, 0.18), false)
 		for j in rng.randi_range(1, 3):
-			var s := rng.randf_range(0.08, 0.2)
-			k.block(Vector3(s * 1.3, s * 0.45, s), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.6, s * 0.2, -rng.randf_range(0.05, 0.45)), "concrete", Color(0.55, 0.54, 0.5), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)), false)
+			# a broken-off piece the slab's thickness, lying tipped half on its
+			# side off the edge
+			var w := rng.randf_range(0.16, 0.34)
+			var tip := rng.randf_range(0.25, 0.9) * (1.0 if rng.randf() < 0.5 else -1.0)
+			k.block(Vector3(w, 0.14, w * rng.randf_range(0.6, 0.9)), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.7, 0.0, -rng.randf_range(0.2, 0.55)), "pad_concrete", Color(0.42, 0.4, 0.36), Vector3(tip, rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), true)
 
 
 ## The bed a pad was laid on: graded gravel from its edge (`edge` out from
@@ -401,12 +406,14 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 	var second := centres[FRAME]
 	var r2 := _sock_radius(float(FRAME) / STEPS)
 	var up2 := side.cross(dirs[FRAME]).normalized()
-	k.part(Res.torus(SOCK_THROAT - 0.022, SOCK_THROAT + 0.022), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
-	k.part(Res.torus(r2 - 0.005, r2 + 0.035), mast_kind, Transform3D(BuildingKit.aim(dirs[FRAME]), second), null, false)
+	# (the frame painted dark, so it shows against the sock and the sky)
+	var frame := Color(0.16, 0.16, 0.15)
+	k.part(Res.torus(SOCK_THROAT - 0.03, SOCK_THROAT + 0.03), "metal_dark", Transform3D(BuildingKit.aim(ring_dir), throat), frame, false)
+	k.part(Res.torus(r2 - 0.01, r2 + 0.05), "metal_dark", Transform3D(BuildingKit.aim(dirs[FRAME]), second), frame, false)
 	var swivel := Vector3(base.x, top, base.z)
-	k.rod(swivel, second + up2 * (r2 + 0.03), 0.02, mast_kind, null, 6, false)
+	k.rod(swivel, second + up2 * (r2 + 0.04), 0.024, "metal_dark", frame, 6, false)
 	for sx: float in [-1.0, 1.0]:
-		k.rod(swivel + Vector3(0, -0.04, 0), throat + side * sx * SOCK_THROAT, 0.014, mast_kind, null, 5, false)
+		k.rod(swivel + Vector3(0, -0.04, 0), throat + side * sx * SOCK_THROAT, 0.018, "metal_dark", frame, 5, false)
 	var crease := rng.randf() * TAU
 	var orange := Color(0.8, 0.46, 0.28) if worn else SOCK
 	var white := Color(0.76, 0.74, 0.68) if worn else WHITE
@@ -443,8 +450,8 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 			var a := TAU * s / SIDES
 			# (creased lengthways where the fabric gathers, rippled round where
 			# it bunches between the hoops of its seams)
-			var crumple := 1.0 + (0.04 + 0.07 * t + 0.2 * slack) * sin(a * 5.0 + crease + t * 9.0) + (0.03 + 0.08 * slack) * sin(a * 3.0 - crease + t * 4.0)
-			crumple *= 1.0 + (0.025 + 0.05 * slack) * sin(t * 40.0 + crease)
+			var crumple := 1.0 + (0.07 + 0.1 * t + 0.25 * slack) * sin(a * 5.0 + crease + t * 9.0) + (0.04 + 0.1 * slack) * sin(a * 3.0 - crease + t * 4.0)
+			crumple *= 1.0 + (0.04 + 0.07 * slack) * sin(t * 40.0 + crease)
 			var o := side * cos(a) * (1.0 + 0.14 * slack) + up * sin(a) * (1.0 - 0.12 * t * t - 0.5 * slack)
 			ring.append(centres[i] + o * r * crumple)
 			out.append(o.normalized())
@@ -475,7 +482,7 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 ## frame (`hs` the pad's half width): its middle and how far its berm reaches
 ## each way (x, z), so the grass is cleared off it too (Grass._blocked_job).
 static func fuel_pit(hs: float) -> Array:
-	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.5, 3.05)]
+	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.6, 3.15)]
 
 
 ## A pillow tank of fuel (a collapsible bladder of a few hundred gallons)
@@ -488,15 +495,17 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	const W := 1.3
 	const H := 0.46
 	var b := k.at_point(c, Vector3(0, yaw, 0))
-	# The berm: a continuous wall of earth thrown up round the pit, 0.7 m
-	# high (it must hold the tank's whole load if it bursts), its inside face
-	# steep under the liner, a flat crest, its outside battered back, its
-	# foot run on down into the ground for a slope. The liner over the pit's
-	# floor, up the inside face and over the crest, a little down the outside.
+	# The berm: a bank of earth thrown up all round the pit, 0.6 m high (it
+	# must hold the tank's whole load if it bursts), its inside face steep
+	# under the liner, its crest rounded, its outside battered back at 40
+	# degrees or so, its line wandering as a spade leaves it, and its foot run
+	# on down into the ground for a slope. Round the corners it's rounded, as
+	# earth heaped round a corner is.
 	var pit := Vector2(L * 0.5 + 0.3, W * 0.5 + 0.3)
-	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.1, 0.22), Vector2(0.2, 0.44), Vector2(0.28, 0.6), Vector2(0.36, 0.68), Vector2(0.52, 0.7),
-		Vector2(0.66, 0.62), Vector2(0.86, 0.38), Vector2(1.1, 0.12), Vector2(1.3, 0.0), Vector2(1.55, -0.4)])
-	var berm := _ring_sweep("berm", pit, bank)
+	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.08, 0.12), Vector2(0.16, 0.26), Vector2(0.24, 0.4), Vector2(0.31, 0.5), Vector2(0.38, 0.56),
+		Vector2(0.46, 0.6), Vector2(0.55, 0.59), Vector2(0.64, 0.53), Vector2(0.76, 0.42), Vector2(0.9, 0.28), Vector2(1.04, 0.15), Vector2(1.16, 0.06),
+		Vector2(1.28, 0.01), Vector2(1.36, 0.0), Vector2(1.6, -0.4)])
+	var berm := _berm_mesh("berm", pit, bank, 0.0)
 	if b.sink.root != null:
 		# (the same earth as every other work's banks: TrenchNet's, as
 		# WorksModels.berms puts on a bunker's)
@@ -507,24 +516,28 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 		b.sink.root.add_child(earth)
 	else:
 		b.part(berm, "bank", Transform3D.IDENTITY, Color(0.34, 0.3, 0.21), true)
-	var liner := PackedVector2Array([Vector2(-0.32, 0.008), Vector2(0.0, 0.012), Vector2(0.1, 0.232), Vector2(0.2, 0.452), Vector2(0.28, 0.612), Vector2(0.36, 0.692),
-		Vector2(0.52, 0.712), Vector2(0.62, 0.662), Vector2(0.72, 0.56)])
-	b.part(_ring_sweep("liner", pit, liner), "bladder", Transform3D.IDENTITY, Color(0.075, 0.08, 0.075), false)
-	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.075, 0.08, 0.075))
-	# a row of sandbags along the crest weighting the liner down, end to end,
-	# and a second laid on them at each corner
-	var crest := pit + Vector2(0.45, 0.45)
+	# The liner: sheeting over the pit's floor, up the inside face and over
+	# the crest to where the sandbags hold it, lying in loose folds, dulled
+	# with the dust that's blown onto it.
+	var liner := PackedVector2Array([Vector2(-0.32, 0.0), Vector2(0.0, 0.0), Vector2(0.08, 0.12), Vector2(0.16, 0.26), Vector2(0.24, 0.4), Vector2(0.31, 0.5),
+		Vector2(0.38, 0.56), Vector2(0.46, 0.6), Vector2(0.53, 0.595)])
+	b.part(_berm_mesh("liner", pit, liner, 0.014), "bladder", Transform3D.IDENTITY, Color(0.13, 0.125, 0.11), false)
+	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.12, 0.115, 0.1))
+	# sandbags along the crest weighting the liner down (the game's own bags,
+	# Structure._pillow: each filled a little differently, slumped, turned)
+	var bag: ArrayMesh = Structure._bag_mesh if Structure._bag_mesh != null else Structure._pillow()
+	var crest := pit + Vector2(0.5, 0.5)
 	for side in 4:
 		var long := side % 2 == 0
 		var run := crest.x if long else crest.y
-		var n := int(run * 2.0 / 0.47)
+		var n := int(run * 2.0 / 0.52)
 		for i in n:
-			var along := -run + (i + 0.5) * run * 2.0 / n
-			var at := Vector3(along, 0.765, crest.y * (1.0 if side == 0 else -1.0)) if long else Vector3(crest.x * (1.0 if side == 1 else -1.0), 0.765, along)
-			b.block(Vector3(0.44, 0.13, 0.26), at, "sandbag", Color(0.55, 0.5, 0.38), Vector3(rng.randf_range(-0.06, 0.06), (0.0 if long else PI * 0.5) + rng.randf_range(-0.12, 0.12), 0), true)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			b.block(Vector3(0.44, 0.13, 0.26), Vector3(sx * (crest.x - 0.15), 0.89, sz * crest.y), "sandbag", Color(0.52, 0.47, 0.36), Vector3(0, rng.randf_range(-0.4, 0.4), 0), true)
+			var along := -run + (i + 0.5) * run * 2.0 / n + rng.randf_range(-0.04, 0.04)
+			var out := rng.randf_range(-0.05, 0.05)
+			var at := Vector3(along, 0.0, (crest.y + out) * (1.0 if side == 0 else -1.0)) if long else Vector3((crest.x + out) * (1.0 if side == 1 else -1.0), 0.0, along)
+			var size := Vector3(rng.randf_range(0.5, 0.6), rng.randf_range(0.12, 0.16), rng.randf_range(0.3, 0.36))
+			at.y = 0.6 + size.y * 0.32
+			_sandbag(b, bag, at, size, (0.0 if long else PI * 0.5) + rng.randf_range(-0.16, 0.16), rng)
 	# the tank, its welded flange round its foot, the fittings
 	b.part(_pillow(L, W, H), "bladder", Transform3D(Basis.IDENTITY, Vector3(0, 0.008, 0)), null, true)
 	b.plate(Vector3(L + 0.06, 0.012, W + 0.06), Vector3(0, 0.012, 0), "bladder", Color(0.09, 0.095, 0.085))
@@ -539,40 +552,87 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	return b.to_model(Vector3(L * 0.5 + 0.28, 0.1, 0))
 
 
+## One of the game's filled sandbags (Structure's pillow mesh) `size` at
+## `at`, turned to `yaw` and slumped a little off level, in the Coalition's
+## polypropylene (tan, coyote, the odd olive), each a shade of its own.
+static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
+	var pal: Array = Structure.BAG_COLS[0]
+	var pick: Array = pal[0] if rng.randf() < 0.55 else pal[1 + rng.randi() % (pal.size() - 1)]
+	var c: Color = pick[0]
+	var shade := rng.randf_range(0.86, 1.04)
+	var col := Color(Structure.BAG_CLOTH.r * c.r * shade, Structure.BAG_CLOTH.g * c.g * shade, Structure.BAG_CLOTH.b * c.b * shade)
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, rng.randf_range(-0.06, 0.06))
+	k.part(bag, "bag", Transform3D(basis.scaled_local(size), at), col, true)
+
+
 ## A ring of earth (or what lies on it) round a rectangle `inner` (half
 ## extents) from its middle: the cross-section `profile` (out from the
-## rectangle's edge, up) swept round it, mitred at the corners, cached by
-## `key`.
-static func _ring_sweep(key: String, inner: Vector2, profile: PackedVector2Array) -> ArrayMesh:
-	var full := "sweep|%s|%.2f|%.2f" % [key, inner.x, inner.y]
+## rectangle's edge, up) swept round it, rounded round the corners (each
+## point of the section the same way out from the rectangle all round), its
+## line and height wandering a little as earth thrown up by hand does. With
+## `folds` the sheet lying on it instead: held that far off the bank, rucked
+## into folds along it. Cached by `key`.
+static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array, folds: float) -> ArrayMesh:
+	var full := "berm|%s|%.2f|%.2f" % [key, inner.x, inner.y]
 	if _meshes.has(full):
 		return _meshes[full]
-	# each profile point's normal in the section (out, up), from its neighbours
-	var across := PackedVector2Array()
-	for i in profile.size():
-		var d := profile[mini(i + 1, profile.size() - 1)] - profile[maxi(i - 1, 0)]
-		across.append(Vector2(-d.y, d.x).normalized())
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var outs := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+	const PER_SIDE := 10
+	const PER_CORNER := 5
+	# the path round the rectangle: [point on it, the way out from it]
+	var path: Array = []
+	var corners := [Vector2(inner.x, inner.y), Vector2(-inner.x, inner.y), Vector2(-inner.x, -inner.y), Vector2(inner.x, -inner.y)]
 	for side in 4:
-		var out: Vector3 = outs[side]
-		var along: Vector3 = outs[(side + 1) % 4]
-		var half := inner.y if side % 2 == 0 else inner.x
-		var run := inner.x if side % 2 == 0 else inner.y
-		for i in profile.size() - 1:
-			var p0 := profile[i]
-			var p1 := profile[i + 1]
-			# (each end of the side runs out along the corner's mitre)
-			var a0 := out * (half + p0.x) - along * (run + p0.x) + Vector3(0, p0.y, 0)
-			var a1 := out * (half + p0.x) + along * (run + p0.x) + Vector3(0, p0.y, 0)
-			var b0 := out * (half + p1.x) - along * (run + p1.x) + Vector3(0, p1.y, 0)
-			var b1 := out * (half + p1.x) + along * (run + p1.x) + Vector3(0, p1.y, 0)
-			var n0 := (out * across[i].x + Vector3(0, across[i].y, 0)).normalized()
-			var n1 := (out * across[i + 1].x + Vector3(0, across[i + 1].y, 0)).normalized()
-			_tri_n(v, n, a0, a1, b1, n0, n0, n1)
-			_tri_n(v, n, a0, b1, b0, n0, n1, n1)
-	var m := _commit(v, n)
+		var a: Vector2 = corners[side]
+		var b: Vector2 = corners[(side + 1) % 4]
+		var out := Vector2((b - a).y, -(b - a).x).normalized()
+		if out.dot(a + b) < 0.0:
+			out = -out
+		for i in PER_SIDE:
+			path.append([a.lerp(b, float(i) / PER_SIDE), out])
+		var start := atan2(out.y, out.x)
+		for i in PER_CORNER:
+			var t := start + float(i + 1) / (PER_CORNER + 1) * PI * 0.5
+			path.append([b, Vector2(cos(t), sin(t))])
+	var n := path.size()
+	var rings: Array[PackedVector3Array] = []
+	for j in profile.size():
+		var ring := PackedVector3Array()
+		for i in n:
+			var base: Vector2 = path[i][0]
+			var out: Vector2 = path[i][1]
+			# (one wander for the bank and the sheet on it, so the sheet lies on it)
+			var u := float(i) / n * TAU
+			var lumpy := 1.0 + 0.07 * sin(u * 3.0 + 0.7) + 0.05 * sin(u * 7.0 + 2.1)
+			var spread := 0.05 * sin(u * 4.0 + 1.3) + 0.03 * sin(u * 9.0)
+			var q := profile[j]
+			var lift := folds * (1.0 + 0.9 * sin(u * 23.0 + q.x * 6.0)) if folds > 0.0 else 0.0
+			var xy := base + out * (q.x + spread * q.x)
+			ring.append(Vector3(xy.x, q.y * lumpy + lift, xy.y))
+		rings.append(ring)
+	var sums := PackedVector3Array()
+	sums.resize(profile.size() * n)
+	var tris: Array[PackedInt32Array] = []
+	var flat := PackedVector3Array()
+	for r in rings:
+		flat.append_array(r)
+	for j in profile.size() - 1:
+		for i in n:
+			var a := j * n + i
+			var b := j * n + (i + 1) % n
+			var c := (j + 1) * n + (i + 1) % n
+			var d := (j + 1) * n + i
+			for tri: PackedInt32Array in [PackedInt32Array([a, b, c]), PackedInt32Array([a, c, d])]:
+				var fn := (flat[tri[1]] - flat[tri[0]]).cross(flat[tri[2]] - flat[tri[0]])
+				if fn.y < 0.0:
+					fn = -fn
+				for k in tri:
+					sums[k] += fn
+				tris.append(tri)
+	var v := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	for tri in tris:
+		_tri_n(v, nrm, flat[tri[0]], flat[tri[1]], flat[tri[2]], sums[tri[0]].normalized(), sums[tri[1]].normalized(), sums[tri[2]].normalized())
+	var m := _commit(v, nrm)
 	_meshes[full] = m
 	return m
 
@@ -640,16 +700,19 @@ static func fuel_pump(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) ->
 ## A militia's fuel: drums on a pallet, two more lying on timbers, a hand
 ## pump in the bung of one (returns where its hose comes off).
 static func drums(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) -> Vector3:
-	var colours := [Color(0.22, 0.3, 0.42), Color(0.35, 0.36, 0.28), Color(0.45, 0.2, 0.14), Color(0.3, 0.33, 0.3)]
+	# (their paint faded and chalky, rust coming through at the chimes and
+	# down from them, and the ground under them black with what's spilled)
+	var colours := [Color(0.3, 0.35, 0.4), Color(0.36, 0.36, 0.3), Color(0.42, 0.3, 0.25), Color(0.36, 0.37, 0.35)]
 	var yaw := rng.randf_range(-0.2, 0.2)
 	var d := k.at_point(c, Vector3(0, yaw, 0))
+	d.part(Res.dome(1.0, 12), "earth", Transform3D(Basis.from_scale(Vector3(1.0, 0.012, 1.55)), Vector3(0, -0.004, -0.5)), Color(0.12, 0.105, 0.085), false)
 	BuildingFittings.pallet(d, Vector3(0, 0, 0), Vector2(1.2, 1.2), Color(0.5, 0.42, 0.3), 0.0)
 	for i in 4:
 		var at := Vector3((i % 2 - 0.5) * 0.6, 0.13, (floorf(i * 0.5) - 0.5) * 0.6)
-		BuildingFittings.drum(d, at, colours[rng.randi() % colours.size()], false, rng.randf() * TAU, "rust_steel" if rng.randf() < 0.4 else "car_paint")
+		BuildingFittings.drum(d, at, colours[rng.randi() % colours.size()], false, rng.randf() * TAU, "rust_steel" if rng.randf() < 0.3 else "fence_metal")
 	for i in 2:
 		d.block(Vector3(0.1, 0.08, 0.9), Vector3(-0.35 + i * 0.7, 0.04, -1.25), "wood_dark", Color(0.35, 0.27, 0.18))
-		BuildingFittings.drum(d, Vector3((i - 0.5) * 0.64, 0.08, -1.25), colours[rng.randi() % colours.size()], true, PI * 0.5, "rust_steel")
+		BuildingFittings.drum(d, Vector3((i - 0.5) * 0.64, 0.08, -1.25), colours[rng.randi() % colours.size()], true, PI * 0.5, "fence_metal")
 	# the rotary hand pump on its standpipe, the crank out to one side
 	var top := Vector3(0.3, 1.02, 0.3)
 	d.cyl(0.02, 0.02, 0.35, top + Vector3(0, 0.17, 0), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, 6, false)
@@ -707,7 +770,7 @@ static func extinguisher_cart(k: BuildingKit, c: Vector3, yaw: float) -> void:
 ## A militia's fire point: a drum of sand with its scoop, two extinguishers
 ## stood by it.
 static func _fire_point(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) -> void:
-	BuildingFittings.drum(k, c, Color(0.5, 0.14, 0.1), false, rng.randf() * TAU, "rust_steel")
+	BuildingFittings.drum(k, c, Color(0.44, 0.16, 0.12), false, rng.randf() * TAU, "fence_metal")
 	k.cyl(0.27, 0.27, 0.02, c + Vector3(0, 0.84, 0), "earth", Color(0.62, 0.55, 0.42), Vector3.ZERO, 14, false)
 	for i in 2:
 		var at := c + Vector3(0.45 + i * 0.25, 0, -0.2 + i * 0.12)

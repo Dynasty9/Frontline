@@ -214,6 +214,8 @@ func capture() -> void:
 					views.append(["coalition-pad-slope", sloped.position, 18.0, -26.0, look_yaw])
 					print("CAPTURE helipad slope ", sloped.position, " rise=", fall)
 	if "--capture-set=helipad" in OS.get_cmdline_user_args():
+		# (no birds across the pads: a crow over one is the wildlife, not the pad)
+		world.atmo.wildlife.visible = false
 		# (the grass is laid out again round the new pads, World asks for it:
 		# wait for that before the first view, or it races the rebuild)
 		var pad_grass = world.atmo.grass
