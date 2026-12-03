@@ -50,6 +50,19 @@ func _ready() -> void:
 	assert(horizon.get_size() == Vector2i(512, 512) and horizon.has_mipmaps() and horizon.get_format() == Image.FORMAT_RGF)
 	assert(horizon.get_data() == Atmosphere.backdrop_image(3).get_data(), "Scenery is deterministic for every peer")
 	assert(horizon.get_data() != Atmosphere.backdrop_image(4).get_data(), "Different maps have different mountain silhouettes")
+	# Round a level field: lowland, rising layer by layer away from the boundary.
+	var lowland := Atmosphere.lowland_image(3)
+	assert(lowland.get_size() == Vector2i(512, 512) and lowland.has_mipmaps() and lowland.get_format() == Image.FORMAT_RGF)
+	assert(lowland.get_data() == Atmosphere.lowland_image(3).get_data(), "Lowland scenery is deterministic for every peer")
+	assert(lowland.get_data() != Atmosphere.lowland_image(4).get_data(), "Different maps have different lowland skylines")
+	var band := func(edge: float) -> float:
+		var tallest := 0.0
+		var row := int((MapDims.HALF + 1800.0 - MapDims.HALF - edge) / (MapDims.SIZE + 3600.0) * 512.0)
+		for x in range(210, 302):  # (along the north edge, clear of the corners)
+			tallest = maxf(tallest, lowland.get_pixel(x, row).r * Atmosphere.LOWLAND_SPAN)
+		return tallest
+	assert(lowland.get_pixel(256, 256).r == 0.0 and band.call(5.0) < 3.0, "The lowland meets the level field without a step")
+	assert(band.call(300.0) < band.call(1100.0) and band.call(1100.0) > 60.0 and band.call(1100.0) <= Atmosphere.LOWLAND_SPAN, "Hills rise in layers toward a far ridge")
 	var runoff := PackedFloat32Array()
 	runoff.resize(33 * 33)
 	for z in 33:
