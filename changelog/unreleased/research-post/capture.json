@@ -1,28 +1,120 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "6c4d86b7a61e40c3b04dc65a18d5ceda5a3461e2",
+  "source_ref": "a2974c893d1cf7d7b5bab80e232d89c07561075d",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "renderer": "forward_plus, 1600x900, High preset",
   "comparisons": [
     {
-      "file": "comparison.jpg",
+      "pair": "battle",
       "stage": "tests/fixtures/environment-views.gd",
-      "command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --capture-defer-draw --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=research --capture-prefix=OUTPUT",
-      "notes": "The before run used this branch's fixture file against the main checkout (main has no research view). A Coalition research post is built behind its first FOB where its commander would put one; views research0-command (55 m, -52 deg, the commander's yaw) and research0-front (22 m, -30 deg, from the door side).",
-      "rows": [
-        {"view": "research0-command", "crop": [480, 250, 1120, 610]},
-        {"view": "research0-front", "crop": [400, 140, 1200, 590]}
+      "view": "research0-command",
+      "crop": [
+        160,
+        65,
+        1440,
+        785
       ]
     },
     {
-      "file": "closeup.jpg",
+      "pair": "door-side",
+      "stage": "tests/fixtures/environment-views.gd",
+      "view": "research0-front",
+      "crop": [
+        150,
+        100,
+        1430,
+        820
+      ]
+    },
+    {
+      "pair": "front",
       "stage": "tools/showcase/building-surfaces.tscn",
-      "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-kinds=research:0 --building-single --building-match=MATCH [--building-rear]",
-      "rows": [
-        {"view": "front", "match": {"research:0": [0.63, 4.3, -0.54, 13.5, 46.8]}, "crop": [380, 110, 1260, 840]},
-        {"view": "rear", "flags": ["--building-rear"], "match": {"research:0": [-0.3, 4.3, 0.3, 13.5, 46.8]}, "crop": [380, 110, 1260, 840]}
+      "match": {
+        "research:0": [
+          0.63,
+          4.3,
+          -0.54,
+          13.5,
+          46.8
+        ]
+      },
+      "crop": [
+        160,
+        120,
+        1440,
+        840
+      ]
+    },
+    {
+      "pair": "back",
+      "stage": "tools/showcase/building-surfaces.tscn",
+      "flags": [
+        "--building-rear"
+      ],
+      "match": {
+        "research:0": [
+          -0.3,
+          4.3,
+          0.3,
+          13.5,
+          46.8
+        ]
+      },
+      "crop": [
+        160,
+        120,
+        1440,
+        840
       ]
     }
   ],
-  "composition": "PIL: matched rows, 792 px halves, JPEG quality 82"
+  "battle_command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --capture-defer-draw --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=research --capture-prefix=OUTPUT",
+  "studio_command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-kinds=research:0 --building-single --building-match=MATCH [--building-rear]",
+  "details": {
+    "file": "details.jpg",
+    "stage": "tools/showcase/building-surfaces.tscn (research:0 close-ups, the after model)",
+    "cells": [
+      [
+        "door",
+        [
+          0,
+          120,
+          1280,
+          840
+        ]
+      ],
+      [
+        "roof",
+        [
+          220,
+          0,
+          1580,
+          765
+        ]
+      ],
+      [
+        "generator",
+        [
+          380,
+          0,
+          1600,
+          686
+        ]
+      ],
+      [
+        "back wall",
+        [
+          200,
+          0,
+          1600,
+          787
+        ]
+      ]
+    ],
+    "cell_size": [
+      796,
+      448
+    ]
+  },
+  "notes": "The before battle views ran this branch's fixture file against the main checkout (main has no research view): a Coalition research post put up behind its first FOB where its commander would build one. Pairs are native-resolution crops at 1280x720, JPEG quality 80, unlabelled."
 }
