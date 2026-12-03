@@ -311,7 +311,8 @@ static var _mud_last := PackedByteArray()
 ## Same noise the ground shader paints with, so mud is where the mud looks like it is.
 func _make_biome() -> void:
 	var s := int(world.settings.get("seed", 1)) % 100000
-	if s == _biome_seed and _biome_last != null:
+	# (the same seed on another size of map is other ground)
+	if s == _biome_seed and _biome_last != null and _mud_last.size() == base.size():
 		biome_img = _biome_last
 		base = _mud_last.duplicate()
 		return

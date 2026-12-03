@@ -126,7 +126,7 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)))
+	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -529,6 +529,31 @@ func gone_entity(eid: int) -> Entity:
 	return null
 
 
+## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
+## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
+## on the screen, so a render catches a rocket in flight where it looks (its
+## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless, atgm or sam for the
+## others (a missile steers for a point 35 m past the focus, a little high).
+var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
+var _debug_rocket_at := 1.0
+
+
+func _debug_rocket_pass() -> void:
+	if time < _debug_rocket_at:
+		return
+	_debug_rocket_at = time + _debug_rockets
+	var at := cam.focus_pos if cam else Vector3.ZERO
+	var across := Vector3.RIGHT
+	if cam and cam.cam:
+		across = Defs.flat(cam.cam.global_basis.x).normalized()
+	var from := at - across * 25.0
+	from.y = ground_y(from) + 1.6
+	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
+	var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, ground_y(at) + 2.5, 0)})
+	fx_event([Fx.LAUNCH, from, across])
+
+
 func _sweep_graveyard() -> void:
 	while not _graveyard.is_empty() and _graveyard[0][1] < time:
 		var e = _graveyard.pop_front()[0]
@@ -849,6 +874,8 @@ func _simulate(dt: float) -> void:
 	tp = _p("structures", tp)
 	fires.tick(dt)
 	flares.tick()
+	if _debug_rockets > 0.0:
+		_debug_rocket_pass()
 	tp = _p("fire", tp)
 	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
 		for e in arr:

@@ -5,21 +5,15 @@
 //
 // One game serves the whole file (see attack.test.mjs).
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game, v3 } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
 // The near fighter cell starts 52 m out from the walls: inside a man's sight
 // by day (56 m), well outside it at night (Defs.NIGHT_SIGHT).
 const NEAR_CELL = v3(-6, -52);
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 /** The near cell's men (the far one starts 125 m out). */
 async function nearCell() {

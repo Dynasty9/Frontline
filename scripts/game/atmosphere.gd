@@ -173,7 +173,9 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	backdrop_tex = ImageTexture.create_from_image(backdrop_image(n.seed))
+	# (a scenario's level field: the land round it is lowland, not mountains)
+	var lowland := String(world.settings.get("scenario", "")) != ""
+	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -239,8 +241,58 @@ static func backdrop_image(seed_value: int) -> Image:
 	var elevations := catchment.get_data().to_float32_array()
 	for i in elevations.size():
 		elevations[i] = pow(smoothstep(0.18, 0.88, elevations[i]), 2.2) * 440.0
+	return _with_drainage(values, elevations)
+
+
+## Lowland country round a level field (see backdrop() in BACKDROP_HEIGHT): low
+## swells past the boundary, a belt of hills behind them, a ridge against the sky,
+## each layer taller and broader than the one in front, as a lowland horizon is
+## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
+## shader reads one texel for them as it does for the mountains.
+static func lowland_image(seed_value: int) -> Image:
+	var layers: Array[FastNoiseLite] = []
+	for i in 4:
+		var noise := FastNoiseLite.new()
+		noise.seed = seed_value + 2311 + i * 97
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+		noise.frequency = [1.0 / 260.0, 1.0 / 620.0, 1.0 / 900.0, 1.0 / 1500.0][i]
+		layers.append(noise)
+	# A second octave on the ridge so its crest line breaks into tops and saddles.
+	layers[2].fractal_type = FastNoiseLite.FRACTAL_FBM
+	layers[2].fractal_octaves = 3
+	var span := MapDims.SIZE + 3600.0
+	var elevations := PackedFloat32Array()
+	elevations.resize(256 * 256)
+	for z in 256:
+		for x in 256:
+			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * span - Vector2.ONE * (MapDims.HALF + 1800.0)
+			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
+			if edge <= 0.0:
+				continue
+			var rise := smoothstep(-0.4, 0.5, layers[3].get_noise_2d(p.x, p.y))
+			var swell := (layers[0].get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 9.0 * smoothstep(20.0, 260.0, edge)
+			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
+			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
+			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
+			elevations[z * 256 + x] = swell + hills + ridge
+	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
+	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	var values := fine.get_data().to_float32_array()
+	for i in values.size():
+		values[i] /= LOWLAND_SPAN
+	return _with_drainage(values, elevations)
+
+
+## How tall the lowland's heights can run (m): its texels hold height / this.
+const LOWLAND_SPAN := 200.0
+
+
+## The scenery's map: heights (0..1) in red, and in green how much water drains
+## through each place (from `elevations`, 256 x 256 metres), so the woods can climb its gullies.
+static func _with_drainage(values: PackedFloat32Array, elevations: PackedFloat32Array) -> Image:
 	var drainage := Landform.bake_drainage(elevations, 256, 4.0)
-	catchment = Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
+	var catchment := Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
 	catchment.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	drainage = catchment.get_data().to_float32_array()
 	var packed := PackedFloat32Array()
@@ -248,7 +300,7 @@ static func backdrop_image(seed_value: int) -> Image:
 	for i in values.size():
 		packed[i * 2] = values[i]
 		packed[i * 2 + 1] = drainage[i]
-	img = Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
+	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
 	img.generate_mipmaps()
 	return img
 
@@ -641,7 +693,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("material_surfaces", materials[1])
 	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
+	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	ground.material_override = ground_mat
@@ -1192,10 +1244,10 @@ func apply_mood(m: String) -> void:
 	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
+	ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
@@ -1394,10 +1446,10 @@ func _apply_light(st: Dictionary) -> void:
 	CloudShadow.set_strength(float(_d.clouds))
 	if ground_mat:
 		ground_mat.set_shader_parameter("sun_tint", _d.tint)
-		ground_mat.set_shader_parameter("air_color", _d.fog)
+		ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
@@ -2428,6 +2480,10 @@ func _heat_tick(c: Camera3D, dt: float) -> void:
 const HEAT_BEND := 0.22
 
 
+## How far the distant air's colour leans from the fog toward the horizon sky.
+const AIR_SKY := 0.6
+
+
 ## No lower clamp: distant command cameras otherwise look through an ever
 ## thicker veil. Mood still sets the colour and relative amount of haze.
 static func haze_distance_factor(distance: float) -> float:
@@ -2459,13 +2515,22 @@ func _update_terrain_probe(refresh := false) -> void:
 		add_child(_terrain_probe)
 
 
+## The colour of the air the distance fades into. Far land takes the sky's colour
+## just above the horizon (the light scattered toward the eye along the way), so at
+## golden hour it fades to warm gold and at dusk to rose, rather than a grey band
+## under a coloured sky; the fog colour keeps it from glowing brighter than the land.
+func air_tint() -> Color:
+	return (_d.fog as Color).lerp(_d.horizon as Color, AIR_SKY)
+
+
 func _apply_haze(distance: float) -> void:
 	var k := haze_distance_factor(distance)
 	var volume_k := k
 	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
-	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain and world.terrain.landform.peak > 1.0:
+	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
+	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k = maxf(k, 0.3 * pow(1.0 - downward, 2.0))
 		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
@@ -2610,6 +2675,14 @@ func build_water(w: WaterMap) -> void:
 		grass.request_rebuild(0.5)
 
 
+## Where the snow lies on the mountains, which also tells every shader drawing the
+## scenery (ground, woods, light bake) which country it is: out of reach on a map
+## with no mountains, where the scenery is lowland hills instead (see backdrop()).
+func snow_line() -> float:
+	var form: Landform = world.terrain.landform
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
+
+
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
 func _bake_scenery(toward_light: Vector3) -> void:
 	if _scenery_bake == null:
@@ -2633,7 +2706,7 @@ func _bake_scenery(toward_light: Vector3) -> void:
 	_scenery_material.set_shader_parameter("deform_tex", deform_tex)
 	_scenery_material.set_shader_parameter("sea_x", ground_mat.get_shader_parameter("sea_x"))
 	_scenery_material.set_shader_parameter("scenery_coast_phase", ground_mat.get_shader_parameter("scenery_coast_phase"))
-	_scenery_material.set_shader_parameter("snow_line", maxf(150.0, world.terrain.landform.peak * 0.55) if world.terrain.landform.peak > 1.0 else 10000.0)
+	_scenery_material.set_shader_parameter("snow_line", snow_line())
 	_scenery_material.set_shader_parameter("sun_direction", toward_light)
 	_scenery_bake.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -2644,6 +2717,14 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
+		# A scenario's flat field has no geology to bake, but the lowland round it
+		# still wants its light and shade, and its woods.
+		_bake_scenery(sun.basis.z)
+		forest = DistantForest.new()
+		add_child(forest)
+		forest.setup(self)
+		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
@@ -2677,7 +2758,7 @@ func _update_deform(dt: float) -> void:
 		post.set_shader_parameter("grain", 0.006)
 		post.set_shader_parameter("vignette", 0.15)
 	if not tm.deform_dirty.is_empty() and _deform_t <= 0.0:
-		ground_mat.set_shader_parameter("snow_line", maxf(150.0, tm.landform.peak * 0.55) if tm.landform.peak > 1.0 else 10000.0)
+		ground_mat.set_shader_parameter("snow_line", snow_line())
 		_deform_t = 0.22
 		for rect: Rect2i in tm.deform_dirty:
 			_deform_tiles.mark_dirty(rect)
@@ -2902,6 +2983,7 @@ void sky() {
 """
 
 const BACKDROP_HEIGHT := WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + """
+const float LOWLAND_SPAN = 200.0;  // (Atmosphere.LOWLAND_SPAN)
 // Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
 // (a sine-free hash, steady at these coordinates on every GPU), scenery only.
 float crag_hash(vec2 c) {
@@ -2934,17 +3016,23 @@ float backdrop(vec2 p) {
 	float shore = scenery_shore(p, sea_x);
 	float coast = 1.0 - smoothstep(shore - 90.0, shore, p.x);
 	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float mountain = textureLod(backdrop_tex, uv, 0.0).r;
-	float hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
-	// Tall massifs belong behind the water and foothills, leaving the near valley open.
-	hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
-	// The survey's broad ridges break into crags in proportion to the massif.
-	hills *= 1.0 + scenery_crags(p) * 0.12;
-	// Saddles notch the high ridges, so a massif shows several tops rather than one
-	// cone (they only cut down: the scenery stays within its height bounds).
-	hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
-	float land = hills * smoothstep(8.0, 900.0, edge) * coast * (1.0 - step(9999.0, snow_line))
-		* (1.0 - smoothstep(1450.0, 1800.0, edge));
+	float hills;
+	if (snow_line >= 9999.0) {
+		// Lowland country round a level field (Atmosphere.lowland_image).
+		hills = textureLod(backdrop_tex, uv, 0.0).r * LOWLAND_SPAN;
+	} else {
+		float mountain = textureLod(backdrop_tex, uv, 0.0).r;
+		hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
+		// Tall massifs belong behind the water and foothills, leaving the near valley open.
+		hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
+		// The survey's broad ridges break into crags in proportion to the massif.
+		hills *= 1.0 + scenery_crags(p) * 0.12;
+		// Saddles notch the high ridges, so a massif shows several tops rather than one
+		// cone (they only cut down: the scenery stays within its height bounds).
+		hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
+		hills *= smoothstep(8.0, 900.0, edge);
+	}
+	float land = hills * coast * (1.0 - smoothstep(1450.0, 1800.0, edge));
 	if (p.x > shore - 14.0) { land = min(land, scenery_sea_bed(p.x - shore)); }
 	float channel = scenery_buffer_into(p, sea_x);
 	land = mix(land, min(land, -4.0), smoothstep(-180.0, 180.0, channel) * smoothstep(0.0, 120.0, edge));
@@ -2960,7 +3048,9 @@ float forest_habitat(vec2 p, float height, float gradient) {
 	float gully = smoothstep(0.08, 0.55, textureLod(backdrop_tex, uv, 0.0).g);
 	float steep = mix(0.45, 1.2, gully);
 	float line = treeline - 45.0 + gully * 40.0;
-	return smoothstep(0.5, 2.5, height) * (1.0 - smoothstep(line, line + 23.0, height))
+	// (lowland fields lie barely above the water, and their hedges grow right down to it)
+	float above_water = snow_line >= 9999.0 ? smoothstep(-0.5, 0.2, height) : smoothstep(0.5, 2.5, height);
+	return above_water * (1.0 - smoothstep(line, line + 23.0, height))
 		* (1.0 - smoothstep(steep, steep + 0.4, gradient))
 		* (1.0 - smoothstep(scenery_shore(p, sea_x) - 60.0, scenery_shore(p, sea_x) - 40.0, p.x));
 }

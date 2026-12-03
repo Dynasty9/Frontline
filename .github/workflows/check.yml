@@ -1,10 +1,11 @@
 name: Check
 
 # The game: every script compiles (the import in .github/actions/godot), and
-# everything in tests/ passes: the tests that drive the game through its test
-# port, and the tables of scenes that check themselves (scenes-*.test.mjs: the
-# fixtures, the engine regressions, the infantry animation, the updater and the
-# game's own command line). One runner, `node --test`, runs them all, here as
+# everything in tests/ passes: the unit tests (tests/unit/, all in one Godot:
+# unit.test.mjs), the tables of scenes that check themselves (scenes-*.test.mjs:
+# the fixtures, the engine regressions, the infantry animation, the updater and
+# the game's own command line), and the tests that drive the game through its
+# test port. One runner, `node --test`, runs them all, here as
 # locally, split into shards that run side by side.
 #
 # Changes that can't reach the game (the website, the matchmaker, docs,

@@ -21,6 +21,17 @@ var _retries := 0
 var disconnected_peer := 0
 var _lease_value := ""
 var _lease_seen_ms := 0
+# A battle's simulation is a fresh process, and before it can lay out a map it
+# compiles every one of the game's scripts: seconds of waiting after the
+# player has pressed Start. So while the menu is up one is started ahead of
+# need, in standby: it compiles and waits for its battle (see want_standby).
+var _standby_wanted := false
+var _standby_pid := -1
+var _standby_session := ""
+var _standby_token := ""
+var _standby_failures := 0
+var _standby_beat_ms := 0
+var _waiting := false  # (the child) started in standby, its battle not yet chosen
 
 
 func _ready() -> void:
@@ -40,11 +51,30 @@ func launch(options: Dictionary, team: int) -> int:
 	stop()
 	Net.leave()
 	_team = team
-	token = Crypto.new().generate_random_bytes(24).hex_encode()
-	var folder := "user://local_servers"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
-	session = ProjectSettings.globalize_path(folder.path_join(token))
 	var cfg := options.duplicate(true)
+	# (a benchmark's switches go on the command line: it starts its own)
+	if _standby_pid > 0 and OS.is_process_running(_standby_pid) and not options.has("perf_at"):
+		pid = _standby_pid
+		session = _standby_session
+		token = _standby_token
+		_standby_pid = -1
+		_standby_session = ""
+		_standby_token = ""
+		cfg["parent_pid"] = OS.get_process_id()
+		cfg["token"] = token
+		cfg["version"] = Net.NET_VERSION
+		cfg["team"] = team
+		cfg["name"] = Net.my_name
+		cfg["child_pid"] = pid
+		_write(".json", cfg)  # (whole, under its final name at once: the child is polling for it)
+		_debug("battle handed to the standby pid=%d" % pid)
+		starting = true
+		connected = false
+		_started_ms = Time.get_ticks_msec()
+		return OK
+	_stop_standby()
+	token = Crypto.new().generate_random_bytes(24).hex_encode()
+	session = _new_session(token)
 	cfg["parent_pid"] = OS.get_process_id()
 	cfg["token"] = token
 	cfg["version"] = Net.NET_VERSION
@@ -79,13 +109,100 @@ func launch(options: Dictionary, team: int) -> int:
 	return OK
 
 
+func _new_session(key: String) -> String:
+	var folder := "user://local_servers"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	return ProjectSettings.globalize_path(folder.path_join(key))
+
+
+## (the menu) Keep a simulation started ahead of the next battle, from once
+## the menu's own compile is done (two compiles at once would slow the title
+## on a small machine) until a battle takes it.
+func want_standby() -> void:
+	if OS.has_feature("web") or child:
+		return
+	_standby_wanted = true
+
+
+func _start_standby() -> void:
+	_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
+	_standby_session = _new_session(_standby_token)
+	_write_to(_standby_session, ".heartbeat", {"sequence": Time.get_ticks_msec()})
+	var argv := PackedStringArray(["--headless", "--log-file", _standby_session + ".log"])
+	if not OS.has_feature("template"):
+		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	argv.append_array(["--", "--managed-server=" + _standby_session, "--standby"])
+	_standby_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	_debug("standby launched pid=%d" % _standby_pid)
+	if _standby_pid <= 0:
+		_standby_failures += 1
+		_clear_standby()
+
+
+func _stop_standby() -> void:
+	if _standby_pid > 0 and OS.is_process_running(_standby_pid):
+		_write_to(_standby_session, ".stop", {})
+		OS.kill(_standby_pid)
+	_clear_standby()
+
+
+func _clear_standby() -> void:
+	if not _standby_session.is_empty():
+		for suffix in [".json", ".stop", ".heartbeat"]:
+			if FileAccess.file_exists(_standby_session + suffix):
+				DirAccess.remove_absolute(_standby_session + suffix)
+	_standby_pid = -1
+	_standby_session = ""
+	_standby_token = ""
+
+
+## (the launcher, each poll) Keep the standby alive, or start one when it's
+## wanted: not while a battle runs (its own simulation, or one hosted here),
+## and not over and over if it can't start.
+func _tend_standby(now: int) -> void:
+	if _standby_pid > 0:
+		if not OS.is_process_running(_standby_pid):
+			# (a battle then starts one of its own, as before)
+			_debug("standby exited")
+			_standby_failures += 1
+			_clear_standby()
+		elif now >= _standby_beat_ms:
+			_standby_beat_ms = now + 1000
+			_write_to(_standby_session, ".heartbeat", {"sequence": now})
+		return
+	if not _standby_wanted or pid > 0 or Net.in_game or _standby_failures >= 2:
+		return
+	if ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	_start_standby()
+
+
+## (the child, --standby) Compile the game and wait for a battle: the
+## launcher writes its settings to <path>.json when the player starts one.
+func wait_child(path: String) -> void:
+	_debug("child in standby")
+	child = true
+	_waiting = true
+	Engine.max_fps = 10  # (nothing to do but look for its battle)
+	session = path
+	_compile()
+
+
+func _compile() -> void:
+	if not ResourceLoader.has_cached(GameScripts.WORLD) and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(GameScripts.WORLD)
+
+
 func start_child(path: String) -> void:
 	_debug("child starting")
 	child = true
+	_waiting = false
 	# The headless process has no frames to draw. An uncapped idle loop would
 	# consume a core even while waiting for its client to finish loading.
 	Engine.max_fps = Engine.physics_ticks_per_second
 	session = path
+	# (compiling while the player's copy connects, rather than once it has)
+	_compile()
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
 	if not parsed is Dictionary or int(parsed.get("version", -1)) != Net.NET_VERSION:
 		_fail_child("Incompatible local server configuration")
@@ -159,15 +276,21 @@ func _process(_dt: float) -> void:
 		if lease != _lease_value or _lease_seen_ms == 0:
 			_lease_value = lease
 			_lease_seen_ms = now
-		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > 600000:
+		# (one in standby has nothing to lose: it goes as soon as its
+		# launcher stops writing, one that crashed or was killed)
+		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
 			_debug("child exit: launcher lease expired or stopped")
 			get_tree().quit()
+		elif _waiting:
+			if FileAccess.file_exists(session + ".json"):
+				start_child(session)
 		elif FileAccess.file_exists(session + ".speed"):
 			var speed = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
 			DirAccess.remove_absolute(session + ".speed")
 			if speed is Dictionary:
 				Engine.time_scale = clampf(float(speed.get("speed", 1.0)), 0.0, 4.0)
 		return
+	_tend_standby(now)
 	if pid <= 0:
 		return
 	if now >= _heartbeat_ms:
@@ -222,11 +345,15 @@ func _process(_dt: float) -> void:
 
 
 func _write(suffix: String, value: Dictionary) -> void:
-	var file := FileAccess.open(session + suffix + ".tmp", FileAccess.WRITE)
+	_write_to(session, suffix, value)
+
+
+func _write_to(path: String, suffix: String, value: Dictionary) -> void:
+	var file := FileAccess.open(path + suffix + ".tmp", FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(value))
 		file.close()
-		var err := DirAccess.rename_absolute(session + suffix + ".tmp", session + suffix)
+		var err := DirAccess.rename_absolute(path + suffix + ".tmp", path + suffix)
 		if err != OK:
 			_debug("session write failed for %s: %d" % [suffix, err])
 
@@ -264,6 +391,7 @@ func stop() -> void:
 
 func _exit_tree() -> void:
 	stop()
+	_stop_standby()
 
 
 func _debug(message: String) -> void:

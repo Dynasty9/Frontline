@@ -145,6 +145,7 @@ scenarioTests([
     // Both groups reach grenade range; the winner is not part of this drill.
     seed: 1,
     secs: 45,
+    arena: false, // (on an arena this seed's fight throws only one grenade)
     does: "grenades fly over the low walls, and the men they land among dive or throw them back",
     check: async (f) => {
       f.atLeast("frag_auto", 2, "grenades were thrown");

@@ -109,6 +109,9 @@ var entry := -1
 ## (a shop's walls) fitted out inside as a shop's, not a house's: shelving
 ## where a house has its wardrobe, a blind or nothing at its windows.
 var shop := false
+## (a house's long wall) which of its ends is a corner of the house, which it
+## closes and dresses (BuildingWalls.corner): 1 its -x end, 2 its +x end.
+var ends := 0
 var door_shut := false  # (a house's doorway) its doors are shut: the first man through kicks them in, or just opens them
 var _door_kicked := false
 var _door_leaves: Array = []  # (view) the door leaves: [hinge pivot, how far it swings open]
@@ -220,6 +223,8 @@ func apply_props(d: Dictionary) -> void:
 		entry = d.entry
 	if d.has("shop"):
 		shop = d.shop
+	if d.has("ends"):
+		ends = d.ends
 	if d.has("zc"):
 		zone_c = d.zc
 		zone_r = d.zr
@@ -271,6 +276,8 @@ func get_props() -> Dictionary:
 		d["entry"] = entry
 	if shop:
 		d["shop"] = true
+	if ends > 0:
+		d["ends"] = ends
 	if is_finite(wreck_turret_yaw):
 		d["wreck_turret_yaw"] = wreck_turret_yaw
 		d["bent_skirts"] = bent_skirts
@@ -1042,6 +1049,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		var sw := shop_window_w(L)
 		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
 	BuildingWalls.face(k, L, 3.0, material, wall, gaps, {"band": 2.9})
+	for e in 2:
+		if ends & (1 << e):
+			BuildingWalls.corner(k, L, -1.0 if e == 0 else 1.0, 3.0, material, wall, 0.34, 2.9)
 	# the foundation, below the ground where it's level, showing where the
 	# ground falls away under a house on a slope
 	k.box(Vector3(L, 0.5, 0.42), Vector3(0, -0.25, -0.2), "concrete", Color(0.5, 0.49, 0.46))
@@ -1089,6 +1099,17 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		for b: Array in _body:
 			rects.append(b[0])
 		BuildingWeathering.grime(k, L, 2.9, rects, surf, tone, 1.0 if rendered else 0.55, grime)
+	# a crack up or down from a window's corner in the render (a stream of its
+	# own): one window in four
+	if variant == 1 and rendered:
+		var settle := RandomNumberGenerator.new()
+		settle.seed = rng.seed ^ 0x5e771e
+		if settle.randf() < 0.25:
+			var sx := -1.0 if settle.randf() < 0.5 else 1.0
+			if settle.randf() < 0.6:
+				BuildingWeathering.crack(k, Vector2(sx * 0.73, 2.13), sx, 2.84, wall, settle)
+			else:
+				BuildingWeathering.crack(k, Vector2(sx * 0.76, 0.93), sx, 0.36, wall, settle)
 	if war.randf() < 0.22:
 		BuildingWeathering.pocks(k, Vector2(war.randf_range(-L * 0.35, L * 0.35), war.randf_range(1.0, 2.2)), war.randf_range(0.5, 1.1), war.randi_range(8, 20), chips, war, gaps, L * 0.5)
 	if variant == 0 and war.randf() < 0.07:
@@ -1935,11 +1956,12 @@ func _swing_leaves(kicked: bool) -> void:
 
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
-static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false) -> Node3D:
+static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0) -> Node3D:
 	var st := Structure.new()
 	st.eid = id
 	st.dark = dark
 	st.shop = shop
+	st.ends = corner_ends
 	st.skind = kind
 	st.team = side
 	st.variant = v
@@ -2169,6 +2191,11 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			"ang": 0.0 if long_x else PI * 0.5, "th": BuildingMaterials.value(covering, "thickness", 0.09)}
 		var ropts := {"gable_material": material, "gable_col": wall_col, "trim": trim, "gable_inset": -0.07, "gutters": true,
 			"downpipes": [[end, 1.0], [-end, -1.0]], "wall_face": fz, "wall_face_x": fx}
+		# (grass in the gutters of a house in three, from a stream of its own)
+		var silt := RandomNumberGenerator.new()
+		silt.seed = rng.seed ^ 0x6e7d5
+		if silt.randf() < 0.35:
+			ropts["weeds"] = silt
 		var rise := BuildingRoofs.hip(k, L, W, h, pitch, 0.35, covering, tint, ropts) if hipped else BuildingRoofs.gable(k, L, W, h, pitch, 0.35, covering, tint, ropts)
 		if barn:
 			# a loft door high in each gable end, a hoist beam over it
@@ -2189,18 +2216,35 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 		if rng.randf() < 0.6 and not barn:
 			var z := W * 0.18
 			var cx := rng.randf_range(-L * 0.3, L * 0.3)
+			var stack_col := Res.vary(BuildingMaterials.color("brick"), 0.08, rng)
+			var stack := Vector2(0.6, 0.6)
+			# two gabled roofs in five carry the stack on a gable wall, astride
+			# the ridge, as a cottage's fireplace on its end wall does (a stream
+			# of its own, so the roof's other draws are as they were)
+			var where := RandomNumberGenerator.new()
+			where.seed = rng.seed ^ 0x9ab1e5
+			if not hipped and where.randf() < 0.4:
+				cx = (fx - 0.3) * (-1.0 if where.randf() < 0.5 else 1.0)
+				z = 0.0
+				stack = Vector2(0.6, 0.9)
 			# seated on the lowest point of the roof under it
 			var foot := INF
-			for px: float in [cx - 0.3, cx + 0.3]:
-				for pz: float in [z - 0.3, z + 0.3]:
+			for px: float in [cx - stack.x * 0.5, cx + stack.x * 0.5]:
+				for pz: float in [z - stack.y * 0.5, z + stack.y * 0.5]:
 					foot = minf(foot, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
 			foot -= 0.05
-			BuildingFittings.chimney(k, Vector3(cx, foot, z), Vector2(0.6, 0.6), h + rise + 0.5,
-				"brick", Res.vary(BuildingMaterials.color("brick"), 0.08, rng))
+			# (the covering's top anywhere over the walls, for the lead round it)
+			var cover := float(_roof_form.th) / cos(deg_to_rad(pitch))
+			var roof_top := func(px: float, pz: float) -> float:
+				return BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped) + cover
+			BuildingFittings.chimney(k, Vector3(cx, foot, z), stack, h + rise + 0.5,
+				"brick", stack_col, 2, roof_top)
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
 				# lashed to the stack, above its pots
-				BuildingFurnishings.aerial(k, Vector3(cx + 0.33, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
+				# (on the inner side of a stack on the gable, so it stays over the roof)
+				var ax := cx - 0.33 if cx > fx - 0.5 else cx + 0.33
+				BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
 		elif aerial and not barn:
 			var ax := L * 0.38 if not hipped else maxf(0.0, fx - fz - 0.2)
 			BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.06, 0), 1.4, life.randf_range(-0.6, 0.6))
@@ -2260,6 +2304,33 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 				# (in clumps, thickest in the middle)
 				var spots := 0.35 + 0.65 * mottle[roundi(v * 14.0) * 15 + roundi(u * 14.0)]
 				return clampf((1.0 - d) * 1.6, 0.0, 1.0) * spots, 14, 14)
+		# tiles shaken off by the blasts round about or slipped (a stream of
+		# its own): a few places on most tiled roofs, each in its own slope
+		var shaken := RandomNumberGenerator.new()
+		shaken.seed = rng.seed ^ 0x511b7e
+		for i in (shaken.randi_range(0, 5) if not barn else 0):
+			var side := -1.0 if shaken.randf() < 0.5 else 1.0
+			var lz := side * fz * shaken.randf_range(0.25, 0.85)
+			var room := (fx - fz + absf(lz) - 0.9) if hipped else (L * 0.5 - 0.6)
+			if room <= 0.0:
+				continue
+			var lx := shaken.randf_range(-room, room)
+			var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+			BuildingWeathering.slipped(on, shaken, tint, side)
+		# and a roof in four mended in a patch or two of newer tiles (a stream
+		# of its own)
+		var mend := RandomNumberGenerator.new()
+		mend.seed = rng.seed ^ 0x3e711e
+		if not barn and mend.randf() < 0.25:
+			for i in mend.randi_range(1, 2):
+				var side := -1.0 if mend.randf() < 0.5 else 1.0
+				var lz := side * fz * mend.randf_range(0.3, 0.7)
+				var room := (fx - fz + absf(lz) - 1.4) if hipped else (L * 0.5 - 1.2)
+				if room <= 0.0:
+					continue
+				var lx := mend.randf_range(-room, room)
+				var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+				BuildingWeathering.retiled(on, mend, tint)
 	else:
 		# (years of weather on it, from a stream of its own)
 		var flat_wear := RandomNumberGenerator.new()

@@ -5,10 +5,6 @@
 // ("Scenario expectations") for how to add one.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { ROOT } from "./lib/game.mjs";
 import { scenarioTests, dist } from "./lib/expect.mjs";
 
 // The cache scenario prints who the Coalition sees under the camouflage net and
@@ -170,11 +166,3 @@ scenarioTests([
   },
 ]);
 
-
-test("a soldier caught in a fire is burned and flees while a distant soldier stays safe", async () => {
-  const { stdout, stderr } = await promisify(execFile)(process.env.GODOT || "godot", [
-    "--headless", "--path", ROOT, "res://tests/fixtures/fire-escape.tscn",
-  ], { timeout: 120_000 });
-  assert.doesNotMatch(stdout + stderr, /SCRIPT ERROR|Parse Error/);
-  assert.match(stdout, /FIRE_ESCAPE passed/);
-});

@@ -1362,6 +1362,24 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 			var wall := {"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": shut, "dark": ruined}
 			if plan.get("shop", false) and not barn:
 				wall["shop"] = true
+			# (the long walls run across the corners: their end bays close and
+			# dress them; where a wing stands out from the back, the bays at the
+			# ends of its far wall close its corners instead. Wall +x runs with
+			# the house's on the back, against it on the front.)
+			if si < 2:
+				var ends := 0
+				if si == 1 and k >= wk0 and k < wk0 + wk:
+					if k == wk0:
+						ends |= 1
+					if k == wk0 + wk - 1:
+						ends |= 2
+				else:
+					if k == 0:
+						ends |= 1 if si == 1 else 2
+					if k == segs - 1:
+						ends |= 2 if si == 1 else 1
+				if ends > 0:
+					wall["ends"] = ends
 			world.spawn("structure", wall)
 	# a roof on every house still standing: tiled and pitched, or flat (over
 	# a storey above the ground floor, where it has one)

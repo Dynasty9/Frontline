@@ -126,12 +126,32 @@ static func head(k: BuildingKit, x: float, y: float, w: float, material: String,
 			var sc := wall.lightened(0.08)
 			k.box(Vector3(w + 0.3, 0.22, 0.035), Vector3(x, y + 0.11, 0.0175), "stone", sc)
 			k.box(Vector3(0.16, 0.28, 0.06), Vector3(x, y + 0.13, 0.03), "stone", sc.lightened(0.05))
-		"brick", "cast", "panels":
+		"brick":
+			if soldiers(wall):
+				# a soldier course: bricks on end over the opening, a shade
+				# darker and a little proud, in one cached shape a width
+				var n := int(ceil((w + 0.2) / 0.075))
+				var mesh := BuildingKit.shape("soldiers|%d" % n, func() -> Array:
+					var out: Array = []
+					for i in n:
+						out.append(BuildingKit.piece(Vector3(0.067, 0.215, 0.02), Vector3((i - (n - 1) * 0.5) * 0.075, 0.1075, 0.01), Vector3.ZERO, true))
+					return out)
+				k.part(mesh, "brick", Transform3D(Basis.IDENTITY, Vector3(x, y, 0.0)), wall.darkened(0.12))
+			else:
+				k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
+		"cast", "panels":
 			k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
 		_:
 			# (picked out with the surround, where there is one)
 			var hc := wall.lerp(SURROUND, 0.65) if surrounds(material) else BuildingMaterials.trim_color(material, wall, -0.1)
 			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, hc)
+
+
+## Whether a brick house of colour `wall` carries its walls over its openings
+## on soldier courses (bricks on end) rather than cast lintels: two shades in three,
+## by the colour, so every opening of a house agrees.
+static func soldiers(wall: Color) -> bool:
+	return ((hash(wall) >> 3) & 1) == 1
 
 
 ## Whether a house in `material` and colour `wall` dresses its windows and
@@ -167,6 +187,30 @@ static func surround(k: BuildingKit, c: Vector3, w: float, h: float, material: S
 	# rendered house's windows are)
 	var col := wall.lightened(0.08) if stone else wall.lerp(SURROUND, 0.65)
 	k.part(mesh, "stone" if stone else BuildingMaterials.trim(material, "head"), Transform3D(Basis.IDENTITY, c), col)
+
+
+## An iron guard across the foot of a window `w` wide whose sill is at `c`
+## (on the face): a rail on brackets a hand out from the wall, its bars
+## between a bottom rail just over the sill and a top rail half a metre up,
+## a ring in the middle. One cached shape a width, in black paint.
+static func guard(k: BuildingKit, c: Vector3, w: float) -> void:
+	var gw := w + 0.12
+	var mesh := BuildingKit.shape("guard|%.2f" % gw, func() -> Array:
+		var out: Array = []
+		for y: float in [0.06, 0.5]:
+			out.append(BuildingKit.piece(Vector3(gw, 0.025, 0.02), Vector3(0, y, 0.13)))
+		var n := int(round(gw / 0.11))
+		for i in n + 1:
+			out.append(BuildingKit.piece(Vector3(0.014, 0.44, 0.014), Vector3(-gw * 0.5 + i * gw / n, 0.28, 0.13)))
+		for sx: float in [-1.0, 1.0]:
+			for y: float in [0.06, 0.5]:
+				out.append(BuildingKit.piece(Vector3(0.02, 0.02, 0.13), Vector3(sx * gw * 0.5, y, 0.065)))
+		# (the ring in the middle, as a square of flat bar)
+		for r: Array in [[Vector3(0.16, 0.014, 0.012), Vector3(0, 0.2, 0.13)], [Vector3(0.16, 0.014, 0.012), Vector3(0, 0.36, 0.13)],
+				[Vector3(0.014, 0.16, 0.012), Vector3(-0.08, 0.28, 0.13)], [Vector3(0.014, 0.16, 0.012), Vector3(0.08, 0.28, 0.13)]]:
+			out.append(BuildingKit.piece(r[0], r[1]))
+		return out)
+	k.part(mesh, "paint", Transform3D(Basis.IDENTITY, c), IRON)
 
 
 ## A window frame `w` x `h` round its opening (centred), with `mullions`
@@ -205,7 +249,16 @@ static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, tra
 			var mid := fp + Vector3((x0 + x1) * 0.5, (float(r[0]) + float(r[1])) * 0.5, 0)
 			var roll := k.rng.randf()
 			if roll < whole:
-				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, PANE if glass == "glass" else GLASS)
+				# (old glass: each pane catches the sky a little differently,
+				# a shade lighter or darker, greener or bluer: hashed from the
+				# wall and the pane, so no random number is drawn for it)
+				var pane: Color = GLASS
+				if glass == "glass":
+					var hv := hash(Vector3i(k.rng.seed & 0xffffff, ci, int(r[0] * 100.0)))
+					pane = PANE * (0.8 + 0.5 * float(hv & 255) / 255.0)
+					pane.g *= 0.96 + 0.08 * float((hv >> 8) & 255) / 255.0
+					pane.a = 1.0
+				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, pane)
 				if tape:
 					# taped against the blast: a cross of paper tape corner to corner
 					var ang := atan2(cell.y, cell.x)
