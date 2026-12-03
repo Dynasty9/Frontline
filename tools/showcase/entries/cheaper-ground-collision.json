@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/cheaper-ground-collision.md",
+  "summary": "PhysicsFx's cosmetic ground tiles take their heights from _tile_heights: TerrainMap.deform_at's sums inline with the column and row terms worked out once a tile, World.ground_y where the trench mask says so, instead of two calls a sample.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change with nothing to see: in a solo battle following a squad, the new heights were compared with the old function's for every tile built (2,250 tiles, about 2.4 million samples, none different); a tile went from 2.6 ms to 0.53 ms.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
