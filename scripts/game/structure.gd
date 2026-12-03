@@ -2242,7 +2242,9 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
 				# lashed to the stack, above its pots
-				BuildingFurnishings.aerial(k, Vector3(cx + 0.33, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
+				# (on the inner side of a stack on the gable, so it stays over the roof)
+				var ax := cx - 0.33 if cx > fx - 0.5 else cx + 0.33
+				BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.4, z), 1.9, life.randf_range(-0.6, 0.6))
 		elif aerial and not barn:
 			var ax := L * 0.38 if not hipped else maxf(0.0, fx - fz - 0.2)
 			BuildingFurnishings.aerial(k, Vector3(ax, h + rise - 0.06, 0), 1.4, life.randf_range(-0.6, 0.6))

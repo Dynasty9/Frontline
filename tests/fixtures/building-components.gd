@@ -853,7 +853,9 @@ func _ready() -> void:
 	var stk := kit()
 	BuildingStoreys.upper(stk, 9.0, 7.6, 3.0, 5.8, "plaster", Color(0.8, 0.75, 0.7), Color.WHITE, stk.rng)
 	var stb := _bounds(stk.sink.root, Transform3D.IDENTITY)
-	check(stb.position.y >= 2.75 and stb.end.y <= 5.85 and absf(stb.get_center().x) < 0.05 and stb.size.x <= 9.6 and stb.size.z <= 8.2, "a storey stands on the ground floor's lines (%s)" % stb)
+	# (its shutters folded back and the guards across its windows stand a
+	# hand or so off its faces, as the ground floor's shutters do)
+	check(stb.position.y >= 2.75 and stb.end.y <= 5.85 and absf(stb.get_center().x) < 0.05 and stb.size.x <= 9.8 and stb.size.z <= 8.45, "a storey stands on the ground floor's lines (%s)" % stb)
 	var panes := 0
 	for child in stk.sink.root.get_children():
 		var mat := Mats.base_of((child as MeshInstance3D).material_override)
