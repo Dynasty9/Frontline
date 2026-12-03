@@ -172,7 +172,9 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	backdrop_tex = ImageTexture.create_from_image(backdrop_image(n.seed))
+	# (a scenario's level field: the land round it is lowland, not mountains)
+	var lowland := String(world.settings.get("scenario", "")) != ""
+	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -238,8 +240,58 @@ static func backdrop_image(seed_value: int) -> Image:
 	var elevations := catchment.get_data().to_float32_array()
 	for i in elevations.size():
 		elevations[i] = pow(smoothstep(0.18, 0.88, elevations[i]), 2.2) * 440.0
+	return _with_drainage(values, elevations)
+
+
+## Lowland country round a level field (see backdrop() in BACKDROP_HEIGHT): low
+## swells past the boundary, a belt of hills behind them, a ridge against the sky,
+## each layer taller and broader than the one in front, as a lowland horizon is
+## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
+## shader reads one texel for them as it does for the mountains.
+static func lowland_image(seed_value: int) -> Image:
+	var layers: Array[FastNoiseLite] = []
+	for i in 4:
+		var noise := FastNoiseLite.new()
+		noise.seed = seed_value + 2311 + i * 97
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+		noise.frequency = [1.0 / 260.0, 1.0 / 620.0, 1.0 / 900.0, 1.0 / 1500.0][i]
+		layers.append(noise)
+	# A second octave on the ridge so its crest line breaks into tops and saddles.
+	layers[2].fractal_type = FastNoiseLite.FRACTAL_FBM
+	layers[2].fractal_octaves = 3
+	var span := MapDims.SIZE + 3600.0
+	var elevations := PackedFloat32Array()
+	elevations.resize(256 * 256)
+	for z in 256:
+		for x in 256:
+			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * span - Vector2.ONE * (MapDims.HALF + 1800.0)
+			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
+			if edge <= 0.0:
+				continue
+			var rise := smoothstep(-0.4, 0.5, layers[3].get_noise_2d(p.x, p.y))
+			var swell := (layers[0].get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 9.0 * smoothstep(20.0, 260.0, edge)
+			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
+			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
+			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
+			elevations[z * 256 + x] = swell + hills + ridge
+	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
+	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	var values := fine.get_data().to_float32_array()
+	for i in values.size():
+		values[i] /= LOWLAND_SPAN
+	return _with_drainage(values, elevations)
+
+
+## How tall the lowland's heights can run (m): its texels hold height / this.
+const LOWLAND_SPAN := 200.0
+
+
+## The scenery's map: heights (0..1) in red, and in green how much water drains
+## through each place (from `elevations`, 256 x 256 metres), so the woods can climb its gullies.
+static func _with_drainage(values: PackedFloat32Array, elevations: PackedFloat32Array) -> Image:
 	var drainage := Landform.bake_drainage(elevations, 256, 4.0)
-	catchment = Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
+	var catchment := Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
 	catchment.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	drainage = catchment.get_data().to_float32_array()
 	var packed := PackedFloat32Array()
@@ -247,7 +299,7 @@ static func backdrop_image(seed_value: int) -> Image:
 	for i in values.size():
 		packed[i * 2] = values[i]
 		packed[i * 2 + 1] = drainage[i]
-	img = Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
+	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
 	img.generate_mipmaps()
 	return img
 
@@ -2737,6 +2789,7 @@ void sky() {
 """
 
 const BACKDROP_HEIGHT := WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + """
+const float LOWLAND_SPAN = 200.0;  // (Atmosphere.LOWLAND_SPAN)
 // Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
 // (a sine-free hash, steady at these coordinates on every GPU), scenery only.
 float crag_hash(vec2 c) {
@@ -2764,21 +2817,6 @@ float scenery_crags(vec2 p) {
 	return sum - 0.33;  // (about zero on average: the massif keeps its height)
 }
 
-// Lowland country, round a battlefield with no mountains of its own (snow_line is
-// out of reach there): the fields roll on past the boundary in low swells, then a
-// belt of hills, then a ridge against the sky, each layer taller and broader than
-// the one in front, as a lowland horizon is built. The seed's massif map only
-// sets where the country rises (heavily blurred), so every map has its own skyline.
-float lowland(vec2 p, float edge, vec2 uv) {
-	float rise = smoothstep(0.18, 0.55, textureLod(backdrop_tex, uv, 4.0).r);
-	vec2 q = p + textureLod(backdrop_tex, vec2(0.5), 9.0).r * 7919.0;
-	float swell = crag_value(q / 240.0) * 9.0 * smoothstep(20.0, 260.0, edge);
-	float hills = smoothstep(0.25, 0.9, crag_value(q / 560.0 + 3.7)) * 48.0 * smoothstep(120.0, 650.0, edge);
-	float crest = 1.0 - abs(crag_value(q / 820.0 + 11.3) * 2.0 - 1.0);
-	float ridge = crest * crest * mix(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge);
-	return (swell + hills * mix(0.7, 1.3, rise) + ridge) * (1.0 + scenery_crags(p * 0.5) * 0.08);
-}
-
 float backdrop(vec2 p) {
 	float edge = max(abs(p.x), abs(p.y)) - __MAP_HALF__;
 	float shore = scenery_shore(p, sea_x);
@@ -2786,7 +2824,8 @@ float backdrop(vec2 p) {
 	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
 	float hills;
 	if (snow_line >= 9999.0) {
-		hills = lowland(p, edge, uv);
+		// Lowland country round a level field (Atmosphere.lowland_image).
+		hills = textureLod(backdrop_tex, uv, 0.0).r * LOWLAND_SPAN;
 	} else {
 		float mountain = textureLod(backdrop_tex, uv, 0.0).r;
 		hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
@@ -2827,7 +2866,7 @@ float forest_habitat(vec2 p, float height, float gradient) {
 const SCENERY_BAKE_SHADER := """
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
-uniform sampler2D backdrop_tex : filter_linear_mipmap, repeat_disable;
+uniform sampler2D backdrop_tex : filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform float sea_x = 1e9;
 uniform float snow_line = 100.0;
