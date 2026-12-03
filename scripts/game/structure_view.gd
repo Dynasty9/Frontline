@@ -175,6 +175,7 @@ func add(st: Structure) -> void:
 		resident.erase(st.eid)
 
 func remove(st: Structure) -> void:
+	_hiding.erase(st.eid)
 	_probes_changed(st)
 	unbatch(st, true)
 	_take(st.eid)
@@ -194,6 +195,7 @@ func _probes_changed(st: Structure) -> void:
 
 func request(st: Structure) -> void:
 	resident[st.eid] = st
+	_hiding.erase(st.eid)  # (back in view before it was put away)
 	if st.view_active:
 		_queue_draw_batch(st)
 		return
@@ -357,8 +359,9 @@ func _refocus_all(visible_cells: Dictionary, pos: Vector3) -> void:
 ## following a man across a town crosses a cell every second or so, and
 ## doing every resident piece again each time (some hundreds of them, each
 ## asked for again, and the waiting sorted) was a millisecond a frame. Those
-## already resident stay as they were; those still waiting, and the newly
-## wanted, go nearest first.
+## already resident stay as they were; those that left are put away over the
+## next frames (_hide_some); the waiting, and the newly wanted, go nearest
+## first.
 func _refocus_changed(visible_cells: Dictionary, pos: Vector3) -> void:
 	var was := active
 	active = visible_cells
@@ -370,29 +373,56 @@ func _refocus_changed(visible_cells: Dictionary, pos: Vector3) -> void:
 				continue
 			resident.erase(st.eid)
 			_take(st.eid)
-			if is_instance_valid(st) and not st.gone:
-				st.set_view_active(false)
-	var waiting: Array[Structure] = []
+			if is_instance_valid(st) and not st.gone and st.view_active:
+				_hiding[st.eid] = st
+	var arrived := 0
 	for key: Vector2i in active:
 		if was.has(key):
 			continue
 		for st: Structure in (cells.get(key, {}) as Dictionary).values():
-			if resident.has(st.eid):
-				continue
-			if st.view_active:
+			if not resident.has(st.eid):
 				request(st)
-			else:
-				resident[st.eid] = st
-				waiting.append(st)
+				arrived += 1
+	if arrived > 0:
+		_sort_order(pos)
+
+
+## The waiting pieces nearest `pos` first, in place: each one's distance and
+## place packed into one whole number and sorted natively (a thousand and
+## more wait while a camera pans across a town; a sort calling back into the
+## script for each comparison took most of twenty milliseconds).
+func _sort_order(pos: Vector3) -> void:
+	var ids := PackedInt32Array()
+	var keys := PackedInt64Array()
 	for i in range(head, order.size()):
 		var st: Structure = pending.get(order[i])
 		if st != null:
-			waiting.append(st)
-	pending.clear()
-	_pending_cells.clear()
-	order.clear()
+			keys.append((mini(int(st.position.distance_squared_to(pos) * 10.0), 0x7fffffff) << 24) | ids.size())
+			ids.append(order[i])
+	keys.sort()
+	order.resize(0)
 	head = 0
-	_request_nearest(waiting, pos)
+	for key in keys:
+		order.append(ids[key & 0xffffff])
+
+
+## Pieces that have left the view still to be put away (models hidden, out
+## of their block's merged mesh): a camera crossing into new ground leaves a
+## couple of hundred behind at once, a tenth of a millisecond each. Off the
+## screen they cost nothing drawn meanwhile.
+var _hiding := {}
+const HIDE_BUDGET_US := 1000
+
+
+func _hide_some() -> void:
+	var started := Time.get_ticks_usec()
+	for eid: int in _hiding.keys():
+		var st: Structure = _hiding[eid]
+		_hiding.erase(eid)
+		if is_instance_valid(st) and not st.gone and not resident.has(eid):
+			st.set_view_active(false)
+		if Time.get_ticks_usec() - started > HIDE_BUDGET_US:
+			return
 
 
 ## Asks for the pieces, nearest `pos` first. Each one's distance and place go
@@ -470,6 +500,8 @@ func _process(_dt: float) -> void:
 	# neighbourhood is: in a town that never happened (a thousand pieces wait
 	# their turn, and every pan starts the list again), so every wall drew on
 	# its own, several draws a wall in each of the four shadow cascades.
+	if not _hiding.is_empty():
+		_hide_some()
 	merge_ready_blocks()
 	world.vp("scenery construction", started)
 	_build_vehicles()
