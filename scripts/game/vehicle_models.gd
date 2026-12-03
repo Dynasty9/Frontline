@@ -56,6 +56,9 @@ var exhausts: Array[Transform3D] = []
 ## burn); -1 (scenery and burnt hulks, which look() shares by kind) the
 ## builders' one load.
 var kit_seed := -1
+## Built for one of a side's vehicles in the battle (not a wreck or scenery):
+## its parts take the units' materials (Mats.for_unit).
+var unit := false
 
 ## The cradles the machine gun (or autocannon, or twin guns) is laid in, each
 ## at its gun's trunnion with the gun's parts on it: they elevate to the target
@@ -126,6 +129,7 @@ static func start(kind: String, team: int, seed: int, is_burnt := false, is_wrec
 	k.burnt = is_burnt
 	k.wreck = is_wreck or is_burnt
 	k.kit_seed = seed if team >= 0 and not is_burnt else -1
+	k.unit = team >= 0 and not k.wreck
 	k._baking = true
 	return Build.new(k, _assemble.bind(k, kind, team, seed))
 
@@ -457,11 +461,17 @@ class Build:
 
 	func step(budget_us: int) -> bool:
 		var started := Time.get_ticks_usec()
+		# (a side's vehicle is a unit: its parts take the unit's materials, see
+		# Mats.for_unit; a wreck or a parked car is scenery)
+		var was := Mats.for_unit
+		Mats.for_unit = Mats.UNIT_VEHICLE if k.unit else Mats.UNIT_NONE
 		while not done:
 			if not _next(budget_us < 0):
+				Mats.for_unit = was
 				return false  # (its distant mesh isn't ready yet)
 			if budget_us >= 0 and Time.get_ticks_usec() - started >= budget_us:
 				break
+		Mats.for_unit = was
 		return done
 
 	## The next piece of work: false if it has to wait.

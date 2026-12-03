@@ -22,5 +22,6 @@ describe("units", { concurrency: 3 }, () => {
   scene("tactical contact checks use owned buildings and preserve visibility and distance", "fixtures/tactical-contacts.tscn", /TACTICAL_CONTACTS passed/);
   scene("terrain traversal keeps movement classes and water crossings safe", "fixtures/traversal.tscn", /TRAVERSAL passed/);
   scene("trench queries preserve geometry through building, moving and removal", "fixtures/trench-queries.tscn", /TRENCH_QUERIES passed/);
+  scene("soldiers and a side's vehicles stand out from the ground; wrecks and scenery don't", "fixtures/unit-readability.tscn", /UNIT_READABILITY passed/);
   scene("trenches excavate, collapse, repair and replicate consistently", "fixtures/trench-realism.tscn", /TRENCH_REALISM failures=0/);
 });
