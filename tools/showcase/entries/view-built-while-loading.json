@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/view-built-while-loading.md",
+  "summary": "While a client loads: World focuses the camera as soon as its FOB arrives (not on load done), StructureView keeps its waiting list nearest-first and builds and merges with a 12 ms budget (LOADING_BUDGET_US), and the starting squads' poses (World.START_SQUADS) are prepared when the world is made.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing new to see (every piece in view is still built before the curtain lifts): entities-to-ready in a solo Low battle went from 11.2-14.3 s to 8.3-8.6 s over three runs each, soldier poses ready 0.3 s after the entities instead of 2.5-3 s.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
