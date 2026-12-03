@@ -687,6 +687,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		for child in rk2.sink.root.get_children():
 			var box: AABB = (child as MeshInstance3D).transform * (child as MeshInstance3D).mesh.get_aabb()
 			check(box.end.y <= 0.26 and absf(box.get_center().x) < 4.5 and absf(box.get_center().z) < 3.8, "a ruin's debris lies flat in its room (%s)" % box)
+			# (and its fallen rafters, burned through, lie inside its walls, end
+			# to end: nothing pokes out through them)
+			if box.size.y > 0.06:
+				check(box.position.x >= -4.3 and box.end.x <= 4.3 and box.position.z >= -3.6 and box.end.z <= 3.6, "a ruin's fallen rafters lie inside its walls (%s)" % box)
 		rk2.sink.root.free()
 	# Rain and the war on a wall keep to its face (boards and sandbags on the
 	# sill no more than a hand's breadth out), strikes miss the openings, and a

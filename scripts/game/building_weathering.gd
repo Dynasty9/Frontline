@@ -761,6 +761,11 @@ static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGen
 			var lift := rng.randf_range(0.0, 0.07)
 			var tilt := atan2(lift, pl) * (1.0 if rng.randf() < 0.5 else -1.0)
 			var turn := yaw + rng.randf_range(-0.25, 0.25)
+			# (inside the walls, end to end)
+			var reach := Vector2(absf(cos(turn)), absf(sin(turn))) * pl * 0.5 + Vector2(0.06, 0.06)
+			var room := Vector2(size.x * 0.5 - 0.3, size.z * 0.5 - 0.3)
+			mid.x = clampf(mid.x, -maxf(room.x - reach.x, 0.0), maxf(room.x - reach.x, 0.0))
+			mid.z = clampf(mid.z, -maxf(room.y - reach.y, 0.0), maxf(room.y - reach.y, 0.0))
 			k.block(Vector3(pl, sec.y, sec.x), mid + Vector3(0, sec.y * 0.5 + lift * 0.5, 0), "charred", Color(0.11, 0.1, 0.09).lerp(Color(0.2, 0.18, 0.16), rng.randf_range(0.0, 0.4)),
 				Vector3(rng.randf_range(-0.04, 0.04), turn, tilt))
 			x += ln / cuts
