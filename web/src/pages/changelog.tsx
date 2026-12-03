@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ReleaseCard } from "@/components/changelog"
 import { usePageTitle } from "@/hooks/use-page-title"
-import { formatDate, releases, releaseForHash } from "@/lib/changelog"
+import { formatDate, parseHash, releases, releaseForHash } from "@/lib/changelog"
 import { GITHUB_URL } from "@/lib/config"
 import { cn } from "@/lib/utils"
 
@@ -16,13 +16,9 @@ export default function ChangelogPage() {
   const { hash } = useLocation()
   const selected = releaseForHash(hash)
   useEffect(() => {
-    if (!hash) return
-    let id: string
-    try {
-      id = decodeURIComponent(hash.slice(1))
-    } catch {
-      return
-    }
+    // a link to one of a change's pictures (#v2.1.0-fire-and-smoke/3) opens the change; its gallery finds the picture
+    const { id } = parseHash(hash)
+    if (!id) return
     const target = document.getElementById(id)
     if (target instanceof HTMLDetailsElement) target.open = true
     target?.scrollIntoView({ behavior: "instant", block: "start" })

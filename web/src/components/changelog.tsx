@@ -1,25 +1,36 @@
-import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, CaretDownIcon } from "@phosphor-icons/react"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowSquareOutIcon,
+  CaretDownIcon,
+  FilmStripIcon,
+  PauseIcon,
+  PlayIcon,
+  XIcon,
+} from "@phosphor-icons/react"
 import { marked } from "marked"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SectionLabel } from "@/components/battles"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Stage, Thumb } from "@/components/changelog-media"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import {
   type Entry,
   formatDate,
+  itemHash,
+  type Media,
+  mediaOf,
+  parseHash,
+  stillOf,
   type Kind,
   KIND_LABELS,
   KINDS,
   type Release,
   releases,
   screenshotsOf,
-  thumbnail,
 } from "@/lib/changelog"
-import { useInView } from "@/hooks/use-in-view"
-import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { saveData } from "@/lib/media"
 import { cn } from "@/lib/utils"
 
 const KIND_STYLE: Record<Kind, string> = {
@@ -86,106 +97,89 @@ function Screens({ shots, large = false }: { shots: Shot[]; large?: boolean }) {
   )
 }
 
-type MotionClip = NonNullable<Entry["videos"]>[number]
+/** One clip or picture of a release: which change it belongs to, and where it comes in the release and in its change. */
+type Slide = Media & { entry: Entry; entryIndex: number; item: number; flat: number }
 
-function Gif({ video }: { video: MotionClip }) {
-  const [ref, inView] = useInView<HTMLElement>({ threshold: 0.2 })
-  const reduced = useReducedMotion()
-  const [playing, setPlaying] = useState<boolean | null>(null)
-  const active = inView && (playing ?? (!reduced && !saveData()))
-  return (
-    <figure ref={ref} className="mt-4">
-      <img
-        src={active ? video.url : video.poster}
-        alt={video.caption}
-        loading="lazy"
-        className="aspect-video w-full object-contain ring-1 ring-white/10"
-      />
-      <figcaption className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        {video.caption}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setPlaying(!active)}
-          aria-label={`${active ? "Pause" : "Play"} animation: ${video.caption}`}
-        >
-          {active ? "Pause animation" : "Play animation"}
-        </Button>
-      </figcaption>
-    </figure>
-  )
-}
+const KIND_OF: Record<Media["kind"], string> = { video: "Video", compare: "Before and after", image: "Image" }
 
-function Video({ video }: { video: MotionClip }) {
-  const [ref, inView] = useInView<HTMLVideoElement>({ threshold: 0.2 })
-  const reduced = useReducedMotion()
+/**
+ * A change's footage and pictures, browsed like a reel. Only the selected item mounts a player; thumbnails never
+ * download the other clips. Past its first or last, browsing carries on into the change beside it that has any.
+ */
+function EntryGallery({
+  slides,
+  start,
+  count,
+  item,
+  browse,
+  open,
+}: {
+  /** every clip and picture in the release, in order; this change's are `count` of them from `start` */
+  slides: Slide[]
+  start: number
+  count: number
+  item: number
+  browse: (flat: number) => void
+  open: (flat: number) => void
+}) {
+  const strip = useRef<HTMLDivElement>(null)
+  const at = start + item
+  const slide = slides[at]
 
+  // keep the selected thumbnail in view, moving only the strip (never the page)
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (inView && !reduced && !saveData()) el.play().catch(() => {})
-    else el.pause()
-  }, [inView, reduced, ref])
+    const el = strip.current
+    const thumb = el?.children[item]
+    if (!el || !(thumb instanceof HTMLElement)) return
+    el.scrollTo({ left: thumb.offsetLeft - (el.clientWidth - thumb.clientWidth) / 2 })
+  }, [item])
 
-  return (
-    <figure className="mt-4">
-      <video
-        ref={ref}
-        loop
-        src={video.url}
-        poster={video.poster}
-        controls
-        playsInline
-        muted
-        preload="none"
-        aria-label={video.caption}
-        className="aspect-video w-full object-contain ring-1 ring-white/10"
-      >
-        <a href={video.url}>Watch: {video.caption}</a>
-      </video>
-      <figcaption className="mt-1.5 text-xs text-muted-foreground">{video.caption}</figcaption>
-    </figure>
-  )
-}
-
-function Clip({ video }: { video: MotionClip }) {
-  return /\.gif(?:[?#]|$)/i.test(video.url) ? <Gif video={video} /> : <Video video={video} />
-}
-
-/** Only the selected item mounts a player; thumbnails never download the other clips. */
-function EntryGallery({ entry }: { entry: Entry }) {
-  const media = [
-    ...(entry.videos ?? []).map((video) => ({ ...video, video: true, thumbnail: video.poster })),
-    ...entry.screenshots.map((shot) => ({ ...shot, video: false, thumbnail: shot.url, poster: "" })),
-  ]
-  const [selected, setSelected] = useState(0)
-  const item = media[selected]
-  if (!item) return null
+  const onStep = useCallback((direction: -1 | 1) => browse(at + direction), [browse, at])
+  if (!slide) return null
   return (
     <div aria-label="Change gallery" className="min-w-0">
-      <div key={item.url} className="[&>figure]:mt-0">
-        {item.video ? <Clip video={item} /> : <Screens shots={[item]} large />}
-      </div>
-      {media.length > 1 && (
+      <Stage
+        showing="inline"
+        keys="page"
+        item={slide}
+        prev={slides[at - 1]}
+        next={slides[at + 1]}
+        prevLabel={item === 0 ? "Browse back to the previous change" : undefined}
+        nextLabel={item === count - 1 ? "Browse on to the next change" : undefined}
+        onStep={onStep}
+        onOpen={() => open(at)}
+      />
+      {count > 1 && (
         <div className="mt-4">
-          <p className="mb-2 font-mono text-xs text-muted-foreground" aria-live="polite">
-            {selected + 1} / {media.length} · {item.video ? "Video" : "Image"}
+          <p className="mb-2 flex justify-between gap-3 font-mono text-xs text-muted-foreground">
+            <span aria-live="polite">
+              {item + 1} / {count} · {KIND_OF[slide.kind]}
+            </span>
+            <span aria-hidden="true" className="pointer-coarse:hidden">
+              ← → to browse
+            </span>
+            <span aria-hidden="true" className="hidden pointer-coarse:inline">
+              Swipe to browse
+            </span>
           </p>
-          <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Choose an image or video">
-            {media.map((m, i) => (
+          <div ref={strip} className="relative flex gap-2 overflow-x-auto pb-2" aria-label="Choose an image or video">
+            {slides.slice(start, start + count).map((m, i) => (
               <button
                 key={m.url}
                 type="button"
-                aria-label={`${m.video ? "Video" : "Image"} ${i + 1}: ${m.caption}`}
-                aria-pressed={selected === i}
-                onClick={() => setSelected(i)}
+                aria-label={`${KIND_OF[m.kind]} ${i + 1}: ${m.caption}`}
+                aria-pressed={item === i}
+                onClick={() => browse(start + i)}
                 className="relative w-24 shrink-0 border-2 border-transparent p-0.5 opacity-60 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:opacity-100"
               >
-                <Thumb src={m.thumbnail} className="aspect-video w-full object-cover" />
-                {m.video && (
-                  <span className="absolute right-1 bottom-1 bg-background/90 px-1 font-mono text-[10px] text-foreground">
-                    VIDEO
-                  </span>
+                <Thumb src={stillOf(m)} className="aspect-video w-full object-cover" />
+                {/* drawn, not written: the button is already named for what it shows */}
+                {m.kind !== "image" && (
+                  <span
+                    aria-hidden="true"
+                    data-tag={m.kind === "video" ? "VIDEO" : "B / A"}
+                    className="absolute right-1 bottom-1 bg-background/90 px-1 font-mono text-[10px] text-foreground before:content-[attr(data-tag)]"
+                  />
                 )}
               </button>
             ))}
@@ -196,18 +190,108 @@ function EntryGallery({ entry }: { entry: Entry }) {
   )
 }
 
-/** A picture in a list or a strip: its small copy (a few KB, not the full screenshot), or the picture where there's none. */
-function Thumb({ src, className }: { src: string; className?: string }) {
-  const [failed, setFailed] = useState(false)
+/**
+ * The full screen: one clip or picture at a time with the change it belongs to, browsed with the same arrows, keys
+ * and swipes across the whole release. As the reel it plays the release's clips back to back, each once, naming
+ * each change as it comes.
+ */
+function Theatre({
+  tag,
+  slides,
+  index,
+  reel,
+  onIndex,
+  onClose,
+}: {
+  tag: string
+  slides: Slide[]
+  index: number
+  reel: boolean
+  onIndex: (index: number) => void
+  onClose: () => void
+}) {
+  const [paused, setPaused] = useState(false)
+  const slide = slides[index]
+  const last = index === slides.length - 1
+  const onStep = useCallback(
+    (direction: -1 | 1) => {
+      setPaused(false)
+      onIndex(index + direction)
+    },
+    [onIndex, index]
+  )
+  // the reel stops on its last clip rather than closing under the viewer
+  const onEnded = useCallback(() => (last ? setPaused(true) : onIndex(index + 1)), [last, onIndex, index])
+  if (!slide) return null
+  const again = paused && last
   return (
-    <img
-      src={failed ? src : thumbnail(src)}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-      className={className}
-    />
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        className="top-0 left-0 flex h-svh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 bg-background p-0 ring-0 sm:max-w-none"
+      >
+        <div className="flex items-center gap-3 border-b px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
+              <span className="tracking-wider text-primary">
+                {tag}
+                {reel && " / Reel"}
+              </span>
+              <span aria-live="polite">
+                {index + 1} / {slides.length}
+              </span>
+              <KindBadge kind={slide.entry.kind} />
+            </p>
+            <DialogTitle className="mt-1 truncate font-display text-lg leading-tight font-semibold sm:text-2xl">
+              {slide.entry.title}
+            </DialogTitle>
+          </div>
+          {reel && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (again) onIndex(0)
+                setPaused(again ? false : !paused)
+              }}
+            >
+              {paused ? <PlayIcon /> : <PauseIcon />}
+              {again ? "Play again" : paused ? "Play" : "Pause"}
+            </Button>
+          )}
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Close">
+              <XIcon />
+            </Button>
+          </DialogClose>
+        </div>
+        {reel && (
+          // how far through the release's clips
+          <div className="h-0.5 bg-border" aria-hidden="true">
+            <div
+              className="h-full bg-primary transition-[width] motion-reduce:transition-none"
+              style={{ width: `${((index + 1) / slides.length) * 100}%` }}
+            />
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 items-center px-2 sm:px-6">
+          <Stage
+            className="w-full"
+            showing={reel ? "reel" : "theatre"}
+            keys="dialog"
+            item={slide}
+            prev={slides[index - 1]}
+            next={slides[index + 1]}
+            onStep={onStep}
+            onEnded={reel ? onEnded : undefined}
+            paused={paused}
+          />
+        </div>
+        <DialogDescription className="mx-auto min-h-12 w-full max-w-4xl px-4 pb-4 text-center text-sm">
+          {slide.caption}
+        </DialogDescription>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -217,15 +301,20 @@ function EntryBlock({
   index,
   total,
   move,
+  item,
+  ...gallery
 }: {
   entry: Entry
   releaseTag: string
   index: number
   total: number
   move: (index: number) => void
-}) {
+  /** which of its clips and pictures is showing */
+  item: number
+} & Omit<Parameters<typeof EntryGallery>[0], "item">) {
   const [open, setOpen] = useState(false)
-  const preview = entry.videos?.[0]?.poster ?? entry.screenshots[0]?.url
+  const first = gallery.slides[gallery.start]
+  const preview = gallery.count > 0 && first ? stillOf(first) : undefined
   return (
     <details
       id={`${releaseTag}-${entry.slug}`}
@@ -269,7 +358,7 @@ function EntryBlock({
               </Button>
             </div>
           </nav>
-          <EntryGallery entry={entry} />
+          <EntryGallery item={item} {...gallery} />
           {entry.body && (
             <details className="group mt-4 border-t pt-3">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm text-primary [&::-webkit-details-marker]:hidden">
@@ -282,8 +371,8 @@ function EntryBlock({
             </details>
           )}
           <Button variant="link" size="sm" asChild className="mt-3 px-0 text-muted-foreground">
-            <a href={`#${releaseTag}-${entry.slug}`}>
-              Link to this change <ArrowRightIcon />
+            <a href={itemHash(releaseTag, entry.slug, item)}>
+              {item > 0 ? "Link to this picture" : "Link to this change"} <ArrowRightIcon />
             </a>
           </Button>
           {entry.layoutComparison && (
@@ -317,20 +406,66 @@ function EntryBlock({
 
 /** The site's shared shadcn Card primitives, styled with Signal's rules instead of nested frames. */
 export function ReleaseCard({ release, latest = false }: { release: Release; latest?: boolean }) {
-  const entries = KINDS.flatMap((k) => release.entries.filter((e) => e.kind === k))
+  const { tag } = release
+  const all = useMemo(() => KINDS.flatMap((k) => release.entries.filter((e) => e.kind === k)), [release])
+  const filmed = useMemo(() => all.filter((e) => (e.videos?.length ?? 0) > 0), [all])
+  // "With footage" leaves only the changes that have a clip to watch
+  const [footage, setFootage] = useState(false)
+  const entries = footage ? filmed : all
+  // every clip and picture in the release in the order they're browsed, and where each change's begin
+  const { slides, starts } = useMemo(() => {
+    const list: Slide[] = []
+    const first: number[] = []
+    entries.forEach((entry, entryIndex) => {
+      first.push(list.length)
+      for (const [item, m] of mediaOf(entry).entries()) list.push({ ...m, entry, entryIndex, item, flat: list.length })
+    })
+    return { slides: list, starts: first }
+  }, [entries])
+  const clips = useMemo(() => slides.filter((s) => s.kind === "video"), [slides])
+
+  // The clip or picture being looked at, by its change. A link can name one (#v2.1.0-fire-and-smoke/3).
+  const [at, setAt] = useState<{ slug: string; item: number } | null>(() => {
+    if (typeof window === "undefined") return null
+    const { id, item } = parseHash(window.location.hash)
+    const entry = all.find((e) => id === `${tag}-${e.slug}`)
+    return entry ? { slug: entry.slug, item } : null
+  })
+  // the full screen: over every clip and picture, or as the reel over the clips alone
+  const [theatre, setTheatre] = useState<{ index: number; reel: boolean; from: number } | null>(null)
+
   const move = (index: number) => {
-    const target = document.getElementById(`${release.tag}-${entries[index].slug}`)
+    const target = document.getElementById(`${tag}-${entries[index].slug}`)
     if (!(target instanceof HTMLDetailsElement)) return
     target.open = true
     target.querySelector("summary")?.focus({ preventScroll: true })
     target.scrollIntoView({ behavior: "instant", block: "start" })
   }
+  /** Turn to a clip or picture, opening its change if that isn't the one being read (`from`). */
+  const browse = (flat: number, from: number) => {
+    const slide = slides[flat]
+    if (!slide) return
+    setAt({ slug: slide.entry.slug, item: slide.item })
+    // the address always names what's showing, so it can be shared; it's replaced, not added to, so Back still
+    // leaves the page rather than stepping back through every picture
+    window.history.replaceState(window.history.state, "", itemHash(tag, slide.entry.slug, slide.item))
+    if (slide.entryIndex !== from) move(slide.entryIndex)
+  }
+  const shown = theatre?.reel ? clips : slides
+  const close = () => {
+    if (!theatre) return
+    const slide = shown[theatre.index]
+    const { from } = theatre
+    setTheatre(null)
+    // once the dialog has handed the focus back: the page picks up where the full screen left off
+    if (slide) setTimeout(() => browse(slide.flat, from))
+  }
   return (
-    <section id={release.tag} className="scroll-mt-24 border-t border-primary/30">
+    <section id={tag} className="scroll-mt-24 border-t border-primary/30">
       <Card className="gap-0 overflow-visible bg-transparent py-0 ring-0">
         <CardHeader className="gap-4 px-0 pt-6 pb-8">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="font-mono text-xs tracking-wider text-primary">{release.tag}</span>
+            <span className="font-mono text-xs tracking-wider text-primary">{tag}</span>
             {latest && (
               <Badge variant="outline" className="border-primary/40 text-primary">
                 Latest
@@ -365,22 +500,62 @@ export function ReleaseCard({ release, latest = false }: { release: Release; lat
                 )
               )
             })}
-            {entries.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => move(0)} className="ml-auto text-primary">
-                Browse changes <ArrowRightIcon />
-              </Button>
-            )}
+            <div className="-ml-2 flex flex-wrap items-center gap-1 sm:ml-auto">
+              {filmed.length > 0 && filmed.length < all.length && (
+                <Button
+                  variant={footage ? "outline" : "ghost"}
+                  size="sm"
+                  aria-pressed={footage}
+                  onClick={() => setFootage(!footage)}
+                  className={cn(footage && "border-primary/40 text-primary")}
+                >
+                  <FilmStripIcon />
+                  With footage
+                  <span className="font-mono text-xs text-muted-foreground">{filmed.length}</span>
+                </Button>
+              )}
+              {clips.length > 1 && (
+                <Button variant="ghost" size="sm" onClick={() => setTheatre({ index: 0, reel: true, from: -1 })}>
+                  <PlayIcon />
+                  Watch the reel
+                  <span className="font-mono text-xs text-muted-foreground">{clips.length}</span>
+                </Button>
+              )}
+              {entries.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => move(0)} className="text-primary">
+                  Browse changes <ArrowRightIcon />
+                </Button>
+              )}
+            </div>
           </div>
           {entries.map((e, index) => (
             <EntryBlock
               key={e.slug}
               entry={e}
-              releaseTag={release.tag}
+              releaseTag={tag}
               index={index}
               total={entries.length}
               move={move}
+              slides={slides}
+              start={starts[index]}
+              count={(starts[index + 1] ?? slides.length) - starts[index]}
+              item={
+                at?.slug === e.slug ? Math.min(at.item, (starts[index + 1] ?? slides.length) - starts[index] - 1) : 0
+              }
+              browse={(flat) => browse(flat, index)}
+              open={(flat) => setTheatre({ index: flat, reel: false, from: index })}
             />
           ))}
+          {theatre && (
+            <Theatre
+              tag={tag}
+              slides={shown}
+              index={theatre.index}
+              reel={theatre.reel}
+              onIndex={(i) => setTheatre({ ...theatre, index: Math.min(Math.max(i, 0), shown.length - 1) })}
+              onClose={close}
+            />
+          )}
         </CardContent>
       </Card>
     </section>
