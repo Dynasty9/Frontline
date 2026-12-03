@@ -1,43 +1,28 @@
 {
-  "before_ref": "afe46c41d126ef9d6f41d19e3cf1a7edb22206cc",
-  "source_ref": "73748f0e9d852dfb7761f66d609081d30fde4a85",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "source_ref": "6c4d86b7a61e40c3b04dc65a18d5ceda5a3461e2",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
-  "stage": "tools/showcase/building-surfaces.tscn",
-  "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --offscreen --building-single FLAGS",
+  "renderer": "forward_plus, 1600x900, High preset",
   "comparisons": [
     {
-      "subjects": [
-        "research:0"
-      ],
-      "flags": [
-        "--building-kinds=research:0,research:1"
-      ],
-      "crop": [
-        200,
-        100,
-        1450,
-        860
+      "file": "comparison.jpg",
+      "stage": "tests/fixtures/environment-views.gd",
+      "command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --capture-defer-draw --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=research --capture-prefix=OUTPUT",
+      "notes": "The before run used this branch's fixture file against the main checkout (main has no research view). A Coalition research post is built behind its first FOB where its commander would put one; views research0-command (55 m, -52 deg, the commander's yaw) and research0-front (22 m, -30 deg, from the door side).",
+      "rows": [
+        {"view": "research0-command", "crop": [480, 250, 1120, 610]},
+        {"view": "research0-front", "crop": [400, 140, 1200, 590]}
       ]
     },
     {
-      "subjects": [
-        "research:1"
-      ],
-      "flags": [
-        "--building-rear",
-        "--building-kinds=research:1"
-      ],
-      "before_flags": [
-        "--building-match=AFTER/capture.json"
-      ],
-      "crop": [
-        200,
-        100,
-        1450,
-        860
+      "file": "closeup.jpg",
+      "stage": "tools/showcase/building-surfaces.tscn",
+      "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-kinds=research:0 --building-single --building-match=MATCH [--building-rear]",
+      "rows": [
+        {"view": "front", "match": {"research:0": [0.63, 4.3, -0.54, 13.5, 46.8]}, "crop": [380, 110, 1260, 840]},
+        {"view": "rear", "flags": ["--building-rear"], "match": {"research:0": [-0.3, 4.3, 0.3, 13.5, 46.8]}, "crop": [380, 110, 1260, 840]}
       ]
     }
   ],
-  "notes": "Front views from the same studio camera on both; rear views from the after run's camera.",
   "composition": "PIL: matched rows, 792 px halves, JPEG quality 82"
 }
