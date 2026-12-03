@@ -866,7 +866,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   some gabled roofs it stands on the gable wall astride the ridge); grass grows in the gutters of a house in three,
   and the downpipes run out over gullies; upper storeys have shutters on some houses and iron guards across their
   front windows on others;
-  most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below; they're pitched differently, about a third are hipped (pyramids over square
+  most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below, and some are
+  patched with newer tiles; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
   barns dull galvanised, rusted or red sheet; walls are dirty under the eaves, with the odd run down from a gutter, and damp rises up their foot to a ragged tide line that wanders along the wall, pale

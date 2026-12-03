@@ -12,7 +12,8 @@ caption = "The same street before (left) and after (right)"
   most rendered houses have quoins picked out in pale paint, some brick houses have pale stone ones, and the plinth and the band under the eaves run round
   the corner. Two-storey houses carry them up both floors.
 - **Roofs:** ridges and hips are rows of half-round tiles on mortar instead of a smooth pipe. Most tiled roofs have
-  lost a few tiles, leaving dark gaps, sometimes with the loose tile lying askew below.
+  lost a few tiles, leaving dark gaps, sometimes with the loose tile lying askew below, and some have been patched
+  with newer, brighter tiles.
 - **Chimneys:** pots sit in a bed of cement and are black round the top, some are taller or have a cowl, and lead
   flashing runs round the stack where it comes through the tiles. On some cottages the chimney stands on the end
   wall, astride the ridge.

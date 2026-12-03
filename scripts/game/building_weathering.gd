@@ -570,6 +570,17 @@ static func slipped(k: BuildingKit, rng: RandomNumberGenerator, col: Color, down
 	if rng.randf() < 0.5:
 		k.plate(Vector3(TILE.x - 0.01, 0.006, TILE.y - 0.01), Vector3(x0 + gaps * TILE.x, 0.004, 0), "paint", col.lightened(0.1))
 
+## Where a roof was mended with newer tiles, in a slope's frame (`k`: y out of
+## the slope, x along it): a run of courses a few tiles across, a shade
+## brighter and warmer than the weathered ones round them (`col`), laid flush
+## on the covering in whole tiles.
+static func retiled(k: BuildingKit, rng: RandomNumberGenerator, col: Color) -> void:
+	var across := rng.randi_range(3, 7)
+	var courses := rng.randi_range(2, 4)
+	var fresh := col.lerp(Color(0.6, 0.3, 0.19), 0.2).lightened(rng.randf_range(0.02, 0.07))
+	k.plate(Vector3(across * TILE.x, 0.004, courses * TILE.y), Vector3(0, 0.0025, 0), "roof_tile", fresh)
+
+
 ## A roof tile's size on the slope (across, up), and the felt under them
 ## (in the tiles' own surface, as dark as it goes: a gap in the roof's shade).
 const TILE := Vector2(0.27, 0.19)

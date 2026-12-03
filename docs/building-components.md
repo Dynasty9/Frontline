@@ -430,7 +430,8 @@ slopes, five faces round: about 1,800 vertices a roof. A tiled gable's verge til
 bed of lime mortar that shows as a pale line under them, and the ridge runs out over them. Most tiled roofs have
 lost a few tiles to the blasts round about or to rusted nails (`BuildingWeathering.slipped`, a stream of its own:
 up to five places, each in its own slope): a gap or two along a course, dark where the felt shows, the tile that
-came out often lying askew a little below. A chimney's pots are bedded in a slope of cement, black round their
+came out often lying askew a little below; a roof in four has been mended in a patch or two of newer tiles, a
+shade brighter and warmer than the rest (`retiled`, a stream of its own). A chimney's pots are bedded in a slope of cement, black round their
 mouths, some taller and some under a cowl (by where the stack stands, so the roof's draws are as they were), and
 lead is flashed round the stack where it comes through the tiles, following the slope: an apron, a back gutter
 and steps up the sides. Two gabled roofs in five carry the stack on a gable wall instead, astride the ridge, as

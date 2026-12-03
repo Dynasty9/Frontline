@@ -2317,6 +2317,20 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 			var lx := shaken.randf_range(-room, room)
 			var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
 			BuildingWeathering.slipped(on, shaken, tint, side)
+		# and a roof in four mended in a patch or two of newer tiles (a stream
+		# of its own)
+		var mend := RandomNumberGenerator.new()
+		mend.seed = rng.seed ^ 0x3e711e
+		if not barn and mend.randf() < 0.25:
+			for i in mend.randi_range(1, 2):
+				var side := -1.0 if mend.randf() < 0.5 else 1.0
+				var lz := side * fz * mend.randf_range(0.3, 0.7)
+				var room := (fx - fz + absf(lz) - 1.4) if hipped else (L * 0.5 - 1.2)
+				if room <= 0.0:
+					continue
+				var lx := mend.randf_range(-room, room)
+				var on := k.moved(Transform3D(Basis(Vector3.RIGHT, side * deg_to_rad(pitch)), Vector3(lx, BuildingRoofs.underside(fx, fz, h, pitch, lx, lz, hipped) + lift, lz)))
+				BuildingWeathering.retiled(on, mend, tint)
 	else:
 		# (years of weather on it, from a stream of its own)
 		var flat_wear := RandomNumberGenerator.new()
