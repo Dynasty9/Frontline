@@ -1,0 +1,13 @@
+{
+  "entry": "changelog/unreleased/shadow-fades.md",
+  "title": "Firelight shadows fade instead of snapping",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Shadows from fires, flashes and flares fade in and out as the camera moves rather than popping, and two fires side by side no longer trade a shadow back and forth.",
+  "medium": "text",
+  "stage": "None: a change in how shadows come and go over time.",
+  "rationale": "A fade of a third of a second can't be shown in a still, and a clip of a shadow not popping shows nothing to look at; the text says what changed. The hysteresis is covered by tests/fixtures/cinematic-lighting.gd.",
+  "source_ref": "dines/aaa-lighting-3",
+  "sources": [],
+  "output": null
+}

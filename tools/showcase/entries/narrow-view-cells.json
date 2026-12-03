@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/narrow-view-cells.md",
+  "summary": "StructureView.focus_at bounds each row of cells by the frustum planes (each linear along the row) before running the unchanged box test, instead of testing the far plane's whole bounding box.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing to see: in a solo Low-preset battle the visible-cell pass went from 0.91 to 0.07 ms a frame, and an instrumented run comparing it with the full scan every frame found no difference in 10,000 frames.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
