@@ -659,7 +659,7 @@
     },
     "look-golden": {
       "frames": 390,
-      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=golden", "--zoom=36", "--pitch=-18", "--cam-yaw=-0.6", "--pan=0.6,0.3"],
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=golden", "--zoom=60", "--pitch=-18", "--cam-yaw=-0.6", "--pan=0.6,0.3"],
       "shows": ["town", "golden hour", "long shadows"],
       "about": "Golden hour, low over the rooftops."
     },
@@ -689,7 +689,7 @@
     },
     "look-snow-low": {
       "frames": 390,
-      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=34", "--pitch=-20", "--cam-yaw=-1.2", "--pan=0.5,0"],
+      "args": ["--aivai", "--seed=3", "--focus-town", "--mood=snow", "--zoom=30", "--pitch=-18", "--cam-yaw=2.2", "--pan=-0.5,0"],
       "shows": ["town", "snow", "snowfall", "close"],
       "about": "Snow, low and close in a street."
     },
@@ -1016,7 +1016,7 @@
         {"take": "look-overcast", "from": 3.0, "to": 6.3},
         {"take": "look-rain", "from": 4.0, "to": 7.8},
         {"take": "look-snow", "from": 3.0, "to": 6.5},
-        {"take": "look-snow-low", "from": 6.0, "to": 9.5},
+        {"take": "look-snow-low", "from": 8.0, "to": 11.5},
         {"take": "look-smoke", "from": 13.0, "to": 17.0},
         {"take": "look-dusk", "from": 3.0, "to": 6.5},
         {"take": "look-night", "from": 3.0, "to": 6.5}
