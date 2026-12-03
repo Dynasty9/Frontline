@@ -770,12 +770,12 @@ static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGen
 		var r := minf(rng.randf_range(1.1, 2.3), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
 		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.001 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.6, 0.95)),
-			Color(0.33, 0.32, 0.3).darkened(rng.randf_range(0.0, 0.25)), rng, Color(0.24, 0.232, 0.222))
+			Color(0.27, 0.262, 0.25).darkened(rng.randf_range(0.0, 0.2)), rng, Color(0.15, 0.145, 0.14))
 	for i in rng.randi_range(4, 6):
 		var r := minf(rng.randf_range(0.6, 1.4), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
 		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.0012 + film * 0.0008 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.55, 0.9)),
-			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng, Color(0.3, 0.29, 0.275))
+			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng, Color(0.2, 0.195, 0.188))
 	for i in rng.randi_range(2, 4):
 		var ln := rng.randf_range(1.8, minf(3.6, size.x))
 		var c := Vector3(rng.randf_range(-hx, hx) * 0.7, top, rng.randf_range(-hz, hz) * 0.7)
