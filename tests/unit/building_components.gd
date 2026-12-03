@@ -540,7 +540,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# blank's), since the sign stands a little out of true on its post. The
 	# border and the red meet edge to edge on one plane, the blank's fold runs
 	# back from their edge, and the post's foot stands on the ground.
-	for stp_seed in 4:
+	# A sign's wear (scratches, a sticker's remnant), where it has any, lies
+	# level with the legend, in the red and clear of the word, and never over
+	# another mark (seed 4 has both).
+	var stp_marks := [BuildingKerbside._sticker(), BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
+	var stp_worn := 0
+	for stp_seed in 6:
 		var stp_k := kit()
 		stp_k.rng.seed = stp_seed
 		BuildingKerbside.stop_sign(stp_k, stp_k.rng)
@@ -549,6 +554,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var stp_frame := Transform3D()
 		var stp_word_xf := Transform3D()
 		var stp_found := 0
+		var stp_mark_xfs := []
 		for stp_child in stp_k.sink.root.get_children():
 			var stp_mi := stp_child as MeshInstance3D
 			if stp_mi == null:
@@ -558,8 +564,21 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			elif stp_mi.mesh == stp_word:
 				stp_found += 1
 				stp_word_xf = stp_mi.transform
+			elif stp_mi.mesh in stp_marks:
+				stp_mark_xfs.append([stp_mi.transform, stp_mi.mesh])
 		check(stp_found == 1, "a stop sign's lettering is one part (%d)" % stp_found)
 		var stp_b: AABB = stp_frame.affine_inverse() * stp_word_xf * stp_word.get_aabb()
+		var stp_mark_boxes := []
+		for stp_m: Array in stp_mark_xfs:
+			stp_worn += 1
+			var stp_mb: AABB = stp_frame.affine_inverse() * (stp_m[0] as Transform3D) * (stp_m[1] as Mesh).get_aabb()
+			var stp_mm := stp_mb.get_center()
+			var stp_mh := stp_mb.size * 0.5
+			var stp_in: float = BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER - 0.01
+			check(not stp_mb.intersects(stp_b) and absf(stp_mm.z + 0.003) < 0.0005 and absf(stp_mm.x) + stp_mh.x <= stp_in and absf(stp_mm.y) + stp_mh.y <= stp_in and (absf(stp_mm.x) + stp_mh.x + absf(stp_mm.y) + stp_mh.y) / sqrt(2.0) <= stp_in, "a stop sign's wear lies in the red, level with the word and clear of it (%s)" % stp_mb)
+			for stp_other: AABB in stp_mark_boxes:
+				check(not stp_mb.intersects(stp_other), "a stop sign's marks never overlap (%s, %s)" % [stp_mb, stp_other])
+			stp_mark_boxes.append(stp_mb)
 		check(stp_b.size.z < 0.0005 and stp_b.end.z < -0.001 and stp_b.position.z > -0.006, "a stop sign's lettering lies just in front of its face (%s)" % stp_b)
 		var stp_mid := stp_b.get_center()
 		check(absf(stp_mid.x) < 0.005 and absf(stp_mid.y) < 0.005 and absf(stp_b.size.y - BuildingKerbside.STOP_CAP) < 0.005, "a stop sign's lettering is centred and a third of its height (%s)" % stp_b)
@@ -572,6 +591,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var stp_all := _bounds(stp_k.sink.root, Transform3D.IDENTITY)
 		check(stp_all.position.y > -0.005 and stp_all.position.y < 0.002, "a stop sign's post stands on the ground (%s)" % stp_all)
 		stp_k.sink.root.free()
+	check(stp_worn >= 2, "some stop signs carry wear (%d marks over six seeds)" % stp_worn)
 	# The border and the red: one plane, the red's edge the border's inner
 	# edge exactly (no gap to see through, no overlap to flicker), and the
 	# blank's fold running back from the border's outer edge.
@@ -592,6 +612,29 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(stp_inner > 0 and stp_inner == (stp_ring.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 2, "a stop sign's red meets its border's inner edge exactly (%d)" % stp_inner)
 	var stp_bb := BuildingKerbside.stop_blank().get_aabb()
 	check(absf(stp_bb.size.x - stp_rb.size.x) < 0.001 and absf(stp_bb.position.z) < 0.0001 and absf(stp_bb.size.z - BuildingKerbside.STOP_RIM) < 0.0001, "a stop sign's blank folds back from the border's edge (%s)" % stp_bb)
+	# The parking sign: within its spot (its post on the ground), its hours
+	# in two lines inside the plate's printed border and in front of it, the
+	# P in front of the blue; and the clamps on both signs are the same few
+	# shared meshes (one rail, one clamp a post size), not parts a bolt each.
+	var pks_k := kit()
+	BuildingKerbside.parking_sign(pks_k)
+	var pks_b := _bounds(pks_k.sink.root, Transform3D.IDENTITY)
+	check(pks_b.size.x <= 0.5 and pks_b.end.y <= 2.6 and pks_b.size.z <= 0.15 and absf(pks_b.position.y) < 0.002, "a parking sign keeps to its spot, on the ground (%s)" % pks_b)
+	var pks_words := [BuildingKerbside.sign_word("MO-SA", 0.06), BuildingKerbside.sign_word("8-18 h", 0.06)]
+	var pks_lines := 0
+	var pks_meshes := {}
+	for pks_child in pks_k.sink.root.get_children():
+		var pks_mi := pks_child as MeshInstance3D
+		pks_meshes[pks_mi.mesh] = int(pks_meshes.get(pks_mi.mesh, 0)) + 1
+		if pks_mi.mesh in pks_words:
+			pks_lines += 1
+			var pks_wb: AABB = pks_mi.transform * pks_mi.mesh.get_aabb()
+			var pks_mid := pks_wb.get_center() - Vector3(0, 1.91, 0)
+			check(absf(pks_mid.x) + pks_wb.size.x * 0.5 <= 0.21 and absf(pks_mid.y) + pks_wb.size.y * 0.5 <= 0.08 and pks_wb.end.z < -0.0575 and pks_wb.size.z < 0.0005, "a parking plate's hours lie inside its border, in front of it (%s)" % pks_wb)
+	check(pks_lines == 2, "a parking plate has its hours in two lines (%d)" % pks_lines)
+	var pks_clamp := BuildingKit.shape("sign_clamp|%.3f|%.3f" % [0.03, 0.054], func() -> Array: return [])
+	check(int(pks_meshes.get(pks_clamp, 0)) == 3, "a parking sign hangs on three shared clamps (%d)" % int(pks_meshes.get(pks_clamp, 0)))
+	pks_k.sink.root.free()
 	# The water tower stands on its piers within its footprint, its finial at
 	# 13.5 m or so.
 	var towk := kit()

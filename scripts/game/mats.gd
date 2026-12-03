@@ -34,6 +34,7 @@ const FIELDSTONE := 24
 const TACTILE := 25
 const OIL := 26
 const SHEETING := 27
+const MILL := 28
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
@@ -1596,12 +1597,18 @@ static func _preset(kind: String) -> Dictionary:
 			# satin film with no paint to wear through to bare metal in patches
 			# (its base dark enough that a sign's red tints to a deep red, not a
 			# coral, and a blue to a deep blue)
-			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.4, "bump": 0.0, "grime": 0.0}
+			# (a trace of grime only so the shader finds the ground under it,
+			# which the road spray it carries is measured from)
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.4, "bump": 0.0, "grime": 0.01}
 		"aluminium":
-			# a sign's mill-finish aluminium blank, and the galvanised tube and
-			# fittings it hangs by: dull grey metal, mottled where its oxide has
-			# grown unevenly, brighter in patches; nothing to rust or chip
-			return {"pattern": PAINT, "col_a": Color(0.58, 0.59, 0.6), "col_b": Color(0.64, 0.65, 0.66), "rough": 0.55, "metal": 0.45, "bump": 0.0, "grime": 0.5, "rust": 0.0, "scale": 1.2}
+			# a sign's mill-finish aluminium blank and its rails (the MILL
+			# pattern): dull grey metal, its oxide mottled, the rolling marks
+			# faint along it; nothing to rust or chip
+			return {"pattern": MILL, "col_a": Color(0.58, 0.59, 0.6), "rough": 0.55, "metal": 0.45, "bump": 0.0, "grime": 0.5, "seams": 1.0}
+		"sign_post":
+			# the galvanised tube a sign stands on and the clamps that hold it:
+			# the zinc dulled evenly, darker toward the pavement
+			return {"pattern": MILL, "col_a": Color(0.56, 0.57, 0.56), "rough": 0.6, "metal": 0.4, "bump": 0.0, "grime": 0.5, "seams": 0.0}
 		"bronze":
 			# cast bronze gone green with weather (a statue, a plaque): the
 			# verdigris clouded with the darker bronze where the rain doesn't
@@ -1795,7 +1802,7 @@ instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rust = 0.0;
 uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
-uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
+uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone); mill finish: the rolling marks
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
 uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
@@ -2414,6 +2421,18 @@ void fragment() {
 		col = col_a * (1.0 - 0.018 * seal) * (1.0 + 0.03 * glint);
 		r = rough + glint * 0.12 + seal * 0.05;
 		h = 0.5;
+	} else if (pattern == 28) {
+		// Bare metal as a sign's maker and the highways crew leave it: mill-
+		// finish aluminium (a sign's blank, its rails) with its oxide grown in
+		// soft mottles, duller in some and brighter where it's thin, and the
+		// faint lines the rolls left along the sheet (`seams`: none on the
+		// galvanised tube and fittings, whose zinc dulls evenly). No relief:
+		// the sheet is flat.
+		float mot = tfbm(uv * 1.8 + off + 3.3);
+		float roll = (tnoise(vec2(uv.x * 0.25, uv.y * 170.0)) - 0.5) * keep(1.0 / 170.0, px) * seams;
+		col = col_a * (0.92 + 0.16 * mot) * (1.0 + roll * 0.07);
+		r = rough + (0.5 - mot) * 0.16 - roll * 0.08;
+		h = 0.5;
 	} else {
 		col = col_a * (0.92 + 0.12 * tnoise(uv * 5.0 + off));
 		h = 0.5 + tnoise(uv * 20.0) * 0.1;
@@ -2646,6 +2665,18 @@ void fragment() {
 		float filmed = 0.03 + 0.04 * tnoise(uv * 7.0 + 2.1) + 0.12 * run;
 		col = mix(col, vec3(0.085, 0.08, 0.07), filmed);
 		r = mix(r, 0.8, filmed);
+	}
+	if (pattern == 27 || pattern == 28) {
+		// What the traffic throws up thins with height, so a sign is dirtier
+		// toward its lower edge than its top, face and back (its height over
+		// the ground, as the grime at a wall's foot takes it); and dust settles
+		// on whatever faces up: a rail's top edge, the fold along a sign's top.
+		float spray = 1.0 - smoothstep(1.2, 2.7, wpos.y - ground_y);
+		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
+		float dirtied = clamp(spray * 0.3 + settled * 0.32, 0.0, 0.6);
+		col = mix(col, vec3(0.085, 0.08, 0.07), dirtied);
+		r = mix(r, 0.85, dirtied);
+		m *= 1.0 - dirtied;
 	}
 	if (paint_on) {
 		vec3 meant = col_a * tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));

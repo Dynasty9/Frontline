@@ -190,14 +190,15 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		camera.size = 1.25 if kind == "kerbside_stop" else 1.8
 		camera.position = center + Vector3(1.7, 0.65, -3.5)
 		camera.look_at(center)
-	if kind in ["stop_sign_face", "stop_sign_back", "stop_sign_edge", "parking_sign_face"]:
+	if kind in ["stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "parking_sign_face"]:
 		# the stop sign close enough to read its lettering's shapes: its face
-		# a little off square with the sun on it, its bare back in the sun, or
-		# its edge seen along the face (the folded rim, the clamps behind);
-		# the parking sign's face as the stop sign's
+		# a little off square with the sun on it (one with a sticker's remnant
+		# and scratches), its bare back in the sun, or its edge seen along the
+		# face (the folded rim, the clamps behind); the parking sign's face as
+		# the stop sign's
 		center = Vector3(0, 2.12 if kind == "parking_sign_face" else 2.15, 0)
 		camera.size = 1.2 if kind == "parking_sign_face" else 1.0
-		var eye := {"stop_sign_face": Vector3(0.9, 0.3, -3.5), "stop_sign_back": Vector3(1.6, 0.3, 3.0), "stop_sign_edge": Vector3(3.3, 0.35, -0.9), "parking_sign_face": Vector3(0.9, 0.3, -3.5)}
+		var eye := {"stop_sign_face": Vector3(0.9, 0.3, -3.5), "stop_sign_worn": Vector3(0.9, 0.3, -3.5), "stop_sign_back": Vector3(1.6, 0.3, 3.0), "stop_sign_edge": Vector3(3.3, 0.35, -0.9), "parking_sign_face": Vector3(0.9, 0.3, -3.5)}
 		camera.position = center + (eye[kind] as Vector3)
 		camera.look_at(center)
 		if kind != "stop_sign_back":
@@ -425,10 +426,11 @@ func _subject(kind: String) -> Node3D:
 					br.seed = 3 + i
 					farm.call("bales", BuildingKit.nodes(row, br).at_point(Vector3(-4.5 + i * 3.0, 0, 0), Vector3(0, 0.3 * i, 0)), 3 - i % 2, i >= 2, br)
 			return row
-		"kerbside_stop", "kerbside_lamp_joint", "stop_sign_face", "stop_sign_back", "stop_sign_edge", "parking_sign_face":
+		"kerbside_stop", "kerbside_lamp_joint", "stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "parking_sign_face":
 			var detail := Node3D.new()
 			var rng := RandomNumberGenerator.new()
-			rng.seed = 5
+			# (seed 4 gives a sign both a sticker's remnant and scratches)
+			rng.seed = 4 if kind == "stop_sign_worn" else 5
 			var kit := BuildingKit.nodes(detail, rng)
 			if kind == "kerbside_lamp_joint": BuildingKerbside.column(kit)
 			elif kind == "parking_sign_face": BuildingKerbside.parking_sign(kit)
