@@ -700,6 +700,26 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bo_y := boy * 0.01
 		boworst = minf(boworst, float(boat.call(bocast, bo_y)) * bocos - float(boat.call(BuildingFittings.BOLLARD_SHADOW, bo_y)))
 	check(boworst > 0.0005, "a bollard's shadow caster stays inside its casting (%.4f m to spare)" % boworst)
+	# Its chips and scrapes lie on the casting's faces, a millimetre or so
+	# proud, never floating off a corner or sunk into it.
+	var bostep := TAU / BuildingFittings.BOLLARD_SIDES
+	var bolo := INF
+	var bohi := -INF
+	var bowear := 0
+	for bomi2 in bok.sink.root.get_children():
+		var bomat: Material = (bomi2 as MeshInstance3D).get_active_material(0) if bomi2 is MeshInstance3D else null
+		if bomat == null or not bomat.resource_name in ["steel", "plain", "rust_steel", "paint"]:
+			continue
+		bowear += 1
+		for bov: Vector3 in ((bomi2 as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var bocorner := 0.112 if bov.y < 0.06 else BuildingFittings._shaft_r(bov.y)
+			var botheta := atan2(-bov.z, bov.x)
+			var borel := fposmod(botheta, bostep) - bostep * 0.5
+			var boface := bocorner * cos(bostep * 0.5) / cos(borel)
+			var bolift := Vector2(bov.x, bov.z).length() - boface
+			bolo = minf(bolo, bolift)
+			bohi = maxf(bohi, bolift)
+	check(bowear > 0 and bolo > 0.0002 and bohi < 0.002, "a bollard's wear lies on its faces (%d meshes, %.4f to %.4f m proud)" % [bowear, bolo, bohi])
 	bok.sink.root.free()
 	# Utility poles: a pole (with or without its transformer) keeps to its
 	# crossarm's span and under its cap, and an insulator stands at every
