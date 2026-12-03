@@ -1,26 +1,27 @@
 {
-  "before_ref": "afe46c41d126ef9d6f41d19e3cf1a7edb22206cc",
-  "source_ref": "619a9b61b88c2e893a6872cd667518990a719d1d",
+  "source_ref": "c5822a8ce4225531572c60dae81cd2e8fa8ad552",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
-  "stage": "tools/showcase/building-surfaces.tscn",
-  "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --offscreen --building-single --building-kinds=helipad:0,helipad:1",
-  "comparisons": [
-    {
-      "subjects": [
-        "helipad:0",
-        "helipad:1"
-      ],
-      "both_flags": [
-        "--building-match=BEFORE/capture.json"
-      ],
-      "crop": [
-        60,
-        100,
-        1540,
-        880
-      ]
+  "stage": "tests/fixtures/environment-views.gd --capture-set=helipad",
+  "command": "python tools/launch.py look --res 1600x900 --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=helipad --capture-prefix=OUTPUT/b",
+  "before_command": "the same, run against the before_ref checkout with this commit's tests/fixtures/environment-views.gd passed as --script (main's fixture lacks the helipad set; it is otherwise identical)",
+  "matching": {
+    "seed": 3,
+    "mood": "day",
+    "preset": "high",
+    "resolution": "1600x900",
+    "pads": "each side's pad on the first open spot behind its first FOB that the placement rules allow (World.placement_error), squared to the FOB; a third Coalition pad on the steepest allowed ground within 90 m of that FOB; spawned built once the battle has loaded, after the grass is laid out, as the AI builds one mid-battle",
+    "views": {
+      "coalition-pad-command": "battle camera: focus the pad, 55 m, pitch -50, the FOB's yaw",
+      "rebels-pad-command": "battle camera: focus the pad, 55 m, pitch -50, the FOB's yaw",
+      "coalition-pad-close": "20 m, pitch -40, yaw + 0.6",
+      "rebels-pad-close": "20 m, pitch -40, yaw + 0.6",
+      "coalition-pad-slope": "18 m, pitch -26, from below the ground's fall"
     }
-  ],
-  "notes": "Both sides render from the baseline's cameras.",
-  "composition": "PIL: matched rows, 792 px halves, JPEG quality 82"
+  },
+  "composition": {
+    "comparison.jpg": "rows: coalition-pad-command, rebels-pad-command; each frame cropped to 320,180-1280,720 (the middle 60%) then scaled to 792 px; JPEG quality 82",
+    "closeup.jpg": "rows: coalition-pad-close, rebels-pad-close, coalition-pad-slope; uncropped frames scaled to 792 px; JPEG quality 82"
+  },
+  "notes": "The before frames show main as it draws a pad built after the grass is laid out: the grass and a shrub grow up through it (main never lays the grass out again for a helipad). The before_ref's Rebels close view was captured in a second run limited to that view (--capture-views=rebels-pad-close): the first run hit the launcher's time limit; same seed and framing."
 }
