@@ -350,8 +350,9 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			at.y = ground_y(at) + 0.12
 			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(SOIL.r, SOIL.g, SOIL.b, 0.2), 4.2, 0.05, 0.0, 0.3)
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
-		for i in int(5.0 * q):
-			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k, randf_range(5.0, 8.5), Color(0.36, 0.35, 0.33, 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 1.5))
+		var heavy := size >= 2.0
+		for i in int((9.0 if heavy else 5.0) * q):
+			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.36, 0.35, 0.33, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
@@ -373,7 +374,7 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 				wall_angle = -(atan2(face.y, face.x) + TAU)
 				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
 		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(SOIL.r, SOIL.g, SOIL.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
-	var earth_color := Color(0.16, 0.13, 0.09, 0.9)
+	var earth_color := Color(0.25, 0.19, 0.13, 1.0)  # (warm and solid: thin and dark over grass it read as foliage)
 	# Custom MultiMesh colors have no source_color conversion. Match the
 	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
 	if not Vfx.gl:

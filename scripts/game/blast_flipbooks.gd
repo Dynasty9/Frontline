@@ -159,16 +159,18 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 			pool.append(b)
 		else:
 			b = oldest
-	var scale_k := (0.32 if kind == "frag" else (0.60 if kind == "fuel" else 0.72)) * sqrt(maxf(size, 0.1))
+	var scale_k := (0.26 if kind == "frag" else (0.60 if kind == "fuel" else 0.72)) * sqrt(maxf(size, 0.1))
+	if kind == "he" and ground and size >= 2.0:
+		scale_k *= 1.25  # (a bomb's dust: far more of it than a shell lifts)
 	if core:
-		scale_k = (0.22 if kind == "core_frag" else (0.6 if heavy else 0.47)) * sqrt(maxf(size, 0.1)) * randf_range(0.9, 1.12)
+		scale_k = (0.22 if kind == "core_frag" else (0.8 if heavy else 0.47)) * sqrt(maxf(size, 0.1)) * randf_range(0.9, 1.12)
 	elif not ground:
 		scale_k *= 0.65
 	b.start = _clock
 	b.generation += 1
-	b.life = (2.8 if kind == "frag" else (6.4 if kind == "fuel" else 3.8)) * randf_range(0.94, 1.06)
+	b.life = (2.1 if kind == "frag" else (6.4 if kind == "fuel" else 3.8)) * randf_range(0.94, 1.06)
 	if core:
-		b.life = (2.0 if kind == "core_frag" else (6.5 if heavy else 3.2 + 0.6 * sqrt(size))) * randf_range(0.9, 1.1)
+		b.life = (2.0 if kind == "core_frag" else (9.0 if heavy else 3.2 + 0.6 * sqrt(size))) * randf_range(0.9, 1.1)
 	# Small hits lift loose patches of soil. Use the same cosmetic draw for
 	# footprint, density and settling time so a light puff stays light.
 	var roll := randf()
@@ -201,7 +203,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 		lead = 0.11 if kind == "core" else 0.08
 		b.start -= lead
 		b.life += lead
-	b.material.set_shader_parameter("burn", (0.18 if kind == "core_frag" else 0.24 * sqrt(maxf(size, 0.4))) if core else 0.0)
+	b.material.set_shader_parameter("burn", (0.07 if kind == "core_frag" else 0.15 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
@@ -227,7 +229,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 			tint = Color(0.2, 0.2, 0.2)  # (no dust in it up there: the charge's own smoke, near black)
 	# The soil cloud follows the flash and fast ejecta. Lower optical density
 	# keeps billows distinct without hiding the entire blast behind opaque dust.
-	var density := (0.50 if kind == "frag" else 0.42) if ground and kind != "fuel" else 1.0
+	var density := (0.38 if kind == "frag" else 0.42) if ground and kind != "fuel" else 1.0
 	if small_soil:
 		density *= lerpf(0.38, 0.86, loose_soil)
 	if core:

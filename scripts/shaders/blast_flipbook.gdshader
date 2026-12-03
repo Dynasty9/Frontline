@@ -213,18 +213,24 @@ void fragment() {
 	}
 	if (fuel > 0.0) {
 		float heat = clamp(n.a / max(alpha, 0.003), 0.0, 1.0) * fuel;
+		float burning = 1.0;
+		float glare = 2.2;
 		if (burn > 0.0) {
 			// High explosive is all fire the instant it goes off and none a
-			// moment later: what is left is its smoke.
+			// moment later. It does not cool through orange to red as burning
+			// fuel does: it is white-hot, and then it is smoke, the fire going
+			// out of the cloud from its thin edges in.
 			float lit = age - lead;
 			// (white-hot through the thick of it, its lit billows the brightest)
 			float body = clamp(sunlight * 0.75 + sky * 0.4, 0.0, 1.0);
-			heat = max(heat, exp(-lit / (burn * 0.45)) * smoothstep(0.05, 0.95, alpha) * mix(0.3, 1.25, body * body));
-			heat *= 1.0 - smoothstep(burn * 0.45, burn, lit);
+			heat = max(heat, smoothstep(0.05, 0.95, alpha) * mix(0.55, 1.3, body * body));
+			// (its shaded billows go dark first, so it breaks up as it goes out)
+			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + (1.0 - alpha) * burn * 0.5 + (1.0 - body) * burn * 0.7);
+			glare = 3.4;
 		}
 		vec3 fire_color = mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.3, 0.025), smoothstep(0.02, 0.35, heat));
 		fire_color = mix(fire_color, vec3(1.0, 0.82, 0.42), smoothstep(0.35, 0.95, heat));
-		color = mix(color, fire_color * (1.0 + 2.2 * heat), smoothstep(0.09, 0.57, heat));
+		color = mix(color, fire_color * (1.0 + glare * heat), smoothstep(0.09, 0.57, heat) * burning);
 	}
 	// The quad is the cloud's middle, not its front surface. Hardware depth
 	// testing here cuts a straight line through smoke intersecting armor or

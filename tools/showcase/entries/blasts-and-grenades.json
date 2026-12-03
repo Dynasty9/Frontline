@@ -4,20 +4,20 @@
   "medium": "still",
   "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=11 --pitch=-18 --fx-demo=SIZE --fx-kind=KIND --fx-off=0,0 (look profile, High)",
   "rationale": "A burst is over in a second and its first frames are the change, so each sheet shows the same four frames of one burst (frames 1, 2, 4 and 8 at 1/15 s apart) before and after, at the same spot and framing: a 1.4 shell, a grenade, and the shell by night (--mood=night).",
-  "source_ref": "8ab9a620e9930adfcd164723e93c1b4b2edb22f3",
+  "source_ref": "962b61f4509c5181ae78dbc4989240f2d2151abd",
   "before_ref": "3a0832ce",
   "sources": [
     {
       "file": "changelog/unreleased/blasts-and-grenades/shell-burst.jpg",
-      "sha256": "d69ed66c7734f42aaea11a767fdef5395f6c32c164746dd308be859ee271e0b0"
+      "sha256": "17e0d0fed4a56f257bdb177754dcb26da40cc1157b8a52ce03a7e24226217a5b"
     },
     {
       "file": "changelog/unreleased/blasts-and-grenades/grenade.jpg",
-      "sha256": "cb00c731e01308c9d4d564841f5e7802a1e7cc6472fcb73d812c1868399ae66e"
+      "sha256": "a58fbc560136599b482e24d5e10f901c7763fa4546415227a7f659e0c7600be4"
     },
     {
       "file": "changelog/unreleased/blasts-and-grenades/night-burst.jpg",
-      "sha256": "8c69b888fa35283781fc3f3222c18c78c98e0b162f3fc22569ee7959a64a20dd"
+      "sha256": "8136f97614a1d2f2d0faad4935007a71856120b5d218331607546e4c8f142069"
     }
   ],
   "output": null
