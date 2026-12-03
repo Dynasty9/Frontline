@@ -12,6 +12,11 @@ caption = "One bollard from a man's eye, up close, at its foot, and a post whose
 [[screenshots]]
 file = "bounce-light.jpg"
 caption = "Bounce light before and after: black paint stays black on sunlit paving; a parked car is as it was"
+
+[[videos]]
+file = "bollard-motion.webm"
+poster = "bollard-motion.jpg"
+caption = "Matched seed-3 square sweep, two paving contacts and a worn reflector. Compatibility / llvmpipe software fixture: visible form and wear only; advanced bounce-light fix not tested."
 +++
 
 - **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square

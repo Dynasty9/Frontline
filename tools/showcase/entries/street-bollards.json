@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/street-bollards.md",
   "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set into the paving in a bed of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them.",
-  "medium": "still",
+  "medium": "motion",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (seed-3 --aivai battle, simulation held at two seconds): bollards, bollards-near, bollard-eye, bollard-close, bollard-foot, bollard-peeled for the bollards; parked-eye and bollards-near for the bounce-light pair",
-  "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, native-resolution crops of a close view (the cornice, dome and ball; the chips and scratches), of the foot in its mortar and of a post with its band torn show the casting, the paint, the band, the wear and the bed. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical).",
+  "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, native-resolution crops of a close view (the cornice, dome and ball; the chips and scratches), of the foot in its mortar and of a post with its band torn show the casting, the paint, the band, the wear and the bed. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical). Supplemental neutral motion compares current main and the PR head: both rows, two paving contacts and a worn reflector. Compatibility software evidence covers form, wear and contact only, not the advanced bounce-light fix shown separately in the retained still.",
   "source_ref": "19d9e73118ca19264972e84ff9af316bcd916680 (comparison.jpg, close-up.jpg); bounce-light.jpg from the round-two audit (d12de165's bounce light, unchanged since; its posts are an earlier cut of the same model)",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df (origin/main) for comparison.jpg and close-up.jpg, rendered with this PR's tests/fixtures/environment-views.gd passed by absolute path to --script (same cameras); the peeled view's before with the same camera (eye 2.0625,1.0,2.6847, target 1.0,0.7,2.4, printed by the after run) through a scratch capture script, since main has no peeled post to find; for bounce-light.jpg, this PR's build with main's scripts/game/ssgi_fx.gd (321b489b, unchanged on main since)",
   "capture": {
@@ -41,7 +41,21 @@
     {
       "file": "changelog/unreleased/street-bollards/bounce-light.jpg",
       "sha256": "2e820b9fa4b4d48b04095372e3f378f59deb45c298c1c08d274dfb55ddde7370"
+    },
+    {
+      "file": "changelog/unreleased/street-bollards/bollard-motion.webm",
+      "sha256": "c64ecd46582b48c2d9e0700a6b97a3268bf49548706019a750b844ab1c2e2e0a"
+    },
+    {
+      "file": "changelog/unreleased/street-bollards/bollard-motion.jpg",
+      "sha256": "000609aa5d6d2faa866a9c1012cb2e179d4167a3b3f64d72aa5a67c8d0120117"
+    },
+    {
+      "file": "changelog/unreleased/street-bollards/motion-capture.json",
+      "sha256": "b284783e50eaeb7f01386275e8da27b8d96753774ea2433e5dc5e35ef4e1e96f"
     }
   ],
-  "output": null
+  "output": null,
+  "motion_source_ref": "a626306643b7d8b740d97266e888fc2f8640766c",
+  "motion_before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df"
 }
