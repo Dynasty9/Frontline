@@ -498,6 +498,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		# inside the edging and just over the rubber)
 		var lf_count := 0
 		var lf_inside := true
+		var lf_out := Vector3.ZERO
 		for lf_child in pfk.sink.root.get_children():
 			var lfm := lf_child as MeshInstance3D
 			if lfm == null or lfm.material_override != Mats.get_mat("plain") or not lfm.mesh.has_meta(&"src"):
@@ -507,14 +508,16 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				continue
 			lf_count += lfv.size() / 6
 			for lf_p in lfv:
-				lf_inside = lf_inside and absf(lf_p.x) <= 6.65 and absf(lf_p.z) <= 4.85 and lf_p.y > BuildingPlay.POUR_TOP + 0.01 and lf_p.y < BuildingPlay.POUR_TOP + 0.03
+				if not (absf(lf_p.x) <= 6.651 and absf(lf_p.z) <= 4.851 and lf_p.y > BuildingPlay.POUR_TOP + 0.01 and lf_p.y < BuildingPlay.POUR_TOP + 0.03):
+					lf_inside = false
+					lf_out = lf_p
 		check(lf_count >= 30 and lf_count <= 250, "a playground's floor has a few dozen leaves (%d)" % lf_count)
-		check(lf_inside, "the leaves lie just over the rubber inside the edging (side %s)" % pg_side)
+		check(lf_inside, "the leaves lie just over the rubber inside the edging (side %s: %s)" % [pg_side, lf_out])
 		pfk.sink.root.free()
 	# A spring rider's animal is one moulding: its outline smoothed round
 	# its points, the right way round, its faces triangulated (not the fan
 	# it falls back on)
-	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK]:
+	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK, BuildingPlay._HORSE_SADDLE, BuildingPlay._DUCK_WING] + BuildingPlay._HORSE_DARK:
 		var rd_outline := BuildingPlay._smooth(rd_points, 2)
 		var rd_area := 0.0
 		for rd_i in rd_outline.size():
