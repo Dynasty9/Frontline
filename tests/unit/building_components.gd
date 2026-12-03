@@ -710,6 +710,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bomat: Material = (bomi2 as MeshInstance3D).get_active_material(0) if bomi2 is MeshInstance3D else null
 		if bomat == null or not bomat.resource_name in ["steel", "plain", "rust_steel", "paint"]:
 			continue
+		# (the mortar ring and a torn band's glue are of these surfaces too)
+		var boab2 := (bomi2 as MeshInstance3D).mesh.get_aabb()
+		if boab2.size.x > 0.2 or boab2.position.y > 0.65:
+			continue
 		bowear += 1
 		for bov: Vector3 in ((bomi2 as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 			var bocorner := 0.112 if bov.y < 0.06 else BuildingFittings._shaft_r(bov.y)
@@ -720,6 +724,19 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			bolo = minf(bolo, bolift)
 			bohi = maxf(bohi, bolift)
 	check(bowear > 0 and bolo > 0.0002 and bohi < 0.002, "a bollard's wear lies on its faces (%d meshes, %.4f to %.4f m proud)" % [bowear, bolo, bohi])
+	# A torn band and the glue it left stay on the neck: clear of its faces,
+	# inside the band's own round.
+	var botrng := RandomNumberGenerator.new()
+	var botlo := INF
+	var bothi := -INF
+	for botseed in 4:
+		botrng.seed = 40 + botseed
+		for botmesh: ArrayMesh in BuildingFittings._torn_band(botrng):
+			for botv: Vector3 in (botmesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var botr := Vector2(botv.x, botv.z).length()
+				botlo = minf(botlo, botr)
+				bothi = maxf(bothi, botr)
+	check(botlo > 0.084 * cos(PI / BuildingFittings.BOLLARD_SIDES) and bothi <= BuildingFittings.BOLLARD_BAND_R + 0.0001, "a torn band stays on the neck (%.4f to %.4f m out)" % [botlo, bothi])
 	bok.sink.root.free()
 	# Utility poles: a pole (with or without its transformer) keeps to its
 	# crossarm's span and under its cap, and an insulator stands at every

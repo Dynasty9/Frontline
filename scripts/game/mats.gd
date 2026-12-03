@@ -1584,9 +1584,9 @@ static func _preset(kind: String) -> Dictionary:
 			# bollard's own business (BuildingFittings.bollard), not a pattern's
 			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3}
 		"iron_polished":
-			# the same casting where hands rest on it (a bollard's knob): the
-			# paint rubbed through and the iron burnished dark and smooth
-			return {"pattern": PLAIN, "col_a": Color(0.2, 0.2, 0.205), "rough": 0.3, "metal": 0.7, "bump": 0.05, "grime": 0.0}
+			# the same casting where hands rest on it (a bollard's crown and
+			# knob): the paint rubbed through and the iron burnished smooth
+			return {"pattern": PLAIN, "col_a": Color(0.34, 0.335, 0.33), "rough": 0.24, "metal": 0.8, "bump": 0.05, "grime": 0.0}
 		"iron_black_worn":
 			# the same paint where boots and wheels have kicked it (a bollard's
 			# plinth): chipped and dull, rust coming through and the dust of the

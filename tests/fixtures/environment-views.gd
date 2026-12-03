@@ -199,7 +199,7 @@ func capture() -> void:
 			# out of the square across the row, and along it
 			var out := Vector3(along_z.x - along_x.x, 0, 0).normalized()
 			var side := Vector3(out.z, 0, -out.x)
-			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.55, 0.75, 0.42], ["bollard-foot", 0.75, 0.35, 0.42, 0.12]]
+			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.55, 0.82, 0.5], ["bollard-foot", 0.75, 0.35, 0.42, 0.12]]
 			for s: Array in stand:
 				var eye: Vector3 = corner_post + out * float(s[1]) + side * float(s[2])
 				eye.y = world.ground_y(eye) + float(s[3])

@@ -525,16 +525,17 @@ const BOLLARD_FOOT := [Vector2(0.112, -0.03), Vector2(0.112, 0.048), Vector2(0.1
 const BOLLARD_BODY := [Vector2(0.101, 0.063), Vector2(0.095, 0.072), Vector2(0.0905, 0.11), Vector2(0.0852, 0.62),
 	Vector2(0.0905, 0.622), Vector2(0.098, 0.632), Vector2(0.098, 0.652), Vector2(0.0905, 0.662), Vector2(0.084, 0.668),
 	Vector2(0.084, 0.778), Vector2(0.0905, 0.782), Vector2(0.098, 0.79), Vector2(0.098, 0.802), Vector2(0.105, 0.81),
-	Vector2(0.106, 0.826), Vector2(0.092, 0.834), Vector2(0.0754, 0.877), Vector2(0.0432, 0.9002), Vector2(0.02, 0.912)]
+	Vector2(0.106, 0.826), Vector2(0.092, 0.834), Vector2(0.0754, 0.877), Vector2(0.0432, 0.9002)]
 const BOLLARD_CREASE := 36.0
-const BOLLARD_KNOB := [Vector2(0.02, 0.912), Vector2(0.029, 0.928), Vector2(0.0, 0.95)]
+## The crown of the dome and the knob on it, where hands rest and rub the
+## paint through to the iron.
+const BOLLARD_KNOB := [Vector2(0.0432, 0.9002), Vector2(0.02, 0.912), Vector2(0.029, 0.928), Vector2(0.0, 0.95)]
 ## What throws its shadow: eight sides inside the casting, never seen, a
 ## tenth of the casting's triangles in every shadow map.
 const BOLLARD_SHADOW := [Vector2(0.078, -0.01), Vector2(0.078, 0.84), Vector2(0.0, 0.93)]
-## The mortar it was bedded in: a low, rounded fillet from below the slabs'
-## top up under the plinth, on twenty sides (it's small, and lies where the
-## eye looks down at it).
-const BOLLARD_MORTAR := [Vector2(0.158, -0.006), Vector2(0.136, 0.0028), Vector2(0.108, 0.0045)]
+## The mortar it was bedded in: a fillet a finger high, struck off round the
+## plinth with a trowel, its outer edge standing off the slabs.
+const BOLLARD_MORTAR := [Vector2(0.158, -0.004), Vector2(0.146, 0.006), Vector2(0.125, 0.012), Vector2(0.108, 0.013)]
 ## The reflective band round the neck (heights over the paving): the bottom
 ## of it, where the splash and the dirt reach, in two strips of their own, the
 ## lower the grubbier.
@@ -586,11 +587,16 @@ static func bollard(k: BuildingKit, base: Vector3, col := Color(0.12, 0.12, 0.12
 	var turn := Transform3D(Basis(Vector3.UP, step * int(band[0])), Vector3.ZERO)
 	var peeled: bool = band[1]
 	var b: Array = BOLLARD_BAND
-	var faces := BOLLARD_PEEL + 1 if peeled else BOLLARD_SIDES
-	var upper := [[0, BOLLARD_PEEL, b[2], b[3]], [BOLLARD_PEEL, BOLLARD_PEEL + 1, b[2], lerpf(b[2], b[3], 0.4)]] if peeled else [[0, BOLLARD_SIDES, b[2], b[3]]]
-	p.part(_band("upper" + str(peeled), upper), "reflective", turn, Color(0.66, 0.655, 0.63), false)
-	p.part(_band("middle" + str(peeled), [[0, faces, b[1], b[2]]]), "reflective", turn, Color(0.5, 0.48, 0.44), false)
-	p.part(_band("lower" + str(peeled), [[0, faces, b[0], b[1]]]), "reflective", turn, Color(0.37, 0.345, 0.31), false)
+	var grime := [Color(0.66, 0.655, 0.63), Color(0.5, 0.48, 0.44), Color(0.37, 0.345, 0.31)]
+	if peeled:
+		var torn: Array = _torn_band(rng)
+		for i in 3:
+			p.part(torn[i], "reflective", turn, grime[i], false)
+		p.part(torn[3], "plain", turn, Color(0.44, 0.43, 0.39), false)
+	else:
+		p.part(_band("upper", [[0, BOLLARD_SIDES, b[2], b[3]]]), "reflective", turn, grime[0], false)
+		p.part(_band("middle", [[0, BOLLARD_SIDES, b[1], b[2]]]), "reflective", turn, grime[1], false)
+		p.part(_band("lower", [[0, BOLLARD_SIDES, b[0], b[1]]]), "reflective", turn, grime[2], false)
 	if not peeled:
 		# (where its ends overlap)
 		var so := _facet_out(rng.randi_range(0, BOLLARD_SIDES - 1))
@@ -603,15 +609,14 @@ static func bollard(k: BuildingKit, base: Vector3, col := Color(0.12, 0.12, 0.12
 	# of the other car's paint. Built here as flat pieces of the faces they're
 	# on, so they lie on the casting, not on a box.
 	var wear := {}
-	var primer := Color(0.3, 0.14, 0.09) if rng.randf() < 0.7 else Color(0.33, 0.325, 0.31)
+	var primer := Color(0.36, 0.15, 0.09) if rng.randf() < 0.7 else Color(0.33, 0.325, 0.31)
 	# (round where the bumpers come: a few faces wide, a hand high)
 	var hit_face := rng.randi_range(8, 9)
 	var hit_y := rng.randf_range(0.4, 0.52)
 	for i in rng.randi_range(3, 6):
 		var y := clampf(hit_y + rng.randf_range(-0.07, 0.07), 0.35, 0.6)
-		_chip(wear, rng, hit_face + rng.randi_range(-1, 1), y, _shaft_r(y), rng.randf_range(0.003, 0.0125), primer)
-	if rng.randf() < 0.8:
-		_scrapes(wear, rng)
+		_chip(wear, rng, hit_face + rng.randi_range(-1, 1), y, _shaft_r(y), rng.randf_range(0.004, 0.0135), primer)
+	_scrapes(wear, rng)
 	# a plinth kicked down to the iron
 	if rng.randf() < 0.18:
 		_chip(wear, rng, rng.randi_range(6, 11), rng.randf_range(0.02, 0.03), 0.112, rng.randf_range(0.007, 0.012), primer)
@@ -627,7 +632,7 @@ static func bollard(k: BuildingKit, base: Vector3, col := Color(0.12, 0.12, 0.12
 		p.part(am, w[0], Transform3D.IDENTITY, w[1], false)
 	# the mortar it was bedded in, a fillet up to the plinth, darker than the
 	# slabs and holding the dirt (level: the paving was laid to the post)
-	k.part(BuildingKit.shape("bollard_mortar", func() -> Array: return [[VehicleProfiles.revolve(BOLLARD_MORTAR, 20, 60.0), up]]), "concrete", Transform3D(Basis.IDENTITY, base + Vector3(0, BOLLARD_PAVING, 0)), Color(0.25, 0.24, 0.215), false)
+	k.part(BuildingKit.shape("bollard_mortar", func() -> Array: return [[VehicleProfiles.revolve(BOLLARD_MORTAR, 16, 70.0), up]]), "plain", Transform3D(Basis.IDENTITY, base + Vector3(0, BOLLARD_PAVING, 0)), Color(0.29, 0.285, 0.27), false)
 
 
 ## (for bollard: a chip on face `face` at height `y`, the casting's corners
@@ -663,10 +668,10 @@ static func _chip(wear: Dictionary, rng: RandomNumberGenerator, face: int, y: fl
 	_flake(_bucket(wear, "plain", primer), centre, along, out, rim, 1.0, 0.0006)
 	# (an old chip has rusted right over; a newer one shows the dark iron, the
 	# rust starting at its heart)
-	if rng.randf() < 0.55:
+	if rng.randf() < 0.65:
 		_flake(_bucket(wear, "rust_steel", Color(0.19, 0.105, 0.06)), centre, along, out, outline, 1.0, 0.0009)
 	else:
-		_flake(_bucket(wear, "plain", Color(0.23, 0.225, 0.215)), centre, along, out, outline, 1.0, 0.0009)
+		_flake(_bucket(wear, "plain", Color(0.27, 0.265, 0.255)), centre, along, out, outline, 1.0, 0.0009)
 		if size > 0.005 and rng.randf() < 0.6:
 			_flake(_bucket(wear, "rust_steel", Color(0.22, 0.12, 0.07)), centre, along, out, outline, rng.randf_range(0.4, 0.6), 0.0011)
 	if size > 0.008 and rng.randf() < 0.75:
@@ -780,6 +785,102 @@ static func _wear_tri(into: Array, a: Vector3, b: Vector3, c: Vector3, n: Vector
 	VehicleProfiles._tri(vs, ns, a, b, c, n, n, n, n)
 	into[2] = vs
 	into[3] = ns
+
+
+## (for bollard: a band half torn away, its own for each post: the film left
+## from face 0 round to an edge that wanders across the band as it tore, and
+## beyond the edge a strip of the glue it left on the iron, dull and patchy.
+## The three strips of the band, upper to lower, then the glue)
+static func _torn_band(rng: RandomNumberGenerator) -> Array:
+	var b: Array = BOLLARD_BAND
+	var step := TAU / BOLLARD_SIDES
+	var levels: Array[float] = []
+	var edge: Array[float] = []
+	var glue: Array[float] = []
+	# (the tear wanders as it runs across the band, and the glue it left with it)
+	var e := BOLLARD_PEEL + rng.randf_range(-0.2, 0.8)
+	var g := rng.randf_range(0.08, 0.25)
+	for k in 6:
+		levels.append(lerpf(b[0], b[3], k / 5.0))
+		edge.append(e * step)
+		glue.append(g)
+		e += rng.randf_range(-0.22, 0.22)
+		g = clampf(g + rng.randf_range(-0.07, 0.07), 0.03, 0.35)
+	var out := []
+	for strip: Array in [[b[2], b[3]], [b[1], b[2]], [b[0], b[1]]]:
+		var rows := []
+		for y: float in _strip_levels(levels, strip[0], strip[1]):
+			rows.append([y, 0.0, _along(levels, edge, y)])
+		out.append(_wrap_rows(rows, BOLLARD_BAND_R, BOLLARD_PEEL + 2))
+	var rows := []
+	for y: float in levels:
+		var t := _along(levels, edge, y)
+		rows.append([y, t, t + _along(levels, glue, y)])
+	# (on the neck, a hair proud of its faces)
+	out.append(_wrap_rows(rows, 0.0848, 2))
+	return out
+
+
+## (for _torn_band: `lo` and `hi` and the `levels` between them)
+static func _strip_levels(levels: Array[float], lo: float, hi: float) -> Array[float]:
+	var ys: Array[float] = [lo]
+	for y in levels:
+		if y > lo + 0.0005 and y < hi - 0.0005:
+			ys.append(y)
+	ys.append(hi)
+	return ys
+
+
+## (for _torn_band: `values` at `levels`, read at `y` between them)
+static func _along(levels: Array[float], values: Array[float], y: float) -> float:
+	for k in levels.size() - 1:
+		if y <= levels[k + 1]:
+			return lerpf(values[k], values[k + 1], clampf((y - levels[k]) / (levels[k + 1] - levels[k]), 0.0, 1.0))
+	return values[values.size() - 1]
+
+
+## (for _torn_band: a piece of film round the post, `rows` of [height, from
+## angle, to angle] bottom to top, on the lathe's faces `r` out at their
+## corners, `cols` pieces across; smooth round, as the band is)
+static func _wrap_rows(rows: Array, r: float, cols: int) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	for k in rows.size() - 1:
+		var lo: Array = rows[k]
+		var hi: Array = rows[k + 1]
+		for i in cols:
+			var u0 := float(i) / cols
+			var u1 := float(i + 1) / cols
+			var ta := lerpf(lo[1], lo[2], u0)
+			var tb := lerpf(lo[1], lo[2], u1)
+			var tc := lerpf(hi[1], hi[2], u1)
+			var td := lerpf(hi[1], hi[2], u0)
+			var a := _on_faces(ta, r) + Vector3(0, lo[0], 0)
+			var bb := _on_faces(tb, r) + Vector3(0, lo[0], 0)
+			var c := _on_faces(tc, r) + Vector3(0, hi[0], 0)
+			var d := _on_faces(td, r) + Vector3(0, hi[0], 0)
+			var na := Vector3(cos(ta), 0, -sin(ta))
+			var nb := Vector3(cos(tb), 0, -sin(tb))
+			var nc := Vector3(cos(tc), 0, -sin(tc))
+			var nd := Vector3(cos(td), 0, -sin(td))
+			var f := (na + nb + nc + nd).normalized()
+			VehicleProfiles._tri(vs, ns, a, bb, c, na, nb, nc, f)
+			VehicleProfiles._tri(vs, ns, a, c, d, na, nc, nd, f)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	Mats.keep_arrays(am, arr)
+	return am
+
+
+## (for the band: the point at lathe angle `t` on the faces whose corners are `r` out)
+static func _on_faces(t: float, r: float) -> Vector3:
+	var step := TAU / BOLLARD_SIDES
+	var face := floori(t / step)
+	return Vector3(cos(face * step), 0, -sin(face * step)).lerp(Vector3(cos((face + 1) * step), 0, -sin((face + 1) * step)), t / step - face) * r
 
 
 ## (for bollard: which way the lathe's `i`th face looks, in the post's frame)
