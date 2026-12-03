@@ -83,8 +83,9 @@ Ultra with all of the cinematic lighting on top) and every option on its own, la
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
   SDFGI global illumination, physical sky, screen-space reflections (wet ground), volumetric fog and smoke,
-  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High and Ultra use MSAA + SMAA, which keeps the
-  procedural surfaces sharp and steady while the camera moves - TAA smears them in motion), upscaler
+  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High uses MSAA + SMAA; Ultra and Cinematic use
+  FSR 2 at full resolution, which stops thin edges crawling as the camera moves and stays as sharp as MSAA
+  even in a fast pan, with MSAA 4x in its place on OpenGL - TAA smears the procedural surfaces in motion), upscaler
   (bilinear / AMD FSR 1 / AMD FSR 2), render scale, sharpening.
 - **Lighting & Look:** time of day and weather (midday, golden hour, dawn, dusk, overcast, hazy, night with
   flares, rain and thunder; applies live), colour grading (natural, cinematic, vivid, warm film, cold steel,
@@ -578,7 +579,7 @@ test, runs alongside everything else).
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size` |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |

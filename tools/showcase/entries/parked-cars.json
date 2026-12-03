@@ -1,0 +1,39 @@
+{
+  "entry": "changelog/unreleased/parked-cars.md",
+  "summary": "The town's main streets are lined like a high street: bays down both parking lanes, worn and oil-stained where cars have parked, half of them taken, P signs and ticket machines, street trees in kerb build-outs, and stop lines, dropped kerbs and studded tactile paving at the crossings.",
+  "medium": "motion",
+  "stage": "main.gd off-screen screenshot (seed-3 battle, High, day)",
+  "rationale": "Appearance change: matched seed-3 cameras show the town from the battle camera, a main street at a low angle with its parked cars, a build-out and its tree, the crossroads with its stop lines, a run of bays with their worn lines and oil stains, and a zebra's tactile paving close to. Matched main-versus-change native motion (recorded at 2a9120f3; this round changes only the bays' surface and the tactile paving) establishes the lined bays and the clear traffic lanes at a command camera.",
+  "source_ref": "1941d6a2853085c35aa89ddf9d9825756d5b949a",
+  "before_ref": "f58517ecdfa8a0d0ad83666d3238d06e8463fe61",
+  "sources": [
+    {
+      "file": "changelog/unreleased/parked-cars/comparison.jpg",
+      "sha256": "27e6403ec9b981c8ff3a459cadd532c2d6e42910d7aed5b6e97fc8c04c328b0d"
+    },
+    {
+      "file": "changelog/unreleased/parked-cars/capture.json",
+      "sha256": "56de49d313cb2f79a1b405596671c8e6f0ffc0cdd74c2db439a91a83a77b0cbe"
+    },
+    {
+      "file": "changelog/unreleased/parked-cars/parking-motion.webm",
+      "sha256": "e98a51763feabc59acfbba5120782bfac5add97470b87265508d2e04f70dcfbe"
+    },
+    {
+      "file": "changelog/unreleased/parked-cars/parking-motion.jpg",
+      "sha256": "22ac20b43cbce74943be475f3e74f509bcae1b1233a88a61ed38952ebc0315b0"
+    },
+    {
+      "file": "changelog/unreleased/parked-cars/motion-capture.json",
+      "sha256": "9e889807e39d68869896dcbaa65e6cc4aa3550dad332e226fb4867ce59c968b8"
+    }
+  ],
+  "output": null,
+  "motion_review": {
+    "before_ref": "2e4e7d219c814e97029197551529981de2d45d77",
+    "source_ref": "2a9120f3f1a839a19ad24d6be4a68f5367188dcc",
+    "harness_sha256": "d4b59566d72ac39c09fc0a738199b8ebd8594a6f30aef0bf05bb11d018054d17",
+    "stage": "tools/showcase/environment-motion.gd --motion-stage=parking",
+    "capture": "changelog/unreleased/parked-cars/motion-capture.json"
+  }
+}

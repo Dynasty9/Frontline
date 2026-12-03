@@ -1,6 +1,811 @@
 {
   "releases": [
     {
+      "version": "2.2.0",
+      "tag": "v2.2.0",
+      "name": "Dynamic resolution keeps a slow graphics card at its frame rate",
+      "date": "2026-12-03",
+      "summary": "A new Dynamic resolution setting, on in the Low preset, draws the 3D scene at a lower render scale while the graphics card can't keep up, and back at full scale as it catches up.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.2.0",
+      "pull_requests": [
+        262,
+        290,
+        303,
+        308,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324,
+        325,
+        326,
+        329,
+        330,
+        331,
+        332,
+        334,
+        335,
+        336,
+        337,
+        338,
+        339,
+        340,
+        341,
+        342,
+        343,
+        344,
+        345,
+        346,
+        347,
+        350,
+        352,
+        353,
+        354,
+        355,
+        358,
+        359
+      ],
+      "entries": [
+        {
+          "slug": "dynamic-resolution",
+          "title": "Dynamic resolution keeps a slow graphics card at its frame rate",
+          "kind": "new",
+          "summary": "A new Dynamic resolution setting, on in the Low preset, draws the 3D scene at a lower render scale while the graphics card can't keep up, and back at full scale as it catches up.",
+          "body": "- **Settings > Graphics > Dynamic resolution.** While the graphics card takes longer over a frame than 60 FPS (or your\n  frame limit) allows, the scene is drawn at a lower render scale, down to 50%, and upscaled with your Upscaler setting;\n  as the card catches up, the scale climbs back to your Render scale. The picture softens a little in the heaviest\n  moments instead of the frame rate dropping, the way console games hold theirs.\n- It goes by the graphics card's own time for each frame, so a busy battle that is waiting on the processor is never\n  blurred for nothing. It's on in the Low preset and off in the others; `bench` holds it off while it measures.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "embers",
+          "title": "Embers where a grass fire has been",
+          "kind": "new",
+          "summary": "Ground a grass fire has burnt over smoulders afterwards, glowing red through the ash in cracks and coals that flicker and cool over a minute or so: at night, a burnt field shows where the fire went.",
+          "body": "- **Embers**: once a grass fire's flames have passed, the ground behind them smoulders, glowing through the ash in\n  thin cracks and scattered coals that flicker as the air over them stirs. The glow comes up behind the fire front as\n  it spreads and dies away over about a minute and a quarter after the fire is out. It's brightest at night; by day\n  the sun swamps it, as it does a real one. It comes with the scorch marks (Graphics > Decals).\n- The same embers smoulder on the ground under whatever else has burnt out (a hedge, a crate stack, a car, a\n  tree) for as long as its last smoke rises, a burnt-out wreck for a couple of minutes.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/embers/embers.jpg",
+              "caption": "A grass fire at night: burning, 20 seconds after it has gone by, and 50 seconds after, the embers cooling to a few red coals"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "far-gun-flashes",
+          "title": "Far-off guns flash on the night skyline",
+          "kind": "new",
+          "summary": "After dark the distant battle's guns are seen before they're heard: a warm flash along the horizon that lights the low cloud over it, the boom a few seconds later.",
+          "body": "- **Far-off guns flash on the night skyline**: at night the distant battle you hear now and then shows itself too.\n  Each far gun lights the haze along the horizon and the undersides of the low cloud over it for a blink, always\n  from the same side of the sky, and its boom arrives a second and a half to six seconds later, fainter the\n  further off it was. The flashes come and go with the far guns: rare on a quiet field, often in the thick of it.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/far-gun-flashes/far-gun-flash.jpg",
+              "caption": "A night sky without a flash (left) and with a far gun's flash held at full strength (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "window-light",
+          "title": "Lamplight at night: windows, headlights and tail lights",
+          "kind": "new",
+          "summary": "By dusk and night, a lamp left on in a house lights the street outside its window in a warm pool cut to the window's shape, the nearest headlights cast shadows, and vehicles show red tail lights.",
+          "body": "- **Light from lit windows**: a window with a lamp on behind it no longer only glows. Its light falls out into the\n  street in a warm pool, brighter in some rooms than others, and lights whoever walks through it. The windows\n  nearest the camera are lit this way (up to 16 on Medium effects, 40 on High).\n- With **Shadows from fire and flares** on, the nearest few windows cast real shadows, so the wall and the frame's\n  bars cut the pool to the window's shape. The rest throw a soft pool.\n- **Lamp-lit rooms**: when your men go into a house with a lamp on and its roof lifts away so you can see them, the\n  room is lit from inside, warm, instead of sitting dark behind its glowing window (for the nearest two such houses,\n  with Shadows from fire and flares on, so the light stays within the walls).\n- **Firelight**: about one lit house in seven has a fire in the grate rather than a lamp, and its windows flicker,\n  redder, and so does the light they throw onto the street.\n- A house that's been hit, or burnt to a ruin, puts its lamps out, and its pools go with them.\n- **Headlights cast shadows** too: with Shadows from fire and flares on, the nearest one or three vehicles on the move\n  light the road with grass, bushes and men shading it, instead of beams that shine through everything.\n- **Tail lights**: a vehicle driving with its headlights on shows a pair of red tail lights and a faint red glow on\n  the ground behind it, so a column at night reads as white ahead and red behind.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/window-light/window-light.jpg",
+              "caption": "The same night moment with the window light off and on: the brick house's window throws its frame onto the pavement, the house by the playground lights the ground beside it, and the shop's window spills over the street"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/window-light/room-lamp.jpg",
+              "caption": "Men inside a lamp-lit house at night, its roof lifted away: before, the room was dark behind its glowing window; now the lamp lights it, and the window throws its frame onto the grass outside"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "aircraft-flight",
+          "title": "Support aircraft fly like aeroplanes",
+          "kind": "improved",
+          "summary": "Jets, gun runs and gunships now bank into their turns, dive to aim, and climb away. They no longer slide along rails, jump in height or appear already circling.",
+          "body": "- **Gun runs** (A-10C, Wipeout, Buzzard, Neophron) aim the nose cannon with the whole aircraft. They push over\n  into a shallow dive on the target, fire, walk the burst through it by easing the nose up, then pull off in a\n  climbing turn. Before, they fired while flying almost level just above the ground.\n- **Bomb runs** hold steady and level for the drop, then break away in a hard, steeply banked climb instead of\n  flying straight on and vanishing.\n- **Gunships and drones** fly in wings level, roll into their orbit, and roll out to fly off climbing. The orbit's\n  bank is now the 45 degrees its circle needs, down from an overbanked 59.\n- Over hills, every aircraft climbs smoothly ahead of high ground instead of jumping up when it reaches it.\n- They swing in onto their run along a curved approach, banking through the bend, rather than appearing on\n  the line.\n- Underneath it is a stick-and-throttle flight model: planes roll, pull g, gain speed in a dive, bleed it in a\n  hard turn and can't hold their height below stall speed. The support pilots fly it by autopilot today; it is\n  built so a player can take the stick later.\n- The nose rides a little above the flight path, more so in hard turns, as a wing needs to lift.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/aircraft-flight/comparison.jpg",
+              "caption": "The same three sorties, seen from beside the run: the old flight on the left, the new on the right"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/aircraft-flight/gun-run.mp4",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/aircraft-flight/gun-run.jpg",
+              "caption": "An A-10 gun run, old and new. The new one pushes over into a dive to aim its gun, then pulls off in a banked climb."
+            }
+          ]
+        },
+        {
+          "slug": "baked-soldier-animation",
+          "title": "Soldiers animate for a fraction of the cost",
+          "kind": "improved",
+          "summary": "The men near the camera are animated from tables of their motion-capture clips, worked out once, instead of running the animation system for every man every frame: the soldiers' share of a frame drops from about 21 ms to 4.",
+          "body": "- **What was slow:** every soldier near the camera ran his clips through the animation system each time he was\n  posed, about 2 ms a man, and a battle poses a dozen men a frame. The console's `why` showed it as *soldiers*.\n- **Now:** each clip is sampled once per uniform and kept, and a man's pose is read and mixed from those tables.\n  On the Low preset, in an AI battle with the camera panning (seed 3), the soldiers went from 21 to 3.9 ms a frame,\n  and the battle from 21 to 54 frames a second.\n- Soldiers no longer each measure their clips when they first come close, which was a hitch every time a squad\n  walked up to the camera.\n- The animation is the same: the new mix follows the old one to within half a centimetre at every joint.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "barbed-wire-made-once",
+          "title": "Barbed-wire fences no longer slow a battle's loading",
+          "kind": "improved",
+          "summary": "Each length of barbed wire is now made once and reused along the fences, instead of being made again for every strand: the street furniture is laid out in well under two thirds of the time.",
+          "body": "- Barbed wire is modelled as it's made, two twisted wires with a barb every few centimetres, and every strand of every\n  fence was made from scratch: a security fence took about sixty milliseconds a bay. Each length and sag of strand is\n  now made once and laid along every run that needs it, so a security fence takes about ten, and a battlefield's\n  fences, lamps, benches and gardens are laid out in 3.7 seconds instead of 6. The wire looks the same.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "battle-lights-in-smoke",
+          "title": "Shell bursts, fires and tracers light the smoke",
+          "kind": "improved",
+          "summary": "At night a shell bursting among the smoke of the last ones lights the cloud from inside, burning wrecks and muzzle flashes light the smoke drifting past them, and tracers leave a faint glowing streak through the haze and dust.",
+          "body": "- **Smoke lit from inside:** at night a shell bursting in or near smoke lights the cloud for an instant, warmest\n  close to the flash and dimmer towards the edges and behind the thick of it, then lets it fall dark again. By day\n  the sun and sky swamp the flash, so the smoke stays grey-brown.\n- **Fires and lamps:** a burning wreck or house, a flare or a street lamp lights the smoke drifting past it, and a\n  gun's flash lights its own smoke.\n- **Tracers:** each tracer leaves a faint streak of its colour in the air it flies through, brighter through dust,\n  smoke and mist.\n- The browser version lights its smoke the same way. The tracers' streaks in the air need volumetric fog.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/battle-lights-in-smoke/lights-off-on.jpg",
+              "caption": "Before and after, the same frozen moments: at night a shell lights the old smoke it bursts in, warm near the flash and dim further off (top); bursts lighting the smoke round them in a battle; by day, on an overcast morning, almost nothing changes; and the browser version at night"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/battle-lights-in-smoke/burst-over-time.jpg",
+              "caption": "One burst at night, before and after, 0.07 to 3 seconds after it: the smoke catches the flash for the first fraction of a second and is dark again by 0.3 s"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/battle-lights-in-smoke/night-battle-lights.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/battle-lights-in-smoke/night-battle-lights-poster.jpg",
+              "caption": "Before (top) and after (bottom): shells bursting at night while a machine gun fires across the field. Each burst lights its cloud and the smoke round it for an instant, and the tracers glow in the dust."
+            }
+          ]
+        },
+        {
+          "slug": "battle-server-ready-early",
+          "title": "Battles start sooner from the menu",
+          "kind": "improved",
+          "summary": "A single-player battle's simulation now starts while you're still in the menu, so pressing Start no longer waits for it to load the game's code: on a test machine that was about 12 seconds of every battle's loading screen.",
+          "body": "- **What was slow:** a battle against the AI runs its simulation in a second copy of the game, started when you press\n  Start. Before that copy could lay out a map it had to compile all of the game's code, a fresh process every battle,\n  even though the copy you're playing had already done it behind the title.\n- **Now:** once the title has finished its own compile, the simulation for your next battle is started in the\n  background and waits, compiled, for you to choose. Pressing Start hands it the battle, and it begins laying out the\n  map at once. Back at the menu after a battle, the next one is readied the same way.\n- It waits quietly, using no processor time, and closes itself if the game does.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "blue-dusk",
+          "title": "Dusk: an orange sun against a blue sky",
+          "kind": "improved",
+          "summary": "Dusk no longer turns the whole field one muddy brown: the low sun burns orange on what it reaches, the far side of the sky holds the earth's cold blue shadow, and the shade goes blue with it.",
+          "body": "- **Dusk: an orange sun against a blue sky**: the sky now glows warm only on the sun's side. The opposite horizon\n  holds the earth's shadow, a cold blue-violet band under clouds still lit pink. That half of the sky lights the\n  shade, so shadows go cool blue while sunlit roofs and walls burn orange, and the scene is a little brighter\n  overall. Before, a warm haze all round tinted everything the same brown.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/blue-dusk/blue-dusk.jpg",
+              "caption": "Dusk over the town, before (left) and now (right): looking away from the sun, and down on a street"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "callsign-rename",
+          "title": "An account page, and renaming done on purpose",
+          "kind": "improved",
+          "summary": "Your insignia and name top right open your account: your callsign and your insignia in one place. Renaming is done there (or on your profile on the website), and both tell you what it does before it happens.",
+          "body": "- **Your account in the game:** click your insignia or your name top right for your account page: your rank, the\n  way to the next one and your battles at a glance, your callsign, and every insignia to wear, with what each one\n  is and how it's unlocked shown as you point at it. Your service record and Sign out are there too.\n- **Renaming:** **Change** beside your callsign opens the rename in its place. The new name is checked as you type,\n  and before you go ahead it sets out what stays with you (rank, experience, insignia, record) and what changes\n  (everyone sees the new name, your page on the website moves and old links stop working, and your old callsign\n  is free for anyone to take). The button names the callsign you'll become. Esc or Cancel backs out.\n- Signed in, the callsign on the main menu is your account's, and typing in it no longer renames you; **Change**\n  beside it opens the rename.\n- **On the website:** renaming from your profile asks you to confirm, with the same account of what changes.\n- Signed out, the callsign field is any name you like, as before.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/callsign-rename/rename-in-game.jpg",
+              "caption": "The account page (left): your rank and record, your callsign as a setting, and the insignia to wear. Change opens the rename in its place (middle): what stays with you and what changes, and a go-ahead that names the new callsign. Renamed (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "client-scenery-merges",
+          "title": "Smoother panning over towns in single-player",
+          "kind": "improved",
+          "summary": "In single-player, houses, walls and trees now keep the shapes they were built from, so merging them for drawing no longer waits on the graphics card for each one.",
+          "body": "- **What was slow:** to draw a town cheaply the game merges its houses, walls and trees into blocks, and to do that it\n  read each one's shape back from the graphics card, a millisecond or more apiece with the frame waiting. In a\n  single-player battle your screen builds the scenery as the camera reaches it, so panning over a town did that\n  constantly.\n- **Now:** scenery your screen builds keeps its shape from the start, which the merge used to end up holding anyway\n  after reading it back. Following a squad through a single-player battle on the Low preset (seed 3), scenery took\n  2.3 ms a frame instead of 3.3, the worst frame went from 123 to 60 ms, and memory use was unchanged.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "clip-list-kept",
+          "title": "Soldiers walking up to the camera cost less",
+          "kind": "improved",
+          "summary": "Building a soldier's full-detail model no longer lists the animation folders on disk each time: riflemen, medics and fighters build in about 12 ms instead of 16 as they come close to the camera.",
+          "body": "- **What was slow:** as a soldier comes close to the camera his full model is built, with the motion-captured\n  animations he moves by. Each time, the game listed the nine animation folders on disk again to find the clips, though\n  they never change while it runs: 3 to 4 ms of that frame, for every man.\n- **Now:** the list is made once and kept. A rifleman, medic or fighter builds in about 12 ms instead of 16.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "contact-shadows-and-grade",
+          "title": "Contact shadows, brighter daylight and a graded picture",
+          "kind": "improved",
+          "summary": "Grass, kerbs and kit sit on the ground with a fine shadow where they touch it, sunlit battles are a little brighter, and each time of day is graded with cool shade and warm light.",
+          "body": "- **Contact shadows** (Settings > Graphics, on from High): the fine, sharp shadow where something meets the ground,\n  under tufts of grass, kerbs, crates and boots, that the sun's shadow map is too coarse to draw. Small things now\n  stand on the ground instead of looking pasted on it. Not in the browser version.\n- **Brighter daylight:** sunlit and overcast battles are exposed about a quarter brighter, dusk a fifth, so grass\n  and walls read as mid-tones rather than sitting in the shadows. Night stays as dark as it was.\n- **Colour grading by the time of day:** cool shade and warm light, strongest with a low sun at golden hour, dawn\n  and dusk, hardly any under cloud, and a cold blue night. It keeps every pixel's brightness, works in the browser\n  too, and leaves the black-and-white look alone.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/contact-shadows-and-grade/contact-shadows.jpg",
+              "caption": "The same moment with Contact shadows off and on: each tuft of grass now sits in its own shade where it grows out of the ground"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/contact-shadows-and-grade/time-of-day.jpg",
+              "caption": "Before and after at midday, golden hour and dusk: a little brighter, with cooler shade and warmer light the lower the sun"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "distant-soldiers-baked-alongside",
+          "title": "Reinforcements of a new kind arrive without a run of slow frames",
+          "kind": "improved",
+          "summary": "The simplified figures the game draws for far-off soldiers are now made on spare processor cores, so the first mortar team or machine gunners to reach the battle no longer slow the next quarter of a second.",
+          "body": "- **What was slow:** men far from the camera are drawn as simple baked figures, fifteen poses for each kind of\n  soldier on each side. The first time a new kind came into the battle (a mortar team, machine gunners, a drone\n  operator), each of its poses took 10 to 25 ms to make, one a frame: fifteen slow frames in a row, and the console's\n  `why` showed them as *distant soldiers*.\n- **Now:** the poses are made on other processor cores, four at a time, and until his own are ready a far-off man is\n  drawn in another kind's pose (he is a few pixels tall). In an AI battle on the Low preset (seed 3), a new kind of\n  soldier now costs one frame of about 20 to 40 ms where he used to cost fifteen of 10 to 25 ms each.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "distant-soldiers-ready-early",
+          "title": "No stutter when a new kind of soldier first comes into view",
+          "kind": "improved",
+          "summary": "The figures drawn for distant soldiers are now prepared for every kind of soldier while the battle loads, so the first mortarman, drone operator or tank crew to appear no longer costs a slow frame.",
+          "body": "- **What was slow:** soldiers far from the camera are drawn as simple shared figures, one set per kind of soldier and\n  side. The first time a kind came into view, the game built a full model of it to take those figures from, then read\n  its parts back from the graphics card: 20 to 40 ms in one frame, a visible hitch each time a new kind of unit was\n  bought or rolled up.\n- **Now:** every kind of soldier is built once while the battle loads (about a quarter of a second, hidden in the\n  loading screen), and its parts keep their shapes as they're made, so nothing is read back from the graphics card. In\n  a single-player battle on the Low preset, the worst such frame went from 36 ms to under 5 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-erosion",
+          "title": "Hills weather a little faster while a battle loads",
+          "kind": "improved",
+          "summary": "The rain that carves gullies into the hills as a map is made now runs about a quarter faster, with exactly the same hills.",
+          "body": "- Laying out a map lets a third of a million raindrops run down the hills, carving gullies and leaving scree. That\n  took 2.6 seconds of a host's loading; it now takes about 1.9, carving the same gullies to the centimetre.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-ground-at-load",
+          "title": "The ground is laid out several times faster when a battle loads",
+          "kind": "improved",
+          "summary": "Working out the slopes and heights of the battlefield's ground while it loads now runs on all of the processor's cores in well under a second, where it took five to six.",
+          "body": "- When a battle loads, the game works out how steep every square metre of the map is, and how high the ground is\n  every half metre, from the shape of its hills. It did this one point at a time, five to six seconds (and the same\n  again on your screen's side of a single-player battle). It now shares the work out over the processor's cores and\n  takes about half a second on a host (two seconds on a 2 km map, where it took twenty-four), with exactly the same\n  ground.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-nav-regions",
+          "title": "Maps finish plotting their routes sooner",
+          "kind": "improved",
+          "summary": "Working out which ground is connected to which, for men, wheels and tracks, now takes a fraction of the time and runs for all three at once: the \"Plotting the routes\" step of loading is a second shorter on a standard map and five seconds shorter on the largest.",
+          "body": "- **What was slow:** after the map is laid out, the game marks every stretch of ground a soldier, a truck and a tank can\n  reach from every other, a million squares each on a standard map and four million on the largest. It went square by\n  square, building a small list of neighbours for each, one movement class after another.\n- **Now:** the neighbours are checked in place and the three movement classes are worked out side by side on separate\n  processor cores. The result is the same to the last square, so routes and every seed play out exactly as before.\n- Plotting the routes went from 3.8 to 2.8 seconds on a 1 km map and from 12.3 to 7.3 seconds on a 2 km map.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-route-grid-at-load",
+          "title": "Battles load about fifteen seconds sooner",
+          "kind": "improved",
+          "summary": "Working out where soldiers and vehicles can go, at the end of laying the map out, now takes under a second instead of about sixteen (two seconds instead of a minute on a 2 km map).",
+          "body": "- After the map is laid out, the game works out every one of its million squares again for the routes men and\n  vehicles take: how steep, how wet, what stands on it. It did that square by square, sixteen seconds of every\n  battle's loading (in single-player, while the loading screen waits on the battle being set up). It now runs the same\n  sums over the whole map at once, shared out over the processor's cores: under a second (two on a 2 km map,\n  where it was a minute), with exactly the same routes.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-weathered-walls",
+          "title": "Houses build faster as the camera reaches them",
+          "kind": "improved",
+          "summary": "The stains and grime weathering every house wall are put together without working out each corner of each patch twice, so a house's upper floors and roof take a sixth less time to build as they stream in.",
+          "body": "- **What was slow:** every wall of a house carries patches of weathering (grime under the eaves, rain runs, soot), each a\n  small grid of shaded corners. When the house was put together, every corner of every patch was worked out again in the\n  form the graphics card stores it, six times over for the triangles that share it, and a house has dozens of patches.\n- **Now:** each patch is shaded once a corner, already in that form, and handed over as it is. Merged parts that share\n  a colour or a face (most of them) also skip the repeats. Houses look exactly as before.\n- Building a house's upper floors and roof went from 12.5 to 10.4 ms on average (60 houses of a town, timed one after\n  another).",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fire-in-windows",
+          "title": "A burning room glows through its glass",
+          "kind": "improved",
+          "summary": "Glass with a fire burning behind it glows orange, flames climbing it and never still, so a burning house's windows all read as on fire.",
+          "body": "- **A burning room glows through its glass**: a window whose room is on fire glows orange, brighter tongues of flame\n  climbing the pane, instead of a dark sheet of glass in a blazing house. Only a fire inside counts: one burning in the\n  street just shines on the glass. It goes for a burning vehicle's windows too.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/fire-in-windows/fire-in-windows.jpg",
+              "caption": "A house on fire at night: a glazed pane that stayed dark before (left) glows with the room behind it now (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "grass-off-the-main-thread",
+          "title": "Smoother camera over grass and woods",
+          "kind": "improved",
+          "summary": "The grass, bushes and forest floor ahead of the camera are now laid out alongside the game instead of in the middle of a frame, so panning over the battlefield no longer drags the frame rate down.",
+          "body": "- **What was slow:** every 32 m patch of grass coming into view took about 12 ms of the frame to place, and a moving\n  camera brought in two a frame. The console's `why` showed it as *grass*, 25 ms of every frame.\n- **Now:** a background thread places them and the frame only adds the finished meshes. In the same AI battle with\n  Dense vegetation (seed 3, a minute's play), grass went from 1.4 to 0.2 ms a frame on average, and the slowest\n  5% of frames from 58 to 39 ms.\n- The grass grows exactly where it did before: same clumps, same bushes, same stones.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "headquarters-built-while-loading",
+          "title": "No hitch when the camera first passes a headquarters",
+          "kind": "improved",
+          "summary": "Each side's headquarters, the church and the bases' buildings are now built while the battle loads, so panning to them for the first time no longer freezes the picture for a fifth of a second.",
+          "body": "- **What was slow:** scenery is built as the camera reaches it. Most pieces take a millisecond or two, but a side's\n  headquarters (containers, a command post, a camouflage net, a gate) took 200 to 300 ms, and the church and a forward\n  operating base 20 to 70 ms: a visible freeze the first time each came into view.\n- **Now:** those few big buildings are built during loading, one a frame, and kept hidden until they come into view. In\n  a single-player battle on the Low preset the worst frame went from 238 ms to 82 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "house-corners-and-roofs",
+          "title": "Quoined corners, tiled ridges and shaken roofs",
+          "kind": "improved",
+          "summary": "Houses have finished corners, tiled ridges and hips, chimneys flashed in lead, shutters and guards upstairs, and roofs missing the tiles the shelling shook off.",
+          "body": "- **Corners:** house corners are closed and finished. Stone houses have dressed quoins bonded round the corner,\n  most rendered houses have quoins picked out in pale paint, some brick houses have pale stone ones, and the plinth and the band under the eaves run round\n  the corner. Two-storey houses carry them up both floors.\n- **Roofs:** ridges and hips are rows of half-round tiles on mortar instead of a smooth pipe. Most tiled roofs have\n  lost a few tiles, leaving dark gaps, sometimes with the loose tile lying askew below, and some have been patched\n  with newer, brighter tiles.\n- **Chimneys:** pots sit in a bed of cement and are black round the top, some are taller or have a cowl, and lead\n  flashing runs round the stack where it comes through the tiles. On some cottages the chimney stands on the end\n  wall, astride the ridge.\n- **Neglect:** grass grows in the gutters of a house in three, and the downpipes run out over gullies.\n- **Upper floors:** some houses have shutters on their upper windows, and others have iron guards across them.\n- **Brick and render:** most brick houses have a row of bricks on end over their windows and doors, every rendered\n  house has its window surrounds picked out in pale paint, and here and there a crack runs off a window. Old window\n  glass catches the light a little differently from pane to pane.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/house-corners-and-roofs/comparison.jpg",
+              "caption": "The same street before (left) and after (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "lowland-horizon",
+          "title": "Hills, woods and hedgerows on a lowland horizon",
+          "kind": "improved",
+          "summary": "Level fields no longer run out into a flat grey band: hills, ridges and tree lines rise in layers beyond the boundary, and the far land fades into the colour of the sky.",
+          "body": "- **Layered distance:** beyond a level battlefield the country rolls on in low swells, then a belt of hills, then\n  a ridge against the sky, each layer taller and paler than the one in front. Every map seed has its own skyline.\n- **Tree lines:** woods stand back from the boundary behind a ragged edge, and broken hedgerows of trees cross the\n  fields toward them, thinning into the haze.\n- **Sky-coloured haze:** distant land now fades toward the colour of the sky at the horizon (gold at golden hour,\n  rose at dusk, pale blue at midday) instead of grey, on mountain maps as well.\n- The **Alpine distance haze** setting is now called **Distance haze** and applies on any map.\n- The scenery is outside the playable map: it never blocks movement, shots or sight.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/lowland-horizon/horizon-before-after.jpg",
+              "caption": "The same view at golden hour, dusk and midday: before on the left, after on the right"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "moonlight",
+          "title": "A brighter moon",
+          "kind": "improved",
+          "summary": "A night battle's moon is half again as bright, so open ground, roads and men read by its light and its shadows instead of sinking into the dark.",
+          "body": "- **Moonlight**: a clear night's moon lights the battlefield half again as strongly as before. The sky and the haze\n  stay as dark, so the night keeps its look, but the ground under the moon reads, and so do its shadows: a wall's, a\n  tree's, a man's. The middle of a moonlit frame comes up about a quarter in brightness.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/moonlight/moonlight.jpg",
+              "caption": "The same night before and after: the road, the flagpole's shadow and the grass come up out of the dark, and the lamplit windows still glow against it"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "narrow-view-cells",
+          "title": "Panning the camera costs less",
+          "kind": "improved",
+          "summary": "Working out which parts of the map the camera can see, to stream the scenery in, now tests only the ground near the view instead of everything out to the horizon: a millisecond less of every frame the camera moves.",
+          "body": "- **What was slow:** every frame the camera moved, the game checked which 128-metre squares of the map were in view, to\n  build and show the scenery there. It boxed in everything out to the far edge of the view, well over two thousand\n  squares, and tested each one, though only a score or so can be seen at once: about 0.9 ms of every such frame.\n- **Now:** each row of squares is narrowed to the stretch the view can reach before testing, and the same squares come\n  out (checked against the old way over ten thousand frames). The check takes 0.07 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "native-erosion",
+          "title": "Hills weather in a fraction of the time",
+          "kind": "improved",
+          "summary": "On Windows and Linux the rain that cuts gullies into the hills now runs in the game's native code: \"Weathering the mountain ridges\" is about two seconds shorter on a standard map and nearly ten on the largest, and the hills come out exactly the same.",
+          "body": "- **What was slow:** laying out a map sends hundreds of thousands of raindrops down the hills, each cutting soil from\n  steep ground and dropping it where the slope eases. Every drop runs on the ground the last one left, so the work can't\n  be shared out between processor cores, and in the game's script it took 2 seconds on a 1 km map and 10 on a 2 km map.\n- **Now:** on Windows and Linux the same rain runs in the game's native extension, with the same drops and the same\n  arithmetic to the last bit, in 0.1 and 0.4 seconds. The Mac and browser builds keep the script's rain, and a seed\n  makes the same hills on all of them.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-box-readbacks",
+          "title": "Buildings and fences are put together faster",
+          "kind": "improved",
+          "summary": "Merging a model's parts no longer reads each plain box back from the graphics card: a battle loads about five seconds sooner, and models built while you play cost less.",
+          "body": "- Houses, walls, fences, sheds and vehicles are built of many parts that are merged into a few meshes to draw\n  quickly. To merge a plain box part, the game read its shape back from the graphics card, half a millisecond with\n  everything waiting, and there were ten thousand of them in a battlefield: about five seconds of loading, and a little\n  of every model built as the camera reaches it in single-player. A plain box of any size is now worked out from one\n  unit box instead, to exactly the same corners, faces and texture coordinates.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "one-full-soldier-a-frame",
+          "title": "Squads walk up to the camera without a hitch",
+          "kind": "improved",
+          "summary": "The game now builds at most one soldier's full-detail model a frame, so a squad coming close no longer doubles up the work in a single frame.",
+          "body": "- When soldiers come close enough to be drawn in full detail, each gets his own animated model, about 25 ms of work.\n  Up to two were built in the same frame, so a squad walking up to the camera stuttered. Now it's one a frame; the next\n  man keeps his simpler distant figure for a frame or two longer, which at the edge of the detail range doesn't show.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "parked-cars",
+          "title": "A high street: parking down the main streets, street trees and marked crossings",
+          "kind": "improved",
+          "summary": "The town's main streets are wider, with a parking lane down each side lined with worn bays, oil stains and the cars left in them, street trees in kerb build-outs, and stop lines, dropped kerbs and studded tactile paving at the crossings. Every car is cover.",
+          "body": "- **Parking lanes**: the two main streets through the middle of town are wider than the side streets, with a parking lane down each side. A solid line marks it off from the two traffic lanes, and the dashed centre line runs between them. Side streets have no room to park.\n- **Bays all along them**: bays are marked out down the parking lanes wherever a car may stand, in short runs, each with a blue P sign and, by the longer ones, a pay-and-display machine. About three in five still have a car, mostly ordinary hatchbacks and estates, facing the way the traffic ran on their side. Now and then one has burnt out in its bay. Every other car in town stands in a driveway or a car park, not in the street.\n- **Bays that have been parked in**: the bays' lines are older paint than the traffic's and worn through in patches at the end by the lane, where every car has driven over them. Oil has soaked into the road down each bay, faint where the cars stood and darker drips under their engines, and grit has gathered in the gutter along the kerb.\n- **Street trees**: the pavement is brought out across the parking lane at the ends of the runs, and most of these build-outs have a tree in an iron grate.\n- **Marked junctions and crossings**: a stop line where each side street meets a main street, and one before each zebra at the lights. At both ends of each zebra the kerb is dropped flush with the road, with a pad of buff tactile paving behind it, its studs in neat rows.\n- **Older paint**: the road markings are a duller white, chipped and worn through in places.\n- **Where nobody parks**: no bay is painted in a junction's mouth, on a zebra, across a driveway, by a hydrant or at the bus stop. Both traffic lanes stay open past the parked cars, so a lorry or a tank still gets down the street.\n- **For the fighting**: riflemen take cover behind the cars, and they catch fire and burn like the cars in the drives.\n- Parking bays and street trees are in battles only. Missions' streets have their parking lanes and marked crossings but no parked cars.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/parked-cars/comparison.jpg",
+              "caption": "The town, a main street, a kerb build-out, the crossroads, a run of bays and a crossing's tactile paving from the same cameras, before and after"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/parked-cars/parking-motion.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/parked-cars/parking-motion.jpg",
+              "caption": "Seed 3, main versus this change: the main street by the square lined with parking bays and the cars left in them, a P sign and ticket machine on the pavement, both traffic lanes clear. Matched native camera motion at Low settings, Forward+; simulation held."
+            }
+          ]
+        },
+        {
+          "slug": "parked-vehicles-build-over-frames",
+          "title": "Tractors and vans by the roadside no longer hitch the camera",
+          "kind": "improved",
+          "summary": "Parked vehicles that each have a look of their own, like farm tractors and vans, are now built a piece at a time as they come into view, as parked cars already were, instead of all at once.",
+          "body": "- Parked cars that share a look are copied from one already built, or built over several frames if it's the first.\n  Vehicles whose look is all their own (a tractor, a van) were built in a single frame instead, 40 to 95 ms, each time\n  the camera came near one in a single-player battle. They now take the same few-milliseconds-a-frame route, and are\n  never kept for copying, since no other vehicle looks like them.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "red-hot-wrecks",
+          "title": "Burning wrecks glow red hot",
+          "kind": "improved",
+          "summary": "While a knocked-out tank or vehicle burns, the steel round the heart of its fire glows red hot in patches that breathe with the flames, fading as the fire dies.",
+          "body": "- **Burning wrecks glow red hot**: while a destroyed vehicle burns, the plates round the heart of the fire glow a\n  dull red that brightens to orange where it's hottest and shifts as the flames do, and the cracks in the char burn\n  brighter. It all fades back to black steel as the fire goes out.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/red-hot-wrecks/red-hot-wreck.jpg",
+              "caption": "A brewed-up tank at night, 48 s after the hit: before (left) and now (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "rockets-in-flight",
+          "title": "Rockets and missiles look like rockets in flight",
+          "kind": "improved",
+          "summary": "RPGs, recoilless rounds, ATGMs and SAMs now fly with a small white-hot flame and a dense white smoke trail you can follow by day, glowing orange behind the motor at night and lighting the ground just under it.",
+          "body": "- **The flame:** a small white-hot flame flickers at the nozzle of every rocket and missile, in place of the old\n  orange ball.\n- **The trail:** a dense white smoke trail that stays a continuous line instead of a row of puffs, swelling and\n  thinning on the wind behind the rocket. It's easy to follow by day and from a normal battle view.\n- **At night:** the motor lights its own smoke, orange close behind it and fading to grey further back, and throws a\n  little harsh light on the ground only right under the rocket.\n- The rocket itself is shaped like the round it is: a warhead, its nose cone and a thinner motor behind.\n- The browser version leaves out the light on the ground.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/rockets-in-flight/rocket-before-after.jpg",
+              "caption": "The same rocket pass before (left) and after (right): at night up close, at night from a normal battle view, and by day"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/rockets-in-flight/rocket-close-up.jpg",
+              "caption": "Close up at night (top) and by day (bottom), before and after: the flame at the nozzle, the smoke lit orange near the motor and greying off behind it"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/rockets-in-flight/rocket-night-pass.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/rockets-in-flight/rocket-night-pass-poster.jpg",
+              "caption": "Before (top) and after (bottom): RPG rounds fired across the field at night. Each one now shows its flame, its lit smoke and a little light on the ground beneath it."
+            }
+          ]
+        },
+        {
+          "slug": "scenery-blocks-in-smaller-pieces",
+          "title": "Woods merge for drawing without hitches",
+          "kind": "improved",
+          "summary": "The merged meshes the game draws a block of woods or houses with are now made in pieces of a bounded size, so no single step of merging a wood takes more than a few milliseconds.",
+          "body": "- A block of trees was merged into one leaf mesh of some 300,000 corners, and its shadow into another, each made in a\n  single step of 20 to 40 ms. Each is now split into meshes of at most 65,536 corners, made one a frame.\n- In an AI battle on the Low preset (seed 3), panning across the town over the same stretch of play, the slowest step\n  of merging scenery went from 40.5 to 7.1 ms, the slowest 1% of frames from 41 to 23 ms, and the worst frame from 115\n  to 65 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "scenery-blocks-without-stutter",
+          "title": "No more stutter as towns and woods come into view",
+          "kind": "improved",
+          "summary": "Houses, walls and trees are merged into blocks for drawing a few pieces a frame instead of a whole block at once, so panning to a town or a wood no longer freezes the picture for a fifth of a second.",
+          "body": "- **What was slow:** to draw a town or a wood cheaply, the game merges each 64 m block of houses, walls and trees\n  into a few meshes. It merged a whole block in one frame, reading every piece back from the graphics card first,\n  and a block at a town's edge has fifty pieces and more: a frame of 100 to 300 ms each time. The console's `why`\n  and `hitches` showed these as *scenery construction*.\n- **Now:** a block is merged a few pieces a frame, and its meshes are made one a frame, so no frame spends more than a\n  couple of milliseconds on it. Crossing into a new part of the map also no longer re-sorts every building in view.\n- On the Low preset, panning across the town in an AI battle (seed 3), stutters went from 40 to 11 in the same stretch\n  of play, the slowest 1% of frames from 43 to 24 ms, and none of the stutters left is the scenery's.\n\nSupplemental visibility check: the neutral fixture keeps all 18 component models covered before, during and after the handoff. Sixteen models join the batch; two roofs remain individual. Main completes at capture frame 15, this head at frame 24. The scenery is deliberately unchanged. This software-rendered fixture does not reproduce or validate the battle performance measurements above.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/scenery-blocks-without-stutter/handoff.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/scenery-blocks-without-stutter/handoff.jpg",
+              "caption": "Matched native fixture: houses, walls and trees stay visible while PR 318 builds the batch. Labels show the observed handoff; software Compatibility capture, not an FPS or hardware result."
+            }
+          ]
+        },
+        {
+          "slug": "shadow-fades",
+          "title": "Firelight shadows fade instead of snapping",
+          "kind": "improved",
+          "summary": "Shadows from fires, flashes and flares fade in and out as the camera moves rather than popping, and two fires side by side no longer trade a shadow back and forth.",
+          "body": "- **Firelight shadows fade instead of snapping**: with Shadows from fire and flares on, the few lights near the camera\n  that cast shadows change as you pan and as fires flare and die. Those shadows now fade in and out over a third of a\n  second instead of popping, and a fire that has a shadow keeps it unless another is clearly brighter, so two fires\n  side by side don't flick their shadows back and forth.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shared-tree-shapes",
+          "title": "Woods load faster and stream in smoothly",
+          "kind": "improved",
+          "summary": "Each kind of tree now comes in two dozen shapes, each tree turned and sized its own way, instead of every tree being built from scratch: battles load about fifteen seconds sooner and woods no longer slow the frame as you pan over them.",
+          "body": "- **What was slow:** every tree on the map (well over a thousand) was built from its scanned trunk and leaves on its\n  own, about 15 ms a tree. A host spent around 16 seconds of the loading screen on trees. In a single-player battle,\n  where your screen builds the scenery as the camera reaches it, every wood you panned over cost a slow frame per tree.\n- **Now:** each kind of tree (broadleaf, conifer, orchard, alpine, and their burnt snags) comes in 24 shapes built once,\n  and each tree takes one of them, turned about its trunk and up to a tenth bigger or smaller. A tree still looks the\n  same wherever it is seen, and a felled tree is still the one that stood.\n- In an AI battle (seed 3), map generation went from 72 to 56 seconds and the game used about 330 MB less memory. In a\n  single-player battle on the Low preset, building scenery went from 5.4 to 3.7 ms a frame.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "soldier-animation-budget",
+          "title": "Big battles keep their frame rate on slower computers",
+          "kind": "improved",
+          "summary": "The game now gives the soldiers' animation a fixed share of each frame: men near the camera move every frame, and those further off take turns, so a crowded fight slows the animation of the middle distance a little instead of the whole picture.",
+          "body": "- **What was slow:** every soldier near enough to be drawn in full detail was animated each frame (or every second or\n  third frame further off). On a slower computer, a fight with dozens of men in view spent most of the frame on them.\n- **Now:** men within 25 m of the camera are animated every frame, as before. The rest share a fixed 3 ms of each\n  frame, taking turns, and a man whose turn comes later catches his animation up. On a fast computer that rarely changes\n  anything; on a slow one, men in the middle distance move a little less smoothly while the frame rate holds.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "soldiers-close-up-without-stutter",
+          "title": "No stutter when soldiers walk up to the camera",
+          "kind": "improved",
+          "summary": "The infantry character is loaded once and kept, instead of being read from disk again for every soldier who comes near the camera: drawing a man in full detail now takes a fiftieth of a second, not a third.",
+          "body": "- **What was slow:** each soldier who came close enough to be drawn in full detail loaded the infantry character (twice)\n  and his rifle from disk again, because nothing kept them once loaded. That was about 0.3 s a man on a fast computer,\n  and well over a second on a slower one: the long *soldiers* stutters the console's `hitches` showed while a squad\n  moved past the camera.\n- **Now:** they're loaded once and kept, so drawing another man in full takes about 25 ms. The very first load (a second\n  and a half) happens behind the loading screen.\n- Following a squad in a single-player battle on the Low preset (seed 3), the worst frame went from 484 to 79 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "soldiers-veer-to-cover-on-the-march",
+          "title": "Soldiers veer to cover they pass on the march",
+          "kind": "improved",
+          "summary": "On the march, men now and then veer to a wall, sandbags or a car they're passing and fall back into place past it, never stopping, so a squad on the move looks alert.",
+          "body": "- At most a third of a squad does it at once, and the squad leader keeps to his route, so the formation holds.\n- Each man waits 9 to 15 seconds before doing it again, and slows only a little while he veers off.\n- Squads arrive as quickly and as closely grouped as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "squads-and-vehicles-move-like-coh",
+          "title": "Squads march in formation, vehicles turn round and drive in column",
+          "kind": "improved",
+          "summary": "Squads march in wedges and road columns that keep up with their leader, vehicles plan how to turn round instead of grinding against walls, and vehicles sent together drive as a column.",
+          "body": "- **Squads march in formation**, as in Company of Heroes. Men keep pace with their leader rather than trailing behind him: a wide wedge in the open, a tight one among houses, a staggered column on a road. They squeeze through gaps and open out again past them, and each man drifts a little about his place so it doesn't look like a drill.\n- **Big orders move at once.** Men no longer stand waiting for a route when many squads are given orders together: in a 400-man march, idle time went from about 16 seconds a man to almost none.\n- **Vehicles plan how to turn round.** A spot close behind is backed into. Further off, a tank pivots, a car or APC comes round on full lock if there's room, makes a three-point turn if there isn't, and backs out of a lane or along a bridge too narrow to turn on. Before, they turned straight into the wall and had to back off.\n- **Smoother corners.** Vehicles start a turn before the corner instead of overshooting it, and no longer circle a spot that sits inside their turning circle.\n- **Columns.** Vehicles sent together on a long drive form a column: they join the leader's route, keep their distance, go through gaps one after another and fan out at the end.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "town-centre",
+          "title": "A town centre: terraces of shops along the main streets",
+          "kind": "improved",
+          "summary": "The middle of town is built up like a real high street: rows of shops with flats over them, two and three storeys, shoulder to shoulder on the back of the pavement, where there used to be scattered houses in big gardens.",
+          "body": "- **A high street**: along both main streets, from the crossroads out to the side streets, shops and the odd house stand wall to wall on narrow plots, their fronts on the back of the pavement, with shopfronts, awnings and their wares outside. Most are two storeys, many three, now and then a single-storey shop.\n- **Party walls**: the wall between two neighbours has no window or door in it, on the ground floor or the floors above, and the roofs meet in gables, not hips.\n- **Passages and yards**: every few houses a paved passage leads through to the concrete back yards, walled in brick at the back with a gate, fenced from each other.\n- **The street furniture moves with them**: the street lamps there stand by the kerb, clear of the awnings, and no telegraph poles run down the middle of town. The bus stop is on the way out of town.\n- **The suburbs stay suburbs**: the playground, park, car park, allotments and bombed-out lot are further out, among the detached houses and their gardens. The square is where it was.\n- **For the fighting**: the main streets near the middle are now walled in. Every shop and house has its door on the street, men fight from the windows, and the passages are the quick way through to the backs.\n\nThe supplemental clip compares the current target `aba2ccf3` with `2d6f60b7`; the original still above remains the historical `37464cbb` → `0677bc22` comparison. The clip uses identical cameras and light on flat fixture ground to show shopfront continuity and the open square, not gameplay or performance. Parked-car panel stippling appears on both sides. All capture frames completed, with renderer resource-leak warnings at shutdown.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/town-centre/comparison.jpg",
+              "caption": "Seed 3, before and after: the town from the battle camera, and down a main street"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/town-centre/town-centre-motion.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/town-centre/town-centre-motion.jpg",
+              "caption": "Current target aba2ccf3 versus town-centre 2d6f60b7: matched seed-3 neutral fixture, high view then street glide. Software llvmpipe Compatibility; no actors or simulation."
+            }
+          ]
+        },
+        {
+          "slug": "vehicles-arrive-without-stutter",
+          "title": "No freeze when supply trucks and new vehicles roll out",
+          "kind": "improved",
+          "summary": "The models of the vehicles a battle keeps sending are built ahead, a little each frame, so a supply convoy leaving its depot or a new tank arriving no longer freezes the picture.",
+          "body": "- **What was slow:** a side's vehicles each carry their own markings and kit, so every truck, tank or helicopter that\n  arrived built its model in the frame it appeared: a tenth of a second for a truck, and half a second for the\n  convoy that leaves the depots every minute. On a slower computer that was the long freeze you saw once a minute.\n- **Now:** the game keeps spare models of the vehicles it is sending (three supply trucks a side, and one more of any\n  kind that has just arrived), built a couple of milliseconds a frame, and the first convoy's are built while the\n  battle loads. A new vehicle takes a finished one. Its kit is the same standard kit, packed a little differently.\n- In an AI battle on the Low preset (seed 3), the frame the first convoy leaves went from 290 to 130 ms, and each\n  convoy after it from 340 ms to about 55 ms, the one frame in which the replacement spares are assembled.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "vehicles-stream-in-smoother",
+          "title": "Vehicles come into view with fewer slow frames",
+          "kind": "improved",
+          "summary": "When a vehicle model is built as it comes into view, its far-off version is now made from the triangles the game already has in hand instead of reading them back from the graphics card, which removes most of the slow frames that came with it.",
+          "body": "- **What was slow:** every vehicle model gets a simplified version for drawing it far away. It was made from the\n  finished model's meshes, read back from the graphics card piece by piece, which held up the frame 5 to 30 ms each\n  time, several times for one vehicle (hull, turret, wheels).\n- **Now:** the model's pieces keep their triangles while it's being put together, its far-off version is made from\n  those, and they're let go straight after. Vehicles look exactly as before.\n- In a single-player battle on the Low preset, the frames this work held up past 4 ms went from 25 (262 ms in all, the\n  worst 30 ms) to 5 (63 ms, the worst 18 ms).",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "wildlife-moves-and-flocks",
+          "title": "Birds, fish and dolphins move like the real thing",
+          "kind": "improved",
+          "summary": "Flocks swirl and ripple instead of moving as one rigid block, shoals scatter and regroup, and buzzards ride the rising air in company.",
+          "body": "- **Flocks in the air** have no leader. Each bird keeps its own place in a loose cloud and catches up a moment\n  late, so the flock stretches, bunches and ripples as it turns, with every bird banking into the turn.\n  Sparrows dip and rise as they fly. Wings bend through each beat, birds beat harder climbing away and mostly\n  glide on the way down, and each one flares its wings to brake as it lands. Before, the whole flock turned\n  as one rigid shape.\n- **Taking off and landing**: frightened, the birds nearest the danger go up first and the rest follow in a\n  wave. Coming down, the front of the flock lands first, and each bird lands about where it was flying instead\n  of crossing over the others.\n- **Feeding on the ground**, a flock works slowly across the field in one direction. Starlings and pigeons left\n  at the back fly over the others to the front, and birds look up now and then.\n- **Ducks** fly in a line or a ragged V and paddle about in file.\n- **Fish** come in tight shoals of small fish, or two to four big fish together. Each one swims in flicks of the\n  tail and glides. A fright scatters the shoal outward, and a few seconds later it closes up again.\n- **Buzzards and gulls** circle up in rising air, then glide off in a straight, sinking line to the next.\n  Crows go about in twos and threes. Birds in company share a circle and leave it one after another, and when\n  one is frightened the others go with it.\n- **Dolphins** weave in and out of the pod and change places, and a calf stays close.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/wildlife-moves-and-flocks/flock.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/wildlife-moves-and-flocks/flock.jpg",
+              "caption": "The same starlings frightened off the same field, before and after. Before, the flock lifts and flies as one rigid block. After, it rises in a wave and spreads into a loose cloud that shifts as each bird keeps its own place."
+            }
+          ]
+        },
+        {
+          "slug": "worn-house-walls",
+          "title": "Houses with damp, patched render and dressed windows",
+          "kind": "improved",
+          "summary": "House walls show their age: damp creeping up from the ground, render patched where it fell off, and windows and doors set in proper surrounds.",
+          "body": "- **Damp at the foot of the walls:** a dark, blotchy tide line that wanders along each wall, pale with dried\n  salts along its edge and green in places.\n- **Patched render:** here and there the render has been made good, some patches left bare grey cement and\n  some painted over in a fresher shade, with a hairline crack round each.\n- **Window and door surrounds:** stone houses have dressed stone up the sides of their windows and doors, and\n  most rendered houses a smooth render band, so the openings look set into the wall.\n- **Tiled gables** have their edge tiles running out past the barge boards on a pale line of mortar.\n- Every house wears the same way every time, for every player.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/worn-house-walls/comparison.jpg",
+              "caption": "The same street before (left) and after (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "burst-glow-and-night-smoke",
+          "title": "Shell bursts no longer fill the view with glowing haze",
+          "kind": "fixed",
+          "summary": "A shell burst no longer hangs a huge glowing ball of haze over the field: by day it's a blink, at night a soft glow round the smoke it lights. Dust and smoke at night now read moonlit grey instead of black, headlight beams show more in dust and mist than in clear air, and tail lights glow softly.",
+          "body": "- **Shell bursts:** a burst's flash used to light the haze for 20 metres round it, so for a third of a second the\n  field disappeared behind a glowing ball. That happened by day too. Now, by day, the flash is a blink the daylight\n  swamps. At night it puts a soft glow in the air close round it, and the smoke over it is lit hot near the flash and\n  dims towards the edges. Muzzle flashes are toned down the same way.\n- **Smoke at night:** dust and smoke clouds were near black against the moonlit field. Now they read moonlit grey,\n  a little darker than the ground round them, as they do by day.\n- **Headlights:** beams show softly in clear night air and brightly through mist, dust and smoke.\n- **Tail lights** throw a soft red glow on the ground behind a vehicle, not hard red patches.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/burst-glow-and-night-smoke/before-after.jpg",
+              "caption": "Before and after, matched seed and camera: a shell burst at night and on an overcast day, 0.1 s after it went off; a battle at night (moonlit smoke, softer tail lights); and the browser version at night"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/burst-glow-and-night-smoke/burst-over-time.jpg",
+              "caption": "One burst, before and after, at night and by day, from the instant it goes off to 3 seconds later"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/burst-glow-and-night-smoke/night-bursts.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/burst-glow-and-night-smoke/night-bursts-poster.jpg",
+              "caption": "Before (top) and after (bottom): shells bursting at night while a machine gun fires across the field. Before, each burst washed the view in orange haze. Now the burst lights its own smoke and the air close round it, then fades."
+            }
+          ]
+        },
+        {
+          "slug": "click-buildings-anywhere",
+          "title": "Click a building anywhere on it",
+          "kind": "fixed",
+          "summary": "Clicking a building's walls or roof now selects it. Before, only its footprint on the ground counted, so tall buildings and works built inside others were often hard to select.",
+          "body": "- **Tall buildings:** clicking a watchtower, barracks or factory anywhere on it selects it. Before, a click high on the\n  walls often missed, because only the ground under the cursor was tested.\n- **Works inside works:** an MG nest inside a FOB's perimeter, or sandbags at a watchtower's foot, can be picked out.\n  Before, the bigger building took the click.\n- **The fallen** no longer get in the way: a body lying beside a building doesn't take a click meant for the building.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fire-halo",
+          "title": "No lens ring round a big fire",
+          "kind": "fixed",
+          "summary": "With Lens flare on, a burning tree or house close to the camera no longer throws a huge orange ring across the frame; the sun still flares as it did.",
+          "body": "- The lens's halo, a ring a real lens throws round the very brightest lights, now comes only from light far past\n  white, as its streaks already did. The sun still throws it; a fire filling part of the frame, which is bright but\n  nowhere near the sun, no longer draws an orange ring across half the screen.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/fire-halo/fire-halo.jpg",
+              "caption": "Top: a burning tree at dawn before and after, the ring gone. Bottom: looking into the dawn sun before and after, its flare unchanged"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "no-sun-under-cloud",
+          "title": "No sun glare under a cloudy sky",
+          "kind": "fixed",
+          "summary": "In rain, overcast and snow the wet cars and streets no longer catch a hidden sun as a white-hot spot that flared rainbows across the screen.",
+          "body": "- Under a lid of cloud (rain, overcast, snow) there's no sun's disc to see, so the sky no longer paints one and the\n  sunlight no longer throws a mirror highlight. Before, a wet windscreen or bumper caught it as a blinding spot, and\n  the lens flared streaks and rainbow ghosts across the frame from it. Wet glass and streets now show the cloud.\n  In haze the sun's glint is halved; clear skies are unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/no-sun-under-cloud/rain-glare.jpg",
+              "caption": "The same rainy moment before and after: the parked car's windscreen no longer flares the lens, and the street shows the grey sky instead of a sun that isn't there"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "prone-animations-match",
+          "title": "Soldiers move the way they lie, kneel and dive",
+          "kind": "fixed",
+          "summary": "A man throwing himself flat now goes down in one movement and stays down, instead of sliding along like a plank and then lying down a second time. Prone men crawl the way they move, and men rising to move off get up in step.",
+          "body": "- **Diving for cover:** a soldier who throws himself to the ground goes down through the real lie-down movement,\n  timed to the dive, and lands in the prone position he keeps.\n- **Moving while prone:** backing off a crest, flinching under fire and crawling along a low wall all keep the\n  prone crawl instead of switching to a stiff stand-in pose. Lying still behind a wall still uses the\n  propped-up firing pose.\n- **Crawling to a flank:** a prone man moving off to his side swings his body round to crawl that way, and turns\n  back to face the enemy when he stops, instead of sliding sideways while crawling forward.\n- **Getting up to move:** a man rising from prone to walk or run gets to his feet within a step or two instead of\n  dragging the slow get-up along the ground behind him.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/prone-animations-match/squad-dive-before-after.jpg",
+              "caption": "Before (left) and after (right), the same moment a third of a second apart: a squad diving behind a wall. Before, they slide flat as boards and then kneel and lie down again; now they drop straight into the prone position they keep."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/prone-animations-match/crawl-to-flank.jpg",
+              "caption": "The pose gallery: the man on the right is crawling off to his left, so he has swung his body round to crawl that way instead of sliding sideways on his belly"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "quieter-ambience",
+          "title": "No more surf and droning rumble under every battle",
+          "kind": "fixed",
+          "summary": "The wind no longer swells like waves on a beach under everything, and the distant battle is now the odd far-off gun, more often as the fighting heats up, instead of a low drone and the same five thumps every eight seconds.",
+          "body": "- **The wind** sits lower under the battle and gusts more gently. Before, its broad rush swelled up and down every few\n  seconds, loudest zoomed out where the commander spends most of the battle, and it sounded like the sea.\n- **The distant battle** used to be one eight-second loop, always on: a low murmur that also read as surf, and the same\n  five artillery thumps in the same order, round and round. Now it's single far-off guns, a pair or a ripple at a time,\n  in five variants at random pitches and times, plus far machine-gun bursts once the fighting is hot. A quiet field\n  hears only the odd one, every half a minute or so; the thick of a battle, one every few seconds.\n- Before the first shot, the background is about 5 dB quieter, and the constant low murmur under it is gone.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "same-seed-new-map-size",
+          "title": "Same seed, different map size",
+          "kind": "fixed",
+          "summary": "A battle on a new map size after one on the same seed could break the ground's grids and fill the game with errors. Each map size now gets its own.",
+          "body": "- Playing a second battle with the same seed on a bigger or smaller map now lays its ground out afresh, instead of\n  reusing the last map's mud and leaving the new map with grids of the wrong size.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "solo-vaulting-pose-fix",
+          "title": "Soldiers keep moving smoothly after vaulting a wall in single-player",
+          "kind": "fixed",
+          "summary": "In a single-player battle, a soldier walking on after vaulting a low wall no longer freezes in place on screen for as long as he keeps walking.",
+          "body": "- In single-player the battle runs in a separate background process and your screen draws what it sends. That side\n  has no map of the walls, and checking whether a man was still over one failed every frame. While he walked on after\n  a vault his animation stopped updating, and on a development build every such frame also stalled for a moment.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "units-stop-getting-stuck",
+          "title": "Squads and vehicles stop getting stuck on corners",
+          "kind": "fixed",
+          "summary": "Men and vehicles no longer stall at the corners of buildings, the shoulders of hills and the ends of bridges: they get round them and carry on to where they were sent.",
+          "body": "- **Squads:** about one route in four had a leg that cut a corner the men then refused to walk, so a squad could stand at a house corner or a hillside re-planning the same route for the rest of the battle. Every leg of a route is now one they can walk.\n- **Vehicles** steer for the corner and turn at it, instead of aiming at the road beyond it and grinding along the wall until wedged.\n- **Bridges:** tanks and IFVs nosed against the end of a parapet can still pivot or back clear of it, instead of freezing there.\n- **Getting unstuck:** a hung-up vehicle backs off swinging its nose towards its route, tries the other way if that got it nowhere, and pulls forward if it was reversing in.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.1.0",
       "tag": "v2.1.0",
       "name": "Command the battle, not the screen",

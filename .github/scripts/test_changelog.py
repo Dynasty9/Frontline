@@ -104,6 +104,35 @@ class Videos(unittest.TestCase):
             self.assertIn("Before: old changelog layout", text)
             self.assertIn("After: new changelog layout", text)
 
+    def test_before_and_after_pairs_follow_release_filing_and_publication(self):
+        (self.folder / "before.jpg").write_bytes(b"the old look")
+        self.write(self.media + '\n[[comparisons]]\nbefore = "before.jpg"\nafter = "poster.jpg"\ncaption = "Smoke now hangs low."\n')
+        with patch.object(changelog, "pr_of", return_value=None):
+            changelog.release("9.9.9")
+        pair = json.loads(changelog.WEB_JSON.read_text())["releases"][0]["entries"][0]["comparisons"][0]
+        self.assertTrue(pair["before"].endswith("/v9.9.9/fire/before.jpg"))
+        self.assertTrue(pair["after"].endswith("/v9.9.9/fire/poster.jpg"))
+        self.assertEqual(pair["caption"], "Smoke now hangs low.")
+        for text in [changelog.notes("9.9.9"), changelog.CHANGELOG_MD.read_text()]:
+            self.assertIn("| Before | After |", text)
+            self.assertIn("![Before: Smoke now hangs low.]", text)
+            self.assertIn("![After: Smoke now hangs low.]", text)
+
+    def test_entries_without_pairs_publish_no_comparisons(self):
+        with patch.object(changelog, "pr_of", return_value=None):
+            changelog.release("9.9.9")
+        self.assertNotIn("comparisons", json.loads(changelog.WEB_JSON.read_text())["releases"][0]["entries"][0])
+
+    def test_rejects_missing_escaped_identical_or_uncaptioned_pairs(self):
+        for before, after, caption in [("missing.jpg", "poster.jpg", "x"), ("../poster.jpg", "poster.jpg", "x"),
+                                       ("poster.jpg", "poster.jpg", "x"), ("clip.mp4", "poster.jpg", "x"),
+                                       ("before.jpg", "poster.jpg", "")]:
+            with self.subTest(before=before, caption=caption):
+                (self.folder / "before.jpg").write_bytes(b"the old look")
+                self.write(self.media + f'\n[[comparisons]]\nbefore = "{before}"\nafter = "{after}"\ncaption = "{caption}"\n')
+                with self.assertRaises(changelog.EntryError):
+                    changelog.read_entry(self.entry)
+
     def test_rejects_missing_escaped_or_identical_layout_images(self):
         for before, after in [("missing.jpg", "poster.jpg"), ("../poster.jpg", "poster.jpg"), ("poster.jpg", "poster.jpg")]:
             with self.subTest(before=before):
