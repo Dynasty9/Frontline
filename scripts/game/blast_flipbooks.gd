@@ -218,13 +218,15 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 	var tint := Color(0.19, 0.18, 0.17) if kind == "fuel" else Color(0.55, 0.49, 0.40)
 	if core:
 		tint = Color(0.35, 0.32, 0.28) if kind == "core" else Color(0.37, 0.355, 0.33)
+		if not ground:
+			tint = Color(0.2, 0.2, 0.2)  # (no dust in it up there: the charge's own smoke, near black)
 	# The soil cloud follows the flash and fast ejecta. Lower optical density
 	# keeps billows distinct without hiding the entire blast behind opaque dust.
 	var density := (0.50 if kind == "frag" else 0.42) if ground and kind != "fuel" else 1.0
 	if small_soil:
 		density *= lerpf(0.38, 0.86, loose_soil)
 	if core:
-		density = 0.42
+		density = 0.42 if ground else 0.7
 	elif not ground:
 		tint = Color(0.62, 0.61, 0.59)
 	elif kind != "fuel" and vfx.world:

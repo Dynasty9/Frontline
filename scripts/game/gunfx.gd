@@ -423,7 +423,7 @@ func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
 	var k := sqrt(maxf(size, 0.1))
 	const DRAG := 0.3
 	var from := p + Vector3(0, 0.15, 0)
-	for i in int(clampf(1.5 + 2.2 * size, 3.0, 7.0) * q):
+	for i in int(clampf(1.0 + 1.6 * size, 2.0, 5.0) * q):
 		var a := randf() * TAU
 		var up := randf_range(0.5, 0.9)
 		var h := sqrt(1.0 - up * up)
@@ -433,13 +433,13 @@ func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
 		var at := from
 		var floor_y := gy
 		var fade := randf_range(0.5, 0.9)
-		while t < 3.6:
-			t += 0.06
+		while t < 2.8:
+			t += 0.1
 			at = from + vt * t + (v - vt) * ((1.0 - exp(-DRAG * t)) / DRAG)
 			if at.y < gy - 2.0 or (at.y < gy + 1.5 and at.y <= ground_y(at) + 0.05):
 				floor_y = ground_y(at)
 				break
-			puff(at + _jit(0.04), _jit(0.25), 0.06 * k, randf_range(0.26, 0.42) * k, randf_range(1.3, 2.0), Color(0.3, 0.27, 0.22, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
+			puff(at, _jit(0.25), 0.08 * k, randf_range(0.3, 0.46) * k, randf_range(1.3, 2.0), Color(0.3, 0.27, 0.22, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
 		var s := randf_range(0.07, 0.13) * k
 		chunk(from, v, Vector3(s, s * 0.7, s * 1.2), t + 6.0, Color(0.2, 0.17, 0.13), floor_y, 13.0, DRAG)
 		spark(from, v, minf(t, randf_range(0.45, 0.8)), HOT, 0.03 * k, 0.012, DRAG, 9.8, floor_y)
@@ -479,7 +479,7 @@ func light(p: Vector3, energy: float, rng_m: float) -> void:
 # --- guns --------------------------------------------------------------------------
 
 const SMOKE := Color(0.62, 0.61, 0.58)  # propellant smoke
-const SOIL := Color(0.58, 0.52, 0.42)  # dry earth thrown up as dust (fine dust shows far paler than the ground)
+const SOIL := Color(0.42, 0.35, 0.26)  # dry earth thrown up as dust (fine dust shows paler than the ground; a puff's colour is taken as linear light, so this draws as a dusty tan)
 const SOIL_GRIT := Color(0.3, 0.25, 0.18)
 
 
