@@ -576,7 +576,9 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 				variant = 1
 			variant = variants.get(si * 10 + k, variant)
 			if ruined and (si * 3 + k) % 4 == 1:
-				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, 0, 1.2), false, 300 + si * 10 + k)
+				# (of what the house was built of, as the map's heaps are: its
+				# colour index one up in size.y)
+				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, float(color) + 1.0, 1.2), false, 300 + si * 10 + k)
 				heap.position = lp
 				heap.rotation.y = yaw
 				root.add_child(heap)

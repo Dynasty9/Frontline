@@ -1023,10 +1023,17 @@ func smash(_by) -> void:
 	if skind == "house_wall":
 		house_dark()
 		_bring_down_floors(true)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, 1.2)})
+		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, _rubble_of(), 1.2)})
 	if skind == "tree":
 		world.fx_event([Fx.TREE_FALL, position, Defs.yaw_of(Defs.flat(position - _by.position)), eid, variant])
 	world.despawn(self)
+
+
+## What a heap of rubble this leaves keeps of what it was built of, in its
+## size.y: a house wall's colour index one up (its material and colours
+## follow from that, as the wall's do), or 0 for anything else.
+func _rubble_of() -> float:
+	return size.y + 1.0 if skind == "house_wall" else 0.0
 
 
 func _main_color() -> Color:
@@ -1277,7 +1284,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	var fall := RandomNumberGenerator.new()
 	fall.seed = rng.seed ^ 0x6b1d5e
 	if dark and not barn:
-		BuildingWeathering.spill(k, L, wall, fall)
+		# (what the wall was built of: its own brick or stone, or the common
+		# brick under a house's render, and the render off its face)
+		BuildingWeathering.spill(k, L, wall, fall, finish, Mats.COMMON_BRICK if finish == "render" else wall)
 	if shot_out and fall.randf() < 0.7:
 		BuildingWeathering.shards(k, 0.0, 1.3, fall)
 
@@ -2878,7 +2887,7 @@ func _destroyed(quiet := false) -> void:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
 	if not quiet and size.x > 3.0 and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
 		world.fx_event([Fx.EXPLODE, position + Vector3(0, 0.5, 0), 0.6])
-		var rub := Vector3(size.x * 0.8, 0, 1.6 if size.z < 2.0 else size.z * 0.6)
+		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
 		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
@@ -4217,13 +4226,13 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 		var dz: float = f[1]
 		var leaf: int = f[4]
 		# the points along its edge, close and uneven (a few centimetres to a
-		# hand apart), and at each part's and opening's edge (no sheet across
-		# one)
+		# hand apart: no straight run longer than a broken render keeps), and
+		# at each part's and opening's edge (no sheet across one)
 		var xs: Array[float] = []
 		var x := -L * 0.5
 		while x < L * 0.5 - 0.03:
 			xs.append(x)
-			x += bits.randf_range(0.025, 0.09) if bits.randf() < 0.6 else bits.randf_range(0.09, 0.22)
+			x += bits.randf_range(0.025, 0.09) if bits.randf() < 0.6 else bits.randf_range(0.09, 0.125)
 		for p: Array in _crown_parts:
 			xs.append_array([float(p[0]), float(p[1])])
 		for g: Rect2 in gaps:
@@ -4822,6 +4831,8 @@ func _fire_box() -> Array:
 			if skind == "wreck" and _wreck_engine_deck.is_finite():
 				return [model.transform * _wreck_engine_deck, Vector3(0.55, 0.45, 0.55)]
 			var ws := size if size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
+			if skind == "rubble":
+				ws.y = 0.0  # (its size.y names what it's of, see _rubble_of)
 			return [Vector3(0, ws.y * 0.6, 0), Vector3(ws.x * 0.32, ws.y * 0.35, ws.z * 0.3)]
 		"bunker":
 			return [Vector3(0, 2.7, 0), Vector3(2.4, 0.4, 2.4)]
@@ -5069,6 +5080,8 @@ func _vis_height() -> float:
 			return 3.5
 		"helipad":
 			return 0.3
+		"rubble":
+			return 1.0  # (its size.y names what it's of, see _rubble_of)
 	return maxf(1.0, size.y)
 
 
@@ -5327,8 +5340,20 @@ func _build_model() -> void:
 		"church":
 			_church_model(rng)
 		"rubble":
-			# a heap of broken masonry over the boxes it covers with
-			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng)
+			# a heap of broken masonry over the boxes it covers with: where a
+			# house's wall came down (its colour index one up in size.y, see
+			# _rubble_of), what that wall was built of
+			var made := ""
+			var brick := Color(0.5, 0.29, 0.22)
+			var face: Variant = null
+			if size.y >= 1.0:
+				var hci := int(size.y) - 1
+				var hmat := BuildingMaterials.house(hci)
+				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
+				made = BuildingMaterials.value(hmat, "finish", "")
+				brick = Mats.COMMON_BRICK if made == "render" else hcol
+				face = hcol if made == "render" else null
+			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
 		"floor":
 			# a rug in most houses' main room, lying flat
 			if size.x > 3.0 and size.z > 3.0 and rng.randf() < 0.65 and variant != 2 and variant != 3:

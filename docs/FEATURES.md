@@ -934,8 +934,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   under it in a jagged edge (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
   frame, hollow between its skins, its boards burned back raggedly and some hanging loose, scorched black to
   blistered for a metre and more below the burn, standing highest at the corners and lowest over the
-  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
-  a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies
+  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
+  rendered house's bricks and mortar, with slabs of its render; a stone house's stones), a charred joist and bent rods
+  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,

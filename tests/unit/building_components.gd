@@ -1112,6 +1112,38 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var spb := _bounds(spk.sink.root, Transform3D.IDENTITY)
 		check(spb.position.y >= -0.04 and spb.end.y <= 0.2 and spb.position.x >= -1.55 and spb.end.x <= 1.55 and spb.position.z >= 0.0 and spb.end.z <= 1.85, "debris lies flat by its wall (%s)" % spb)
 		spk.sink.root.free()
+	# What comes off a wall, and what a fallen one leaves in a heap, is what
+	# it was built of: a brick or rendered wall's are its bricks and mortar
+	# (never the grey stone of a stone wall's), a stone wall's its stones
+	# (never a brick); and still lying flat, in the same place.
+	var stone_mat := Mats.get_mat("rubble")
+	var brick_mat := Mats.get_mat("brick")
+	var cap_mat := Mats.get_mat("fieldstone_cap")
+	for made: String in ["brick", "render", "stone"]:
+		var wrong := 0
+		var own := 0
+		for s in 6:
+			var mk := kit()
+			mk.rng.seed = s
+			var col := Color(0.6, 0.55, 0.46) if made == "stone" else Color(0.42, 0.27, 0.22)
+			BuildingWeathering.spill(mk, 2.8, Color(0.72, 0.66, 0.55), mk.rng, made, col)
+			var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
+			check(mb.position.y >= -0.04 and mb.end.y <= 0.2 and mb.position.x >= -1.55 and mb.end.x <= 1.55 and mb.position.z >= 0.0 and mb.end.z <= 1.85, "a %s wall's debris lies flat by it (%s)" % [made, mb])
+			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else null)
+			for c in mk.sink.root.get_children():
+				var mi := c as MeshInstance3D
+				if mi == null:
+					continue
+				var m := mi.material_override
+				if m == stone_mat or m == brick_mat:
+					wrong += 1
+				elif m == cap_mat:
+					var e := mi.mesh.get_aabb().size
+					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
+					own += 1
+					if brick_size == (made == "stone"):
+						wrong += 1
+		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, "stone" if made == "stone" else "brick", own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)
 	check(_bounds(dark_wall, Transform3D.IDENTITY).end.z > _bounds(lit_wall, Transform3D.IDENTITY).end.z + 0.5, "a dark house's wall has its debris in front of it")

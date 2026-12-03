@@ -260,9 +260,19 @@ it, a joist or two run up out of it (charred or bare), and reinforcing rods bent
 stands proud of the cover boxes, and lumps at its edges bed into the ground; the fixture checks every size a
 fallen wall leaves. Render two with `--building-kinds=rubble`.
 
+A heap where a house's wall came down is of what that wall was built of: the wall gives the heap its colour index
+one up in `size.y` (`Structure._rubble_of`; 0, for any other heap, keeps the mixed brick, stone and concrete), and
+the heap takes the house's finish and colours from it. A brick or rendered house's heap is its own bricks (half,
+whole, and two courses still mortared together, `BuildingWeathering.piece`) and crumbling lumps of grey-buff
+mortar (`MORTAR`) on brick-red and grey-buff dust, a rendered one's with slabs of its paint among them; a stone
+house's is its stones. Nothing in the game reads a heap's `size.y` as a height (`_vis_height` and `_fire_box`
+leave it out), so its cover, picking and fire are as before.
+
 A house that has gone dark (a ruin, or hit hard, holed or burning: see the lamplight above) also sheds debris at
-the foot of every wall (`BuildingWeathering.spill`: lumps of brick and render, plaster flakes, roof-tile shards,
-a splinter of timber, glass), thickest by the wall and thinning out over a metre and a half, all lying flat; it
+the foot of every wall (`BuildingWeathering.spill`: lumps of what the wall was built of, flakes of its render or
+crumbs of its mortar, roof-tile shards, a splinter of timber, glass), thickest by the wall and thinning out over a
+metre and a half, all lying flat. A brick wall drops its own bricks, a rendered one the common brick under its
+render and its render painted side up, a stone one its stones, and only a stone one drops stone; it
 comes with the wall's rebuild when the house goes dark. Under a shot-out window lies its glass
 (`BuildingWeathering.shards`). Both draw from a stream of their own.
 

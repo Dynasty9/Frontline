@@ -304,8 +304,16 @@ static func straw(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGe
 ## on y = 0 (its cover is the boxes Structure gives it: about 0.7 m high, a
 ## metre at its crown off to one side): a faceted mound of broken masonry,
 ## lumps of brick and slabs of plaster on it, a charred joist or two and
-## bent reinforcing rods sticking out.
-static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator) -> void:
+## bent reinforcing rods sticking out. `made` says what the wall that came
+## down was built of (BuildingMaterials' finish; `brick` the colour of its
+## brick or stone, `face` its render's): a brick or rendered wall's heap is
+## its own bricks, whole, broken and still mortared together, and lumps of
+## its mortar, slabs of its render among them, the dust brick-red and
+## grey-buff; a stone wall's its stones. Without it, brick and stone and
+## concrete.
+static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator, made := "", brick := Color(0.5, 0.29, 0.22), face: Variant = null) -> void:
+	var bricky := made in ["brick", "render"]
+	var stony := made == "stone"
 	var nx := maxi(8, int(L / 0.22))
 	var nz := maxi(5, int(D / 0.2))
 	var ph := rng.randf() * TAU
@@ -336,7 +344,7 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator)
 					nm = -nm
 				BuildingKit._tri(v, n, tri[0], tri[1], tri[2], nm)
 	# (dust and grit: the broken pieces are on it)
-	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.5, 0.46, 0.41))
+	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, brick.lerp(MORTAR, 0.6) if bricky or stony else Color(0.5, 0.46, 0.41))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
 		return p.y
@@ -346,6 +354,20 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator)
 		var z := rng.randf_range(-D * 0.38, D * 0.38)
 		var s := rng.randf_range(0.8, 2.0)
 		var roll := rng.randf()
+		if bricky or stony:
+			var turn := Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
+			var y := float(top.call(x, z)) + 0.02
+			if stony:
+				# (its stones, broken and whole)
+				k.block(Vector3(0.18, 0.09, 0.13) * s, Vector3(x, y, z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
+			elif roll < 0.85:
+				# (its own bricks: half ones, whole ones, two still mortared
+				# together)
+				piece(k, Vector3(x, y, z), turn, brick.darkened(rng.randf_range(-0.05, 0.25)), 0 if s < 1.1 else (1 if s < 1.7 else 2))
+			else:
+				# (a crumbling lump of its mortar)
+				k.box(Vector3(0.1, 0.045, 0.08) * s, Vector3(x, y, z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+			continue
 		var col := Color(0.5, 0.29, 0.22) if roll < 0.55 else (Color(0.55, 0.54, 0.5) if roll < 0.85 else Color(0.62, 0.58, 0.5))
 		k.box(Vector3(0.22, 0.08, 0.12) * s if roll < 0.55 else Vector3(0.2, 0.12, 0.16) * s, Vector3(x, float(top.call(x, z)) + 0.02, z), "paint" if roll < 0.55 else "concrete",
 			col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25), Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), false)
@@ -353,8 +375,10 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator)
 	for i in rng.randi_range(3, 6):
 		var x := rng.randf_range(-L * 0.4, L * 0.4)
 		var z := rng.randf_range(-D * 0.35, D * 0.35)
+		# (outside, the render, painted on its face, where the wall had it)
+		var slab: Color = face if face is Color and rng.randf() < 0.5 else Color(0.74, 0.69, 0.6)
 		k.plate(Vector3(rng.randf_range(0.35, 0.8), 0.035, rng.randf_range(0.25, 0.55)), Vector3(x, float(top.call(x, z)) + 0.03, z), "plaster",
-			Color(0.74, 0.69, 0.6).darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
+			slab.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
 	# a joist or two, charred or bare, run up out of the heap
 	for i in rng.randi_range(1, 2):
 		var x := rng.randf_range(-L * 0.3, L * 0.3)
@@ -587,30 +611,79 @@ const TILE := Vector2(0.27, 0.19)
 const FELT := Color(0.045, 0.04, 0.037)
 
 
+## Lime mortar, grey-buff: what held a brick or stone wall together, lying in
+## lumps and dust where it came down.
+const MORTAR := Color(0.57, 0.53, 0.46)
+
+
+## A broken piece of a brick wall, in bricks of colour `col`, its middle at
+## `p` and turned `turn`: `n` 0 half a brick, 1 a whole one, 2 two courses
+## still mortared together (the upper a half brick along on the lower, the
+## bed joint between them showing). Its middle is half a course over its
+## underside for 0 and 1, a course for 2 (whose bricks it is between).
+static func piece(k: BuildingKit, p: Vector3, turn: Vector3, col: Color, n: int) -> void:
+	var sz := Vector3(0.105 if n == 0 else 0.21, 0.065, 0.1)
+	if n < 2:
+		k.box(sz, p, "fieldstone_cap", col, turn, false)
+		return
+	var b := Basis.from_euler(turn)
+	k.box(sz, p + b * Vector3(-0.0525, -0.0385, 0.0), "fieldstone_cap", col, turn, false)
+	k.box(sz, p + b * Vector3(0.0525, 0.0385, 0.0), "fieldstone_cap", col.darkened(0.06), turn, false)
+	k.block(Vector3(0.19, 0.012, 0.092), p + b * Vector3(0.0525, 0.0, 0.0), "concrete", MORTAR, turn, false)
+
+
 ## What a ruined or shelled house sheds at the foot of a wall `length` long,
 ## in its face kit (+z out, y = 0 the ground): lumps of brick and render,
 ## flakes of plaster, shards of roof tile, splinters of timber and glass,
 ## thickest near the wall and thinning out to a metre and a half from it,
 ## all lying flat (a man walks over it, nothing stands where he would).
-## `wall` is the wall's own colour, for the render that came off it.
-static func spill(k: BuildingKit, length: float, wall: Color, rng: RandomNumberGenerator) -> void:
+## `wall` is the wall's own colour, for the render that came off it. `made`
+## says what the wall was built of (BuildingMaterials' finish, with `brick`
+## the colour of its brick or stone): a brick or rendered wall drops its
+## own bricks, whole and broken and a few still mortared together, and
+## grey-buff crumbs of mortar (a rendered one flakes of its render, painted
+## side up); a stone one its stones. Without it, lumps of stone and brick.
+static func spill(k: BuildingKit, length: float, wall: Color, rng: RandomNumberGenerator, made := "", brick := Color(0.55, 0.3, 0.22)) -> void:
 	var hx := length * 0.5 - 0.15
 	var near := func() -> float: return 0.15 + pow(rng.randf(), 1.8) * 1.4
 	for i in rng.randi_range(7, 12):
 		var s := rng.randf_range(0.07, 0.15)
-		k.box(Vector3(s * 1.5, s * 0.8, s), Vector3(rng.randf_range(-hx, hx), s * 0.35, near.call()), "rubble" if i % 3 != 0 else "brick",
+		var p := Vector3(rng.randf_range(-hx, hx), s * 0.35, near.call())
+		if made in ["brick", "render", "stone"]:
+			var turn := Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
+			if made == "stone":
+				# (a stone of it, or a piece of one)
+				k.block(Vector3(s * 1.6, s * 0.8, s * 1.1), Vector3(p.x, s * 0.32, p.z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
+			elif i % 4 == 3:
+				# (a lump of the mortar it was laid in)
+				k.box(Vector3(s * 1.2, s * 0.5, s), Vector3(p.x, s * 0.22, p.z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+			else:
+				# (a brick, half of one, or two still mortared together)
+				var n: int = [0, 1, 1, 2][rng.randi() % 4]
+				piece(k, Vector3(p.x, 0.027 + (0.0385 if n == 2 else 0.0), p.z), turn, brick.darkened(rng.randf_range(-0.05, 0.2)), n)
+			continue
+		k.box(Vector3(s * 1.5, s * 0.8, s), p, "rubble" if i % 3 != 0 else "brick",
 			Color(0.58, 0.55, 0.5).darkened(rng.randf_range(0.0, 0.3)) if i % 3 != 0 else Color(0.55, 0.3, 0.22), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0), false)
 	for i in rng.randi_range(4, 8):
+		# (render off a rendered wall, painted side up; off brick or stone,
+		# crumbs of the mortar)
+		var flake: Color = wall if made == "render" else (MORTAR if made in ["brick", "stone"] else wall.lerp(Color(0.8, 0.78, 0.72), 0.4))
 		k.plate(Vector3(rng.randf_range(0.1, 0.32), 0.018, rng.randf_range(0.08, 0.2)), Vector3(rng.randf_range(-hx, hx), 0.012, near.call()), "plaster",
-			wall.lerp(Color(0.8, 0.78, 0.72), 0.4).darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
+			flake.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
 	for i in rng.randi_range(4, 9):
 		k.plate(Vector3(rng.randf_range(0.1, 0.22), 0.014, rng.randf_range(0.08, 0.16)), Vector3(rng.randf_range(-hx, hx), 0.01, near.call()), "paint",
 			Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.0, 0.35)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * TAU, rng.randf_range(-0.15, 0.15)))
 	for i in rng.randi_range(0, 2):
 		var ln := rng.randf_range(0.5, 1.2)
-		# (lying roughly along the wall, as it fell from it)
-		k.box(Vector3(0.06, 0.04, ln), Vector3(rng.randf_range(-hx, hx) * 0.55, 0.02, near.call() + 0.3), "wood_dark" if rng.randf() < 0.5 else "burnt",
-			Color(0.36, 0.27, 0.18) if rng.randf() < 0.5 else CHAR, Vector3(0, PI * 0.5 + rng.randf_range(-0.45, 0.45), 0), false)
+		var x := rng.randf_range(-hx, hx) * 0.55
+		var z: float = near.call() + 0.3
+		var kind := "wood_dark" if rng.randf() < 0.5 else "burnt"
+		var col := Color(0.36, 0.27, 0.18) if rng.randf() < 0.5 else CHAR
+		var skew := rng.randf_range(-0.45, 0.45)
+		# (lying roughly along the wall, as it fell from it, its far end no
+		# further out than the rest)
+		z = minf(z, 1.8 - absf(sin(skew)) * ln * 0.5)
+		k.box(Vector3(0.06, 0.04, ln), Vector3(x, 0.02, z), kind, col, Vector3(0, PI * 0.5 + skew, 0), false)
 	for i in rng.randi_range(3, 6):
 		k.plate(Vector3(rng.randf_range(0.04, 0.1), 0.004, rng.randf_range(0.03, 0.08)), Vector3(rng.randf_range(-hx, hx), 0.006, near.call() * 0.6), "glass", BuildingOpenings.GLASS, Vector3(0, rng.randf() * TAU, 0))
 

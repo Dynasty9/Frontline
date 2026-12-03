@@ -11,7 +11,7 @@ caption = "A ruin in the town from the command camera (same map, same seed): its
 [[comparisons]]
 before = "houses-before.jpg"
 after = "houses-after.jpg"
-caption = "Rendered, brick, stone and weatherboarded ruins: brick broken course by course on its own joints with its core showing, and a weatherboarded house burned down to its hollow, charred frame."
+caption = "Rendered, brick, stone and weatherboarded ruins: brick broken course by course on its own joints with its core showing, the heaps where walls came down of the house's own brick or stone, and a weatherboarded house burned down to its hollow, charred frame."
 
 [[comparisons]]
 before = "room-before.jpg"
@@ -21,7 +21,7 @@ caption = "Inside a rendered ruin: the plaster flaked off in large flakes and fi
 [[comparisons]]
 before = "render-before.jpg"
 after = "render-after.jpg"
-caption = "A rendered wall's break: the brick stepping back a course and a half brick at a time, the render broken back off it to a jagged edge."
+caption = "A rendered wall's break from its garden, the room's floor behind it: the brick stepping back a course and a half brick at a time, the render broken back off it to a jagged edge in bites large and small."
 
 [[screenshots]]
 file = "close-up.jpg"
@@ -48,7 +48,9 @@ caption = "The break up close in brick, stone and weatherboard, and the ruin in 
   charcoal lies between the skins on their charred soles. Below the burn each board is charcoal, then scorched brown,
   then blistered with the paint peeled to grey wood, fading to duller paint a metre and a half down, darker over the
   windows where the smoke poured up. A burned barn's tools are gone from its walls.
-- **Broken bricks and stones lie at the foot** of the walls, more where more came down.
+- **What falls is what the house was built of:** at the foot of its walls and in the heaps where a wall came down,
+  a brick or rendered house's own bricks, whole, broken and still mortared together, with crumbs of grey-buff mortar
+  and its render lying painted side up; only a stone house drops stone. More lies where more came down.
 - **The scorch is where the roof burned:** charred joist ends in their pockets at the top of the walls that still
   reach the eaves, soot on the brick round them.
 - The walls give the same cover as before.
