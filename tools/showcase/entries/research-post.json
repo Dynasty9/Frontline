@@ -1,10 +1,10 @@
 {
   "entry": "changelog/unreleased/research-post.md",
-  "summary": "The research post as a precast block fitted out: on its apron, felted and drained roof, a grey satellite terminal on a ballast frame, glazing set back with slatted blinds, stencilled markings, twelve-foot T-walls, generator on its pad.",
+  "summary": "The research post as a precast block fitted out: on its apron, felted and drained roof, a grey satellite terminal on a ballast frame, glazing set back with slatted blinds, a round-bowled stencilled number, a faded cloth flag, twelve-foot T-walls, generator on its pad.",
   "medium": "still",
-  "stage": "tests/fixtures/environment-views.gd (--capture-set=research, seed 3, battle camera); tools/showcase/building-surfaces.tscn (research:0, front and rear, close-ups)",
-  "rationale": "An appearance change, so matched before/after pairs from the same camera on main and this branch: the post in a seed-3 battle from its commander's camera and from its door side, and the studio's front and back quarters close up; the pairs are native-resolution crops round the post. One unpaired sheet shows what no before has: the post by daylight close up in the battle (the glazing in its reveal and the T-walls), the roof's terminal and tray, the generator's switch, the glazing's blinds. The earlier motion clip showed the first version of this pass and is retired.",
-  "source_ref": "6e410267ba8fe8f17a86fdbe0f75b81a7544246f",
+  "stage": "tests/fixtures/environment-views.gd (--capture-set=research, seed 3, battle camera and a man's eye); tools/showcase/building-surfaces.tscn (research:0, front and rear, close-ups)",
+  "rationale": "An appearance change, so matched before/after pairs from the same camera on main and this branch: the post in a seed-3 battle from its commander's camera and from its door side, and the studio's front and back quarters close up; the pairs are native-resolution crops round the post. One unpaired sheet shows what no before has, led by the battle's daylight: the post close up by its door (the T-walls and its stencilled number), the roof's terminal and tray, the generator and its switch, and the long side's glazing and blinds from a man's eye in the battle (the studio has no sky for the glass to show). The earlier motion clip showed the first version of this pass and is retired.",
+  "source_ref": "c810a6b71a20fa591218721e9c453a2d56ff2d59",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
@@ -13,7 +13,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/battle-after.jpg",
-      "sha256": "3670662bd200dcb7fec5ed39e0d2efd551488132d5d9d3e06049a426008cc1db"
+      "sha256": "dc41ab8f2650f1e74f7f3daf9bcba2835ad1ecf6396f417e35fa2fade17732e9"
     },
     {
       "file": "changelog/unreleased/research-post/door-side-before.jpg",
@@ -21,7 +21,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/door-side-after.jpg",
-      "sha256": "67914fb1aadf708738b6f857fdfd6bb7d13707c9a85f20ca164435522365c8b7"
+      "sha256": "2b41beda625ca4049482407263c0a1e2cf48bfa8639628a1e4cf81eff2c663ed"
     },
     {
       "file": "changelog/unreleased/research-post/front-before.jpg",
@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/research-post/front-after.jpg",
-      "sha256": "f1936540647e0ddf1905ea9220450b68ffd91e8d402bcfb93a275b1589a8ea01"
+      "sha256": "adf0b71d23e5a054f84508cf7de53f4a33d266343560663e6a46a967f6bd9b21"
     },
     {
       "file": "changelog/unreleased/research-post/back-before.jpg",
@@ -37,15 +37,15 @@
     },
     {
       "file": "changelog/unreleased/research-post/back-after.jpg",
-      "sha256": "d5020c8b844467835159091fa197db5a55194703236baf84f26a42658d46269f"
+      "sha256": "ee0a35006dc38f2effd28ae37740b7db6e944a37d947994320cf0a578946a9f0"
     },
     {
       "file": "changelog/unreleased/research-post/details.jpg",
-      "sha256": "530dbd4f6ab82767ca131877c7ea6d56f9bd431435bfc3e173a106a2439d77d0"
+      "sha256": "a38b69efef2d15787f49f22f4c40af21008c97052a80fdc3d703f60fa5d5f0a5"
     },
     {
       "file": "changelog/unreleased/research-post/capture.json",
-      "sha256": "b2ce9ac995ca20a6cac661240599519c096e464611250b7b05119de08f982abd"
+      "sha256": "d2939e95d89710e74ba99c6ce73d95bc1abb4b9eb525d4db949d99b336b641e0"
     }
   ],
   "output": null
