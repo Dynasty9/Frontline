@@ -473,31 +473,42 @@ signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded 
 colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, chipped and dirtied
 up its feet; `hdpe`):
 - **Swings** (`swings`): an A-frame at each end clamped to the top beam, bearing hangers, two seats on galvanised
-  chain, one of them often a toddler's cradle seat with its leg holes.
+  chain, one of them often a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
+  sides under a rolled rim, a strap up the front to a rolled bar so the leg holes are either side, the chains'
+  shackles through its rim.
 - **A tower slide** (`slide`): four posts, a deck 1.2 m up, moulded side panels with portholes, a moulded pitched
   roof (its rim turned down at the eaves and gables, two ribs a side, a ridge cap), a ladder with hand loops at the
   top, a bar over the chute to make children sit, and a stainless chute in coloured sides falling at 36 degrees to
   a run-out on its own legs.
 - **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, a few of its triangles filled with panels.
 - **A seesaw** (`seesaw`): a box-section beam on a pivot frame, moulded seats and hoop handles, and under each seat
-  a tyre half sunk in the ground for that end to come down on.
+  an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
+  staggered rows of tread blocks round the crown.
 - **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand raked level and dug (one of
   four ways), castles turned out of the bucket, the bucket and a spade stuck in it.
 - **A roundabout** (`roundabout`): a painted steel disc in segments of two colours inside a galvanised rim, a
   skirt under it, a hub with six arms bent down to the deck and tied by a ring.
-- **Spring riders** (`spring_rider`): a horse or a duck cut from thick board on a coil spring.
+- **Spring riders** (`spring_rider`): a rotomoulded horse or duck (`Geo.moulded`: a smoothed outline, `_smooth`,
+  16 cm thick with every edge rounded over), its seat moulded into its back under a rubber pad, a bar through its
+  head with rubber grips, a footrest bar through its body, on a coil spring.
 
 **The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
 the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
 round the roundabout poured in a second colour a few millimetres proud. Every corner of it carries its own colour
 (the `rubber_crumb` surface reads them from its vertex colours): the sun's fading in broad patches, dirt trodden in,
-sand kicked out round the sandpit, dead leaves and grit blown into the edges and corners, moss along the back; and,
-in the alpha, how far feet have worn it through to the black base, from where the equipment stands
-(`TownGen.playground_layout`): under each swing seat, at the slide's run-out and its ladder, in rings round the
-roundabout and the dome, either side of the seesaw's tyres, round the spring riders, in front of the benches and
-along the way in from the gate. The surface shader breaks the worn edge up raggedly. The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (about 25 ms, some 10,000 vertices in one
-part; a whole playground about 90 ms cold and 4 ms cached, 55,000 vertices).
+sand kicked out round the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
+in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
+swing seat, at the slide's run-out and its ladder, in rings round the roundabout and the dome, either side of the
+seesaw's tyres, round the spring riders, in front of the benches and along the way in from the gate. Those soft
+gradients are only the fields: the surface does the rest per pixel. Its coat has a grain at two scales (the
+granules, and the speckle of their clumps that reads to a dozen metres), from the filtered noise texture with its
+contrast kept to what the pixels hold. The wear field is cut at a threshold roughened at three scales and
+antialiased by its own slope, so the holes through to the black base have a crisp, broken edge; short of a hole the
+thinned coat shows the black crumb in flecks, the same share of them at any distance. Dead leaves lie in drifts
+along the edging and in the corners (`_leaves`, a hundred or so, a part per colour). The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (about 25 ms, some 9,000 vertices in one
+part and 1,000 of leaves; the grain and the worn edges cost nothing on the CPU; a whole playground about 100 ms
+cold and 4 ms cached, 63,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the

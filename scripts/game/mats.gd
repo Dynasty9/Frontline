@@ -2024,32 +2024,48 @@ void fragment() {
 		col = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		h = 0.5;
 	} else if (pattern == 23) {
-		// Wet-pour safety surfacing: a top coat of coloured rubber granules a
-		// few millimetres across, flecked paler, bound over a base of black
-		// crumb. The grain is far finer than a pixel at any distance but the
-		// closest, so it fades to its average tone rather than shimmer. The
-		// sun fades it in broad patches.
+		// Wet-pour safety surfacing: a top coat of rubber granules a few
+		// millimetres across, set in a binder over a base of black crumb. Its
+		// grain shows at two scales: the granules themselves only close to,
+		// and the way they clump in the mix, a darker or a paler cluster every
+		// few centimetres, as a fine, even speckle out to a dozen metres. The
+		// noise is the filtered texture's and its contrast is kept to what the
+		// pixels can hold, so it settles to the coat's own tone with distance
+		// rather than shimmer. The sun fades it in broad patches.
 		float grain = mix(0.5, tnoise(uv * 140.0), keep(0.007, px));
-		float fleck = step(0.74, tnoise(uv * 95.0 + 7.3)) * keep(0.01, px);
-		col = col_a * (0.82 + 0.36 * grain);
-		col = mix(col, col_b, fleck * 0.4);
+		float clump = tnoise(uv * 16.0 + 3.7);
+		float speck = tnoise(uv * 33.0 + 9.1);
+		float k_clump = smoothstep(1.0, 3.0, 0.0625 / max(px, 1e-5));
+		float k_speck = smoothstep(1.0, 3.0, 0.03 / max(px, 1e-5));
+		col = col_a * (0.85 + 0.3 * grain);
+		col *= 1.0 + (clump - 0.5) * 0.36 * k_clump + (speck - 0.5) * 0.3 * k_speck;
+		col = mix(col, col_b, smoothstep(0.66, 0.78, speck) * k_speck * 0.3);
 		float faded = smoothstep(0.4, 0.75, tfbm(uv * 0.35 + off));
 		col = mix(col, col * 1.08 + vec3(0.01), faded * 0.5);
-		// Where feet land and scuff (under a swing, at a slide's foot, round a
-		// roundabout) the top coat goes thin, dark and smooth, then through to
-		// the black base, its edge ragged where the granules came away in
-		// clumps. How worn is in the vertex colours' alpha (1 - worn); the
-		// colour they carry is taken back out of the base, which is black
-		// whatever the pour above it was.
+		// Where feet land and scuff the coat wears thin, the black crumb under
+		// it showing through in flecks, then through to the base in holes
+		// with a crisp, broken edge where the granules came away in clumps.
+		// How worn is in the vertex colours' alpha (1 - worn): that smooth
+		// field is cut at a threshold roughened at three scales (only where
+		// it's worn enough to break through at all) and antialiased by its own
+		// slope on screen. The colour the vertices carry is taken back out of
+		// the base, which is black whatever the pour above it.
 		float worn = use_vcolor ? 1.0 - COLOR.a : 0.0;
-		float ragged = worn + (tnoise(uv * 2.3 + 5.1) - 0.5) * 0.4 + (tnoise(uv * 9.0 + 1.7) - 0.5) * 0.22 * keep(0.11, px);
-		float through = smoothstep(0.5, 0.62, ragged);
+		float edge = (tnoise(uv * 1.7 + 5.1) - 0.5) * 0.5 + (tnoise(uv * 6.3 + 1.7) - 0.5) * 0.3 * keep(0.16, px)
+			+ (tnoise(uv * 19.0 + 4.2) - 0.5) * 0.2 * keep(0.05, px);
+		float cut = worn + edge * smoothstep(0.25, 0.6, worn);
+		float aa = max(fwidth(cut), 0.004);
+		float through = smoothstep(0.55 - aa, 0.55 + aa, cut);
+		// (the flecks of base in a thinned coat: the same share of it at any
+		// distance, a speckle close to and an even tone far off)
+		float share = smoothstep(0.12, 0.55, cut) * (1.0 - through) * 0.4;
+		float spot = speck * 0.6 + clump * 0.4;
+		float flecks = mix(share, smoothstep(0.76 - share * 0.6, 0.8 - share * 0.6, spot), k_speck);
 		vec3 given = use_vcolor ? max(COLOR.rgb * vcolor_k, vec3(0.02)) : vec3(1.0);
-		vec3 base = vec3(0.03, 0.029, 0.027) * (0.75 + 0.5 * grain);
-		col *= 1.0 - smoothstep(0.1, 0.55, ragged) * 0.3 * min(worn * 4.0, 1.0);
-		col = mix(col, base / given, through);
-		r = mix(rough, rough - 0.16, smoothstep(0.15, 0.6, worn));
-		h = mix(grain, 0.3 + grain * 0.4, through);
+		vec3 base = vec3(0.03, 0.029, 0.027) * (0.7 + 0.6 * mix(0.5, speck, k_speck));
+		col = mix(col, base / given, max(through, flecks));
+		r = mix(rough, rough - 0.14, through);
+		h = mix(grain * 0.6 + mix(0.5, clump, k_clump) * 0.4, 0.25 + grain * 0.3, through);
 	} else if (pattern == 25) {
 		// Blister paving: a cast slab studded with flat-topped domes 25 mm
 		// across in rows 67 mm apart, six by six to the 0.4 m slab (Decor

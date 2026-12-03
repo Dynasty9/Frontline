@@ -494,7 +494,32 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			check(pf_up, "the rubber faces up (side %s)" % pg_side)
 			check(pf_worn < 0.3, "the rubber is worn through somewhere (side %s: %s)" % [pg_side, pf_worn])
 		check(pf_pours == 1, "a playground's floor is one pour (%d)" % pf_pours)
+		# (and the dead leaves lie on it, in drifts: a few dozen of them, all
+		# inside the edging and just over the rubber)
+		var lf_count := 0
+		var lf_inside := true
+		for lf_child in pfk.sink.root.get_children():
+			var lfm := lf_child as MeshInstance3D
+			if lfm == null or lfm.material_override != Mats.get_mat("plain") or not lfm.mesh.has_meta(&"src"):
+				continue
+			var lfv: PackedVector3Array = (lfm.mesh.get_meta(&"src") as Array)[Mesh.ARRAY_VERTEX]
+			if lfv.is_empty() or lfv[0].y > 0.2:
+				continue
+			lf_count += lfv.size() / 6
+			for lf_p in lfv:
+				lf_inside = lf_inside and absf(lf_p.x) <= 6.65 and absf(lf_p.z) <= 4.85 and lf_p.y > BuildingPlay.POUR_TOP + 0.01 and lf_p.y < BuildingPlay.POUR_TOP + 0.03
+		check(lf_count >= 30 and lf_count <= 250, "a playground's floor has a few dozen leaves (%d)" % lf_count)
+		check(lf_inside, "the leaves lie just over the rubber inside the edging (side %s)" % pg_side)
 		pfk.sink.root.free()
+	# A spring rider's animal is one moulding: its outline smoothed round
+	# its points, the right way round, its faces triangulated (not the fan
+	# it falls back on)
+	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK]:
+		var rd_outline := BuildingPlay._smooth(rd_points, 2)
+		var rd_area := 0.0
+		for rd_i in rd_outline.size():
+			rd_area += rd_outline[rd_i].cross(rd_outline[(rd_i + 1) % rd_outline.size()])
+		check(rd_area > 0.0 and not Geometry2D.triangulate_polygon(rd_outline).is_empty(), "a spring rider's moulding is a simple outline, counter-clockwise (%d corners)" % rd_outline.size())
 
 	# A side's HQ stands its containers and command post where its parts are,
 	# turned the way the battle puts it: its wall out in front (-z, towards
