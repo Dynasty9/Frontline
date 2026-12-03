@@ -1,7 +1,7 @@
 // The battle's lights in the smoke and the air (air_lights.gd, AirLights):
 // the lights that matter most to the camera this frame, three texels each
 // (where and how far it reaches; its colour times its strength, and whether
-// it's a line; a line's other end).
+// it's a line; a line's other end, and whether it's a fire's own glow).
 global uniform sampler2D air_lights : filter_nearest;
 global uniform vec4 air_light_info;  // how many lights, how many of them glow in the fog, the fog's and the smoke's share
 
@@ -66,4 +66,26 @@ void air_light_top(vec3 p, int n, out vec4 top, out vec3 col) {
 // where it would blaze
 float air_light_glow(float thick) {
 	return air_light_info.z * min(1.0, 0.008 / max(thick, 1e-6));
+}
+
+// How fiercely a fire burns behind a surface at p facing n (0 with none):
+// the fires' own glows only, not flashes or lamps, and only those on the far
+// side of it, falling away over a light's reach. A window with the room
+// behind it on fire glows with it (Mats: fire_glass).
+float air_fire_behind(vec3 p, vec3 n) {
+	float sum = 0.0;
+	int count = int(air_light_info.x);
+	for (int i = 0; i < count; i++) {
+		if (texelFetch(air_lights, ivec2(i, 2), 0).w < 0.5) {
+			continue;
+		}
+		vec4 a = texelFetch(air_lights, ivec2(i, 0), 0);
+		vec3 d = a.xyz - p;
+		if (dot(d, n) > -0.2) {
+			continue;
+		}
+		vec3 c = texelFetch(air_lights, ivec2(i, 1), 0).rgb;
+		sum += (c.r + c.g + c.b) * air_light_falloff(dot(d, d), a.w * a.w);
+	}
+	return sum;
 }

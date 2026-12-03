@@ -76,6 +76,25 @@ func _ready() -> void:
 		while not error_seen and Time.get_ticks_msec() < deadline:
 			await get_tree().process_frame
 		check(error_seen and not LocalServer.connected, "A child crash must report failure and clear connection state")
+	# The menu keeps a simulation started ahead of the next battle, its
+	# scripts compiled, and the battle takes it rather than starting another.
+	error_seen = false
+	Net.leave()  # (back at the menu)
+	LocalServer.want_standby()
+	deadline = Time.get_ticks_msec() + 10000
+	while LocalServer._standby_pid <= 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var standby := LocalServer._standby_pid
+	check(standby > 0 and OS.is_process_running(standby), "The menu must keep a simulation ready")
+	await get_tree().create_timer(2.0).timeout  # (the battle chosen while it compiles)
+	check(LocalServer.launch({"scenario": "stress", "stress_units": 2, "stress_scenery": 0, "stress_mode": "idle", "ai_fill": false}, -1) == OK, "A battle must launch on the standby")
+	check(LocalServer.pid == standby and LocalServer._standby_pid <= 0, "A battle must take the standby simulation")
+	deadline = Time.get_ticks_msec() + 120000
+	while (starts < 4 or world.client_loading()) and Time.get_ticks_msec() < deadline and not error_seen:
+		await get_tree().process_frame
+	check(starts == 4 and not world.client_loading() and not world.soldiers.is_empty() and not error_seen, "The standby must lay out and replicate its battle")
+	LocalServer.stop()
+	check(not OS.is_process_running(standby), "Leaving must stop the standby's battle too")
 	_finish()
 
 

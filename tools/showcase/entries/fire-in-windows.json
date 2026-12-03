@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/fire-in-windows.md",
+  "title": "A burning room glows through its glass",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Glass with a fire burning behind it glows orange, flames climbing it and never still, so a burning house's windows all read as on fire.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=fire --seed=3 --mood=night --preset=high --focus=32,-40 --zoom=18 --pitch=-22, fixed 30 Hz, shot at 30 s; before is the same run with the previous mats.gd and air_lights.gd.",
+  "rationale": "One burning house before and after shows the glazed pane that stayed dark now glowing with the rest.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/fire-in-windows/fire-in-windows.jpg",
+      "sha256": "e1f76574a74de069d5d364043ad4ff48140a30c6a5ae09ff63d4bb7934c0aced",
+      "caption": "Two 1600x900 frames cropped to x520-1080, y120-450, side by side (before, now)."
+    }
+  ],
+  "output": null
+}

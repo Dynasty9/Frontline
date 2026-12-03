@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/same-seed-new-map-size.md",
+  "summary": "The ground's cached mud layout is reused only for a map of the same size, so the same seed on another map size gets grids of its own size.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible fix: it stops out-of-range errors on a second battle with the same seed and another map size. tests/unit/terrain_sizes.gd fails without it and passes with it; a picture would show nothing.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

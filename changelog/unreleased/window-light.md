@@ -20,6 +20,8 @@ caption = "Men inside a lamp-lit house at night, its roof lifted away: before, t
 - **Lamp-lit rooms**: when your men go into a house with a lamp on and its roof lifts away so you can see them, the
   room is lit from inside, warm, instead of sitting dark behind its glowing window (for the nearest two such houses,
   with Shadows from fire and flares on, so the light stays within the walls).
+- **Firelight**: about one lit house in seven has a fire in the grate rather than a lamp, and its windows flicker,
+  redder, and so does the light they throw onto the street.
 - A house that's been hit, or burnt to a ruin, puts its lamps out, and its pools go with them.
 - **Headlights cast shadows** too: with Shadows from fire and flares on, the nearest one or three vehicles on the move
   light the road with grass, bushes and men shading it, instead of beams that shine through everything.

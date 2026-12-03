@@ -252,6 +252,64 @@ static func _ribbon(line: PackedVector2Array, width: float, closed: bool, v: Pac
 			n.append_array([Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD])
 
 
+## One letter of STOP_GLYPHS (`g`) `w` wide and `h` high, centred on `c` on a
+## sign's face (facing -z), standing out a hair from it.
+static func glyph(k: BuildingKit, g: int, c: Vector3, w: float, h: float, col: Color) -> void:
+	for st: Array in STOP_GLYPHS[g]:
+		var sz := Vector3((st[2] - st[0]) * w, (st[3] - st[1]) * h, 0.004)
+		# (seen from -z, the glyph's left is the kit's +x)
+		k.box(sz, c + Vector3(-((st[0] + st[2]) * 0.5 - 0.5) * w, ((st[1] + st[3]) * 0.5 - 0.5) * h, -0.002), "car_paint", col, Vector3.ZERO, false)
+
+
+const PARKING_BLUE := Color(0.05, 0.2, 0.5)
+const SHEETING := Color(0.92, 0.92, 0.9)
+
+
+## The sign at the start of a run of parking bays (TownGen.kerbside), facing
+## the traffic coming to it: a white P on a blue square, white-bordered, and
+## under it the plate with the hours in three lines of small black type, both
+## clamped to a galvanised post.
+static func parking_sign(k: BuildingKit) -> void:
+	var steel := Color(0.56, 0.57, 0.56)
+	k.cyl(0.03, 0.03, 2.55, Vector3(0, 1.275, 0), "steel", steel, Vector3.ZERO, 8)
+	k.cyl(0.034, 0.034, 0.02, Vector3(0, 2.56, 0), "steel", steel.darkened(0.2), Vector3.ZERO, 8, false)
+	k.box(Vector3(0.46, 0.46, 0.012), Vector3(0, 2.27, -0.042), "steel", steel)
+	k.box(Vector3(0.45, 0.45, 0.004), Vector3(0, 2.27, -0.05), "car_paint", SHEETING, Vector3.ZERO, false)
+	k.box(Vector3(0.41, 0.41, 0.004), Vector3(0, 2.27, -0.053), "car_paint", PARKING_BLUE, Vector3.ZERO, false)
+	glyph(k, 3, Vector3(0, 2.27, -0.055), 0.2, 0.3, SHEETING)
+	k.box(Vector3(0.46, 0.2, 0.012), Vector3(0, 1.91, -0.042), "steel", steel)
+	k.box(Vector3(0.45, 0.19, 0.004), Vector3(0, 1.91, -0.05), "car_paint", SHEETING, Vector3.ZERO, false)
+	for i in 3:
+		k.box(Vector3(0.34 - i * 0.08, 0.026, 0.003), Vector3(0, 1.965 - i * 0.052, -0.053), "car_paint", Color(0.08, 0.08, 0.1), Vector3.ZERO, false)
+	for y: float in [1.91, 2.12, 2.42]:
+		k.box(Vector3(0.09, 0.03, 0.05), Vector3(0, y, -0.02), "steel", steel.darkened(0.15), Vector3.ZERO, false)
+
+
+## The pay-and-display machine by a run of parking bays (TownGen.kerbside),
+## facing the street: a steel pillar on a concrete foot, its head under a
+## rain hood with the little green display, the coin slot and the keys, the
+## instructions plate, the ticket tray below, a blue P on top to find it by.
+static func pay_station(k: BuildingKit) -> void:
+	var body := Color(0.24, 0.27, 0.3)
+	k.box(Vector3(0.5, 0.06, 0.38), Vector3(0, 0.03, 0), "concrete", Color(0.5, 0.5, 0.47))
+	k.box(Vector3(0.38, 1.2, 0.26), Vector3(0, 0.66, 0), "paint", body)
+	k.box(Vector3(0.44, 0.06, 0.34), Vector3(0, 1.29, -0.02), "paint", body.darkened(0.2))
+	# the face: display, coin slot, keys, the plate of instructions, the tray
+	var f := -0.131
+	k.box(Vector3(0.3, 0.38, 0.006), Vector3(0, 1.0, f - 0.003), "paint", Color(0.66, 0.67, 0.66), Vector3.ZERO, false)
+	k.box(Vector3(0.17, 0.07, 0.006), Vector3(-0.03, 1.12, f - 0.007), "car_paint", Color(0.16, 0.3, 0.2), Vector3.ZERO, false)
+	k.box(Vector3(0.014, 0.05, 0.008), Vector3(0.1, 1.12, f - 0.008), "steel", Color(0.15, 0.15, 0.15), Vector3.ZERO, false)
+	for i in 3:
+		k.box(Vector3(0.03, 0.022, 0.012), Vector3(-0.07 + i * 0.05, 1.02, f - 0.008), "steel", Color(0.7, 0.7, 0.68), Vector3.ZERO, false)
+	k.box(Vector3(0.22, 0.14, 0.004), Vector3(0, 0.88, f - 0.007), "car_paint", Color(0.85, 0.78, 0.3), Vector3.ZERO, false)
+	k.box(Vector3(0.16, 0.06, 0.05), Vector3(0, 0.58, f - 0.02), "paint", body.darkened(0.35))
+	# the P on top, both ways
+	k.box(Vector3(0.024, 0.16, 0.024), Vector3(0, 1.4, 0), "steel", Color(0.5, 0.5, 0.5), Vector3.ZERO, false)
+	k.box(Vector3(0.26, 0.26, 0.012), Vector3(0, 1.6, 0), "car_paint", PARKING_BLUE)
+	glyph(k, 3, Vector3(0, 1.6, -0.006), 0.12, 0.18, SHEETING)
+	glyph(k.at_point(Vector3(0, 1.6, 0), Vector3(0, PI, 0)), 3, Vector3(0, 0, -0.006), 0.12, 0.18, SHEETING)
+
+
 ## A farm's mailbox on its post: the round-topped box, its door, the red
 ## flag at its side (up or down), the post with a brace.
 static func mailbox(k: BuildingKit, col: Color, up: bool) -> void:

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-weathered-walls.md",
+  "summary": "BuildingWeathering.stain stores its corner colours and its normal as the renderer keeps them (Mats.stored_color, stored_normal) and flags its kept arrays as stored, so Mats._arrays hands them back without quantising each vertex; _arrays' quantising loop also reuses the last result while normals and colours repeat.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing new to see: 60 roofs of a town rebuilt in a row (750 to 625 ms) with the merged meshes hashed the same before and after, and the script profiler showing Mats._byte calls going from 506,708 to 174,340.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
