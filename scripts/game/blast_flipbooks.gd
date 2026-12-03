@@ -2,7 +2,7 @@ class_name BlastFlipbooks
 extends Node3D
 ## Relightable fluid simulations, baked offline. A blast uses one surface;
 ## shrapnel and clods remain in GunFx's shared GPU rings.
-const CAPACITY := {"dust": 28, "fuel": 12}
+const CAPACITY := {"dust": 28, "fuel": 30}
 var vfx: Vfx
 var _shader: Shader
 var _pools := {"dust": [], "fuel": []}
@@ -129,7 +129,11 @@ func _new_blast(kind: String) -> Blast:
 	return b
 
 func burst(p: Vector3, size: float, kind: String, detail: float, ground := true) -> Blast:
-	var key := "fuel" if kind == "fuel" or not ground else "dust"
+	# "core" is the charge itself going off inside a shell's or a grenade's
+	# dust: the fuel simulation small and quick, a ball of fire for an instant
+	# that turns to the dark smoke of burnt explosive and climbs out of the dust.
+	var core := kind == "core" or kind == "core_frag"
+	var key := "fuel" if kind == "fuel" or core or not ground else "dust"
 	var pool: Array = _pools[key]
 	var budget := maxi(4, int(CAPACITY[key] * Settings.fx_mult()))
 	# Retain allocations when quality changes, but don't keep drawing or
@@ -154,11 +158,15 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 		else:
 			b = oldest
 	var scale_k := (0.32 if kind == "frag" else (0.60 if kind == "fuel" else 0.72)) * sqrt(maxf(size, 0.1))
-	if not ground:
+	if core:
+		scale_k = (0.22 if kind == "core_frag" else 0.47) * sqrt(maxf(size, 0.1)) * randf_range(0.9, 1.12)
+	elif not ground:
 		scale_k *= 0.65
 	b.start = _clock
 	b.generation += 1
 	b.life = (2.8 if kind == "frag" else (6.4 if kind == "fuel" else 3.8)) * randf_range(0.94, 1.06)
+	if core:
+		b.life = (2.0 if kind == "core_frag" else 3.2 + 0.6 * sqrt(size)) * randf_range(0.9, 1.1)
 	# Small hits lift loose patches of soil. Use the same cosmetic draw for
 	# footprint, density and settling time so a light puff stays light.
 	var roll := randf()
@@ -170,16 +178,31 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 	elif kind == "fuel":
 		scale_k *= lerpf(0.62, 1.08, roll)
 		b.life *= lerpf(0.72, 1.08, roll)
-	if not ground:
+	if not ground and not core:
 		b.life *= 0.7
 	var reach := (10.5 if key == "fuel" else 9.0) * scale_k + 2.0
-	b.set_cover(vfx.world.structures_near(p, reach) if ground and vfx.world else [], p, reach)
+	b.set_cover(vfx.world.structures_near(p, reach) if ground and not core and vfx.world else [], p, reach)
 	b.mesh.global_position = p
 	b.mesh.scale = Vector3.ONE * scale_k
 	b.mesh.visible = true
-	b.material.set_shader_parameter("fuel", 1.0 if kind == "fuel" else 0.0)
+	b.material.set_shader_parameter("fuel", 1.0 if kind == "fuel" or core else 0.0)
 	b.material.set_shader_parameter("ground_dust", 1.0 if key == "dust" else 0.0)
-	b.material.set_shader_parameter("age", 0.0)
+	# (drawn over its own dust: the fire shows through it, the smoke climbs out)
+	b.mesh.sorting_offset = 3.0 if core else 0.0
+	var lead := 0.0
+	if core:
+		# (the simulation's first frames are a speck: a charge is a ball of
+		# fire at once, so it starts a few frames in)
+		lead = 0.11 if kind == "core" else 0.08
+		b.start -= lead
+		b.life += lead
+	b.material.set_shader_parameter("burn", (0.12 if kind == "core_frag" else 0.24 * sqrt(maxf(size, 0.4))) if core else 0.0)
+	b.material.set_shader_parameter("lead", lead)
+	# (a charge's smoke thins away as it climbs, and never grows into the tall
+	# column a fuel fire feeds)
+	b.material.set_shader_parameter("fade_start", 0.3 if core else (0.65 if key == "dust" else 0.84))
+	b.material.set_shader_parameter("last_frame", 50.0 if core else 63.0)
+	b.material.set_shader_parameter("age", lead)
 	b.material.set_shader_parameter("duration", b.life)
 	# Pick an orientation once per burst, including when reusing a pooled cloud.
 	b.material.set_shader_parameter("heading", randf_range(-PI, PI))
@@ -193,12 +216,16 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 		b.material.set_shader_parameter("motion_map", _textures[key][2])
 	b.material.set_shader_parameter("motion_enabled", use_motion)
 	var tint := Color(0.19, 0.18, 0.17) if kind == "fuel" else Color(0.55, 0.49, 0.40)
+	if core:
+		tint = Color(0.35, 0.32, 0.28) if kind == "core" else Color(0.37, 0.355, 0.33)
 	# The soil cloud follows the flash and fast ejecta. Lower optical density
 	# keeps billows distinct without hiding the entire blast behind opaque dust.
 	var density := (0.50 if kind == "frag" else 0.42) if ground and kind != "fuel" else 1.0
 	if small_soil:
 		density *= lerpf(0.38, 0.86, loose_soil)
-	if not ground:
+	if core:
+		density = 0.42
+	elif not ground:
 		tint = Color(0.62, 0.61, 0.59)
 	elif kind != "fuel" and vfx.world:
 		var terrain := vfx.world.terrain

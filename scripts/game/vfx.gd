@@ -691,7 +691,12 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# can finish between simulation steps before its first visible particle.
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
-		world.fx.gunfx.flash(p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k, radius, flash_life, GunFx.HOT)
+		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k
+		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
+		if kind != "fuel":
+			# the glare round it: for a couple of frames the burst is too bright
+			# to look at, and washes out what is near it
+			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
 	else:
 		_fire_layer(layers.flash, 1.0, sv)
 	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
@@ -699,6 +704,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# A short flare leaves the vehicle’s own burner visible through the smoke.
 		cloud.life = 1.8
 		cloud.material.set_shader_parameter("duration", cloud.life)
+	elif kind != "fuel" and detail > 0.3:
+		# the charge itself: fire for an instant, then its dark smoke
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
 		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)

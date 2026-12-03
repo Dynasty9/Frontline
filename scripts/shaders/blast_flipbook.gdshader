@@ -18,6 +18,10 @@ uniform float mirror = 1.0;
 uniform float opacity = 1.0;
 uniform float fuel = 0.0;
 uniform float ground_dust = 0.0;
+uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts (0: as the fuel burns)
+uniform float lead = 0.0; // seconds of the simulation skipped at the start
+uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float last_frame = 63.0; // how much of the simulation it plays
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
 uniform vec3 tint : source_color = vec3(0.46, 0.40, 0.32);
@@ -60,8 +64,8 @@ void vertex() {
 	world_scale = length(MODEL_MATRIX[0].xyz);
 	elevation = smoothstep(0.574, 0.906, abs(INV_VIEW_MATRIX[2].y));
 	float progress = clamp(age / duration, 0.0, 1.0);
-	animation = vec4(pow(progress, 0.6666667) * 63.0,
-		1.0 - smoothstep(mix(0.84, 0.65, ground_dust), 1.0, progress),
+	animation = vec4(pow(progress, 0.6666667) * last_frame,
+		1.0 - smoothstep(fade_start, 1.0, progress),
 		1.0 - ground_dust * 0.55 * exp(-age * 4.0),
 		mix(1.0, 0.25 + 0.75 * smoothstep(0.015, 0.14, age), ground_dust));
 	float frame = floor(animation.x);
@@ -209,6 +213,15 @@ void fragment() {
 	}
 	if (fuel > 0.0) {
 		float heat = clamp(n.a / max(alpha, 0.003), 0.0, 1.0) * fuel;
+		if (burn > 0.0) {
+			// High explosive is all fire the instant it goes off and none a
+			// moment later: what is left is its smoke.
+			float lit = age - lead;
+			// (white-hot through the thick of it, its lit billows the brightest)
+			float body = clamp(sunlight * 0.75 + sky * 0.4, 0.0, 1.0);
+			heat = max(heat, exp(-lit / (burn * 0.45)) * smoothstep(0.05, 0.95, alpha) * mix(0.3, 1.25, body * body));
+			heat *= 1.0 - smoothstep(burn * 0.45, burn, lit);
+		}
 		vec3 fire_color = mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.3, 0.025), smoothstep(0.02, 0.35, heat));
 		fire_color = mix(fire_color, vec3(1.0, 0.82, 0.42), smoothstep(0.35, 0.95, heat));
 		color = mix(color, fire_color * (1.0 + 2.2 * heat), smoothstep(0.09, 0.57, heat));

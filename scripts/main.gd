@@ -681,7 +681,13 @@ func _fx_demo() -> void:
 	var sz: float = float(args["fx-demo"]) if String(args["fx-demo"]) != "1" else sizes[_fx_i % sizes.size()]
 	var c: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
 	var off := Vector3(-6 + (_fx_i % 3) * 6.0, 0.0, -3 + (_fx_i % 2) * 5.0)
-	world.fx.play([world.fx.EXPLODE, c + off, sz])
+	if args.has("fx-off"):
+		# (every burst on one spot: --fx-off=X,Z from the camera's focus)
+		var fo := String(args["fx-off"]).split(",")
+		off = Vector3(float(fo[0]), 0.0, float(fo[1]) if fo.size() > 1 else 0.0)
+	var at: Vector3 = c + off
+	at.y = world.ground_y(at) + float(args.get("fx-up", 0.1))
+	world.fx.play([world.fx.EXPLODE, at, sz, String(args.get("fx-kind", "he"))])
 	_fx_i += 1
 	_fx_next = world.time + float(args.get("fx-every", 2.5))
 
