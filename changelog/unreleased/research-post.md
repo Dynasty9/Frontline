@@ -34,17 +34,18 @@ caption = "Details: by daylight in a battle, its door side with the T-walls and 
 - **The windows** stand a hand back in the wall over a cast sill, a mullion at every panel joint, their grey
   frames proud of glass that holds the sky's reflection over a dark line of trees, venetian blinds let down part
   way behind all but one pane or so a side.
-- **On the roof:** a parapet under a weathered coping, a dull felt membrane lapped every metre and turned up the
-  parapet, with ponding marks, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, an air conditioner with its
-  coil, lightning protection down to an earth pit, and a faded flag drooping from the mast.
+- **On the roof:** a parapet under a weathered coping, a dull, mottled felt membrane lapped every metre and turned
+  up the parapet, with the dried rings of old ponds, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, an air conditioner with its
+  coil, lightning protection down to an earth pit, and a faded flag hanging limp from the mast.
 - **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed grey back,
-  its feed horn and transmitter held on four thin struts, set by a jack on its pole, on a ballast frame weighed down
+  its feed horn and transmitter held on four tubular struts, set by a jack on its pole, on a ballast frame weighed down
   with concrete blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites. Dishes on houses are proper
   bowls too.
 - **The cables** from the big dish and the mast run in a galvanised ladder tray on stands to where they go down
   through the roof.
 - **At the door:** two twelve-foot precast T-walls on a slab, with lifting loops, rust run down from them, mud
-  splashed up their foot and arrises chipped pale where the crane's chains caught them; a hood and a lamp over the door, its hinges, lever, kick plate and
+  splashed up their foot and their top corners chipped pale where the crane's chains caught them; a hood and a lamp over the door, its hinges, lever, kick plate and
   closer, a precast step, and a plate stencilled RESTRICTED / NO ENTRY.
 - **The generator** stands on a concrete pad in its canopy: doors with their seams and handles, louvres, the
-  radiator's grille, lifting rails, its faded roof blackened round the exhaust. Its cable runs to a switch on the wall and on in a conduit.
+  radiator's grille, lifting rails and eyes, a fuel cap, its data plate and its rating stencilled on a door, and
+  an exhaust stack under a flap rain cap, its faded roof blackened round it. Its cable runs to a switch on the wall and on in a conduit.
