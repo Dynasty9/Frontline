@@ -327,8 +327,8 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 	# (and lumps under the dust as big as a barrow-load: a few low humps of
 	# their own on its flanks)
 	var humps: Array[Vector4] = []
-	for i in rng.randi_range(2, 4):
-		humps.append(Vector4(rng.randf_range(-L * 0.38, L * 0.38), rng.randf_range(-D * 0.3, D * 0.3), rng.randf_range(0.22, 0.45), rng.randf_range(0.2, 0.42)))
+	for i in rng.randi_range(4, 7):
+		humps.append(Vector4(rng.randf_range(-L * 0.42, L * 0.42), rng.randf_range(-D * 0.34, D * 0.34), rng.randf_range(0.16, 0.38), rng.randf_range(0.22, 0.5)))
 	var at := func(i: int, j: int) -> Vector3:
 		var x := -L * 0.5 + L * i / nx
 		var z := -D * 0.5 + D * j / nz
@@ -340,21 +340,35 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
 		return Vector3(x, maxf(0.0, maxf(body, crown) + rough), z)
+	# (its surface shaded smooth across the grid, not in facets: a heap of
+	# small broken stuff, its texture rubble's own)
+	var pts := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			pts.append(at.call(i, j))
+	var nrm := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			var dx: Vector3 = pts[j * (nx + 1) + mini(i + 1, nx)] - pts[j * (nx + 1) + maxi(i - 1, 0)]
+			var dz: Vector3 = pts[mini(j + 1, nz) * (nx + 1) + i] - pts[maxi(j - 1, 0) * (nx + 1) + i]
+			var nm := dz.cross(dx).normalized()
+			nrm.append(nm if nm.y >= 0.0 else -nm)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for j in nz:
 		for i in nx:
-			var a: Vector3 = at.call(i, j)
-			var b: Vector3 = at.call(i + 1, j)
-			var c: Vector3 = at.call(i + 1, j + 1)
-			var d: Vector3 = at.call(i, j + 1)
-			for tri: Array in [[a, b, c], [a, c, d]]:
-				var nm: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
-				if nm.y < 0.0:
-					nm = -nm
-				BuildingKit._tri(v, n, tri[0], tri[1], tri[2], nm)
-	# (dust and grit: the broken pieces are on it)
-	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.21, 0.2, 0.19) if burned else (brick.lerp(MORTAR, 0.45) if bricky or stony else Color(0.5, 0.46, 0.41)))
+			var q := [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i]
+			for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+				var a: Vector3 = pts[tri[0]]
+				var b: Vector3 = pts[tri[1]]
+				var c: Vector3 = pts[tri[2]]
+				if (b - a).cross(c - a).y > 0.0:
+					v.append_array([a, c, b])
+					n.append_array([nrm[tri[0]], nrm[tri[2]], nrm[tri[1]]])
+				else:
+					v.append_array([a, b, c])
+					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
+	k.part(BuildingKit._commit(v, n), "fieldstone", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
 		return p.y
@@ -411,16 +425,19 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator,
 		k.plate(Vector3(rng.randf_range(0.35, 0.8), 0.035, rng.randf_range(0.25, 0.55)), Vector3(x, float(top.call(x, z)) + 0.03, z), "plaster",
 			slab.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
 	# a joist or two, charred or bare, run up out of the heap
+	# (lying on the heap, one end buried in it and the other resting on it
+	# or on the ground at its foot: nothing holds a joist up in the air)
 	for i in rng.randi_range(1, 2):
 		var x := rng.randf_range(-L * 0.3, L * 0.3)
 		var z := rng.randf_range(-D * 0.2, D * 0.2)
-		var base := Vector3(x, float(top.call(x, z)) * 0.5, z)
+		var base := Vector3(x, float(top.call(x, z)) - 0.05, z)
 		var yaw := rng.randf() * TAU
 		var rise := rng.randf_range(0.25, 0.6)
 		var ln := rng.randf_range(1.1, 1.9)
-		var tip := base + Vector3(cos(yaw) * cos(rise), sin(rise), sin(yaw) * cos(rise)) * ln
-		tip.x = clampf(tip.x, -L * 0.5 - 0.3, L * 0.5 + 0.3)
-		tip.z = clampf(tip.z, -D * 0.5 - 0.3, D * 0.5 + 0.3)
+		var tip := base + Vector3(cos(yaw), 0.0, sin(yaw)) * ln * cos(rise)
+		tip.x = clampf(tip.x, -L * 0.5 - 0.2, L * 0.5 + 0.2)
+		tip.z = clampf(tip.z, -D * 0.5 - 0.2, D * 0.5 + 0.2)
+		tip.y = float(top.call(clampf(tip.x, -L * 0.5, L * 0.5), clampf(tip.z, -D * 0.5, D * 0.5))) + 0.05
 		var charred := rng.randf() < 0.5 or burned
 		k.bar(base, tip, 0.14, 0.09, "charred" if charred else "wood_dark", Color(0.12, 0.11, 0.1) if charred else Color(0.36, 0.27, 0.18))
 	# reinforcing rods bent out of a lump of concrete (none in timber)
@@ -733,16 +750,30 @@ static func shards(k: BuildingKit, x: float, w: float, rng: RandomNumberGenerato
 
 
 ## The floor of a house that burned and fell in, `size` its footprint, its
-## top at `top`: ash and soot where the fire was, in drifts of no shape; the
+## top at `top`: a film of grey ash over most of it, the tiles showing
+## through here and there, and darker drifts of soot and ash where the fire
+## was hottest, all of no shape; the
 ## rafters that came down with the roof, burned through into two or three
 ## lengths each and lying askew, an end up on the rubble; broken tiles, the
 ## ceiling's plaster in lumps and slabs, charred laths, glass.
 static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGenerator) -> void:
 	var hx := size.x * 0.5 - 0.6
 	var hz := size.z * 0.5 - 0.6
+	# (the film: broad drifts laid one over another, a millimetre apart)
+	# (inside the walls, however it lies: see ash)
+	var within := func(r: float) -> Vector2:
+		var reach := r * 1.15
+		return Vector2(maxf(size.x * 0.5 - 0.25 - reach, 0.0), maxf(size.z * 0.5 - 0.25 - reach, 0.0))
+	var film := rng.randi_range(7, 10)
+	for i in film:
+		var r := minf(rng.randf_range(1.1, 2.3), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
+		var span: Vector2 = within.call(r)
+		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.001 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.6, 0.95)),
+			Color(0.33, 0.32, 0.3).darkened(rng.randf_range(0.0, 0.25)), rng)
 	for i in rng.randi_range(4, 6):
-		var r := rng.randf_range(0.6, 1.4)
-		ash(k, Vector3(rng.randf_range(-hx, hx) * 0.75, top + 0.002 + i * 0.001, rng.randf_range(-hz, hz) * 0.75), Vector2(r, r * rng.randf_range(0.55, 0.9)),
+		var r := minf(rng.randf_range(0.6, 1.4), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
+		var span: Vector2 = within.call(r)
+		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.0012 + film * 0.0008 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.55, 0.9)),
 			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng)
 	for i in rng.randi_range(2, 4):
 		var ln := rng.randf_range(1.8, minf(3.6, size.x))

@@ -255,9 +255,10 @@ for the wings); `--scenario=storeys` blows in a wall under a floor.
 
 A heap of rubble (where the map has a house wall down, or where one is brought down in a fight) is
 `BuildingWeathering.heap` over the same boxes it always covered with: a faceted mound of broken masonry, highest
-at a crown off to one side, lumpy (a few low humps on its flanks), with lumps of brick (some still mortared
-together) and slabs of painted plaster on it and down its slopes and round its foot, a joist or two run up out of
-it (charred or bare), and reinforcing rods bent out of it. Only a joist or a rod
+at a crown off to one side, lumpy (humps on its flanks), shaded smooth and in the `fieldstone` surface (small broken
+stuff, not facets), with lumps of brick (some still mortared together) and slabs of painted plaster on it and down
+its slopes and round its foot, a joist or two lying on it (charred or bare, one end buried, the other resting on it
+or the ground), and reinforcing rods bent out of it. Only a joist or a rod
 stands proud of the cover boxes, and lumps at its edges bed into the ground; the fixture checks every size a
 fallen wall leaves. Render two with `--building-kinds=rubble`.
 
@@ -320,10 +321,14 @@ its own length near that line, their ends charred and tapering (the upper edge g
 inside too (`_ruin_skin`), burned lower and more raggedly, since the fire was in the building; a board or two
 hanging off one nail across the burned bay; and between the skins, where the frame stood on the body, a charred sole
 along each skin and black charcoal with burned ends of boards fallen into it. Every length of board takes its colour
-from how far under the burn it is (`_scorch`): charcoal just under it (dark grey, some of it furred with ash), then
-the paint burned off and the wood under it toasted a pale brown (a band that reads from afar), then the paint
-blistered with patches peeled to grey wood, then duller paint a metre and a half down, darker over an opening where
-the smoke poured up; that runs on over the body's top courses outside (each over its own lap) and inside. A burned
+from how far under the burn it is: charcoal just under it (dark grey, some of it furred with ash), then the paint
+burned off and the wood under it toasted a pale brown (a band that reads from afar), then the paint blistered,
+grey wood showing, then duller paint a metre and a half down, darker over an opening where the smoke poured up.
+Every board left outside, above the body and over its top courses (each over its own lap), is one scorch, corner by
+corner from the edge the boards burned back to, smoothed along the wall (`_scorch_board`, `_scorch_col`, one
+vertex-coloured mesh), so it runs on from board to board; the room's side of the body is scorched the same way
+down from the inner skin's line, and the skin itself is smoked dark all over. Studs and posts are
+charcoal greyed with ash in places, the `charred` surface cracked in blocks a few centimetres across. A burned
 barn's tools burned or fell with its frame, and it sheds charred ends of its boards and flakes of its paint.
 
 `_ruin_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
@@ -331,15 +336,16 @@ set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRIC
 shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
 on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
 running along the world's z): the brick photograph on its long faces; where a course broke off on top, the beds of
-the bricks under it, each its own brick's colour, the photograph's grain read along the course from inside its own
-bricks (so no bed joint of the photograph's crosses a bed), broken in facets a few centimetres across, matte, the
-mortar in its perpends the wall's own, sunk in lengths, and thin crusts of the bed mortar the course above was laid
-in still stuck to it; and at
+the bricks under it, each a brick of its own (a stretcher long along the wall, a header wide across it, each row
+half a brick on, the joints between sunk and dark with the wall's mortar), each its own colour from the photograph
+at that brick, the photograph's grain read along the course from inside its own bricks, broken in facets a few
+centimetres across, matte, with thin crusts of the bed mortar the course above was laid in still stuck to it; and at
 a course's broken end, the bricks' ends: the photograph laid across the wall, a header to each of its bricks, on the
 same courses, so nothing is stretched along a face that looks along the wall. Its relief and roughness are read
 where its colour is. A course end that steps down to its neighbour has as often as not had its corner knocked off (a
 sloping break across it, a cached wedge), and crumbs of mortar lie on the beds here and there. A stone leaf's top
-course is its own stones
+course is its own stones, and so is its room's leaf (a stone house's rooms are its rubble stone behind their
+plaster, not brick)
 (`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
 the core (`_ruin_core`, the `ruin_core` surface: broken brick or rubble in lime) stands lower than either, with
 broken bits lying on it. The render outside has come away back from the break (`_ruin_render_strip`: one mesh along
@@ -347,20 +353,25 @@ each run of the edge, its colours in its vertices, points two to ten centimetres
 and on that scallop after scallop where a flake of it let go, rounded, a hand to a forearm across, now and then a big
 bite, the cusps between them blunted; it lets go of the brick's steps rather than following them, and never back to
 the body's level top for long. Its thickness shows at the edge as a lip of fresh break, paler than the weathered
-face, smoked over the windows; hairline cracks run down a hand or two from the bottoms of a few bites; now and then
-a sheet of it peels off, and a flake still hangs on at the edge here and there. Inside, the room's plaster stands to
-`RUIN_LINED` (2.2 m, everywhere under the room's leaf), the room's leaf flush with it above. It is a few coarse grids
-(`_ruin_lining`) whose vertex colours carry the smoke that blackened it (to the ceiling, and in plumes up from the
-openings), and in their alpha where the fire and water did most (under the break, round the openings, into the
-house's corners): the plaster shader breaks more of it off the brick there and little mid-wall, each break's edge a
-pale ridge with a thin shadow on the brick beside it. A room's plaster has no cement patches as a render has.
+face; hairline cracks run down a hand or two from the bottoms of a few bites and a dark streak or two of rain from
+others (`BuildingWeathering.stain`); now and then a sheet of it peels off, standing off the face over its own
+shadow, and a flake still hangs on at the edge here and there. Inside, the room's plaster stands to
+`RUIN_LINED` (2.2 m, everywhere under the room's leaf), the room's leaf flush with it above. It is a few grids
+(`_ruin_lining`) whose vertex colours carry two things to the plaster shader: in their alpha where the fire and
+water did most (under the break, round the openings, into the house's corners), where it breaks more of the plaster
+off and little mid-wall, each break's edge a pale ridge with a thin shadow on the masonry beside it; in their colour
+the paint darkened by the smoke, which the shader lays on the masonry where the plaster's gone too (the paint's own
+light is much the same whatever its colour): soot-black from about a metre and a half up, where the smoke hung under
+the ceiling, a grey-brown tide line at its lowest and a dirtier wash below, and plumes up from the openings. A room's plaster has no cement patches as a render has; a stone house's
+(`ruin_plaster_stone`) is on rubble stone.
 
 A burned house is burned inside too. Its windows have lost their glass (a few shards left in the putty) and
-curtains; its shutters hang wide or have come off, scorched nearly black; its frames and doors are smoked
-(`BuildingKit.soot`: the higher a part, the darker), and so is everything fixed to its rooms' walls, which keep
-their places; nothing hangs on them any more. Along the foot of each wall inside lies what fell
+curtains; its shutters hang wide or have come off, scorched nearly black; its frames, reveals and doors are scorched
+(`BuildingKit.soot`: everything a kit builds darkened and browned, the more the higher it is), and so is everything
+fixed to its rooms' walls, which keep their places, low or high; nothing hangs on them any more. Along the foot of each wall inside lies what fell
 (`BuildingWeathering.fallen_in`: flakes of its plaster, smoked or white where they broke, shards of tile, charred
-ends, a drift of ash), and its floor (`BuildingWeathering.ruin`) is sooted under drifts of ash of no shape, the
+ends, a drift of ash), and its floor (`BuildingWeathering.ruin`) is sooted dark under a film of grey ash, broad drifts
+of no shape laid one over another inside its walls with the tiles showing between, darker drifts over it, the
 rafters that came down burned through into two or three lengths each and lying askew, the ceiling's plaster in
 lumps and slabs, charred laths, broken tiles and glass, a rug in it charred. A brick or a stone lies
 knocked askew on a leaf here and there, more lie flat at the wall's foot on either side (a slab of render among

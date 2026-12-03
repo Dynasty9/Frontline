@@ -1489,6 +1489,16 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.072, 0.075, 0.07), "col_b": Color(0.16, 0.165, 0.155), "rough": 0.5, "metal": 0.5, "bump": 0.3, "grime": 0.12}
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
+		"ruin_plaster_stone":
+			# a ruined stone house's rooms: under the plaster its rubble stone,
+			# squared roughly and laid in rough courses, in the stone's colour
+			var ps := _preset("ruin_plaster")
+			ps["brick_photo"] = false
+			ps.erase("stone_texture")
+			ps["col_c"] = Color(0.5, 0.47, 0.41)
+			ps["col_b"] = Color(0.4, 0.38, 0.34)
+			ps["scale"] = 0.45
+			return ps
 		"plaster", "ruin_plaster":
 			# (the brick under it, where it's come off, is the brick wall's own
 			# photograph in a common brick's colour)
@@ -1592,8 +1602,9 @@ static func _preset(kind: String) -> Dictionary:
 		"charred":
 			# timber the fire went through (a ruin's frame and boards,
 			# Structure._ruin_timber): burned to charcoal, cracked across the
-			# grain in blocks, dull black with no paint or metal left to shine
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 1.4, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			# grain in blocks a few centimetres across, dull black with no
+			# paint or metal left to shine
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
@@ -2046,16 +2057,23 @@ void fragment() {
 			float chip = smoothstep(0.69 - sw, 0.72 + sw, n + plaster_loss + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06);
 			float lip = 0.0;
 			float lip_shade = 0.0;
+			float smoke = 0.0;
 			if (plaster_loss > 0.0) {
 				// Ruined linings: broad flakes with smaller broken chips along their edge.
 				// Keep the intact finish and the brick/mortar construction untouched.
 				// Where the fire and the water did most (under the break, round
-				// the windows, into the corners) the wall says so in its vertex
-				// colours' alpha (Structure._ruin_lining_wear): 1 left alone.
+				// the windows, into the corners) the wall says in its vertex
+				// colours' alpha (Structure._ruin_lining): 1 left alone. How
+				// black the smoke left it is in their colour, the paint darkened.
 				vec2 edge_uv = uv + vec2(tnoise(uv * 1.7 + off), tnoise(uv * 2.1 + off + 9.2)) * 0.18;
 				float flakes = (tnoise(edge_uv * 5.7 + off) - 0.5) * 0.18;
 				float chips = (tnoise(edge_uv * 19.3 + off + 4.7) - 0.5) * 0.065 * keep(0.052, px);
 				float worse = use_vcolor ? (1.0 - COLOR.a) * 0.42 : 0.0;
+				// (and the masonry it fell off as black: the paint's own light
+				// is about the same whatever its colour, so the colour's light
+				// says how much of it the smoke left)
+				vec3 given_v = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+				smoke = use_vcolor ? 1.0 - clamp(dot(given_v, vec3(0.333)) / 0.92, 0.0, 1.0) : 0.0;
 				float loss = n + plaster_loss + worse + flakes + chips + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06;
 				// Let the upper lining peel back in uneven tongues below the exposed courses.
 				float peel_height = 1.78 + (tnoise(edge_uv * 2.7 + off + 6.4) - 0.5) * 0.7;
@@ -2075,10 +2093,12 @@ void fragment() {
 			vec3 pl = texture(photo_color, uv * 0.5).rgb * col_a * 1.8;
 			float streak = tfbm(vec2(uv.x * 3.0, uv.y * 0.35) + off);
 			pl = mix(pl, col_d, smoothstep(0.5, 0.8, streak) * 0.45);
+			// (soot lies patchy and streaked, never one flat black)
+			pl *= 1.0 + smoke * (tnoise(vec2(uv.x * 1.6, uv.y * 0.9) + off + 3.1) - 0.5) * 1.4;
 			// (the brick is brick whatever was painted over it: the part's
 			// tint is the paint's, so it's taken back out of the brick)
 			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
-			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55), chip);
+			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55) * mix(vec3(1.0), vec3(0.13, 0.115, 0.1), smoke), chip);
 			h = mix(0.9 + tnoise(uv * 18.0) * 0.1 + lip * 0.1, bh * 0.6 - lip_shade * 0.2, chip);
 			r = mix(rough, 0.95, chip);
 		}
@@ -2179,27 +2199,33 @@ void fragment() {
 			float facing = bed_axis == 0 ? tn.x : tn.z;
 			vec3 norm = col_a / max(photo_mean, vec3(0.01));
 			if (an.y > 0.7) {
-				// (each brick's own colour from its row, its perpends from the
-				// row unsoftened; its bed broken in facets a few centimetres
-				// across, flat each and lit each its own way, and gritty; the
-				// grain and relief the photograph's own at its own scale along
-				// the course, read from inside the row's bricks across it, so
-				// none of the photograph's bed joints cross a bed)
-				vec2 row = vec2(along, wpos.y - 0.036) * scale;
-				vec3 raw = texture(photo_color, row).rgb;
+				// (the beds of the bricks under it, each a brick of its own: laid
+				// a stretcher long along the wall and a header wide across it,
+				// each row half a brick on from the next, the joints between
+				// them sunk and dark with the wall's mortar; each brick its own
+				// colour, the photograph's at that brick, softened; its bed
+				// broken in facets a few centimetres across, flat each and lit
+				// each its own way, and gritty; the grain and relief the
+				// photograph's own along the course, read from inside the row's
+				// bricks across it, so none of the photograph's joints cross a
+				// bed)
 				surf_uv = vec2(along, wpos.y - 0.036 + (abs(fract(across * 4.5) * 2.0 - 1.0) - 0.5) * 0.028) * scale;
-				// (its pale blooms of salt tamed: from above they read as snow)
-				vec3 soft = mix(textureLod(photo_color, surf_uv, 3.0).rgb, photo_mean, 0.4);
-				float joint = 1.0 - smoothstep(0.06, 0.13, distance(raw, vec3(0.349, 0.298, 0.243)));
+				float rowc = across / 0.1125;
+				float crow = floor(rowc);
+				float stag = mod(crow, 2.0) * 0.5;
+				float alc = along / 0.225 + stag;
+				vec2 cellf = vec2(fract(alc), fract(rowc));
+				float cx = (floor(alc) + 0.5 - stag) * 0.225;
+				vec3 bcol = mix(textureLod(photo_color, vec2(cx, wpos.y - 0.036) * scale, 3.5).rgb, photo_mean, 0.35);
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
 				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
-				float lengths = smoothstep(0.35, 0.6, tnoise(vec2(along * 19.0, across * 13.0) + 4.1));
-				// (and the fired clay's own grain: the photograph's light and
-				// dark at its own scale both ways, not its colour)
 				float grain = clamp(dot(texture(photo_color, surf_uv + vec2(0.37, 0.11)).rgb, vec3(0.333)) / max(dot(photo_mean, vec3(0.333)), 0.01), 0.55, 1.45);
-				vec3 bed = soft * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain;
+				float jw = 0.045;
+				float inb = smoothstep(0.0, jw, cellf.x) * smoothstep(1.0, 1.0 - jw, cellf.x) * smoothstep(0.0, jw * 2.0, cellf.y) * smoothstep(1.0, 1.0 - jw * 2.0, cellf.y);
+				inb = mix(1.0, inb, keep(0.02, px));
+				vec3 bed = bcol * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain * (0.9 + 0.2 * h12(vec2(floor(alc), crow)));
 				bed_rough = 0.96;
-				col = mix(bed, raw * norm * 0.6, joint * lengths);
+				col = mix(vec3(0.349, 0.298, 0.243) * norm * 0.62 * (0.85 + 0.3 * grit), bed, inb);
 				// (and the bed mortar the course above was laid in, still stuck
 				// to it in thin crusts with crumbled edges, grey-buff: the
 				// brick's own light, its colour taken out and the part's tint
@@ -2296,7 +2322,10 @@ void fragment() {
 		float pw = 0.19;
 		float row = floor(uv.y / pw);
 		float fy = fract(uv.y / pw);
-		float gap = mix(0.85, smoothstep(0.0, 0.06, fy) * smoothstep(1.0, 0.94, fy), keep(pw * 0.5, px));
+		// (the gap between planks is a centimetre or so: drawn only while it
+		// spans a few pixels, or it breaks up into a row of dots along every
+		// board)
+		float gap = mix(0.85, smoothstep(0.0, 0.06, fy) * smoothstep(1.0, 0.94, fy), keep(pw * 0.12, px));
 		float grain = tfbm(vec2(uv.x * 1.3 + row * 7.3, uv.y * 30.0));
 		col = mix(col_b, col_a, grain) * (0.85 + 0.25 * mix(0.5, h12(vec2(row, off.y)), keep(pw, px)));
 		col *= 0.5 + 0.5 * gap;

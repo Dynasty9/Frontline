@@ -40,9 +40,10 @@ var rng: RandomNumberGenerator
 ## A side's disruptive paint over what this kit builds (Camo.painted), or -1:
 ## a field work (the bunker) is painted over, the base's buildings and the town's are not.
 var paint := -1
-## How far a fire's smoke has blackened what this kit builds, 0 to 1: the
-## more the higher it stands (smoke fills a burning room from its ceiling
-## down), and a little brown (a burned house's fittings, Structure).
+## How far a fire scorched and its smoke blackened what this kit builds, 0
+## to 1: all of it, and the more the higher it stands (smoke fills a burning
+## room from its ceiling down), brown-black (a burned house's fittings,
+## frames and doors, Structure).
 var soot := 0.0
 
 static var _shapes := {}
@@ -127,8 +128,10 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 	var tint := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	var placed := frame * xf
 	if soot > 0.0:
-		var m := 1.0 - soot * clampf((placed.origin.y + 0.4) / 2.6, 0.55, 1.0)
-		tint = Color(tint.r * m, tint.g * m * 0.96, tint.b * m * 0.9, tint.a)
+		# (scorched and grimed all over, low or high, and the higher the
+		# blacker)
+		var m := 1.0 - soot * lerpf(0.72, 1.0, clampf((placed.origin.y - 0.2) / 1.8, 0.0, 1.0))
+		tint = Color(tint.r * m, tint.g * m * 0.93, tint.b * m * 0.84, tint.a)
 	if sink.bake != null:
 		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else null, shadow, sink.at)
 		return

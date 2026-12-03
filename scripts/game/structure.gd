@@ -507,7 +507,7 @@ func _define_parts() -> void:
 					parts = [_part(Vector3(0, 1.5, 0), Vector3(L, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
 		"floor":
 			# (a ruin's tiles under the ash and soot of the fire)
-			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.3, 0.285, 0.265) if variant == 1 else Color(0.45, 0.42, 0.38))]
+			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.2, 0.195, 0.188) if variant == 1 else Color(0.45, 0.42, 0.38))]
 		"dock":
 			# the boat shed over the slipway on the left (see DockModel); the
 			# jetty runs out over the water in front
@@ -1176,7 +1176,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	if not barn:
 		var paint: Color = BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()]
 		if _ruined:
-			_ruin_lining(room, L, gaps, paint)
+			_ruin_lining(room, L, gaps, paint, BuildingMaterials.value(material, "finish", "") == "stone")
 			# (what fell on the floor along its foot, a stream of its own)
 			var fell := RandomNumberGenerator.new()
 			fell.seed = rng.seed ^ 0x3a5e7d
@@ -1185,9 +1185,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				if g.position.y < 0.1:
 					doors.append(Vector2(-g.end.x, -g.position.x))
 			BuildingWeathering.fallen_in(_kit(fell).at_point(Vector3(0, 0, -0.2), Vector3(0, PI, 0)), L, doors, paint, fell)
-			# (and what's fixed to it the fire's smoke blackened, the higher the
-			# more; nothing hangs on it any more)
-			room.soot = 0.55
+			# (and what's fixed to it the fire scorched and its smoke blackened,
+			# the higher the more; nothing hangs on it any more)
+			room.soot = 0.78
 		else:
 			BuildingFurnishings.lining(room, L, 3.0, gaps, paint, "plaster")
 		match variant:
@@ -1242,7 +1242,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				# the heat, a few shards left in the putty)
 				opts["curtains"] = ""
 				opts["glazing"] = 0.0
-				opts["cracked"] = 0.6
+				opts["cracked"] = 0.3
 			if lived:
 				if not dark:
 					opts["lit"] = true
@@ -1270,8 +1270,8 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 			# where the war has been)
 			if at_window < 0.3 and lived:
 				opts["tape"] = true
-			# (a burned house's frames smoked as its room was)
-			k.soot = 0.5 if _ruined else 0.0
+			# (a burned house's frames scorched, its reveals smoked)
+			k.soot = 0.85 if _ruined else 0.0
 			BuildingOpenings.window(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), opts)
 			k.soot = 0.0
 			var bagged := at_window >= 0.38 and at_window < 0.44
@@ -1286,7 +1286,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		2:
 			var w := 1.9
 			# (a ruin's hood burned and came down with its roof, its frame smoked)
-			k.soot = 0.5 if _ruined else 0.0
+			k.soot = 0.85 if _ruined else 0.0
 			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": material, "wall": wall, "frame": trim, "hood": rng.randf() < 0.3 and not _ruined,
 				"hood_col": Res.vary(BuildingMaterials.color("roof_tile"), 0.1, rng)})
 			k.soot = 0.0
@@ -4224,8 +4224,10 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 			var col: Color = brick if leaf < 0.0 or rendered else r[4]
 			if leaf < 0.0:
 				# (the room's leaf from the top of the room's plaster up, flush
-				# with its face: under that the plaster covers it)
+				# with its face: under that the plaster covers it; blackened by
+				# the smoke that filled the room, as the plaster is)
 				base = maxf(base, RUIN_LINED)
+				col = col.darkened(0.6)
 				d = lt_room + 0.006
 				z = -0.206 + d * 0.5
 				if top <= base + 0.01:
@@ -4247,6 +4249,11 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 				else:
 					_ruin_stones(k, Vector2(x0, x1), bed, top, d, z, sc, bits)
 			else:
+				# (a stone house's rooms are its own rubble stone behind their
+				# plaster, not brick)
+				var kind := surface if stone else bond
+				if stone:
+					col = _crown_color((x0 + x1) * 0.5, wall).darkened(0.6)
 				# (a course end standing over a lower neighbour has as often as
 				# not had its corner knocked off: a sloping break across it)
 				var side := 0.0
@@ -4263,17 +4270,17 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 					if other > top - 0.03 or absf(e) > L * 0.5 - 0.01:
 						side = 0.0
 				if side == 0.0:
-					k.block(Vector3(x1 - x0, top - base, d), Vector3((x0 + x1) * 0.5, (base + top) * 0.5, z), bond, col)
+					k.block(Vector3(x1 - x0, top - base, d), Vector3((x0 + x1) * 0.5, (base + top) * 0.5, z), kind, col)
 				else:
 					var ch := bits.randf_range(0.03, 0.06)
 					var cw := bits.randf_range(0.035, 0.075)
-					k.block(Vector3(x1 - x0, top - ch - base, d), Vector3((x0 + x1) * 0.5, (base + top - ch) * 0.5, z), bond, col)
+					k.block(Vector3(x1 - x0, top - ch - base, d), Vector3((x0 + x1) * 0.5, (base + top - ch) * 0.5, z), kind, col)
 					var ux0 := x0 + (cw if side < 0.0 else 0.0)
 					var ux1 := x1 - (cw if side > 0.0 else 0.0)
-					k.block(Vector3(ux1 - ux0, ch, d), Vector3((ux0 + ux1) * 0.5, top - ch * 0.5, z), bond, col)
+					k.block(Vector3(ux1 - ux0, ch, d), Vector3((ux0 + ux1) * 0.5, top - ch * 0.5, z), kind, col)
 					var wedge := BuildingKit.extrusion("ruin_chip", PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5)]), 1.0)
 					var wx := x0 + cw * 0.5 if side < 0.0 else x1 - cw * 0.5
-					k.part(wedge, bond, Mats.place(Vector3(wx, top - ch * 0.5, z), Vector3(0, 0.0 if side < 0.0 else PI, 0), Vector3(cw, ch, d)), col.lightened(0.06))
+					k.part(wedge, kind, Mats.place(Vector3(wx, top - ch * 0.5, z), Vector3(0, 0.0 if side < 0.0 else PI, 0), Vector3(cw, ch, d)), col.lightened(0.06))
 				# (crumbs of the mortar it was bedded in, still lying on it)
 				if bits.randf() < 0.35 and leaf != 0.0:
 					var cs := bits.randf_range(0.012, 0.026)
@@ -4380,8 +4387,9 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 				var sw := bits.randf_range(0.18, 0.34)
 				var peel := bits.randf_range(0.12, 0.32)
 				var edge := minf(ya, yb) - 0.01
-				k.block(Vector3(sw, sh, absf(dz)), Vector3(mid, edge - sh * 0.5 * cos(peel), z0 + absf(dz) * 1.5 + sh * 0.5 * sin(peel)), f[2], col.darkened(0.06),
-					Vector3(-peel, 0, bits.randf_range(-0.1, 0.1)), false)
+				# (standing off the face, its own shadow on the render under it)
+				k.block(Vector3(sw, sh, absf(dz)), Vector3(mid, edge - sh * 0.5 * cos(peel), z0 + absf(dz) * 1.5 + 0.012 + sh * 0.5 * sin(peel)), f[2], col.darkened(0.06),
+					Vector3(-peel, 0, bits.randf_range(-0.1, 0.1)), true)
 			elif minf(ya, yb) - pbase > 0.12 and bits.randf() < 0.05:
 				var fw := bits.randf_range(0.04, 0.12)
 				var fh := bits.randf_range(0.03, 0.08)
@@ -4398,9 +4406,10 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 			if ys[i] <= ys[i - 1] and ys[i] <= ys[i + 1] and ys[i - 1] - ys[i] + ys[i + 1] - ys[i] > 0.02:
 				bottoms.append(i)
 		var cracks := 0
-		var want := bits.randi_range(1, 3)
+		var want := bits.randi_range(2, 4)
+		var cracked: Array[int] = []
 		for j in bottoms.size():
-			var i: int = bottoms[(j * 7 + bits.randi_range(0, 2)) % bottoms.size()]
+			var i: int = bottoms[posmod(j * 7 + bits.randi_range(0, 2), bottoms.size())]
 			if cracks >= want:
 				break
 			var cx := at[i]
@@ -4411,9 +4420,10 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 			for g: Rect2 in gaps:
 				if cx > g.position.x - 0.08 and cx < g.end.x + 0.08 and g.end.y < py:
 					floor_y = maxf(floor_y, g.end.y + 0.06)
-			if py - floor_y < 0.15:
+			if py - floor_y < 0.15 or i in cracked:
 				continue
 			cracks += 1
+			cracked.append(i)
 			var reach := minf(bits.randf_range(0.18, 0.55), py - floor_y)
 			var px := cx
 			var y_end := py - reach
@@ -4429,13 +4439,35 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 				px = qx
 				py = qy
 				wd = maxf(0.0035, wd * 0.85)
+		# and the rain since, off the broken top: a dark streak or two run
+		# down the render from the lowest bites, fading as they go (never
+		# over an opening, nor over a crack)
+		var face_k := k.at_point(Vector3(0, 0, z0 + dz))
+		var streaked := 0
+		for j in bottoms.size():
+			var i: int = bottoms[posmod(j * 5 + 2, bottoms.size())]
+			if streaked >= 2 or i in cracked or bits.randf() < 0.4:
+				continue
+			var sx := at[i]
+			var sy := ys[i] - 0.02
+			var stop := 0.45
+			for g: Rect2 in gaps:
+				if sx > g.position.x - 0.25 and sx < g.end.x + 0.25 and g.end.y < sy:
+					stop = maxf(stop, g.end.y + 0.08)
+			var reach := minf(bits.randf_range(0.5, 1.1), sy - stop)
+			if reach < 0.25:
+				continue
+			streaked += 1
+			var sw := bits.randf_range(0.14, 0.26)
+			BuildingWeathering.stain(face_k, Rect2(sx - sw * 0.5, sy - reach, sw, reach), f[2], Callable(self, "_tone"), Color(0.6, 0.58, 0.54), func(u: float, v: float) -> float:
+				return pow(1.0 - absf(u * 2.0 - 1.0), 0.8) * pow(v, 0.7) * 0.85, 3, 5, 7, 0.003)
 	# knocked askew on its leaf here and there, below the old top: a brick,
 	# half of one, or a stone
 	for r: Array in runs:
 		var leaf := float(r[5])
-		if leaf == 0.0 or float(r[3]) > RUIN_TOP - 0.12 or float(r[1]) - float(r[0]) < 0.1 or bits.randf() > (0.16 if stone and leaf > 0.0 else 0.1):
+		if leaf == 0.0 or float(r[3]) > RUIN_TOP - 0.12 or float(r[1]) - float(r[0]) < 0.1 or bits.randf() > (0.16 if stone else 0.1):
 			continue
-		var stony := stone and leaf > 0.0
+		var stony := stone
 		var s := Vector3(bits.randf_range(0.18, 0.3), bits.randf_range(0.08, 0.13), bits.randf_range(0.12, 0.15)) if stony else Vector3(0.21 if bits.randf() < 0.6 else 0.1, 0.065, 0.1)
 		var px := clampf(bits.randf_range(float(r[0]), float(r[1])), -L * 0.5 + 0.12, L * 0.5 - 0.12)
 		# (on its leaf, a little in from the face: it was knocked askew, not
@@ -4472,7 +4504,7 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 	# the joists that bore on it where it stands to the eaves: charred stubs
 	# in their pockets under its top, soot up the room's leaf round them
 	if paint is Color and finish != "boards":
-		var leaf_tone := Mats.tint_for(bond, brick)
+		var leaf_tone := Mats.tint_for(bond, brick.darkened(0.6))
 		for r: Array in runs:
 			if int(r[5]) > 0 or float(r[3]) < RUIN_TOP - 0.01 or float(r[1]) - float(r[0]) < 0.3 or bits.randf() < 0.4:
 				continue
@@ -4482,8 +4514,10 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 				Vector3(bits.randf_range(-0.1, 0.0), bits.randf_range(-0.08, 0.08), 0.0))
 			var sw := minf(0.6, float(r[1]) - float(r[0]))
 			var sx := clampf(jx, float(r[0]) + sw * 0.5, float(r[1]) - sw * 0.5)
-			BuildingWeathering.stain(k.at_point(Vector3(0, 0, -0.206), Vector3(0, PI, 0)), Rect2(-sx - sw * 0.5, RUIN_LINED, sw, RUIN_TOP - 0.04 - RUIN_LINED), bond,
-				func(_p: Vector2) -> Color: return leaf_tone, Color(0.08, 0.075, 0.07), func(u: float, v: float) -> float:
+			var stain_kind := surface if stone else bond
+			var stain_tone := Mats.tint_for(surface, _crown_color(sx, wall).darkened(0.6)) if stone else leaf_tone
+			BuildingWeathering.stain(k.at_point(Vector3(0, 0, -0.206), Vector3(0, PI, 0)), Rect2(-sx - sw * 0.5, RUIN_LINED, sw, RUIN_TOP - 0.04 - RUIN_LINED), stain_kind,
+				func(_p: Vector2) -> Color: return stain_tone, Color(0.08, 0.075, 0.07), func(u: float, v: float) -> float:
 					var across := 1.0 - absf(u * 2.0 - 1.0)
 					return pow(across, 0.7) * pow(v, 1.4) * 1.2, 4, 4, 3, 0.003)
 
@@ -4568,6 +4602,65 @@ static func _scorch(d: float, paint: Color, char_col: Color, timber: Color, smok
 	return [kind, col.darkened(smoke * bits.randf_range(0.6, 1.0) + bits.randf_range(0.0, 0.06))]
 
 
+## How a painted board looks `d` below where the fire burned it off (as
+## _scorch, but running on smoothly, so that board after board reads as one
+## scorch): charcoal under the burn line; then the paint burned off and the
+## bare wood toasted a pale brown; then the paint blistered, grey wood
+## showing; then the paint `paint`, duller nearer; `smoke` darker over an
+## opening.
+static func _scorch_col(d: float, paint: Color, smoke: float) -> Color:
+	var toast := Color(0.38, 0.26, 0.16)
+	var blister := paint.lerp(Color(0.42, 0.38, 0.33), 0.45)
+	var col := Color(0.13, 0.115, 0.1).lerp(toast, smoothstep(0.06, 0.3, d))
+	col = col.lerp(blister, smoothstep(0.32, 0.7, d))
+	col = col.lerp(paint.lerp(Color(0.22, 0.17, 0.13), 0.25), smoothstep(0.7, 1.1, d))
+	col = col.lerp(paint, smoothstep(1.1, 1.6, d))
+	return col.darkened(smoke * (1.0 - smoothstep(0.8, 1.6, d)))
+
+
+## A scorched board from `x0` to `x1`, `y0` to `y1`, `z0` (its back) to `z1`
+## (its face; the other way, `facing` -1, z0 its face), added to `v`/`n`/`c`
+## (a mesh in `kind`, its colours in its
+## vertices): each corner as near as the fire came over it (`burn`, how high
+## the burned edge is along the wall), so the scorch runs on across it.
+static func _scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn: Callable, paint: Color, smoke: float, facing := 1.0) -> void:
+	var pack := func(col: Color) -> Color:
+		var t := Mats.tint_for(kind, col)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+	var b0: float = burn.call(x0)
+	var b1: float = burn.call(x1)
+	var c00: Color = pack.call(_scorch_col(b0 - y0, paint, smoke))
+	var c10: Color = pack.call(_scorch_col(b1 - y0, paint, smoke))
+	var c11: Color = pack.call(_scorch_col(b1 - y1, paint, smoke))
+	var c01: Color = pack.call(_scorch_col(b0 - y1, paint, smoke))
+	# face, top, bottom, ends: [corners], normal, [colours]
+	var faces := [
+		[[Vector3(x0, y0, z1 if facing > 0.0 else z0), Vector3(x1, y0, z1 if facing > 0.0 else z0), Vector3(x1, y1, z1 if facing > 0.0 else z0), Vector3(x0, y1, z1 if facing > 0.0 else z0)], Vector3(0, 0, facing), [c00, c10, c11, c01]],
+		[[Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1)], Vector3(0, 1, 0), [c01, c11, c11, c01]],
+		[[Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1)], Vector3(0, -1, 0), [c00, c10, c10, c00]],
+		[[Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0)], Vector3(-1, 0, 0), [c00, c00, c01, c01]],
+		[[Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0)], Vector3(1, 0, 0), [c10, c10, c11, c11]],
+	]
+	for f: Array in faces:
+		var p: Array = f[0]
+		var nm: Vector3 = f[1]
+		var cc: Array = f[2]
+		var sn := Mats.stored_normal(nm)
+		for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+			var a: Vector3 = p[tri[0]]
+			var b: Vector3 = p[tri[1]]
+			var d: Vector3 = p[tri[2]]
+			if (b - a).cross(d - a).dot(nm) > 0.0:
+				v.append_array([a, d, b])
+				c.append_array([cc[tri[0]], cc[tri[2]], cc[tri[1]]])
+			else:
+				v.append_array([a, b, d])
+				c.append_array([cc[tri[0]], cc[tri[1]], cc[tri[2]]])
+			n.append_array([sn, sn, sn])
+
+
 ## The skin inside a weatherboarded ruin's frame (boards nailed to the
 ## studs' backs) at `z` (its face), `pitch` a board, burned lower than the
 ## line outside (`runs`) and more raggedly: the fire was in the building.
@@ -4603,12 +4696,8 @@ static func _ruin_skin(k: BuildingKit, L: float, gaps: Array, runs: Array, bits:
 					a = float(r[0])
 				elif not ok and not is_nan(a):
 					var b := float(line[i - 1][1])
-					var near := INF
-					for j in range(i - 1, -1, -1):
-						if float(line[j][0]) < a - 0.001:
-							break
-						near = minf(near, float(line[j][3]) - hi)
-					var col := wood.lerp(Color(0.12, 0.08, 0.05), clampf(1.0 - near / 0.5, 0.0, 1.0) * 0.8)
+					# (the fire was in the room: the skin smoked dark all over)
+					var col := wood.lerp(Color(0.12, 0.08, 0.05), 0.85)
 					k.block(Vector3(b - a, hi - lo, 0.02), Vector3((a + b) * 0.5, (lo + hi) * 0.5, z + 0.01), "wood", col, Vector3.ZERO, false)
 					# (its ends charred black where they burned)
 					for e: Vector2 in [Vector2(a, 1.0), Vector2(b, -1.0)]:
@@ -4621,14 +4710,16 @@ static func _ruin_skin(k: BuildingKit, L: float, gaps: Array, runs: Array, bits:
 
 
 ## A ruined room's plaster, in the room's face kit (+z into the room), up to
-## RUIN_LINED round the openings in `gaps`, in `paint`: a few coarse grids
-## whose vertex colours carry, besides the paint, the smoke that blackened
-## it (to the ceiling, and in plumes up from the openings it poured out of)
-## and in their alpha where the fire and the water did most to it (under the
-## break, round the openings, into the house's corners): the plaster shader
-## breaks more of it away there (Mats, plaster_loss) and less mid-wall.
-func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color) -> void:
-	var kind := "ruin_plaster"
+## RUIN_LINED round the openings in `gaps`, in `paint`: a few grids whose
+## vertex colours' alpha carries (Mats, plaster_loss) where the fire and the
+## water did most to it (under the break, round the openings, into the
+## house's corners: the shader breaks more of it away there, less mid-wall)
+## and whose colour the smoke that blackened it: soot-black from about a metre and a half
+## up, where the smoke hung under the ceiling, with a grey-brown tide line at
+## the smoke's lowest and a dirtier wash below; and in plumes up from the
+## openings it poured out of. A stone house's plaster is on rubble stone.
+func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color, stone := false) -> void:
+	var kind := "ruin_plaster_stone" if stone else "ruin_plaster"
 	var tint := Mats.tint_for(kind, paint)
 	# (the room's ends are the wall's the other way round)
 	var c_lo := 1.0 if ends & 2 else 0.0
@@ -4636,19 +4727,24 @@ func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color) -> void:
 	var room_gaps: Array = []
 	for g: Rect2 in gaps:
 		room_gaps.append(Rect2(-g.end.x, g.position.y, g.size.x, g.size.y))
+	# (where the smoke settled: its lowest line wanders a little along the wall)
+	var tide := 1.1 + float(hash(Vector2i(roundi(L * 100.0), ends)) & 127) * 0.0016
 	var shade := func(p: Vector2) -> Color:
 		var worse := smoothstep(RUIN_LINED - 0.85, RUIN_LINED, p.y)
-		var smoke := smoothstep(0.5, RUIN_LINED, p.y) * 0.38
+		var line := tide + 0.06 * sin(p.x * 1.7 + tide * 9.0)
+		var smoke := smoothstep(line + 0.05, line + 0.45, p.y) * 0.92
+		smoke = maxf(smoke, 0.32 * exp(-pow((p.y - line) / 0.12, 2.0)) + 0.16 * smoothstep(0.2, line, p.y))
 		for g: Rect2 in room_gaps:
 			var d := Vector2(maxf(maxf(g.position.x - p.x, p.x - g.end.x), 0.0), maxf(maxf(g.position.y - p.y, p.y - g.end.y), 0.0)).length()
 			worse = maxf(worse, (1.0 - smoothstep(0.0, 0.5, d)) * 0.85)
 			if p.y > g.end.y - 0.05:
 				var spread := g.size.x * 0.5 + 0.1 + (p.y - g.end.y) * 0.6
-				smoke = maxf(smoke, (1.0 - smoothstep(0.55, 1.0, absf(p.x - g.get_center().x) / spread)) * 0.62)
+				smoke = maxf(smoke, (1.0 - smoothstep(0.55, 1.0, absf(p.x - g.get_center().x) / spread)) * 0.95)
 		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, p.x + L * 0.5)) * c_lo)
 		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, L * 0.5 - p.x)) * c_hi)
-		var m := 1.0 - smoke
-		var t := Color(tint.r * m, tint.g * m * 0.97, tint.b * m * 0.92)
+		# (the paint darkened brown-black by the smoke; its alpha how sound)
+		var m := 1.0 - clampf(smoke, 0.0, 1.0)
+		var t := Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
 		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
@@ -4659,8 +4755,8 @@ func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color) -> void:
 	for r: Rect2 in BuildingFurnishings.panels(Rect2(-L * 0.5, 0.0, L, RUIN_LINED), room_gaps):
 		if r.size.x < 0.005 or r.size.y < 0.005:
 			continue
-		var cols := maxi(1, ceili(r.size.x / 0.34))
-		var rows := maxi(1, ceili(r.size.y / 0.3))
+		var cols := maxi(1, ceili(r.size.x / 0.36))
+		var rows := maxi(1, ceili(r.size.y / 0.2))
 		var at := PackedVector3Array()
 		var sh := PackedColorArray()
 		for j in rows + 1:
@@ -4686,10 +4782,10 @@ func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		Mats.keep_arrays(mesh, arrays, true)
 		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
-	# the skirting, smoked
+	# the skirting, grimed
 	for run: Vector2 in BuildingWalls.runs(-L * 0.5, L * 0.5, 0.0, 0.1, room_gaps):
 		if run.y - run.x > 0.05:
-			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78).darkened(0.4))
+			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78).darkened(0.62))
 
 
 ## A render's broken sheet along a run of its edge (`segs`, each [x from, x
@@ -4782,6 +4878,10 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 	# cracks, see "charred")
 	var char_col := Color(0.15, 0.14, 0.13)
 	var timber := Color(0.16, 0.12, 0.09)
+	# (the scorched boards, in one mesh: see _scorch_board)
+	var sv := PackedVector3Array()
+	var sn := PackedVector3Array()
+	var sc_c := PackedColorArray()
 	# the wall is a frame with a skin either side (its boards outside, boards
 	# inside too), so above its body it's hollow: between the skins, where
 	# the frame stood on the body (on an opening's head, where that's higher),
@@ -4817,23 +4917,30 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 	# building, so it burned lower than the outside's, raggedly, and scorched
 	# the boards under it as the outside's are
 	var inside := _ruin_skin(k, L, gaps, runs, bits, -face, pitch, Color(0.34, 0.27, 0.19), char_col, timber)
+	# and the room's side of the body under it, scorched from that line down
+	# as the outside is (the fire was in the room), into the paint
+	var inner_edge := func(x: float) -> float:
+		var t := 0.0
+		for dx: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
+			t += _ruin_top_at(inside, x + dx, RUIN_CUT)
+		return t * 0.2
 	var iy := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
-	for course in 4:
+	for course in 6:
 		var lo := iy - pitch * float(course)
 		var hi := minf(lo + pitch, RUIN_CUT)
+		if lo < 0.4:
+			break
 		var x := -half
 		while x < half - 0.05:
 			var w := minf(bits.randf_range(0.35, 0.9), half - x)
 			if half - (x + w) < 0.15:
 				w = half - x
-			var near := minf(_ruin_top_at(inside, x + 0.02, RUIN_CUT), _ruin_top_at(inside, x + w - 0.02, RUIN_CUT)) - hi
 			var clear := true
 			for g: Rect2 in gaps:
 				if x < g.end.x + 0.02 and x + w > g.position.x - 0.02 and lo < g.end.y and hi > g.position.y:
 					clear = false
-			if clear and near < 1.0 and hi - lo > 0.05:
-				var sc: Array = _scorch(near, Color(0.34, 0.27, 0.19), char_col, timber, 0.0, bits)
-				k.block(Vector3(w, hi - lo, 0.02), Vector3(x + w * 0.5, (lo + hi) * 0.5, -face + 0.006), "wood" if sc[0] == "" else sc[0], sc[1], Vector3.ZERO, false)
+			if clear and hi - lo > 0.05:
+				_scorch_board(sv, sn, sc_c, surface, x, x + w, lo, hi, -face - 0.004, -face + 0.016, inner_edge, _crown_color(x + w * 0.5, wall), 0.0, -1.0)
 			x += w
 	# the studs: one at each end, either side of an opening, and a stride
 	# apart between (as a carpenter sets them out, near enough)
@@ -4866,7 +4973,9 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 		top = minf(top, RUIN_TOP - 0.03)
 		if top - base < 0.05:
 			continue
-		var sc := char_col.lerp(timber, bits.randf_range(0.05, 0.35))
+		# (charcoal, cracked, and greyed with ash in places: never one flat
+		# black)
+		var sc := char_col.lerp(timber, bits.randf_range(0.05, 0.35)).lerp(Color(0.36, 0.34, 0.32), bits.randf_range(0.1, 0.45))
 		var lean := bits.randf_range(-0.035, 0.035)
 		for z: float in rows:
 			var st := top if z == rows[0] else minf(top, base + (top - base) * bits.randf_range(0.6, 1.0))
@@ -4881,7 +4990,7 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 		var cx := (float(r[0]) + float(r[1])) * 0.5
 		var cbase: float = r[2]
 		var ctop := minf(float(r[3]) + bits.randf_range(0.05, 0.3), RUIN_TOP - 0.03)
-		var cc := char_col.lerp(timber, bits.randf_range(0.05, 0.3))
+		var cc := char_col.lerp(timber, bits.randf_range(0.05, 0.3)).lerp(Color(0.36, 0.34, 0.32), bits.randf_range(0.1, 0.4))
 		k.block(Vector3(0.2, bits.randf_range(0.025, 0.045), th - 0.02), Vector3(cx, cbase + 0.012, -0.01), "charred", char_col.darkened(0.45), Vector3.ZERO, false)
 		k.block(Vector3(0.12, ctop - cbase, 0.12), Vector3(cx, (cbase + ctop) * 0.5, face - 0.08), "charred", cc, Vector3.ZERO, false)
 		k.block(Vector3(0.085, 0.085, 0.12), Vector3(cx, ctop, face - 0.08), "charred", cc, Vector3(0, 0, PI * 0.25), false)
@@ -4889,6 +4998,7 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 	# fire's line stays above most of the board's height (each board its own
 	# share of it), clear of an opening
 	var burned: Array = []  # the burned ends: [x, which way the burn is, bottom, top, colour]
+	var boards: Array = []  # the boards left: [x0, x1, y0, y1, z0, z1, paint, smoke]
 	var yb := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
 	var step := 0.05
 	while yb < RUIN_TOP - 0.02:
@@ -4933,26 +5043,22 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 			if sp.y - sp.x < 0.08:
 				continue
 			var mid := (sp.x + sp.y) * 0.5
-			# (each length of board as near as the fire came to it: see _scorch)
+			# (each length of board as near as the fire came to it: see
+			# _scorch_board)
 			var col := _crown_color(mid, wall)
 			var bx0 := sp.x
 			while bx0 < sp.y - 0.02:
 				var bw := minf(bits.randf_range(0.3, 0.7), sp.y - bx0)
 				if sp.y - (bx0 + bw) < 0.12:
 					bw = sp.y - bx0
-				var near := INF
-				var cx := bx0 + 0.02
-				while cx < bx0 + bw:
-					near = minf(near, _ruin_top_at(runs, cx, RUIN_CUT) - hi)
-					cx += step
 				var smoke := 0.0
 				for g: Rect2 in gaps:
 					if bx0 < g.end.x + 0.15 and bx0 + bw > g.position.x - 0.15 and lo >= g.end.y - 0.01:
 						smoke = 0.3
-				var sc: Array = _scorch(near, col, char_col, timber, smoke, bits)
-				k.block(Vector3(bw, hi - lo, 0.022), Vector3(bx0 + bw * 0.5, (lo + hi) * 0.5, face - 0.011), surface if sc[0] == "" else sc[0], sc[1], Vector3.ZERO, false)
+				# (drawn once the burned edge is known: see below)
+				boards.append([bx0, bx0 + bw, lo, hi, face - 0.022, face, col, smoke])
 				if absf(lo - yb) < 0.001:
-					k.block(Vector3(bw, 0.022, 0.016), Vector3(bx0 + bw * 0.5, yb, face + 0.008), surface if sc[0] == "" else sc[0], (sc[1] as Color).darkened(0.22), Vector3.ZERO, false)
+					boards.append([bx0, bx0 + bw, yb - 0.011, yb + 0.011, face, face + 0.016, col.darkened(0.12), smoke])
 				bx0 += bw
 			for e: Vector2 in [Vector2(sp.x, -1.0), Vector2(sp.y, 1.0)]:
 				# (how far it could reach on before the wall's end or an
@@ -4981,6 +5087,23 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 						Vector3(0, 0 if e.y > 0.0 else PI, bits.randf_range(-0.06, 0.06)), Vector3(reach, hi - lo, 0.02)), char_col.lerp(timber, bits.randf_range(0.0, 0.25)), false)
 				burned.append([e.x, e.y, lo, hi, col])
 		yb += pitch
+	# how high the boards still stand along the wall (the burned edge, as the
+	# boards left it, smoothed by a board's length or so: the heat that
+	# burned them off scorched what's below, whatever length it was in)
+	# (worked out once every 5 cm along the wall)
+	var stand := PackedFloat32Array()
+	stand.resize(ceili(L / 0.05) + 1)
+	stand.fill(RUIN_CUT)
+	for b: Array in boards:
+		for q in range(maxi(0, ceili((float(b[0]) + half) / 0.05)), mini(stand.size(), ceili((float(b[1]) + half) / 0.05))):
+			stand[q] = maxf(stand[q], float(b[3]))
+	var edge := func(x: float) -> float:
+		var t := 0.0
+		for dx: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
+			t += stand[clampi(roundi((x + dx + half) / 0.05), 0, stand.size() - 1)]
+		return t * 0.2
+	for b: Array in boards:
+		_scorch_board(sv, sn, sc_c, surface, b[0], b[1], b[2], b[3], b[4], b[5], edge, b[6], b[7])
 	# and below where the frame burned out, the boards that didn't burn
 	# through, each length as near as the fire came over it (_scorch): black
 	# under the burn, scorched brown, then the paint blistered and peeling
@@ -5008,16 +5131,25 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 				if x < g.end.x + 0.2 and x + w > g.position.x - 0.2 and lo >= g.end.y - 0.3:
 					smoke = 0.2
 			if clear and near < 1.6 and hi - lo > 0.05:
-				var sc: Array = _scorch(near, _crown_color(mid, wall), char_col, timber, smoke, bits)
 				# (over its lap, up under the next board's, or to the body's top)
 				var b0 := lo - 0.011
 				var b1 := hi if hi >= RUIN_CUT - 0.001 else hi - 0.011
-				k.block(Vector3(w, b1 - b0, 0.028), Vector3(mid, (b0 + b1) * 0.5, face + 0.004), surface if sc[0] == "" else sc[0], sc[1], Vector3.ZERO, false)
+				_scorch_board(sv, sn, sc_c, surface, x, x + w, b0, b1, face - 0.01, face + 0.018, edge, _crown_color(mid, wall), smoke)
 			x += w
+	if not sv.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = sv
+		arrays[Mesh.ARRAY_NORMAL] = sn
+		arrays[Mesh.ARRAY_COLOR] = sc_c
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		Mats.keep_arrays(mesh, arrays, true)
+		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 	# a board or two hanging by one end from a nail on a stud, the rest of it
 	# swung down across the burned bay in front of the boards below
 	for i in mini(burned.size(), bits.randi_range(0, 2)):
-		var e: Array = burned[bits.randi() % burned.size()]
+		var e: Array = burned[bits.randi_range(0, burned.size() - 1)]
 		var dir: float = e[1]
 		var pivot := Vector2(float(e[0]) - dir * 0.04, float(e[3]) + pitch * 0.4)
 		if pivot.y > RUIN_TOP - 0.05:
