@@ -4,20 +4,20 @@
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd --capture-set=helipad (seed 3 battle, each side's pad behind its first FOB, and one on a slope)",
   "rationale": "Matched before/after stills from the battle camera (what players see most) and close up, in the real seed 3 battle where each side's commander would build its pad, plus a pad on sloping ground: the pad, the scoured ground and track round it, and how it meets the terrain. Appearance only, so stills.",
-  "source_ref": "332cc39b05e850b347b90cf9fb1400fa8f7ce68f",
+  "source_ref": "5f486462abdf9c8b1c6c07a106a0ff4fdfc54cb7",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/helipad/comparison.jpg",
-      "sha256": "88bba6ce1cf669b74f7129a331b783f3a0dfe62a1d184e42e841ee171af62043"
+      "sha256": "aa7805287ff4f09a088e393bf4ac820372df9603bd2160960e5176e13aedd1fa"
     },
     {
       "file": "changelog/unreleased/helipad/closeup.jpg",
-      "sha256": "8410d688bce9059ea3f8a20708617cc7c2f1139a6c595fea7a76553bd42c2842"
+      "sha256": "1ff053d9297012b8b491ef33e79f839abec68ebcfa97c0928805680b89257d9f"
     },
     {
       "file": "changelog/unreleased/helipad/capture.json",
-      "sha256": "7634f9bcd7a83cf6cb46435590cc2ee189f32c8f446bc21dab206d06fc170415"
+      "sha256": "90f28dd802debcefeb721427f329e5eb7df01709ad3c1bfa0efcc41de31e8a6d"
     }
   ],
   "output": null
