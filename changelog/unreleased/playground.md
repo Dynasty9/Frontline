@@ -18,8 +18,8 @@ caption = "The kit and its floor from the camera's nearest, in the town: swings,
 - **The floor** is poured rubber inside a concrete edging, a sun-bleached sage or terracotta laid in bays with
   their joints showing, the ground under the swings, the slide and the roundabout picked out in a second colour,
   its granules speckling it close to, faded and grimed in patches you can see from the battle camera. Feet have
-  worn it grey and down to the dark base under the swing seats and round the roundabout, and one hole under a swing
-  has been patched with newer rubber. Sand is kicked out round the sandpit.
+  worn it grey and down to the dark base under the swing seats and round the roundabout, and the dirt they track in
+  darkens the ways from the gate. Sand is kicked out round the sandpit.
 - **Swings** hang from a heavy top beam on A-frames of thick round tube, on galvanised chain, one seat a toddler's
   cradle seat.
 - **The slide** is a tower of thick posts with a deck, moulded side panels with portholes cut through them and a
@@ -34,5 +34,3 @@ caption = "The kit and its floor from the camera's nearest, in the town: swings,
 - **Spring riders**, a horse or a duck cut from two-colour board either side of a seat, the horse's mane and
   saddle and the duck's wing and beak let in in other colours, with handles and footrests, each on one painted coil
   spring, stand behind the seesaw and by the slide, and the council's notice stands by the gate.
-- On a smaller plot the equipment closes up rather than standing in itself: the roundabout no longer runs
-  into the climbing frame or the sandpit.
