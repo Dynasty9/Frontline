@@ -1,0 +1,49 @@
+{
+  "entry": "changelog/unreleased/rooms-behind-windows.md",
+  "title": "Rooms behind the windows",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "House and shop windows now show the room behind the glass: walls, floor and furniture, dim by day and lamp-lit by night, instead of flat dark panes.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3, the cottage on the scenario's road, a low close view and the command camera, by day, golden hour and night.",
+  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera show it best; three moods because the rooms are lit by the time of day, and one command-camera sheet to show how it reads at play height.",
+  "source_ref": "main 3a0832ce (before) and dines/interior-windows (after), Godot 4.7.2, Windows, RTX 3090; PNG captures saved as JPEG q80 with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-day-before.jpg",
+      "sha256": "68bfa0d3c536f72df70c0f0ea7dc36d4aec01b4ef66add819b75fdb7cdffc71b",
+      "caption": "Before: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=day --focus=1,-17 --zoom=6 --pitch=-6; main at 3a0832ce."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-day-after.jpg",
+      "sha256": "69a49c29a14d612e86a0c4e9c76509bdffb47839ff431265e420547f85781a75",
+      "caption": "After: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=day --focus=1,-17 --zoom=6 --pitch=-6; this branch."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-golden-before.jpg",
+      "sha256": "3f90e9621903ae0842bce113616d0a561c2e3a3fbc733d1b99f2a322ccd8293e",
+      "caption": "Before: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=golden --focus=1,-17 --zoom=6 --pitch=-6; main at 3a0832ce."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-golden-after.jpg",
+      "sha256": "5490b08a55bf8570b6b6f5517214a42fb4191b96ec651e4427266ed2b5c87949",
+      "caption": "After: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=golden --focus=1,-17 --zoom=6 --pitch=-6; this branch."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-night-before.jpg",
+      "sha256": "04d7f05338c5c6d1f99f5579ab6a8480b5298757c29478ab5268ad124325c75f",
+      "caption": "Before: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=night --focus=1,-17 --zoom=6 --pitch=-6; main at 3a0832ce."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-night-after.jpg",
+      "sha256": "3168255ba152805e4a991fb7884f3eecab580e5d3d12b7dca16d8a491bfaf64b",
+      "caption": "After: --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --mood=night --focus=1,-17 --zoom=6 --pitch=-6; this branch."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/command-camera.jpg",
+      "sha256": "70f864e7a136f8a03e0d75b72649bbaa2c9cbcc84fbea9e9b04210c8f250f51a",
+      "caption": "Rows day, golden, night; before | after, each cropped x500-1300 y200-560 from --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --focus=1,-25 --zoom=30, the sheet scaled to 1320x900."
+    }
+  ],
+  "output": null
+}

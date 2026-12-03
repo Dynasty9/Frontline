@@ -158,6 +158,10 @@ window_glow={
 "type": "float",
 "value": 0.0
 }
+room_day={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 air_lights={
 "type": "sampler2D",
 "value": ""
