@@ -4181,9 +4181,10 @@ func _build_model() -> void:
 	model = Node3D.new()
 	add_child(model)
 	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
-	# (and the concrete bunker: its stains, which merge_static would leave as
-	# a draw call each, go into its merged meshes with the rest)
-	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) else null
+	# (and the concrete bunker and the research post: their stains, which
+	# merge_static would leave as a draw call each, go into their merged
+	# meshes with the rest)
+	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) or skind == "research" else null
 	_body = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (look if look > 0 else eid) * 7919 + variant
@@ -4463,8 +4464,10 @@ func _build_model() -> void:
 		"research":
 			# a precast block under a slab: ribbon glazing round it, a steel
 			# door, a dish, a guyed mast with the flag, plant on the roof and
-			# a generator by the wall
+			# a generator by the wall (everything on it casting a shadow: its
+			# many small shadowless parts would each cost a draw call apart)
 			var rk := _kit(rng)
+			rk.sink.cast_all = true
 			var wc := Color(0.5, 0.52, 0.5)
 			rk.box(Vector3(size.x + 0.3, 0.2, size.z + 0.3), Vector3(0, 3.3, 0), "precast", wc.darkened(0.06))
 			for face in 4:
