@@ -2302,7 +2302,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   spout off water - shown when the round gets there, not when it's fired. Now and then one skips off steel, stone
   or the ground. A tank's gun throws out a fireball of burning gas that's full size within a frame or two and
   rolls into a cloud of smoke left hanging in front of the gun, with burning flecks and the blast driving dust
-  off the ground; a rocket's back-blast burns into a cloud behind the launcher. The smoke is shaded as a volume
+  off the ground; a rocket's back-blast burns into a cloud behind the launcher. In flight an RPG round,
+  recoilless round, ATGM or SAM shows what real footage does (`Projectile._build_rocket`): a small white-hot
+  flame flickering at the nozzle and a dense white trail laid along the whole path it flew each frame (so it's a
+  line, not a string of puffs, at any frame rate), swelling to a metre or two as it hangs and thins on the wind. The
+  first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
+  the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
+  dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
+  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
+  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.
