@@ -114,6 +114,57 @@ export const WithGif: Story = {
   },
 }
 
+/** Browsing: the arrows beside the picture, the arrow keys or a swipe step through a change's footage, then on into the next change that has any. */
+export const Browsing: Story = {
+  args: {
+    release: {
+      ...release,
+      entries: [
+        {
+          ...release.entries[0],
+          videos: [{ url: webm, poster: "/media/fires.jpg", caption: "Fire spreads across the grass." }],
+        },
+        release.entries[1],
+        {
+          ...release.entries[2],
+          screenshots: [{ url: "/shots/battle.jpg", caption: "The ford, found" }],
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const [first, second] = release.entries[0].screenshots
+    await userEvent.click(canvasElement.querySelector("summary")!)
+    await expect(canvas.getByLabelText("Fire spreads across the grass.")).toBeVisible()
+    // nothing before the first change's first clip
+    await expect(canvas.getByRole("button", { name: "Browse back to the previous change" })).toBeDisabled()
+    await userEvent.click(canvas.getByRole("button", { name: "Next image or video" }))
+    await expect(canvas.getByRole("img", { name: first.caption })).toBeVisible()
+    await expect(canvas.getByText("2 / 3 · Image")).toBeVisible()
+    await userEvent.keyboard("{ArrowRight}")
+    await expect(canvas.getByRole("img", { name: second.caption })).toBeVisible()
+    await userEvent.keyboard("{ArrowLeft}")
+    await expect(canvas.getByRole("img", { name: first.caption })).toBeVisible()
+    // a swipe to the left is the same as Next
+    const stage = canvas.getByRole("img", { name: first.caption })
+    const swipe = (type: string, clientX: number) => {
+      const touch = new Touch({ identifier: 1, target: stage, clientX, clientY: 100 })
+      const touches = type === "touchend" ? [] : [touch]
+      stage.dispatchEvent(new TouchEvent(type, { bubbles: true, touches, changedTouches: [touch] }))
+    }
+    swipe("touchstart", 300)
+    swipe("touchend", 180)
+    await waitFor(() => expect(canvas.getByRole("img", { name: second.caption })).toBeVisible())
+    // past the last picture: over the change with nothing to show, into the next one that has
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(canvas.getByRole("img", { name: "The ford, found" })).toBeVisible())
+    await expect(canvasElement.querySelector("details[open] h3")).toHaveTextContent(release.entries[2].title)
+    await userEvent.click(canvas.getByRole("button", { name: "Browse back to the previous change" }))
+    await waitFor(() => expect(canvas.getByLabelText("Fire spreads across the grass.")).toBeVisible())
+  },
+}
+
 /** The newest release in the site's own changelog (src/changelog.json). */
 export const LatestRelease: Story = {
   args: { release: releases[0] },

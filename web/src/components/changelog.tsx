@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, CaretDownIcon } from "@phosphor-icons/react"
 import { marked } from "marked"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SectionLabel } from "@/components/battles"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -152,26 +152,159 @@ function Clip({ video }: { video: MotionClip }) {
   return /\.gif(?:[?#]|$)/i.test(video.url) ? <Gif video={video} /> : <Video video={video} />
 }
 
-/** Only the selected item mounts a player; thumbnails never download the other clips. */
-function EntryGallery({ entry }: { entry: Entry }) {
+/** A sideways flick of a finger further than this many pixels turns the page. */
+const SWIPE = 48
+
+/**
+ * Only the selected item mounts a player; thumbnails never download the other clips.
+ * Browse it like a reel: the arrows at its sides, the arrow keys, or a sideways swipe step through an entry's
+ * footage and pictures, and past its last one carry on into the next change (`onEdge`).
+ */
+function EntryGallery({ entry, onEdge }: { entry: Entry; onEdge?: (direction: -1 | 1, ask?: boolean) => boolean }) {
   const media = [
     ...(entry.videos ?? []).map((video) => ({ ...video, video: true, thumbnail: video.poster })),
     ...entry.screenshots.map((shot) => ({ ...shot, video: false, thumbnail: shot.url, poster: "" })),
   ]
+  const count = media.length
   const [selected, setSelected] = useState(0)
+  const strip = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(0)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
+
+  const step = useCallback(
+    (direction: -1 | 1) => {
+      const next = selected + direction
+      if (next >= 0 && next < count) setSelected(next)
+      else onEdge?.(direction)
+    },
+    [selected, count, onEdge]
+  )
+
+  // Left and right browse from anywhere on the page, except where the keys already mean something:
+  // typing, a focused player (they seek it) or an enlarged picture.
+  useEffect(() => {
+    if (count === 0) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, video, [contenteditable], [role=dialog], [role=menu]")
+      )
+        return
+      event.preventDefault()
+      step(event.key === "ArrowLeft" ? -1 : 1)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [count, step])
+
+  // keep the selected thumbnail in view, moving only the strip (never the page)
+  useEffect(() => {
+    const el = strip.current
+    const thumb = el?.children[selected]
+    if (!el || !(thumb instanceof HTMLElement)) return
+    el.scrollTo({ left: thumb.offsetLeft - (el.clientWidth - thumb.clientWidth) / 2 })
+  }, [selected])
+
+  // The arrows sit level with the middle of the picture, not of the picture and its caption, however tall each is.
+  // Measured after every render, since any of them may have changed the picture.
+  useEffect(() => {
+    const frame = stage.current?.querySelector("video, img")
+    if (!frame) return
+    const measure = () => setHeight(frame.clientHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    return () => observer.disconnect()
+  })
+
   const item = media[selected]
   if (!item) return null
+  const middle = height > 0 ? { top: height / 2 } : undefined
+  const edge = (direction: -1 | 1) => selected + direction < 0 || selected + direction >= count
+  const arrow =
+    "absolute top-1/2 z-10 flex size-10 -translate-y-1/2 sm:size-11 items-center justify-center bg-background/80 text-foreground ring-1 ring-white/15 backdrop-blur-sm transition-opacity hover:bg-background hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-0 motion-reduce:transition-none [&>svg]:size-5"
   return (
     <div aria-label="Change gallery" className="min-w-0">
-      <div key={item.url} className="[&>figure]:mt-0">
-        {item.video ? <Clip video={item} /> : <Screens shots={[item]} large />}
+      <div
+        ref={stage}
+        className="relative touch-pan-y"
+        onTouchStart={(event) => {
+          swiped.current = false
+          const t = event.touches[0]
+          // a player's own controls along its bottom edge are dragged sideways too: leave those alone
+          const video = event.target instanceof HTMLVideoElement ? event.target.getBoundingClientRect() : null
+          touch.current =
+            event.touches.length === 1 && !(video && t.clientY > video.bottom - 56)
+              ? { x: t.clientX, y: t.clientY }
+              : null
+        }}
+        onTouchEnd={(event) => {
+          const from = touch.current
+          touch.current = null
+          const t = event.changedTouches[0]
+          if (!from || !t) return
+          const dx = t.clientX - from.x
+          const dy = t.clientY - from.y
+          if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return
+          swiped.current = true
+          step(dx < 0 ? 1 : -1)
+        }}
+        onTouchCancel={() => (touch.current = null)}
+        // a swipe that ends on a picture mustn't also enlarge it
+        onClickCapture={(event) => {
+          if (!swiped.current) return
+          swiped.current = false
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+      >
+        <div key={item.url} className="[&>figure]:mt-0">
+          {item.video ? <Clip video={item} /> : <Screens shots={[item]} large />}
+        </div>
+        {(count > 1 || onEdge) && (
+          <>
+            <button
+              type="button"
+              style={middle}
+              className={cn(arrow, "left-2")}
+              disabled={edge(-1) && !onEdge?.(-1, true)}
+              onClick={() => step(-1)}
+              aria-label={edge(-1) ? "Browse back to the previous change" : "Previous image or video"}
+            >
+              <ArrowLeftIcon aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              style={middle}
+              className={cn(arrow, "right-2")}
+              disabled={edge(1) && !onEdge?.(1, true)}
+              onClick={() => step(1)}
+              aria-label={edge(1) ? "Browse on to the next change" : "Next image or video"}
+            >
+              <ArrowRightIcon aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
-      {media.length > 1 && (
+      {count > 1 && (
         <div className="mt-4">
-          <p className="mb-2 font-mono text-xs text-muted-foreground" aria-live="polite">
-            {selected + 1} / {media.length} · {item.video ? "Video" : "Image"}
+          <p className="mb-2 flex justify-between gap-3 font-mono text-xs text-muted-foreground">
+            <span aria-live="polite">
+              {selected + 1} / {count} · {item.video ? "Video" : "Image"}
+            </span>
+            <span aria-hidden="true" className="pointer-coarse:hidden">
+              ← → to browse
+            </span>
+            <span aria-hidden="true" className="hidden pointer-coarse:inline">
+              Swipe to browse
+            </span>
           </p>
-          <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Choose an image or video">
+          <div ref={strip} className="relative flex gap-2 overflow-x-auto pb-2" aria-label="Choose an image or video">
             {media.map((m, i) => (
               <button
                 key={m.url}
@@ -216,16 +349,32 @@ function EntryBlock({
   releaseTag,
   index,
   total,
+  before,
+  after,
   move,
 }: {
   entry: Entry
   releaseTag: string
   index: number
   total: number
+  /** The nearest changes either side with footage or pictures to browse on into, or -1. */
+  before: number
+  after: number
   move: (index: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const preview = entry.videos?.[0]?.poster ?? entry.screenshots[0]?.url
+  // past an entry's first or last picture, browsing carries on into the nearest change that has any;
+  // `ask` only wants to know whether there is one
+  const onEdge = useCallback(
+    (direction: -1 | 1, ask = false) => {
+      const next = direction < 0 ? before : after
+      if (next < 0) return false
+      if (!ask) move(next)
+      return true
+    },
+    [before, after, move]
+  )
   return (
     <details
       id={`${releaseTag}-${entry.slug}`}
@@ -269,7 +418,7 @@ function EntryBlock({
               </Button>
             </div>
           </nav>
-          <EntryGallery entry={entry} />
+          <EntryGallery entry={entry} onEdge={onEdge} />
           {entry.body && (
             <details className="group mt-4 border-t pt-3">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm text-primary [&::-webkit-details-marker]:hidden">
@@ -318,6 +467,7 @@ function EntryBlock({
 /** The site's shared shadcn Card primitives, styled with Signal's rules instead of nested frames. */
 export function ReleaseCard({ release, latest = false }: { release: Release; latest?: boolean }) {
   const entries = KINDS.flatMap((k) => release.entries.filter((e) => e.kind === k))
+  const pictured = entries.map((e) => (e.videos?.length ?? 0) + e.screenshots.length > 0)
   const move = (index: number) => {
     const target = document.getElementById(`${release.tag}-${entries[index].slug}`)
     if (!(target instanceof HTMLDetailsElement)) return
@@ -378,6 +528,9 @@ export function ReleaseCard({ release, latest = false }: { release: Release; lat
               releaseTag={release.tag}
               index={index}
               total={entries.length}
+              // a negative start counts from the end, so the first change asks nothing
+              before={index > 0 ? pictured.lastIndexOf(true, index - 1) : -1}
+              after={pictured.indexOf(true, index + 1)}
               move={move}
             />
           ))}
