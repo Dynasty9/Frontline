@@ -336,9 +336,10 @@ Do not grade the comparison or use software capture time as GPU performance.
 
 ### Stop and parking signs
 
-`--building-single --building-kinds=stop_sign_face,stop_sign_worn,stop_sign_back,stop_sign_edge,kerbside_stop,parking_sign_face`
+`--building-single --building-kinds=stop_sign_face,stop_sign_worn,stop_sign_back,stop_sign_edge,kerbside_stop,stop_sign_full,parking_sign_face`
 renders the stop sign's face in the sun (orthographic, 1 m high; `stop_sign_worn` is seed 4's, which has a
-sticker's remnant and scratches), its back with the rails and clamps, its edge
+sticker's remnant and scratches), its back in the sun with the rails and clamps, the whole sign top to foot
+(`stop_sign_full`, its collar), its edge
 seen along the face (the folded rim), the face in its own shade at an angle, and the parking sign's face. Seed 3's
 junctions from the game's camera come from `tests/fixtures/environment-views.gd` with `--capture-set=town` and
 `FL_ONLY_VIEW="stop20,36.2,3.2,20,-39,0.25;stop55,27.8,-13.2,55,-44,2.9"` (several views separated by `;`).

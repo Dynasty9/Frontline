@@ -98,10 +98,11 @@ const STOP_RIM := 0.022
 ## The legend's cap height: a third of the sign across its flats, as on a
 ## real one (250 mm letters on a 750 mm sign).
 const STOP_CAP := 0.25
-## A sign's white sheeting: a retroreflective film is a light grey beside
-## paint (it hands most of the light back to the lamps that lit it), the
-## sign's red a deep one before the sun gets at it.
-const SHEETING := Color(0.8, 0.8, 0.77)
+## A sign's white sheeting: a retroreflective film is a shade greyer than
+## white paint (it hands much of the light back to the lamps that lit it) and
+## its acrylic has gone a little warm with the years; the sign's red a deep
+## one before the sun gets at it.
+const SHEETING := Color(0.87, 0.86, 0.8)
 const SIGN_RED := Color(0.64, 0.1, 0.1)
 const GALV := Color(0.56, 0.57, 0.56)
 
@@ -122,7 +123,7 @@ static func stop_sign(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	post.cyl(0.038, 0.038, 0.016, Vector3(0, 2.456, 0), "sign_post", GALV.darkened(0.25), Vector3.ZERO, 10, false)
 	var sk := post.at_point(Vector3.ZERO, Vector3(0.0, rng.randf_range(-0.05, 0.05), 0.0))
 	var at := Transform3D(Basis.IDENTITY, Vector3(0, STOP_Y, STOP_FACE))
-	sk.part(stop_blank(), "aluminium", at, GALV.lightened(0.08))
+	sk.part(stop_blank(), "aluminium", at, GALV)
 	sk.part(_octagon_mesh(STOP_HALF, STOP_CORNER, STOP_BORDER), "sheeting", at, SHEETING)
 	sk.part(_octagon_mesh(STOP_HALF - STOP_BORDER, STOP_CORNER - STOP_BORDER, 0.0), "sheeting", at, SIGN_RED)
 	# The legend lies 3 mm proud of the red: flat, as printed, and far enough
@@ -130,16 +131,19 @@ static func stop_sign(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	# distance (no shadow of its own: one 3 mm off the face would be acne).
 	sk.part(stop_letters(), "sheeting", Transform3D(Basis.IDENTITY, Vector3(0, STOP_Y, STOP_FACE - 0.003)), SHEETING, false)
 	# Wear on the red, on some signs: scratches where something dragged across
-	# it (the film cut through to the paler layers under the dye), and a
-	# sticker's ragged remnant, both level with the legend and clear of it
-	# (in the red above or below the word, where nothing else lies).
+	# it (the film cut through to the bare aluminium), and what's left of a
+	# sticker someone peeled off (a torn scrap of paper in a ring of its glue,
+	# gone grey with the dirt it caught), all level with the legend and clear
+	# of it (in the red above or below the word, where nothing else lies).
 	var stuck := rng.randf() < 0.3
 	if stuck:
-		sk.part(_sticker(), "sheeting", Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.4, 0.4)), Vector3(rng.randf_range(-0.12, 0.12), STOP_Y + 0.215, STOP_FACE - 0.003)), Color(0.66, 0.64, 0.56), false)
+		var where := Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.4, 0.4)), Vector3(rng.randf_range(-0.12, 0.12), STOP_Y + 0.215, STOP_FACE - 0.003))
+		sk.part(_sticker(), "sheeting", where, Color(0.84, 0.82, 0.74), false)
+		sk.part(_sticker_glue(), "sheeting", where, Color(0.5, 0.16, 0.14), false)
 	if rng.randf() < 0.45:
 		# (below the word where the sticker's above it: the two never overlap)
 		var band := -1.0 if stuck or rng.randf() < 0.6 else 1.0
-		sk.part(_scratches(rng.randi_range(0, 2)), "sheeting", Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.25, 0.25)), Vector3(rng.randf_range(-0.07, 0.07), STOP_Y + band * 0.22, STOP_FACE - 0.003)), Color(0.74, 0.56, 0.54), false)
+		sk.part(_scratches(rng.randi_range(0, 2)), "aluminium", Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.25, 0.25)), Vector3(rng.randf_range(-0.07, 0.07), STOP_Y + band * 0.22, STOP_FACE - 0.003)), Color(0.6, 0.6, 0.6), false)
 	# the maker's label on the back: the order, the sheeting's class, the year
 	sk.plate(Vector3(0.08, 0.05, 0.002), Vector3(-0.16, STOP_Y - 0.25, STOP_FACE + 0.003), "plain", Color(0.66, 0.65, 0.6))
 	sk.part(_label_print(), "plain_dark", Transform3D(Basis.IDENTITY, Vector3(-0.16, STOP_Y - 0.25, STOP_FACE + 0.0055)), Color(0.12, 0.12, 0.13), false)
@@ -149,29 +153,54 @@ static func stop_sign(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 
 
 ## A rail across a sign's back (its sheet's back on `at`, the post's axis
-## straight behind it on z = 0) and the clamp on it: the rail an aluminium
-## channel `length` long, its two lips either side of the slot; the clamp's
-## saddle bolted into the slot, a strap round the post (`post_r`), the two
-## nuts drawing them together. Each one cached mesh, shared by every sign.
+## straight behind it on z = 0) and the clamp on it: the rail a galvanised
+## channel `length` long, its two lips standing out either side of the slot;
+## the clamp a U-bolt round the post (`post_r`), its legs through a saddle
+## bolted into the slot, a nut on each. Each one cached mesh, shared by every
+## sign.
 static func _rail_and_clamp(k: BuildingKit, at: Vector3, length: float, post_r: float) -> void:
 	var xf := Transform3D(Basis.IDENTITY, at)
 	k.part(BuildingKit.shape("sign_rail|%.3f" % length, func() -> Array:
-		return [BuildingKit.piece(Vector3(length, 0.03, 0.012), Vector3(0, 0, 0.006)),
-			BuildingKit.piece(Vector3(length, 0.008, 0.006), Vector3(0, -0.011, 0.015)),
-			BuildingKit.piece(Vector3(length, 0.008, 0.006), Vector3(0, 0.011, 0.015))]), "aluminium", xf, GALV)
+		return [BuildingKit.piece(Vector3(length, 0.036, 0.01), Vector3(0, 0, 0.005)),
+			BuildingKit.piece(Vector3(length, 0.01, 0.008), Vector3(0, -0.013, 0.014)),
+			BuildingKit.piece(Vector3(length, 0.01, 0.008), Vector3(0, 0.013, 0.014))]), "sign_post", xf, GALV.darkened(0.3))
 	var behind := -at.z
 	k.part(BuildingKit.shape("sign_clamp|%.3f|%.3f" % [post_r, behind], func() -> Array:
-		var strap := PackedVector2Array()
+		var leg := post_r + 0.006
 		var nut := PackedVector2Array()
-		for i in 8:
-			strap.append(Vector2(cos(TAU * i / 8.0), sin(TAU * i / 8.0)) * (post_r + 0.005))
 		for i in 6:
-			nut.append(Vector2(cos(TAU * i / 6.0), sin(TAU * i / 6.0)) * 0.0075)
-		var parts: Array = [BuildingKit.piece(Vector3(2.0 * (post_r + 0.04), 0.04, 0.006), Vector3(0, 0, 0.021)),
-			[BuildingKit.extrusion("sign_strap|%.3f" % post_r, strap, 0.028), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, behind))]]
+			nut.append(Vector2(cos(TAU * i / 6.0), sin(TAU * i / 6.0)) * 0.0085)
+		# the U-bolt: up each leg from the saddle and round the back of the post
+		var bolt := PackedVector3Array([Vector3(leg, 0, 0.024), Vector3(leg, 0, behind)])
+		for i in range(1, 4):
+			var a := PI * i / 4.0
+			bolt.append(Vector3(cos(a) * leg, 0, behind + sin(a) * leg))
+		bolt.append_array([Vector3(-leg, 0, behind), Vector3(-leg, 0, 0.024)])
+		var parts: Array = [BuildingKit.piece(Vector3(2.0 * leg + 0.04, 0.04, 0.006), Vector3(0, 0, 0.021)), [_rod(bolt, 0.005), Transform3D.IDENTITY]]
 		for x: float in [-1.0, 1.0]:
-			parts.append([BuildingKit.extrusion("sign_nut", nut, 0.009), Transform3D(Basis.IDENTITY, Vector3(x * (post_r + 0.023), 0, 0.0285))])
-		return parts), "sign_post", xf, GALV.darkened(0.15))
+			parts.append([BuildingKit.extrusion("sign_nut", nut, 0.009), Transform3D(Basis.IDENTITY, Vector3(x * leg, 0, 0.0285))])
+		return parts), "sign_post", xf, GALV.darkened(0.2))
+
+
+## (a round bar `r` thick along `points`, four-sided but shaded round, its
+## ends open: a U-bolt's ends are in its nuts)
+static func _rod(points: PackedVector3Array, r: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var rings: Array = []
+	for i in points.size():
+		var t := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+		var side := t.cross(Vector3.UP).normalized()
+		rings.append([Vector3.UP, side, Vector3.DOWN, -side])
+	for i in points.size() - 1:
+		for s in 4:
+			var s2 := (s + 1) % 4
+			var a0: Vector3 = rings[i][s]
+			var a1: Vector3 = rings[i][s2]
+			var b0: Vector3 = rings[i + 1][s]
+			var b1: Vector3 = rings[i + 1][s2]
+			_quad(v, n, [points[i] + a0 * r, points[i + 1] + b0 * r, points[i + 1] + b1 * r, points[i] + a1 * r], [a0, b0, b1, a1])
+	return BuildingKit._commit(v, n)
 
 
 ## The outline of a sign's octagon `half` across its flats (on x and y),
@@ -297,34 +326,60 @@ static func _quad(v: PackedVector3Array, n: PackedVector3Array, p: Array, pn: Ar
 			n.append_array([pn[t[0]], pn[t[1]], pn[t[2]]])
 
 
-## Scratches through a sign's film (one of three sets): two or three thin
-## strokes a hand long, each bowed a little, as a branch or a ladder drags
-## across a face. Flat, facing -z, around the origin.
+## Scratches through a sign's film (one of three sets): three or four short
+## gouges in no one direction, each a few jagged runs that wander and thin
+## out, as grit under a branch or a ladder's foot cuts them. Flat, facing -z,
+## around the origin.
 static func _scratches(which: int) -> ArrayMesh:
 	return BuildingKit.shape("sign_scratches|%d" % which, func() -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = 7331 + which
 		var v := PackedVector3Array()
 		var n := PackedVector3Array()
-		for s in 2 + which % 2:
-			var a := Vector2(r.randf_range(-0.09, 0.0), r.randf_range(-0.03, 0.03))
-			var b := a + Vector2(r.randf_range(0.07, 0.15), r.randf_range(-0.03, 0.03))
-			var bow := (b - a).orthogonal().normalized() * r.randf_range(-0.008, 0.008)
-			_ribbon(_sample(Vector2.ZERO, [a, a.lerp(b, 0.33) + bow, a.lerp(b, 0.66) + bow, b], 4), r.randf_range(0.0012, 0.0022), false, v, n)
+		for s in 3 + which % 2:
+			var p := Vector2(r.randf_range(-0.06, 0.05), r.randf_range(-0.025, 0.025))
+			var heading := r.randf_range(-1.1, 1.1) + (PI if r.randf() < 0.5 else 0.0)
+			var width := r.randf_range(0.0011, 0.0019)
+			for run in r.randi_range(2, 4):
+				heading += r.randf_range(-0.45, 0.45)
+				var q := p + Vector2(cos(heading), sin(heading)) * r.randf_range(0.006, 0.02)
+				_ribbon(PackedVector2Array([p, q]), width, false, v, n)
+				p = q
+				width *= r.randf_range(0.6, 0.95)
 		return [[BuildingKit._commit(v, n), Transform3D.IDENTITY]])
 
 
-## What's left of a sticker someone peeled off a sign: a ragged scrap of
-## paper and glue gone grey, about four centimetres across. Flat, facing -z, around the origin.
+## What's left of a sticker someone peeled off a sign: a torn scrap of paper
+## a few centimetres across (its outline; flat, facing -z, around the origin).
+static func _sticker_outline() -> PackedVector2Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = 4242
+	var rim := PackedVector2Array()
+	for i in 19:
+		var a := TAU * i / 19.0
+		# (torn: ragged all round, bitten into here and there, and off to one
+		# side of where the sticker was, where the rest tore away)
+		var bite := r.randf_range(0.55, 0.75) if i % 5 == 2 else r.randf_range(0.82, 1.0)
+		rim.append(Vector2(0.006, -0.002) + Vector2(cos(a) * 0.021, sin(a) * 0.014) * bite)
+	return rim
+
+
+## (the scrap of paper)
 static func _sticker() -> ArrayMesh:
 	return BuildingKit.shape("sign_sticker", func() -> Array:
-		var r := RandomNumberGenerator.new()
-		r.seed = 4242
-		var rim := PackedVector2Array()
-		for i in 17:
-			var a := TAU * i / 17.0
-			rim.append(Vector2(cos(a) * 0.026, sin(a) * 0.017) * r.randf_range(0.35, 1.0))
-		return [[_sheet(rim, PackedVector2Array()), Transform3D.IDENTITY]])
+		return [[_sheet(_sticker_outline(), PackedVector2Array()), Transform3D.IDENTITY]])
+
+
+## (the ring of its glue round the scrap, out to where the sticker's edge
+## was: level with the paper and meeting it point for point)
+static func _sticker_glue() -> ArrayMesh:
+	return BuildingKit.shape("sign_sticker_glue", func() -> Array:
+		var inner := _sticker_outline()
+		var outer := PackedVector2Array()
+		for i in inner.size():
+			var a := TAU * i / inner.size()
+			outer.append(Vector2(cos(a) * 0.03, sin(a) * 0.02) * (0.94 + 0.06 * sin(a * 3.0 + 1.0)))
+		return [[_sheet(outer, inner), Transform3D.IDENTITY]])
 
 
 ## The print on a sign maker's label (facing +z, the sign's back, around the
@@ -543,7 +598,7 @@ static func _ribbon(line: PackedVector2Array, width: float, closed: bool, v: Pac
 
 
 ## (traffic blue, RAL 5017: a greenish blue, not a violet one)
-const PARKING_BLUE := Color(0.04, 0.28, 0.52)
+const PARKING_BLUE := Color(0.02, 0.25, 0.42)
 
 
 ## The sign at the start of a run of parking bays (TownGen.kerbside), facing
@@ -557,18 +612,17 @@ static func parking_sign(k: BuildingKit) -> void:
 	k.cyl(0.034, 0.034, 0.02, Vector3(0, 2.56, 0), "sign_post", GALV.darkened(0.25), Vector3.ZERO, 8, false)
 	var face := -0.056
 	var panel := Transform3D(Basis.IDENTITY, Vector3(0, 2.27, face))
-	k.part(panel_blank(Vector2(0.23, 0.23), 0.03), "aluminium", panel, GALV.lightened(0.08))
+	k.part(panel_blank(Vector2(0.23, 0.23), 0.03), "aluminium", panel, GALV)
 	k.part(_panel_mesh(Vector2(0.23, 0.23), 0.03, 0.02), "sheeting", panel, SHEETING)
 	k.part(_panel_mesh(Vector2(0.21, 0.21), 0.01, 0.0), "sheeting", panel, PARKING_BLUE)
 	# (the P 3 mm proud of the blue, as STOP is of the red)
 	k.part(sign_word("P", 0.3), "sheeting", panel.translated(Vector3(0, 0, -0.003)), SHEETING, false)
-	# the plate: its border printed in from the edge, level with the white
-	# either side of it, and the hours in two lines of the same type
+	# the plate: its border printed in from the edge and the hours in two
+	# lines of the same type, both 3 mm proud of the white as the P is
 	var plate := Transform3D(Basis.IDENTITY, Vector3(0, 1.91, face))
-	k.part(panel_blank(Vector2(0.23, 0.1), 0.02), "aluminium", plate, GALV.lightened(0.08))
-	k.part(_panel_mesh(Vector2(0.23, 0.1), 0.02, 0.008), "sheeting", plate, SHEETING)
-	k.part(_panel_mesh(Vector2(0.222, 0.092), 0.012, 0.006), "sheeting", plate, Color(0.1, 0.1, 0.11))
-	k.part(_panel_mesh(Vector2(0.216, 0.086), 0.006, 0.0), "sheeting", plate, SHEETING)
+	k.part(panel_blank(Vector2(0.23, 0.1), 0.02), "aluminium", plate, GALV)
+	k.part(_panel_mesh(Vector2(0.23, 0.1), 0.02, 0.0), "sheeting", plate, SHEETING)
+	k.part(_panel_mesh(Vector2(0.222, 0.092), 0.012, 0.006), "sheeting", plate.translated(Vector3(0, 0, -0.003)), Color(0.1, 0.1, 0.11), false)
 	k.part(sign_word("MO-SA", 0.06), "sheeting", plate.translated(Vector3(0, 0.042, -0.003)), Color(0.1, 0.1, 0.11), false)
 	k.part(sign_word("8-18 h", 0.06), "sheeting", plate.translated(Vector3(0, -0.042, -0.003)), Color(0.1, 0.1, 0.11), false)
 	for y: float in [2.15, 2.39, 1.91]:

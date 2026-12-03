@@ -550,23 +550,24 @@ The pieces at the kerb are `BuildingKerbside`'s:
 - **The square's lanterns** (`lantern_post`): a fluted cast post, its ladder bar, a glazed lantern with its roof
   and finial.
 - **A pillar hydrant** (`hydrant`): flange, barrel, bonnet, and outlets with chained caps.
-- **A stop sign** (`stop_sign`): a 750 mm octagon with die-cut rounded corners, its 25 mm white border and the
-  red inside it meeting edge to edge on one plane (`_octagon_mesh`: the red's outline is the border's inner edge
-  point for point), the aluminium blank behind them with its edge folded back 22 mm (`stop_blank`), clamped to a
-  galvanised post on two rails across its back (`_rail_and_clamp`: one cached rail and one cached clamp, saddle,
-  strap and nuts, shared by every sign); a cap on the post, a concrete collar at its foot, the maker's printed
-  label on the back. Each one stands a degree or so out of plumb and turned a little on its post, and about half
-  carry wear from the piece's generator: scratches across the red, a sticker's ragged remnant, level with the word
-  and clear of it. Its face is `sheeting` (the `SHEETING` pattern: a retroreflective film as light grey and deep
-  red as the real film, its prism cells a faint lattice up close that fades out before it could shimmer,
-  sun-bleached in patches, a film of road grime and faint rain streaks; no paint to wear through); the blank and
-  rails are `aluminium` and the post and clamps `sign_post` (the `MILL` pattern: mottled oxide, the sheet's faint
-  rolling marks, no relief). Both patterns take road spray by height over the ground, so a sign is dirtier toward
-  its lower edge, and dust on whatever faces up. STOP is one cached part every sign shares (`stop_letters`, from
-  `sign_word`): flat ribbons along each letter's centre line (lines and Bezier curves) in the highway sans road
-  signs use, a third of the sign's height, 3 mm proud of the red. The fixture checks it lies in front of the face
-  and inside the border, measured in the sign's own frame, that the red meets the border exactly, where the wear
-  may lie, and that the post stands on the ground.
+- **A stop sign** (`stop_sign`): a 750 mm octagon with die-cut rounded corners, its 25 mm white border and the red
+  inside it meeting edge to edge on one plane (`_octagon_mesh`: the red's outline is the border's inner edge point
+  for point), the aluminium blank behind them with its edge folded back 22 mm (`stop_blank`), clamped to a
+  galvanised post on two rails across its back (`_rail_and_clamp`: one cached channel rail and one cached clamp, a
+  U-bolt round the post through a saddle with its two nuts, shared by every sign); a cap on the post, a concrete
+  collar at its foot, the maker's printed label on the back. Each one stands a degree or so out of plumb and turned
+  a little on its post, and about half carry wear from the piece's generator: jagged scratches through the film to
+  the metal, a sticker's torn paper scrap in a ring of its glue, level with the word and clear of it. Its face is
+  `sheeting` (the `SHEETING` pattern: a retroreflective film as light grey and deep red as the real film, its prism
+  cells a faint lattice up close that fades out before it could shimmer, sun-bleached in patches, a film of road
+  grime and faint rain streaks; no paint to wear through); the blank is `aluminium` and the post, rails and clamps
+  `sign_post` (the `MILL` pattern: mottled oxide, the sheet's faint rolling marks or the zinc's spangle, no
+  relief). Both patterns take road spray by height over the ground (a dark brown-grey that darkens a red rather
+  than pinking it), so a sign is dirtier toward its lower edge, and dust on whatever faces up. STOP is one cached
+  part every sign shares (`stop_letters`, from `sign_word`): flat ribbons along each letter's centre line (lines
+  and Bezier curves) in the highway sans road signs use, a third of the sign's height, 3 mm proud of the red. The
+  fixture checks it lies in front of the face and inside the border, measured in the sign's own frame, that the red
+  meets the border exactly, where the wear may lie, and that the post stands on the ground.
 - **A parking sign** (`parking_sign`): the P (`sign_word`, the stop sign's type) on a blue panel in a white border,
   and under it the hours plate, two lines of the same type (`_glyph` also draws M, A, h, 1, 8 and a dash) inside a
   thin printed border; both blanks rounded and folded as the stop sign's (`panel_blank`, `_panel_mesh`) and

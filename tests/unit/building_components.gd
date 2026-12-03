@@ -540,10 +540,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# blank's), since the sign stands a little out of true on its post. The
 	# border and the red meet edge to edge on one plane, the blank's fold runs
 	# back from their edge, and the post's foot stands on the ground.
-	# A sign's wear (scratches, a sticker's remnant), where it has any, lies
-	# level with the legend, in the red and clear of the word, and never over
-	# another mark (seed 4 has both).
-	var stp_marks := [BuildingKerbside._sticker(), BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
+	# A sign's wear (scratches, a sticker's remnant: the ring of its glue
+	# round the paper), where it has any, lies level with the legend, in the
+	# red and clear of the word, and never over another mark (seed 4 has both).
+	var stp_marks := [BuildingKerbside._sticker_glue(), BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
 	var stp_worn := 0
 	for stp_seed in 6:
 		var stp_k := kit()

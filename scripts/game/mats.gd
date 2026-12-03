@@ -1599,16 +1599,17 @@ static func _preset(kind: String) -> Dictionary:
 			# coral, and a blue to a deep blue)
 			# (a trace of grime only so the shader finds the ground under it,
 			# which the road spray it carries is measured from)
-			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.4, "bump": 0.0, "grime": 0.01}
+			# (its top film is a smooth acrylic: a sheen at a glancing angle)
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.27, "bump": 0.0, "grime": 0.01}
 		"aluminium":
 			# a sign's mill-finish aluminium blank and its rails (the MILL
 			# pattern): dull grey metal, its oxide mottled, the rolling marks
 			# faint along it; nothing to rust or chip
-			return {"pattern": MILL, "col_a": Color(0.58, 0.59, 0.6), "rough": 0.55, "metal": 0.45, "bump": 0.0, "grime": 0.5, "seams": 1.0}
+			return {"pattern": MILL, "col_a": Color(0.58, 0.59, 0.6), "rough": 0.52, "metal": 0.35, "bump": 0.0, "grime": 0.5, "seams": 1.0}
 		"sign_post":
 			# the galvanised tube a sign stands on and the clamps that hold it:
-			# the zinc dulled evenly, darker toward the pavement
-			return {"pattern": MILL, "col_a": Color(0.56, 0.57, 0.56), "rough": 0.6, "metal": 0.4, "bump": 0.0, "grime": 0.5, "seams": 0.0}
+			# the zinc gone dull and spangled, splashed dark toward the pavement
+			return {"pattern": MILL, "col_a": Color(0.57, 0.57, 0.55), "rough": 0.68, "metal": 0.28, "bump": 0.0, "grime": 0.75, "seams": 0.0}
 		"bronze":
 			# cast bronze gone green with weather (a statue, a plaque): the
 			# verdigris clouded with the darker bronze where the rain doesn't
@@ -1802,7 +1803,7 @@ instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rust = 0.0;
 uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
-uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone); mill finish: the rolling marks
+uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone); mill finish: the rolling marks (0: zinc's spangle instead)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
 uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
@@ -2425,14 +2426,35 @@ void fragment() {
 		// Bare metal as a sign's maker and the highways crew leave it: mill-
 		// finish aluminium (a sign's blank, its rails) with its oxide grown in
 		// soft mottles, duller in some and brighter where it's thin, and the
-		// faint lines the rolls left along the sheet (`seams`: none on the
-		// galvanised tube and fittings, whose zinc dulls evenly). No relief:
-		// the sheet is flat.
+		// faint lines the rolls left along the sheet (`seams`; at 0 the
+		// galvanised tube and fittings instead, spangled). No relief: the
+		// sheet is flat.
 		float mot = tfbm(uv * 1.8 + off + 3.3);
 		float roll = (tnoise(vec2(uv.x * 0.25, uv.y * 170.0)) - 0.5) * keep(1.0 / 170.0, px) * seams;
 		col = col_a * (0.92 + 0.16 * mot) * (1.0 + roll * 0.07);
 		r = rough + (0.5 - mot) * 0.16 - roll * 0.08;
 		h = 0.5;
+		if (seams < 0.5) {
+			// hot-dip zinc's spangle: crystals a couple of centimetres across,
+			// each turned its own way to the light, so each its own sheen (gone
+			// before they're small enough to sparkle)
+			vec2 sq = uv * 45.0;
+			vec2 ic = floor(sq);
+			vec2 fc = fract(sq);
+			float d1 = 8.0;
+			vec2 id = ic;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = vec2(float(i), float(j));
+					vec2 dv = g + vec2(h12(ic + g), h12(ic + g + 17.3)) - fc;
+					float dd = dot(dv, dv);
+					if (dd < d1) { d1 = dd; id = ic + g; }
+				}
+			}
+			float facet = (h12(id + 3.7) - 0.5) * keep(1.0 / 45.0, px);
+			col *= 1.0 + facet * 0.1;
+			r += facet * 0.22;
+		}
 	} else {
 		col = col_a * (0.92 + 0.12 * tnoise(uv * 5.0 + off));
 		h = 0.5 + tnoise(uv * 20.0) * 0.1;
@@ -2662,9 +2684,9 @@ void fragment() {
 		col += (vec3(peak) - col) * bleach * 0.3;
 		float run = smoothstep(0.55, 0.85, tnoise(vec2(uv.x * 38.0, uv.y * 1.4 + 3.3)))
 			* smoothstep(0.4, 0.75, tnoise(vec2(uv.x * 9.0, uv.y * 3.2 + 1.7))) * keep(0.026, px);
-		float filmed = 0.03 + 0.04 * tnoise(uv * 7.0 + 2.1) + 0.12 * run;
-		col = mix(col, vec3(0.085, 0.08, 0.07), filmed);
-		r = mix(r, 0.8, filmed);
+		float filmed = 0.03 + 0.09 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.16 * run;
+		col = mix(col, vec3(0.04, 0.034, 0.026), filmed);
+		r = mix(r, 0.6, filmed);
 	}
 	if (pattern == 27 || pattern == 28) {
 		// What the traffic throws up thins with height, so a sign is dirtier
@@ -2673,9 +2695,10 @@ void fragment() {
 		// on whatever faces up: a rail's top edge, the fold along a sign's top.
 		float spray = 1.0 - smoothstep(1.2, 2.7, wpos.y - ground_y);
 		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
-		float dirtied = clamp(spray * 0.3 + settled * 0.32, 0.0, 0.6);
-		col = mix(col, vec3(0.085, 0.08, 0.07), dirtied);
-		r = mix(r, 0.85, dirtied);
+		float dirtied = clamp(spray * 0.3 + settled * 0.42, 0.0, 0.6);
+		// (road grime is a dark brown-grey: it darkens a red, never pinks it)
+		col = mix(col, vec3(0.04, 0.034, 0.026), dirtied);
+		r = mix(r, 0.8, dirtied);
 		m *= 1.0 - dirtied;
 	}
 	if (paint_on) {
