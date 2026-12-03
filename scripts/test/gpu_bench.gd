@@ -35,7 +35,7 @@ const EXTRA := [
 	["cloud_shadows", false, "Cloud shadows on units off"],
 	["terrain_reflections", false, "Mountain reflections off"],
 	["mountain_clouds", 0, "Mountain clouds off"],
-	["alpine_haze", false, "Alpine distance haze off"],
+	["alpine_haze", false, "Distance haze off"],
 	["decals", false, "Scorch marks off"],
 ]
 const CONTROL := "scale"
