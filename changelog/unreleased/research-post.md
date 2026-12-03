@@ -1,6 +1,6 @@
 +++
 title = "The research post carries its kit"
-summary = "The research post is a precast concrete block with a felted, drained roof, a satellite terminal on a ballast frame, glazing with its blinds drawn, cables in a ladder tray, T-walls before its door and its generator on a pad."
+summary = "The research post is a precast concrete block on its apron, with a felted, drained roof, a satellite terminal on a ballast frame, glazing set back with its blinds drawn, cables in a ladder tray, tall T-walls before its door and its generator on a pad."
 kind = "improved"
 
 [[comparisons]]
@@ -11,7 +11,7 @@ caption = "In a battle, from its commander's camera: a precast block under a fel
 [[comparisons]]
 before = "door-side-before.jpg"
 after = "door-side-after.jpg"
-caption = "From its door side: the glazing with its blinds, the stencilled number, the T-walls before the door, the second dish on the parapet."
+caption = "From its door side: the glazing set back with its blinds, the stencilled number, twelve-foot T-walls before the door on their slab, the second dish on the parapet."
 
 [[comparisons]]
 before = "front-before.jpg"
@@ -25,24 +25,25 @@ caption = "From the back: the dish's feed on its four struts, scuppers and downp
 
 [[screenshots]]
 file = "details.jpg"
-caption = "Details: the T-walls and the door's plate, the roof's tray and terminal, the generator and its switch, the glazing"
+caption = "Details: by daylight in a battle, the glazing in its reveal and the T-walls; the roof's tray and terminal; the generator and its switch; the glazing's blinds"
 +++
 
-- **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated
-  sheet), grimed under the slab, its number stencilled front and back in the armies' stencil type.
-- **The windows** stand a hand back in the wall over a cast sill, their grey frames proud of the glass, the glass
-  catching the sky, venetian blinds let down part way behind most panes.
+- **The block** is precast concrete panels with sealed joints and lifting inserts in a weathered warm grey (it was
+  clad in corrugated sheet), grimed under the slab and muddied at its foot, on a concrete apron, its number
+  stencilled front and back in the armies' stencil type.
+- **The windows** stand a hand back in the wall over a cast sill, a mullion at every panel joint, their grey
+  frames proud of grey-blue glass, venetian blinds let down part way behind most panes.
 - **On the roof:** a parapet and coping, a dull felt membrane lapped every metre and turned up the parapet, with
-  ponding marks, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, and lightning protection down
-  to an earth pit.
-- **The satellite terminal:** a 2.4 m dish, a true bowl in matte light grey with a rolled rim, its feed horn and
-  transmitter held on four thin struts, set by a jack on its pole, on a ballast frame weighed down with concrete
-  blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites. Dishes on houses are proper
+  ponding marks, patches and moss; scuppers to hoppers and downpipes; a hatch, vents, an air conditioner with its
+  coil, and lightning protection down to an earth pit.
+- **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed back frame,
+  its feed horn and transmitter held on four thin struts, set by a jack on its pole, on a ballast frame weighed down
+  with concrete blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites. Dishes on houses are proper
   bowls too.
 - **The cables** from the big dish and the mast run in a galvanised ladder tray on stands to where they go down
   through the roof.
-- **At the door:** two mid-grey precast T-walls with lifting loops, rust run down from them, mud splashed up their
-  foot and a chipped arris; a hood and a lamp over the door, a precast step, and a plate stencilled RESTRICTED /
-  NO ENTRY.
+- **At the door:** two twelve-foot precast T-walls on a slab, with lifting loops, rust run down from them, mud
+  splashed up their foot and a chipped arris; a hood and a lamp over the door, its hinges, lever, kick plate and
+  closer, a precast step, and a plate stencilled RESTRICTED / NO ENTRY.
 - **The generator** stands on a concrete pad in its canopy: doors, louvres, the radiator's grille, lifting rails,
   soot round its exhaust. Its cable runs to a switch on the wall and on in a conduit.
