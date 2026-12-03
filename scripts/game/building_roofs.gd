@@ -75,7 +75,7 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 	match BuildingMaterials.value(covering, "ridge", "round"):
 		"round":
 			var ry := eave + rise - 0.03
-			ridge_tiles(k, Vector3(-(run * 0.5 + verge), ry, 0), Vector3(run * 0.5 + verge, ry, 0), 0.11, kind, col.darkened(0.22), 8)
+			ridge_tiles(k, Vector3(-(run * 0.5 + verge), ry, 0), Vector3(run * 0.5 + verge, ry, 0), 0.11, kind, col.darkened(0.22))
 		"capping":
 			for s: float in [-1.0, 1.0]:
 				k.plate(Vector3(run + 0.02, 0.014, 0.34), Vector3(0, eave + rise + 0.008 - 0.17 * sin(t), s * 0.17 * cos(t)), "steel", col.darkened(0.15), Vector3(s * t, 0, 0), true)
@@ -142,9 +142,9 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 	var tile := col.darkened(0.22)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			ridge_tiles(k, Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 6)
+			ridge_tiles(k, Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 4)
 	if half > 0.05:
-		ridge_tiles(k, Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile, 8)
+		ridge_tiles(k, Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile)
 	# fascia boards and gutters round all four sides
 	for q in 4:
 		var turn := Basis(Vector3.UP, q * PI * 0.5)
@@ -166,9 +166,11 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 
 ## Ridge (or hip) tiles from `a` to `b`, `r` round: half-round tiles a
 ## hand under half a metre long, each a little narrower at its far end where
-## the next one's socket laps over it, bedded on mortar that shows as a pale
-## ring at every joint. Two cached shapes a length: the tiles and the joints.
-static func ridge_tiles(k: BuildingKit, a: Vector3, b: Vector3, r: float, kind: String, col: Color, segs := 8) -> void:
+## the next one's socket laps over it, bedded on mortar that shows as a band at
+## every joint. Only the half that shows is built (an open arc, a little more
+## than half round so it beds down onto the slopes), in two cached shapes a
+## length: the tiles and the joints.
+static func ridge_tiles(k: BuildingKit, a: Vector3, b: Vector3, r: float, kind: String, col: Color, segs := 5) -> void:
 	var ln := snappedf(a.distance_to(b), 0.05)
 	if ln < 0.1:
 		return
@@ -176,18 +178,51 @@ static func ridge_tiles(k: BuildingKit, a: Vector3, b: Vector3, r: float, kind: 
 	var tl := ln / n
 	var tiles := BuildingKit.shape("ridge|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
 		var out: Array = []
+		var tile := _half_tube(r, r * 0.94, tl - 0.01, segs)
 		for i in n:
-			out.append([Res.cyl(r * 0.94, r, tl - 0.01, segs), Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + (i + 0.5) * tl, 0))])
+			out.append([tile, Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + (i + 0.5) * tl, 0))])
 		return out)
-	var xf := Transform3D(BuildingKit.aim(b - a), (a + b) * 0.5)
+	# (the tube's arc is round its +z: turned so that's as near up as it goes)
+	var y := (b - a).normalized()
+	var z := (Vector3.UP - y * y.dot(Vector3.UP)).normalized()
+	var xf := Transform3D(Basis(y.cross(z), y, z), (a + b) * 0.5)
 	k.part(tiles, kind, xf, col)
 	if n > 1:
 		var joints := BuildingKit.shape("ridge_joints|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
 			var out: Array = []
+			var band := _half_tube(r * 1.02, r * 1.02, 0.025, segs)
 			for i in range(1, n):
-				out.append([Res.cyl(r * 1.02, r * 1.02, 0.025, segs), Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + i * tl, 0))])
+				out.append([band, Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + i * tl, 0))])
 			return out)
 		k.part(joints, "paint", xf, MORTAR.darkened(0.3), false)
+
+
+static var _tubes := {}
+
+
+## An open arc of tube along y, `ln` long, `r0` round at its foot and `r1` at
+## its head, over the top (+z) and a little down either side: `segs` faces.
+static func _half_tube(r0: float, r1: float, ln: float, segs: int) -> ArrayMesh:
+	var key := "%.3f|%.3f|%.3f|%d" % [r0, r1, ln, segs]
+	if _tubes.has(key):
+		return _tubes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var from := deg_to_rad(-30.0)
+	var to := deg_to_rad(210.0)
+	for i in segs:
+		var p := from + (to - from) * i / segs
+		var q := from + (to - from) * (i + 1) / segs
+		var dp := Vector3(cos(p), 0, sin(p))
+		var dq := Vector3(cos(q), 0, sin(q))
+		var quad := [dp * r0 + Vector3(0, -ln * 0.5, 0), dq * r0 + Vector3(0, -ln * 0.5, 0), dq * r1 + Vector3(0, ln * 0.5, 0), dp * r1 + Vector3(0, ln * 0.5, 0)]
+		var nrm := [dp, dq, dq, dp]
+		for j in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm[j])
+			st.add_vertex(quad[j])
+	var m := st.commit()
+	_tubes[key] = m
+	return m
 
 
 ## How long a ridge tile is.
