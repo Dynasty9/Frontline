@@ -469,10 +469,11 @@ static func louvre(k: BuildingKit, c: Vector3, size: Vector2, col: Color, kind :
 
 
 ## A band of glazing `size` centred on `c`, `panes` wide: head and sill
-## rails, mullions, the glass behind them (tinted `glass`), a flashing over
-## the sill.
-static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false, glass := GLASS) -> void:
-	k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", glass)
+## rails, mullions, the glass behind them (tinted `glass`, or null when the
+## caller glazes it), a flashing over the sill.
+static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false, glass: Variant = GLASS) -> void:
+	if glass is Color:
+		k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", glass)
 	k.part(BuildingKit.shape("ribbon|%.2f|%.2f|%d" % [size.x, size.y, panes], func() -> Array:
 		var out: Array = []
 		for sy: float in [-1.0, 1.0]:

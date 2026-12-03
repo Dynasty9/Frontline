@@ -1614,6 +1614,12 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
+		"glass_blind":
+			# a window with a venetian blind let down behind it: the glass's
+			# sheen lying over the slats, a couple of inches apart (the wood
+			# pattern's boards, scaled down: the line between each fades out
+			# with distance), dimmer than a slat out in the open would be
+			return {"pattern": WOOD, "col_a": Color(0.42, 0.42, 0.4), "col_b": Color(0.39, 0.39, 0.37), "scale": 4.0, "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"armor_glass":
 			# ballistic glass: laminated blocks a hand thick, green-dark through
 			# their depth, scuffed and filmed with dust out in the field

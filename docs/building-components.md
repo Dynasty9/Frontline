@@ -528,9 +528,10 @@ Render them with `--building-kinds=bales`.
 
 ## The research post
 
-A research post (Structure `research`) is a precast block: its walls are cast concrete panels with sealed joints
-(the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`), under a slab whose edge shows as a
-band below the parapet. `Structure._research_dress` fits it out:
+A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre
+thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`),
+built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
+under a slab whose edge shows as a band below the parapet. `Structure._research_dress` fits it out:
 - **The roof:** a parapet with its coping; the deck under a mineral felt membrane (the `felt` surface: dull, finely
   mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
   rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out); scuppers
@@ -541,9 +542,12 @@ band below the parapet. `Structure._research_dress` fits it out:
   steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
   the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
   stands (`_tray`) to the hood where they go down through the roof.
-- **The walls:** ribbon glazing in grey frames, the glass a dull grey-blue (`BuildingOpenings.ribbon`'s `glass`),
-  a roller blind drawn part way down most panes; the generator's cable to a switch on the side wall, and from it a
-  conduit under the window and up to the gland where it goes in; the building's number stencilled front and back
+- **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, its grey
+  frames proud of the glass; the glass (`ribbon` with no `glass`, glazed by the post as one vertex-coloured quad a
+  run) darker towards its foot, where it shows the ground; a venetian blind let down part way behind most panes
+  (the `glass_blind` surface: the glass's sheen over slats a couple of inches apart, a bottom rail), a pane or two
+  left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
+  window and up to the gland where it goes in; the building's number stencilled front and back
   (`BuildingFittings.stencil`); grime gathered under the slab (`BuildingWeathering.grime`), never across the glass
   or the door.
 - **At the door:** two precast T-walls (`BuildingDepot.t_wall`: a tapering stem on a foot whose top falls to its

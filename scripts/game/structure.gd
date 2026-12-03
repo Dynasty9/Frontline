@@ -1904,8 +1904,11 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
 
 
-## A research post's precast: a weathered concrete's warm mid grey.
+## A research post's precast: a weathered concrete's warm mid grey; how
+## thick its wall panels are, and how far back in them its glazing stands.
 const RESEARCH_WALL := Color(0.53, 0.51, 0.47)
+const WALL_T := 0.25
+const REVEAL := 0.09
 
 
 ## What a research post carries beyond its walls (in its kit, its front to
@@ -1963,7 +1966,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# the hatch on its curb, its handle at the front
 	var hatch := Vector3(0.6, deck, -1.4)
 	rk.box(Vector3(0.86, 0.3, 0.86), hatch + Vector3(0, 0.15, 0), "precast", wc.darkened(0.1))
-	rk.block(Vector3(0.96, 0.06, 0.96), hatch + Vector3(0, 0.33, 0), "galvanised", galv.darkened(0.2))
+	rk.block(Vector3(0.96, 0.06, 0.96), hatch + Vector3(0, 0.33, 0), "galvanised", galv.darkened(0.35))
 	rk.bar(hatch + Vector3(-0.12, 0.37, -0.5), hatch + Vector3(0.12, 0.37, -0.5), 0.02, 0.02, "metal_dark", Color(0.2, 0.2, 0.2), false)
 	for v: Vector3 in [Vector3(-0.4, 0, 2.3), Vector3(2.4, 0, -0.5)]:
 		BuildingFittings.flue(rk, v + Vector3(0, deck, 0), 0.055, 0.45, galv, "galvanised")
@@ -4241,6 +4244,8 @@ func _build_model() -> void:
 			continue  # (its containers and command post stand where its parts are, below)
 		if skind == "medic_tent":
 			continue  # (its tent stands where its part is, below)
+		if skind == "research":
+			continue  # (its walls are panels round the glazing's reveal, below)
 		if skind == "house_wall":
 			# (what it was tinted, for stains to fade into: see _tone)
 			var drawn := Res.mat(col).albedo_color
@@ -4514,18 +4519,39 @@ func _build_model() -> void:
 					bx = -flen * 0.4 + band.x * 0.5
 					gaps.append(Rect2(1.5 - 0.7, 0.0, 1.4, 2.2))
 				gaps.append(Rect2(bx - band.x * 0.5, 2.1 - band.y * 0.5, band.x, band.y))
+				# the walls: precast panels a quarter of a metre thick round the
+				# band of glazing, which stands back in the reveal they leave
+				# (a box for the body would fill it)
+				var lo := 2.1 - band.y * 0.5
+				var hi := 2.1 + band.y * 0.5
+				for strip: Vector2 in [Vector2(0.0, lo), Vector2(hi, 3.2)]:
+					fk.block(Vector3(flen, strip.y - strip.x, WALL_T), Vector3(0, (strip.x + strip.y) * 0.5, -WALL_T * 0.5), "precast", wc)
+				for pier: Vector2 in [Vector2(-flen * 0.5, bx - band.x * 0.5), Vector2(bx + band.x * 0.5, flen * 0.5)]:
+					fk.block(Vector3(pier.y - pier.x, band.y, WALL_T), Vector3((pier.x + pier.y) * 0.5, 2.1, -WALL_T * 0.5), "precast", wc)
 				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.3})
-				# grey powder-coated frames, the glass a dull grey-blue with the
-				# sky in it, and a roller blind drawn part way down most panes
+				# the glazing a hand back in its reveal over a cast sill that
+				# throws the rain off the wall: grey powder-coated frames
+				# standing proud of the glass, the glass the sky's grey-blue,
+				# darker towards its foot where it shows the ground, and a
+				# slatted blind let down part way behind most panes
+				var lit := rng.randf() < 0.8
 				var panes := maxi(2, int(band.x / 0.9))
-				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, 0.05), band, panes, Color(0.5, 0.52, 0.51), "paint", rng.randf() < 0.8, Color(0.27, 0.31, 0.34))
+				var back := -REVEAL - 0.035
+				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
+				fk.block(Vector3(band.x + 0.1, 0.06, REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
+				var glass := "window_lit" if lit else "glass"
+				var pane := Mats.tint_for(glass, BuildingOpenings.PANE)
+				BuildingWeathering.stain(fk.at_point(Vector3(0, 0, back - 0.026)), Rect2(bx - band.x * 0.5 + 0.02, lo + 0.02, band.x - 0.04, band.y - 0.04), glass,
+					func(_p: Vector2) -> Color: return pane, Color(0.62, 0.64, 0.68), func(_u: float, v: float) -> float: return (1.0 - v) * 0.7, 1, 2, 0)
 				var pw := (band.x - 0.05) / panes
 				for i in panes:
 					var drop := blinds.randf()
 					if drop < 0.2:
 						continue
-					var bh := (band.y - 0.12) * minf(1.0, drop * 1.15)
-					fk.plate(Vector3(pw - 0.05, bh, 0.004), Vector3(bx - band.x * 0.5 + 0.025 + (i + 0.5) * pw, 2.1 + band.y * 0.5 - 0.06 - bh * 0.5, 0.042), "plain", Color(0.58, 0.57, 0.53))
+					var bh := (band.y - 0.1) * minf(1.0, drop * 1.15)
+					var px := bx - band.x * 0.5 + 0.025 + (i + 0.5) * pw
+					fk.plate(Vector3(pw - 0.05, bh, 0.003), Vector3(px, hi - 0.05 - bh * 0.5, back - 0.016), "glass_blind", Color(0.42, 0.42, 0.4))
+					fk.block(Vector3(pw - 0.05, 0.025, 0.012), Vector3(px, hi - 0.05 - bh, back - 0.012), "paint", Color(0.48, 0.48, 0.45))
 				if face == 0:
 					BuildingOpenings.doorway(fk, Vector3(1.5, 0, 0), Vector2(1.3, 2.1), {"material": "precast", "wall": wc, "inset": -0.05,
 						"frame_kind": "metal_dark", "frame": Color(0.25, 0.26, 0.26)})
@@ -4955,10 +4981,6 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 		"medic_tent":
 			if c.r > 0.7 and c.g < 0.2:
 				return "paint"
-		"research":
-			# (a precast block: its walls are panels of cast concrete)
-			if Res.box_size(mesh).y > 2.5:
-				return "precast"
 		"barracks":
 			if mesh is PrismMesh:
 				return "corrugated"

@@ -532,6 +532,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var rpb := _bounds(rp, Transform3D.IDENTITY)
 	check(rp.get_child_count() > 0 and rpb.size.x <= 10.5 and rpb.size.z <= 9.8 and rpb.position.y >= -0.05 and rpb.end.y < 9.5, "a research post keeps to its plot (%s)" % rpb)
 	rp.free()
+	# Its glazing stands a hand back in the reveal its wall panels leave, with
+	# the panels' depth to spare behind the glass.
+	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
 	# Its T-walls stand on their feet within their own length; its dish's
 	# frame sits on the deck and the reflector clears it; the reflector's
 	# concave face looks along its boresight, every face of it wound the way
