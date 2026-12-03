@@ -194,6 +194,23 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	assert(forest.coverage.get_pixel(128, 128).r == 0.0, "Scenery understory must not paint the playable map")
 	assert(forest.coverage.get_data() != DistantForest.coverage_image(7919 * 2, MapDims.HALF + 1400.0).get_data(), "Different seeds grow different stands")
 	assert(forest.tree_count > 10000 and forest.get_child_count() < 300, "Dense forests share bounded spatial draw batches")
+	# Round a flat field, the woods stand back from the boundary behind a ragged edge.
+	var reach := MapDims.HALF + 1400.0
+	var lowland := DistantForest.coverage_image(7919, reach, true)
+	assert(lowland.get_data() == DistantForest.coverage_image(7919, reach, true).get_data(), "Lowland woods reproduce the map seed")
+	var near_alpine := 0.0
+	var near_lowland := 0.0
+	for x in 256:
+		var row := int((reach - MapDims.HALF - 100.0) / (reach * 2.0) * 256.0)  # (100 m outside the north edge)
+		near_alpine += repeat_cover.get_pixel(x, row).r
+		near_lowland += lowland.get_pixel(x, row).r
+	assert(near_lowland < near_alpine * 0.8, "Lowland woods leave fields before the boundary")
+	var fields := DistantForest._field_pattern(7919)
+	var hedged := 0
+	for i in 2000:
+		hedged += 1 if DistantForest._hedge(fields, Vector2(-MapDims.HALF - 200.0, -400.0 + i * 0.4), 200.0) > 0.0 else 0
+	assert(hedged > 0 and hedged < 1000, "Hedgerows cross the fields, with fields between them")
+	assert(DistantForest._hedge(fields, Vector2(0, -MapDims.HALF - 1000.0), 1000.0) == 0.0, "No hedges in the far haze")
 	var original_tree_count := forest.tree_count
 	var original_material := forest.material
 	for direction in [Vector3.UP, Vector3.RIGHT, Vector3.LEFT]:

@@ -656,6 +656,11 @@ func _view_process(dt: float) -> void:
 		var fwd := vel.normalized()
 		if absf(fwd.dot(Vector3.UP)) < 0.98:
 			model.look_at(model.global_position + fwd, Vector3.UP)
+		if _flame:
+			if srv:
+				# (drawn where it is between ticks, not jumping 2-3 m a tick)
+				model.position = vel * ((world.simulation_fraction() - 1.0) * World.SIMULATION_STEP * Engine.time_scale)
+			_motor_view()
 		if not srv:
 			net_pos += vel * dt
 	if smoke_fx:
@@ -674,7 +679,7 @@ func on_despawn() -> void:
 		trail.reparent(world.fx.vfx)
 		trail.global_position = gp
 		Vfx.set_emitting(trail, false)
-		get_tree().create_timer(2.0).timeout.connect(trail.queue_free)
+		get_tree().create_timer(float(trail.get(&"lifetime")) + 0.2).timeout.connect(trail.queue_free)
 		trail = null
 
 
@@ -713,7 +718,7 @@ func _build_model() -> void:
 			Res.mi(model, Res.cyl(0.07, 0.07, 1.6, 8), Res.mat(Color(0.3, 0.32, 0.26)), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(model, Res.sphere(0.16, 6), Res.mat(Color(1.0, 0.7, 0.3), 0.5, 7.0, true), Vector3(0, 0, 0.85), Vector3.ZERO, false)
 			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_trail()
+				trail = world.fx.vfx.make_trail(24.0)  # (a salvo is many: a lighter trail each, high up)
 				add_child(trail)
 		"mortar", "mortar_smoke", "mortar_illum", "arty":
 			# drawn a little larger than life, trailing wisps, so the arc reads from the air
@@ -757,12 +762,119 @@ func _build_model() -> void:
 				_drone.autoplay = true
 			add_child(_drone)
 		"rocket", "atgm", "recoilless", "sam":
-			Res.mi(model, Res.cyl(0.06, 0.06, 0.8, 8), Res.mat(Color(0.3, 0.32, 0.25)), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-			Res.mi(model, Res.sphere(0.12, 6), Res.mat(Color(1.0, 0.7, 0.3), 0.5, 6.0, true), Vector3(0, 0, 0.45), Vector3.ZERO, false)
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_trail()
-				add_child(trail)
+			_build_rocket()
 
+
+# --- rockets in flight -----------------------------------------------------------------
+# What a rocket at night looks like on film: not the rocket, which is a dark
+# stick, but its motor - a small white-hot flame at the nozzle, flickering - and
+# the dense white smoke it pours out, lit orange for a few metres behind the
+# motor and fading to grey (and by night into the dark) behind that. The motor
+# lights the ground only just under it. So: a flame, a trail that grows thick
+# and lies along the flight path, the flame's light on that smoke (AirLights,
+# in the browser too), and, after dark, a small harsh light that moves with
+# the flame and reaches only a few metres.
+
+## How big each one is (an RPG round about a metre; a missile larger).
+const ROCKET_SIZE := {"rocket": 1.0, "recoilless": 0.9, "atgm": 1.15, "sam": 1.6}
+## How fast each flies once its motor's up to speed (m/s; see _rocket, _atgm, _sam).
+const ROCKET_TOP := {"rocket": 60.0, "recoilless": 90.0, "atgm": 48.0, "sam": 95.0}
+const MOTOR_LIGHT := Color(1.0, 0.66, 0.34)
+## The motor's light on the ground: reach (m) and strength at night.
+const MOTOR_REACH := 3.0
+const MOTOR_ENERGY := 2.4
+const FLAME_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+uniform vec3 col : source_color = vec3(1.0, 0.55, 0.2);
+uniform float intensity = 4.0;
+void fragment() {
+	// a soft-edged glow: brightest through the thick of the flame, white at its heart
+	float k = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	k = k * k;
+	ALBEDO = mix(col, vec3(1.0, 0.96, 0.88), k * k) * intensity * k;
+}
+"""
+static var _flame_mats: Array[ShaderMaterial] = []
+var _flame: Node3D
+var _motor_light: OmniLight3D
+var _motor_e := 0.0
+var _motor_was := Vector3.INF
+
+
+static func _flame_mat(i: int) -> ShaderMaterial:
+	if _flame_mats.is_empty():
+		var sh := Shader.new()
+		sh.code = Mats.code(FLAME_SHADER)
+		# the white-hot core, and the orange plume round it
+		for c in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			m.set_shader_parameter("col", c[0])
+			m.set_shader_parameter("intensity", c[1])
+			_flame_mats.append(m)
+	return _flame_mats[i]
+
+
+## The round (pointing down -Z, as look_at leaves it): a warhead and its nose
+## cone, the thinner motor tube behind, the flame at the nozzle and the trail.
+func _build_rocket() -> void:
+	var sz: float = ROCKET_SIZE.get(ptype, 1.0)
+	var dark := Res.mat(Color(0.26, 0.28, 0.22), 0.7)
+	var down := Vector3(PI / 2, 0, 0)  # (a cylinder's +Y to +Z, aft)
+	Res.mi(model, Res.cyl(0.042 * sz, 0.042 * sz, 0.3 * sz, 8), dark, Vector3(0, 0, -0.22 * sz), down, false)
+	Res.mi(model, Res.cyl(0.042 * sz, 0.006 * sz, 0.16 * sz, 8), dark, Vector3(0, 0, -0.45 * sz), down, false)
+	Res.mi(model, Res.cyl(0.024 * sz, 0.024 * sz, 0.5 * sz, 6), Res.mat(Color(0.2, 0.21, 0.19), 0.6), Vector3(0, 0, 0.18 * sz), down, false)
+	var nozzle := 0.43 * sz
+	_flame = Node3D.new()
+	_flame.position = Vector3(0, 0, nozzle)
+	model.add_child(_flame)
+	var sph := Res.sphere(1.0, 8)
+	var core := Res.mi(_flame, sph, _flame_mat(0), Vector3(0, 0, 0.06 * sz), Vector3.ZERO, false)
+	core.scale = Vector3(0.035, 0.035, 0.11) * sz
+	var plume := Res.mi(_flame, sph, _flame_mat(1), Vector3(0, 0, 0.2 * sz), Vector3.ZERO, false)
+	plume.scale = Vector3(0.075, 0.075, 0.3) * sz
+	if not (world.fx and world.fx.vfx):
+		return
+	var vfx: Vfx = world.fx.vfx
+	trail = vfx.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
+	trail.position = Vector3(0, 0, nozzle + 0.15)
+	model.add_child(trail)
+	var dk: float = world.fx.gunfx.darkness()
+	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
+	if air:
+		air.motor(_flame, MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
+	if not Vfx.gl and dk > 0.15:
+		# (no lights in the browser build; by day it would only be a glint)
+		_motor_light = OmniLight3D.new()
+		_motor_light.light_color = MOTOR_LIGHT
+		_motor_light.omni_range = MOTOR_REACH * sz
+		_motor_light.omni_attenuation = 1.6  # (harsh: bright close in, gone a few metres off)
+		_motor_light.shadow_enabled = false
+		_motor_light.light_volumetric_fog_energy = 0.5
+		_motor_light.position = Vector3(0, 0, 0.5 * sz)
+		_motor_e = MOTOR_ENERGY * dk * sz
+		_motor_light.light_energy = _motor_e
+		_flame.add_child(_motor_light)
+
+
+## (view) The flame flickers and the light with it; the smoke of a frame
+## lies along the whole way the motor flew in it (the trail's emitter, a box
+## that long behind the nozzle), so it's a line and not a string of beads
+## however far a frame carries the rocket.
+func _motor_view() -> void:
+	var f := 0.8 + 0.35 * randf()
+	_flame.scale = Vector3(f, f, 0.7 + 0.6 * randf())
+	if _motor_light:
+		_motor_light.light_energy = _motor_e * (0.7 + 0.5 * f * f)
+	if trail:
+		var at := model.global_position
+		var step := minf(at.distance_to(_motor_was), 12.0) if _motor_was != Vector3.INF else 0.0
+		_motor_was = at
+		Vfx.pm_set(trail, &"emission_box_extents", Vector3(0.03, 0.03, step * 0.5))
+		# (GPU particles start from where the emitter was last frame: there the
+		# box reaches forward to where the nozzle is now; CPU ones, from now)
+		trail.position.z = _flame.position.z + 0.15 + step * (-0.5 if trail is GPUParticles3D else 0.5)
 
 
 # --- eyes in the sky -------------------------------------------------------------------
