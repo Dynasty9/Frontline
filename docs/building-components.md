@@ -418,8 +418,8 @@ replicated and in the replay's schema; nothing else changes and no random number
 stands out from the back the bays at the ends of its far wall instead; those bays close the corner
 (`BuildingWalls.corner`): the masonry to the eaves, the plinth and the band carried round it, and the corner
 dressed: dressed quoins long and short up a stone house, bonded round the corner (each face starts the other
-way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), a corner board on
-boards. A storey's long walls close and dress its corners the same way. Quoins are one cached shape a height.
+way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), pale stone quoins
+on a brick shade in three (`BRICK_DRESSING`), a corner board on boards. A storey's long walls close and dress its corners the same way. Quoins are one cached shape a height.
 
 ## Roofs close up
 
@@ -442,6 +442,11 @@ the trim's paint), so most roofs are as many meshes as before.
 A storey's windows are dressed outside from a stream of their own: two houses in five have shutters up there, in
 one paint and style for the house, and a house in three an iron guard across the foot of each front window
 (`BuildingOpenings.guard`, one cached shape a width).
+
+## Glass
+
+Each whole pane of a house's window is a shade of its own, lighter or darker, greener or bluer, as old glass
+catches the sky (hashed from the wall and the pane, so no random number is drawn for it).
 
 ## Cracks
 

@@ -855,7 +855,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   band under the eaves, sills and lintels in render, concrete or dressed stone (a keystone over stone windows), surrounds up the sides
   of the windows and doors (a band of smooth render picked out in pale paint on rendered houses, dressed stones long and short on stone ones),
   soldier courses of bricks on end over the openings of most brick houses, the corners closed and dressed (dressed quoins
-  up stone houses, quoins picked out in paint on most rendered ones, the plinth and the band carried round), a crack
+  up stone houses, quoins picked out in paint on most rendered ones and in pale stone on some brick ones, the plinth
+  and the band carried round, a wing's far corners too), old window glass a shade different pane to pane, a crack
   running off the odd window in the render,
   painted window frames with mullion and transom, panes whole, cracked to shards or shot out, louvred or boarded
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
