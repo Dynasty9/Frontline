@@ -264,6 +264,15 @@ func build() -> void:
 			# and the battle stays held till it has loaded (_local_loading).
 			_pump = multiplayer.poll
 			multiplayer.poll()
+			# Then it stays on the line until the player has all of it. A reliable
+			# message waits on the other end's word that it came, and a host busy
+			# with the routes for a second or more at a time had its unanswered
+			# pieces sent again later and later each time, until the map came
+			# in seconds after the routes were done.
+			var until := Time.get_ticks_msec() + 3000
+			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
+				multiplayer.poll()
+				OS.delay_msec(1)
 		await _breathe("Settling the ground", 0.56)
 		terrain.tick(1 << 30)
 		await _breathe("Charting the water", 0.6)
@@ -1313,6 +1322,14 @@ func _join_finish(p: int) -> void:
 
 
 var _join_held: Array[int] = []  # peers sent the battlefield mid-build, their join's end held (see build)
+var _join_had := {}  # those of them that have said they have all of it (_rpc_join_had)
+
+
+## (host) A peer sent the battlefield mid-build has all of it.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_join_had() -> void:
+	if srv:
+		_join_had[multiplayer.get_remote_sender_id()] = true
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1561,6 +1578,8 @@ func _rpc_join_map(pk: Array) -> void:
 		return
 	_join_landform = relief
 	_join_n = int(d.get("n", 0))
+	_join_got = 0
+	_tell_had()
 	water.from_dict(d.get("water", {}))
 	roads = d.get("roads", [[], [], []])
 	decor = d.get("decor", [])
@@ -1579,6 +1598,19 @@ func _rpc_join_ents(pk: Array) -> void:
 	for it in arr:
 		var k = it[1]
 		_queue_ent(int(it[0]), ENT_KINDS[int(k)] if k is int else String(k), it[2], it[3])
+	_join_got += arr.size()
+	_tell_had()
+
+
+## (client) Tells the host once it has every entity it said it was sending
+## (a host sending them mid-build waits for the word: see build).
+func _tell_had() -> void:
+	if _join_got == _join_n and multiplayer.has_multiplayer_peer():
+		_join_got = -1  # (said)
+		_rpc_join_had.rpc_id(1)
+
+
+var _join_got := 0
 
 
 @rpc("authority", "call_remote", "reliable")
