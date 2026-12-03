@@ -63,7 +63,7 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		_slab(pk, hs, rng)
 	var bed := _bed(edge, lip, g, plane, rng)
 	k.part(bed[0], "gravel", Transform3D.IDENTITY, Color(0.34, 0.32, 0.29) if army else Color(0.33, 0.3, 0.25), false)
-	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.27, 0.235, 0.19), false)
+	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.33, 0.29, 0.235), false)
 	# what a thing set down round the pad stands on (in the kit's frame):
 	# the pad, its ramps, its bed, or out past that the ground
 	var lie := func(p: Vector3) -> Vector3:
@@ -219,9 +219,9 @@ static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void
 
 ## The bed a pad was laid on: graded gravel from its edge (`edge` out from
 ## its middle, `lip` above the pad's plane there), then the earth the
-## downwash has scoured bare (the dust of the ground the downwash has worn
-## round it, Grass.wash_field, so it runs on into that), out across a ragged
-## margin to the ground, made
+## downwash has scoured bare (the soil of the ground it has worn round it,
+## Grass.wash_field, which it runs on into), out across a ragged margin to
+## the ground, made
 ## up into a shoulder where the ground falls away and cut back where it
 ## rises (`g` the ground's height, `plane` the pad's). Returns the gravel's
 ## mesh and the earth's.
@@ -247,7 +247,10 @@ static func _bed(edge: float, lip: float, g: Callable, plane: Callable, rng: Ran
 				out = (out + (normals[(side + 3) % 4] as Vector3)).normalized()
 			var reach := (raw[(i + n - 1) % n] + raw[i] * 2.0 + raw[(i + 1) % n]) * 0.25
 			var p := on_edge + out * reach * t
-			var y := lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) + 0.008, smoothstep(0.0, 1.0, t))
+			# (out at its margin it runs a little under the ground, so where the
+			# ground is level it's the ground's own scoured soil that shows
+			# round the pad, and the bed only where it's made up as a shoulder)
+			var y := lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) - 0.03, smoothstep(0.0, 1.0, t))
 			pts.append(Vector3(p.x, y, p.z))
 	# (each point's normal the sum of its faces', so the bed shades smooth)
 	var sums := PackedVector3Array()
