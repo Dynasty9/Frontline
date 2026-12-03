@@ -4521,10 +4521,9 @@ static var _bag_mesh: ArrayMesh
 
 ## A filled sandbag in a unit box (its length along x): a pillow pressed flat
 ## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under.
-static func _pillow() -> ArrayMesh:
-	var segs := 16
-	var rings := 9
+## neck at +x narrower, lower and folded under (`segs` facets round it and
+## `rings` along it: fewer for a bag that's one of many in a merged model).
+static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 	var k := 0.4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -526,7 +526,10 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.12, 0.115, 0.1))
 	# sandbags along the crest weighting the liner down (the game's own bags,
 	# Structure._pillow: each filled a little differently, slumped, turned)
-	var bag: ArrayMesh = Structure._bag_mesh if Structure._bag_mesh != null else Structure._pillow()
+	if not _meshes.has("bag"):
+		# (the same bag at a third of the facets: two dozen of them in a row)
+		_meshes["bag"] = Structure._pillow(10, 6)
+	var bag: ArrayMesh = _meshes["bag"]
 	var crest := pit + Vector2(0.5, 0.5)
 	for side in 4:
 		var long := side % 2 == 0
@@ -563,7 +566,9 @@ static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3,
 	var shade := rng.randf_range(0.86, 1.04)
 	var col := Color(Structure.BAG_CLOTH.r * c.r * shade, Structure.BAG_CLOTH.g * c.g * shade, Structure.BAG_CLOTH.b * c.b * shade)
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, rng.randf_range(-0.06, 0.06))
-	k.part(bag, "bag", Transform3D(basis.scaled_local(size), at), col, true)
+	# (in the same cloth as the bunker's bags, but merged with the rest of the
+	# pad rather than drawn as instances: "bag" is the instanced surface)
+	k.part(bag, "canvas", Transform3D(basis.scaled_local(size), at), col, true)
 
 
 ## A ring of earth (or what lies on it) round a rectangle `inner` (half
