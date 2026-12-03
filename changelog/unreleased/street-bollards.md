@@ -14,14 +14,15 @@ file = "bounce-light.jpg"
 caption = "Bounce light before and after: black paint stays black on sunlit paving; a parked car is as it was"
 +++
 
-- **Each bollard** is one casting of the old pattern: a plinth, a gently tapering shaft, a bead under a moulded
-  cornice, and a dome rising to a knob. It stands just under a metre above the paving.
+- **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square
+  beads between fillets, a cornice that oversails the neck, and a dome rising to a knob. It stands just under a metre
+  above the paving.
 - **Gloss black paint** that shows the sky and the sun, chipped through to the iron at bumper height on the side
-  facing the street (ragged flakes ringed with primer, rust at the heart of the old ones and running down from the
+  facing the street (ragged flakes, rusted over or dark iron, ringed with red-oxide primer, rust running down from the
   big ones) and scored by bumpers; the knob rubbed to bare iron by hands, the plinth kicked and dusty.
-- **A band of reflective sheeting** round its neck, silvery white and grubbier towards its lower edge; here and there
-  one half peeled off.
+- **A band of reflective sheeting** round its neck, grimed and darker towards its lower edge; on one post in four
+  half of it peeled off.
 - **No two alike**: now and then one stands a degree out of plumb, or has its plinth scraped.
-- **Set into the paving**: each post goes down through the slabs and is bedded in a ring of mortar.
+- **Set into the paving**: each post goes down through the slabs and is bedded in a low ring of dark mortar.
 - **A row, not a scatter**: a post every 1.6 m along each street side, too close for a car to get between.
 - **Bounce light** no longer lifts black gloss paint to a pale tan where it stands on sunlit paving.
