@@ -38,6 +38,11 @@ and includes native Windows/Linux libraries. Do not commit generated binaries.
 Desktop solo menu actions do this automatically; `--host` retains the public host
 path. Local sessions bind loopback, require a random session token and protocol
 version, and stop when the owner exits. Logs are under `user://local_servers/`.
+The menu keeps the next battle's child started in standby (`--managed-server=PATH
+--standby`: it compiles, then waits for `PATH.json`), so Start doesn't wait for a
+compile; test runs don't, unless given `--prewarm` (with `--local-server`,
+`--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
+stops writing its heartbeat quits after a minute.
 
 Run a measured 500-unit case with:
 
