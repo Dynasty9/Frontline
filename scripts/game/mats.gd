@@ -1616,7 +1616,7 @@ static func _preset(kind: String) -> Dictionary:
 			# moulded polyethylene board (a playground's panels, roofs and
 			# animals): matte, the colour right through it, gone chalky on
 			# top, splashed low down (kit_weather)
-			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.74, "bump": 0.15, "grime": 0.3, "kit_weather": 0.7}
+			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.74, "bump": 0.15, "grime": 0.3, "kit_weather": 0.9, "kit_rust": 0.0}
 		"rubber":
 			return {"pattern": PLAIN, "col_a": Color(0.07, 0.07, 0.07), "rough": 0.85, "bump": 0.3, "grime": 0.4}
 		"straw":
@@ -1801,6 +1801,7 @@ instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rust = 0.0;
 uniform float kit_weather = 0.0;  // outdoor kit left out for years: sun-bleached tops, splashed feet, rust (see below)
+uniform float kit_rust = 1.0;  // how much of that is rust and chipped paint (none on plastic)
 uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
 uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
@@ -2035,25 +2036,34 @@ void fragment() {
 		// Wet-pour safety surfacing: a top coat of rubber granules a few
 		// millimetres across, set in a binder over a base of black crumb,
 		// trowelled in bays a few metres across. Close to, the coat is a
-		// salt-and-pepper of granules, darker and paler ones in clusters a
-		// couple of centimetres across, each cluster's edge antialiased by its
-		// own slope; the noise is the filtered texture's, and the flecks give
-		// way to the share of them they'd average to as the pixels grow, so it
-		// keeps one tone at any distance rather than shimmer. The sun fades it
-		// in broad patches; the bays' joints are straight, slightly darker
-		// lines.
+		// speckle of granules each its own shade, darker and paler ones mixed
+		// in: a value a cell, a few centimetres across, faded to the average
+		// as the cells near a pixel's size (so it holds one tone with
+		// distance). Over it the years: the sun's fading in broad patches and
+		// dirt in others, metres across, and where rain stood and dried, a
+		// darker skin of silt inside a paler tide line; the bays' joints are
+		// straight, slightly darker lines.
 		float grain = mix(0.5, tnoise(uv * 140.0), keep(0.007, px));
-		float clump = tnoise(uv * 16.0 + 3.7);
-		float speck = tnoise(uv * 33.0 + 9.1);
-		float k_clump = smoothstep(1.0, 3.0, 0.0625 / max(px, 1e-5));
-		float k_speck = smoothstep(0.8, 2.2, 0.03 / max(px, 1e-5));
-		col = col_a * (0.85 + 0.3 * grain);
-		col *= 1.0 + (clump - 0.5) * 0.3 * k_clump;
-		float fw = max(fwidth(speck), 0.002);
-		col *= 1.0 - 0.22 * mix(0.15, smoothstep(0.64 - fw, 0.64 + fw, speck), k_speck);
-		col = mix(col, col_b, 0.3 * mix(0.15, smoothstep(0.36 + fw, 0.36 - fw, speck), k_speck));
-		float faded = smoothstep(0.4, 0.75, tfbm(uv * 0.35 + off));
-		col = mix(col, col * 1.08 + vec3(0.01), faded * 0.5);
+		vec2 cell_uv = uv * 36.0;
+		float cell = h12(floor(cell_uv) + 17.0);
+		float k_cell = smoothstep(0.8, 1.8, (1.0 / 36.0) / max(px, 1e-5));
+		float speck = mix(0.5, cell, k_cell);
+		col = col_a * (0.86 + 0.28 * grain);
+		col *= 1.0 + (speck - 0.5) * 0.36;
+		col = mix(col, col_b, step(0.88, cell) * k_cell * 0.45 + 0.12 * 0.45 * (1.0 - k_cell));
+		col *= 1.0 - (step(cell, 0.08) * k_cell + 0.08 * (1.0 - k_cell)) * 0.35;
+		float faded = smoothstep(0.35, 0.75, tfbm(uv * 0.3 + off));
+		col = mix(col, col * 1.28 + vec3(0.03), faded * 0.85);
+		float grimed = smoothstep(0.45, 0.8, tfbm(uv * 0.21 + 31.0));
+		col *= 1.0 - grimed * 0.3;
+		// (dried puddles: where the ground's own dip holds water, a skin of
+		// silt, and round it the tide line, paler, thin)
+		float pool = tfbm(uv * 0.28 + 57.0);
+		float pool_aa = max(fwidth(pool), 0.002);
+		float silt = smoothstep(0.68 - pool_aa, 0.68 + pool_aa, pool);
+		float tide = (1.0 - smoothstep(0.0, pool_aa * 2.0 + 0.006, abs(pool - 0.68))) * clamp(0.03 / max(px, 1e-5), 0.0, 1.0);
+		col = mix(col, col * 0.85, silt);
+		col = mix(col, col * 1.25 + vec3(0.025), tide * 0.7);
 		vec2 bay = abs(fract(uv / 3.1 + vec2(tnoise(uv * 0.37), tnoise(uv * 0.37 + 7.0)) * 0.004 + 0.5) - 0.5) * 3.1;
 		vec2 bay_aa = max(fwidth(bay), vec2(0.001));
 		float joint = max(1.0 - smoothstep(0.012 - bay_aa.x, 0.012 + bay_aa.x, bay.x), 1.0 - smoothstep(0.012 - bay_aa.y, 0.012 + bay_aa.y, bay.y));
@@ -2061,28 +2071,28 @@ void fragment() {
 		// Where feet land and drag, the coat is worn into a shallow trough:
 		// round its edge abraded thin, its colour dulled and greyed with dust
 		// and the black crumb showing through in flecks, then in the middle
-		// through to the base, the edge crumbling granule by granule rather
-		// than breaking off clean. How worn is in the vertex colours' alpha
-		// (1 - worn), roughened at the granules' own scales close to; far off
-		// it's the share of base the crumbled edge averages to. The base is a
-		// dusty grey-black that takes the light as the rubber round it does;
-		// the colour the vertices carry is taken back out of it, since it's
-		// the same whatever the pour above.
+		// through to the base, the edge crumbling unevenly rather than
+		// breaking off clean. How worn is in the vertex colours' alpha
+		// (1 - worn), roughened by noise a hand and a few fingers across (only
+		// as close as the pixels hold it); far off it's the share of base the
+		// edge averages to. The base is a dusty grey-black that takes the
+		// light as the rubber round it does; the colour the vertices carry is
+		// taken back out of it, since it's the same whatever the pour above.
 		float worn = use_vcolor ? 1.0 - COLOR.a : 0.0;
-		float crumble = (tnoise(uv * 2.1 + 5.1) - 0.5) * 0.2 + (tnoise(uv * 5.3 + 1.7) - 0.5) * 0.25 * keep(0.19, px) + (speck - 0.5) * 0.5 * k_speck;
+		float crumble = (tnoise(uv * 2.1 + 5.1) - 0.5) * 0.22 + (tnoise(uv * 6.3 + 1.7) - 0.5) * 0.28 * keep(0.16, px) + (tnoise(uv * 15.0 + 8.8) - 0.5) * 0.18 * keep(0.067, px);
 		float cut = worn + crumble * smoothstep(0.3, 0.7, worn);
 		float abraded = smoothstep(0.2, 0.65, worn);
 		col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * 0.68, abraded * 0.75);
-		float wear_aa = max(fwidth(cut), 0.01);
-		float through = mix(smoothstep(0.66, 0.92, worn), smoothstep(0.78 - wear_aa, 0.78 + wear_aa, cut), k_speck);
+		float wear_aa = max(fwidth(cut) * 1.5, 0.02);
+		float k_edge = keep(0.067, px);
+		float through = mix(smoothstep(0.66, 0.92, worn), smoothstep(0.78 - wear_aa, 0.78 + wear_aa, cut), k_edge);
 		float share = smoothstep(0.25, 0.75, worn) * 0.35 * (1.0 - through);
-		float flecks = mix(share, smoothstep(0.8 - share * 0.6, 0.84 - share * 0.6, speck * 0.6 + clump * 0.4), k_speck);
+		float flecks = mix(share, step(1.0 - share, cell), k_cell);
 		vec3 given = use_vcolor ? max(COLOR.rgb * vcolor_k, vec3(0.02)) : vec3(1.0);
-		float crumb = mix(0.5, tnoise(uv * 45.0 + 2.9), keep(0.022, px));
-		vec3 base = vec3(0.042, 0.04, 0.038) * (0.7 + 0.6 * crumb);
+		vec3 base = vec3(0.042, 0.04, 0.038) * (0.7 + 0.6 * speck);
 		col = mix(col, base / given, max(through, flecks));
 		r = mix(rough, rough - 0.08, joint);
-		h = grain * 0.6 + mix(0.5, clump, k_clump) * 0.4 - 0.35 * smoothstep(0.15, 0.95, worn);
+		h = grain * 0.6 + speck * 0.4 - 0.35 * smoothstep(0.15, 0.95, worn);
 	} else if (pattern == 25) {
 		// Blister paving: a cast slab studded with flat-topped domes 25 mm
 		// across in rows 67 mm apart, six by six to the 0.4 m slab (Decor
@@ -2675,17 +2685,20 @@ void fragment() {
 		float kit_up = smoothstep(0.15, 0.9, tn.y);
 		float kit_patch = tnoise(wpos.xz * 1.3 + wpos.y * 0.7 + 3.3);
 		float kit_lum = dot(col, vec3(0.3, 0.55, 0.15));
-		col = mix(col, vec3(kit_lum) * 1.4 + vec3(0.02), kit_weather * (0.1 + 0.45 * kit_up) * (0.55 + 0.45 * kit_patch));
-		col = mix(col, vec3(0.2, 0.21, 0.21) * (0.8 + 0.4 * tnoise(uv * 23.0)), kit_chip * kit_weather);
+		col = mix(col, vec3(kit_lum) * 1.4 + vec3(0.02), kit_weather * (0.1 + 0.6 * kit_up) * (0.55 + 0.45 * kit_patch));
+		col = mix(col, vec3(0.2, 0.21, 0.21) * (0.8 + 0.4 * tnoise(uv * 23.0)) * (kit_lum > 0.25 ? 0.45 : 1.0), kit_chip * kit_weather * kit_rust);
 		vec2 kit_side = vec2(wpos.x + wpos.z, wpos.y);
 		float kit_reach = 0.3 + (tnoise(kit_side * vec2(7.0, 0.0)) - 0.5) * 0.14;
 		float kit_spatter = smoothstep(0.4, 0.6, tnoise(kit_side * 24.0) + (1.0 - kit_h / kit_reach) * 0.5);
 		float kit_low = 1.0 - smoothstep(kit_reach * 0.3, kit_reach, kit_h);
 		col = mix(col, vec3(0.1, 0.078, 0.055) * (0.85 + 0.3 * kit_patch), kit_low * kit_spatter * 0.85 * kit_weather);
 		float kit_collar = 1.0 - smoothstep(0.045, 0.075 + 0.03 * kit_patch, kit_h);
-		float kit_foot = (1.0 - smoothstep(0.08, 0.16 + 0.06 * kit_patch, kit_h)) * (1.0 - kit_collar) * smoothstep(0.45, 0.6, tnoise(kit_side * 13.0));
+		// (rust: brown, in patches and runs, thickest low down; never a band)
+		float kit_run = tnoise(vec2(kit_side.x * 18.0, kit_side.y * 2.2) + 41.0);
+		float kit_foot = (1.0 - smoothstep(0.05, 0.3, kit_h)) * (1.0 - kit_collar) * smoothstep(0.55, 0.72, tnoise(uv * 9.0 + 3.0) * 0.6 + kit_run * 0.4);
 		float kit_bloom = clamp(smoothstep(0.78, 0.86, tnoise(uv * 7.0 + 13.0) + (tnoise(uv * 23.0) - 0.5) * 0.2) * 0.75 + kit_foot, 0.0, 1.0);
-		col = mix(col, vec3(0.16, 0.06, 0.02) * (0.7 + 0.6 * tnoise(uv * 31.0)), kit_bloom * kit_weather * (1.0 - kit_up * 0.6));
+		kit_bloom *= kit_rust;
+		col = mix(col, vec3(0.075, 0.035, 0.015) * (0.6 + 0.8 * tnoise(uv * 31.0)), kit_bloom * kit_weather * (1.0 - kit_up * 0.6));
 		col = mix(col, vec3(0.035, 0.028, 0.02), kit_collar * kit_weather);
 		r = mix(r, 0.92, max(kit_low * kit_spatter, kit_bloom) * kit_weather);
 		r = mix(r, 0.55, kit_collar * kit_weather);
@@ -2728,7 +2741,8 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern != 18 && pattern != 22 && pattern != 23 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
+	else if (pattern == 23) { col *= 0.78 + 0.44 * macro; }
+	else if (pattern != 18 && pattern != 22 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
 	// (a pixel's span of the wall, for its wear's edges: taken out here, where

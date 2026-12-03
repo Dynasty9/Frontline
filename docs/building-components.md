@@ -471,7 +471,8 @@ frames still read from the battle camera), moulded panels in a second colour, ga
 stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
 signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
 colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, `galv_kit`, `hdpe`)
-that take the years in the surface shader (`kit_weather`): what faces up bleached chalky in patches, the paint chipped
+that take the years in the surface shader (`kit_weather`; `kit_rust` none on plastic): what faces up bleached chalky
+in patches, the paint chipped
 through to grey zinc, mud splashed up the lowest 30 cm of every leg and a collar of wet dirt where it meets the
 rubber, rust just above that and blooming here and there:
 - **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
@@ -491,11 +492,13 @@ rubber, rust just above that and blooming here and there:
   an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
   staggered rows of tread blocks round the crown.
 - **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand scuffed lumpy, trodden in
-  footprints and dug (one of four ways), castles turned out of the bucket, the bucket and a spade stuck in it.
-- **A roundabout** (`roundabout`): a painted steel disc in segments of two colours inside a galvanised rim, a
-  skirt under it, a hub with six arms bent down to the deck and tied by a ring.
+  footprints and dug (one of four ways; the hole down to damp, darker sand), its normals steepened so its relief
+  catches the light, castles turned out of the bucket, the bucket and a spade stuck in it.
+- **A roundabout** (`roundabout`): steel deck plates painted blue, a shade apart plate by plate, chipped back to the
+  zinc, inside a galvanised rim, a skirt under it, a hub with six arms bent down to the deck and tied by a ring.
 - **Spring riders** (`spring_rider`): a horse or a duck cut twice from 19 mm polyethylene board (`Geo.board`, a
-  smoothed outline, `_smooth`, its edge shaded round), the two boards a hand apart either side of a seat block and
+  smoothed outline, `_smooth`, 25 mm two-colour board whose dark core shows round every routed edge), the two
+  boards a hand apart either side of a seat block and
   the block the spring bolts to, layers of board in other colours let into each face (`Geo.inlay`: the horse's
   mane, tail, hooves, muzzle and saddle, the duck's wing, the eyes), a rubber pad on the seat, a bar through the
   head with rubber grips, a footrest bar through the body, on one painted coil of 24 mm bar.
@@ -512,13 +515,17 @@ benches and along the way in from the gate (where it's worn, and round the sandp
 30 cm, so the fields follow their spots, not the grid). Those soft gradients are only the fields: the surface does
 the rest per pixel. Its coat is a salt-and-pepper of granule clusters close to, each antialiased, giving way to the
 share of them it averages to as the pixels grow, so it keeps one tone at any distance; the bays it was trowelled in
-show as straight, slightly darker joints every 3.1 m. Worn, the coat is first abraded, dulled and greyed, the black
+show as straight, slightly darker joints every 3.1 m. Over metres the sun has faded it and dirt greyed it in
+patches, dried puddles have left a skin of silt inside a paler tide line, the ways from the gate to each piece are
+grimed darker and green-black algae creeps in from the edging along the shaded back (about twice the variance from
+the battle camera a uniform pour shows). Worn, the coat is first abraded, dulled and greyed, the black
 crumb showing in flecks, then through to the base in the trough's middle, the edge crumbling granule by granule
 close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
-along the edging and in the corners (`_leaves`, a hundred or so, a part per colour). The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (25 to 35 ms, some 12,500 vertices in one
-part and 1,000 of leaves; the grain, the joints and the worn edges cost nothing on the CPU; a whole playground 80 to
-110 ms cold, 4 to 6 ms cached, 72,000 vertices).
+along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
+sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,500 vertices in one
+part and 2,000 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
+playground 90 to 140 ms cold, 4 to 6 ms cached, 73,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the

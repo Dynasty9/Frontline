@@ -154,9 +154,9 @@ class Geo:
 	## A board `thick` deep cut to the closed outline `outline` (x, y,
 	## counter-clockwise), its middle `at` along z: its two faces and its edge,
 	## shaded round as a routed edge is.
-	func board(outline: PackedVector2Array, thick: float, at: float) -> void:
+	func board(outline: PackedVector2Array, thick: float, at: float, edge := true, faces := true) -> void:
 		var count := outline.size()
-		for i in count:
+		for i in (count if edge else 0):
 			var j := (i + 1) % count
 			var ni := Vector3(outline[i].y - outline[(i - 1 + count) % count].y, outline[(i - 1 + count) % count].x - outline[i].x, 0.0).normalized()
 			var nj := Vector3(outline[j].y - outline[i].y, outline[i].x - outline[j].x, 0.0).normalized()
@@ -168,7 +168,7 @@ class Geo:
 			var d := Vector3(0, 0, thick)
 			tri(a, b, b - d, ei, ej, ej)
 			tri(a, b - d, a - d, ei, ej, ei)
-		var ids := Geometry2D.triangulate_polygon(outline)
+		var ids := Geometry2D.triangulate_polygon(outline) if faces else PackedInt32Array()
 		for side: float in [1.0, -1.0]:
 			var z := at + side * thick * 0.5
 			var nrm := Vector3(0, 0, side)
@@ -555,7 +555,11 @@ static func slide(k: BuildingKit, col: Color, roof: Color) -> void:
 			# three rounded ribs moulded in down each slope
 			for rx: float in [-0.3, 0.0, 0.3]:
 				var up := b * Vector3.UP * 0.02
-				g.rod(Vector3(tx + rx, eave.y, eave.z) + up, Vector3(tx + rx, ridge.y, 0.0) + up, 0.016, 6)
+				g.rod(Vector3(tx + rx, eave.y, eave.z) + up * 1.4, Vector3(tx + rx, ridge.y, 0.0) + up * 1.4, 0.026, 6)
+		# the fascia along the deck's sides (its ends are the ladder's and
+		# the chute's)
+		for sz: float in [-1.0, 1.0]:
+			g.box(Vector3(tx, deck - 0.07, sz * (hp + 0.02)), Vector3(2.0 * hp + 0.06, 0.14, 0.025))
 		# the cap along the ridge
 		g.rod(Vector3(tx - hp - 0.12, 2.875, 0), Vector3(tx + hp + 0.12, 2.875, 0), 0.05, 8)), "hdpe", Transform3D.IDENTITY, panel(roof))
 	k.box(Vector3(2.0 * hp + 0.04, 0.06, 2.0 * hp + 0.04), Vector3(tx, deck - 0.03, 0), "metal_dark", DECK)
@@ -781,7 +785,10 @@ static func sandpit(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 			g.slab(PackedVector3Array([b * Vector3(1.12, 0.262, 1.12), b * Vector3(0.62, 0.262, 1.12), b * Vector3(1.12, 0.262, 0.62)]), 0.034)), "wood", Transform3D.IDENTITY, Color(0.41, 0.35, 0.28))
 	var layout := rng.randi() % 4
 	k.part(_part("play_sand|%d" % layout, func(g: Geo) -> void:
-		_sand(g, layout)), "earth", Transform3D.IDENTITY, SAND)
+		_sand(g, layout, false)), "earth", Transform3D.IDENTITY, SAND)
+	# (the hole dug down to the damp sand, darker)
+	k.part(_part("play_sand_damp|%d" % layout, func(g: Geo) -> void:
+		_sand(g, layout, true)), "earth", Transform3D.IDENTITY, DAMP_SAND.darkened(0.12))
 	var spots := _sand_spots(layout)
 	for i in spots.size() - 1:
 		var p: Vector3 = spots[i]
@@ -823,13 +830,16 @@ static func _sand_y(layout: int, x: float, z: float) -> float:
 		var e := (q.x * q.x) / (0.06 * 0.06) + (q.y * q.y) / (0.04 * 0.04)
 		if e < 2.5:
 			h += -0.014 * exp(-e * 1.6) + 0.004 * exp(-(e - 1.4) * (e - 1.4) * 3.0)
-	var digs: Array = [[Vector2(-0.3, 0.2), Vector2(0.25, 0.5)], [Vector2(0.4, -0.2), Vector2(-0.1, 0.25)],
-		[Vector2(-0.4, 0.35), Vector2(0.45, -0.4)], [Vector2(0.35, 0.4), Vector2(0.4, -0.1)]][layout]
-	var hole: Vector2 = digs[0]
-	var heap: Vector2 = digs[1]
+	var hole: Vector2 = _DIGS[layout][0]
+	var heap: Vector2 = _DIGS[layout][1]
 	h -= 0.1 * exp(-Vector2(x, z).distance_squared_to(hole) / 0.05)
 	h += 0.12 * exp(-Vector2(x, z).distance_squared_to(heap) / 0.08)
 	return h
+
+
+## Where each layout's hole was dug, and the heap beside it.
+const _DIGS := [[Vector2(-0.3, 0.2), Vector2(0.25, 0.5)], [Vector2(0.4, -0.2), Vector2(-0.1, 0.25)],
+	[Vector2(-0.4, 0.35), Vector2(0.45, -0.4)], [Vector2(0.35, 0.4), Vector2(0.4, -0.1)]]
 
 
 ## Where a layout's footprints are: (x, z, which way the foot pointed, -)
@@ -854,8 +864,10 @@ static func _footprints(layout: int) -> Array[Vector4]:
 
 
 ## The sand: a grid of corners every 12 cm or so inside the kerbs shaped by
-## _sand_y, its normals from the corners round each.
-static func _sand(g: Geo, layout: int) -> void:
+## _sand_y, its normals from the corners round each (steepened a little, so
+## its scuffs and prints catch the light as sand's crisp little slopes do);
+## the cells in the dug hole (`damp`) or the rest.
+static func _sand(g: Geo, layout: int, damp: bool) -> void:
 	var cells := 22
 	var half := 1.28
 	var step := half * 2.0 / cells
@@ -872,13 +884,16 @@ static func _sand(g: Geo, layout: int) -> void:
 		var j1 := mini(j + 1, cells)
 		var dx := (ys[j * (cells + 1) + i1] - ys[j * (cells + 1) + i0]) / ((i1 - i0) * step)
 		var dz := (ys[j1 * (cells + 1) + i] - ys[j0 * (cells + 1) + i]) / ((j1 - j0) * step)
-		return Vector3(-dx, 1.0, -dz).normalized()
+		return Vector3(-dx * 2.2, 1.0, -dz * 2.2).normalized()
 	var ns: Array[Vector3] = []
 	for j in cells + 1:
 		for i in cells + 1:
 			ns.append(normal.call(i, j))
+	var hole: Vector2 = _DIGS[layout][0]
 	for i in cells:
 		for j in cells:
+			if (Vector2(-half + (i + 0.5) * step, -half + (j + 0.5) * step).distance_to(hole) < 0.24) != damp:
+				continue
 			var a: Vector3 = at.call(i, j)
 			var b: Vector3 = at.call(i + 1, j)
 			var c: Vector3 = at.call(i + 1, j + 1)
@@ -891,12 +906,13 @@ static func _sand(g: Geo, layout: int) -> void:
 # --- roundabout -----------------------------------------------------------------------
 
 ## A roundabout: a disc 1.9 m across a hand's height off the ground on its
-## bearing, its steel deck painted in segments of two colours (`cols`, as
-## faded: see panel()) and worn back to the metal where feet go, inside a
-## galvanised rim, a skirt under it so no foot goes beneath, and the grab
-## rails: six arms out from the hub, each bent down to the deck, tied by a
-## ring.
-static func roundabout(k: BuildingKit, cols: Array) -> void:
+## bearing, its steel deck plates painted the blue that wears best (a shade
+## apart, plate by plate, whatever colours the rest of the playground is:
+## `_cols` is kept for the callers) and chipped back to the zinc where feet
+## go, inside a galvanised rim, a skirt under it so no foot goes beneath,
+## and the grab rails: six arms out from the hub, each bent down to the
+## deck, tied by a ring.
+static func roundabout(k: BuildingKit, _cols: Array) -> void:
 	var deck := 0.25
 	k.cyl(0.2, 0.24, 0.16, Vector3(0, 0.08, 0), "metal_dark", Color(0.18, 0.18, 0.18), Vector3.ZERO, 10, false)
 	k.cyl(0.95, 0.86, 0.15, Vector3(0, deck - 0.1, 0), "galvanised", STEEL.darkened(0.15), Vector3.ZERO, 28)
@@ -911,7 +927,7 @@ static func roundabout(k: BuildingKit, cols: Array) -> void:
 				for i in 7:
 					var a := lerpf(a0, a1, i / 6.0)
 					outline.append(Vector3(cos(a) * 0.93, deck, sin(a) * 0.93))
-				g.slab(outline, 0.03)), "powder_coat", Transform3D.IDENTITY, panel(cols[half % cols.size()]))
+				g.slab(outline, 0.03)), "powder_coat", Transform3D.IDENTITY, FRAME_BLUE.darkened(0.1 * half))
 	k.part(_part("play_disc_rails", func(g: Geo) -> void:
 		# the hub, the arms and the ring
 		g.rod(Vector3(0, deck, 0), Vector3(0, deck + 0.7, 0), 0.06, 10, false)
@@ -950,22 +966,28 @@ static func spring_rider(k: BuildingKit, variant: int, rng: RandomNumberGenerato
 	var body: Color = PANELS[pick]
 	var block: Color = PANELS[(pick + 1 + rng.randi() % (PANELS.size() - 1)) % PANELS.size()]
 	var coil: Color = [FRAME_RED, FRAME_BLUE, FRAME_GREEN][rng.randi() % 3]
-	var handle := Vector2(0.24, 0.87) if duck else Vector2(0.39, 0.95)
-	var eye := Vector2(0.33, 1.0) if duck else Vector2(0.52, 0.985)
-	var seat := 0.74 if duck else 0.755
+	var handle := Vector2(0.24, 0.87) if duck else Vector2(0.4, 0.96)
+	var eye := Vector2(0.33, 1.0) if duck else Vector2(0.54, 1.0)
+	var seat := 0.74 if duck else 0.775
 	# (the inlays let into each face, a hair proud of it)
-	var faces: Array[float] = [-0.0705, 0.0705]
+	var faces: Array[float] = [-0.0735, 0.0735]
+	# (two-colour board: its core shows dark round every routed edge)
 	k.part(_part("play_rider_duck" if duck else "play_rider_horse", func(g: Geo) -> void:
 		var outline := _smooth(_DUCK if duck else _HORSE, 2)
 		for sz: float in [-1.0, 1.0]:
-			g.board(outline, 0.019, sz * 0.06)), "hdpe", Transform3D.IDENTITY, body)
+			g.board(outline, 0.025, sz * 0.06, false)), "hdpe", Transform3D.IDENTITY, body)
+	k.part(_part("play_rider_edges|%s" % duck, func(g: Geo) -> void:
+		var outline := _smooth(_DUCK if duck else _HORSE, 2)
+		for sz: float in [-1.0, 1.0]:
+			g.board(outline, 0.025, sz * 0.06, true, false)), "hdpe", Transform3D.IDENTITY, Color(0.2, 0.2, 0.19))
 	k.part(_part("play_rider_blocks|%s" % duck, func(g: Geo) -> void:
-		g.box(Vector3(-0.06, seat - 0.035, 0), Vector3(0.3, 0.07, 0.12))
-		g.box(Vector3(0.0, 0.49, 0), Vector3(0.3, 0.08, 0.11))
+		g.box(Vector3(-0.06, seat - 0.035, 0), Vector3(0.3, 0.07, 0.11))
+		g.box(Vector3(0.0, 0.49, 0), Vector3(0.3, 0.08, 0.1))
 		for z in faces:
-			g.inlay(_smooth(_DUCK_WING if duck else _HORSE_SADDLE, 2), z)
-		if duck:
-			g.board(_smooth(_BEAK, 2), 0.1, 0.0)), "hdpe", Transform3D.IDENTITY, block)
+			g.inlay(_smooth(_DUCK_WING if duck else _HORSE_SADDLE, 2), z)), "hdpe", Transform3D.IDENTITY, block)
+	if duck:
+		k.part(_part("play_rider_beak", func(g: Geo) -> void:
+			g.board(_smooth(_BEAK, 2), 0.1, 0.0)), "hdpe", Transform3D.IDENTITY, Color(0.82, 0.5, 0.16))
 	k.part(_part("play_rider_whites|%s" % duck, func(g: Geo) -> void:
 		var disc := PackedVector2Array()
 		for i in 10:
@@ -980,9 +1002,11 @@ static func spring_rider(k: BuildingKit, variant: int, rng: RandomNumberGenerato
 	k.part(_part("play_rider_seat|%s" % duck, func(g: Geo) -> void:
 		# the pad on the seat, the eyes, and the grips on the bar
 		g.box(Vector3(-0.06, seat + 0.012, 0), Vector3(0.27, 0.03, 0.16))
-		g.rod(Vector3(eye.x, eye.y, -0.076), Vector3(eye.x, eye.y, 0.076), 0.015, 8)
+		g.rod(Vector3(eye.x, eye.y, -0.079), Vector3(eye.x, eye.y, 0.079), 0.015, 8)
 		for sz: float in [-1.0, 1.0]:
-			g.rod(Vector3(handle.x, handle.y, sz * 0.085), Vector3(handle.x, handle.y, sz * 0.165), 0.022, 8)), "rubber", Transform3D.IDENTITY, RUBBER, false)
+			g.rod(Vector3(handle.x, handle.y, sz * 0.088), Vector3(handle.x, handle.y, sz * 0.165), 0.022, 8)
+			# (and the footrests' rubber pegs)
+			g.rod(Vector3(0.1, 0.54, sz * 0.11), Vector3(0.1, 0.54, sz * 0.18), 0.022, 8)), "rubber", Transform3D.IDENTITY, RUBBER, false)
 	k.part(_part("play_rider_handles|%s" % duck, func(g: Geo) -> void:
 		g.rod(Vector3(handle.x, handle.y, -0.17), Vector3(handle.x, handle.y, 0.17), 0.014, 8)
 		g.rod(Vector3(0.1, 0.54, -0.18), Vector3(0.1, 0.54, 0.18), 0.016, 8)
@@ -1023,22 +1047,22 @@ static func _smooth(points: Array, steps: int) -> PackedVector2Array:
 ## in, the croup, the tail swept back, the hind leg thrown back to its hoof,
 ## the belly, the foreleg reaching forward to its hoof, the chest, the throat
 ## and jaw.
-const _HORSE := [Vector2(0.64, 0.84), Vector2(0.655, 0.9), Vector2(0.58, 0.97), Vector2(0.5, 1.03), Vector2(0.46, 1.06),
-	Vector2(0.45, 1.14), Vector2(0.41, 1.07), Vector2(0.37, 1.05), Vector2(0.27, 0.95), Vector2(0.15, 0.82), Vector2(0.06, 0.775),
-	Vector2(-0.1, 0.76), Vector2(-0.25, 0.79), Vector2(-0.37, 0.8), Vector2(-0.43, 0.78), Vector2(-0.52, 0.72), Vector2(-0.56, 0.57),
-	Vector2(-0.49, 0.63), Vector2(-0.42, 0.67), Vector2(-0.43, 0.56), Vector2(-0.5, 0.42), Vector2(-0.44, 0.37), Vector2(-0.33, 0.47),
-	Vector2(-0.22, 0.5), Vector2(0.12, 0.5), Vector2(0.19, 0.46), Vector2(0.29, 0.375), Vector2(0.37, 0.4), Vector2(0.3, 0.55),
-	Vector2(0.36, 0.66), Vector2(0.44, 0.78), Vector2(0.5, 0.8), Vector2(0.58, 0.8)]
+const _HORSE := [Vector2(0.66, 0.85), Vector2(0.68, 0.92), Vector2(0.63, 0.99), Vector2(0.53, 1.05), Vector2(0.48, 1.08),
+	Vector2(0.47, 1.16), Vector2(0.42, 1.1), Vector2(0.37, 1.08), Vector2(0.27, 0.98), Vector2(0.18, 0.86), Vector2(0.08, 0.79),
+	Vector2(-0.1, 0.775), Vector2(-0.25, 0.8), Vector2(-0.37, 0.81), Vector2(-0.43, 0.79), Vector2(-0.51, 0.73), Vector2(-0.55, 0.58),
+	Vector2(-0.49, 0.64), Vector2(-0.42, 0.68), Vector2(-0.43, 0.57), Vector2(-0.5, 0.42), Vector2(-0.44, 0.37), Vector2(-0.33, 0.47),
+	Vector2(-0.22, 0.48), Vector2(0.12, 0.48), Vector2(0.19, 0.45), Vector2(0.29, 0.37), Vector2(0.37, 0.4), Vector2(0.31, 0.55),
+	Vector2(0.37, 0.67), Vector2(0.43, 0.79), Vector2(0.5, 0.82), Vector2(0.58, 0.82)]
 
 ## The horse's inlays, layers of board in a second colour let into each
 ## face: its mane, its tail, its hooves and its muzzle (dark), and its saddle
 ## (in the seat block's colour).
-const _HORSE_DARK := [[Vector2(0.39, 1.04), Vector2(0.3, 0.955), Vector2(0.18, 0.835), Vector2(0.12, 0.79), Vector2(0.2, 0.81), Vector2(0.31, 0.9), Vector2(0.4, 0.99)],
-	[Vector2(-0.44, 0.765), Vector2(-0.51, 0.715), Vector2(-0.545, 0.59), Vector2(-0.5, 0.64), Vector2(-0.45, 0.7)],
+const _HORSE_DARK := [[Vector2(0.4, 1.07), Vector2(0.3, 0.97), Vector2(0.2, 0.86), Vector2(0.14, 0.81), Vector2(0.22, 0.83), Vector2(0.32, 0.92), Vector2(0.41, 1.02)],
+	[Vector2(-0.44, 0.775), Vector2(-0.5, 0.725), Vector2(-0.535, 0.6), Vector2(-0.49, 0.65), Vector2(-0.45, 0.7)],
 	[Vector2(-0.49, 0.42), Vector2(-0.445, 0.38), Vector2(-0.4, 0.41), Vector2(-0.44, 0.45)],
 	[Vector2(0.29, 0.385), Vector2(0.36, 0.405), Vector2(0.35, 0.44), Vector2(0.3, 0.43)],
-	[Vector2(0.585, 0.81), Vector2(0.635, 0.845), Vector2(0.645, 0.895), Vector2(0.6, 0.9)]]
-const _HORSE_SADDLE := [Vector2(-0.2, 0.775), Vector2(0.05, 0.78), Vector2(0.09, 0.72), Vector2(0.02, 0.62), Vector2(-0.16, 0.62), Vector2(-0.23, 0.7)]
+	[Vector2(0.6, 0.835), Vector2(0.655, 0.86), Vector2(0.665, 0.915), Vector2(0.615, 0.925)]]
+const _HORSE_SADDLE := [Vector2(-0.2, 0.79), Vector2(0.06, 0.795), Vector2(0.1, 0.73), Vector2(0.03, 0.63), Vector2(-0.16, 0.63), Vector2(-0.23, 0.71)]
 ## The duck's wing, inlaid in the seat block's colour.
 const _DUCK_WING := [Vector2(-0.32, 0.7), Vector2(-0.06, 0.71), Vector2(0.08, 0.64), Vector2(-0.04, 0.56), Vector2(-0.26, 0.58)]
 
@@ -1116,6 +1140,15 @@ static func surfacing(k: BuildingKit, w: float, depth: float, layout: Array, sid
 	for shade in LEAVES.size():
 		k.part(_part("play_leaves|%s|%s|%s|%d" % [w, depth, side, shade], func(g: Geo) -> void:
 			_leaves(g, half, side, hash(Vector3(w, depth, side)), shade)), "plain", Transform3D.IDENTITY, LEAVES[shade], false)
+	# sand kicked out over the sandpit's kerbs onto the rubber, in grains and
+	# small scatters, thickest close to the kerb
+	var pits := PackedVector2Array()
+	for piece: Array in layout:
+		if piece[0] == "sandbox":
+			pits.append(piece[1])
+	if not pits.is_empty():
+		k.part(_part("play_spilt|%s|%s|%s|%d" % [w, depth, side, str(layout).hash()], func(g: Geo) -> void:
+			_spilt(g, pits, half, side)), "earth", Transform3D.IDENTITY, SAND.darkened(0.15), false)
 	# the notice on its post just inside the gate, facing the street
 	var at := Vector2(1.75 if rng.randf() < 0.5 else -1.75, -half.y + 0.16)
 	_notice(k.at_point(Vector3(at.x, 0, at.y * side), Vector3(0, PI if side > 0.0 else 0.0, 0)))
@@ -1149,6 +1182,11 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			if piece[0] == "swing" and patch != 0.0:
 				var sq := Vector2(0.42, 0.72)
 				zones.append([_lot(Vector2(patch, 0.0), at, mode, side), sq if mode in ["d", ""] else Vector2(sq.y, sq.x), 0.04, 1.0])
+	# the ways feet take from the gate to each piece, grimed darker
+	var paths := PackedFloat32Array()
+	for piece: Array in layout:
+		if piece[0] in ["swing", "slide", "roundabout", "climber", "seesaw", "sandbox"]:
+			_spot(paths, Vector2(0, -half.y), piece[1], 0.9, 1.0)
 	# the way in from the gate, and where feet go in front of the benches
 	# (thinned, never through: see the rubber_crumb surface)
 	_spot(wear, Vector2(0, -half.y), Vector2(0, -half.y + 2.4), 0.9, 0.3)
@@ -1162,7 +1200,7 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 		for i in nx + 1:
 			var p := Vector2(lerpf(-half.x, half.x, float(i) / nx), lerpf(-half.y, half.y, float(j) / nz))
 			pts.append(Vector3(p.x, POUR_TOP, p.y * side))
-			cols.append(_pour_at(p, pour[0], half, wear, spill))
+			cols.append(_pour_at(p, pour[0], half, wear, spill, paths))
 	var cell := Vector2(half.x * 2.0 / nx, half.y * 2.0 / nz)
 	for j in nz:
 		for i in nx:
@@ -1170,15 +1208,12 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			var c := a + nx + 2
 			var o := Vector2(-half.x + i * cell.x, -half.y + j * cell.y)
 			var fine := minf(minf(cols[a].a, cols[a + 1].a), minf(cols[c].a, cols[c - 1].a)) < 0.97
-			for sp in spill:
-				fine = fine or maxf(absf(o.x + cell.x * 0.5 - sp.x), absf(o.y + cell.y * 0.5 - sp.y)) < 2.6
 			if not fine or _in_zone(o + cell * 0.5, zones):
 				g.shaded(pts[a], pts[a + 1], pts[c], cols[a], cols[a + 1], cols[c])
 				g.shaded(pts[a], pts[c], pts[c - 1], cols[a], cols[c], cols[c - 1])
 				continue
-			# (where it's worn, and round the sandpit, a corner every 30 cm, so
-			# the wear and the spilt sand follow their spots rather than the
-			# grid's diagonals)
+			# (where it's worn, a corner every 30 cm, so the wear follows its
+			# spots rather than the grid's diagonals)
 			var sub := PackedVector3Array()
 			var sub_c := PackedColorArray()
 			for v in 3:
@@ -1188,7 +1223,7 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 					var corner := -1
 					if u != 1 and v != 1:
 						corner = a + (u >> 1) + (v >> 1) * (nx + 1)
-					sub_c.append(cols[corner] if corner >= 0 else _pour_at(q, pour[0], half, wear, spill))
+					sub_c.append(cols[corner] if corner >= 0 else _pour_at(q, pour[0], half, wear, spill, paths))
 			for v in 2:
 				for u in 2:
 					var s0 := v * 3 + u
@@ -1203,6 +1238,12 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 		var count := outline.size()
 		if count < 3:
 			continue
+		if z[3] > 0.5:
+			# (a patch is cut by hand: its edge wanders a little)
+			var zmid: Vector2 = z[0]
+			for i in count:
+				var q := outline[i]
+				outline[i] = q + (q - zmid).normalized() * ((_vn(q * 5.0 + Vector2(3.0, 1.0)) - 0.5) * 0.16 + (_vn(q * 14.0) - 0.5) * 0.05)
 		var centre := Vector2.ZERO
 		for p in outline:
 			centre += p
@@ -1221,11 +1262,16 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			for p in outline:
 				var q := centre.lerp(p, f)
 				ring.append(Vector3(q.x, top, q.y * side))
-				shade.append(_pour_at(q, pour[1], half, wear, spill, z[3]))
+				shade.append(_pour_at(q, pour[1], half, wear, spill, paths, z[3]))
 			rings.append(ring)
 			shades.append(shade)
+		if z[3] > 0.5:
+			# (and its joint with the old rubber round it shows dark)
+			for i in count:
+				var sc := shades[0][i]
+				shades[0][i] = Color(sc.r * 0.55, sc.g * 0.55, sc.b * 0.55, sc.a)
 		var mid := Vector3(centre.x, top, centre.y * side)
-		var mid_c := _pour_at(centre, pour[1], half, wear, spill, z[3])
+		var mid_c := _pour_at(centre, pour[1], half, wear, spill, paths, z[3])
 		var last := steps.size() - 1
 		for i in count:
 			var i2 := (i + 1) % count
@@ -1310,25 +1356,43 @@ static func _rounded(mid: Vector2, size: Vector2, corner: float, clip: Vector2) 
 ## pale base darkened to this, in the light the renderer shades in), and in
 ## the alpha how far from worn through it is. `fresh` (0..1) for a patch of
 ## newer rubber: less faded, less worn.
-static func _pour_at(p: Vector2, zone: Color, half: Vector2, wear: PackedFloat32Array, spill: PackedVector2Array, fresh := 0.0) -> Color:
+static func _pour_at(p: Vector2, zone: Color, half: Vector2, wear: PackedFloat32Array, spill: PackedVector2Array, paths: PackedFloat32Array, fresh := 0.0) -> Color:
 	var c := zone.darkened(0.2 * fresh)
+	var plain := c.get_luminance() * 0.9
+	c = c.lerp(Color(plain, plain, plain), 0.5 * fresh)
 	# the sun fades it chalky and paler in patches a few metres across, and
 	# dirt trodden in greys it here and there
 	var fade := _vn(p * 0.3 + Vector2(3.1, 7.7)) * 0.65 + _vn(p * 1.2 + Vector2(1.9, 0.4)) * 0.35
 	var grey := c.get_luminance() * 1.15 + 0.06
-	c = c.lerp(Color(grey, grey, grey), (0.08 + 0.36 * smoothstep(0.2, 0.85, fade)) * (1.0 - 0.8 * fresh))
-	c = c.darkened(0.13 * smoothstep(0.45, 0.8, _vn(p * 0.55 + Vector2(7.3, 1.1))))
+	c = c.lerp(Color(grey, grey, grey), (0.08 + 0.5 * smoothstep(0.2, 0.85, fade)) * (1.0 - 0.8 * fresh))
+	c = c.darkened(0.22 * smoothstep(0.4, 0.8, _vn(p * 0.45 + Vector2(7.3, 1.1))))
 	# sand kicked out over the sandpit's kerbs (2.8 m square), thinning out
 	# within a stride of it
 	for sp in spill:
 		var out := maxf(absf(p.x - sp.x), absf(p.y - sp.y)) - 1.4
-		if out < 0.9:
-			c = c.lerp(SPILT, (1.0 - smoothstep(0.0, 0.9, out)) * (0.2 + 0.5 * smoothstep(0.3, 0.8, _vn(p * 1.8 + Vector2(2.0, 9.0)))))
+		if out < 0.5:
+			c = c.lerp(SPILT, (1.0 - smoothstep(0.0, 0.5, out)) * 0.12)
 	# grit and leaf mould blown against the edging in drifts, deepest in the
 	# corners, moss along the back (the leaves themselves: _leaves)
 	var litter := _litter(p, half)
 	if litter > 0.0:
 		c = c.lerp(LITTER.lerp(MOSS, smoothstep(half.y - 1.2, half.y - 0.3, p.y)), litter * 0.8)
+	# green-black algae creeping in from the edging along the shaded back
+	var damp := (1.0 - smoothstep(0.0, 0.6 + 0.9 * _vn(p * 0.8 + Vector2(1.0, 6.0)), half.y - p.y)) * smoothstep(0.35, 0.7, _vn(p * 1.3 + Vector2(4.0, 4.0)))
+	c = c.lerp(Color(0.12, 0.15, 0.1), damp * 0.6)
+	# grime along the ways from the gate
+	var trod := 0.0
+	var k := 0
+	while k < paths.size():
+		var px := p.x - paths[k]
+		var py := p.y - paths[k + 1]
+		if px * px + py * py < paths[k + 2]:
+			var q := Vector2(p.x - paths[k + 3], p.y - paths[k + 4])
+			var along := Vector2(paths[k + 5], paths[k + 6])
+			var dist := (q - along * clampf(q.dot(along) / maxf(along.length_squared(), 0.000001), 0.0, 1.0)).length()
+			trod = maxf(trod, 1.0 - smoothstep(0.2, paths[k + 7], dist))
+		k += 9
+	c = c.darkened(0.16 * trod * (0.6 + 0.4 * _vn(p * 2.2 + Vector2(8.0, 2.0))))
 	var worn := 0.0
 	var i := 0
 	while i < wear.size():
@@ -1419,6 +1483,29 @@ static func _leaves(g: Geo, half: Vector2, side: float, from: int, shade: int) -
 			if nrm.y < 0.0:
 				nrm = -nrm
 			g.tri(stem, tip, edge, nrm, nrm, nrm)
+
+
+## Grains and little scatters of sand kicked out round each sandpit at
+## `pits` (2.8 m square, in the lot's frame), on the rubber inside `half`,
+## from a generator of their own so the cached part is the same each time.
+static func _spilt(g: Geo, pits: PackedVector2Array, half: Vector2, side: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 0x5a2d
+	var y := POUR_TOP + 0.004
+	for pit in pits:
+		for i in 170:
+			var face := r.randi() % 4
+			var along := r.randf_range(-1.45, 1.45)
+			var out := 1.42 + r.randf() * r.randf() * 0.75
+			var at := pit + Vector2(along, out).rotated(face * PI * 0.5)
+			var size := r.randf_range(0.015, 0.045)
+			var turn := r.randf() * TAU
+			if absf(at.x) > half.x - 0.06 or absf(at.y) > half.y - 0.06:
+				continue
+			var u := Vector2(cos(turn), sin(turn)) * size
+			var v := Vector2(-u.y, u.x) * 0.7
+			var c := [at - u - v, at + u - v, at + u + v, at - u + v]
+			g.quad(Vector3(c[0].x, y, c[0].y * side), Vector3(c[1].x, y, c[1].y * side), Vector3(c[2].x, y, c[2].y * side), Vector3(c[3].x, y, c[3].y * side), Vector3.UP)
 
 
 ## Smooth value noise, 0..1, its features a unit apart, repeating every 64:
