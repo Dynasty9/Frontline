@@ -4216,13 +4216,14 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 		var z0: float = f[0]
 		var dz: float = f[1]
 		var leaf: int = f[4]
-		# the points along its edge: every hand or two, and at each part's
-		# and opening's edge (no sheet across one)
+		# the points along its edge, close and uneven (a few centimetres to a
+		# hand apart), and at each part's and opening's edge (no sheet across
+		# one)
 		var xs: Array[float] = []
 		var x := -L * 0.5
 		while x < L * 0.5 - 0.03:
 			xs.append(x)
-			x += bits.randf_range(0.05, 0.26)
+			x += bits.randf_range(0.025, 0.09) if bits.randf() < 0.6 else bits.randf_range(0.09, 0.22)
 		for p: Array in _crown_parts:
 			xs.append_array([float(p[0]), float(p[1])])
 		for g: Rect2 in gaps:
@@ -4230,24 +4231,34 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 		xs.sort()
 		var at: Array[float] = []
 		for xi in xs:
-			if xi >= -L * 0.5 - 0.001 and xi <= L * 0.5 - 0.03 and (at.is_empty() or xi - at[-1] >= 0.03):
+			if xi >= -L * 0.5 - 0.001 and xi <= L * 0.5 - 0.03 and (at.is_empty() or xi - at[-1] >= 0.02):
 				at.append(xi)
 		at.append(L * 0.5)
+		# how far it's come away at each, at several sizes: a slow wander
+		# along the wall; rounded bites where a piece let go, some broad and
+		# shallow, some small and deep; the odd sharp notch; and chips
 		var spall := bits.randf_range(0.08, 0.4)
 		var drift := 0.0
-		var bite := 0
+		var bite_at := -1.0
+		var bite := Vector2.ZERO  # [width, depth]
 		var ys := PackedFloat32Array()
 		for xi in at:
-			if bite > 0:
-				bite -= 1
-			elif bits.randf() < 0.07:
-				bite = bits.randi_range(2, 4)
-			drift = drift * 0.7 + bits.randf_range(-0.07, 0.07)
-			spall = clampf(spall + drift, 0.04, 0.6)
-			var y := _crown_low(runs, xi - 0.01, xi + 0.01, leaf) - spall - (bits.randf_range(0.2, 0.4) if bite > 0 else 0.0)
-			# (and broken in small teeth and chips along it)
-			ys.append(y + (bits.randf_range(-0.07, 0.03) if bits.randf() < 0.4 else 0.0))
+			drift = drift * 0.8 + bits.randf_range(-0.05, 0.05)
+			spall = clampf(spall + drift, 0.07, 0.6)
+			if xi > bite_at + bite.x and bits.randf() < 0.1:
+				bite_at = xi
+				bite = Vector2(bits.randf_range(0.12, 0.6), bits.randf_range(0.06, 0.35))
+			var dip := 0.0
+			if xi >= bite_at and xi <= bite_at + bite.x:
+				dip = bite.y * pow(sin(PI * (xi - bite_at) / bite.x), bits.randf_range(0.5, 1.4))
+			if bits.randf() < 0.05:
+				dip += bits.randf_range(0.04, 0.12)
+			# (and its height there from the brick under it as it stands over a
+			# span, not at the point: the render doesn't follow the bricks'
+			# steps, it lets go of them)
+			ys.append(_crown_low(runs, xi - 0.12, xi + 0.12, leaf) - spall - dip + bits.randf_range(-0.012, 0.012))
 		var hung := false
+		var fresh: Color = (f[3] if f[3] is Color else wall).lerp(Color(0.8, 0.78, 0.73), 0.35)
 		for i in at.size() - 1:
 			var a := at[i]
 			var b := at[i + 1]
@@ -4259,17 +4270,29 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 			if maxf(ya, yb) - pbase < 0.025:
 				continue
 			var col: Color = f[3] if f[3] is Color else _crown_color(mid, wall)
-			_ruin_sheet(k, a, b, pbase, ya, yb, z0 + dz * 0.5, absf(dz), f[2], col)
+			# (its thickness shows at the edge: the fresh break, paler than
+			# the weathered face, a lip a finger deep under the face's own)
+			var lip := bits.randf_range(0.008, 0.02)
+			_ruin_sheet(k, a, b, pbase, ya, yb, z0 + dz * 0.5 - signf(dz) * 0.0015, absf(dz) - 0.003, f[2], fresh.darkened(bits.randf_range(0.0, 0.08)))
+			if maxf(ya, yb) - lip - pbase >= 0.02:
+				_ruin_sheet(k, a, b, pbase, maxf(ya - lip, pbase), maxf(yb - lip, pbase), z0 + dz * 0.5, absf(dz), f[2], col)
 			# (a sheet of it that has lost its key on the brick peels away
-			# from the wall below the edge, its foot out from the face)
+			# from the wall below the edge, its foot out from the face; and
+			# here and there a flake still hangs on at the edge)
 			var sh := bits.randf_range(0.16, 0.3)
-			if not hung and b - a > 0.15 and minf(ya, yb) - pbase > sh + 0.05 and bits.randf() < 0.14:
+			if not hung and b - a > 0.08 and minf(ya, yb) - pbase > sh + 0.05 and bits.randf() < 0.1:
 				hung = true
-				var sw := minf(b - a, bits.randf_range(0.18, 0.34))
+				var sw := bits.randf_range(0.18, 0.34)
 				var peel := bits.randf_range(0.12, 0.32)
 				var edge := minf(ya, yb) - 0.01
 				k.block(Vector3(sw, sh, absf(dz)), Vector3(mid, edge - sh * 0.5 * cos(peel), z0 + absf(dz) * 1.5 + sh * 0.5 * sin(peel)), f[2], col.darkened(0.06),
 					Vector3(-peel, 0, bits.randf_range(-0.1, 0.1)), false)
+			elif minf(ya, yb) - pbase > 0.12 and bits.randf() < 0.05:
+				var fw := bits.randf_range(0.04, 0.12)
+				var fh := bits.randf_range(0.03, 0.08)
+				var tilt := bits.randf_range(0.15, 0.5)
+				k.block(Vector3(fw, fh, 0.008), Vector3(mid, minf(ya, yb) - fh * 0.5 - 0.005, z0 + absf(dz) + 0.004 + fh * 0.5 * sin(tilt)), f[2], col.darkened(bits.randf_range(0.0, 0.1)),
+					Vector3(-tilt, 0, bits.randf_range(-0.4, 0.4)), false)
 	# knocked askew on its leaf here and there, below the old top: a brick,
 	# half of one, or a stone
 	for r: Array in runs:

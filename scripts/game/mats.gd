@@ -2008,6 +2008,8 @@ void fragment() {
 	float street_tar = 0.0;
 	float paint_worn = 0.0;
 	float film = 1.0;  // an oil stain's thickness here (OIL): what of it covers the road
+	vec2 surf_uv = uv + off * 0.03;  // where a photographed surface's relief is read (a ruin's broken brick remaps it)
+	float bed_rough = matte;  // (and no smoother than this: a broken bed has no sheen)
 	if (pattern == 1 || pattern == 2) {
 		// brick (pattern 2 = plaster with chipped areas showing brick: laid as
 		// a brick wall's photograph lays its own, 14 courses to the metre and
@@ -2147,38 +2149,42 @@ void fragment() {
 		col = texture(photo_color, uv + off * 0.03).rgb * col_a / max(photo_mean, vec3(0.01));
 		if (top_dust > 0.0) {
 			// A ruin's broken brick, laid course by course on the photograph's
-			// own joints. Its face is the photograph; where a course broke off
-			// on top, what shows is the beds of the bricks under it, each the
-			// brick's own colour (the photograph's row half a course down,
-			// its perpends crossing the top), rough and fresh where it broke,
-			// with crumbs of the mortar the course above was laid in lying in
-			// the joints; at a course's broken end, the brick's end, its colour
-			// from just inside it, the bed joints between the courses.
+			// own joints (Structure._ruin_bond). Its long faces are the
+			// photograph, as the wall's are. Where a course broke off on top,
+			// the beds of the bricks under it: the photograph's own bricks at
+			// their own scale, a brick deep across the wall at a time, the
+			// course's perpends crossing them, the mortar in those the wall's
+			// own, sunk in lengths. Where a course broke off at its end, the
+			// bricks' ends: the photograph laid across the wall, a header
+			// (half a brick) to each of its bricks, on the same courses. The
+			// relief and roughness are read where the colour is (surf_uv).
 			float along = bed_axis == 0 ? tp.x : tp.z;
+			float across = bed_axis == 0 ? tp.z : tp.x;
 			float facing = bed_axis == 0 ? tn.x : tn.z;
 			vec3 norm = col_a / max(photo_mean, vec3(0.01));
 			if (an.y > 0.7) {
-				// (the joints from the row itself; the brick's colour from it
-				// softened to the brick's own, the fracture's roughness drawn
-				// over that, not the face's detail drawn out across the top)
+				// (each brick's own colour from its row, its perpends from the
+				// row unsoftened; its bed broken in facets a few centimetres
+				// across, flat each and lit each its own way, and gritty; the
+				// relief the photograph's own, read flat across the top at its
+				// own scale)
 				vec2 row = vec2(along, wpos.y - 0.036) * scale;
 				vec3 raw = texture(photo_color, row).rgb;
-				vec3 soft = textureLod(photo_color, row, 5.5).rgb;
-				vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
-				// (lime mortar is lime whatever the brick's colour: the tint is
-				// taken back out of it)
-				vec3 mortar = vec3(0.25, 0.22, 0.19) / max(given, vec3(0.05));
+				vec3 soft = textureLod(photo_color, row, 4.5).rgb;
+				surf_uv = vec2(along, across) * scale;
+				float joint = 1.0 - smoothstep(0.06, 0.13, distance(raw, vec3(0.349, 0.298, 0.243)));
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
-				float fine = mix(0.5, tnoise(uv * 97.0 + 1.1), keep(0.011, px));
-				// (the joints: where the photograph's row is its mortar)
-				float joint = 1.0 - smoothstep(0.07, 0.14, distance(raw, vec3(0.349, 0.298, 0.243)));
-				float chips = tnoise(uv * 15.0 + 7.7);
-				vec3 bed = soft * norm * vec3(1.05, 0.97, 0.9) * (0.78 + 0.28 * grit + 0.16 * fine) * (0.9 + 0.2 * smoothstep(0.35, 0.65, chips));
-				float crumbs = smoothstep(0.62, 0.74, fine * 0.6 + grit * 0.4 + joint * 0.35);
-				col = mix(bed, mortar * (0.75 + 0.5 * fine), max(crumbs, joint * 0.7) * top_dust);
+				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
+				float lengths = smoothstep(0.35, 0.6, tnoise(vec2(along * 19.0, across * 13.0) + 4.1));
+				// (and the fired clay's own grain: the photograph's light and
+				// dark at its own scale both ways, not its colour)
+				float grain = clamp(dot(texture(photo_color, surf_uv + vec2(0.37, 0.11)).rgb, vec3(0.333)) / max(dot(photo_mean, vec3(0.333)), 0.01), 0.55, 1.45);
+				vec3 bed = soft * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain;
+				bed_rough = 0.96;
+				col = mix(bed, raw * norm * 0.6, joint * lengths);
 			} else if (abs(facing) > 0.7) {
-				float into = 0.02 + (tnoise(vec2(uv.x * 11.0, uv.y * 3.0) + 2.3) - 0.5) * 0.024;
-				col = textureLod(photo_color, vec2(along - sign(facing) * into, wpos.y) * scale, 3.0).rgb * norm * (0.82 + 0.36 * mix(0.5, tnoise(uv * 41.0 + 1.9), keep(0.025, px)));
+				surf_uv = vec2(across * 2.0, wpos.y) * scale;
+				col = texture(photo_color, surf_uv).rgb * norm;
 			}
 		}
 		float damp = smoothstep(0.38, 0.68, tfbm(wpos.xz * 0.15 + off));
@@ -2818,7 +2824,7 @@ void fragment() {
 		if (pattern == 26) { ROUGHNESS = mix(ROUGHNESS, rough, smoothstep(0.3, 0.9, film)); }
 	}
 	if (pattern == 21 || pattern == 2) {
-		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : uv + off * 0.03);
+		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : surf_uv);
 		vec3 n = photo.rgb * 2.0 - 1.0;
 		n.xy *= 0.45;
 		vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
@@ -2829,7 +2835,7 @@ void fragment() {
 		if (dot(tangent, tangent) > 0.000001 && dot(bitangent, bitangent) > 0.000001) {
 			NORMAL = normalize(normalize(tangent) * n.x + normalize(bitangent) * n.y + NORMAL * n.z);
 		}
-		ROUGHNESS = clamp(photo.a, max(0.7, matte), 1.0);
+		ROUGHNESS = clamp(photo.a, max(0.7, bed_rough), 1.0);
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;

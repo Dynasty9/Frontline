@@ -316,21 +316,26 @@ tools burned or fell with its frame.
 set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRICK`, the same brick the plaster
 shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
 on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
-running along the world's z): the brick photograph on its faces, and where a course broke off on top, the beds of
-the bricks under it, each its own brick's colour softened, rough as a fracture, with crumbs of mortar in the
-joints; at a course's broken end, the brick's end, course by course. A stone leaf's top course is its own stones
+running along the world's z): the brick photograph on its long faces; where a course broke off on top, the beds of
+the bricks under it, each its own brick's colour, the photograph's grain read flat across the top at its own scale,
+broken in facets a few centimetres across, matte, the mortar in its perpends the wall's own, sunk in lengths; and at
+a course's broken end, the bricks' ends: the photograph laid across the wall, a header to each of its bricks, on the
+same courses, so nothing is stretched along a face that looks along the wall. Its relief and roughness are read
+where its colour is. A stone leaf's top course is its own stones
 (`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
 the core (`_ruin_core`, the `ruin_core` surface: broken brick or rubble in lime) stands lower than either, with
 broken bits lying on it. The render outside has come away back from the break to a jagged edge (`_ruin_sheet`: a
-few cached slant-topped shapes stretched from point to point, so the edge runs on in diagonals rather than steps),
-wandering lower and higher along the wall, a bigger piece gone here and there, now and then a sheet of it peeling
-off; inside, the room's plaster stands to `RUIN_LINED` (2.2 m, everywhere under the room's leaf) and the shader
+few cached slant-topped shapes stretched from point to point, a few centimetres to a hand apart), at several sizes:
+a slow wander, rounded bites broad and shallow or small and deep, the odd sharp notch, chips; it lets go of the
+brick's steps rather than following them. Its thickness shows at the edge as a lip of fresh break, paler than the
+weathered face; now and then a sheet of it peels off, and a flake still hangs on at the edge here and there; inside, the room's plaster stands to `RUIN_LINED` (2.2 m, everywhere under the room's leaf) and the shader
 flakes it off the brick below the break, the room's leaf standing flush with it above. A brick or a stone lies
 knocked askew on a leaf here and there, more lie flat at the wall's foot on either side (a slab of render among
 them, none in a doorway), and where the wall still stands to the eaves a joist that bore on it is a charred stub in
 its pocket with soot up the brick round it: the fire was in the roof, so that's where the scorch is. Nothing hangs on
 a ruin's face above where it may break (no air conditioner up on it, no dish, no hood over the door), and the war's
-marks keep to its body; nothing stands or hangs off its room face higher than `RUIN_LOW` but those joist stubs. The
+marks keep to its body; nothing stands or hangs off its room face higher than `RUIN_LOW` but those joist stubs, and
+what it drops outside, more than a stride off its face, lies on the ground. The
 wall's parts, its cover, stay whole: all of the crown is above a standing man's eyes.
 Render a rendered, a brick, a stone and a weatherboarded one with
 `--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber`; the town views `ruin` and

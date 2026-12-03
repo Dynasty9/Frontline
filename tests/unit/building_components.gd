@@ -574,6 +574,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			# stubs in their pockets near its old top)
 			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
 			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
+			# (and what it dropped outside, more than a stride off its face,
+			# lies on the ground: nothing out there higher than a knee)
+			var rout := _room_side_above(rw, Transform3D(Basis.FLIP_Z, Vector3.ZERO), -0.6, 0.6, INF)
+			check(rout == 0, "what fell outside a ruin's wall lies on the ground (%d, %d: %d faces up off it)" % [ci, v, rout])
 			rw.free()
 			lw.free()
 	# ... and a weatherboarded one burns rather than breaks: above where it may
