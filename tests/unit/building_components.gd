@@ -592,12 +592,18 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		check(stp_all.position.y > -0.005 and stp_all.position.y < 0.002, "a stop sign's post stands on the ground (%s)" % stp_all)
 		stp_k.sink.root.free()
 	check(stp_worn >= 2, "some stop signs carry wear (%d marks over six seeds)" % stp_worn)
-	# The border and the red: one plane, the red's edge the border's inner
-	# edge exactly (no gap to see through, no overlap to flicker), and the
-	# blank's fold running back from the border's outer edge.
-	var stp_ring := BuildingKerbside._octagon_mesh(BuildingKerbside.STOP_HALF, BuildingKerbside.STOP_CORNER, BuildingKerbside.STOP_BORDER)
+	# The border and the red: one plane, the red's edge the clean white's inner
+	# edge exactly (no gap to see through, no overlap to flicker); the white
+	# and its two bands of road dirt tile the border, the dirt only along its
+	# lower third; and the blank's fold runs back from the border's edge.
+	var stp_white: ArrayMesh = BuildingKit.shape("sign_white|stop", func() -> Array: return [])
+	var stp_dirt: Array = [BuildingKit.shape("sign_dirt|stop", func() -> Array: return []), BuildingKit.shape("sign_grime|stop", func() -> Array: return [])]
 	var stp_red := BuildingKerbside._octagon_mesh(BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER, BuildingKerbside.STOP_CORNER - BuildingKerbside.STOP_BORDER, 0.0)
-	var stp_rb := stp_ring.get_aabb()
+	var stp_rb: AABB = stp_white.get_aabb()
+	for stp_d: ArrayMesh in stp_dirt:
+		stp_rb = stp_rb.merge(stp_d.get_aabb())
+		var stp_ddb := stp_d.get_aabb()
+		check(stp_ddb.size.z < 0.0001 and stp_ddb.end.y < -BuildingKerbside.STOP_HALF * 0.3, "a stop sign's dirt lies along its border's lower edges only (%s)" % stp_ddb)
 	var stp_db := stp_red.get_aabb()
 	check(stp_rb.size.z < 0.0001 and stp_db.size.z < 0.0001 and absf(stp_rb.position.z - stp_db.position.z) < 0.0001, "a stop sign's border and red lie in one plane (%s, %s)" % [stp_rb, stp_db])
 	check(absf(stp_rb.size.x - BuildingKerbside.STOP_HALF * 2.0) < 0.001 and absf(stp_db.size.x - (BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER) * 2.0) < 0.001, "a stop sign is 750 mm across its flats, its border 25 mm (%s, %s)" % [stp_rb, stp_db])
@@ -606,10 +612,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		if stp_p.length() > 0.001:
 			stp_red_edge[stp_p] = true
 	var stp_inner := 0
-	for stp_p in (stp_ring.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+	for stp_p in (stp_white.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 		if stp_red_edge.has(stp_p):
 			stp_inner += 1
-	check(stp_inner > 0 and stp_inner == (stp_ring.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 2, "a stop sign's red meets its border's inner edge exactly (%d)" % stp_inner)
+	check(stp_inner > 0 and stp_inner == (stp_white.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 2, "a stop sign's red meets its border's inner edge exactly (%d)" % stp_inner)
 	var stp_bb := BuildingKerbside.stop_blank().get_aabb()
 	check(absf(stp_bb.size.x - stp_rb.size.x) < 0.001 and absf(stp_bb.position.z) < 0.0001 and absf(stp_bb.size.z - BuildingKerbside.STOP_RIM) < 0.0001, "a stop sign's blank folds back from the border's edge (%s)" % stp_bb)
 	# The parking sign: within its spot (its post on the ground), its hours

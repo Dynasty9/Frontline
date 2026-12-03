@@ -205,7 +205,7 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		# the stop sign's
 		center = Vector3(0, 2.12 if kind == "parking_sign_face" else 2.15, 0)
 		camera.size = 1.2 if kind == "parking_sign_face" else 1.0
-		var eye := {"stop_sign_face": Vector3(0.9, 0.3, -3.5), "stop_sign_worn": Vector3(0.9, 0.3, -3.5), "stop_sign_back": Vector3(1.6, 0.3, 3.0), "stop_sign_edge": Vector3(3.3, 0.35, -0.9), "parking_sign_face": Vector3(0.9, 0.3, -3.5)}
+		var eye := {"stop_sign_face": Vector3(0.9, 0.3, -3.5), "stop_sign_worn": Vector3(0.9, 0.3, -3.5), "stop_sign_back": Vector3(1.6, 0.8, 3.0), "stop_sign_edge": Vector3(3.3, 0.35, -0.9), "parking_sign_face": Vector3(0.9, 0.3, -3.5)}
 		camera.position = center + (eye[kind] as Vector3)
 		camera.look_at(center)
 		# (the back with the sun on it, from above and to one side, so the

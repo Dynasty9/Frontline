@@ -1600,7 +1600,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a trace of grime only so the shader finds the ground under it,
 			# which the road spray it carries is measured from)
 			# (its top film is a smooth acrylic: a sheen at a glancing angle)
-			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.27, "bump": 0.0, "grime": 0.01}
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.24, "bump": 0.0, "grime": 0.01}
 		"aluminium":
 			# a sign's mill-finish aluminium blank and its rails (the MILL
 			# pattern): dull grey metal, its oxide mottled, the rolling marks
@@ -2680,11 +2680,11 @@ void fragment() {
 		// while white only dulls; a film of road grime settles over it all,
 		// and the rain runs it down the face in faint streaks.
 		float peak = max(col.r, max(col.g, col.b));
-		float bleach = mix(0.02, 0.13, smoothstep(0.3, 0.72, tfbm(uv * 2.4 + 5.1)));
-		col += (vec3(peak) - col) * bleach * 0.3;
-		float run = smoothstep(0.55, 0.85, tnoise(vec2(uv.x * 38.0, uv.y * 1.4 + 3.3)))
-			* smoothstep(0.4, 0.75, tnoise(vec2(uv.x * 9.0, uv.y * 3.2 + 1.7))) * keep(0.026, px);
-		float filmed = 0.03 + 0.09 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.16 * run;
+		float bleach = 0.01 + 0.085 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
+		col += (vec3(peak) - col) * bleach;
+		float run = smoothstep(0.5, 0.82, tnoise(vec2(uv.x * 38.0, uv.y * 1.2 + 3.3)))
+			* smoothstep(0.35, 0.7, tnoise(vec2(uv.x * 9.0, uv.y * 2.6 + 1.7))) * keep(0.026, px);
+		float filmed = 0.03 + 0.1 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.22 * run;
 		col = mix(col, vec3(0.04, 0.034, 0.026), filmed);
 		r = mix(r, 0.6, filmed);
 	}
