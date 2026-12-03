@@ -53,3 +53,16 @@ func test_the_native_landform_passes_lay_out_the_same_ground_as_the_scripts() ->
 		check(is_equal_approx(native.terrain.landform_progress, 1.0), "Native preparation must report completion")
 		gd.free()
 		native.free()
+	# A client lays its ground out on a worker thread, where the extension's
+	# bindings may not be called: there the script's passes run, the same.
+	var on_worker := World.new()
+	on_worker.srv = false
+	on_worker.has_view = false
+	on_worker.settings = {"seed": 3}
+	on_worker.terrain = TerrainMap.new(on_worker)
+	var task := WorkerThreadPool.add_task(func(): on_worker.terrain.install_landform(samples))
+	WorkerThreadPool.wait_for_task_completion(task)
+	var on_main := _ground(true, false, samples)
+	check(on_worker.terrain.dh == on_main.terrain.dh and on_worker.terrain.slopes == on_main.terrain.slopes, "Ground laid out on a worker must match the main thread's")
+	on_worker.free()
+	on_main.free()
