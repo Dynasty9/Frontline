@@ -445,6 +445,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["entry"] = 0  # (a furnished floor: the wall its door is in)
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
 		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
+		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
 		if key == "toss":

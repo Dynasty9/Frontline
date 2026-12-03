@@ -35,6 +35,16 @@ static func ivy(k: BuildingKit, x: float, width: float, height: float, rng: Rand
 		x += rng.randf_range(-0.22, 0.22)
 
 
+## Grass and weeds rooted in the silt of a gutter from `a` to `b` (its top
+## along its middle), in a few tufts: a house nobody has cleared the gutters
+## of in years.
+static func gutter_weeds(k: BuildingKit, a: Vector3, b: Vector3, rng: RandomNumberGenerator) -> void:
+	for i in rng.randi_range(1, 4):
+		var p := a.lerp(b, rng.randf_range(0.1, 0.9))
+		var h := rng.randf_range(0.08, 0.18)
+		_leaves(k, p + Vector3(0, h * 0.6, 0), Vector3(rng.randf_range(0.12, 0.26), h, 0.07), WEEDS[rng.randi() % WEEDS.size()])
+
+
 ## Weeds along the foot of a face `length` long, in tufts, stopping at the
 ## openings in `gaps` (no weeds across a doorstep).
 static func weeds(k: BuildingKit, length: float, gaps: Array, rng: RandomNumberGenerator, z := 0.1) -> void:
@@ -522,6 +532,59 @@ static func hole(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	for i in rng.randi_range(3, 6):
 		var a := rng.randf() * TAU
 		k.plate(Vector3(0.2, 0.014, 0.14), Vector3(cos(a) * size.x * 0.52, 0.01, sin(a) * size.y * 0.52), "paint", Color(0.48, 0.22, 0.14), Vector3(rng.randf_range(-0.3, 0.3), a, 0))
+
+
+## A crack in the render from the corner of an opening at `from` (face x, y),
+## where a wall is weakest and a house settles or a blast shook it: it runs
+## off at a slant, `side` (-1 or +1) the way it leans, stepping as it goes, up
+## to `top` (or down to the plinth, given a lower `top`), in short dark runs
+## of hairline. `col` the wall's. Flat to the face, so cover is as it was.
+static func crack(k: BuildingKit, from: Vector2, side: float, top: float, col: Color, rng: RandomNumberGenerator) -> void:
+	var p := from
+	var up := 1.0 if top > from.y else -1.0
+	var dark := col.darkened(0.55)
+	for i in 8:
+		if (top - p.y) * up <= 0.05:
+			break
+		var a := deg_to_rad(rng.randf_range(35.0, 70.0))
+		var run := minf(rng.randf_range(0.12, 0.3), absf(top - p.y) / sin(a))
+		var q := p + Vector2(side * cos(a), up * sin(a)) * run
+		k.plate(Vector3(run + 0.01, 0.009 if i < 3 else 0.006, 0.003), Vector3((p.x + q.x) * 0.5, (p.y + q.y) * 0.5, 0.0045), "plaster", dark, Vector3(0, 0, (q - p).angle()))
+		p = q
+
+
+## Tiles shaken off a pitched roof by the blasts round about, or slipped as
+## their nails rusted through, in a slope's frame (`k`: y out of the slope, x
+## along it, `down` the way down it along z): a gap or two along a course where
+## the felt shows dark, and as often as not the tile that came out lying
+## askew a little way below, caught on the ones under it. `col` the tiles'.
+static func slipped(k: BuildingKit, rng: RandomNumberGenerator, col: Color, down: float) -> void:
+	var gaps := rng.randi_range(1, 3)
+	var x0 := -(gaps - 1) * TILE.x * 0.5
+	for i in gaps:
+		k.plate(Vector3(TILE.x - 0.02, 0.004, TILE.y - 0.02), Vector3(x0 + i * TILE.x, 0.003, 0), "roof_tile", FELT)
+		if rng.randf() < 0.55:
+			var at := Vector3(x0 + i * TILE.x + rng.randf_range(-0.08, 0.08), 0.02, down * rng.randf_range(0.3, 0.75))
+			k.plate(Vector3(TILE.x, 0.014, TILE.y), at, "paint", col.darkened(rng.randf_range(0.0, 0.15)), Vector3(down * rng.randf_range(0.04, 0.1), rng.randf_range(-0.5, 0.5), 0))
+	# (an odd one cracked in place beside them, a shade off the rest)
+	if rng.randf() < 0.5:
+		k.plate(Vector3(TILE.x - 0.01, 0.006, TILE.y - 0.01), Vector3(x0 + gaps * TILE.x, 0.004, 0), "paint", col.lightened(0.1))
+
+## Where a roof was mended with newer tiles, in a slope's frame (`k`: y out of
+## the slope, x along it): a run of courses a few tiles across, a shade
+## brighter and warmer than the weathered ones round them (`col`), laid flush
+## on the covering in whole tiles.
+static func retiled(k: BuildingKit, rng: RandomNumberGenerator, col: Color) -> void:
+	var across := rng.randi_range(3, 7)
+	var courses := rng.randi_range(2, 4)
+	var fresh := col.lerp(Color(0.6, 0.3, 0.19), 0.2).lightened(rng.randf_range(0.02, 0.07))
+	k.plate(Vector3(across * TILE.x, 0.004, courses * TILE.y), Vector3(0, 0.0025, 0), "roof_tile", fresh)
+
+
+## A roof tile's size on the slope (across, up), and the felt under them
+## (in the tiles' own surface, as dark as it goes: a gap in the roof's shade).
+const TILE := Vector2(0.27, 0.19)
+const FELT := Color(0.045, 0.04, 0.037)
 
 
 ## What a ruined or shelled house sheds at the foot of a wall `length` long,
