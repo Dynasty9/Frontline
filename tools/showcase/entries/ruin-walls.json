@@ -1,10 +1,10 @@
 {
   "entry": "changelog/unreleased/ruin-walls.md",
-  "summary": "A ruined house's walls broken off raggedly in their own brick or stone, two leaves with the core between, the render broken back to a jagged edge; a weatherboarded one burned to its charred frame.",
+  "summary": "A ruined house's walls broken off course by course on their own joints, two leaves with the core between, the render broken back to a jagged edge and the plaster flaking off the same brick; a weatherboarded one burned to its hollow charred frame, scorched below.",
   "medium": "still",
   "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
-  "rationale": "Appearance change: a matched before/after of a ruin in the town at the command camera (the scale players see it at, unscaled crop), a matched before/after of the four studio ruins (render, brick, stone, weatherboard), then the break close up in each material, the room side where the plaster flakes off the same brick, and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced, since the interior they showed (drawn brick under geometric plaster patches) is gone.",
-  "source_ref": "d156e4e610ff63b0f43a208a0daf18907524a5dd",
+  "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard), the room side of the rendered ruin close and well lit (the plaster flaking off the brick the break is made of: the owner asked for the inner walls to flake), and the rendered wall's break close (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone.",
+  "source_ref": "ef3173b4d670fc955b3fdb4b34fbdaa6346452a8",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
@@ -13,7 +13,7 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/command-after.jpg",
-      "sha256": "260814a804c17aea7c7b4500e35316f3ef41654574ad4035e3fc16e934505274"
+      "sha256": "a7b3d07cd300727249efd4859ca2c2debd803437f1072d9930e215c91962e657"
     },
     {
       "file": "changelog/unreleased/ruin-walls/houses-before.jpg",
@@ -21,15 +21,31 @@
     },
     {
       "file": "changelog/unreleased/ruin-walls/houses-after.jpg",
-      "sha256": "a3ae76279e9fd3455e464ccbe7f914687056e6819fe8bbf46394af370fea201a"
+      "sha256": "a6f9c6a3288669af6a667e87a5e01b45e418b759ee8224d9198bdba8733adf25"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/room-before.jpg",
+      "sha256": "b82beb1808514c12e1f3a91ecd4b0a8582ae886aafd9607f7b8fe6b5fa76db5a"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/room-after.jpg",
+      "sha256": "6e3cfbd384de7e00525da9e39701f1bb5597fd57b39bd0929c0629010e3af6a8"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/render-before.jpg",
+      "sha256": "b5e0dd31c27dc79c0fc6bc7e5c83532fe3ec52bf1154497cfaf1ac22d0d3338c"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/render-after.jpg",
+      "sha256": "cca390072a7539c780b249e015f369f22b8d04a9c747c1e3e37e3bc8e92ce3cd"
     },
     {
       "file": "changelog/unreleased/ruin-walls/close-up.jpg",
-      "sha256": "e6bf17c385cb3ad2060802a4b083fcfce4d6942602f04b157a2d33c6a47e987d"
+      "sha256": "da2fc657abac8e0b644d5a12ced2f8ca523b336dc4925a9216ea5e08195c62bc"
     },
     {
       "file": "changelog/unreleased/ruin-walls/capture.json",
-      "sha256": "d6c90695d6e0d862d97f0487dfb2664f5dd3cb38584767100dec8521bb97806b"
+      "sha256": "298c34f912f4105292f366aadfba986bf9d8885923abb54a7f1988c203dc34d5"
     }
   ],
   "output": null

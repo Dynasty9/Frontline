@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "d156e4e610ff63b0f43a208a0daf18907524a5dd",
+  "source_ref": "ef3173b4d670fc955b3fdb4b34fbdaa6346452a8",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "renderer": "Forward+, High preset, 1600x900 (also checked: Compatibility on native OpenGL)",
   "stage": "tools/showcase/building-surfaces.tscn; tests/fixtures/environment-views.gd",
@@ -77,6 +77,7 @@
       ]
     }
   },
+  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered 15761 / 20238, brick 13809 / 17428, stone 15677 / 21661, weatherboard 10224 / 16296",
   "town_views": {
     "t-ruin.png": {
       "focus": "(4.35, 0.0, 31.0)",
@@ -94,7 +95,9 @@
   "media": {
     "houses-before.jpg / houses-after.jpg": "the four studio subjects at the studio cameras, each cropped (130, 70, 1470, 860) and scaled to 800x472, in a 2x2 grid",
     "command-before.jpg / command-after.jpg": "ruin-command (50 m, -55 degrees, 48 degree field of view) cropped (480, 290, 1120, 650), unscaled",
-    "close-up.jpg": "after only: close cameras (render, brick, stone, weatherboard), the inside camera (rendered house) and the town's ruin view, 800x450 cells"
+    "room-before.jpg / room-after.jpg": "the rendered ruin's inside camera, cropped (100, 50, 1600, 894) and scaled to 1280 wide",
+    "render-before.jpg / render-after.jpg": "the rendered ruin's close camera, cropped (330, 150, 1330, 712) and scaled to 1280 wide",
+    "close-up.jpg": "after only: close cameras (brick, stone, weatherboard) and the town's ruin view, 800x450 cells"
   },
   "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick, house_ruin_timber) patched into its stage, since they are new here, and its town views given by FL_ONLY_VIEW at the after run's ruin position and angles, since they are new here too. After is source_ref: main with this change merged. Composition: compose.py (PIL), Bahnschrift labels, JPEG quality 80-82."
 }
