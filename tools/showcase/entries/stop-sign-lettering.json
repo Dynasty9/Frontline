@@ -1,23 +1,23 @@
 {
   "entry": "changelog/unreleased/stop-sign-lettering.md",
-  "summary": "Stop signs built like real ones: road-sign lettering on weathered reflective sheeting, a 750 mm aluminium blank with rounded corners and a folded edge, clamped to its post on rails; the parking signs' P lettered to match.",
+  "summary": "Stop signs built like real ones: road-sign lettering on weathered reflective sheeting (dirtier toward the lower edge, some scratched or with a sticker's remnant), a 750 mm aluminium blank with rounded corners and a folded edge clamped to its post on rails; parking signs made the same way, their plates printed with the hours.",
   "medium": "still",
-  "stage": "tools/showcase/building-surfaces.tscn (stop_sign_face, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
-  "rationale": "Appearance change of one small piece: a matched studio sheet shows the face in the sun (lettering, sheeting colour and weathering, rounded corners), the back (rails and clamps instead of a painted slab with a white blotch), the face in its own shade, and the parking sign's P in the same type; matched crops from the game's camera at 20 m and at the default 55 m zoom show what a player actually sees. Compatibility renders and a pullback from 2.2 m to 55 m were reviewed but not committed: they match Forward+ and show no shimmer, so stills are enough.",
-  "source_ref": "2cfe7e72d94fbc8f7ec3c21d53569dd05121b360",
+  "stage": "tools/showcase/building-surfaces.tscn (stop_sign_worn, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
+  "rationale": "Appearance change of two small pieces: a matched studio sheet shows a worn stop sign's face in the sun (lettering, sheeting colour and weathering, rounded corners, scratches and a sticker's remnant), its back (rails, clamps and a printed label on mill-finish aluminium instead of a painted slab with a white blotch), the face in its own shade, and the parking sign (its P in the same type, its hours printed on the plate instead of three bars, both blanks rounded); matched crops from the game's camera at 20 m and at the default 55 m zoom show what a player actually sees. Compatibility renders and a pullback from 2.2 m to 55 m were reviewed but not committed: they match Forward+ and show no shimmer, so stills are enough.",
+  "source_ref": "881d5262031d64a59244c36d7ad3200327007bb6",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/stop-sign-lettering/comparison.jpg",
-      "sha256": "d2f59917a1eefdb1cb3ccf3f6a59c1794176d1381f5d4e7a584b325cb6995486"
+      "sha256": "d0aad8682fc1a1fe94679a5b3637edc398836d4da3bdaf9bb02edd7fc30ca09f"
     },
     {
       "file": "changelog/unreleased/stop-sign-lettering/battle-camera.jpg",
-      "sha256": "c3a2a9faf75134a4a4cc20d3bf582cfe97877939903fb5d59f734dea49b94c1a"
+      "sha256": "a61a6ca08f047784b329dd8a66a76650c7bca10a6ba1cf9efa1bfea31cb32ce1"
     },
     {
       "file": "changelog/unreleased/stop-sign-lettering/capture.json",
-      "sha256": "4355070c60a3051a2d3e316454d1654eb662f34868638f56afbbc0989aef3612"
+      "sha256": "e3d30954e96a622c30b5cfa1e0618a8efccfcb1bd425f76f7ab22fa734b5913d"
     }
   ],
   "output": null

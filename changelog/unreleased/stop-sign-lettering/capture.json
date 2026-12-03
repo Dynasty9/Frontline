@@ -1,29 +1,37 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "2cfe7e72d94fbc8f7ec3c21d53569dd05121b360",
+  "source_ref": "881d5262031d64a59244c36d7ad3200327007bb6",
   "engine": "Godot 4.7.2 stable ed1daf0bf, Windows, NVIDIA RTX 3090, Forward+",
-  "stage": "tools/showcase/building-surfaces.tscn (stop_sign_face, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
+  "stage": "tools/showcase/building-surfaces.tscn (stop_sign_worn, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
   "comparisons": [
     {
       "file": "comparison.jpg",
-      "subjects": ["stop_sign_face", "stop_sign_back", "kerbside_stop", "parking_sign_face"],
-      "command": "python tools/launch.py look --scene tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-single --building-kinds=stop_sign_face,stop_sign_back,stop_sign_edge,kerbside_stop,parking_sign_face",
-      "note": "Both revisions rendered with the source_ref stage file (the before checkout is main with only tools/showcase/building-surfaces.gd replaced), so cameras and light match; stage seed 5. stop_sign_face: orthographic size 1.0 from (0.9, 0.3, -3.5) off the sign's middle, sun at (-35, 160, 0) on the face; stop_sign_back from (1.6, 0.3, 3.0); kerbside_stop: the detail camera, the face in its own shade; parking_sign_face as stop_sign_face, size 1.2.",
-      "crop": "face (430,68)-(1230,900), back and parking (400,68/60)-(1200,900/892), shade (415,39)-(1215,871) of each 1600x900 render, scaled to 400x416 (Lanczos)"
+      "subjects": [
+        "stop_sign_worn",
+        "stop_sign_back",
+        "kerbside_stop",
+        "parking_sign_face"
+      ],
+      "command": "python tools/launch.py look --scene tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-single --building-kinds=stop_sign_face,stop_sign_worn,stop_sign_back,stop_sign_edge,kerbside_stop,parking_sign_face",
+      "note": "Both revisions rendered with the source_ref stage file (the before checkout is main with only tools/showcase/building-surfaces.gd replaced), so cameras and light match. stop_sign_worn: the stage's seed 4 (a sign with scratches and a sticker's remnant; main's sign takes no wear), orthographic size 1.0 from (0.9, 0.3, -3.5) off the sign's middle, sun at (-35, 160, 0) on the face; stop_sign_back (seed 5) from (1.6, 0.3, 3.0); kerbside_stop (seed 5): the detail camera, the face in its own shade; parking_sign_face as stop_sign_face, size 1.2.",
+      "crop": "worn face (430,68)-(1230,900), back and parking (400,68/60)-(1200,900/892), shade (415,39)-(1215,871) of each 1600x900 render, scaled to 400x416 (Lanczos)"
     },
     {
       "file": "battle-camera.jpg",
-      "subjects": ["stop sign at (36.2, 3.2), yaw pi", "stop sign at (27.8, -13.2), yaw 0"],
+      "subjects": [
+        "stop sign at (36.2, 3.2), yaw pi",
+        "stop sign at (27.8, -13.2), yaw 0"
+      ],
       "command": "python tools/launch.py look --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-prefix=PREFIX",
       "env": "FL_ONLY_VIEW=stop20,36.2,3.2,20,-39,0.25;stop55,27.8,-13.2,55,-44,2.9 (name,x,z,distance,pitch,yaw: 55 m and -44 degrees are the RTS camera's default zoom and its pitch there). The signs moved 2.2 m from the PR's first capture when the main streets gained parking lanes (#262).",
       "crop": "20 m: 228x119 round (800, 378), 3.5x nearest; 55 m: 134x70 round (800, 425), 6x nearest"
     }
   ],
   "review_only": [
-    "Compatibility renderer (--rendering-method gl_compatibility): all five studio views; same shapes, no shader errors, the border and red coplanar without fighting",
-    "stop_sign_edge: the folded rim seen along the face",
-    "the parking sign from the game's camera at 20 m (FL_ONLY_VIEW park20,18.9,-10.58,20,-39,1.2) and the stop sign's back in the same view",
-    "--building-stop-review pullback (144 frames, 2.2 m to 55 m and back): no shimmer from the prism lattice or the rain streaks; still frames at the 55 m hold differ by 0.01-0.02 grey levels"
+    "Compatibility renderer (--rendering-method gl_compatibility): every studio view; same shapes, no shader errors, coplanar border/red and plate border without fighting (the rolling marks show a little stronger there)",
+    "stop_sign_face (seed 5, unworn) and stop_sign_edge: the clean face, the folded rim seen along the face",
+    "the parking sign from the game's camera at 20 m and 8 m (FL_ONLY_VIEW park20,18.9,-10.58,20,-39,1.2 and park8,18.9,-10.58,8,-25,1.75): in a tree's shade and behind an awning on seed 3, so its plate is shown in the studio only",
+    "--building-stop-review pullback (144 frames, 2.2 m to 55 m and back, at 2cfe7e72): no shimmer from the prism lattice or the rain streaks; still frames at the 55 m hold differ by 0.01-0.02 grey levels"
   ],
   "composition": "PIL (compose.py in the review folder): two rows of matched before/after tiles with caption bars, 1600x900, JPEG quality 84"
 }
