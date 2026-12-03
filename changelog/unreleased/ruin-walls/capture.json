@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "83252e603b3a22174382543057a9ba0354771e0f",
+  "source_ref": "d4ef88224c8d362d1ede6faf18f3951487562fba",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "renderer": "Forward+, High preset, 1600x900 (also checked: Compatibility on native OpenGL)",
   "stage": "tools/showcase/building-surfaces.tscn; tests/fixtures/environment-views.gd",
@@ -86,7 +86,7 @@
       ]
     }
   },
-  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered (colour 1) 15761 / 24468, rendered (colour 3) 10481 / 19188, brick 13809 / 17720, stone 15677 / 20777, weatherboard 10224 / 16296",
+  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered (colour 1) 15761 / 24933, rendered (colour 3) 10481 / 19653, brick 13809 / 20589, stone 15677 / 22537, weatherboard 10224 / 17262 (at most 1.88x)",
   "town_views": {
     "t-ruin.png": {
       "focus": "(4.35, 0.0, 31.0)",
@@ -108,5 +108,5 @@
     "render-before.jpg / render-after.jpg": "the rendered ruin's back wall from its garden (the edge camera, from the rear: the room's floor behind the wall), cropped (40, 200, 1320, 900), unscaled",
     "close-up.jpg": "after only: close cameras (brick, stone, weatherboard) and the town's ruin view, 800x450 cells"
   },
-  "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick, house_ruin_timber) patched into its stage, since they are new here, and its town views given by FL_ONLY_VIEW at the after run's ruin position and angles, since they are new here too. After is source_ref: main with this change merged. Composition: compose4.py (PIL), Bahnschrift labels, JPEG quality 80-82."
+  "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick, house_ruin_timber, each on its own floor: 17, 27, 37) patched into its stage, since they are new here, and its town views given by FL_ONLY_VIEW at the after run's ruin position and angles, since they are new here too. After is source_ref: main with this change merged. Composition: compose4.py (PIL), Bahnschrift labels, JPEG quality 80-82."
 }
