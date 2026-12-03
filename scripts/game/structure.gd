@@ -2079,11 +2079,19 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	gen.box(Vector3(1.6, 0.9, 0.9), Vector3(0, 0.65, 0), "paint", olive)
 	gen.box(Vector3(1.66, 0.05, 0.96), Vector3(0, 1.12, 0), "paint", olive.darkened(0.1))
 	for sz: float in [-1.0, 1.0]:
-		BuildingOpenings.louvre(gen.at_point(Vector3(0.35, 0, sz * 0.455), Vector3(0, 0.0 if sz > 0.0 else PI, 0)), Vector3(0, 0.65, 0), Vector2(0.55, 0.5), olive.darkened(0.2), "paint")
-		# its doors' seams
-		for dx: float in [-0.72, 0.0]:
-			gen.plate(Vector3(0.01, 0.78, 0.006), Vector3(dx, 0.65, sz * 0.452), "plain_dark", Color(0.08, 0.09, 0.07))
-	BuildingOpenings.louvre(gen.at_point(Vector3(-0.805, 0, 0), Vector3(0, -PI * 0.5, 0)), Vector3(0, 0.65, 0), Vector2(0.7, 0.6), Color(0.12, 0.12, 0.11), "metal_dark")
+		# (each louvre stands on the door, its dark throat behind the slats:
+		# set into the canopy, the box's own face would show between them)
+		BuildingOpenings.louvre(gen.at_point(Vector3(0.4, 0, sz * 0.486), Vector3(0, 0.0 if sz > 0.0 else PI, 0)), Vector3(0, 0.62, 0), Vector2(0.48, 0.46), olive.darkened(0.25), "paint")
+		# its two doors a side: the seams round them, a handle and lock
+		# by each one's meeting edge
+		for dx: float in [-0.72, 0.0, 0.72]:
+			gen.plate(Vector3(0.012, 0.8, 0.006), Vector3(dx, 0.65, sz * 0.452), "plain_dark", Color(0.06, 0.07, 0.05))
+		for dy: float in [0.25, 1.05]:
+			gen.plate(Vector3(1.452, 0.012, 0.006), Vector3(0, dy, sz * 0.452), "plain_dark", Color(0.06, 0.07, 0.05))
+		for grip: float in [-0.1, 0.1]:
+			gen.block(Vector3(0.03, 0.15, 0.03), Vector3(grip, 0.7, sz * 0.47), "metal_dark", Color(0.13, 0.13, 0.12))
+			gen.plate(Vector3(0.05, 0.05, 0.006), Vector3(grip, 0.55, sz * 0.454), "galvanised", Color(0.45, 0.46, 0.44))
+	BuildingOpenings.louvre(gen.at_point(Vector3(-0.836, 0, 0), Vector3(0, -PI * 0.5, 0)), Vector3(0, 0.65, 0), Vector2(0.7, 0.6), Color(0.12, 0.12, 0.11), "metal_dark")
 	for sz: float in [-0.25, 0.25]:
 		gen.plate(Vector3(1.2, 0.05, 0.05), Vector3(0, 1.17, sz), "paint", olive.darkened(0.15), Vector3.ZERO, true)
 	BuildingFittings.flue(gen, Vector3(0.5, 1.145, 0.0), 0.045, 0.4, Color(0.16, 0.15, 0.14), "metal_dark")
@@ -2092,13 +2100,13 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# downwind across it in a plume that thins as it spreads, on paint the
 	# sun has faded and the dust dulled, as a roof's paint goes first: dark
 	# soot on the dark olive of the sides wouldn't show)
-	var dull := Mats.tint_for("plain", olive.lightened(0.14))
+	var dull := Mats.tint_for("plain", olive.lightened(0.26))
 	var soot := func(u: float, v: float) -> float:
 		var d := Vector2(-0.82 + u * 1.64 - 0.5, -0.47 + v * 0.94)
 		var drift := clampf(-d.x / 1.2, 0.0, 1.0)
 		var plume := exp(-d.y * d.y / (0.012 + 0.05 * drift)) * (1.0 - drift) if d.x < 0.0 else 0.0
-		return maxf(exp(-d.length_squared() / 0.06), plume) * 0.95
-	BuildingWeathering.stain(top, Rect2(-0.82, -0.47, 1.64, 0.94), "plain", func(_p: Vector2) -> Color: return dull, Color(0.06, 0.058, 0.05), soot, 10, 6, 15, 0.003)
+		return minf(1.0, maxf(exp(-d.length_squared() / 0.07), plume) * 1.15)
+	BuildingWeathering.stain(top, Rect2(-0.82, -0.47, 1.64, 0.94), "plain", func(_p: Vector2) -> Color: return dull, Color(0.04, 0.04, 0.035), soot, 12, 8, 15, 0.003)
 
 
 ## A ladder cable tray along the roof from `a` to `b` (on the deck, level):
@@ -4146,8 +4154,8 @@ func _recolor() -> void:
 		_flag.material_override = Res.mat(_flag_color(), 0.8)
 
 
-## The research post's lifting anchors along a face `flen` long, two to a
-## panel near its top: flat rings from `inner` to `outer` round each (a
+## The research post's grouted lifting anchors along a face `flen` long, two
+## to a panel near its top: flat rings from `inner` to `outer` round each (a
 ## disc if `inner` is 0), facing out of the face. Cached.
 static func _anchor_discs(flen: float, inner: float, outer: float) -> ArrayMesh:
 	var key := "%.2f|%.4f|%.4f" % [flen, inner, outer]
@@ -4174,8 +4182,9 @@ static var _anchors := {}
 
 ## A flag `size` long and deep on its halyard in light air (cached): the
 ## hoist straight down the halyard from the origin, the cloth out along +x,
-## two soft folds running back from it that deepen toward the fly, and the
-## fly dropping as the wind fails to hold it out. Both faces, smooth.
+## soft folds running back from it that deepen toward the fly, and the fly
+## sagging well down and gathering as the air fails to hold it out, so it
+## hangs like cloth from any side. Both faces, smooth.
 static func _cloth(size: Vector2) -> ArrayMesh:
 	var key := "%.2f|%.2f" % [size.x, size.y]
 	if _cloths.has(key):
@@ -4187,8 +4196,8 @@ static func _cloth(size: Vector2) -> ArrayMesh:
 		var v := float(j) / ny
 		for i in nx + 1:
 			var u := float(i) / nx
-			var fold := 0.075 * smoothstep(0.0, 0.45, u) * (0.75 + 0.25 * v) * sin(TAU * (1.05 * u - 0.18 * v) + 0.5)
-			grid.append(Vector3(u * size.x * (1.0 - 0.07 * u * v), -v * size.y * (1.0 - 0.12 * u) - 0.09 * u * u, fold))
+			var fold := 0.1 * smoothstep(0.0, 0.4, u) * (0.7 + 0.3 * v) * sin(TAU * (1.25 * u - 0.22 * v) + 0.5)
+			grid.append(Vector3(u * size.x * (1.0 - 0.12 * u * v), -v * size.y * (1.0 - 0.22 * u) - 0.24 * u * u, fold))
 	var at := func(i: int, j: int) -> Vector3: return grid[clampi(j, 0, ny) * (nx + 1) + clampi(i, 0, nx)]
 	var normals := PackedVector3Array()
 	for j in ny + 1:
@@ -4620,11 +4629,12 @@ func _build_model() -> void:
 				# (its plinth the dirt of the rain splashed off the apron)
 				BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.0})
 				BuildingWalls.plinth(fk, flen, 0.3, "precast", Color(0.47, 0.43, 0.37), gaps)
-				# the lifting anchors cast into each panel's top: the round
-				# recess the crane's hook went into, the smooth ring of the
-				# former round it (clear of the grime, at 2 to 4 mm)
-				fk.part(_anchor_discs(flen, 0.0, 0.0225), "plain_dark", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), Color(0.1, 0.1, 0.09), false)
-				fk.part(_anchor_discs(flen, 0.0225, 0.04), "precast", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), wc.lightened(0.1), false)
+				# the lifting anchors cast into each panel's face, their
+				# recesses grouted over once it was stood up: a round patch
+				# of mortar where the crane's hook went in, a shade paler than
+				# the grimed wall round it there under the slab (laid clear of
+				# the grime, at 2 to 4 mm, so it carries its own)
+				fk.part(_anchor_discs(flen, 0.0, 0.04), "precast", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), wc.darkened(0.34), false)
 				# the glazing a hand back in its reveal over a cast sill that
 				# throws the rain off the wall: grey powder-coated frames
 				# standing proud of the glass (the houses' panes, the sky in
@@ -4633,13 +4643,25 @@ func _build_model() -> void:
 				var back := -REVEAL - 0.035
 				BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
 				fk.block(Vector3(band.x + 0.1, 0.06, REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
-				fk.plate(Vector3(band.x - 0.04, band.y - 0.04, 0.006), Vector3(bx, 2.1, back - 0.02), "window_lit" if lit else "glass", Color(0.33, 0.37, 0.41))
+				# (the glass in bands, what it mirrors: the sky, lightest high
+				# up, then the haze and the dark line of the trees across the
+				# way at its foot, for there's no telling it from paint flat)
+				var gh := band.y - 0.04
+				var top := 2.1 + gh * 0.5
+				for g: Array in [[0.0, 0.25, Color(0.47, 0.51, 0.55)], [0.25, 0.5, Color(0.42, 0.46, 0.5)], [0.5, 0.7, Color(0.37, 0.41, 0.45)],
+						[0.7, 0.82, Color(0.28, 0.32, 0.31)], [0.82, 1.0, Color(0.21, 0.24, 0.22)]]:
+					var g0: float = g[0]
+					var g1: float = g[1]
+					fk.plate(Vector3(band.x - 0.04, gh * (g1 - g0), 0.006), Vector3(bx, top - gh * (g0 + g1) * 0.5, back - 0.02), "window_lit" if lit else "glass", g[2])
 				var pw := (band.x - 0.05) / panes
+				# (all but one or none of a side's let down a third of the way
+				# or more)
+				var up := blinds.randi_range(-1, panes - 1)
 				for i in panes:
 					var drop := blinds.randf()
-					if drop < 0.2:
+					if i == up:
 						continue
-					var bh := (band.y - 0.1) * minf(1.0, drop * 1.15)
+					var bh := (band.y - 0.1) * minf(1.0, 0.3 + drop * 0.8)
 					var px := bx - band.x * 0.5 + 0.025 + (i + 0.5) * pw
 					fk.plate(Vector3(pw - 0.05, bh, 0.003), Vector3(px, hi - 0.05 - bh * 0.5, back - 0.016), "glass_blind", Color(0.42, 0.42, 0.4))
 					fk.block(Vector3(pw - 0.05, 0.025, 0.012), Vector3(px, hi - 0.05 - bh, back - 0.012), "paint", Color(0.48, 0.48, 0.45))

@@ -555,7 +555,9 @@ static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 
 	var place := Mats.place(head + Basis.from_euler(aim) * Vector3(0, hub + t + 0.01, 0), aim)
 	var d := k.moved(place)
 	d.part(reflector(r, deep), "plain", Transform3D.IDENTITY, col)
-	d.part(reflector(r, deep, true), "plain", Transform3D.IDENTITY, col.darkened(0.14))
+	# (its rim and back a shade lighter than its face: the same paint, in
+	# the shade of a tilted dish, would otherwise read near black)
+	d.part(reflector(r, deep, true), "plain", Transform3D.IDENTITY, col.lightened(0.3))
 	# the hub the reflector is bolted to, and the bracket back to the head
 	d.cyl(hub * 0.9, hub, hub, Vector3(0, -t - hub * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
 	k.bar(head, place * Vector3(0, -t - hub, 0), pr * 1.4, pr * 1.4, "galvanised", galv)
@@ -620,7 +622,28 @@ static func reflector(r: float, deep: float, rim := false) -> ArrayMesh:
 	for i in range(back, -1, -1):
 		var u := float(i) / back * (r - b) / r
 		p.append(Vector2(r * u, depth * u * u - t))
-	return BuildingKit.lathe("dish_rim|%.3f|%.2f" % [r, deep], p, segs)
+	var key := "dish_back|%.3f|%.2f" % [r, deep]
+	if _backs.has(key):
+		return _backs[key]
+	# (the back of a tilted dish faces the roof under it, and lit only from
+	# there it went near black; out in the open a light grey shell takes the
+	# sky round it as well, so its normals lean out toward the rim, as a
+	# rounder shell's would, and it shades from the sky above to the roof)
+	var m := BuildingKit.lathe("dish_rim|%.3f|%.2f" % [r, deep], p, segs)
+	var arrays := m.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in norms.size():
+		var out := Vector3(verts[i].x, 0.0, verts[i].z)
+		# (the back's faces only: not the bead's underside, turned in)
+		if norms[i].y < -0.3 and out.length() > 1e-4 and norms[i].dot(out) >= 0.0:
+			norms[i] = (norms[i] + out.normalized() * 2.4 * sqrt(minf(1.0, out.length() / r))).normalized()
+	m = BuildingKit._commit(verts, norms)
+	_backs[key] = m
+	return m
+
+
+static var _backs := {}
 
 
 ## The ballast frame a mast or dish stands on on a flat roof, at `base`

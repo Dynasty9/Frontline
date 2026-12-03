@@ -531,8 +531,8 @@ Render them with `--building-kinds=bales`.
 A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre
 thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`),
 built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
-under a slab whose edge shows as a band below the parapet. Each panel has two round lifting anchors cast into its
-top (a dark recess in the paler ring of its former), the plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
+under a slab whose edge shows as a band below the parapet. Each panel's two lifting anchors near its top are
+grouted over (round mortar patches a shade paler than the grimed wall), the plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
 - **The roof:** a parapet with its coping, the coping's outer arris worn round and catching the light; the deck under a mineral felt membrane (the `felt` surface: dull, finely
   mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
   rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out); scuppers
@@ -546,9 +546,10 @@ top (a dark recess in the paler ring of its former), the plinth is muddied where
   stands (`_tray`) to the hood where they go down through the roof.
 - **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, laid out
   from the panels' joints (two panes a panel, a mullion at every joint), its grey frames proud of the glass; the
-  glass the houses' reflective surface in a grey-blue (`ribbon` with no `glass`, glazed by the post in one pane a
-  run behind the frames: seen from above, a pane reflects the ground, and the tint stands in for the sky); a
-  venetian blind let down part way behind most panes
+  glass the houses' reflective surface laid in five bands behind the frames (`ribbon` with no `glass`): what it
+  mirrors, painted in, the sky lightest high up, the haze, and the dark line of trees across the way at its foot,
+  since a mirror shows one flat colour where the sky it catches is even; a venetian blind let down part way
+  behind every pane but at most one a side
   (the `glass_blind` surface: the glass's sheen over painted slats a couple of inches apart, each a shade off the
   next, a bottom rail), a pane or two
   left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
@@ -562,7 +563,8 @@ top (a dark recess in the paler ring of its former), the plinth is muddied where
   with its hinges, lever, kick plate and closer, the step cast with the panels; the post's plate beside it, a red
   band over white stencilled RESTRICTED / NO ENTRY.
 - **The generator:** on a concrete pad, in its canopy on skids, with doors, louvres, the radiator's grille at its
-  end, lifting rails on top, its exhaust between them, the canopy's roof faded and dusty and blackened round and
+  end, standing proud of the canopy with their dark throats behind the slats, the doors' seams, handles and locks,
+  lifting rails on top, its exhaust between them, the canopy's roof faded and dusty and blackened round and
   downwind of the stack.
 
 Lettering on buildings (`BuildingFittings.stencil`) is a stencil type of its own (`_stencil_glyph`), not the vehicles'
@@ -573,7 +575,9 @@ the paint are its overspray. One cached flat mesh a text and width.
 
 A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
 one cached mesh a size: `reflector`) in a matte light grey (`DISH`: a white dish would focus the sun on its feed),
-its rim rolled into a bead and its back a shade darker (a big one's back framed by four ribs out from the hub). One under half a metre is an offset dish, its LNB on an arm
+its rim rolled into a bead and its back a shade lighter, its normals leaning out toward the rim as a rounder
+shell's would (a dish tilted up shows its back to the roof below, and lit only from there it read near black), a big
+one's back framed by four ribs out from the hub. One under half a metre is an offset dish, its LNB on an arm
 up from its lower rim; a bigger one is prime focus, deeper, its feed horn, LNB and transmitter held at the focus on
 four thin struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather than
 through a roof's membrane (flat house roofs' dishes have one too). The post's model is baked, as the concrete

@@ -299,7 +299,7 @@ static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: Ra
 			var strength := wear.randf_range(0.75, 1.0)
 			var ph := wear.randf() * TAU
 			var lean2 := wear.randf_range(-0.25, 0.25)
-			BuildingWeathering.stain(fk, Rect2(lx * s - 0.1, slope - 0.03 - run, 0.2, run), "precast", tone, Color(0.6, 0.48, 0.37), func(u: float, v: float) -> float:
+			BuildingWeathering.stain(fk, Rect2(lx * s - 0.1, slope - 0.03 - run, 0.2, run), "precast", tone, Color(0.56, 0.37, 0.22), func(u: float, v: float) -> float:
 				var width := 0.25 + 0.55 * v
 				var centre := 0.5 + (1.0 - v) * lean2 + 0.08 * sin(v * 11.0 + ph)
 				var across := clampf(1.0 - absf(u - centre) / (width * 0.5), 0.0, 1.0)
