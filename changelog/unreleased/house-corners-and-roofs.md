@@ -1,6 +1,6 @@
 +++
 title = "Quoined corners, tiled ridges and shaken roofs"
-summary = "Houses have finished corners, ridges and hips of real tiles, chimneys flashed in lead, and roofs missing the tiles the shelling shook off."
+summary = "Houses have finished corners, tiled ridges and hips, chimneys flashed in lead, shutters and guards upstairs, and roofs missing the tiles the shelling shook off."
 kind = "improved"
 
 [[screenshots]]
@@ -14,6 +14,9 @@ caption = "The same street before (left) and after (right)"
 - **Roofs:** ridges and hips are rows of half-round tiles on mortar instead of a smooth pipe. Most tiled roofs have
   lost a few tiles, leaving dark gaps, sometimes with the loose tile lying askew below.
 - **Chimneys:** pots sit in a bed of cement and are black round the top, some are taller or have a cowl, and lead
-  flashing runs round the stack where it comes through the tiles.
+  flashing runs round the stack where it comes through the tiles. On some cottages the chimney stands on the end
+  wall, astride the ridge.
+- **Neglect:** grass grows in the gutters of a house in three, and the downpipes run out over gullies.
+- **Upper floors:** some houses have shutters on their upper windows, and others have iron guards across them.
 - **Brick and render:** most brick houses have a row of bricks on end over their windows and doors, every rendered
   house has its window surrounds picked out in pale paint, and here and there a crack runs off a window.

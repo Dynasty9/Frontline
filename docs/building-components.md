@@ -423,16 +423,24 @@ boards. A storey's long walls close and dress its corners the same way. Quoins a
 ## Roofs close up
 
 A tiled roof's ridge and hips are tiles, not a pipe (`BuildingRoofs.ridge_tiles`): half-round lengths of 0.45 m,
-each a little narrower at the end the next one's socket laps over, on mortar that shows as a ring at every joint
-(two cached shapes a length). A tiled gable's verge tiles run on `BuildingRoofs.VERGE` past its barge boards on a
+each a little narrower at the end the next one's socket laps over, on mortar that shows as a band at every joint
+(two cached shapes a length). Only the arc that shows is built, a little more than half round so it beds onto the
+slopes, five faces round: about 1,800 vertices a roof. A tiled gable's verge tiles run on `BuildingRoofs.VERGE` past its barge boards on a
 bed of lime mortar that shows as a pale line under them, and the ridge runs out over them. Most tiled roofs have
 lost a few tiles to the blasts round about or to rusted nails (`BuildingWeathering.slipped`, a stream of its own:
 up to five places, each in its own slope): a gap or two along a course, dark where the felt shows, the tile that
 came out often lying askew a little below. A chimney's pots are bedded in a slope of cement, black round their
 mouths, some taller and some under a cowl (by where the stack stands, so the roof's draws are as they were), and
 lead is flashed round the stack where it comes through the tiles, following the slope: an apron, a back gutter
-and steps up the sides. All of it is in surfaces a roof already has (the tiles' and the trim's paint), so a roof
-is as many meshes as before.
+and steps up the sides. Two gabled roofs in five carry the stack on a gable wall instead, astride the ridge, as
+a cottage's fireplace on its end wall does (a stream of its own). A house in three has grass growing in its gutters
+(`BuildingWeathering.gutter_weeds`, the only part of this in a surface of its own: the leaf cards), and every
+downpipe's shoe throws the water out over a gully. All the rest is in surfaces a roof already has (the tiles' and
+the trim's paint), so most roofs are as many meshes as before.
+
+A storey's windows are dressed outside from a stream of their own: two houses in five have shutters up there, in
+one paint and style for the house, and a house in three an iron guard across the foot of each front window
+(`BuildingOpenings.guard`, one cached shape a width).
 
 ## Cracks
 

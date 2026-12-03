@@ -861,7 +861,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   shutters on their hinges, door frames, steps, now and then a hood over the door, and double doors hanging open.
   Pitched roofs bear on the walls with a fascia, barge boards (a tiled gable's verge tiles running on past them on a pale bed
   of mortar), gutters and downpipes, a ridge and hips of half-round tiles on mortar and
-  often a chimney with its pots (bedded in cement, sooted, some taller or cowled, lead flashed round the stack);
+  often a chimney with its pots (bedded in cement, sooted, some taller or cowled, lead flashed round the stack; on
+  some gabled roofs it stands on the gable wall astride the ridge); grass grows in the gutters of a house in three,
+  and the downpipes run out over gullies; upper storeys have shutters on some houses and iron guards across their
+  front windows on others;
   most tiled roofs have lost a few tiles, the felt dark in the gaps and the odd one slipped below; they're pitched differently, about a third are hipped (pyramids over square
   houses), and some are mended with a creased tarp weighted down with tyres and tied to the eave, holed, or have a skylight; moss and lichen
   grow on the tiles in uneven patches. Tiled roofs are weathered clay or concrete tile in five shades or slate and grey tile in three,
