@@ -1,87 +1,655 @@
 class_name BuildingAirfield
 extends RefCounted
 ## A forward helipad and what's round it: the pad (a regular army's of
-## aluminium landing mat, a militia's of patched concrete), its markings, the
-## windsock, the fuel bladder on its berm, chocks and tie-downs. In a kit
-## standing on the ground (y = 0).
+## aluminium landing mat, a militia's an old concrete slab), the touchdown
+## circle and H painted on it, its edge lights, tie-downs and chocks, the
+## windsock, the fuel and the fire point, and the bed of gravel it was laid
+## on. In a kit standing on the ground (y = 0). A pad on a slope is laid to
+## the ground's fall and its bed made up to the ground round it, and what
+## stands round it stands on the ground (`ground`: the height of the ground
+## at a point in the kit's frame; level without one).
+##
+## The pad's top (its panels or bays and their joints, the paint, the wear,
+## the stains and the dust) is drawn by its surface's pattern in the pad's
+## own frame (Mats "landing_mat", "pad_concrete"), so what is built here is
+## what stands proud of it.
 
-const WHITE := Color(0.88, 0.88, 0.83)
-const SOCK := Color(0.95, 0.42, 0.08)
+const WHITE := Color(0.86, 0.86, 0.82)
+const SOCK := Color(0.93, 0.4, 0.1)
+## Where the fuel hose comes onto the pad, in the pad's frame: the patterns
+## stain the pad round it (Mats.SURFACE_SHADER, patterns 27 and 28).
+const NOZZLE := Vector3(-4.2, 0, -1.6)
+## The windsock: a standard sock, 0.9 m across its throat and 3.6 m long, in
+## five bands, on a mast that holds its throat well clear of a man's head.
+const SOCK_LENGTH := 3.6
+const SOCK_THROAT := 0.45
+const MAST := 5.0
+
+static var _meshes := {}
 
 
-## A helipad `size` square: the pad, a touchdown circle round a painted H,
-## edge markers, tie-down rings, the windsock on its mast at one corner, a
-## fuel bladder on its berm off another with its hose and pump, chocks, the
-## flagpole (returns where its flag's hoist is).
-static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberGenerator, wind_local := Vector3.RIGHT) -> Vector3:
+## A helipad `size` square (returns where its flag's hoist is). `wind_local`
+## is the wind in the kit's frame: the sock flies with it.
+static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberGenerator, wind_local := Vector3.RIGHT, ground := Callable()) -> Vector3:
 	var hs := size.x * 0.5
-	if team != 1:
-		# aluminium landing mat: planks laid in a bond, their joints, the
-		# ramp panels round its edge
-		# (dull, a painted grey-green: landing mat isn't polished)
-		k.box(Vector3(size.x, 0.05, size.z), Vector3(0, 0.025, 0), "plain", Color(0.33, 0.35, 0.31))
-		var rows := roundi(size.z / 0.5)
-		for r in rows:
-			var z := -hs + (r + 0.5) * size.z / rows
-			k.plate(Vector3(size.x, 0.006, 0.012), Vector3(0, 0.053, z - size.z / rows * 0.5), "metal_dark", Color(0.2, 0.2, 0.19))
-			var shift := 1.8 if r % 2 == 0 else 0.0
-			var x := -hs + shift
-			while x < hs - 0.1:
-				if x > -hs + 0.1:
-					k.plate(Vector3(0.012, 0.006, size.z / rows), Vector3(x, 0.053, z), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, false)
-				x += 3.6
-		for side in 4:
-			var a := side * PI * 0.5
-			k.part(Res.box(Vector3(size.x + 0.4, 0.04, 0.3)), "steel", Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * (hs + 0.14) + Vector3(0, 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3.ZERO), Color(0.33, 0.34, 0.31))
+	var g := func(p: Vector3) -> float:
+		return float(ground.call(p)) if ground.is_valid() else 0.0
+	# The pad is laid to the ground's fall under it (a forward pad is graded,
+	# not levelled: it keeps the site's degree or two), and lifted wherever the
+	# ground humps above that, so the mat never sinks into it.
+	var c00: float = g.call(Vector3(-hs, 0, -hs))
+	var c10: float = g.call(Vector3(hs, 0, -hs))
+	var c01: float = g.call(Vector3(-hs, 0, hs))
+	var c11: float = g.call(Vector3(hs, 0, hs))
+	var fall := Vector2(c10 + c11 - c00 - c01, c01 + c11 - c00 - c10) / (4.0 * hs)
+	var lift := 0.0
+	for zi in 5:
+		for xi in 5:
+			var q := Vector3((xi - 2) * hs * 0.5, 0, (zi - 2) * hs * 0.5)
+			lift = maxf(lift, float(g.call(q)) - q.x * fall.x - q.z * fall.y)
+	lift = minf(lift, 0.2)
+	var plane := func(p: Vector3) -> float:
+		return lift + p.x * fall.x + p.z * fall.y
+	var pk := k.moved(Transform3D(Basis(Quaternion(Vector3.UP, Vector3(-fall.x, 1.0, -fall.y).normalized())), Vector3(0, lift, 0)))
+	var army := team != 1
+	# the pad, and the bed it was laid on out to the ground round it: the
+	# mat's ramps come down onto the gravel, the slab stands a little proud
+	var top := 0.038 if army else 0.1
+	var edge := hs + 0.3 if army else hs
+	var lip := 0.004 if army else 0.055
+	if army:
+		_mat(pk, hs)
 	else:
-		# a concrete pad, cracked and patched, its edge broken
-		k.box(Vector3(size.x, 0.12, size.z), Vector3(0, 0.06, 0), "concrete", Color(0.5, 0.49, 0.46))
-		for i in rng.randi_range(4, 7):
-			k.plate(Vector3(rng.randf_range(0.6, 1.8), 0.01, rng.randf_range(0.5, 1.4)), Vector3(rng.randf_range(-hs + 1.0, hs - 1.0), 0.125, rng.randf_range(-hs + 1.0, hs - 1.0)), "asphalt", null, Vector3(0, rng.randf() * TAU, 0))
-		for i in rng.randi_range(5, 9):
-			k.plate(Vector3(rng.randf_range(1.0, 3.0), 0.008, 0.03), Vector3(rng.randf_range(-hs + 0.5, hs - 0.5), 0.126, rng.randf_range(-hs + 0.5, hs - 0.5)), "plain_dark", Color(0.18, 0.18, 0.17), Vector3(0, rng.randf() * TAU, 0), false)
-	var top := 0.06 if team != 1 else 0.125
-	# the touchdown circle and the H
-	# (painted on in short dashes round the ring, flat)
-	for i in 32:
-		var a := TAU * i / 32.0
-		k.plate(Vector3(0.3, 0.008, 0.64), Vector3(cos(a) * 3.35, top + 0.004, sin(a) * 3.35), "paint", WHITE.darkened(rng.randf_range(0.0, 0.1)), Vector3(0, -a, 0), false)
-	for sx: float in [-1.0, 1.0]:
-		k.plate(Vector3(0.5, 0.008, 3.6), Vector3(sx * 1.2, top + 0.005, 0), "paint", WHITE, Vector3.ZERO, false)
-	k.plate(Vector3(2.4, 0.008, 0.5), Vector3(0, top + 0.005, 0), "paint", WHITE, Vector3.ZERO, false)
-	# edge markers: halved tyres painted white, a tie-down ring by each
+		_slab(pk, hs, rng)
+	var bed := _bed(edge, lip, g, plane, rng)
+	k.part(bed[0], "gravel", Transform3D.IDENTITY, Color(0.4, 0.38, 0.34) if army else Color(0.42, 0.38, 0.32), false)
+	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.34, 0.29, 0.22), false)
+	# what a thing set down round the pad stands on (in the kit's frame):
+	# the pad, its ramps, its bed, or out past that the ground
+	var lie := func(p: Vector3) -> Vector3:
+		var m := maxf(absf(p.x), absf(p.z))
+		var y := 0.0
+		if m < hs:
+			y = float(plane.call(p)) + top
+		elif m < edge:
+			y = float(plane.call(p)) + top * (edge - m) / (edge - hs)
+		else:
+			var on_edge := Vector3(clampf(p.x, -edge, edge), 0, clampf(p.z, -edge, edge))
+			y = lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) + 0.015, smoothstep(0.0, 1.1, m - edge))
+		return Vector3(p.x, y, p.z)
+	# edge lights round it (a militia's only at the middle of each side), and
+	# on the mat tie-down rings let in round the circle
 	for i in 8:
-		var a := TAU * i / 8.0
-		var p := Vector3(cos(a), 0, sin(a)) * (hs - 0.45) * (1.0 / maxf(absf(cos(a)), absf(sin(a))))
-		p = p.clamp(Vector3(-hs + 0.35, 0, -hs + 0.35), Vector3(hs - 0.35, 0, hs - 0.35))
-		k.part(Res.torus(0.12, 0.3), "rubber", Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI * 0.5), p + Vector3(0, top, 0)) * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 1.0)), Vector3.ZERO), WHITE.darkened(0.1), false)
-		k.part(BuildingKit.ring(0.05, 0.075), "steel", Transform3D(Basis.IDENTITY, p * 0.8 + Vector3(0, top + 0.01, 0)), Color(0.45, 0.45, 0.44), false)
-	# the windsock: a steel mast on its foot, the frame, the striped sock lifting a little
-	var ws := Vector3(hs + 0.2, 0, -hs - 0.2)
-	k.box(Vector3(0.5, 0.15, 0.5), ws + Vector3(0, 0.075, 0), "concrete", Color(0.5, 0.5, 0.47))
-	k.cyl(0.04, 0.06, 4.2, ws + Vector3(0, 2.25, 0), "steel", Color(0.72, 0.72, 0.7), Vector3.ZERO, 8)
-	# The sock follows the weather, not the heading of the pad beneath it.
-	var heading := Basis(Vector3.UP, atan2(-wind_local.z, wind_local.x))
-	var lift := heading * Basis(Vector3.BACK, rng.randf_range(-0.55, -0.25))
-	var mouth := ws + heading * Vector3(0.12, 4.15, 0)
-	k.part(BuildingKit.ring(0.25, 0.28), "steel", Transform3D(lift * Basis(Vector3.BACK, PI * 0.5), mouth), Color(0.72, 0.72, 0.7), false)
-	k.rod(ws + Vector3(0, 4.15, 0), mouth, 0.02, "steel", Color(0.72, 0.72, 0.7), 4, false)
-	for s in 5:
-		var r0 := 0.26 - s * 0.035
-		var r1 := 0.26 - (s + 1) * 0.035
-		var c := lift * Vector3(0.12 + (s + 0.5) * 0.24, 0, 0)
-		k.part(Res.cyl(r1, r0, 0.24, 12), "fabric", Transform3D(lift * Basis(Vector3.BACK, PI * 0.5), mouth + c), SOCK if s % 2 == 0 else WHITE, false)
-	# the fuel bladder on its berm off a corner, its hose to a pump
-	var fb := Vector3(-hs - 0.1, 0, -hs + 1.2)
-	k.part(Res.sphere(0.5, 10), "film", Transform3D(Basis.from_scale(Vector3(1.0, 0.45, 2.2)), fb + Vector3(0, 0.2, 0)), Color(0.12, 0.14, 0.11), true)
-	k.part(Res.sphere(0.5, 8), "earth", Transform3D(Basis.from_scale(Vector3(1.5, 0.25, 2.7)), fb + Vector3(0, 0.02, 0)), Color(0.32, 0.26, 0.18), false)
-	k.box(Vector3(0.6, 0.45, 0.45), fb + Vector3(0.6, 0.22, 1.5), "paint", Color(0.3, 0.34, 0.22))
-	BuildingWire.cable(k, fb + Vector3(0.3, 0.2, 0.9), fb + Vector3(0.6, 0.3, 1.5), 0.05, 0.03, "rubber", Color(0.08, 0.08, 0.08))
-	BuildingWire.cable(k, fb + Vector3(0.9, 0.3, 1.5), Vector3(-hs + 1.4, top + 0.04, -hs + 2.6), 0.04, 0.03, "rubber", Color(0.08, 0.08, 0.08))
-	# chocks by the pad, a fire extinguisher on its stand
+		if not army and i % 2 == 1:
+			continue
+		var dir := Vector3(cos(TAU * i / 8.0), 0, sin(TAU * i / 8.0))
+		_edge_light(k, lie.call(dir * (edge + 0.4) / maxf(absf(dir.x), absf(dir.z))))
+	if army:
+		for i in 6:
+			var a := TAU * (i + 0.5) / 6.0
+			var at := Vector3(cos(a) * 2.6, top, sin(a) * 2.6)
+			pk.cyl(0.075, 0.075, 0.006, at + Vector3(0, 0.001, 0), "steel", Color(0.3, 0.3, 0.29), Vector3.ZERO, 10, false)
+			pk.part(BuildingKit.ring(0.03, 0.048), "steel", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.008, 0)), Color(0.5, 0.5, 0.48), false)
+	else:
+		# a militia marks its edge with old tyres, stood on their treads half
+		# sunk in the ground and painted white (the paint long since flaking):
+		# one at each corner and two along each side
+		for side in 4:
+			var turn := Basis(Vector3.UP, -side * PI * 0.5)
+			for along: float in [-hs - 0.45, -hs / 3.0, hs / 3.0]:
+				_tyre(k, lie.call(turn * Vector3(along, 0, -hs - 0.6)), -side * PI * 0.5 + rng.randf_range(-0.15, 0.15), rng)
+	# the windsock off one corner, the flag off the opposite one
+	windsock(k, lie.call(Vector3(hs + 1.25, 0, -hs - 1.25)), wind_local, rng, not army)
+	# the fuel along the near side, its hose run onto the pad to the nozzle
+	# laid there on its drip pan, and the fire point across from it
+	var nozzle: Vector3 = lie.call(NOZZLE)
+	_nozzle(pk, NOZZLE + Vector3(0, top, 0))
+	if army:
+		# (the pit level, at the height of its highest corner: on a slope
+		# its berm runs down into the ground below)
+		var pit: Vector3 = fuel_pit(hs)[0]
+		var pit_y := -INF
+		for corner: Vector3 in [Vector3(-0.95, 0, -1.5), Vector3(0.95, 0, -1.5), Vector3(-0.95, 0, 1.5), Vector3(0.95, 0, 1.5)]:
+			pit_y = maxf(pit_y, (lie.call(pit + corner) as Vector3).y)
+		var outlet := bladder(k, Vector3(pit.x, pit_y, pit.z), PI * 0.5, rng)
+		var pump := fuel_pump(k, lie.call(Vector3(-hs - 0.85, 0, -0.15)), rng)
+		_hose(k, [outlet, Vector3(-hs - 1.25, 0, -0.75), pump[0]], lie)
+		_hose(k, [pump[1], Vector3(-hs - 0.1, 0, -0.55), Vector3(-hs + 0.35, 0, -1.25), nozzle + Vector3(0.25, 0, 0.15)], lie)
+		extinguisher_cart(k, lie.call(Vector3(hs + 0.95, 0, hs - 2.2)), -PI * 0.5 + rng.randf_range(-0.2, 0.2))
+	else:
+		var pump := drums(k, lie.call(Vector3(-hs - 1.25, 0, -2.4)), rng)
+		_hose(k, [pump, Vector3(-hs - 0.35, 0, -1.55), Vector3(-hs + 0.3, 0, -1.45), nozzle + Vector3(0.25, 0, 0.15)], lie)
+		_fire_point(k, lie.call(Vector3(hs + 0.9, 0, hs - 2.0)), rng)
+	# chocks waiting by the pad's edge, a rope between them
+	var chock := Vector3(-hs + 0.75, top, hs - 1.0)
 	for i in 2:
-		k.prism(Vector3(0.35, 0.16, 0.2), Vector3(-hs + 0.8 + i * 0.5, top + 0.08, hs - 0.6), "paint", Color(0.85, 0.72, 0.12), Vector3(0, i * 0.4, 0), false)
-	k.box(Vector3(0.05, 0.8, 0.05), Vector3(hs - 0.4, 0.4, hs - 0.4), "steel", Color(0.5, 0.5, 0.5), Vector3.ZERO, false)
-	k.cyl(0.08, 0.08, 0.5, Vector3(hs - 0.4, 0.55, hs - 0.32), "paint", Color(0.75, 0.1, 0.08), Vector3.ZERO, 10, false)
-	# the flagpole at the last corner
-	return BuildingFittings.flagpole(k, Vector3(-hs - 0.3, 0, hs + 0.3), 4.2, Color(0.7, 0.7, 0.68))
+		var cp := chock + Vector3(i * 0.55, 0, rng.randf_range(-0.1, 0.1))
+		if army:
+			pk.prism(Vector3(0.36, 0.15, 0.2), cp + Vector3(0, 0.075, 0), "paint", Color(0.78, 0.64, 0.12), Vector3(0, PI * 0.5 + rng.randf_range(-0.3, 0.3), 0), false)
+		else:
+			pk.block(Vector3(0.32, 0.12, 0.16), cp + Vector3(0, 0.06, 0), "wood_dark", Color(0.36, 0.28, 0.19), Vector3(0, rng.randf_range(-0.5, 0.5), 0), false)
+	BuildingWire.cable(pk, chock + Vector3(0.12, 0.1, 0), chock + Vector3(0.45, 0.1, 0), 0.05, 0.008, "canvas", Color(0.5, 0.46, 0.34))
+	return BuildingFittings.flagpole(k, lie.call(Vector3(-hs - 1.0, 0, hs + 1.0)), 4.2, Color(0.7, 0.7, 0.68))
+
+
+# --- the pad ---------------------------------------------------------------------------
+
+## AM-2 landing mat over the pad (its panels, joints, paint and wear are the
+## pattern's): 38 mm of it on its membrane, a tapered ramp panel along every
+## edge in lengths, staked down through its flange at each join, a corner
+## piece at each corner.
+static func _mat(k: BuildingKit, hs: float) -> void:
+	k.plate(Vector3(hs * 2.0, 0.038, hs * 2.0), Vector3(0, 0.019, 0), "landing_mat", null, Vector3.ZERO, false)
+	var length := hs * 0.4
+	for side in 4:
+		var e := k.moved(Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO))
+		for i in 5:
+			e.part(BuildingKit.plain(Vector3(length - 0.012, 0.012, 0.306)), "landing_mat", Transform3D(Basis(Vector3.RIGHT, 0.125), Vector3(-hs + (i + 0.5) * length, 0.013, hs + 0.152)), null, false)
+		for i in 6:
+			e.block(Vector3(0.06, 0.022, 0.06), Vector3(-hs + i * length, 0.016, hs + 0.24), "steel", Color(0.27, 0.27, 0.26), Vector3(0, 0.4, 0), false)
+		e.part(BuildingKit.plain(Vector3(0.29, 0.012, 0.29)), "landing_mat", Transform3D(Basis(Vector3(1, 0, -1).normalized(), 0.09), Vector3(hs + 0.15, 0.012, hs + 0.15)), null, false)
+
+
+## An old concrete slab `hs` from its middle each way, 0.1 m proud and its
+## foot well down, its edge broken back in a few places: earth and broken
+## concrete lie in the bites (its bays, joints, cracks, patches and paint are
+## the pattern's).
+static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void:
+	const TOP := 0.1
+	const FOOT := -0.4
+	const STEP := 0.25
+	var outline := PackedVector2Array()
+	var bites: Array = []
+	for side in 4:
+		var turn := Basis(Vector3.UP, -side * PI * 0.5)
+		var here: Array = []
+		for b in rng.randi_range(1, 2):
+			here.append(Vector3(rng.randf_range(-hs + 0.3, hs - 0.9), rng.randf_range(0.25, 0.7), rng.randf_range(0.08, 0.3)))
+		var n := int(hs * 2.0 / STEP)
+		for i in n:
+			var t := -hs + i * STEP
+			var inset := 0.0
+			for b: Vector3 in here:
+				var d := absf(t - b.x) / b.y
+				if d < 1.0:
+					inset = maxf(inset, b.z * (1.0 - d * d) * rng.randf_range(0.6, 1.1))
+			var q := turn * Vector3(t, 0, -hs + inset)
+			outline.append(Vector2(q.x, q.z))
+		for b: Vector3 in here:
+			bites.append([turn * Vector3(b.x, 0, -hs + b.z * 0.4), turn, b])
+	var v := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var count := outline.size()
+	for i in count:
+		var a := outline[i]
+		var b := outline[(i + 1) % count]
+		_tri(v, nrm, Vector3(0, TOP, 0), Vector3(a.x, TOP, a.y), Vector3(b.x, TOP, b.y), Vector3.UP)
+		var out := Vector3(b.y - a.y, 0, a.x - b.x).normalized()
+		if out.dot(Vector3(a.x + b.x, 0, a.y + b.y)) < 0.0:
+			out = -out
+		_tri(v, nrm, Vector3(a.x, TOP, a.y), Vector3(b.x, TOP, b.y), Vector3(b.x, FOOT, b.y), out)
+		_tri(v, nrm, Vector3(a.x, TOP, a.y), Vector3(b.x, FOOT, b.y), Vector3(a.x, FOOT, a.y), out)
+	k.part(_commit(v, nrm), "pad_concrete", Transform3D.IDENTITY, null, true)
+	# in each bite, the earth it broke away to and a lump or two of it
+	for bite: Array in bites:
+		var at: Vector3 = bite[0]
+		var turn: Basis = bite[1]
+		var b: Vector3 = bite[2]
+		k.part(Res.dome(1.0, 10), "earth", Transform3D(turn * Basis.from_scale(Vector3(b.y * 0.9, 0.06, b.z * 0.9 + 0.08)), at + Vector3(0, 0.0, 0)), Color(0.3, 0.25, 0.18), false)
+		for j in rng.randi_range(1, 3):
+			var s := rng.randf_range(0.08, 0.2)
+			k.block(Vector3(s * 1.3, s * 0.45, s), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.6, s * 0.2, -rng.randf_range(0.05, 0.45)), "concrete", Color(0.55, 0.54, 0.5), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)), false)
+	# and weeds where the joints and the edge hold the dirt
+	for i in rng.randi_range(6, 9):
+		var on_joint := rng.randf() < 0.35
+		var p := Vector3.ZERO
+		if on_joint:
+			var across := (hs * 2.0 / 3.0) * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
+			var along := rng.randf_range(-hs + 0.3, hs - 0.3)
+			p = Vector3(across, TOP, along) if rng.randf() < 0.5 else Vector3(along, TOP, across)
+		else:
+			p = Basis(Vector3.UP, rng.randi_range(0, 3) * PI * 0.5) * Vector3(rng.randf_range(-hs, hs), TOP - 0.03, hs + 0.05)
+		var h := rng.randf_range(0.04, 0.1)
+		var tuft: Color = BuildingWeathering.WEEDS[rng.randi() % BuildingWeathering.WEEDS.size()]
+		k.part_with(Res.foliage_cards(false), Mats.leaf_cards(false), Transform3D(Basis.from_scale(Vector3(rng.randf_range(0.06, 0.14), h, rng.randf_range(0.06, 0.14))), p + Vector3(0, h * 0.4, 0)), tuft.lerp(Color(0.5, 0.46, 0.3), rng.randf_range(0.2, 0.6)), false)
+
+
+## The bed a pad was laid on: graded gravel from its edge (`edge` out from
+## its middle, `lip` above the pad's plane there), then the earth the
+## downwash has scoured bare, out across a ragged margin to the ground, made
+## up into a shoulder where the ground falls away and cut back where it
+## rises (`g` the ground's height, `plane` the pad's). Returns the gravel's
+## mesh and the earth's.
+static func _bed(edge: float, lip: float, g: Callable, plane: Callable, rng: RandomNumberGenerator) -> Array[ArrayMesh]:
+	const PER_SIDE := 16
+	const RINGS := 4
+	const OUT: Array[float] = [0.0, 0.3, 0.66, 1.0]
+	var n := PER_SIDE * 4
+	var raw := PackedFloat32Array()
+	for i in n:
+		raw.append(rng.randf_range(0.5, 1.75))
+	var corners := [Vector3(-edge, 0, -edge), Vector3(edge, 0, -edge), Vector3(edge, 0, edge), Vector3(-edge, 0, edge)]
+	var normals := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+	var pts := PackedVector3Array()
+	for ring in RINGS:
+		var t := OUT[ring]
+		for i in n:
+			var side := int(i / float(PER_SIDE))
+			var f := float(i % PER_SIDE) / PER_SIDE
+			var on_edge: Vector3 = (corners[side] as Vector3).lerp(corners[(side + 1) % 4], f)
+			var out: Vector3 = normals[side]
+			if i % PER_SIDE == 0:
+				out = (out + (normals[(side + 3) % 4] as Vector3)).normalized()
+			var reach := (raw[(i + n - 1) % n] + raw[i] * 2.0 + raw[(i + 1) % n]) * 0.25
+			var p := on_edge + out * reach * t
+			var y := lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) + 0.015, smoothstep(0.0, 1.0, t))
+			pts.append(Vector3(p.x, y, p.z))
+	# (each point's normal the sum of its faces', so the bed shades smooth)
+	var sums := PackedVector3Array()
+	sums.resize(pts.size())
+	var tris: Array[PackedInt32Array] = []
+	for ring in RINGS - 1:
+		for i in n:
+			var a := ring * n + i
+			var b := ring * n + (i + 1) % n
+			var c := (ring + 1) * n + (i + 1) % n
+			var d := (ring + 1) * n + i
+			for tri: PackedInt32Array in [PackedInt32Array([a, b, c]), PackedInt32Array([a, c, d])]:
+				var fn := (pts[tri[1]] - pts[tri[0]]).cross(pts[tri[2]] - pts[tri[0]])
+				if fn.y < 0.0:
+					fn = -fn
+				for j in tri:
+					sums[j] += fn
+				tris.append(tri)
+	var meshes: Array[ArrayMesh] = []
+	for band in 2:
+		var v := PackedVector3Array()
+		var nrm := PackedVector3Array()
+		for tri in tris:
+			# (the gravel is the first ring's band, the earth the rest)
+			if (tri[0] < n) != (band == 0):
+				continue
+			var fn := (pts[tri[1]] - pts[tri[0]]).cross(pts[tri[2]] - pts[tri[0]])
+			if fn.y < 0.0:
+				v.append_array([pts[tri[0]], pts[tri[1]], pts[tri[2]]])
+				nrm.append_array([sums[tri[0]].normalized(), sums[tri[1]].normalized(), sums[tri[2]].normalized()])
+			else:
+				v.append_array([pts[tri[0]], pts[tri[2]], pts[tri[1]]])
+				nrm.append_array([sums[tri[0]].normalized(), sums[tri[2]].normalized(), sums[tri[1]].normalized()])
+		meshes.append(_commit(v, nrm))
+	return meshes
+
+
+## A battery edge light at `p` on the ground: a squat dark housing and the
+## amber lens on it (lit by night: Mats "beacon").
+static func _edge_light(k: BuildingKit, p: Vector3) -> void:
+	k.cyl(0.055, 0.07, 0.09, p + Vector3(0, 0.035, 0), "metal_dark", Color(0.15, 0.15, 0.14), Vector3.ZERO, 8, false)
+	k.part(Res.dome(0.045, 8), "beacon", Transform3D(Basis.IDENTITY, p + Vector3(0, 0.08, 0)), null, false)
+
+
+## A car tyre stood on its tread at `p`, half sunk in the ground, turned to
+## `yaw`, painted white over the rubber and flaking.
+static func _tyre(k: BuildingKit, p: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.9, 1.0)), p + Vector3(0, -0.06, 0))
+	var tyre: TorusMesh = _meshes.get("tyre")
+	if tyre == null:
+		# (a dozen round every militia pad: half the rings of Res.torus's)
+		tyre = TorusMesh.new()
+		tyre.inner_radius = 0.19
+		tyre.outer_radius = 0.31
+		tyre.rings = 12
+		tyre.ring_segments = 5
+		_meshes["tyre"] = tyre
+	k.part(tyre, "tyre_paint", xf, WHITE.darkened(rng.randf_range(0.05, 0.25)), true)
+
+
+# --- the windsock ----------------------------------------------------------------------
+
+## The windsock at `base` (on the ground): a galvanised mast hinged at its
+## foot on a concrete footing, running up through the throat hoop to the
+## swivel at its top, and the sock laced to the hoop, flying out with the
+## wind (`wind_local`, in the kit's frame), straight off its frame and
+## drooping toward its open tail as a sock does in a fresh breeze, its
+## fabric creased. A militia's (`worn`) is a scaffold pipe stood in a drum of
+## concrete, its sock faded and grimy.
+static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: RandomNumberGenerator, worn := false) -> void:
+	var foot := base
+	if worn:
+		BuildingFittings.drum(k, base + Vector3(0, -0.2, 0), Color(0.3, 0.32, 0.3), false, rng.randf() * TAU, "rust_steel")
+		k.cyl(0.285, 0.285, 0.02, base + Vector3(0, 0.67, 0), "concrete", Color(0.5, 0.49, 0.46), Vector3.ZERO, 14, false)
+		foot = base + Vector3(0, 0.68, 0)
+	else:
+		k.box(Vector3(0.55, 0.2, 0.55), base + Vector3(0, 0.04, 0), "concrete", Color(0.52, 0.5, 0.47))
+		# the hinge at its foot, so the mast lowers for the sock to be changed
+		for sx: float in [-1.0, 1.0]:
+			k.plate(Vector3(0.016, 0.34, 0.14), base + Vector3(sx * 0.052, 0.3, 0), "galvanised", null, Vector3.ZERO, true)
+		k.cyl(0.016, 0.016, 0.14, base + Vector3(0, 0.36, 0), "galvanised", null, Vector3(0, 0, PI * 0.5), 6, false)
+		foot = base + Vector3(0, 0.14, 0)
+	var top := base.y + MAST
+	var mast_kind := "rust_steel" if worn else "galvanised"
+	k.cyl(0.032, 0.042, top - foot.y, Vector3(base.x, (foot.y + top) * 0.5, base.z), mast_kind, null, Vector3.ZERO, 8)
+	k.cyl(0.05, 0.045, 0.1, Vector3(base.x, top + 0.05, base.z), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, 8, false)
+	var heading := Basis(Vector3.UP, atan2(-wind_local.z, wind_local.x))
+	var side := heading * Vector3.BACK
+	# The sock: its throat hoop round the mast's top, the first stretch of it
+	# held straight by the frame inside it, then drooping more and more to
+	# the tail. Each band is a part, so it takes its own colour.
+	var droop0 := rng.randf_range(0.03, 0.1)
+	var droop1 := droop0 + rng.randf_range(0.18, 0.42)
+	var throat := Vector3(base.x, top - SOCK_THROAT - 0.04, base.z)
+	var ring_dir := heading * Vector3(cos(droop0), -sin(droop0), 0)
+	k.part(BuildingKit.ring(SOCK_THROAT - 0.012, SOCK_THROAT + 0.012), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
+	const STEPS := 15
+	var centres := PackedVector3Array([throat])
+	var dirs := PackedVector3Array([ring_dir])
+	for s in STEPS:
+		var t := (s + 1.0) / STEPS
+		var a := droop0 if t < 0.2 else lerpf(droop0, droop1, pow((t - 0.2) / 0.8, 1.5))
+		var d := heading * Vector3(cos(a), -sin(a), 0)
+		centres.append(centres[s] + d * SOCK_LENGTH / STEPS)
+		dirs.append(d)
+	var crease := rng.randf() * TAU
+	var orange := Color(0.8, 0.46, 0.28) if worn else SOCK
+	var white := Color(0.76, 0.74, 0.68) if worn else WHITE
+	for band in 5:
+		var mesh := _sock_band(centres, dirs, side, band * 3, band * 3 + 3, crease)
+		mesh.set_meta(&"windsock", band)
+		k.part(mesh, "fabric", Transform3D.IDENTITY, orange if band % 2 == 0 else white, true)
+
+
+## One band of a windsock's sock: the tapering tube from centre `i0` to `i1`
+## of the sock's line (`centres`, `dirs` its way at each), creased more and
+## sagging flatter toward the tail, faced inside too (it's open at both ends).
+static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, side: Vector3, i0: int, i1: int, crease: float) -> ArrayMesh:
+	const SIDES := 12
+	var last := centres.size() - 1
+	var rings: Array[PackedVector3Array] = []
+	var outs: Array[PackedVector3Array] = []
+	for i in range(i0, i1 + 1):
+		var t := float(i) / last
+		var d := dirs[i]
+		var up := side.cross(d).normalized()
+		var r := SOCK_THROAT * (1.0 - 0.48 * t)
+		var ring := PackedVector3Array()
+		var out := PackedVector3Array()
+		for s in SIDES:
+			var a := TAU * s / SIDES
+			var crumple := 1.0 + 0.07 * t * sin(a * 5.0 + crease + t * 7.0)
+			var o := side * cos(a) + up * sin(a) * (1.0 - 0.16 * t * t)
+			ring.append(centres[i] + o * r * crumple)
+			out.append(o.normalized())
+		rings.append(ring)
+		outs.append(out)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in rings.size() - 1:
+		for s in SIDES:
+			var s2 := (s + 1) % SIDES
+			var a0 := rings[i][s]
+			var a1 := rings[i][s2]
+			var b0 := rings[i + 1][s]
+			var b1 := rings[i + 1][s2]
+			var na := outs[i][s]
+			var nb := outs[i][s2]
+			var nc := outs[i + 1][s]
+			var nd := outs[i + 1][s2]
+			for face: float in [1.0, -1.0]:
+				_tri_n(v, n, a0, b0, b1, na * face, nc * face, nd * face)
+				_tri_n(v, n, a0, b1, a1, na * face, nd * face, nb * face)
+	return _commit(v, n)
+
+
+# --- fuel and fire ---------------------------------------------------------------------
+
+## Where the regular army's fuel pit lies off the pad's side, in the pad's
+## frame (`hs` the pad's half width): its middle and how far its berm reaches
+## each way (x, z), so the grass is cleared off it too (Grass._blocked_job).
+static func fuel_pit(hs: float) -> Array:
+	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.2, 2.75)]
+
+
+## A pillow tank of fuel (a collapsible bladder of a few hundred gallons)
+## lying at `c`, long along `yaw`, in a pit scraped out within a low earth
+## berm and lined with sheeting, the liner's edge held down over the berm
+## with sandbags; its fill and vent on top, the lifting loops at its corners,
+## the discharge at one end. Returns where the hose leaves its valve.
+static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGenerator) -> Vector3:
+	const L := 2.4
+	const W := 1.3
+	const H := 0.46
+	var b := k.at_point(c, Vector3(0, yaw, 0))
+	# the berm round it, a spade's throw of earth rounded over, and the
+	# liner over the pit's floor, up its inside face and over its crest
+	var pit := Vector2(L * 0.5 + 0.3, W * 0.5 + 0.3)
+	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.12, 0.1), Vector2(0.25, 0.21), Vector2(0.38, 0.28), Vector2(0.5, 0.3), Vector2(0.63, 0.27), Vector2(0.8, 0.14), Vector2(1.0, 0.0), Vector2(1.3, -0.4)])
+	b.part(_ring_sweep("berm", pit, bank), "bank", Transform3D.IDENTITY, Color(0.34, 0.3, 0.21), true)
+	var liner := PackedVector2Array([Vector2(-0.32, 0.008), Vector2(0.0, 0.012), Vector2(0.12, 0.112), Vector2(0.25, 0.222), Vector2(0.38, 0.292), Vector2(0.47, 0.312)])
+	b.part(_ring_sweep("liner", pit, liner), "bladder", Transform3D.IDENTITY, Color(0.075, 0.08, 0.075), false)
+	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.075, 0.08, 0.075))
+	# sandbags along the crest holding the liner down
+	for i in 6:
+		var along := rng.randf_range(-0.75, 0.75)
+		var at := Vector3(along * pit.x, 0.36, (pit.y + 0.48) * (1.0 if i % 2 == 0 else -1.0))
+		var turn := 0.0
+		if i >= 4:
+			at = Vector3((pit.x + 0.48) * (1.0 if i == 4 else -1.0), 0.36, along * pit.y)
+			turn = PI * 0.5
+		b.block(Vector3(0.44, 0.13, 0.26), at, "sandbag", Color(0.55, 0.5, 0.38), Vector3(rng.randf_range(-0.12, 0.12), turn + rng.randf_range(-0.35, 0.35), 0), true)
+	# the tank, its welded flange round its foot, the fittings
+	b.part(_pillow(L, W, H), "bladder", Transform3D(Basis.IDENTITY, Vector3(0, 0.008, 0)), null, true)
+	b.plate(Vector3(L + 0.06, 0.012, W + 0.06), Vector3(0, 0.012, 0), "bladder", Color(0.09, 0.095, 0.085))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			b.part(BuildingKit.ring(0.028, 0.045), "canvas", Transform3D(Basis.IDENTITY, Vector3(sx * (L * 0.5 + 0.03), 0.02, sz * (W * 0.5 + 0.03))), Color(0.36, 0.36, 0.26), false)
+	b.cyl(0.09, 0.1, 0.05, Vector3(-L * 0.18, H + 0.02, 0), "metal_dark", Color(0.24, 0.24, 0.22), Vector3.ZERO, 10, false)
+	b.cyl(0.05, 0.05, 0.07, Vector3(-L * 0.18, H + 0.07, 0), "metal_dark", Color(0.18, 0.18, 0.17), Vector3.ZERO, 8, false)
+	b.cyl(0.035, 0.035, 0.05, Vector3(L * 0.22, H + 0.03, 0), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, 8, false)
+	b.cyl(0.055, 0.06, 0.16, Vector3(L * 0.5 + 0.06, 0.12, 0), "metal_dark", Color(0.24, 0.24, 0.22), Vector3(0, 0, PI * 0.5), 10, false)
+	b.box(Vector3(0.12, 0.14, 0.12), Vector3(L * 0.5 + 0.2, 0.12, 0), "paint", Color(0.42, 0.36, 0.14))
+	return b.to_model(Vector3(L * 0.5 + 0.28, 0.1, 0))
+
+
+## A ring of earth (or what lies on it) round a rectangle `inner` (half
+## extents) from its middle: the cross-section `profile` (out from the
+## rectangle's edge, up) swept round it, mitred at the corners, cached by
+## `key`.
+static func _ring_sweep(key: String, inner: Vector2, profile: PackedVector2Array) -> ArrayMesh:
+	var full := "sweep|%s|%.2f|%.2f" % [key, inner.x, inner.y]
+	if _meshes.has(full):
+		return _meshes[full]
+	# each profile point's normal in the section (out, up), from its neighbours
+	var across := PackedVector2Array()
+	for i in profile.size():
+		var d := profile[mini(i + 1, profile.size() - 1)] - profile[maxi(i - 1, 0)]
+		across.append(Vector2(-d.y, d.x).normalized())
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var outs := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+	for side in 4:
+		var out: Vector3 = outs[side]
+		var along: Vector3 = outs[(side + 1) % 4]
+		var half := inner.y if side % 2 == 0 else inner.x
+		var run := inner.x if side % 2 == 0 else inner.y
+		for i in profile.size() - 1:
+			var p0 := profile[i]
+			var p1 := profile[i + 1]
+			# (each end of the side runs out along the corner's mitre)
+			var a0 := out * (half + p0.x) - along * (run + p0.x) + Vector3(0, p0.y, 0)
+			var a1 := out * (half + p0.x) + along * (run + p0.x) + Vector3(0, p0.y, 0)
+			var b0 := out * (half + p1.x) - along * (run + p1.x) + Vector3(0, p1.y, 0)
+			var b1 := out * (half + p1.x) + along * (run + p1.x) + Vector3(0, p1.y, 0)
+			var n0 := (out * across[i].x + Vector3(0, across[i].y, 0)).normalized()
+			var n1 := (out * across[i + 1].x + Vector3(0, across[i + 1].y, 0)).normalized()
+			_tri_n(v, n, a0, a1, b1, n0, n0, n1)
+			_tri_n(v, n, a0, b1, b0, n0, n1, n1)
+	var m := _commit(v, n)
+	_meshes[full] = m
+	return m
+
+
+## The pillow tank's shape, `L` by `W` and `H` high when full: two sheets
+## welded round their edges, so it rises steep from its flange to a top that
+## is all but flat, its corners rounded, the fabric a little slack and
+## creased on top.
+static func _pillow(L: float, W: float, H: float) -> ArrayMesh:
+	var key := "pillow|%.2f|%.2f|%.2f" % [L, W, H]
+	if _meshes.has(key):
+		return _meshes[key]
+	const NX := 20
+	const NZ := 12
+	const ROUND := 0.32
+	const BULGE := 0.42
+	var height := func(x: float, z: float) -> float:
+		var q := Vector2(absf(x) - (L * 0.5 - ROUND), absf(z) - (W * 0.5 - ROUND))
+		var sd := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - ROUND
+		var t := clampf(-sd / BULGE, 0.0, 1.0)
+		var slack := 1.0 - 0.025 * sin(x * 5.3 + 0.7) * sin(z * 6.1 + 1.3) * t - 0.035 * t * (1.0 - absf(x) / (L * 0.5))
+		return H * pow(sin(t * PI * 0.5), 0.6) * slack
+	var at := func(i: int, j: int) -> Vector3:
+		var x := -L * 0.5 + L * i / NX
+		var z := -W * 0.5 + W * j / NZ
+		return Vector3(x, float(height.call(x, z)), z)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for j in NZ:
+		for i in NX:
+			var a: Vector3 = at.call(i, j)
+			var b: Vector3 = at.call(i + 1, j)
+			var c: Vector3 = at.call(i + 1, j + 1)
+			var d: Vector3 = at.call(i, j + 1)
+			var nrm := func(p: Vector3) -> Vector3:
+				var e := 0.02
+				return Vector3(float(height.call(p.x - e, p.z)) - float(height.call(p.x + e, p.z)), 2.0 * e, float(height.call(p.x, p.z - e)) - float(height.call(p.x, p.z + e))).normalized()
+			_tri_n(v, n, a, b, c, nrm.call(a), nrm.call(b), nrm.call(c))
+			_tri_n(v, n, a, c, d, nrm.call(a), nrm.call(c), nrm.call(d))
+	var m := _commit(v, n)
+	_meshes[key] = m
+	return m
+
+
+## A fuel pump skid at `c`, as a forward refuelling point sets up beside its
+## tank: a frame, the engine and pump on it, the filter-separator standing
+## at one end. Returns [where the hose from the tank comes in, where the
+## hose to the pad goes out].
+static func fuel_pump(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) -> Array:
+	var p := k.at_point(c, Vector3(0, rng.randf_range(-0.2, 0.2), 0))
+	var od := Color(0.3, 0.32, 0.22)
+	for sz: float in [-1.0, 1.0]:
+		p.bar(Vector3(-0.5, 0.04, sz * 0.28), Vector3(0.5, 0.04, sz * 0.28), 0.05, 0.05, "paint", od.darkened(0.2))
+	p.bar(Vector3(-0.45, 0.06, -0.28), Vector3(-0.45, 0.06, 0.28), 0.04, 0.04, "paint", od.darkened(0.2))
+	p.bar(Vector3(0.45, 0.06, -0.28), Vector3(0.45, 0.06, 0.28), 0.04, 0.04, "paint", od.darkened(0.2))
+	p.box(Vector3(0.42, 0.36, 0.4), Vector3(-0.15, 0.26, 0), "paint", od)
+	p.box(Vector3(0.36, 0.05, 0.34), Vector3(-0.15, 0.465, 0), "paint", od.darkened(0.1))
+	p.cyl(0.11, 0.11, 0.22, Vector3(0.18, 0.2, 0), "paint", od.lightened(0.05), Vector3(0, 0, PI * 0.5), 10)
+	p.cyl(0.13, 0.13, 0.62, Vector3(0.38, 0.39, 0.12), "paint", Color(0.62, 0.6, 0.52), Vector3.ZERO, 12)
+	p.cyl(0.14, 0.14, 0.04, Vector3(0.38, 0.72, 0.12), "metal_dark", Color(0.25, 0.25, 0.24), Vector3.ZERO, 12, false)
+	p.cyl(0.03, 0.03, 0.35, Vector3(-0.42, 0.62, -0.12), "metal_dark", Color(0.15, 0.15, 0.14), Vector3.ZERO, 6, false)
+	return [p.to_model(Vector3(-0.5, 0.12, 0.1)), p.to_model(Vector3(0.5, 0.15, 0.12))]
+
+
+## A militia's fuel: drums on a pallet, two more lying on timbers, a hand
+## pump in the bung of one (returns where its hose comes off).
+static func drums(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var colours := [Color(0.22, 0.3, 0.42), Color(0.35, 0.36, 0.28), Color(0.45, 0.2, 0.14), Color(0.3, 0.33, 0.3)]
+	var yaw := rng.randf_range(-0.2, 0.2)
+	var d := k.at_point(c, Vector3(0, yaw, 0))
+	BuildingFittings.pallet(d, Vector3(0, 0, 0), Vector2(1.2, 1.2), Color(0.5, 0.42, 0.3), 0.0)
+	for i in 4:
+		var at := Vector3((i % 2 - 0.5) * 0.6, 0.13, (floorf(i * 0.5) - 0.5) * 0.6)
+		BuildingFittings.drum(d, at, colours[rng.randi() % colours.size()], false, rng.randf() * TAU, "rust_steel" if rng.randf() < 0.4 else "car_paint")
+	for i in 2:
+		d.block(Vector3(0.1, 0.08, 0.9), Vector3(-0.35 + i * 0.7, 0.04, -1.25), "wood_dark", Color(0.35, 0.27, 0.18))
+		BuildingFittings.drum(d, Vector3((i - 0.5) * 0.64, 0.08, -1.25), colours[rng.randi() % colours.size()], true, PI * 0.5, "rust_steel")
+	# the rotary hand pump on its standpipe, the crank out to one side
+	var top := Vector3(0.3, 1.02, 0.3)
+	d.cyl(0.02, 0.02, 0.35, top + Vector3(0, 0.17, 0), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, 6, false)
+	d.cyl(0.08, 0.08, 0.1, top + Vector3(0, 0.38, 0), "paint", Color(0.55, 0.12, 0.08), Vector3(PI * 0.5, 0, 0), 10)
+	d.bar(top + Vector3(0, 0.38, 0.06), top + Vector3(0.18, 0.5, 0.08), 0.02, 0.02, "metal_dark", Color(0.2, 0.2, 0.19))
+	d.cyl(0.018, 0.018, 0.14, top + Vector3(0.1, 0.38, 0), "metal_dark", Color(0.2, 0.2, 0.19), Vector3(0, 0, PI * 0.5), 6, false)
+	return d.to_model(top + Vector3(0.18, 0.38, 0))
+
+
+## A hose lying through `points` (in the kit's frame) on whatever is under
+## it (`lie`: the pad, its bed, the ground), each leg bowed into a slight
+## curve as a hose lies, from the first point's fitting to the last's.
+static func _hose(k: BuildingKit, points: Array, lie: Callable) -> void:
+	var pts := PackedVector3Array()
+	for i in points.size() - 1:
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var bend := (b - a).cross(Vector3.UP).normalized() * (b - a).length() * 0.08 * (1.0 if i % 2 == 0 else -1.0)
+		for s in 6:
+			var t := s / 6.0
+			var p := a.lerp(b, t) + bend * sin(t * PI)
+			if i > 0 or s > 0:
+				p.y = (lie.call(p) as Vector3).y + 0.032
+			pts.append(p)
+	pts.append(points[points.size() - 1])
+	k.part(BuildingKit.tube_mesh(pts, 0.032, 6), "rubber", Transform3D.IDENTITY, Color(0.07, 0.07, 0.065), false)
+
+
+## The refuelling nozzle laid on its drip pan at the pad's edge.
+static func _nozzle(k: BuildingKit, at: Vector3) -> void:
+	k.plate(Vector3(0.5, 0.025, 0.36), at + Vector3(0, 0.012, 0), "steel", Color(0.32, 0.32, 0.3), Vector3(0, 0.3, 0), true)
+	k.box(Vector3(0.3, 0.09, 0.1), at + Vector3(0.04, 0.07, 0), "metal_dark", Color(0.22, 0.22, 0.21), Vector3(0, 0.5, 0))
+	k.cyl(0.025, 0.03, 0.18, at + Vector3(-0.14, 0.07, -0.06), "steel", Color(0.5, 0.5, 0.48), Vector3(0, 0.5, PI * 0.5), 8, false)
+
+
+## A wheeled fire extinguisher (a 150 lb unit, as a refuelling point keeps)
+## at `c`, its handle toward `yaw`: the red bottle tipped back on its two
+## wheels, the hose coiled on its hook.
+static func extinguisher_cart(k: BuildingKit, c: Vector3, yaw: float) -> void:
+	var x := k.at_point(c, Vector3(0, yaw, 0))
+	for sx: float in [-1.0, 1.0]:
+		x.cyl(0.2, 0.2, 0.07, Vector3(sx * 0.3, 0.2, 0), "rubber", Color(0.08, 0.08, 0.08), Vector3(0, 0, PI * 0.5), 12)
+		x.cyl(0.08, 0.08, 0.075, Vector3(sx * 0.3, 0.2, 0), "paint", Color(0.55, 0.1, 0.07), Vector3(0, 0, PI * 0.5), 8, false)
+	x.rod(Vector3(-0.32, 0.2, 0), Vector3(0.32, 0.2, 0), 0.015, "steel", Color(0.3, 0.3, 0.3))
+	var lean := Basis(Vector3.RIGHT, -0.28)
+	x.part(Res.cyl(0.14, 0.14, 0.95, 12), "paint", Transform3D(lean, Vector3(0, 0.62, 0.1)), Color(0.62, 0.08, 0.06), true)
+	x.part(Res.dome(0.14, 12), "paint", Transform3D(lean, Vector3(0, 0.62, 0.1) + lean * Vector3(0, 0.475, 0)), Color(0.62, 0.08, 0.06), true)
+	x.cyl(0.03, 0.03, 0.1, Vector3(0, 0.62, 0.1) + lean * Vector3(0, 0.58, 0), "steel", Color(0.45, 0.45, 0.43), Vector3(-0.28, 0, 0), 6, false)
+	for sx: float in [-1.0, 1.0]:
+		x.rod(Vector3(sx * 0.18, 0.2, -0.02), Vector3(sx * 0.18, 1.05, 0.3), 0.012, "paint", Color(0.18, 0.18, 0.17))
+	x.rod(Vector3(-0.18, 1.05, 0.3), Vector3(0.18, 1.05, 0.3), 0.012, "paint", Color(0.18, 0.18, 0.17))
+	x.part(BuildingKit.ring(0.13, 0.16), "rubber", Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.28), Vector3(0, 0.7, 0.3)), Color(0.06, 0.06, 0.06), false)
+
+
+## A militia's fire point: a drum of sand with its scoop, two extinguishers
+## stood by it.
+static func _fire_point(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) -> void:
+	BuildingFittings.drum(k, c, Color(0.5, 0.14, 0.1), false, rng.randf() * TAU, "rust_steel")
+	k.cyl(0.27, 0.27, 0.02, c + Vector3(0, 0.84, 0), "earth", Color(0.62, 0.55, 0.42), Vector3.ZERO, 14, false)
+	for i in 2:
+		var at := c + Vector3(0.45 + i * 0.25, 0, -0.2 + i * 0.12)
+		k.cyl(0.075, 0.075, 0.5, at + Vector3(0, 0.25, 0), "paint", Color(0.6, 0.09, 0.07), Vector3.ZERO, 10)
+		k.part(Res.dome(0.075, 10), "paint", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.5, 0)), Color(0.6, 0.09, 0.07), false)
+		k.box(Vector3(0.05, 0.05, 0.14), at + Vector3(0, 0.6, 0.02), "metal_dark", Color(0.15, 0.15, 0.14), Vector3.ZERO, false)
+
+
+# --- meshes ----------------------------------------------------------------------------
+
+## A triangle wound the way Godot draws front faces whichever way it came,
+## all three corners sharing `normal`.
+static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, normal: Vector3) -> void:
+	_tri_n(v, n, a, b, c, normal, normal, normal)
+
+
+## (with a normal at each corner, the face turned to their sum)
+static func _tri_n(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
+	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
+		v.append_array([a, c, b])
+		n.append_array([na, nc, nb])
+	else:
+		v.append_array([a, b, c])
+		n.append_array([na, nb, nc])
+
+
+static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(m, arrays)
+	return m

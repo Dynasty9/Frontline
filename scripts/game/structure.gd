@@ -4421,13 +4421,16 @@ func _build_model() -> void:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
 		"helipad":
-			# a forward helipad (BuildingAirfield): the pad, its markings, the
-			# windsock, the fuel bladder; its edge lights glow on their own
-			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, Basis(Vector3.UP, -yaw) * Fires.WIND)
-			for x in [-4.6, 4.6]:
-				for z in [-4.6, 4.6]:
-					Res.mi(model, Res.cyl(0.06, 0.09, 0.1, 8), Res.mat(Color(0.25, 0.25, 0.24)), Vector3(x, 0.15, z), Vector3.ZERO, false)
-					Res.mi(model, Res.sphere(0.07, 6), Res.mat(Color(1, 0.6, 0.2), 0.5, 3.0, true), Vector3(x, 0.24, z), Vector3.ZERO, false)
+			# a forward helipad (BuildingAirfield): the pad laid to the ground
+			# under it, its markings and edge lights, the windsock, the fuel
+			# and the fire point
+			var ground := Callable()
+			if world != null and not world.terrain.landform.heights.is_empty():
+				var site := Transform3D(Basis(Vector3.UP, yaw), position)
+				var land: Landform = world.terrain.landform
+				var foot_y := position.y
+				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, Basis(Vector3.UP, -yaw) * Fires.WIND, ground)
 			_flag = _box(hoist + Vector3(0.5, -0.3, 0), Vector3(0.95, 0.6, 0.03), tc)
 		"tunnel":
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)

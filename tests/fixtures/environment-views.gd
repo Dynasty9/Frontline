@@ -159,6 +159,60 @@ func capture() -> void:
 				var name := "coalition" if st.team == 0 else "rebels"
 				views.append([name + "-roadside-command", st.position + frame * Vector3(3, 0, 1), 50.0, -52.0, float(st.yaw) + 0.85])
 				views.append([name + "-roadside-close", st.position + frame * Vector3(7, 0, 1.5), 22.0, -32.0, float(st.yaw) + 1.05])
+	if "--capture-set=helipad" in OS.get_cmdline_user_args():
+		# Each side's helipad where its commander might put one: on open
+		# ground a little behind its first FOB, squared to the front, built.
+		# From the battle camera as that side's commander sees it, and closer.
+		views = []
+		for pad_team in 2:
+			var fob = null
+			for st in world.structures:
+				if st.skind == "fob" and st.team == pad_team:
+					fob = st
+					break
+			assert(fob != null, "Each side starts with a FOB")
+			var back := Vector3(0, 0, 1) if pad_team == 0 else Vector3(0, 0, -1)
+			var pad_yaw: float = fob.yaw
+			var spot := Vector3.INF
+			for reach in range(30, 70, 4):
+				for i in 12:
+					var turn := ceilf(i * 0.5) * 0.3 * (1.0 if i % 2 == 0 else -1.0)
+					var at: Vector3 = fob.position + Basis(Vector3.UP, turn) * back * float(reach)
+					at.y = 0.0
+					if world.placement_error(pad_team, "helipad", at, pad_yaw) == "":
+						spot = at
+						break
+				if spot != Vector3.INF:
+					break
+			assert(spot != Vector3.INF, "A helipad fits behind the FOB")
+			var pad = world.spawn("structure", {"skind": "helipad", "team": pad_team, "pos": spot, "yaw": pad_yaw, "built": true, "progress": 1.0})
+			var side_name := "coalition" if pad_team == 0 else "rebels"
+			views.append([side_name + "-pad-command", pad.position, 55.0, -50.0, pad_yaw])
+			views.append([side_name + "-pad-close", pad.position, 20.0, -40.0, pad_yaw + 0.6])
+			print("CAPTURE helipad ", side_name, " ", pad.position)
+			if pad_team == 0:
+				# and one on the steepest ground near there it may be built on,
+				# seen from below its fall: how a pad sits on a slope
+				var steep := Vector3.INF
+				var fall := 0.0
+				for gx in range(-90, 91, 6):
+					for gz in range(-90, 91, 6):
+						var at: Vector3 = fob.position + Vector3(gx, 0, gz)
+						at.y = 0.0
+						if Vector2(gx, gz).length() < 30.0 or world.placement_error(pad_team, "helipad", at, pad_yaw) != "":
+							continue
+						var lf = world.terrain.landform
+						var rise: float = absf(lf.height(at + Vector3(5, 0, 5)) - lf.height(at - Vector3(5, 0, 5))) + absf(lf.height(at + Vector3(5, 0, -5)) - lf.height(at - Vector3(5, 0, -5)))
+						if rise > fall:
+							fall = rise
+							steep = at
+				if steep != Vector3.INF:
+					var sloped = world.spawn("structure", {"skind": "helipad", "team": pad_team, "pos": steep, "yaw": pad_yaw, "built": true, "progress": 1.0})
+					var lf2 = world.terrain.landform
+					var downhill := Vector3(lf2.height(steep + Vector3(-4, 0, 0)) - lf2.height(steep + Vector3(4, 0, 0)), 0, lf2.height(steep + Vector3(0, 0, -4)) - lf2.height(steep + Vector3(0, 0, 4)))
+					var look_yaw := atan2(downhill.x, downhill.z) if downhill.length() > 0.01 else pad_yaw
+					views.append(["coalition-pad-slope", sloped.position, 18.0, -26.0, look_yaw])
+					print("CAPTURE helipad slope ", sloped.position, " rise=", fall)
 	# (FL_ONLY_VIEW="name,x,z,distance,pitch,yaw": just that view, to match a
 	# camera another revision chose)
 	if OS.has_environment("FL_ONLY_VIEW"):

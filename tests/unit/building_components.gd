@@ -515,30 +515,74 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
-	# A helipad keeps its pad flat and its windsock, fuel and flag about its
-	# edge (its edge markers half tyres, half sunk), for either side.
+	# A helipad's pad and its fittings keep about its footprint (the fuel pit,
+	# the windsock and the flag stand a pace or two off its edges; only the
+	# sock itself flies further, with the wind), for either side.
 	for side in 2:
 		var hp := Structure.preview_model("helipad", side)
 		var hpb := _bounds(hp, Transform3D.IDENTITY)
-		check(hp.get_child_count() > 0 and hpb.size.x <= 12.5 and hpb.size.z <= 12.5 and hpb.position.y >= -0.3 and hpb.end.y < 5.0, "a helipad keeps to its pad (%d: %s)" % [side, hpb])
+		check(hp.get_child_count() > 0 and hpb.size.x <= 20.0 and hpb.size.z <= 20.0 and hpb.position.y >= -0.5 and hpb.end.y < 5.5, "a helipad keeps to its pad (%d: %s)" % [side, hpb])
 		hp.free()
+		var hpk := kit()
+		BuildingAirfield.helipad(hpk, Vector3(10, 3, 10), side, hpk.rng, Fires.WIND)
+		var hp_fit := AABB()
+		for hp_child in hpk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi != null and hp_mi.mesh != null and not hp_mi.mesh.has_meta(&"windsock"):
+				var hp_box := hp_mi.transform * hp_mi.mesh.get_aabb()
+				hp_fit = hp_box if hp_fit.size == Vector3.ZERO else hp_fit.merge(hp_box)
+		check(hp_fit.position.x >= -9.3 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
+		hpk.sink.root.free()
+	# On sloping, uneven ground the pad is laid to the ground's fall: no corner
+	# sinks into it or stands far off it, its bed runs between the pad's edge
+	# and the ground (never above or below both), and the fuel pit sits on it.
+	var hp_ground := func(p: Vector3) -> float: return 0.03 * p.x - 0.022 * p.z + 0.06 * sin(p.x * 0.45 + 0.3) * cos(p.z * 0.38)
+	for side in 2:
+		var gk := kit()
+		BuildingAirfield.helipad(gk, Vector3(10, 3, 10), side, gk.rng, Fires.WIND, hp_ground)
+		var hp_pads := 0
+		for hp_child in gk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi == null or hp_mi.mesh == null or hp_mi.material_override == null:
+				continue
+			var hp_kind := hp_mi.material_override.resource_name
+			if hp_kind in ["landing_mat", "pad_concrete"] and hp_mi.mesh.get_aabb().size.x > 9.0:
+				hp_pads += 1
+				var hp_box := hp_mi.mesh.get_aabb()
+				for hp_corner: Vector3 in [Vector3(-4.9, 0, -4.9), Vector3(4.9, 0, -4.9), Vector3(-4.9, 0, 4.9), Vector3(4.9, 0, 4.9)]:
+					var hp_top := hp_mi.transform * Vector3(hp_corner.x, hp_box.end.y, hp_corner.z)
+					var hp_over := hp_top.y - float(hp_ground.call(hp_top))
+					check(hp_over > 0.0 and hp_over < 0.32, "a helipad lies on its ground at its corners (%d: %.3f at %s)" % [side, hp_over, hp_top])
+			elif hp_kind == "gravel":
+				var hp_verts: PackedVector3Array = hp_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				var hp_stray := 0
+				for hp_v in hp_verts:
+					var hp_g := float(hp_ground.call(hp_v))
+					if hp_v.y > hp_g + 0.34 or hp_v.y < hp_g - 0.35:
+						hp_stray += 1
+				check(hp_stray == 0, "a helipad's bed runs from the pad down to the ground (%d: %d stray)" % [side, hp_stray])
+			elif hp_kind == "bank":
+				# (level, at its highest corner's height: never sunk into the ground)
+				var hp_at := hp_mi.transform.origin
+				var hp_rise := hp_at.y - float(hp_ground.call(hp_at))
+				check(hp_rise > -0.01 and hp_rise < 0.25, "the fuel pit stands on the ground (%.3f)" % hp_rise)
+		check(hp_pads == 1, "a helipad has one pad (%d)" % hp_pads)
+		gk.sink.root.free()
 	# Turning either pad must not turn its windsock away from the shared wind.
 	for side in 2:
 		for pad_yaw: float in [0.0, PI * 0.5, PI, PI * 1.5]:
 			var sock_kit := kit()
 			BuildingAirfield.helipad(sock_kit, Vector3(10, 3, 10), side, sock_kit.rng, Basis(Vector3.UP, -pad_yaw) * Fires.WIND)
-			var sock_stripes: Array[Vector3] = []
+			var sock_bands := {}
 			for child in sock_kit.sink.root.get_children():
 				var sock_mesh := child as MeshInstance3D
-				if sock_mesh != null and sock_mesh.mesh is CylinderMesh:
-					var sock_cylinder := sock_mesh.mesh as CylinderMesh
-					if is_equal_approx(sock_cylinder.height, 0.24) and sock_cylinder.radial_segments == 12:
-						sock_stripes.append(sock_mesh.position)
-			check(sock_stripes.size() == 5, "the windsock has five striped sections")
-			if sock_stripes.size() == 5:
-				var pad_downwind := Basis(Vector3.UP, pad_yaw) * (sock_stripes[4] - sock_stripes[0])
+				if sock_mesh != null and sock_mesh.mesh != null and sock_mesh.mesh.has_meta(&"windsock"):
+					sock_bands[int(sock_mesh.mesh.get_meta(&"windsock"))] = sock_mesh.transform * sock_mesh.mesh.get_aabb().get_center()
+			check(sock_bands.size() == 5, "the windsock has five striped bands")
+			if sock_bands.size() == 5:
+				var pad_downwind: Vector3 = Basis(Vector3.UP, pad_yaw) * ((sock_bands[4] as Vector3) - (sock_bands[0] as Vector3))
 				pad_downwind.y = 0.0
-				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.9999, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
+				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.999, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
 			sock_kit.sink.root.free()
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet

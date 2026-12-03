@@ -351,6 +351,15 @@ func _blocked_job() -> BlockedJob:
 			if st.skind == "bunker":
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
+			elif st.skind == "helipad":
+				# The downwash strips the grass off the ground for a pace or two
+				# round a pad, down to the gravel and earth of its bed.
+				cleared += Vector2(1.2, 1.2)
+				if st.team != 1:
+					# (and off the fuel pit standing out past that on one side)
+					var pit: Array = BuildingAirfield.fuel_pit(st.foot.x)
+					var at: Vector3 = st.position + Basis(Vector3.UP, float(st.yaw)) * (pit[0] as Vector3)
+					j.boxes.append([Vector2(at.x, at.z), pit[1], float(st.yaw)])
 			j.boxes.append([Vector2(st.position.x, st.position.z), cleared, float(st.yaw)])
 	# sidewalks, squares, gardens and the like
 	for e in w.decor:

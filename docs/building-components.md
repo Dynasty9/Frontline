@@ -528,17 +528,39 @@ Render them with `--building-kinds=bales`.
 
 ## The helipad
 
-A side's helipad is `BuildingAirfield.helipad`:
-- **The pad:** a regular army's is aluminium landing mat in a bond with ramp panels round its edge; a militia's is
-  concrete, cracked and patched.
-- **Markings and edge:** a touchdown circle painted round an H, halved tyres painted white for edge markers, tie-down
-  rings.
-- **Round its corners:** a windsock lifting on its mast, a fuel bladder on its berm with its hose and pump, chocks,
-  a fire extinguisher, and the flag. The edge lights glow on their own nodes, as before.
+A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
+- **Laid to the ground.** The pad keeps the fall of the ground under it (a forward pad is graded, not levelled),
+  lifted where the ground humps above that plane so it never sinks into it (`Structure` hands it the ground's
+  height). It lies on a bed: a band of gravel at its edge, then the earth the downwash has scoured bare, out across
+  a ragged margin to the ground, made up into a shoulder where the ground falls away and cut back where it rises.
+  The grass is cleared over the bed (`Grass._blocked_job`).
+- **The pad.** A regular army's is AM-2 aluminium landing mat, 38 mm thick, with tapered ramp panels staked along its
+  edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few bites with earth and
+  lumps of it lying in them, and weeds along its edge and joints.
+- **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 27 and
+  28; `pad_mark` in the surface shader is the 6.8 m touchdown circle and the 3.2 m H). The mat's 3.66 by 0.61 m panels
+  lie in a brick bond, each a shade of its own (the odd one swapped in from another mat), with dark joints, a locking
+  bar at every panel's end and non-skid grit, the coat chipped to the metal along the panel edges. The slab is poured
+  in three bays each way, its sawn joints spalled along their arrises, a crack across most bays and across the corner
+  of some, worn down to the stones in places, some bays cut out and poured again, potholes filled with cold asphalt.
+  Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, and never put back
+  over a patch, the ghost of an older circle round it) and what the helicopters leave: rubber and scuffs where the
+  wheels come down, exhaust soot behind, oil under the gearbox and where the hose comes on (`BuildingAirfield.NOZZLE`),
+  and the dust the downwash blows back toward the edges and into the joints. The stains and the dust fall by the pad's
+  place in the world, so no two pads wear alike.
+- **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, or the militia's
+  half-buried tyres painted white; a standard windsock (3.6 m sock, 0.9 m throat, five bands) on a 5 m galvanised mast
+  hinged at its foot (a militia's is a scaffold pipe in a drum of concrete), the sock flying with the weather's wind
+  and drooping toward its open tail; the fuel: a pillow tank in a lined, bermed pit, sandbags along the crest and a
+  pump skid beside it (a militia's drums on a pallet with a hand pump in one), the hose run onto the pad to the nozzle
+  on its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag.
 
-The windsock takes a wind direction in the pad's local space; placed pads use the shared weather wind, so the sock stays downwind when the pad is rotated.
+The windsock takes a wind direction in the pad's local space; placed pads use the shared weather wind, so the sock
+stays downwind when the pad is rotated.
 
-Render both sides' with `--building-kinds=helipad:0,helipad:1`.
+Render both sides' with `--building-kinds=helipad:0,helipad:1`; in a generated world with
+`tools/showcase/helipad-world.gd`; and where each side's commander would put one in the seed 3 battle with
+`tests/fixtures/environment-views.gd --capture-set=helipad`.
 
 ## Utility poles
 

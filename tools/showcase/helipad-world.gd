@@ -2,23 +2,26 @@ extends SceneTree
 ## Matched, inert in-world pad views. No generated units or flight simulation.
 ## Run at --fixed-fps 15; encode the saved frames at 15 fps.
 ## --view=normal,mat-detail,concrete-detail,windsocks selects views.
-## --smoke saves one frame per view; --output=DIR chooses the capture directory.
+## --smoke saves one frame per view; --output=DIR chooses the capture directory;
+## --size=WxH the frame (960x540 unless given).
 func _initialize() -> void: call_deferred("capture")
 func capture() -> void:
 	var output := OS.get_user_data_dir().path_join("helipad-review")
 	var frames := 30
 	var selected := ""
+	var size := Vector2i(960,540)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--output="): output=arg.get_slice("=",1)
 		if arg == "--smoke": frames=1
 		if arg.begins_with("--view="): selected=arg.get_slice("=",1)
+		if arg.begins_with("--size="): size=Vector2i(int(arg.get_slice("=",1).get_slice("x",0)),int(arg.get_slice("=",1).get_slice("x",1)))
 	DirAccess.make_dir_recursive_absolute(output)
 	var settings = root.get_node("Settings")
 	settings.apply_preset("high",false)
 	settings.v["mood"]="day"
 	settings.v["perf"]=0
-	root.size=Vector2i(960,540)
-	DisplayServer.window_set_size(Vector2i(960,540))
+	root.size=size
+	DisplayServer.window_set_size(size)
 	RenderingServer.render_loop_enabled=false
 	Engine.time_scale=0.0
 	var world = load("res://scripts/game/world.gd").new()
