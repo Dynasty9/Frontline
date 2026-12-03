@@ -55,6 +55,8 @@ var _pool: Array[SpotLight3D] = []
 var _keys: Array[String] = []
 var _fade := PackedFloat32Array()
 var _energy := PackedFloat32Array()
+var _hearth := PackedFloat32Array()  # each light's firelight phase, or -1 for a steady lamp
+var _clock := 0.0
 var _t := 0.0
 var _rooms: Array[OmniLight3D] = []
 
@@ -65,11 +67,15 @@ func setup(a: Atmosphere) -> void:
 
 
 func tick(dt: float) -> void:
-	# lights handed a window fade up between the picks
+	_clock += dt
+	# lights handed a window fade up between the picks, and firelight flickers
 	for i in _pool.size():
-		if _keys[i] != "" and _fade[i] < 1.0:
+		if _keys[i] == "":
+			continue
+		if _fade[i] < 1.0:
 			_fade[i] = minf(1.0, _fade[i] + dt * FADE_IN)
-			_pool[i].light_energy = _energy[i] * _fade[i]
+		if _fade[i] < 1.0 or _hearth[i] >= 0.0:
+			_pool[i].light_energy = _energy[i] * _fade[i] * (flicker(_clock, _hearth[i]) if _hearth[i] >= 0.0 else 1.0)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -193,6 +199,27 @@ static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
 	return out.slice(0, n)
 
 
+## Whether the house at `p` has a fire in the grate rather than a lamp lit
+## (one in seven): its firelight's phase (0..TAU), or -1 for a steady lamp.
+## The same integer hash of its 4 m cell as the window glass's (Mats: lit), so
+## glass and the light it throws flicker together.
+static func hearth(p: Vector3) -> float:
+	const M := 0xFFFFFFFF
+	var x := (floori(p.x * 0.25) + 4096) & M
+	var z := (floori(p.z * 0.25) + 4096) & M
+	var h := ((x * 1597334677) & M) ^ ((z * 3812015801) & M)
+	h = ((h ^ (h >> 16)) * 2246822519) & M
+	h ^= h >> 13
+	if (h & 1023) >= 140:
+		return -1.0
+	return float((h >> 10) & 255) / 255.0 * TAU
+
+
+## Firelight's flicker at time t for a phase (as the glass's).
+static func flicker(t: float, phase: float) -> float:
+	return 0.8 + 0.12 * sin(t * 7.3 + phase) + 0.08 * sin(t * 17.9 + phase * 3.0)
+
+
 ## The n lit windows nearest `focus` among `structures`, nearest first: key
 ## -> [world transform of the model, lamp] (a lamp as BuildingKit.lamp records it).
 static func pick(structures: Array, focus: Vector3, n: int) -> Dictionary:
@@ -233,6 +260,7 @@ func _grow(n: int) -> void:
 		_keys.append("")
 		_fade.append(0.0)
 		_energy.append(0.0)
+		_hearth.append(-1.0)
 
 
 ## Hang light i in the room behind its window and shine it out through the
@@ -260,5 +288,7 @@ func _aim(i: int, pick: Array, glow: float, shadowed: bool) -> void:
 	# brighter in some rooms than others, as the glass is
 	var room := fposmod(sin(c.x * 12.9898 + c.z * 78.233 + floorf(c.y * 0.4) * 37.719) * 43758.5453, 1.0)
 	_energy[i] = ENERGY * glow * (0.55 + 0.6 * room) * size.x * size.y / 1.4
+	_hearth[i] = hearth(c)
+	l.light_color = COLOR * Color(1.0, 0.8, 0.6) if _hearth[i] >= 0.0 else COLOR
 	l.light_energy = _energy[i] * _fade[i]
 	l.visible = true
