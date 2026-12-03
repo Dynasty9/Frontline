@@ -4,27 +4,27 @@
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (seed-3 --aivai battle, simulation held at two seconds): bollards, bollards-near, bollard-eye, bollard-close for the bollards; parked-eye and bollards-near for the bounce-light pair",
   "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, a close view and a native-resolution crop of it show the casting, the paint, the band, the wear and the foot in the paving. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical).",
-  "source_ref": "d12de165a2afd6ad435ac64ff61ba74f08b0e5e7",
+  "source_ref": "6a2b1fa559ff1130ed4a0c468ff46be96b09ad02 (close-up.jpg); comparison.jpg and bounce-light.jpg from d12de165a2afd6ad435ac64ff61ba74f08b0e5e7, whose battle-camera and closest-zoom frames differ from 6a2b1fa5 only by chip and scratch pixels too small to show there (760 pixels over 16 levels in the closest zoom)",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df (origin/main) for comparison.jpg and close-up.jpg, rendered with this PR's tests/fixtures/environment-views.gd passed by absolute path to --script; for bounce-light.jpg, this PR's build with main's scripts/game/ssgi_fx.gd (321b489b, unchanged on main since)",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, RTX 3090, High preset (bounce light Medium, SSR on), 1600x900, day, hidden-desktop launcher (look profile).",
     "command": "python tools/launch.py look --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=bollards,bollards-near,bollard-eye,bollard-close,bollard-foot,parked-eye --capture-prefix=<dir>/a",
     "comparison": "Heading bars with boxed BEFORE/AFTER tags; panels 798x449. Rows: bollards cropped to x540-1100, y330-645; bollards-near uncropped.",
-    "close_up": "Rows: bollard-eye and bollard-close uncropped (scaled to half), then bollard-close cropped to x400-1200, y255-705 at native resolution.",
+    "close_up": "Rows: bollard-eye and bollard-close uncropped (scaled to half), then bollard-close cropped to x400-1200, y255-705 at native resolution: the chips (irregular flakes in a primer rim, rust at the heart of the old ones, rust runs) and a bumper's scratch cluster on the street side, the foot in the paving.",
     "bounce_light": "Two pairs, panels 398x224: bollards-near cropped to x700-1300, y300-637, and parked-eye uncropped; before = main's bounce light, after = this PR's, same build otherwise. From the audit runs one revision before the source (its bounce light is the source's; only the chips, too small to see at that zoom, were then one flake each).",
-    "build_cost": "Per post, baked as Decor bakes a chunk (22 posts): 5,700 vertices with the shadow at round one, about 2,300 now (12 sides, shadow from 8 hidden sides); town total 125k -> 51k (the original 12 cylinders: 34k); bake about 450 us a post."
+    "build_cost": "Per post, baked as Decor bakes a chunk (22 posts): 5,700 vertices with the shadow at round one, about 2,300 at round two, about 2,400 now with the polygon chips and scratches (12 sides, shadow from 8 hidden sides); town total 125k -> 53k (the original 12 cylinders: 34k); bake about 800 us a post (the wear is one small mesh per surface and colour per post)."
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Unit tests --only=building_components: 0 failed (0.9-1 m over the paving, set into it, within its mortar ring, band clear of the neck's corners, shadow caster inside the casting)",
+    "Unit tests --only=building_components: 0 failed (0.9-1 m over the paving, set into it, within its mortar ring, band clear of the neck's corners, shadow caster inside the casting, chips and scratches lying on the faces 0.2-2 mm proud)",
     "Headless --aivai --seed=3 --quit-after=8 at --fixed-fps 30: no SCRIPT ERROR, no TESTRUN failed",
     "Seed 3 places all 22 posts; the new ones go in after every older decor piece, so those keep their index, place and look",
     "Bounce light A/B (this PR against main's ssgi_fx.gd) over 14 town views: no change outside the bollards beyond cloud shadow and wind",
     "check_model_names.py, changelog.py check and audit.py pass"
   ],
   "limitations": [
-    "Chips are pairs of rectangles: they read as chips with rust runs at a stride, but their outlines are more regular than a photograph's.",
-    "The band's grubby lower edge is a strip of its own, so its upper edge is hard rather than graded.",
+    "Chips and scratches are flat polygons on the casting's faces, no relief: at a stride they read as chips and bumper scores; up close a real chip's edge also catches the light.",
+    "The band's grubby foot steps lighter in two strips rather than grading smoothly.",
     "The bounce-light exemption is a rule on roughness (0.165-0.235): anything painted at that gloss later gets it too."
   ],
   "sources": [
@@ -34,7 +34,7 @@
     },
     {
       "file": "changelog/unreleased/street-bollards/close-up.jpg",
-      "sha256": "518441f3c3f93947cea3c3676f3edcb834af519154f67acbe41d6bacb56ce712"
+      "sha256": "9efc5800eada057d5a86f8f8aabec752968d05fe34396d099a1325eef3af3109"
     },
     {
       "file": "changelog/unreleased/street-bollards/bounce-light.jpg",

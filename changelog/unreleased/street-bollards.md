@@ -17,9 +17,9 @@ caption = "Bounce light before and after: black paint stays black on sunlit pavi
 - **Each bollard** is one casting of the old pattern: a plinth, a gently tapering shaft, a bead under a moulded
   cornice, and a dome rising to a knob. It stands just under a metre above the paving.
 - **Gloss black paint** that shows the sky and the sun, chipped through to the iron at bumper height on the side
-  facing the street, rust running from the bigger chips; the knob rubbed to bare iron by hands, the plinth kicked
-  and dusty.
-- **A band of reflective sheeting** round its neck, silvery white and grubbier along its lower edge; here and there
+  facing the street (ragged flakes ringed with primer, rust at the heart of the old ones and running down from the
+  big ones) and scored by bumpers; the knob rubbed to bare iron by hands, the plinth kicked and dusty.
+- **A band of reflective sheeting** round its neck, silvery white and grubbier towards its lower edge; here and there
   one half peeled off.
 - **No two alike**: now and then one stands a degree out of plumb, or has its plinth scraped.
 - **Set into the paving**: each post goes down through the slabs and is bedded in a ring of mortar.
