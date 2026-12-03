@@ -316,6 +316,18 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 				visible_cells[Vector2i(x, z)] = true
 	if visible_cells == active and not resident.is_empty():
 		return
+	# (until the first view a host's pieces are resident wherever they stand,
+	# as add() found them: only a whole pass puts the distant ones away)
+	if active.is_empty() or resident.is_empty():
+		_refocus_all(visible_cells, pos)
+	else:
+		_refocus_changed(visible_cells, pos)
+
+
+## Every piece in the cells in view resident, the rest put away; those still
+## to be built wait their turn, nearest first (the first view: see
+## _refocus_changed for those after it).
+func _refocus_all(visible_cells: Dictionary, pos: Vector3) -> void:
 	active = visible_cells
 	var wanted := {}
 	for key: Vector2i in active:
@@ -338,9 +350,72 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 			request(st)
 		else:
 			waiting.append(st)
-	waiting.sort_custom(func(a, b): return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
-	for st: Structure in waiting:
-		request(st)
+	_request_nearest(waiting, pos)
+
+
+## The same, for only the cells that came into view or left it: a camera
+## following a man across a town crosses a cell every second or so, and
+## doing every resident piece again each time (some hundreds of them, each
+## asked for again, and the waiting sorted) was a millisecond a frame. Those
+## already resident stay as they were; those still waiting, and the newly
+## wanted, go nearest first.
+func _refocus_changed(visible_cells: Dictionary, pos: Vector3) -> void:
+	var was := active
+	active = visible_cells
+	for key: Vector2i in was:
+		if active.has(key):
+			continue
+		for st: Structure in (cells.get(key, {}) as Dictionary).values():
+			if not resident.has(st.eid) or _in_view(st):
+				continue
+			resident.erase(st.eid)
+			_take(st.eid)
+			if is_instance_valid(st) and not st.gone:
+				st.set_view_active(false)
+	var waiting: Array[Structure] = []
+	for key: Vector2i in active:
+		if was.has(key):
+			continue
+		for st: Structure in (cells.get(key, {}) as Dictionary).values():
+			if resident.has(st.eid):
+				continue
+			if st.view_active:
+				request(st)
+			else:
+				resident[st.eid] = st
+				waiting.append(st)
+	for i in range(head, order.size()):
+		var st: Structure = pending.get(order[i])
+		if st != null:
+			waiting.append(st)
+	pending.clear()
+	_pending_cells.clear()
+	order.clear()
+	head = 0
+	_request_nearest(waiting, pos)
+
+
+## Asks for the pieces, nearest `pos` first. Each one's distance and place go
+## into one whole number, sorted natively: a camera panning across a town has
+## a thousand and more waiting, and a sort calling back into the script for
+## each comparison took most of twenty milliseconds every time it crossed a
+## cell. (A tenth of a metre squared is as close as two need telling apart.)
+func _request_nearest(waiting: Array[Structure], pos: Vector3) -> void:
+	var keys := PackedInt64Array()
+	keys.resize(waiting.size())
+	for i in waiting.size():
+		keys[i] = (mini(int(waiting[i].position.distance_squared_to(pos) * 10.0), 0x7fffffff) << 24) | i
+	keys.sort()
+	for key in keys:
+		request(waiting[key & 0xffffff])
+
+
+## Whether any of the cells a piece stands in is in view.
+func _in_view(st: Structure) -> bool:
+	for key: Vector2i in memberships.get(st.eid, []):
+		if active.has(key):
+			return true
+	return false
 
 static func intersects_view(midpoint: Vector3, extent: Vector3, planes: Array[Plane]) -> bool:
 	for plane in planes:
