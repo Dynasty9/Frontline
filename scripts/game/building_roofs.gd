@@ -10,6 +10,11 @@ extends RefCounted
 ## and drip edges; a flat slab a parapet under a coping, scuppers through it.
 ## Gutters and downpipes come from BuildingFittings.
 
+## How far a tiled gable's verge tiles run on past its barge boards.
+const VERGE := 0.1
+## The lime mortar they're bedded on.
+const MORTAR := Color(0.66, 0.64, 0.6)
+
 
 ## A pitched roof over walls whose tops are at `eave`, pitched at `pitch`
 ## degrees: `L` along the ridge (the gable walls' line; the slopes overhang it
@@ -53,16 +58,27 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 	var gc: Color = opts.get("gable_col", BuildingMaterials.color(gm))
 	for e: float in [-1.0, 1.0]:
 		k.prism(Vector3(face * 2.0, face * tn, 0.25), Vector3(e * (L * 0.5 - gi), eave + face * tn * 0.5 - 0.005, 0), BuildingMaterials.surface(gm), gc, Vector3(0, PI * 0.5, 0))
+	# a tiled roof's verges: the tiles run on past the barge boards up each
+	# gable, bedded on mortar that shows as a pale line under their edge
+	var eaves: String = BuildingMaterials.value(covering, "eaves", "fascia")
+	var verge := VERGE if eaves == "fascia" else 0.0
+	if verge > 0.0:
+		var slope := reach / cos(t)
+		for s: float in [-1.0, 1.0]:
+			var mid := Vector3(0, eave + (face - reach * 0.5) * tn + lift, s * reach * 0.5)
+			var nrm := Vector3(0, cos(t), s * sin(t))
+			for e: float in [-1.0, 1.0]:
+				k.plate(Vector3(verge, th, slope), mid + Vector3(e * (run + verge) * 0.5, 0, 0), kind, col.darkened(0.06), Vector3(s * t, 0, 0), true)
+				k.plate(Vector3(verge - 0.03, 0.035, slope), mid + Vector3(e * (run * 0.5 + 0.028 + (verge - 0.03) * 0.5), 0, 0) - nrm * (th * 0.5 + 0.0175), trim_kind, MORTAR, Vector3(s * t, 0, 0))
 	# the ridge
 	match BuildingMaterials.value(covering, "ridge", "round"):
 		"round":
-			k.cyl(0.11, 0.11, run, Vector3(0, eave + rise - 0.03, 0), kind, col.darkened(0.22), Vector3(0, 0, PI * 0.5), 8)
+			k.cyl(0.11, 0.11, run + verge * 2.0, Vector3(0, eave + rise - 0.03, 0), kind, col.darkened(0.22), Vector3(0, 0, PI * 0.5), 8)
 		"capping":
 			for s: float in [-1.0, 1.0]:
 				k.plate(Vector3(run + 0.02, 0.014, 0.34), Vector3(0, eave + rise + 0.008 - 0.17 * sin(t), s * 0.17 * cos(t)), "steel", col.darkened(0.15), Vector3(s * t, 0, 0), true)
 	# along the eaves a fascia board (or a drip edge on sheet); up the gables
 	# the barge boards, their tops flush with the covering
-	var eaves: String = BuildingMaterials.value(covering, "eaves", "fascia")
 	for s: float in [-1.0, 1.0]:
 		if eaves == "fascia":
 			k.plate(Vector3(run, 0.17, 0.028), Vector3(0, edge - 0.03, s * (reach + 0.015)), trim_kind, trim_col, Vector3.ZERO, true)

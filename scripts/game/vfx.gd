@@ -1246,6 +1246,12 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(sm, &"scale_max", 3.0)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
 	Mats.set_inst(sm, &"density", 0.6)
+	# (its light from the height of the flames, not from the ground they burn
+	# on, where it only grazed the grass round it: a burning field lights the
+	# ground well out round it)
+	var glow := h.get_node("Glow") as OmniLight3D
+	glow.position.y = 1.0 + r * 0.08
+	glow.omni_range = maxf(glow.omni_range, 7.0 + r * 1.4)
 	set_fire(h, 1.0)
 	var embers: Decal = null
 	if Settings.get_v("decals"):

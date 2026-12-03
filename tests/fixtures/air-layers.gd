@@ -391,6 +391,29 @@ func _check_air_lights() -> void:
 	for i in 90:
 		al.tick(1.0 / 30.0, 0.05 + i / 30.0)
 	assert(al.count == 0 and al._flashes.is_empty() and al._tracers.is_empty(), "the flashes die away and the tracer lands (%d)" % al.count)
+	# a fire's own glow is marked as one (glass with it burning behind glows:
+	# Mats' fire_glass); a lamp isn't
+	var fire := OmniLight3D.new()
+	fire.add_to_group(Atmosphere.LIGHT_GROUP)
+	fire.add_to_group(&"probe_light")
+	var lamp := OmniLight3D.new()
+	lamp.add_to_group(Atmosphere.LIGHT_GROUP)
+	for l: OmniLight3D in [fire, lamp]:
+		l.light_energy = 3.0
+		l.omni_range = 10.0
+		add_child(l)
+	fire.position = Vector3(0, 1, -5)
+	lamp.position = Vector3(6, 1, -5)
+	for i in 10:
+		al.tick(0.2, 4.0 + i * 0.2)
+	assert(al.count == 2, "the fire and the lamp light the air (%d)" % al.count)
+	for n in al.count:
+		var is_fire: bool = is_equal_approx(al._buf[al._slot(n, 0)], 0.0)
+		assert(al._buf[al._slot(n, 11)] == (1.0 if is_fire else 0.0), "only the fire is marked a fire")
+	fire.free()
+	lamp.free()
+	for i in 5:
+		al.tick(0.2, 6.0 + i * 0.2)
 	al.on = false
 	al.flash(Vector3(0, 1, 0), hot, 6.0, 16.0, 7.0)
 	al.tick(0.0, 3.0)
@@ -412,6 +435,9 @@ func _check_shaders() -> void:
 		assert(code.contains('#include "%s"' % AirLights.INCLUDE) and code.contains("air_light(") and code.contains("air_light_info"), "every smoke and fog shader takes the battle's lights")
 	var inc := FileAccess.get_file_as_string(AirLights.INCLUDE)
 	assert(inc.contains("vec3 air_light(vec3 p, int n, out vec3 dir)") and inc.contains("global uniform sampler2D air_lights") and inc.contains("float air_light_glow("), "the lights' shader code")
+	# glass glows with a fire behind it (a tracer lights nothing: too dim)
+	assert(not Atmosphere.GROUND_SHADER.contains("air_tracer") and not Mats.SURFACE_SHADER.contains("air_tracer"), "tracers light nothing round them")
+	assert(Mats.SURFACE_SHADER.contains('#include "%s"' % AirLights.INCLUDE) and Mats.SURFACE_SHADER.contains("air_fire_behind(") and inc.contains("float air_fire_behind(vec3 p, vec3 n)"), "glass takes a fire behind it")
 	assert(air.contains("low_d") and air.contains("terrain_height(deform_tex, (p.xz + dir * d"), "the low haze and the ridges' shafts")
 	assert(DustTrails.SHADER.contains("shader_type fog;") and DustTrails.SHADER.contains("UVW"), "the dust trails' fog shader")
 	assert(RainCurtains.SHADER.contains("shader_type spatial;") and not RainCurtains.SHADER.contains("hint_depth_texture"), "the curtains draw the same under both renderers")
