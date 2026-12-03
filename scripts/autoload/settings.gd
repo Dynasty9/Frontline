@@ -12,6 +12,10 @@ const PATH := "user://settings.cfg"
 ## the shadow fit, which costs next to nothing and sharpens close-up shadows.
 const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "time_passes"]
 
+# Ultra and Cinematic anti-alias with FSR 2 at full resolution (aa 0, upscaler
+# 2): it resolves over several frames, so wires, fences, poles and roof edges
+# stop crawling as the camera moves, which MSAA + SMAA can't do, and it keeps
+# the procedural surfaces as sharp as MSAA does even in a fast pan.
 const PRESETS := {
 	"low": {"shadows": 1, "ssao": false, "ao_q": 0, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 1, "scale": 0.77,
 		"upscaler": 1, "dyn_res": true, "grass": 0, "wildlife": 0, "effects": 0, "decals": false, "ragdolls": false, "post": false, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 0, "aniso": 1, "water": 0, "mountain_clouds": 1, "cloud_shadows": false, "contact_shadows": false,
@@ -22,13 +26,13 @@ const PRESETS := {
 	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
-	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 7, "scale": 1.0,
-		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
+	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
+		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
 	# everything Ultra has, and all of the cinematic lighting on top: for a
 	# fast graphics card, screenshots and replays
-	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 7, "scale": 1.0,
-		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
+	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
+		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 2, "phys_sky": true, "lens": true, "shafts": true, "local_exp": true, "eye_adapt": true, "film": true, "heat_haze": true, "motion_blur": 1, "time_passes": true},
 }
 ## Light probes (LightProbes) by preset, kept apart from PRESETS: Off on Low,
@@ -140,6 +144,10 @@ func apply_global() -> void:
 	var vp := get_tree().root if get_tree() else null
 	if vp:
 		var aa := int(v.aa)
+		# OpenGL (the browser build) has no FSR 2: a setup that leans on it for
+		# its anti-aliasing gets MSAA 4x there instead of none
+		if aa == 0 and int(v.upscaler) == 2 and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+			aa = 3
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED,
 			Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 7)]
 		# (OpenGL, the browser build's renderer, has no screen-space AA, and says so;
@@ -376,7 +384,7 @@ func save() -> void:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", preset)
-	cf.set_value("main", "cfg_version", 2)
+	cf.set_value("main", "cfg_version", 3)
 	for k in v:
 		cf.set_value("main", k, v[k])
 	cf.save(PATH)
@@ -423,4 +431,10 @@ func _load(path := PATH) -> void:
 			v.aa = 6 if preset != "ultra" else 7
 		if int(v.upscaler) == 2 and float(v.scale) >= 0.99:
 			v.upscaler = 1
+		save()
+	# v3: Ultra and Cinematic moved to FSR 2 at full resolution (see PRESETS), now
+	# that the camera steps evenly; a setup still on one of them takes it
+	if int(cf.get_value("main", "cfg_version", 1)) < 3 and (preset == "ultra" or preset == "cinematic"):
+		v.aa = int(PRESETS[preset].aa)
+		v.upscaler = int(PRESETS[preset].upscaler)
 		save()
