@@ -1526,6 +1526,9 @@ func _process(_dt: float) -> void:
 				world.photo.pos.z, rad_to_deg(world.photo.yaw), rad_to_deg(world.photo.pitch)])
 		else:
 			print("PHOTO couldn't open photo mode")
+	# --photo-nopanel: the screen without photo mode's panel (a clean frame, as F2 gives)
+	if has_meta("photo_on") and args.has("photo-nopanel") and world.photo.panel and world.photo.panel.visible:
+		world.photo.panel.visible = false
 	if has_meta("photo_on") and not has_meta("photo_done") and Time.get_ticks_msec() - int(get_meta("photo_on")) >= float(args.get("photo-wait", 3.0)) * 1000.0:
 		set_meta("photo_done", true)
 		print("PHOTO t=%.2f time_scale=%.2f" % [world.time, Engine.time_scale])

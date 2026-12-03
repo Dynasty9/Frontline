@@ -1,0 +1,48 @@
+{
+  "entry": "changelog/unreleased/volumetric-clouds.md",
+  "summary": "Raymarched cumulus in place of the painted cloud layer, at golden hour, dusk, midday and in rain.",
+  "medium": "still",
+  "stage": "--scenario=attack --seed=3 --preset=cinematic, photo mode --photo-at=3 --photo=pos:0:2:-40,yaw:150,pitch:20,fov:60 --photo-nopanel (shot profile, 1600x900); the command view: --focus=0,0 --zoom=40 --pitch=6 --shot-at=5",
+  "rationale": "Appearance change: four matched before/after pairs from one photo-mode pose, the only difference --set=vol_clouds:false/true (off draws exactly as main does). The sky is what changes, so a low view looking up at it shows it best.",
+  "source_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "sources": [
+    {
+      "file": "changelog/unreleased/volumetric-clouds/golden-before.jpg",
+      "sha256": "bc2e1b4dc73e943c5a721605e7e9cd204d36f8ea2be76f3b202eb2730881afa2"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/golden-after.jpg",
+      "sha256": "4a433b4c8c21ce0685b0762e1e19bd96b161e7274ba643e5d2ea0bbcdd7e4266"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/dusk-before.jpg",
+      "sha256": "1ad1c7e6c8a90b55f10ac1eb896c5355a70b046ba3d8ab99864de3ebd88b54de"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/dusk-after.jpg",
+      "sha256": "705b58fe48f233ea2919b920d5622cda91d781db8ba05c687685b52ba526f70c"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/day-before.jpg",
+      "sha256": "e755b97f30f35ca671f6ae941cf4a9d61973198aa8e2e0fc6931f9a67872b5a7"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/day-after.jpg",
+      "sha256": "00518b0aeca7355610ae61c446a69b58384b966049f00b3ded723f49a9041394"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/rain-before.jpg",
+      "sha256": "09656fe033d74313e1a60da6482bb08b561cdd2f81844cbf6b907b680d4ecfb3"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/rain-after.jpg",
+      "sha256": "498785c41eb2c65a9d1a96bc63345a92cc784a6d719ec8ddc06b76d88f027a35"
+    },
+    {
+      "file": "changelog/unreleased/volumetric-clouds/command-view.jpg",
+      "sha256": "62edac371473092050d16b73905f6ff7ba6fbeeb0fa4a1c94fca555afae38da9"
+    }
+  ],
+  "output": null
+}

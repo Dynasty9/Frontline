@@ -1933,6 +1933,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     mood had them, and the copy the battlefield is lit and reflects by is nearly half way to a warm grey so shade
     turns cool without going cyan. The sun's direction is passed in, not read from the light: a reflection probe draws
     the sky with no light. Midday keeps its photographed sky; overcast, rain and night their painted ones.
+  - **Volumetric clouds** (`volumetric_clouds.gd`, on in Cinematic and a toggle in photo mode; not in the browser):
+    the painted or physical sky's flat cloud layer gives way to clouds with depth, after Schneider ("The Real-time
+    Volumetric Cloudscapes of Horizon Zero Dawn", SIGGRAPH 2015). A slab of air over the battle (each mood its own
+    base, thickness, deck fill, cumulus-or-stratus and density: `VolumetricClouds.LAYERS`) is marched along each view
+    ray over a round earth. Where the cloud is and how thick comes from the cloud shadows' own pattern and drift,
+    softened, read where the sun's ray through the slab meets the ground, so each patch of shade on the field lies
+    under the cloud that casts it (the shadows spread 2.5 times wider while the clouds are on, to their size); far
+    off a second, turned reading keeps the pattern's tile from repeating across the sky. Two baked tiling volumes
+    carve it (`tools/vfx/bake_sky_clouds.py`: a Perlin-Worley shape and Worley wisps eroding its edges); cumulus are
+    flat-bottomed and domed, towering where the cover is thickest. Each sample is lit by a short march towards the
+    sun (Beer-Lambert), a dual-lobe Henyey-Greenstein phase for the silver lining round the sun, a few octaves of
+    multiple scattering (Wrenninge 2013), a "powder" darkening of sunward edges and the sky's light from above and
+    below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into the sky's haze.
+    The sun's colour lights them, so golden hour and dusk paint their tops. The view's clouds are marched at a
+    quarter of the resolution (the sky shader's quarter-res pass) with a dithered start that FSR 2 and TAA average
+    away; the sky's lighting map takes a coarse march of its own. Midday trades its photograph for the scattered or
+    painted sky, whose clouds would clash. The camera reaches the shader through a global (`vc_eye`), so moving it
+    never re-renders the sky's lighting.
   - **Time passes** (`time_of_day.gd`, on in Cinematic): the battle's light moves on as it goes. The battle opens at
     its mood's hour (dawn 07:00, midday 13:00, golden hour 16:30, dusk 18:30, night 01:00) and the clock runs six
     times as fast as life, so golden hour reaches full night in about forty minutes and a night battle sees the sky
