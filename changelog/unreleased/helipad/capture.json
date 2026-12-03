@@ -1,5 +1,5 @@
 {
-  "source_ref": "c5822a8ce4225531572c60dae81cd2e8fa8ad552",
+  "source_ref": "13b90cc48df09b110477bc37235568918189066f",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "stage": "tests/fixtures/environment-views.gd --capture-set=helipad",
@@ -23,5 +23,5 @@
     "comparison.jpg": "rows: coalition-pad-command, rebels-pad-command; each frame cropped to 320,180-1280,720 (the middle 60%) then scaled to 792 px; JPEG quality 82",
     "closeup.jpg": "rows: coalition-pad-close, rebels-pad-close, coalition-pad-slope; uncropped frames scaled to 792 px; JPEG quality 82"
   },
-  "notes": "The before frames show main as it draws a pad built after the grass is laid out: the grass and a shrub grow up through it (main never lays the grass out again for a helipad). The before_ref's Rebels close view was captured in a second run limited to that view (--capture-views=rebels-pad-close): the first run hit the launcher's time limit; same seed and framing."
+  "notes": "The before frames show main as it draws a pad built after the grass is laid out: the grass and a shrub grow up through it (main never lays the grass out again for a helipad). The after frames show the ground round each pad as the grass rebuild after it is built leaves it (Grass.wash_at, wash_field and the track from the nearest base). The before_ref's Rebels close view was captured in a second run limited to that view (--capture-views=rebels-pad-close): the first run hit the launcher's time limit; same seed and framing."
 }

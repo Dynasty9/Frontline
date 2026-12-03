@@ -3,21 +3,21 @@
   "summary": "Helipads laid out as forward landing pads.",
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd --capture-set=helipad (seed 3 battle, each side's pad behind its first FOB, and one on a slope)",
-  "rationale": "Matched before/after stills from the battle camera (what players see most) and close up, in the real seed 3 battle where each side's commander would build its pad, plus a pad on sloping ground to show how it now meets the terrain. Appearance only, so stills; the earlier studio sheet and orbit clip are replaced.",
-  "source_ref": "c5822a8ce4225531572c60dae81cd2e8fa8ad552",
+  "rationale": "Matched before/after stills from the battle camera (what players see most) and close up, in the real seed 3 battle where each side's commander would build its pad, plus a pad on sloping ground: the pad, the scoured ground and track round it, and how it meets the terrain. Appearance only, so stills.",
+  "source_ref": "13b90cc48df09b110477bc37235568918189066f",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/helipad/comparison.jpg",
-      "sha256": "bd3d8721c004f7dbfa7bc6e4f6473f3419f0b84c9c7067c01aa4535165021e23"
+      "sha256": "61ac9f2142b49c3a1ba61fa9dacd76b2a2cb1ab2c56b05a5745bae61fb05ca34"
     },
     {
       "file": "changelog/unreleased/helipad/closeup.jpg",
-      "sha256": "c167bc83ff97d9acef87ceec27f18ce60047f3f19a486a3831976747fbd5c3dc"
+      "sha256": "4f1762597ea19af90f96ebf96c1e6cc547c408ee6293c7f513795a6496b5035b"
     },
     {
       "file": "changelog/unreleased/helipad/capture.json",
-      "sha256": "f5f956fc9877cf524e7177d584f0877b53aa266c2d7d4e26bf3fa30d393c2677"
+      "sha256": "19ff4df93885045d9dbcd3b1176b316c262cf79bd0a2f0786c0589c9ec3ebdb5"
     }
   ],
   "output": null
