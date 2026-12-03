@@ -1,41 +1,41 @@
 {
   "entry": "changelog/unreleased/street-bollards.md",
-  "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, each set into the paving with a band of reflective sheeting under its domed cap, worn where traffic and hands wear them.",
+  "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set into the paving, with a band of reflective sheeting under a domed cap, chipped and scored where traffic hits them.",
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (seed-3 --aivai battle, simulation held at two seconds): bollards, bollards-near, bollard-eye, bollard-close, bollard-peeled for the bollards; parked-eye and bollards-near for the bounce-light pair",
   "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, a close view and a native-resolution crop of it show the casting, the paint, the band, the wear and the foot in the paving. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical).",
-  "source_ref": "7660d1619a249eb6e6392f6afc23155b750f7036 (comparison.jpg, close-up.jpg); bounce-light.jpg from the round-two audit (d12de165's bounce light, unchanged since; its posts are an earlier cut of the same model)",
-  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df (origin/main) for comparison.jpg and close-up.jpg, rendered with this PR's tests/fixtures/environment-views.gd passed by absolute path to --script; the peeled view's before with the same camera (eye 2.0625,1.0,2.6847, target 1.0,0.7,2.4, printed by the after run) through a scratch capture script, since main has no peeled post to find; for bounce-light.jpg, this PR's build with main's scripts/game/ssgi_fx.gd (321b489b, unchanged on main since)",
+  "source_ref": "08ffc3976f7fc45e7f38d7604cb41693f2e41aff (comparison.jpg, close-up.jpg); bounce-light.jpg from the round-two audit (d12de165's bounce light, unchanged since; its posts are an earlier cut of the same model)",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df (origin/main) for comparison.jpg and close-up.jpg, rendered with this PR's tests/fixtures/environment-views.gd passed by absolute path to --script (bollard-eye, bollard-close re-rendered for the raised close view); the peeled view's before with the same camera (eye 2.0625,1.0,2.6847, target 1.0,0.7,2.4, printed by the after run) through a scratch capture script, since main has no peeled post to find; for bounce-light.jpg, this PR's build with main's scripts/game/ssgi_fx.gd (321b489b, unchanged on main since)",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, RTX 3090, High preset (bounce light Medium, SSR on), 1600x900, day, hidden-desktop launcher (look profile).",
     "command": "python tools/launch.py look --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=bollards,bollards-near,bollard-eye,bollard-close,bollard-foot,parked-eye --capture-prefix=<dir>/a",
     "comparison": "Heading bars with boxed BEFORE/AFTER tags; panels 798x449. Rows: bollards cropped to x540-1100, y330-645; bollards-near uncropped.",
-    "close_up": "Rows: bollard-eye and bollard-close uncropped (scaled to half), bollard-close cropped to x400-1200, y255-705 at native resolution (the chips and the foot), then bollard-peeled uncropped: a post whose band is half peeled, found by the fixture from Decor.piece_seed and BuildingFittings.bollard_band (decor piece 140).",
+    "close_up": "Rows: bollard-eye uncropped (scaled to half); bollard-close cropped to x400-1200, y0-450 (the mouldings, the band, the crown and knob) and to x400-1200, y300-750 (the chips, the scratches, the foot in its mortar), both at native resolution; bollard-peeled cropped to x400-1200, y120-570 (decor piece 140, found by the fixture from Decor.piece_seed and BuildingFittings.bollard_band).",
     "bounce_light": "Two pairs, panels 398x224: bollards-near cropped to x700-1300, y300-637, and parked-eye uncropped; before = main's bounce light, after = this PR's, same build otherwise. From the audit runs one revision before the source (its bounce light is the source's; only the chips, too small to see at that zoom, were then one flake each).",
-    "build_cost": "Per post, baked as Decor bakes a chunk (22 posts): 5,700 vertices with the shadow at round one, about 2,300 at round two, 2,400 at round three, about 2,500 now (two more profile rings for crisper mouldings, the twenty-sided mortar); town total 125k -> 55k (the original 12 cylinders: 34k); bake about 0.8-1.2 ms a post (timings swing with the machine's load)."
+    "build_cost": "Per post, baked as Decor bakes a chunk (22 posts): 5,700 vertices with the shadow at round one, about 2,300 at round two, 2,400 at round three, 2,500 at round four, about 2,600 now (scratches on every post, a raised mortar fillet, torn bands built per post); town total 125k -> 58k (the original 12 cylinders: 34k); bake about 1 ms a post (timings swing with the machine's load)."
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Unit tests --only=building_components: 0 failed (0.9-1 m over the paving, set into it, within its mortar ring, band clear of the neck's corners, shadow caster inside the casting, chips and scratches lying on the faces 0.2-2 mm proud)",
+    "Unit tests --only=building_components: 0 failed (0.9-1 m over the paving, set into it, within its mortar ring, band clear of the neck's corners, shadow caster inside the casting, chips and scratches lying on the faces 0.2-2 mm proud, a torn band and its glue staying on the neck)",
     "Headless --aivai --seed=3 --quit-after=8 at --fixed-fps 30: no SCRIPT ERROR, no TESTRUN failed",
     "Seed 3 places all 22 posts; the new ones go in after every older decor piece, so those keep their index, place and look",
     "Bounce light A/B (this PR against main's ssgi_fx.gd) over 14 town views: no change outside the bollards beyond cloud shadow and wind",
     "check_model_names.py, changelog.py check and audit.py pass",
-    "Second independent review answered finding by finding with samples (critique-7): chips, mortar, band and mouldings fixed; the paint's roughness kept at 0.2 (0.13 and 0.10 rendered beside it only darkened the shaft: from eye level it mirrors the street behind the viewer, which the renderer can't see)"
+    "Second and third independent reviews answered finding by finding with samples (critique-7, critique-8). Paint roughness kept at 0.2: 0.13 and 0.10 only darkened the shaft, a raking dawn sun gives a short highlight at the collar rather than a streak (an upright face mirrors the sun only to an eye as far below it as the sun is high), and the streak along a real gloss post is the sky and street reflected along it, which from eye level is behind the viewer and off screen; the entry claims only what the sheets show"
   ],
   "limitations": [
-    "Chips and scratches are flat polygons on the casting's faces, no relief: at a stride they read as chips and bumper scores; up close a real chip's edge also catches the light.",
-    "The band's grubby foot steps lighter in two strips rather than grading smoothly.",
+    "Gloss on the shaft is limited by what the renderer reflects: from eye level an upright post mirrors the street behind the viewer, off screen for screen-space reflections, so the shaft shades smoothly from dark to darker; the dome and the beads carry the sky.",
+    "Chips and scratches are flat polygons on the casting's faces, no relief.",
     "The bounce-light exemption is a rule on roughness (0.165-0.235): anything painted at that gloss later gets it too."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/street-bollards/comparison.jpg",
-      "sha256": "94c8189994d78ec835685f780bd91ab089634298971b7924bb9f7bc55b0dbd71"
+      "sha256": "ddfea86765efc9ad09c778f4e4cb8e758485b4d041f3a49487bec85c4c3a5277"
     },
     {
       "file": "changelog/unreleased/street-bollards/close-up.jpg",
-      "sha256": "c37debd6f5946683029b3d285fee9d133ce54034f3dc8599b195d8882d27286e"
+      "sha256": "1589eb6693fdd27324d9df999f2f6a719f1b0f34de4fea5baf5c907e895bb1e1"
     },
     {
       "file": "changelog/unreleased/street-bollards/bounce-light.jpg",
