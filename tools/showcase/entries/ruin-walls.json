@@ -1,78 +1,36 @@
 {
   "entry": "changelog/unreleased/ruin-walls.md",
-  "summary": "A ruined house's walls broken off along their tops in their own brick or stone, the render spalled back off the brick.",
-  "medium": "motion",
-  "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, wide and close); tests/fixtures/environment-views.gd (town: ruin, ruin-command); tools/showcase/ruin-room-motion.tscn; tools/showcase/building-surfaces.tscn (house_ruin_timber, wide and close)",
-  "rationale": "Appearance change: matched before/after studio ruins in render, brick and stone and a ruin in the town on the same seed, then the break close up in each material and from the command camera, where it has to read as the wall's own top. The additional matched native-model orbit isolates interior plaster coverage; existing town and masonry stills are preserved. The wide segment uses the game's default 55 m perspective camera, 48° field of view and zoom-dependent pitch; the fine plaster detail is clearest in the close orbit. Supplemental owner-review footage compares uneven material edges below the exposed top courses and at the patch beneath the window, retaining previous evidence. Owner review found the weatherboarded ruin too blocky: a matched before/after still of the studio timber ruin (wide, then close on its frame) shows its walls burned down to charred studs and raggedly burned boards instead of full-depth stepped blocks.",
-  "source_ref": "60855f918e3557d69322cddcbaca7cc280e8f858",
-  "before_ref": "4060ca89d5ed44c692992a23343300c2abdbceb2",
+  "summary": "A ruined house's walls broken off raggedly in their own brick or stone, two leaves with the core between, the render broken back to a jagged edge; a weatherboarded one burned to its charred frame.",
+  "medium": "still",
+  "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
+  "rationale": "Appearance change: a matched before/after of a ruin in the town at the command camera (the scale players see it at, unscaled crop), a matched before/after of the four studio ruins (render, brick, stone, weatherboard), then the break close up in each material, the room side where the plaster flakes off the same brick, and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced, since the interior they showed (drawn brick under geometric plaster patches) is gone.",
+  "source_ref": "d156e4e610ff63b0f43a208a0daf18907524a5dd",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
-      "file": "changelog/unreleased/ruin-walls/comparison.jpg",
-      "sha256": "462361c658e6d02dc9de3c2fbe7e537dc7ef077bc846d8196264dc4a7e4cdc6d"
+      "file": "changelog/unreleased/ruin-walls/command-before.jpg",
+      "sha256": "d2b6a8ddd17e8c26e67449d893bb79f8c6b278f79adf2969b107ea0467e8743c"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/command-after.jpg",
+      "sha256": "260814a804c17aea7c7b4500e35316f3ef41654574ad4035e3fc16e934505274"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/houses-before.jpg",
+      "sha256": "0f1c27bd7d7f6d856eeb945345c7e0691c23e51627e0252e7f6e5e88611eae2f"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/houses-after.jpg",
+      "sha256": "a3ae76279e9fd3455e464ccbe7f914687056e6819fe8bbf46394af370fea201a"
     },
     {
       "file": "changelog/unreleased/ruin-walls/close-up.jpg",
-      "sha256": "bac68b963079111d2b4fa8d2acc69b214cac55ed9104c3aec869dc28cc296cb2"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/timber.jpg",
-      "sha256": "9cda44011d94bde57a66e13753bba01aa888d653889a4ef77097352a94ab1ccc"
+      "sha256": "e6bf17c385cb3ad2060802a4b083fcfce4d6942602f04b157a2d33c6a47e987d"
     },
     {
       "file": "changelog/unreleased/ruin-walls/capture.json",
-      "sha256": "fd10efde65c9ec9d83c9493de2e860274e6844968835b0e17fa6f3b5aa8b1e0d"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/interior-plaster.webm",
-      "sha256": "65b6c881fc49e2717de7126b0bc1aaba8b70e9ec67a6090f7992a785cd95946c"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/interior-plaster.jpg",
-      "sha256": "4a3c9b2b896257fad5d0cffc85ba7ea81363624b35c673f2625ac16bff46ea31"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/interior-motion-capture.json",
-      "sha256": "b9be57146cb94427fd39691c1ebc397f310055436d9fbb06b49cd0e59ff31343"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/plaster-edge-review.webm",
-      "sha256": "7c1529f7d95502302d0d66c2b944ad050091b5598dd1cdf1c5a21503f4ba28f7"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/plaster-edge-review.jpg",
-      "sha256": "524180737b7b7bd694dc9101b27b190b939fd8f09f44f1b1dd52e58a161656c5"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/edge-motion-capture.json",
-      "sha256": "ecebccd26b219bc2420f029c191a8ab8d59401dd73a4f94f1d7dff84fe07f528"
+      "sha256": "d6c90695d6e0d862d97f0487dfb2664f5dd3cb38584767100dec8521bb97806b"
     }
   ],
-  "output": null,
-  "motion_before_ref": "d4c7864110563b525cafa4785c80c413e4b8cd32",
-  "edge_review": {
-    "before_ref": "e45a726045e7e863b437de2d997668c01b19f72b",
-    "source_ref": "72be765cabbbd452e59e90032096645bc5ffc818",
-    "capture": "changelog/unreleased/ruin-walls/edge-motion-capture.json"
-  },
-  "timber_review": {
-    "before_ref": "297066cdc3a92f1fcf31ef57da14fac6474b910f",
-    "source_ref": "497944ee4bedde35387510dd6b3c3c270f32a60a",
-    "still": "changelog/unreleased/ruin-walls/timber.jpg",
-    "stage": "tools/showcase/building-surfaces.tscn",
-    "subject": "house_ruin_timber",
-    "capture": "godot --path . tools/showcase/building-surfaces.tscn -- --building-out=DIR --building-kinds=house_ruin_timber --building-single [--building-match=capture.json]",
-    "framing": {
-      "wide": "the stage's own framing for house_ruin_timber, matched between builds",
-      "close": [
-        2.6,
-        2.45,
-        3.0,
-        3.6,
-        44.4353141784668
-      ]
-    },
-    "renderer": "Forward+ (also checked: Compatibility on native OpenGL)",
-    "note": "The before build is before_ref with only the studio's house_ruin_timber subject added. The studio's subject label is covered by the BEFORE/AFTER tag."
-  }
+  "output": null
 }

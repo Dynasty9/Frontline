@@ -1,9 +1,11 @@
 {
-  "before_ref": "4060ca89d5ed44c692992a23343300c2abdbceb2",
-  "source_ref": "60855f918e3557d69322cddcbaca7cc280e8f858",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "source_ref": "d156e4e610ff63b0f43a208a0daf18907524a5dd",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
+  "renderer": "Forward+, High preset, 1600x900 (also checked: Compatibility on native OpenGL)",
   "stage": "tools/showcase/building-surfaces.tscn; tests/fixtures/environment-views.gd",
-  "command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --offscreen --building-single --building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin --building-match=CAMERAS",
+  "studio_command": "godot --path CHECKOUT tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-single --building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber --building-match=CAMERAS",
+  "town_command": "godot --path CHECKOUT --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=ruin,ruin-command --capture-prefix=OUTPUT",
   "cameras": {
     "studio": {
       "house_ruin": [
@@ -26,6 +28,13 @@
         0.0644,
         9.5984,
         43.6671
+      ],
+      "house_ruin_timber": [
+        -0.0442218780517578,
+        1.26505208015442,
+        0.0839762687683105,
+        9.68233966827393,
+        44.0789375305176
       ]
     },
     "close": {
@@ -49,71 +58,43 @@
         2.58,
         3.4,
         43.4546
+      ],
+      "house_ruin_timber": [
+        2.6,
+        2.45,
+        3.0,
+        3.6,
+        44.4353141784668
+      ]
+    },
+    "inside": {
+      "house_ruin_plaster": [
+        -1.2,
+        2.0,
+        3.4,
+        3.6,
+        43.6671
       ]
     }
   },
-  "comparisons": [
-    {
-      "file": "comparison.jpg",
-      "subjects": [
-        "house_ruin_plaster",
-        "house_ruin_brick",
-        "house_ruin"
-      ],
-      "cameras": "studio",
-      "crop": [
-        100,
-        40,
-        1500,
-        880
-      ]
+  "town_views": {
+    "t-ruin.png": {
+      "focus": "(4.35, 0.0, 31.0)",
+      "zoom": 18.0,
+      "pitch": -38.0,
+      "yaw": 0.670796326794897
     },
-    {
-      "file": "comparison.jpg",
-      "subjects": [
-        "town"
-      ],
-      "command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --offscreen --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=ruin,ruin-command",
-      "view": "ruin",
-      "crop": [
-        280,
-        110,
-        1280,
-        710
-      ]
-    },
-    {
-      "file": "close-up.jpg",
-      "subjects": [
-        "house_ruin_plaster",
-        "house_ruin_brick",
-        "house_ruin"
-      ],
-      "cameras": "close",
-      "crop": [
-        100,
-        60,
-        1500,
-        900
-      ],
-      "after_only": true
-    },
-    {
-      "file": "close-up.jpg",
-      "subjects": [
-        "town"
-      ],
-      "command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --offscreen --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=ruin,ruin-command",
-      "view": "ruin-command",
-      "crop": [
-        500,
-        260,
-        1100,
-        620
-      ],
-      "after_only": true
+    "t-ruin-command.png": {
+      "focus": "(4.35, 0.0, 31.0)",
+      "zoom": 50.0,
+      "pitch": -55.0,
+      "yaw": 0.7
     }
-  ],
-  "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick) and town views (ruin, ruin-command) patched in, since both are new here; the studio cameras are matched by --building-match. The town ruin is the ruined house nearest the town's middle on seed 3.",
-  "composition": "PIL: matched rows of 792 px halves under Bahnschrift titles, JPEG quality 80 (comparison) and 82 (close-up 2x2)"
+  },
+  "media": {
+    "houses-before.jpg / houses-after.jpg": "the four studio subjects at the studio cameras, each cropped (130, 70, 1470, 860) and scaled to 800x472, in a 2x2 grid",
+    "command-before.jpg / command-after.jpg": "ruin-command (50 m, -55 degrees, 48 degree field of view) cropped (480, 290, 1120, 650), unscaled",
+    "close-up.jpg": "after only: close cameras (render, brick, stone, weatherboard), the inside camera (rendered house) and the town's ruin view, 800x450 cells"
+  },
+  "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick, house_ruin_timber) patched into its stage, since they are new here, and its town views given by FL_ONLY_VIEW at the after run's ruin position and angles, since they are new here too. After is source_ref: main with this change merged. Composition: compose.py (PIL), Bahnschrift labels, JPEG quality 80-82."
 }
