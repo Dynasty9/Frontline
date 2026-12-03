@@ -2216,16 +2216,22 @@ void fragment() {
 				float alc = along / 0.225 + stag;
 				vec2 cellf = vec2(fract(alc), fract(rowc));
 				float cx = (floor(alc) + 0.5 - stag) * 0.225;
-				vec3 bcol = mix(textureLod(photo_color, vec2(cx, wpos.y - 0.036) * scale, 3.5).rgb, photo_mean, 0.35);
+				// (the photograph's pale, salted bricks would read white from
+				// above: each bed is the clay's own colour, a shade lighter or
+				// darker brick to brick, a quarter of the photograph's there)
+				vec3 bcol = mix(photo_mean * (0.78 + 0.44 * h12(vec2(floor(alc), crow) + 7.7)), textureLod(photo_color, vec2(cx, wpos.y - 0.036) * scale, 3.5).rgb, 0.25);
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
 				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
 				float grain = clamp(dot(texture(photo_color, surf_uv + vec2(0.37, 0.11)).rgb, vec3(0.333)) / max(dot(photo_mean, vec3(0.333)), 0.01), 0.55, 1.45);
 				float jw = 0.045;
 				float inb = smoothstep(0.0, jw, cellf.x) * smoothstep(1.0, 1.0 - jw, cellf.x) * smoothstep(0.0, jw * 2.0, cellf.y) * smoothstep(1.0, 1.0 - jw * 2.0, cellf.y);
 				inb = mix(1.0, inb, keep(0.02, px));
-				vec3 bed = bcol * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain * (0.9 + 0.2 * h12(vec2(floor(alc), crow)));
+				// (a top faces the sky and catches the full sun: as light a clay
+				// as the face's, it reads washed out, nearly white; laid a shade
+				// darker it reads as the same brick)
+				vec3 bed = bcol * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain * (0.9 + 0.2 * h12(vec2(floor(alc), crow))) * 0.68;
 				bed_rough = 0.96;
-				col = mix(vec3(0.349, 0.298, 0.243) * norm * 0.62 * (0.85 + 0.3 * grit), bed, inb);
+				col = mix(vec3(0.349, 0.298, 0.243) * norm * 0.16 * (0.85 + 0.3 * grit), bed, inb);
 				// (and the bed mortar the course above was laid in, still stuck
 				// to it in thin crusts with crumbled edges, grey-buff: the
 				// brick's own light, its colour taken out and the part's tint
@@ -2233,7 +2239,7 @@ void fragment() {
 				float crust = tnoise(vec2(along, across) * 9.0 + off.xy + 2.7) + (tnoise(vec2(along, across) * 31.0 + 5.1) - 0.5) * 0.3;
 				float stuck = smoothstep(0.64, 0.665, crust) * keep(0.03, px);
 				float luma = dot(col, vec3(0.333));
-				col = mix(col, vec3(luma) * vec3(1.8, 1.42, 0.9) * (0.72 + 0.25 * grit), stuck * 0.55);
+				col = mix(col, vec3(luma) * vec3(1.8, 1.42, 0.9) * (0.72 + 0.25 * grit), stuck * 0.3);
 			} else if (abs(facing) > 0.7) {
 				surf_uv = vec2(across * 2.0, wpos.y) * scale;
 				col = texture(photo_color, surf_uv).rgb * norm;
