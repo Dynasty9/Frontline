@@ -1493,11 +1493,13 @@ static func _preset(kind: String) -> Dictionary:
 			# (the brick under it, where it's come off, is the brick wall's own
 			# photograph in a common brick's colour)
 			return {"plaster_loss": 0.1 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
-		"ruin_brick":
-			# a ruin's broken brick (Structure._ruin_crown): the brick wall's
-			# photograph, its tops dusted with what the course above left
+		"ruin_brick", "ruin_brick_z":
+			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
+			# wall's photograph's joints: its beds and broken ends drawn from
+			# the photograph's own bricks (a wall along the world's z, _z)
 			var rb := _preset("brick")
 			rb["top_dust"] = 1.0
+			rb["bed_axis"] = 1 if kind == "ruin_brick_z" else 0
 			return rb
 		"brick":
 			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
@@ -1589,7 +1591,7 @@ static func _preset(kind: String) -> Dictionary:
 			# timber the fire went through (a ruin's frame and boards,
 			# Structure._ruin_timber): burned to charcoal, cracked across the
 			# grain in blocks, dull black with no paint or metal left to shine
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "bump": 0.0, "grime": 0.0, "scale": 1.4, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 1.4, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
@@ -1781,7 +1783,9 @@ render_mode specular_schlick_ggx;
 uniform int pattern = 0;
 uniform float plaster_loss = 0.0; // Ruined room linings only; broad loss of the finish.
 uniform bool brick_photo = false;  // plaster: the brick under it is stone_texture's photograph (photo_mean its mean), not drawn
-uniform float top_dust = 0.0;  // weathered photo: a broken wall's top, its beds dusted with mortar and crushed brick
+uniform float top_dust = 0.0;  // weathered photo: a ruin's broken brick (Structure._ruin_crown): its beds and broken ends drawn from the photograph's bricks
+uniform int bed_axis = 0;  // (which way the wall runs in the world: 0 along x, 1 along z)
+uniform float matte = 0.0;  // weathered photo: no rougher than this (charcoal has no sheen to speak of)
 uniform sampler2D photo_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D photo_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 photo_mean : source_color = vec3(0.5);
@@ -2007,11 +2011,11 @@ void fragment() {
 	if (pattern == 1 || pattern == 2) {
 		// brick (pattern 2 = plaster with chipped areas showing brick: laid as
 		// a brick wall's photograph lays its own, 14 courses to the metre and
-		// the joint 7 mm up, so where plaster has come off a wall whose broken
-		// top is that brick the courses run on into it)
+		// the joint 12 mm up, Structure.BRICK_BED, so where plaster has come
+		// off a wall whose broken top is that brick the courses run on into it)
 		vec2 bs = pattern == 2 ? vec2(0.2, 1.0 / 14.0) : vec2(0.25, 0.085);
 		float kb = keep(bs.y, px);
-		vec2 q = (pattern == 2 ? uv - vec2(0.0, 0.007) : uv) / bs;
+		vec2 q = (pattern == 2 ? uv - vec2(0.0, 0.012) : uv) / bs;
 		float row = floor(q.y);
 		q.x += mod(row, 2.0) * 0.5;
 		vec2 cell = floor(q);
@@ -2142,16 +2146,40 @@ void fragment() {
 		// Keep the photographed variation while honoring the material and instance colours.
 		col = texture(photo_color, uv + off * 0.03).rgb * col_a / max(photo_mean, vec3(0.01));
 		if (top_dust > 0.0) {
-			// Where a wall broke off, its bricks' beds still carry the mortar
-			// the course above was laid in, crumbled, with crushed brick and
-			// dust lying in it: pale and gritty on what faces up, whatever
-			// the brick's own colour (the tint is taken back out of it).
-			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
-			float grit = mix(0.5, tnoise(uv * 23.0 + 3.3), keep(0.04, px));
-			float fine = mix(0.5, tnoise(uv * 61.0 + 1.1), keep(0.016, px));
-			float lump = tnoise(uv * 7.0 + 1.7);
-			float dust = smoothstep(0.55, 0.85, tn.y) * smoothstep(0.5, 0.6, lump * 0.5 + grit * 0.3 + fine * 0.2) * top_dust;
-			col = mix(col, vec3(0.23, 0.19, 0.16) * (0.6 + 0.8 * fine) / max(given, vec3(0.05)), dust * 0.65);
+			// A ruin's broken brick, laid course by course on the photograph's
+			// own joints. Its face is the photograph; where a course broke off
+			// on top, what shows is the beds of the bricks under it, each the
+			// brick's own colour (the photograph's row half a course down,
+			// its perpends crossing the top), rough and fresh where it broke,
+			// with crumbs of the mortar the course above was laid in lying in
+			// the joints; at a course's broken end, the brick's end, its colour
+			// from just inside it, the bed joints between the courses.
+			float along = bed_axis == 0 ? tp.x : tp.z;
+			float facing = bed_axis == 0 ? tn.x : tn.z;
+			vec3 norm = col_a / max(photo_mean, vec3(0.01));
+			if (an.y > 0.7) {
+				// (the joints from the row itself; the brick's colour from it
+				// softened to the brick's own, the fracture's roughness drawn
+				// over that, not the face's detail drawn out across the top)
+				vec2 row = vec2(along, wpos.y - 0.036) * scale;
+				vec3 raw = texture(photo_color, row).rgb;
+				vec3 soft = textureLod(photo_color, row, 5.5).rgb;
+				vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+				// (lime mortar is lime whatever the brick's colour: the tint is
+				// taken back out of it)
+				vec3 mortar = vec3(0.25, 0.22, 0.19) / max(given, vec3(0.05));
+				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
+				float fine = mix(0.5, tnoise(uv * 97.0 + 1.1), keep(0.011, px));
+				// (the joints: where the photograph's row is its mortar)
+				float joint = 1.0 - smoothstep(0.07, 0.14, distance(raw, vec3(0.349, 0.298, 0.243)));
+				float chips = tnoise(uv * 15.0 + 7.7);
+				vec3 bed = soft * norm * vec3(1.05, 0.97, 0.9) * (0.78 + 0.28 * grit + 0.16 * fine) * (0.9 + 0.2 * smoothstep(0.35, 0.65, chips));
+				float crumbs = smoothstep(0.62, 0.74, fine * 0.6 + grit * 0.4 + joint * 0.35);
+				col = mix(bed, mortar * (0.75 + 0.5 * fine), max(crumbs, joint * 0.7) * top_dust);
+			} else if (abs(facing) > 0.7) {
+				float into = 0.02 + (tnoise(vec2(uv.x * 11.0, uv.y * 3.0) + 2.3) - 0.5) * 0.024;
+				col = textureLod(photo_color, vec2(along - sign(facing) * into, wpos.y) * scale, 3.0).rgb * norm * (0.82 + 0.36 * mix(0.5, tnoise(uv * 41.0 + 1.9), keep(0.025, px)));
+			}
 		}
 		float damp = smoothstep(0.38, 0.68, tfbm(wpos.xz * 0.15 + off));
 		float streak = smoothstep(0.45, 0.72, tfbm(vec2(uv.x * 1.8, uv.y * 0.3) + off));
@@ -2801,7 +2829,7 @@ void fragment() {
 		if (dot(tangent, tangent) > 0.000001 && dot(bitangent, bitangent) > 0.000001) {
 			NORMAL = normalize(normalize(tangent) * n.x + normalize(bitangent) * n.y + NORMAL * n.z);
 		}
-		ROUGHNESS = clamp(photo.a, 0.7, 1.0);
+		ROUGHNESS = clamp(photo.a, max(0.7, matte), 1.0);
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;

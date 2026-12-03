@@ -279,8 +279,8 @@ and each leaf breaks on its own: its runs are `[x0, x1, base, top, colour, leaf]
 the room's and 0 for both (the wall's ends, a brick or a stone long, are bonded through and stand as the face does).
 The columns are every width a brick breaks to (a quarter brick to two bricks; a stone's length) between the parts'
 and openings' edges, each standing to one of the wall's bed joints (`_ruin_courses`: brick every fourteenth of a
-metre and stone at its three course heights, where the surface lays them out in the world, so a course breaks off
-whole along its joint). Knots along the wall say roughly how high it stands: highest at the ends (the piers and
+metre, 12 mm up, and stone at its three course heights, where the surface lays them out in the world, so a course
+breaks off whole along its joint). Knots along the wall say roughly how high it stands: highest at the ends (the piers and
 corners hold best), lowest over an opening (its masonry goes first once the lintel's burned), lower all along a bay
 that took a blast. Along that it wanders a course or two up and down, a brick stands proud here and there, one is
 knocked out there, and now and then it drops several courses where a crack ran down; then `_ruin_rack` racks each
@@ -288,25 +288,37 @@ leaf back as masonry breaks (a few courses at most from one column to the next, 
 both neighbours, a stone never). The room's leaf breaks a few courses above or below the face's, the difference
 wandering along the wall; it's common brick, so in a stone house it breaks along a brick's courses. Neither leaf
 breaks lower than `RUIN_LOW` (2.25 m, over the cupboards, clocks and lamps that hang or stand on it) or an
-opening's head, and a shop's front stands whole under its fascia.
+opening's head, and a shop's front stands whole under its fascia. Last, `_ruin_bond` lays each brick leaf course by
+course as a bricklayer's bond breaks: every course ends on one of its own perpend joints (now and then mid-brick, a
+half brick) and none reaches out past the course it stands on, so the top steps a course and a half brick at a time
+and every edge falls on the photograph's joints. Where those joints are is read off the brick photograph itself
+(`Structure.BRICK_PERPENDS`, fourteen courses of five, its bed joints at `BRICK_BED`), placed by where the wall stands
+in the world (`_bond_frame`; a wall that isn't square to the world, as the photograph is laid, gets a regular bond).
+A preview takes where its caller will stand it (`preview_model(..., at)`) so the studio's walls line up as a town's.
 
 A weatherboarded wall doesn't break, it burns (`_ruin_burn`): its break is a line the fire reached, a tenth of a
 metre at a time, from the same knots, wandering up and down along the wall, held to the same floor (`RUIN_LOW`, an
 opening's head). `_ruin_timber` draws what a timber frame looks like after the fire, not the wall's body carried
-on up: its studs (one at each end, either side of an opening, about 0.6 m apart between, a second row behind the
-plaster of a house's rooms) charred (the `charred` surface: timber cracked to charcoal) and standing each to its own
-height, some above the boards, some burned to stumps, their tops gone to a point; the boards nailed across them,
-course by course, each burned back to its own length near that line, blistered dark where the fire came close, their
-ends charred and tapering (the upper edge goes first, flames climb); a board or two hanging off one nail across the
-burned bay; on the wall's body, where the frame stood, its charred sole along the face and ash and charcoal lying
-unevenly with burned ends of boards fallen onto it; and the boards of the body's top courses that didn't burn through
-scorched, the darker the lower the fire came down over them.
+on up. Above its body it's hollow, a frame with a skin either side: its studs (one at each end, either side of an
+opening, about 0.6 m apart between, a second row behind the plaster of a house's rooms) charred (the `charred`
+surface: timber cracked to charcoal, matte) and standing each to its own height, some above the boards, some burned
+to stumps, their tops gone to a point; the boards nailed across them outside, course by course, each burned back to
+its own length near that line, their ends charred and tapering (the upper edge goes first, flames climb); boards
+inside too (`_ruin_skin`), burned lower and more raggedly, since the fire was in the building; a board or two
+hanging off one nail across the burned bay; and between the skins, where the frame stood on the body, a charred sole
+along each skin and black charcoal with burned ends of boards fallen into it. Every length of board takes its colour
+from how far under the burn it is (`_scorch`): charcoal just under it, scorched black-brown, the paint blistered with
+patches peeled to grey wood, then duller paint a metre and a half down, darker over an opening where the smoke
+poured up; that runs on over the body's top courses outside (each over its own lap) and inside. A burned barn's
+tools burned or fell with its frame.
 
 `_ruin_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
 set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRICK`, the same brick the plaster
 shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
-on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface: the brick photograph
-with its beds dusted pale and gritty with what the course above left. A stone leaf's top course is its own stones
+on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
+running along the world's z): the brick photograph on its faces, and where a course broke off on top, the beds of
+the bricks under it, each its own brick's colour softened, rough as a fracture, with crumbs of mortar in the
+joints; at a course's broken end, the brick's end, course by course. A stone leaf's top course is its own stones
 (`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
 the core (`_ruin_core`, the `ruin_core` surface: broken brick or rubble in lime) stands lower than either, with
 broken bits lying on it. The render outside has come away back from the break to a jagged edge (`_ruin_sheet`: a
@@ -318,7 +330,8 @@ knocked askew on a leaf here and there, more lie flat at the wall's foot on eith
 them, none in a doorway), and where the wall still stands to the eaves a joist that bore on it is a charred stub in
 its pocket with soot up the brick round it: the fire was in the roof, so that's where the scorch is. Nothing hangs on
 a ruin's face above where it may break (no air conditioner up on it, no dish, no hood over the door), and the war's
-marks keep to its body. The wall's parts, its cover, stay whole: all of the crown is above a standing man's eyes.
+marks keep to its body; nothing stands or hangs off its room face higher than `RUIN_LOW` but those joist stubs. The
+wall's parts, its cover, stay whole: all of the crown is above a standing man's eyes.
 Render a rendered, a brick, a stone and a weatherboarded one with
 `--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber`; the town views `ruin` and
 `ruin-command` show one in the world.

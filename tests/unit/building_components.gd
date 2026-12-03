@@ -131,6 +131,25 @@ func _tops_above(node: Node3D, parent: Transform3D, y: float) -> Vector2:
 	return out
 
 
+## The triangles under `node` wholly off a wall's room face (z under
+## `z_max`) and wholly higher than `y`, but for those from `upto` up (a
+## ruin's joist stubs, near its old top): how many.
+func _room_side_above(node: Node3D, parent: Transform3D, z_max: float, y: float, upto: float) -> int:
+	var xf := parent * node.transform
+	var n := 0
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var lo := minf(f[i].y, minf(f[i + 1].y, f[i + 2].y))
+			if maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) < z_max and lo > y and lo < upto:
+				n += 1
+	for child in node.get_children():
+		if child is Node3D:
+			n += _room_side_above(child, xf, z_max, y, upto)
+	return n
+
+
 ## How high the triangles `tris` stand over (p.x, p.z), from p.y (or -1).
 func _top_at(tris: PackedVector3Array, p: Vector3) -> float:
 	var top := -1.0
@@ -550,6 +569,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			var lwb := _bounds(lw, Transform3D.IDENTITY)
 			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
 			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
+			# (and nothing hangs or stands off its room face higher than the
+			# wall still stands everywhere, RUIN_LOW, but the charred joist
+			# stubs in their pockets near its old top)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
 			rw.free()
 			lw.free()
 	# ... and a weatherboarded one burns rather than breaks: above where it may
@@ -574,7 +598,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var y: float = lv[i] + foot
 				ok = ok and lv[i] > lv[i - 1]
 				if finish == "brick":
-					ok = ok and absf((y - 0.007) * 14.0 - roundf((y - 0.007) * 14.0)) < 0.01
+					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
 				else:
 					var o := fposmod(y, 0.86)
 					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
