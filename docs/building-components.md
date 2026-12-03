@@ -205,6 +205,17 @@ The town square's monuments are `BuildingSquare`'s:
 - **The market's stalls** (`stall`, Decor `stall`): a timber frame under a pitched canopy of striped canvas,
   scalloped along its eaves, over a trestle of crates heaped with produce, a set of scales and a crate or two
   under it. The canopies are `AWNINGS`.
+- **The bollards** (`BuildingFittings.bollard`, Decor `bollard`), 1.6 m apart along the two sides that meet the
+  streets (`TownGen._square` stands every other one; `square_posts` puts in the ones between last of all, where
+  nothing stands, so every older piece of the town keeps its place and its look): one turned casting of the old
+  pattern (`BOLLARD_BODY`, revolved and cached as one shape: a plinth with a rounded arris, a cove, a shaft
+  tapering a little, a collar of bead and fillets, a recessed neck, a second bead under a moulded cornice, a dome
+  rising to a knop), 0.95 m over the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is
+  under them, `BOLLARD_PAVING`) and is bedded in a ring of dark mortar. Gloss black (`iron_black`: no metal,
+  smooth, so the sky and the sun show in it), the plinth kicked and dusty (`iron_black_worn`), a band of
+  reflective sheeting round the neck (`reflective`) with its overlap. The fixture checks it stands 0.9-1 m over
+  the paving, set into it and not under it. Render a row with `--building-kinds=bollards`; the town views include
+  them (`bollards`, `bollards-near`, `bollard-eye`, `bollard-close`, `bollard-foot`).
 
 Bronze is a surface of its own (`bronze`): verdigris, worn through in patches to the darker metal, with runs of dirt
 down it. Render them with
@@ -643,7 +654,7 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes) |
 | `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
 | `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
-| `BuildingFittings.bollard` | The cast-iron bollards where the town square meets its streets (Decor) |
+| `BuildingFittings.bollard` | The cast-iron bollards where the town square meets its streets (Decor `bollard`) |
 | `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |
 | `BuildingPillbox.walls`, `roof`, `embrasure`, `door`, `weather` | The Coalition's concrete bunker |

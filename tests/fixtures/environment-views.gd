@@ -173,6 +173,40 @@ func capture() -> void:
 			["bunker", Vector3(0, 0, -58), 14.0, -32.0, -0.65],
 			["position", Vector3(0, 0, -40), 55.0, -50.0, 0.35]]
 	var eyes := {}  # name -> [eye, target]: photo views that bypass the RTS camera
+	if "--capture-set=town" in OS.get_cmdline_user_args():
+		# the square's bollards: both rows from the battle camera, one row from
+		# the closest zoom, then the post at their corner from a man's eye, from
+		# a stride off, and its foot where it's set into the paving
+		var posts: Array = []
+		for piece: Array in world.decor:
+			if piece[0] == "bollard":
+				posts.append(piece[1])
+		if posts.size() >= 2:
+			# (Decor lays the two rows a post of each at a time: one along z, one along x)
+			var along_z := Vector3.ZERO
+			var along_x := Vector3.ZERO
+			var corner_post: Vector3 = posts[0]
+			var corner := Vector3(posts[0].x, posts[0].y, posts[1].z)
+			for p: Vector3 in posts:
+				if absf(p.x - posts[0].x) < 0.05:
+					along_z += p / (posts.size() / 2.0)
+				else:
+					along_x += p / (posts.size() / 2.0)
+				if p.distance_to(corner) < corner_post.distance_to(corner):
+					corner_post = p
+			views.append(["bollards", (along_z + along_x) * 0.5, 72.0, -50.0, 0.7])
+			views.append(["bollards-near", along_z, 12.0, -38.0, 2.3])
+			# out of the square across the row, and along it
+			var out := Vector3(along_z.x - along_x.x, 0, 0).normalized()
+			var side := Vector3(out.z, 0, -out.x)
+			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.55, 0.75, 0.42], ["bollard-foot", 0.75, 0.35, 0.42, 0.12]]
+			for s: Array in stand:
+				var eye: Vector3 = corner_post + out * float(s[1]) + side * float(s[2])
+				eye.y = world.ground_y(eye) + float(s[3])
+				var target := corner_post
+				target.y = world.ground_y(corner_post) + float(s[4])
+				views.append([s[0], corner_post, 5.0, -30.0, 0.7])
+				eyes[s[0]] = [eye, target]
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
 		var fittings = load("res://scripts/game/trench_fittings.gd")

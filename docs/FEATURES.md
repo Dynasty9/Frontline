@@ -775,7 +775,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   pavements: no poles. The playground, park, car park, allotments and bombed-out lot are among the houses further
   out, where the lots and gardens of the suburbs begin.
 - A town square on one corner of the crossroads (fountain or war memorial, benches, planters, a flagpole, market
-  stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
+  stalls, a row of cast-iron bollards 1.6 m apart along each street side, gloss black with a band of reflective
+  sheeting, set into the paving in mortar; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
   their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, slide, climbing frame, sandbox, seesaw, roundabout), a small
@@ -1832,7 +1833,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   room's colour is held to at least a quarter's reflectance in its own hue: contact shadows lift instead of staying
   black. Not level ground's, or a man's or a vehicle's: a cast shadow there is lit by the shade's light alone, so the
   estimate is right, and held up to a quarter the dark grass and near-black gear of a squad took several times their
-  own share and lifted grey. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
+  own share and lifted grey. Nor gloss paint's (roughness about 0.16-0.3; glass, smoother, and wet walls, at 0.3,
+  keep the floor): a dark glossy thing is dark because it is, and the square's black bollards came out tan. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
   depth against the sunlit ground beside it (its rays run into the next blades of grass, and overstate what reaches
   it); walls and what stands in their shade keep the full light. A pixel brighter than the sky light alone could make it is taken to be in the sun and its colour is
   read against sky and sun together, so sunlit surfaces aren't veiled. The bounce is laid on at twice physical

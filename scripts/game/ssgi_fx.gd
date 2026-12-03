@@ -475,9 +475,15 @@ vec3 receiver_albedo(vec3 c, vec3 wn, float sunvis, float dull, out float sunny)
 // colour read against that is right, and held up to a quarter the dark grass
 // under a squad's feet took twice its own share and lifted grey. Nor a man or
 // a vehicle: dark gear is dark, and lifted as much as the ground round it
-// read as light painted on, not reflected
-float dull_floor(vec3 wn, bool mover) {
-	return mover ? 0.0 : mix(0.25, 0.0, smoothstep(0.6, 0.85, wn.y));
+// read as light painted on, not reflected. Nor gloss paint (its roughness, `ra`:
+// the renderer's alpha): what shades a wall or a room is rough, and a dark
+// glossy thing is dark because it is, so a black bollard on sunlit paving was
+// lifted to a tan post. (Glass, smoother still, keeps the floor: the street
+// it reflects is what lights it. A wall wet with rain is no smoother than 0.3)
+float dull_floor(vec3 wn, bool mover, float ra) {
+	float rough = clamp((ra > 0.5 ? 1.0 - ra : ra) / (127.0 / 255.0), 0.0, 1.0);
+	float gloss = (1.0 - smoothstep(0.24, 0.32, rough)) * smoothstep(0.1, 0.16, rough);
+	return mover ? 0.0 : mix(0.25, 0.0, smoothstep(0.6, 0.85, wn.y)) * (1.0 - gloss);
 }
 
 // how much of the bounce light is laid on where all of a pixel's light is the sun's
@@ -640,7 +646,8 @@ void main() {
 			// to the light of what the rays hit, so a closed room settles
 			// instead of feeding its own light back without end)
 			float sunny;
-			vec3 ra = receiver_albedo(c, wn, sunvis, dull_floor(wn, texelFetch(normal_tex, best, 0).a > 0.5), sunny);
+			float na = texelFetch(normal_tex, best, 0).a;
+			vec3 ra = receiver_albedo(c, wn, sunvis, dull_floor(wn, na > 0.5, na), sunny);
 			c += ra * again * P.opt.x * mix(1.0, SUNLIT, sunny);
 		}
 	}
@@ -1075,7 +1082,7 @@ void main() {
 		through = mix(min(lc, lo) / max(max(lc, lo), 1e-5), 1.0, level);
 	}
 	float sunny;
-	vec3 alb = receiver_albedo(c, wn, sunvis, dull_floor(wn, nr.a > 0.5), sunny);
+	vec3 alb = receiver_albedo(c, wn, sunvis, dull_floor(wn, nr.a > 0.5, nr.a), sunny);
 	// (the gathered light already carries its strength: see gather.) In the
 	// shade it is much of what lights a surface; in the sun, a few percent at
 	// most. There the short rays overstate it: from a lawn they run into the

@@ -1577,6 +1577,21 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.52, 0.54), "col_b": Color(0.44, 0.46, 0.48), "rough": 0.62, "metal": 0.2, "bump": 0.25, "grime": 0.0, "rust": 0.0}
 		"metal_dark":
 			return {"pattern": PAINT, "col_a": Color(0.17, 0.17, 0.17), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.5, "metal": 0.6, "bump": 0.5, "grime": 0.3}
+		"iron_black":
+			# cast iron under coats of gloss black (a street bollard): the paint
+			# is what shines, not the iron, so it's no metal but smooth, the sky
+			# and the sun in it; knocked through here and there to the dark iron
+			return {"pattern": PAINT, "col_a": Color(0.12, 0.12, 0.125), "col_b": Color(0.26, 0.24, 0.22), "rough": 0.22, "metal": 0.0, "bump": 0.12, "grime": 0.3, "rust": 0.08, "scale": 4.0}
+		"iron_black_worn":
+			# the same paint where boots and wheels have kicked it (a bollard's
+			# plinth): chipped and dull, rust coming through and the dust of the
+			# street on it
+			return {"pattern": PAINT, "col_a": Color(0.12, 0.12, 0.125), "col_b": Color(0.36, 0.33, 0.3), "rough": 0.5, "metal": 0.0, "bump": 0.2, "grime": 0.45, "rust": 0.3, "scale": 6.0}
+		"reflective":
+			# retroreflective sheeting (a band round a bollard): beads of glass in
+			# a white film, so a silvery white with a soft sheen by day, grubby,
+			# scuffed through to the black paint under it
+			return {"pattern": PAINT, "col_a": Color(0.74, 0.75, 0.76), "col_b": Color(0.46, 0.46, 0.45), "rough": 0.36, "metal": 0.3, "bump": 0.1, "grime": 0.5, "rust": 0.0, "scale": 10.0}
 		"burnt":
 			# (the rust is a dull brown bloom, not flecks bright enough to read as embers)
 			return {"pattern": PAINT, "col_a": Color(0.085, 0.08, 0.075), "col_b": Color(0.2, 0.17, 0.15), "rough": 0.9, "metal": 0.25, "bump": 1.2, "grime": 0.2, "rust": 0.12, "scale": 1.6}

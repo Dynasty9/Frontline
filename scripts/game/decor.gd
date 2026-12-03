@@ -26,7 +26,7 @@ const BREAKABLE := {
 	"bins": [Vector3(1.3, 1.0, 0.75), 25.0], "pots": [Vector3(1.2, 0.5, 0.45), 15.0],
 	"bike": [Vector3(0.5, 1.0, 1.7), 15.0], "garden_set": [Vector3(1.7, 1.0, 1.7), 30.0], "kennel": [Vector3(0.75, 0.85, 0.95), 40.0],
 	"wares": [Vector3(1.6, 1.0, 1.0), 30.0], "graves": [Vector3(3.6, 1.1, 0.5), 120.0], "shed": [Vector3(2.4, 2.3, 1.9), 120.0], "trampoline": [Vector3(3.3, 0.9, 3.3), 40.0],
-	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.2, 0.85, 0.2), 60.0],
+	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.22, 1.05, 0.22), 60.0],
 	"stall": [Vector3(2.6, 2.3, 1.5), 80.0], "fence": [Vector3(2.0, 1.1, 0.15), 40.0],
 	"clothesline": [Vector3(4.0, 1.9, 0.9), 20.0], "flagpole": [Vector3(0.2, 8.0, 0.2), 60.0],
 	"transformer": [Vector3(1.2, 1.45, 0.7), 400.0], "hay": [Vector3(2.7, 1.3, 1.3), 200.0],

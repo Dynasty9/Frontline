@@ -659,11 +659,30 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(ruined_floor.get_child_count() > plain_floor.get_child_count(), "a ruin's floor has its fallen roof on it")
 	ruined_floor.free()
 	plain_floor.free()
-	# A street bollard keeps to its collar's round and stands below the knee.
+	# A street bollard stands 0.9 to 1 m over the square's paving (its anchor
+	# is under the slabs), set into them rather than on them: its foot and
+	# mortar start inside the paving, never under it, and it keeps to its
+	# mortar ring's round.
 	var bok := kit()
 	BuildingFittings.bollard(bok, Vector3.ZERO)
 	var bob := _bounds(bok.sink.root, Transform3D.IDENTITY)
-	check(bob.position.y >= -0.01 and bob.end.y <= 0.95 and bob.size.x <= 0.28 and bob.size.z <= 0.28, "a bollard keeps to its collar (%s)" % bob)
+	var bopv := BuildingFittings.BOLLARD_PAVING
+	check(bob.position.y >= 0.0 and bob.position.y < bopv - 0.01, "a bollard is set into the paving, not stood on it or under it (%s)" % bob)
+	check(bob.end.y - bopv >= 0.9 and bob.end.y - bopv <= 1.0, "a bollard stands 0.9 to 1 m over the paving (%.3f)" % (bob.end.y - bopv))
+	check(bob.size.x <= 0.32 and bob.size.z <= 0.32, "a bollard keeps to its mortar ring (%s)" % bob)
+	# Its reflective band is faceted round a faceted neck: between its own
+	# corners it comes in, and must still clear the neck's.
+	var bonk := 0.0
+	for bonp: Vector2 in BuildingFittings.BOLLARD_BODY:
+		if bonp.y > 0.7 and bonp.y < 0.775:
+			bonk = maxf(bonk, bonp.x)
+	var boband := 0
+	for bomi in bok.sink.root.get_children():
+		if bomi is MeshInstance3D and (bomi as MeshInstance3D).mesh is CylinderMesh and absf((bomi as MeshInstance3D).position.y - bopv - 0.7375) < 0.01:
+			var bocm := (bomi as MeshInstance3D).mesh as CylinderMesh
+			boband += 1
+			check(bocm.top_radius * cos(PI / bocm.radial_segments) > bonk + 0.0005, "a bollard's band clears its neck (%.4f over %.4f)" % [bocm.top_radius, bonk])
+	check(boband == 1, "a bollard has its band (%d)" % boband)
 	bok.sink.root.free()
 	# Utility poles: a pole (with or without its transformer) keeps to its
 	# crossarm's span and under its cap, and an insulator stands at every

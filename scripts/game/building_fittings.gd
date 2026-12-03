@@ -508,16 +508,45 @@ static func pallet(k: BuildingKit, base: Vector3, size := Vector2(1.15, 1.0), co
 		return out), "wood", Mats.place(base, Vector3(0, yaw, 0)), col)
 
 
-## A cast-iron street bollard, its foot at `base`: a collar where it's set in
-## the paving, a shaft tapering up to a raised band, a white band to catch the
-## headlights, a domed cap with a knob on it. Painted black, worn back to the
-## iron on the collar where kerbing wheels and boots have scuffed it.
-static func bollard(k: BuildingKit, base: Vector3, col := Color(0.07, 0.07, 0.07)) -> void:
-	# Square paving reaches 0.1 m above this anchor; leave the collar visible.
-	k.cyl(0.125, 0.135, 0.18, base + Vector3(0, 0.09, 0), "metal_dark", Color(0.24, 0.22, 0.2), Vector3.ZERO, 12)
-	k.cyl(0.074, 0.092, 0.66, base + Vector3(0, 0.43, 0), "paint", col, Vector3.ZERO, 12)
-	k.cyl(0.092, 0.092, 0.05, base + Vector3(0, 0.66, 0), "paint", col, Vector3.ZERO, 12)
-	k.cyl(0.078, 0.078, 0.06, base + Vector3(0, 0.74, 0), "paint", Color(0.88, 0.88, 0.84), Vector3.ZERO, 12)
-	k.cyl(0.08, 0.08, 0.05, base + Vector3(0, 0.795, 0), "paint", col, Vector3.ZERO, 12)
-	k.part(Res.dome(0.08, 10), "paint", Transform3D(Basis.IDENTITY, base + Vector3(0, 0.82, 0)), col)
-	k.part(Res.sphere(0.025, 6), "paint", Transform3D(Basis.IDENTITY, base + Vector3(0, 0.905, 0)), col, false)
+## How high the square's paving stands over a bollard's anchor: the bollard is
+## set into it, its foot bedded below the slabs' top.
+const BOLLARD_PAVING := 0.1
+## The cast body's profile, turned round its axis: (radius, height over the
+## paving) from the foot up. The pattern of the old town bollards: a plinth
+## with a rounded arris, a cove into the shaft, the shaft tapering a little as
+## it rises, a collar of bead and fillets, a recessed neck for the reflective
+## band, a second bead under a moulded cornice, and the dome rising to a knop.
+## (The plinth is a part of its own: the paint goes there first.)
+const BOLLARD_FOOT := [Vector2(0.112, -0.03), Vector2(0.112, 0.048), Vector2(0.109, 0.057), Vector2(0.101, 0.063)]
+const BOLLARD_BODY := [Vector2(0.101, 0.063), Vector2(0.097, 0.069), Vector2(0.093, 0.085), Vector2(0.0905, 0.11),
+	Vector2(0.0884, 0.4), Vector2(0.0852, 0.62),
+	Vector2(0.088, 0.627), Vector2(0.088, 0.638), Vector2(0.0935, 0.65), Vector2(0.095, 0.66), Vector2(0.0935, 0.67),
+	Vector2(0.088, 0.682), Vector2(0.088, 0.692), Vector2(0.084, 0.699), Vector2(0.084, 0.776),
+	Vector2(0.088, 0.783), Vector2(0.0935, 0.792), Vector2(0.095, 0.803), Vector2(0.0985, 0.814), Vector2(0.1, 0.825),
+	Vector2(0.099, 0.833), Vector2(0.092, 0.839), Vector2(0.0834, 0.8686), Vector2(0.0591, 0.8926), Vector2(0.0315, 0.9048),
+	Vector2(0.02, 0.912), Vector2(0.029, 0.925), Vector2(0.024, 0.941), Vector2(0.0, 0.95)]
+
+
+## A cast-iron street bollard, its anchor at `base` under the square's paving:
+## a body cast in one piece to the old pattern (BOLLARD_BODY), set through the
+## slabs and bedded in a ring of mortar, a band of reflective sheeting round
+## its neck to catch the headlights. Painted gloss black (`col`); the paint
+## goes first on the plinth, kicked by boots and kerbed by wheels, and rust
+## comes through there.
+static func bollard(k: BuildingKit, base: Vector3, col := Color(0.12, 0.12, 0.125)) -> void:
+	var at := Transform3D(Basis.IDENTITY, base + Vector3(0, BOLLARD_PAVING, 0))
+	# (turned round +z by the lathe; stood up here, once for every bollard)
+	var up := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO)
+	var foot := BuildingKit.shape("bollard_foot", func() -> Array: return [[VehicleProfiles.revolve(BOLLARD_FOOT, 14, 50.0), up]])
+	var body := BuildingKit.shape("bollard_body", func() -> Array: return [[VehicleProfiles.revolve(BOLLARD_BODY, 14, 50.0), up]])
+	k.part(body, "iron_black", at, col)
+	k.part(foot, "iron_black_worn", at, col)
+	# the sheeting, wrapped round the neck and standing a hair proud of it
+	# (proud of the neck's corners too: between its own it comes in by 2%)
+	k.cyl(0.0875, 0.0875, 0.064, base + Vector3(0, BOLLARD_PAVING + 0.7375, 0), "reflective", null, Vector3.ZERO, 14, false)
+	# (where its ends overlap: wherever the fitter's hand stopped)
+	var turn := k.rng.randf() * TAU
+	k.plate(Vector3(0.012, 0.064, 0.004), base + Basis(Vector3.UP, turn) * Vector3(0.0062, BOLLARD_PAVING + 0.7375, 0.0878), "reflective", Color(0.62, 0.63, 0.64), Vector3(0, turn + 0.07, 0))
+	# the mortar it was bedded in, a fillet up to the plinth, darker than the
+	# slabs and holding the dirt
+	k.cyl(0.116, 0.16, 0.012, base + Vector3(0, BOLLARD_PAVING - 0.002, 0), "concrete", Color(0.3, 0.285, 0.255), Vector3.ZERO, 16, false)

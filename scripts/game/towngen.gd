@@ -1691,6 +1691,35 @@ static func _scenery_points(e: Array) -> Array:
 	return [[p, 0.6]]
 
 
+## The posts between the square's first bollards (_square stands those 3.2 m
+## apart), so its rows along the streets end up 1.6 m apart as a highway
+## authority sets them: too close for a car to get between, wide enough for a
+## pram. After the rest of the decor, so every older piece keeps its place and
+## its look, and only where nothing stands already.
+func square_posts() -> void:
+	if square == Vector3.INF:
+		return
+	for i in 5:
+		var t := -6.4 + i * 3.2
+		for p: Vector3 in [square + Vector3(-square_q.x * 9.6, 0, t), square + Vector3(t, 0, -square_q.z * 9.6)]:
+			if _post_room(p):
+				_d("bollard", p)
+
+
+## (for square_posts: room for a post at `p`, clear of what's built and of the
+## scenery standing round it)
+func _post_room(p: Vector3) -> bool:
+	for st in world.structures_near(p, 8.0):
+		var half := Vector2(st.size.x, st.size.z) * 0.5 + Vector2(0.3, 0.3)
+		if Defs.point_in_obb(Vector2(p.x, p.z), Vector2(st.position.x, st.position.z), half, float(st.yaw)):
+			return false
+	for e: Array in decor:
+		for pt: Array in _scenery_points(e):
+			if Defs.flat((pt[0] as Vector3) - p).length() < float(pt[1]) + 0.3:
+				return false
+	return true
+
+
 ## A power line along each country road on the verge, pole every ~34 m.
 func country_power() -> void:
 	for poly in [main_road, cross_road]:
