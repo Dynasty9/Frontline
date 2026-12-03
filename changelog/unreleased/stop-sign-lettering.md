@@ -10,6 +10,11 @@ caption = "A stop sign up close in the sun, its back, in its own shade, and a pa
 [[screenshots]]
 file = "battle-camera.jpg"
 caption = "The same stop sign in town from the game's camera, 20 m out and at the default zoom (both enlarged), before and after"
+
+[[videos]]
+file = "sign-motion.webm"
+poster = "sign-motion.jpg"
+caption = "Fresh matched approach and close views: lettering, wear, rear clamps and parking hours. Neutral Compatibility / llvmpipe software fixture; distant signs show silhouette, not individual letters."
 +++
 
 - **The lettering** is the tall, upright sans-serif road signs use: a rounded O, a curved S and a P with a round
