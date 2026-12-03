@@ -298,7 +298,7 @@ static var _cache := {}
 static func shader() -> Shader:
 	if _shader == null:
 		var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
-		_shader = CloudShadow.make(code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER))), CloudShadow.CLEARCOAT | CloudShadow.PROBES)
+		_shader = CloudShadow.make(code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL))), CloudShadow.CLEARCOAT | CloudShadow.PROBES)
 	return _shader
 
 
@@ -2969,6 +2969,8 @@ void fragment() {
 		vec2 ring = rain_rings(wpos.xz, length(fwidth(wpos.xz)), max(pud, wet * 0.25));
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(length(fwidth(wpos.xz))) * pud);
+		// and the lights smeared down it toward the eye (WetLights)
+		EMISSION += wet_light_streaks(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), CAMERA_POSITION_WORLD, ROUGHNESS, wet * 0.55 + pud * 0.45);
 	}
 	CLEARCOAT = vehicle_surface ? surface_coat * (1.0 - dirt) : 0.0;
 	CLEARCOAT_ROUGHNESS = vehicle_surface ? surface_coat_roughness : 0.22;

@@ -69,6 +69,7 @@ var plumes: SmokePlumes  # the smoke hanging close up (volumetric fog only)
 var trails: DustTrails  # the dust vehicles raise close up (volumetric fog only)
 var curtains: RainCurtains  # under rain, the showers further off (both renderers)
 var headlights: Headlights  # after dark, the beams of the vehicles driving near the camera (not in the browser)
+var wet_lights: WetLights  # the lights reflected down wet roads and puddles (not in the browser)
 var lights: AirLights  # the battle's lights in the smoke and the fog (both renderers)
 var shadow: SmokeShadow  # the shade the smoke and dust throw (not in the browser)
 var volume: FogVolume
@@ -132,6 +133,9 @@ func setup(a: Atmosphere) -> void:
 		headlights = Headlights.new()
 		add_child(headlights)
 		headlights.setup(world)
+		wet_lights = WetLights.new()
+		add_child(wet_lights)
+		wet_lights.setup(world)
 	if SmokeShadow.supported():
 		shadow = SmokeShadow.new()
 		add_child(shadow)
@@ -272,6 +276,8 @@ func _process(dt: float) -> void:
 			trails.feed(grid.vehicle_dust)
 		trails.tick(dt, volume != null and volume.visible)
 	lights.tick(dt, world.fx.gunfx.now if world.fx and world.fx.gunfx else 0.0)
+	if wet_lights:
+		wet_lights.tick(lights, headlights)
 	if shadow:
 		shadow.tick(dt)
 	curtains.level = atmo.by_mood(RAIN_CURTAINS, 0.0)

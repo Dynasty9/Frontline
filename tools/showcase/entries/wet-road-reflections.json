@@ -1,0 +1,45 @@
+{
+  "entry": "changelog/unreleased/wet-road-reflections.md",
+  "summary": "On wet ground, street lamps, headlights, lit windows and fires reflect as long streaks running down the road toward the viewer, sharper in the puddles, fading as the ground dries.",
+  "medium": "still",
+  "stage": "python tools/launch.py look --res 1280x720 (High, hidden desktop) on this branch; FL_DEBUG_WET=1 soaks the ground at night (rain is a daytime mood); before = FL_DEBUG_WET_LIGHTS_OFF=1, same run otherwise.",
+  "rationale": "The change is how a still wet night frame looks from a low eye, so matched off/on stills from the same seed, time and camera show it with nothing else changed. Low views are the point: from the command camera's steep view the reflections are short and faint, as physics says.",
+  "source_ref": "dines/wet-road-streaks-fd9b0c (Godot 4.7.2, Windows). Before and after from one build, the reflections switched off by FL_DEBUG_WET_LIGHTS_OFF.",
+  "capture": {
+    "street": "--aivai --seed=3 --mood=night --nohud --focus=10,-10 --zoom=14 --pitch=5 --cam-yaw=0 --photo-at=8 --photo=pos:34:1.5:-11,yaw:100,pitch:-3 --photo-capture --photo-quit",
+    "road": "--scenario=convoy --seed=3 --mood=night --nohud --focus=0,-75 --zoom=20 --pitch=8 --cam-yaw=3.14 --shot-at=12 --quit-after=13 (2x crop x320-960, y360-720, scaled to 1280x720)",
+    "fire_rain": "--scenario=fire --seed=3 --mood=rain --nohud --focus=5,-25 --zoom=20 --pitch=8 --cam-yaw=0 --photo-at=10 --photo=aim:30:1.5 --photo-capture --photo-quit"
+  },
+  "limitations": [
+    "Rain is a daytime mood: wet ground at night or dusk only exists under FL_DEBUG_WET in this build; rainy dusk and night moods are a proposed follow-up.",
+    "GPU cost could not be measured on the shared, loaded machine (FL_DEBUG_WET_LIGHTS_AB swung -1.5 to +0.8 ms on 18 ms frames)."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/wet-road-reflections/street-night-before.jpg",
+      "sha256": "2f7142bebf50da747a92ad495aa343c4750643df8b0726930df66620479197fa"
+    },
+    {
+      "file": "changelog/unreleased/wet-road-reflections/street-night-after.jpg",
+      "sha256": "f512625865548dfc2930d8b7ad952a4796fe3a6e976a5928425627a64494edfe"
+    },
+    {
+      "file": "changelog/unreleased/wet-road-reflections/road-night-before.jpg",
+      "sha256": "3f1652a3a87ddb730288afc6df24316b2df343516d703330d5f2dc3feaaf431b"
+    },
+    {
+      "file": "changelog/unreleased/wet-road-reflections/road-night-after.jpg",
+      "sha256": "b02858b10204819464eb629e0c58fc10e6c693be85ae2ab5bdacb66e139d5cad"
+    },
+    {
+      "file": "changelog/unreleased/wet-road-reflections/fires-in-the-rain.jpg",
+      "sha256": "cd99d928945cda5b6364b043ca989ad6d2a7ac55273247fec4a79fd1129ccf58"
+    },
+    {
+      "file": "changelog/unreleased/wet-road-reflections/more-views.jpg",
+      "sha256": "b056bf5215eef0617988f61511ca3c60055e0150bbda0add06c754194a3731d2",
+      "caption": "Rows: street dusk (photo pose as street, --mood=dusk), convoy dusk (road camera, --mood=dusk), --scenario=fire --mood=night photo aim:30:1.5, --aivai town --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2, convoy --focus=0,-60 --zoom=45 --pitch=-30; each half 1280x720 scaled to 640x360, off | on."
+    }
+  ],
+  "output": null
+}

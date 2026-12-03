@@ -1743,6 +1743,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
   (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
+  On wet ground the lights are seen in it too (`wet_lights.gd`): a street lamp, a pair of headlights, a vehicle's
+  red tail lights, a lit window, a burning wreck or a shell's flash smeared down the wet road toward the eye, the
+  long streak a film of a city at night in the rain shows. Each frame the twelve such lights that matter most to the
+  camera (the steady ones AirLights finds, the bigger flashes, the Headlights' lamps and the WindowLights' panes,
+  scored by brightness, size and distance, those behind the camera dropped) go into a small texture the ground, the
+  town's road ribbons and the street paving read, and each adds a microfacet reflection of every one (GGX with
+  water's Fresnel and the light's own inverse-square falloff, not the engine light's range): far wider along the view
+  direction on the ground than across it, the more so the lower the eye and the rougher the water (the rain-stippled
+  film over the stone, which the shader takes as smoother than the stone itself), widened by the source's size
+  (Karis), and a headlamp or a window seen only from in front. The water decides it: a puddle shows a short sharp
+  stripe, wet asphalt a long soft one, a gravel track's ruts the light broken into pools, grass nothing. It fades
+  as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
+  puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
+  when they're big (light energy times range of 20 or more: a shell, not a rifle). Tracers stay out: a light on the
+  ground under one was judged wrong, and their reflection would be a hair-thin line. Rain is a daytime mood, so
+  in a battle it shows the fires, flashes and windows; `FL_DEBUG_WET=1` soaks the ground under any light for renders
+  of wet streets at night or dusk, `FL_DEBUG_WET_LIGHTS_OFF=1` leaves the reflections off for "before" renders, and
+  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second.
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open

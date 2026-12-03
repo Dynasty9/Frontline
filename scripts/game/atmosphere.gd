@@ -683,7 +683,7 @@ func _build_ground() -> void:
 	ground = MeshInstance3D.new()
 	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS)), CloudShadow.OWN_LIGHT | CloudShadow.PROBES)
+	ground_mat.shader = CloudShadow.make(MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL)), CloudShadow.OWN_LIGHT | CloudShadow.PROBES)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -694,7 +694,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
+	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	ground.material_override = ground_mat
 	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
@@ -735,7 +735,7 @@ func _build_ground() -> void:
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS))), CloudShadow.PROBES)
+	road_mat.shader = CloudShadow.make(Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
@@ -746,8 +746,8 @@ func _build_ground() -> void:
 	road_mat.render_priority = -1
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
-	road_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	Mats.set_street_wet(1.0 if soaked() else 0.0)
 
 
 func _build_post() -> void:
@@ -1237,9 +1237,8 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_shared(road_mat, &"wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	# (the ground wets and dries at its own pace: _wet_tick)
+	_set_wet(maxf(rain_wet, 0.0))
 	_setup_rain()
 	_setup_snow()
 	env.tonemap_exposure = base_exposure()
@@ -1689,8 +1688,17 @@ const DRY_OUT := 180.0
 var rain_wet := -1.0
 
 
+## Whether the ground is soaked: in the rain (FL_DEBUG_WET=1 soaks it in any
+## light, for renders of wet streets at night).
+func soaked() -> bool:
+	return mood == "rain" or _debug_wet
+
+
+var _debug_wet := OS.has_environment("FL_DEBUG_WET")
+
+
 func _wet_tick(dt: float) -> void:
-	var want := 1.0 if mood == "rain" else 0.0
+	var want := 1.0 if soaked() else 0.0
 	var was := rain_wet
 	if rain_wet < 0.0:
 		rain_wet = want
@@ -1700,6 +1708,26 @@ func _wet_tick(dt: float) -> void:
 		rain_wet = maxf(want, rain_wet - dt / DRY_OUT)
 	if rain_wet != was:
 		RenderingServer.global_shader_parameter_set(&"rain_wet", rain_wet)
+		# the ground, the roads and the streets with it: puddles fill as the
+		# rain sets in and shrink, the film dulling, as it dries (a step at a
+		# time: each is a handful of materials)
+		if absf(rain_wet - _wet_set) >= 0.02 or rain_wet == want:
+			_set_wet(rain_wet)
+
+
+var _wet_set := -1.0
+
+
+## How wet the ground, the town's road ribbons and the street paving are drawn.
+func _set_wet(v: float) -> void:
+	if v == _wet_set:
+		return
+	_wet_set = v
+	if ground_mat:
+		ground_mat.set_shader_parameter("wet", v)
+	if road_mat:
+		Mats.set_shared(road_mat, &"wet", v)
+	Mats.set_street_wet(v)
 
 
 ## How deep the snow lies on everything (the `snow_cover` global the ground,
@@ -3938,6 +3966,13 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// the lamps, headlights and fires smeared toward the eye down the wet
+	// ground (WetLights): in the puddles, and fainter in the film of water on
+	// the tracks and the bare soil; grass holds none to show them
+	float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
+	if (wet_k > 0.001) {
+		EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
+	}
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 	// (in snow the crowns are laden and the floor white, so the light under a
 	// wood is grey, not the green the probes' leaves give it in summer)
@@ -4188,6 +4223,12 @@ void fragment() {
 		vec2 ring = rain_rings(wpos.xz, footprint, ring_on);
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(footprint) * mix(pud, pud2, paved));
+	}
+	// the lamps, headlights and fires smeared toward the eye down the wet
+	// asphalt, sharper in the puddles (WetLights)
+	if (wet > 0.0) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		EMISSION += wet_light_streaks(wpos, wn, CAMERA_POSITION_WORLD, ROUGHNESS, (wet * 0.55 + pud2 * 0.45) * paved);
 	}
 	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
 	// CLOUD_FRAGMENT cloud_sun(wpos)
