@@ -579,6 +579,37 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					var o := fposmod(y, 0.86)
 					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
 			check(ok, "a ruin's %s wall breaks along its courses (%.2f: %s)" % [finish, foot, lv])
+	# ... in two leaves, the face's and the room's, each standing end to end
+	# along the wall (no gap down to its body) and nowhere lower than over
+	# the room's plaster (RUIN_LINED), its runs in order, none above the old
+	# top nor below its body.
+	for rnp_ci in [1, 2, 4]:
+		for rnp_v in 4:
+			for rnp_l: float in [2.8, 4.6]:
+				var rnp_gaps: Array = [[], [Rect2(-0.65, 1.0, 1.3, 1.0)], [Rect2(-0.95, 0.0, 1.9, 2.2)],
+					[Rect2(-Structure.shop_window_w(rnp_l) * 0.5, Structure.SHOP_SILL, Structure.shop_window_w(rnp_l), Structure.SHOP_HEAD - Structure.SHOP_SILL)]][rnp_v]
+				var rnp_st := Structure.new()
+				rnp_st.skind = "house_wall"
+				rnp_st.variant = rnp_v
+				rnp_st.dark = true
+				var rnp_rng := RandomNumberGenerator.new()
+				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
+				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				rnp_st.free()
+				var rnp_ok := true
+				var rnp_ends := {1: -INF, -1: -INF}
+				for rnp_r: Array in rnp_runs:
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					for rnp_leaf: int in [1, -1]:
+						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
+							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
+							rnp_ends[rnp_leaf] = float(rnp_r[1])
+				var rnp_x := -rnp_l * 0.5 + 0.01
+				while rnp_x < rnp_l * 0.5 - 0.01:
+					for rnp_side: int in [1, -1]:
+						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+					rnp_x += 0.05
+				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's;

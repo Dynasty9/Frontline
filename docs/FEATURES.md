@@ -928,8 +928,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   lanterns (a gleam at night, a glimmer on a dark day); a ruin's lamps are out, and so are a house's once it's
   shelled, loses a wall or its roof catches fire. Weeds grow at the foot of walls and ivy up some of
   them (most often on old stone), and a ruin's floor carries its fallen roof: soot, charred rafters, broken
-  tiles, plaster and glass. A ruin's walls are broken off along their tops, course by course in their own brick
-  or stone (the render spalled back off the brick under it), a weatherboarded house's burned down to its charred
+  tiles, plaster and glass. A ruin's walls are broken off raggedly along their tops in their own brick or stone,
+  the face and the room's side each at its own height with the broken core between them, a stone house's top course
+  its own loose stones, the brick dusted with crushed mortar where it broke, the render broken back off the brick
+  under it in a jagged edge (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
   frame with its boards burned back raggedly and some hanging loose, standing highest at the corners and lowest over the
   windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
   a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies

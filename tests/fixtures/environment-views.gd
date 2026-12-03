@@ -129,7 +129,8 @@ func capture() -> void:
 			if st.skind == "floor" and st.variant == 1 and (ruin == null or st.position.distance_to(center) < ruin.position.distance_to(center)):
 				ruin = st
 		if ruin != null:
-			views.append(["ruin", ruin.position, 18.0, -38.0, ruin.yaw + 0.7])
+			# (from its garden: the house it stood beside is on its street side)
+			views.append(["ruin", ruin.position, 18.0, -38.0, ruin.yaw - 0.9])
 			views.append(["ruin-command", ruin.position, 50.0, -55.0, 0.7])
 		# the central crossroads close up, the square, a car park from the street
 		views.append(["crossroads", center, 24.0, -48.0, 0.7])

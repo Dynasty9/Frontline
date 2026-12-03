@@ -34,6 +34,10 @@ const FIELDSTONE := 24
 const TACTILE := 25
 const OIL := 26
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
+## The common brick a wall is built of behind its render, its plaster or its
+## face: what shows where the plaster has come off, and a ruin's room-side
+## leaf (Structure._ruin_crown).
+const COMMON_BRICK := Color(0.45, 0.29, 0.235)
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
 const ASPHALT_SHADER := """
@@ -1486,7 +1490,15 @@ static func _preset(kind: String) -> Dictionary:
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
 		"plaster", "ruin_plaster":
-			return {"plaster_loss": 0.1 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			# (the brick under it, where it's come off, is the brick wall's own
+			# photograph in a common brick's colour)
+			return {"plaster_loss": 0.1 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+		"ruin_brick":
+			# a ruin's broken brick (Structure._ruin_crown): the brick wall's
+			# photograph, its tops dusted with what the course above left
+			var rb := _preset("brick")
+			rb["top_dust"] = 1.0
+			return rb
 		"brick":
 			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
@@ -1535,6 +1547,11 @@ static func _preset(kind: String) -> Dictionary:
 			# a dry-laid or pointed field-stone wall (a garden's, a field's):
 			# random rubble, grey and brown stones, the mortar darker
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 2.4, "grime": 0.7}
+		"ruin_core":
+			# the broken core of a ruin's wall between its leaves (Structure.
+			# _ruin_core): broken brick or rubble packed in lime, smaller than
+			# a field wall's stones, the dark between them the gaps it left
+			return {"pattern": FIELDSTONE, "col_a": Color(0.5, 0.46, 0.41), "col_b": Color(0.42, 0.39, 0.35), "col_c": Color(0.46, 0.36, 0.3), "rough": 0.96, "bump": 2.2, "grime": 0.3, "scale": 2.6}
 		"fieldstone_cap":
 			# the stones on edge along a field-stone wall's top (BuildingWalls.
 			# cock_and_hen): the same stone with no joints drawn on it, since
@@ -1568,6 +1585,11 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": CANVAS, "col_a": Color(0.36, 0.38, 0.25), "col_b": Color(0.28, 0.3, 0.2), "rough": 0.95, "bump": 0.8, "grime": 0.5}
 		"canvas_white":
 			return {"pattern": CANVAS, "col_a": Color(0.85, 0.84, 0.79), "col_b": Color(0.7, 0.68, 0.62), "rough": 0.95, "bump": 0.8, "grime": 0.5}
+		"charred":
+			# timber the fire went through (a ruin's frame and boards,
+			# Structure._ruin_timber): burned to charcoal, cracked across the
+			# grain in blocks, dull black with no paint or metal left to shine
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "bump": 0.0, "grime": 0.0, "scale": 1.4, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
@@ -1758,6 +1780,8 @@ render_mode specular_schlick_ggx;
 
 uniform int pattern = 0;
 uniform float plaster_loss = 0.0; // Ruined room linings only; broad loss of the finish.
+uniform bool brick_photo = false;  // plaster: the brick under it is stone_texture's photograph (photo_mean its mean), not drawn
+uniform float top_dust = 0.0;  // weathered photo: a broken wall's top, its beds dusted with mortar and crushed brick
 uniform sampler2D photo_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D photo_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 photo_mean : source_color = vec3(0.5);
@@ -1981,10 +2005,13 @@ void fragment() {
 	float paint_worn = 0.0;
 	float film = 1.0;  // an oil stain's thickness here (OIL): what of it covers the road
 	if (pattern == 1 || pattern == 2) {
-		// brick (pattern 2 = plaster with chipped areas showing brick)
-		vec2 bs = vec2(0.25, 0.085);
+		// brick (pattern 2 = plaster with chipped areas showing brick: laid as
+		// a brick wall's photograph lays its own, 14 courses to the metre and
+		// the joint 7 mm up, so where plaster has come off a wall whose broken
+		// top is that brick the courses run on into it)
+		vec2 bs = pattern == 2 ? vec2(0.2, 1.0 / 14.0) : vec2(0.25, 0.085);
 		float kb = keep(bs.y, px);
-		vec2 q = uv / bs;
+		vec2 q = (pattern == 2 ? uv - vec2(0.0, 0.007) : uv) / bs;
 		float row = floor(q.y);
 		q.x += mod(row, 2.0) * 0.5;
 		vec2 cell = floor(q);
@@ -1997,6 +2024,13 @@ void fragment() {
 		vec3 mortar = (pattern == 1 ? col_b : col_b * 0.9) * (0.9 + 0.2 * tnoise(uv * 27.0));
 		vec3 brick = mix(mortar, bc, b);
 		float bh = b * 0.7 + tnoise(uv * 35.0) * 0.15;
+		if (pattern == 2 && brick_photo) {
+			// (the brick wall's own photograph, laid where it lays it, so
+			// what the plaster shows is the brick of a broken top over it)
+			vec3 bp = texture(stone_texture, uv).rgb;
+			brick = bp * col_c / max(photo_mean, vec3(0.01));
+			bh = 0.35 + 0.5 * smoothstep(0.1, 0.3, dot(bp, vec3(0.333)));
+		}
 		if (pattern == 1) {
 			col = brick; h = bh;
 		} else {
@@ -2019,7 +2053,10 @@ void fragment() {
 			vec3 pl = texture(photo_color, uv * 0.5).rgb * col_a * 1.8;
 			float streak = tfbm(vec2(uv.x * 3.0, uv.y * 0.35) + off);
 			pl = mix(pl, col_d, smoothstep(0.5, 0.8, streak) * 0.45);
-			col = mix(pl, brick, chip);
+			// (the brick is brick whatever was painted over it: the part's
+			// tint is the paint's, so it's taken back out of the brick)
+			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+			col = mix(pl, brick / max(given, vec3(0.05)), chip);
 			h = mix(0.9 + tnoise(uv * 18.0) * 0.1, bh * 0.6, chip);
 			r = mix(rough, 0.95, chip);
 		}
@@ -2104,6 +2141,18 @@ void fragment() {
 	} else if (pattern == 21) {
 		// Keep the photographed variation while honoring the material and instance colours.
 		col = texture(photo_color, uv + off * 0.03).rgb * col_a / max(photo_mean, vec3(0.01));
+		if (top_dust > 0.0) {
+			// Where a wall broke off, its bricks' beds still carry the mortar
+			// the course above was laid in, crumbled, with crushed brick and
+			// dust lying in it: pale and gritty on what faces up, whatever
+			// the brick's own colour (the tint is taken back out of it).
+			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+			float grit = mix(0.5, tnoise(uv * 23.0 + 3.3), keep(0.04, px));
+			float fine = mix(0.5, tnoise(uv * 61.0 + 1.1), keep(0.016, px));
+			float lump = tnoise(uv * 7.0 + 1.7);
+			float dust = smoothstep(0.55, 0.85, tn.y) * smoothstep(0.5, 0.6, lump * 0.5 + grit * 0.3 + fine * 0.2) * top_dust;
+			col = mix(col, vec3(0.23, 0.19, 0.16) * (0.6 + 0.8 * fine) / max(given, vec3(0.05)), dust * 0.65);
+		}
 		float damp = smoothstep(0.38, 0.68, tfbm(wpos.xz * 0.15 + off));
 		float streak = smoothstep(0.45, 0.72, tfbm(vec2(uv.x * 1.8, uv.y * 0.3) + off));
 		col *= mix(1.0, 0.85 + 0.3 * tnoise(uv * 0.7 + off), weathering);
