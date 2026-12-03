@@ -83,8 +83,9 @@ Ultra with all of the cinematic lighting on top) and every option on its own, la
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
   SDFGI global illumination, physical sky, screen-space reflections (wet ground), volumetric fog and smoke,
-  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High and Ultra use MSAA + SMAA, which keeps the
-  procedural surfaces sharp and steady while the camera moves - TAA smears them in motion), upscaler
+  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High uses MSAA + SMAA; Ultra and Cinematic use
+  FSR 2 at full resolution, which stops thin edges crawling as the camera moves and stays as sharp as MSAA
+  even in a fast pan, with MSAA 4x in its place on OpenGL - TAA smears the procedural surfaces in motion), upscaler
   (bilinear / AMD FSR 1 / AMD FSR 2), render scale, sharpening.
 - **Lighting & Look:** time of day and weather (midday, golden hour, dawn, dusk, overcast, hazy, night with
   flares, rain and thunder; applies live), colour grading (natural, cinematic, vivid, warm film, cold steel,
