@@ -2207,8 +2207,8 @@ void fragment() {
 			// batch greener, one browner, one faded), and here and there a
 			// single panel swapped in later from another mat: one with a
 			// sandier coat, or one with its coat worn back toward the metal.
-			vec3 coat = col_a * (0.92 + 0.16 * shade) * mix(vec3(0.96, 1.0, 1.05), vec3(1.05, 1.0, 0.93), h12(cell + 5.3));
-			coat = age < 0.03 ? mix(coat, col_d * 0.6, 0.4) : (age > 0.985 ? mix(coat, col_c * 0.32, 0.45) : coat);
+			vec3 coat = col_a * (0.965 + 0.07 * shade) * mix(vec3(0.98, 1.0, 1.02), vec3(1.02, 1.0, 0.97), h12(cell + 5.3));
+			coat = age < 0.02 ? mix(coat, col_d * 0.5, 0.2) : (age > 0.985 ? mix(coat, col_c * 0.3, 0.25) : coat);
 			// The non-skid: grit rolled into the coat, far finer than a pixel
 			// but close to, where it fades to its tone rather than shimmer.
 			float kg = keep(0.012, aa);
@@ -2262,7 +2262,7 @@ void fragment() {
 			float lip = (h12(cell + 3.7) - 0.5) * (1.0 - smoothstep(0.0, 0.02, dz)) * rows_k;
 			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25;
 			// some panels hold more dirt than others (one by the fuel, one where men cross)
-			dust = clamp(dust + (h12(cell + 9.1) - 0.6) * 0.3 * (1.0 - zone), 0.0, 1.0);
+			dust = clamp(dust + (h12(cell + 9.1) - 0.6) * 0.1 * (1.0 - zone), 0.0, 1.0);
 			base = coat;
 		} else {
 			// An old pad: three bays poured each way, sawn joints whose sealant
@@ -2298,7 +2298,9 @@ void fragment() {
 			// worn off in patches down to the stones
 			float sn = tfbm(w * 0.62 + 31.0) + (tnoise(p * 6.5 + 1.1) - 0.5) * 0.22 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
 			float ew = clamp(aa * 1.4, 0.004, 0.12);
-			float worn = max(smoothstep(0.71 - ew, 0.71 + ew, sn), spalled);
+			// (and along the slab's edge, where it has crumbled back)
+			float crumbled = (1.0 - smoothstep(0.02, 0.1 + 0.14 * tnoise(p * 3.1 + 2.0), inward)) * smoothstep(0.42, 0.56, tnoise(p * 1.7 + 5.0));
+			float worn = max(max(smoothstep(0.645 - ew, 0.645 + ew, sn + (1.0 - smoothstep(0.0, 1.2, inward)) * 0.08), spalled), crumbled);
 			float stones = step(0.6, tnoise(p * 47.0 + 5.3)) * keep(0.03, aa);
 			vec3 agg = col_a * 0.55 * mix(vec3(0.85, 0.8, 0.72), vec3(1.35, 1.32, 1.26), stones) * (0.85 + 0.3 * tnoise(p * 19.0));
 			col = mix(col, agg, worn);
@@ -2322,12 +2324,28 @@ void fragment() {
 				float run = dot(p - c0, vec2(-nrm.y, nrm.x));
 				float jag = (tnoise(vec2(run * 2.7, h12(hb) * 50.0)) - 0.5) * 0.16 + (tnoise(vec2(run * 11.0, 7.0 + float(i))) - 0.5) * 0.035;
 				float dist = abs(dot(p - c0, nrm) + jag);
-				float cw = 0.004 + 0.009 * tnoise(vec2(run * 1.6, 3.0 + float(i)));
+				// (as wide as a fingernail where it opened most, a hair where it
+				// barely parted)
+				float cw = 0.0015 + 0.014 * pow(tnoise(vec2(run * 2.3, 3.0 + float(i))), 2.0);
 				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)));
+				// and off the long crack a branch or two, tapering out
+				vec2 tang = vec2(-nrm.y, nrm.x);
+				for (int j = 0; j < 2; j++) {
+					float sj = (h12(hb + 11.0 + float(j)) - 0.5) * BAY * 0.7;
+					float jag_o = (tnoise(vec2(sj * 2.7, h12(hb) * 50.0)) - 0.5) * 0.16 + (tnoise(vec2(sj * 11.0, 7.0 + float(i))) - 0.5) * 0.035;
+					vec2 o = c0 + tang * sj - nrm * jag_o;
+					float ba = (j == 0 ? 1.0 : -1.0) * (0.45 + 0.45 * h12(hb + 13.0 + float(j)));
+					vec2 bd = tang * cos(ba) + nrm * sin(ba);
+					float bl = 0.45 + 0.8 * h12(hb + 15.0 + float(j));
+					float bt = clamp(dot(p - o, bd) / bl, 0.0, 1.0);
+					float bdist = abs(length(p - o - bd * bt * bl) + (tnoise(vec2(bt * 7.0, float(j) * 3.0 + hb.x)) - 0.5) * 0.025);
+					float bw = 0.0012 + 0.006 * (1.0 - bt);
+					crack = max(crack, has * (i == 0 ? 1.0 : 0.0) * min(bw / aa, 1.0) * (1.0 - smoothstep(bw, bw + aa, bdist)));
+				}
 				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.07 + 0.05 * tnoise(vec2(run * 3.0, 1.0)), dist)));
 				// (and here and there its arrises broken out, a few
 				// centimetres of the stones showing either side)
-				chipped = max(chipped, has * (1.0 - smoothstep(cw, cw + 0.03 + aa, dist)) * smoothstep(0.58, 0.66, tnoise(vec2(run * 3.7, 9.0 + float(i)))));
+				chipped = max(chipped, has * (1.0 - smoothstep(cw, cw + 0.04 + aa, dist)) * smoothstep(0.52, 0.6, tnoise(vec2(run * 3.7, 9.0 + float(i)))));
 			}
 			col = mix(col, agg * 0.85, chipped);
 			h = mix(h, 0.2, chipped);

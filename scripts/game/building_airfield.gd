@@ -62,8 +62,8 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 	else:
 		_slab(pk, hs, rng)
 	var bed := _bed(edge, lip, g, plane, rng)
-	k.part(bed[0], "gravel", Transform3D.IDENTITY, Color(0.4, 0.38, 0.34) if army else Color(0.42, 0.38, 0.32), false)
-	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.38, 0.33, 0.27), false)
+	k.part(bed[0], "gravel", Transform3D.IDENTITY, Color(0.34, 0.32, 0.29) if army else Color(0.33, 0.3, 0.25), false)
+	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.27, 0.235, 0.19), false)
 	# what a thing set down round the pad stands on (in the kit's frame):
 	# the pad, its ramps, its bed, or out past that the ground
 	var lie := func(p: Vector3) -> Vector3:
@@ -143,7 +143,7 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		if army:
 			pk.prism(Vector3(0.36, 0.15, 0.2), cp + Vector3(0, 0.075, 0), "paint", Color(0.78, 0.64, 0.12), Vector3(0, PI * 0.5 + rng.randf_range(-0.3, 0.3), 0), false)
 		else:
-			pk.block(Vector3(0.32, 0.12, 0.16), cp + Vector3(0, 0.06, 0), "wood_dark", Color(0.36, 0.28, 0.19), Vector3(0, rng.randf_range(-0.5, 0.5), 0), false)
+			pk.prism(Vector3(0.34, 0.14, 0.18), cp + Vector3(0, 0.07, 0), "wood_dark", Color(0.34, 0.27, 0.19), Vector3(0, PI * 0.5 + rng.randf_range(-0.4, 0.4), 0), false)
 	BuildingWire.cable(pk, chock + Vector3(0.12, 0.1, 0), chock + Vector3(0.45, 0.1, 0), 0.05, 0.008, "canvas", Color(0.5, 0.46, 0.34))
 	return BuildingFittings.flagpole(k, lie.call(Vector3(-hs - 1.0, 0, hs + 1.0)), 4.2, Color(0.7, 0.7, 0.68))
 
@@ -179,8 +179,8 @@ static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void
 	for side in 4:
 		var turn := Basis(Vector3.UP, -side * PI * 0.5)
 		var here: Array = []
-		for b in rng.randi_range(1, 2):
-			here.append(Vector3(rng.randf_range(-hs + 0.3, hs - 0.9), rng.randf_range(0.25, 0.7), rng.randf_range(0.08, 0.3)))
+		for b in rng.randi_range(2, 3):
+			here.append(Vector3(rng.randf_range(-hs + 0.3, hs - 0.9), rng.randf_range(0.3, 0.85), rng.randf_range(0.1, 0.42)))
 		var n := int(hs * 2.0 / STEP)
 		for i in n:
 			var t := -hs + i * STEP
@@ -308,6 +308,43 @@ static func _tyre(k: BuildingKit, p: Vector3, yaw: float, rng: RandomNumberGener
 	k.part(tyre, "tyre_paint", xf, WHITE.darkened(rng.randf_range(0.05, 0.25)), true)
 
 
+## The pad's flag on its halyard: cloth 0.95 by 0.6 m, its hoist edge on
+## the origin and its fly out along +x, hanging as a flag does in a light
+## breeze (Fires.BREEZE): its fly drooping, folds running down it deeper
+## toward the fly, the fly's corner curling; faced both sides. One mesh for
+## every pad (Structure turns it to the wind).
+static func flag_mesh() -> ArrayMesh:
+	if _meshes.has("flag"):
+		return _meshes["flag"]
+	const NX := 12
+	const NY := 5
+	const FLY := 0.95
+	const DROP := 0.6
+	var slack := 1.0 - Fires.BREEZE
+	var at := func(i: int, j: int) -> Vector3:
+		var u := float(i) / NX
+		var v := float(j) / NY
+		var x := u * FLY * (1.0 - 0.12 * slack * u)
+		var y := -v * DROP - 0.22 * slack * pow(u, 1.6) * (0.6 + 0.4 * v)
+		var z := sin(u * PI * 2.6 + 0.4 + v * 0.5) * 0.065 * (0.2 + u) + 0.06 * pow(u, 4.0) * sin(v * 4.0)
+		return Vector3(x, y, z)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for j in NY:
+		for i in NX:
+			var a: Vector3 = at.call(i, j)
+			var b: Vector3 = at.call(i + 1, j)
+			var c: Vector3 = at.call(i + 1, j + 1)
+			var d: Vector3 = at.call(i, j + 1)
+			var face := (b - a).cross(d - a).normalized()
+			for side: float in [1.0, -1.0]:
+				_tri(v, n, a, b, c, face * side)
+				_tri(v, n, a, c, d, face * side)
+	var m := _commit(v, n)
+	_meshes["flag"] = m
+	return m
+
+
 # --- the windsock ----------------------------------------------------------------------
 
 ## The windsock at `base` (on the ground): a galvanised mast hinged at its
@@ -345,8 +382,8 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 	var droop0 := 0.04 + 0.06 * (1.0 - fill)
 	var throat := Vector3(base.x, top - SOCK_THROAT - 0.04, base.z)
 	var ring_dir := heading * Vector3(cos(droop0), -sin(droop0), 0)
-	const STEPS := 15
-	const FRAME := 3  # (the step the frame's second hoop is at: 0.72 m in)
+	const STEPS := 20
+	const FRAME := 4  # (the step the frame's second hoop is at: 0.72 m in)
 	var centres := PackedVector3Array([throat])
 	var dirs := PackedVector3Array([ring_dir])
 	for s in STEPS:
@@ -361,14 +398,17 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 	var second := centres[FRAME]
 	var r2 := _sock_radius(float(FRAME) / STEPS)
 	var up2 := side.cross(dirs[FRAME]).normalized()
-	k.part(BuildingKit.ring(SOCK_THROAT - 0.012, SOCK_THROAT + 0.012), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
-	k.part(BuildingKit.ring(r2 + 0.004, r2 + 0.02), mast_kind, Transform3D(BuildingKit.aim(dirs[FRAME]), second), null, false)
-	k.rod(Vector3(base.x, top, base.z), second + up2 * (r2 + 0.02), 0.012, mast_kind, null, 4, false)
+	k.part(Res.torus(SOCK_THROAT - 0.022, SOCK_THROAT + 0.022), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
+	k.part(Res.torus(r2 - 0.005, r2 + 0.035), mast_kind, Transform3D(BuildingKit.aim(dirs[FRAME]), second), null, false)
+	var swivel := Vector3(base.x, top, base.z)
+	k.rod(swivel, second + up2 * (r2 + 0.03), 0.02, mast_kind, null, 6, false)
+	for sx: float in [-1.0, 1.0]:
+		k.rod(swivel + Vector3(0, -0.04, 0), throat + side * sx * SOCK_THROAT, 0.014, mast_kind, null, 5, false)
 	var crease := rng.randf() * TAU
 	var orange := Color(0.8, 0.46, 0.28) if worn else SOCK
 	var white := Color(0.76, 0.74, 0.68) if worn else WHITE
 	for band in 5:
-		var mesh := _sock_band(centres, dirs, side, band * 3, band * 3 + 3, crease, fill)
+		var mesh := _sock_band(centres, dirs, side, band * 4, band * 4 + 4, crease, fill)
 		mesh.set_meta(&"windsock", band)
 		k.part(mesh, "fabric", Transform3D.IDENTITY, orange if band % 2 == 0 else white, true)
 
@@ -376,7 +416,7 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 ## The sock's radius `t` of the way along it: 0.45 m at its throat, tapering
 ## to half that at its tail.
 static func _sock_radius(t: float) -> float:
-	return SOCK_THROAT * (1.0 - 0.48 * t)
+	return SOCK_THROAT * (1.0 - 0.55 * t)
 
 
 ## One band of a windsock's sock: the tapering tube from centre `i0` to `i1`
@@ -384,7 +424,7 @@ static func _sock_radius(t: float) -> float:
 ## tail and, the less it's filled (`fill`), folding flat and wider there with
 ## deeper creases, faced inside too (it's open at both ends).
 static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, side: Vector3, i0: int, i1: int, crease: float, fill: float) -> ArrayMesh:
-	const SIDES := 12
+	const SIDES := 16
 	var last := centres.size() - 1
 	var rings: Array[PackedVector3Array] = []
 	var outs: Array[PackedVector3Array] = []
@@ -398,7 +438,10 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 		var out := PackedVector3Array()
 		for s in SIDES:
 			var a := TAU * s / SIDES
-			var crumple := 1.0 + (0.05 * t + 0.16 * slack) * sin(a * 5.0 + crease + t * 7.0) + 0.06 * slack * sin(a * 3.0 - crease)
+			# (creased lengthways where the fabric gathers, rippled round where
+			# it bunches between the hoops of its seams)
+			var crumple := 1.0 + (0.04 + 0.07 * t + 0.2 * slack) * sin(a * 5.0 + crease + t * 9.0) + (0.03 + 0.08 * slack) * sin(a * 3.0 - crease + t * 4.0)
+			crumple *= 1.0 + (0.025 + 0.05 * slack) * sin(t * 40.0 + crease)
 			var o := side * cos(a) * (1.0 + 0.14 * slack) + up * sin(a) * (1.0 - 0.12 * t * t - 0.5 * slack)
 			ring.append(centres[i] + o * r * crumple)
 			out.append(o.normalized())
@@ -429,7 +472,7 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 ## frame (`hs` the pad's half width): its middle and how far its berm reaches
 ## each way (x, z), so the grass is cleared off it too (Grass._blocked_job).
 static func fuel_pit(hs: float) -> Array:
-	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.2, 2.75)]
+	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.5, 3.05)]
 
 
 ## A pillow tank of fuel (a collapsible bladder of a few hundred gallons)
@@ -442,10 +485,14 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	const W := 1.3
 	const H := 0.46
 	var b := k.at_point(c, Vector3(0, yaw, 0))
-	# the berm round it, a spade's throw of earth rounded over, and the
-	# liner over the pit's floor, up its inside face and over its crest
+	# The berm: a continuous wall of earth thrown up round the pit, 0.7 m
+	# high (it must hold the tank's whole load if it bursts), its inside face
+	# steep under the liner, a flat crest, its outside battered back, its
+	# foot run on down into the ground for a slope. The liner over the pit's
+	# floor, up the inside face and over the crest, a little down the outside.
 	var pit := Vector2(L * 0.5 + 0.3, W * 0.5 + 0.3)
-	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.12, 0.1), Vector2(0.25, 0.21), Vector2(0.38, 0.28), Vector2(0.5, 0.3), Vector2(0.63, 0.27), Vector2(0.8, 0.14), Vector2(1.0, 0.0), Vector2(1.3, -0.4)])
+	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.1, 0.22), Vector2(0.2, 0.44), Vector2(0.28, 0.6), Vector2(0.36, 0.68), Vector2(0.52, 0.7),
+		Vector2(0.66, 0.62), Vector2(0.86, 0.38), Vector2(1.1, 0.12), Vector2(1.3, 0.0), Vector2(1.55, -0.4)])
 	var berm := _ring_sweep("berm", pit, bank)
 	if b.sink.root != null:
 		# (the same earth as every other work's banks: TrenchNet's, as
@@ -457,18 +504,24 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 		b.sink.root.add_child(earth)
 	else:
 		b.part(berm, "bank", Transform3D.IDENTITY, Color(0.34, 0.3, 0.21), true)
-	var liner := PackedVector2Array([Vector2(-0.32, 0.008), Vector2(0.0, 0.012), Vector2(0.12, 0.112), Vector2(0.25, 0.222), Vector2(0.38, 0.292), Vector2(0.47, 0.312)])
+	var liner := PackedVector2Array([Vector2(-0.32, 0.008), Vector2(0.0, 0.012), Vector2(0.1, 0.232), Vector2(0.2, 0.452), Vector2(0.28, 0.612), Vector2(0.36, 0.692),
+		Vector2(0.52, 0.712), Vector2(0.62, 0.662), Vector2(0.72, 0.56)])
 	b.part(_ring_sweep("liner", pit, liner), "bladder", Transform3D.IDENTITY, Color(0.075, 0.08, 0.075), false)
 	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.075, 0.08, 0.075))
-	# sandbags along the crest holding the liner down
-	for i in 6:
-		var along := rng.randf_range(-0.75, 0.75)
-		var at := Vector3(along * pit.x, 0.36, (pit.y + 0.48) * (1.0 if i % 2 == 0 else -1.0))
-		var turn := 0.0
-		if i >= 4:
-			at = Vector3((pit.x + 0.48) * (1.0 if i == 4 else -1.0), 0.36, along * pit.y)
-			turn = PI * 0.5
-		b.block(Vector3(0.44, 0.13, 0.26), at, "sandbag", Color(0.55, 0.5, 0.38), Vector3(rng.randf_range(-0.12, 0.12), turn + rng.randf_range(-0.35, 0.35), 0), true)
+	# a row of sandbags along the crest weighting the liner down, end to end,
+	# and a second laid on them at each corner
+	var crest := pit + Vector2(0.45, 0.45)
+	for side in 4:
+		var long := side % 2 == 0
+		var run := crest.x if long else crest.y
+		var n := int(run * 2.0 / 0.47)
+		for i in n:
+			var along := -run + (i + 0.5) * run * 2.0 / n
+			var at := Vector3(along, 0.765, crest.y * (1.0 if side == 0 else -1.0)) if long else Vector3(crest.x * (1.0 if side == 1 else -1.0), 0.765, along)
+			b.block(Vector3(0.44, 0.13, 0.26), at, "sandbag", Color(0.55, 0.5, 0.38), Vector3(rng.randf_range(-0.06, 0.06), (0.0 if long else PI * 0.5) + rng.randf_range(-0.12, 0.12), 0), true)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			b.block(Vector3(0.44, 0.13, 0.26), Vector3(sx * (crest.x - 0.15), 0.89, sz * crest.y), "sandbag", Color(0.52, 0.47, 0.36), Vector3(0, rng.randf_range(-0.4, 0.4), 0), true)
 	# the tank, its welded flange round its foot, the fittings
 	b.part(_pillow(L, W, H), "bladder", Transform3D(Basis.IDENTITY, Vector3(0, 0.008, 0)), null, true)
 	b.plate(Vector3(L + 0.06, 0.012, W + 0.06), Vector3(0, 0.012, 0), "bladder", Color(0.09, 0.095, 0.085))

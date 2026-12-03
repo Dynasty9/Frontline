@@ -10,6 +10,10 @@ var HALF := MapDims.HALF
 ## How far out a helipad's downwash scours the ground and the grass (more
 ## downwind: wash_at), and which way the wind blows (Fires.WIND, flat).
 const WASH_REACH := 13.0
+## (what wash_field writes for a road's kind there: a little above a track's
+## 0, well below a gravel road's 255, so the ground shader knows the scoured
+## ground from a road)
+const WASH_KIND := 42
 const WASH_WIND := Vector2(0.924, 0.382)
 
 var atmo: Atmosphere
@@ -454,9 +458,10 @@ static func wash_at(pads: PackedFloat32Array, p: Vector3) -> float:
 
 
 ## The road field (road_field) with the ground round each helipad worn too: the
-## ground shader draws it as a track's bare, dusty earth, scoured nearly bare
-## at the pad's edge and broken up into the turf further out (the nearness
-## kept below a track's middle, so no wheel ruts run round the pad).
+## ground shader draws it as the meadow's bare soil, scoured nearly bare at
+## the pad's edge and feathered out into straw-dry turf further out (the
+## nearness kept below a track's middle, so no wheel ruts run round the pad;
+## the kind WASH_KIND, so the shader knows it from a track).
 static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: int) -> PackedByteArray:
 	var half := float(size) * 0.5
 	var scale := float(size) / MapDims.SIZE
@@ -474,7 +479,7 @@ static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: i
 				var at := (z * size + x) << 1
 				if near > field[at]:
 					field[at] = near
-					field[at + 1] = 0
+					field[at + 1] = WASH_KIND
 		i += 7
 	return field
 
@@ -715,8 +720,8 @@ class ChunkJob:
 			# Round a helipad the downwash has thinned the grass, dried it to
 			# straw and beaten it flat, the more the nearer the pad.
 			var scoured := Grass.wash_at(wash, p) if not wash.is_empty() else 0.0
-			g *= 1.0 - scoured * 0.75
-			m *= 1.0 - scoured * 0.85
+			g *= 1.0 - scoured * 0.85
+			m *= 1.0 - scoured * 0.95
 			# Damp ground grows thick, tall grass; a dry crest keeps thin short tufts.
 			var shade := Grass.canopy_in(canopy, p)
 			var lush := g * lerpf(0.55, 1.15, m) * lerpf(1.0, 0.16, shade)
@@ -724,7 +729,7 @@ class ChunkJob:
 				if rng.randf() < 0.004:
 					stones.append(p)
 				continue
-			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m) * (1.0 - scoured * 0.45)
+			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m) * (1.0 - scoured * 0.55)
 			# Shorter urban grass exposes the soil and blade texture between clumps.
 			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))

@@ -3600,6 +3600,9 @@ void fragment() {
 		if (near_road > 0.01) {
 			float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
 			float gravelled = smoothstep(0.3, 0.7, road_map.a);
+			// (round a helipad, its alpha a little above a track's: the ground
+			// the downwash has scoured, Grass.wash_field)
+			float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
 			// across the road, outward: down the nearness field
 			vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
 				texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
@@ -3619,7 +3622,8 @@ void fragment() {
 			float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
 			// (in tufts with the earth between them, not a lawn)
 			float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
-			float coverage = smoothstep(mix(-0.25, -0.55, gravelled), 0.9, worn) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+			// (the scoured ground feathers out into the turf over metres, not at a line)
+			float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
 			float track = height_blend(moss_sample.a, trail.a, coverage);
 			// the trail's grain, in the dust of this country (its mean linear colour
 			// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
@@ -3691,6 +3695,12 @@ void fragment() {
 			vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
 			// (a gravel road's spill thins out over a metre of soil and stones)
 			dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
+			// Round a helipad the downwash has stripped the meadow to its own bare
+			// soil (not a track's pale dust), and past that beaten the grass flat
+			// and dried it to straw, the more the nearer the pad.
+			dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
+			float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
+			moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
 			dust *= 1.0 - wet * 0.3;
 			// what grass there is down the crown is trampled and dusty
 			moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);

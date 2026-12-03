@@ -4430,8 +4430,12 @@ func _build_model() -> void:
 				var land: Landform = world.terrain.landform
 				var foot_y := position.y
 				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
-			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, Basis(Vector3.UP, -yaw) * Fires.WIND, ground)
-			_flag = _box(hoist + Vector3(0.5, -0.3, 0), Vector3(0.95, 0.6, 0.03), tc)
+			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
+			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
+			# its flag hangs from the halyard as cloth, out with the wind as the
+			# windsock flies (the halyard runs 6 cm off the pole)
+			var downwind := Vector3(wind.x, 0, wind.z).normalized()
+			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 		"tunnel":
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
