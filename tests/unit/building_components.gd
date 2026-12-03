@@ -694,7 +694,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			if boyy >= boa.y and boyy <= bob2.y and bob2.y > boa.y:
 				return lerpf(boa.x, bob2.x, (boyy - boa.y) / (bob2.y - boa.y))
 		return -1.0
-	var bocast := BuildingFittings.BOLLARD_FOOT + BuildingFittings.BOLLARD_BODY + BuildingFittings.BOLLARD_KNOB
+	var bocast := BuildingFittings.BOLLARD_FOOT + BuildingFittings.BOLLARD_BODY + BuildingFittings.BOLLARD_DOME + BuildingFittings.BOLLARD_KNOB
 	var boworst := INF
 	for boy in range(0, 93):
 		var bo_y := boy * 0.01

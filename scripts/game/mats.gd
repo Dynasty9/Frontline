@@ -1584,9 +1584,10 @@ static func _preset(kind: String) -> Dictionary:
 			# bollard's own business (BuildingFittings.bollard), not a pattern's
 			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3}
 		"iron_polished":
-			# the same casting where hands rest on it (a bollard's crown and
-			# knob): the paint rubbed through and the iron burnished smooth
-			return {"pattern": PLAIN, "col_a": Color(0.34, 0.335, 0.33), "rough": 0.24, "metal": 0.8, "bump": 0.05, "grime": 0.0}
+			# the same casting where hands rest on it (a bollard's ball): the
+			# paint rubbed through and the iron burnished, a soft grey sheen
+			# (half metal: all metal it only mirrors the dark street round it)
+			return {"pattern": PLAIN, "col_a": Color(0.42, 0.41, 0.4), "rough": 0.36, "metal": 0.55, "bump": 0.05, "grime": 0.0}
 		"iron_black_worn":
 			# the same paint where boots and wheels have kicked it (a bollard's
 			# plinth): chipped and dull, rust coming through and the dust of the
@@ -1665,6 +1666,11 @@ static func _preset(kind: String) -> Dictionary:
 			# precast and cast-in-place defence concrete: smooth formwork faces,
 			# weathered and rain-streaked, none of the pitting of old walls
 			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
+		"mortar_bed":
+			# sand-and-cement mortar struck off with a trowel (round a bollard's
+			# foot): coarse and pitted, mottled where it dried unevenly, the
+			# street's dirt in it
+			return {"pattern": CONCRETE, "col_a": Color(0.3, 0.29, 0.275), "col_b": Color(0.18, 0.17, 0.155), "rough": 0.95, "bump": 0.5, "grime": 0.5, "pitting": 0.25, "seams": 0.0, "scale": 12.0}
 		"shuttered":
 			# concrete cast in place against plank formwork (a pillbox): the
 			# boards' print on its walls, a warmer grey, weathered and dirtied

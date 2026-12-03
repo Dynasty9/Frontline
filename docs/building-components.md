@@ -210,25 +210,31 @@ The town square's monuments are `BuildingSquare`'s:
   nothing stands, so every older piece of the town keeps its place and its look), each with its carriageway side
   (+z) to the street: one turned casting of the old pattern (`BOLLARD_BODY`, revolved on twelve sides and cached
   as one shape: a plinth with a rounded arris, a cove, a shaft tapering a little, a square bead between fillet
-  steps, a recessed neck, a second bead under a cornice that oversails it, a dome rising to a knob; every turn
-  sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over the paving and 0.18 m across
-  the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`) and is bedded in a fillet of
-  mortar a finger high, struck off round the plinth, its outer edge standing off the slabs (`BOLLARD_MORTAR`,
-  sixteen sides). Gloss black (`iron_black`: no metal, smooth, so the sky and the sun show in it), the plinth
-  kicked and dusty (`iron_black_worn`), the crown and the knob rubbed through to burnished iron (`iron_polished`),
-  a band of reflective sheeting round the neck (`reflective`), grimed, and darker in two steps down to its lower
-  edge, with its overlap. It wears where a real one does, from its own generator: at bumper height on the
-  carriageway side, chips through to the iron, each an irregular polygon flat on its face of the casting (rusted
-  right over or dark iron with rust at its heart, in an uneven rim of the primer, mostly red oxide, clustered
-  where the bumpers come, rust running down, tapering and wandering, from the big ones), and a bumper's cluster of
-  fine bowed scratches, now and then with a smear of the other car's paint; now and then a plinth kicked to the
-  iron, a post a degree out of plumb, and on one post in four the band half torn away along a ragged edge, leaving
-  a strip of glue (`bollard_band`, the first thing a post's generator is asked for, so the views can find one:
-  `bollard-peeled`). The fixture checks the wear lies on the faces, a millimetre or so proud. Its shadow comes
-  from eight sides hidden inside it (`BOLLARD_SHADOW`), not the casting: about 2,600 vertices a post with the
-  shadow. The fixture checks it stands 0.9-1 m over the paving, set into it and not under it, its band clear of
-  the neck and the shadow caster inside the casting. Render a row with `--building-kinds=bollards`; the town views
-  include them (`bollards`, `bollards-near`, `bollard-eye`, `bollard-close`, `bollard-foot`) and a parked car
+  steps, a recessed neck, a second bead; then `BOLLARD_DOME`, a cornice that oversails it and a closed dome,
+  turned on twenty-four sides because their rims are what the eye runs round from above, its first ring drawn in
+  to the twelve faces below so the two meet edge to edge; then a ball on a short neck, `BOLLARD_KNOB`, its foot
+  hidden in the dome; every turn sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over
+  the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`)
+  and is bedded in mortar, each post's its own (`_mortar`, `BOLLARD_MORTAR_SIDES`): a fillet a finger high against
+  the plinth thinning out across the slabs to an edge that wanders in and out where it runs under their top, its
+  back dipping and swelling, a hairline crack or two out from the iron, in coarse, pitted, mottled concrete
+  (`mortar_bed`). Gloss black (`iron_black`: no metal, smooth, the sky in the dome), the plinth kicked and dusty
+  (`iron_black_worn`), the ball rubbed through to burnished iron (`iron_polished`, half metal: all metal it only
+  mirrors the dark street round it), a band of reflective sheeting round the neck (`reflective`), grimed, and
+  darker in two steps down to its lower edge, with its overlap. It wears where a real one does, from its own
+  generator: at bumper height on the carriageway side, chips through the paint, each a ragged polygon bitten into
+  here and there and flat on its face of the casting (grey iron with rust at the heart of some, or rusted right
+  over, inside a ring of the primer, mostly red oxide, wider in places, clustered where the bumpers come, rust
+  running down, tapering and wandering, from the big ones), and a bumper's cluster of scratches, bunched and
+  spaced at random, long and short, grey (through to the undercoat; one now and then to the iron), now and then
+  with a smear of the other car's paint; now and then a plinth kicked to the iron, a post a degree out of plumb,
+  and on one post in four the band half torn away along a ragged edge, leaving a strip of glue (`bollard_band`,
+  the first thing a post's generator is asked for, so the views can find one: `bollard-peeled`). The fixture
+  checks the wear lies on the faces, a millimetre or so proud. Its shadow comes from eight sides hidden inside it
+  (`BOLLARD_SHADOW`), not the casting: about 3,000 vertices a post with the shadow. The fixture checks it stands
+  0.9-1 m over the paving, set into it and not under it, its band clear of the neck and the shadow caster inside
+  the casting. Render a row with `--building-kinds=bollards`; the town views include them (`bollards`,
+  `bollards-near`, `bollard-eye`, `bollard-close`, `bollard-foot`, `bollard-peeled`) and a parked car
   (`parked`, `parked-eye`, `parked-eye-far`).
 
 Bronze is a surface of its own (`bronze`): verdigris, worn through in patches to the darker metal, with runs of dirt
