@@ -14,6 +14,10 @@ caption = "Before and after round a ruined house at golden hour and by day: grit
 [[screenshots]]
 file = "attack.jpg"
 caption = "Before and after from the commander's camera over open ground at golden hour, and closer in by day: clods and pebbles on the bare earth"
+
+[[screenshots]]
+file = "tiling.jpg"
+caption = "Before and after: the pale blots that repeated across the meadows are gone, and a town house's yard has its dust and litter like the open ground"
 +++
 
 - **Round the buildings:** chips of brick, plaster and slate, boards and lumps of fallen wall lie round every house,
@@ -23,6 +27,9 @@ caption = "Before and after from the commander's camera over open ground at gold
 - **On bare ground:** clods and pebbles over bare and churned soil.
 - **Round the fields:** a tractor's track runs along the inside of the field walls and hedges, two wheel lines
   pressed into the grass. Rain lies in them first.
+- **In the towns too:** the grit and dust round a house now lies on its yard and the pavement in front, not only
+  on open ground.
+- **No more blots on the meadows:** the pale, blurred spots that repeated across every field are gone.
 - **In the hollows:** the bottoms of shallow dips are trodden to mud, and fill with puddles in the rain.
 - It's all for looks: none of it blocks movement, gives cover or hides anyone. It follows the Grass setting and
   is gone where a shell or a trench digs the ground out. The browser version has the litter and the puddles but

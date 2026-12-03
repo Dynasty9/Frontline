@@ -2971,6 +2971,14 @@ float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 wa
 // turf at 2 m. Each is drawn twice, turned against itself, so no repeat lines up
 // into rows. Damp ground takes the survey's green with the leafy scan's light and
 // shade; thin dry turf shows through first where its own relief stands highest.
+vec3 survey_grass(vec2 uv) {
+	vec3 here = scan_linear(texture(material_colors, vec3(uv, 7.0)).rgb);
+	vec3 around = scan_linear(texture(material_colors, vec3(uv, 7.0), 6.0).rgb);
+	vec3 lum = vec3(0.2126, 0.7152, 0.0722);
+	float bright = dot(here, lum) / max(dot(around, lum), 0.0001);
+	return mix(here, around, smoothstep(1.2, 1.9, bright));
+}
+
 vec3 meadow_color(vec2 p, float moisture, float blend) {
 	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
 	vec3 blades_a = scan_linear(texture(meadow_grass, p * 0.5).rgb);
@@ -2983,13 +2991,23 @@ vec3 meadow_color(vec2 p, float moisture, float blend) {
 	float turf_mix = height_blend(turf_a.a, turf_b.a, blend);
 	vec3 turf = scan_linear(mix(turf_a.rgb, turf_b.rgb, turf_mix));
 	float turf_relief = mix(turf_a.a, turf_b.a, turf_mix);
-	vec3 survey = scan_linear(texture(material_colors, vec3(p / 90.0, 7.0)).rgb) * 0.6
-		+ scan_linear(texture(material_colors, vec3(turned / 230.0 + 0.19, 7.0)).rgb) * 0.4;
+	// (the survey's stones, a metre across at this scale and pale, are its grass
+	// round them instead: blown up from a drone's height they read as blurred
+	// white blots strewn on the field, the same blots every 90 m)
+	vec3 survey_a = survey_grass(p / 90.0);
+	vec3 survey_b = survey_grass(turned / 230.0 + 0.19);
+	vec3 survey = survey_a * 0.6 + survey_b * 0.4;
 	// (the scans' mean linear luminance: leafy grass 0.2445, the survey 0.0747)
 	vec3 lush = survey * vec3(0.85, 1.15, 1.8) * pow(max(blades, 0.0) / 0.2445, 0.75);
 	float grazing = dot(survey, vec3(0.2126, 0.7152, 0.0722)) / 0.0747;
 	vec3 cured = turf * vec3(0.72, 0.8, 0.74) * mix(1.0, grazing, 0.5);
-	return mix(lush, cured, height_blend(blades * 1.6, turf_relief, 1.0 - moisture));
+	// Where the dry turf breaks through is the soil's doing, in drifts a metre
+	// or two across over two noises that never repeat in step; the scan's own
+	// high spots (which repeat every 2 m, a pale spot in the same place in each
+	// tile) only rag their edges.
+	float drift = texture(detail_tex, p / 17.0 + 0.47).r * 0.6 + texture(detail_tex, turned / 41.0 + 0.13).r * 0.4;
+	float dry_height = mix(turf_relief, smoothstep(0.3, 0.7, drift), 0.7);
+	return mix(lush, cured, height_blend(blades * 1.6, dry_height, 1.0 - moisture));
 }
 
 // Fine rounded grains share the sand's warm palette; mountain scree reads as giant chips here.

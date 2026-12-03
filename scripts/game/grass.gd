@@ -161,6 +161,8 @@ func _view_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if wear_tex != null:
+		Mats.set_ground_wear(null)  # (the next battle's paving starts clean)
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)  # nothing may be left running on a worker
 		_task = -1
@@ -201,6 +203,7 @@ func _lay_out() -> void:
 	else:
 		wear_tex.set_image(wear_img)
 	atmo.ground_mat.set_shader_parameter("ground_wear", wear_tex)
+	Mats.set_ground_wear(wear_tex)  # (the yards and pavements show it too)
 	atmo.ground_mat.set_shader_parameter("woodland_ready", woodland != null)
 	_job = null
 	_clear()
@@ -395,7 +398,7 @@ func _blocked_job() -> BlockedJob:
 ## same 45 degree heading, within a few metres of one another) make one track,
 ## on the side picked from where the line is.
 static func field_tracks(w) -> Array:
-	var lines := {}  # Vector2i(heading, offset across in 4 m steps) -> [lo, hi, sum across, count]
+	var walls := {}  # Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
 	var town: Rect2 = w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
 	for st in w.structures:
 		if st.gone or st.skind != "low_wall" or st.foot.x < 1.5:
@@ -409,38 +412,65 @@ static func field_tracks(w) -> Array:
 		var key := Vector2i(heading, roundi(p.dot(across) / 4.0))
 		var t := p.dot(along)
 		var foot: float = st.foot.x
-		if not lines.has(key):
-			lines[key] = [t - foot, t + foot, 0.0, 0]
-		var line: Array = lines[key]
-		line[0] = minf(line[0], t - foot)
-		line[1] = maxf(line[1], t + foot)
-		line[2] += p.dot(across)
-		line[3] += 1
+		if not walls.has(key):
+			walls[key] = []
+		walls[key].append([t - foot, t + foot, p.dot(across)])
+	# A line is the walls along it that follow on with no more than a gateway
+	# between them: two fields' walls that happen to share a line a long way
+	# apart are two lines (one track across the map between them would cross
+	# the town and everything else in its way).
+	var lines := []  # [heading, lo, hi, sum across, count]
+	for key: Vector2i in walls:
+		var pieces: Array = walls[key]
+		pieces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[2] < b[2]))
+		var run: Array = []
+		for piece: Array in pieces:
+			if not run.is_empty() and piece[0] - run[2] < 6.0:
+				run[2] = maxf(run[2], piece[1])
+				run[3] += piece[2]
+				run[4] += 1
+				continue
+			if not run.is_empty():
+				lines.append(run)
+			run = [key.x, piece[0], piece[1], piece[2], 1]
+		if not run.is_empty():
+			lines.append(run)
 	# the longest lines first; a line just beside one that has a track already
 	# shares it (a farmer drives one headland, not one along every row)
-	var keys := lines.keys()
-	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		var la: float = lines[a][1] - lines[a][0]
-		var lb: float = lines[b][1] - lines[b][0]
-		return la > lb or (la == lb and (a.x < b.x or (a.x == b.x and a.y < b.y))))
+	lines.sort_custom(func(a: Array, b: Array) -> bool:
+		var la: float = a[2] - a[1]
+		var lb: float = b[2] - b[1]
+		if la != lb:
+			return la > lb
+		if a[0] != b[0]:
+			return a[0] < b[0]
+		return a[1] < b[1] or (a[1] == b[1] and a[3] / a[4] < b[3] / b[4]))
 	var polys := []
 	var laid := []  # [heading, across, lo, hi]
-	for key: Vector2i in keys:
-		var line: Array = lines[key]
-		if line[1] - line[0] < 14.0:
+	for line: Array in lines:
+		var lo: float = line[1]
+		var hi: float = line[2]
+		if hi - lo < 14.0:
 			continue  # (a stretch of wall on its own: no field)
-		var side := 1.0 if hash(key) & 4 else -1.0
-		var off: float = line[2] / line[3] + side * 5.0
+		var heading: int = line[0]
+		var mid: float = line[3] / line[4]
+		var side := 1.0 if hash(Vector3i(heading, roundi(mid), roundi(lo))) & 4 else -1.0
+		var off: float = mid + side * 5.0
 		var near := false
 		for other: Array in laid:
-			if other[0] == key.x and absf(other[1] - off) < 9.0 and other[2] < line[1] and line[0] < other[3]:
+			if other[0] == heading and absf(other[1] - off) < 9.0 and other[2] < hi and lo < other[3]:
 				near = true
 		if near:
 			continue
-		laid.append([key.x, off, line[0], line[1]])
-		var along := Vector3(cos(key.x * PI * 0.25), 0, -sin(key.x * PI * 0.25))
+		var along := Vector3(cos(heading * PI * 0.25), 0, -sin(heading * PI * 0.25))
 		var across := Vector3(-along.z, 0, along.x)
-		polys.append(PackedVector3Array([across * off + along * (line[0] - 3.0), across * off + along * (line[1] + 3.0)]))
+		var a := across * off + along * (lo - 3.0)
+		var b := across * off + along * (hi + 3.0)
+		var c := (a + b) * 0.5
+		if town.has_area() and (town.has_point(Vector2(a.x, a.z)) or town.has_point(Vector2(b.x, b.z)) or town.has_point(Vector2(c.x, c.z))):
+			continue  # (no farmer drives through the town)
+		laid.append([heading, off, lo, hi])
+		polys.append(PackedVector3Array([a, b]))
 	return polys
 
 
