@@ -207,6 +207,33 @@ func capture() -> void:
 				target.y = world.ground_y(corner_post) + float(s[4])
 				views.append([s[0], corner_post, 5.0, -30.0, 0.7])
 				eyes[s[0]] = [eye, target]
+		# a post whose band is half peeled (the posts' generators tell which:
+		# Decor.piece_seed, BuildingFittings.bollard_band), from where the torn
+		# edge shows, the oldest such post first (those are on main too)
+		var fittings = load("res://scripts/game/building_fittings.gd")
+		var decor_script = load("res://scripts/game/decor.gd")
+		if fittings.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "bollard_band"):
+			for i in world.decor.size():
+				var piece: Array = world.decor[i]
+				if piece[0] != "bollard":
+					continue
+				var band_rng := RandomNumberGenerator.new()
+				band_rng.seed = decor_script.piece_seed(i)
+				var band: Array = fittings.bollard_band(band_rng)
+				if not band[1]:
+					continue
+				# (the torn face is the band's BOLLARD_PEEL'th, turned by its start face and the post's yaw)
+				var sides: int = fittings.BOLLARD_SIDES
+				var torn: Vector3 = Basis(Vector3.UP, float(piece[2])) * Basis(Vector3.UP, TAU / sides * int(band[0])) * fittings._facet_out(fittings.BOLLARD_PEEL)
+				var post: Vector3 = piece[1]
+				var eye: Vector3 = post + torn * 1.1
+				eye.y = world.ground_y(eye) + 1.0
+				var target := post
+				target.y = world.ground_y(post) + 0.7
+				views.append(["bollard-peeled", post, 5.0, -30.0, 0.7])
+				eyes["bollard-peeled"] = [eye, target]
+				print("CAPTURE peeled bollard ", i, " at ", post, " eye ", eye, " target ", target)
+				break
 		# the parked car nearest the middle, from a squad's height and from the
 		# pavement beside it: glossy paint in the shade of the street
 		var parked = null

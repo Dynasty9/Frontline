@@ -674,7 +674,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# corners it comes in, and must still clear the neck's.
 	var bonk := 0.0
 	for bonp: Vector2 in BuildingFittings.BOLLARD_BODY:
-		if bonp.y > 0.7 and bonp.y < 0.775:
+		if bonp.y > BuildingFittings.BOLLARD_BAND[0] - 0.04 and bonp.y < BuildingFittings.BOLLARD_BAND[3] + 0.01:
 			bonk = maxf(bonk, bonp.x)
 	var bocos := cos(PI / BuildingFittings.BOLLARD_SIDES)
 	var boband := 0

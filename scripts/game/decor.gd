@@ -61,6 +61,13 @@ var _vpos := {}  # vehicle -> where it was at the last check
 var rng := RandomNumberGenerator.new()
 
 
+## The seed of the `i`th piece's look (its generator is reseeded with it before
+## the piece is built, every time it is), so a piece looks the same every
+## rebuild, and a view can tell what a piece will look like.
+static func piece_seed(i: int) -> int:
+	return 90210 + i * 7919
+
+
 func build(w, entries: Array) -> void:
 	world = w
 	_glow_mat = StandardMaterial3D.new()
@@ -151,7 +158,7 @@ func _build_chunk(key: Vector2i) -> void:
 		h.rotation.y = e[2]
 		n.add_child(h)
 		_at = Transform3D.IDENTITY * h.transform
-		rng.seed = 90210 + i * 7919  # the same look every rebuild
+		rng.seed = piece_seed(i)  # the same look every rebuild
 		_make(h, e[0], e[3])
 	_bake.commit(n)
 	var fine := Node3D.new()
@@ -226,7 +233,7 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	if world.phys:
 		var h := Node3D.new()
 		add_child(h)
-		rng.seed = 90210 + i * 7919
+		rng.seed = piece_seed(i)
 		_glow = SurfaceTool.new()  # a fallen lamp is dark
 		_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_lights = []
