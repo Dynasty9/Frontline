@@ -584,7 +584,7 @@ func _feed(f: Flock, dt: float) -> void:
 			# the last moment before touching down it flares: nose up, wings spread
 			# and held high to brake, then folded once it's down
 			var flare := smoothstep(0.55, 0.85, k) * (1.0 - smoothstep(0.92, 1.0, k))
-			var wing := lerpf(0.5 + 0.5 * sin(f.ph[i]) * (1.0 - k), 0.9, flare)
+			wing = lerpf(0.5 + 0.5 * sin(f.ph[i]) * (1.0 - k), 0.9, flare)
 			b.put(f.was[i].lerp(q, k), Basis.from_euler(Vector3((1.0 - k) * 0.5 + flare * 0.55, f.yaw[i], 0.0)), f.sz,
 				Color(wing, f.sp[i], smoothstep(0.85, 1.0, k), 0.0))
 	# a song now and then, from a flock feeding near the camera
@@ -705,7 +705,10 @@ func _fly(f: Flock, dt: float) -> void:
 			rate = 7.5
 		DRAKE:
 			rate = 6.5
-	rate *= TAU * dt * (1.25 if k0 < 1.0 else 1.0)
+	# (harder and faster climbing away, easier on the level, and on the way
+	# down most of them just glide)
+	rate *= TAU * dt * (1.25 if k0 < 1.0 else 1.0) * (1.0 + clampf(f.vy * 0.12, -0.3, 0.35))
+	var sink := not f.duck and f.vy < -0.8
 	var vis := _seen(f.c, 12.0, SEE_SMALL * 1.2)
 	var hb := Basis(Vector3.UP, f.hd)
 	var b: Batch = _b[DUCK if f.duck else SONG]
@@ -735,7 +738,7 @@ func _fly(f: Flock, dt: float) -> void:
 				if c4 > 3.0 and k >= 1.0:
 					flap = 0.2
 					fold = 0.85
-			elif cyc > 4.5 and k >= 1.0:
+			elif (cyc > 4.5 or (sink and cyc > 2.0)) and k >= 1.0:
 				flap = 0.1  # gliding
 		var q: Vector3
 		if k < 1.0:
