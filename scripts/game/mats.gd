@@ -1602,12 +1602,12 @@ static func _preset(kind: String) -> Dictionary:
 			# Playground safety surface; decor picks the colour of the pour.
 			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.45, 0.2, 0.15), "col_b": Color(0.7, 0.55, 0.45), "rough": 0.92, "bump": 0.6, "grime": 0.0, "scale": 1.0}
 		"landing_mat":
-			# AM-2 aluminium landing mat under its olive non-skid coat, for a
+			# AM-2 aluminium landing mat under its dark olive non-skid coat, for a
 			# forward helipad: the pattern lays its panels and paints the pad in
 			# the pad's own frame (col_b the paint, col_c the bare metal where
 			# the coat's worn through, col_d the dust blown over it, and the
 			# sand coat of a panel swapped in from a desert mat)
-			return {"pattern": LANDING_MAT, "col_a": Color(0.34, 0.35, 0.25), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
+			return {"pattern": LANDING_MAT, "col_a": Color(0.23, 0.235, 0.2), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
@@ -1939,24 +1939,42 @@ vec4 wall_wear(vec3 pos, vec3 an, float up, float lw, float px, out float patche
 }
 // CAMO_PRINT
 
-// One stencilled figure, 0.72 m tall and 0.42 m across in its own frame
-// (y up the figure), its strokes those of a seven-segment figure with the
-// stencil's bridges left between them: which strokes, a bit each in `mask`
-// (top 1, upper right 2, lower right 4, bottom 8, lower left 16, upper left
-// 32, middle 64). The distance to its nearest stroke, in metres.
+// The distance from `q` to the box from `lo` to `hi` (negative inside).
+float box_distance(vec2 q, vec2 lo, vec2 hi) {
+	vec2 e = abs(q - (lo + hi) * 0.5) - (hi - lo) * 0.5;
+	return length(max(e, vec2(0.0))) + min(max(e.x, e.y), 0.0);
+}
+
+// A stencilled character as the army's tactical stencil cuts it (the
+// proportions of VehicleMarkings.LETTERING "tactical"): heavy square bars
+// inside a cell 0.56 wide and 1 tall (`q` from its bottom left corner), each
+// upright stopped short of the top and bottom bars by the strip of card the
+// stencil's bridges leave, the middle joins whole. Which bars, a bit each in
+// `mask`: top 1, upper right 2, lower right 4, bottom 8, lower left 16,
+// upper left 32, middle 64, and 128 a 1 (the centre upright and its flag).
+// The distance to the nearest bar, in the cell's units.
 float stencil_figure(vec2 q, int mask) {
-	const float W = 0.21;
-	const float H = 0.36;
-	const float T = 0.05;
-	const float G = 0.035;
+	const float W = 0.56;
+	const float S = 0.17;
+	const float B = 0.035;
+	float top = (mask & 1) != 0 ? 1.0 - S - B : 1.0;
+	float bottom = (mask & 8) != 0 ? S + B : 0.0;
 	float d = 1000.0;
-	if ((mask & 1) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y - (H - T)) - T)); }
-	if ((mask & 8) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y + (H - T)) - T)); }
-	if ((mask & 64) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y) - T)); }
-	if ((mask & 32) != 0) { d = min(d, max(abs(q.x + (W - T)) - T, abs(q.y - H * 0.5) - (H * 0.5 - T - G))); }
-	if ((mask & 2) != 0) { d = min(d, max(abs(q.x - (W - T)) - T, abs(q.y - H * 0.5) - (H * 0.5 - T - G))); }
-	if ((mask & 16) != 0) { d = min(d, max(abs(q.x + (W - T)) - T, abs(q.y + H * 0.5) - (H * 0.5 - T - G))); }
-	if ((mask & 4) != 0) { d = min(d, max(abs(q.x - (W - T)) - T, abs(q.y + H * 0.5) - (H * 0.5 - T - G))); }
+	if ((mask & 1) != 0) { d = min(d, box_distance(q, vec2(0.0, 1.0 - S), vec2(W, 1.0))); }
+	if ((mask & 8) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.0), vec2(W, S))); }
+	if ((mask & 64) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.5 - S * 0.5), vec2(W, 0.5 + S * 0.5))); }
+	if ((mask & 32) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.5), vec2(S, top))); }
+	if ((mask & 2) != 0) { d = min(d, box_distance(q, vec2(W - S, 0.5), vec2(W, top))); }
+	if ((mask & 16) != 0) { d = min(d, box_distance(q, vec2(0.0, bottom), vec2(S, 0.5))); }
+	if ((mask & 4) != 0) { d = min(d, box_distance(q, vec2(W - S, bottom), vec2(W, 0.5))); }
+	if ((mask & 128) != 0) {
+		d = min(d, box_distance(q, vec2(W * 0.5 - S * 0.5, 0.0), vec2(W * 0.5 + S * 0.5, 1.0)));
+		// (its flag, a bar down from the top to the left)
+		vec2 fa = vec2(W * 0.5, 1.0 - S * 0.5);
+		vec2 fb = vec2(W * 0.12 + S * 0.5, 0.72);
+		vec2 fd = fb - fa;
+		d = min(d, length(q - fa - fd * clamp(dot(q - fa, fd) / dot(fd, fd), 0.0, 1.0)) - S * 0.5);
+	}
 	return d;
 }
 
@@ -1964,18 +1982,19 @@ float stencil_figure(vec2 q, int mask) {
 // frame, metres from its middle: 1 under the paint, 0 off it, `aa` a pixel's
 // width. The circle's line is 0.34 m wide on a 6.8 m circle, the H 3.2 m tall
 // and 2 m across in 0.42 m strokes, its legs along z; and between the circle
-// and the +z edge the pad's number (1 to 4), 0.9 m tall, reading from that
-// edge: stencilled "P" and the number, or with `hand` just the number.
+// and the +z edge the pad's number (1 to 4), 1 m tall, reading from that
+// edge: a stencilled "P" and the figure, or with `hand` just the figure.
 float pad_mark(vec2 p, float aa, float number, float hand) {
 	float ring = abs(length(p) - 3.4) - 0.17;
 	vec2 q = abs(p);
 	float legs = max(abs(q.x - 0.79) - 0.21, q.y - 1.6);
 	float bar = max(q.x - 0.79, q.y - 0.21);
 	float d = min(ring, min(legs, bar));
-	vec2 t = vec2(p.x, 4.3 - p.y) / 1.25;
-	int figure = number < 1.5 ? 6 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
-	float label = hand > 0.5 ? stencil_figure(t, figure) : min(stencil_figure(t + vec2(0.3, 0.0), 115), stencil_figure(t - vec2(0.3, 0.0), figure));
-	d = min(d, label * 1.25);
+	int figure = number < 1.5 ? 128 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
+	// (the characters 0.76 m apart, as the stencil spaces them)
+	float label = hand > 0.5 ? stencil_figure(vec2(p.x + 0.28, 4.8 - p.y), figure)
+		: min(stencil_figure(vec2(p.x + 0.66, 4.8 - p.y), 115), stencil_figure(vec2(p.x - 0.1, 4.8 - p.y), figure));
+	d = min(d, label);
 	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
 }
 
@@ -2184,12 +2203,12 @@ void fragment() {
 			float dx = min(fx, 1.0 - fx) * 3.66;  // and to the panel's end
 			float shade = h12(cell + 7.7);
 			float age = h12(cell + 1.9);
-			// The olive non-skid coat, every panel a tint of its own (one
-			// batch greener, one browner, one faded), the odd one swapped in
-			// later from another mat: a sand-coated desert panel, or one gone
-			// back to the bare mill aluminium.
-			vec3 coat = col_a * (0.9 + 0.2 * shade) * mix(vec3(0.94, 1.0, 1.08), vec3(1.07, 1.0, 0.9), h12(cell + 5.3));
-			coat = age < 0.045 ? col_d * vec3(0.95, 0.9, 0.8) * (0.85 + 0.15 * shade) : (age > 0.975 ? col_c * (0.42 + 0.08 * shade) : coat);
+			// The dark olive non-skid coat, every panel a tint of its own (one
+			// batch greener, one browner, one faded), and here and there a
+			// single panel swapped in later from another mat: one with a
+			// sandier coat, or one with its coat worn back toward the metal.
+			vec3 coat = col_a * (0.92 + 0.16 * shade) * mix(vec3(0.96, 1.0, 1.05), vec3(1.05, 1.0, 0.93), h12(cell + 5.3));
+			coat = age < 0.03 ? mix(coat, col_d * 0.6, 0.4) : (age > 0.985 ? mix(coat, col_c * 0.32, 0.45) : coat);
 			// The non-skid: grit rolled into the coat, far finer than a pixel
 			// but close to, where it fades to its tone rather than shimmer.
 			float kg = keep(0.012, aa);
@@ -2234,10 +2253,11 @@ void fragment() {
 			float bar = (1.0 - smoothstep(0.02, 0.02 + aa, dx)) * keep(0.25, aa);
 			col = mix(col, mix(coat, col_c * 0.5, 0.55), bar * 0.6);
 			m = mix(m, 0.35, bar);
-			col *= 1.0 - joint_dirt * 0.32;
-			// (dust packs the joints out toward the edges; in the middle they
-			// stay open and dark)
-			vec3 gap = mix(col_a * 0.1, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
+			// (dust packs along every joint, paler than the dark coat, so the
+			// grid shows from the air; the gap itself stays dark, and out
+			// toward the edges is packed full)
+			col = mix(col, col_d * 0.42, joint_dirt * 0.4);
+			vec3 gap = mix(col_a * 0.25, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
 			col = mix(col, gap, clamp(lj + bj, 0.0, 1.0));
 			float lip = (h12(cell + 3.7) - 0.5) * (1.0 - smoothstep(0.0, 0.02, dz)) * rows_k;
 			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25;

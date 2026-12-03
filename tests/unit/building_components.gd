@@ -588,7 +588,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			sock_kit.sink.root.free()
 	# Round a helipad the ground is scoured: hardest at the pad's edge, nothing
 	# a few dozen metres out, and further downwind than up (Grass.wash_at).
-	var hw_pads := PackedFloat32Array([0.0, 0.0, 0.3, 5.0, 5.0])
+	var hw_pads := PackedFloat32Array([0.0, 0.0, 0.3, 5.0, 5.0, 0.0, 0.0])
 	var hw_wind := Vector3(Fires.WIND.x, 0, Fires.WIND.z).normalized()
 	check(is_equal_approx(Grass.wash_at(hw_pads, Vector3(0.0, 0.0, 1.0)), 1.0) and Grass.wash_at(hw_pads, Vector3(45.0, 0.0, 0.0)) == 0.0, "a helipad's downwash scours its edge and dies away")
 	var hw_reach := [0.0, 0.0]

@@ -364,10 +364,13 @@ func _blocked_job() -> BlockedJob:
 				# wear a track from the base. A regular army's gravel bed and its
 				# fuel pit are kept clear; a militia's old slab has the grass up
 				# to its edge.
-				j.pads.append_array(PackedFloat32Array([st.position.x, st.position.z, float(st.yaw), st.foot.x, st.foot.y]))
 				var track := _pad_track(w, st)
-				if not track.is_empty():
+				if track.size() > 1:
 					j.roads.append(track)
+				# (a base too near for a track still has the paths men have worn
+				# to it: track[0] says which way and how far, metres)
+				var path: Vector3 = track[0] if track.size() == 1 else Vector3.ZERO
+				j.pads.append_array(PackedFloat32Array([st.position.x, st.position.z, float(st.yaw), st.foot.x, st.foot.y, path.x, path.z]))
 				if st.team != 1:
 					cleared += Vector2(1.2, 1.2)
 					var pit: Array = BuildingAirfield.fuel_pit(st.foot.x)
@@ -395,7 +398,9 @@ func _blocked_job() -> BlockedJob:
 ## The track the trucks have worn to a helipad from its side's nearest base
 ## (a FOB or the HQ, if there's one within 90 m): from the pad's edge to a few
 ## metres short of the base, bowed a little, as the drivers came round. Empty
-## where there's no base near.
+## where there's no base near; where the base is too near for a track, just
+## the way and the length (x, z) of the paths men have worn on foot from the
+## pad's edge to it.
 static func _pad_track(w, pad) -> PackedVector3Array:
 	var base = null
 	for st in w.structures_near(pad.position, 90.0):
@@ -410,20 +415,21 @@ static func _pad_track(w, pad) -> PackedVector3Array:
 	var from: Vector3 = pad.position + dir * (pad.foot.x + 1.0)
 	var to: Vector3 = base.position - dir * (maxf(base.foot.x, base.foot.y) + 4.0)
 	if Defs.flat(to - from).dot(dir) < 4.0:
-		return PackedVector3Array()
+		return PackedVector3Array([dir * clampf(apart - pad.foot.x - maxf(base.foot.x, base.foot.y) + 2.0, 3.0, 12.0)])
 	var bow := Vector3(-dir.z, 0, dir.x) * (to - from).length() * (0.08 if fposmod(floorf(pad.position.x), 2.0) < 1.0 else -0.08)
 	return PackedVector3Array([Vector3(from.x, 0, from.z), (from + to) * 0.5 + bow, Vector3(to.x, 0, to.z)])
 
 
 ## How hard the downwash of one of the helipads in `pads` (x, z, yaw, half x
-## and half z, five floats each: _blocked_job) has scoured the ground at `p`:
-## 1 at the pad's edge, falling to nothing a dozen metres or so out, further
-## downwind, and reaching out in fingers where the air spills off the pad.
-## (On the grass's worker threads: typed throughout.)
+## and half z, and the way and length of the path worn to a base nearby, x
+## and z: seven floats each, _blocked_job) has scoured the ground at `p`: 1
+## at the pad's edge, falling to nothing a dozen metres or so out, further
+## downwind, reaching out in fingers where the air spills off the pad, and
+## worn along the path. (On the grass's worker threads: typed throughout.)
 static func wash_at(pads: PackedFloat32Array, p: Vector3) -> float:
 	var most := 0.0
 	var i := 0
-	while i + 4 < pads.size():
+	while i + 6 < pads.size():
 		var d := Vector2(p.x - pads[i], p.z - pads[i + 1])
 		var far := WASH_REACH * 1.8 + maxf(pads[i + 3], pads[i + 4])
 		if d.length_squared() < far * far:
@@ -436,7 +442,14 @@ static func wash_at(pads: PackedFloat32Array, p: Vector3) -> float:
 			var fingers := 0.62 + 0.22 * sin(a * 5.0 + phase) + 0.16 * sin(a * 11.0 + phase * 1.7)
 			var lee := maxf(0.0, d.normalized().dot(WASH_WIND))
 			most = maxf(most, 1.0 - smoothstep(0.0, WASH_REACH * fingers * (1.0 + 0.7 * lee), out))
-		i += 5
+			var path := Vector2(pads[i + 5], pads[i + 6])
+			if path.length_squared() > 0.01:
+				# (two or three men abreast, wandering a little)
+				var start := path.normalized() * maxf(pads[i + 3], pads[i + 4])
+				var t := clampf((d - start).dot(path) / path.length_squared(), 0.0, 1.0)
+				var off := (d - start - path * t).length() + sin(t * 9.0 + phase) * 0.3
+				most = maxf(most, (1.0 - smoothstep(0.5, 1.3, off)) * (1.0 - smoothstep(0.7, 1.0, t)) * 0.8)
+		i += 7
 	return most
 
 
@@ -448,12 +461,12 @@ static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: i
 	var half := float(size) * 0.5
 	var scale := float(size) / MapDims.SIZE
 	var i := 0
-	while i + 4 < pads.size():
+	while i + 6 < pads.size():
 		var c := Vector2(pads[i], pads[i + 1])
 		var far := WASH_REACH * 1.8 + maxf(pads[i + 3], pads[i + 4])
 		var lo := (c - Vector2.ONE * far) * scale + Vector2.ONE * half
 		var hi := (c + Vector2.ONE * far) * scale + Vector2.ONE * half
-		var one := PackedFloat32Array([pads[i], pads[i + 1], pads[i + 2], pads[i + 3], pads[i + 4]])
+		var one := pads.slice(i, i + 7)
 		for z in range(maxi(0, floori(lo.y)), mini(size, ceili(hi.y) + 1)):
 			for x in range(maxi(0, floori(lo.x)), mini(size, ceili(hi.x) + 1)):
 				var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / scale
@@ -462,7 +475,7 @@ static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: i
 				if near > field[at]:
 					field[at] = near
 					field[at + 1] = 0
-		i += 5
+		i += 7
 	return field
 
 
