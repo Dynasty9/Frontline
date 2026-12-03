@@ -17,12 +17,12 @@ extends RefCounted
 ## colour is the one the sun has left (chalky, paler, greyer), never the
 ## catalogue's.
 
-const STEEL := Color(0.66, 0.67, 0.66)  # galvanised fittings and chain
+const STEEL := Color(0.56, 0.57, 0.56)  # galvanised fittings and chain, dulled
 const STAINLESS := Color(0.86, 0.87, 0.88)  # a chute's polished bed
-const RUBBER := Color(0.09, 0.09, 0.09)
+const RUBBER := Color(0.11, 0.11, 0.105)
 const DECK := Color(0.2, 0.21, 0.21)  # a tower's anti-slip deck
 const SAND := Color(0.74, 0.67, 0.53)  # play sand gone grey with dirt and the odd leaf
-const DAMP_SAND := Color(0.64, 0.53, 0.38)  # turned out of a bucket: the same sand, a shade darker
+const DAMP_SAND := Color(0.67, 0.57, 0.42)  # turned out of a bucket: the same sand, damp, a shade darker and browner
 ## The colours councils paint their frames, as a few summers leave them:
 ## moss green (most of them), signal red and gentian blue (see frame()).
 const FRAME_GREEN := Color(0.2, 0.3, 0.24)
@@ -44,7 +44,7 @@ static func frame(col: Color) -> Array:
 	if col.h < 0.04 or col.h > 0.9:
 		return ["powder_coat", FRAME_RED]
 	if col.h < 0.1:
-		return ["galvanised", FRAME_ZINC]
+		return ["galv_kit", FRAME_ZINC]
 	if col.h < 0.5:
 		return ["powder_coat", FRAME_GREEN]
 	return ["powder_coat", FRAME_BLUE]
@@ -151,68 +151,63 @@ class Geo:
 					var s2 := (s + 1) % sides
 					tri(points[end], points[end] + rings[end][s] * r, points[end] + rings[end][s2] * r, out, out, out)
 
-	## A moulding `thick` deep (z either side of 0) to the closed outline
-	## `outline` (x, y, counter-clockwise), every edge rounded over `rim` as
-	## a rotomoulding's is: its side, the rounded edge in `steps` either way
-	## (one: a chamfer, shaded round), and its two faces.
-	func moulded(outline: PackedVector2Array, thick: float, rim: float, steps := 3) -> void:
+	## A board `thick` deep cut to the closed outline `outline` (x, y,
+	## counter-clockwise), its middle `at` along z: its two faces and its edge,
+	## shaded round as a routed edge is.
+	func board(outline: PackedVector2Array, thick: float, at: float) -> void:
 		var count := outline.size()
-		var outs := PackedVector2Array()
-		for i in count:
-			var e0 := outline[i] - outline[(i - 1 + count) % count]
-			var e1 := outline[(i + 1) % count] - outline[i]
-			outs.append((Vector2(e0.y, -e0.x).normalized() + Vector2(e1.y, -e1.x).normalized()).normalized())
-		var flat := thick * 0.5 - rim
 		for i in count:
 			var j := (i + 1) % count
-			var ni := Vector3(outs[i].x, outs[i].y, 0.0)
-			var nj := Vector3(outs[j].x, outs[j].y, 0.0)
-			var a := Vector3(outline[i].x, outline[i].y, flat)
-			var b := Vector3(outline[j].x, outline[j].y, flat)
-			tri(a, b, b - Vector3(0, 0, flat * 2.0), ni, nj, nj)
-			tri(a, b - Vector3(0, 0, flat * 2.0), a - Vector3(0, 0, flat * 2.0), ni, nj, ni)
+			var ni := Vector3(outline[i].y - outline[(i - 1 + count) % count].y, outline[(i - 1 + count) % count].x - outline[i].x, 0.0).normalized()
+			var nj := Vector3(outline[j].y - outline[i].y, outline[i].x - outline[j].x, 0.0).normalized()
+			var nk := Vector3(outline[(j + 1) % count].y - outline[j].y, outline[j].x - outline[(j + 1) % count].x, 0.0).normalized()
+			var ei := (ni + nj).normalized()
+			var ej := (nj + nk).normalized()
+			var a := Vector3(outline[i].x, outline[i].y, at + thick * 0.5)
+			var b := Vector3(outline[j].x, outline[j].y, at + thick * 0.5)
+			var d := Vector3(0, 0, thick)
+			tri(a, b, b - d, ei, ej, ej)
+			tri(a, b - d, a - d, ei, ej, ei)
+		var ids := Geometry2D.triangulate_polygon(outline)
 		for side: float in [1.0, -1.0]:
-			var face := PackedVector2Array()
-			for k in steps:
-				var a0 := PI * 0.5 * k / steps
-				var a1 := PI * 0.5 * (k + 1) / steps
-				for i in count:
-					var j := (i + 1) % count
-					var p := [outline[i] - outs[i] * rim * (1.0 - cos(a0)), outline[j] - outs[j] * rim * (1.0 - cos(a0)),
-						outline[j] - outs[j] * rim * (1.0 - cos(a1)), outline[i] - outs[i] * rim * (1.0 - cos(a1))]
-					var z0 := side * (flat + rim * sin(a0))
-					var z1 := side * (flat + rim * sin(a1))
-					var n0i := Vector3(outs[i].x * cos(a0), outs[i].y * cos(a0), side * sin(a0))
-					var n0j := Vector3(outs[j].x * cos(a0), outs[j].y * cos(a0), side * sin(a0))
-					var n1i := Vector3(outs[i].x * cos(a1), outs[i].y * cos(a1), side * sin(a1))
-					var n1j := Vector3(outs[j].x * cos(a1), outs[j].y * cos(a1), side * sin(a1))
-					var q0: Vector2 = p[0]
-					var q1: Vector2 = p[1]
-					var q2: Vector2 = p[2]
-					var q3: Vector2 = p[3]
-					tri(Vector3(q0.x, q0.y, z0), Vector3(q1.x, q1.y, z0), Vector3(q2.x, q2.y, z1), n0i, n0j, n1j)
-					tri(Vector3(q0.x, q0.y, z0), Vector3(q2.x, q2.y, z1), Vector3(q3.x, q3.y, z1), n0i, n1j, n1i)
-			for i in count:
-				face.append(outline[i] - outs[i] * rim)
-			var z := side * (flat + rim)
+			var z := at + side * thick * 0.5
 			var nrm := Vector3(0, 0, side)
-			var ids := Geometry2D.triangulate_polygon(face)
-			if ids.is_empty():
-				# (a fan from the middle, should the outline cross itself)
-				var mid := Vector2.ZERO
-				for q in face:
-					mid += q
-				mid /= face.size()
-				for i in face.size():
-					var q0 := face[i]
-					var q1 := face[(i + 1) % face.size()]
-					tri(Vector3(mid.x, mid.y, z), Vector3(q0.x, q0.y, z), Vector3(q1.x, q1.y, z), nrm, nrm, nrm)
-			else:
-				for t in range(0, ids.size(), 3):
-					var q0 := face[ids[t]]
-					var q1 := face[ids[t + 1]]
-					var q2 := face[ids[t + 2]]
-					tri(Vector3(q0.x, q0.y, z), Vector3(q1.x, q1.y, z), Vector3(q2.x, q2.y, z), nrm, nrm, nrm)
+			for t in range(0, ids.size(), 3):
+				tri(Vector3(outline[ids[t]].x, outline[ids[t]].y, z), Vector3(outline[ids[t + 1]].x, outline[ids[t + 1]].y, z), Vector3(outline[ids[t + 2]].x, outline[ids[t + 2]].y, z), nrm, nrm, nrm)
+
+	## A flat panel `size` across (x, y) and `thick` deep (z), centred on
+	## `c`, a round hole `hole` in radius cut through its middle.
+	func holed(c: Vector3, size: Vector2, thick: float, hole: float) -> void:
+		var half := size * 0.5
+		var turns: Array[float] = []
+		for i in 16:
+			turns.append(TAU * i / 16.0)
+		for corner: Vector2 in [half, Vector2(-half.x, half.y), -half, Vector2(half.x, -half.y)]:
+			turns.append(fposmod(atan2(corner.y, corner.x), TAU))
+		turns.sort()
+		var inner := PackedVector2Array()
+		var outer := PackedVector2Array()
+		for a in turns:
+			var dir := Vector2(cos(a), sin(a))
+			inner.append(dir * hole)
+			outer.append(dir * minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001)))
+		var count := turns.size()
+		var dz := Vector3(0, 0, thick * 0.5)
+		for i in count:
+			var j := (i + 1) % count
+			var hi := c + Vector3(inner[i].x, inner[i].y, 0)
+			var hj := c + Vector3(inner[j].x, inner[j].y, 0)
+			var oi := c + Vector3(outer[i].x, outer[i].y, 0)
+			var oj := c + Vector3(outer[j].x, outer[j].y, 0)
+			quad(hi + dz, hj + dz, oj + dz, oi + dz, Vector3.BACK)
+			quad(hi - dz, hj - dz, oj - dz, oi - dz, Vector3.FORWARD)
+			var ni := -Vector3(inner[i].x, inner[i].y, 0).normalized()
+			var nj := -Vector3(inner[j].x, inner[j].y, 0).normalized()
+			tri(hi + dz, hj + dz, hj - dz, ni, nj, nj)
+			tri(hi + dz, hj - dz, hi - dz, ni, nj, ni)
+			var mid := (outer[i] + outer[j]) * 0.5
+			var side := Vector3(signf(mid.x), 0, 0) if absf(mid.x) / half.x > absf(mid.y) / half.y else Vector3(0, signf(mid.y), 0)
+			quad(oi + dz, oj + dz, oj - dz, oi - dz, side)
 
 	## A straight tube from `a` to `b`.
 	func rod(a: Vector3, b: Vector3, r: float, sides := 8, caps := true) -> void:
@@ -355,7 +350,8 @@ static func _bent(corners: Array, bend: float, steps := 4) -> PackedVector3Array
 
 
 ## A chain hanging from `a` to `b`: links turned by turns, each a flat oval
-## of wire seen as a narrow bar.
+## of wire seen as a narrow bar (its four long sides: its ends are inside
+## the next link).
 static func _chain(g: Geo, a: Vector3, b: Vector3) -> void:
 	var dir := (b - a).normalized()
 	var length := a.distance_to(b)
@@ -364,7 +360,12 @@ static func _chain(g: Geo, a: Vector3, b: Vector3) -> void:
 	var base := BuildingKit.aim(dir)
 	for i in count:
 		var turn := Basis(dir, PI * 0.5 * (i & 1))
-		g.box(a + dir * (step * (i + 0.5)), Vector3(0.017, step + 0.014, 0.006), turn * base)
+		var lb := turn * base
+		var mid := a + dir * (step * (i + 0.5))
+		var along := lb.y * (step + 0.016) * 0.5
+		for face: Vector3 in [lb.x * 0.012, -lb.x * 0.012, lb.z * 0.004, -lb.z * 0.004]:
+			var across := (lb.z * 0.004) if absf(face.dot(lb.x)) > 0.0001 else (lb.x * 0.012)
+			g.quad(mid + face - across - along, mid + face + across - along, mid + face + across + along, mid + face - across + along, face.normalized())
 
 
 # --- swings ---------------------------------------------------------------------------
@@ -380,29 +381,35 @@ static func swings(k: BuildingKit, col: Color, cradle: bool) -> void:
 		for sx: float in [-1.68, 1.68]:
 			for sz: float in [-0.84, 0.84]:
 				g.rod(Vector3(sx, -0.03, sz), Vector3(sx, top - 0.04, sz * 0.04), 0.045, 10, false)
-			# the cast clamp the legs and the beam meet in
-			g.box(Vector3(sx, top - 0.05, 0), Vector3(0.13, 0.24, 0.17))
-			g.ball(Vector3(signf(sx) * 1.79, top, 0), 0.059, 10)), fr[0], Transform3D.IDENTITY, fr[1])
+			# the cast bracket the legs and the beam meet in: a sleeve round
+			# the beam's end, domed, and a saddle under it the legs go into
+			var e := signf(sx)
+			g.rod(Vector3(e * 1.6, top, 0), Vector3(e * 1.765, top, 0), 0.07, 12, false)
+			g.ball(Vector3(e * 1.765, top, 0), 0.07, 10)
+			g.rod(Vector3(sx, top - 0.09, -0.1), Vector3(sx, top - 0.09, 0.1), 0.055, 10)
+			g.rod(Vector3(sx, top - 0.09, 0), Vector3(sx, top, 0), 0.05, 10, false)), fr[0], Transform3D.IDENTITY, fr[1])
 	var seats: Array[float] = [-0.8, 0.8]
 	k.part(_part("play_swing_fittings|%s" % cradle, func(g: Geo) -> void:
 		for i in 2:
 			var x := seats[i]
 			for dx: float in [-0.23, 0.23]:
-				# a bearing hanger on a strap round the beam
-				g.box(Vector3(x + dx, top - 0.085, 0), Vector3(0.06, 0.08, 0.075))
-				g.box(Vector3(x + dx, top, 0), Vector3(0.04, 0.13, 0.13))
+				# a bearing hanger on a band round the beam
+				g.rod(Vector3(x + dx - 0.017, top, 0), Vector3(x + dx + 0.017, top, 0), 0.064, 10)
+				g.box(Vector3(x + dx, top - 0.085, 0), Vector3(0.042, 0.06, 0.05))
 				if cradle and i == 1:
-					_chain(g, Vector3(x + dx, top - 0.13, 0), Vector3(x + dx * 0.75, 0.98, 0))
+					_chain(g, Vector3(x + dx, top - 0.115, 0), Vector3(x + dx * 0.75, 0.98, 0))
 					g.ball(Vector3(x + dx * 0.75, 0.97, 0), 0.016, 6)
 					for dz: float in [-0.12, 0.12]:
-						_chain(g, Vector3(x + dx * 0.75, 0.96, 0), Vector3(x + dx * 0.79, 0.81, dz))
+						# (the rim's low at the front, high behind: see _cradle)
+						var lug := 0.765 if dz > 0.0 else 0.835
+						_chain(g, Vector3(x + dx * 0.75, 0.96, 0), Vector3(x + dx * 0.79, lug + 0.01, dz))
 						# the shackle through the moulded lug on the cradle's rim
 						var ring := PackedVector3Array()
 						for a in 10:
-							ring.append(Vector3(x + dx * 0.79 + sin(TAU * a / 10.0) * 0.016, 0.8 + cos(TAU * a / 10.0) * 0.024, dz))
+							ring.append(Vector3(x + dx * 0.79 + sin(TAU * a / 10.0) * 0.016, lug + cos(TAU * a / 10.0) * 0.024, dz))
 						g.pipe(ring, 0.0055, 5, true)
 				else:
-					_chain(g, Vector3(x + dx, top - 0.13, 0), Vector3(x + dx * 0.93, 0.5, 0))
+					_chain(g, Vector3(x + dx, top - 0.115, 0), Vector3(x + dx * 0.93, 0.5, 0))
 					# the seat's clamp
 					g.box(Vector3(x + dx * 0.93, 0.47, 0), Vector3(0.05, 0.07, 0.19))), "galvanised", Transform3D.IDENTITY, STEEL, false)
 	k.part(_part("play_swing_seats|%s" % cradle, func(g: Geo) -> void:
@@ -426,12 +433,13 @@ static func _cradle(g: Geo, x: float) -> void:
 	var low := 0.6
 	g.slab(_flat3(_rounded(Vector2(x, -0.01), Vector2(0.17, 0.135), 0.07, Vector2(9.0, 9.0)), low), 0.04)
 	# the shell: round the back from one front corner to the other, its rim
-	# 0.8 m up at the sides and rising to 0.86 behind
+	# 0.75 m up at the front of the sides and rising to 0.86 behind, so the
+	# legs come out over it
 	var path := _bent([Vector3(x - 0.18, 0, 0.13), Vector3(x - 0.18, 0, -0.14), Vector3(x + 0.18, 0, -0.14), Vector3(x + 0.18, 0, 0.13)], 0.08, 5)
 	var rim := PackedVector3Array()
 	for i in path.size():
 		var p := path[i]
-		rim.append(Vector3(p.x, 0.8 + 0.06 * (1.0 - smoothstep(-0.12, 0.05, p.z)) * (1.0 - absf(p.x - x) / 0.25), p.z))
+		rim.append(Vector3(p.x, 0.75 + 0.075 * (1.0 - smoothstep(-0.12, 0.13, p.z)) + 0.035 * (1.0 - smoothstep(-0.12, 0.0, p.z)) * (1.0 - absf(p.x - x) / 0.2), p.z))
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
@@ -453,7 +461,7 @@ static func _cradle(g: Geo, x: float) -> void:
 		rolled.append(p + (Vector3(x, p.y, -0.01) - p).normalized() * 0.0175)
 	g.pipe(rolled, 0.022, 8, false, true)
 	# the bar across the front and the strap up to it between the legs
-	g.pipe(_bent([Vector3(x - 0.17, 0.79, 0.125), Vector3(x, 0.775, 0.16), Vector3(x + 0.17, 0.79, 0.125)], 0.12, 5), 0.026, 8, false, true)
+	g.pipe(_bent([Vector3(x - 0.17, 0.755, 0.125), Vector3(x, 0.775, 0.16), Vector3(x + 0.17, 0.755, 0.125)], 0.12, 5), 0.026, 8, false, true)
 	g.pipe(PackedVector3Array([Vector3(x, low + 0.01, 0.105), Vector3(x, 0.68, 0.14), Vector3(x, 0.765, 0.155)]), 0.033, 8, false, true)
 
 
@@ -482,7 +490,7 @@ static func slide(k: BuildingKit, col: Color, roof: Color) -> void:
 	k.part(_part("play_slide_frame", func(g: Geo) -> void:
 		for sx: float in [-hp, hp]:
 			for sz: float in [-hp, hp]:
-				g.rod(Vector3(tx + sx, -0.04, sz), Vector3(tx + sx, 2.52, sz), 0.045, 10)
+				g.rod(Vector3(tx + sx, -0.04, sz), Vector3(tx + sx, 2.52, sz), 0.057, 12)
 			# rails between the posts under the deck and under the roof
 			g.rod(Vector3(tx + sx, 0.35, -hp), Vector3(tx + sx, 0.35, hp), 0.03, 8, false)
 			g.rod(Vector3(tx + sx, 2.46, -hp), Vector3(tx + sx, 2.46, hp), 0.03, 8, false)
@@ -505,22 +513,23 @@ static func slide(k: BuildingKit, col: Color, roof: Color) -> void:
 			for sz: float in [-0.19, 0.19]:
 				g.rod(Vector3(p.x - 0.12, -0.04, sz), Vector3(p.x - 0.12, p.y - 0.06, sz), 0.03, 8, false)
 			g.rod(Vector3(p.x - 0.12, p.y - 0.08, -0.19), Vector3(p.x - 0.12, p.y - 0.08, 0.19), 0.025, 8, false)
-		# a porthole's ring on each side panel
-		for sz: float in [-1.0, 1.0]:
-			var ring := PackedVector3Array()
-			for i in 16:
-				var a := TAU * i / 16.0
-				ring.append(Vector3(tx + cos(a) * 0.17, deck + 0.42 + sin(a) * 0.17, sz * (hp + 0.03)))
-			g.pipe(ring, 0.022, 6, true)
 		g.rod(Vector3(tx - hp - 0.08, 2.86, 0), Vector3(tx + hp + 0.08, 2.86, 0), 0.04, 8)), fr[0], Transform3D.IDENTITY, fr[1])
 	k.part(_part("play_slide_panels", func(g: Geo) -> void:
 		for sz: float in [-1.0, 1.0]:
-			g.box(Vector3(tx, deck + 0.42, sz * hp), Vector3(2.0 * hp - 0.09, 0.78, 0.03))
+			# the side panel, a porthole cut through it with a moulded lip round
+			# it on the outside
+			g.holed(Vector3(tx, deck + 0.42, sz * hp), Vector2(2.0 * hp - 0.11, 0.78), 0.03, 0.16)
+			var lip := PackedVector3Array()
+			for i in 16:
+				var a := TAU * i / 16.0
+				lip.append(Vector3(tx + cos(a) * 0.175, deck + 0.42 + sin(a) * 0.175, sz * (hp + 0.018)))
+			g.pipe(lip, 0.018, 6, true)
 			# the front's guard either side of the chute
 			g.box(Vector3(tx + hp, deck + 0.36, sz * 0.385), Vector3(0.03, 0.66, 0.2))
-			# the roof, pitched to its ridge along x: a moulding with its rim
-			# turned down at the eaves and the gables and two ribs stiffening
-			# each side, so it has an edge to it rather than being a lid
+			# the roof, pitched to its ridge along x: a smooth moulding with its
+			# rim turned down at the eaves and the gables and three rounded ribs
+			# stiffening each side, so it has an edge to it rather than being a
+			# lid
 			var eave := Vector3(0, 2.48, sz * 0.68)
 			var ridge := Vector3(0, 2.86, 0)
 			var mid := (eave + ridge) * 0.5
@@ -531,7 +540,10 @@ static func slide(k: BuildingKit, col: Color, roof: Color) -> void:
 			g.box(Vector3(tx, eave.y - 0.035, eave.z + sz * 0.01), Vector3(2.0 * hp + 0.24, 0.075, 0.03))
 			for ex: float in [-1.0, 1.0]:
 				g.box(Vector3(tx + ex * (hp + 0.105), mid.y - 0.03, mid.z), Vector3(0.03, 0.085, run), b)
-				g.box(Vector3(tx + ex * 0.2, mid.y + 0.03, mid.z), Vector3(0.05, 0.03, run - 0.06), b)
+			# three rounded ribs moulded in down each slope
+			for rx: float in [-0.3, 0.0, 0.3]:
+				var up := b * Vector3.UP * 0.02
+				g.rod(Vector3(tx + rx, eave.y, eave.z) + up, Vector3(tx + rx, ridge.y, 0.0) + up, 0.016, 6)
 		# the cap along the ridge
 		g.rod(Vector3(tx - hp - 0.12, 2.875, 0), Vector3(tx + hp + 0.12, 2.875, 0), 0.05, 8)), "hdpe", Transform3D.IDENTITY, panel(roof))
 	k.box(Vector3(2.0 * hp + 0.04, 0.06, 2.0 * hp + 0.04), Vector3(tx, deck - 0.03, 0), "metal_dark", DECK)
@@ -756,8 +768,11 @@ static func sandpit(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	k.cyl(0.085, 0.065, 0.15, bp + Vector3(0, 0.08, 0), "paint", toy, Vector3(0, rng.randf() * TAU, PI * 0.5), 10, false)
 	var sp := bp + Vector3(0.28, 0, 0.12)
 	sp.y = _sand_y(layout, sp.x, sp.z)
-	k.box(Vector3(0.11, 0.13, 0.012), sp + Vector3(0, 0.03, 0), "paint", toy.darkened(0.25), Vector3(0.35, 0.5, 0), false)
-	k.cyl(0.012, 0.012, 0.3, sp + Vector3(-0.05, 0.22, 0.03), "paint", toy.darkened(0.25), Vector3(0.35, 0.5, 0), 6, false)
+	# (its blade a third of the way into the sand, its handle on up from it)
+	var lean := Vector3(0.35, 0.5, 0)
+	var up := Basis.from_euler(lean) * Vector3.UP
+	k.box(Vector3(0.11, 0.13, 0.012), sp + up * 0.02, "paint", toy.darkened(0.25), lean, false)
+	k.cyl(0.012, 0.012, 0.3, sp + up * 0.235, "paint", toy.darkened(0.25), lean, 6, false)
 
 
 ## Where the castles stand in a layout, and (last) where the bucket lies.
@@ -856,39 +871,49 @@ static func roundabout(k: BuildingKit, cols: Array) -> void:
 
 # --- spring riders --------------------------------------------------------------------
 
-## A spring rider facing +x: a rotomoulded animal (a horse when `variant`
-## is even, a duck when odd), hollow and 22 cm thick, every edge rounded
-## over, its seat moulded into its back with a rubber pad on it, on a heavy
-## coil spring bolted to a plate in the ground; a steel bar through its head
-## with rubber grips to hold, another through its body to rest the feet on.
-## Its colours from `rng`, faded as the rest.
+## A spring rider facing +x, as most councils' are: an animal (a horse when
+## `variant` is even, a duck when odd) cut twice from 19 mm polyethylene
+## board, its edges routed round, the two boards a hand apart either side of
+## a seat block and the block the spring bolts to, a rubber pad on the seat;
+## a steel bar through the head with rubber grips to hold, another through
+## the body to rest the feet on; on one heavy coil spring, painted, on a
+## plate in the ground. Its colours from `rng`, faded as the rest.
 static func spring_rider(k: BuildingKit, variant: int, rng: RandomNumberGenerator) -> void:
 	var duck := variant % 2 == 1
-	var body: Color = PANELS[0] if duck else PANELS[rng.randi() % PANELS.size()]
+	var pick := 0 if duck else rng.randi() % PANELS.size()
+	var body: Color = PANELS[pick]
+	var block: Color = PANELS[(pick + 1 + rng.randi() % (PANELS.size() - 1)) % PANELS.size()]
 	var coil: Color = [FRAME_RED, FRAME_BLUE, FRAME_GREEN][rng.randi() % 3]
 	var handle := Vector2(0.24, 0.87) if duck else Vector2(0.34, 0.93)
 	var eye := Vector2(0.33, 1.0) if duck else Vector2(0.53, 0.99)
+	var seat := 0.74 if duck else 0.725
 	k.part(_part("play_rider_duck" if duck else "play_rider_horse", func(g: Geo) -> void:
-		g.moulded(_smooth(_DUCK if duck else _HORSE, 2), 0.22, 0.05, 1)), "hdpe", Transform3D.IDENTITY, body)
-	if duck:
-		k.part(_part("play_rider_beak", func(g: Geo) -> void:
-			g.moulded(_smooth(_BEAK, 2), 0.075, 0.025, 1)), "hdpe", Transform3D.IDENTITY, Color(0.74, 0.43, 0.22))
-	k.part(_part("play_rider_seat|%s" % duck, func(g: Geo) -> void:
-		# the pad on the moulded seat, the eyes, and the grips on the bar
-		g.box(Vector3(-0.06, 0.75 if duck else 0.735, 0), Vector3(0.26, 0.035, 0.23))
-		g.rod(Vector3(eye.x, eye.y, -0.114), Vector3(eye.x, eye.y, 0.114), 0.024, 10)
+		var outline := _smooth(_DUCK if duck else _HORSE, 2)
 		for sz: float in [-1.0, 1.0]:
-			g.rod(Vector3(handle.x, handle.y, sz * 0.125), Vector3(handle.x, handle.y, sz * 0.19), 0.023, 8)), "rubber", Transform3D.IDENTITY, RUBBER, false)
+			g.board(outline, 0.019, sz * 0.06)), "hdpe", Transform3D.IDENTITY, body)
+	k.part(_part("play_rider_blocks|%s" % duck, func(g: Geo) -> void:
+		g.box(Vector3(-0.06, seat - 0.035, 0), Vector3(0.3, 0.07, 0.12))
+		g.box(Vector3(0.0, 0.49, 0), Vector3(0.3, 0.08, 0.11))
+		if duck:
+			g.board(_smooth(_BEAK, 2), 0.1, 0.0)), "hdpe", Transform3D.IDENTITY, block)
+	k.part(_part("play_rider_seat|%s" % duck, func(g: Geo) -> void:
+		# the pad on the seat, the eyes, and the grips on the bar
+		g.box(Vector3(-0.06, seat + 0.012, 0), Vector3(0.27, 0.03, 0.16))
+		g.rod(Vector3(eye.x, eye.y, -0.073), Vector3(eye.x, eye.y, 0.073), 0.022, 10)
+		for sz: float in [-1.0, 1.0]:
+			g.rod(Vector3(handle.x, handle.y, sz * 0.085), Vector3(handle.x, handle.y, sz * 0.165), 0.022, 8)), "rubber", Transform3D.IDENTITY, RUBBER, false)
 	k.part(_part("play_rider_handles|%s" % duck, func(g: Geo) -> void:
 		g.rod(Vector3(handle.x, handle.y, -0.17), Vector3(handle.x, handle.y, 0.17), 0.014, 8)
-		g.rod(Vector3(0.1, 0.54, -0.19), Vector3(0.1, 0.54, 0.19), 0.016, 8)
+		g.rod(Vector3(0.1, 0.54, -0.18), Vector3(0.1, 0.54, 0.18), 0.016, 8)
 		g.box(Vector3(0, 0.445, 0), Vector3(0.28, 0.02, 0.24))), "galvanised", Transform3D.IDENTITY, STEEL)
 	k.part(_part("play_rider_spring", func(g: Geo) -> void:
+		# (six and a half turns of 24 mm bar, a hand apart, its ends ground flat)
 		var helix := PackedVector3Array()
-		for i in 61:
-			var a := TAU * 6.0 * i / 60.0
-			helix.append(Vector3(cos(a) * 0.1, 0.05 + 0.38 * i / 60.0, sin(a) * 0.1))
-		g.pipe(helix, 0.021, 6)), "powder_coat", Transform3D.IDENTITY, coil)
+		for i in 66:
+			var t := i / 65.0
+			var a := TAU * 6.5 * t
+			helix.append(Vector3(cos(a) * 0.105, 0.06 + 0.37 * clampf(t * 1.08 - 0.04, 0.0, 1.0), sin(a) * 0.105))
+		g.pipe(helix, 0.012, 5, false, true)), "powder_coat", Transform3D.IDENTITY, coil)
 	k.cyl(0.15, 0.17, 0.05, Vector3(0, 0.025, 0), "metal_dark", Color(0.22, 0.22, 0.22), Vector3.ZERO, 12, false)
 
 
@@ -914,8 +939,8 @@ static func _smooth(points: Array, steps: int) -> PackedVector2Array:
 
 ## A horse's profile, nose to +x: chest, the neck rising to the throat, the
 ## jaw and the muzzle, the forehead and an ear, the mane down the neck to
-## the withers, the seat moulded into the back between withers and cantle,
-## the rump, the tail swept back, the belly.
+## the withers, the dip in the back the seat sits in, the rump, the tail
+## swept back, the belly.
 const _HORSE := [Vector2(0.28, 0.5), Vector2(0.36, 0.63), Vector2(0.38, 0.78), Vector2(0.42, 0.88), Vector2(0.5, 0.86),
 	Vector2(0.62, 0.84), Vector2(0.67, 0.9), Vector2(0.63, 0.97), Vector2(0.52, 1.04), Vector2(0.47, 1.1), Vector2(0.44, 1.16),
 	Vector2(0.4, 1.09), Vector2(0.35, 1.07), Vector2(0.28, 0.98), Vector2(0.2, 0.86), Vector2(0.12, 0.77), Vector2(0.04, 0.735),
@@ -941,8 +966,8 @@ const _BEAK := [Vector2(0.37, 0.905), Vector2(0.47, 0.885), Vector2(0.57, 0.9), 
 ## green, green and slate blue. The greens a dusty sage (EPDM green bleaches
 ## pale and chalky, well clear of the grass round it), the terracotta a
 ## dusty pink-brown.
-const POURS := [[Color(0.32, 0.43, 0.3), Color(0.47, 0.32, 0.26)], [Color(0.47, 0.32, 0.26), Color(0.32, 0.43, 0.3)],
-	[Color(0.32, 0.43, 0.3), Color(0.31, 0.36, 0.4)]]
+const POURS := [[Color(0.29, 0.385, 0.27), Color(0.44, 0.3, 0.245)], [Color(0.44, 0.3, 0.245), Color(0.29, 0.385, 0.27)],
+	[Color(0.29, 0.385, 0.27), Color(0.28, 0.33, 0.37)]]
 ## The colours of the dead leaves blown in: brown, ochre, rust.
 const LEAVES := [Color(0.45, 0.31, 0.17), Color(0.66, 0.5, 0.22), Color(0.52, 0.27, 0.14)]
 const LITTER := Color(0.17, 0.14, 0.1)  # dead leaves and grit blown against the edging
@@ -1043,12 +1068,33 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			var p := Vector2(lerpf(-half.x, half.x, float(i) / nx), lerpf(-half.y, half.y, float(j) / nz))
 			pts.append(Vector3(p.x, POUR_TOP, p.y * side))
 			cols.append(_pour_at(p, pour[0], half, wear, spill))
+	var cell := Vector2(half.x * 2.0 / nx, half.y * 2.0 / nz)
 	for j in nz:
 		for i in nx:
 			var a := j * (nx + 1) + i
 			var c := a + nx + 2
-			g.shaded(pts[a], pts[a + 1], pts[c], cols[a], cols[a + 1], cols[c])
-			g.shaded(pts[a], pts[c], pts[c - 1], cols[a], cols[c], cols[c - 1])
+			var o := Vector2(-half.x + i * cell.x, -half.y + j * cell.y)
+			if minf(minf(cols[a].a, cols[a + 1].a), minf(cols[c].a, cols[c - 1].a)) > 0.97 or _in_zone(o + cell * 0.5, zones):
+				g.shaded(pts[a], pts[a + 1], pts[c], cols[a], cols[a + 1], cols[c])
+				g.shaded(pts[a], pts[c], pts[c - 1], cols[a], cols[c], cols[c - 1])
+				continue
+			# (where it's worn, a corner every 30 cm, so the worn field follows
+			# its spots rather than the grid's diagonals)
+			var sub := PackedVector3Array()
+			var sub_c := PackedColorArray()
+			for v in 3:
+				for u in 3:
+					var q := o + Vector2(u, v) * cell * 0.5
+					sub.append(Vector3(q.x, POUR_TOP, q.y * side))
+					var corner := -1
+					if u != 1 and v != 1:
+						corner = a + (u >> 1) + (v >> 1) * (nx + 1)
+					sub_c.append(cols[corner] if corner >= 0 else _pour_at(q, pour[0], half, wear, spill))
+			for v in 2:
+				for u in 2:
+					var s0 := v * 3 + u
+					g.shaded(sub[s0], sub[s0 + 1], sub[s0 + 4], sub_c[s0], sub_c[s0 + 1], sub_c[s0 + 4])
+					g.shaded(sub[s0], sub[s0 + 4], sub[s0 + 3], sub_c[s0], sub_c[s0 + 4], sub_c[s0 + 3])
 	var clip := half - Vector2(0.12, 0.12)
 	var steps: Array[float] = [1.0, 0.82, 0.62, 0.42, 0.22]
 	for zi in zones.size():
@@ -1105,6 +1151,20 @@ static func _spot(wear: PackedFloat32Array, from: Vector2, to: Vector2, reach: f
 		var mid := (from + to) * 0.5
 		var out := from.distance_to(to) * 0.5 + reach
 		wear.append_array([mid.x, mid.y, out * out, from.x, from.y, to.x - from.x, to.y - from.y, reach, hard])
+
+
+## Whether `p` lies well inside one of the zones poured over the base
+## (whose corners there are never seen).
+static func _in_zone(p: Vector2, zones: Array) -> bool:
+	for z: Array in zones:
+		var mid: Vector2 = z[0]
+		var size: Vector2 = z[1]
+		var cr := minf(float(z[2]), minf(size.x, size.y))
+		# (the rounded outline's signed distance)
+		var q := (p - mid).abs() - size + Vector2(cr, cr)
+		if q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - cr < -0.45:
+			return true
+	return false
 
 
 ## A point `p` (x, z) in the frame of a piece standing at `at` in the lot,

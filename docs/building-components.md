@@ -470,14 +470,18 @@ weather leave it: heavy round steel tube powder-coated (a swing's top beam is 11
 frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
 stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
 signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
-colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, chipped and dirtied
-up its feet; `hdpe`):
-- **Swings** (`swings`): an A-frame at each end clamped to the top beam, bearing hangers, two seats on galvanised
+colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, `galv_kit`, `hdpe`)
+that take the years in the surface shader (`kit_weather`): what faces up bleached chalky in patches, the paint chipped
+through to grey zinc, mud splashed up the lowest quarter-metre of every leg, rust round the feet and blooming here
+and there:
+- **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
+  beam's domed end, a saddle under it), bearing hangers on bands round the beam, two seats on galvanised
   chain, one of them often a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
-  sides under a rolled rim, a strap up the front to a rolled bar so the leg holes are either side, the chains'
-  shackles through its rim.
-- **A tower slide** (`slide`): four posts, a deck 1.2 m up, moulded side panels with portholes, a moulded pitched
-  roof (its rim turned down at the eaves and gables, two ribs a side, a ridge cap), a ladder with hand loops at the
+  sides under a rolled rim that dips at the front, a strap up the front to a rolled bar so the leg holes are either
+  side, the chains' shackles through its rim.
+- **A tower slide** (`slide`): four 114 mm posts, a deck 1.2 m up, moulded side panels with portholes cut through
+  them (`Geo.holed`) and a lip round each, a smooth moulded pitched roof (its rim turned down at the eaves and
+  gables, three rounded ribs a side, a ridge cap), a ladder with hand loops at the
   top, a bar over the chute to make children sit, and a stainless chute in coloured sides falling at 36 degrees to
   a run-out on its own legs.
 - **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, a few of its triangles filled with panels.
@@ -488,9 +492,10 @@ up its feet; `hdpe`):
   four ways), castles turned out of the bucket, the bucket and a spade stuck in it.
 - **A roundabout** (`roundabout`): a painted steel disc in segments of two colours inside a galvanised rim, a
   skirt under it, a hub with six arms bent down to the deck and tied by a ring.
-- **Spring riders** (`spring_rider`): a rotomoulded horse or duck (`Geo.moulded`: a smoothed outline, `_smooth`,
-  16 cm thick with every edge rounded over), its seat moulded into its back under a rubber pad, a bar through its
-  head with rubber grips, a footrest bar through its body, on a coil spring.
+- **Spring riders** (`spring_rider`): a horse or a duck cut twice from 19 mm polyethylene board (`Geo.board`, a
+  smoothed outline, `_smooth`, its edge shaded round), the two boards a hand apart either side of a seat block and
+  the block the spring bolts to, a rubber pad on the seat, a bar through the head with rubber grips, a footrest bar
+  through the body, on one painted coil of 24 mm bar.
 
 **The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
 the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
@@ -499,16 +504,18 @@ round the roundabout poured in a second colour a few millimetres proud. Every co
 sand kicked out round the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
 in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
 swing seat, at the slide's run-out and its ladder, in rings round the roundabout and the dome, either side of the
-seesaw's tyres, round the spring riders, in front of the benches and along the way in from the gate. Those soft
-gradients are only the fields: the surface does the rest per pixel. Its coat has a grain at two scales (the
+seesaw's tyres, round the spring riders, in front of the benches and along the way in from the gate (where it's
+worn the base pour has a corner every 30 cm, so the field follows its spots, not the grid). Those soft gradients are
+only the fields: the surface does the rest per pixel. Its coat has a grain at two scales (the
 granules, and the speckle of their clumps that reads to a dozen metres), from the filtered noise texture with its
 contrast kept to what the pixels hold. The wear field is cut at a threshold roughened at three scales and
-antialiased by its own slope, so the holes through to the black base have a crisp, broken edge; short of a hole the
-thinned coat shows the black crumb in flecks, the same share of them at any distance. Dead leaves lie in drifts
+antialiased by its own slope, so the holes through to the dusty black base (warm, matte, granular, a little below
+the coat) have a torn edge, the coat's broken lip paler round them; short of a hole the thinned coat shows the black
+crumb in flecks, the same share of them at any distance. Dead leaves lie in drifts
 along the edging and in the corners (`_leaves`, a hundred or so, a part per colour). The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (about 20 ms, some 9,000 vertices in one
+on its post just inside the gate. The floor is built once a game per lot (about 20 ms, some 11,500 vertices in one
 part and 700 of leaves; the grain and the worn edges cost nothing on the CPU; a whole playground 70 to 110 ms cold,
-3 to 5 ms cached, 63,000 vertices).
+3 to 5 ms cached, 66,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
@@ -519,7 +526,8 @@ and that the floor keeps inside the railings, faces up, carries its colours and 
 riders are put down after everything else in the town (`TownGen.playground_riders`), so every older piece keeps its
 look. Render them with `--building-kinds=playground` (laid out on a lot as a town lays them, on their floor), or
 the town's own with `--capture-set=town --capture-views=playground,playground-battle` in
-`tests/fixtures/environment-views.gd` (seed 1 has one).
+`tests/fixtures/environment-views.gd` (seed 1 has one; `playground-swing`, `-slide`, `-spring-rider` and
+`-roundabout` look at the equipment from a few metres off).
 
 ## Headquarters
 
