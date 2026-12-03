@@ -1609,9 +1609,10 @@ static func _preset(kind: String) -> Dictionary:
 			# them (kit_weather)
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.42, 0.41, 0.39), "rough": 0.66, "metal": 0.0, "bump": 0.35, "grime": 0.35, "rust": 0.1, "scale": 3.0, "kit_weather": 1.0}
 		"galv_kit":
-			# a playground frame left bare galvanised: dull spangled zinc, the
-			# same years on it as on a painted one
-			return {"pattern": PAINT, "col_a": Color(0.55, 0.56, 0.55), "col_b": Color(0.68, 0.68, 0.65), "rough": 0.6, "metal": 0.3, "bump": 0.2, "grime": 0.3, "rust": 0.12, "scale": 2.5, "kit_weather": 0.8}
+			# a playground frame left bare galvanised: cool grey zinc with a
+			# metal's sheen, its spangle in small brighter crystals (the
+			# pattern's patches, a few centimetres across), dirt at its feet
+			return {"pattern": PAINT, "col_a": Color(0.55, 0.57, 0.6), "col_b": Color(0.7, 0.72, 0.75), "rough": 0.42, "metal": 0.6, "bump": 0.2, "grime": 0.2, "rust": 0.06, "scale": 7.0, "kit_weather": 0.45}
 		"hdpe":
 			# moulded polyethylene board (a playground's panels, roofs and
 			# animals): matte, the colour right through it, gone chalky on
@@ -2054,8 +2055,8 @@ void fragment() {
 		col *= 1.0 - (step(cell, 0.08) * k_cell + 0.08 * (1.0 - k_cell)) * 0.35;
 		float faded = smoothstep(0.35, 0.75, tfbm(uv * 0.3 + off));
 		col = mix(col, col * 1.28 + vec3(0.03), faded * 0.85);
-		float grimed = smoothstep(0.45, 0.8, tfbm(uv * 0.21 + 31.0));
-		col *= 1.0 - grimed * 0.3;
+		float grimed = smoothstep(0.5, 0.8, tfbm(uv * 0.21 + 31.0));
+		col *= 1.0 - grimed * 0.12;
 		// (dried puddles: where the ground's own dip holds water, a skin of
 		// silt, and round it the tide line, paler, thin)
 		float pool = tfbm(uv * 0.28 + 57.0);
@@ -2741,7 +2742,7 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern == 23) { col *= 0.78 + 0.44 * macro; }
+	else if (pattern == 23) { col *= 0.86 + 0.28 * macro; }
 	else if (pattern != 18 && pattern != 22 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;

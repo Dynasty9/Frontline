@@ -523,9 +523,9 @@ crumb showing in flecks, then through to the base in the trough's middle, the ed
 close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
 along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
 sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,500 vertices in one
-part and 2,000 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
-playground 90 to 140 ms cold, 4 to 6 ms cached, 73,000 vertices).
+on its post just inside the gate. The floor is built once a game per lot (30 to 45 ms, some 12,000 vertices in one
+part and 2,500 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
+playground 80 to 140 ms cold, 3 to 6 ms cached, 78,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the

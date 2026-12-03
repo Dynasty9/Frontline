@@ -518,7 +518,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# its points, the right way round, its faces triangulated (not the fan
 	# it falls back on)
 	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK, BuildingPlay._HORSE_SADDLE, BuildingPlay._DUCK_WING] + BuildingPlay._HORSE_DARK:
-		var rd_outline := BuildingPlay._smooth(rd_points, 2)
+		var rd_outline := BuildingPlay._smooth(rd_points, 4 if rd_points.size() > 12 else 2)
 		var rd_area := 0.0
 		for rd_i in rd_outline.size():
 			rd_area += rd_outline[rd_i].cross(rd_outline[(rd_i + 1) % rd_outline.size()])
