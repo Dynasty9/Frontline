@@ -217,9 +217,10 @@ static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void
 		for j in rng.randi_range(1, 3):
 			# a broken-off piece the slab's thickness, lying tipped half on its
 			# side off the edge
-			var w := rng.randf_range(0.16, 0.34)
-			var tip := rng.randf_range(0.25, 0.9) * (1.0 if rng.randf() < 0.5 else -1.0)
-			k.block(Vector3(w, 0.14, w * rng.randf_range(0.6, 0.9)), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.7, 0.0, -rng.randf_range(0.2, 0.55)), "pad_concrete", Color(0.42, 0.4, 0.36), Vector3(tip, rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), true)
+			# (dirty from where they've lain, their broken faces the darker stone)
+			var w := rng.randf_range(0.18, 0.36)
+			var tip := rng.randf_range(0.5, 1.1) * (1.0 if rng.randf() < 0.5 else -1.0)
+			k.block(Vector3(w, 0.14, w * rng.randf_range(0.55, 0.85)), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.7, 0.0, -rng.randf_range(0.2, 0.55)), "concrete", Color(0.33, 0.31, 0.27), Vector3(tip, rng.randf() * TAU, rng.randf_range(-0.4, 0.4)), true)
 
 
 ## The bed a pad was laid on: graded gravel from its edge (`edge` out from
