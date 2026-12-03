@@ -2,17 +2,11 @@
 // share a name, and a vehicle destroyed is a moment for both sides (good news
 // for the side that killed it, bad for the side that lost it).
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start({ args: ["--matchmaker=http://127.0.0.1:1", "--no-stun"] });
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ args: ["--matchmaker=http://127.0.0.1:1", "--no-stun"] });
 
 test("no two men of a squad share a name", async () => {
   for (const seed of [1, 2, 3, 4]) {
