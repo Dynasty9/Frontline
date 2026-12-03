@@ -26,6 +26,8 @@ const SOCK_THROAT := 0.45
 const MAST := 5.0
 
 static var _meshes := {}
+## Where a tie-down chain (_chain_mesh) ends, from the ring it's shackled to.
+const CHAIN_END := Vector3(1.2, 0, -0.027)
 
 
 ## A helipad `size` square (returns where its flag's hoist is). `wind_local`
@@ -93,13 +95,9 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 			# two of them with their tie-down chains still shackled on, the
 			# rest of each lying where it was dropped when the aircraft left
 			if i % 3 == 1:
-				var lay := Vector3(cos(a + 0.9), 0, sin(a + 0.9))
-				var chain := PackedVector3Array()
-				for c in 9:
-					var along := c * 0.17
-					chain.append(at + lay * along + lay.cross(Vector3.UP) * sin(c * 1.3 + i) * 0.12 + Vector3(0, 0.018, 0))
-				pk.part(BuildingKit.tube_mesh(chain, 0.017, 5), "galvanised", Transform3D.IDENTITY, Color(0.62, 0.62, 0.6), false)
-				pk.block(Vector3(0.05, 0.03, 0.1), chain[chain.size() - 1] + Vector3(0, 0.005, 0), "steel", Color(0.3, 0.3, 0.29), Vector3(0, -a, 0), false)
+				var lay := Transform3D(Basis(Vector3.UP, -a - 0.9 - 0.5 * (i - 1)), at)
+				pk.part(_chain_mesh(), "galvanised", lay, Color(0.4, 0.4, 0.38), false)
+				pk.block(Vector3(0.1, 0.03, 0.05), lay * CHAIN_END + Vector3(0, 0.012, 0), "steel", Color(0.28, 0.28, 0.27), Vector3(0, -a - 0.4, 0), false)
 	else:
 		# a militia marks its edge with old tyres, stood on their treads half
 		# sunk in the ground and painted white (the paint long since flaking):
@@ -302,19 +300,124 @@ static func _edge_light(k: BuildingKit, p: Vector3) -> void:
 
 
 ## A car tyre stood on its tread at `p`, half sunk in the ground, turned to
-## `yaw`, painted white over the rubber and flaking.
+## `yaw`, its sidewalls painted white over the rubber and flaking (a brush
+## doesn't get far into a tread: that's left black).
 static func _tyre(k: BuildingKit, p: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.9, 1.0)), p + Vector3(0, -0.06, 0))
-	var tyre: TorusMesh = _meshes.get("tyre")
-	if tyre == null:
-		# (a dozen round every militia pad: half the rings of Res.torus's)
-		tyre = TorusMesh.new()
-		tyre.inner_radius = 0.19
-		tyre.outer_radius = 0.31
-		tyre.rings = 12
-		tyre.ring_segments = 5
-		_meshes["tyre"] = tyre
-	k.part(tyre, "tyre_paint", xf, WHITE.darkened(rng.randf_range(0.05, 0.25)), true)
+	var xf := Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0, -0.06, 0))
+	var meshes := _tyre_meshes()
+	k.part(meshes[0], "tyre_paint", xf, WHITE.darkened(rng.randf_range(0.05, 0.25)), true)
+	k.part(meshes[1], "rubber", xf, Color(0.1, 0.1, 0.095), true)
+
+
+## An old car tyre standing on its tread, its axle along z: only the part of
+## it above the ground (the rest is buried), its sidewalls bulged, open where
+## its rim was, and (the second mesh) its tread, the blocks in a chevron
+## across the crown. One pair for every tyre.
+static func _tyre_meshes() -> Array[ArrayMesh]:
+	if _meshes.has("tyre"):
+		return [_meshes["tyre"], _meshes["tyre_tread"]]
+	const STEPS := 16
+	const FROM := -0.26  # (radians: a little under the ground either side)
+	const TO := PI + 0.26
+	# the section, round from the inner bead on one face over the tread to
+	# the other's and back along the inside: (radius, across)
+	var section := PackedVector2Array([Vector2(0.2, 0.085), Vector2(0.265, 0.1), Vector2(0.305, 0.075), Vector2(0.31, 0.0), Vector2(0.305, -0.075), Vector2(0.265, -0.1), Vector2(0.2, -0.085), Vector2(0.2, 0.085)])
+	var rings: Array[PackedVector3Array] = []
+	for j in STEPS + 1:
+		var th := lerpf(FROM, TO, float(j) / STEPS)
+		var radial := Vector3(cos(th), sin(th), 0)
+		var ring := PackedVector3Array()
+		for q in section.size():
+			var rq := section[q].x
+			# (the tread's blocks: the shoulders and the middle stand proud on
+			# alternate steps, a chevron of grooves between them)
+			if q in [2, 4]:
+				rq += 0.01 if j % 2 == 0 else -0.008
+			elif q == 3:
+				rq += 0.01 if j % 2 == 1 else -0.008
+			ring.append(radial * rq + Vector3(0, 0, section[q].y))
+		rings.append(ring)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var tv := PackedVector3Array()
+	var tn := PackedVector3Array()
+	for j in STEPS:
+		var mid := Vector3(cos(lerpf(FROM, TO, (j + 0.5) / STEPS)), sin(lerpf(FROM, TO, (j + 0.5) / STEPS)), 0)
+		for q in section.size() - 1:
+			var tread := q == 2 or q == 3
+			var a0 := rings[j][q]
+			var a1 := rings[j][q + 1]
+			var b0 := rings[j + 1][q]
+			var b1 := rings[j + 1][q + 1]
+			# (each face its own normal, so the blocks and the grooves take the
+			# light apart; the sidewalls outward, the inside facing the axle)
+			var face := (b0 - a0).cross(a1 - a0).normalized()
+			var outward := -mid if q == section.size() - 2 else mid + Vector3(0, 0, (section[q].y + section[q + 1].y) * 4.0)
+			if face.dot(outward) < 0.0:
+				face = -face
+			if tread:
+				_tri_n(tv, tn, a0, b0, b1, face, face, face)
+				_tri_n(tv, tn, a0, b1, a1, face, face, face)
+			else:
+				_tri_n(v, n, a0, b0, b1, face, face, face)
+				_tri_n(v, n, a0, b1, a1, face, face, face)
+	_meshes["tyre"] = _commit(v, n)
+	_meshes["tyre_tread"] = _commit(tv, tn)
+	return [_meshes["tyre"], _meshes["tyre_tread"]]
+
+
+## A tie-down chain lying where it was dropped from its ring (the origin)
+## out along +x in a lazy curve to its end (CHAIN_END): a run of welded
+## links, each lying flat or on its edge in turn. One mesh for every chain.
+static func _chain_mesh() -> ArrayMesh:
+	if _meshes.has("chain"):
+		return _meshes["chain"]
+	const LINKS := 17
+	const LONG := 0.105  # each link, outside (its inside the links' pitch)
+	const WIDE := 0.05
+	const BAR := 0.008  # (its bar's radius)
+	const AROUND := 8
+	const ROUND := 3
+	var path := func(x: float) -> Vector3:
+		return Vector3(x, 0, sin(x * 3.6 + 0.4) * 0.07 + x * x * 0.03)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for li in LINKS:
+		var x := 0.04 + li * (CHAIN_END.x - 0.04) / (LINKS - 1)
+		var c: Vector3 = path.call(x)
+		var fwd: Vector3 = ((path.call(x + 0.01) as Vector3) - (path.call(x - 0.01) as Vector3)).normalized()
+		var flat := li % 2 == 0
+		var plane_n := Vector3.UP if flat else fwd.cross(Vector3.UP).normalized()
+		var across := plane_n.cross(fwd).normalized()
+		c.y = BAR if flat else WIDE * 0.5
+		# the link's line: a loop round its length, straight along its sides
+		var loop := PackedVector3Array()
+		for u in AROUND:
+			var th := TAU * u / AROUND
+			var lx := signf(cos(th)) * (LONG * 0.5 - WIDE * 0.5) * minf(absf(cos(th)) * 3.0, 1.0) + cos(th) * (WIDE * 0.5 - BAR)
+			loop.append(c + fwd * lx + across * sin(th) * (WIDE * 0.5 - BAR))
+		var tubes: Array[PackedVector3Array] = []
+		var dirs: Array[PackedVector3Array] = []
+		for u in AROUND:
+			var t := (loop[(u + 1) % AROUND] - loop[(u + AROUND - 1) % AROUND]).normalized()
+			var out := t.cross(plane_n).normalized()
+			var ring := PackedVector3Array()
+			var dir := PackedVector3Array()
+			for r in ROUND:
+				var ph := TAU * r / ROUND
+				var d := out * cos(ph) + plane_n * sin(ph)
+				ring.append(loop[u] + d * BAR)
+				dir.append(d)
+			tubes.append(ring)
+			dirs.append(dir)
+		for u in AROUND:
+			var u2 := (u + 1) % AROUND
+			for r in ROUND:
+				var r2 := (r + 1) % ROUND
+				_tri_n(v, n, tubes[u][r], tubes[u2][r], tubes[u2][r2], dirs[u][r], dirs[u2][r], dirs[u2][r2])
+				_tri_n(v, n, tubes[u][r], tubes[u2][r2], tubes[u][r2], dirs[u][r], dirs[u2][r2], dirs[u][r2])
+	_meshes["chain"] = _commit(v, n)
+	return _meshes["chain"]
 
 
 ## The pad's flag on its halyard: cloth 0.95 by 0.6 m, its hoist edge on
@@ -395,11 +498,14 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 	const FRAME := 4  # (the step the frame's second hoop is at: 0.72 m in)
 	var centres := PackedVector3Array([throat])
 	var dirs := PackedVector3Array([ring_dir])
+	# (past the frame it hangs: in a breeze of 0.4 the tail falls some 60
+	# degrees, and swings a little off the wind's line as the air spills)
+	var swing := rng.randf_range(-0.12, 0.12)
 	for s in STEPS:
 		var t := (s + 1.0) / STEPS
-		var sag := smoothstep(0.2, 1.0, t)
-		var a := droop0 + sag * (0.1 + (1.0 - fill) * 1.2 * sqrt(sag))
-		var d := heading * Vector3(cos(a), -sin(a), 0)
+		var sag := smoothstep(0.15, 1.0, t)
+		var a := droop0 + sag * (0.1 + (1.0 - fill) * 1.5 * sqrt(sag))
+		var d := (heading * Vector3(cos(a), -sin(a), swing * sag)).normalized()
 		centres.append(centres[s] + d * SOCK_LENGTH / STEPS)
 		dirs.append(d)
 	# the frame: the throat hoop round the mast's head, a second hoop inside
@@ -431,46 +537,66 @@ static func _sock_radius(t: float) -> float:
 
 
 ## One band of a windsock's sock: the tapering tube from centre `i0` to `i1`
-## of the sock's line (`centres`, `dirs` its way at each), creased toward the
-## tail and, the less it's filled (`fill`), folding flat and wider there with
-## deeper creases, faced inside too (it's open at both ends).
+## of the sock's line (`centres`, `dirs` its way at each), faced inside too
+## (it's open at both ends). Laced round its throat hoop it's held round;
+## past the frame, the less it's filled (`fill`), the more its slack fabric
+## collapses (its top falling in, flattening it wider than it's deep) and
+## folds: deep creases lengthways where the fabric gathers, ripples round
+## where it bunches between its seams. Its normals are the folded cloth's
+## own, so every crease takes the light.
 static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, side: Vector3, i0: int, i1: int, crease: float, fill: float) -> ArrayMesh:
-	const SIDES := 16
+	const SIDES := 20
 	var last := centres.size() - 1
+	# (a ring either side of the band's own, for the creases' slopes)
+	var lo := maxi(i0 - 1, 0)
+	var hi := mini(i1 + 1, last)
 	var rings: Array[PackedVector3Array] = []
 	var outs: Array[PackedVector3Array] = []
-	for i in range(i0, i1 + 1):
+	for i in range(lo, hi + 1):
 		var t := float(i) / last
 		var d := dirs[i]
 		var up := side.cross(d).normalized()
 		var r := _sock_radius(t)
-		var slack := (1.0 - fill) * smoothstep(0.2, 1.0, t)
+		var held := smoothstep(0.0, 0.2, t)
+		var slack := (1.0 - fill) * smoothstep(0.18, 1.0, t)
 		var ring := PackedVector3Array()
 		var out := PackedVector3Array()
 		for s in SIDES:
 			var a := TAU * s / SIDES
-			# (creased lengthways where the fabric gathers, rippled round where
-			# it bunches between the hoops of its seams)
-			var crumple := 1.0 + (0.07 + 0.1 * t + 0.25 * slack) * sin(a * 5.0 + crease + t * 9.0) + (0.04 + 0.1 * slack) * sin(a * 3.0 - crease + t * 4.0)
-			crumple *= 1.0 + (0.04 + 0.07 * slack) * sin(t * 40.0 + crease)
-			var o := side * cos(a) * (1.0 + 0.14 * slack) + up * sin(a) * (1.0 - 0.12 * t * t - 0.5 * slack)
+			var crumple := 1.0 + held * ((0.05 + 0.08 * t + 0.34 * slack) * sin(a * 5.0 + crease + t * 9.0) + (0.03 + 0.14 * slack) * sin(a * 3.0 - crease + t * 4.0))
+			crumple *= 1.0 + held * (0.03 + 0.1 * slack) * sin(t * 40.0 + crease)
+			var sa := sin(a)
+			var o := side * cos(a) * (1.0 + 0.3 * slack) + up * (sa * (1.0 - 0.12 * t * t - 0.55 * slack) - 0.45 * slack * maxf(sa, 0.0) * maxf(sa, 0.0))
 			ring.append(centres[i] + o * r * crumple)
-			out.append(o.normalized())
+			out.append(o)
 		rings.append(ring)
 		outs.append(out)
+	# each point's normal across the cloth as it lies: round the ring by
+	# its neighbours, along the sock by the rings either side
+	var norms: Array[PackedVector3Array] = []
+	for i in rings.size():
+		var ip := mini(i + 1, rings.size() - 1)
+		var im := maxi(i - 1, 0)
+		var row := PackedVector3Array()
+		for s in SIDES:
+			var around := rings[i][(s + 1) % SIDES] - rings[i][(s + SIDES - 1) % SIDES]
+			var along := rings[ip][s] - rings[im][s]
+			var nn := along.cross(around).normalized()
+			row.append(nn if nn.dot(outs[i][s]) >= 0.0 else -nn)
+		norms.append(row)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	for i in rings.size() - 1:
+	for i in range(i0 - lo, i1 - lo):
 		for s in SIDES:
 			var s2 := (s + 1) % SIDES
 			var a0 := rings[i][s]
 			var a1 := rings[i][s2]
 			var b0 := rings[i + 1][s]
 			var b1 := rings[i + 1][s2]
-			var na := outs[i][s]
-			var nb := outs[i][s2]
-			var nc := outs[i + 1][s]
-			var nd := outs[i + 1][s2]
+			var na := norms[i][s]
+			var nb := norms[i][s2]
+			var nc := norms[i + 1][s]
+			var nd := norms[i + 1][s2]
 			for face: float in [1.0, -1.0]:
 				_tri_n(v, n, a0, b0, b1, na * face, nc * face, nd * face)
 				_tri_n(v, n, a0, b1, a1, na * face, nd * face, nb * face)
@@ -524,24 +650,39 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 		Vector2(0.38, 0.56), Vector2(0.46, 0.6), Vector2(0.53, 0.595)])
 	b.part(_berm_mesh("liner", pit, liner, 0.014), "bladder", Transform3D.IDENTITY, Color(0.13, 0.125, 0.11), false)
 	b.plate(Vector3(pit.x * 2.0 - 0.6, 0.006, pit.y * 2.0 - 0.6), Vector3(0, 0.006, 0), "bladder", Color(0.12, 0.115, 0.1))
-	# sandbags along the crest weighting the liner down (the game's own bags,
-	# Structure._pillow: each filled a little differently, slumped, turned)
+	# sandbags along the crest weighting the liner down, two courses of
+	# them laid as they come off the pile: the lower pressed flat by the
+	# upper, the upper laid over the lower's joints and a bag short here and
+	# there, a bag on the round of each corner, each tied off at whichever
+	# end, filled and slumped a little differently, and in whatever cloth
+	# came (Structure._pillow, the game's own bag)
 	if not _meshes.has("bag"):
-		# (the same bag at a third of the facets: two dozen of them in a row)
+		# (the same bag at a third of the facets: three dozen of them)
 		_meshes["bag"] = Structure._pillow(10, 6)
 	var bag: ArrayMesh = _meshes["bag"]
-	var crest := pit + Vector2(0.5, 0.5)
-	for side in 4:
-		var long := side % 2 == 0
-		var run := crest.x if long else crest.y
-		var n := int(run * 2.0 / 0.52)
-		for i in n:
-			var along := -run + (i + 0.5) * run * 2.0 / n + rng.randf_range(-0.04, 0.04)
-			var out := rng.randf_range(-0.05, 0.05)
-			var at := Vector3(along, 0.0, (crest.y + out) * (1.0 if side == 0 else -1.0)) if long else Vector3((crest.x + out) * (1.0 if side == 1 else -1.0), 0.0, along)
-			var size := Vector3(rng.randf_range(0.5, 0.6), rng.randf_range(0.12, 0.16), rng.randf_range(0.3, 0.36))
-			at.y = 0.6 + size.y * 0.32
-			_sandbag(b, bag, at, size, (0.0 if long else PI * 0.5) + rng.randf_range(-0.16, 0.16), rng)
+	const OUT := 0.48  # (the row's line, out from the pit's edge: on the crest)
+	for course in 2:
+		var lift := 0.6 + (0.035 if course == 0 else 0.135)
+		for side in 4:
+			var long := side % 2 == 0
+			var run := pit.x if long else pit.y
+			var n := maxi(2, roundi(run * 2.0 / 0.5))
+			var flip := -1.0 if side < 2 else 1.0
+			for i in (n if course == 0 else n - 1):
+				if course == 1 and rng.randf() < 0.15:
+					continue
+				var along := -run + (i + 0.5 + 0.5 * course) * run * 2.0 / n + rng.randf_range(-0.04, 0.04)
+				var out := OUT + rng.randf_range(-0.05, 0.04) - 0.04 * course
+				var at := Vector3(along, 0.0, (pit.y + out) * flip) if long else Vector3((pit.x + out) * flip, 0.0, along)
+				var size := Vector3(rng.randf_range(0.46, 0.58), rng.randf_range(0.1, 0.13) if course == 0 else rng.randf_range(0.13, 0.17), rng.randf_range(0.3, 0.38) * (1.08 if course == 0 else 1.0))
+				at.y = lift + rng.randf_range(-0.015, 0.01)
+				_sandbag(b, bag, at, size, (0.0 if long else PI * 0.5) + rng.randf_range(-0.2, 0.2), course == 0, rng)
+		if course == 0:
+			# (and one on the round of each corner, laid across it)
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					var at := Vector3(cx * (pit.x + OUT * 0.72), 0.6 + 0.035, cz * (pit.y + OUT * 0.72))
+					_sandbag(b, bag, at, Vector3(rng.randf_range(0.46, 0.56), rng.randf_range(0.1, 0.13), 0.36), PI * 0.5 - atan2(cz, cx) + rng.randf_range(-0.2, 0.2), true, rng)
 	# the tank, its welded flange round its foot, the fittings
 	b.part(_pillow(L, W, H), "bladder", Transform3D(Basis.IDENTITY, Vector3(0, 0.008, 0)), null, true)
 	b.plate(Vector3(L + 0.06, 0.012, W + 0.06), Vector3(0, 0.012, 0), "bladder", Color(0.09, 0.095, 0.085))
@@ -557,18 +698,20 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 
 
 ## One of the game's filled sandbags (Structure's pillow mesh) `size` at
-## `at`, turned to `yaw` and slumped a little off level, in the Coalition's
-## polypropylene (tan, coyote, the odd olive), each a shade of its own.
-static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
-	var pal: Array = Structure.BAG_COLS[0]
-	var pick: Array = pal[0] if rng.randf() < 0.55 else pal[1 + rng.randi() % (pal.size() - 1)]
-	var c: Color = pick[0]
-	var shade := rng.randf_range(0.86, 1.04)
-	var col := Color(Structure.BAG_CLOTH.r * c.r * shade, Structure.BAG_CLOTH.g * c.g * shade, Structure.BAG_CLOTH.b * c.b * shade)
-	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, rng.randf_range(-0.06, 0.06))
+## `at`, turned to `yaw` (tied off at either end) and slumped off level, its
+## top fallen to one side of its bottom; in faded olive, hessian brown or
+## coyote, each a shade of its own, the lower ones (`low`) dirtier from the
+## earth they were laid on.
+static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3, yaw: float, low: bool, rng: RandomNumberGenerator) -> void:
+	var pick := rng.randf()
+	var c := Color(0.33, 0.33, 0.235) if pick < 0.45 else (Color(0.38, 0.31, 0.205) if pick < 0.75 else Color(0.43, 0.37, 0.27))
+	c = c.lerp(Color(0.31, 0.27, 0.21), rng.randf_range(0.15, 0.45) if low else rng.randf_range(0.0, 0.25)) * rng.randf_range(0.8, 1.0)
+	var turn := yaw + (PI if rng.randf() < 0.5 else 0.0)
+	var slump := Basis(Vector3.RIGHT, Vector3(rng.randf_range(-0.12, 0.12), 1.0, rng.randf_range(-0.16, 0.16)), Vector3.BACK)
+	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)) * Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08)) * slump
 	# (in the same cloth as the bunker's bags, but merged with the rest of the
 	# pad rather than drawn as instances: "bag" is the instanced surface)
-	k.part(bag, "canvas", Transform3D(basis.scaled_local(size), at), col, true)
+	k.part(bag, "canvas", Transform3D(basis.scaled_local(size), at), Color(c.r, c.g, c.b), true)
 
 
 ## A ring of earth (or what lies on it) round a rectangle `inner` (half

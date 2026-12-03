@@ -584,7 +584,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			if sock_bands.size() == 5:
 				var pad_downwind: Vector3 = Basis(Vector3.UP, pad_yaw) * ((sock_bands[4] as Vector3) - (sock_bands[0] as Vector3))
 				pad_downwind.y = 0.0
-				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.999, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
+				# (its tail swings a few degrees off the wind's line as the air
+				# spills from it, never more)
+				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.99, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
 			sock_kit.sink.root.free()
 	# Round a helipad the ground is scoured: hardest at the pad's edge, nothing
 	# a few dozen metres out, and further downwind than up (Grass.wash_at).

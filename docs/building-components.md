@@ -546,28 +546,36 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
   lumps of it lying in them.
 - **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 27 and
   28; `pad_mark` in the surface shader is the 6.8 m touchdown circle, the 3.2 m H and the pad's number, 1 to 4, by
-  the pad's place in the world: a stencilled "P" and the figure on the mat, the figure alone on the slab). The mat's
-  3.66 by 0.61 m panels lie in a brick bond under a dark olive non-skid coat, one mat with only the faintest
+  the pad's place in the world: a stencilled "P" and the figure, on the slab stencilled on again since and spared
+  the wear that takes the rest of its paint, `pad_number`). The mat's
+  3.66 by 0.61 m panels lie in a brick bond under a dark olive-drab non-skid coat, dusted khaki toward its edges, one mat with only the faintest
   difference panel to panel, the odd single panel swapped in from another mat (a sandier coat, or worn toward the
   metal); dark joints with the dirt packed in either side
   and a locking bar at every panel's end, so the grid reads from the battle camera; the coat chipped to the metal along
   the panel edges and worn to it in streaks where the wheels come down and the crews walk from the nozzle. The slab is
   poured in three bays each way, a darker, warmer old grey, its sawn joints spalled along their arrises and dark with
   algae, as its edge is; a crack across most bays and across the corner of some, their arrises broken out here and
-  there; worn down to the stones in places, some bays cut out and poured again, potholes filled with cold asphalt.
+  there; worn down to the stones in places (rounded scaled patches in the concrete's own grit and pebbles), some bays cut
+  out and poured again, potholes filled with cold asphalt.
   Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, never put back
   over a patch, the ghost of an older circle round it) and what the helicopters leave: rubber and scuffs where the
-  wheels come down, exhaust soot behind, oil under the gearbox and where the hose comes on (`BuildingAirfield.NOZZLE`),
+  wheels come down and arcs of it scrubbed where an aircraft was turned on the spot, soot in a fan aft of each
+  exhaust, streaked along the blast, oil soaked out round under the gearbox and the engines with a darker tide-line
+  where it dried, drips round them, and the spill where the hose comes on (`BuildingAirfield.NOZZLE`),
   and the dust the downwash blows back toward the edges. An old pad has had years more of the soot and oil.
 - **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, two with their
-  chains still shackled on and lying where they were dropped, or the militia's half-buried tyres painted white; a
+  chains still shackled on and lying where they were dropped (`BuildingAirfield._chain_mesh`: links lying flat and
+  on edge in turn), or the militia's half-buried tyres, their sidewalls painted white and the blocks of their treads left black; a
   standard windsock (3.6 m sock, 0.9 m throat, five bands) on a 5 m galvanised mast hinged at its foot (a militia's is
   a scaffold pipe in a drum of concrete), its throat hoop and a second hoop inside it hung from a spine and two
-  stays off the swivel, the sock tapering to half its throat and creased, the sock flying with the weather's wind and filled by its breeze (`Fires.BREEZE`, a gust either way): the
-  less wind, the more the sock droops past the frame and its slack fabric folds flat; the fuel: a pillow tank in a
+  stays off the swivel, the sock tapering to half its throat, flying with the weather's wind and filled by its
+  breeze (`Fires.BREEZE`, a gust either way): held round between the hoops, and past the frame, the less wind, the
+  more it hangs (some 60 degrees at the tail in a breeze of 0.4), its slack fabric collapsing flat and folding in
+  deep creases, its normals the folded cloth's own so they take the light; the fuel: a pillow tank in a
   lined pit inside a rounded earth bank 0.6 m high, battered back outside and rounded round its corners, its line
-  wandering (the earthworks' bank material), the liner rucked up the inside and over the crest under a row of the
-  game's own sandbags (`Structure._pillow`, each one different), and a pump skid beside it bonded to
+  wandering (the earthworks' bank material), the liner rucked up the inside and over the crest under two staggered
+  courses of the game's own sandbags (`Structure._pillow`), a bag laid round each corner, each bag sized, slumped,
+  turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid beside it bonded to
   a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
   its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh
   (`BuildingAirfield.flag_mesh`) turned to the wind.

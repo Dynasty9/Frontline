@@ -1607,7 +1607,7 @@ static func _preset(kind: String) -> Dictionary:
 			# the pad's own frame (col_b the paint, col_c the bare metal where
 			# the coat's worn through, col_d the dust blown over it, and the
 			# sand coat of a panel swapped in from a desert mat)
-			return {"pattern": LANDING_MAT, "col_a": Color(0.23, 0.235, 0.2), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
+			return {"pattern": LANDING_MAT, "col_a": Color(0.19, 0.2, 0.135), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
@@ -1978,24 +1978,28 @@ float stencil_figure(vec2 q, int mask) {
 	return d;
 }
 
-// A forward helipad's markings (BuildingAirfield.helipad), in the pad's own
-// frame, metres from its middle: 1 under the paint, 0 off it, `aa` a pixel's
-// width. The circle's line is 0.34 m wide on a 6.8 m circle, the H 3.2 m tall
-// and 2 m across in 0.42 m strokes, its legs along z; and between the circle
-// and the +z edge the pad's number (1 to 4), 1 m tall, reading from that
-// edge: a stencilled "P" and the figure, or with `hand` just the figure.
-float pad_mark(vec2 p, float aa, float number, float hand) {
+// A forward helipad's pad number (1 to 4), in the pad's own frame, metres
+// from its middle: 1 under the paint, 0 off it, `aa` a pixel's width. A
+// stencilled "P" and the figure, 1 m tall, between the circle and the +z
+// edge, reading from that edge (the characters 0.76 m apart, as the stencil
+// spaces them).
+float pad_number(vec2 p, float aa, float number) {
+	int figure = number < 1.5 ? 128 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
+	float d = min(stencil_figure(vec2(p.x + 0.66, 4.8 - p.y), 115), stencil_figure(vec2(p.x - 0.1, 4.8 - p.y), figure));
+	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+}
+
+// And its markings: the circle's line 0.34 m wide on a 6.8 m circle, the H
+// 3.2 m tall and 2 m across in 0.42 m strokes, its legs along z, and with
+// `with_number` set its number (pad_number) as well.
+float pad_mark(vec2 p, float aa, float number, float with_number) {
 	float ring = abs(length(p) - 3.4) - 0.17;
 	vec2 q = abs(p);
 	float legs = max(abs(q.x - 0.79) - 0.21, q.y - 1.6);
 	float bar = max(q.x - 0.79, q.y - 0.21);
 	float d = min(ring, min(legs, bar));
-	int figure = number < 1.5 ? 128 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
-	// (the characters 0.76 m apart, as the stencil spaces them)
-	float label = hand > 0.5 ? stencil_figure(vec2(p.x + 0.28, 4.8 - p.y), figure)
-		: min(stencil_figure(vec2(p.x + 0.66, 4.8 - p.y), 115), stencil_figure(vec2(p.x - 0.1, 4.8 - p.y), figure));
-	d = min(d, label);
-	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+	float mark = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+	return with_number > 0.5 ? max(mark, pad_number(p, aa, number)) : mark;
 }
 
 // The atlas contains the hull and the rotating turret in their own local frames.
@@ -2170,7 +2174,17 @@ void fragment() {
 		// the H's middle, a little further forward or back each landing;
 		// and the soot the exhausts lay down behind
 		float tracks = (1.0 - smoothstep(0.12, 0.5, abs(abs(p.x) - 1.3))) * (1.0 - smoothstep(1.4, 2.6, abs(p.y - 0.3)));
-		float soot = 1.0 - smoothstep(0.4, 2.4, length((p - vec2(0.0, 2.9)) * vec2(0.9, 0.55)));
+		// (each engine's exhaust turned out and down aft, so its soot lies in
+		// a fan opening away behind it, streaked out along the blast)
+		float soot = 0.0;
+		for (int e = 0; e < 2; e++) {
+			float sx = e == 0 ? -1.0 : 1.0;
+			vec2 sv = p - vec2(sx * 0.55, 1.2);
+			float sr = length(sv);
+			float sa = atan(sv.x * sx, sv.y) - 0.35;
+			float fan = (1.0 - smoothstep(0.22, 0.55, abs(sa))) * smoothstep(0.1, 0.8, sr) * (1.0 - smoothstep(1.2, 3.6, sr));
+			soot = max(soot, fan * (0.55 + 0.45 * tnoise(vec2(sa * 14.0 + sx * 3.0, sr * 0.7))));
+		}
 		// Oil and fuel: the big stain under where the gearbox and engines
 		// sit, a few drips round it, and the spill where the nozzle's laid
 		// down. Each is a dark heart soaked in, its ragged edge spreading
@@ -2178,16 +2192,22 @@ void fragment() {
 		// helicopters sat.
 		vec2 pad_seed = floor(MODEL_MATRIX[3].xz);
 		float oil = 0.0;
-		float rag = tnoise(p * 1.7 + 3.3) - 0.5 + (tnoise(p * 6.0 + 1.1) - 0.5) * 0.35;
-		for (int i = 0; i < 3; i++) {
+		float rag = tnoise(p * 2.1 + 3.3) - 0.5;
+		// (oil soaks out round from where it fell, its edge a darker
+		// tide-line where it dried: a big stain under the gearbox, smaller
+		// ones under the engines, and drips round them)
+		for (int i = 0; i < 9; i++) {
 			vec2 hc = pad_seed * 0.173 + vec2(float(i) * 3.7, float(i) * 1.9);
-			vec2 at = i == 0 ? vec2(h12(hc) - 0.5, h12(hc + 1.0) * 0.8 + 0.1) : (vec2(h12(hc + 2.0), h12(hc + 3.0)) - 0.5) * 4.0;
-			float rad = i == 0 ? 1.0 + 0.5 * h12(hc + 4.0) : 0.25 + 0.35 * h12(hc + 4.0);
-			float d = length(p - at) / rad + rag * 0.3;
-			oil = max(oil, (1.0 - smoothstep(0.3, 1.0, d)) * (i == 0 ? 0.75 : 0.5) * (0.7 + 0.3 * (1.0 - smoothstep(0.0, 0.45, d))));
+			vec2 at = i == 0 ? vec2(h12(hc) - 0.5, h12(hc + 1.0) * 0.8 + 0.1) : (i < 3 ? (vec2(h12(hc + 2.0), h12(hc + 3.0)) - 0.5) * 3.0 : vec2(h12(hc + 2.0) - 0.5, h12(hc + 3.0) - 0.3) * 2.4);
+			float rad = i == 0 ? 0.6 + 0.3 * h12(hc + 4.0) : (i < 3 ? 0.2 + 0.2 * h12(hc + 4.0) : 0.03 + 0.07 * h12(hc + 4.0));
+			float d = length(p - at) / rad + rag * (i < 3 ? 0.12 : 0.05);
+			float td = (d - 0.86) / 0.09;
+			float tide = exp(-td * td) * 0.25;
+			oil = max(oil, ((1.0 - smoothstep(0.55, 1.0, d)) * (0.55 + 0.25 * (1.0 - smoothstep(0.0, 0.6, d))) + tide) * (i == 0 ? 1.0 : (i < 3 ? 0.75 : 0.9)));
 		}
-		float d_spill = length(p - vec2(-4.2, -1.6)) / 0.8 + rag * 0.35;
-		oil = max(oil, (1.0 - smoothstep(0.3, 1.0, d_spill)) * 0.7);
+		float d_spill = length((p - vec2(-4.2, -1.6)) * vec2(1.0, 1.3)) / 0.7 + rag * 0.25;
+		float ts = (d_spill - 0.88) / 0.08;
+		oil = max(oil, (1.0 - smoothstep(0.4, 1.0, d_spill)) * 0.65 + exp(-ts * ts) * 0.2);
 		float scrub = clamp(tracks * smoothstep(0.3, 0.7, tfbm(w * 1.6 + 5.5) + 0.12) + smoothstep(0.66, 0.82, tfbm(w * 1.05 + 5.5)) * zone * 0.5, 0.0, 1.0);
 		float paint = 0.0;
 		vec3 base = col_a;
@@ -2237,7 +2257,7 @@ void fragment() {
 			// wheels sit, and it chips off the panel edges.
 			float speckle = mix(0.5, smoothstep(0.3, 0.75, tnoise(p * 61.0 + 4.4)), keep(0.016, aa));
 			float thin = clamp(scrub * 0.9 + zone * 0.25 + 0.14, 0.0, 1.0);
-			paint = pad_mark(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 0.0) * (1.0 - clamp(chip * 1.4 + smoothstep(0.35, 0.9, thin * (0.6 + speckle)), 0.0, 1.0));
+			paint = pad_mark(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 1.0) * (1.0 - clamp(chip * 1.4 + smoothstep(0.35, 0.9, thin * (0.6 + speckle)), 0.0, 1.0));
 			col = mix(col, col_b * (0.78 + 0.24 * grit) * (0.9 + 0.12 * drift), paint);
 			// The joints: a dark gap along every row with the dirt packed in
 			// either side of it, a lip where one panel stands a hair proud of
@@ -2296,14 +2316,21 @@ void fragment() {
 			float algae = clamp(max(1.0 - smoothstep(0.0, 0.8, inward), (1.0 - smoothstep(0.0, 0.14, jd)) * 0.85) * smoothstep(0.3, 0.65, tfbm(w * 2.3 + 7.0) + 0.12), 0.0, 1.0);
 			col = mix(col, col * vec3(0.52, 0.58, 0.46), algae * 0.8);
 			// worn off in patches down to the stones
-			float sn = tfbm(w * 0.62 + 31.0) + (tnoise(p * 6.5 + 1.1) - 0.5) * 0.22 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
+			// (scaled patches, rounded and ragged at the edge, not dendrites)
+			float sn = tfbm(w * 0.55 + 31.0) + (tnoise(p * 2.4 + 1.1) - 0.5) * 0.1 + (tnoise(p * 9.0 + 4.1) - 0.5) * 0.04 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
 			float ew = clamp(aa * 1.4, 0.004, 0.12);
 			// (and along the slab's edge, where it has crumbled back)
 			float crumbled = (1.0 - smoothstep(0.02, 0.1 + 0.14 * tnoise(p * 3.1 + 2.0), inward)) * smoothstep(0.42, 0.56, tnoise(p * 1.7 + 5.0));
 			float worn = max(max(smoothstep(0.645 - ew, 0.645 + ew, sn + (1.0 - smoothstep(0.0, 1.2, inward)) * 0.08), spalled), crumbled);
 			float stones = step(0.6, tnoise(p * 47.0 + 5.3)) * keep(0.03, aa);
 			vec3 agg = col_a * 0.55 * mix(vec3(0.85, 0.8, 0.72), vec3(1.35, 1.32, 1.26), stones) * (0.85 + 0.3 * tnoise(p * 19.0));
-			col = mix(col, agg, worn);
+			// (the exposed stones are the concrete's own: pale grit and
+			// darker pebbles in a matrix gone rough and dusty, near its tone
+			// from a distance; the spalls and the broken edge are deeper and
+			// darker, in shadow)
+			float shallow = worn * (1.0 - max(spalled, crumbled));
+			vec3 bare_agg = col * mix(vec3(0.8, 0.78, 0.74), vec3(1.12, 1.1, 1.05), mix(0.45, stones, keep(0.03, aa))) * (0.92 + 0.12 * tnoise(p * 19.0));
+			col = mix(col, mix(agg, bare_agg, shallow / max(worn, 0.001)), worn);
 			h = mix(h, 0.15 + stones * 0.25, worn);
 			r = mix(r, 0.97, worn);
 			// Cracks: across most bays a crack runs from joint to joint, near
@@ -2326,7 +2353,8 @@ void fragment() {
 				float dist = abs(dot(p - c0, nrm) + jag);
 				// (as wide as a fingernail where it opened most, a hair where it
 				// barely parted)
-				float cw = 0.0015 + 0.014 * pow(tnoise(vec2(run * 2.3, 3.0 + float(i))), 2.0);
+				float cn = max(tnoise(vec2(run * 2.3, 3.0 + float(i))), 0.0);
+				float cw = 0.0015 + 0.014 * cn * cn;
 				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)));
 				// and off the long crack a branch or two, tapering out
 				vec2 tang = vec2(-nrm.y, nrm.x);
@@ -2389,8 +2417,11 @@ void fragment() {
 			float thin = smoothstep(0.25, 0.62, tfbm(w * 1.4 + 2.0) + 0.12);
 			float flake = smoothstep(0.55, 0.7, tnoise(p * 23.0 + 1.3)) * keep(0.04, aa) * 0.6;
 			float ghost = (1.0 - smoothstep(-aa, aa, abs(length(p) - 3.92) - 0.13)) * 0.2 * thin;
-			paint = max(pad_mark(p + wob, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 1.0) * (0.45 + 0.55 * thin) * (1.0 - flake), ghost);
+			paint = max(pad_mark(p + wob, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 0.0) * (0.45 + 0.55 * thin) * (1.0 - flake), ghost);
 			paint *= (1.0 - patched) * (1.0 - tar) * (1.0 - worn) * (1.0 - scrub * 0.8);
+			// (its number stencilled on again since, the paint thinner over
+			// the stones but whole, so it still reads from the air)
+			paint = max(paint, pad_number(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0)) * (0.78 + 0.22 * thin) * (1.0 - flake * 0.4) * (1.0 - tar) * (1.0 - worn * 0.35));
 			col = mix(col, col_b * (0.8 + 0.25 * photo), paint);
 			// the joints, the cracks and what grows in them
 			float weed = smoothstep(0.6, 0.76, tnoise(p * 1.9 + 23.0)) * clamp(joint * 3.0 + halo, 0.0, 1.0);
@@ -2404,13 +2435,24 @@ void fragment() {
 		r = mix(r, 0.7, paint);
 		m = mix(m, 0.0, paint);
 		h = mix(h, 0.5 + (h - 0.5) * 0.6, paint);
-		// rubber and soot over the touchdown zone, and arcs scuffed round
-		// where the wheels turned on the spot
-		float arcs = smoothstep(0.6, 0.84, tnoise(vec2(length(p) * 6.0, 3.0))) * smoothstep(0.45, 0.7, tnoise(w * 0.9 + 9.0)) * (1.0 - smoothstep(0.4, 0.9, abs(length(p) - 1.5))) * keep(0.15, aa);
+		// rubber and soot over the touchdown zone, and the arcs a wheel scrubs
+		// in rubber as the aircraft is turned on the spot: each a tyre's
+		// width where it bit, fading and narrowing as it ran on
+		float arcs = 0.0;
+		for (int i = 0; i < 4; i++) {
+			vec2 ha = pad_seed * 0.113 + vec2(float(i) * 5.1, 2.3);
+			vec2 av = p - vec2(h12(ha) - 0.5, h12(ha + 1.0) - 0.3) * 0.8;
+			float ar = 1.1 + 0.6 * h12(ha + 2.0);
+			float at = mod(atan(av.y, av.x) - h12(ha + 3.0) * 6.2832, 6.2832) / (0.35 + 0.5 * h12(ha + 4.0));
+			float on = smoothstep(0.0, 0.06, at) * (1.0 - smoothstep(0.7, 1.0, at));
+			float aw = 0.075 * (1.0 - 0.55 * clamp(at, 0.0, 1.0));
+			float band = 1.0 - smoothstep(aw, aw + aa, abs(length(av) - ar));
+			arcs = max(arcs, band * on * (0.55 + 0.45 * tnoise(vec2(at * 9.0, float(i) * 3.0))) * (1.0 - 0.5 * clamp(at, 0.0, 1.0)));
+		}
 		float rubber = smoothstep(0.5, 0.75, tnoise(vec2(p.x * 7.0, p.y * 0.9) + 13.0)) * tracks * keep(0.1, aa);
 		col *= 0.9 + 0.2 * faded;
 		float grimy = pattern == 28 ? 1.6 : 1.0;  // (an old pad's had years of it)
-		col *= 1.0 - (zone * 0.15 * (0.8 + 0.4 * tnoise(w * 0.55)) + soot * 0.24 * (0.8 + 0.4 * drift)) * grimy - arcs * 0.22 - rubber * 0.4;
+		col *= 1.0 - (zone * 0.15 * (0.8 + 0.4 * tnoise(w * 0.55)) + soot * 0.3 * (0.8 + 0.4 * drift)) * grimy - arcs * 0.4 - rubber * 0.4;
 		// oil and fuel soaked in, long since dry: dark, no sheen left on it
 		col = mix(col, col * mix(vec3(0.7, 0.63, 0.54), vec3(0.32, 0.29, 0.26), smoothstep(0.4, 0.8, oil)), clamp(oil * 1.4, 0.0, 1.0));
 		m = mix(m, 0.0, oil);
