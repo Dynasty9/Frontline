@@ -1115,11 +1115,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# What comes off a wall, and what a fallen one leaves in a heap, is what
 	# it was built of: a brick or rendered wall's are its bricks and mortar
 	# (never the grey stone of a stone wall's), a stone wall's its stones
-	# (never a brick); and still lying flat, in the same place.
+	# (never a brick), a weatherboarded one's its charred boards (neither);
+	# and still lying flat, in the same place.
 	var stone_mat := Mats.get_mat("rubble")
 	var brick_mat := Mats.get_mat("brick")
 	var cap_mat := Mats.get_mat("fieldstone_cap")
-	for made: String in ["brick", "render", "stone"]:
+	var char_mat := Mats.get_mat("charred")
+	for made: String in ["brick", "render", "stone", "boards"]:
 		var wrong := 0
 		var own := 0
 		for s in 6:
@@ -1137,13 +1139,18 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var m := mi.material_override
 				if m == stone_mat or m == brick_mat:
 					wrong += 1
+				elif made == "boards":
+					if m == cap_mat:
+						wrong += 1
+					elif m == char_mat:
+						own += 1
 				elif m == cap_mat:
 					var e := mi.mesh.get_aabb().size
 					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
 					own += 1
 					if brick_size == (made == "stone"):
 						wrong += 1
-		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, "stone" if made == "stone" else "brick", own, wrong])
+		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, {"stone": "stone", "boards": "charred boards"}.get(made, "brick"), own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)
 	check(_bounds(dark_wall, Transform3D.IDENTITY).end.z > _bounds(lit_wall, Transform3D.IDENTITY).end.z + 0.5, "a dark house's wall has its debris in front of it")

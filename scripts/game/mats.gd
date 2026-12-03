@@ -1492,7 +1492,9 @@ static func _preset(kind: String) -> Dictionary:
 		"plaster", "ruin_plaster":
 			# (the brick under it, where it's come off, is the brick wall's own
 			# photograph in a common brick's colour)
-			return {"plaster_loss": 0.1 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			# (a room's plaster is never made good in cement patches as a
+			# render is: a ruin's room has none)
+			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
 		"ruin_brick", "ruin_brick_z":
 			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
 			# wall's photograph's joints: its beds and broken ends drawn from
@@ -2042,19 +2044,33 @@ void fragment() {
 		} else {
 			float n = tfbm(uv * 0.9 + off);
 			float chip = smoothstep(0.69 - sw, 0.72 + sw, n + plaster_loss + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06);
+			float lip = 0.0;
+			float lip_shade = 0.0;
 			if (plaster_loss > 0.0) {
 				// Ruined linings: broad flakes with smaller broken chips along their edge.
 				// Keep the intact finish and the brick/mortar construction untouched.
+				// Where the fire and the water did most (under the break, round
+				// the windows, into the corners) the wall says so in its vertex
+				// colours' alpha (Structure._ruin_lining_wear): 1 left alone.
 				vec2 edge_uv = uv + vec2(tnoise(uv * 1.7 + off), tnoise(uv * 2.1 + off + 9.2)) * 0.18;
 				float flakes = (tnoise(edge_uv * 5.7 + off) - 0.5) * 0.18;
 				float chips = (tnoise(edge_uv * 19.3 + off + 4.7) - 0.5) * 0.065 * keep(0.052, px);
-				float loss = n + plaster_loss + flakes + chips + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06;
+				float worse = use_vcolor ? (1.0 - COLOR.a) * 0.42 : 0.0;
+				float loss = n + plaster_loss + worse + flakes + chips + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06;
 				// Let the upper lining peel back in uneven tongues below the exposed courses.
 				float peel_height = 1.78 + (tnoise(edge_uv * 2.7 + off + 6.4) - 0.5) * 0.7;
 				loss = max(loss, 0.705 + (wpos.y - ground_y - peel_height) * 0.55 + flakes + chips);
 				float edge_width = mix(0.006, 0.018, tnoise(edge_uv * 3.1 + off + 17.0));
 				float edge_aa = max(fwidth(loss) * 0.7, 0.001);
 				chip = smoothstep(0.705 - edge_width - edge_aa, 0.705 + edge_width + edge_aa, loss);
+				// (the plaster's broken edge stands a few millimetres proud of
+				// the brick: a pale ridge where its thickness catches the light,
+				// and on the brick a thin line of its shadow; a band of the
+				// loss's own measure, about 6 mm wide at the wall)
+				float per_m = max(fwidth(loss) / max(px, 0.0004), 0.5);
+				float band = per_m * 0.008;
+				lip = smoothstep(0.705 - edge_width - band * 1.6, 0.705 - edge_width, loss) * (1.0 - chip) * keep(0.004, px);
+				lip_shade = (1.0 - smoothstep(0.705 + edge_width, 0.705 + edge_width + band, loss)) * chip * keep(0.004, px);
 			}
 			vec3 pl = texture(photo_color, uv * 0.5).rgb * col_a * 1.8;
 			float streak = tfbm(vec2(uv.x * 3.0, uv.y * 0.35) + off);
@@ -2062,8 +2078,8 @@ void fragment() {
 			// (the brick is brick whatever was painted over it: the part's
 			// tint is the paint's, so it's taken back out of the brick)
 			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
-			col = mix(pl, brick / max(given, vec3(0.05)), chip);
-			h = mix(0.9 + tnoise(uv * 18.0) * 0.1, bh * 0.6, chip);
+			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55), chip);
+			h = mix(0.9 + tnoise(uv * 18.0) * 0.1 + lip * 0.1, bh * 0.6 - lip_shade * 0.2, chip);
 			r = mix(rough, 0.95, chip);
 		}
 	} else if (pattern == 18) {
@@ -2166,12 +2182,14 @@ void fragment() {
 				// (each brick's own colour from its row, its perpends from the
 				// row unsoftened; its bed broken in facets a few centimetres
 				// across, flat each and lit each its own way, and gritty; the
-				// relief the photograph's own, read flat across the top at its
-				// own scale)
+				// grain and relief the photograph's own at its own scale along
+				// the course, read from inside the row's bricks across it, so
+				// none of the photograph's bed joints cross a bed)
 				vec2 row = vec2(along, wpos.y - 0.036) * scale;
 				vec3 raw = texture(photo_color, row).rgb;
-				vec3 soft = textureLod(photo_color, row, 4.5).rgb;
-				surf_uv = vec2(along, across) * scale;
+				surf_uv = vec2(along, wpos.y - 0.036 + (abs(fract(across * 4.5) * 2.0 - 1.0) - 0.5) * 0.028) * scale;
+				// (its pale blooms of salt tamed: from above they read as snow)
+				vec3 soft = mix(textureLod(photo_color, surf_uv, 3.0).rgb, photo_mean, 0.4);
 				float joint = 1.0 - smoothstep(0.06, 0.13, distance(raw, vec3(0.349, 0.298, 0.243)));
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
 				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
@@ -2182,6 +2200,14 @@ void fragment() {
 				vec3 bed = soft * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain;
 				bed_rough = 0.96;
 				col = mix(bed, raw * norm * 0.6, joint * lengths);
+				// (and the bed mortar the course above was laid in, still stuck
+				// to it in thin crusts with crumbled edges, grey-buff: the
+				// brick's own light, its colour taken out and the part's tint
+				// allowed for, which is cooler than the photograph)
+				float crust = tnoise(vec2(along, across) * 9.0 + off.xy + 2.7) + (tnoise(vec2(along, across) * 31.0 + 5.1) - 0.5) * 0.3;
+				float stuck = smoothstep(0.64, 0.665, crust) * keep(0.03, px);
+				float luma = dot(col, vec3(0.333));
+				col = mix(col, vec3(luma) * vec3(1.8, 1.42, 0.9) * (0.72 + 0.25 * grit), stuck * 0.55);
 			} else if (abs(facing) > 0.7) {
 				surf_uv = vec2(across * 2.0, wpos.y) * scale;
 				col = texture(photo_color, surf_uv).rgb * norm;
@@ -2275,6 +2301,10 @@ void fragment() {
 		col = mix(col_b, col_a, grain) * (0.85 + 0.25 * mix(0.5, h12(vec2(row, off.y)), keep(pw, px)));
 		col *= 0.5 + 0.5 * gap;
 		h = gap * (0.8 + grain * 0.2);
+		// (a board's top edge is a few millimetres of end grain: no planks
+		// across it, and no relief, which on a face that narrow only
+		// flickers, pixel by pixel, along every lap)
+		h = mix(h, 0.8, step(0.7, abs(an.y)));
 	} else if (pattern == 6 && camo_style > 0) {
 		// a printed pattern (Camo): in motifs, round the part's own shape
 		// (each man's pattern is placed by his own pofs)

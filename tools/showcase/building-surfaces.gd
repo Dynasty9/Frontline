@@ -471,14 +471,15 @@ func _subject(kind: String) -> Node3D:
 			# a house that burned and fell in: no roof, the odd wall down
 			return _house(9.0, 7.6, 4, false, false, true)
 		"house_ruin_plaster":
-			# (the same, rendered: its broken tops the brick under the render)
-			return _house(9.0, 7.6, 3, false, false, true)
+			# (the same, rendered: its broken tops the brick under the render;
+			# each ruin's floor its own, as every floor on a map is)
+			return _house(9.0, 7.6, 3, false, false, true, 0, {}, {}, -1, 17)
 		"house_ruin_brick":
-			return _house(9.0, 7.6, 2, false, false, true)
+			return _house(9.0, 7.6, 2, false, false, true, 0, {}, {}, -1, 27)
 		"house_ruin_timber":
 			# (a weatherboarded house: its frame burned through, the boards
 			# hanging off it)
-			return _house(9.0, 7.6, 6, false, false, true)
+			return _house(9.0, 7.6, 6, false, false, true, 0, {}, {}, -1, 37)
 		"house_stone":
 			return _house(8.6, 7.4, 4, true)
 		"house_window":

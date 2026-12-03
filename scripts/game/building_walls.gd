@@ -66,10 +66,12 @@ static func band(k: BuildingKit, length: float, y: float, material: String, col:
 
 
 ## Weatherboarding: each board laps over the one below, so every lap is a
-## shadow line across the face.
+## shadow line across the face. (A faint one: a lap is a pixel or two high
+## from any distance, and a dark one stepped along it in dots, a grid of
+## them over a whole wall.)
 static func boards(k: BuildingKit, length: float, height: float, from: float, material: String, col: Color, gaps: Array = []) -> void:
 	var pitch: float = BuildingMaterials.value(material, "boards", 0.24)
-	var c := col.darkened(0.22)
+	var c := col.darkened(0.09)
 	var y := from + pitch
 	while y < height - 0.05:
 		for run: Vector2 in runs(-length * 0.5, length * 0.5, y - 0.01, y + 0.01, gaps):
