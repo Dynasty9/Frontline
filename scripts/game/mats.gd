@@ -1144,6 +1144,102 @@ static func _box_arrays(size: Vector3) -> Array:
 	return out
 
 
+## A straight cylinder's arrays as the renderer gives them back: the unit
+## cylinder's with as many sides, rings and caps, read back once, its corners
+## scaled. A cylinder's corners are its sides' sines and cosines times its
+## radius, at plus and minus half its height (and nought, with a ring), and
+## its normals point straight out whatever its size, so they come out the
+## same to the bit; a battlefield's posts, pipes, barrels and wheels were a
+## thousand readbacks, half a millisecond each.
+static var _unit_cylinders := {}
+
+
+static func _cylinder_arrays(cm: CylinderMesh) -> Array:
+	var key := "%d|%d|%d%d%d%d|%s" % [cm.radial_segments, cm.rings, int(cm.cap_top), int(cm.cap_bottom), int(cm.flip_faces), int(cm.add_uv2), str(cm.uv2_padding)]
+	var unit: Array = _unit_cylinders.get(key, [])
+	if unit.is_empty():
+		var u := CylinderMesh.new()
+		u.top_radius = 1.0
+		u.bottom_radius = 1.0
+		u.height = 1.0
+		u.radial_segments = cm.radial_segments
+		u.rings = cm.rings
+		u.cap_top = cm.cap_top
+		u.cap_bottom = cm.cap_bottom
+		u.flip_faces = cm.flip_faces
+		u.add_uv2 = cm.add_uv2
+		u.uv2_padding = cm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_cylinders[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A tapered cylinder's arrays as the renderer gives them back. Its tangents,
+## UVs and triangles are the unit cylinder's with as many sides, rings and
+## caps (they don't hang on its size); its corners and normals are worked out
+## as CylinderMesh does it, in single precision, the normals packed as the
+## renderer packs them (stored_normal): legs, trunks, funnels and lamp posts
+## were each read back from the graphics card.
+static func _tapered_arrays(cm: CylinderMesh) -> Array:
+	var out := _cylinder_arrays(cm).duplicate()
+	var top := cm.top_radius
+	var bottom := cm.bottom_radius
+	var h := cm.height
+	var segs := cm.radial_segments
+	var rings := cm.rings
+	var flip := -1.0 if cm.flip_faces else 1.0
+	var f := PackedFloat32Array([0.0])  # (each sum rounded to single precision, as the engine's)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	f[0] = bottom - top
+	var spread := f[0]
+	f[0] = spread / h
+	var side_y := f[0]
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	for i in segs + 1:
+		if i == segs:
+			xs.append(0.0)  # (the seam closes exactly)
+			zs.append(1.0)
+			continue
+		f[0] = float(i) / float(segs)
+		var u := f[0]
+		f[0] = sin(u * TAU)
+		xs.append(f[0])
+		f[0] = cos(u * TAU)
+		zs.append(f[0])
+	for j in rings + 2:
+		f[0] = float(j) / float(rings + 1)
+		var v := f[0]
+		f[0] = spread * v
+		f[0] = top + f[0]
+		var radius := f[0]
+		f[0] = h * v
+		var y := f[0]
+		f[0] = h * 0.5 - y
+		y = f[0]
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * radius, y, zs[i] * radius))
+			norms.append(stored_normal(Vector3(xs[i], side_y, zs[i]).normalized() * flip))
+	for cap: Array in [[cm.cap_top, top, 0.5, 1.0], [cm.cap_bottom, bottom, -0.5, -1.0]]:
+		if not cap[0]:
+			continue
+		f[0] = h * float(cap[2])
+		var y := f[0]
+		var n := stored_normal(Vector3(0.0, float(cap[3]), 0.0) * flip)
+		var r: float = cap[1]
+		verts.append(Vector3(0.0, y, 0.0))
+		norms.append(n)
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * r, y, zs[i] * r))
+			norms.append(n)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = norms
+	return out
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -1157,6 +1253,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var bm := mesh as BoxMesh
 		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
 			return _box_arrays(bm.size)
+	if si == 0 and mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
+			return _cylinder_arrays(cm)
+		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
+			return _tapered_arrays(cm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")

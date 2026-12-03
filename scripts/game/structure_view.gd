@@ -71,6 +71,10 @@ var _vis_dirty := true
 ## second: now the nearest go first and the rest follow over the next frames.
 const VISIBLE_BUDGET_US := 6000
 const BATCH_BUDGET_US := 2000
+## Behind the loading screen there's no frame to keep smooth: the pieces in
+## view are built and merged several to a frame, where the battle's budgets
+## took one a frame (most take more than 2 ms) and held the screen up seconds.
+const LOADING_BUDGET_US := 12000
 ## The most corners in one of a block's merged meshes or shadow proxies (so
 ## making one is a few milliseconds, not a frame's worth).
 const MESH_CAP := 65536
@@ -171,6 +175,7 @@ func add(st: Structure) -> void:
 		resident.erase(st.eid)
 
 func remove(st: Structure) -> void:
+	_hiding.erase(st.eid)
 	_probes_changed(st)
 	unbatch(st, true)
 	_take(st.eid)
@@ -190,6 +195,7 @@ func _probes_changed(st: Structure) -> void:
 
 func request(st: Structure) -> void:
 	resident[st.eid] = st
+	_hiding.erase(st.eid)  # (back in view before it was put away)
 	if st.view_active:
 		_queue_draw_batch(st)
 		return
@@ -217,6 +223,34 @@ func _take(id: int) -> Structure:
 
 func warming() -> bool:
 	return center == Vector2i(-999, -999) or not pending.is_empty() or not _draw_waiting.is_empty() or not _prime.is_empty()
+
+
+## (loading) The pieces still waiting, nearest the camera first: since the
+## camera goes to the base as soon as it's there (World._load_tick), they're
+## asked for as the host's entities come in, in no order, and a block is
+## merged only once all of it is built.
+func _sort_waiting() -> void:
+	var focus: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
+	var keyed: Array = []
+	for i in range(head, order.size()):
+		var st: Structure = pending.get(order[i])
+		if st != null:
+			keyed.append([Vector2(st.position.x - focus.x, st.position.z - focus.z).length_squared(), order[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	order.resize(head)
+	for k: Array in keyed:
+		order.append(k[1])
+	_sorted_n = order.size()
+	_sort_frame = Engine.get_process_frames()
+
+
+var _sorted_n := 0
+var _sort_frame := -100
+
+
+## How long merging may take this frame (see LOADING_BUDGET_US).
+func _batch_budget() -> int:
+	return LOADING_BUDGET_US if not world.loaded else BATCH_BUDGET_US
 
 
 ## The next of the big buildings built while loading (see PRIME_KINDS).
@@ -284,6 +318,18 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 				visible_cells[Vector2i(x, z)] = true
 	if visible_cells == active and not resident.is_empty():
 		return
+	# (until the first view a host's pieces are resident wherever they stand,
+	# as add() found them: only a whole pass puts the distant ones away)
+	if active.is_empty() or resident.is_empty():
+		_refocus_all(visible_cells, pos)
+	else:
+		_refocus_changed(visible_cells, pos)
+
+
+## Every piece in the cells in view resident, the rest put away; those still
+## to be built wait their turn, nearest first (the first view: see
+## _refocus_changed for those after it).
+func _refocus_all(visible_cells: Dictionary, pos: Vector3) -> void:
 	active = visible_cells
 	var wanted := {}
 	for key: Vector2i in active:
@@ -306,9 +352,100 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 			request(st)
 		else:
 			waiting.append(st)
-	waiting.sort_custom(func(a, b): return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
-	for st: Structure in waiting:
-		request(st)
+	_request_nearest(waiting, pos)
+
+
+## The same, for only the cells that came into view or left it: a camera
+## following a man across a town crosses a cell every second or so, and
+## doing every resident piece again each time (some hundreds of them, each
+## asked for again, and the waiting sorted) was a millisecond a frame. Those
+## already resident stay as they were; those that left are put away over the
+## next frames (_hide_some); the waiting, and the newly wanted, go nearest
+## first.
+func _refocus_changed(visible_cells: Dictionary, pos: Vector3) -> void:
+	var was := active
+	active = visible_cells
+	for key: Vector2i in was:
+		if active.has(key):
+			continue
+		for st: Structure in (cells.get(key, {}) as Dictionary).values():
+			if not resident.has(st.eid) or _in_view(st):
+				continue
+			resident.erase(st.eid)
+			_take(st.eid)
+			if is_instance_valid(st) and not st.gone and st.view_active:
+				_hiding[st.eid] = st
+	var arrived := 0
+	for key: Vector2i in active:
+		if was.has(key):
+			continue
+		for st: Structure in (cells.get(key, {}) as Dictionary).values():
+			if not resident.has(st.eid):
+				request(st)
+				arrived += 1
+	if arrived > 0:
+		_sort_order(pos)
+
+
+## The waiting pieces nearest `pos` first, in place: each one's distance and
+## place packed into one whole number and sorted natively (a thousand and
+## more wait while a camera pans across a town; a sort calling back into the
+## script for each comparison took most of twenty milliseconds).
+func _sort_order(pos: Vector3) -> void:
+	var ids := PackedInt32Array()
+	var keys := PackedInt64Array()
+	for i in range(head, order.size()):
+		var st: Structure = pending.get(order[i])
+		if st != null:
+			keys.append((mini(int(st.position.distance_squared_to(pos) * 10.0), 0x7fffffff) << 24) | ids.size())
+			ids.append(order[i])
+	keys.sort()
+	order.resize(0)
+	head = 0
+	for key in keys:
+		order.append(ids[key & 0xffffff])
+
+
+## Pieces that have left the view still to be put away (models hidden, out
+## of their block's merged mesh): a camera crossing into new ground leaves a
+## couple of hundred behind at once, a tenth of a millisecond each. Off the
+## screen they cost nothing drawn meanwhile.
+var _hiding := {}
+const HIDE_BUDGET_US := 1000
+
+
+func _hide_some() -> void:
+	var started := Time.get_ticks_usec()
+	for eid: int in _hiding.keys():
+		var st: Structure = _hiding[eid]
+		_hiding.erase(eid)
+		if is_instance_valid(st) and not st.gone and not resident.has(eid):
+			st.set_view_active(false)
+		if Time.get_ticks_usec() - started > HIDE_BUDGET_US:
+			return
+
+
+## Asks for the pieces, nearest `pos` first. Each one's distance and place go
+## into one whole number, sorted natively: a camera panning across a town has
+## a thousand and more waiting, and a sort calling back into the script for
+## each comparison took most of twenty milliseconds every time it crossed a
+## cell. (A tenth of a metre squared is as close as two need telling apart.)
+func _request_nearest(waiting: Array[Structure], pos: Vector3) -> void:
+	var keys := PackedInt64Array()
+	keys.resize(waiting.size())
+	for i in waiting.size():
+		keys[i] = (mini(int(waiting[i].position.distance_squared_to(pos) * 10.0), 0x7fffffff) << 24) | i
+	keys.sort()
+	for key in keys:
+		request(waiting[key & 0xffffff])
+
+
+## Whether any of the cells a piece stands in is in view.
+func _in_view(st: Structure) -> bool:
+	for key: Vector2i in memberships.get(st.eid, []):
+		if active.has(key):
+			return true
+	return false
 
 static func intersects_view(midpoint: Vector3, extent: Vector3, planes: Array[Plane]) -> bool:
 	for plane in planes:
@@ -342,8 +479,11 @@ func _process(_dt: float) -> void:
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
 		_prime_next()
+	if not world.loaded and order.size() != _sorted_n and Engine.get_process_frames() >= _sort_frame + 10:
+		_sort_waiting()
 	var count := 0
-	while head < order.size() and count < 4 and Time.get_ticks_usec() - started < 2000:
+	var loading := not world.loaded
+	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < (LOADING_BUDGET_US if loading else 2000):
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
@@ -360,6 +500,8 @@ func _process(_dt: float) -> void:
 	# neighbourhood is: in a town that never happened (a thousand pieces wait
 	# their turn, and every pan starts the list again), so every wall drew on
 	# its own, several draws a wall in each of the four shadow cascades.
+	if not _hiding.is_empty():
+		_hide_some()
 	merge_ready_blocks()
 	world.vp("scenery construction", started)
 	_build_vehicles()
@@ -371,11 +513,11 @@ func _process(_dt: float) -> void:
 func merge_ready_blocks() -> void:
 	var started := Time.get_ticks_usec()
 	for cell: Vector2i in _batch_jobs.keys():
-		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_step_batch(_batch_jobs[cell], started)
 	for cell: Vector2i in _draw_waiting.keys():
-		if Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if Time.get_ticks_usec() - started > _batch_budget():
 			break
 		if not _pending_cells.has(cell) and not _batch_jobs.has(cell):
 			_step_batch(_begin_batch(cell), started)
@@ -435,7 +577,7 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		var st = job.candidates[job.next]
 		job.next += 1
 		_take_triangles(job, st)
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 	if not _batch_current(job):
 		_drop_batch(job, true)
@@ -455,12 +597,12 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		if job.proxied:
 			_plan_shadows(job)
 	while job.built < job.keys.size():
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_make_batch_mesh(job, job.keys[job.built])
 		job.built += 1
 	while job.shadows_made < job.shadows.size():
-		if started >= 0 and Time.get_ticks_usec() - started > BATCH_BUDGET_US:
+		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
 			return
 		_make_batch_shadow(job, job.shadows[job.shadows_made])
 		job.shadows_made += 1

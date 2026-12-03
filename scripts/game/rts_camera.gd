@@ -44,7 +44,7 @@ var edge_pan := bool(Settings.get_v("edge_pan"))
 # An embedded movie has no operator, but its pointer can sit at the viewport corner.
 var _recording := not Engine.get_write_movie_path().is_empty()
 var user_moved := false
-var _last_ms := 0
+var _last_us := 0
 var _vel := Vector2.ZERO  # eased keyboard / edge pan, -1..1 on each screen axis
 
 # the middle-mouse drag: turning the view, or holding a spot on the ground under the cursor
@@ -353,7 +353,7 @@ func suspend(on: bool) -> void:
 	set_process(bool(_suspended[0]))
 	set_process_unhandled_input(bool(_suspended[1]))
 	_suspended = []
-	_last_ms = 0
+	_last_us = 0
 	_apply()
 
 
@@ -374,11 +374,8 @@ func _process(_scaled_dt: float) -> void:
 		world.vp("camera", _t0)
 
 
-func _view_process(_scaled_dt: float) -> void:
-	# use real time so the camera still works while the game is paused or slowed
-	var now := Time.get_ticks_msec()
-	var dt := clampf((now - _last_ms) / 1000.0, 0.0, 0.1) if _last_ms > 0 else 0.016
-	_last_ms = now
+func _view_process(scaled_dt: float) -> void:
+	var dt := _real_dt(scaled_dt)
 	var move := Vector2.ZERO
 	var turn := 0.0
 	var lift := 0.0
@@ -484,6 +481,24 @@ func _view_process(_scaled_dt: float) -> void:
 		_apply()
 		if absf(dist - target_dist) < 0.02:
 			_zoom_anchor = Vector3.INF
+
+
+## This frame's length in real seconds, so the camera keeps moving while the
+## game is paused or slowed. The engine's own frame time, with the game speed
+## taken back out, is smoothed and steady; whole milliseconds of wall clock are
+## not (at 144 fps a frame is 6.9 ms but reads as 6 or 7, so every pan, zoom and
+## glide stepped unevenly and the whole picture shimmered). A movie gets exactly
+## one movie frame per frame, however long it took to draw. Only while time is
+## stopped (time_scale 0) does it fall back to the wall clock, in microseconds.
+func _real_dt(scaled: float) -> float:
+	var now := Time.get_ticks_usec()
+	var dt: float
+	if Engine.time_scale > 0.0001:
+		dt = scaled / Engine.time_scale
+	else:
+		dt = (now - _last_us) / 1000000.0 if _last_us > 0 else 0.016
+	_last_us = now
+	return clampf(dt, 0.0, 0.1)
 
 
 ## The pitch in degrees: the zoom's own, plus the player's tilt.
