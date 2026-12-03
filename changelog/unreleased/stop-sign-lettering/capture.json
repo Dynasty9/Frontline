@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "919892c733e5527a014a932036b34874c9f46753",
+  "source_ref": "26d49ef5f22cf996089c740dcd1eecbd21d38edc",
   "engine": "Godot 4.7.2 stable ed1daf0bf, Windows, NVIDIA RTX 3090, Forward+",
   "stage": "tools/showcase/building-surfaces.tscn (stop_sign_worn, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
   "comparisons": [
@@ -28,7 +28,7 @@
     }
   ],
   "review_only": [
-    "three independent reviews, of b24c03a2's, cbb6a6e3's and b13603e2's media (critique-5 to critique-7 in the review folder): each finding verified against crops, pixel samples and a high-pass of the face, the wrong ones rejected with reasons, the rest fixed",
+    "four independent reviews, of b24c03a2's, cbb6a6e3's, b13603e2's and be90d8a5's media (critique-5 to critique-8 in the review folder): each finding verified against crops, pixel samples and a high-pass of the face, the wrong ones rejected with reasons, the rest fixed",
     "Compatibility renderer (--rendering-method gl_compatibility): the worn face, the back and the parking sign; same shapes, no shader errors, coplanar border, dirt bands and red without fighting",
     "stop_sign_face (seed 5, unworn), stop_sign_edge (the folded rim along the face) and stop_sign_full (the whole sign to its foot: the post's spangle and splash, the collar)",
     "the parking sign from the game's camera at 20 m (FL_ONLY_VIEW park20,18.9,-10.58,20,-39,1.2): in a tree's shade on seed 3, so its plate is shown in the studio only",
