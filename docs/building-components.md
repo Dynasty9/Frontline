@@ -531,29 +531,41 @@ Render them with `--building-kinds=bales`.
 A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
 - **Laid to the ground.** The pad keeps the fall of the ground under it (a forward pad is graded, not levelled),
   lifted where the ground humps above that plane so it never sinks into it (`Structure` hands it the ground's
-  height). It lies on a bed: a band of gravel at its edge, then the earth the downwash has scoured bare, out across
-  a ragged margin to the ground, made up into a shoulder where the ground falls away and cut back where it rises.
-  The grass is cleared over the bed (`Grass._blocked_job`).
+  height). It lies on a bed: a band of gravel at its edge, then earth the colour of the scoured ground round it, out
+  across a ragged margin, made up into a shoulder where the ground falls away and cut back where it rises.
+- **The ground round it** is the grass's (`Grass`): the downwash has scoured it bare at the pad's edge and flattened,
+  thinned and dried the grass to straw for a dozen metres and more, further downwind and reaching out in fingers
+  (`Grass.wash_at`). The bare, dusty earth is drawn by the ground shader from the road field (`Grass.wash_field`,
+  kept below a track's middle so no wheel ruts run round the pad), and the trucks have worn a track to the pad from
+  its side's nearest FOB or HQ within 90 m (`Grass._pad_track`). A regular army's gravel bed and fuel pit are kept
+  clear of grass; a militia's slab has the grass up to its edge. A pad built mid-battle asks for the grass to be laid
+  out again (`World`), as a bunker does.
 - **The pad.** A regular army's is AM-2 aluminium landing mat, 38 mm thick, with tapered ramp panels staked along its
   edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few bites with earth and
-  lumps of it lying in them, and weeds along its edge and joints.
+  lumps of it lying in them.
 - **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 27 and
-  28; `pad_mark` in the surface shader is the 6.8 m touchdown circle and the 3.2 m H). The mat's 3.66 by 0.61 m panels
-  lie in a brick bond, each a shade of its own (the odd one swapped in from another mat), with dark joints, a locking
-  bar at every panel's end and non-skid grit, the coat chipped to the metal along the panel edges. The slab is poured
-  in three bays each way, its sawn joints spalled along their arrises, a crack across most bays and across the corner
-  of some, worn down to the stones in places, some bays cut out and poured again, potholes filled with cold asphalt.
-  Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, and never put back
+  28; `pad_mark` in the surface shader is the 6.8 m touchdown circle, the 3.2 m H and the pad's number, 1 to 4, by
+  the pad's place in the world: a stencilled "P" and the figure on the mat, the figure alone on the slab). The mat's
+  3.66 by 0.61 m panels lie in a brick bond under an olive non-skid coat, each panel a tint of its own, the odd one
+  swapped in from a desert mat (sand) or gone back to bare aluminium; dark joints with the dirt packed in either side
+  and a locking bar at every panel's end, so the grid reads from the battle camera; the coat chipped to the metal along
+  the panel edges and worn to it in streaks where the wheels come down and the crews walk from the nozzle. The slab is
+  poured in three bays each way, a darker, warmer old grey, its sawn joints spalled along their arrises and dark with
+  algae, as its edge is; a crack across most bays and across the corner of some, their arrises broken out here and
+  there; worn down to the stones in places, some bays cut out and poured again, potholes filled with cold asphalt.
+  Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, never put back
   over a patch, the ghost of an older circle round it) and what the helicopters leave: rubber and scuffs where the
   wheels come down, exhaust soot behind, oil under the gearbox and where the hose comes on (`BuildingAirfield.NOZZLE`),
-  and the dust the downwash blows back toward the edges and into the joints. The stains and the dust fall by the pad's
-  place in the world, so no two pads wear alike.
-- **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, or the militia's
-  half-buried tyres painted white; a standard windsock (3.6 m sock, 0.9 m throat, five bands) on a 5 m galvanised mast
-  hinged at its foot (a militia's is a scaffold pipe in a drum of concrete), the sock flying with the weather's wind
-  and drooping toward its open tail; the fuel: a pillow tank in a lined, bermed pit, sandbags along the crest and a
-  pump skid beside it (a militia's drums on a pallet with a hand pump in one), the hose run onto the pad to the nozzle
-  on its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag.
+  and the dust the downwash blows back toward the edges. An old pad has had years more of the soot and oil.
+- **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, two with their
+  chains still shackled on and lying where they were dropped, or the militia's half-buried tyres painted white; a
+  standard windsock (3.6 m sock, 0.9 m throat, five bands) on a 5 m galvanised mast hinged at its foot (a militia's is
+  a scaffold pipe in a drum of concrete), its throat hoop and a second hoop inside it hung from a spine off the
+  swivel, the sock flying with the weather's wind and filled by its breeze (`Fires.BREEZE`, a gust either way): the
+  less wind, the more the sock droops past the frame and its slack fabric folds flat; the fuel: a pillow tank in a
+  lined, bermed pit (the berm the earthworks' bank) with sandbags along the crest and a pump skid beside it bonded to
+  a grounding rod (a militia's drums on a pallet with a hand pump in one), the hose run onto the pad to the nozzle on
+  its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag.
 
 The windsock takes a wind direction in the pad's local space; placed pads use the shared weather wind, so the sock
 stays downwind when the pad is rotated.

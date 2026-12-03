@@ -1602,15 +1602,16 @@ static func _preset(kind: String) -> Dictionary:
 			# Playground safety surface; decor picks the colour of the pour.
 			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.45, 0.2, 0.15), "col_b": Color(0.7, 0.55, 0.45), "rough": 0.92, "bump": 0.6, "grime": 0.0, "scale": 1.0}
 		"landing_mat":
-			# AM-2 aluminium landing mat under its non-skid coat, for a forward
-			# helipad: the pattern lays its panels and paints the pad in the
-			# pad's own frame (col_b the paint, col_c the bare metal where the
-			# coat's worn through, col_d the dust blown over it)
-			return {"pattern": LANDING_MAT, "col_a": Color(0.31, 0.31, 0.28), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
+			# AM-2 aluminium landing mat under its olive non-skid coat, for a
+			# forward helipad: the pattern lays its panels and paints the pad in
+			# the pad's own frame (col_b the paint, col_c the bare metal where
+			# the coat's worn through, col_d the dust blown over it, and the
+			# sand coat of a panel swapped in from a desert mat)
+			return {"pattern": LANDING_MAT, "col_a": Color(0.34, 0.35, 0.25), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
-			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "col_a": Color(0.43, 0.42, 0.39), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.48, 0.47, 0.44), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
+			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
 		"gravel":
 			# crushed stone graded and rolled for a pad's bed, gone dusty
 			return {"pattern": EARTH, "col_a": Color(0.5, 0.46, 0.4), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 1.2, "grime": 0.0, "scale": 2.2}
@@ -1938,16 +1939,44 @@ vec4 wall_wear(vec3 pos, vec3 an, float up, float lw, float px, out float patche
 }
 // CAMO_PRINT
 
-// A forward helipad's touchdown circle and H (BuildingAirfield.helipad), in
-// the pad's own frame, metres from its middle: 1 under the paint, 0 off it,
-// `aa` a pixel's width. The circle's line is 0.34 m wide on a 6.8 m circle,
-// the H 3.2 m tall and 2 m across in 0.42 m strokes, its legs along z.
-float pad_mark(vec2 p, float aa) {
+// One stencilled figure, 0.72 m tall and 0.42 m across in its own frame
+// (y up the figure), its strokes those of a seven-segment figure with the
+// stencil's bridges left between them: which strokes, a bit each in `mask`
+// (top 1, upper right 2, lower right 4, bottom 8, lower left 16, upper left
+// 32, middle 64). The distance to its nearest stroke, in metres.
+float stencil_figure(vec2 q, int mask) {
+	const float W = 0.21;
+	const float H = 0.36;
+	const float T = 0.05;
+	const float G = 0.035;
+	float d = 1000.0;
+	if ((mask & 1) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y - (H - T)) - T)); }
+	if ((mask & 8) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y + (H - T)) - T)); }
+	if ((mask & 64) != 0) { d = min(d, max(abs(q.x) - (W - T - G), abs(q.y) - T)); }
+	if ((mask & 32) != 0) { d = min(d, max(abs(q.x + (W - T)) - T, abs(q.y - H * 0.5) - (H * 0.5 - T - G))); }
+	if ((mask & 2) != 0) { d = min(d, max(abs(q.x - (W - T)) - T, abs(q.y - H * 0.5) - (H * 0.5 - T - G))); }
+	if ((mask & 16) != 0) { d = min(d, max(abs(q.x + (W - T)) - T, abs(q.y + H * 0.5) - (H * 0.5 - T - G))); }
+	if ((mask & 4) != 0) { d = min(d, max(abs(q.x - (W - T)) - T, abs(q.y + H * 0.5) - (H * 0.5 - T - G))); }
+	return d;
+}
+
+// A forward helipad's markings (BuildingAirfield.helipad), in the pad's own
+// frame, metres from its middle: 1 under the paint, 0 off it, `aa` a pixel's
+// width. The circle's line is 0.34 m wide on a 6.8 m circle, the H 3.2 m tall
+// and 2 m across in 0.42 m strokes, its legs along z; and between the circle
+// and the +z edge the pad's number (1 to 4), 0.9 m tall, reading from that
+// edge: stencilled "P" and the number, or with `hand` just the number.
+float pad_mark(vec2 p, float aa, float number, float hand) {
 	float ring = abs(length(p) - 3.4) - 0.17;
 	vec2 q = abs(p);
 	float legs = max(abs(q.x - 0.79) - 0.21, q.y - 1.6);
 	float bar = max(q.x - 0.79, q.y - 0.21);
-	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, min(ring, min(legs, bar)));
+	float d = min(ring, min(legs, bar));
+	vec2 t = vec2(p.x, 4.3 - p.y) / 1.25;
+	int figure = number < 1.5 ? 6 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
+	float label = hand > 0.5 ? stencil_figure(t, figure) : min(stencil_figure(t + vec2(0.3, 0.0), 115), stencil_figure(t - vec2(0.3, 0.0), figure));
+	d = min(d, label * 1.25);
+	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
 }
 
 // The atlas contains the hull and the rotating turret in their own local frames.
@@ -2155,10 +2184,12 @@ void fragment() {
 			float dx = min(fx, 1.0 - fx) * 3.66;  // and to the panel's end
 			float shade = h12(cell + 7.7);
 			float age = h12(cell + 1.9);
-			// Every panel a shade of its own, and the odd one swapped in later
-			// from another mat: darker and greener, or old and bleached.
-			vec3 coat = col_a * (0.96 + 0.08 * shade);
-			coat = age < 0.06 ? coat * vec3(0.84, 0.9, 0.85) : coat;
+			// The olive non-skid coat, every panel a tint of its own (one
+			// batch greener, one browner, one faded), the odd one swapped in
+			// later from another mat: a sand-coated desert panel, or one gone
+			// back to the bare mill aluminium.
+			vec3 coat = col_a * (0.9 + 0.2 * shade) * mix(vec3(0.94, 1.0, 1.08), vec3(1.07, 1.0, 0.9), h12(cell + 5.3));
+			coat = age < 0.045 ? col_d * vec3(0.95, 0.9, 0.8) * (0.85 + 0.15 * shade) : (age > 0.975 ? col_c * (0.42 + 0.08 * shade) : coat);
 			// The non-skid: grit rolled into the coat, far finer than a pixel
 			// but close to, where it fades to its tone rather than shimmer.
 			float kg = keep(0.012, aa);
@@ -2166,36 +2197,46 @@ void fragment() {
 			col = coat * (0.84 + 0.32 * grit);
 			h = 0.55 + (grit - 0.5) * 0.5;
 			// The coat worn through to the aluminium: chipped along the panel
-			// edges where boots and wheels catch them, worn off the grit's
-			// peaks over the touchdown zone. Bare aluminium goes dull grey.
+			// edges where boots and wheels catch them, and worn off in lanes
+			// where the wheels come down and the crews walk from the fuel
+			// nozzle to the aircraft, broken up by the grit (its peaks go first).
 			float chip = (1.0 - smoothstep(0.0, 0.045, min(dz, dx))) * smoothstep(0.55, 0.7, tnoise(p * vec2(29.0, 37.0) + 3.1)) * keep(0.03, aa);
-			float peaks = smoothstep(0.7, 0.85, grit) * smoothstep(0.4, 0.9, scrub) * kg * 0.7;
+			vec2 walk = p - vec2(-4.2, -1.6);
+			vec2 path = vec2(4.2, 2.0);
+			float lane = (1.0 - smoothstep(0.25, 0.75, length(walk - path * clamp(dot(walk, path) / dot(path, path), 0.0, 1.0)))) * 0.8;
+			// (scuffed along the way the wheels slew as they touch down: streaks
+			// along z, broken up)
+			float worn_lane = clamp(max(tracks, lane) * smoothstep(0.38, 0.62, tnoise(vec2(p.x * 3.1, p.y * 0.7) + 2.2) * 0.7 + tnoise(w * 5.0) * 0.3 + 0.08), 0.0, 1.0) * 0.85;
+			float peaks = worn_lane * smoothstep(0.3, 0.7, grit + worn_lane * 0.25);
 			float bare = clamp(chip + peaks, 0.0, 1.0);
-			col = mix(col, col_c * (0.42 + 0.2 * grit), bare);
-			m = mix(metal, 0.45, bare);
-			r = mix(rough, 0.62, bare);
+			col = mix(col, col_c * (0.36 + 0.16 * grit), bare);
+			m = mix(metal, 0.35, bare);
+			r = mix(rough, 0.68, bare);
 			// The paint goes on over the grit and wears off it as the coat
 			// does: off its peaks first, so it thins to a speckle where the
 			// wheels sit, and it chips off the panel edges.
 			float speckle = mix(0.5, smoothstep(0.3, 0.75, tnoise(p * 61.0 + 4.4)), keep(0.016, aa));
 			float thin = clamp(scrub * 0.9 + zone * 0.25 + 0.14, 0.0, 1.0);
-			paint = pad_mark(p, aa) * (1.0 - clamp(chip * 1.4 + smoothstep(0.35, 0.9, thin * (0.6 + speckle)), 0.0, 1.0));
+			paint = pad_mark(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 0.0) * (1.0 - clamp(chip * 1.4 + smoothstep(0.35, 0.9, thin * (0.6 + speckle)), 0.0, 1.0));
 			col = mix(col, col_b * (0.78 + 0.24 * grit) * (0.9 + 0.12 * drift), paint);
-			// The joints: a dark gap along every row, a lip where one panel
-			// stands a hair proud of the next; at every panel's end the
-			// locking bar slid through, a strip of dull metal with a gap
-			// either side. (A joint's line keeps its width, its strength
-			// fading as it goes under a pixel; the rows fade before they could
-			// crawl.)
+			// The joints: a dark gap along every row with the dirt packed in
+			// either side of it, a lip where one panel stands a hair proud of
+			// the next; at every panel's end the locking bar slid through, a
+			// strip of dull metal with a gap either side. From the air it's
+			// this grid of long, narrow, staggered panels that says landing
+			// mat. (A joint's line keeps its width, its strength fading as it
+			// goes under a pixel; the rows fade before they could crawl.)
 			float rows_k = keep(0.61, aa);
-			float lj = min(0.007 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.007), dz)) * rows_k;
-			float bj = min(0.005 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.005), abs(dx - 0.022))) * rows_k;
-			float bar = (1.0 - smoothstep(0.018, 0.018 + aa, dx)) * keep(0.25, aa);
+			float lj = min(0.009 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.009), dz)) * rows_k;
+			float bj = min(0.007 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.007), abs(dx - 0.024))) * rows_k;
+			float joint_dirt = min(0.05 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.035), min(dz, abs(dx - 0.024)))) * rows_k;
+			float bar = (1.0 - smoothstep(0.02, 0.02 + aa, dx)) * keep(0.25, aa);
 			col = mix(col, mix(coat, col_c * 0.5, 0.55), bar * 0.6);
 			m = mix(m, 0.35, bar);
+			col *= 1.0 - joint_dirt * 0.32;
 			// (dust packs the joints out toward the edges; in the middle they
 			// stay open and dark)
-			vec3 gap = mix(col_a * 0.12, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
+			vec3 gap = mix(col_a * 0.1, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
 			col = mix(col, gap, clamp(lj + bj, 0.0, 1.0));
 			float lip = (h12(cell + 3.7) - 0.5) * (1.0 - smoothstep(0.0, 0.02, dz)) * rows_k;
 			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25;
@@ -2228,6 +2269,11 @@ void fragment() {
 			float spalled = 1.0 - smoothstep(jw, jw + aa, jd);
 			float gapw = 0.006 + broke * 0.004;
 			float joint = min(gapw / aa, 1.0) * (1.0 - smoothstep(gapw, gapw + aa, jd));
+			// Damp lies longest along the joints and round the edge, where the
+			// rain runs off and the grass grows up to it: dark weathering
+			// there, green-black with algae in blotches.
+			float algae = clamp(max(1.0 - smoothstep(0.0, 0.8, inward), (1.0 - smoothstep(0.0, 0.14, jd)) * 0.85) * smoothstep(0.3, 0.65, tfbm(w * 2.3 + 7.0) + 0.12), 0.0, 1.0);
+			col = mix(col, col * vec3(0.52, 0.58, 0.46), algae * 0.8);
 			// worn off in patches down to the stones
 			float sn = tfbm(w * 0.62 + 31.0) + (tnoise(p * 6.5 + 1.1) - 0.5) * 0.22 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
 			float ew = clamp(aa * 1.4, 0.004, 0.12);
@@ -2244,6 +2290,7 @@ void fragment() {
 			vec2 bcen = (bay + 0.5) * BAY - 5.0;
 			float crack = 0.0;
 			float halo = 0.0;
+			float chipped = 0.0;
 			for (int i = 0; i < 2; i++) {
 				vec2 hb = bay + vec2(21.7, 3.1) * float(i + 1) + pad_seed * 0.071;
 				float has = step(h12(hb), i == 0 ? 0.6 : 0.35);
@@ -2254,10 +2301,15 @@ void fragment() {
 				float run = dot(p - c0, vec2(-nrm.y, nrm.x));
 				float jag = (tnoise(vec2(run * 2.7, h12(hb) * 50.0)) - 0.5) * 0.16 + (tnoise(vec2(run * 11.0, 7.0 + float(i))) - 0.5) * 0.035;
 				float dist = abs(dot(p - c0, nrm) + jag);
-				float cw = 0.0025 + 0.005 * tnoise(vec2(run * 1.6, 3.0 + float(i)));
+				float cw = 0.004 + 0.009 * tnoise(vec2(run * 1.6, 3.0 + float(i)));
 				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)));
-				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.05 + 0.04 * tnoise(vec2(run * 3.0, 1.0)), dist)));
+				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.07 + 0.05 * tnoise(vec2(run * 3.0, 1.0)), dist)));
+				// (and here and there its arrises broken out, a few
+				// centimetres of the stones showing either side)
+				chipped = max(chipped, has * (1.0 - smoothstep(cw, cw + 0.03 + aa, dist)) * smoothstep(0.58, 0.66, tnoise(vec2(run * 3.7, 9.0 + float(i)))));
 			}
+			col = mix(col, agg * 0.85, chipped);
+			h = mix(h, 0.2, chipped);
 			// repairs: a bay cut out square and poured again, a hairline round it
 			vec2 pq = (p + vec2(0.7, 1.9)) / 2.3;
 			vec2 pc = floor(pq);
@@ -2298,13 +2350,13 @@ void fragment() {
 			float thin = smoothstep(0.25, 0.62, tfbm(w * 1.4 + 2.0) + 0.12);
 			float flake = smoothstep(0.55, 0.7, tnoise(p * 23.0 + 1.3)) * keep(0.04, aa) * 0.6;
 			float ghost = (1.0 - smoothstep(-aa, aa, abs(length(p) - 3.92) - 0.13)) * 0.2 * thin;
-			paint = max(pad_mark(p + wob, aa) * (0.45 + 0.55 * thin) * (1.0 - flake), ghost);
+			paint = max(pad_mark(p + wob, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 1.0) * (0.45 + 0.55 * thin) * (1.0 - flake), ghost);
 			paint *= (1.0 - patched) * (1.0 - tar) * (1.0 - worn) * (1.0 - scrub * 0.8);
 			col = mix(col, col_b * (0.8 + 0.25 * photo), paint);
 			// the joints, the cracks and what grows in them
 			float weed = smoothstep(0.6, 0.76, tnoise(p * 1.9 + 23.0)) * clamp(joint * 3.0 + halo, 0.0, 1.0);
-			col = mix(col, col * 0.5 + col_d * 0.1, halo * 0.6);
-			col = mix(col, mix(col_a * 0.1, vec3(0.04, 0.055, 0.02), weed), clamp(joint + crack + seam * 0.6, 0.0, 1.0));
+			col = mix(col, col * 0.45 + col_d * 0.08, halo * 0.7);
+			col = mix(col, mix(col_a * 0.06, vec3(0.03, 0.045, 0.015), weed), clamp(joint + crack + seam * 0.6, 0.0, 1.0));
 			h += -0.45 * clamp(joint + crack, 0.0, 1.0) - 0.15 * seam;
 			r = mix(r, 0.96, joint);
 			base = col_a * photo;
@@ -2318,7 +2370,8 @@ void fragment() {
 		float arcs = smoothstep(0.6, 0.84, tnoise(vec2(length(p) * 6.0, 3.0))) * smoothstep(0.45, 0.7, tnoise(w * 0.9 + 9.0)) * (1.0 - smoothstep(0.4, 0.9, abs(length(p) - 1.5))) * keep(0.15, aa);
 		float rubber = smoothstep(0.5, 0.75, tnoise(vec2(p.x * 7.0, p.y * 0.9) + 13.0)) * tracks * keep(0.1, aa);
 		col *= 0.9 + 0.2 * faded;
-		col *= 1.0 - zone * 0.16 * (0.6 + 0.8 * tnoise(w * 1.7)) - arcs * 0.22 - rubber * 0.3 - soot * 0.24 * (0.7 + 0.6 * drift);
+		float grimy = pattern == 28 ? 1.6 : 1.0;  // (an old pad's had years of it)
+		col *= 1.0 - (zone * 0.16 * (0.6 + 0.8 * tnoise(w * 1.7)) + soot * 0.24 * (0.7 + 0.6 * drift)) * grimy - arcs * 0.22 - rubber * 0.3;
 		// oil and fuel soaked in, a dull sheen where it's fresh
 		col = mix(col, col * mix(vec3(0.7, 0.63, 0.54), vec3(0.32, 0.29, 0.26), smoothstep(0.4, 0.8, oil)), clamp(oil * 1.4, 0.0, 1.0));
 		r = mix(r, 0.62, smoothstep(0.6, 1.0, oil) * 0.6);

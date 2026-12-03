@@ -63,7 +63,7 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		_slab(pk, hs, rng)
 	var bed := _bed(edge, lip, g, plane, rng)
 	k.part(bed[0], "gravel", Transform3D.IDENTITY, Color(0.4, 0.38, 0.34) if army else Color(0.42, 0.38, 0.32), false)
-	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.34, 0.29, 0.22), false)
+	k.part(bed[1], "earth", Transform3D.IDENTITY, Color(0.38, 0.33, 0.27), false)
 	# what a thing set down round the pad stands on (in the kit's frame):
 	# the pad, its ramps, its bed, or out past that the ground
 	var lie := func(p: Vector3) -> Vector3:
@@ -90,6 +90,16 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 			var at := Vector3(cos(a) * 2.6, top, sin(a) * 2.6)
 			pk.cyl(0.075, 0.075, 0.006, at + Vector3(0, 0.001, 0), "steel", Color(0.3, 0.3, 0.29), Vector3.ZERO, 10, false)
 			pk.part(BuildingKit.ring(0.03, 0.048), "steel", Transform3D(Basis.IDENTITY, at + Vector3(0, 0.008, 0)), Color(0.5, 0.5, 0.48), false)
+			# two of them with their tie-down chains still shackled on, the
+			# rest of each lying where it was dropped when the aircraft left
+			if i % 3 == 1:
+				var lay := Vector3(cos(a + 0.9), 0, sin(a + 0.9))
+				var chain := PackedVector3Array()
+				for c in 9:
+					var along := c * 0.17
+					chain.append(at + lay * along + lay.cross(Vector3.UP) * sin(c * 1.3 + i) * 0.12 + Vector3(0, 0.012, 0))
+				pk.part(BuildingKit.tube_mesh(chain, 0.009, 4), "steel", Transform3D.IDENTITY, Color(0.36, 0.35, 0.33), false)
+				pk.block(Vector3(0.05, 0.03, 0.1), chain[chain.size() - 1] + Vector3(0, 0.005, 0), "steel", Color(0.3, 0.3, 0.29), Vector3(0, -a, 0), false)
 	else:
 		# a militia marks its edge with old tyres, stood on their treads half
 		# sunk in the ground and painted white (the paint long since flaking):
@@ -115,6 +125,12 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		var pump := fuel_pump(k, lie.call(Vector3(-hs - 0.85, 0, -0.15)), rng)
 		_hose(k, [outlet, Vector3(-hs - 1.25, 0, -0.75), pump[0]], lie)
 		_hose(k, [pump[1], Vector3(-hs - 0.1, 0, -0.55), Vector3(-hs + 0.35, 0, -1.25), nozzle + Vector3(0.25, 0, 0.15)], lie)
+		# the grounding rod the pump is bonded to, driven in beside it, its
+		# cable clamped on (static, before any fuel moves)
+		var rod: Vector3 = lie.call(Vector3(-hs - 0.3, 0, 0.55))
+		k.cyl(0.009, 0.009, 0.42, rod + Vector3(0, 0.21, 0), "steel", Color(0.6, 0.36, 0.2), Vector3.ZERO, 6, false)
+		k.block(Vector3(0.04, 0.05, 0.04), rod + Vector3(0, 0.36, 0), "steel", Color(0.45, 0.4, 0.3), Vector3.ZERO, false)
+		BuildingWire.cable(k, rod + Vector3(0, 0.36, 0), pump[0] + Vector3(0.15, -0.06, 0.2), 0.14, 0.006, "rubber", Color(0.32, 0.42, 0.12))
 		extinguisher_cart(k, lie.call(Vector3(hs + 0.95, 0, hs - 2.2)), -PI * 0.5 + rng.randf_range(-0.2, 0.2))
 	else:
 		var pump := drums(k, lie.call(Vector3(-hs - 1.25, 0, -2.4)), rng)
@@ -153,7 +169,7 @@ static func _mat(k: BuildingKit, hs: float) -> void:
 ## An old concrete slab `hs` from its middle each way, 0.1 m proud and its
 ## foot well down, its edge broken back in a few places: earth and broken
 ## concrete lie in the bites (its bays, joints, cracks, patches and paint are
-## the pattern's).
+## the pattern's; the grass grows up to its edge, Grass._blocked_job).
 static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void:
 	const TOP := 0.1
 	const FOOT := -0.4
@@ -199,24 +215,13 @@ static func _slab(k: BuildingKit, hs: float, rng: RandomNumberGenerator) -> void
 		for j in rng.randi_range(1, 3):
 			var s := rng.randf_range(0.08, 0.2)
 			k.block(Vector3(s * 1.3, s * 0.45, s), at + turn * Vector3(rng.randf_range(-b.y, b.y) * 0.6, s * 0.2, -rng.randf_range(0.05, 0.45)), "concrete", Color(0.55, 0.54, 0.5), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)), false)
-	# and weeds where the joints and the edge hold the dirt
-	for i in rng.randi_range(6, 9):
-		var on_joint := rng.randf() < 0.35
-		var p := Vector3.ZERO
-		if on_joint:
-			var across := (hs * 2.0 / 3.0) * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
-			var along := rng.randf_range(-hs + 0.3, hs - 0.3)
-			p = Vector3(across, TOP, along) if rng.randf() < 0.5 else Vector3(along, TOP, across)
-		else:
-			p = Basis(Vector3.UP, rng.randi_range(0, 3) * PI * 0.5) * Vector3(rng.randf_range(-hs, hs), TOP - 0.03, hs + 0.05)
-		var h := rng.randf_range(0.04, 0.1)
-		var tuft: Color = BuildingWeathering.WEEDS[rng.randi() % BuildingWeathering.WEEDS.size()]
-		k.part_with(Res.foliage_cards(false), Mats.leaf_cards(false), Transform3D(Basis.from_scale(Vector3(rng.randf_range(0.06, 0.14), h, rng.randf_range(0.06, 0.14))), p + Vector3(0, h * 0.4, 0)), tuft.lerp(Color(0.5, 0.46, 0.3), rng.randf_range(0.2, 0.6)), false)
 
 
 ## The bed a pad was laid on: graded gravel from its edge (`edge` out from
 ## its middle, `lip` above the pad's plane there), then the earth the
-## downwash has scoured bare, out across a ragged margin to the ground, made
+## downwash has scoured bare (the dust of the ground the downwash has worn
+## round it, Grass.wash_field, so it runs on into that), out across a ragged
+## margin to the ground, made
 ## up into a shoulder where the ground falls away and cut back where it
 ## rises (`g` the ground's height, `plane` the pad's). Returns the gravel's
 ## mesh and the earth's.
@@ -242,7 +247,7 @@ static func _bed(edge: float, lip: float, g: Callable, plane: Callable, rng: Ran
 				out = (out + (normals[(side + 3) % 4] as Vector3)).normalized()
 			var reach := (raw[(i + n - 1) % n] + raw[i] * 2.0 + raw[(i + 1) % n]) * 0.25
 			var p := on_edge + out * reach * t
-			var y := lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) + 0.015, smoothstep(0.0, 1.0, t))
+			var y := lerpf(float(plane.call(on_edge)) + lip, float(g.call(p)) + 0.008, smoothstep(0.0, 1.0, t))
 			pts.append(Vector3(p.x, y, p.z))
 	# (each point's normal the sum of its faces', so the bed shades smooth)
 	var sums := PackedVector3Array()
@@ -331,36 +336,54 @@ static func windsock(k: BuildingKit, base: Vector3, wind_local: Vector3, rng: Ra
 	k.cyl(0.05, 0.045, 0.1, Vector3(base.x, top + 0.05, base.z), "metal_dark", Color(0.2, 0.2, 0.19), Vector3.ZERO, 8, false)
 	var heading := Basis(Vector3.UP, atan2(-wind_local.z, wind_local.x))
 	var side := heading * Vector3.BACK
-	# The sock: its throat hoop round the mast's top, the first stretch of it
-	# held straight by the frame inside it, then drooping more and more to
-	# the tail. Each band is a part, so it takes its own colour.
-	var droop0 := rng.randf_range(0.03, 0.1)
-	var droop1 := droop0 + rng.randf_range(0.18, 0.42)
+	# How full the sock flies: the weather's breeze (Fires.BREEZE), a gust
+	# more or less. Its first fifth is held round and straight on the frame's
+	# two hoops; past that, the less wind, the more it droops toward the tail
+	# and the more its slack fabric folds flat. Each band is a part, so it
+	# takes its own colour.
+	var fill := clampf(Fires.BREEZE + rng.randf_range(-0.12, 0.12), 0.05, 1.0)
+	var droop0 := 0.04 + 0.06 * (1.0 - fill)
 	var throat := Vector3(base.x, top - SOCK_THROAT - 0.04, base.z)
 	var ring_dir := heading * Vector3(cos(droop0), -sin(droop0), 0)
-	k.part(BuildingKit.ring(SOCK_THROAT - 0.012, SOCK_THROAT + 0.012), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
 	const STEPS := 15
+	const FRAME := 3  # (the step the frame's second hoop is at: 0.72 m in)
 	var centres := PackedVector3Array([throat])
 	var dirs := PackedVector3Array([ring_dir])
 	for s in STEPS:
 		var t := (s + 1.0) / STEPS
-		var a := droop0 if t < 0.2 else lerpf(droop0, droop1, pow((t - 0.2) / 0.8, 1.5))
+		var sag := smoothstep(0.2, 1.0, t)
+		var a := droop0 + sag * (0.1 + (1.0 - fill) * 1.2 * sqrt(sag))
 		var d := heading * Vector3(cos(a), -sin(a), 0)
 		centres.append(centres[s] + d * SOCK_LENGTH / STEPS)
 		dirs.append(d)
+	# the frame: the throat hoop round the mast's head, a second hoop inside
+	# the sock, and the spine over them both from the swivel
+	var second := centres[FRAME]
+	var r2 := _sock_radius(float(FRAME) / STEPS)
+	var up2 := side.cross(dirs[FRAME]).normalized()
+	k.part(BuildingKit.ring(SOCK_THROAT - 0.012, SOCK_THROAT + 0.012), mast_kind, Transform3D(BuildingKit.aim(ring_dir), throat), null, false)
+	k.part(BuildingKit.ring(r2 + 0.004, r2 + 0.02), mast_kind, Transform3D(BuildingKit.aim(dirs[FRAME]), second), null, false)
+	k.rod(Vector3(base.x, top, base.z), second + up2 * (r2 + 0.02), 0.012, mast_kind, null, 4, false)
 	var crease := rng.randf() * TAU
 	var orange := Color(0.8, 0.46, 0.28) if worn else SOCK
 	var white := Color(0.76, 0.74, 0.68) if worn else WHITE
 	for band in 5:
-		var mesh := _sock_band(centres, dirs, side, band * 3, band * 3 + 3, crease)
+		var mesh := _sock_band(centres, dirs, side, band * 3, band * 3 + 3, crease, fill)
 		mesh.set_meta(&"windsock", band)
 		k.part(mesh, "fabric", Transform3D.IDENTITY, orange if band % 2 == 0 else white, true)
 
 
+## The sock's radius `t` of the way along it: 0.45 m at its throat, tapering
+## to half that at its tail.
+static func _sock_radius(t: float) -> float:
+	return SOCK_THROAT * (1.0 - 0.48 * t)
+
+
 ## One band of a windsock's sock: the tapering tube from centre `i0` to `i1`
-## of the sock's line (`centres`, `dirs` its way at each), creased more and
-## sagging flatter toward the tail, faced inside too (it's open at both ends).
-static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, side: Vector3, i0: int, i1: int, crease: float) -> ArrayMesh:
+## of the sock's line (`centres`, `dirs` its way at each), creased toward the
+## tail and, the less it's filled (`fill`), folding flat and wider there with
+## deeper creases, faced inside too (it's open at both ends).
+static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, side: Vector3, i0: int, i1: int, crease: float, fill: float) -> ArrayMesh:
 	const SIDES := 12
 	var last := centres.size() - 1
 	var rings: Array[PackedVector3Array] = []
@@ -369,13 +392,14 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 		var t := float(i) / last
 		var d := dirs[i]
 		var up := side.cross(d).normalized()
-		var r := SOCK_THROAT * (1.0 - 0.48 * t)
+		var r := _sock_radius(t)
+		var slack := (1.0 - fill) * smoothstep(0.2, 1.0, t)
 		var ring := PackedVector3Array()
 		var out := PackedVector3Array()
 		for s in SIDES:
 			var a := TAU * s / SIDES
-			var crumple := 1.0 + 0.07 * t * sin(a * 5.0 + crease + t * 7.0)
-			var o := side * cos(a) + up * sin(a) * (1.0 - 0.16 * t * t)
+			var crumple := 1.0 + (0.05 * t + 0.16 * slack) * sin(a * 5.0 + crease + t * 7.0) + 0.06 * slack * sin(a * 3.0 - crease)
+			var o := side * cos(a) * (1.0 + 0.14 * slack) + up * sin(a) * (1.0 - 0.12 * t * t - 0.5 * slack)
 			ring.append(centres[i] + o * r * crumple)
 			out.append(o.normalized())
 		rings.append(ring)

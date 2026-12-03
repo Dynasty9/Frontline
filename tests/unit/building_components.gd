@@ -586,6 +586,20 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				pad_downwind.y = 0.0
 				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.999, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
 			sock_kit.sink.root.free()
+	# Round a helipad the ground is scoured: hardest at the pad's edge, nothing
+	# a few dozen metres out, and further downwind than up (Grass.wash_at).
+	var hw_pads := PackedFloat32Array([0.0, 0.0, 0.3, 5.0, 5.0])
+	var hw_wind := Vector3(Fires.WIND.x, 0, Fires.WIND.z).normalized()
+	check(is_equal_approx(Grass.wash_at(hw_pads, Vector3(0.0, 0.0, 1.0)), 1.0) and Grass.wash_at(hw_pads, Vector3(45.0, 0.0, 0.0)) == 0.0, "a helipad's downwash scours its edge and dies away")
+	var hw_reach := [0.0, 0.0]
+	for hw_side in 2:
+		for hw_i in 24:
+			var hw_dir := Basis(Vector3.UP, (hw_i - 11.5) / 11.5 * PI * 0.25) * (hw_wind if hw_side == 0 else -hw_wind)
+			for hw_r in range(1, 50):
+				if Grass.wash_at(hw_pads, hw_dir * float(hw_r)) <= 0.0:
+					hw_reach[hw_side] += float(hw_r) / 24.0
+					break
+	check(hw_reach[0] > hw_reach[1] + 2.0, "a helipad's downwash reaches further downwind (%.1f m, %.1f m)" % hw_reach)
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's;
