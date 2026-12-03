@@ -673,7 +673,7 @@ func tick(budget := 2500) -> void:
 		(jobs[0] as CoverJob).run()
 	else:
 		var task := WorkerThreadPool.add_group_task(func(j: int): (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		World.wait_group(task)
 	for job: CoverJob in jobs:
 		var out := job.out
 		var jc := job.cells

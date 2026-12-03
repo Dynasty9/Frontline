@@ -185,6 +185,32 @@ func _ready() -> void:
 var building := false
 
 
+## (a local server, building) What to do while a stage of the build waits on
+## the worker threads: answer the network (see build). Empty otherwise.
+static var _pump := Callable()
+
+
+## Waits for a group task on the worker threads, keeping the network going
+## meanwhile while the build asks for it (_pump): the battlefield it has sent
+## its player goes out a window at a time, and a headless host otherwise
+## serves its peers only between frames.
+static func wait_group(task: int) -> void:
+	pump_now()
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		while not WorkerThreadPool.is_group_task_completed(task):
+			_pump.call()
+			OS.delay_msec(1)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	pump_now()
+
+
+## The network answered once, between two stretches of a build's work, while
+## the build asks for it (see wait_group).
+static func pump_now() -> void:
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_pump.call()
+
+
 ## The battle itself, once the world is in the tree: the ground and all that
 ## stands on it, the routes, the AI commanders and the view. main.gd awaits it
 ## straight after adding the world. With a window it's laid out a stage at a
@@ -229,6 +255,15 @@ func build() -> void:
 		else:
 			await MapGen.new(self).generate()
 		_load_mark("map generated")
+		if not _staged and LocalServer.child:
+			# A local server's player is sent the battlefield now, as it was laid
+			# out, and lays out its own ground and builds its view while this one
+			# settles the ground and works out the routes: seconds the copy has
+			# no use for, that it waited out before. Everything it's sent is
+			# final by now (the rest is the host's own: cover, routes, the AI),
+			# and the battle stays held till it has loaded (_local_loading).
+			_pump = multiplayer.poll
+			multiplayer.poll()
 		await _breathe("Settling the ground", 0.56)
 		terrain.tick(1 << 30)
 		await _breathe("Charting the water", 0.6)
@@ -236,6 +271,7 @@ func build() -> void:
 		await _breathe("Plotting the routes", 0.62)
 		var tn := Time.get_ticks_msec()
 		nav.finalize()
+		_pump = Callable()
 		_load_mark("navigation ready")
 		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
@@ -342,6 +378,8 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if _pump.is_valid():
+		_pump.call()
 	if LocalServer.child:
 		# Generation blocks the child loop; publish here so the launcher can show each stage.
 		LocalServer._write(".progress", {"text": text, "frac": frac})
