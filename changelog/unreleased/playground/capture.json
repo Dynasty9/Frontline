@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "7b0c1896ea96f7eeae3fef77b4a8391a58c644b6",
+  "source_ref": "50d9c470e295c890d1f1d7218b5d4248f9ac57be",
   "engine": "Godot 4.7.2 stable ed1daf0bf, Forward+, Windows (NVIDIA RTX 3090)",
   "stage": "tests/fixtures/environment-views.gd as of source_ref (--capture-set=town, views playground and playground-battle), run against each checkout; tools/showcase/building-surfaces.tscn",
   "command": "godot --path CHECKOUT --resolution 1600x900 --script SOURCE_CHECKOUT/tests/fixtures/environment-views.gd -- --aivai --seed=1 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=playground,playground-battle --capture-prefix=OUTPUT (through tools/launch.py look: a hidden window, High graphics)",
@@ -26,6 +26,6 @@
       "after_only": true
     }
   ],
-  "notes": "Before is main (3a0832ce), after is this branch with main merged and the floor and ageing pass (7b0c1896). Same map, same seed, same lot and layout, so the equipment, its colours and the floor are what differ. The orbit clip of the scenery fixture was dropped: it showed nothing the stills don't.",
+  "notes": "Before is main (3a0832ce), after is this branch with main merged, the floor and ageing pass and the grain, worn-hole, leaf and equipment pass (50d9c470). Same map, same seed, same lot and layout, so the equipment, its colours and the floor are what differ. The orbit clip of the scenery fixture was dropped: it showed nothing the stills don't.",
   "composition": "PIL: comparison rows labelled in Arial Narrow, JPEG quality 82; the studio render cropped to (0, 50, 1600, 900), JPEG quality 84"
 }

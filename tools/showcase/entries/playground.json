@@ -4,20 +4,20 @@
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd (--capture-set=town, views playground and playground-battle) on the generated town (seed 1) for main and this branch, as capture.json records; tools/showcase/building-surfaces.tscn (playground) for the equipment",
   "rationale": "The change is in how the playground looks, most of all from the battle camera, so matched stills lead: the town's own playground on the same map and seed, close up and as a 1:1 crop of the default battle camera (the owner's concern), then the equipment and its floor in the studio. Nothing moves, so no clip.",
-  "source_ref": "7b0c1896ea96f7eeae3fef77b4a8391a58c644b6",
+  "source_ref": "50d9c470e295c890d1f1d7218b5d4248f9ac57be",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/playground/comparison.jpg",
-      "sha256": "7a08f5d5a6bad7bfd73e1fdc2e4f42413174f14356e8a65de5c2cbf72f5097ea"
+      "sha256": "5753e7269bc73edff508bdf12cbb83abb6fc1e821c65260feeda93493a9c26ae"
     },
     {
       "file": "changelog/unreleased/playground/equipment.jpg",
-      "sha256": "61dd7576e96586928dffb2b95d6ad9bec481ba3aa9ca04cf5a67bcc029e8c98f"
+      "sha256": "5855cff8f0725dc5819cc2636ea3f83f6eb17ebb0cbc8ace9134e5eaf4c487a7"
     },
     {
       "file": "changelog/unreleased/playground/capture.json",
-      "sha256": "418113883963c0fed9ef17cf380b55d6aa3d64c8a5fec31991be28d4f2efc461"
+      "sha256": "5462bf77315a6acf9ed13c64b2ad371ac71708a508bd4a147a830e1f8b1085b9"
     }
   ],
   "output": null

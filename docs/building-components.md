@@ -506,9 +506,9 @@ contrast kept to what the pixels hold. The wear field is cut at a threshold roug
 antialiased by its own slope, so the holes through to the black base have a crisp, broken edge; short of a hole the
 thinned coat shows the black crumb in flecks, the same share of them at any distance. Dead leaves lie in drifts
 along the edging and in the corners (`_leaves`, a hundred or so, a part per colour). The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (about 25 ms, some 9,000 vertices in one
-part and 1,000 of leaves; the grain and the worn edges cost nothing on the CPU; a whole playground about 100 ms
-cold and 4 ms cached, 63,000 vertices).
+on its post just inside the gate. The floor is built once a game per lot (about 20 ms, some 9,000 vertices in one
+part and 700 of leaves; the grain and the worn edges cost nothing on the CPU; a whole playground 70 to 110 ms cold,
+3 to 5 ms cached, 63,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
