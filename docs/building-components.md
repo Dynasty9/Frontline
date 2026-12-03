@@ -414,7 +414,8 @@ course, bricks on end a shade darker, rather than a cast lintel.
 
 A house's long walls run across its corners and its end walls fit between them, so the corner itself (the end
 wall's thickness by the long wall's) belongs to neither. MapGen marks the long walls' end bays (`Structure.ends`,
-replicated; nothing else changes and no random numbers are drawn) and those bays close the corner
+replicated and in the replay's schema; nothing else changes and no random numbers are drawn), and where a wing
+stands out from the back the bays at the ends of its far wall instead; those bays close the corner
 (`BuildingWalls.corner`): the masonry to the eaves, the plinth and the band carried round it, and the corner
 dressed: dressed quoins long and short up a stone house, bonded round the corner (each face starts the other
 way), quoins picked out in the surrounds' paint on two rendered houses in three (`quoined`), a corner board on

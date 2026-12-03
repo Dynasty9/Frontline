@@ -618,7 +618,12 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 				variant = 2  # (the wing's back door)
 			# (the corners the long walls close, as MapGen marks them)
 			var ends := 0
-			if si < 2 and not (si == 1 and k >= k0 and k < k0 + n):
+			if si == 1 and k >= k0 and k < k0 + n:
+				if k == k0:
+					ends |= 1
+				if k == k0 + n - 1:
+					ends |= 2
+			elif si < 2:
 				if k == 0:
 					ends |= 1 if si == 1 else 2
 				if k == segs - 1:
