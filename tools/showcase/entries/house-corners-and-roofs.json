@@ -4,12 +4,12 @@
   "medium": "still",
   "stage": "--scenario=town --seed=3 --mood=golden (look profile, High); tools/showcase/building-surfaces.tscn --building-kinds=house_plans",
   "rationale": "Appearance change: one matched sheet, before (main 07878462) and after: the town from the battle camera (--focus=-4,-20 --zoom=24 --pitch=-32), a street close up (--focus=-11,-25 --zoom=8 --pitch=-16), both --shot-at=8, and the studio's roofscape and house plans cropped to the houses.",
-  "source_ref": "9f7d1a34be427bd69b8a92df5751342f8f5fff20",
+  "source_ref": "6bba82c5641b1202d5278869b4b94f2ef218526c",
   "before_ref": "07878462",
   "sources": [
     {
       "file": "changelog/unreleased/house-corners-and-roofs/comparison.jpg",
-      "sha256": "4686c5ed8442034fa7f50a04d2fa07738e33641eb661bb4e9dcaf395080b5d71"
+      "sha256": "24587177244288395c056506f6fb34d547e39b59bef99ec2f2131e8fe750538f"
     }
   ],
   "output": null
