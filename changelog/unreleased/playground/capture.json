@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "dc52b52b0b79b2492b485ec402dcfb849f364e89",
+  "source_ref": "56f42cadf90eac7b49b7f9b02143a75dca836432",
   "engine": "Godot 4.7.2 stable ed1daf0bf, Forward+, Windows (NVIDIA RTX 3090)",
   "stage": "tests/fixtures/environment-views.gd as of source_ref (--capture-set=town, views playground, playground-battle, playground-swing, playground-slide, playground-spring-rider and playground-roundabout), run against each checkout",
   "command": "godot --path CHECKOUT --resolution 1600x900 --script SOURCE_CHECKOUT/tests/fixtures/environment-views.gd -- --aivai --seed=1 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=playground,playground-battle,playground-swing,playground-slide,playground-spring-rider,playground-roundabout --capture-prefix=OUTPUT (through tools/launch.py look: a hidden window, High graphics)",
