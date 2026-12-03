@@ -2143,10 +2143,10 @@ void fragment() {
 		float inward = 5.0 - max(abs(p.x), abs(p.y));
 		float drift = tfbm(w * 0.42 + 4.1);
 		float fine = tnoise(w * 7.3 + 1.9);
-		float dust = clamp((1.0 - smoothstep(-0.4, 1.4, inward)) * (0.12 + 0.6 * drift) + smoothstep(0.55, 0.85, drift) * 0.22 + (fine - 0.5) * 0.08, 0.0, 1.0);
+		float zone = 1.0 - smoothstep(0.7, 3.1, length(p - vec2(0.0, 0.45)));
+		float dust = clamp((1.0 - smoothstep(-0.4, 1.4, inward)) * (0.12 + 0.6 * drift) + smoothstep(0.62, 0.88, drift) * 0.14 * (1.0 - zone) + (fine - 0.5) * 0.06, 0.0, 1.0);
 		// (and the sun and the rain have faded it unevenly, in broad patches)
 		float faded = tfbm(w * 0.17 + 2.7);
-		float zone = 1.0 - smoothstep(0.7, 3.1, length(p - vec2(0.0, 0.45)));
 		// where the wheels (or the skids) come down, a pace either side of
 		// the H's middle, a little further forward or back each landing;
 		// and the soot the exhausts lay down behind
@@ -2206,12 +2206,13 @@ void fragment() {
 			float lane = (1.0 - smoothstep(0.25, 0.75, length(walk - path * clamp(dot(walk, path) / dot(path, path), 0.0, 1.0)))) * 0.8;
 			// (scuffed along the way the wheels slew as they touch down: streaks
 			// along z, broken up)
-			float worn_lane = clamp(max(tracks, lane) * smoothstep(0.38, 0.62, tnoise(vec2(p.x * 3.1, p.y * 0.7) + 2.2) * 0.7 + tnoise(w * 5.0) * 0.3 + 0.08), 0.0, 1.0) * 0.85;
+			float tread = (1.0 - smoothstep(0.16, 0.3, abs(abs(p.x) - 1.3))) * (1.0 - smoothstep(1.3, 2.2, abs(p.y - 0.3)));
+			float worn_lane = clamp(max(tread, lane) * smoothstep(0.5, 0.56, tnoise(vec2(p.x * 5.3, p.y * 1.1) + 2.2) * 0.6 + tnoise(p * 17.0) * 0.4 + 0.06), 0.0, 1.0) * 0.45;
 			float peaks = worn_lane * smoothstep(0.3, 0.7, grit + worn_lane * 0.25);
 			float bare = clamp(chip + peaks, 0.0, 1.0);
-			col = mix(col, col_c * (0.36 + 0.16 * grit), bare);
-			m = mix(metal, 0.35, bare);
-			r = mix(rough, 0.68, bare);
+			col = mix(col, col_c * (0.3 + 0.14 * grit), bare);
+			m = mix(metal, 0.2, bare);
+			r = mix(rough, 0.78, bare);
 			// The paint goes on over the grit and wears off it as the coat
 			// does: off its peaks first, so it thins to a speckle where the
 			// wheels sit, and it chips off the panel edges.
@@ -2371,10 +2372,9 @@ void fragment() {
 		float rubber = smoothstep(0.5, 0.75, tnoise(vec2(p.x * 7.0, p.y * 0.9) + 13.0)) * tracks * keep(0.1, aa);
 		col *= 0.9 + 0.2 * faded;
 		float grimy = pattern == 28 ? 1.6 : 1.0;  // (an old pad's had years of it)
-		col *= 1.0 - (zone * 0.16 * (0.6 + 0.8 * tnoise(w * 1.7)) + soot * 0.24 * (0.7 + 0.6 * drift)) * grimy - arcs * 0.22 - rubber * 0.3;
-		// oil and fuel soaked in, a dull sheen where it's fresh
+		col *= 1.0 - (zone * 0.15 * (0.8 + 0.4 * tnoise(w * 0.55)) + soot * 0.24 * (0.8 + 0.4 * drift)) * grimy - arcs * 0.22 - rubber * 0.4;
+		// oil and fuel soaked in, long since dry: dark, no sheen left on it
 		col = mix(col, col * mix(vec3(0.7, 0.63, 0.54), vec3(0.32, 0.29, 0.26), smoothstep(0.4, 0.8, oil)), clamp(oil * 1.4, 0.0, 1.0));
-		r = mix(r, 0.62, smoothstep(0.6, 1.0, oil) * 0.6);
 		m = mix(m, 0.0, oil);
 		// and the dust over all of it, paler on the paint
 		col = mix(col, col_d * (0.84 + 0.32 * fine), dust * 0.55);
