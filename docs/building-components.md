@@ -465,30 +465,50 @@ would show the block behind. Door leaves that swing are built in their own hinge
 
 ## The playground
 
-A town playground's equipment is `BuildingPlay`'s, built as councils buy it: heavy round steel tube painted
-bright (a swing's top beam is 114 mm tube, its legs 89 mm, so the frames still read from the battle camera),
-moulded panels in a second colour, galvanised chain and fittings, a stainless chute, rubber seats:
+A town playground's equipment is `BuildingPlay`'s, built as councils buy it and as ten years of children and
+weather leave it: heavy round steel tube powder-coated (a swing's top beam is 114 mm tube, its legs 89 mm, so the
+frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
+stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
+signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
+colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, chipped and dirtied
+up its feet; `hdpe`):
 - **Swings** (`swings`): an A-frame at each end clamped to the top beam, bearing hangers, two seats on galvanised
   chain, one of them often a toddler's cradle seat with its leg holes.
-- **A tower slide** (`slide`): four posts, a deck 1.2 m up, moulded side panels with portholes and a pitched roof, a
-  ladder with hand loops at the top, a bar over the chute to make children sit, and a stainless chute in coloured
-  sides falling at 36 degrees to a run-out on its own legs.
+- **A tower slide** (`slide`): four posts, a deck 1.2 m up, moulded side panels with portholes, a moulded pitched
+  roof (its rim turned down at the eaves and gables, two ribs a side, a ridge cap), a ladder with hand loops at the
+  top, a bar over the chute to make children sit, and a stainless chute in coloured sides falling at 36 degrees to
+  a run-out on its own legs.
 - **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, a few of its triangles filled with panels.
 - **A seesaw** (`seesaw`): a box-section beam on a pivot frame, moulded seats and hoop handles, and under each seat
   a tyre half sunk in the ground for that end to come down on.
 - **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand raked level and dug (one of
   four ways), castles turned out of the bucket, the bucket and a spade stuck in it.
-- **A roundabout** (`roundabout`): a disc in segments of two colours inside a galvanised rim, a skirt under it, a
-  hub with six arms bent down to the deck and tied by a ring.
+- **A roundabout** (`roundabout`): a painted steel disc in segments of two colours inside a galvanised rim, a
+  skirt under it, a hub with six arms bent down to the deck and tied by a ring.
 - **Spring riders** (`spring_rider`): a horse or a duck cut from thick board on a coil spring.
+
+**The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
+the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
+round the roundabout poured in a second colour a few millimetres proud. Every corner of it carries its own colour
+(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading in broad patches, dirt trodden in,
+sand kicked out round the sandpit, dead leaves and grit blown into the edges and corners, moss along the back; and,
+in the alpha, how far feet have worn it through to the black base, from where the equipment stands
+(`TownGen.playground_layout`): under each swing seat, at the slide's run-out and its ladder, in rings round the
+roundabout and the dome, either side of the seesaw's tyres, round the spring riders, in front of the benches and
+along the way in from the gate. The surface shader breaks the worn edge up raggedly. The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (about 25 ms, some 10,000 vertices in one
+part; a whole playground about 90 ms cold and 4 ms cached, 55,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
 lot: swings and slide at the back, sandpit, dome and roundabout in front behind the benches, the seesaw between;
 on a narrow or shallow lot the rows close up and the dome stands off along the street, and the fixture checks
-that no piece stands in another, the railings or the benches on any lot a playground can be given. The spring
+that no piece stands in another, the railings, the benches or the notice on any lot a playground can be given,
+and that the floor keeps inside the railings, faces up, carries its colours and is worn somewhere. The spring
 riders are put down after everything else in the town (`TownGen.playground_riders`), so every older piece keeps its
-look. Render them with `--building-kinds=playground`.
+look. Render them with `--building-kinds=playground` (laid out on a lot as a town lays them, on their floor), or
+the town's own with `--capture-set=town --capture-views=playground,playground-battle` in
+`tests/fixtures/environment-views.gd` (seed 1 has one).
 
 ## Headquarters
 

@@ -1072,7 +1072,8 @@ func _playground(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
 	var yaw := yaw_along(d)
 	var c := front + n * _depth * 0.5
 	_reserve(c, Vector2(W * 0.5, _depth * 0.5), yaw)
-	_d("soft", c, yaw, Vector3(W - 1.0, 0, _depth - 1.0))
+	# (its floor; y says whether into the lot runs along its +z or -z)
+	_d("soft", c, yaw, Vector3(W - 1.0, n.dot(_perp(d)), _depth - 1.0))
 	# a green railing all round, with the gate on the street
 	var bow := BuildingFences.BOW_TOP
 	_d("fence", front + n * 0.3 + d * (-W * 0.25 - 0.5), yaw, Vector3(W * 0.5 - 1.6, 1.0, bow))

@@ -441,13 +441,14 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					pg_r = Rect2(pg_at.x - pg_b.end.z, pg_at.y - pg_b.end.x, pg_b.size.z, pg_b.size.x)
 				pg_rects.append([pg_piece[0], pg_r, pg_piece[0] in ["climber", "roundabout"]])
 			var pg_inside := Rect2(-pg_w * 0.5 + 0.35, -pg_depth * 0.5 + 0.35, pg_w - 0.7, pg_depth - 0.7)
+			# (and the council's notice, either side of the gate: see BuildingPlay.surfacing)
 			var pg_gate := [Rect2(pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6), Rect2(-pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6),
-				Rect2(-0.3, -pg_depth * 0.5 + 0.9, 0.6, 0.6)]
+				Rect2(-0.3, -pg_depth * 0.5 + 0.9, 0.6, 0.6), Rect2(1.5, -pg_depth * 0.5 + 0.55, 0.5, 0.3), Rect2(-2.0, -pg_depth * 0.5 + 0.55, 0.5, 0.3)]
 			for pg_i in pg_rects.size():
 				var pg_a: Array = pg_rects[pg_i]
 				check(pg_inside.encloses(pg_a[1]), "a playground's %s keeps inside its railings (%s x %s)" % [pg_a[0], pg_w, pg_depth])
 				for pg_g: Rect2 in pg_gate:
-					check(not pg_g.intersects(pg_a[1]), "a playground's %s keeps off the benches by the gate (%s x %s)" % [pg_a[0], pg_w, pg_depth])
+					check(not pg_g.intersects(pg_a[1]), "a playground's %s keeps off the benches and the notice by the gate (%s x %s)" % [pg_a[0], pg_w, pg_depth])
 				for pg_j in range(pg_i + 1, pg_rects.size()):
 					var pg_c: Array = pg_rects[pg_j]
 					var pg_ra: Rect2 = pg_a[1]
@@ -457,6 +458,43 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 						# (two round things: their circles)
 						pg_apart = pg_ra.get_center().distance_to(pg_rc.get_center()) > (pg_ra.size.x + pg_rc.size.x) * 0.5
 					check(pg_apart, "a playground's %s and %s stand apart (%s x %s)" % [pg_a[0], pg_c[0], pg_w, pg_depth])
+	# ...and its floor, whichever way the lot runs: the rubber and its edging
+	# keep inside the railings and lie on the ground, the rubber faces up and
+	# carries its colours (and its wear) at every corner, the notice stands
+	# on the ground, and it is a few parts
+	for pg_side: float in [1.0, -1.0]:
+		var pfk := kit()
+		# (a lot of a size no town has, so its rubber is made here and its
+		# arrays are still the ones it was made from)
+		BuildingPlay.surfacing(pfk, 14.3, 10.7, TownGen.playground_layout(14.3, 10.7), pg_side, pfk.rng)
+		var pfb := _bounds(pfk.sink.root, Transform3D.IDENTITY)
+		check(pfb.size.x <= 13.55 and pfb.size.z <= 9.95 and pfb.position.y >= -0.15 and pfb.position.y < 0.0 and pfb.end.y <= 2.0, "a playground's floor keeps inside its railings, on the ground (%s)" % [pfb])
+		check(pfk.sink.parts <= 12, "a playground's floor is a few parts (%d)" % pfk.sink.parts)
+		var pf_pours := 0
+		for pf_child in pfk.sink.root.get_children():
+			var pfm := pf_child as MeshInstance3D
+			if pfm == null or pfm.material_override != Mats.get_mat("rubber_crumb"):
+				continue
+			pf_pours += 1
+			var pfa: Array = pfm.mesh.get_meta(&"src") if pfm.mesh.has_meta(&"src") else pfm.mesh.surface_get_arrays(0)
+			var pfv: PackedVector3Array = pfa[Mesh.ARRAY_VERTEX]
+			var pfc: PackedColorArray = pfa[Mesh.ARRAY_COLOR]
+			check(pfc.size() == pfv.size(), "the rubber carries a colour at every corner")
+			var pf_flat := true
+			var pf_up := true
+			var pf_worn := 1.0
+			for pf_i in range(0, pfv.size(), 3):
+				for pf_k in 3:
+					var pf_p := pfv[pf_i + pf_k]
+					pf_flat = pf_flat and pf_p.y >= BuildingPlay.POUR_TOP - 0.001 and pf_p.y <= BuildingPlay.POUR_TOP + 0.02 and absf(pf_p.x) <= 6.651 and absf(pf_p.z) <= 4.851
+					pf_worn = minf(pf_worn, pfc[pf_i + pf_k].a)
+				# (Godot's front faces wind clockwise seen from outside)
+				pf_up = pf_up and (pfv[pf_i + 1] - pfv[pf_i]).cross(pfv[pf_i + 2] - pfv[pf_i]).y <= 0.0
+			check(pf_flat, "the rubber lies on the ground inside its edging (side %s)" % pg_side)
+			check(pf_up, "the rubber faces up (side %s)" % pg_side)
+			check(pf_worn < 0.3, "the rubber is worn through somewhere (side %s: %s)" % [pg_side, pf_worn])
+		check(pf_pours == 1, "a playground's floor is one pour (%d)" % pf_pours)
+		pfk.sink.root.free()
 
 	# A side's HQ stands its containers and command post where its parts are,
 	# turned the way the battle puts it: its wall out in front (-z, towards

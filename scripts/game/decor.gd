@@ -873,11 +873,13 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# a farm's or a cottage's mailbox on its post (BuildingKerbside)
 			BuildingKerbside.mailbox(BuildingKit.baked(_bake, rng, _at), [Color(0.2, 0.35, 0.25), Color(0.6, 0.15, 0.12), Color(0.15, 0.25, 0.45), Color(0.12, 0.12, 0.12)][rng.randi() % 4], rng.randf() < 0.3)
 		"soft":
+			# a playground's poured rubber floor and its edging (BuildingPlay),
+			# worn where its equipment stands (the lot, a metre wider and
+			# deeper, laid out as TownGen lays it; y says which way into the lot
+			# runs here)
 			var s2: Vector3 = ex
-			# poured rubber crumb, in the colours councils buy it in (chosen
-			# from the lot's size, so the rest of the street's look is untouched)
-			var pour: Color = [Color(0.4, 0.19, 0.14), Color(0.4, 0.19, 0.14), Color(0.19, 0.27, 0.18), Color(0.17, 0.23, 0.3)][absi(roundi(s2.x * 10.0 + s2.z * 7.0)) & 3]
-			_m(Res.box(Vector3(s2.x, 0.04, s2.z)), "rubber_crumb", Vector3(0, 0.02, 0), pour, Vector3.ZERO, false)
+			var lot := Vector2(s2.x + 1.0, s2.z + 1.0)
+			BuildingPlay.surfacing(BuildingKit.baked(_bake, rng, _at), lot.x, lot.y, TownGen.playground_layout(lot.x, lot.y), -1.0 if s2.y < 0.0 else 1.0, rng)
 		"swing":
 			# (BuildingPlay)
 			BuildingPlay.swings(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()], rng.randf() < 0.6)

@@ -1597,8 +1597,20 @@ static func _preset(kind: String) -> Dictionary:
 			# streaks without its joints or pits, rather than paint's chips)
 			return {"pattern": CONCRETE, "col_a": Color(0.27, 0.37, 0.31), "col_b": Color(0.12, 0.14, 0.1), "rough": 0.55, "metal": 0.35, "bump": 0.15, "grime": 0.4, "seams": 0.0, "pitting": 0.0, "scale": 3.2}
 		"rubber_crumb":
-			# Playground safety surface; decor picks the colour of the pour.
-			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.45, 0.2, 0.15), "col_b": Color(0.7, 0.55, 0.45), "rough": 0.92, "bump": 0.6, "grime": 0.0, "scale": 1.0}
+			# A playground's wet-pour safety surface (BuildingPlay.surfacing):
+			# its vertex colours carry the pour's colours, its zones and what
+			# the years did to it, and their alpha how far feet wore it through
+			# to the black base, so col_a is a pale neutral they darken.
+			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.7, 0.7, 0.7), "col_b": Color(0.86, 0.84, 0.8), "rough": 0.92, "bump": 0.6, "grime": 0.0, "scale": 1.0, "use_vcolor": true}
+		"powder_coat":
+			# a playground frame's polyester powder coat over galvanised tube:
+			# matte, chalky after years of sun, chipped where it's knocked, the
+			# dirt splashed up its feet
+			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.42, 0.41, 0.39), "rough": 0.66, "metal": 0.0, "bump": 0.35, "grime": 0.85, "rust": 0.1, "scale": 2.0}
+		"hdpe":
+			# moulded polyethylene board (a playground's panels, roofs and
+			# animals): matte, the colour right through it, gone chalky
+			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.74, "bump": 0.15, "grime": 0.6}
 		"rubber":
 			return {"pattern": PLAIN, "col_a": Color(0.07, 0.07, 0.07), "rough": 0.85, "bump": 0.3, "grime": 0.4}
 		"straw":
@@ -2012,21 +2024,32 @@ void fragment() {
 		col = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		h = 0.5;
 	} else if (pattern == 23) {
-		// Poured rubber crumb under the swings: granules a few millimetres
-		// across, flecked paler, laid in one pour. The sun fades it in broad
-		// patches and feet pack it dark and smooth where they land. The grain
-		// is far finer than a pixel at any distance but the closest, so it
-		// fades to its average tone rather than shimmer.
+		// Wet-pour safety surfacing: a top coat of coloured rubber granules a
+		// few millimetres across, flecked paler, bound over a base of black
+		// crumb. The grain is far finer than a pixel at any distance but the
+		// closest, so it fades to its average tone rather than shimmer. The
+		// sun fades it in broad patches.
 		float grain = mix(0.5, tnoise(uv * 140.0), keep(0.007, px));
 		float fleck = step(0.74, tnoise(uv * 95.0 + 7.3)) * keep(0.01, px);
 		col = col_a * (0.82 + 0.36 * grain);
-		col = mix(col, col_b, fleck * 0.55);
+		col = mix(col, col_b, fleck * 0.4);
 		float faded = smoothstep(0.4, 0.75, tfbm(uv * 0.35 + off));
-		col = mix(col, col * 1.12 + vec3(0.015), faded * 0.5);
-		float trodden = smoothstep(0.55, 0.78, tfbm(uv * 0.6 + 11.0));
-		col *= 1.0 - trodden * 0.22;
-		r = mix(rough, rough - 0.2, trodden);
-		h = grain;
+		col = mix(col, col * 1.08 + vec3(0.01), faded * 0.5);
+		// Where feet land and scuff (under a swing, at a slide's foot, round a
+		// roundabout) the top coat goes thin, dark and smooth, then through to
+		// the black base, its edge ragged where the granules came away in
+		// clumps. How worn is in the vertex colours' alpha (1 - worn); the
+		// colour they carry is taken back out of the base, which is black
+		// whatever the pour above it was.
+		float worn = use_vcolor ? 1.0 - COLOR.a : 0.0;
+		float ragged = worn + (tnoise(uv * 2.3 + 5.1) - 0.5) * 0.4 + (tnoise(uv * 9.0 + 1.7) - 0.5) * 0.22 * keep(0.11, px);
+		float through = smoothstep(0.5, 0.62, ragged);
+		vec3 given = use_vcolor ? max(COLOR.rgb * vcolor_k, vec3(0.02)) : vec3(1.0);
+		vec3 base = vec3(0.03, 0.029, 0.027) * (0.75 + 0.5 * grain);
+		col *= 1.0 - smoothstep(0.1, 0.55, ragged) * 0.3 * min(worn * 4.0, 1.0);
+		col = mix(col, base / given, through);
+		r = mix(rough, rough - 0.16, smoothstep(0.15, 0.6, worn));
+		h = mix(grain, 0.3 + grain * 0.4, through);
 	} else if (pattern == 25) {
 		// Blister paving: a cast slab studded with flat-topped domes 25 mm
 		// across in rows 67 mm apart, six by six to the 0.4 m slab (Decor

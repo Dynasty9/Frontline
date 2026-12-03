@@ -316,8 +316,36 @@ func _subject(kind: String) -> Node3D:
 				var pr := RandomNumberGenerator.new()
 				pr.seed = 2
 				var pk := BuildingKit.nodes(play, pr)
+				var cols := [Color(0.78, 0.2, 0.14), Color(0.2, 0.42, 0.75), Color(0.92, 0.72, 0.18), Color(0.25, 0.6, 0.3), Color(0.85, 0.42, 0.12)]
+				if bp.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "surfacing"):
+					# laid out on a lot as a town lays one out (TownGen.playground_layout),
+					# on its rubber floor, the street and its gate towards -z
+					var lot := Vector2(15.0, 14.5)
+					var plan: Array = TownGen.playground_layout(lot.x, lot.y)
+					bp.call("surfacing", pk, lot.x, lot.y, plan, 1.0, pr)
+					var yaws := {"d": 0.0, "n": -PI * 0.5, "n_back": PI * 0.5, "": 0.0}
+					var rider := 0
+					for piece: Array in plan:
+						var at: Vector2 = piece[1]
+						var pp := pk.at_point(Vector3(at.x, 0, at.y), Vector3(0, yaws[piece[2]], 0))
+						match String(piece[0]):
+							"swing":
+								bp.call("swings", pp, cols[3], true)
+							"slide":
+								bp.call("slide", pp, cols[0], cols[1])
+							"climber":
+								bp.call("climber", pp, cols[4])
+							"sandbox":
+								bp.call("sandpit", pp, pr)
+							"seesaw":
+								bp.call("seesaw", pp, cols[1])
+							"roundabout":
+								bp.call("roundabout", pp, [cols[0], cols[2]])
+							"spring_rider":
+								bp.call("spring_rider", pp, rider, pr)
+								rider += 1
+					return play
 				pk.box(Vector3(14.0, 0.04, 10.0), Vector3(0, -0.02, 0), "rubber", Color(0.32, 0.36, 0.3))
-				var cols := [Color(0.78, 0.2, 0.14), Color(0.2, 0.42, 0.75), Color(0.92, 0.72, 0.18), Color(0.25, 0.6, 0.3)]
 				bp.call("swings", pk.at_point(Vector3(-4.0, 0, 2.8)), cols[1], true)
 				bp.call("slide", pk.at_point(Vector3(3.2, 0, 2.6), Vector3(0, PI, 0)), cols[0], cols[2])
 				bp.call("climber", pk.at_point(Vector3(3.6, 0, -2.4)), cols[3])
