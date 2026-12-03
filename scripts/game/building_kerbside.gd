@@ -121,25 +121,25 @@ static func stop_sign(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	var post := k.at_point(Vector3.ZERO, Vector3(rng.randf_range(-0.006, 0.006), 0.0, rng.randf_range(-0.018, 0.018)))
 	post.cyl(0.035, 0.035, 2.45, Vector3(0, 1.225, 0), "sign_post", GALV, Vector3.ZERO, 10)
 	# (the post's cap, sloped to shed the rain and lipped over the tube)
-	post.cyl(0.026, 0.039, 0.02, Vector3(0, 2.46, 0), "sign_post", GALV.darkened(0.25), Vector3.ZERO, 10, false)
+	post.cyl(0.026, 0.039, 0.02, Vector3(0, 2.46, 0), "sign_post", GALV.darkened(0.25), Vector3.ZERO, 8, false)
 	var sk := post.at_point(Vector3.ZERO, Vector3(0.0, rng.randf_range(-0.05, 0.05), 0.0))
 	var at := Transform3D(Basis.IDENTITY, Vector3(0, STOP_Y, STOP_FACE))
 	sk.part(stop_blank(), "aluminium", at, GALV)
 	var red: PackedVector2Array = _octagon(STOP_HALF - STOP_BORDER, STOP_CORNER - STOP_BORDER)[0]
-	_dirty_border(sk, "stop", _octagon(STOP_HALF, STOP_CORNER), red, 0.02, at)
-	sk.part(_octagon_mesh(STOP_HALF - STOP_BORDER, STOP_CORNER - STOP_BORDER, 0.0), "sheeting", at, SIGN_RED)
+	_dirty_border(sk, "stop", _octagon(STOP_HALF, STOP_CORNER), red, 0.02, at, SIGN_RED)
 	# The legend lies 3 mm proud of the red: flat, as printed, and far enough
 	# off it that the depth buffer keeps the two apart at the battle camera's
 	# distance (no shadow of its own: one 3 mm off the face would be acne).
 	sk.part(stop_letters(), "sheeting", Transform3D(Basis.IDENTITY, Vector3(0, STOP_Y, STOP_FACE - 0.003)), SHEETING, false)
 	# Wear on the red, on some signs: gouges where something dragged across it
 	# low down (a bicycle's pedal, a ladder's foot), the film cut through to the
-	# bare aluminium, level with the legend and clear of it below the word.
+	# bare aluminium and lifted dark along one side, level with the legend and
+	# clear of it below the word.
 	if rng.randf() < 0.45:
-		sk.part(_scratches(rng.randi_range(0, 2)), "aluminium", Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.2, 0.2)), Vector3(rng.randf_range(-0.04, 0.04), STOP_Y - 0.235, STOP_FACE - 0.003)), Color(0.8, 0.8, 0.8), false)
-	# the maker's label on the back: the order, the sheeting's class, the year
-	sk.plate(Vector3(0.08, 0.05, 0.002), Vector3(-0.16, STOP_Y - 0.25, STOP_FACE + 0.003), "plain", Color(0.66, 0.65, 0.6))
-	sk.part(_label_print(), "plain_dark", Transform3D(Basis.IDENTITY, Vector3(-0.16, STOP_Y - 0.25, STOP_FACE + 0.0055)), Color(0.12, 0.12, 0.13), false)
+		var marks := rng.randi_range(0, 2)
+		var where := Transform3D(Basis(Vector3.BACK, rng.randf_range(-0.2, 0.2)), Vector3(rng.randf_range(-0.04, 0.04), STOP_Y - 0.235, STOP_FACE - 0.003))
+		sk.part(_scratches(marks, false), "aluminium", where, Color(0.64, 0.64, 0.63), false)
+		sk.part(_scratches(marks, true), "sheeting", where, Color(0.3, 0.07, 0.06), false)
 	# Two rails across the back, and on each a clamp round the post.
 	for y: float in [STOP_Y - 0.17, STOP_Y + 0.17]:
 		_rail_and_clamp(sk, Vector3(0, y, STOP_FACE + 0.002), 0.52, 0.035)
@@ -184,9 +184,9 @@ static func _strap(inner: float, outer: float, height: float) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var h := height * 0.5
-	for i in 6:
-		var a0 := PI * i / 6.0
-		var a1 := PI * (i + 1) / 6.0
+	for i in 5:
+		var a0 := PI * i / 5.0
+		var a1 := PI * (i + 1) / 5.0
 		var d0 := Vector3(cos(a0), 0, sin(a0))
 		var d1 := Vector3(cos(a1), 0, sin(a1))
 		_quad(v, n, [d0 * outer + Vector3(0, -h, 0), d1 * outer + Vector3(0, -h, 0), d1 * outer + Vector3(0, h, 0), d0 * outer + Vector3(0, h, 0)], [d0, d1, d1, d0])
@@ -197,30 +197,50 @@ static func _strap(inner: float, outer: float, height: float) -> ArrayMesh:
 
 
 ## A sign's white along its edge (`outline`: points and the ways out from
-## them) round `inner` (what it borders, point for point; empty: the white
-## fills it), with the road's dirt along its lower edges in two bands, the
-## outer the darker: `dirt` wide along the bottom, tapering away by three
-## tenths of the way up the sides, as spray and the rain running off leave
-## it. Three cached meshes a sign (`key`), placed by `at`, level with each
-## other.
-static func _dirty_border(k: BuildingKit, key: String, outline: Array, inner: PackedVector2Array, dirt: float, at: Transform3D) -> void:
-	var pts: PackedVector2Array = outline[0]
-	var outs: PackedVector2Array = outline[1]
+## them) round `inner` (what it borders, point for point, filled in `fill`;
+## empty: the white fills it), with the road's dirt along its lower edges in
+## two bands, the outer the darker: `dirt` wide along the bottom, tapering
+## away by three tenths of the way up the sides and ragged along its length,
+## as spray and the rain running off leave it (the lower flats cut into
+## quarters, both outlines alike, so its width can wander). Cached meshes a
+## sign (`key`), placed by `at`, level with each other.
+static func _dirty_border(k: BuildingKit, key: String, outline: Array, inner: PackedVector2Array, dirt: float, at: Transform3D, fill := Color.WHITE) -> void:
+	var src: PackedVector2Array = outline[0]
+	var src_outs: PackedVector2Array = outline[1]
+	var pts := PackedVector2Array()
+	var outs := PackedVector2Array()
+	var fills := PackedVector2Array()
+	for i in src.size():
+		var j := (i + 1) % src.size()
+		pts.append(src[i])
+		outs.append(src_outs[i])
+		if not inner.is_empty():
+			fills.append(inner[i])
+		if src[i].distance_to(src[j]) > 0.05 and src[i].y + src[j].y < 0.0:
+			for q: float in [0.25, 0.5, 0.75]:
+				pts.append(src[i].lerp(src[j], q))
+				outs.append(src_outs[i])
+				if not inner.is_empty():
+					fills.append(inner[i].lerp(inner[j], q))
 	var lo := INF
 	var hi := -INF
 	for p in pts:
 		lo = minf(lo, p.y)
 		hi = maxf(hi, p.y)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(key)
 	var mid := PackedVector2Array()
 	var edge := PackedVector2Array()
 	for i in pts.size():
 		var t := clampf((lo + (hi - lo) * 0.3 - pts[i].y) / ((hi - lo) * 0.26), 0.0, 1.0)
-		var w := dirt * t * t * (3.0 - 2.0 * t)
-		mid.append(pts[i] - outs[i] * w * 0.45)
+		var w := dirt * t * t * (3.0 - 2.0 * t) * r.randf_range(0.5, 1.0)
+		mid.append(pts[i] - outs[i] * w * r.randf_range(0.35, 0.6))
 		edge.append(pts[i] - outs[i] * w)
-	k.part(BuildingKit.shape("sign_white|" + key, func() -> Array: return [[_sheet(edge, inner), Transform3D.IDENTITY]]), "sheeting", at, SHEETING)
-	k.part(BuildingKit.shape("sign_dirt|" + key, func() -> Array: return [[_sheet(pts, mid), Transform3D.IDENTITY]]), "sheeting", at, SHEETING * Color(0.68, 0.62, 0.52))
-	k.part(BuildingKit.shape("sign_grime|" + key, func() -> Array: return [[_sheet(mid, edge), Transform3D.IDENTITY]]), "sheeting", at, SHEETING * Color(0.85, 0.8, 0.7))
+	k.part(BuildingKit.shape("sign_white|" + key, func() -> Array: return [[_sheet(edge, fills), Transform3D.IDENTITY]]), "sheeting", at, SHEETING)
+	k.part(BuildingKit.shape("sign_dirt|" + key, func() -> Array: return [[_sheet(pts, mid), Transform3D.IDENTITY]]), "sheeting", at, SHEETING * Color(0.56, 0.52, 0.45))
+	k.part(BuildingKit.shape("sign_grime|" + key, func() -> Array: return [[_sheet(mid, edge), Transform3D.IDENTITY]]), "sheeting", at, SHEETING * Color(0.78, 0.75, 0.68))
+	if not fills.is_empty():
+		k.part(BuildingKit.shape("sign_fill|" + key, func() -> Array: return [[_sheet(fills, PackedVector2Array()), Transform3D.IDENTITY]]), "sheeting", at, fill)
 
 
 ## (a round bar `r` thick along `points`, four-sided but shaded round, its
@@ -381,12 +401,13 @@ static func _quad(v: PackedVector3Array, n: PackedVector3Array, p: Array, pn: Ar
 			n.append_array([pn[t[0]], pn[t[1]], pn[t[2]]])
 
 
-## Scratches through a sign's film (one of three sets): two or three gouges
-## a hand long in no one direction, each a few jagged runs that wander and
-## narrow from a few millimetres to a hairline, as grit dragged across a face
-## cuts them. Flat, facing -z, around the origin.
-static func _scratches(which: int) -> ArrayMesh:
-	return BuildingKit.shape("sign_scratches|%d" % which, func() -> Array:
+## Gouges through a sign's film (one of three sets): two or three a hand long
+## in no one direction, each a run of short jagged cuts that narrow from a few
+## millimetres to a hairline, as grit dragged across a face cuts them; with
+## `lifted`, instead the film's torn edge curled up dark along one side of
+## each, beside it and level with it. Flat, facing -z, around the origin.
+static func _scratches(which: int, lifted: bool) -> ArrayMesh:
+	return BuildingKit.shape("sign_scratches|%d|%s" % [which, lifted], func() -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = 7331 + which
 		var v := PackedVector3Array()
@@ -394,33 +415,19 @@ static func _scratches(which: int) -> ArrayMesh:
 		for s in 2 + which % 2:
 			var p := Vector2(r.randf_range(-0.05, 0.02), r.randf_range(-0.02, 0.02))
 			var heading := r.randf_range(-0.5, 0.5) + (PI if r.randf() < 0.5 else 0.0)
-			var width := r.randf_range(0.0028, 0.0038)
-			for run in 3:
-				heading += r.randf_range(-0.3, 0.3)
-				var q := p + Vector2(cos(heading), sin(heading)) * r.randf_range(0.015, 0.028)
-				_ribbon(PackedVector2Array([p, q]), width, false, v, n)
+			var width := r.randf_range(0.003, 0.004)
+			for run in 6:
+				heading += r.randf_range(-0.35, 0.35)
+				var q := p + Vector2(cos(heading), sin(heading)) * r.randf_range(0.011, 0.019)
+				# (ragged: each cut a little wider or narrower than the last)
+				var cut := width * r.randf_range(0.7, 1.15)
+				if lifted:
+					var side := (q - p).orthogonal().normalized() * (cut * 0.5 + 0.0006)
+					_ribbon(PackedVector2Array([p + side, q + side]), 0.0012, false, v, n)
+				else:
+					_ribbon(PackedVector2Array([p, q]), cut, false, v, n)
 				p = q
-				width *= r.randf_range(0.55, 0.75)
-		return [[BuildingKit._commit(v, n), Transform3D.IDENTITY]])
-
-
-## The print on a sign maker's label (facing +z, the sign's back, around the
-## origin, on an 80 by 50 mm label): the maker's name in a bold line, the
-## order number, the sheeting's class and the year in small type, as runs of
-## short bars, no longer readable from arm's length.
-static func _label_print() -> ArrayMesh:
-	return BuildingKit.shape("sign_label_print", func() -> Array:
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var lines := [[0.016, 0.0045, [0.034, 0.012]], [0.003, 0.0028, [0.012, 0.018, 0.01]], [-0.006, 0.0028, [0.02, 0.008, 0.016]], [-0.015, 0.0028, [0.009, 0.014]]]
-		for line: Array in lines:
-			var x := -0.032
-			for w: float in line[2]:
-				var y: float = line[0]
-				var h: float = line[1] * 0.5
-				BuildingKit._tri(v, n, Vector3(x, y - h, 0), Vector3(x + w, y - h, 0), Vector3(x + w, y + h, 0), Vector3.BACK)
-				BuildingKit._tri(v, n, Vector3(x, y - h, 0), Vector3(x + w, y + h, 0), Vector3(x, y + h, 0), Vector3.BACK)
-				x += w + 0.004
+				width *= 0.8
 		return [[BuildingKit._commit(v, n), Transform3D.IDENTITY]])
 
 
@@ -438,7 +445,7 @@ static func sign_word(word: String, cap: float) -> ArrayMesh:
 	return BuildingKit.shape("sign_word|%s|%.3f" % [word, cap], func() -> Array:
 		var stroke := 0.16
 		var gap := 0.12
-		var steps := 6 if cap > 0.12 else 3
+		var steps := 5 if cap > 0.12 else 3
 		var strokes: Array = []  # [closed, centre line], in cap heights, x as read
 		var x := 0.0
 		for ch in word:
@@ -620,7 +627,7 @@ static func _ribbon(line: PackedVector2Array, width: float, closed: bool, v: Pac
 
 
 ## (traffic blue, RAL 5017: a greenish blue, not a violet one)
-const PARKING_BLUE := Color(0.02, 0.25, 0.42)
+const PARKING_BLUE := Color(0.0, 0.24, 0.5)
 
 
 ## The sign at the start of a run of parking bays (TownGen.kerbside), facing
@@ -635,15 +642,14 @@ static func parking_sign(k: BuildingKit) -> void:
 	var face := -0.056
 	var panel := Transform3D(Basis.IDENTITY, Vector3(0, 2.27, face))
 	k.part(panel_blank(Vector2(0.23, 0.23), 0.03), "aluminium", panel, GALV)
-	_dirty_border(k, "parking", _panel(Vector2(0.23, 0.23), 0.03), _panel(Vector2(0.21, 0.21), 0.01)[0], 0.015, panel)
-	k.part(_panel_mesh(Vector2(0.21, 0.21), 0.01, 0.0), "sheeting", panel, PARKING_BLUE)
+	_dirty_border(k, "parking", _panel(Vector2(0.23, 0.23), 0.03), _panel(Vector2(0.21, 0.21), 0.01)[0], 0.015, panel, PARKING_BLUE)
 	# (the P 3 mm proud of the blue, as STOP is of the red)
 	k.part(sign_word("P", 0.3), "sheeting", panel.translated(Vector3(0, 0, -0.003)), SHEETING, false)
 	# the plate: its border printed in from the edge and the hours in two
 	# lines of the same type, both 3 mm proud of the white as the P is
 	var plate := Transform3D(Basis.IDENTITY, Vector3(0, 1.91, face))
 	k.part(panel_blank(Vector2(0.23, 0.1), 0.02), "aluminium", plate, GALV)
-	_dirty_border(k, "plate", _panel(Vector2(0.23, 0.1), 0.02), PackedVector2Array(), 0.02, plate)
+	_dirty_border(k, "plate", _panel(Vector2(0.23, 0.1), 0.02), PackedVector2Array(), 0.026, plate)
 	k.part(_panel_mesh(Vector2(0.222, 0.092), 0.012, 0.006), "sheeting", plate.translated(Vector3(0, 0, -0.003)), Color(0.1, 0.1, 0.11), false)
 	k.part(sign_word("MO-SA", 0.06), "sheeting", plate.translated(Vector3(0, 0.042, -0.003)), Color(0.1, 0.1, 0.11), false)
 	k.part(sign_word("8-18 h", 0.06), "sheeting", plate.translated(Vector3(0, -0.042, -0.003)), Color(0.1, 0.1, 0.11), false)

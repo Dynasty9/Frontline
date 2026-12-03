@@ -542,7 +542,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# back from their edge, and the post's foot stands on the ground.
 	# A sign's wear (its gouges), where it has any, lies level with the legend,
 	# in the red and clear of the word, and never over another mark.
-	var stp_marks := [BuildingKerbside._scratches(0), BuildingKerbside._scratches(1), BuildingKerbside._scratches(2)]
+	var stp_marks := [BuildingKerbside._scratches(0, false), BuildingKerbside._scratches(1, false), BuildingKerbside._scratches(2, false)]
 	var stp_worn := 0
 	for stp_seed in 8:
 		var stp_k := kit()
@@ -597,7 +597,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# lower third; and the blank's fold runs back from the border's edge.
 	var stp_white: ArrayMesh = BuildingKit.shape("sign_white|stop", func() -> Array: return [])
 	var stp_dirt: Array = [BuildingKit.shape("sign_dirt|stop", func() -> Array: return []), BuildingKit.shape("sign_grime|stop", func() -> Array: return [])]
-	var stp_red := BuildingKerbside._octagon_mesh(BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER, BuildingKerbside.STOP_CORNER - BuildingKerbside.STOP_BORDER, 0.0)
+	var stp_red: ArrayMesh = BuildingKit.shape("sign_fill|stop", func() -> Array: return [])
 	var stp_rb: AABB = stp_white.get_aabb()
 	for stp_d: ArrayMesh in stp_dirt:
 		stp_rb = stp_rb.merge(stp_d.get_aabb())

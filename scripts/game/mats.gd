@@ -1600,7 +1600,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a trace of grime only so the shader finds the ground under it,
 			# which the road spray it carries is measured from)
 			# (its top film is a smooth acrylic: a sheen at a glancing angle)
-			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.24, "bump": 0.0, "grime": 0.01}
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.3, "bump": 0.0, "grime": 0.01}
 		"aluminium":
 			# a sign's mill-finish aluminium blank and its rails (the MILL
 			# pattern): dull grey metal, its oxide mottled, the rolling marks
@@ -2689,11 +2689,13 @@ void fragment() {
 		// while white only dulls; a film of road grime settles over it all,
 		// and the rain runs it down the face in faint streaks.
 		float peak = max(col.r, max(col.g, col.b));
-		float bleach = 0.01 + 0.06 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
+		float bleach = 0.04 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
 		col += (vec3(peak) - col) * bleach;
-		float run = smoothstep(0.5, 0.82, tnoise(vec2(uv.x * 38.0, uv.y * 1.2 + 3.3)))
-			* smoothstep(0.35, 0.7, tnoise(vec2(uv.x * 9.0, uv.y * 2.6 + 1.7))) * keep(0.026, px);
-		float filmed = 0.03 + 0.1 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.22 * run;
+		// (the runs: a few faint ones a couple of centimetres wide, down the
+		// face from where the rain gathers along the top)
+		float run = smoothstep(0.52, 0.8, tnoise(vec2(uv.x * 22.0, uv.y * 0.9 + 3.3)))
+			* smoothstep(0.3, 0.65, tnoise(vec2(uv.x * 6.0, uv.y * 1.8 + 1.7))) * keep(0.04, px);
+		float filmed = 0.03 + 0.1 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.3 * run;
 		col = mix(col, vec3(0.04, 0.034, 0.026), filmed);
 		r = mix(r, 0.6, filmed);
 	}
@@ -2702,12 +2704,12 @@ void fragment() {
 		// toward its lower edge than its top, face and back (its height over
 		// the ground, as the grime at a wall's foot takes it); and dust settles
 		// on whatever faces up: a rail's top edge, the fold along a sign's top.
-		float spray = 1.0 - smoothstep(1.2, 2.7, wpos.y - ground_y);
+		float spray = 1.0 - smoothstep(1.1, 2.8, wpos.y - ground_y);
 		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
-		float dirtied = clamp(spray * 0.42 + settled * 0.42, 0.0, 0.6);
+		float dirtied = clamp(spray * 0.65 + settled * 0.42, 0.0, 0.65);
 		// (road grime is a dark brown: it darkens and browns a red, never
 		// pinks it, and browns a white)
-		col = mix(col, vec3(0.085, 0.058, 0.034), dirtied);
+		col = mix(col, vec3(0.05, 0.034, 0.02), dirtied);
 		r = mix(r, 0.8, dirtied);
 		m *= 1.0 - dirtied;
 	}
