@@ -1729,7 +1729,7 @@ static func _preset(kind: String) -> Dictionary:
 			# the pad's own frame (col_b the paint, col_c the bare metal where
 			# the coat's worn through, col_d the dust blown over it, and the
 			# sand coat of a panel swapped in from a desert mat)
-			return {"pattern": LANDING_MAT, "col_a": Color(0.19, 0.2, 0.135), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.6, "grime": 0.0, "local_space": true}
+			return {"pattern": LANDING_MAT, "col_a": Color(0.19, 0.2, 0.135), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.85, "grime": 0.0, "local_space": true}
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
@@ -2368,12 +2368,14 @@ void fragment() {
 			// (scuffed along the way the wheels slew as they touch down: streaks
 			// along z, broken up)
 			float tread = (1.0 - smoothstep(0.16, 0.3, abs(abs(p.x) - 1.3))) * (1.0 - smoothstep(1.3, 2.2, abs(p.y - 0.3)));
-			float worn_lane = clamp(max(tread, lane) * smoothstep(0.5, 0.56, tnoise(vec2(p.x * 5.3, p.y * 1.1) + 2.2) * 0.6 + tnoise(p * 17.0) * 0.4 + 0.06), 0.0, 1.0) * 0.45;
-			float peaks = worn_lane * smoothstep(0.3, 0.7, grit + worn_lane * 0.25);
+			// (worn through in hard-edged patches, the bright metal polished by
+			// the wheels; close to, broken up by the grit, its peaks gone first)
+			float worn_lane = clamp(max(tread, lane) * smoothstep(0.55, 0.575, tnoise(vec2(p.x * 5.3, p.y * 1.1) + 2.2) * 0.6 + tnoise(p * 17.0) * 0.4 + 0.04), 0.0, 1.0);
+			float peaks = worn_lane * mix(1.0, smoothstep(0.25, 0.55, grit + worn_lane * 0.25), kg);
 			float bare = clamp(chip + peaks, 0.0, 1.0);
-			col = mix(col, col_c * (0.3 + 0.14 * grit), bare);
-			m = mix(metal, 0.2, bare);
-			r = mix(rough, 0.78, bare);
+			col = mix(col, col_c * (0.58 + 0.16 * grit), bare);
+			m = mix(metal, 0.6, bare);
+			r = mix(rough, 0.42, bare);
 			// The paint goes on over the grit and wears off it as the coat
 			// does: off its peaks first, so it thins to a speckle where the
 			// wheels sit, and it chips off the panel edges.
@@ -2402,7 +2404,10 @@ void fragment() {
 			vec3 gap = mix(col_a * 0.25, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
 			col = mix(col, gap, clamp(lj + bj, 0.0, 1.0));
 			float lip = (h12(cell + 3.7) - 0.5) * (1.0 - smoothstep(0.0, 0.02, dz)) * rows_k;
-			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25;
+			// (every panel's edges rounded down into its joints, so the grid
+			// stands in relief in a low sun)
+			float bevel = (1.0 - smoothstep(0.0, 0.035, min(dz, abs(dx - 0.024)))) * keep(0.15, aa);
+			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25 - 0.3 * bevel;
 			// some panels hold more dirt than others (one by the fuel, one where men cross)
 			dust = clamp(dust + (h12(cell + 9.1) - 0.6) * 0.1 * (1.0 - zone), 0.0, 1.0);
 			base = coat;
@@ -2421,6 +2426,12 @@ void fragment() {
 			// of lichen here and there
 			float damp = smoothstep(0.5, 0.8, tfbm(w * 0.33 + 13.0));
 			col = mix(col, col * vec3(0.72, 0.7, 0.64), damp * 0.6);
+			// and broad stains where water stood and dried, tea-brown, darker
+			// at the tide-line round them
+			float pool = tfbm(w * 0.19 + 51.0) + (tnoise(p * 1.3 + 7.0) - 0.5) * 0.08;
+			float stood = smoothstep(0.5, 0.6, pool);
+			float tide_line = stood * (1.0 - smoothstep(0.6, 0.68, pool));
+			col = mix(col, col * vec3(0.76, 0.69, 0.56), stood * 0.7 + tide_line * 0.3);
 			h = 0.5 + (dot(photo, vec3(0.333)) - 1.0) * 0.5;
 			// the joints, at a third and two thirds across
 			float jx = abs(abs(p.x) - BAY * 0.5);
@@ -2437,6 +2448,10 @@ void fragment() {
 			// there, green-black with algae in blotches.
 			float algae = clamp(max(1.0 - smoothstep(0.0, 0.8, inward), (1.0 - smoothstep(0.0, 0.14, jd)) * 0.85) * smoothstep(0.3, 0.65, tfbm(w * 2.3 + 7.0) + 0.12), 0.0, 1.0);
 			col = mix(col, col * vec3(0.52, 0.58, 0.46), algae * 0.8);
+			// (in the joints themselves a strip of it a few centimetres wide,
+			// green-black, thick where the water lies longest)
+			float in_joint = (1.0 - smoothstep(0.012, 0.04 + 0.02 * tnoise(vec2(along * 1.7, 3.0)), jd)) * (0.55 + 0.45 * smoothstep(0.3, 0.6, tfbm(w * 1.6 + 3.0)));
+			col = mix(col, vec3(0.032, 0.042, 0.02) * (0.8 + 0.5 * tnoise(p * 23.0)), in_joint * 0.85);
 			// worn off in patches down to the stones
 			// (scaled patches, rounded and ragged at the edge, not dendrites)
 			float sn = tfbm(w * 0.55 + 31.0) + (tnoise(p * 2.4 + 1.1) - 0.5) * 0.1 + (tnoise(p * 9.0 + 4.1) - 0.5) * 0.04 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
@@ -2477,7 +2492,9 @@ void fragment() {
 				// barely parted)
 				float cn = max(tnoise(vec2(run * 2.3, 3.0 + float(i))), 0.0);
 				float cw = 0.0015 + 0.014 * cn * cn;
-				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)));
+				// (dark where it's open and full of dirt, greyer where it's
+				// hairline and clean)
+				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)) * (0.4 + 0.6 * smoothstep(0.3, 0.7, tnoise(vec2(run * 1.9, 6.0 + float(i))))));
 				// and off the long crack a branch or two, tapering out
 				vec2 tang = vec2(-nrm.y, nrm.x);
 				for (int j = 0; j < 2; j++) {
@@ -2492,12 +2509,14 @@ void fragment() {
 					float bw = 0.0012 + 0.006 * (1.0 - bt);
 					crack = max(crack, has * (i == 0 ? 1.0 : 0.0) * min(bw / aa, 1.0) * (1.0 - smoothstep(bw, bw + aa, bdist)));
 				}
-				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.07 + 0.05 * tnoise(vec2(run * 3.0, 1.0)), dist)));
+				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.025 + 0.04 * tnoise(vec2(run * 3.0, 1.0)), dist)) * smoothstep(0.35, 0.65, tnoise(vec2(run * 1.3, 4.0 + float(i)))));
 				// (and here and there its arrises broken out, a few
 				// centimetres of the stones showing either side)
 				chipped = max(chipped, has * (1.0 - smoothstep(cw, cw + 0.04 + aa, dist)) * smoothstep(0.52, 0.6, tnoise(vec2(run * 3.7, 9.0 + float(i)))));
 			}
-			col = mix(col, agg * 0.85, chipped);
+			// (an arris broken out is fresh concrete: paler than the weathered
+			// top, its stones showing)
+			col = mix(col, mix(col * 1.22, agg * 1.5, 0.35), chipped * 0.85);
 			h = mix(h, 0.2, chipped);
 			// repairs: a bay cut out square and poured again, a hairline round it
 			vec2 pq = (p + vec2(0.7, 1.9)) / 2.3;
@@ -2547,7 +2566,7 @@ void fragment() {
 			col = mix(col, col_b * (0.8 + 0.25 * photo), paint);
 			// the joints, the cracks and what grows in them
 			float weed = smoothstep(0.6, 0.76, tnoise(p * 1.9 + 23.0)) * clamp(joint * 3.0 + halo, 0.0, 1.0);
-			col = mix(col, col * 0.45 + col_d * 0.08, halo * 0.7);
+			col = mix(col, col * 0.62 + col_d * 0.06, halo * 0.55);
 			col = mix(col, mix(col_a * 0.06, vec3(0.03, 0.045, 0.015), weed), clamp(joint + crack + seam * 0.6, 0.0, 1.0));
 			h += -0.45 * clamp(joint + crack, 0.0, 1.0) - 0.15 * seam;
 			r = mix(r, 0.96, joint);

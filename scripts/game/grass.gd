@@ -734,7 +734,7 @@ class ChunkJob:
 			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
 			xf.append(Transform3D(basis, p))
-			cd.append(Color(g, rng.randf(), m, 0))
+			cd.append(Color(g, rng.randf(), m, scoured))
 			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
 				# grass grows up to a track's edge; a shrub would be cut back from it
 				if not _near_bare(p, 1.5):
@@ -925,6 +925,7 @@ varying float h;
 varying float g;
 varying float rnd;
 varying float wet;
+varying float beaten;  // round a helipad, how hard its downwash has dried and flattened it (Grass.wash_at)
 varying float burnt;
 varying float drifted;  // (snow) lying deep 1, thin where the wind or the sun has thinned it 0 (SnowLie)
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
@@ -937,6 +938,7 @@ void vertex() {
 	g = INSTANCE_CUSTOM.r;
 	rnd = INSTANCE_CUSTOM.g;
 	wet = INSTANCE_CUSTOM.b;
+	beaten = INSTANCE_CUSTOM.a;
 	vec3 o = MODEL_MATRIX[3].xyz;
 #ifdef CLOUD_PATTERN
 	cloud_v = cloud_sun(o);
@@ -990,6 +992,9 @@ void fragment() {
 	// Tips cure to straw where the ground dries out, as the turf beneath them does.
 	float cured = clamp((1.0 - wet) * 0.8 + (1.0 - g) * 0.4 + (rnd - 0.7) * 0.6 - 0.08, 0.0, 0.9);
 	col = mix(col, dry_col, cured * smoothstep(0.2, 1.0, h));
+	// Round a helipad the downwash has dried it right down to straw, pale
+	// as it's beaten flat, not just its tips.
+	col = mix(col, dry_col * (1.0 + 0.2 * rnd), smoothstep(0.02, 0.3, beaten) * 0.85 * smoothstep(0.0, 0.4, h));
 	col *= mix(1.0, 0.86, wet) * (0.85 + 0.3 * rnd);
 	// scorched brown at the edge of a scar, burnt to black stubble where it burnt through
 	vec3 scorched = mix(vec3(0.09, 0.075, 0.05), vec3(0.026, 0.024, 0.021), smoothstep(0.55, 1.0, burnt));

@@ -515,9 +515,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
-	# A helipad's pad and its fittings keep about its footprint (the fuel pit,
-	# the windsock and the flag stand a pace or two off its edges; only the
-	# sock itself flies further, with the wind), for either side.
+	# A helipad's pad and its fittings keep about its footprint (the windsock
+	# and the flag stand a pace or two off its edges, the fuel pit off a
+	# corner, clear of the pad; only the sock itself flies further, with the
+	# wind), for either side.
 	for side in 2:
 		var hp := Structure.preview_model("helipad", side)
 		var hpb := _bounds(hp, Transform3D.IDENTITY)
@@ -531,7 +532,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			if hp_mi != null and hp_mi.mesh != null and not hp_mi.mesh.has_meta(&"windsock"):
 				var hp_box := hp_mi.transform * hp_mi.mesh.get_aabb()
 				hp_fit = hp_box if hp_fit.size == Vector3.ZERO else hp_fit.merge(hp_box)
-		check(hp_fit.position.x >= -9.8 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
+		check(hp_fit.position.x >= -10.8 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -11.0 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
 		hpk.sink.root.free()
 	# On sloping, uneven ground the pad is laid to the ground's fall: no corner
 	# sinks into it or stands far off it, its bed runs between the pad's edge

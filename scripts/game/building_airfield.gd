@@ -109,8 +109,8 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 				_tyre(k, lie.call(turn * Vector3(along, 0, -hs - 0.6)), -side * PI * 0.5 + rng.randf_range(-0.15, 0.15), rng)
 	# the windsock off one corner, the flag off the opposite one
 	windsock(k, lie.call(Vector3(hs + 1.25, 0, -hs - 1.25)), wind_local, rng, not army)
-	# the fuel along the near side, its hose run onto the pad to the nozzle
-	# laid there on its drip pan, and the fire point across from it
+	# the fuel off one side, its hose run onto the pad to the nozzle laid
+	# there on its drip pan, and the fire point across from it
 	var nozzle: Vector3 = lie.call(NOZZLE)
 	_nozzle(pk, NOZZLE + Vector3(0, top, 0))
 	if army:
@@ -120,13 +120,22 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		var pit_y := -INF
 		for corner: Vector3 in [Vector3(-0.95, 0, -1.5), Vector3(0.95, 0, -1.5), Vector3(-0.95, 0, 1.5), Vector3(0.95, 0, 1.5)]:
 			pit_y = maxf(pit_y, (lie.call(pit + corner) as Vector3).y)
-		var outlet := bladder(k, Vector3(pit.x, pit_y, pit.z), PI * 0.5, rng)
-		var pump := fuel_pump(k, lie.call(Vector3(-hs - 0.85, 0, -0.15)), rng)
-		_hose(k, [outlet, Vector3(-hs - 1.25, 0, -0.75), pump[0]], lie)
-		_hose(k, [pump[1], Vector3(-hs - 0.1, 0, -0.55), Vector3(-hs + 0.35, 0, -1.25), nozzle + Vector3(0.25, 0, 0.15)], lie)
+		var outlet := bladder(k, Vector3(pit.x, pit_y, pit.z), -PI * 0.5, rng)
+		# the pump between the pit and the pad, the hose from the tank up out
+		# of the pit over its bank (pit_lie: the bank's height there) to it,
+		# and on from it to the nozzle at the pad's edge
+		var pit_lie := func(q: Vector3) -> Vector3:
+			var d := Vector2(absf(q.x - pit.x) - 0.95, absf(q.z - pit.z) - 1.5)
+			var out := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() + minf(maxf(d.x, d.y), 0.0)
+			var bank := 0.6 * sin(clampf(out / 0.46, 0.0, 1.0) * PI * 0.5) if out < 0.46 else 0.6 * (1.0 - smoothstep(0.46, 1.36, out))
+			var under: Vector3 = lie.call(q)
+			return Vector3(q.x, maxf(under.y, pit_y + (0.03 if out < 0.0 else bank + 0.04)), q.z)
+		var pump := fuel_pump(k, lie.call(Vector3(-hs - 2.0, 0, -3.4)), rng)
+		_hose(k, [outlet, Vector3(pit.x, 0, pit.z + 2.0), Vector3(pit.x + 0.2, 0, pit.z + 3.2), pump[0]], pit_lie)
+		_hose(k, [pump[1], Vector3(-hs - 0.55, 0, -2.6), Vector3(-hs + 0.3, 0, -1.9), nozzle + Vector3(0.25, 0, 0.15)], lie)
 		# the grounding rod the pump is bonded to, driven in beside it, its
 		# cable clamped on (static, before any fuel moves)
-		var rod: Vector3 = lie.call(Vector3(-hs - 0.3, 0, 0.55))
+		var rod: Vector3 = lie.call(Vector3(-hs - 1.45, 0, -2.7))
 		k.cyl(0.009, 0.009, 0.42, rod + Vector3(0, 0.21, 0), "steel", Color(0.6, 0.36, 0.2), Vector3.ZERO, 6, false)
 		k.block(Vector3(0.04, 0.05, 0.04), rod + Vector3(0, 0.36, 0), "steel", Color(0.45, 0.4, 0.3), Vector3.ZERO, false)
 		BuildingWire.cable(k, rod + Vector3(0, 0.36, 0), pump[0] + Vector3(0.15, -0.06, 0.2), 0.14, 0.006, "rubber", Color(0.32, 0.42, 0.12))
@@ -607,13 +616,16 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 			var fold := absf(sin(a * 1.5 + crease + t * 3.0 + slack * 1.2 * t)) - 0.64
 			var crumple := 1.0 + held * ((0.05 + 0.05 * t + 0.55 * slack) * fold + (0.02 + 0.12 * slack) * sin(a * 2.0 - crease + t * 3.0))
 			crumple *= 1.0 + held * (0.04 + 0.5 * slack) * (absf(sin(t * 9.0 + crease)) - 0.64)
+			# (and rippling: the cloth bellied out and drawn in again from one
+			# step down it to the next, as it flogs)
+			crumple *= 1.0 + held * 0.1 * (1.0 if i % 2 == 0 else -1.0)
 			var sa := sin(a)
 			# (and the flattened tail twists as it hangs, so it shows its
 			# breadth and then its edge)
 			var turn := slack * 2.2 * t
 			var across := side * cos(turn) + up * sin(turn)
 			var lift := up * cos(turn) - side * sin(turn)
-			var o := across * cos(a) * (1.0 + 0.3 * slack) + lift * (sa * (1.0 - 0.12 * t * t - 0.55 * slack) - 0.45 * slack * maxf(sa, 0.0) * maxf(sa, 0.0))
+			var o := across * cos(a) * (1.0 + 0.1 * slack) + lift * (sa * (1.0 - 0.1 * t * t - 0.35 * slack) - 0.3 * slack * maxf(sa, 0.0) * maxf(sa, 0.0))
 			ring.append(centres[i] + o * r * crumple)
 			out.append(o)
 		rings.append(ring)
@@ -652,11 +664,14 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 
 # --- fuel and fire ---------------------------------------------------------------------
 
-## Where the regular army's fuel pit lies off the pad's side, in the pad's
-## frame (`hs` the pad's half width): its middle and how far its berm reaches
-## each way (x, z), so the grass is cleared off it too (Grass._blocked_job).
+## Where the regular army's fuel pit lies, in the pad's frame (`hs` the
+## pad's half width): its middle and how far its berm reaches each way (x,
+## z), so the grass is cleared off it too (Grass._blocked_job). Off the
+## corner the windsock and the flag leave free, its bank clear of the pad:
+## as far from the touchdown as the site allows (a field refuelling point
+## keeps its tanks tens of metres off; this one is some 10 m from the H).
 static func fuel_pit(hs: float) -> Array:
-	return [Vector3(-hs - 1.85, 0, -2.3), Vector2(2.6, 3.15)]
+	return [Vector3(-hs - 3.0, 0, -hs - 2.6), Vector2(2.6, 3.15)]
 
 
 ## A pillow tank of fuel (a collapsible bladder of a few hundred gallons)
@@ -710,6 +725,7 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	# end, filled and slumped a little differently, and in whatever cloth
 	# came (Structure._pillow, the game's own bag)
 	var bag := _bag_mesh()
+	var placed: Array[Transform3D] = []
 	const OUT := 0.48  # (the row's line, out from the pit's edge: on the crest)
 	for course in 2:
 		var lift := 0.6 + (0.035 if course == 0 else 0.135)
@@ -726,13 +742,14 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 				var at := Vector3(along, 0.0, (pit.y + out) * flip) if long else Vector3((pit.x + out) * flip, 0.0, along)
 				var size := Vector3(rng.randf_range(0.46, 0.58), rng.randf_range(0.1, 0.13) if course == 0 else rng.randf_range(0.13, 0.17), rng.randf_range(0.3, 0.38) * (1.08 if course == 0 else 1.0))
 				at.y = lift + rng.randf_range(-0.015, 0.01)
-				_sandbag(b, bag, at, size, (0.0 if long else PI * 0.5) + rng.randf_range(-0.2, 0.2), course == 0, rng)
+				placed.append(_sandbag(b, bag, at, size, (0.0 if long else PI * 0.5) + rng.randf_range(-0.2, 0.2), course == 0, rng))
 		if course == 0:
 			# (and one on the round of each corner, laid across it)
 			for cx: float in [-1.0, 1.0]:
 				for cz: float in [-1.0, 1.0]:
 					var at := Vector3(cx * (pit.x + OUT * 0.72), 0.6 + 0.035, cz * (pit.y + OUT * 0.72))
-					_sandbag(b, bag, at, Vector3(rng.randf_range(0.46, 0.56), rng.randf_range(0.1, 0.13), 0.36), PI * 0.5 - atan2(cz, cx) + rng.randf_range(-0.2, 0.2), true, rng)
+					placed.append(_sandbag(b, bag, at, Vector3(rng.randf_range(0.46, 0.56), rng.randf_range(0.1, 0.13), 0.36), PI * 0.5 - atan2(cz, cx) + rng.randf_range(-0.2, 0.2), true, rng))
+	b.part(_bag_necks(placed), "canvas", Transform3D.IDENTITY, Color(0.52, 0.48, 0.38), false)
 	# the tank, its welded flange round its foot, the fittings
 	b.part(_pillow(L, W, H), "bladder", Transform3D(Basis.IDENTITY, Vector3(0, 0.008, 0)), null, true)
 	b.plate(Vector3(L + 0.06, 0.012, W + 0.06), Vector3(0, 0.012, 0), "bladder", Color(0.09, 0.095, 0.085))
@@ -769,8 +786,8 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 
 ## A filled sandbag in a unit box (its length along x): the game's bag
 ## (Structure._pillow's shape: pressed flat top and bottom, slumped, the neck
-## at +x narrower and lower), with the welt of its seam round its edge and its
-## neck gathered and tied off in a tuft. One mesh for every bag.
+## at +x narrower and lower), with the welt of its seam round its edge (its
+## tied neck is _bag_necks'). One mesh for every bag.
 static func _bag_mesh() -> ArrayMesh:
 	if _meshes.has("bag"):
 		return _meshes["bag"]
@@ -805,31 +822,54 @@ static func _bag_mesh() -> ArrayMesh:
 			var q := [grid[r][sg], grid[r][sg + 1], grid[r + 1][sg + 1], grid[r + 1][sg]]
 			for idx in [0, 2, 1, 0, 3, 2]:
 				st.add_vertex(q[idx])
-	# the neck, gathered and tied off: a tuft standing off the end, the cord
-	# pulling it in
-	var tuft := [[0.44, 0.075, 0.05], [0.53, 0.03, 0.022], [0.57, 0.045, 0.03], [0.64, 0.02, 0.014]]
-	const AROUND := 6
-	for ri in tuft.size() - 1:
-		for a in AROUND:
-			var corners: Array[Vector3] = []
-			for c: Vector2i in [Vector2i(ri, a), Vector2i(ri, a + 1), Vector2i(ri + 1, a + 1), Vector2i(ri + 1, a)]:
-				var ring: Array = tuft[c.x]
-				var ang := TAU * float(c.y % AROUND) / AROUND
-				corners.append(Vector3(float(ring[0]), -0.1 + float(ring[0]) * 0.12 + sin(ang) * float(ring[2]), cos(ang) * float(ring[1])))
-			for idx in [0, 1, 2, 0, 2, 3]:
-				st.add_vertex(corners[idx])
 	st.index()
 	st.generate_normals()
 	_meshes["bag"] = st.commit()
 	return _meshes["bag"]
 
 
+## Every bag's neck (one for each of `bags`, the bags' transforms: their
+## unit box placed), gathered and tied off in a tuft standing off its end,
+## the cord pulling it in: one mesh, so the necks take a colour of their own,
+## the cloth paler where it's bunched and the light catches it.
+static func _bag_necks(bags: Array[Transform3D]) -> ArrayMesh:
+	if not _meshes.has("neck"):
+		# (round in the bag's own proportions: it's some 2.6 times as wide as
+		# it's high, so the tuft's height is drawn that much bigger)
+		var tuft := [[0.4, 0.17, 0.42], [0.52, 0.065, 0.17], [0.59, 0.12, 0.3], [0.71, 0.06, 0.15]]
+		const AROUND := 6
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for ri in tuft.size() - 1:
+			for a in AROUND:
+				var corners: Array[Vector3] = []
+				for c: Vector2i in [Vector2i(ri, a), Vector2i(ri, a + 1), Vector2i(ri + 1, a + 1), Vector2i(ri + 1, a)]:
+					var ring: Array = tuft[c.x]
+					var ang := TAU * float(c.y % AROUND) / AROUND
+					corners.append(Vector3(float(ring[0]), -0.1 + float(ring[0]) * 0.12 + sin(ang) * float(ring[2]), cos(ang) * float(ring[1])))
+				for idx in [0, 1, 2, 0, 2, 3]:
+					st.add_vertex(corners[idx])
+		st.generate_normals()
+		_meshes["neck"] = st.commit_to_arrays()
+	var one: Array = _meshes["neck"]
+	var src_v: PackedVector3Array = one[Mesh.ARRAY_VERTEX]
+	var src_n: PackedVector3Array = one[Mesh.ARRAY_NORMAL]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for xf in bags:
+		var nb := xf.basis.inverse().transposed()
+		v.append_array(xf * src_v)
+		for nn in src_n:
+			n.append((nb * nn).normalized())
+	return _commit(v, n)
+
+
 ## One of the pit's filled sandbags (_bag_mesh) `size` at
 ## `at`, turned to `yaw` (tied off at either end) and slumped off level, its
 ## top fallen to one side of its bottom; in faded olive, hessian brown or
 ## coyote, each a shade of its own, the lower ones (`low`) dirtier from the
-## earth they were laid on.
-static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3, yaw: float, low: bool, rng: RandomNumberGenerator) -> void:
+## earth they were laid on. Returns where it lies (its unit box placed).
+static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3, yaw: float, low: bool, rng: RandomNumberGenerator) -> Transform3D:
 	var pick := rng.randf()
 	var c := Color(0.33, 0.33, 0.235) if pick < 0.45 else (Color(0.38, 0.31, 0.205) if pick < 0.75 else Color(0.43, 0.37, 0.27))
 	c = c.lerp(Color(0.31, 0.27, 0.21), rng.randf_range(0.15, 0.45) if low else rng.randf_range(0.0, 0.25)) * rng.randf_range(0.8, 1.0)
@@ -838,7 +878,9 @@ static func _sandbag(k: BuildingKit, bag: ArrayMesh, at: Vector3, size: Vector3,
 	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, rng.randf_range(-0.09, 0.09)) * Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08)) * slump
 	# (in the same cloth as the bunker's bags, but merged with the rest of the
 	# pad rather than drawn as instances: "bag" is the instanced surface)
-	k.part(bag, "canvas", Transform3D(basis.scaled_local(size), at), Color(c.r, c.g, c.b), true)
+	var xf := Transform3D(basis.scaled_local(size), at)
+	k.part(bag, "canvas", xf, Color(c.r, c.g, c.b), true)
+	return xf
 
 
 ## A ring of earth (or what lies on it) round a rectangle `inner` (half
