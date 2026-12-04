@@ -287,6 +287,12 @@ func flame(p: Vector3, axis: Vector3, width: float, life: float, col: Color, del
 ## water); wind_k: how much the wind carries it; heat: for how many seconds
 ## it's still burning gas, glowing before it cools into smoke.
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag := 2.0, rise := 0.0, grav := 0.0, wind_k := 1.0, delay := 0.0, heat := 0.0) -> void:
+	# (as chunk(): a colour chosen by eye, brought into the linear light
+	# Forward+ shades in, or all smoke and dust draws pale as chalk)
+	if not Vfx.gl:
+		var a := col.a
+		col = col.srgb_to_linear()
+		col.a = a
 	_pf.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, wind_k, heat)), p), col, Color(_t0() + delay, life, randf(), grav))
 
 
@@ -352,7 +358,7 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
 		for i in int((9.0 if heavy else 5.0) * q):
-			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.36, 0.35, 0.33, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
+			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.6, 0.59, 0.56, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
@@ -440,7 +446,7 @@ func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
 			if at.y < gy - 2.0 or (at.y < gy + 1.5 and at.y <= ground_y(at) + 0.05):
 				floor_y = ground_y(at)
 				break
-			puff(at, _jit(0.25), 0.08 * k, randf_range(0.3, 0.46) * k, randf_range(1.3, 2.0), Color(0.3, 0.27, 0.22, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
+			puff(at, _jit(0.25), 0.08 * k, randf_range(0.3, 0.46) * k, randf_range(1.3, 2.0), Color(0.47, 0.42, 0.35, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
 		var s := randf_range(0.07, 0.13) * k
 		chunk(from, v, Vector3(s, s * 0.7, s * 1.2), t + 6.0, Color(0.2, 0.17, 0.13), floor_y, 13.0, DRAG)
 		spark(from, v, minf(t, randf_range(0.45, 0.8)), HOT, 0.03 * k, 0.012, DRAG, 9.8, floor_y)
@@ -480,7 +486,7 @@ func light(p: Vector3, energy: float, rng_m: float) -> void:
 # --- guns --------------------------------------------------------------------------
 
 const SMOKE := Color(0.62, 0.61, 0.58)  # propellant smoke
-const SOIL := Color(0.42, 0.35, 0.26)  # dry earth thrown up as dust (fine dust shows paler than the ground; a puff's colour is taken as linear light, so this draws as a dusty tan)
+const SOIL := Color(0.6, 0.53, 0.42)  # dry earth thrown up as dust (fine dust shows paler than the ground)
 const SOIL_GRIT := Color(0.3, 0.25, 0.18)
 
 
@@ -692,7 +698,7 @@ func plate_strike(p: Vector3, normal: Vector3, cam_d: float) -> void:
 		var d := (n + Vector3(0, 0.5, 0) + _jit(0.8)).normalized()
 		spark(p + n * 0.05, d * randf_range(4.0, 10.0), randf_range(0.6, 1.25), Color(1.0, 0.5, 0.18, 0.9), 0.016, 0.01, 0.5, 9.8, gy)
 	for i in int(3.0 * fx) + 1:
-		puff(p + n * 0.15, n * randf_range(1.5, 4.0) + _jit(0.8), 0.12, randf_range(0.5, 0.9), randf_range(1.0, 1.8), Color(0.3, 0.3, 0.3, 0.4), 4.0, 0.3, 0.0, 0.8)
+		puff(p + n * 0.15, n * randf_range(1.5, 4.0) + _jit(0.8), 0.12, randf_range(0.5, 0.9), randf_range(1.0, 1.8), Color(0.45, 0.45, 0.45, 0.4), 4.0, 0.3, 0.0, 0.8)
 
 
 ## A tank's main gun: a flash of fire the size of a car, gone in a blink, the

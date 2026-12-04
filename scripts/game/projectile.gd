@@ -871,7 +871,7 @@ func _grenade_view(dt: float) -> void:
 				_wisp_t = 0.1
 			for i in n:
 				var on := at - came * (float(i) / float(maxi(n, 1))) + Vector3(0, 0.05, 0)
-				world.fx.gunfx.puff(on, GunFx._jit(0.06), 0.03, randf_range(0.08, 0.12), randf_range(0.55, 0.9), Color(0.7, 0.7, 0.68, 0.28), 3.0, 0.22, 0.0, 0.7)
+				world.fx.gunfx.puff(on, GunFx._jit(0.06), 0.03, randf_range(0.08, 0.12), randf_range(0.55, 0.9), Color(0.82, 0.82, 0.8, 0.28), 3.0, 0.22, 0.0, 0.7)
 	elif smoke_r > 0.0 and smoke_r < 6.4:
 		# a smoke grenade burning: the pop, then the jet from its vents, the can
 		# skittering round on the ground from the thrust of it
@@ -887,7 +887,7 @@ func _grenade_view(dt: float) -> void:
 			if near and _wisp_t <= 0.0:
 				_wisp_t = 0.035
 				var jet := (_tumbler.global_basis.y.normalized() * Vector3(1, 0.3, 1) + Vector3(0, 0.55, 0)).normalized()
-				world.fx.gunfx.puff(at + jet * 0.12, jet * randf_range(3.0, 6.5) + GunFx._jit(0.5), 0.05, randf_range(0.45, 0.8), randf_range(0.9, 1.5), Color(0.6, 0.6, 0.58, 0.36), 4.0, 0.5, 0.0, 0.9)
+				world.fx.gunfx.puff(at + jet * 0.12, jet * randf_range(3.0, 6.5) + GunFx._jit(0.5), 0.05, randf_range(0.45, 0.8), randf_range(0.9, 1.5), Color(0.76, 0.76, 0.74, 0.36), 4.0, 0.5, 0.0, 0.9)
 
 
 ## (view) It lands: a knock, a spurt of dust and a few grains off the ground.
@@ -1122,7 +1122,7 @@ func _lay_smoke() -> void:
 	var n := clampi(int(step / 0.3), 1, 40)
 	for i in n:
 		var on := _motor_was + came * ((float(i) + randf()) / float(n))
-		g.puff(on, back * randf_range(1.0, 3.0) + GunFx._jit(0.45), 0.22 * sz, randf_range(0.7, 1.1) * sz, randf_range(1.7, 2.9), Color(0.5, 0.5, 0.49, 0.4), 2.6, 0.22, 0.0, 0.85, 0.0, 0.05)
+		g.puff(on, back * randf_range(1.0, 3.0) + GunFx._jit(0.45), 0.22 * sz, randf_range(0.7, 1.1) * sz, randf_range(1.7, 2.9), Color(0.72, 0.72, 0.7, 0.4), 2.6, 0.22, 0.0, 0.85, 0.0, 0.05)
 	_motor_was = at
 
 

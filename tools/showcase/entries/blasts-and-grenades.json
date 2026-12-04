@@ -1,23 +1,63 @@
 {
   "entry": "changelog/unreleased/blasts-and-grenades.md",
   "summary": "Bursts show their fire and dark smoke inside the dust, with hot splinters and smoking debris; grenades tumble and trail fuze smoke.",
-  "medium": "still",
-  "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=11 --pitch=-18 --fx-demo=SIZE --fx-kind=KIND --fx-off=0,0 (look profile, High)",
-  "rationale": "A burst is over in a second and its first frames are the change, so each sheet shows the same four frames of one burst (frames 1, 2, 4 and 8 at 1/15 s apart) before and after, at the same spot and framing: a 1.4 shell, a grenade, and the shell by night (--mood=night).",
-  "source_ref": "962b61f4509c5181ae78dbc4989240f2d2151abd",
+  "medium": "motion",
+  "stage": "--scenario=attack --seed=3 --focus=60,60 with --fx-demo / --throw-demo (shell, grenade, bomb, rocket); --scenario=roster --focus=-84,24 --zoom=34 (battle); look profile, High, recorded at 60 fps with --write-movie",
+  "rationale": "A burst is over in a second and how it moves is the change, so the entry leads with real-time clips: one shell, one thrown grenade, one bomb, a rocket and a missile on a plain field where nothing else moves, then a tank and rocket fight from the game camera. The before/after sheets keep the same four frames of one burst (frames 1, 2, 4 and 8 at 1/15 s apart) at the same spot and framing, by day and (--mood=night) after dark.",
+  "source_ref": "95bcf83507e39cdbde9863d7c2b2253065b9bb06",
   "before_ref": "3a0832ce",
   "sources": [
     {
-      "file": "changelog/unreleased/blasts-and-grenades/shell-burst.jpg",
-      "sha256": "17e0d0fed4a56f257bdb177754dcb26da40cc1157b8a52ce03a7e24226217a5b"
+      "file": "changelog/unreleased/blasts-and-grenades/battle-poster.jpg",
+      "sha256": "45ec74d79dc107062a9298fff8445e01105b74ffff8a9d99ff5a0dbe622e96a7"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/battle.webm",
+      "sha256": "3f2ad51e7b6dfd484c35ab16fedd396faa5d22e51acfa53bdb5f0c162c6327a1"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/bomb-poster.jpg",
+      "sha256": "afd0563afb9fd53ace2698ef3f51ebe099d5638e5b1af171e6ffc7b75d617ae3"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/bomb.webm",
+      "sha256": "67227dc217da27a3d975a043a2fb2b2aaf75e099499f4ee8b8b5cc71dd464c81"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/grenade-poster.jpg",
+      "sha256": "5010f96f3e5886a4f11181d9caeb20ac6aee0ad98e511fbbcaae2232832b81bf"
     },
     {
       "file": "changelog/unreleased/blasts-and-grenades/grenade.jpg",
-      "sha256": "a58fbc560136599b482e24d5e10f901c7763fa4546415227a7f659e0c7600be4"
+      "sha256": "235016a5372655e81ae664cb5ef5d56b003cde1a4b28fa800cb8f57ef0681eed"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/grenade.webm",
+      "sha256": "31192ae3c4c45ee57181980cdc98214e6c27a602d3c03dcb22d72604bde05a09"
     },
     {
       "file": "changelog/unreleased/blasts-and-grenades/night-burst.jpg",
-      "sha256": "8136f97614a1d2f2d0faad4935007a71856120b5d218331607546e4c8f142069"
+      "sha256": "2af85c0d91faa3b86c47cf16adc99881d0e06d1075c22420efd63186f5a20f23"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/rocket-poster.jpg",
+      "sha256": "733902dddd4d327486d91fbeab3cc6b2d6ee7eaa00a30f08666f7e457c802690"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/rocket.webm",
+      "sha256": "d6fdac4c7b22921f3111829a3a2513da3447d03599b5813b56bdf096d8bd5de5"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/shell-burst.jpg",
+      "sha256": "66888418e730d352ed3206e884fc1037c8f7dc01744db79640f62010315f9937"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/shell-poster.jpg",
+      "sha256": "96b619b15b66eec472f62d6ab119b3e75d3af05f016a03089dc77131d071cadf"
+    },
+    {
+      "file": "changelog/unreleased/blasts-and-grenades/shell.webm",
+      "sha256": "b0005253908761e1bd434e3db9da14966e08073d8c39c599e8ddf1171af0c5ae"
     }
   ],
   "output": null
