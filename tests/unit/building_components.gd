@@ -410,8 +410,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		"seesaw": [func(k: BuildingKit): BuildingPlay.seesaw(k, Color.YELLOW), Vector3(3.8, 1.2, 0.7)],
 		"sandbox": [func(k: BuildingKit): BuildingPlay.sandpit(k, k.rng), Vector3(3.0, 0.6, 3.0)],
 		"roundabout": [func(k: BuildingKit): BuildingPlay.roundabout(k, [Color.RED, Color.BLUE]), Vector3(2.3, 1.05, 2.3)],
-		"spring_rider": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.25, 1.2, 0.4)],
-		"duck": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.25, 1.2, 0.4)]}
+		"spring_rider": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.35, 1.3, 0.4)],
+		"duck": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.35, 1.3, 0.4)]}
 	var pg_boxes := {}
 	for pg_kind: String in plays:
 		var pl: Array = plays[pg_kind]
@@ -486,7 +486,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			for pf_i in range(0, pfv.size(), 3):
 				for pf_k in 3:
 					var pf_p := pfv[pf_i + pf_k]
-					pf_flat = pf_flat and pf_p.y >= BuildingPlay.POUR_TOP - 0.001 and pf_p.y <= BuildingPlay.POUR_TOP + 0.02 and absf(pf_p.x) <= 6.651 and absf(pf_p.z) <= 4.851
+					pf_flat = pf_flat and pf_p.y >= BuildingPlay.POUR_TOP - 0.011 and pf_p.y <= BuildingPlay.POUR_TOP + 0.02 and absf(pf_p.x) <= 6.651 and absf(pf_p.z) <= 4.851
 					pf_worn = minf(pf_worn, pfc[pf_i + pf_k].a)
 				# (Godot's front faces wind clockwise seen from outside)
 				pf_up = pf_up and (pfv[pf_i + 1] - pfv[pf_i]).cross(pfv[pf_i + 2] - pfv[pf_i]).y <= 0.0

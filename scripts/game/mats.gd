@@ -1737,9 +1737,14 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.55, 0.57, 0.6), "col_b": Color(0.7, 0.72, 0.75), "rough": 0.42, "metal": 0.6, "bump": 0.2, "grime": 0.2, "rust": 0.06, "scale": 7.0, "kit_weather": 0.45}
 		"hdpe":
 			# moulded polyethylene board (a playground's panels, roofs and
-			# animals): matte, the colour right through it, gone chalky on
-			# top, splashed low down (kit_weather)
-			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.74, "bump": 0.15, "grime": 0.3, "kit_weather": 0.9, "kit_rust": 0.0}
+			# animals): a dull waxy sheen, the colour right through it and
+			# mottled where the mix swirled in the mould, gone chalky on top,
+			# splashed low down (kit_weather)
+			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.52, "bump": 0.15, "grime": 0.3, "kit_weather": 0.9, "kit_rust": 0.0}
+		"stainless":
+			# a slide's polished stainless chute: bright, smooth, the sky in it,
+			# fine lengthwise scratches dulling it a little
+			return {"pattern": PLAIN, "col_a": Color(0.72, 0.73, 0.75), "rough": 0.16, "metal": 0.95, "bump": 0.05, "grime": 0.15}
 		"rubber":
 			return {"pattern": PLAIN, "col_a": Color(0.07, 0.07, 0.07), "rough": 0.85, "bump": 0.3, "grime": 0.4}
 		"straw":
@@ -2162,8 +2167,9 @@ void fragment() {
 		// speckle of granules each its own shade, darker and paler ones mixed
 		// in: a value a cell, a few centimetres across, faded to the average
 		// as the cells near a pixel's size (so it holds one tone with
-		// distance). Over it the years: the sun's fading in broad patches and
-		// dirt in others, metres across, and where rain stood and dried, a
+		// distance). Over it the years: the sun's fading, a little more in
+		// some places than others (the dirt is in the vertex colours, where
+		// feet and wind took it), and where rain stood and dried, a
 		// darker skin of silt inside a paler tide line; the bays' joints are
 		// straight, slightly darker lines.
 		float grain = mix(0.5, tnoise(uv * 140.0), keep(0.007, px));
@@ -2176,9 +2182,7 @@ void fragment() {
 		col = mix(col, col_b, step(0.88, cell) * k_cell * 0.45 + 0.12 * 0.45 * (1.0 - k_cell));
 		col *= 1.0 - (step(cell, 0.08) * k_cell + 0.08 * (1.0 - k_cell)) * 0.35;
 		float faded = smoothstep(0.35, 0.75, tfbm(uv * 0.3 + off));
-		col = mix(col, col * 1.28 + vec3(0.03), faded * 0.85);
-		float grimed = smoothstep(0.5, 0.8, tfbm(uv * 0.21 + 31.0));
-		col *= 1.0 - grimed * 0.12;
+		col = mix(col, col * 1.28 + vec3(0.03), faded * 0.35);
 		// (dried puddles: where the ground's own dip holds water, a skin of
 		// silt, and round it the tide line, paler, thin)
 		float pool = tfbm(uv * 0.28 + 57.0);
@@ -2863,6 +2867,8 @@ void fragment() {
 		// broken.
 		float kit_h = wpos.y - ground_y;
 		float kit_up = smoothstep(0.15, 0.9, tn.y);
+		// (moulded plastic's swirl of the mix, a hand across)
+		col *= 1.0 + (tnoise(uv * 5.5 + 9.0) - 0.5) * 0.16 * (1.0 - kit_rust) * keep(0.18, px);
 		float kit_patch = tnoise(wpos.xz * 1.3 + wpos.y * 0.7 + 3.3);
 		float kit_lum = dot(col, vec3(0.3, 0.55, 0.15));
 		col = mix(col, vec3(kit_lum) * 1.4 + vec3(0.02), kit_weather * (0.1 + 0.6 * kit_up) * (0.55 + 0.45 * kit_patch));
@@ -2952,7 +2958,7 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern == 23) { col *= 0.86 + 0.28 * macro; }
+	else if (pattern == 23) { col *= 0.93 + 0.14 * macro; }
 	else if (pattern != 18 && pattern != 22 && pattern != 26) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;

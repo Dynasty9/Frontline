@@ -470,24 +470,30 @@ weather leave it: heavy round steel tube powder-coated (a swing's top beam is 11
 frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
 stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
 signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
-colours (`panel`), all of them chalky and paler, on matte surfaces of their own (`powder_coat`, `galv_kit`, `hdpe`)
+colours (`panel`), all of them chalky and paler, on surfaces of their own (`powder_coat`, `galv_kit`, and `hdpe`
+with a slight sheen and the mottle of moulded plastic)
 that take the years in the surface shader (`kit_weather`; `kit_rust` none on plastic): what faces up bleached chalky
 in patches, the paint chipped
 through to grey zinc, mud splashed up the lowest 30 cm of every leg and a collar of wet dirt where it meets the
 rubber, rust just above that and blooming here and there:
 - **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
   beam's domed end, a saddle under it), bearing hangers on bands round the beam, two seats on galvanised
-  chain, one of them often a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
+  chain: a flat seat is a strap of rubber sagging between steel clamps, shackled to the chains; one of them is often
+  a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
   sides under a rolled rim that dips at the front, a strap up the front to a rolled bar so the leg holes are either
   side, the chains' shackles through its rim.
 - **A tower slide** (`slide`): four 114 mm posts, a deck 1.2 m up, moulded side panels with a rolled rim, bolted
-  to the posts at their corners, portholes cut through them (`Geo.holed`) with a lip round each, a smooth moulded
-  pitched roof (its rim turned down at the eaves and gables, three rounded ribs a side, a ridge cap), a ladder with
+  to the posts at their corners by bolt heads you can see, portholes cut through them (`Geo.holed`) with a lip round
+  each, a smooth moulded pitched roof (a rolled lip along its eaves and gables, three rounded ribs a side, a ridge
+  cap), a ladder with
   hand loops at the
-  top, a bar over the chute to make children sit, and a stainless chute in coloured sides falling at 32 degrees
+  top, a bar over the chute to make children sit, and a polished chute (`stainless`, bright and mirror-smooth) in
+  coloured sides falling at 32 degrees
   (1.6 m of slope from a 1.2 m deck) to a run-out on its own legs.
-- **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, a few of its triangles filled with panels.
-- **A seesaw** (`seesaw`): a box-section beam with rounded ends on a pivot frame, moulded rubber seats (a dished pan
+- **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, one triangle in nine filled with a panel
+  (more read as a patchwork from the battle camera).
+- **A seesaw** (`seesaw`): a box-section beam with rounded ends on a pivot frame bolted to a small concrete plinth
+  standing a hand proud of the rubber, moulded rubber seats (a dished pan
   curling up into a back) and hoop handles, and under each seat
   an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
   staggered rows of tread blocks round the crown.
@@ -505,9 +511,11 @@ rubber, rust just above that and blooming here and there:
 
 **The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
 the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
-round the roundabout poured in a second colour a few millimetres proud. Every corner of it carries its own colour
-(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading in broad patches, dirt trodden in,
-sand kicked out round the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
+round the roundabout poured in a second colour a few millimetres proud, trowelled to a clean edge that curves
+smoothly round its corners. Every corner of it carries its own colour
+(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading, all over and a little more in
+places, the dust and dirt feet bring in greying a stride-wide way from the gate to each piece, sand kicked out round
+the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
 in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
 swing seat (a trough along the swing's arc, deepest in the middle), at the slide's run-out and its ladder, in rings
 round the roundabout's foot and the dome, either side of the seesaw's tyres, round the spring riders, in front of the
@@ -515,17 +523,16 @@ benches and along the way in from the gate (where it's worn, and round the sandp
 30 cm, so the fields follow their spots, not the grid). Those soft gradients are only the fields: the surface does
 the rest per pixel. Its coat is a salt-and-pepper of granule clusters close to, each antialiased, giving way to the
 share of them it averages to as the pixels grow, so it keeps one tone at any distance; the bays it was trowelled in
-show as straight, slightly darker joints every 3.1 m. Over metres the sun has faded it and dirt greyed it in
-patches, dried puddles have left a skin of silt inside a paler tide line, the ways from the gate to each piece are
-grimed darker and green-black algae creeps in from the edging along the shaded back (about twice the variance from
-the battle camera a uniform pour shows). Worn, the coat is first abraded, dulled and greyed, the black
+show as straight, slightly darker joints every 3.1 m. Dried puddles have left a skin of silt inside a paler tide
+line, and green-black algae creeps in from the edging along the shaded back; there is no dirt laid at random, only
+where feet and the wind take it. Worn, the coat is first abraded, dulled and greyed, the black
 crumb showing in flecks, then through to the base in the trough's middle, the edge crumbling granule by granule
 close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
 along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
 sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
-on its post just inside the gate. The floor is built once a game per lot (30 to 45 ms, some 12,000 vertices in one
+on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,000 vertices in one
 part and 2,500 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
-playground 80 to 140 ms cold, 3 to 6 ms cached, 78,000 vertices).
+playground 70 to 140 ms cold, 3 to 6 ms cached, 82,000 vertices).
 
 Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
 bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
