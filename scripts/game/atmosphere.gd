@@ -463,7 +463,11 @@ func _wet_banks(img: Image) -> void:
 ## The physical sky for this mood (Settings > Graphics > Physical sky; not in
 ## the browser, whose renderer would march it per pixel on a phone's GPU).
 func _use_phys_sky() -> bool:
-	return bool(Settings.get_v("phys_sky")) and PhysicalSky.MOODS.has(mood) and not OS.has_feature("web")
+	if not bool(Settings.get_v("phys_sky")) or OS.has_feature("web"):
+		return false
+	# (midday's photograph has its clouds painted in: under the volumetric ones
+	# the sky is scattered at midday too, as Time passes does)
+	return PhysicalSky.MOODS.has(mood) or (mood == "day" and _vclouds_wanted())
 
 
 func _apply_sky() -> void:
@@ -481,10 +485,12 @@ func _apply_sky() -> void:
 		env.sky.sky_material = _phys_sky
 		# a finer radiance map: the scattered sky is what vehicles and water reflect
 		env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+		_apply_vclouds()
 		return
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
-	if mood != "day":
+	if mood != "day" or _vclouds_wanted():
 		env.sky.sky_material = sky_mat
+		_apply_vclouds()
 		return
 	if _photo_sky == null:
 		_photo_sky = ShaderMaterial.new()
@@ -494,6 +500,7 @@ func _apply_sky() -> void:
 		_photo_sky.set_shader_parameter("panorama", PANORAMA)
 	_photo_sky.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	env.sky.sky_material = _photo_sky
+	_apply_vclouds()  # (none in the photograph: the others' go)
 
 
 ## The photographed sky turned so that its sun stands where the light comes
@@ -514,6 +521,7 @@ func _build_env() -> void:
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = with_photo(SKY_SHADER)
+	_sky_shader = sh
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
@@ -611,6 +619,7 @@ func _build_env() -> void:
 	add_child(rim)
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
 
 
 var trench_net: TrenchNet
@@ -1243,6 +1252,7 @@ func apply_mood(m: String) -> void:
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
 	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
+	_apply_vclouds()  # (after the sun has moved: the clouds are lit from it)
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
@@ -1471,7 +1481,7 @@ const PHYS_NIGHT := Vector2(-11.0, -4.0)
 func _apply_clock_sky() -> void:
 	_set_painted(sky_mat)
 	var sun_elev := (_clock.sun as Vector2).x
-	var photo := float(_clock.photo)
+	var photo := 0.0 if _vclouds_wanted() else float(_clock.photo)
 	var phys := bool(Settings.get_v("phys_sky")) and not OS.has_feature("web")
 	var mat: ShaderMaterial = sky_mat
 	if photo >= 0.999:
@@ -1503,6 +1513,37 @@ func _apply_clock_sky() -> void:
 		env.sky.radiance_size = size
 	if env.sky.sky_material != mat:
 		env.sky.sky_material = mat
+	_apply_vclouds()
+
+
+## Volumetric clouds (Settings > Lighting & Look; photo mode's own while it's
+## open): asked for, and a renderer that can draw them.
+func _vclouds_wanted() -> bool:
+	return bool(look_v("vol_clouds")) and VolumetricClouds.supported()
+
+
+var _vc_on := false  # whether the sky is drawing them now
+var _sky_shader: Shader  # the painted sky's own shader (sky_mat's without the clouds)
+
+
+## Puts the volumetric clouds into the sky now showing, or takes them out, and
+## lights them for the light now (the flat cloud layer gives way to them).
+func _apply_vclouds() -> void:
+	var on := _vclouds_wanted()
+	_vc_on = on
+	CloudShadow.set_spread(VolumetricClouds.SPREAD if on else 1.0)
+	for m: ShaderMaterial in [sky_mat, _phys_sky]:
+		if m == null:
+			continue
+		var base: Shader = _sky_shader if m == sky_mat else PhysicalSky.base_shader()
+		if base == null:
+			continue
+		var want: Shader = VolumetricClouds.shader_for(base) if on else base
+		if m.shader != want:
+			m.shader = want
+		VolumetricClouds.apply(m, self, on)
+	if on and world and world.cam and world.cam.cam:
+		VolumetricClouds.set_eye(world.cam.cam.global_position, Engine.get_frames_drawn())
 
 
 ## The painted sky's colours for the light now (on the painted sky, or the
@@ -1659,6 +1700,7 @@ func _tone(i: int) -> Vector3:
 
 func _exit_tree() -> void:
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
+	CloudShadow.set_spread(1.0)
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
 	Mats.set_melt(PackedVector4Array())  # nor its thaws
@@ -1787,6 +1829,8 @@ func base_exposure() -> float:
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	if _vc_on and world and world.cam and world.cam.cam:
+		VolumetricClouds.set_eye(world.cam.cam.global_position, Engine.get_frames_drawn())
 	if world:
 		world.vp("atmosphere", _t0)
 
@@ -2152,6 +2196,11 @@ func look_v(key: String) -> Variant:
 
 
 func _apply_cinematic() -> void:
+	# (the volumetric clouds are one of photo mode's choices too)
+	if _vclouds_wanted() != _vc_on:
+		_apply_sky()
+	else:
+		_apply_vclouds()
 	var blur := int(look_v("motion_blur"))
 	var want := bool(look_v("lens")) or bool(look_v("shafts")) or bool(look_v("local_exp")) or bool(look_v("eye_adapt")) or bool(look_v("film")) \
 		or bool(look_v("heat_haze")) or blur > 0
@@ -2895,6 +2944,7 @@ uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
 uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
+uniform float flat_clouds = 1.0;  // the flat layer of cloud (0 while the volumetric clouds are drawn instead: VolumetricClouds)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
 vec3 painted_sky(vec3 d, vec3 L, float time) {
@@ -2929,7 +2979,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 	if (h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
 		c = fbm(uv * 1.6);
-		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
+		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h) * flat_clouds;
 		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);

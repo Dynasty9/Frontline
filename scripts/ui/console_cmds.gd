@@ -48,6 +48,7 @@ const BENCH := [
 	["dof", false, "Depth of field off"],
 	["light_shadows", 0, "Shadows from fire and flares off"],
 	["phys_sky", false, "Physical sky off"],
+	["vol_clouds", false, "Volumetric clouds off"],
 	["lens", false, "Lens flare and glare off"],
 	["shafts", false, "Sun shafts off"],
 	["local_exp", false, "Local exposure off"],
