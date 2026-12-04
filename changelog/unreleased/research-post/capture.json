@@ -1,6 +1,6 @@
 {
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "source_ref": "7b83e49e0c02f9188ebdbd368d48116a00ef9d35",
+  "source_ref": "490fa8e2ee26d6ad921f95f3119c158336f814f6",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "renderer": "forward_plus, 1600x900, High preset",
   "comparisons": [
