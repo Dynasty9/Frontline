@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/trees-kept-in-memory.md",
+  "summary": "Structure._scan holds the scanned tree meshes (trunk, branches, leaves) for the battle instead of load() at each tree, so their flattened triangles (Mats._flat's meta) survive and each is read back once.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading and frame-time change with nothing to see (the same meshes): ArrayMesh readbacks in a seed 3 solo load went from 250 (799 ms) to 75 (65 ms).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
