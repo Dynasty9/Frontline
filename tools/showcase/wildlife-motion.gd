@@ -224,10 +224,16 @@ func _beasts(world, wl, cam: Camera3D, frames: int, out: String, sp: int) -> voi
 		if arg.begins_with("--wl-dist="):
 			dist = float(arg.get_slice("=", 1))
 	var scared := false
+	var stared := false
 	var look: Vector3 = h.c
 	for n in frames:
 		var t := n / 30.0
-		if t >= frames / 30.0 * 0.55 and not scared:
+		# a bear sees the camera first and stands up to look at it
+		if sp == 2 and t >= frames / 30.0 * 0.3 and not stared:
+			stared = true
+			wl._stare(h, h.c + side * 40.0)
+			h.timer = 3.0
+		if t >= frames / 30.0 * (0.75 if sp == 2 else 0.55) and not scared:
 			scared = true
 			wl.startle(h.c + side * 40.0, 30.0)
 		if h.on:
