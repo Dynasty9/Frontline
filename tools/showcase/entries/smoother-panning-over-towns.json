@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-panning-over-towns.md",
+  "summary": "StructureView.focus_at updates only the cells that came into or left the view (_refocus_changed) and orders the waiting pieces by packed distance keys sorted natively (_request_nearest) instead of sort_custom with a script comparator.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change with nothing to see: checked against the full rebuild after every update in a solo battle (about 500 updates, no difference in the resident or waiting pieces); refocus cost while following a squad went from 2.0-2.8 ms a frame to 0.7 ms, about 20 ms to 6 ms per cell crossing.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
