@@ -776,7 +776,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   out, where the lots and gardens of the suburbs begin.
 - A town square on one corner of the crossroads (fountain or war memorial, benches, planters, a flagpole, market
   stalls, a row of cast-iron bollards 1.6 m apart along each street side, gloss black with a band of reflective
-  sheeting, set into the paving in mortar; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
+  sheeting, chipped and scored at bumper height, the road's dust splashed up their feet, set into the paving in mortar; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
   their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, slide, climbing frame, sandbox, seesaw, roundabout), a small

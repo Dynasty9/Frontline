@@ -180,9 +180,11 @@ func capture() -> void:
 		# the closest zoom, then the post at their corner from a man's eye, from
 		# a stride off, and its foot where it's set into the paving
 		var posts: Array = []
+		var post_yaw := {}
 		for piece: Array in world.decor:
 			if piece[0] == "bollard":
 				posts.append(piece[1])
+				post_yaw[piece[1]] = float(piece[2])
 		if posts.size() >= 2:
 			# (Decor lays the two rows a post of each at a time: one along z, one along x)
 			var along_z := Vector3.ZERO
@@ -201,9 +203,15 @@ func capture() -> void:
 			# out of the square across the row, and along it
 			var out := Vector3(along_z.x - along_x.x, 0, 0).normalized()
 			var side := Vector3(out.z, 0, -out.x)
-			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.55, 0.82, 0.5], ["bollard-foot", 0.75, 0.35, 0.42, 0.12]]
+			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.3, 0.82, 0.5], ["bollard-foot", 0.75, 0.2, 0.42, 0.12]]
+			# (from a man's eye across the row; close up and at its foot from
+			# the post's own carriageway side, where the bumpers mark it)
+			var street: Vector3 = Basis(Vector3.UP, float(post_yaw.get(corner_post, 0.0))) * Vector3.BACK
+			var along := Vector3(street.z, 0, -street.x)
 			for s: Array in stand:
 				var eye: Vector3 = corner_post + out * float(s[1]) + side * float(s[2])
+				if s[0] != "bollard-eye":
+					eye = corner_post + street * float(s[1]) + along * float(s[2])
 				eye.y = world.ground_y(eye) + float(s[3])
 				var target := corner_post
 				target.y = world.ground_y(corner_post) + float(s[4])

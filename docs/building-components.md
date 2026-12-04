@@ -216,12 +216,16 @@ The town square's monuments are `BuildingSquare`'s:
   hidden in the dome; every turn sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over
   the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`)
   and is bedded in mortar, each post's its own (`_mortar`, `BOLLARD_MORTAR_SIDES`): a fillet a finger high against
-  the plinth thinning out across the slabs to an edge that wanders in and out where it runs under their top, its
-  back dipping and swelling, a hairline crack or two out from the iron, in coarse, pitted, mottled concrete
-  (`mortar_bed`). Gloss black (`iron_black`: no metal, smooth, the sky in the dome), the plinth kicked and dusty
-  (`iron_black_worn`), the ball rubbed through to burnished iron (`iron_polished`, half metal: all metal it only
-  mirrors the dark street round it), a band of reflective sheeting round the neck (`reflective`), grimed, and
-  darker in two steps down to its lower edge, with its overlap. It wears where a real one does, from its own
+  the plinth thinning out across the slabs to an edge that comes up out of them jagged, swinging a couple of
+  centimetres in and out, a bite out of it here and there, its back dipping and swelling, two hairline cracks out
+  from the iron on the street side, in coarse, mottled cement grey a shade cool beside the paving (`mortar_bed`).
+  Gloss black (`iron_black`: no metal, smooth, the sky in the dome), the plinth kicked and dusty
+  (`iron_black_worn`), and both with the road's dried splash up their lowest few decimetres (the surface shader's
+  `road_film`: a dull film of dust, thick at the foot and thinning out in blotches; grime's darkening alone
+  doesn't show on black), the ball rubbed through to burnished iron (`iron_polished`, a warm grey, not all metal:
+  all metal it only mirrors the dark street round it), a band of reflective sheeting round the neck
+  (`reflective`, with a sheen), a film a millimetre off the neck's faces (`BOLLARD_BAND_R`), grimed a shade at a
+  time down to its lower edge, with its overlap. It wears where a real one does, from its own
   generator: at bumper height on the carriageway side, chips through the paint, each a ragged polygon bitten into
   here and there and flat on its face of the casting (grey iron with rust at the heart of some, or rusted right
   over, inside a ring of the primer, mostly red oxide, wider in places, clustered where the bumpers come, rust
@@ -232,10 +236,10 @@ The town square's monuments are `BuildingSquare`'s:
   the first thing a post's generator is asked for, so the views can find one: `bollard-peeled`). The fixture
   checks the wear lies on the faces, a millimetre or so proud. Its shadow comes from eight sides hidden inside it
   (`BOLLARD_SHADOW`), not the casting: about 3,000 vertices a post with the shadow. The fixture checks it stands
-  0.9-1 m over the paving, set into it and not under it, its band clear of the neck and the shadow caster inside
-  the casting. Render a row with `--building-kinds=bollards`; the town views include them (`bollards`,
-  `bollards-near`, `bollard-eye`, `bollard-close`, `bollard-foot`, `bollard-peeled`) and a parked car
-  (`parked`, `parked-eye`, `parked-eye-far`).
+  0.9-1 m over the paving, set into it and not under it, its band a millimetre off the neck and the shadow caster
+  inside the casting. Render a row with `--building-kinds=bollards`; the town views include them (`bollards`,
+  `bollards-near`, `bollard-eye` across the row, `bollard-close` and `bollard-foot` from the post's carriageway
+  side, where its wear is, `bollard-peeled`) and a parked car (`parked`, `parked-eye`, `parked-eye-far`).
 
 Bronze is a surface of its own (`bronze`): verdigris, worn through in patches to the darker metal, with runs of dirt
 down it. Render them with

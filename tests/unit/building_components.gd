@@ -777,8 +777,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(bob.position.y >= 0.0 and bob.position.y < bopv - 0.01, "a bollard is set into the paving, not stood on it or under it (%s)" % bob)
 	check(bob.end.y - bopv >= 0.9 and bob.end.y - bopv <= 1.0, "a bollard stands 0.9 to 1 m over the paving (%.3f)" % (bob.end.y - bopv))
 	check(bob.size.x <= 0.32 and bob.size.z <= 0.32, "a bollard keeps to its mortar ring (%s)" % bob)
-	# Its reflective band is faceted round a faceted neck: between its own
-	# corners it comes in, and must still clear the neck's.
+	# Its reflective band is a film faceted round the faceted neck, face on
+	# face (turned by whole faces): a millimetre or so off it all round,
+	# never into it, never a sleeve standing off it.
 	var bonk := 0.0
 	for bonp: Vector2 in BuildingFittings.BOLLARD_BODY:
 		if bonp.y > BuildingFittings.BOLLARD_BAND[0] - 0.04 and bonp.y < BuildingFittings.BOLLARD_BAND[3] + 0.01:
@@ -790,7 +791,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			var boab := (bomi as MeshInstance3D).mesh.get_aabb()
 			if absf(boab.position.y - BuildingFittings.BOLLARD_BAND[1]) < 0.001 and absf(boab.end.y - BuildingFittings.BOLLARD_BAND[2]) < 0.001:
 				boband += 1
-				check(boab.end.x * bocos > bonk + 0.0005, "a bollard's band clears its neck (%.4f over %.4f)" % [boab.end.x, bonk])
+				check(boab.end.x > bonk + 0.0008 and boab.end.x < bonk + 0.002, "a bollard's band lies a millimetre off its neck (%.4f over %.4f)" % [boab.end.x, bonk])
 	check(boband == 1, "a bollard has its band (%d)" % boband)
 	# What throws its shadow (eight sides, cheaper than the casting) stays
 	# inside the casting all the way up: never seen.
