@@ -113,7 +113,9 @@ func set_v(key: String, value) -> void:
 	v[key] = value
 	if PRESETS.has(preset) and PRESETS[preset].has(key) and PRESETS[preset][key] != value:
 		preset = "custom"
-	apply_global()
+	# Panel visibility is read by the HUD; changing it needs no renderer/audio reapply.
+	if key != "hud_hide":
+		apply_global()
 	save()
 	changed.emit()
 

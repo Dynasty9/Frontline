@@ -14,9 +14,10 @@ var _w := 0.0
 
 
 func _ready() -> void:
+	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Show the side panels (status, order of battle, fire missions, minimap, log) all the time, or let them hide until the cursor goes to their edge."
+	tooltip_text = "Show the side panels (status, order of battle, fire missions, minimap, log) all the time, or let them hide until the cursor goes to their edge. Tab to focus; Enter or Space to switch."
 
 
 ## Whether the panels are pinned up (Hide side panels off).
@@ -25,13 +26,20 @@ static func pinned() -> bool:
 
 
 func toggle() -> void:
-	Settings.v["hud_hide"] = pinned()
+	Settings.set_v("hud_hide", pinned())
 	Sfx.ui("click")
 	queue_redraw()
 
 
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		# Pointer use must not capture the next ordinary Space/Enter press.
+		# Keyboard activation is available after deliberate Tab navigation.
+		release_focus()
+		toggle()
+		accept_event()
+
+	elif ev.is_action_pressed("ui_accept") and not ev.is_echo():
 		toggle()
 		accept_event()
 
@@ -39,6 +47,9 @@ func _gui_input(ev: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_ENTER or what == NOTIFICATION_MOUSE_EXIT:
 		_hover = what == NOTIFICATION_MOUSE_ENTER
+		queue_redraw()
+
+	elif what == NOTIFICATION_FOCUS_ENTER or what == NOTIFICATION_FOCUS_EXIT:
 		queue_redraw()
 
 
@@ -53,6 +64,8 @@ func _draw() -> void:
 	var clock := "T+%02d:%02d" % [int(t / 60.0), int(t) % 60]
 	var x := 10.0
 	draw_rect(Rect2(Vector2.ZERO, size), UiKit.fa(UiKit.INK, 0.55))
+	if has_focus():
+		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), UiKit.ACCENT, false, 1.0)
 	if not on:
 		# the clock while the status line is out of sight (pinned, it's there)
 		x += UiKit.mono_at(self, Vector2(x, 17), clock, 12, UiKit.DIM) + 8.0
