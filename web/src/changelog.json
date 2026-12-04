@@ -1,6 +1,79 @@
 {
   "releases": [
     {
+      "version": "2.2.2",
+      "tag": "v2.2.2",
+      "name": "Grenades, shells and their bursts look the part",
+      "date": "2026-12-04",
+      "summary": "A burst is fire for an instant, then dark smoke climbing out of its dust, with hot splinters and smoking debris flung clear. Grenades tumble, trail fuze smoke and bounce; incoming shells can be seen.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.2.2",
+      "pull_requests": [
+        364,
+        371
+      ],
+      "entries": [
+        {
+          "slug": "blasts-and-grenades",
+          "title": "Grenades, shells and their bursts look the part",
+          "kind": "improved",
+          "summary": "A burst is fire for an instant, then dark smoke climbing out of its dust, with hot splinters and smoking debris flung clear. Grenades tumble, trail fuze smoke and bounce; incoming shells can be seen.",
+          "body": "- **Bursts.** A shell or grenade going off used to be a cloud of tan dust from its first frame. Now the charge\n  shows: white-hot fire for an instant and a glare round it, then the dark smoke of burnt explosive rising out\n  of the dust and thinning away on the wind. White-hot splinters streak out, the blast drives a ring of dust along\n  the ground, and the bigger pieces arc clear with smoke trailing off them before they thump down.\n- **Grenades.** A thrown grenade is a grenade, not a ball: it turns over in the air, its lever springs off as it\n  leaves the hand, a thread of fuze smoke marks its arc, and it knocks up dust (with a knock you can hear) each\n  time it lands. A smoke grenade pops and spins on the ground, smoke jetting from it, before its cloud builds.\n- **Shells.** Mortar bombs and gun shells have their own shapes, and a dark streak behind them on the way down,\n  so the last second of an incoming round can be seen as well as heard. An airburst is a near-black puff, and a\n  bomb or heavy shell leaves a column of smoke standing over where it fell.\n- **Rockets and missiles** lay an unbroken rope of smoke that goes ragged and drifts (it broke into dashes).\n- **Hits on armour** throw a fan of sparks and drops of burning steel off the plate.\n- **Debris and dust.** Thrown clods are broken lumps rather than little boxes, in the colour of the earth they\n  came from (they were chalk-pale), and the dust and smoke that bullets, guns and blasts\n  throw up is the colour it should be rather than chalk-white.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell-burst.jpg",
+              "caption": "A shell landing, frame by frame: before (top) and now"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade.jpg",
+              "caption": "A grenade going off, before (top) and now"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/night-burst.jpg",
+              "caption": "The same shell after dark"
+            }
+          ],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell-poster.jpg",
+              "caption": "A shell landing: white-hot for an instant, then dark smoke climbing out of the dust."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade-poster.jpg",
+              "caption": "A thrown grenade tumbles, bounces, and goes off."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/bomb.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/bomb-poster.jpg",
+              "caption": "An aircraft bomb, and the column of smoke it leaves standing."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/rocket.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/rocket-poster.jpg",
+              "caption": "A rocket and a guided missile, and the smoke they lay behind them."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/battle.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/battle-poster.jpg",
+              "caption": "Tanks, rockets and missiles from the game camera."
+            }
+          ]
+        },
+        {
+          "slug": "map-sent-before-routes",
+          "title": "Your view of the battle starts loading seconds sooner",
+          "kind": "improved",
+          "summary": "In a battle against the AI, the battlefield is now handed to your copy of the game as soon as it's laid out, so your view is built while the simulation works out its routes and cover: about three seconds off the loading screen.",
+          "body": "- **What was slow:** a battle against the AI is simulated by a second copy of the game. Once it had laid out the map,\n  it went on to work out the cover every wall gives and the routes across the map (four seconds or so) before it\n  handed you the battlefield, though your view needs neither. Only then did your copy start building the ground,\n  the town and the troops you see.\n- **Now:** the battlefield is sent the moment it's laid out, and the simulation keeps the connection going while it\n  finishes its own work, so the two happen side by side. The battle still waits for you to finish loading before\n  anything moves, and it's the same battle as before: nothing is decided any differently.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.2.1",
       "tag": "v2.2.1",
       "name": "Less stutter while the camera follows a squad",
