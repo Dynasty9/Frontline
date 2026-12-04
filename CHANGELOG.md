@@ -4,6 +4,194 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.2.1: Less stutter while the camera follows a squad
+
+*4 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.2.1)
+
+### Improved
+
+#### Less stutter while the camera follows a squad
+
+The ground that bodies, wrecks and thrown debris land on is laid under the camera five times faster: a camera following a squad across the map no longer stalls a frame for several milliseconds each time it moves on.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** the ground under the camera is given a solid surface for the men who fall, the bits of wreck
+  thrown about and the dirt a shell throws up to land on, in tiles of 32 metres, a few tiles ahead all round. Each
+  tile took nearly three milliseconds to lay, and a camera following a squad brings a dozen at a time, up to two in a
+  frame.
+- **Now:** each tile takes about half a millisecond, with exactly the same heights.
+
+</details>
+
+#### Posts, pipes and wheels are made without asking the graphics card
+
+Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** the game puts each model's pieces together into a few meshes, and for every cylinder of a new
+  size it asked the graphics card for the cylinder's points back and waited for the answer, about half a millisecond
+  each. A town battle has over a thousand sizes, and new vehicles bring more.
+- **Now:** a straight cylinder's points are those of a cylinder of size one with the same number of sides, stretched
+  to its radius and height, which comes out exactly as the graphics card would give it. That one is fetched once.
+
+</details>
+
+#### The ground round roads and rivers is graded in a blink
+
+On Windows and Linux, easing the hills down to level ground along every road and river and round every pond and village now runs in the game's native code: over a second less laying out a standard map and two and a half on the largest, with exactly the same ground.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** before the hills are shaped, the ground along each road and river, and round ponds and
+  villages, is marked to stay level, easing into the hills over a hundred metres or so. A road is marked as a chain of
+  overlapping circles, a couple of thousand on a map, each over thousands of patches of ground: 1.3 seconds of laying
+  out a standard map, 2.5 on the largest.
+- **Now:** on Windows and Linux it runs in the game's native extension, with the same arithmetic to the last bit, so
+  a seed makes the same ground on every system. The Mac and browser builds keep the script's version.
+
+</details>
+
+#### The ground is laid out in a fraction of the time
+
+On Windows and Linux, working out the slope of every metre of ground and its height at every half metre now runs in the game's native code: about half a second less on a standard map and two seconds on the largest, for the simulation and again for your own view of the battle, with exactly the same ground.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** before a battle starts, the game works out how steep every square metre of the map is (where men
+  can climb and vehicles can drive) and the ground's height at every half metre (what you see and what bullets hit):
+  a million slopes and four million heights on a standard map. The simulation does it, and then your own copy of the
+  game does it again for the view, which had to do it on a single processor core.
+- **Now:** on Windows and Linux both run in the game's native extension, shared over every core: 0.6 s became 0.06 s
+  on a 1 km map and 2.1 s became 0.18 s on a 2 km map, more on your own copy. The sums are the same to the last bit,
+  so a seed makes the same ground on every system; the Mac and browser builds keep the script's version.
+
+</details>
+
+#### Smoother panning over a town
+
+When the camera moves over a town, working out which buildings to show next no longer stalls a frame: about two milliseconds of every frame spent on it while panning became under one, and the stalls it caused each time the view crossed into new ground went from up to a tenth of a second to a few hundredths.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** every time the view moved on by a block or so, the game worked out again which of the
+  thousands of walls, roofs and trees in view to show, and put the ones still to be built in order, nearest first.
+  It did all of them again each time, and sorted the waiting ones in a slow way: with a thousand waiting, as when the
+  camera follows a squad across town, that was most of twenty milliseconds whenever the view crossed into new ground.
+- **Now:** only the ground that came into view or left it is gone over, and the waiting buildings are put in order
+  with the engine's own sort. The same buildings are shown and built in the same order; panning just costs less.
+
+</details>
+
+#### Stop signs made like the real thing
+
+Stop signs read STOP in proper road-sign lettering on weathered reflective sheeting, a 750 mm aluminium sign with rounded corners clamped to its post, instead of blocky shapes with a dark smudge under them. Parking signs match, their plates printed with the hours.
+
+[Watch: Fresh matched approach and close views: lettering, wear, rear clamps and parking hours. Neutral Compatibility / llvmpipe software fixture; distant signs show silhouette, not individual letters.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/stop-sign-lettering/sign-motion.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **The lettering** is the tall, upright sans-serif road signs use: a rounded O, a curved S and a P with a round
+  bowl, a third of the sign's height and centred inside the white border.
+- **The face** is reflective sheeting rather than paint: a deep red and a warm off-white, a little sun-faded in
+  places, with the road's dirt along its bottom edge and lower corners and a darker, browner lower half. Some signs
+  are gouged through to grey metal below the word. The patch of worn-through paint under the word is gone.
+- **The sign** is a 750 mm aluminium blank with rounded corners and its edge folded back, clamped to a galvanised
+  post on two rails across its back, the clamps strapped round the post. The bare metal is mottled with oxide and
+  darker toward the bottom.
+- **Parking signs** are made the same way: the P in the same lettering on a deep traffic blue, and the plate under
+  it printed with the hours (MO-SA, 8-18 h) inside a thin black border, both dirtied toward their lower edges,
+  instead of three black bars.
+- From the battle camera the sign still reads as a white word on a red octagon, without glowing.
+
+![A stop sign up close in the sun, its back, in its own shade, and a parking sign, before and after](changelog/v2.2.1/stop-sign-lettering/comparison.jpg)
+
+![The same stop sign in town from the game's camera, 20 m out and at the default zoom (both enlarged), before and after](changelog/v2.2.1/stop-sign-lettering/battle-camera.jpg)
+
+</details>
+
+#### Woods are put together without fetching each tree again
+
+The scanned trees the woods are made of are now kept for the whole battle, instead of being loaded again, and read back from the graphics card, whenever a tree went up after the last one had been tidied away: about seven tenths of a second off loading a battle, and less stutter as woods come into view.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** each tree in a wood is put together from a few scanned meshes, its trunk, branches and
+  leaves. Nothing kept hold of them between trees, so they were often tidied away and loaded again, and each time
+  the game asked the graphics card for their shape back before it could join the tree into the wood: some 250
+  times while loading a battle, eight tenths of a second.
+- **Now:** they're kept for the battle, and each is fetched once.
+
+</details>
+
+#### The battlefield in front of you is ready sooner
+
+Joining a battle against the AI, the buildings in view are built while the rest of the battle is still arriving, several at a time, and your soldiers' distant figures are made while the map is still being laid out: the last stretch of the loading screen is about three seconds shorter, with nothing left to pop in.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** your copy of the game builds every building, wall and tree it can see before the loading screen
+  lifts, some two thousand pieces in a town battle. It only began once everything else had arrived, then built one
+  piece a frame, the pace it keeps during a battle so the game never stutters. Your troops' distant figures were
+  also made only once your troops had arrived.
+- **Now:** the camera goes to your base as soon as it has arrived, so the buildings in view are built while the
+  rest of the battle is still coming in, nearest first, and behind the loading screen several are built and joined
+  up in a frame. The figures for the squads every battle starts with are made while the map is still being laid
+  out. Everything in view is still built before the screen lifts.
+
+</details>
+
+### Fixed
+
+#### No more attics or flashes of rain in front of the lens
+
+Zoomed in low over a town, the camera rises over the roofs instead of passing into a house, and rain no longer flashes a bright column across the screen when a drop falls right past the lens.
+
+![Low over a snowy street, tilted up. Before, the camera drifted into a house and filmed the inside of its roof; now it rises over it.](changelog/v2.2.1/rain-and-rooftops/rooftops.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Over the rooftops:** the camera kept only 6.5 m over the ground, lower than a two-storey house, so close in and
+  tilted up it could end up inside one. It now keeps clear of the buildings under it, easing up over their roofs as
+  it passes so the view glides rather than jumps.
+- **Rain:** a streak that fell within a couple of metres of the camera filled a column of the screen for one frame,
+  a flicker you'd catch every few seconds in a downpour. Streaks that close now fade out, and the far ones are drawn
+  at least a pixel and a half wide (fading as they widen) so they no longer sparkle on and off between pixels.
+
+![A drop falling past the lens used to light a whole column of the picture for a frame (left).](changelog/v2.2.1/rain-and-rooftops/rain.jpg)
+
+</details>
+
+#### A steadier picture when the camera moves
+
+Panning, zooming and gliding no longer judder, and on Ultra and Cinematic thin edges such as wires, fences, poles and roof lines stop crawling and flickering as the camera moves.
+
+[Watch: The same slow pan over the town on Ultra. Left, the old anti-aliasing: the wires, fences and kerbs crawl. Right, FSR 2 at full resolution: they hold still.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/steady-edges/before-after.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **The camera moves evenly.** It timed each frame in whole milliseconds, so at high frame rates every pan, zoom and
+  glide stepped a little unevenly and the whole picture shimmered. The battle camera and the spectator camera now
+  move by the engine's smoothed frame time.
+- **Ultra and Cinematic anti-alias with AMD FSR 2 at full resolution** instead of 4x MSAA + SMAA. It smooths edges
+  over several frames, so thin lines stop crawling in motion, and stays as sharp as before, even in a fast pan.
+  If you play on Ultra or Cinematic you get it automatically; a custom setup keeps its own choice (Settings >
+  Graphics: Upscaler AMD FSR 2 at 100% render scale, Anti-aliasing Off).
+- In the browser, where FSR 2 isn't available, those presets use 4x MSAA instead.
+
+</details>
+
 ## v2.2.0: Dynamic resolution keeps a slow graphics card at its frame rate
 
 *3 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.2.0)
