@@ -290,7 +290,8 @@ colour, so the break reads as the same wall and not as lumps laid on it.
 
 `_ruin_profile` works out the break. A masonry wall is two leaves, the face's and the room's, with a core between,
 and each leaf breaks on its own: its runs are `[x0, x1, base, top, colour, leaf]`, `leaf` 1 for the face's, -1 for
-the room's and 0 for both (the wall's ends, a brick or a stone long, are bonded through and stand as the face does).
+the room's and 0 for both (a corner's end, a brick or a stone long, is bonded through and stands as the face does;
+where a wall runs on into its next length its end is two leaves and the core, as anywhere along it).
 The columns are every width a brick breaks to (a quarter brick to two bricks; a stone's length) between the parts'
 and openings' edges, each standing to one of the wall's bed joints (`_ruin_courses`: brick every fourteenth of a
 metre, 12 mm up, and stone at its three course heights, where the surface lays them out in the world, so a course
@@ -343,7 +344,7 @@ centimetres across, matte, with thin crusts of the bed mortar the course above w
 a course's broken end, the bricks' ends: the photograph laid across the wall, a header to each of its bricks, on the
 same courses, so nothing is stretched along a face that looks along the wall. Its relief and roughness are read
 where its colour is. A course end that steps down to its neighbour has as often as not had its corner knocked off (a
-sloping break across it, a cached wedge), and crumbs of mortar lie on the beds here and there. A stone leaf's top
+sloping break across it, a cached wedge). A stone leaf's top
 course is its own stones, and so is its room's leaf (a stone house's rooms are its rubble stone behind their
 plaster, not brick)
 (`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
@@ -369,7 +370,8 @@ lowest and a dirtier wash below, heaviest in plumes up from the openings. The ro
 A burned house is burned inside too. Its windows have lost their glass (a few shards left in the putty) and
 curtains; its shutters hang wide or have come off, scorched nearly black; its openings' reveals are charred black
 under their heads and smoked down their sides, ash on their sills, and a plume of soot rises over each outside on the
-render or the brick of the break (`_plume`); its frames and doors are scorched
+render or the brick of the break (`_plume`), and licks up the face either side of it, black at its edge (a
+`BuildingWeathering.stain` each side); its frames and doors are scorched
 (`BuildingKit.soot`: everything a kit builds darkened and browned, the more the higher it is), and so is everything
 fixed to its rooms' walls, which keep their places, low or high; nothing hangs on them any more. Along the foot of each wall inside lies what fell
 (`BuildingWeathering.fallen_in`: flakes of its plaster, smoked or white where they broke, shards of tile, charred

@@ -1586,7 +1586,8 @@ static func _preset(kind: String) -> Dictionary:
 		"car_paint":
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.5, 0.5), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.38, "metal": 0.3, "bump": 0.4, "grime": 0.9, "rust": 0.45}
 		"wood_painted":
-			return {"pattern": WOOD, "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.8, "bump": 1.0, "grime": 0.7}
+			# (old paint on boards out in the weather: matte, no sheen)
+			return {"pattern": WOOD, "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.93, "bump": 1.0, "grime": 0.7}
 		"weapon":
 			# a gun's phosphated steel: near black with a grey-green cast,
 			# matte where it's dry and sheened where the oil lies
@@ -2227,6 +2228,11 @@ void fragment() {
 			// (the brick is brick whatever was painted over it: the part's
 			// tint is the paint's, so it's taken back out of the brick)
 			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+			// (and soot greys the paint as it darkens it: a charcoal, whatever
+			// colour was under it; the part's tint, the paint's, taken back
+			// out where it lies)
+			vec3 tinted = pl * given;
+			pl = mix(pl, vec3(dot(tinted, vec3(0.333))) * vec3(0.97, 0.94, 0.9) / max(given, vec3(0.05)), clamp(smoke * 1.6, 0.0, 1.0));
 			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55) * mix(vec3(1.0), vec3(0.2, 0.18, 0.16), smoke), chip);
 			h = mix(0.9 + tnoise(uv * 18.0) * 0.1 + lip * 0.1, bh * 0.6 - lip_shade * 0.2, chip);
 			r = mix(rough, 0.95, chip);
@@ -2355,9 +2361,11 @@ void fragment() {
 				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
 				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
 				float grain = 0.82 + 0.36 * tnoise(vec2(along, across) * 38.0 + 6.1);
-				float jw = 0.045;
-				float inb = smoothstep(0.0, jw, cellf.x) * smoothstep(1.0, 1.0 - jw, cellf.x) * smoothstep(0.0, jw * 2.0, cellf.y) * smoothstep(1.0, 1.0 - jw * 2.0, cellf.y);
-				inb = mix(1.0, inb, keep(0.02, px));
+				// (a joint a centimetre wide, or a pixel and a bit where that's
+				// narrower: a top seen low across stays a bed of bricks, never
+				// one smooth slab)
+				vec2 jw = max(vec2(0.045, 0.09), vec2(1.3 * px / 0.225, 1.3 * px / 0.1125));
+				float inb = smoothstep(0.0, jw.x, cellf.x) * smoothstep(1.0, 1.0 - jw.x, cellf.x) * smoothstep(0.0, jw.y, cellf.y) * smoothstep(1.0, 1.0 - jw.y, cellf.y);
 				// (a top faces the sky and catches the full sun: as light a clay
 				// as the face's, it reads washed out, nearly white; laid a shade
 				// darker it reads as the same brick)

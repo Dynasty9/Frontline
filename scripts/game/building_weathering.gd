@@ -765,12 +765,12 @@ static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGen
 	var within := func(r: float) -> Vector2:
 		var reach := r * 1.15
 		return Vector2(maxf(size.x * 0.5 - 0.25 - reach, 0.0), maxf(size.z * 0.5 - 0.25 - reach, 0.0))
-	var film := rng.randi_range(7, 10)
+	var film := rng.randi_range(11, 15)
 	for i in film:
-		var r := minf(rng.randf_range(1.1, 2.3), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
+		var r := minf(rng.randf_range(1.2, 2.5), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
 		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.001 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.6, 0.95)),
-			Color(0.27, 0.262, 0.25).darkened(rng.randf_range(0.0, 0.2)), rng, Color(0.15, 0.145, 0.14))
+			Color(0.31, 0.3, 0.29).darkened(rng.randf_range(0.0, 0.18)), rng, Color(0.17, 0.165, 0.16))
 	for i in rng.randi_range(4, 6):
 		var r := minf(rng.randf_range(0.6, 1.4), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
 		var span: Vector2 = within.call(r)
