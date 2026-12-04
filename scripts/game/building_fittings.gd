@@ -957,13 +957,13 @@ static func _torn_band(rng: RandomNumberGenerator) -> Array:
 		var rows := []
 		for y: float in _strip_levels(levels, strip[0], strip[1]):
 			rows.append([y, 0.0, _along(levels, edge, y)])
-		out.append(_wrap_rows(rows, BOLLARD_BAND_R, BOLLARD_PEEL + 2))
+		out.append(_wrap_rows(rows, BOLLARD_BAND_R))
 	var rows := []
 	for y: float in levels:
 		var t := _along(levels, edge, y)
 		rows.append([y, t, t + _along(levels, glue, y)])
 	# (on the neck, a hair proud of its faces)
-	out.append(_wrap_rows(rows, 0.0848, 2))
+	out.append(_wrap_rows(rows, 0.0848))
 	return out
 
 
@@ -987,20 +987,30 @@ static func _along(levels: Array[float], values: Array[float], y: float) -> floa
 
 ## (for _torn_band: a piece of film round the post, `rows` of [height, from
 ## angle, to angle] bottom to top, on the lathe's faces `r` out at their
-## corners, `cols` pieces across; smooth round, as the band is)
-static func _wrap_rows(rows: Array, r: float, cols: int) -> ArrayMesh:
+## corners: cut face by face, so it lies flat on each and never cuts across a
+## corner of the neck under it; smooth round, as the band is)
+static func _wrap_rows(rows: Array, r: float) -> ArrayMesh:
+	var step := TAU / BOLLARD_SIDES
+	var first := BOLLARD_SIDES * 4
+	var last := -BOLLARD_SIDES * 4
+	for row: Array in rows:
+		first = mini(first, floori(float(row[1]) / step))
+		last = maxi(last, ceili(float(row[2]) / step))
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	for k in rows.size() - 1:
 		var lo: Array = rows[k]
 		var hi: Array = rows[k + 1]
-		for i in cols:
-			var u0 := float(i) / cols
-			var u1 := float(i + 1) / cols
-			var ta := lerpf(lo[1], lo[2], u0)
-			var tb := lerpf(lo[1], lo[2], u1)
-			var tc := lerpf(hi[1], hi[2], u1)
-			var td := lerpf(hi[1], hi[2], u0)
+		for i in range(first, last):
+			var t0 := i * step
+			var t1 := (i + 1) * step
+			# (what of each height's span lies on this face: none, a point at its edge)
+			var ta := clampf(lo[1], t0, t1)
+			var tb := clampf(lo[2], t0, t1)
+			var tc := clampf(hi[2], t0, t1)
+			var td := clampf(hi[1], t0, t1)
+			if tb - ta < 1e-6 and tc - td < 1e-6:
+				continue
 			var a := _on_faces(ta, r) + Vector3(0, lo[0], 0)
 			var bb := _on_faces(tb, r) + Vector3(0, lo[0], 0)
 			var c := _on_faces(tc, r) + Vector3(0, hi[0], 0)
@@ -1009,17 +1019,10 @@ static func _wrap_rows(rows: Array, r: float, cols: int) -> ArrayMesh:
 			var nb := Vector3(cos(tb), 0, -sin(tb))
 			var nc := Vector3(cos(tc), 0, -sin(tc))
 			var nd := Vector3(cos(td), 0, -sin(td))
-			var f := (na + nb + nc + nd).normalized()
+			var f := _facet_out(posmod(i, BOLLARD_SIDES))
 			VehicleProfiles._tri(vs, ns, a, bb, c, na, nb, nc, f)
 			VehicleProfiles._tri(vs, ns, a, c, d, na, nc, nd, f)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
-	return am
+	return _wear_mesh(vs, ns)
 
 
 ## (for the band: the point at lathe angle `t` on the faces whose corners are `r` out)
