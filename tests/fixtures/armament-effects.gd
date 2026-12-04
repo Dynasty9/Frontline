@@ -127,10 +127,13 @@ func _ready() -> void:
 	var flash_index: int = field.fx.gunfx._fl.i
 	v.explode(p + Vector3.UP * 8.0, 1.4, "he")
 	check(not layers.afterburn.visible and not layers.flaming.visible, "Airbursts clear recycled ground flames")
-	check(field.fx.gunfx._fl.i == (flash_index + 1) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash in the shared batch")
+	check(field.fx.gunfx._fl.i == (flash_index + 2) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash and its glare in the shared batch")
 	check(not layers.flash.visible, "A batched flash does not double up with a delayed particle flash")
-	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
+	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
+	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
+	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 0.5, "The charge inside a burst is fire for an instant, not a fuel fire")
+	check(is_equal_approx(charge.mesh.global_position.y, p.y + 8.0), "The charge's fire and smoke stay at the airburst's altitude")
 	check(is_equal_approx(air.mesh.global_position.y, p.y + 8.0), "Airbursts stay at their altitude")
 	var puff_index: int = field.fx.gunfx._pf.i
 	field.fx.gunfx.blast_fragments(p + Vector3.UP * 8.0, 1.4, "he", false, 1.0)
