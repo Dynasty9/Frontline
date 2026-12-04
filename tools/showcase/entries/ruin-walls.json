@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/ruin-walls.md",
   "summary": "A ruined house's walls broken off course by course on their own joints, two leaves with the core between, the render broken back to a jagged edge and the plaster flaking off the same brick; a weatherboarded one burned to its hollow charred frame, scorched below; burned inside (glass gone, rooms and fittings smoked, the plaster broken off most under the break and round the windows, ash and fallen rafters on the floor); the rubble at its foot and in its heaps of its own brick, stone or charred boards.",
-  "medium": "still",
+  "medium": "motion",
   "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
-  "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard, with the heaps where walls came down, now of each house's own brick or stone), the room side of the rendered ruin close and well lit (the plaster broken off the brick the break is made of, where fire and water did most: the owner asked for the inner walls to flake; the room burned, its window, fittings and floor), and the rendered wall's break close, from its garden so that what shows past the wall is the room's floor rather than the stage's blank ground (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone.",
+  "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard, with the heaps where walls came down, now of each house's own brick or stone), the room side of the rendered ruin close and well lit (the plaster broken off the brick the break is made of, where fire and water did most: the owner asked for the inner walls to flake; the room burned, its window, fittings and floor), and the rendered wall's break close, from its garden so that what shows past the wall is the room's floor rather than the stage's blank ground (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone. Fresh supplemental motion now shows the current reworked ruin at matched silhouette, low room and garden views on literal main and the exact PR head. This is a new software Compatibility capture, not either superseded clip; the current paired stills remain intact.",
   "source_ref": "6cd10dc27f871c676960985e0426ca3d52a754bc",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
@@ -46,7 +46,21 @@
     {
       "file": "changelog/unreleased/ruin-walls/capture.json",
       "sha256": "3bf7e638425a88caa807588ecf9a20b458e7435e79a155ea6d0e99e039dbb1a6"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/ruin-motion.webm",
+      "sha256": "c6d29fcb8692d5a48bfb114592cdec78ba7b8e5c95e66bbc944bb3af9d58fb3b"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/ruin-motion.jpg",
+      "sha256": "32db2ced1a7e1980cf965389a030ac01fe98e3b5a869dddb9878add7027d264f"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/motion-capture.json",
+      "sha256": "3c16646ef907aedab6937bbeb42405bfa2332276552148b826596d70b5cab99c"
     }
   ],
-  "output": null
+  "output": null,
+  "motion_source_ref": "e4e5da3e32f7dbb8320763555e4d8bfd2e53e4b0",
+  "motion_before_ref": "a56a0530b9ccd8e05c95b3937d9633af00cfa3ff"
 }

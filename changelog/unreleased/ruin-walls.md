@@ -26,6 +26,11 @@ caption = "A rendered wall's break from its garden, the room behind it: the bric
 [[screenshots]]
 file = "close-up.jpg"
 caption = "The break up close in brick, stone and weatherboard, and the ruin in the town from its garden"
+
+[[videos]]
+file = "ruin-motion.webm"
+poster = "ruin-motion.jpg"
+caption = "Fresh matched silhouette, room and garden passes on the current ruin: irregular plaster around the window and render below the crown. Neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim."
 +++
 - **A ruin's walls break off raggedly** along their brick courses or stones: each broken course ends on its own
   joints, stepping back a course and a half brick at a time, highest at the corners and between the windows, lowest
