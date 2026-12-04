@@ -1,5 +1,5 @@
 {
-  "source_ref": "96f4bb7e7ec778b18f415636cb04f5e2f674b710",
+  "source_ref": "bd7de598dc5c8bbabac4c5b151c46b351fd9c4b5",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "engine": "Godot 4.7.2 stable ed1daf0bf",
   "stage": "tests/fixtures/environment-views.gd --capture-set=helipad",
@@ -23,5 +23,5 @@
     "comparison.jpg": "rows: coalition-pad-command, rebels-pad-command; each frame cropped to 320,180-1280,720 (the middle 60%) then scaled to 792 px; JPEG quality 82",
     "closeup.jpg": "rows: coalition-pad-close, rebels-pad-close, coalition-pad-slope; uncropped frames scaled to 792 px; JPEG quality 82"
   },
-  "notes": "The before frames show main as it draws a pad built after the grass is laid out: the grass and a shrub grow up through it (main never lays the grass out again for a helipad). The after frames show the ground round each pad as the grass rebuild after it is built leaves it (the fixture waits for that rebuild before its first view) (Grass.wash_at, wash_field and the track from the nearest base). The before_ref's Rebels close view was captured in a second run limited to that view (--capture-views=rebels-pad-close): the first run hit the launcher's time limit; same seed and framing. From 254025f0 the after run hides the wildlife (a crow had crossed the Rebels' pad); the before frames have none in view. The helipad's surface patterns are LANDING_MAT 29 and PAD_CONCRETE 30 since the merge of main at 6c436622 (main's sign sheeting and mill aluminium took 27 and 28)."
+  "notes": "The before frames show main as it draws a pad built after the grass is laid out: the grass and a shrub grow up through it (main never lays the grass out again for a helipad). The after frames show the ground round each pad as the grass rebuild after it is built leaves it (the fixture waits for that rebuild before its first view) (Grass.wash_at, wash_field and the track from the nearest base). The before_ref's Rebels close view was captured in a second run limited to that view (--capture-views=rebels-pad-close): the first run hit the launcher's time limit; same seed and framing. From 254025f0 the after run hides the wildlife (a crow had crossed the Rebels' pad); the before frames have none in view. The helipad's surface patterns are LANDING_MAT 29 and PAD_CONCRETE 30 since the merge of main at 6c436622 (main's sign sheeting and mill aluminium took 27 and 28). From bd7de598 only the Coalition's views were rendered again (--capture-views=coalition-pad-command,coalition-pad-close,coalition-pad-slope, same seed and framing): that commit moved only the Coalition's fuel pit. The Rebels' frames are from the 96f4bb7e run; nothing on the Rebels' pad changed between the two."
 }
