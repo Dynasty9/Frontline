@@ -2182,6 +2182,21 @@ static var _snag := false  # building a burnt tree: charred limbs, no leaves
 const C_CHAR := Color(0.07, 0.06, 0.05)
 
 
+## The scanned trees' meshes, held for the battle. Loaded where each tree
+## was built, one that no tree held any more was freed, and the next tree to
+## load it had it read back from the graphics card again to merge it (a
+## mesh's flattened triangles stay with it: Mats._flat).
+static var _scans := {}
+
+
+static func _scan(path: String) -> Mesh:
+	var mesh: Mesh = _scans.get(path)
+	if mesh == null:
+		mesh = load(path)
+		_scans[path] = mesh
+	return mesh
+
+
 ## Scanned branches break up the repeated forks in mature woodland trees.
 ## Orchard trees keep their compact, deliberately pruned crowns.
 static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool) -> void:
@@ -2189,10 +2204,10 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 		var scale := rng.randf_range(1.4, 2.1)
 		var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale * rng.randf_range(0.85, 1.15), scale, scale))
 		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.06, rng)
-		_bark_part(bake, load("res://assets/foliage/woodland/tree_small_02-0-trunk.res"), pose, color)
-		_bark_part(bake, load("res://assets/foliage/woodland/tree_small_02-0-branches.res"), pose, color)
+		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res"), pose, color)
+		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-branches.res"), pose, color)
 		if not _snag:
-			bake.part(load("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(Color(0.18, 0.26, 0.12), 0.05, rng))
+			bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(Color(0.18, 0.26, 0.12), 0.05, rng))
 		return
 	var k := 0.62 if small else 1.0
 	var bark := Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
@@ -2237,9 +2252,9 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var scale := height / (14.06 if variant == 0 else 14.52)
 	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale, scale, scale))
 	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant
-	_bark_part(bake, load(path + "trunk.res"), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
+	_bark_part(bake, _scan(path + "trunk.res"), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
-		bake.part(load(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
+		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
 
 
 static func _bark(bake: Mats.Bake, a: Vector3, b: Vector3, r0: float, r1: float, col: Color) -> void:
