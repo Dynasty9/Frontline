@@ -90,11 +90,21 @@ var orders := {}
 var focus_sid := 0
 var focus_veh := 0
 const ACK_SECS := 2.5  # how long a new order stays drawn after it is given
-## The left column (the order of battle, the fire missions) steps back while
-## the commander's attention is on the battlefield and comes up as his hand
-## goes to it, so the picture is the battle rather than the lists.
-var calm := 0.0
+## The panels on the screen's edges (docs/UI.md, Quiet by default) are out of
+## sight while the commander's attention is on the battlefield, and each comes
+## up as his hand goes to its edge: the status line (top), the order of battle
+## and fire missions (left), the minimap (bottom left), the log and objectives
+## (right). The picture is the battle, not the lists. Urgent news still gets
+## through: a warning in the log, a squad newly pinned or broken (HudAlarms).
+## With "Hide side panels" off, the left column only steps back to half
+## strength ("Quiet side panels"), or stays up.
+var calm := 0.0  # how far the left column has stepped back (1 - reveal.left)
 const CALM_ALPHA := 0.5
+const REVEAL_HOLD := 6.0  # seconds everything stays up as a battle opens, to see what is there
+var reveal := {"top": 1.0, "left": 1.0, "map": 1.0, "right": 1.0}  # 1 up, 0 out of sight
+var _reveal_t := 0.0
+var alarms: HudAlarms
+var pin: HudPin  # the clock and the PANELS switch, always on screen
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
@@ -325,6 +335,16 @@ func _ready() -> void:
 	orbat.position = Vector2(14, 100)
 	orbat.size = Vector2(HudOrbat.W, 300)
 	root.add_child(orbat)
+	# ...and while it's out of sight, the squads that just came to need you
+	alarms = HudAlarms.new()
+	alarms.hud = self
+	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
+	root.add_child(alarms)
+	# ...and one switch that is never hidden, to pin them all up
+	pin = HudPin.new()
+	pin.hud = self
+	pin.size = Vector2(180, HudPin.H)
+	root.add_child(pin)
 
 	# off-map support: one button per power, stacked above the minimap
 	support_box = VBoxContainer.new()
@@ -943,16 +963,68 @@ func _track_orders() -> void:
 
 
 func _update_calm(rdt: float) -> void:
+	_reveal_t += rdt
 	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
-	var reach := orbat.global_position.x + HudOrbat.W + 60.0
-	var awake := mp.x < reach and mp.y < minimap_panel.global_position.y - 4.0
-	awake = awake or (_fires_open and support_box.get_child_count() > 0) or not Settings.get_v("hud_calm")
-	var want := 0.0 if awake else 1.0
-	if calm != want:
-		calm = move_toward(calm, want, rdt * (6.0 if awake else 2.0))
-		var a := lerpf(1.0, CALM_ALPHA, calm)
-		orbat.modulate.a = a
-		support_box.modulate.a = a
+	var vs := root.size
+	var hide := bool(Settings.get_v("hud_hide"))
+	# everything up: as the battle opens, on the tactical map, behind a dialog
+	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
+		or help_panel.visible or settings_panel.visible or over_panel.visible or stats_panel.visible or manual.visible
+	var mm_top := minimap_panel.global_position.y
+	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
+	var awake := {
+		"top": mp.y < top.position.y + top.content_h + 36.0 and mp.x < top.position.x + top.size.x + 60.0,
+		"left": (mp.x < orbat.global_position.x + HudOrbat.W + 60.0 and mp.y < mm_top - 4.0) \
+			or (_fires_open and support_box.get_child_count() > 0),
+		"map": mp.x < minimap_right() + 40.0 and mp.y > mm_top - 40.0,
+		"right": mp.x > vs.x - 480.0 and mp.y < card_top,
+	}
+	var changed := false
+	for k: String in reveal:
+		var want := 1.0
+		if not (all_up or bool(awake[k])):
+			if hide:
+				want = 0.0
+			elif k == "left" and Settings.get_v("hud_calm"):
+				want = CALM_ALPHA
+		var r: float = reveal[k]
+		if r != want:
+			# up at once as the hand arrives, away gently
+			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
+			changed = true
+	alarms.position = orbat.position
+	# the switch: top centre, under the observer's bar when that's up there
+	var pw := pin.need_w() if pin.need_w() > 0.0 else 160.0
+	var py := 12.0
+	if obs_bar.visible and not _obs_low:
+		py = obs_bar.position.y + obs_bar.size.y + 6.0
+	pin.size = Vector2(pw, HudPin.H)
+	pin.position = Vector2(roundf((vs.x - pw) * 0.5), py)
+	var sec := int(world.time)
+	if sec != int(pin.get_meta("sec", -1)):
+		pin.set_meta("sec", sec)
+		pin.queue_redraw()
+	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.tick(rdt)
+	toasts.reveal = float(reveal["right"])
+	if not changed:
+		return
+	calm = 1.0 - float(reveal["left"])
+	var up_top: float = reveal["top"]
+	var up_left: float = reveal["left"]
+	var up_map: float = reveal["map"]
+	var up_right: float = reveal["right"]
+	top.modulate.a = up_top
+	(_scrims["top"] as UiScrim).modulate.a = up_top
+	orbat.modulate.a = up_left
+	support_box.modulate.a = up_left
+	(_scrims["left"] as UiScrim).modulate.a = maxf(up_left, up_map)
+	minimap_panel.modulate.a = up_map
+	layers_ui.modulate.a = up_map
+	objectives.modulate.a = up_right
+	coop_roster.modulate.a = up_right
+	(_scrims["right"] as UiScrim).modulate.a = up_right
+	toasts.queue_redraw()
 
 
 ## How a squad answers an order on the net.
@@ -1713,7 +1785,7 @@ func _view_process(dt: float) -> void:
 	if menu_panel.visible:
 		_menu_context()
 	var bs: UiScrim = _scrims["bottom"]
-	var want_b := 1.0 if (sel_panel.visible or card_panel.visible) else 0.55
+	var want_b := 1.0 if (sel_panel.visible or card_panel.visible) else 0.55 * float(reveal["map"])
 	if absf(bs.strength - want_b) > 0.01:
 		bs.strength = move_toward(bs.strength, want_b, rdt * 4.0)
 		bs.queue_redraw()

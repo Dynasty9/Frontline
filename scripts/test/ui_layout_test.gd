@@ -282,6 +282,41 @@ func _run() -> void:
 	roster._pointer = Vector2(20, 60)
 	_check("collapsed list has no map hover", roster.hovered().is_empty())
 	roster.free()
+	# hidden panels still let a new alarm through, once, for a few seconds
+	var alarms := HudAlarms.new()
+	var seen := {}
+	var t0 := Time.get_ticks_msec()
+	alarms._note("sq:5", "PINNED", t0, seen)
+	_check("a new alarm is said", alarms.current().size() == 1 and String(alarms.current()[0][1]) == "PINNED")
+	alarms._since["sq:5"][1] = t0 - int(HudAlarms.SHOW_S * 1000.0) - 1
+	alarms._note("sq:5", "PINNED", t0, seen)
+	_check("an alarm that stays isn't said again", alarms.current().is_empty())
+	alarms._note("sq:5", "ROUTING", t0, seen)
+	_check("a worse alarm is said anew", alarms.current().size() == 1 and String(alarms.current()[0][1]) == "ROUTING")
+	for i in 6:
+		alarms._note("veh:%d" % i, "IMMOBILISED", t0, seen)
+	_check("no more than a few alarms at once", alarms.current().size() == HudAlarms.MAX_ROWS)
+	alarms.free()
+	# the PANELS switch pins the hidden panels up, and lets them go again
+	var was_hidden: bool = Settings.get_v("hud_hide")
+	Settings.v["hud_hide"] = true
+	var pin := HudPin.new()
+	_check("panels hide by default", not HudPin.pinned())
+	pin.toggle()
+	_check("the switch pins the panels up", HudPin.pinned())
+	pin.toggle()
+	_check("pressed again, they hide again", not HudPin.pinned())
+	Settings.v["hud_hide"] = was_hidden
+	pin.free()
+	# the log out of sight keeps only what can't wait
+	var quiet_log := HudToasts.new()
+	stage.add_child(quiet_log)
+	quiet_log.size = Vector2(420, 260)
+	quiet_log.reveal = 0.0
+	quiet_log.push("info", "Echo 1 is digging in.")
+	quiet_log.push("alert", "Strider GMG destroyed at E5.")
+	_check("hidden log keeps its lines for when it's shown", quiet_log.items.size() == 2)
+	quiet_log.free()
 	menu.free()
 	hud.free()
 	battle.free()
