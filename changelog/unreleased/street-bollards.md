@@ -23,11 +23,11 @@ caption = "Matched seed-3 square sweep, two paving contacts and a worn reflector
   beads between fillets, a round cornice that oversails the neck, and a dome with a ball on top. It stands just
   under a metre above the paving.
 - **Gloss black paint**, the sky in its dome. At bumper height on the side facing the street it's chipped through
-  to grey iron and rust, each chip ringed with red-oxide primer, and scored by bumpers; the ball on top is rubbed to
-  bare iron by hands.
-- **A band of reflective sheeting** round its neck, grimed and darker towards its lower edge; on some posts it's half
-  torn away, leaving a strip of glue.
-- **Set into the paving**: each post goes down through the slabs and is bedded in its own patch of rough mortar,
-  ragged at the edge and cracked.
+  to grey iron, each chip ringed with red-oxide primer, and scored by bumpers; the road's dust has dried up its
+  foot, and the ball on top is rubbed to bare iron by hands.
+- **A band of reflective sheeting** stuck round its neck, a shade grubbier towards its lower edge; on some posts
+  it's half torn away, leaving a strip of glue.
+- **Set into the paving**: each post goes down through the slabs and is bedded in its own patch of grey mortar,
+  its edge ragged and cracks running out from the iron on the street side.
 - **A row, not a scatter**: a post every 1.6 m along each street side, too close for a car to get between.
 - **Bounce light** no longer lifts black gloss paint to a pale tan where it stands on sunlit paving.
