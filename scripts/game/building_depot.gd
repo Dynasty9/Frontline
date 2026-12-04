@@ -311,7 +311,7 @@ static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: Ra
 		return [BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(-0.045, 0.035, 0)), BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(0.045, 0.035, 0)),
 			BuildingKit.piece(Vector3(0.106, 0.016, 0.016), Vector3(0, 0.07, 0))])
 	for lx: float in [-length * 0.3, length * 0.3]:
-		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), Color(0.27, 0.21, 0.17), false)
+		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), Color(0.46, 0.43, 0.39), false)
 	# chips knocked off the top arrises where the crane's chains caught
 	# them: the paler concrete inside, broken across the chamfer and a
 	# little way down the face below it, and off the ends

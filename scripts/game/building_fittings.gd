@@ -587,10 +587,17 @@ static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 
 			d.rod(Vector3(cos(a) * r * 0.93, depth * 0.865 + 0.01, sin(a) * r * 0.93), Vector3(cos(a) * 0.05, f + 0.12, sin(a) * 0.05), 0.0125, "plain", col.darkened(0.06), 6)
 		# the feed horn looking down into the dish, the LNB and the
 		# transmitter (BUC) behind it, the cable down a strut
-		d.cyl(0.035, 0.075, 0.13, Vector3(0, f + 0.065, 0), "plain", col.darkened(0.08), Vector3.ZERO, 10)
-		d.box(Vector3(0.1, 0.16, 0.1), Vector3(0, f + 0.21, 0), "plain_dark", grey)
-		d.box(Vector3(0.2, 0.12, 0.14), Vector3(0.0, f + 0.33, 0.04), "plain", col.darkened(0.15))
-		d.rod(Vector3(0.03, f + 0.3, 0.1), Vector3(cos(PI * 0.75) * r * 0.9, depth * 0.81 + 0.03, sin(PI * 0.75) * r * 0.9), 0.008, "rubber", Color(0.06, 0.06, 0.06), 4, false)
+		# (the horn a flared cone, its mouth a dark round opening with a
+		# flange round it, read from the dish's side; the LNB a short round
+		# can behind it, the BUC a finned block)
+		d.cyl(0.04, 0.11, 0.2, Vector3(0, f + 0.1, 0), "plain", col.darkened(0.1), Vector3.ZERO, 12)
+		d.cyl(0.125, 0.125, 0.015, Vector3(0, f + 0.0075, 0), "plain", col.darkened(0.2), Vector3.ZERO, 12, false)
+		d.cyl(0.1, 0.1, 0.004, Vector3(0, f - 0.002, 0), "plain_dark", Color(0.05, 0.05, 0.05), Vector3.ZERO, 12, false)
+		d.cyl(0.045, 0.045, 0.12, Vector3(0, f + 0.26, 0), "plain_dark", grey, Vector3.ZERO, 8)
+		d.box(Vector3(0.2, 0.12, 0.14), Vector3(0.0, f + 0.38, 0.04), "plain", col.darkened(0.15))
+		for fx: float in [-0.06, -0.02, 0.02, 0.06]:
+			d.plate(Vector3(0.008, 0.1, 0.04), Vector3(fx, f + 0.38, 0.13), "plain", col.darkened(0.22))
+		d.rod(Vector3(0.03, f + 0.35, 0.1), Vector3(cos(PI * 0.75) * r * 0.9, depth * 0.81 + 0.03, sin(PI * 0.75) * r * 0.9), 0.008, "rubber", Color(0.06, 0.06, 0.06), 4, false)
 		# the elevation jack: from a clamp low on the pole to the back of
 		# the dish's lower half
 		var low := head - Vector3(0, minf(post * 0.7, r * 0.5), 0)

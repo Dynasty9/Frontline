@@ -1966,11 +1966,24 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 		sk.block(Vector3(0.2, 0.09, 0.34), Vector3(sx, roof + 0.055, 0.1), "galvanised", galv.darkened(0.15))
 		BuildingFittings.hopper(sk, Vector3(sx, roof - 0.03, 0.3), iron)
 		BuildingFittings.downpipe(sk, Vector3(sx, roof - 0.23, 0.3), Vector3(sx, 0.12, 0.06), 0.04, iron)
-	# the hatch on its curb, its handle at the front
+	# the hatch on its curb, the felt dressed up the curb's foot; its lid
+	# painted steel, matte with age (galvanised's white rust read as
+	# flecks on a lid that size), two ribs across it, its hinges at the back and a handle and
+	# hasp at the front
 	var hatch := Vector3(0.6, deck, -1.4)
+	var lid := Color(0.4, 0.42, 0.4)
 	rk.box(Vector3(0.86, 0.3, 0.86), hatch + Vector3(0, 0.15, 0), "precast", wc.darkened(0.1))
-	rk.block(Vector3(0.96, 0.06, 0.96), hatch + Vector3(0, 0.33, 0), "galvanised", galv.darkened(0.35))
-	rk.bar(hatch + Vector3(-0.12, 0.37, -0.5), hatch + Vector3(0.12, 0.37, -0.5), 0.02, 0.02, "metal_dark", Color(0.2, 0.2, 0.2), false)
+	rk.block(Vector3(0.9, 0.12, 0.9), hatch + Vector3(0, 0.06, 0), "felt", felt.darkened(0.06))
+	rk.block(Vector3(0.96, 0.05, 0.96), hatch + Vector3(0, 0.325, 0), "plain", lid)
+	rk.block(Vector3(0.97, 0.06, 0.97), hatch + Vector3(0, 0.31, 0), "plain", lid.darkened(0.2))
+	for rz: float in [-0.18, 0.18]:
+		rk.block(Vector3(0.9, 0.025, 0.05), hatch + Vector3(0, 0.36, rz), "plain", lid.lightened(0.05))
+	for pin: float in [-0.3, 0.3]:
+		rk.cyl(0.018, 0.018, 0.12, hatch + Vector3(pin, 0.33, 0.49), "metal_dark", Color(0.22, 0.22, 0.21), Vector3(0, 0, PI * 0.5), 6, false)
+	for leg: float in [-0.11, 0.11]:
+		rk.block(Vector3(0.02, 0.06, 0.02), hatch + Vector3(leg, 0.37, -0.42), "metal_dark", Color(0.2, 0.2, 0.2))
+	rk.bar(hatch + Vector3(-0.12, 0.4, -0.42), hatch + Vector3(0.12, 0.4, -0.42), 0.022, 0.022, "metal_dark", Color(0.2, 0.2, 0.2), false)
+	rk.block(Vector3(0.05, 0.07, 0.012), hatch + Vector3(0, 0.29, -0.49), "metal_dark", Color(0.18, 0.18, 0.17))
 	for v: Vector3 in [Vector3(-0.4, 0, 2.3), Vector3(2.4, 0, -0.5)]:
 		BuildingFittings.flue(rk, v + Vector3(0, deck, 0), 0.055, 0.45, galv, "galvanised")
 	# the cables from the mast's foot and from the dish's frame run in a
@@ -1979,9 +1992,20 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	var hood := Vector3(1.5, deck, -2.2)
 	_tray(rk, Vector3(-1.95, deck, -2.2), hood + Vector3(-0.26, 0, 0))
 	_tray(rk, Vector3(1.5, deck, 0.6), hood + Vector3(0, 0, 0.26))
+	# (the entry: a curb dressed in felt, and over it a hood of painted
+	# steel, closed on its two weather sides and open under its eaves on
+	# the two the trays come in from, the cables dropping into the dark)
+	var entry := Color(0.42, 0.44, 0.42)
 	rk.box(Vector3(0.44, 0.26, 0.44), hood + Vector3(0, 0.13, 0), "precast", wc.darkened(0.1))
-	rk.block(Vector3(0.56, 0.2, 0.56), hood + Vector3(0, 0.36, 0), "galvanised", galv.darkened(0.15))
-	rk.plate(Vector3(0.6, 0.02, 0.6), hood + Vector3(0, 0.47, 0), "galvanised", galv.darkened(0.2), Vector3(0.06, 0, 0), true)
+	rk.block(Vector3(0.48, 0.1, 0.48), hood + Vector3(0, 0.05, 0), "felt", felt.darkened(0.06))
+	rk.block(Vector3(0.42, 0.02, 0.42), hood + Vector3(0, 0.27, 0), "plain_dark", Color(0.05, 0.05, 0.05))
+	rk.plate(Vector3(0.6, 0.024, 0.6), hood + Vector3(0, 0.5, 0), "plain", entry, Vector3(0.06, 0, 0), true)
+	rk.plate(Vector3(0.6, 0.24, 0.016), hood + Vector3(0, 0.38, -0.29), "plain", entry.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.016, 0.24, 0.6), hood + Vector3(0.29, 0.38, 0), "plain", entry.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.6, 0.06, 0.016), hood + Vector3(0, 0.47, 0.29), "plain", entry.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.016, 0.06, 0.6), hood + Vector3(-0.29, 0.47, 0), "plain", entry.darkened(0.08), Vector3.ZERO, true)
+	for corner: Vector2 in [Vector2(-0.29, 0.29)]:
+		rk.block(Vector3(0.03, 0.24, 0.03), hood + Vector3(corner.x, 0.38, corner.y), "plain", entry.darkened(0.08))
 	# the generator's cable to its switch on the side wall, and from the
 	# switch a conduit along the wall under the window and up beside it to
 	# where it goes in
@@ -2077,7 +2101,20 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	for sz: float in [-0.38, 0.38]:
 		gen.block(Vector3(1.7, 0.1, 0.1), Vector3(0, 0.15, sz), "steel", Color(0.25, 0.26, 0.27))
 	gen.box(Vector3(1.6, 0.9, 0.9), Vector3(0, 0.65, 0), "paint", olive)
-	gen.box(Vector3(1.66, 0.05, 0.96), Vector3(0, 1.12, 0), "paint", olive.darkened(0.1))
+	# its roof a sheet folded down over the body: the top, its edges rolled
+	# round (a rod along each), a drip lip turned down below them; the
+	# body's panels folded at the corners and swaged across the ends
+	gen.box(Vector3(1.62, 0.04, 0.92), Vector3(0, 1.125, 0), "paint", olive.darkened(0.1))
+	for e: float in [-1.0, 1.0]:
+		gen.rod(Vector3(-0.81, 1.12, e * 0.46), Vector3(0.81, 1.12, e * 0.46), 0.022, "paint", olive.darkened(0.1), 6)
+		gen.rod(Vector3(e * 0.81, 1.12, -0.46), Vector3(e * 0.81, 1.12, 0.46), 0.022, "paint", olive.darkened(0.1), 6)
+		gen.plate(Vector3(1.66, 0.05, 0.006), Vector3(0, 1.085, e * 0.481), "paint", olive.darkened(0.16))
+		gen.plate(Vector3(0.006, 0.05, 0.966), Vector3(e * 0.831, 1.085, 0), "paint", olive.darkened(0.16))
+		for ez: float in [-1.0, 1.0]:
+			gen.rod(Vector3(e * 0.8, 0.22, ez * 0.45), Vector3(e * 0.8, 1.08, ez * 0.45), 0.018, "paint", olive.darkened(0.04), 6, false)
+		for fy: float in [0.45, 0.85]:
+			gen.plate(Vector3(0.008, 0.016, 0.8), Vector3(e * 0.803, fy, 0), "paint", olive.lightened(0.08))
+			gen.plate(Vector3(0.008, 0.012, 0.8), Vector3(e * 0.803, fy - 0.014, 0), "paint", olive.darkened(0.25))
 	for sz: float in [-1.0, 1.0]:
 		# (each louvre stands on the door, its dark throat behind the slats:
 		# set into the canopy, the box's own face would show between them)

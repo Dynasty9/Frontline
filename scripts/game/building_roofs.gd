@@ -310,16 +310,29 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		var c := Vector2(rng.randf_range(-L * 0.5 + r, L * 0.5 - r), rng.randf_range(-W * 0.5 + r, W * 0.5 - r))
 		var ph := rng.randf() * TAU
 		var tone: Color = Color(0.5, 0.5, 0.48) if rng.randf() < 0.6 else Color(0.52, 0.6, 0.4)
-		# (`tide`: a membrane's pond, dried, leaves a grey-brown ring of silt
-		# where its edge stood, barely darker inside, and no algae)
+		# (on a membrane, grey-brown silt rather than algae)
 		if tide:
-			tone = Color(0.62, 0.56, 0.47)
-		var fill := 0.15 if tide else 0.6
-		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, func(u: float, v: float) -> float:
+			tone = Color(0.6, 0.54, 0.45)
+		var fill := 0.6
+		var band := func(u: float, v: float) -> float:
 			var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
 			var d := q.length() * (1.0 + 0.2 * sin(q.angle() * 3.0 + ph))
 			# (a tide mark: darkest at its edge, where the water dried last)
-			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * fill + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * (1.0 - fill), 15 if tide else 11, 15 if tide else 11)
+			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * fill + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * (1.0 - fill)
+		if tide:
+			# (`tide`: the silt a membrane's pond leaves as it dries, a broad
+			# soft band where its edge stood a while, wider and heavier on its
+			# low side, the roof falling to +x, ragged round, and a faint
+			# film over what it covered)
+			band = func(u: float, v: float) -> float:
+				var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
+				var a := q.angle()
+				var d := q.length() * (1.0 + 0.14 * sin(a * 3.0 + ph) + 0.07 * sin(a * 7.0 + ph * 2.0))
+				var width := 0.13 + 0.06 * (q.x * 0.5 + 0.5)
+				var heavy := 0.55 + 0.3 * sin(a * 2.0 + ph * 1.7) + 0.15 * q.x
+				var ring := exp(-pow((d - 0.68) / width, 2.0)) * heavy
+				return clampf(maxf(ring, smoothstep(0.75, 0.45, d) * 0.22), 0.0, 1.0)
+		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, band, 18 if tide else 11, 15 if tide else 11)
 	for i in rng.randi_range(0, 2):
 		var s := Vector2(rng.randf_range(0.8, 2.0), rng.randf_range(0.6, 1.4))
 		var p := Vector3(rng.randf_range(-L * 0.5 + s.x * 0.6, L * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-W * 0.5 + s.y * 0.6, W * 0.5 - s.y * 0.6))
