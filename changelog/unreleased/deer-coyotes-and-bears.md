@@ -2,6 +2,11 @@
 title = "Deer, coyotes and bears in the woods"
 summary = "Deer graze at the edge of the woods, coyotes roam the country and, once in a while, a black bear turns up deep in the trees. All of them run from the fighting."
 kind = "new"
+
+[[videos]]
+file = "woods.webm"
+poster = "woods.jpg"
+caption = "Left: a herd of deer grazing by the trees, heads down, then bounding off with their white tails up when a shot goes off. Right: a black bear sees someone coming, stands up on its hind legs to look, then drops and runs."
 +++
 
 - **Deer** graze in small herds at the edge of the woods, a few steps at a time, heads coming up to look round.
