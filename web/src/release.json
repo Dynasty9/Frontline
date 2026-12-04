@@ -1,41 +1,41 @@
 {
-  "version": "2.2.0",
-  "tag": "v2.2.0",
-  "name": "Frontline v2.2.0",
-  "published": "2026-12-03T04:58:43Z",
-  "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.2.0",
+  "version": "2.2.1",
+  "tag": "v2.2.1",
+  "name": "Frontline v2.2.1",
+  "published": "2026-12-04T02:55:39Z",
+  "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.2.1",
   "assets": {
     "windows": {
       "name": "Frontline-windows.zip",
-      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.0/Frontline-windows.zip",
-      "size": 349443058,
-      "sha256": "d236661a0c7e8a293b6c5c279d080bfd28bdca5dca1e92883460f5b92ee55daf"
+      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.1/Frontline-windows.zip",
+      "size": 349517546,
+      "sha256": "a04c05aa5ef4647ce3e84280726f82114abc3421cdb74fbdfd40f4f9e315cbf5"
     },
     "macos": {
       "name": "Frontline-macos.zip",
-      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.0/Frontline-macos.zip",
-      "size": 372391797,
-      "sha256": "4fb3727dba6ffe6e07aec04fc7b7ec8b57b54dcf2c10303c16c19d69c838b26e"
+      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.1/Frontline-macos.zip",
+      "size": 372425205,
+      "sha256": "a6a2e6e8d9e64168c0d5f9c1a143d978cbdcf0603cff0f43e1d8b40fa8191848"
     },
     "linux": {
       "name": "Frontline-linux.zip",
-      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.0/Frontline-linux.zip",
-      "size": 340022651,
-      "sha256": "bed5630044747e4d6af11d52d6e290b695ba4e5f5ced0656c52f766889f6ee03"
+      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.1/Frontline-linux.zip",
+      "size": 340105816,
+      "sha256": "24fff489174d316be3817e6de12efd48ab64532e1aa150a63302b3507683c965"
     }
   },
   "installers": {
     "windows": {
       "name": "Frontline-windows-setup.exe",
-      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.0/Frontline-windows-setup.exe",
-      "size": 349608599,
-      "sha256": "0cbbe629adc84336b718035921b6eb272f404e2a07168b45d70788d4447b34e3"
+      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.1/Frontline-windows-setup.exe",
+      "size": 349682826,
+      "sha256": "5e6edbefad67645e06a1abe7f1160dfb3058107fbfe8a7eeacc822a2969756db"
     },
     "macos": {
       "name": "Frontline-macos.dmg",
-      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.0/Frontline-macos.dmg",
-      "size": 373469243,
-      "sha256": "af5216d199d54f5ee71d29d0f3b394b5f4ce3914ef6432bc0ca934d67facc7b8"
+      "url": "https://github.com/Dynasty9/Frontline/releases/download/v2.2.1/Frontline-macos.dmg",
+      "size": 373492428,
+      "sha256": "8a83012ba5c5804ef1f650f4ae69dc18032d03cdc14cd5b898d36bf129c51111"
     }
   }
 }
