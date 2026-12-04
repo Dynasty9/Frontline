@@ -4,6 +4,70 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.2.2: Grenades, shells and their bursts look the part
+
+*4 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.2.2)
+
+### Improved
+
+#### Grenades, shells and their bursts look the part
+
+A burst is fire for an instant, then dark smoke climbing out of its dust, with hot splinters and smoking debris flung clear. Grenades tumble, trail fuze smoke and bounce; incoming shells can be seen.
+
+[Watch: A shell landing: white-hot for an instant, then dark smoke climbing out of the dust.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Bursts.** A shell or grenade going off used to be a cloud of tan dust from its first frame. Now the charge
+  shows: white-hot fire for an instant and a glare round it, then the dark smoke of burnt explosive rising out
+  of the dust and thinning away on the wind. White-hot splinters streak out, the blast drives a ring of dust along
+  the ground, and the bigger pieces arc clear with smoke trailing off them before they thump down.
+- **Grenades.** A thrown grenade is a grenade, not a ball: it turns over in the air, its lever springs off as it
+  leaves the hand, a thread of fuze smoke marks its arc, and it knocks up dust (with a knock you can hear) each
+  time it lands. A smoke grenade pops and spins on the ground, smoke jetting from it, before its cloud builds.
+- **Shells.** Mortar bombs and gun shells have their own shapes, and a dark streak behind them on the way down,
+  so the last second of an incoming round can be seen as well as heard. An airburst is a near-black puff, and a
+  bomb or heavy shell leaves a column of smoke standing over where it fell.
+- **Rockets and missiles** lay an unbroken rope of smoke that goes ragged and drifts (it broke into dashes).
+- **Hits on armour** throw a fan of sparks and drops of burning steel off the plate.
+- **Debris and dust.** Thrown clods are broken lumps rather than little boxes, in the colour of the earth they
+  came from (they were chalk-pale), and the dust and smoke that bullets, guns and blasts
+  throw up is the colour it should be rather than chalk-white.
+
+![A shell landing, frame by frame: before (top) and now](changelog/v2.2.2/blasts-and-grenades/shell-burst.jpg)
+
+![A grenade going off, before (top) and now](changelog/v2.2.2/blasts-and-grenades/grenade.jpg)
+
+![The same shell after dark](changelog/v2.2.2/blasts-and-grenades/night-burst.jpg)
+
+[Watch: A thrown grenade tumbles, bounces, and goes off.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade.webm))
+
+[Watch: An aircraft bomb, and the column of smoke it leaves standing.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/bomb.webm))
+
+[Watch: A rocket and a guided missile, and the smoke they lay behind them.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/rocket.webm))
+
+[Watch: Tanks, rockets and missiles from the game camera.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/battle.webm))
+
+</details>
+
+#### Your view of the battle starts loading seconds sooner
+
+In a battle against the AI, the battlefield is now handed to your copy of the game as soon as it's laid out, so your view is built while the simulation works out its routes and cover: about three seconds off the loading screen.
+
+<details>
+<summary>Explore this change</summary>
+
+- **What was slow:** a battle against the AI is simulated by a second copy of the game. Once it had laid out the map,
+  it went on to work out the cover every wall gives and the routes across the map (four seconds or so) before it
+  handed you the battlefield, though your view needs neither. Only then did your copy start building the ground,
+  the town and the troops you see.
+- **Now:** the battlefield is sent the moment it's laid out, and the simulation keeps the connection going while it
+  finishes its own work, so the two happen side by side. The battle still waits for you to finish loading before
+  anything moves, and it's the same battle as before: nothing is decided any differently.
+
+</details>
+
 ## v2.2.1: Less stutter while the camera follows a squad
 
 *4 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.2.1)
