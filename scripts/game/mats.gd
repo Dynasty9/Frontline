@@ -33,8 +33,10 @@ const RUBBER_CRUMB := 23
 const FIELDSTONE := 24
 const TACTILE := 25
 const OIL := 26
-const LANDING_MAT := 27
-const PAD_CONCRETE := 28
+const SHEETING := 27
+const MILL := 28
+const LANDING_MAT := 29
+const PAD_CONCRETE := 30
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
@@ -1146,6 +1148,102 @@ static func _box_arrays(size: Vector3) -> Array:
 	return out
 
 
+## A straight cylinder's arrays as the renderer gives them back: the unit
+## cylinder's with as many sides, rings and caps, read back once, its corners
+## scaled. A cylinder's corners are its sides' sines and cosines times its
+## radius, at plus and minus half its height (and nought, with a ring), and
+## its normals point straight out whatever its size, so they come out the
+## same to the bit; a battlefield's posts, pipes, barrels and wheels were a
+## thousand readbacks, half a millisecond each.
+static var _unit_cylinders := {}
+
+
+static func _cylinder_arrays(cm: CylinderMesh) -> Array:
+	var key := "%d|%d|%d%d%d%d|%s" % [cm.radial_segments, cm.rings, int(cm.cap_top), int(cm.cap_bottom), int(cm.flip_faces), int(cm.add_uv2), str(cm.uv2_padding)]
+	var unit: Array = _unit_cylinders.get(key, [])
+	if unit.is_empty():
+		var u := CylinderMesh.new()
+		u.top_radius = 1.0
+		u.bottom_radius = 1.0
+		u.height = 1.0
+		u.radial_segments = cm.radial_segments
+		u.rings = cm.rings
+		u.cap_top = cm.cap_top
+		u.cap_bottom = cm.cap_bottom
+		u.flip_faces = cm.flip_faces
+		u.add_uv2 = cm.add_uv2
+		u.uv2_padding = cm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_cylinders[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A tapered cylinder's arrays as the renderer gives them back. Its tangents,
+## UVs and triangles are the unit cylinder's with as many sides, rings and
+## caps (they don't hang on its size); its corners and normals are worked out
+## as CylinderMesh does it, in single precision, the normals packed as the
+## renderer packs them (stored_normal): legs, trunks, funnels and lamp posts
+## were each read back from the graphics card.
+static func _tapered_arrays(cm: CylinderMesh) -> Array:
+	var out := _cylinder_arrays(cm).duplicate()
+	var top := cm.top_radius
+	var bottom := cm.bottom_radius
+	var h := cm.height
+	var segs := cm.radial_segments
+	var rings := cm.rings
+	var flip := -1.0 if cm.flip_faces else 1.0
+	var f := PackedFloat32Array([0.0])  # (each sum rounded to single precision, as the engine's)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	f[0] = bottom - top
+	var spread := f[0]
+	f[0] = spread / h
+	var side_y := f[0]
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	for i in segs + 1:
+		if i == segs:
+			xs.append(0.0)  # (the seam closes exactly)
+			zs.append(1.0)
+			continue
+		f[0] = float(i) / float(segs)
+		var u := f[0]
+		f[0] = sin(u * TAU)
+		xs.append(f[0])
+		f[0] = cos(u * TAU)
+		zs.append(f[0])
+	for j in rings + 2:
+		f[0] = float(j) / float(rings + 1)
+		var v := f[0]
+		f[0] = spread * v
+		f[0] = top + f[0]
+		var radius := f[0]
+		f[0] = h * v
+		var y := f[0]
+		f[0] = h * 0.5 - y
+		y = f[0]
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * radius, y, zs[i] * radius))
+			norms.append(stored_normal(Vector3(xs[i], side_y, zs[i]).normalized() * flip))
+	for cap: Array in [[cm.cap_top, top, 0.5, 1.0], [cm.cap_bottom, bottom, -0.5, -1.0]]:
+		if not cap[0]:
+			continue
+		f[0] = h * float(cap[2])
+		var y := f[0]
+		var n := stored_normal(Vector3(0.0, float(cap[3]), 0.0) * flip)
+		var r: float = cap[1]
+		verts.append(Vector3(0.0, y, 0.0))
+		norms.append(n)
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * r, y, zs[i] * r))
+			norms.append(n)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = norms
+	return out
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -1159,6 +1257,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var bm := mesh as BoxMesh
 		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
 			return _box_arrays(bm.size)
+	if si == 0 and mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
+			return _cylinder_arrays(cm)
+		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
+			return _tapered_arrays(cm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
@@ -1592,6 +1696,24 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PLAIN, "col_a": Color(0.55, 0.55, 0.55), "rough": 0.85, "bump": 0.2, "grime": 0.3}
 		"plain_dark":
 			return {"pattern": PLAIN, "col_a": Color(0.18, 0.18, 0.18), "rough": 0.8, "bump": 0.2, "grime": 0.2}
+		"sheeting":
+			# a road sign's retroreflective sheeting (the SHEETING pattern): a
+			# satin film with no paint to wear through to bare metal in patches
+			# (its base dark enough that a sign's red tints to a deep red, not a
+			# coral, and a blue to a deep blue)
+			# (a trace of grime only so the shader finds the ground under it,
+			# which the road spray it carries is measured from)
+			# (its top film is a smooth acrylic: a sheen at a glancing angle)
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.3, "bump": 0.0, "grime": 0.01}
+		"aluminium":
+			# a sign's mill-finish aluminium blank and its rails (the MILL
+			# pattern): dull grey metal, its oxide mottled, the rolling marks
+			# faint along it; nothing to rust or chip
+			return {"pattern": MILL, "col_a": Color(0.58, 0.59, 0.6), "rough": 0.52, "metal": 0.35, "bump": 0.0, "grime": 0.5, "seams": 1.0}
+		"sign_post":
+			# the galvanised tube a sign stands on and the clamps that hold it:
+			# the zinc gone dull and spangled, splashed dark toward the pavement
+			return {"pattern": MILL, "col_a": Color(0.57, 0.57, 0.55), "rough": 0.68, "metal": 0.28, "bump": 0.0, "grime": 0.75, "seams": 0.0}
 		"bronze":
 			# cast bronze gone green with weather (a statue, a plaque): the
 			# verdigris clouded with the darker bronze where the rain doesn't
@@ -1811,7 +1933,7 @@ instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rust = 0.0;
 uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
-uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
+uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone); mill finish: the rolling marks (0: zinc's spangle instead)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
 uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
@@ -2147,11 +2269,11 @@ void fragment() {
 		film = smoothstep(0.0, 0.06, soak) * clamp(0.25 + soak * 1.1, 0.0, 1.0);
 		col = mix(col_b, col_a, smoothstep(0.35, 0.8, film));
 		h = 0.5;
-	} else if (pattern == 27 || pattern == 28) {
+	} else if (pattern == 29 || pattern == 30) {
 		// A forward helipad (BuildingAirfield.helipad), drawn in the pad's own
 		// frame (local_space): metres from its middle, a 10 m pad, the H's legs
-		// along z. 27 is a regular army's AM-2 aluminium landing mat, 28 a
-		// militia's old concrete slab. Both carry a touchdown circle painted
+		// along z. 29 (LANDING_MAT) is a regular army's AM-2 aluminium landing
+		// mat, 30 (PAD_CONCRETE) a militia's old concrete slab. Both carry a touchdown circle painted
 		// round an H, and what the helicopters leave on them: rubber and
 		// exhaust soot over the touchdown zone, scuffed round where wheels
 		// turned on the spot, oil dripped from the gearboxes, fuel spilled
@@ -2211,7 +2333,7 @@ void fragment() {
 		float scrub = clamp(tracks * smoothstep(0.3, 0.7, tfbm(w * 1.6 + 5.5) + 0.12) + smoothstep(0.66, 0.82, tfbm(w * 1.05 + 5.5)) * zone * 0.5, 0.0, 1.0);
 		float paint = 0.0;
 		vec3 base = col_a;
-		if (pattern == 27) {
+		if (pattern == 29) {
 			// AM-2 panels, 3.66 by 0.61 m, laid in rows across the pad in a
 			// brick bond: each row's end joints half a panel on from the last
 			float row = floor((p.y + 5.0) / 0.61);
@@ -2451,7 +2573,7 @@ void fragment() {
 		}
 		float rubber = smoothstep(0.5, 0.75, tnoise(vec2(p.x * 7.0, p.y * 0.9) + 13.0)) * tracks * keep(0.1, aa);
 		col *= 0.9 + 0.2 * faded;
-		float grimy = pattern == 28 ? 1.6 : 1.0;  // (an old pad's had years of it)
+		float grimy = pattern == 30 ? 1.6 : 1.0;  // (an old pad's had years of it)
 		col *= 1.0 - (zone * 0.15 * (0.8 + 0.4 * tnoise(w * 0.55)) + soot * 0.3 * (0.8 + 0.4 * drift)) * grimy - arcs * 0.4 - rubber * 0.4;
 		// oil and fuel soaked in, long since dry: dark, no sheen left on it
 		col = mix(col, col * mix(vec3(0.7, 0.63, 0.54), vec3(0.32, 0.29, 0.26), smoothstep(0.4, 0.8, oil)), clamp(oil * 1.4, 0.0, 1.0));
@@ -2464,7 +2586,7 @@ void fragment() {
 			// (the pad's edges: its section, dusty; an old slab's broken face
 			// shows the stones in it)
 			float grain = tnoise(vec2(tp.x + tp.z, tp.y) * 38.0);
-			col = pattern == 28 ? col_a * 0.58 * mix(vec3(0.82, 0.78, 0.72), vec3(1.3, 1.27, 1.2), step(0.58, grain)) * (0.85 + 0.3 * tnoise(vec2(tp.x + tp.z, tp.y) * 9.0)) : mix(base * 0.62, col_d * 0.8, 0.35);
+			col = pattern == 30 ? col_a * 0.58 * mix(vec3(0.82, 0.78, 0.72), vec3(1.3, 1.27, 1.2), step(0.58, grain)) * (0.85 + 0.3 * tnoise(vec2(tp.x + tp.z, tp.y) * 9.0)) : mix(base * 0.62, col_d * 0.8, 0.35);
 			m = metal;
 			r = rough;
 			h = 0.5;
@@ -2800,6 +2922,63 @@ void fragment() {
 	} else if (pattern == 14) {
 		col = col_a * (0.95 + 0.08 * tnoise(uv * 30.0));
 		h = 0.5;
+	} else if (pattern == 27) {
+		// A road sign's retroreflective sheeting: a smooth film over a layer of
+		// tiny prisms, sealed in cells a few millimetres across. Up close the
+		// seals quilt the face in a faint diamond lattice and each cell's
+		// prisms catch the light a little differently; a few metres off they
+		// are finer than a pixel and fade to the film's own colour (keep)
+		// before they could shimmer.
+		vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * (0.7071 / 0.007);
+		vec2 f = fract(q);
+		float kc = keep(0.007, px);
+		float seal = (1.0 - smoothstep(0.0, 0.12, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)))) * kc;
+		float glint = (h12(floor(q)) - 0.5) * kc;
+		col = col_a * (1.0 - 0.018 * seal) * (1.0 + 0.03 * glint);
+		r = rough + glint * 0.12 + seal * 0.05;
+		h = 0.5;
+	} else if (pattern == 28) {
+		// Bare metal as a sign's maker and the highways crew leave it: mill-
+		// finish aluminium (a sign's blank, its rails) with its oxide grown in
+		// soft mottles, duller in some and brighter where it's thin, and the
+		// faint lines the rolls left along the sheet (`seams`; at 0 the
+		// galvanised tube and fittings instead, spangled). No relief: the
+		// sheet is flat.
+		float mot = tfbm(uv * 1.8 + off + 3.3);
+		float roll = (tnoise(vec2(uv.x * 0.25, uv.y * 170.0)) - 0.5) * keep(1.0 / 170.0, px) * seams;
+		col = col_a * (0.88 + 0.24 * mot) * (1.0 + roll * 0.07);
+		r = rough + (0.5 - mot) * 0.16 - roll * 0.08;
+		h = 0.5;
+		if (seams > 0.5) {
+			// a sheet's years out of doors: its oxide grown in chalky pale
+			// blooms, and dark tide marks where the rain dried on it in runs
+			float bloom = smoothstep(0.55, 0.78, tfbm(uv * 3.2 + 7.7));
+			col = mix(col, col * 1.1 + vec3(0.03), bloom * 0.6);
+			r = mix(r, 0.82, bloom);
+			float tide = smoothstep(0.6, 0.85, tnoise(vec2(uv.x * 14.0, uv.y * 1.6 + 2.9))) * keep(0.07, px);
+			col *= 1.0 - tide * 0.2;
+		}
+		if (seams < 0.5) {
+			// hot-dip zinc's spangle: crystals a couple of centimetres across,
+			// each turned its own way to the light, so each its own sheen (gone
+			// before they're small enough to sparkle)
+			vec2 sq = uv * 45.0;
+			vec2 ic = floor(sq);
+			vec2 fc = fract(sq);
+			float d1 = 8.0;
+			vec2 id = ic;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = vec2(float(i), float(j));
+					vec2 dv = g + vec2(h12(ic + g), h12(ic + g + 17.3)) - fc;
+					float dd = dot(dv, dv);
+					if (dd < d1) { d1 = dd; id = ic + g; }
+				}
+			}
+			float facet = (h12(id + 3.7) - 0.5) * keep(1.0 / 45.0, px);
+			col *= 1.0 + facet * 0.1;
+			r += facet * 0.22;
+		}
 	} else {
 		col = col_a * (0.92 + 0.12 * tnoise(uv * 5.0 + off));
 		h = 0.5 + tnoise(uv * 20.0) * 0.1;
@@ -3018,6 +3197,37 @@ void fragment() {
 	}
 	col *= tint.rgb;
 	if (use_vcolor) { col *= COLOR.rgb * vcolor_k; }
+	if (pattern == 27) {
+		// A sign's years on it (after the part's colour, which they act on):
+		// the sun bleaches a coloured film's dye toward a paler, pinker red (or
+		// a greyer blue), in patches as its batches and the shade it had fell,
+		// while white only dulls; a film of road grime settles over it all,
+		// and the rain runs it down the face in faint streaks.
+		float peak = max(col.r, max(col.g, col.b));
+		float bleach = 0.04 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
+		col += (vec3(peak) - col) * bleach;
+		// (the runs: a few faint ones a couple of centimetres wide, down the
+		// face from where the rain gathers along the top)
+		float run = smoothstep(0.52, 0.8, tnoise(vec2(uv.x * 22.0, uv.y * 0.9 + 3.3)))
+			* smoothstep(0.3, 0.65, tnoise(vec2(uv.x * 6.0, uv.y * 1.8 + 1.7))) * keep(0.04, px);
+		float filmed = 0.03 + 0.1 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.3 * run;
+		col = mix(col, vec3(0.04, 0.034, 0.026), filmed);
+		r = mix(r, 0.6, filmed);
+	}
+	if (pattern == 27 || pattern == 28) {
+		// What the traffic throws up thins with height, so a sign is dirtier
+		// toward its lower edge than its top, face and back (its height over
+		// the ground, as the grime at a wall's foot takes it); and dust settles
+		// on whatever faces up: a rail's top edge, the fold along a sign's top.
+		float spray = 1.0 - smoothstep(1.1, 2.8, wpos.y - ground_y);
+		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
+		float dirtied = clamp(spray * 0.65 + settled * 0.42, 0.0, 0.65);
+		// (road grime is a dark brown: it darkens and browns a red, never
+		// pinks it, and browns a white)
+		col = mix(col, vec3(0.05, 0.034, 0.02), dirtied);
+		r = mix(r, 0.8, dirtied);
+		m *= 1.0 - dirtied;
+	}
 	if (paint_on) {
 		vec3 meant = col_a * tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
 		col = camo_paint(col, meant, wpos, tn, wpos.y - ground_y, r, m);
@@ -3055,7 +3265,7 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern != 18 && pattern != 22 && pattern != 23 && pattern != 26 && pattern != 27 && pattern != 28) { col *= 0.88 + 0.24 * macro; }
+	else if (pattern != 18 && pattern != 22 && pattern != 23 && pattern != 26 && pattern != 29 && pattern != 30) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
 	// (a pixel's span of the wall, for its wear's edges: taken out here, where

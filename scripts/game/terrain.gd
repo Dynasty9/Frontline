@@ -84,6 +84,9 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		landform_progress = 1.0
 		return
 	landform.prepare_crags(crags and String(world.settings.get("mission", "")) == "")
+	if native_landform():
+		_install_native()
+		return
 	var job := LandformRows.new(self)
 	_bands(job, "slope_band", job.bands(N))
 	slopes = job.slopes
@@ -94,15 +97,7 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		_bands(job, "across_band", job.bands(N))
 		_bands(job, "down_band", job.bands(N))
 		vehicle_slopes = job.vehicle
-		# (every cell to _nav_refresh, written out: four million calls on a big map)
-		if _nav_hold:
-			for i in N * N:
-				if _nav_held[i] == 0:
-					_nav_held[i] = 1
-					_nav_list.append(i)
-		elif world.nav:
-			for i in N * N:
-				world.nav.terrain_changed(i)
+		_every_cell_changed()
 	job.image = deform_img != null
 	if job.image:
 		job.pixels.resize(DN * DN * 2)
@@ -111,6 +106,50 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 	dh = job.dh_out
 	if deform_img:
 		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, job.pixels.to_byte_array())
+		deform_dirty.append(Rect2i(0, 0, DN, DN))
+	landform_progress = 1.0
+	version += 1
+
+
+## (the host) Every cell's slope is new: every cell to _nav_refresh, written
+## out (four million calls on a big map).
+func _every_cell_changed() -> void:
+	if _nav_hold:
+		for i in N * N:
+			if _nav_held[i] == 0:
+				_nav_held[i] = 1
+				_nav_list.append(i)
+	elif world.nav:
+		for i in N * N:
+			world.nav.terrain_changed(i)
+
+
+## Whether install_landform runs its passes in the native extension: when it's
+## loaded, and only on the main thread (its bindings belong to that thread; a
+## client laying its ground out on a worker does them first, see
+## World._lay_ground).
+static func native_landform() -> bool:
+	return ClassDB.class_exists("LandformRowsNative") and not OS.has_environment("FL_GD_LANDFORM") and OS.get_thread_caller_id() == OS.get_main_thread_id()
+
+
+## install_landform's passes in the native extension (LandformRowsNative, on
+## Windows and Linux): the same sums to the bit, threaded in there, and on a
+## client too, whose ground is laid out on a single worker. A 1 km map's
+## million slopes and four million heights took seconds of every load.
+func _install_native() -> void:
+	var rows: RefCounted = ClassDB.instantiate("LandformRowsNative")
+	var lf := landform
+	slopes = rows.call("slopes", lf.heights, lf.n, lf.half, Landform.STEP, N, H)
+	landform_progress = 0.2
+	if world.srv:
+		vehicle_slopes = rows.call("envelope", slopes, N)
+		_every_cell_changed()
+	var out: Array = rows.call("deform", lf.heights, lf.rocky, Landform._crags, lf.n, lf.half, Landform.STEP,
+		Landform.CRAG_CELLS, Landform.CRAG_METRES, DN, float(DRES), H, dh, deform_img != null)
+	dh = out[0]
+	if deform_img:
+		var pixels: PackedFloat32Array = out[1]
+		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
 		deform_dirty.append(Rect2i(0, 0, DN, DN))
 	landform_progress = 1.0
 	version += 1

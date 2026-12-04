@@ -1696,11 +1696,21 @@ func _load_mark(what: String) -> void:
 func _lay_ground() -> void:
 	_ground_water = WaterMap.new(self)
 	_ground_water.from_dict(water.to_dict())
+	# (the landform's own passes go here, in the native extension, which only
+	# the main thread may call: a fraction of a second, where the worker's
+	# script did them in seconds)
+	_landform_laid = TerrainMap.native_landform()
+	if _landform_laid:
+		terrain.install_landform(_join_landform)
 	_ground_task = WorkerThreadPool.add_task(_ground_job, false, "Laying out the ground")
 
 
+var _landform_laid := false
+
+
 func _ground_job() -> void:
-	terrain.install_landform(_join_landform)
+	if not _landform_laid:
+		terrain.install_landform(_join_landform)
 	var w := _ground_water
 	if not w.is_empty():
 		w.paint_kinds()

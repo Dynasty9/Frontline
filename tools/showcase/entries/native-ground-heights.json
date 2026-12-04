@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/native-ground-heights.md",
+  "summary": "TerrainMap.install_landform hands its slope, vehicle-envelope and deform passes to LandformRowsNative in the Rust extension when it's loaded: the same f64/f32 sums (Vector2.length in f32), threaded over rows, bit-identical output.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: tests/unit/landform_rows compares slopes, vehicle slopes, heights and the deform image against the GDScript passes on host and client; real maps hashed identical (seeds 3 and 7 at 1 km, seed 3 at 2 km); install timed at 580 to 60 ms (1 km) and 2.1 s to 0.18 s (2 km).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

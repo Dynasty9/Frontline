@@ -17,7 +17,7 @@ extends RefCounted
 const WHITE := Color(0.86, 0.86, 0.82)
 const SOCK := Color(0.86, 0.44, 0.2)  # (the orange a season of sun leaves)
 ## Where the fuel hose comes onto the pad, in the pad's frame: the patterns
-## stain the pad round it (Mats.SURFACE_SHADER, patterns 27 and 28).
+## stain the pad round it (Mats.SURFACE_SHADER, LANDING_MAT and PAD_CONCRETE).
 const NOZZLE := Vector3(-4.2, 0, -1.6)
 ## The windsock: a standard sock, 0.9 m across its throat and 3.6 m long, in
 ## five bands, on a mast that holds its throat well clear of a man's head.
