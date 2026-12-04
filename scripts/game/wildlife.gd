@@ -303,8 +303,8 @@ func _tick(dt: float) -> void:
 ## soaring ones at night (bats instead, and more rats), fewer in the rain or snow.
 func _plan() -> void:
 	var mood: String = world.atmo.mood if world.atmo else "day"
-	var night := mood == "night"
-	var rain := mood in ["rain", "snow"]
+	var night := Atmosphere.is_night(mood)
+	var rain := Atmosphere.is_rain(mood) or mood == "snow"
 	var li := level - 1
 	var all: int = FLOCKS[li]
 	var nf: int = 0 if night else (ceili(all * 0.5) if rain else all)

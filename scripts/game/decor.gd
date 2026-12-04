@@ -1053,8 +1053,8 @@ var _lit := 0.0  # how bright the street lights burn now (0: off)
 var _mood_t := 0.0
 ## How brightly the lamp lenses glow, and the street lights burn (none in
 ## daylight), by mood: blended while time passes, so they come on at dusk.
-const LENS_GLOW := {"night": 6.0, "dusk": 3.0, "dawn": 3.0}
-const STREET_LIGHT := {"night": 5.0, "dusk": 2.2, "dawn": 2.2}
+const LENS_GLOW := {"night": 6.0, "rain_night": 6.0, "dusk": 3.0, "rain_dusk": 4.0, "dawn": 3.0}
+const STREET_LIGHT := {"night": 5.0, "rain_night": 5.0, "dusk": 2.2, "rain_dusk": 2.8, "dawn": 2.2}
 ## The street lights go off and on at this strength, as one mood blends into
 ## the next while time passes: well into the dusk, not with the sun still high.
 const LIGHTS_ON := 1.8

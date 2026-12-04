@@ -22,7 +22,7 @@ var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
 var _map_size := 1024
 var _side_cards := {}  # side -> its row in the choice
-var _mood_seg: UiSeg  # the time of day and weather
+var _mood_segs: Array[UiSeg] = []  # the time of day, and the weather
 var _ai_seg: UiSeg  # how good the AI commander is (Defs.AI_LEVELS)
 var _ai_note: Label  # what that level means, supply handicap and all
 var _col: VBoxContainer
@@ -92,7 +92,10 @@ const SIDES := [
 	[1, "REBELS", "An insurgent militia. Technicals, BTRs, RPGs, FPV drones and tunnels under the town. Cheap, many and hard to pin down.", "MILITIA \u00b7 TECHNICALS \u00b7 RPGS \u00b7 DRONES \u00b7 TUNNELS"],
 	[-1, "OBSERVE", "Two AI commanders fight it out. The director camera finds the action; take the camera any time.", "AI VS AI \u00b7 DIRECTOR CAMERA"],
 ]
-const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["snow", "Snow"], ["night", "Night"]]
+## The times of day and the weathers, a row of each (MOOD_ROW to a row).
+const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"],
+	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
+const MOOD_ROW := 6
 const ITEM_W := 520.0  # the column's entries (and the rules beside its section names)
 ## Ranks as codes (SSG III), from the names Insignia gives them in full.
 const RANK_CODES := {"Recruit": "RCT", "Private": "PVT", "Corporal": "CPL", "Sergeant": "SGT", "Staff Sergeant": "SSG",
@@ -418,16 +421,21 @@ func _build_op_panel() -> void:
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Time and weather"))
 	v.add_child(_gap(12))
-	var names := []
-	for m in MOODS:
-		names.append(m[1])
-	_mood_seg = UiSeg.make(names, 0, 11)
-	_mood_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for i in MOODS.size():
-		var mk: String = MOODS[i][0]
-		(_mood_seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
-	_mood_seg.changed.connect(func(i: int): _pick_mood(String(MOODS[i][0])))
-	v.add_child(_mood_seg)
+	# (two rows, one choice: picking in one row clears the other)
+	for r in range(0, MOODS.size(), MOOD_ROW):
+		var names := []
+		for m in MOODS.slice(r, r + MOOD_ROW):
+			names.append(m[1])
+		var seg := UiSeg.make(names, 0 if r == 0 else -1, 11)
+		seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		for i in names.size():
+			var mk: String = MOODS[r + i][0]
+			(seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
+		seg.changed.connect(func(i: int): _pick_mood(String(MOODS[r + i][0])))
+		if r > 0:
+			v.add_child(_gap(4))
+		v.add_child(seg)
+		_mood_segs.append(seg)
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Opponent"))
 	v.add_child(_gap(12))
@@ -580,7 +588,8 @@ func _pick_mood(m: String) -> void:
 		m = "random"
 		i = 0
 	Settings.set_v("mood", m)
-	_mood_seg.select(i)
+	for r in _mood_segs.size():
+		_mood_segs[r].select(i - r * MOOD_ROW if i >= r * MOOD_ROW and i < (r + 1) * MOOD_ROW else -1)
 
 
 ## The AI commander's level, kept for next time (an observer watches two of them).

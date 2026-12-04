@@ -1560,11 +1560,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
-- Nine lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **snow**)
+- Eleven lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **rain at dusk**, **rain at night**, **snow**)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  sky and lightning flashes are followed by thunder. Rain at dusk and rain at night (`rain_dusk`, `rain_night`; a random battle that falls at dusk or by night is a wet one three times in ten, `Atmosphere.DARK_RAIN_CHANCE`) bring the rain after dark: the street lamps, window lights and headlights on as at dusk and night, no moon or stars through the cloud, the fires damped as in any rain (`Atmosphere.is_rain`), the night as dark as a dry one (`is_night`), and every wet road and puddle smearing the lights down it (`WetLights`). Like rain, they are weather: Time passes holds them. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
   holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
   what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
   brown.
@@ -1757,10 +1757,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
   puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
   when they're big (light energy times range of 20 or more: a shell, not a rifle). Tracers stay out: a light on the
-  ground under one was judged wrong, and their reflection would be a hair-thin line. Rain is a daytime mood, so
-  in a battle it shows the fires, flashes and windows; `FL_DEBUG_WET=1` soaks the ground under any light for renders
+  ground under one was judged wrong, and their reflection would be a hair-thin line. It shows best in the rain at
+  dusk and at night, with the lamps and headlights on; by day's rain it shows the fires, flashes and windows. `FL_DEBUG_WET=1` soaks the ground under any light for renders
   of wet streets at night or dusk, `FL_DEBUG_WET_LIGHTS_OFF=1` leaves the reflections off for "before" renders, and
-  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second.
+  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second. Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches it off and on in place), was 0.14 ms a frame at 1080p on High with a wet road filling the view, and too little to measure on a town street.
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open

@@ -21,6 +21,15 @@ const MOODS := {
 		"horizon": Color(0.045, 0.06, 0.1), "fog": Color(0.05, 0.065, 0.1), "fog_d": 0.0022, "ambient": 0.2, "soft": 0.5, "clouds": 0.12, "exposure": 1.6},
 	"rain": {"elev": 58.0, "azim": 15.0, "sun": Color(0.74, 0.78, 0.84), "energy": 0.75, "zenith": Color(0.27, 0.3, 0.34),
 		"horizon": Color(0.46, 0.49, 0.52), "fog": Color(0.42, 0.45, 0.48), "fog_d": 0.0038, "ambient": 0.8, "soft": 6.0, "clouds": 0.0, "exposure": 1.2},
+	# rain at dusk: the sun gone behind the cloud low in the west, a last dull
+	# copper light on the underside of the lid and the street lamps coming on,
+	# their light and the headlights' smeared down the wet roads
+	"rain_dusk": {"elev": 6.0, "azim": -95.0, "sun": Color(0.85, 0.62, 0.48), "energy": 0.9, "zenith": Color(0.1, 0.12, 0.18),
+		"horizon": Color(0.42, 0.36, 0.34), "fog": Color(0.26, 0.27, 0.3), "fog_d": 0.0036, "ambient": 0.5, "soft": 6.0, "clouds": 0.0, "exposure": 1.5},
+	# rain at night: no moon or stars through the cloud, only the lamps, the
+	# windows, the headlights and the fires, and every wet road doubling them
+	"rain_night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.5, 0.58, 0.75), "energy": 0.15, "zenith": Color(0.006, 0.008, 0.014),
+		"horizon": Color(0.035, 0.04, 0.055), "fog": Color(0.04, 0.047, 0.06), "fog_d": 0.0034, "ambient": 0.18, "soft": 6.0, "clouds": 0.0, "exposure": 1.6},
 	"hazy": {"elev": 38.0, "azim": 25.0, "sun": Color(1.0, 0.9, 0.76), "energy": 1.7, "zenith": Color(0.42, 0.52, 0.66),
 		"horizon": Color(0.82, 0.8, 0.74), "fog": Color(0.8, 0.77, 0.7), "fog_d": 0.0042, "ambient": 0.65, "soft": 1.5, "clouds": 0.25, "exposure": 1.05},
 	# a winter's day under a lid of snow cloud: no shadows to speak of, the light
@@ -38,6 +47,20 @@ const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
 const SNOW_CHANCE := 0.06
+## How often a random battle at dusk or by night is a wet one (see pick_mood).
+const DARK_RAIN_CHANCE := 0.3
+## The rainy moods after dark, and the time of day each is the wet one of.
+const RAINY := {"rain_dusk": "dusk", "rain_night": "night"}
+
+
+## Whether it rains in the mood: by day, at dusk or by night.
+static func is_rain(m: String) -> bool:
+	return m == "rain" or RAINY.has(m)
+
+
+## Whether the mood is a night's, dry or wet.
+static func is_night(m: String) -> bool:
+	return m == "night" or m == "rain_night"
 
 var world: World
 var mood := "golden"
@@ -58,6 +81,10 @@ static func pick_mood(settings: Dictionary) -> String:
 		# damps the fires, Fires.wet, and snow changes no rules).
 		if pick != "rain" and r.randf() < SNOW_CHANCE:
 			pick = "snow"
+		# And some dusks and nights it rains: a further draw, for those only, so
+		# the rest keep theirs too.
+		elif pick in ["dusk", "night"] and r.randf() < DARK_RAIN_CHANCE:
+			pick = "rain_" + pick
 		if not MOODS.has(pick):
 			pick = MOODS.keys()[0]
 	return pick
@@ -523,6 +550,7 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -776,7 +804,7 @@ var _flashing := false
 
 
 func _setup_rain() -> void:
-	var want := mood == "rain" and world.has_view
+	var want := is_rain(mood) and world.has_view
 	if not want:
 		if _rain:
 			_rain.queue_free()
@@ -1181,24 +1209,30 @@ static func _flare_canopy() -> ArrayMesh:
 ## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
-const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "snow": 0.0, "hazy": 0.5}
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
 ## what a wet windscreen shows under cloud is the cloud, from the sky's reflection.
 const DISC_SPECULAR := 0.0
-const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
+## (Rain after dark lights them as the dry dusk and night do, a little sooner
+## at dusk: the cloud has taken the last of the daylight.)
+const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
 ## The painted sky's cloud, the volumetric haze's density, the colour
 ## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "snow": 1.0, "day": 0.3}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "day": 0.3}
 const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 1.0, "rain_night": 1.0}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.
 const EARTH_SHADOW := {"dusk": 1.0}
 const STARS := {"night": 1.0}
+## How dark the cloud is, lit from below by nothing but the town: a night's,
+## and the rain after dark's, with no stars to say so (the painted sky's
+## cloud otherwise goes toward white).
+const DARK_CLOUD := {"night": 1.0, "rain_night": 1.0, "rain_dusk": 0.6}
 
 
 static func lamplight(m: String) -> float:
@@ -1233,6 +1267,7 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
@@ -1527,6 +1562,7 @@ func _set_painted(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
@@ -1654,6 +1690,9 @@ const TONES := {
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
 	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
+	"rain_dusk": [Vector3(0.93, 0.99, 1.12), Vector3(1.04, 0.99, 0.93)],
+	"rain_night": [Vector3(0.94, 0.99, 1.1), Vector3(0.99, 1.0, 1.02)],
 }
 
 
@@ -1691,7 +1730,7 @@ var rain_wet := -1.0
 ## Whether the ground is soaked: in the rain (FL_DEBUG_WET=1 soaks it in any
 ## light, for renders of wet streets at night).
 func soaked() -> bool:
-	return mood == "rain" or _debug_wet
+	return is_rain(mood) or _debug_wet
 
 
 var _debug_wet := OS.has_environment("FL_DEBUG_WET")
@@ -1791,7 +1830,7 @@ func _rain_fx_tick(dt: float) -> void:
 	elif _cover:
 		_cover.clear()
 		_cover = null
-	var want := 1.0 if mood == "rain" and world.has_view else 0.0
+	var want := 1.0 if is_rain(mood) and world.has_view else 0.0
 	var was := _fall
 	_fall = want if _fall < 0.0 else move_toward(_fall, want, dt / 2.0)
 	if _fall <= 0.0:
@@ -1816,7 +1855,7 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 ## this with, put it near 0.3 to 0.4: grass and walls that should read as
 ## mid-tones sat in the shadows. Night keeps its own (it is meant to be
 ## dark), and snow, which is bright already, opens up less.
-const EXPOSURE_LIFT := {"night": 1.0, "snow": 1.05, "dusk": 1.2}
+const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1}
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
@@ -2177,9 +2216,9 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = [
 
 
 ## How far the eye has gone over to its rods (night vision), by mood.
-const NIGHT_VISION := {"night": 0.8, "dusk": 0.18, "dawn": 0.12, "rain": 0.06}
+const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "snow": 0.05, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "night": 0.3}
 
 
 ## Photo mode's own camera-and-lens choices, over the player's settings while
@@ -2932,6 +2971,7 @@ uniform vec3 sun_col : source_color;
 uniform vec3 night_cloud : source_color;
 uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
+uniform float dark_cloud = 0.0;  // how far the cloud goes to the night's (Atmosphere.DARK_CLOUD)
 uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
@@ -2971,7 +3011,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
 		c = fbm(uv * 1.6);
 		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
-		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
+		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, max(stars, dark_cloud)), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
 	}

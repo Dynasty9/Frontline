@@ -44,5 +44,5 @@ func apply_settings(atmo: Atmosphere) -> void:
 
 ## How brightly the light catches the banks (moonlight barely), and how much
 ## of the sky they cover, by mood.
-const LIT := {"night": 0.11}
-const COVERAGE := {"rain": 0.47, "overcast": 0.47, "snow": 0.47}
+const LIT := {"night": 0.11, "rain_night": 0.06, "rain_dusk": 0.5}
+const COVERAGE := {"rain": 0.47, "rain_dusk": 0.47, "rain_night": 0.47, "overcast": 0.47, "snow": 0.47}

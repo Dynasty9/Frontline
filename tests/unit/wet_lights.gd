@@ -149,3 +149,36 @@ func _body(src: String, head: String) -> String:
 	var at := src.find(head)
 	var end := src.find("\nfunc ", at + 1)
 	return src.substr(at, end - at)
+
+
+## Rain after dark: the wet dusk and the wet night are moods of their own,
+## picked now and then where a random battle falls at dusk or by night. The
+## lamps, windows and headlights come on as in the dry dusk and night, the
+## ground is soaked so the lights smear down it, the fires are damped as in any
+## rain, the wet night is as dark as a dry one, and the clock holds them, as it
+## holds all weather. Every list of the moods knows them.
+func test_rain_at_dusk_and_at_night() -> void:
+	for m in Atmosphere.RAINY:
+		var dry: String = Atmosphere.RAINY[m]
+		check(Atmosphere.MOODS.has(m), "%s is a mood" % m)
+		for k in Atmosphere.MOODS.rain:
+			check(Atmosphere.MOODS[m].has(k), "%s has its %s" % [m, k])
+		check(Atmosphere.is_rain(m) and not Atmosphere.is_rain(dry), "%s rains" % m)
+		check(Atmosphere.is_night(m) == (dry == "night"), "%s is as dark as %s" % [m, dry])
+		check(Atmosphere.lamplight(m) >= Atmosphere.lamplight(dry), "the lamps are lit in %s" % m)
+		check(float(Decor.STREET_LIGHT.get(m, 0.0)) >= Decor.LIGHTS_ON, "the street lights burn in %s" % m)
+		check(Atmosphere.lamplight(m) > 0.4, "the headlights are on in %s (Headlights: above 0.4)" % m)
+		check(float(Atmosphere.CLOUDINESS.get(m, 0.0)) == 1.0 and float(Atmosphere.SUN_DISC.get(m, 1.0)) == 0.0 and float(Atmosphere.STARS.get(m, 0.0)) == 0.0 and float(Atmosphere.DARK_CLOUD.get(m, 0.0)) > 0.0, "%s is under a lid of cloud, dark with the evening (no stars to darken it)" % m)
+		check(Atmosphere.TONES.has(m) and Atmosphere.SATURATION.has(m), "%s has its grade" % m)
+		check(not TimeOfDay.runs(m), "the clock holds %s" % m)
+		check(AirLayers.MOOD.has(m) and AirLayers.RAIN_CURTAINS.has(m) and WeatherGrid.MOOD_AIR.has(m) and float(WeatherGrid.MOOD_AIR[m][2]) > 0.0, "the air knows %s, and it rains in it" % m)
+		check(SettingsPanel.MOODS.has(m) and PhotoMode.MOODS.has(m) and Curtain.MOOD_TEXT.has(m), "the settings, photo mode and the curtain know %s" % m)
+		check(Atmosphere.pick_mood({"mood": m, "seed": 5}) == m, "%s can be asked for" % m)
+	check(SettingsPanel.MOODS.size() == SettingsPanel.MOOD_NAMES.size(), "every mood in the settings has a name")
+	# a battle in the rain at night soaks the ground (so the lights reflect)
+	var atmo := Atmosphere.new()
+	atmo.mood = "rain_night"
+	check(atmo.soaked(), "the wet night soaks the ground")
+	atmo.mood = "night"
+	check(not atmo.soaked() or OS.has_environment("FL_DEBUG_WET"), "the dry night doesn't")
+	atmo.free()

@@ -1,0 +1,43 @@
+{
+  "entry": "changelog/unreleased/rain-after-dark.md",
+  "summary": "Two new moods, rain at dusk and rain at night: rain and wet ground with the lamps, windows and headlights of dusk and night.",
+  "medium": "still",
+  "stage": "python tools/launch.py look --res 1280x720 (High, hidden desktop) on this branch; dry dusk/night and rain_dusk/rain_night battles from the same seed and camera.",
+  "rationale": "A new mood is a look, so the same street in the dry mood and the wet one, from the same seed and pose, shows what it adds; a command-camera still and a column show it at the scales players see.",
+  "source_ref": "dines/wet-road-streaks-fd9b0c (Godot 4.7.2, Windows).",
+  "capture": {
+    "street": "--aivai --seed=3 --mood=<dusk|rain_dusk|night|rain_night> --nohud --focus=10,-10 --zoom=14 --pitch=5 --cam-yaw=0 --photo-at=8 --photo=pos:34:1.5:-11,yaw:100,pitch:-3 --photo-capture --photo-quit",
+    "town": "--aivai --seed=3 --mood=rain_night --nohud --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2 --shot-at=8 --quit-after=9",
+    "column": "--scenario=convoy --seed=3 --mood=rain_dusk --nohud --focus=0,-75 --zoom=20 --pitch=8 --cam-yaw=3.14 --shot-at=12 --quit-after=13"
+  },
+  "limitations": [
+    "Stills only: the rain's motion and the thunder are the existing rain mood's, unchanged."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/rain-after-dark/dusk.jpg",
+      "sha256": "6d6c225422c5c76281a80578331bbd1499015a0e0d2335cc8705336f393d4eef"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/rain-at-dusk.jpg",
+      "sha256": "aae730ea58b25b4c5e081f89723fb59835cac49e5bb4cdb47e4aa38561ed9824"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/night.jpg",
+      "sha256": "58bd3660260d04739e08a6c1135d703039f66d395cd773b526576e6268237d2b"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/rain-at-night.jpg",
+      "sha256": "0d351d0802796a06e95bbfa97a8ec7d6eaf059505ec33d6f5076af1ed8c220d9"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/town-from-above.jpg",
+      "sha256": "9f1ea3056e802f0ffe672263b97fe78c3217fc0186025216a2faa034baf73425"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/column-at-dusk.jpg",
+      "sha256": "a16063184d044101e9d19875705cfcfdfeb113c68a3540f0ca5b4d6dd6f83abb"
+    }
+  ],
+  "output": null
+}
