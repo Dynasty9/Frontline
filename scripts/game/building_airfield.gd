@@ -118,24 +118,24 @@ static func helipad(k: BuildingKit, size: Vector3, team: int, rng: RandomNumberG
 		# its berm runs down into the ground below)
 		var pit: Vector3 = fuel_pit(hs)[0]
 		var pit_y := -INF
-		for corner: Vector3 in [Vector3(-0.95, 0, -1.5), Vector3(0.95, 0, -1.5), Vector3(-0.95, 0, 1.5), Vector3(0.95, 0, 1.5)]:
+		for corner: Vector3 in [Vector3(-0.9, 0, -1.45), Vector3(0.9, 0, -1.45), Vector3(-0.9, 0, 1.45), Vector3(0.9, 0, 1.45)]:
 			pit_y = maxf(pit_y, (lie.call(pit + corner) as Vector3).y)
 		var outlet := bladder(k, Vector3(pit.x, pit_y, pit.z), -PI * 0.5, rng)
-		# the pump between the pit and the pad, the hose from the tank up out
-		# of the pit over its bank (pit_lie: the bank's height there) to it,
-		# and on from it to the nozzle at the pad's edge
+		# the pump past the pit's end, the hose from the tank up out of the
+		# pit over its bank (pit_lie: the bank's height there) to it, and on
+		# from it to the nozzle at the pad's edge
 		var pit_lie := func(q: Vector3) -> Vector3:
-			var d := Vector2(absf(q.x - pit.x) - 0.95, absf(q.z - pit.z) - 1.5)
+			var d := Vector2(absf(q.x - pit.x) - 0.9, absf(q.z - pit.z) - 1.45)
 			var out := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() + minf(maxf(d.x, d.y), 0.0)
-			var bank := 0.6 * sin(clampf(out / 0.46, 0.0, 1.0) * PI * 0.5) if out < 0.46 else 0.6 * (1.0 - smoothstep(0.46, 1.36, out))
+			var bank := 0.6 * sin(clampf(out / 0.46, 0.0, 1.0) * PI * 0.5) if out < 0.46 else 0.6 * (1.0 - smoothstep(0.46, 0.95, out))
 			var under: Vector3 = lie.call(q)
 			return Vector3(q.x, maxf(under.y, pit_y + (0.03 if out < 0.0 else bank + 0.04)), q.z)
-		var pump := fuel_pump(k, lie.call(Vector3(-hs - 2.0, 0, -3.4)), rng)
-		_hose(k, [outlet, Vector3(pit.x, 0, pit.z + 2.0), Vector3(pit.x + 0.2, 0, pit.z + 3.2), pump[0]], pit_lie)
-		_hose(k, [pump[1], Vector3(-hs - 0.55, 0, -2.6), Vector3(-hs + 0.3, 0, -1.9), nozzle + Vector3(0.25, 0, 0.15)], lie)
+		var pump := fuel_pump(k, lie.call(Vector3(pit.x + 0.3, 0, pit.z + 3.4)), rng)
+		_hose(k, [outlet, Vector3(pit.x, 0, pit.z + 1.9), Vector3(pit.x - 0.1, 0, pit.z + 2.7), pump[0]], pit_lie)
+		_hose(k, [pump[1], Vector3(-hs - 0.6, 0, -0.95), Vector3(-hs + 0.3, 0, -1.3), nozzle + Vector3(0.25, 0, 0.15)], lie)
 		# the grounding rod the pump is bonded to, driven in beside it, its
 		# cable clamped on (static, before any fuel moves)
-		var rod: Vector3 = lie.call(Vector3(-hs - 1.45, 0, -2.7))
+		var rod: Vector3 = lie.call(Vector3(pit.x + 1.15, 0, pit.z + 4.1))
 		k.cyl(0.009, 0.009, 0.42, rod + Vector3(0, 0.21, 0), "steel", Color(0.6, 0.36, 0.2), Vector3.ZERO, 6, false)
 		k.block(Vector3(0.04, 0.05, 0.04), rod + Vector3(0, 0.36, 0), "steel", Color(0.45, 0.4, 0.3), Vector3.ZERO, false)
 		BuildingWire.cable(k, rod + Vector3(0, 0.36, 0), pump[0] + Vector3(0.15, -0.06, 0.2), 0.14, 0.006, "rubber", Color(0.32, 0.42, 0.12))
@@ -667,11 +667,15 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 ## Where the regular army's fuel pit lies, in the pad's frame (`hs` the
 ## pad's half width): its middle and how far its berm reaches each way (x,
 ## z), so the grass is cleared off it too (Grass._blocked_job). Off the
-## corner the windsock and the flag leave free, its bank clear of the pad:
-## as far from the touchdown as the site allows (a field refuelling point
-## keeps its tanks tens of metres off; this one is some 10 m from the H).
+## pad's side toward the corner the windsock and the flag leave free, as
+## far from the touchdown as it can lie without reaching further past the
+## pad's footprint than its fittings ever did (anything may be built hard
+## up against the footprint: World.placement_error): its bank 4.4 m out
+## past the pad's side and 1.7 m past the corner's end, as the windsock's
+## footing is, its tank some 8 m from the H. (A field refuelling point
+## keeps its tanks tens of metres off; a site this size can't.)
 static func fuel_pit(hs: float) -> Array:
-	return [Vector3(-hs - 3.0, 0, -hs - 2.6), Vector2(2.6, 3.15)]
+	return [Vector3(-hs - 2.33, 0, -hs + 0.87), Vector2(2.05, 2.6)]
 
 
 ## A pillow tank of fuel (a collapsible bladder of a few hundred gallons)
@@ -687,14 +691,15 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	var b := k.at_point(c, Vector3(0, yaw, 0))
 	# The berm: a bank of earth thrown up all round the pit, 0.6 m high (it
 	# must hold the tank's whole load if it bursts), its inside face steep
-	# under the liner, its crest rounded, its outside battered back at 40
-	# degrees or so, its line wandering as a spade leaves it, and its foot run
-	# on down into the ground for a slope. Round the corners it's rounded, as
+	# under the liner, its crest rounded, its outside battered back at 50
+	# degrees or so (as steep as a spade leaves sound earth: the pit has to
+	# keep inside the pad's reach), its line wandering, and its foot run on
+	# down into the ground for a slope. Round the corners it's rounded, as
 	# earth heaped round a corner is.
-	var pit := Vector2(L * 0.5 + 0.3, W * 0.5 + 0.3)
+	var pit := Vector2(L * 0.5 + 0.25, W * 0.5 + 0.25)
 	var bank := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.08, 0.12), Vector2(0.16, 0.26), Vector2(0.24, 0.4), Vector2(0.31, 0.5), Vector2(0.38, 0.56),
-		Vector2(0.46, 0.6), Vector2(0.55, 0.59), Vector2(0.64, 0.53), Vector2(0.76, 0.42), Vector2(0.9, 0.28), Vector2(1.04, 0.15), Vector2(1.16, 0.06),
-		Vector2(1.28, 0.01), Vector2(1.36, 0.0), Vector2(1.6, -0.4)])
+		Vector2(0.46, 0.6), Vector2(0.51, 0.59), Vector2(0.56, 0.54), Vector2(0.63, 0.43), Vector2(0.71, 0.29), Vector2(0.79, 0.15), Vector2(0.86, 0.06),
+		Vector2(0.92, 0.01), Vector2(0.95, 0.0), Vector2(1.1, -0.4)])
 	var berm := _berm_mesh("berm", pit, bank, 0.0)
 	if b.sink.root != null:
 		# (the same earth as every other work's banks: TrenchNet's, as
@@ -926,9 +931,9 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 			var lift := folds * (1.0 + 0.9 * sin(u * 23.0 + q.x * 6.0)) if folds > 0.0 else 0.0
 			# (out past where the sheet reaches, the spadefuls it was thrown
 			# up in: clods on its outer face, and its foot run out ragged)
-			var outer := smoothstep(0.6, 0.9, q.x) if folds <= 0.0 else 0.0
+			var outer := smoothstep(0.55, 0.75, q.x) if folds <= 0.0 else 0.0
 			lift += outer * 0.035 * sin(u * 31.0 + q.x * 9.0) * sin(u * 13.0 + q.x * 4.0 + 1.1)
-			var rag := outer * smoothstep(0.9, 1.4, q.x) * (0.14 * sin(u * 11.0 + 0.4) + 0.07 * sin(u * 27.0 + 1.9))
+			var rag := outer * smoothstep(0.75, 1.0, q.x) * (0.07 * sin(u * 11.0 + 0.4) + 0.04 * sin(u * 27.0 + 1.9))
 			var xy := base + out * (q.x + spread * q.x + rag)
 			ring.append(Vector3(xy.x, q.y * lumpy + lift, xy.y))
 		rings.append(ring)
@@ -955,7 +960,7 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 	# grow it over toward its foot: UV.x, as a trench's banks carry theirs)
 	var down := PackedVector2Array()
 	for j in profile.size():
-		var grown := smoothstep(0.62, 1.36, profile[j].x) * 0.95
+		var grown := smoothstep(0.55, 0.95, profile[j].x) * 0.95
 		for i in n:
 			down.append(Vector2(grown, 0.0))
 	var v := PackedVector3Array()

@@ -576,15 +576,16 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
   more it bends over where the air gives out and hangs (some 60 degrees at the tail in a breeze of 0.4), tapering to
   under half its throat, its slack fabric flattening and twisting, creased sharp in three big folds, pinched every
   metre or so and rippling (each ring down it bellied out or drawn in in turn), its normals the folded cloth's own
-  so they take the light; the fuel off the corner the windsock and the flag leave free (`BuildingAirfield.fuel_pit`:
-  its bank clear of the pad, the tank some 10 m from the H, as far as the site allows; a field refuelling point
-  keeps its tanks tens of metres off): a pillow tank (its welded seams across its top, webbing handles round its flange) in a
-  lined pit inside a rounded earth bank 0.6 m high, battered back outside and rounded round its corners, its line
+  so they take the light; the fuel off the pad's side toward the corner the windsock and the flag leave free
+  (`BuildingAirfield.fuel_pit`: as far from the H as it can lie without reaching further past the footprint than the
+  pad's fittings already did, since anything may be built hard up against the footprint; its tank some 8 m from the
+  H, inside a rotor's sweep, where a field refuelling point keeps its tanks tens of metres off): a pillow tank (its welded seams across its top, webbing handles round its flange) in a
+  lined pit inside a rounded earth bank 0.6 m high, battered back outside at 50 degrees or so and rounded round its corners, its line
   wandering, clods on its outer face and its foot run out ragged (the earthworks' bank material, grown over
   toward its foot through its UVs as a trench's banks are), the liner rucked up the inside and over the crest under two staggered
   courses of sandbags (`BuildingAirfield._bag_mesh`: the game's bag shape with its seam's welt; their necks tied
   off in tufts, paler where the cloth bunches, all in one mesh, `_bag_necks`), a bag laid round each corner, each bag sized, slumped,
-  turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid between it and the pad bonded to
+  turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid past its end bonded to
   a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
   its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh
   (`BuildingAirfield.flag_mesh`) turned to the wind.
