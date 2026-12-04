@@ -209,7 +209,7 @@ func ragdoll(s: Soldier, impulse: Vector3, kind: int, travel := Vector3.ZERO) ->
 func blast_chunks(p: Vector3, size: float) -> void:
 	var n := int(clampf(size * 3.0, 2.0, 9.0) * clampf(Settings.fx_mult(), 0.3, 1.0))
 	for i in n:
-		var s := randf_range(0.12, 0.3) * (0.8 + size * 0.25)
+		var s := randf_range(0.07, 0.2) * (0.8 + size * 0.25)
 		var a := randf() * TAU
 		var out := randf_range(2.5, 7.0) * sqrt(size)
 		var v := Vector3(cos(a) * out, randf_range(5.0, 11.0) * sqrt(size), sin(a) * out)
