@@ -2051,7 +2051,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Wildlife** (`wildlife.gd`), drawn only on each player's own screen and never simulated or sent by the server,
   so it can't change a battle or its seed. Flocks of sparrows and starlings (pigeons about the town) feed on bare
   ground - tracks, yards, pavements, mud, shell holes, where the grass doesn't hide them - hopping and pecking,
-  and move on now and then; hares graze in the open; rats run along the walls in town and keep to their own
+  and move on now and then; hares graze in the open; deer graze at the edge of the woods, a coyote or a pair goes
+  about the country and, rarely, a black bear (now and then with a cub) forages deep in the trees; rats run along the walls in town and keep to their own
   stretch of it; crows and buzzards turn circles overhead (gulls along the coast), throwing shadows; fish swim
   under the surface of the rivers and ponds and sometimes jump; mallards paddle and upend to feed; dolphins
   cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. At night the
@@ -2060,6 +2061,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   falling trees, low helicopters, a death among them and at the men and vehicles the local player can see coming
   near - never at a hidden enemy - and a flock goes up with a rush of wings (the flocks nearby going up after
   it), a rat runs for a hole in the nearest wall, a hare zigzags off, fish dart away, crows and gulls make off.
+  Deer, coyotes and bears notice from further off: at the edge of that distance they stop and stare (a bear rears
+  up on its hind legs for a look), and nearer, or at a shot, they run - deer bounding with their white tails up,
+  for the most wooded ground nearby, a coyote straight away until it stops to look back. At peace a herd keeps to
+  its ground: deer graze, step on and look up, a coyote trots its round, sniffs and pounces on mice in the grass,
+  a bear ambles nose down; and a herd drifting out of the trees turns back for them. They walk, trot and gallop on
+  legs the shader swings (each gait with its own footfall order), lower their heads to graze and lean with the
+  slope. They're seldom seen - each kind only gets a chance to turn up now and then (a bear least often, and not
+  in the snow) - and never in or by the town.
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,

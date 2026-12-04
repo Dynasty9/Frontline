@@ -3,7 +3,9 @@ extends Node3D
 ## (view) The life that carries on round a battle. Small birds feed in the
 ## fields and burst up and away from men, vehicles and gunfire; crows and
 ## buzzards turn in the sky, gulls along the coast; bats flit about at night.
-## Rats run along the walls in town and hares sit out in the open. Fish swim in
+## Rats run along the walls in town and hares sit out in the open; deer graze
+## at the edge of the woods, a coyote goes by, and deep in the forest, once in a
+## while, there's a bear. Fish swim in
 ## the rivers and ponds and now and then jump, ducks paddle on fresh water and
 ## dolphins roll through the swell out at sea.
 ##
@@ -20,8 +22,8 @@ extends Node3D
 ## Wildlife sets how much there is, or turns it off.
 
 ## The meshes, one MultiMesh each, and how many each can draw.
-enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN}
-const CAPS := [160, 16, 24, 32, 12, 112, 16]  # (the living and the dead)
+enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, DEER, COYOTE, BEAR}
+const CAPS := [160, 16, 24, 32, 12, 112, 16, 16, 8, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
 enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON}
@@ -54,12 +56,13 @@ const SHY_HARE := Vector2(22.0, 45.0)
 const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25]
 
 ## How close a round has to pass to hit one (m, at its own size): a small
-## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each.
-const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4]
+## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
+## (three along the body) a deer, a coyote, a bear.
+const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.22, 0.14, 0.32]
 ## How high above its origin each lies when it's down on its side (m, at its
 ## own size), and how it lies: on its side, or (fish, dolphins) belly up.
-const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12]
-const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6]
+const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.17, 0.11, 0.3]
+const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI * 0.5, PI * 0.5, PI * 0.5]
 ## How many dead lie about at most (the oldest out of sight go first), and for how long.
 const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
@@ -71,6 +74,30 @@ const FEATHER := [Color(0.5, 0.38, 0.26), Color(0.12, 0.12, 0.12), Color(0.08, 0
 const SEE_SMALL := 150.0  # small birds
 const SEE_RAT := 90.0
 const SEE_FISH := 110.0
+
+## Herds of deer about at once, at Some and at Plenty (and a coyote or two, and a bear).
+const DEER_HERDS := [1, 2]
+## Deer, coyote, bear: how near (m) a man, or a vehicle, the player can see
+## comes before they're off (half as far again, and they stop and stare).
+const SHY_BEAST := [Vector2(50.0, 110.0), Vector2(40.0, 90.0), Vector2(35.0, 80.0)]
+## How often each turns up when it gets the chance (they're seldom seen), and
+## how long (s) until the next chance.
+const BEAST_ODDS := [0.5, 0.3, 0.15]
+const BEAST_WAIT := [Vector2(10.0, 25.0), Vector2(25.0, 60.0), Vector2(90.0, 240.0)]
+## How far a stride carries each (m, one cycle of the legs) walking, trotting
+## and galloping; the fastest it walks and trots (m/s); how fast it runs off.
+const STRIDE := [Vector3(1.4, 2.0, 4.2), Vector3(0.9, 1.5, 3.0), Vector3(1.3, 1.8, 3.2)]
+const GAIT_TOP := [Vector2(1.6, 4.5), Vector2(1.3, 5.5), Vector2(1.9, 3.5)]
+const RUN := [Vector2(10.0, 13.0), Vector2(8.0, 10.5), Vector2(7.0, 9.0)]
+## How high each one's back is (m, at its own size: where a round finds it).
+const BACK_Y := [0.8, 0.49, 0.6]
+## How far a bear rears back to stand on its hind legs (rad; the shader's RISE too).
+const RISE := 1.2
+const BEAST_NAME := ["deer", "coyote", "bear"]
+## They're big: made out from further off.
+const SEE_BEAST := 220.0
+## The points round a place that are looked at for trees.
+const WOOD_RING := [Vector2(10, 0), Vector2(7, 7), Vector2(0, 10), Vector2(-7, 7), Vector2(-10, 0), Vector2(-7, -7), Vector2(0, -10), Vector2(7, -7)]
 
 var world: World
 var level := -1
@@ -90,6 +117,7 @@ var _bats: Array = []
 var _runners: Array = []
 var _schools: Array = []
 var _pods: Array = []
+var _herds: Array = []
 var _threats := PackedVector3Array()  # men and vehicles round the camera the player can see (and fires)
 var _big := PackedByteArray()  # 1: a vehicle or a fire (heard and seen from further off), 2: an aircraft
 var _fires: Array = []  # [where, until]: grass fires burning
@@ -111,13 +139,14 @@ func _ready() -> void:
 	rng.seed = int(world.settings.get("seed", 1)) * 31 + 7
 	var bird_mat := _material(BIRD_SHADER)
 	var critter_mat := _material(CRITTER_SHADER)
+	var beast_mat := _material(BEAST_SHADER)
 	var meshes := [
 		_bird_mesh(0.15, 0.03, 0.24, 0.06, 0.021, 0.014, Vector2(0.0, 0.012), 0.05, 0.0),
 		_bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0),
 		_bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
-		_rat_mesh(), _hare_mesh(), _fish_mesh(), _dolphin_mesh()]
+		_rat_mesh(), _hare_mesh(), _fish_mesh(), _dolphin_mesh(), _deer_mesh(), _coyote_mesh(), _bear_mesh()]
 	for k in meshes.size():
-		var b := Batch.new(meshes[k], bird_mat if k <= DUCK else critter_mat, CAPS[k])
+		var b := Batch.new(meshes[k], bird_mat if k <= DUCK else (critter_mat if k <= DOLPHIN else beast_mat), CAPS[k])
 		add_child(b.mi)
 		_b.append(b)
 	apply_settings()
@@ -148,6 +177,7 @@ func apply_settings() -> void:
 	_runners.clear()
 	_schools.clear()
 	_pods.clear()
+	_herds.clear()
 	_dead.clear()
 	_fires.clear()
 	for b in _b:
@@ -174,6 +204,10 @@ func apply_settings() -> void:
 		_schools.append(School.new())
 	for i in PODS[li]:
 		_pods.append(Pod.new())
+	for i in DEER_HERDS[li]:
+		_herds.append(Herd.new(DEER))
+	_herds.append(Herd.new(COYOTE))
+	_herds.append(Herd.new(BEAR))
 	_plan_t = 0.0
 
 
@@ -185,7 +219,7 @@ func _process(dt: float) -> void:
 	world.vp("wildlife", t0)
 	if _dbg:
 		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, dead): the camera keeps on one (for a look at it)
+	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
@@ -204,10 +238,10 @@ func _debug_report(t0: int, dt: float) -> void:
 	var drawn: Array = []
 	for b in _b:
 		drawn.append((b as Batch).mm.visible_instance_count)
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
+	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins"]:
+	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -239,11 +273,13 @@ func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
-		"fish": _schools, "dolphins": _pods}.get(kind, [])
+		"fish": _schools, "dolphins": _pods, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
 	for e in groups:
-		if not e.on or (e is Runner and e.hare != (kind == "hare")):
+		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
 			continue
+		if e is Herd:
+			return e.c
 		if e is Runner or e is Soarer:
 			return e.p
 		if e is Flock and e.air:
@@ -287,6 +323,8 @@ func _tick(dt: float) -> void:
 		_swim(s, dt)
 	for p in _pods:
 		_pod(p, dt)
+	for h in _herds:
+		_herd(h, dt)
 	_carcasses(dt)
 	if _first:
 		# every kind drawn once, out of sight under the ground, so its shaders compile
@@ -327,6 +365,8 @@ func _plan() -> void:
 		s.want = true
 	for p in _pods:
 		p.want = true
+	for h in _herds:
+		h.want = not (h.kind == BEAR and mood == "snow")  # (a bear sleeps the winter through)
 
 
 ## The men and vehicles round the camera that the player can see.
@@ -400,6 +440,11 @@ func startle(p: Vector3, r: float) -> void:
 		if pd.on and _d2(pd.c, p) < r2 * 0.5:
 			pd.aim = _yaw_away(pd.c, p)  # (turning away, not snapping round)
 			pd.hurry = 8.0
+	# (big game hears a shot from further off than a hare does)
+	for h in _herds:
+		if h.on and h.mode != Herd.FLEE and _d2(h.c, p) < r2 * 2.0:
+			_fright(BEAST_NAME[h.kind - DEER], "fire")
+			_bolt(h, p)
 
 
 # --- small birds and ducks ---------------------------------------------------------------------
@@ -1478,6 +1523,498 @@ func _hare_spot(q: Vector3) -> bool:
 	return true
 
 
+# --- deer, coyotes and bears ----------------------------------------------------------------------
+
+## A few deer at the edge of the woods, a coyote or two going about its
+## business, now and then a bear deep in the forest. A herd keeps to one bit
+## of ground: grazing (heads down, a step or two, a look round), drifting
+## slowly on and turning back for the trees when it strays out of them.
+## Something the player can see coming, they stop and stare at it; nearer, or
+## a shot, and they're off - deer bounding with their white tails up, a
+## coyote loping away and stopping to look back, a bear up on its hind legs
+## for a look first - away from it and for the nearest trees.
+class Herd:
+	enum {GRAZE, ALERT, FLEE}
+	enum {A_GRAZE, A_STEP, A_LOOK, A_POUNCE}
+	var kind := 0  # which mesh (DEER, COYOTE, BEAR)
+	var on := false
+	var want := false
+	var wait := 0.0
+	var n := 0
+	var mode := GRAZE
+	var timer := 0.0  # left of this mode
+	var c := Vector3.ZERO  # where they are, about
+	var hd := 0.0  # the way they're drifting
+	var away := Vector3.ZERO  # what they're staring at, or running from
+	var fly := 0.0  # the way they run
+	var rise := 0.0  # (a bear) up on its hind legs, 0..1
+	var p := PackedVector3Array()
+	var yaw := PackedFloat32Array()
+	var spd := PackedFloat32Array()  # going at (m/s)
+	var go := PackedFloat32Array()  # wants to go at
+	var aim := PackedFloat32Array()  # wants to face
+	var ph := PackedFloat32Array()  # through a stride
+	var head := PackedFloat32Array()  # 0 up .. 1 down to the ground
+	var tmr := PackedFloat32Array()  # until it does something else
+	var act := PackedByteArray()
+	var lag := PackedFloat32Array()  # the moment it takes to follow the others off
+	var sz := PackedFloat32Array()
+	var hop := PackedFloat32Array()  # (a coyote) how far through a pounce
+	var shown := true
+	var owed := 0.0
+
+	func _init(k: int) -> void:
+		kind = k
+
+	func resize(k: int) -> void:
+		n = k
+		p.resize(k)
+		yaw.resize(k)
+		spd.resize(k)
+		go.resize(k)
+		aim.resize(k)
+		ph.resize(k)
+		head.resize(k)
+		tmr.resize(k)
+		act.resize(k)
+		lag.resize(k)
+		sz.resize(k)
+		hop.resize(k)
+
+	func remove(i: int) -> void:
+		p.remove_at(i)
+		yaw.remove_at(i)
+		spd.remove_at(i)
+		go.remove_at(i)
+		aim.remove_at(i)
+		ph.remove_at(i)
+		head.remove_at(i)
+		tmr.remove_at(i)
+		act.remove_at(i)
+		lag.remove_at(i)
+		sz.remove_at(i)
+		hop.remove_at(i)
+		n -= 1
+		if n <= 0:
+			on = false
+
+
+func _herd(h: Herd, dt: float) -> void:
+	if not h.on:
+		_appear(h, _spawn_herd, dt)
+		return
+	if not h.shown and h.mode == Herd.GRAZE and not _scanned and (_frame + h.kind) % 4 != 0:
+		h.owed += dt  # (out of sight and at peace: looked at every fourth frame)
+		return
+	dt += h.owed
+	h.owed = 0.0
+	var sp := h.kind - DEER
+	if (_d2(h.c, focus) > pow(reach * 1.25, 2.0) or not h.want) and _unseen(h.c, SEE_BEAST):
+		h.on = false
+		h.wait = _beast_wait(sp)
+		return
+	if _scanned and h.mode != Herd.FLEE:
+		var shy: Vector2 = SHY_BEAST[sp]
+		var ti := _threat(h.c, shy.x * 1.5, shy.y * 1.5)
+		if ti >= 0:
+			if _threat(h.c, shy.x, shy.y) >= 0 or (h.mode == Herd.ALERT and h.timer <= 0.0):
+				_fright(BEAST_NAME[sp], "near")
+				_bolt(h, _threats[ti])
+			elif h.mode == Herd.GRAZE:
+				_stare(h, _threats[ti])
+		elif h.mode == Herd.ALERT and h.timer <= 0.0:
+			h.mode = Herd.GRAZE  # (whatever it was has gone: back to it)
+			for i in h.n:
+				h.tmr[i] = rng.randf_range(0.3, 2.0)
+	h.timer -= dt
+	if h.mode == Herd.FLEE and h.timer <= 0.0:
+		_calm(h, sp)
+	if h.mode == Herd.GRAZE:
+		h.hd += sin(t * 0.11 + h.kind * 2.3) * 0.08 * dt
+		if _scanned and rng.randf() < 0.08:
+			_keep_to_woods(h, sp)
+	# a bear stands up for a better look while it makes up its mind
+	h.rise = move_toward(h.rise, 1.0 if sp == 2 and h.mode == Herd.ALERT and h.timer > 0.5 else 0.0, dt * 1.5)
+	var cs := Vector3.ZERO
+	for i in h.n:
+		_beast(h, i, sp, dt)
+		cs += h.p[i]
+	h.c = cs / h.n
+	h.shown = _seen(h.c, 8.0, SEE_BEAST)
+	if h.shown:
+		for i in h.n:
+			_beast_draw(h, i, sp)
+
+
+## One of a herd: what it's doing, where it's facing and how fast it goes.
+func _beast(h: Herd, i: int, sp: int, dt: float) -> void:
+	var held := false  # (still waiting to follow the others off)
+	match h.mode:
+		Herd.GRAZE:
+			h.tmr[i] -= dt
+			if h.act[i] == Herd.A_POUNCE:
+				_pounce(h, i, dt)
+			elif i > 0 and sp != 0 and h.act[0] == Herd.A_STEP and h.go[0] > 0.5:
+				# a coyote's mate, a bear's cub: along behind the one in front
+				var lead := h.p[i - 1] + Vector3(sin(h.yaw[i - 1]), 0.0, cos(h.yaw[i - 1])) * (1.6 if sp == 1 else 1.3)
+				var to := lead - h.p[i]
+				h.act[i] = Herd.A_STEP
+				h.aim[i] = atan2(-to.x, -to.z)
+				h.go[i] = h.go[0] * clampf(Vector2(to.x, to.z).length() / 1.5, 0.0, 1.5)
+				h.tmr[i] = 0.4
+			elif h.tmr[i] <= 0.0:
+				_next_act(h, i, sp)
+		Herd.FLEE:
+			if h.lag[i] > 0.0:
+				h.lag[i] -= dt
+				held = true
+			else:
+				# (not dead straight: a little weave, each its own)
+				h.aim[i] = h.fly + sin(t * 0.9 + i * 1.3) * 0.18 + (i - h.n * 0.5) * 0.06
+	var hw := 0.0
+	match h.act[i]:
+		Herd.A_GRAZE:
+			hw = 0.8 if sp == 1 else 1.0
+		Herd.A_STEP:
+			hw = 0.0 if h.mode == Herd.FLEE else [0.15, 0.35, 0.55][sp]
+		Herd.A_POUNCE:
+			hw = 0.3 if h.hop[i] < 0.8 else 1.0
+	h.head[i] = move_toward(h.head[i], hw, dt * (1.1 if h.mode == Herd.GRAZE else 3.0))
+	var g := 0.0 if held else h.go[i]
+	h.spd[i] = move_toward(h.spd[i], g, (9.0 if g > h.spd[i] else 5.0) * dt)
+	h.yaw[i] = rotate_toward(h.yaw[i], h.aim[i], (4.5 if h.mode == Herd.FLEE else 1.4 + minf(h.spd[i], 6.0) * 0.25) * dt)
+	var mv := Vector3(-sin(h.yaw[i]), 0.0, -cos(h.yaw[i])) * h.spd[i] * dt
+	# they keep a little apart
+	var room: float = [1.6, 1.2, 1.9][sp] * h.sz[i]
+	for j in h.n:
+		if j != i:
+			var d := h.p[i] - h.p[j]
+			d.y = 0.0
+			var l := d.length()
+			if l < room and l > 0.001:
+				mv += d / l * (room - l) * dt * 1.5
+	if mv.length_squared() > 1e-8:
+		var nx := h.p[i] + mv
+		if _passable(nx, false):
+			h.p[i] = nx
+		elif h.spd[i] > 0.2:
+			# (a wall, the water: round it)
+			var side := PI * 0.6 if rng.randf() < 0.5 else -PI * 0.6
+			h.aim[i] = h.yaw[i] + side
+			if h.mode == Herd.FLEE:
+				h.fly += side * 0.5
+			else:
+				h.go[i] = 0.0
+				h.tmr[i] = 0.5
+	var gait := _gait(sp, h.spd[i])
+	var st: Vector3 = STRIDE[sp]
+	h.ph[i] += h.spd[i] * dt / ((st.x if gait == 0 else (st.y if gait == 1 else st.z)) * maxf(h.sz[i], 0.4))
+
+
+## What one does next while they're at peace: a deer grazes, takes a step or
+## two and looks up; a coyote trots on its way, stops to sniff, and now and
+## then pounces on a mouse in the grass; a bear ambles and roots about.
+func _next_act(h: Herd, i: int, sp: int) -> void:
+	var r := rng.randf()
+	h.go[i] = 0.0
+	match sp:
+		0:
+			if r < 0.55:
+				h.act[i] = Herd.A_GRAZE
+				h.tmr[i] = rng.randf_range(3.0, 9.0)
+			elif r < 0.85:
+				_step_to(h, i, rng.randf_range(0.6, 1.0), 6.0, 2.5)
+			else:
+				h.act[i] = Herd.A_LOOK
+				h.tmr[i] = rng.randf_range(1.5, 4.0)
+				h.aim[i] = h.yaw[i] + rng.randf_range(-0.7, 0.7)
+		1:
+			if i == 0 and r < 0.6:
+				_step_to(h, i, rng.randf_range(1.8, 2.6), 3.0, 14.0)
+			elif r > 0.85 and _field(h.p[i]) and world.atmo.grass_amount(h.p[i]) > 0.3:
+				h.act[i] = Herd.A_POUNCE
+				h.hop[i] = 0.0
+				h.tmr[i] = 9.0
+			else:
+				h.act[i] = Herd.A_GRAZE  # (nose down, sniffing)
+				h.tmr[i] = rng.randf_range(1.5, 4.0)
+		_:
+			if r < 0.5:
+				h.act[i] = Herd.A_GRAZE
+				h.tmr[i] = rng.randf_range(4.0, 10.0)
+			elif r < 0.93:
+				_step_to(h, i, rng.randf_range(0.8, 1.2), 4.0, 5.0)
+			else:
+				h.act[i] = Herd.A_LOOK
+				h.tmr[i] = rng.randf_range(2.0, 4.0)
+
+
+## A walk to somewhere about the herd's ground, a little on the way it's drifting.
+func _step_to(h: Herd, i: int, speed: float, spread: float, along: float) -> void:
+	var q := h.c + Vector3(-sin(h.hd), 0.0, -cos(h.hd)) * along * rng.randf_range(0.5, 1.0) \
+		+ Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-spread, spread))
+	var to := q - h.p[i]
+	h.act[i] = Herd.A_STEP
+	h.aim[i] = atan2(-to.x, -to.z)
+	h.go[i] = speed
+	h.tmr[i] = clampf(Vector2(to.x, to.z).length() / speed, 0.8, 8.0)
+
+
+## A coyote mousing: it freezes, ears up, then springs up and comes down
+## nose first into the grass, and noses about where it landed.
+func _pounce(h: Herd, i: int, dt: float) -> void:
+	h.go[i] = 0.0
+	h.hop[i] += dt / 1.3
+	var u := h.hop[i]
+	if u > 0.35 and u < 0.8:
+		var nx := h.p[i] + Vector3(-sin(h.yaw[i]), 0.0, -cos(h.yaw[i])) * (1.8 / (0.45 * 1.3)) * dt
+		if _passable(nx, false):
+			h.p[i] = nx
+	if u >= 1.0:
+		h.hop[i] = 0.0
+		h.act[i] = Herd.A_GRAZE
+		h.tmr[i] = rng.randf_range(1.5, 3.0)
+
+
+## Something coming, not near yet: they stop, heads up, and stare at it - a
+## deer stiff and still, half turned - before they make up their minds.
+func _stare(h: Herd, from_p: Vector3) -> void:
+	h.mode = Herd.ALERT
+	h.away = from_p
+	h.timer = rng.randf_range(2.5, 3.5) if h.kind == BEAR else rng.randf_range(1.2, 2.8)
+	for i in h.n:
+		h.go[i] = 0.0
+		h.act[i] = Herd.A_LOOK
+		h.hop[i] = 0.0
+		var to := from_p - h.p[i]
+		var face := atan2(-to.x, -to.z)
+		h.aim[i] = lerp_angle(h.yaw[i], face, 0.6) if h.kind == DEER else face
+
+
+## Off: away from it, and (deer, a bear) for the nearest trees - the one
+## nearest it first, the rest a moment after.
+func _bolt(h: Herd, from_p: Vector3) -> void:
+	var sp := h.kind - DEER
+	h.mode = Herd.FLEE
+	h.away = from_p
+	h.fly = _escape(h.c, from_p, sp)
+	h.timer = rng.randf_range(4.0, 7.0)
+	var near := INF
+	for i in h.n:
+		near = minf(near, h.p[i].distance_to(from_p))
+	var run: Vector2 = RUN[sp]
+	for i in h.n:
+		h.act[i] = Herd.A_STEP
+		h.hop[i] = 0.0
+		h.lag[i] = clampf((h.p[i].distance_to(from_p) - near) * 0.05, 0.0, 0.4) + rng.randf_range(0.0, 0.25)
+		h.go[i] = rng.randf_range(run.x, run.y) * (0.8 + 0.2 * h.sz[i])
+		h.aim[i] = h.fly + rng.randf_range(-0.25, 0.25)
+
+
+## Far enough: they slow and go on away at a walk (a coyote stops first and
+## looks back), and settle again.
+func _calm(h: Herd, sp: int) -> void:
+	h.mode = Herd.GRAZE
+	h.hd = h.fly
+	for i in h.n:
+		h.lag[i] = 0.0
+		if sp == 1:
+			h.act[i] = Herd.A_LOOK
+			h.go[i] = 0.0
+			var to := h.away - h.p[i]
+			h.aim[i] = atan2(-to.x, -to.z)
+			h.tmr[i] = rng.randf_range(1.0, 2.0)
+		else:
+			h.act[i] = Herd.A_STEP
+			h.go[i] = rng.randf_range(1.0, 1.4)
+			h.aim[i] = h.fly + rng.randf_range(-0.3, 0.3)
+			h.tmr[i] = rng.randf_range(3.0, 6.0)
+
+
+## The way to run from something: straight away (a coyote), or (a deer, a
+## bear) whichever way near that has the most trees.
+func _escape(c: Vector3, from_p: Vector3, sp: int) -> float:
+	var base := _yaw_away(c, from_p)
+	if sp == 1:
+		return base + rng.randf_range(-0.4, 0.4)
+	var best := base
+	var bw := -1.0
+	for k in 5:
+		var a := base + (k - 2) * 0.45
+		var q := c + Vector3(-sin(a), 0.0, -cos(a)) * 30.0
+		if not _in_map(q):
+			continue
+		var w := _woodland(q) - absf(k - 2.0) * 0.08
+		if w > bw:
+			bw = w
+			best = a
+	return best
+
+
+## A herd drifting out into the open (a bear out of the deep woods) turns back for the trees.
+func _keep_to_woods(h: Herd, sp: int) -> void:
+	var lo: float = [0.2, 0.05, 0.45][sp]
+	var ahead := h.c + Vector3(-sin(h.hd), 0.0, -cos(h.hd)) * 14.0
+	if _in_map(ahead) and not _town(ahead) and _woodland(ahead) >= lo:
+		return
+	var best := h.hd + PI
+	var bw := -1.0
+	for k in 6:
+		var a := h.hd + TAU * k / 6.0
+		var q := h.c + Vector3(-sin(a), 0.0, -cos(a)) * 14.0
+		if not _in_map(q) or _town(q):
+			continue
+		var w := _woodland(q) + rng.randf() * 0.1
+		if w > bw:
+			bw = w
+			best = a
+	h.hd = best
+
+
+## 0 walk, 1 trot, 2 gallop: by how fast it's going.
+static func _gait(sp: int, v: float) -> int:
+	var top: Vector2 = GAIT_TOP[sp]
+	return 0 if v < top.x else (1 if v < top.y else 2)
+
+
+func _beast_draw(h: Herd, i: int, sp: int) -> void:
+	var s := h.sz[i]
+	var v := h.spd[i]
+	var gait := _gait(sp, v)
+	var amp: float = [0.34, 0.45, 0.72][gait] * clampf(v / 0.5, 0.0, 1.0)
+	var cyc := fposmod(h.ph[i], 1.0)
+	var q := h.p[i]
+	var fw := Vector3(-sin(h.yaw[i]), 0.0, -cos(h.yaw[i]))
+	# standing on a slope, it leans with it
+	var gf := _gy(q + fw * 0.5 * s)
+	var gb := _gy(q - fw * 0.5 * s)
+	q.y = (gf + gb) * 0.5
+	var pitch := atan2(gf - gb, s) - 0.05 * h.head[i]
+	if gait == 2:
+		# bounding: up off the ground, then the forelegs reach down for it
+		q.y += (0.16 if sp == 0 else 0.08) * s * maxf(0.0, sin(TAU * cyc - 0.6))
+		pitch += 0.1 * cos(TAU * cyc)
+	else:
+		q.y += 0.012 * s * absf(sin(TAU * cyc * 2.0)) * clampf(v, 0.0, 1.0)
+	if h.act[i] == Herd.A_POUNCE:
+		var u := h.hop[i]
+		if u < 0.35:
+			q.y -= 0.04 * s * smoothstep(0.0, 0.2, u)  # (crouched to spring)
+		elif u < 0.8:
+			var k := (u - 0.35) / 0.45
+			q.y += 0.75 * s * sin(PI * k)
+			pitch += lerpf(0.6, -0.8, k)
+		else:
+			pitch += lerpf(-0.8, -0.1, (u - 0.8) / 0.2)
+	var bas := Basis.from_euler(Vector3(pitch + h.rise * RISE, h.yaw[i], 0.0))
+	if h.rise > 0.0:
+		# reared up, it turns about its hips, the hind legs straight under them
+		var piv := Vector3(0.0, 0.58 * s, 0.36 * s)
+		q += Basis(Vector3.UP, h.yaw[i]) * (piv - Basis(Vector3.RIGHT, h.rise * RISE) * piv)
+	(_b[h.kind] as Batch).put(q, bas, s, Color(cyc, sp / 8.0 + h.rise * 0.1, amp, gait * 2.0 + minf(h.head[i], 0.99)))
+
+
+func _kill_beast(h: Herd, i: int, v: Vector3) -> void:
+	var sp := h.kind - DEER
+	var q := h.p[i]
+	q.y = _gy(q) + float(BACK_Y[sp]) * h.sz[i] * 0.5
+	_kill(h.kind, q, v, h.yaw[i], h.sz[i], Color(0.0, sp / 8.0, 0.0, 0.0))
+	h.remove(i)
+	if h.on and h.mode != Herd.FLEE:
+		_bolt(h, q)
+
+
+func _beast_wait(sp: int) -> float:
+	var w: Vector2 = BEAST_WAIT[sp]
+	return rng.randf_range(w.x, w.y)
+
+
+func _spawn_herd(h: Herd) -> void:
+	var sp := h.kind - DEER
+	# (they're rarely about: most chances, there's none)
+	if rng.randf() > float(BEAST_ODDS[sp]):
+		h.wait = _beast_wait(sp)
+		return
+	var shy: Vector2 = SHY_BEAST[sp]
+	for k in 12:
+		var q := _around(0.3, 0.95)
+		if _unseen(q, SEE_BEAST) and _beast_spot(q, sp) and _threat(q, shy.x * 1.6, shy.y * 1.6) < 0:
+			_place_herd(h, q)
+			return
+
+
+## A herd out at q: a few deer (or a buck on his own), a coyote or a pair, a
+## bear (now and then a sow with her cub).
+func _place_herd(h: Herd, q: Vector3) -> void:
+	var sp := h.kind - DEER
+	var n := 1
+	match sp:
+		0:
+			n = 1 if rng.randf() < 0.2 else rng.randi_range(2, 5)
+		1:
+			n = 1 if rng.randf() < 0.55 else (2 if rng.randf() < 0.8 else 3)
+		_:
+			n = 2 if rng.randf() < 0.2 else 1
+	h.resize(n)
+	h.hd = rng.randf() * TAU
+	for i in n:
+		var o := q + Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0)) * (1.0 if sp == 0 else 0.5)
+		h.p[i] = o if i > 0 and _passable(o, false) else q
+		h.yaw[i] = h.hd + rng.randf_range(-1.2, 1.2)
+		h.aim[i] = h.yaw[i]
+		h.spd[i] = 0.0
+		h.go[i] = 0.0
+		h.ph[i] = rng.randf()
+		h.head[i] = 1.0 if rng.randf() < 0.6 else 0.0
+		h.act[i] = Herd.A_GRAZE
+		h.tmr[i] = rng.randf_range(0.5, 4.0)
+		h.lag[i] = 0.0
+		h.hop[i] = 0.0
+		h.sz[i] = rng.randf_range(0.9, 1.08)
+	if sp == 2 and n == 2:
+		h.sz[1] = rng.randf_range(0.42, 0.5)  # (a cub, with its mother)
+	h.c = q
+	h.mode = Herd.GRAZE
+	h.timer = 0.0
+	h.rise = 0.0
+	h.shown = false
+	h.owed = 0.0
+	h.on = true
+
+
+## Where each is found: deer at the edge of the woods (among the trees or in
+## the grass beside them), a coyote where there's a little cover about, a bear
+## only deep in the forest; none of them in or by the town.
+func _beast_spot(q: Vector3, sp: int) -> bool:
+	if not _in_map(q) or _solid(q) or world.water.on_deck(q) or _town(q):
+		return false
+	var k := world.terrain.kind_at(q)
+	if k != TerrainMap.GROUND and k != TerrainMap.WOODS and k != TerrainMap.MUD:
+		return false
+	var w := _woodland(q)
+	match sp:
+		0:
+			return w >= 0.2
+		1:
+			return w >= 0.1 and w <= 0.7
+	return w >= 0.55
+
+
+## How wooded it is round q (0..1): how much of the ground about it has trees.
+func _woodland(q: Vector3) -> float:
+	var tm: TerrainMap = world.terrain
+	var n := 0
+	for k in 9:
+		var s := q if k == 8 else q + Vector3(WOOD_RING[k].x, 0.0, WOOD_RING[k].y)
+		if _in_map(s) and tm.woods[tm.idx_of(s)] > 0:
+			n += 1
+	return n / 9.0
+
+
+func _town(q: Vector3) -> bool:
+	return world.town_rect.size.x > 0.0 and world.town_rect.grow(40.0).has_point(Vector2(q.x, q.z))
+
+
 # --- fish -----------------------------------------------------------------------------------------
 
 ## Fish under the surface: a shoal of small fish keeping close, or a few big
@@ -1965,6 +2502,22 @@ func _shot(a: Vector3, b: Vector3) -> void:
 		elif r.state != Runner.FLEE and (d2 < 6.0 * 6.0 or _d2(b, r.p) < 8.0 * 8.0):
 			_fright("hare" if r.hare else "rat", "round")
 			_flee(r, b)
+	for h: Herd in _herds:
+		if not h.on or _seg_d2(a, ab, ll, h.c) > 30.0 * 30.0 and _d2(b, h.c) > 30.0 * 30.0:
+			continue
+		var by: float = BACK_Y[h.kind - DEER]
+		for i in range(h.n - 1, -1, -1):
+			var s := h.sz[i]
+			var q := Vector3(h.p[i].x, _gy(h.p[i]) + by * s * 0.8, h.p[i].z)
+			var fw := Vector3(-sin(h.yaw[i]), 0.0, -cos(h.yaw[i])) * 0.42 * s
+			var hr: float = HIT_R[h.kind] * s
+			for k in 3:
+				if _seg_d2(a, ab, ll, q + fw * (k - 1)) < hr * hr:
+					_kill_beast(h, i, dir * 1.2 + Vector3(0.0, 0.6, 0.0))
+					break
+		if h.on and h.mode != Herd.FLEE:
+			_fright(BEAST_NAME[h.kind - DEER], "round")
+			_bolt(h, b)
 	# into the water: a fish right under where it struck, and a dolphin at the surface
 	var wet: bool = world.water.wet_at(b) and b.y < 0.3
 	for sc: School in _schools:
@@ -2033,6 +2586,14 @@ func _blast(p: Vector3, size: float) -> void:
 			_kill(mesh, r.p + Vector3(0.0, REST_Y[mesh], 0.0), away.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), r.yaw, 1.0,
 				Color(0.0, (C_HARE if r.hare else C_RAT) / 8.0, 0.0, 0.0))
 			r.on = false
+	for h: Herd in _herds:
+		if not h.on or _d2(h.c, p) > pow(kr + 15.0, 2.0):
+			continue
+		for i in range(h.n - 1, -1, -1):
+			if _d2(h.p[i], p) < kr2 * 1.2:
+				var away := h.p[i] - p
+				away.y = 0.0
+				_kill_beast(h, i, away.normalized() * (1.0 + 1.5 * size) + Vector3(0.0, 1.0 + size, 0.0))
 	if world.water.wet_at(p) and p.y < 1.0:
 		var fr := 3.0 + 6.0 * size
 		for sc: School in _schools:
@@ -2079,7 +2640,7 @@ func _kill_bird(f: Flock, i: int, dir: Vector3, thrown := Vector3.INF) -> void:
 ## Something killed at p, moving at v: a puff of blood (and feathers, from a
 ## bird), the rest nearby take fright, and the body falls and lies there.
 func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, feather := Color(0, 0, 0, 0)) -> void:
-	_fright(["bird", "crow", "duck", "rat", "hare", "fish", "dolphin"][mesh], "killed")
+	_fright(["bird", "crow", "duck", "rat", "hare", "fish", "dolphin", "deer", "coyote", "bear"][mesh], "killed")
 	var k := Carcass.new()
 	k.b = mesh
 	k.p = p
@@ -2088,7 +2649,7 @@ func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, f
 	k.sz = sz
 	k.c = c
 	k.side = 1.0 if rng.randf() < 0.5 else -1.0
-	k.tumble = rng.randf_range(4.0, 9.0) if v.length() > 2.0 else 0.0
+	k.tumble = rng.randf_range(4.0, 9.0) if v.length() > 2.0 and mesh < DEER else 0.0  # (a deer doesn't cartwheel)
 	k.water = mesh == FISH or mesh == DOLPHIN or (world.water.wet_at(p) and world.terrain.deform_at(p) < WaterMap.LEVEL - 0.1)
 	if _dead.size() >= DEAD_MAX:
 		# room for it: the oldest out of sight goes (the oldest of all if none is)
@@ -2101,7 +2662,7 @@ func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, f
 	_dead.append(k)
 	var g: GunFx = world.fx.gunfx if world.fx else null
 	if g and cam_pos.distance_to(p) < 130.0 and mesh != FISH:
-		var s := sqrt(sz) * (2.0 if mesh == DOLPHIN else (1.0 if mesh == BIG or mesh == DUCK or mesh == HARE else 0.6))
+		var s := sqrt(sz) * (2.0 if mesh == DOLPHIN or mesh >= DEER else (1.0 if mesh == BIG or mesh == DUCK or mesh == HARE else 0.6))
 		g.puff(p, v * 0.2 + Vector3(0.0, 0.4, 0.0), 0.02 * s, 0.14 * s, 0.35, Color(0.3, 0.03, 0.02, 0.6), 8.0, 0.0, 1.0, 0.2)
 		if feather.a > 0.0:
 			for i in int(4 + 6 * s):
@@ -2202,7 +2763,7 @@ func _appear(g: Object, spawn: Callable, dt: float) -> void:
 	if not g.want or g.wait > 0.0 or not _can_spawn():
 		return
 	spawn.call(g)
-	if not g.on:
+	if not g.on and g.wait <= 0.0:
 		g.wait = rng.randf_range(1.5, 3.0)
 
 func _can_spawn() -> bool:
@@ -2403,7 +2964,7 @@ class Batch:
 ## middle's height], each an ellipse `seg` points round (front to back, a
 ## section of size 0 closing each end). Above the middle is `top`, below it
 ## `under`; from z = bend.x back to bend.y the bend weight grows 0 -> 1.
-static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, bend := Vector2(INF, INF), flag := 0.0) -> void:
+static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, bend := Vector2(INF, INF), flag := 0.0, uvx := 0.0) -> void:
 	var rings: Array = []
 	for si in secs.size():
 		var s: Array = secs[si]
@@ -2431,7 +2992,7 @@ static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, 
 		for k in seg:
 			var k2 := (k + 1) % seg
 			for v in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
-				st.set_uv(Vector2.ZERO)
+				st.set_uv(Vector2(uvx, 0.0))
 				st.set_uv2(v[2])
 				st.set_normal(v[1])
 				st.add_vertex(v[0])
@@ -2448,8 +3009,8 @@ static func _flat(st: SurfaceTool, pts: Array, nrm: Vector3, shoulder := -1.0) -
 		st.add_vertex(v[0])
 
 
-## A tapered four-sided stick from a to b (legs, ears).
-static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, pa: int, pb: int, w := 0.0) -> void:
+## A tapered four-sided stick from a to b (legs, ears), with a UV at each end.
+static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, pa: int, pb: int, w := 0.0, ua := Vector2.ZERO, ub := Vector2.ZERO) -> void:
 	var ax := (b - a).normalized()
 	var side := ax.cross(Vector3.FORWARD if absf(ax.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	var up := side.cross(ax).normalized()
@@ -2458,19 +3019,19 @@ static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float
 		var d0: Vector3 = dirs[k]
 		var d1: Vector3 = dirs[(k + 1) % 4]
 		var n := (d0 + d1).normalized()
-		var quad := [[a + d0 * r0, pa], [b + d0 * r1, pb], [b + d1 * r1, pb], [a + d0 * r0, pa], [b + d1 * r1, pb], [a + d1 * r0, pa]]
+		var quad := [[a + d0 * r0, pa, ua], [b + d0 * r1, pb, ub], [b + d1 * r1, pb, ub], [a + d0 * r0, pa, ua], [b + d1 * r1, pb, ub], [a + d1 * r0, pa, ua]]
 		for q in quad:
-			st.set_uv(Vector2.ZERO)
+			st.set_uv(q[2])
 			st.set_uv2(Vector2(w, float(q[1]) / 8.0))
 			st.set_normal(n)
 			st.add_vertex(q[0])
 	# the ends
-	for e in [[b, r1, pb, ax], [a, r0, pa, -ax]]:
+	for e in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
 		var c: Vector3 = e[0]
 		var r: float = e[1]
 		for k in [1, 2]:
 			for d in [dirs[0], dirs[k], dirs[k + 1]]:
-				st.set_uv(Vector2.ZERO)
+				st.set_uv(e[4])
 				st.set_uv2(Vector2(w, float(e[2]) / 8.0))
 				st.set_normal(e[3])
 				st.add_vertex(c + (d as Vector3) * r)
@@ -2594,6 +3155,179 @@ static func _dolphin_mesh() -> ArrayMesh:
 		# a flipper
 		_flat(st, [[Vector3(sx * 0.15, -0.1, -0.5), P_WING, 0.0], [Vector3(sx * 0.36, -0.2, -0.3), P_WING, 0.0], [Vector3(sx * 0.15, -0.1, -0.36), P_WING, 0.0]], Vector3(0, 1, 0))
 	return st.commit()
+
+
+## A leg from the hip down: the thigh, the shank, and a hoof or paw. UV x is
+## which leg it is (1 fore left, 2 fore right, 3 hind left, 4 hind right), UV
+## y how far down it (0 at the hip, 1 at the foot): the shader swings it from
+## the hip and lifts the foot as it comes forward.
+static func _leg(st: SurfaceTool, leg: int, hip: Vector3, knee: Vector3, foot: Vector3, r: Vector3, paw: int) -> void:
+	var u := float(leg + 1)
+	var hy := hip.y
+	var ank := foot + Vector3(0.0, r.z * 2.4, 0.0)
+	var kd := 1.0 - knee.y / hy
+	var ad := 1.0 - ank.y / hy
+	_stick(st, hip, knee, r.x, r.y, P_WING, P_WING, 0.0, Vector2(u, 0.0), Vector2(u, kd))
+	_stick(st, knee, ank, r.y, r.z, P_WING, P_WING, 0.0, Vector2(u, kd), Vector2(u, ad))
+	_stick(st, ank, foot, r.z * 1.1, r.z * 1.2, paw, paw, 0.0, Vector2(u, ad), Vector2(u, 1.0))
+
+
+## Four legs, a pair at each hip (left is -x: it faces -z).
+static func _legs(st: SurfaceTool, fore: Array, hind: Array, rf: Vector3, rh: Vector3, paw: int) -> void:
+	for leg in 4:
+		var sx := -1.0 if leg % 2 == 0 else 1.0
+		var pts: Array = fore if leg < 2 else hind
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[1]
+		var c: Vector3 = pts[2]
+		_leg(st, leg, Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), Vector3(c.x * sx, c.y, c.z), rf if leg < 2 else rh, paw)
+
+
+## A white-tailed deer, a doe of 1.6 m: a deep chest and slim legs, a long
+## neck, big ears, and the tail brown on top and white under (it goes up when
+## she runs).
+static func _deer_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	_loft(st, [[-0.66, 0.0, 0.0, 0.86], [-0.6, 0.1, 0.13, 0.85], [-0.46, 0.15, 0.2, 0.81], [-0.2, 0.165, 0.21, 0.8], [0.1, 0.16, 0.2, 0.81],
+		[0.34, 0.155, 0.19, 0.84], [0.5, 0.12, 0.15, 0.87], [0.58, 0.0, 0.0, 0.89]], 10, P_BACK, P_BELLY)
+	# the neck, up and forward, and the head: they come down together to graze
+	_stick(st, Vector3(0.0, 0.86, -0.48), Vector3(0.0, 1.22, -0.78), 0.13, 0.075, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-1.04, 0.0, 0.0, 1.2], [-1.01, 0.028, 0.03, 1.2], [-0.95, 0.042, 0.048, 1.22], [-0.86, 0.06, 0.07, 1.26],
+		[-0.78, 0.065, 0.075, 1.29], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
+	_loft(st, [[-1.06, 0.0, 0.0, 1.2], [-1.04, 0.022, 0.022, 1.2], [-1.01, 0.0, 0.0, 1.2]], 5, P_TIP, P_TIP, no, 1.0)
+	for sx in [1.0, -1.0]:
+		_flat(st, [[Vector3(sx * 0.04, 1.33, -0.77), P_BACK, 1.0], [Vector3(sx * 0.17, 1.44, -0.73), P_BACK, 1.0], [Vector3(sx * 0.05, 1.31, -0.7), P_BACK, 1.0]], Vector3(0.0, 0.3, -1.0).normalized())
+	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.04, 0.02, 0.88], [0.68, 0.05, 0.022, 0.84], [0.76, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
+	_legs(st, [Vector3(0.1, 0.78, -0.42), Vector3(0.09, 0.42, -0.4), Vector3(0.08, 0.0, -0.42)],
+		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.06, 0.034, 0.022), Vector3(0.09, 0.036, 0.022), P_TIP)
+	return st.commit()
+
+
+## A coyote, 0.85 m and long-legged: grizzled grey-brown, tawny legs, a narrow
+## muzzle, tall ears, and a bushy tail carried low.
+static func _coyote_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	_loft(st, [[-0.42, 0.0, 0.0, 0.5], [-0.38, 0.06, 0.09, 0.5], [-0.28, 0.095, 0.125, 0.48], [-0.1, 0.095, 0.115, 0.48],
+		[0.12, 0.08, 0.095, 0.49], [0.3, 0.075, 0.09, 0.5], [0.38, 0.0, 0.0, 0.51]], 8, P_BACK, P_BELLY)
+	_stick(st, Vector3(0.0, 0.52, -0.3), Vector3(0.0, 0.62, -0.44), 0.085, 0.06, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
+		[-0.46, 0.065, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
+	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
+	for sx in [1.0, -1.0]:
+		_flat(st, [[Vector3(sx * 0.025, 0.7, -0.5), P_BACK, 1.0], [Vector3(sx * 0.06, 0.81, -0.47), P_BACK, 1.0], [Vector3(sx * 0.07, 0.69, -0.44), P_BACK, 1.0]], Vector3(0.0, 0.2, -1.0).normalized())
+	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.042, 0.045, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
+	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
+		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.04, 0.022, 0.016), Vector3(0.06, 0.022, 0.016), P_TIP)
+	return st.commit()
+
+
+## A black bear, 1.6 m: a heavy body higher at the rump, thick legs, a short
+## neck, small round ears and a pale muzzle.
+static func _bear_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	_loft(st, [[-0.66, 0.0, 0.0, 0.6], [-0.6, 0.16, 0.19, 0.6], [-0.44, 0.26, 0.29, 0.6], [-0.12, 0.29, 0.31, 0.6], [0.18, 0.29, 0.31, 0.62],
+		[0.42, 0.25, 0.27, 0.64], [0.56, 0.13, 0.15, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
+	_stick(st, Vector3(0.0, 0.66, -0.55), Vector3(0.0, 0.71, -0.74), 0.19, 0.15, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-0.84, 0.0, 0.0, 0.73], [-0.82, 0.1, 0.1, 0.73], [-0.76, 0.14, 0.13, 0.735], [-0.7, 0.12, 0.12, 0.73], [-0.66, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
+	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.055, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
+	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
+	for sx in [1.0, -1.0]:
+		_flat(st, [[Vector3(sx * 0.07, 0.83, -0.75), P_BACK, 1.0], [Vector3(sx * 0.12, 0.9, -0.73), P_BACK, 1.0], [Vector3(sx * 0.14, 0.82, -0.7), P_BACK, 1.0]], Vector3(0.0, 0.2, -1.0).normalized())
+	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
+		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
+	return st.commit()
+
+
+## Deer, coyotes and bears. INSTANCE_CUSTOM: r how far through a stride, g the
+## species (/ 8) plus a tenth of how far up on its hind legs (a bear), b how far
+## the legs swing (rad), a the gait (0 walk, 1 trot, 2 gallop) twice over plus
+## how far the head is down (0..1).
+const BEAST_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+
+// deer, coyote, black bear (sRGB): back, belly, legs, dark (nose, hooves, ear tips), muzzle, white
+const vec3 PAL[18] = {
+	vec3(0.45, 0.37, 0.29), vec3(0.6, 0.52, 0.42), vec3(0.4, 0.33, 0.26), vec3(0.07, 0.06, 0.05), vec3(0.66, 0.6, 0.52), vec3(0.93, 0.92, 0.89),
+	vec3(0.5, 0.46, 0.4), vec3(0.78, 0.73, 0.65), vec3(0.6, 0.5, 0.38), vec3(0.1, 0.09, 0.08), vec3(0.72, 0.6, 0.45), vec3(0.88, 0.86, 0.82),
+	vec3(0.15, 0.12, 0.1), vec3(0.14, 0.115, 0.1), vec3(0.11, 0.09, 0.08), vec3(0.03, 0.03, 0.03), vec3(0.45, 0.35, 0.25), vec3(0.85, 0.83, 0.8)
+};
+// where each one's legs hang from (y, z): fore, hind
+const vec2 HIP[6] = {vec2(0.78, -0.42), vec2(0.8, 0.38), vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.55, -0.38), vec2(0.58, 0.36)};
+// where the neck bends from (y, z), and how far it comes down (rad)
+const vec3 NECK[3] = {vec3(0.88, -0.5, 1.85), vec3(0.52, -0.3, 1.45), vec3(0.66, -0.55, 1.2)};
+// where the tail hinges (y, z), and how far it comes up at the gallop
+const vec3 TAIL[3] = {vec3(0.88, 0.56, 1.5), vec3(0.49, 0.37, 0.9), vec3(0.6, 0.6, 0.0)};
+// each leg's place in the stride (fore left, fore right, hind left, hind right):
+// walking (one foot after another round the body), trotting (diagonal pairs), galloping
+const float OFF[12] = {0.25, 0.75, 0.0, 0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.58, 0.0, 0.08};
+// how far the body rears back on its hind legs, up all the way (matches the script)
+const float RISE = 1.2;
+
+varying vec3 col;
+varying float low;
+
+vec2 turn(vec2 yz, vec2 piv, float a) {
+	vec2 d = yz - piv;
+	float c = cos(a);
+	float s = sin(a);
+	return piv + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+}
+
+void vertex() {
+	float g8 = INSTANCE_CUSTOM.g * 8.0;
+	int sp = clamp(int(floor(g8 + 0.01)), 0, 2);
+	float rise = clamp((g8 - float(sp)) * 1.25, 0.0, 1.0);
+	int gait = clamp(int(floor(INSTANCE_CUSTOM.a * 0.5 + 0.001)), 0, 2);
+	float head = clamp(INSTANCE_CUSTOM.a - float(gait) * 2.0, 0.0, 1.0);
+	float amp = INSTANCE_CUSTOM.b;
+	low = smoothstep(0.0, HIP[sp * 2].x, VERTEX.y);
+	if (UV.x > 0.5) {
+		// a leg swings from the hip; the foot comes up and tucks under as it goes forward
+		int leg = clamp(int(UV.x - 0.5), 0, 3);
+		vec2 hip = HIP[sp * 2 + (leg < 2 ? 0 : 1)];
+		float ph = (INSTANCE_CUSTOM.r + OFF[gait * 4 + leg]) * TAU;
+		// (reared up, the hind legs stay straight under it and the forelegs hang)
+		float a = amp * sin(ph) - rise * RISE * (leg < 2 ? 0.7 : 1.0);
+		VERTEX.yz = turn(VERTEX.yz, hip, a);
+		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), a);
+		float lift = max(0.0, cos(ph)) * amp * UV.y * hip.x;
+		VERTEX.y += lift * 0.55;
+		VERTEX.z += lift * 0.3;
+	} else if (UV.x < -0.5) {
+		// the tail, up at the gallop (a deer's white flag)
+		vec3 tl = TAIL[sp];
+		float up = gait == 2 ? tl.z : (gait == 1 ? tl.z * 0.25 : 0.0);
+		VERTEX.yz = turn(VERTEX.yz, tl.xy, -up);
+		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), -up);
+	}
+	if (UV2.x > 0.5) {
+		// the neck and head come down to graze (and stay level when it rears up)
+		vec3 nk = NECK[sp];
+		float a = -head * nk.z - rise * RISE * 0.8;
+		VERTEX.yz = turn(VERTEX.yz, nk.xy, a);
+		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), a);
+	}
+	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
+	col = PAL[sp * 6 + part];
+}
+
+void fragment() {
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	// (clamped: see the bird shader) a little darker low down, under the body and down the legs
+	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * mix(0.6, 1.0, clamp(low, 0.0, 1.0));
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.2;
+}
+"""
 
 
 ## Small birds, soaring birds, bats and ducks. INSTANCE_CUSTOM: r the wings'

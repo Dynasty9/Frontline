@@ -1,12 +1,14 @@
 extends SceneTree
 ## Matched wildlife clips for the changelog: a flock of starlings feeding in
-## the open, frightened into the air and followed against the sky, or a shoal
-## of fish in a pond seen from above, frightened and coming back together.
+## the open, frightened into the air and followed against the sky; a shoal of
+## fish in a pond seen from above, frightened and coming back together; or deer
+## (a coyote, a bear) at the edge of the woods, seen from the side, grazing and
+## then put to flight.
 ## Run at fixed 30 Hz in the game's project (the same stage records an older
 ## build, for a before and after):
 ##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
 ##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
-##     --wl-stage=birds --wl-out=DIR --wl-seconds=12
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear)
 ## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
 
 const STARLING := 1
@@ -46,6 +48,8 @@ func capture() -> void:
 	var frames := int(seconds * 30.0)
 	if stage == "fish":
 		await _fish(world, wl, cam, frames, out)
+	elif stage in ["deer", "coyote", "bear"]:
+		await _beasts(world, wl, cam, frames, out, ["deer", "coyote", "bear"].find(stage))
 	else:
 		await _birds(world, wl, cam, frames, out)
 	print("WILDLIFE_STAGE done %d frames" % frames)
@@ -176,5 +180,63 @@ func _fish(world, wl, cam: Camera3D, frames: int, out: String) -> void:
 		eye = Vector3(look.x, surf + 5.5, look.z + 2.2)
 		world.cam.focus_pos = look
 		cam.global_transform = Transform3D(Basis.looking_at(look - eye), eye)
+		await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
+
+
+func _beasts(world, wl, cam: Camera3D, frames: int, out: String, sp: int) -> void:
+	# where that kind lives, well away from every man and vehicle
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var lim: float = MapDims.HALF * 0.85
+	var p := Vector3.INF
+	for k in 6000:
+		var q := Vector3(rng.randf_range(-lim, lim), 0.0, rng.randf_range(-lim, lim))
+		if not wl._beast_spot(q, sp):
+			continue
+		var ok := true
+		for s in world.soldiers:
+			if not s.gone and Vector2(s.position.x - q.x, s.position.z - q.z).length() < 150.0:
+				ok = false
+				break
+		if ok:
+			p = q
+			break
+	if p.x == INF:
+		print("WILDLIFE_STAGE no ground for it here")
+		p = _quiet_spot(world, wl)
+	world.cam.focus_pos = p
+	world.cam.dist = 30.0
+	await process_frame
+	var kind: int = wl.DEER + sp
+	var h = null
+	for g in wl._herds:
+		if g.kind == kind:
+			h = g
+		else:
+			g.on = false
+	h.want = true
+	wl._place_herd(h, p)
+	h.shown = true
+	var side: Vector3 = Basis(Vector3.UP, rng.randf() * TAU) * Vector3(1.0, 0.0, 0.0)
+	var dist: float = [16.0, 11.0, 14.0][sp]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wl-dist="):
+			dist = float(arg.get_slice("=", 1))
+	var scared := false
+	var look: Vector3 = h.c
+	for n in frames:
+		var t := n / 30.0
+		if t >= frames / 30.0 * 0.55 and not scared:
+			scared = true
+			wl.startle(h.c + side * 40.0, 30.0)
+		if h.on:
+			look = look.lerp(h.c, minf(1.0, 2.0 / 30.0))
+		var gy: float = world.ground_y(look)
+		var at := Vector3(look.x, gy + 0.6, look.z)
+		var eye := at + side * dist
+		eye.y = maxf(world.ground_y(eye), gy) + 1.4
+		world.cam.focus_pos = at
+		cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
 		await process_frame
 		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
