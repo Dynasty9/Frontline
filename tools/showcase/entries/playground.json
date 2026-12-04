@@ -4,20 +4,20 @@
   "medium": "still",
   "stage": "tests/fixtures/environment-views.gd (--capture-set=town: the playground close up, at the battle camera, and its kit from the RTS camera's nearest) on the generated town (seed 1) for main and this branch, as capture.json records",
   "rationale": "The change is in how the playground looks, most of all from the battle camera, so matched stills lead: the town's own playground on the same map and seed, close up and as a 1:1 crop of the default battle camera (the owner's concern), then the kit from the RTS camera's nearest in the battle's own light, four 1:1 crops. Nothing moves, so no clip.",
-  "source_ref": "21f2d1f3805883ba554781dce97801dd78f8a43d",
+  "source_ref": "6b4a0fc3e8f6c5b9b5aae1fbe5ad6f5ba8117389",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
     {
       "file": "changelog/unreleased/playground/comparison.jpg",
-      "sha256": "20830c0f3c1af4d084138415b1b14ac5318910096733ac0d8b53481fdb8352cb"
+      "sha256": "fa8ab53062429660e5bcb94ca3f6b3cc66c2a87dffdefc36a0292a6b875ea1c2"
     },
     {
       "file": "changelog/unreleased/playground/equipment.jpg",
-      "sha256": "86615688759b6f89fff172476c259dfbd7e3455a3faf70eb5fbb18a312778073"
+      "sha256": "8ea648b8d987485194d0e0787bc7511c5e8c1cd76d17b954583ab9fa0678293f"
     },
     {
       "file": "changelog/unreleased/playground/capture.json",
-      "sha256": "d64ec204f9f708ff1b7182047ba6531dba2b6484c5e78de89241f186a51a7f2e"
+      "sha256": "6a581a51cbbba7fb4f44156106b9794fbed96bab94f1e32522a02004750ea585"
     }
   ],
   "output": null
