@@ -78,7 +78,7 @@ func _ready() -> void:
 	var fx := Settings.fx_mult()
 	_tr = _ring(quad, TRACER_SHADER, int(320 * maxf(fx, 0.6)), true, 0.6)
 	_fl = _ring(quad, FLASH_SHADER, 200, true, 0.8)
-	_pf = _ring(quad, PUFF_SHADER, int(2200 * maxf(fx, 0.5)), true, 0.0)
+	_pf = _ring(quad, PUFF_SHADER, int(3200 * maxf(fx, 0.5)), true, 0.0)
 	_sp = _ring(quad, SPARK_SHADER, int(700 * maxf(fx, 0.5)), true, 0.7)
 	_gr = _ring(quad, SPARK_SHADER.replace("blend_add", "blend_mix"), int(1400 * maxf(fx, 0.5)), true, 0.1)
 	(_gr.mi.material_override as ShaderMaterial).set_shader_parameter("grit", true)

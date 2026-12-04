@@ -21,6 +21,7 @@ uniform float ground_dust = 0.0;
 uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts (0: as the fuel burns)
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float lean = 1.0; // how far its top is carried off to one side
 uniform float last_frame = 63.0; // how much of the simulation it plays
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
@@ -93,7 +94,7 @@ void vertex() {
 	// Looser dust aloft travels with the wind while the foot stays near the impact.
 	float height_above_base = max(0.0, center_height * stretch + VERTEX.y * span * INV_VIEW_MATRIX[1].y);
 	float entrained = smoothstep(0.0, span * 0.55, height_above_base);
-	center.xz += vec2(cos(heading), sin(heading)) * entrained * span * world_scale * 0.16 * (1.0 - elevation) * smoothstep(0.0, 0.35, age);
+	center.xz += vec2(cos(heading), sin(heading)) * entrained * span * world_scale * 0.16 * lean * (1.0 - elevation) * smoothstep(0.0, 0.35, age);
 	center += wind * age * smoothstep(0.0, 0.65, age) * (0.12 + 0.85 * entrained);
 	mat4 billboard = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard;

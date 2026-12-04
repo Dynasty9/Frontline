@@ -1055,9 +1055,10 @@ func _build_rocket() -> void:
 	if not (world.fx and world.fx.vfx):
 		return
 	var vfx: Vfx = world.fx.vfx
-	trail = vfx.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
-	trail.position = Vector3(0, 0, nozzle + 0.15)
-	model.add_child(trail)
+	if world.fx.gunfx == null:
+		trail = vfx.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
+		trail.position = Vector3(0, 0, nozzle + 0.15)
+		model.add_child(trail)
 	var dk: float = world.fx.gunfx.darkness()
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
@@ -1085,7 +1086,9 @@ func _motor_view() -> void:
 	_flame.scale = Vector3(f, f, 0.7 + 0.6 * randf())
 	if _motor_light:
 		_motor_light.light_energy = _motor_e * (0.7 + 0.5 * f * f)
-	if trail:
+	if world.fx.gunfx:
+		_lay_smoke()
+	elif trail:
 		var at := model.global_position
 		var step := minf(at.distance_to(_motor_was), 12.0) if _motor_was != Vector3.INF else 0.0
 		_motor_was = at
@@ -1093,6 +1096,34 @@ func _motor_view() -> void:
 		# (GPU particles start from where the emitter was last frame: there the
 		# box reaches forward to where the nozzle is now; CPU ones, from now)
 		trail.position.z = _flame.position.z + 0.15 + step * (-0.5 if trail is GPUParticles3D else 0.5)
+
+
+## (view) The motor's smoke, laid along the way the nozzle came this frame: a
+## puff every foot or so however far a frame carries the rocket, so the trail
+## is one unbroken line. Each is thrown a little off the line by the jet's own
+## turbulence, glows for an instant where it leaves the nozzle, and swells and
+## thins as the wind takes it - a rope at the rocket, a ragged drifting band
+## a second behind it.
+func _lay_smoke() -> void:
+	var sz: float = ROCKET_SIZE.get(ptype, 1.0)
+	var at: Vector3 = _flame.global_position
+	if _motor_was == Vector3.INF or at.distance_to(_motor_was) > 14.0:
+		_motor_was = at
+		return
+	var came := at - _motor_was
+	var step := came.length()
+	if step < 0.2:
+		return
+	if world.fx._cam_d(at) > 260.0:
+		_motor_was = at
+		return
+	var g: GunFx = world.fx.gunfx
+	var back := -came / step
+	var n := clampi(int(step / 0.3), 1, 40)
+	for i in n:
+		var on := _motor_was + came * ((float(i) + randf()) / float(n))
+		g.puff(on, back * randf_range(1.0, 3.0) + GunFx._jit(0.45), 0.22 * sz, randf_range(0.7, 1.1) * sz, randf_range(1.7, 2.9), Color(0.5, 0.5, 0.49, 0.4), 2.6, 0.22, 0.0, 0.85, 0.0, 0.05)
+	_motor_was = at
 
 
 # --- eyes in the sky -------------------------------------------------------------------
