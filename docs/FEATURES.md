@@ -794,7 +794,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   finishes: new galvanised (compound walls), rusted and slack (farms, the Rebels), and the Coalition's dull issue
   wire. Concertina is razor tape whose clipped loops cross as it is pulled out.
 - Street lights down every street (they light up at dusk and at night), wooden utility poles carrying sagging
-  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road, the
+  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road (lettered in road-sign type on weathered reflective sheeting, the aluminium sign clamped to its post on rails, some gouged), the
   town's name on the way in and a bus stop; traffic lights at the central crossroads (dark, the power's off), a
   telephone box, post boxes, an advertising column on the square, hoardings over car parks and bombed-out lots,
   street names at the junctions, and belongings dropped on the pavements by people fleeing the fighting. Power
@@ -806,7 +806,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   country road past the edge of town. Side streets have no room to park. Parking bays are marked out down the
   parking lanes wherever a car may stand (`TownGen.kerbside`, battles only: a mission dresses its own streets), in
   runs of up to four, each run with a blue P sign where its traffic comes to it and, a long one, a pay-and-display
-  machine on the pavement (`BuildingKerbside.parking_sign`, `pay_station`). Kerb build-outs bring the pavement out
+  machine on the pavement (`BuildingKerbside.parking_sign`, `pay_station`; the sign's plate gives the hours in the same road-sign type). Kerb build-outs bring the pavement out
   across the lane at the ends of the runs, most with a street tree in an iron grate (`TownGen._buildouts`; the tree
   is a structure, tree variant 4, always a broadleaf). About three bays in five still have a car, mostly the
   ordinary hatchbacks and estates, each facing the way the traffic ran on its side (a few the other way), now and

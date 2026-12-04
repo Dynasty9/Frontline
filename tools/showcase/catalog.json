@@ -8407,6 +8407,27 @@
       "capture_command": "godot --path . --fixed-fps 30 --resolution 1280x720 --script tools/showcase/environment-motion.gd -- --aivai --seed=3 --offscreen --nohud --set=perf:0,reduce_motion:false,vsync:false --preset=high --mood=day --motion-stage=clouds --motion-output=build/media-review",
       "limitations": "Forward+ and Compatibility reviewed on RTX 3090. No low-end GPU or browser validation. Simulation held near two seconds; camera fixed while native wind and water animate. Editorial dissolves compare existing moods. Skirmish relief changes routes and sightlines; mission heights are unchanged. Earlier cloud timings do not establish current total scenery cost.",
       "boundary_capture_command": "godot --path . --resolution 1280x720 --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --offscreen --nohud --preset=high --mood=day --set=perf:0,reduce_motion:true,vsync:false --capture-set=coast-join --capture-prefix=<scratch>/coast-final-forward"
+    },
+    {
+      "entry": "changelog/unreleased/steady-edges.md",
+      "summary": "The camera moves evenly, and Ultra/Cinematic use FSR 2 at full resolution so thin edges stop crawling in motion.",
+      "medium": "motion",
+      "stage": "--aivai --seed=3 --focus-town --mood=golden --zoom=36 --pitch=-18 --cam-yaw=-0.6 --pan=0.6,0.3 --preset=ultra --nohud",
+      "rationale": "Shimmer only exists in motion, so a side-by-side pan shows it; a still poster cannot. Measured on the same pan: temporal second-difference shimmer 5.7 (MSAA 4x + SMAA) vs 4.6 (FSR 2 native) at equal sharpness (10.0 vs 10.3); in an 8 m/s pan sharpness 9.8 vs 9.7.",
+      "source_ref": "before: 4x MSAA + SMAA with the millisecond camera clock (e81bdb95); after: this branch, FSR 2 native. Recorded with --write-movie at 30 fps; the two runs start a few frames apart, so the framing differs slightly.",
+      "sources": [
+        {
+          "file": "changelog/unreleased/steady-edges/before-after.webm",
+          "sha256": "e6f6e2da7c3a9ef136d6c95aca7af8a5a1691540cd086945e7633af3a55b31eb",
+          "caption": "5.8 s, 30 fps, silent; 800x450 crops of 1600x900 frames side by side."
+        },
+        {
+          "file": "changelog/unreleased/steady-edges/before-after.jpg",
+          "sha256": "a3f9eb0157c963e063a4e9089fedf7d1278efc8cc7482144456e7e418cce9ecb",
+          "caption": "Frame 200 of each take."
+        }
+      ],
+      "output": null
     }
   ],
   "layout_capture": {

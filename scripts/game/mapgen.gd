@@ -188,8 +188,9 @@ func generate() -> void:
 		var i := 0
 		for o in owners[t]:
 			var side: Vector3 = Vector3.RIGHT * (i * 14.0 - (owners[t].size() - 1) * 7.0)
-			r.spawn_squad("rifle_squad" if t == 0 else "fighter_cell", t, o, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
-			r.spawn_squad("engineer_team" if t == 0 else "digger_team", t, o, f.position - fwd * 10.0 + side + Vector3(4, 0, 0))
+			# (World.START_SQUADS: the view makes their men's poses ahead)
+			r.spawn_squad(World.START_SQUADS[0 if t == 0 else 2], t, o, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
+			r.spawn_squad(World.START_SQUADS[1 if t == 0 else 3], t, o, f.position - fwd * 10.0 + side + Vector3(4, 0, 0))
 			i += 1
 	r.rebuild_network(0)
 	r.rebuild_network(1)

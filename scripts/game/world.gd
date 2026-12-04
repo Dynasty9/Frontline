@@ -181,6 +181,10 @@ func _ready() -> void:
 		add_child(phys)
 
 
+## The squads each side starts a battle with (see MapGen.generate).
+const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_team"]
+
+
 ## True while build() is under way.
 var building := false
 
@@ -272,6 +276,15 @@ func build() -> void:
 		soldier_view.world = self
 		add_child(soldier_view)
 		soldier_view.prime_kinds()
+		if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
+			# A battle opens with the same squads on each side (MapGen.generate):
+			# their men's distant poses are made now, on the workers, while the
+			# host is still laying out the map, rather than once they've arrived,
+			# when the loading screen waited out the last of them.
+			for squad: String in START_SQUADS:
+				var team := int(Defs.SQUADS[squad].get("team", 0))
+				for unit: String in Defs.SQUADS[squad].members:
+					soldier_view.prepare(unit, team)
 		if not InfantryAssets.gameplay_model.is_empty():
 			# The first soldier drawn in full loads the infantry character, its
 			# rifle and its clips, a second and more: here, behind the loading
@@ -1617,6 +1630,11 @@ func _load_tick() -> void:
 				_load_rec.erase(rec[0])
 				_build_ent(int(rec[0]), String(rec[1]), rec[2])
 				_load_built += 1
+			# The camera goes to the base as soon as it has come, so the scenery
+			# in view is built while the rest comes in, not after it. (A
+			# mission's opening view is sent after its entities.)
+			if not focused and String(settings.get("mission", "")) == "":
+				_try_focus()
 			if _load_i >= _load_q.size():
 				_load_q.clear()
 				_load_i = 0
@@ -1677,11 +1695,21 @@ func _load_mark(what: String) -> void:
 func _lay_ground() -> void:
 	_ground_water = WaterMap.new(self)
 	_ground_water.from_dict(water.to_dict())
+	# (the landform's own passes go here, in the native extension, which only
+	# the main thread may call: a fraction of a second, where the worker's
+	# script did them in seconds)
+	_landform_laid = TerrainMap.native_landform()
+	if _landform_laid:
+		terrain.install_landform(_join_landform)
 	_ground_task = WorkerThreadPool.add_task(_ground_job, false, "Laying out the ground")
 
 
+var _landform_laid := false
+
+
 func _ground_job() -> void:
-	terrain.install_landform(_join_landform)
+	if not _landform_laid:
+		terrain.install_landform(_join_landform)
 	var w := _ground_water
 	if not w.is_empty():
 		w.paint_kinds()
