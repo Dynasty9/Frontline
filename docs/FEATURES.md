@@ -862,7 +862,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
   gathers wherever the water meets a bank, a hull or a pile. Impacts throw up narrow sheets of spray that fall
   back into the spreading foam. Boats ride the same waves the player sees (the
-  CPU samples the waves the shader draws). **Water quality** (Settings > Graphics) trades this against speed:
+  CPU samples the waves the shader draws). What disturbs the water is drawn each frame into one map laid over
+  the water the camera looks at (the deformation layer: how far the surface is lifted, the foam on it, the air
+  churned under it; a 2D canvas of a few strips and squares, so it costs next to nothing, and it isn't drawn at
+  all while the water lies undisturbed), and the surface reads it: a boat's bow wave runs out in a V as a crest
+  with a trough either side, the waves that follow her stand across her track as far apart as her speed sets
+  them, a shell's splash sends rings out, and all of them bend the reflections and the bed as the sea's own
+  waves do; the foam they leave is the surface's own, and water churned full of air lies pale and smooth. The
+  layer follows the camera in whole texels, a hand's width of water each close in and a metre pulled right
+  back. (In a browser it carries the foam and the churned water only.) **Water quality** (Settings > Graphics) trades this against speed:
   Low draws no see-through water (copying the screen for it is the costly part, most of all in a browser) and
   fewer waves on a coarser grid; Medium is the full surface; High adds the reflections, the light on the bed
   and the wind's streaks; Ultra a finer grid for the swell and longer reflections.
