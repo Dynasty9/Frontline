@@ -280,7 +280,7 @@ func finalize() -> void:
 			grid.build_regions()
 	else:
 		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		World.wait_group(task)
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
@@ -475,7 +475,7 @@ func recompute_all() -> void:
 			job.band(b)
 	else:
 		var task := WorkerThreadPool.add_group_task(job.band, bands, -1, true, "Nav: cells")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		World.wait_group(task)
 	ikind = job.iks
 	vkind = job.vks
 	tkind = job.tks

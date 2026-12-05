@@ -158,8 +158,10 @@ func generate() -> void:
 		tg.military_fences(r.depots, dumps)
 		tg.kerbside()
 	tg._road_verges()
-	# (the farmyards' kit last of all: everything before it lies as it did)
+	# (the farmyards' kit last of all: everything before it lies as it did;
+	# the playgrounds' spring riders after it)
 	tg.farmyards()
+	tg.playground_riders()
 	_spawn_late()
 	# (the junctions' and crossings' markings last: TownGen.crossings)
 	tg.crossings()
