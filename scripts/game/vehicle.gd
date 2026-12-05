@@ -4028,6 +4028,8 @@ func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> 
 
 
 var spray: GeometryInstance3D
+var _sheets: Array = []  # (view) the spray her bow throws out as it drives into a wave, port and starboard
+var _slam_wait := 0.0
 var _ride := Vector3.ZERO  # (view) how the swell has her: heave, pitch, roll
 
 
@@ -4046,12 +4048,14 @@ func _boat_view(dt: float) -> void:
 	var side := fwd.cross(Vector3.UP)
 	var wv: WaterView = world.atmo.water_view if world.atmo else null
 	var ride := Vector3.ZERO
+	var dig := 0.0  # how far the sea stands above where she's holding her bow
 	if wv:
 		var hb := wv.height_at(position + fwd * hs.z * 0.4)
 		var ha := wv.height_at(position - fwd * hs.z * 0.4)
 		var hp := wv.height_at(position - side * hs.x * 0.45)
 		var hsb := wv.height_at(position + side * hs.x * 0.45)
 		ride = Vector3((hb + ha + hp + hsb) * 0.25, atan2(hb - ha, hs.z * 0.8), atan2(hsb - hp, hs.x * 0.9))
+		dig = hb - (_ride.x + tan(_ride.y) * hs.z * 0.4)
 	# (a heavy hull answers the waves slowly)
 	_ride = _ride.lerp(ride, 1.0 - exp(-dt * (6.0 if weight() == 0 else (4.0 if weight() == 1 else 2.2))))
 	var bob := 0.025 * sin(t * 1.25) * (1.6 - light * 0.6)  # (still water: the odd ripple)
@@ -4074,6 +4078,30 @@ func _boat_view(dt: float) -> void:
 		var on := k > 0.45 and visible
 		if on != Vfx.is_emitting(spray):
 			Vfx.set_emitting(spray, on)
+	# and whatever she is, a bow driven into a wave faster than she can lift to
+	# it throws a sheet of spray out either side and leaves the water white
+	_slam_wait -= dt
+	if _slam_wait <= 0.0 and visible and wv and world.fx and world.fx.vfx:
+		var hit := Vfx.bow_slam(dig, k, weight())
+		if OS.has_environment("FL_DEBUG_SLAM"):
+			hit = 1.0  # (every bow, as often as it may: to look at the sheets)
+		if hit > 0.2:
+			_slam_wait = lerpf(1.7, 0.8, hit) * (1.0 + 0.5 * weight())
+			if _sheets.is_empty():
+				_sheets = world.fx.vfx.make_bow_sheets(clampf(hs.x / 2.6, 0.8, 2.4))
+				for i in _sheets.size():
+					# (at her shoulders, where the stem's flare turns the water out)
+					var e: GeometryInstance3D = _sheets[i]
+					e.position = Vector3((i * 2 - 1) * hs.x * 0.3, -position.y + WaterMap.LEVEL + 0.1, -hs.z * 0.34)
+					add_child(e)
+			for e: GeometryInstance3D in _sheets:
+				Vfx.set_ratio(e, lerpf(0.5, 1.0, hit))
+				Vfx.restart_particles(e)
+				Vfx.set_emitting(e, true)
+			var stem := Vector3(position.x, WaterMap.LEVEL, position.z) + fwd * hs.z * 0.4
+			wv.foam(stem, hs.x * 0.5 + 0.8 * hit, 2.5 + 1.5 * hit, WaterView.BOIL)
+			if OS.has_environment("FL_DEBUG_SPRAY"):
+				print("SLAM %d t=%.2f dig=%.2f k=%.2f hit=%.2f at %s" % [eid, world.time, dig, k, hit, position])
 
 
 ## (view) She's going down: her model (and her fire) go to the effects to
