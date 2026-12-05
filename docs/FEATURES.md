@@ -2076,7 +2076,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
-  drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  drawn. How they look comes from the shader too, at no cost to the frame: each is countershaded (dark above,
+  shading to a pale belly round the flanks, as nearly every animal is), with a grain of fur or feathers from a
+  little noise, a sheen where fur catches the light at the edge, silvered fish and wet-skinned dolphins. Bucks
+  carry antlers (the same deer mesh: a doe's fold away inside the head); a perched bird's wings lie folded
+  along its flanks. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise

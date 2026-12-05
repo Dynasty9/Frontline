@@ -3,12 +3,13 @@ extends SceneTree
 ## the open, frightened into the air and followed against the sky; a shoal of
 ## fish in a pond seen from above, frightened and coming back together; or deer
 ## (a coyote, a bear) at the edge of the woods, seen from the side, grazing and
-## then put to flight.
+## then put to flight; or a lineup of every animal standing still side by
+## side, for a look at the models (lineup_big.jpg, lineup_small.jpg).
 ## Run at fixed 30 Hz in the game's project (the same stage records an older
 ## build, for a before and after):
 ##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
 ##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
-##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear)
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup)
 ## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
 
 const STARLING := 1
@@ -48,6 +49,8 @@ func capture() -> void:
 	var frames := int(seconds * 30.0)
 	if stage == "fish":
 		await _fish(world, wl, cam, frames, out)
+	elif stage == "lineup":
+		await _lineup(world, wl, cam, out)
 	elif stage in ["deer", "coyote", "bear"]:
 		await _beasts(world, wl, cam, frames, out, ["deer", "coyote", "bear"].find(stage))
 	else:
@@ -246,3 +249,85 @@ func _beasts(world, wl, cam: Camera3D, frames: int, out: String, sp: int) -> voi
 		cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
 		await process_frame
 		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
+
+
+## One of each, standing still in a row in the open: the big ones from a few
+## metres off, then the small ones from close up. Drawn straight into the
+## wildlife's own batches, everything else of it sent away.
+func _lineup(world, wl, cam: Camera3D, out: String) -> void:
+	# a level bit of open grass, so the row stands on even ground
+	var p := _quiet_spot(world, wl)
+	# the row is seen with the sun behind the camera, so they're lit side on
+	var fwd := Vector3(0.0, 0.0, -1.0)
+	for l in root.find_children("*", "DirectionalLight3D", true, false):
+		var d: Vector3 = -(l as DirectionalLight3D).global_transform.basis.z
+		d.y = 0.0
+		if d.length() > 0.1:
+			fwd = d.normalized()
+		break
+	var back := -fwd  # (toward the camera)
+	var along := Vector3(back.z, 0.0, -back.x)  # (the row's own +x)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var lim: float = MapDims.HALF * 0.8
+	for k in 4000:
+		var q := Vector3(rng.randf_range(-lim, lim), 0.0, rng.randf_range(-lim, lim))
+		if not wl._field(q) or world.terrain.kind_at(q) != 0:
+			continue
+		var y0: float = world.ground_y(q)
+		var flat := true
+		for d in [along * -7.0, along * 7.0, back * 11.0, back * -3.0]:
+			if absf(world.ground_y(q + d) - y0) > 0.35:
+				flat = false
+				break
+		var clear := true
+		for s in world.soldiers:
+			if not s.gone and Vector2(s.position.x - q.x, s.position.z - q.z).length() < 120.0:
+				clear = false
+				break
+		if flat and clear:
+			p = q
+			break
+	for arr in [wl._flocks, wl._ducks, wl._soarers, wl._bats, wl._runners, wl._schools, wl._pods, wl._herds]:
+		for g in arr:
+			g.on = false
+			g.want = false
+	world.cam.focus_pos = p
+	world.cam.dist = 12.0
+	var side := Basis.looking_at(-along)  # (facing along the row: seen side on)
+	# [mesh, x along the row, z, colour, size, extra pitch, bear risen]
+	var big := [
+		[wl.DEER, -6.0, 0.0, Color(0.0, 0.1, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.DEER, -3.6, 0.6, Color(0.0, 0.0, 0.0, 1.0), 1.0, 0.0, 0.0],
+		[wl.COYOTE, -1.4, 0.0, Color(0.0, 1.0 / 8.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.BEAR, 1.0, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.6), 1.0, 0.0, 0.0],
+		[wl.BEAR, 3.5, 0.3, Color(0.0, 2.0 / 8.0 + 0.1, 0.0, 0.0), 1.0, 0.0, 1.0],
+		[wl.BEAR, 5.0, 0.8, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 0.46, 0.0, 0.0]]
+	var small := [
+		[wl.HARE, -1.0, 0.0, Color(0.0, 1.0 / 8.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.RAT, -0.45, 0.1, Color(0.0, 0.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.SONG, -0.1, 0.0, Color(0.5, 0.0 / 8.0, 1.0, 0.0), 1.2, 0.0, 0.0],
+		[wl.SONG, 0.15, 0.05, Color(0.5, 1.0 / 8.0, 1.0, 0.0), 1.25, 0.0, 0.0],
+		[wl.SONG, 0.42, 0.0, Color(0.5, 8.0 / 8.0, 1.0, 0.0), 1.6, 0.0, 0.0],
+		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 8.0, 1.0, 0.0), 0.9, 0.0, 0.0],
+		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 8.0, 1.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.FISH, 2.05, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 1.2, 0.0, 0.0]]
+	for shot in 2:
+		var row: Array = big if shot == 0 else small
+		var eye: Vector3 = p + (along * -0.4 + back * 11.5 if shot == 0 else along * 0.5 + back * 3.3)
+		eye.y = world.ground_y(eye) + (1.2 if shot == 0 else 0.45)
+		var at: Vector3 = p + along * (-0.4 if shot == 0 else 0.5)
+		at.y = world.ground_y(at) + (0.6 if shot == 0 else 0.12)
+		for n in 40:
+			for e in row:
+				var q: Vector3 = p + along * float(e[1]) + back * float(e[2])
+				q.y = world.ground_y(q) + (0.25 if e[0] == wl.FISH else 0.0)
+				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + float(e[6]) * wl.RISE)
+				if float(e[6]) > 0.0:
+					var piv := Vector3(0.0, 0.58, 0.36) * float(e[4])
+					q += side * (piv - Basis(Vector3.RIGHT, wl.RISE) * piv)
+				(wl._b[int(e[0])]).put(q, bas, float(e[4]), e[3])
+			world.cam.focus_pos = at
+			cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
+			await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/lineup_%s.jpg" % [out, "big" if shot == 0 else "small"], 0.92)

@@ -1560,6 +1560,7 @@ class Herd:
 	var lag := PackedFloat32Array()  # the moment it takes to follow the others off
 	var sz := PackedFloat32Array()
 	var hop := PackedFloat32Array()  # (a coyote) how far through a pounce
+	var buck := PackedByteArray()  # (a deer) 1 if he carries antlers
 	var shown := true
 	var owed := 0.0
 
@@ -1580,6 +1581,7 @@ class Herd:
 		lag.resize(k)
 		sz.resize(k)
 		hop.resize(k)
+		buck.resize(k)
 
 	func remove(i: int) -> void:
 		p.remove_at(i)
@@ -1594,6 +1596,7 @@ class Herd:
 		lag.remove_at(i)
 		sz.remove_at(i)
 		hop.remove_at(i)
+		buck.remove_at(i)
 		n -= 1
 		if n <= 0:
 			on = false
@@ -1911,14 +1914,14 @@ func _beast_draw(h: Herd, i: int, sp: int) -> void:
 		# reared up, it turns about its hips, the hind legs straight under them
 		var piv := Vector3(0.0, 0.58 * s, 0.36 * s)
 		q += Basis(Vector3.UP, h.yaw[i]) * (piv - Basis(Vector3.RIGHT, h.rise * RISE) * piv)
-	(_b[h.kind] as Batch).put(q, bas, s, Color(cyc, sp / 8.0 + h.rise * 0.1, amp, gait * 2.0 + minf(h.head[i], 0.99)))
+	(_b[h.kind] as Batch).put(q, bas, s, Color(cyc, sp / 8.0 + (h.rise if sp == 2 else float(h.buck[i])) * 0.1, amp, gait * 2.0 + minf(h.head[i], 0.99)))
 
 
 func _kill_beast(h: Herd, i: int, v: Vector3) -> void:
 	var sp := h.kind - DEER
 	var q := h.p[i]
 	q.y = _gy(q) + float(BACK_Y[sp]) * h.sz[i] * 0.5
-	_kill(h.kind, q, v, h.yaw[i], h.sz[i], Color(0.0, sp / 8.0, 0.0, 0.0))
+	_kill(h.kind, q, v, h.yaw[i], h.sz[i], Color(0.0, sp / 8.0 + h.buck[i] * 0.1, 0.0, 0.0))
 	h.remove(i)
 	if h.on and h.mode != Herd.FLEE:
 		_bolt(h, q)
@@ -1971,6 +1974,13 @@ func _place_herd(h: Herd, q: Vector3) -> void:
 		h.lag[i] = 0.0
 		h.hop[i] = 0.0
 		h.sz[i] = rng.randf_range(0.9, 1.08)
+		h.buck[i] = 0
+	if sp == 0:
+		# (a deer alone is most often a buck; with the does, now and then one
+		# walks with them, the biggest of them)
+		if n == 1 and rng.randf() < 0.7 or n > 1 and rng.randf() < 0.3:
+			h.buck[0] = 1
+			h.sz[0] = maxf(h.sz[0], 1.06)
 	if sp == 2 and n == 2:
 		h.sz[1] = rng.randf_range(0.42, 0.5)  # (a cub, with its mother)
 	h.c = q
@@ -3009,32 +3019,38 @@ static func _flat(st: SurfaceTool, pts: Array, nrm: Vector3, shoulder := -1.0) -
 		st.add_vertex(v[0])
 
 
-## A tapered four-sided stick from a to b (legs, ears), with a UV at each end.
+## A tapered round stick from a to b (legs, necks, ears), with a UV at each
+## end: six-sided but smooth-shaded, so it reads as round, each end closed
+## with a shallow dome.
 static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, pa: int, pb: int, w := 0.0, ua := Vector2.ZERO, ub := Vector2.ZERO) -> void:
 	var ax := (b - a).normalized()
 	var side := ax.cross(Vector3.FORWARD if absf(ax.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	var up := side.cross(ax).normalized()
-	var dirs := [side, up, -side, -up]
-	for k in 4:
-		var d0: Vector3 = dirs[k]
-		var d1: Vector3 = dirs[(k + 1) % 4]
-		var n := (d0 + d1).normalized()
-		var quad := [[a + d0 * r0, pa, ua], [b + d0 * r1, pb, ub], [b + d1 * r1, pb, ub], [a + d0 * r0, pa, ua], [b + d1 * r1, pb, ub], [a + d1 * r0, pa, ua]]
+	var dirs: Array[Vector3] = []
+	for k in 6:
+		var ang := TAU * k / 6.0
+		dirs.append(side * cos(ang) + up * sin(ang))
+	for k in 6:
+		var d0 := dirs[k]
+		var d1 := dirs[(k + 1) % 6]
+		var quad := [[a + d0 * r0, pa, ua, d0], [b + d0 * r1, pb, ub, d0], [b + d1 * r1, pb, ub, d1], [a + d0 * r0, pa, ua, d0], [b + d1 * r1, pb, ub, d1], [a + d1 * r0, pa, ua, d1]]
 		for q in quad:
 			st.set_uv(q[2])
 			st.set_uv2(Vector2(w, float(q[1]) / 8.0))
-			st.set_normal(n)
+			st.set_normal(q[3])
 			st.add_vertex(q[0])
 	# the ends
 	for e in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
 		var c: Vector3 = e[0]
 		var r: float = e[1]
-		for k in [1, 2]:
-			for d in [dirs[0], dirs[k], dirs[k + 1]]:
+		var out: Vector3 = e[3]
+		var tip := c + out * r * 0.45
+		for k in 6:
+			for v in [[c + dirs[k] * r, dirs[k]], [c + dirs[(k + 1) % 6] * r, dirs[(k + 1) % 6]], [tip, out]]:
 				st.set_uv(e[4])
 				st.set_uv2(Vector2(w, float(e[2]) / 8.0))
-				st.set_normal(e[3])
-				st.add_vertex(c + (d as Vector3) * r)
+				st.set_normal(((v[1] as Vector3) + out).normalized())
+				st.add_vertex(v[0])
 
 
 ## A bird: its length, body half-width, wingspan and the wing's chord, the
@@ -3110,7 +3126,17 @@ static func _hare_mesh() -> ArrayMesh:
 		[0.14, 0.1, 0.11, 0.15], [0.2, 0.07, 0.08, 0.14], [0.23, 0.0, 0.0, 0.14]], 8, P_BACK, P_BELLY)
 	_loft(st, [[-0.29, 0.0, 0.0, 0.2], [-0.27, 0.025, 0.025, 0.205], [-0.22, 0.05, 0.055, 0.22], [-0.16, 0.05, 0.055, 0.225], [-0.12, 0.0, 0.0, 0.215]], 7, P_BACK, P_BELLY)
 	for sx in [1.0, -1.0]:
-		_stick(st, Vector3(sx * 0.02, 0.255, -0.18), Vector3(sx * 0.035, 0.42, -0.125), 0.018, 0.012, P_BACK, P_TIP)
+		_stick(st, Vector3(sx * 0.045, 0.24, -0.215), Vector3(sx * 0.052, 0.24, -0.225), 0.012, 0.011, P_TIP, P_TIP)
+		# the long ears, flat leaves up and back, black at the tips
+		var en := Vector3(sx, 0.1, -0.3).normalized()
+		var b1 := Vector3(sx * 0.015, 0.25, -0.195)
+		var b2 := Vector3(sx * 0.025, 0.26, -0.16)
+		var m1 := Vector3(sx * 0.03, 0.37, -0.17)
+		var m2 := Vector3(sx * 0.04, 0.36, -0.125)
+		var tip := Vector3(sx * 0.045, 0.43, -0.12)
+		_flat(st, [[b1, P_BACK, 0.0], [m1, P_BACK, 0.0], [m2, P_BACK, 0.0]], en)
+		_flat(st, [[b1, P_BACK, 0.0], [m2, P_BACK, 0.0], [b2, P_BACK, 0.0]], en)
+		_flat(st, [[m1, P_TIP, 0.0], [tip, P_TIP, 0.0], [m2, P_TIP, 0.0]], en)
 		_stick(st, Vector3(sx * 0.035, 0.12, -0.07), Vector3(sx * 0.03, 0.0, -0.09), 0.014, 0.01, P_BELLY, P_BELLY)
 		# the long hind feet along the ground, under the haunch
 		_stick(st, Vector3(sx * 0.06, 0.08, 0.14), Vector3(sx * 0.055, 0.01, 0.0), 0.022, 0.014, P_BACK, P_BELLY)
@@ -3190,18 +3216,46 @@ static func _deer_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var no := Vector2(INF, INF)
-	_loft(st, [[-0.66, 0.0, 0.0, 0.86], [-0.6, 0.1, 0.13, 0.85], [-0.46, 0.15, 0.2, 0.81], [-0.2, 0.165, 0.21, 0.8], [0.1, 0.16, 0.2, 0.81],
-		[0.34, 0.155, 0.19, 0.84], [0.5, 0.12, 0.15, 0.87], [0.58, 0.0, 0.0, 0.89]], 10, P_BACK, P_BELLY)
-	# the neck, up and forward, and the head: they come down together to graze
-	_stick(st, Vector3(0.0, 0.86, -0.48), Vector3(0.0, 1.22, -0.78), 0.13, 0.075, P_BACK, P_BACK, 1.0)
-	_loft(st, [[-1.04, 0.0, 0.0, 1.2], [-1.01, 0.028, 0.03, 1.2], [-0.95, 0.042, 0.048, 1.22], [-0.86, 0.06, 0.07, 1.26],
-		[-0.78, 0.065, 0.075, 1.29], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
-	_loft(st, [[-1.06, 0.0, 0.0, 1.2], [-1.04, 0.022, 0.022, 1.2], [-1.01, 0.0, 0.0, 1.2]], 5, P_TIP, P_TIP, no, 1.0)
+	# the deep chest behind the shoulders, the flank tucked up, the round haunch,
+	# and the rump falling away to the tail
+	_loft(st, [[-0.68, 0.0, 0.0, 0.88], [-0.63, 0.09, 0.12, 0.88], [-0.54, 0.145, 0.2, 0.84], [-0.4, 0.165, 0.225, 0.8], [-0.2, 0.16, 0.2, 0.81],
+		[0.02, 0.148, 0.172, 0.84], [0.22, 0.165, 0.19, 0.84], [0.38, 0.16, 0.18, 0.85], [0.5, 0.125, 0.14, 0.87], [0.57, 0.06, 0.07, 0.89],
+		[0.6, 0.0, 0.0, 0.9]], 10, P_BACK, P_BELLY)
+	# the neck, up and forward, and the long head: they come down together to graze
+	_stick(st, Vector3(0.0, 0.86, -0.5), Vector3(0.0, 1.22, -0.8), 0.125, 0.07, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-1.08, 0.0, 0.0, 1.19], [-1.05, 0.026, 0.03, 1.19], [-0.98, 0.04, 0.05, 1.21], [-0.9, 0.055, 0.065, 1.25],
+		[-0.82, 0.068, 0.078, 1.28], [-0.76, 0.06, 0.065, 1.3], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
+	# the black nose, and the white band behind it
+	_loft(st, [[-1.1, 0.0, 0.0, 1.19], [-1.085, 0.022, 0.022, 1.19], [-1.06, 0.0, 0.0, 1.19]], 5, P_TIP, P_TIP, no, 1.0)
+	_loft(st, [[-1.065, 0.0, 0.0, 1.19], [-1.045, 0.031, 0.035, 1.192], [-1.02, 0.0, 0.0, 1.195]], 6, P_BILL, P_BILL, no, 1.0)
 	for sx in [1.0, -1.0]:
-		_flat(st, [[Vector3(sx * 0.04, 1.33, -0.77), P_BACK, 1.0], [Vector3(sx * 0.17, 1.44, -0.73), P_BACK, 1.0], [Vector3(sx * 0.05, 1.31, -0.7), P_BACK, 1.0]], Vector3(0.0, 0.3, -1.0).normalized())
-	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.04, 0.02, 0.88], [0.68, 0.05, 0.022, 0.84], [0.76, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
+		_stick(st, Vector3(sx * 0.052, 1.3, -0.87), Vector3(sx * 0.06, 1.3, -0.885), 0.014, 0.012, P_TIP, P_TIP, 1.0)
+		# the big ears, a leaf each, held out and turned to listen
+		var bf := Vector3(sx * 0.04, 1.33, -0.8)
+		var bb := Vector3(sx * 0.05, 1.35, -0.75)
+		var mf := Vector3(sx * 0.12, 1.43, -0.8)
+		var mb := Vector3(sx * 0.14, 1.39, -0.72)
+		var tip := Vector3(sx * 0.2, 1.45, -0.75)
+		var en := Vector3(0.0, 0.3, -1.0).normalized()
+		_flat(st, [[bf, P_BACK, 1.0], [mf, P_BACK, 1.0], [mb, P_BACK, 1.0]], en)
+		_flat(st, [[bf, P_BACK, 1.0], [mb, P_BACK, 1.0], [bb, P_BACK, 1.0]], en)
+		_flat(st, [[mf, P_BACK, 1.0], [tip, P_TIP, 1.0], [mb, P_BACK, 1.0]], en)
+		# a buck's antlers (UV x -2: a doe's are folded away): the main beam
+		# back, out and round forward, a brow tine and two points up off it
+		var ua := Vector2(-2.0, 0.0)
+		var b0 := Vector3(sx * 0.04, 1.34, -0.82)
+		var b1 := Vector3(sx * 0.13, 1.45, -0.78)
+		var b2 := Vector3(sx * 0.18, 1.5, -0.86)
+		var b3 := Vector3(sx * 0.13, 1.53, -0.97)
+		_stick(st, b0, b1, 0.018, 0.015, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b1, b2, 0.015, 0.012, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b2, b3, 0.012, 0.008, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, Vector3(sx * 0.07, 1.38, -0.81), Vector3(sx * 0.075, 1.47, -0.86), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b1.lerp(b2, 0.5), Vector3(sx * 0.16, 1.62, -0.82), 0.011, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b2.lerp(b3, 0.5), Vector3(sx * 0.16, 1.63, -0.93), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.045, 0.022, 0.88], [0.68, 0.055, 0.024, 0.84], [0.77, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
 	_legs(st, [Vector3(0.1, 0.78, -0.42), Vector3(0.09, 0.42, -0.4), Vector3(0.08, 0.0, -0.42)],
-		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.06, 0.034, 0.022), Vector3(0.09, 0.036, 0.022), P_TIP)
+		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.065, 0.034, 0.022), Vector3(0.095, 0.036, 0.022), P_TIP)
 	return st.commit()
 
 
@@ -3211,17 +3265,23 @@ static func _coyote_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var no := Vector2(INF, INF)
-	_loft(st, [[-0.42, 0.0, 0.0, 0.5], [-0.38, 0.06, 0.09, 0.5], [-0.28, 0.095, 0.125, 0.48], [-0.1, 0.095, 0.115, 0.48],
-		[0.12, 0.08, 0.095, 0.49], [0.3, 0.075, 0.09, 0.5], [0.38, 0.0, 0.0, 0.51]], 8, P_BACK, P_BELLY)
-	_stick(st, Vector3(0.0, 0.52, -0.3), Vector3(0.0, 0.62, -0.44), 0.085, 0.06, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-0.42, 0.0, 0.0, 0.5], [-0.38, 0.065, 0.095, 0.5], [-0.28, 0.1, 0.13, 0.48], [-0.1, 0.095, 0.115, 0.48],
+		[0.12, 0.08, 0.095, 0.49], [0.3, 0.08, 0.09, 0.5], [0.38, 0.0, 0.0, 0.51]], 8, P_BACK, P_BELLY)
+	# (the ruff makes the neck thick)
+	_stick(st, Vector3(0.0, 0.5, -0.3), Vector3(0.0, 0.62, -0.44), 0.1, 0.07, P_BACK, P_BACK, 1.0)
 	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
-		[-0.46, 0.065, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
+		[-0.46, 0.068, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
 	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
 	for sx in [1.0, -1.0]:
-		_flat(st, [[Vector3(sx * 0.025, 0.7, -0.5), P_BACK, 1.0], [Vector3(sx * 0.06, 0.81, -0.47), P_BACK, 1.0], [Vector3(sx * 0.07, 0.69, -0.44), P_BACK, 1.0]], Vector3(0.0, 0.2, -1.0).normalized())
-	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.042, 0.045, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
+		_stick(st, Vector3(sx * 0.042, 0.66, -0.555), Vector3(sx * 0.05, 0.662, -0.565), 0.01, 0.009, P_TIP, P_TIP, 1.0)
+		# tall pointed ears, dark at the back
+		var en := Vector3(0.0, 0.2, -1.0).normalized()
+		_flat(st, [[Vector3(sx * 0.02, 0.69, -0.5), P_BACK, 1.0], [Vector3(sx * 0.065, 0.81, -0.475), P_TIP, 1.0], [Vector3(sx * 0.075, 0.68, -0.45), P_BACK, 1.0]], en)
+	# the bushy tail carried low, black at the tip
+	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.044, 0.047, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
+	_loft(st, [[0.59, 0.0, 0.0, 0.28], [0.61, 0.036, 0.038, 0.255], [0.66, 0.0, 0.0, 0.2]], 6, P_TIP, P_TIP, no, 0.0, -1.0)
 	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
-		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.04, 0.022, 0.016), Vector3(0.06, 0.022, 0.016), P_TIP)
+		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.04, 0.022, 0.016), Vector3(0.062, 0.022, 0.016), P_TIP)
 	return st.commit()
 
 
@@ -3231,32 +3291,37 @@ static func _bear_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var no := Vector2(INF, INF)
-	_loft(st, [[-0.66, 0.0, 0.0, 0.6], [-0.6, 0.16, 0.19, 0.6], [-0.44, 0.26, 0.29, 0.6], [-0.12, 0.29, 0.31, 0.6], [0.18, 0.29, 0.31, 0.62],
-		[0.42, 0.25, 0.27, 0.64], [0.56, 0.13, 0.15, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
-	_stick(st, Vector3(0.0, 0.66, -0.55), Vector3(0.0, 0.71, -0.74), 0.19, 0.15, P_BACK, P_BACK, 1.0)
-	_loft(st, [[-0.84, 0.0, 0.0, 0.73], [-0.82, 0.1, 0.1, 0.73], [-0.76, 0.14, 0.13, 0.735], [-0.7, 0.12, 0.12, 0.73], [-0.66, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
-	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.055, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
+	# (a hump of muscle over the shoulders, the back sagging behind it, the rump high)
+	_loft(st, [[-0.68, 0.0, 0.0, 0.6], [-0.62, 0.16, 0.19, 0.6], [-0.5, 0.25, 0.29, 0.61], [-0.36, 0.28, 0.33, 0.63], [-0.12, 0.29, 0.3, 0.6],
+		[0.18, 0.3, 0.31, 0.61], [0.4, 0.27, 0.285, 0.63], [0.54, 0.17, 0.18, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
+	_stick(st, Vector3(0.0, 0.68, -0.55), Vector3(0.0, 0.72, -0.74), 0.2, 0.16, P_BACK, P_BACK, 1.0)
+	# the big round head, and the pale muzzle out in front of it
+	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.1, 0.09, 0.73], [-0.8, 0.15, 0.135, 0.74], [-0.73, 0.145, 0.13, 0.735], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
+	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.056, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
 	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
 	for sx in [1.0, -1.0]:
-		_flat(st, [[Vector3(sx * 0.07, 0.83, -0.75), P_BACK, 1.0], [Vector3(sx * 0.12, 0.9, -0.73), P_BACK, 1.0], [Vector3(sx * 0.14, 0.82, -0.7), P_BACK, 1.0]], Vector3(0.0, 0.2, -1.0).normalized())
+		_stick(st, Vector3(sx * 0.07, 0.79, -0.85), Vector3(sx * 0.078, 0.79, -0.866), 0.013, 0.011, P_TIP, P_TIP, 1.0)
+		# small round ears, well apart
+		_stick(st, Vector3(sx * 0.095, 0.83, -0.76), Vector3(sx * 0.11, 0.885, -0.755), 0.042, 0.036, P_BACK, P_BACK, 1.0)
 	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
 		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
 	return st.commit()
 
 
 ## Deer, coyotes and bears. INSTANCE_CUSTOM: r how far through a stride, g the
-## species (/ 8) plus a tenth of how far up on its hind legs (a bear), b how far
+## species (/ 8) plus a tenth of how far up on its hind legs (a bear) or of
+## whether he has antlers (a deer), b how far
 ## the legs swing (rad), a the gait (0 walk, 1 trot, 2 gallop) twice over plus
 ## how far the head is down (0..1).
 const BEAST_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 
-// deer, coyote, black bear (sRGB): back, belly, legs, dark (nose, hooves, ear tips), muzzle, white
+// deer, coyote, black bear (sRGB): back, belly, legs, dark (nose, hooves, eyes), muzzle (and antler), white
 const vec3 PAL[18] = {
-	vec3(0.45, 0.37, 0.29), vec3(0.6, 0.52, 0.42), vec3(0.4, 0.33, 0.26), vec3(0.07, 0.06, 0.05), vec3(0.66, 0.6, 0.52), vec3(0.93, 0.92, 0.89),
-	vec3(0.5, 0.46, 0.4), vec3(0.78, 0.73, 0.65), vec3(0.6, 0.5, 0.38), vec3(0.1, 0.09, 0.08), vec3(0.72, 0.6, 0.45), vec3(0.88, 0.86, 0.82),
-	vec3(0.15, 0.12, 0.1), vec3(0.14, 0.115, 0.1), vec3(0.11, 0.09, 0.08), vec3(0.03, 0.03, 0.03), vec3(0.45, 0.35, 0.25), vec3(0.85, 0.83, 0.8)
+	vec3(0.45, 0.36, 0.27), vec3(0.72, 0.64, 0.54), vec3(0.4, 0.32, 0.25), vec3(0.06, 0.05, 0.045), vec3(0.62, 0.56, 0.47), vec3(0.93, 0.92, 0.89),
+	vec3(0.5, 0.46, 0.4), vec3(0.82, 0.77, 0.69), vec3(0.6, 0.49, 0.37), vec3(0.08, 0.07, 0.065), vec3(0.72, 0.6, 0.45), vec3(0.9, 0.88, 0.84),
+	vec3(0.31, 0.25, 0.2), vec3(0.2, 0.165, 0.135), vec3(0.17, 0.14, 0.115), vec3(0.05, 0.045, 0.04), vec3(0.47, 0.39, 0.31), vec3(0.85, 0.83, 0.8)
 };
 // where each one's legs hang from (y, z): fore, hind
 const vec2 HIP[6] = {vec2(0.78, -0.42), vec2(0.8, 0.38), vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.55, -0.38), vec2(0.58, 0.36)};
@@ -3269,9 +3334,13 @@ const vec3 TAIL[3] = {vec3(0.88, 0.56, 1.5), vec3(0.49, 0.37, 0.9), vec3(0.6, 0.
 const float OFF[12] = {0.25, 0.75, 0.0, 0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.58, 0.0, 0.08};
 // how far the body rears back on its hind legs, up all the way (matches the script)
 const float RISE = 1.2;
+// how coarse the coat's grain is (per metre): a deer's short summer coat, a coyote's, a bear's shaggy one
+const float GRAIN[3] = {55.0, 45.0, 26.0};
 
 varying vec3 col;
+varying vec3 lp;  // where on the body, as modelled (for the coat's grain)
 varying float low;
+varying float fur;
 
 vec2 turn(vec2 yz, vec2 piv, float a) {
 	vec2 d = yz - piv;
@@ -3280,14 +3349,40 @@ vec2 turn(vec2 yz, vec2 piv, float a) {
 	return piv + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
 }
 
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
 void vertex() {
 	float g8 = INSTANCE_CUSTOM.g * 8.0;
 	int sp = clamp(int(floor(g8 + 0.01)), 0, 2);
-	float rise = clamp((g8 - float(sp)) * 1.25, 0.0, 1.0);
+	// (the tenth past the species: a bear up on its hind legs, or a deer that's a buck)
+	float extra = clamp((g8 - float(sp)) * 1.25, 0.0, 1.0);
+	float rise = sp == 2 ? extra : 0.0;
 	int gait = clamp(int(floor(INSTANCE_CUSTOM.a * 0.5 + 0.001)), 0, 2);
 	float head = clamp(INSTANCE_CUSTOM.a - float(gait) * 2.0, 0.0, 1.0);
 	float amp = INSTANCE_CUSTOM.b;
+	lp = VERTEX;
 	low = smoothstep(0.0, HIP[sp * 2].x, VERTEX.y);
+	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
+	// countershaded: dark along the back, shading to the pale belly round the flanks
+	if (part <= 1) {
+		col = mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.6, 0.3, NORMAL.y));
+		col *= mix(1.0, 0.86, smoothstep(0.8, 1.0, NORMAL.y));
+	} else {
+		col = PAL[sp * 6 + part];
+	}
+	fur = part == 3 ? 0.0 : 1.0;
 	if (UV.x > 0.5) {
 		// a leg swings from the hip; the foot comes up and tucks under as it goes forward
 		int leg = clamp(int(UV.x - 0.5), 0, 3);
@@ -3300,6 +3395,12 @@ void vertex() {
 		float lift = max(0.0, cos(ph)) * amp * UV.y * hip.x;
 		VERTEX.y += lift * 0.55;
 		VERTEX.z += lift * 0.3;
+	} else if (UV.x < -1.5) {
+		// antlers: a buck's (a doe has none, so they're folded away inside the head)
+		if (extra < 0.5) {
+			VERTEX = vec3(0.0, 1.26, -0.86);
+		}
+		fur = 0.0;
 	} else if (UV.x < -0.5) {
 		// the tail, up at the gallop (a deer's white flag)
 		vec3 tl = TAIL[sp];
@@ -3314,18 +3415,23 @@ void vertex() {
 		VERTEX.yz = turn(VERTEX.yz, nk.xy, a);
 		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), a);
 	}
-	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	col = PAL[sp * 6 + part];
+	lp *= GRAIN[sp];
 }
 
 void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
+	// the coat's grain: fine, a little longer along the body than across it
+	float n = vnoise(vec3(lp.x, lp.y, lp.z * 0.45)) * 0.6 + vnoise(lp * 2.3) * 0.4;
+	float grain = mix(1.0, 0.84 + 0.3 * n, fur);
 	// (clamped: see the bird shader) a little darker low down, under the body and down the legs
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * mix(0.6, 1.0, clamp(low, 0.0, 1.0));
-	ROUGHNESS = 0.9;
-	SPECULAR = 0.2;
+	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * grain * mix(0.62, 1.0, clamp(low, 0.0, 1.0));
+	ROUGHNESS = mix(0.6, 0.88, fur);
+	SPECULAR = mix(0.3, 0.22, fur);
+	// fur catches the light at the edge of the body
+	RIM = 0.45 * fur;
+	RIM_TINT = 0.6;
 }
 """
 
@@ -3352,15 +3458,33 @@ const vec3 PAL[54] = {
 };
 
 varying vec3 col;
+varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
 
 void vertex() {
+	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
 	if (UV2.x > 0.5) {
 		// folded, the wings lie back along the body (UV.x: how far out from the
-		// shoulder); spread, they beat about its long axis
+		// shoulder), tucked down against the flanks with the long feathers over
+		// the tail; spread, they beat about its long axis
 		float fold = INSTANCE_CUSTOM.b;
 		float out_ = UV.x * (fold + INSTANCE_CUSTOM.a * 0.45 * (1.0 - fold));
-		VERTEX.x -= sign(VERTEX.x) * out_ * 0.88;
-		VERTEX.z += out_ * 0.55;
+		VERTEX.x -= sign(VERTEX.x) * out_ * 0.93;
+		VERTEX.z = VERTEX.z * (1.0 - 0.45 * fold) + out_ * 0.32;
+		VERTEX.y -= out_ * 0.12 * fold;
 		float a = (INSTANCE_CUSTOM.r * 2.0 - 1.0) * 1.05 * (1.0 - fold);
 		// (a wing isn't a board: the hand sweeps further than the arm, so it bends through the beat)
 		float th = a * (0.6 + 0.6 * UV.x) * sign(VERTEX.x);
@@ -3371,7 +3495,8 @@ void vertex() {
 	}
 	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 8);
 	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	col = PAL[sp * 6 + part];
+	// (the back shades into the breast round the sides, not at a line)
+	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
 }
 
 void fragment() {
@@ -3381,9 +3506,13 @@ void fragment() {
 	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is
 	// shaded at its middle, outside the triangle, where the colour runs past its
 	// range - and a power of a negative number is NaN, a black blot spreading)
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
-	ROUGHNESS = 0.78;
-	SPECULAR = 0.3;
+	// feathers: a soft mottle, and a sheen at the edge where they catch the light
+	float n = vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4;
+	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
+	ROUGHNESS = 0.7;
+	SPECULAR = 0.35;
+	RIM = 0.3;
+	RIM_TINT = 0.5;
 }
 """
 
@@ -3407,9 +3536,25 @@ const float WAVE[5] = {28.0, 8.0, 15.0, 2.6, 15.0};
 
 varying vec3 col;
 varying float wet;
+varying vec3 lp;  // where on the body, as modelled (for fur and scales)
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
 
 void vertex() {
 	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 4);
+	lp = VERTEX * (sp >= 2 ? (sp == 3 ? 6.0 : 90.0) : 70.0);
 	float bend = sin(INSTANCE_CUSTOM.r * TAU - VERTEX.z * WAVE[sp]) * INSTANCE_CUSTOM.b * UV2.x;
 	if (INSTANCE_CUSTOM.a > 0.5) {
 		VERTEX.y += bend;
@@ -3417,18 +3562,29 @@ void vertex() {
 		VERTEX.x += bend;
 	}
 	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	col = PAL[sp * 6 + part];
-	wet = sp >= 2 ? 1.0 : 0.0;
+	// countershaded, as nearly every animal is: dark above, pale beneath, the
+	// two blending round the flanks (a fish's line sits a little higher)
+	if (part <= 1) {
+		col = mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(sp >= 2 ? -0.35 : -0.6, sp >= 2 ? 0.45 : 0.3, NORMAL.y));
+	} else {
+		col = PAL[sp * 6 + part];
+	}
+	wet = sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0;
 }
 
 void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));  // (clamped: see the bird shader)
-	// fur is matte; a fish or a dolphin is wet
+	// fur has a grain, a fish's scales a fine glint; a dolphin's skin is smooth
+	float n = vnoise(lp) * 0.6 + vnoise(lp * 2.4) * 0.4;
 	float w = clamp(wet, 0.0, 1.0);
-	ROUGHNESS = mix(0.92, 0.32, w);
-	SPECULAR = mix(0.15, 0.5, w);
+	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * mix(0.82 + 0.34 * n, 0.94 + 0.12 * n, w);  // (clamped: see the bird shader)
+	// fur is matte and catches the light at the edge; a fish is silvered, a dolphin wet
+	ROUGHNESS = mix(0.9, 0.28, w);
+	SPECULAR = mix(0.18, 0.55, w);
+	METALLIC = wet > 0.9 ? 0.3 : 0.0;
+	RIM = 0.4 * (1.0 - w);
+	RIM_TINT = 0.6;
 }
 """

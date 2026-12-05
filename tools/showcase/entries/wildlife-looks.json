@@ -1,0 +1,21 @@
+{
+  "entry": "changelog/unreleased/wildlife-looks.md",
+  "summary": "Every animal is countershaded with a grain of fur or feathers; deer, coyotes, bears and hares have truer shapes, bucks carry antlers, and folded wings lie along the body.",
+  "medium": "still",
+  "stage": "tools/showcase/wildlife-motion.gd --wl-stage=lineup on --aivai, seed 3, day, Low preset, wildlife Plenty, 1280x720, fixed 30 fps, software renderer",
+  "rationale": "The change is how the animals look, so stills of the same row of animals before and after show it. The lineup stage stands one of each side on, on level open grass with the sun behind the camera, drawn straight into the wildlife's batches. Before is the previous revision's wildlife.gd with the same stage (the first deer as a doe, since there were no bucks); after is this change. Each image is the band holding the animals, before above after.",
+  "source_ref": "HEAD compared with HEAD plus this change",
+  "sources": [
+    {
+      "file": "changelog/unreleased/wildlife-looks/big.jpg",
+      "sha256": "0144073190ec3db2c8959d8e0c4583c0caf8a23edbec2d4f6d28e9765211237c",
+      "caption": "Deer, a coyote and black bears, before (top) and after (bottom)."
+    },
+    {
+      "file": "changelog/unreleased/wildlife-looks/small.jpg",
+      "sha256": "c81ac2aa699d4dd262e126792aa4cd86dd73b648a15ae5b7e4dcbee6453eca92",
+      "caption": "A hare, a rat, small birds, a crow, a mallard and a fish, before (top) and after (bottom)."
+    }
+  ],
+  "output": null
+}
