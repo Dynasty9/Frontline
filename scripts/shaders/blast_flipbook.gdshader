@@ -22,13 +22,13 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
 uniform float lean = 1.0; // how far its top is carried off to one side
-uniform float last_frame = 63.0;
+uniform float last_frame = 63.0; // how much of the simulation it plays
 // How steeply the camera looks down (as a sine) where the cloud starts to go
 // from its side view to its view from above, and where it has.
 uniform vec2 top_view = vec2(0.574, 0.906);
 // How far the cloud's sheet tips back to face a camera looking down on it
 // (1: all the way; 0: it stands bolt upright).
-uniform float tip_back = 1.0; // how much of the simulation it plays
+uniform float tip_back = 1.0;
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
 uniform vec3 tint : source_color = vec3(0.46, 0.40, 0.32);
@@ -95,15 +95,26 @@ void vertex() {
 	// level keep the base upright and let the upper billows lean off centre.
 	float angle = heading * elevation;
 	mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
-	VERTEX.xy = turn * VERTEX.xy;
+	// (turned about its foot while it stands, about its middle once it is
+	// seen from above: a standing cloud swung about its middle walks its foot
+	// off the burst)
+	vec2 pivot = vec2(0.0, -center_height * stretch / span * (1.0 - elevation));
+	VERTEX.xy = turn * (VERTEX.xy - pivot) + pivot;
 	// The sheet stands on the burst and rises from it. Tipped right back to
 	// face a camera high overhead, with its middle lifted straight up, its
 	// foot would land metres short of the burst and half of it under the
 	// ground: so it tips back only part of the way, about its foot, and goes
 	// flat to the camera only as that takes the view from above.
-	vec3 sheet_up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, mix(tip_back, 1.0, elevation)));
+	// (and the steeper the camera, the further back: left half upright under
+	// a camera pulled right out, a column of smoke is seen nearly edge on, a
+	// dark sliver lying across its dust)
+	float steep = smoothstep(0.62, 0.9, abs(INV_VIEW_MATRIX[2].y));
+	vec3 sheet_up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, mix(mix(tip_back, 1.0, steep), 1.0, elevation)));
 	vec3 sheet_out = normalize(cross(INV_VIEW_MATRIX[0].xyz, sheet_up));
-	vec3 center = MODEL_MATRIX[3].xyz + sheet_up * (center_height * stretch * world_scale);
+	// (lifted along itself while it stands, so its foot is on the burst; from
+	// above, straight up, so its middle is over it)
+	vec3 lift = normalize(mix(sheet_up, vec3(0.0, 1.0, 0.0), elevation));
+	vec3 center = MODEL_MATRIX[3].xyz + lift * (center_height * stretch * world_scale);
 	// Looser dust aloft travels with the wind while the foot stays near the impact.
 	float height_above_base = max(0.0, center_height * stretch + VERTEX.y * span * sheet_up.y);
 	float entrained = smoothstep(0.0, span * 0.55, height_above_base);
@@ -238,11 +249,20 @@ void fragment() {
 			// fuel does: it is white-hot, and then it is smoke, the fire going
 			// out of the cloud from its thin edges in.
 			float lit = age - lead;
-			// (white-hot through the thick of it, its lit billows the brightest)
+			// The fire is a ball round where the charge went off, not the whole
+			// of the cloud painted white: white-hot at its heart, orange where
+			// it thins toward its rim, and the smoke thrown clear of it dark.
+			float reach = world_scale * min(1.5 + 10.0 * lit, 3.1);
+			float rim = length(relative_pos - vec3(0.0, 0.18 * reach, 0.0)) / reach;
+			float ball = 1.0 - smoothstep(0.6, 1.4, rim);
+			// (its lit billows the brightest)
 			float body = clamp(sunlight * 0.75 + sky * 0.4, 0.0, 1.0);
-			heat = max(heat, smoothstep(0.05, 0.95, alpha) * mix(0.55, 1.3, body * body));
-			// (its shaded billows go dark first, so it breaks up as it goes out)
-			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + (1.0 - alpha) * burn * 0.5 + (1.0 - body) * burn * 0.7);
+			heat = max(heat, smoothstep(0.05, 0.95, alpha) * mix(0.7, 1.3, body * body)) * mix(0.3, 1.0, ball);
+			// (it goes out from its rim in, toward where it began, its shaded
+			// billows a little before the rest)
+			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + (1.0 - alpha) * burn * 0.4 + (1.0 - body) * burn * 0.3 + rim * burn * 0.32);
+			// (and reddens as it does)
+			heat *= mix(0.4, 1.0, burning);
 			glare = 3.4;
 		}
 		vec3 fire_color = mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.3, 0.025), smoothstep(0.02, 0.35, heat));

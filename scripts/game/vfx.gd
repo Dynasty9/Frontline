@@ -691,7 +691,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# can finish between simulation steps before its first visible particle.
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
-		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k
+		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
 		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
 		if kind != "fuel":
 			# the glare round it: for a couple of frames the burst is too bright

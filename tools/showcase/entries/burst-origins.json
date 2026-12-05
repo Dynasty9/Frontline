@@ -1,35 +1,43 @@
 {
   "entry": "changelog/unreleased/burst-origins.md",
-  "summary": "Burst smoke stands on the burst from the game camera; light and pall start there too.",
+  "summary": "Burst smoke stands on the burst from the game camera at every zoom; the fireball, light, lingering smoke and pall all start there.",
   "medium": "motion",
-  "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=22|24|45 at the camera's own pitch (no --pitch), --fx-demo=1.4|2.6 --fx-kind=he --fx-off=0,0; look profile, High, 60 fps --write-movie",
-  "rationale": "The fault only shows from the game camera's steep pitch and in how the smoke rises, so the entry leads with two real-time clips from that camera (a shell at zoom 24, a bomb at zoom 45) and one before/after pair of the same shell 0.75 s after it lands at zoom 22.",
+  "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=20|22|24|45 at the camera's own pitch (no --pitch), --fx-demo=0.6|1.4|2.6 --fx-kind=frag|he --fx-off=0,0; look profile, High, 60 fps --write-movie",
+  "rationale": "The faults only show from the game camera's steep pitch and in how the smoke rises and drifts off, so the entry leads with real-time clips from that camera (a shell at zoom 24, a bomb at zoom 45, grenades at zoom 20) and one before/after pair of the same shell 0.75 s after it lands at zoom 22.",
   "source_ref": "a56a0530b9ccd8e05c95b3937d9633af00cfa3ff",
   "before_ref": "a56a0530",
   "sources": [
     {
       "file": "changelog/unreleased/burst-origins/bomb-poster.jpg",
-      "sha256": "95d37d9bda37495a3c6b097399dbb993b973c5a995b594bb31b03d5bd4a68d00"
+      "sha256": "bcec8274d8f0b0bc336288a8431d88da6b111265735b381fa9867869850b36d1"
     },
     {
       "file": "changelog/unreleased/burst-origins/bomb.webm",
-      "sha256": "6fa0071be1395faa4d0750f42ff4fa1bf2fa1abcc1cdc976b9e3a19c0a788e82"
+      "sha256": "d4874c8664177d55d09af010439f34917de5e24cb4ad1cf200a44124a2aa27f8"
     },
     {
       "file": "changelog/unreleased/burst-origins/flat-before.jpg",
       "sha256": "f020aad88b360b5b208db4e85b2471313b94b66358f99204df3e7bd4be13db9d"
     },
     {
+      "file": "changelog/unreleased/burst-origins/grenades-poster.jpg",
+      "sha256": "80d935fba22985437160e33a080b10e5f471422710a28fc3178c5cb44247a70c"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/grenades.webm",
+      "sha256": "6c046574c84d5fb7875953ca8a14752f573bfc5707bde5dbed07583ad15138b4"
+    },
+    {
       "file": "changelog/unreleased/burst-origins/shell-poster.jpg",
-      "sha256": "b4187eba33cfc3204c1efa9e7123f846ab1fa60e08b6118c04be2b3a68f9ad49"
+      "sha256": "410e4a9636ff33d73950d8849afbe47cce7ac82501f703b26bae360ec178e07d"
     },
     {
       "file": "changelog/unreleased/burst-origins/shell.webm",
-      "sha256": "8d7f9c185d610e3776cb288b6a3f32482204f98da87e6eabccd86ad76668fd7c"
+      "sha256": "aaf4470bc8abcee751e8e3742f4042a3c0651b89f51951323215eae3803ca499"
     },
     {
       "file": "changelog/unreleased/burst-origins/standing-after.jpg",
-      "sha256": "f5e08c8d82a9b571b30206c1470319245f6435a643dae4f0133b0366cdf17698"
+      "sha256": "1f1c2363345ae7caab2474dc94ad7271678efa9f8cbb96f4619310d60d6f7b52"
     }
   ],
   "output": null

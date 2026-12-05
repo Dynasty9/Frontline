@@ -166,14 +166,14 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	if kind == "he" and ground and size >= 2.0:
 		scale_k *= 1.25  # (a bomb's dust: far more of it than a shell lifts)
 	if core:
-		scale_k = (0.22 if kind == "core_frag" else (0.8 if heavy else 0.47)) * sqrt(maxf(size, 0.1)) * randf_range(0.9, 1.12)
+		scale_k = (0.25 if kind == "core_frag" else (0.8 if heavy else 0.47)) * sqrt(maxf(size, 0.1)) * randf_range(0.9, 1.12)
 	elif not ground:
 		scale_k *= 0.65
 	b.start = _clock
 	b.generation += 1
 	b.life = (2.1 if kind == "frag" else (6.4 if kind == "fuel" else 3.8)) * randf_range(0.94, 1.06)
 	if core:
-		b.life = (2.0 if kind == "core_frag" else (9.0 if heavy else 3.2 + 0.6 * sqrt(size))) * randf_range(0.9, 1.1)
+		b.life = (1.7 if kind == "core_frag" else (9.0 if heavy else 3.2 + 0.6 * sqrt(size))) * randf_range(0.9, 1.1)
 	# Small hits lift loose patches of soil. Use the same cosmetic draw for
 	# footprint, density and settling time so a light puff stays light.
 	var roll := randf()
@@ -206,13 +206,13 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		lead = 0.11 if kind == "core" else 0.08
 		b.start -= lead
 		b.life += lead
-	b.material.set_shader_parameter("burn", (0.07 if kind == "core_frag" else 0.15 * sqrt(maxf(size, 0.4))) if core else 0.0)
+	b.material.set_shader_parameter("burn", (0.07 if kind == "core_frag" else 0.19 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
 	# From the height a commander watches from, the view from above flattens
 	# a burst into a stain on the ground: nothing in it stands up. Fire and
 	# smoke keep their side view, rising up the screen, until the camera is
 	# all but overhead; the low dust goes over to its plan sooner.
-	b.material.set_shader_parameter("top_view", Vector2(0.84, 0.985) if key == "fuel" else Vector2(0.72, 0.95))
+	b.material.set_shader_parameter("top_view", Vector2(0.93, 0.995) if key == "fuel" else Vector2(0.72, 0.95))
 	b.material.set_shader_parameter("tip_back", 0.45 if key == "fuel" else 0.6)
 	# (the charge's smoke goes up before the wind has it: it must not slide off
 	# sideways as one stiff plank)
@@ -220,7 +220,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
 	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (0.65 if key == "dust" else 0.84))
-	b.material.set_shader_parameter("last_frame", 50.0 if core and not heavy else 63.0)
+	b.material.set_shader_parameter("last_frame", (58.0 if kind == "core_frag" else 50.0) if core and not heavy else 63.0)
 	b.material.set_shader_parameter("age", lead)
 	b.material.set_shader_parameter("duration", b.life)
 	# Pick an orientation once per burst, including when reusing a pooled cloud.
@@ -247,6 +247,9 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		density *= lerpf(0.38, 0.86, loose_soil)
 	if core:
 		density = (0.6 if heavy else 0.42) if ground else 0.7
+		if kind == "core_frag":
+			# (a grenade's puff is thin: dense and small it sat on the grass like a stone)
+			density = 0.3
 	elif not ground:
 		tint = Color(0.62, 0.61, 0.59)
 	elif kind != "fuel" and vfx.world:
