@@ -9,7 +9,7 @@ extends SceneTree
 ## build, for a before and after):
 ##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
 ##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
-##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup)
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup [--wl-shots=big,deer,...])
 ## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
 
 const STARLING := 1
@@ -312,17 +312,31 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 8.0, 1.0, 0.0), 0.9, 0.0, 0.0],
 		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 8.0, 1.0, 0.0), 1.0, 0.0, 0.0],
 		[wl.FISH, 2.05, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 1.2, 0.0, 0.0]]
-	for shot in 2:
-		var row: Array = big if shot == 0 else small
-		var eye: Vector3 = p + (along * -0.4 + back * 11.5 if shot == 0 else along * 0.5 + back * 3.3)
-		eye.y = world.ground_y(eye) + (1.2 if shot == 0 else 0.45)
-		var at: Vector3 = p + along * (-0.4 if shot == 0 else 0.5)
-		at.y = world.ground_y(at) + (0.6 if shot == 0 else 0.12)
-		for n in 40:
+	# [name, row, eye along the row, eye out in front, eye's height, looking at (along, height)]:
+	# the two rows whole, then close up on a few of them
+	var shots := [
+		["big", big, -0.4, 11.5, 1.2, -0.4, 0.6], ["small", small, 0.5, 3.3, 0.45, 0.5, 0.12],
+		["deer", big, -5.2, 3.4, 1.25, -4.9, 0.9], ["coyote", big, -1.4, 2.2, 0.65, -1.4, 0.45],
+		["bear", big, 2.3, 4.6, 1.0, 2.3, 0.7], ["hare", small, -0.75, 1.3, 0.3, -0.75, 0.18],
+		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06]]
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wl-shots="):
+			only = arg.get_slice("=", 1)
+	for sh in shots:
+		if only != "" and not (sh[0] in only.split(",")):
+			continue
+		var row: Array = sh[1]
+		var eye: Vector3 = p + along * float(sh[2]) + back * float(sh[3])
+		eye.y = world.ground_y(eye) + float(sh[4])
+		var at: Vector3 = p + along * float(sh[5])
+		at.y = world.ground_y(at) + float(sh[6])
+		for n in 24:
 			for e in row:
 				var q: Vector3 = p + along * float(e[1]) + back * float(e[2])
 				q.y = world.ground_y(q) + (0.25 if e[0] == wl.FISH else 0.0)
-				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + float(e[6]) * wl.RISE)
+				var stand := 0.2 if e[0] == wl.SONG or e[0] == wl.BIG else 0.0
+				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + stand + float(e[6]) * wl.RISE)
 				if float(e[6]) > 0.0:
 					var piv := Vector3(0.0, 0.58, 0.36) * float(e[4])
 					q += side * (piv - Basis(Vector3.RIGHT, wl.RISE) * piv)
@@ -330,4 +344,4 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 			world.cam.focus_pos = at
 			cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
 			await process_frame
-		root.get_viewport().get_texture().get_image().save_jpg("%s/lineup_%s.jpg" % [out, "big" if shot == 0 else "small"], 0.92)
+		root.get_viewport().get_texture().get_image().save_jpg("%s/lineup_%s.jpg" % [out, sh[0]], 0.92)
