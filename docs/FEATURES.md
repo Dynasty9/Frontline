@@ -868,7 +868,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   played slower the bigger it is, as deep-water waves of that size run (one on Low, two on Medium, all from
   High); whitecaps show where the patch's crests break, sooner the harder it blows, torn into ribbons down the
   wind. Seen along, the surface reflects as a ruffled one does (the mean over its waves' slopes, not a
-  mirror's), so the far sea takes the sky softly. What disturbs the water is drawn each frame into one map laid over
+  mirror's), so the far sea takes the sky softly. Shade lies in the water, not on it: the surface looks the
+  sun's shadow up some way down the bent line of sight (`LIGHT_VERTEX`; part of the way to the bed, a depth
+  varied by the ripples), so a hull's or a pier's shade is a soft darkening of the water's own colour, and
+  foam, which floats, is shaded at the surface. What disturbs the water is drawn each frame into one map laid over
   the water the camera looks at (the deformation layer: how far the surface is lifted, the foam on it, the air
   churned under it; a 2D canvas of a few strips and squares, so it costs next to nothing, and it isn't drawn at
   all while the water lies undisturbed), and the surface reads it: a boat's bow wave runs out in a V as a crest

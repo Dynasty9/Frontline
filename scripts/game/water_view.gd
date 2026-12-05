@@ -1139,6 +1139,8 @@ uniform vec3 surf_tint : source_color = vec3(0.34, 0.4, 0.3);
 uniform vec3 fresh_absorb = vec3(1.25, 1.05, 1.3);
 uniform vec3 sea_absorb = vec3(0.6, 0.2, 0.15);
 uniform vec3 foam_col : source_color = vec3(0.92, 0.94, 0.94);
+const float SHADE_DEPTH = 1.8;  // how far down (m, along the look) the water's shade is taken
+const float SHADE_THROW = 2.2;  // ...and how far along the water (m) that may carry it
 
 varying vec3 wpos;
 varying vec2 gp;  // where this water lies at rest (the waves are worked out from there)
@@ -1669,6 +1671,20 @@ void fragment() {
 	ALBEDO = mix(tint * (1.0 - fres), foam_col, foam);
 	EMISSION = (tint * amb * 0.5 * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
 	ALPHA = clamp(mix(0.4, 0.95, smoothstep(0.0, 4.0, depth)) + fres * 0.3 + foam, 0.0, 1.0);
+#endif
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// shade lies in the water, not on it: the light a hull, a pier or a bank
+	// cuts off is missing from the water under the surface, which is where the
+	// sea's colour comes from. So the sun's shadow is looked up down the line
+	// of sight (bent as the water bends it), part of the way to the bed, never
+	// deeper than the light gets and, under a low sun, no deeper than throws
+	// the shade a couple of metres along; a different depth from ripple to
+	// ripple and pixel to pixel, so its edge is as soft and as uneven as a
+	// shaft of shade in moving water. Foam, which floats, takes it at the surface
+	vec3 sight = refract(normalize(VERTEX), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.75);
+	float grain = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453);
+	float sunk = min(min(rthick * 0.5, SHADE_DEPTH), SHADE_THROW * sun_dir.y / max(length(sun_dir.xz), 0.2));
+	LIGHT_VERTEX = VERTEX + sight * sunk * (0.25 + 0.5 * l + 0.25 * grain) * (1.0 - foam);
 #endif
 	ROUGHNESS = mix(0.05, 0.6, foam);
 	NORMAL = normalize(mix((VIEW_MATRIX * vec4(n, 0.0)).xyz, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foam * 0.7));

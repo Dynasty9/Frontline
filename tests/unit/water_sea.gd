@@ -58,3 +58,13 @@ func test_surface_draws_the_wind_sea_at_every_quality() -> void:
 		var w := WaterView.WATER_SHADER.replace("__WQ__", str(wq))
 		assert(w.contains("uniform sampler2DArray sea_waves") and w.contains("sea_patch(p, SEA_DIR_0"), "The sea's waves come from the baked patch")
 	assert(WaterView.WATER_SHADER.contains("smoothstep(0.0, 0.08, rm.y)"), "A look thrown down into the water isn't marched for a mirror image")
+
+
+func test_shade_is_taken_below_the_surface() -> void:
+	for wq in 4:
+		var w := WaterView.WATER_SHADER.replace("__WQ__", str(wq))
+		assert(w.contains("LIGHT_VERTEX = VERTEX + sight * sunk"), "The sun's shadow is looked up down in the water")
+	var at := WaterView.WATER_SHADER.find("LIGHT_VERTEX")
+	var guard := WaterView.WATER_SHADER.rfind("#if", at)
+	assert(WaterView.WATER_SHADER.substr(guard, 60).contains("CURRENT_RENDERER != RENDERER_COMPATIBILITY"), "Not where the water is lit per vertex: the browser")
+	assert(WaterView.WATER_SHADER.substr(at, 200).contains("(1.0 - foam)"), "Foam floats: it takes the shade at the surface")
