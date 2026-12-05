@@ -16,6 +16,7 @@ class Blast:
 	var life := 0.0
 	var generation := 0
 	var opacity := 1.0  # (for its shadow: SmokeShadow)
+	var heading := 0.0  # which way its top opens out and leans
 	var fuel := false
 	# Source-facing cover faces in metres relative to this burst. Each finite
 	# face clips only its own span and height, leaving gaps and wall ends open.
@@ -128,7 +129,9 @@ func _new_blast(kind: String) -> Blast:
 	copy_light(b.material)
 	return b
 
-func burst(p: Vector3, size: float, kind: String, detail: float, ground := true) -> Blast:
+## `with` is the dust this charge went off in: its smoke opens and leans the
+## same way, so the two are one cloud rising from one place.
+func burst(p: Vector3, size: float, kind: String, detail: float, ground := true, with: Blast = null) -> Blast:
 	# "core" is the charge itself going off inside a shell's or a grenade's
 	# dust: the fuel simulation small and quick, a ball of fire for an instant
 	# that turns to the dark smoke of burnt explosive and climbs out of the dust.
@@ -205,9 +208,15 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 		b.life += lead
 	b.material.set_shader_parameter("burn", (0.07 if kind == "core_frag" else 0.15 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
+	# From the height a commander watches from, the view from above flattens
+	# a burst into a stain on the ground: nothing in it stands up. Fire and
+	# smoke keep their side view, rising up the screen, until the camera is
+	# all but overhead; the low dust goes over to its plan sooner.
+	b.material.set_shader_parameter("top_view", Vector2(0.84, 0.985) if key == "fuel" else Vector2(0.72, 0.95))
+	b.material.set_shader_parameter("tip_back", 0.45 if key == "fuel" else 0.6)
 	# (the charge's smoke goes up before the wind has it: it must not slide off
 	# sideways as one stiff plank)
-	b.material.set_shader_parameter("lean", 0.3 if core else 1.0)
+	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else 1.0)
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
 	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (0.65 if key == "dust" else 0.84))
@@ -215,7 +224,8 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 	b.material.set_shader_parameter("age", lead)
 	b.material.set_shader_parameter("duration", b.life)
 	# Pick an orientation once per burst, including when reusing a pooled cloud.
-	b.material.set_shader_parameter("heading", randf_range(-PI, PI))
+	b.heading = with.heading if with else randf_range(-PI, PI)
+	b.material.set_shader_parameter("heading", b.heading)
 	b.material.set_shader_parameter("mirror", -1.0 if roll < 0.5 else 1.0)
 	b.material.set_shader_parameter("shape_bias", fposmod(roll * 2.0, 1.0) * 2.0 - 1.0)
 	b.material.set_shader_parameter("interpolate", detail * Settings.fx_mult() > 0.45)
@@ -254,7 +264,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true)
 	b.material.set_shader_parameter("tint", tint)
 	b.material.set_shader_parameter("opacity", density)
 	b.opacity = density
-	b.fuel = key == "fuel"
+	b.fuel = key == "fuel" and not core  # (a charge's smoke throws a puff's shade, not a burning wreck's long one)
 	return b
 
 ## (view) The clouds hanging now, as [where, scale, age, life, opacity, fuel,

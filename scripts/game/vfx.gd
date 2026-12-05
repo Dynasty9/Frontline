@@ -706,7 +706,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		cloud.material.set_shader_parameter("duration", cloud.life)
 	elif kind != "fuel" and detail > 0.3:
 		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground)
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
 		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)

@@ -1,0 +1,36 @@
+{
+  "entry": "changelog/unreleased/burst-origins.md",
+  "summary": "Burst smoke stands on the burst from the game camera; light and pall start there too.",
+  "medium": "motion",
+  "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=22|24|45 at the camera's own pitch (no --pitch), --fx-demo=1.4|2.6 --fx-kind=he --fx-off=0,0; look profile, High, 60 fps --write-movie",
+  "rationale": "The fault only shows from the game camera's steep pitch and in how the smoke rises, so the entry leads with two real-time clips from that camera (a shell at zoom 24, a bomb at zoom 45) and one before/after pair of the same shell 0.75 s after it lands at zoom 22.",
+  "source_ref": "a56a0530b9ccd8e05c95b3937d9633af00cfa3ff",
+  "before_ref": "a56a0530",
+  "sources": [
+    {
+      "file": "changelog/unreleased/burst-origins/bomb-poster.jpg",
+      "sha256": "95d37d9bda37495a3c6b097399dbb993b973c5a995b594bb31b03d5bd4a68d00"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/bomb.webm",
+      "sha256": "6fa0071be1395faa4d0750f42ff4fa1bf2fa1abcc1cdc976b9e3a19c0a788e82"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/flat-before.jpg",
+      "sha256": "f020aad88b360b5b208db4e85b2471313b94b66358f99204df3e7bd4be13db9d"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/shell-poster.jpg",
+      "sha256": "b4187eba33cfc3204c1efa9e7123f846ab1fa60e08b6118c04be2b3a68f9ad49"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/shell.webm",
+      "sha256": "8d7f9c185d610e3776cb288b6a3f32482204f98da87e6eabccd86ad76668fd7c"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/standing-after.jpg",
+      "sha256": "f5e08c8d82a9b571b30206c1470319245f6435a643dae4f0133b0366cdf17698"
+    }
+  ],
+  "output": null
+}

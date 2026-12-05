@@ -127,10 +127,14 @@ func tick(dt: float, on: bool) -> void:
 		var src: Vector3 = pl[2]
 		# a blast's cloud drifts off whole and spreads; a fire's stays rooted
 		# over it, its plume reaching downwind
-		var drift := 0.0 if pl[7] else WeatherGrid.DRIFT * age
-		var length := 14.0 + 7.0 * size + (24.0 if pl[7] else WeatherGrid.DRIFT * age * 0.8)
-		var width := 9.0 + 5.0 * size + age * 0.35
-		var height := 8.0 + 6.0 * size + (6.0 if pl[7] else age * 0.5)
+		# (a blast's pall comes out of the burst and draws out downwind from
+		# it over its first seconds: at its full length at once, its thick
+		# middle stood ten metres off from a burst that had only just happened)
+		var out := 1.0 if pl[7] else smoothstep(0.0, 9.0, age)
+		var drift := 0.0 if pl[7] else WeatherGrid.DRIFT * age * out
+		var length := (14.0 + 7.0 * size) * lerpf(0.4, 1.0, out) + (24.0 if pl[7] else WeatherGrid.DRIFT * age * 0.8 * out)
+		var width := (9.0 + 5.0 * size) * lerpf(0.55, 1.0, out) + age * 0.35
+		var height := (8.0 + 6.0 * size) * lerpf(0.6, 1.0, out) + (6.0 if pl[7] else age * 0.5)
 		var w3 := Vector3(_wind.x, 0.0, _wind.y)
 		var gy: float = world.ground_y(src)
 		# (a fire's column rises from the flames, on a roof as on the ground)

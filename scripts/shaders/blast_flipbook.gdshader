@@ -22,7 +22,13 @@ uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
 uniform float lean = 1.0; // how far its top is carried off to one side
-uniform float last_frame = 63.0; // how much of the simulation it plays
+uniform float last_frame = 63.0;
+// How steeply the camera looks down (as a sine) where the cloud starts to go
+// from its side view to its view from above, and where it has.
+uniform vec2 top_view = vec2(0.574, 0.906);
+// How far the cloud's sheet tips back to face a camera looking down on it
+// (1: all the way; 0: it stands bolt upright).
+uniform float tip_back = 1.0; // how much of the simulation it plays
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
 uniform vec3 tint : source_color = vec3(0.46, 0.40, 0.32);
@@ -63,7 +69,7 @@ vec4 frame_bounds(float frame, float view) {
 
 void vertex() {
 	world_scale = length(MODEL_MATRIX[0].xyz);
-	elevation = smoothstep(0.574, 0.906, abs(INV_VIEW_MATRIX[2].y));
+	elevation = smoothstep(top_view.x, top_view.y, abs(INV_VIEW_MATRIX[2].y));
 	float progress = clamp(age / duration, 0.0, 1.0);
 	animation = vec4(pow(progress, 0.6666667) * last_frame,
 		1.0 - smoothstep(fade_start, 1.0, progress),
@@ -90,21 +96,31 @@ void vertex() {
 	float angle = heading * elevation;
 	mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
 	VERTEX.xy = turn * VERTEX.xy;
-	vec3 center = MODEL_MATRIX[3].xyz + vec3(0.0, center_height * stretch * world_scale, 0.0);
+	// The sheet stands on the burst and rises from it. Tipped right back to
+	// face a camera high overhead, with its middle lifted straight up, its
+	// foot would land metres short of the burst and half of it under the
+	// ground: so it tips back only part of the way, about its foot, and goes
+	// flat to the camera only as that takes the view from above.
+	vec3 sheet_up = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, mix(tip_back, 1.0, elevation)));
+	vec3 sheet_out = normalize(cross(INV_VIEW_MATRIX[0].xyz, sheet_up));
+	vec3 center = MODEL_MATRIX[3].xyz + sheet_up * (center_height * stretch * world_scale);
 	// Looser dust aloft travels with the wind while the foot stays near the impact.
-	float height_above_base = max(0.0, center_height * stretch + VERTEX.y * span * INV_VIEW_MATRIX[1].y);
+	float height_above_base = max(0.0, center_height * stretch + VERTEX.y * span * sheet_up.y);
 	float entrained = smoothstep(0.0, span * 0.55, height_above_base);
 	center.xz += vec2(cos(heading), sin(heading)) * entrained * span * world_scale * 0.16 * lean * (1.0 - elevation) * smoothstep(0.0, 0.35, age);
 	center += wind * age * smoothstep(0.0, 0.65, age) * (0.12 + 0.85 * entrained);
-	mat4 billboard = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
+	mat4 billboard = mat4(INV_VIEW_MATRIX[0], vec4(sheet_up, 0.0), vec4(sheet_out, 0.0), vec4(center, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard;
 	VERTEX *= span * world_scale;
 	relative_pos = (billboard * vec4(VERTEX, 1.0)).xyz - MODEL_MATRIX[3].xyz;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	light_local = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+	// (the light as the sheet sees it, not as the camera does: stood up under
+	// a high camera, its top is to the sky and its foot in its own shade)
+	mat3 to_sheet = transpose(mat3(INV_VIEW_MATRIX[0].xyz, sheet_up, sheet_out));
+	light_local = normalize(to_sheet * sun_dir);
 	light_local.xy = light_local.xy * turn;
 	light_local.x *= mirror;
-	vec3 sky_local = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 sky_local = normalize(to_sheet * vec3(0.0, 1.0, 0.0));
 	sky_local.xy = sky_local.xy * turn;
 	sky_local.x *= mirror;
 	// Sky and ground stay in world space. Their weights are constant across
@@ -128,7 +144,7 @@ void vertex() {
 		vec3 tw = v_top.xyz - v_world;
 		v_air = max(air_light(v_world, nl, ad) - v_top_col * air_light_falloff(dot(tw, tw), v_top.w * v_top.w), vec3(0.0)) * air_light_info.w;
 		v_top_col *= air_light_info.w;
-		vec3 av = mat3(VIEW_MATRIX) * ad;
+		vec3 av = to_sheet * ad;
 		float al = length(av);
 		av = al > 1e-5 ? av / al : vec3(0.0, 0.0, 1.0);
 		av.xy = av.xy * turn;

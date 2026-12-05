@@ -357,8 +357,10 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(SOIL.r, SOIL.g, SOIL.b, 0.2), 4.2, 0.05, 0.0, 0.3)
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
-		for i in int((9.0 if heavy else 5.0) * q):
-			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.6, 0.59, 0.56, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
+		for i in int((7.0 if heavy else 5.0) * q):
+			# (out of the top of the cloud, and carried no faster than it is)
+			var late := randf_range(0.7, 1.6)
+			puff(p + Vector3(0, randf_range(1.6, 3.4) * k, 0) + _jit(0.5 * k) + Fires.WIND * (late * 0.4), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.44, 0.43, 0.41, 0.14 if heavy else 0.12), 1.0, 0.3, 0.0, 0.45, late)
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
