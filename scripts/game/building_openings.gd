@@ -33,6 +33,7 @@ const SURROUND := Color(0.86, 0.84, 0.79)
 ##   shutter      "boarded" or "louvred"                  open       how far each swings off the wall (rad)
 ##   curtains     "drapes", "blind" or "nets" (BuildingFurnishings.curtains), in `curtain` colour
 ##   lit          a lamp on in the room: the whole panes glow by night (the `window_lit` glass)
+##   room         how deep the room behind the glass is (WindowRooms.DEPTH): what the glass shows of it
 ##   sill, head   false for none
 ##   surround     jambs dressed round it (surround(); by default as the house's material and colour say)
 static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> void:
@@ -53,7 +54,7 @@ static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> voi
 		surround(k, Vector3(c.x, c.y - h * 0.5, 0), w, h, material, wall, false)
 	var fp := Vector3(c.x, c.y, -inset)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
-	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.4), opts.get("cracked", 0.5), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
+	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.4), opts.get("cracked", 0.5), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false), opts.get("room", WindowRooms.DEPTH))
 	if opts.get("lit", false):
 		k.lamp(fp, size, mullions, transom)
 	if opts.get("curtains", "") != "":
@@ -102,7 +103,7 @@ static func shopfront(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> 
 	var transom := 1.0 - 0.32 / h
 	var fp := Vector3(c.x, c.y, -0.05)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
-	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.45), opts.get("cracked", 0.6), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
+	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.45), opts.get("cracked", 0.6), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false), opts.get("room", WindowRooms.SHOP_DEPTH))
 	if opts.get("lit", false):
 		k.lamp(fp, size, mullions, transom)
 
@@ -232,8 +233,9 @@ static func frame_shape(w: float, h: float, mullions: int, transom: float) -> Ar
 
 
 ## The panes between the bars of a frame at `fp`: each one whole, cracked to
-## the shards still in its putty, or gone.
-static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, transom: float, whole: float, cracked: float, glass := "glass", tape := false) -> void:
+## the shards still in its putty, or gone. A whole pane shows the room behind
+## it, `room` metres deep (WindowRooms: the glass shader draws it).
+static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, transom: float, whole: float, cracked: float, glass := "glass", tape := false, room := WindowRooms.DEPTH) -> void:
 	var fw := 0.07
 	var cols := mullions + 1
 	var inner := Vector2(size.x - fw * 2.0, size.y - fw * 2.0)
@@ -258,7 +260,7 @@ static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, tra
 					pane = PANE * (0.8 + 0.5 * float(hv & 255) / 255.0)
 					pane.g *= 0.96 + 0.08 * float((hv >> 8) & 255) / 255.0
 					pane.a = 1.0
-				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, pane)
+				k.part(WindowRooms.pane(cell, Vector2(mid.x - fp.x, mid.y - fp.y), size, room), glass, Mats.place(mid), pane, false)
 				if tape:
 					# taped against the blast: a cross of paper tape corner to corner
 					var ang := atan2(cell.y, cell.x)

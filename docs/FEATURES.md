@@ -1676,6 +1676,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
+- **Rooms behind the windows** (`window_rooms.gd`, the glass in Mats `SURFACE_SHADER`): a house's or shop's window
+  shows the room behind it by interior mapping (van Dongen, "Interior Mapping", 2008, as Spider-Man and The Matrix
+  Awakens fill their cities' windows). There is no room, only the pane: the glass shader carries the eye's ray on
+  through it into a box the size of a room (wider than the window, its floor a sill's height below it, its ceiling a
+  little over the head, as deep as the builder says: half the house for an upper storey, 3.75 m for a ground-floor
+  room, 5 m for a shop) and colours the face it meets first, the floor, ceiling, back or a side wall, with a card for
+  a table, a dresser or a sofa standing in it and perhaps a curtain half drawn just inside the glass. Which of those
+  a window shows is a hash of its middle's half-metre cell (`WindowRooms.room_hash`, the shader's bit for bit), so a
+  window keeps its room on every screen. What the shader needs to know rides on each whole pane's UVs
+  (`WindowRooms.pack`: the point's place on the window, the window's size, the room's depth), kept through merging
+  for the `interior_rooms` surfaces (`glass`, `window_lit`); other glass (shards, lanterns, vehicles) has UVs under 16
+  and shows no room. By day a room takes the light in at the window (`room_day`, a shader global from
+  `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by the mood), darker toward the back; by
+  night a room with its lamp lit takes the glass's own glow (so a hearth's flicker too) from under its ceiling, and
+  the rest stay dark, as does every room in a house gone dark. A Fresnel term hands a pane seen at a grazing angle
+  back to its reflection. A few dozen instructions a pane pixel, no texture and no mesh: it draws in the browser's
+  renderer too.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it
