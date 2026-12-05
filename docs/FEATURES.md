@@ -2079,8 +2079,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   drawn. How they look comes from the shader too, at no cost to the frame: each is countershaded (dark above,
   shading to a pale belly round the flanks, as nearly every animal is), with a grain of fur or feathers from a
   little noise, a sheen where fur catches the light at the edge, silvered fish and wet-skinned dolphins. Bucks
-  carry antlers (the same deer mesh: a doe's fold away inside the head); a perched bird's wings lie folded
-  along its flanks. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
+  legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
+  the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise
