@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/street-furniture-sooner.md",
+  "summary": "Decor._paving_mesh takes its subdivided box arrays from _grid_arrays, kept by size and subdivisions, instead of BoxMesh.get_mesh_arrays (a GPU readback) for every kerb, walk and paint mark; each caller gets copies of the packed arrays.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: about 1,100 paving meshes in seed 3's town come in ~300 sizes; the decor build went from 5.0-5.4 s to 4.6 s on a loaded machine; an md5 of every decor chunk surface's vertices and normals is identical with and without the cache (2,344 surfaces).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
