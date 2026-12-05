@@ -794,9 +794,10 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
+global uniform float rain_wet;  // how soaked everything out in the weather is (Atmosphere)
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
-""" + SnowLie.GLSL + """
+""" + SnowLie.GLSL + WetLights.GLSL + """
 varying float h;
 varying float g;
 varying float rnd;
@@ -879,7 +880,18 @@ void fragment() {
 		col = mix(col, snow, snow_cover * mix(mix(0.55, 1.0, drifted), mix(0.2, 0.6, drifted), smoothstep(0.3, 0.85, h)) * (1.0 - burnt) * (1.0 - thawed));
 		col *= 1.0 - thawed * snow_cover * 0.3;  // (wet with the melt)
 	}
+	// soaked blades go darker and deeper green, the water filling the
+	// fine hairs and dust that scattered the light back pale
+	col *= 1.0 - rain_wet * 0.3 * (1.0 - snow_cover);
 	ALBEDO = col;
+	// and the water beaded on them glints: a lamp or a pair of headlights
+	// facing the eye throws a dim sheen across the wet verge (WetLights)
+	if (rain_wet > 0.0) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		// (some blades hold a drop that catches it, most only a film)
+		EMISSION += wet_light_sheen(wp, wn, CAMERA_POSITION_WORLD, rain_wet * (1.0 - snow_cover) * (1.0 - burnt)) * (0.3 + 2.4 * rnd * rnd * rnd);
+	}
 	ROUGHNESS = 0.85;
 	BACKLIGHT = vec3(0.35, 0.4, 0.15) * h * (1.0 - burnt) * (1.0 - snow_cover * (1.0 - thawed) * 0.7);
 	AO = mix(0.78, 1.0, h);

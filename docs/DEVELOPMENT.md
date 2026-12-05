@@ -240,7 +240,7 @@ the average of the off blocks either side of it, which cancels load that rises o
 is the median of those differences and its spread their middle half; render scale (100% against 50%) is the control
 and the run says whether it stood clear of the noise. It prints a table (`GPUBENCH` lines), writes the report as
 JSON, puts every setting back and never saves them. Start it on the settings to price (`--preset=cinematic` enables
-them all) with `--gpu-bench-only=key,key` for a few, e.g.
+them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads). For example
 `godot --path . --resolution 1920x1080 -- --offscreen --nohud --perf=0 --scenario=roster --seed=3 --mood=golden
 --preset=cinematic --focus=-84,24 --zoom=34 --gpu-bench=costs.json --gpu-bench-at=10`. Other programs drawing on
 the same card widen the spread (several game windows rendering at once made it several milliseconds); keep the

@@ -149,7 +149,7 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
-	dark = Atmosphere.pick_mood(settings) == "night"
+	dark = Atmosphere.is_night(Atmosphere.pick_mood(settings))
 	flares = Flares.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
