@@ -337,16 +337,19 @@ func _flash(p: Vector3, life: float, size: float) -> void:
 	gunfx.flash(p, size * 0.45 * randf_range(0.8, 1.2), life, GunFx.HOT)
 
 
-func _light(p: Vector3, energy: float, rng_m: float) -> void:
+## `up`: how far over p the light is. It comes from the fire itself, which
+## for a burst on the ground is a ball sitting on it: its smoke is lit from
+## below and inside, and what stands near it throws its shadow outward.
+func _light(p: Vector3, energy: float, rng_m: float, up := 1.5) -> void:
 	# (the smoke and the air round it light up with it, in the browser too)
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
-		air.flash(p + Vector3(0, 1.5, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
+		air.flash(p + Vector3(0, up, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
 	if _lights.is_empty():
 		return
 	var l: OmniLight3D = _lights[_light_i]
 	_light_i = (_light_i + 1) % _lights.size()
-	l.global_position = p + Vector3(0, 1.5, 0)
+	l.global_position = p + Vector3(0, up, 0)
 	l.light_energy = energy
 	l.omni_range = rng_m
 	# (its bloom in the air: by day a burst's flash is a blink the daylight
@@ -369,7 +372,7 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			vfx.splash(Vector3(p.x, WaterMap.LEVEL, p.z), size)
 		return
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
-	_light(p, 4.5 * size, 12.0 + 9.0 * size)
+	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
 	if _visible_at(p):

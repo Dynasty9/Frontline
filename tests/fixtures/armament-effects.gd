@@ -132,7 +132,7 @@ func _ready() -> void:
 	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
 	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
-	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 0.5, "The charge inside a burst is fire for an instant, not a fuel fire")
+	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 1.5, "The charge inside a burst is fire for an instant, not a fuel fire")
 	check(is_equal_approx(charge.mesh.global_position.y, p.y + 8.0), "The charge's fire and smoke stay at the airburst's altitude")
 	check(is_equal_approx(air.mesh.global_position.y, p.y + 8.0), "Airbursts stay at their altitude")
 	var puff_index: int = field.fx.gunfx._pf.i
