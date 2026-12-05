@@ -166,6 +166,10 @@ func _recipes() -> Array:
 		["ui_slam", _ui_slam.bind(false)],
 		["ui_slam_low", _ui_slam.bind(true)],
 		["ui_medal", _ui_medal],
+		# grenades (projectile.gd)
+		["grenade_bounce", _grenade_bounce],
+		["spoon", _spoon],
+		["smoke_pop", _smoke_pop],
 	]
 
 
@@ -741,6 +745,50 @@ func _thud(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in n:
 		var t := float(i) / RATE
 		s[i] = (sin(TAU * 110.0 * t) * 0.8 + (rng.randf() - 0.5) * 0.3) * exp(-t * 30.0)
+	return _wav(s)
+
+
+## A grenade coming down on the ground: half a kilo of steel, a dull knock
+## with a short ring in it.
+func _grenade_bounce(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.16 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var knock := sin(TAU * 185.0 * t) * exp(-t * 55.0) * 0.8
+		var ring := (sin(TAU * 2140.0 * t) * 0.16 + sin(TAU * 3370.0 * t) * 0.09) * exp(-t * 70.0)
+		var grit := (rng.randf() - 0.5) * 0.35 * exp(-t * 120.0)
+		s[i] = (knock + ring + grit) * minf(t * 3000.0, 1.0)
+	return _wav(s)
+
+
+## The safety lever springing off as a grenade leaves the hand: a light
+## metallic ping.
+func _spoon(_rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.14 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		s[i] = (sin(TAU * 3120.0 * t) * 0.3 + sin(TAU * 4710.0 * t) * 0.18 + sin(TAU * 6890.0 * t) * 0.08) * exp(-t * 42.0) * minf(t * 4000.0, 1.0)
+	return _wav(s)
+
+
+## A smoke grenade starting to burn: the fuze's pop, then the hiss of the
+## smoke forced out of its vents, dying down as the cloud builds.
+func _smoke_pop(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(2.4 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.35
+		var pop := (sin(TAU * 240.0 * t) * 0.7 + white * 0.5) * exp(-t * 60.0)
+		var hiss := (white - low) * 0.34 * minf(t * 14.0, 1.0) * exp(-t * 1.5) * (0.85 + 0.15 * sin(TAU * 9.0 * t))
+		s[i] = pop + hiss
 	return _wav(s)
 
 
