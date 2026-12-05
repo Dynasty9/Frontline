@@ -52,6 +52,23 @@ scenarioTests([
     },
   },
   {
+    scenario: "paradrop",
+    seed: 1,
+    secs: 40,
+    does: "an Airborne Section jumps and forms up on its field; a Xi'an is shot down over a Cheetah with its stick aboard",
+    check: async (f) => {
+      f.atLeast("support_blackfish_drop", 1, "the Blackfish came in");
+      f.atLeast("para_jumped", 6, "six men jumped");
+      f.atLeast("para_landed", 6, "and six landed");
+      const section = await f.soldiers({ team: 0 });
+      assert.equal(section.length, 6, "the Airborne Section is on the field");
+      assert.ok(section.every((s) => !s.chute && s.height < 0.5), "all of it on the ground");
+      f.atLeast("veh_sam", 1, "the Cheetah fired on the Xi'an");
+      f.atLeast("para_plane_down", 1, "and shot it down");
+      f.atLeast("para_lost", 1, "with men still aboard");
+    },
+  },
+  {
     scenario: "heli",
     seed: 1,
     secs: 50,

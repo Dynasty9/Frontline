@@ -1097,7 +1097,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			Soldier.Act.CRAWL, Soldier.Act.CLIMB, Soldier.Act.DIVE, Soldier.Act.FLINCH, Soldier.Act.PICKUP, Soldier.Act.LIMP,
 			Soldier.Act.VAULT, Soldier.Act.DAZED, Soldier.Act.MELEE, Soldier.Act.HANDSUP, Soldier.Act.LAUNCH,
 			Soldier.Act.IDLE_CHAT, Soldier.Act.IDLE_LAUGH, Soldier.Act.IDLE_SMOKE, Soldier.Act.IDLE_SIT, Soldier.Act.IDLE_STRETCH, Soldier.Act.IDLE_LOOK,
-			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED]:
+			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE]:
 		ik_l = false
 		ik_r = false
 	if act == Soldier.Act.IDLE_CHECK:
@@ -1246,6 +1246,22 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				t_head = Vector3(-0.15, 0, 0)
 				show_nade = true
 				k = 12.0
+			Soldier.Act.CHUTE:
+				# under the canopy: hands up on the risers, feet and knees together
+				# and a little bent for the landing, the rifle slung, looking down
+				# at where he's going
+				var swing := sin(act_time * 1.5 + seedf) * 0.06
+				_sling()
+				t_arl = Vector3(PI - 0.45, 0, -0.3)
+				t_arr = Vector3(PI - 0.45, 0, 0.3)
+				t_fal = Vector3(0.35, 0, 0)
+				t_far = Vector3(0.35, 0, 0)
+				t_thl = Vector3(0.3 + swing, 0, 0.04)
+				t_thr = Vector3(0.3 + swing, 0, -0.04)
+				t_shl = Vector3(-0.5, 0, 0)
+				t_shr = Vector3(-0.5, 0, 0)
+				t_torso = Vector3(-0.08, 0, swing)
+				t_head = Vector3(0.3, 0, 0)
 			Soldier.Act.WINDED:
 				# blown: bent over, hands on his knees, his back heaving; the rifle
 				# hangs from its sling

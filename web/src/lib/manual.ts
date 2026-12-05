@@ -192,6 +192,7 @@ const SUPPORT = table("SUPPORT").map(({ id, body }) => ({
   fly: text(body, "fly"),
   model: text(body, "model"),
   recon: flag(body, "recon"),
+  drop: text(body, "drop"),
   pattern: text(body, "pattern"),
   desc: text(body, "desc"),
 }))
@@ -389,6 +390,8 @@ const fireMax = max(SQUADS, squadFire)
 const squadCostMax = max(SQUADS, (s) => s.cost)
 const squads: Entry[] = SQUADS.map((s) => {
   const free = s.cost === 0
+  // a squad that only a transport brings: it jumps from it (Paradrop)
+  const dropped = SUPPORT.find((sup) => sup.drop === s.id)
   const counts = new Map<string, number>()
   for (const m of s.members) counts.set(unit.get(m)?.name ?? m, (counts.get(unit.get(m)?.name ?? m) ?? 0) + 1)
   const members = [...counts].map(([n, c]) => (c > 1 ? `${c} × ${n}` : n)).join(", ")
@@ -398,7 +401,11 @@ const squads: Entry[] = SQUADS.map((s) => {
     team: s.team,
     side: sideName(s.team),
     group: "Squads",
-    kind: free ? `${s.members.length} men · comes with its vehicle` : `${s.members.length} men · ${s.cost} supply`,
+    kind: dropped
+      ? `${s.members.length} men · comes by parachute`
+      : free
+        ? `${s.members.length} men · comes with its vehicle`
+        : `${s.members.length} men · ${s.cost} supply`,
     description: s.desc,
     facts: [
       { label: "Men", value: `${s.members.length}`, frac: share(s.members.length, 6) },
@@ -407,7 +414,11 @@ const squads: Entry[] = SQUADS.map((s) => {
       { label: "Training time", value: free ? "-" : `${round(s.time)} s` },
       { label: "Members", value: members },
     ],
-    notes: [`Trained at: ${!free ? "the Barracks" : s.team === 0 ? "an IFV (Factory)" : "a BTR (Factory)"}`],
+    notes: [
+      dropped
+        ? `Dropped by: the ${dropped.name}`
+        : `Trained at: ${!free ? "the Barracks" : s.team === 0 ? "an IFV (Factory)" : "a BTR (Factory)"}`,
+    ],
     model: true,
   }
 })
@@ -655,7 +666,7 @@ const supportGroup = (s: (typeof SUPPORT)[number]) =>
     ? "Reconnaissance"
     : s.fly === "a10"
       ? "Strafing runs"
-      : s.fly === "jet"
+      : s.fly === "jet" || s.fly === "drop"
         ? "Air strikes"
         : s.fly === "orbit"
           ? "Gunships & drones"

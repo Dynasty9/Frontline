@@ -6,7 +6,8 @@ extends Entity
 enum Life {ALIVE, DOWNED, DEAD, SURRENDER, CAPTIVE, HIDDEN}
 enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
-	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED}
+	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED,
+	CHUTE}
 enum Cov {NONE, LOW, LEAN, HIDE}
 const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category]. %s = the related entity's name.
@@ -26,6 +27,7 @@ const DOING := [
 	["Throwing himself on a grenade!", "stress"], ["Kicking the grenade away", "fight"], ["Clearing the house", "fight"],
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
+	["Coming down by parachute", "move"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -157,6 +159,12 @@ var view_lod := false
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
 var detached := false  # under a direct order of his own until the squad is given one
+# Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
+var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)
+var chute_v := Vector3.ZERO  # (server) how he's moving through the air
+var chute_land := Vector3.ZERO  # (server) the clear spot he's steering for
+var chute_cut := 0.0  # (server) seconds more on the ground getting out of his harness
+var _canopy: Node3D  # (view) the canopy drawn over him
 # The player's standing orders for him (given to him or to his whole squad).
 # Stance: AUTO is his own judgement; otherwise he lies down, keeps low or stays
 # up wherever he is. Fire discipline: FREE (fire at will), RETURN (only once
@@ -414,6 +422,8 @@ func _update_doing_work() -> void:
 						d = 49
 					Act.WINDED:
 						d = 51
+					Act.CHUTE:
+						d = 53
 			if d == 0:
 				if hit_dirt_t > 0.0 and act != Act.DIVE:
 					d = 50
@@ -491,6 +501,8 @@ func apply_props(d: Dictionary) -> void:
 		stance = d.stance
 	if d.has("roe"):
 		roe = d.roe
+	if d.has("chute"):
+		chute = 0.0  # (server) spawned in the air, out of an aircraft's door
 
 
 func get_props() -> Dictionary:
@@ -508,7 +520,7 @@ func on_spawned() -> void:
 	udef = Defs.UNITS[utype]
 	wdef = Defs.WEAPONS.get(udef.weapon, {})
 	if srv:
-		if world.water and world.water.too_deep(position):
+		if chute < 0.0 and world.water and world.water.too_deep(position):
 			position = world.nav.nearest_walkable(position)
 			position.y = world.ground_y(position)
 		var armor := world.rules.has_upgrade(team, "armor")
@@ -839,6 +851,8 @@ func sim(dt: float) -> void:
 		hit_dirt_t -= dt
 	if roped != null:
 		_rope_hang()
+	elif chute >= 0.0 or chute_cut > 0.0:
+		Paradrop.fall(self, dt)  # under his canopy, or just down and getting out of it
 	elif flinging:
 		_fling_tick(dt)
 	else:
@@ -1411,6 +1425,8 @@ func _seek_cover(anchor: Vector3, radius: float, threats: Array) -> void:
 
 
 func go_to(p: Vector3, kind: String, mode: int) -> void:
+	if chute >= 0.0:
+		return  # in the air: he goes to his place (hold_pos) when he's down and out of his harness
 	_cancel_prone_backstep()
 	# retreats keep well clear of known enemy fire; ordinary moves skirt it
 	var care := 0.0
@@ -3092,7 +3108,7 @@ func revive(full := false) -> void:
 
 
 func fling_from(c: Vector3, power: float) -> void:
-	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging:
+	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging or chute >= 0.0:
 		return
 	var d := Defs.flat(position - c)
 	var dir := d.normalized() if d.length() > 0.05 else Defs.dir_of(world.rng.randf() * TAU)
@@ -4282,7 +4298,7 @@ func crew_mount(include_mortar_pit := false) -> Structure:
 
 ## A body lying still is sent like a building: when it changes, and now and then.
 func is_static() -> bool:
-	return life == Life.DEAD and not flinging and act != Act.CARRIED and act != Act.DRAGGED
+	return life == Life.DEAD and not flinging and chute < 0.0 and act != Act.CARRIED and act != Act.DRAGGED
 
 
 func health_frac() -> float:
@@ -4339,6 +4355,8 @@ func _view_process(dt: float, blend := -1.0) -> void:
 			facing.y = lerp_angle(facing.y, net_yaw, blend)
 			if facing != rotation:
 				rotation = facing
+	if act == Act.CHUTE and not is_instance_valid(_canopy):
+		_canopy = Paradrop.Canopy.make(self)
 	var v := life != Life.HIDDEN and seen_by_local()
 	if v != _vis:
 		visible = v
