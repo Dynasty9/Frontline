@@ -3,10 +3,10 @@ const ReplayPlayer = preload("res://scripts/game/replay_player.gd")
 
 func test_v2_0_0_replay_archives_retain_vehicle_state_without_weakening_the() -> void:
 	var player := ReplayPlayer.new()
-	assert(Net.NET_VERSION == 15, "Live multiplayer must retain its current protocol")
-	for protocol in [13, 13.0, 14, 14.0, 15, 15.0]:
+	assert(Net.NET_VERSION == 16, "Live multiplayer must retain its current protocol")
+	for protocol in [13, 13.0, 14, 14.0, 15, 15.0, 16, 16.0]:
 		assert(player._supports_replay_protocol(protocol))
-	for protocol in [12, 16, 13.5, "13", null, true]:
+	for protocol in [12, 17, 13.5, "13", null, true]:
 		assert(not player._supports_replay_protocol(protocol))
 
 	var old := _content(13)
@@ -42,7 +42,7 @@ func test_v2_0_0_replay_archives_retain_vehicle_state_without_weakening_the() ->
 	assert(not decoded.is_empty(), "A protocol-14 archive must decode")
 	assert(decoded.checkpoint.snapshots == last.checkpoint.snapshots, "Protocol-14 records are the current ones")
 
-	var current := _content(15)
+	var current := _content(16)
 	decoded = player.decode(_body(current))
 	assert(decoded.checkpoint.snapshots == current.checkpoint.snapshots, "Current aim bytes must not change")
 	assert(decoded.frames[0].snapshots == current.frames[0].snapshots)
@@ -52,9 +52,13 @@ func test_v2_0_0_replay_archives_retain_vehicle_state_without_weakening_the() ->
 	vehicle.read_state(buffer)
 	assert(vehicle.aim_offset.is_equal_approx(Vector3(12.3, -4.5, 6.7)))
 	vehicle.free()
+	# 15 records exactly what 14 did, and 16 what 15 did (it only added a live message)
+	var v15 := _content(15)
+	decoded = player.decode(_body(v15))
+	assert(not decoded.is_empty() and decoded.checkpoint.snapshots == v15.checkpoint.snapshots, "Protocol 15 archives decode as they were recorded")
 
 	# Accept exactly the known archive schemas, not arbitrary short or mixed packets.
-	for protocol in [12, 16, 13.5, "13"]:
+	for protocol in [12, 17, 13.5, "13"]:
 		var invalid := old.duplicate(true)
 		invalid.protocol = protocol
 		assert(player.decode(_body(invalid)).is_empty())
