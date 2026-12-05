@@ -222,6 +222,93 @@ func capture() -> void:
 			["bunker", Vector3(0, 0, -58), 14.0, -32.0, -0.65],
 			["position", Vector3(0, 0, -40), 55.0, -50.0, 0.35]]
 	var eyes := {}  # name -> [eye, target]: photo views that bypass the RTS camera
+	if "--capture-set=town" in OS.get_cmdline_user_args():
+		# the square's bollards: both rows from the battle camera, one row from
+		# the closest zoom, then the post at their corner from a man's eye, from
+		# a stride off, and its foot where it's set into the paving
+		var posts: Array = []
+		var post_yaw := {}
+		for piece: Array in world.decor:
+			if piece[0] == "bollard":
+				posts.append(piece[1])
+				post_yaw[piece[1]] = float(piece[2])
+		if posts.size() >= 2:
+			# (Decor lays the two rows a post of each at a time: one along z, one along x)
+			var along_z := Vector3.ZERO
+			var along_x := Vector3.ZERO
+			var corner_post: Vector3 = posts[0]
+			var corner := Vector3(posts[0].x, posts[0].y, posts[1].z)
+			for p: Vector3 in posts:
+				if absf(p.x - posts[0].x) < 0.05:
+					along_z += p / (posts.size() / 2.0)
+				else:
+					along_x += p / (posts.size() / 2.0)
+				if p.distance_to(corner) < corner_post.distance_to(corner):
+					corner_post = p
+			views.append(["bollards", (along_z + along_x) * 0.5, 72.0, -50.0, 0.7])
+			views.append(["bollards-near", along_z, 12.0, -38.0, 2.3])
+			# out of the square across the row, and along it
+			var out := Vector3(along_z.x - along_x.x, 0, 0).normalized()
+			var side := Vector3(out.z, 0, -out.x)
+			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.3, 0.82, 0.5], ["bollard-foot", 0.75, 0.2, 0.42, 0.12]]
+			# (from a man's eye across the row; close up and at its foot from
+			# the post's own carriageway side, where the bumpers mark it)
+			var street: Vector3 = Basis(Vector3.UP, float(post_yaw.get(corner_post, 0.0))) * Vector3.BACK
+			var along := Vector3(street.z, 0, -street.x)
+			for s: Array in stand:
+				var eye: Vector3 = corner_post + out * float(s[1]) + side * float(s[2])
+				if s[0] != "bollard-eye":
+					eye = corner_post + street * float(s[1]) + along * float(s[2])
+				eye.y = world.ground_y(eye) + float(s[3])
+				var target := corner_post
+				target.y = world.ground_y(corner_post) + float(s[4])
+				views.append([s[0], corner_post, 5.0, -30.0, 0.7])
+				eyes[s[0]] = [eye, target]
+		# a post whose band is half peeled (the posts' generators tell which:
+		# Decor.piece_seed, BuildingFittings.bollard_band), from where the torn
+		# edge shows, the oldest such post first (those are on main too)
+		var fittings = load("res://scripts/game/building_fittings.gd")
+		var decor_script = load("res://scripts/game/decor.gd")
+		if fittings.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "bollard_band"):
+			for i in world.decor.size():
+				var piece: Array = world.decor[i]
+				if piece[0] != "bollard":
+					continue
+				var band_rng := RandomNumberGenerator.new()
+				band_rng.seed = decor_script.piece_seed(i)
+				var band: Array = fittings.bollard_band(band_rng)
+				if not band[1]:
+					continue
+				# (the torn face is the band's BOLLARD_PEEL'th, turned by its start face and the post's yaw)
+				var sides: int = fittings.BOLLARD_SIDES
+				var torn: Vector3 = Basis(Vector3.UP, float(piece[2])) * Basis(Vector3.UP, TAU / sides * int(band[0])) * fittings._facet_out(fittings.BOLLARD_PEEL)
+				var post: Vector3 = piece[1]
+				var eye: Vector3 = post + torn * 1.1
+				eye.y = world.ground_y(eye) + 1.0
+				var target := post
+				target.y = world.ground_y(post) + 0.7
+				views.append(["bollard-peeled", post, 5.0, -30.0, 0.7])
+				eyes["bollard-peeled"] = [eye, target]
+				print("CAPTURE peeled bollard ", i, " at ", post, " eye ", eye, " target ", target)
+				break
+		# the parked car nearest the middle, from a squad's height and from the
+		# pavement beside it: glossy paint in the shade of the street
+		var parked = null
+		var middle := Vector3(world.town_rect.get_center().x, 0, world.town_rect.get_center().y)
+		for st in world.structures_near(middle, 80.0):
+			if st.skind == "car" and (parked == null or st.position.distance_to(middle) < parked.position.distance_to(middle)):
+				parked = st
+		if parked != null:
+			views.append(["parked", parked.position, 12.0, -38.0, parked.yaw + 0.9])
+			var flank: Vector3 = Basis(Vector3.UP, parked.yaw) * Vector3(1, 0, 0)
+			for parked_side in [1.0, -1.0]:
+				var eye: Vector3 = parked.position + flank * 4.5 * parked_side + Basis(Vector3.UP, parked.yaw) * Vector3(0, 0, 1.5)
+				eye.y = world.ground_y(eye) + 1.6
+				var target: Vector3 = parked.position
+				target.y = world.ground_y(parked.position) + 0.7
+				var parked_view := "parked-eye" if parked_side > 0.0 else "parked-eye-far"
+				views.append([parked_view, parked.position, 5.0, -30.0, 0.7])
+				eyes[parked_view] = [eye, target]
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
 		var fittings = load("res://scripts/game/trench_fittings.gd")

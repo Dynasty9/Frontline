@@ -165,6 +165,8 @@ func generate() -> void:
 	_spawn_late()
 	# (the junctions' and crossings' markings last: TownGen.crossings)
 	tg.crossings()
+	# (and after them the square's posts between its first bollards)
+	tg.square_posts()
 	world.set_decor(tg.decor, tg.rect)
 
 	world.terrain.release_nav()

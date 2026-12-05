@@ -1686,6 +1686,28 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.52, 0.54), "col_b": Color(0.44, 0.46, 0.48), "rough": 0.62, "metal": 0.2, "bump": 0.25, "grime": 0.0, "rust": 0.0}
 		"metal_dark":
 			return {"pattern": PAINT, "col_a": Color(0.17, 0.17, 0.17), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.5, "metal": 0.6, "bump": 0.5, "grime": 0.3}
+		"iron_black":
+			# cast iron under coats of gloss black (a street bollard): the paint
+			# is what shines, not the iron, so it's no metal but smooth, the sky
+			# and the sun in it, a faint orange peel; where it's chipped is the
+			# bollard's own business (BuildingFittings.bollard), not a pattern's
+			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3, "road_film": 0.8}
+		"iron_polished":
+			# the same casting where hands rest on it (a bollard's ball): the
+			# paint rubbed through and the iron burnished, a warm grey sheen
+			# (not all metal: all metal it only mirrors the dark street round it)
+			return {"pattern": PLAIN, "col_a": Color(0.54, 0.5, 0.45), "rough": 0.3, "metal": 0.6, "bump": 0.05, "grime": 0.0}
+		"iron_black_worn":
+			# the same paint where boots and wheels have kicked it (a bollard's
+			# plinth): chipped and dull, rust coming through and the dust of the
+			# street on it
+			return {"pattern": PAINT, "col_a": Color(0.12, 0.12, 0.125), "col_b": Color(0.36, 0.33, 0.3), "rough": 0.5, "metal": 0.0, "bump": 0.2, "grime": 0.45, "rust": 0.3, "scale": 6.0, "road_film": 0.8}
+		"reflective":
+			# retroreflective sheeting (a band round a bollard): beads of glass in
+			# a white film, so a silvery white with a sheen by day, grubby,
+			# scuffed through to the black paint under it (kept rougher than the
+			# gloss paint the bounce light leaves alone: see SsgiFx)
+			return {"pattern": PAINT, "col_a": Color(0.74, 0.75, 0.76), "col_b": Color(0.46, 0.46, 0.45), "rough": 0.28, "metal": 0.45, "bump": 0.1, "grime": 0.5, "rust": 0.0, "scale": 10.0}
 		"burnt":
 			# (the rust is a dull brown bloom, not flecks bright enough to read as embers)
 			return {"pattern": PAINT, "col_a": Color(0.085, 0.08, 0.075), "col_b": Color(0.2, 0.17, 0.15), "rough": 0.9, "metal": 0.25, "bump": 1.2, "grime": 0.2, "rust": 0.12, "scale": 1.6}
@@ -1805,6 +1827,11 @@ static func _preset(kind: String) -> Dictionary:
 			# precast and cast-in-place defence concrete: smooth formwork faces,
 			# weathered and rain-streaked, none of the pitting of old walls
 			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
+		"mortar_bed":
+			# sand-and-cement mortar struck off with a trowel (round a bollard's
+			# foot): cement grey, a shade cool beside the paving's stone, coarse,
+			# mottled where it dried unevenly, the street's dirt in it
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.345, 0.35), "col_b": Color(0.22, 0.22, 0.215), "rough": 0.95, "bump": 1.0, "grime": 0.25, "pitting": 0.0, "seams": 0.0, "scale": 12.0}
 		"shuttered":
 			# concrete cast in place against plank formwork (a pillbox): the
 			# boards' print on its walls, a warmer grey, weathered and dirtied
@@ -1930,6 +1957,7 @@ uniform float rough = 0.85;
 uniform float metal = 0.0;
 uniform float bump = 1.0;
 uniform float grime = 0.5;
+uniform float road_film = 0.0;  // scenery by a road (a bollard): the film of dried spray and dust thrown up its foot
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
@@ -3023,6 +3051,17 @@ void fragment() {
 		float gn = tnoise(uv * 2.0 + off);
 		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (road_film > 0.0) {
+			// Wheels throw the road's water up whatever stands by the kerb,
+			// and it dries to a dull film of dust up the lowest hand-spans,
+			// thick at the foot and thinning out in blotches and runs above.
+			// (Grime's darkening alone doesn't show on black paint.)
+			float blot = tnoise(vec2((tp.x + tp.z) * 14.0, tp.y * 3.0) + off);
+			float film = (1.0 - smoothstep(0.1, 0.4, weather_pos.y - ground_y + (blot - 0.5) * 0.16)) * road_film;
+			film *= 0.2 + 0.4 * tnoise(uv * 11.0 + off);
+			col = mix(col, vec3(0.22, 0.2, 0.17), film);
+			r = mix(r, 0.7, film);
+		}
 		if (masonry > 0.0 && an.y < 0.6) {
 			float crack = 0.0;
 			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);
