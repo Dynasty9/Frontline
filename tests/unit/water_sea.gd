@@ -1,0 +1,60 @@
+extends UnitTest
+## The wind sea (WaterView): the baked patch of waves and how the surface lays it down.
+
+func _mean(img: Image) -> Color:
+	var sum := Color(0, 0, 0, 0)
+	for y in img.get_height():
+		for x in img.get_width():
+			sum += img.get_pixel(x, y)
+	return sum / float(img.get_width() * img.get_height())
+
+
+func _apart(a: Image, b: Image) -> float:
+	var sum := 0.0
+	for y in range(0, a.get_height(), 4):
+		for x in range(0, a.get_width(), 4):
+			var d := a.get_pixel(x, y) - b.get_pixel(x, y)
+			sum += absf(d.r) + absf(d.g)
+	return sum
+
+
+func test_sheet_gives_a_layer_for_every_moment() -> void:
+	var layers := WaterView.sea_layers()
+	assert(layers.size() == WaterView.SEA_FRAMES)
+	for layer in layers:
+		assert(layer.get_width() == layers[0].get_width() and layer.get_height() == layer.get_width(), "Every moment the same square patch")
+		assert(layer.has_mipmaps(), "Each with mipmaps of its own, so the far sea averages out")
+	# (a patch of level sea: as much of it slopes one way as the other)
+	var mean := _mean(layers[0])
+	assert(absf(mean.r - 0.5) < 0.02 and absf(mean.g - 0.5) < 0.02, "The slopes even out over the patch")
+	assert(mean.b < 0.2, "Whitecaps are the exception, not the sea")
+
+
+func test_waves_loop_without_a_jump() -> void:
+	var layers := WaterView.sea_layers()
+	var step := _apart(layers[0], layers[1])
+	var seam := _apart(layers[WaterView.SEA_FRAMES - 1], layers[0])
+	assert(step > 0.0, "The waves move")
+	assert(seam < step * 1.5, "The last moment runs into the first like any other two")
+	assert(_apart(layers[0], layers[WaterView.SEA_FRAMES / 2]) > step * 1.2, "Half a loop on it's another sea")
+
+
+func test_cascades_are_the_same_sea_at_other_sizes() -> void:
+	var sizes: Array = []
+	for c: Array in WaterView.SEA_CASCADES:
+		assert(c.size() == 3 and c[0] > 0.0 and c[2] > 0.0)
+		assert(not sizes.has(c[0]), "No two the same size: they'd only repeat each other")
+		sizes.append(c[0])
+	assert(WaterView.SEA_CASCADES[0][0] == 1.0 and WaterView.SEA_CASCADES[0][1] == 0.0, "The first is the wind's own waves, running before it")
+	var view := WaterView.new(null)
+	var glsl := view.waves_glsl(4)
+	view.free()
+	for i in WaterView.SEA_CASCADES.size():
+		assert(glsl.contains("SEA_DIR_%d" % i) and glsl.contains("SEA_SIZE_%d" % i) and glsl.contains("SEA_SHOWN_%d" % i))
+
+
+func test_surface_draws_the_wind_sea_at_every_quality() -> void:
+	for wq in 4:
+		var w := WaterView.WATER_SHADER.replace("__WQ__", str(wq))
+		assert(w.contains("uniform sampler2DArray sea_waves") and w.contains("sea_patch(p, SEA_DIR_0"), "The sea's waves come from the baked patch")
+	assert(WaterView.WATER_SHADER.contains("smoothstep(0.0, 0.08, rm.y)"), "A look thrown down into the water isn't marched for a mirror image")

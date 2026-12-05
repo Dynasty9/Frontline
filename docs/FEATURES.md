@@ -862,7 +862,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
   gathers wherever the water meets a bank, a hull or a pile. Impacts throw up narrow sheets of spray that fall
   back into the spreading foam. Boats ride the same waves the player sees (the
-  CPU samples the waves the shader draws). What disturbs the water is drawn each frame into one map laid over
+  CPU samples the waves the shader draws). The sea's wind waves ride that swell: a 40 m patch of open sea
+  simulated offline from the spectrum a steady wind raises (`tools/vfx/bake_sea_waves.py`: slopes, height and
+  the foam left where crests fold over, 64 looping moments in a texture array), laid down at four sizes, each
+  played slower the bigger it is, as deep-water waves of that size run (one on Low, two on Medium, all from
+  High); whitecaps show where the patch's crests break, sooner the harder it blows, torn into ribbons down the
+  wind. Seen along, the surface reflects as a ruffled one does (the mean over its waves' slopes, not a
+  mirror's), so the far sea takes the sky softly. What disturbs the water is drawn each frame into one map laid over
   the water the camera looks at (the deformation layer: how far the surface is lifted, the foam on it, the air
   churned under it; a 2D canvas of a few strips and squares, so it costs next to nothing, and it isn't drawn at
   all while the water lies undisturbed), and the surface reads it: a boat's bow wave runs out in a V as a crest
