@@ -21,6 +21,11 @@ caption = "The same house at night. The window with a lamp on shows a lit room, 
 [[screenshots]]
 file = "command-camera.jpg"
 caption = "From the command camera by day, at golden hour and at night (before on the left, after on the right): at this height the rooms are a hint of colour and depth in the glass."
+
+[[videos]]
+file = "window-motion.webm"
+poster = "window-motion.jpg"
+caption = "Matched house and shop parallax, daylight then darker lighting. Separate-ref neutral Compatibility / llvmpipe software fixture; stock glass is the plain pane at right. Not integrated runtime or hardware validation."
 +++
 
 - **Each window has its own room.** The wallpaper or paint, the furniture (a table, a dresser, a sofa or nothing)

@@ -17,13 +17,25 @@ type Props = {
   onClose: () => void
 }
 
+type Film = "reel" | "look" | "vehicles"
+
+const FILMS: { name: Film; label: string }[] = [
+  { name: "reel", label: "Battle highlights" },
+  { name: "look", label: "Light and weather" },
+  { name: "vehicles", label: "Vehicle roll call" },
+]
+
+const label = (film: Film) => FILMS.find((f) => f.name === film)?.label ?? ""
+
 /**
  * The full reel, with the game's own sound, over a darkened page. Escape or a
  * click outside closes it, and closing unmounts the video, so the sound stops.
- * Its captions describe what you'd hear (there's no speech).
+ * Its captions describe what you'd hear (there's no speech). The other two
+ * films are silent loops: the same town from dawn to night, in rain and snow,
+ * and the vehicle roll call.
  */
 export function ReelDialog({ open, onClose }: Props) {
-  const [film, setFilm] = useState<"reel" | "vehicles">("reel")
+  const [film, setFilm] = useState<Film>("reel")
   return (
     <Dialog
       open={open}
@@ -39,11 +51,12 @@ export function ReelDialog({ open, onClose }: Props) {
         <DialogPrimitive.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,1280px,calc((100dvh-6rem)*16/9))] -translate-x-1/2 -translate-y-1/2 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0">
           <DialogTitle className="sr-only">Frontline gameplay footage</DialogTitle>
           <DialogDescription className="sr-only">
-            Choose battle highlights with game audio and captions, or browse the silent vehicle roll call.
+            Choose battle highlights with game audio and captions, or the silent films of light and weather and of the
+            vehicle roll call.
           </DialogDescription>
           <div className="relative">
             <fieldset aria-label="Choose footage" className="absolute -top-11 left-0 flex gap-1">
-              {(["reel", "vehicles"] as const).map((name) => (
+              {FILMS.map(({ name, label: text }) => (
                 <button
                   key={name}
                   type="button"
@@ -51,16 +64,16 @@ export function ReelDialog({ open, onClose }: Props) {
                   onClick={() => setFilm(name)}
                   className="px-2 py-1.5 text-xs font-bold text-cream/70 hover:text-foreground aria-pressed:bg-cream/15 aria-pressed:text-cream"
                 >
-                  {name === "reel" ? "Battle highlights" : "Vehicle roll call"}
+                  {text}
                 </button>
               ))}
             </fieldset>
-            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- The highlights have captions below. The vehicle roll call is silent. */}
+            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- The highlights have captions below. The other films are silent. */}
             <video
               key={film}
-              aria-label={film === "reel" ? "Battle highlights" : "Vehicle roll call"}
-              muted={film === "vehicles"}
-              loop={film === "vehicles"}
+              aria-label={label(film)}
+              muted={film !== "reel"}
+              loop={film !== "reel"}
               src={media(film, "mp4")}
               poster={media(film, "jpg")}
               controls

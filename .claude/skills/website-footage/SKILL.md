@@ -14,6 +14,7 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 | `media/hero.mp4` + `.jpg` | full-screen hero loop; also the closing section | `outputs.hero` |
 | `media/{infantry,squads,armour,fires,sea}.mp4` + `.jpg` | the five feature rows (`clip:` in `web/src/components/features.tsx`) | `outputs.<name>` |
 | `media/reel.mp4` + `.vtt` + `.jpg` | "Watch the footage" dialog, with sound and sound captions | `outputs.reel`, `stills.reel` |
+| `media/look.mp4` + `.jpg` | the same dialog's "Light and weather" film: one town in every light and weather, silent, looping | `outputs.look`, `stills.look` (the `look-*` takes: AI-vs-AI battles, since missions bring their own weather and ignore `--mood`) |
 | `media/m-<mission>.jpg` | mission cards | `stills.m-<mission>` |
 | `COUNTS`, `MISSIONS`, `RADIO`, `HARDWARE`, `TICKER` | stats, tickers, feature copy, mission cards, radio log | `web/src/lib/intel.ts` |
 

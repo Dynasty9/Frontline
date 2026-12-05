@@ -4,9 +4,9 @@
   "version": "unreleased",
   "kind": "improved",
   "summary": "House and shop windows now show the room behind the glass: walls, floor and furniture, dim by day and lamp-lit by night, instead of flat dark panes.",
-  "medium": "still",
+  "medium": "motion",
   "stage": "Game scenario off-screen: --scenario=town --seed=3, the cottage on the scenario's road, a low close view and the command camera, by day, golden hour and night.",
-  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera show it best; three moods because the rooms are lit by the time of day, and one command-camera sheet to show how it reads at play height.",
+  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera show it best; three moods because the rooms are lit by the time of day, and one command-camera sheet to show how it reads at play height. Supplemental neutral component motion shows parallax on separate exact refs; original authored stills remain unchanged. Integrated glass presets are revalidated separately in static local views.",
   "source_ref": "main 3a0832ce (before) and dines/interior-windows (after), Godot 4.7.2, Windows, RTX 3090; PNG captures saved as JPEG q80 with PIL.",
   "sources": [
     {
@@ -43,6 +43,18 @@
       "file": "changelog/unreleased/rooms-behind-windows/command-camera.jpg",
       "sha256": "70f864e7a136f8a03e0d75b72649bbaa2c9cbcc84fbea9e9b04210c8f250f51a",
       "caption": "Rows day, golden, night; before | after, each cropped x500-1300 y200-560 from --preset=high --scenario=town --seed=3 --nohud --shot-at=8 (python tools/launch.py look, 1600x900, Forward+) --focus=1,-25 --zoom=30, the sheet scaled to 1320x900."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/window-motion.webm",
+      "sha256": "886d203a25a245e2b4b769dda97a653e0965b0c5ea0758b1e6be797f841ca96b"
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/window-motion.jpg",
+      "sha256": "560893f3b05179bc0a7d2c420543f0f45fc9591de28994697d326135f9237e5f"
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/motion-capture.json",
+      "sha256": "102410d1473f1f2e20548ab6b133e7292ac88c33ba8d027a243e650c4090276d"
     }
   ],
   "output": null

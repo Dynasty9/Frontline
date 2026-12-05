@@ -778,7 +778,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
-  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, slide, climbing frame, sandbox, seesaw, roundabout), a small
+  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, a tower slide, a climbing dome, sandpit, seesaw, roundabout and spring riders, all of it years old and faded, on a wet-pour rubber floor worn through under the swings and round the roundabout), a small
   park, allotments, a car park, a bombed-out lot and a water tower on the edge of town.
 - Fences are built as the real ones are (`BuildingFences`), one bay between two posts, climbing with the ground.
   A house keeps one look: white or painted pickets, chestnut paling, or iron railings with spear heads on a dwarf
@@ -793,7 +793,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   finishes: new galvanised (compound walls), rusted and slack (farms, the Rebels), and the Coalition's dull issue
   wire. Concertina is razor tape whose clipped loops cross as it is pulled out.
 - Street lights down every street (they light up at dusk and at night), wooden utility poles carrying sagging
-  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road, the
+  power lines with a drop to each house (not down the middle of town), fire hydrants, stop signs where side streets meet the main road (lettered in road-sign type on weathered reflective sheeting, the aluminium sign clamped to its post on rails, some gouged), the
   town's name on the way in and a bus stop; traffic lights at the central crossroads (dark, the power's off), a
   telephone box, post boxes, an advertising column on the square, hoardings over car parks and bombed-out lots,
   street names at the junctions, and belongings dropped on the pavements by people fleeing the fighting. Power
@@ -805,7 +805,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   country road past the edge of town. Side streets have no room to park. Parking bays are marked out down the
   parking lanes wherever a car may stand (`TownGen.kerbside`, battles only: a mission dresses its own streets), in
   runs of up to four, each run with a blue P sign where its traffic comes to it and, a long one, a pay-and-display
-  machine on the pavement (`BuildingKerbside.parking_sign`, `pay_station`). Kerb build-outs bring the pavement out
+  machine on the pavement (`BuildingKerbside.parking_sign`, `pay_station`; the sign's plate gives the hours in the same road-sign type). Kerb build-outs bring the pavement out
   across the lane at the ends of the runs, most with a street tree in an iron grate (`TownGen._buildouts`; the tree
   is a structure, tree variant 4, always a broadleaf). About three bays in five still have a car, mostly the
   ordinary hatchbacks and estates, each facing the way the traffic ran on its side (a few the other way), now and
@@ -2342,6 +2342,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   roughly 110 mm round, throw a fountain of earth, falling clods and a ground dust cloud; sustained flames
   and burning fragments belong to vehicle fuel explosions. Calibre is an artistic scale reference, not a
   physical blast calculator. Airbursts omit ground layers, and impacts use height above the local terrain.
+  The charge itself shows inside the dust: a ball of fire for a few frames (the fuel simulation played small and
+  quick), then the dark smoke of burnt explosive climbing out of the cloud and thinning away; a glare round the
+  flash, white-hot casing splinters, a ring of dust driven out along the ground by the blast wave, and the
+  bigger pieces arcing clear with smoke trailing off them, all laid out at the burst and flown by the GPU.
+- **Grenades and shells in flight.** A thrown grenade is drawn a little over life size, turns over in the
+  air, sheds its lever as it leaves the hand, leaves a thread of fuze smoke along its arc, and knocks up dust
+  (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
+  vents before the cloud builds. Mortar bombs and gun shells have their own shapes, and a dark streak behind
+  them as long as the eye would smear them at their speed. The host draws all of them between simulation ticks.
   Connected smoke and dust billows come from CC0 JangaFX fluid simulations baked into animated textures.
   Six directional lighting channels let them respond to the battlefield's sun and sky. Two elevation views and
   motion-assisted frame blending preserve detail as the cloud rolls and expands. Depth fading softens its

@@ -16,6 +16,8 @@ func test_house_glass_shows_a_room_behind_it() -> void:
 	check(Mats.get_mat("glass").get_shader_parameter("interior_rooms") == true, "house glass shows its room")
 	check(Mats.get_mat("window_lit").get_shader_parameter("interior_rooms") == true, "lit glass shows its lamp-lit room")
 	check(Mats.get_mat("armor_glass").get_shader_parameter("interior_rooms") != true, "a vehicle's ballistic glass has no room behind it")
+	check(Mats.get_mat("glass_blind").get_shader_parameter("interior_rooms") != true, "closed blind glass keeps its slats, not an interior room")
+	check(Mats.get_mat("glass_blind").get_shader_parameter("pattern") == Mats.WOOD, "blind glass retains its slat pattern")
 
 
 func test_panes_carry_their_window_on_their_uvs() -> void:
