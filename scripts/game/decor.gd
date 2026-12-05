@@ -1058,6 +1058,35 @@ const STREET_LIGHT := {"night": 5.0, "rain_night": 5.0, "dusk": 2.2, "rain_dusk"
 ## The street lights go off and on at this strength, as one mood blends into
 ## the next while time passes: well into the dusk, not with the sun still high.
 const LIGHTS_ON := 1.8
+## How strongly a lamp glows in a halo of the wet air round it, by mood: the
+## rain after dark, when every drop near the bulb scatters its light (the dry
+## night's air is too clear for more than the volumetric fog's faint glow).
+const HALO := {"rain_dusk": 0.35, "rain_night": 0.5}
+const HALO_SIZE := 4.5  # (metres across)
+const HALO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float k = 0.0;
+uniform vec3 col : source_color = vec3(1.0, 0.8, 0.55);
+void vertex() {
+	// (always turned to the eye)
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	// a bright core falling off fast, then a wide faint skirt: the light the
+	// drops nearest the bulb scatter, and the rest further out
+	float r = length(UV * 2.0 - 1.0);
+	float g = (exp(-r * r * 30.0) * 0.5 + exp(-r * 5.0) * 0.12) * (1.0 - smoothstep(0.7, 1.0, r));
+	// (none right at the lens, where it would fog the whole view)
+	g *= smoothstep(1.5, 5.0, -VERTEX.z);
+	vec3 c = col * g * k;
+	if (OUTPUT_IS_SRGB) { c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+	ALBEDO = c;
+}
+"""
+var _halo_mat: ShaderMaterial
+var _halo_mesh: QuadMesh
+var _halo := 0.0
 
 
 func _apply_mood() -> void:
@@ -1067,8 +1096,12 @@ func _apply_mood() -> void:
 	if lit < LIGHTS_ON:
 		lit = 0.0
 	var was_on := _lit > 0.0
+	var had_halo := _halo > 0.0
 	_lit = lit
-	if was_on == (lit > 0.0):
+	_halo = (atmo.by_mood(HALO, 0.0) if atmo else 0.0) * lit / 5.0
+	if _halo_mat:
+		_halo_mat.set_shader_parameter("k", _halo)
+	if was_on == (lit > 0.0) and had_halo == (_halo > 0.0):
 		# (on still, or off still: only brighter or dimmer)
 		for key in _light_nodes:
 			for l: OmniLight3D in _light_nodes[key]:
@@ -1076,6 +1109,24 @@ func _apply_mood() -> void:
 		return
 	for key in _chunk_lights:
 		_apply_mood_chunk(key)
+
+
+## A halo for a lamp in the wet air (one shared mesh and material).
+func _halo_quad() -> MeshInstance3D:
+	if _halo_mat == null:
+		_halo_mat = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = HALO_SHADER
+		_halo_mat.shader = sh
+		_halo_mesh = QuadMesh.new()
+		_halo_mesh.size = Vector2(HALO_SIZE, HALO_SIZE)
+	_halo_mat.set_shader_parameter("k", _halo)
+	var q := MeshInstance3D.new()
+	q.mesh = _halo_mesh
+	q.material_override = _halo_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.extra_cull_margin = HALO_SIZE
+	return q
 
 
 func _apply_mood_chunk(key: Vector2i) -> void:
@@ -1097,3 +1148,5 @@ func _apply_mood_chunk(key: Vector2i) -> void:
 		l.add_to_group(&"probe_light")  # (its glow lights the probes round it: LightProbes)
 		add_child(l)
 		_light_nodes[key].append(l)
+		if _halo > 0.0 and world.get("has_view") == true:
+			l.add_child(_halo_quad())

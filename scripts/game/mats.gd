@@ -36,6 +36,9 @@ const OIL := 26
 const SHEETING := 27
 const MILL := 28
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
+## The paving the rain soaks (set_street_wet): the road's, and the stone
+## people walk on beside it.
+const STREET_WET: Array[String] = ["asphalt", "road_paint", "oil", "pavement", "square_paving", "curbstone", "tactile"]
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
 const ASPHALT_SHADER := """
@@ -149,17 +152,20 @@ float rain_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yz
 // runs out at a capillary wave's pace, a packet of crests 6 cm apart, dying
 // away as it spreads: 10 to 21 cm and as strong as the drop was big.
 vec2 rain_ring_layer(vec2 p, float t, float salt) {
-	vec2 q = p / 0.55;
+	// (a drop's ring runs out a few centimetres and is gone in a fraction of
+	// a second, the next one somewhere else: small, quick and many, never a
+	// pattern of the same circles)
+	vec2 q = p / 0.36;
 	vec2 cell = floor(q);
 	float phase = rain_hash(cell + salt);
 	float cycle = floor(t + phase);
 	float age = t + phase - cycle;
 	vec2 at = vec2(rain_hash(cell + cycle * 0.37 + salt), rain_hash(cell.yx + cycle * 0.61 + 7.7));
-	vec2 d = (q - cell - 0.33 - 0.34 * at) * 0.55;
+	vec2 d = (q - cell - 0.3 - 0.4 * at) * 0.36;
 	float r = length(d);
-	float big = mix(0.6, 1.25, rain_hash(cell.yx * 1.3 + cycle * 0.83 + salt));
-	float x = r - age * 0.17 * big;
-	float fade = pow(1.0 - age, 1.5) * big * step(0.3, rain_hash(cell * 1.7 + cycle + salt));
+	float big = mix(0.45, 1.2, pow(rain_hash(cell.yx * 1.3 + cycle * 0.83 + salt), 1.6));
+	float x = r - age * 0.11 * big;
+	float fade = pow(1.0 - age, 3.0) * big * step(0.35, rain_hash(cell * 1.7 + cycle + salt));
 	float env = exp(-x * x * 494.0) * fade;  // (a Gaussian packet 4.5 cm wide)
 	float slope = 0.0045 * env * (104.7 * cos(104.7 * x) - 988.0 * x * sin(104.7 * x));
 	return d / max(r, 0.0001) * slope;
@@ -170,7 +176,7 @@ vec2 rain_ring_layer(vec2 p, float t, float salt) {
 vec2 rain_rings(vec2 p, float footprint, float amount) {
 	float keep = amount * rain_fx.x * (1.0 - smoothstep(0.012, 0.03, footprint));
 	if (keep <= 0.0) { return vec2(0.0); }
-	float t = rain_fx.w * 1.35;
+	float t = rain_fx.w * 2.1;
 	// further layers are turned against the first, so no grid lines up
 	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	vec2 s = rain_ring_layer(p, t, 0.0);
@@ -520,9 +526,10 @@ static func paving(kind: String) -> ShaderMaterial:
 
 
 ## Rain on the streets: the paving laid over the road ribbons (junctions,
-## markings, car parks) darkens and holds puddles just as the ribbons do.
+## markings, car parks) darkens and holds puddles just as the ribbons do, and
+## so do the pavements, kerbs and the square, so a town reads wet from above.
 static func set_street_wet(value: float) -> void:
-	for kind in ["asphalt", "road_paint", "oil"]:
+	for kind in STREET_WET:
 		for m in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
@@ -2951,22 +2958,27 @@ void fragment() {
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;
-	if ((pattern == 18 || pattern == 22 || pattern == 26) && wet > 0.0) {
+	if (wet > 0.0) {
 		// as the road ribbons do it: darkened by the rain, puddles in the dips
+		// (only the paving Mats.set_street_wet names is ever wet; concrete
+		// flags drain better than the road and hold fewer, shallower puddles)
+		bool flags = !(pattern == 18 || pattern == 22 || pattern == 26);
 		vec3 soaked = ALBEDO;
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked / 12.92, pow((soaked + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), soaked)); }
 		vec2 rain = street_wetness(wet, street_puddle(noise_tex, wpos.xz));
-		float pud = rain.y;
-		soaked *= 1.0 - rain.x * 0.45;
+		float pud = flags ? rain.y * 0.6 : rain.y;
+		soaked *= 1.0 - rain.x * (flags ? 0.55 : 0.62);
 		soaked = mix(soaked, soaked * 0.5, pud);
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked * 12.92, 1.055 * pow(max(soaked, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), soaked)); }
 		ALBEDO = soaked;
-		ROUGHNESS = mix(mix(ROUGHNESS, 0.3, rain.x), 0.03, pud);
+		// (the film of water smooth over the grain, as on the road ribbons:
+		// the engine's screen-space reflections then mirror the street in it)
+		ROUGHNESS = mix(mix(ROUGHNESS, 0.12 + 0.1 * texture(noise_tex, wpos.xz * 0.7).r, rain.x), 0.03, pud);
 		SPECULAR = mix(0.4, 0.5, pud);
-		// standing water lies flat over the stone
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_surface_basis(wpos)[2], 0.0)).xyz, pud));
-		// the rain rings the puddles and, faintly, the wet film on the stone
-		vec2 ring = rain_rings(wpos.xz, length(fwidth(wpos.xz)), max(pud, wet * 0.25));
+		// standing water lies flat over the stone, and the film half flattens it
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_surface_basis(wpos)[2], 0.0)).xyz, max(pud, rain.x * 0.6)));
+		// the rain rings the puddles (the film only shivers: the road ribbons')
+		vec2 ring = rain_rings(wpos.xz, length(fwidth(wpos.xz)), pud);
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(length(fwidth(wpos.xz))) * pud);
 		// and the lights smeared down it toward the eye (WetLights)

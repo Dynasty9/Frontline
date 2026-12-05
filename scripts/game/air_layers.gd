@@ -36,7 +36,7 @@ const MOOD := {
 	"night": [3.5, 0.0004, 0.35, 0.6, 0.0045],
 	"rain": [4.0, 0.0006, 0.4, 0.3, 0.0],
 	# (the wet air after dark glows round the lamps and beams, as the night's does)
-	"rain_dusk": [4.0, 0.0005, 0.4, 0.35, 0.002],
+	"rain_dusk": [4.0, 0.0005, 0.4, 0.35, 0.003],
 	"rain_night": [4.0, 0.0004, 0.35, 0.35, 0.003],
 	"hazy": [3.5, 0.0012, 1.4, 0.6, 0.002],
 	# (the falling snow thickens the air, and the sun behind the cloud barely
@@ -58,7 +58,8 @@ const RAIN_D := 0.003
 const SMOKE_COL := Color(0.66, 0.67, 0.7)
 const DUST_COL := Color(0.78, 0.73, 0.64)
 ## How heavy the far showers are, by mood.
-const RAIN_CURTAINS := {"rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0}
+## (After dark they're lit by nothing: faint, or they'd hang in the sky as dark smudges.)
+const RAIN_CURTAINS := {"rain": 1.0, "rain_dusk": 0.3, "rain_night": 0.2}
 ## The volume reaches this far past the map's edge, thinning out to nothing.
 const EDGE := 60.0
 ## How far the volumetric fog reaches from the camera (m): a little beyond

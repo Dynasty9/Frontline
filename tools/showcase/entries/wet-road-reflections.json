@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/wet-road-reflections.md",
-  "summary": "On wet ground, street lamps, headlights, lit windows and fires reflect as long streaks running down the road toward the viewer, sharper in the puddles, fading as the ground dries.",
+  "summary": "In the rain the road is a dark mirror: lamps, headlights, lit windows and fires run down it toward the viewer as narrow streaks with a hot core, and the street around shows in it.",
   "medium": "still",
-  "stage": "python tools/launch.py look --res 1280x720 (High, hidden desktop) on this branch, in real rain_night and rain_dusk battles; before = FL_DEBUG_WET_LIGHTS_OFF=1, same run otherwise.",
-  "rationale": "The change is how a still wet night frame looks from a low eye, so matched off/on stills from the same seed, time and camera show it with nothing else changed. Low views are the point: from the command camera's steep view the reflections are short and faint, as physics says.",
+  "stage": "python tools/launch.py look --res 1280x720 (High, hidden desktop) on this branch, in real rain_night and rain_dusk battles; before = FL_DEBUG_WET_LIGHTS_OFF=1 (streaks, the road's mirror and the grass's glint off), same run otherwise.",
+  "rationale": "The change is how a still wet frame looks, so matched off/on stills from the same seed, time and camera show it with nothing else changed: low views for the mirror and the streaks, the command camera for how a wet town reads from above.",
   "source_ref": "dines/wet-road-streaks-fd9b0c (Godot 4.7.2, Windows). Before and after from one build, the reflections switched off by FL_DEBUG_WET_LIGHTS_OFF.",
   "capture": {
     "street": "--aivai --seed=3 --mood=rain_night --nohud --focus=10,-10 --zoom=14 --pitch=5 --cam-yaw=0 --photo-at=8 --photo=pos:34:1.5:-11,yaw:100,pitch:-3 --photo-capture --photo-quit",
@@ -12,42 +12,44 @@
     "gpu_cost": "python tools/launch.py look --res 1920x1080 -- <view> --mood=rain_night --preset=high --gpu-bench --gpu-bench-at=12 --gpu-bench-only=wet_lights --gpu-bench-cycles=16 --gpu-bench-frames=30"
   },
   "limitations": [
-    "From the command camera's steep view the reflections are short and faint, as physics says; the low views are the point.",
-    "GPU cost measured on one machine (RTX 3090) with other sessions sharing it; the bench's interleaved off/on blocks keep that load out of the difference."
+    "Before still has the darker, glossier wet asphalt and pavements (they are the materials, not the switch), so the pairs show the reflections themselves.",
+    "Checked against Wikimedia Commons photographs of rainy streets at night (near-black asphalt, crisp vertical light columns broken by puddles, lamps with halos): the streaks' length and core, the asphalt's darkness and the patchy pooling follow them; the game's film is uniform where real roads hold oil sheens and tyre tracks.",
+    "GPU cost measured on one machine (RTX 3090) with other sessions sharing it; the bench's interleaved off/on blocks keep that load out of the difference.",
+    "The browser build (Compatibility) draws neither the streaks nor the mirror: checked to compile and render without errors."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/wet-road-reflections/street-night-before.jpg",
-      "sha256": "27e6364ec3fa6dc68ec352a3b257870d199ec6d844b1ccd5dd9825fa4e8dfd5f"
+      "sha256": "45e94819af4e7f87c7b620189402a235058a74ae0c1165c8860cd7891a3aabc2"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/street-night-after.jpg",
-      "sha256": "0d351d0802796a06e95bbfa97a8ec7d6eaf059505ec33d6f5076af1ed8c220d9"
+      "sha256": "cf5570fd1d24daf99821737b2f8f553a1936db9002600fecb3057e38a5f34116"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/road-night-before.jpg",
-      "sha256": "b654f1c1c01538d7a130ac7699ea8fb4c697dba460c147c0fe21011189c56d52"
+      "sha256": "7700b7ef7920f5e6a22484f3a072746add2d92cac86f65ae043dc743dc047c39"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/road-night-after.jpg",
-      "sha256": "f88f5bb9329ba3b1df89da0a18cd3471d29ca1f8b054ff931b101013e039539a"
+      "sha256": "4da4eff94dc0b79fc7304bf6d61efae1131e074a79dbf3d7d9110e1551a5f596"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/fires-in-the-rain.jpg",
-      "sha256": "504fd0924aaff73334cc3de825ce1f467e3381de135ad402efde37fd48152d29"
+      "sha256": "292ee1b0e2110ebaee5d74bcbe7b19bfc3bc0b688f323b3ce0ae8c7e05f0186f"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/more-views.jpg",
-      "sha256": "99ddc6aa17c1802c3e26bcd4c82ff70c1c4edbe2bc9737f5c9e3e505ac4316f0",
+      "sha256": "c95d07833808cc6d31b353afca8ce93a259c3e19175dbe2fabc0eb59b395c38e",
       "caption": "Rows: street (photo pose as street, --mood=rain_dusk), convoy road camera --mood=rain_dusk, --aivai town --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2 --mood=rain_night, convoy --focus=0,-60 --zoom=45 --pitch=-30 --mood=rain_night; each half 1280x720 scaled to 640x360, off | on."
     }
   ],
   "output": null,
   "measured": {
     "gpu_cost_ms": {
-      "convoy road, rain_night, 1080p High, RTX 3090": "+0.14 (spread 0.03; frame 11.9 ms)",
-      "town street, rain_night, 1080p High, RTX 3090": "+0.03 (spread 0.07, within noise; frame 19.0 ms)"
+      "convoy road, rain_night, 1080p High, RTX 3090": "+0.24 (spread 0.04; frame 11.4 ms)",
+      "town street, rain_night, 1080p High, RTX 3090": "+0.18 (spread 0.51, within noise; frame 21.0 ms)"
     },
-    "control": "render scale 50% saved 5.5 and 6.7 ms in the same runs"
+    "control": "render scale 50% saved 6.0 and 7.3 ms in the same runs"
   }
 }

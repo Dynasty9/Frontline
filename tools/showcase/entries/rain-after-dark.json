@@ -11,7 +11,8 @@
     "column": "--scenario=convoy --seed=3 --mood=rain_dusk --nohud --focus=0,-75 --zoom=20 --pitch=8 --cam-yaw=3.14 --shot-at=12 --quit-after=13"
   },
   "limitations": [
-    "Stills only: the rain's motion and the thunder are the existing rain mood's, unchanged."
+    "Stills only: the rain's motion and the thunder are the existing rain mood's, unchanged.",
+    "Compared with Wikimedia Commons photographs of rainy dusks and nights: a flat grey-blue overcast with the far land lost in it, lamps haloed in the wet air, rain seen only where lit. The mountain at dusk stays a faint ghost (about 5% darker than the sky) rather than vanishing outright."
   ],
   "sources": [
     {
@@ -20,7 +21,7 @@
     },
     {
       "file": "changelog/unreleased/rain-after-dark/rain-at-dusk.jpg",
-      "sha256": "aae730ea58b25b4c5e081f89723fb59835cac49e5bb4cdb47e4aa38561ed9824"
+      "sha256": "4b6a70d929ec24cc1eeab944b96e5d8b6ca2d8d527441b608cb6a5ca3aa47c8d"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/night.jpg",
@@ -28,15 +29,15 @@
     },
     {
       "file": "changelog/unreleased/rain-after-dark/rain-at-night.jpg",
-      "sha256": "0d351d0802796a06e95bbfa97a8ec7d6eaf059505ec33d6f5076af1ed8c220d9"
+      "sha256": "cf5570fd1d24daf99821737b2f8f553a1936db9002600fecb3057e38a5f34116"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/town-from-above.jpg",
-      "sha256": "9f1ea3056e802f0ffe672263b97fe78c3217fc0186025216a2faa034baf73425"
+      "sha256": "685d28967126be681f7b8a78b224568142993e34e704e387b0d0310b24c20f77"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/column-at-dusk.jpg",
-      "sha256": "a16063184d044101e9d19875705cfcfdfeb113c68a3540f0ca5b4d6dd6f83abb"
+      "sha256": "482a992972a8f2773d537f488e8d36ea4f1734d2ead32a9ea2c0a42fc4d542aa"
     }
   ],
   "output": null
