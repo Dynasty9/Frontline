@@ -609,6 +609,77 @@ there are three.
 
 Render them with `--building-kinds=bales`.
 
+## The helipad
+
+A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
+- **Laid to the ground.** The pad keeps the fall of the ground under it (a forward pad is graded, not levelled),
+  lifted where the ground humps above that plane so it never sinks into it (`Structure` hands it the ground's
+  height). It lies on a bed: a band of gravel at its edge, then earth the colour of the scoured ground round it, out
+  across a ragged margin, made up into a shoulder where the ground falls away and cut back where it rises.
+- **The ground round it** is the grass's (`Grass`): the downwash has scoured it bare at the pad's edge and flattened,
+  thinned and dried the grass to straw for a dozen metres and more, further downwind and reaching out in fingers
+  (`Grass.wash_at`). The ground shader draws it from the road field (`Grass.wash_field`: kept below a track's middle
+  so no wheel ruts run round the pad, its kind `Grass.WASH_KIND` so the shader knows it from a track) as the meadow's
+  own bare soil feathered out into turf dried to straw, and each grass clump carries how hard it's been scoured (its
+  custom data's alpha) so the grass shader dries it right down to straw, not just its tips. The trucks have worn a track to the pad from its side's
+  nearest FOB or HQ within 90 m (`Grass._pad_track`), or, where that base is too near for one, men a path on foot. A regular army's gravel bed and fuel pit are kept
+  clear of grass; a militia's slab has the grass up to its edge. A pad built mid-battle asks for the grass to be laid
+  out again (`World`), as a bunker does.
+- **The pad.** A regular army's is AM-2 aluminium landing mat, 38 mm thick, with tapered ramp panels staked along its
+  edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few rounded, ragged
+  bites (in 5 cm steps, the arris rounded down to the broken face) with earth, lumps and rubble lying in them.
+- **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 29 and
+  30; `pad_mark` in the surface shader is the 6.8 m touchdown circle, the 3.2 m H and the pad's number, 1 to 4, by
+  the pad's place in the world: a stencilled "P" and the figure, on the slab stencilled on again since and spared
+  the wear that takes the rest of its paint, `pad_number`). The mat's
+  3.66 by 0.61 m panels lie in a brick bond under a dark olive-drab non-skid coat, dusted khaki toward its edges, one mat with only the faintest
+  difference panel to panel, the odd single panel swapped in from another mat (a sandier coat, or worn toward the
+  metal); dark joints with the dirt packed in either side
+  and a locking bar at every panel's end, so the grid reads from the battle camera, every panel's edges rounded down
+  into its joints in the bump; the coat chipped to the metal along the panel edges and worn through in hard-edged
+  patches of bright, polished metal where the wheels come down and the crews walk from the nozzle. The slab is
+  poured in three bays each way, a darker, warmer old grey, its sawn joints spalled along their arrises, a strip of
+  green-black algae a few centimetres wide in them and patches of it along its edge, tea-brown stains where water
+  stood and dried; a crack across most bays and across the corner of some, dark where it's open and greyer where
+  it's hairline, a patchy dirty halo along it, its arrises broken out here and there to paler fresh concrete; worn down to the stones in places (rounded scaled patches in the concrete's own grit and pebbles), some bays cut
+  out and poured again, potholes filled with cold asphalt.
+  Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, never put back
+  over a patch, the ghost of an older circle round it) and what the helicopters leave: rubber and scuffs where the
+  wheels come down and arcs of it scrubbed where an aircraft was turned on the spot, soot in a fan aft of each
+  exhaust, streaked along the blast, oil soaked out round under the gearbox and the engines with a darker tide-line
+  where it dried, drips round them, and the spill where the hose comes on (`BuildingAirfield.NOZZLE`),
+  and the dust the downwash blows back toward the edges. An old pad has had years more of the soot and oil.
+- **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, two with their
+  chains still shackled on and lying where they were dropped (`BuildingAirfield._chain_mesh`: links lying flat and
+  on edge in turn), or the militia's half-buried tyres, their sidewalls painted white and the blocks of their treads left black; a
+  standard windsock (3.6 m sock, 0.9 m throat, five bands, a faded orange) on a 5 m galvanised mast hinged at its
+  foot (a militia's is a 48 mm scaffold tube in an old drum of concrete), its thin galvanised throat hoop and a
+  second hoop inside it hung from a spine and two stays off the swivel's collar, the sock tapering to half its throat, flying with the weather's wind and filled by its
+  breeze (`Fires.BREEZE`, a gust either way): held round between the hoops, and past the frame, the less wind, the
+  more it bends over where the air gives out and hangs (some 60 degrees at the tail in a breeze of 0.4), tapering to
+  under half its throat, its slack fabric flattening and twisting, creased sharp in three big folds, pinched every
+  metre or so and rippling (each ring down it bellied out or drawn in in turn), its normals the folded cloth's own
+  so they take the light; the fuel off the pad's side toward the corner the windsock and the flag leave free
+  (`BuildingAirfield.fuel_pit`: as far from the H as it can lie without reaching further past the footprint than the
+  pad's fittings already did, since anything may be built hard up against the footprint; its tank some 8 m from the
+  H, inside a rotor's sweep, where a field refuelling point keeps its tanks tens of metres off): a pillow tank (its welded seams across its top, webbing handles round its flange) in a
+  lined pit inside a rounded earth bank 0.6 m high, battered back outside at 50 degrees or so and rounded round its corners, its line
+  wandering, clods on its outer face and its foot run out ragged (the earthworks' bank material, grown over
+  toward its foot through its UVs as a trench's banks are), the liner rucked up the inside and over the crest under two staggered
+  courses of sandbags (`BuildingAirfield._bag_mesh`: the game's bag shape with its seam's welt; their necks tied
+  off in tufts, paler where the cloth bunches, all in one mesh, `_bag_necks`), a bag laid round each corner, each bag sized, slumped,
+  turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid past its end bonded to
+  a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
+  its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh
+  (`BuildingAirfield.flag_mesh`) turned to the wind.
+
+The windsock takes a wind direction in the pad's local space; placed pads use the shared weather wind, so the sock
+stays downwind when the pad is rotated.
+
+Render both sides' with `--building-kinds=helipad:0,helipad:1`; in a generated world with
+`tools/showcase/helipad-world.gd`; and where each side's commander would put one in the seed 3 battle with
+`tests/fixtures/environment-views.gd --capture-set=helipad`.
+
 ## The research post
 
 A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre

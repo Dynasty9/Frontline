@@ -4870,17 +4870,21 @@ func _build_model() -> void:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
 		"helipad":
-			var white := Color(0.9, 0.9, 0.85)
-			_box(Vector3(0, 0.06, 0), Vector3(size.x, 0.12, size.z), Color(0.4, 0.4, 0.38), 0.0, false)
-			_box(Vector3(-1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(0, 0.13, 0), Vector3(2.4, 0.02, 0.5), white, 0.0, false)
-			for x in [-4.6, 4.6]:
-				for z in [-4.6, 4.6]:
-					Res.mi(model, Res.sphere(0.12, 6), Res.mat(Color(1, 0.6, 0.2), 0.5, 3.0, true), Vector3(x, 0.2, z), Vector3.ZERO, false)
-			Res.mi(model, Res.cyl(0.04, 0.04, 3.0, 4), Res.mat(Color(0.7, 0.7, 0.7)), Vector3(4.8, 1.5, -4.8))
-			_box(Vector3(5.3, 2.85, -4.8), Vector3(1.0, 0.35, 0.3), Color(1.0, 0.5, 0.1))
-			_flag = _box(Vector3(-4.8, 0.5, 4.8), Vector3(0.6, 0.6, 0.6), tc)
+			# a forward helipad (BuildingAirfield): the pad laid to the ground
+			# under it, its markings and edge lights, the windsock, the fuel
+			# and the fire point
+			var ground := Callable()
+			if world != null and not world.terrain.landform.heights.is_empty():
+				var site := Transform3D(Basis(Vector3.UP, yaw), position)
+				var land: Landform = world.terrain.landform
+				var foot_y := position.y
+				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
+			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
+			# its flag hangs from the halyard as cloth, out with the wind as the
+			# windsock flies (the halyard runs 6 cm off the pole)
+			var downwind := Vector3(wind.x, 0, wind.z).normalized()
+			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 		"tunnel":
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
@@ -4966,10 +4970,9 @@ static var _bag_mesh: ArrayMesh
 
 ## A filled sandbag in a unit box (its length along x): a pillow pressed flat
 ## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under.
-static func _pillow() -> ArrayMesh:
-	var segs := 16
-	var rings := 9
+## neck at +x narrower, lower and folded under (`segs` facets round it and
+## `rings` along it: fewer for a bag that's one of many in a merged model).
+static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 	var k := 0.4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
