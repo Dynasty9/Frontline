@@ -16,11 +16,11 @@
     "Godot import: no SCRIPT ERROR or Parse Error",
     "Headless --scenario=naval seed 3: exit 0, no script errors; boat positions unchanged from main",
     "Unit tests water_deform, scenery_water, air_layers, scenery_lighting pass",
-    "Off-screen renders at High (look), Low (shot) and the browser's renderer (web): wakes and splashes drawn, no new shader errors"
+    "Off-screen renders at High (look), Low (shot) and the browser's renderer (web): wakes and splashes drawn, no new shader errors",
+    "GPU passes with the view held still (--gpu-profile, 1600x900, High, RTX 3090, two interleaved runs each against a56a0530): open sea 7.4-7.9 ms before, 7.4-7.6 after; the beach 6.7-6.8 before, 7.1-7.2 after. Short runs: differences under about 0.3 ms are noise."
   ],
   "limitations": [
     "Stills only: the wake's motion is not shown.",
-    "No GPU cost was measured for the layer.",
     "The browser's renderer draws the foam and the churned water but not the wake's waves."
   ],
   "sources": [
