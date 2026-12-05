@@ -316,6 +316,72 @@ static func extrusion(key: String, outline: PackedVector2Array, depth: float) ->
 	return m
 
 
+## A solid turned about +y, cached by `key`: `profile` the (radius, height)
+## points of its outline from one end to the other, with its outside on the
+## left as the outline runs (out along a dish's face, round its rolled rim and
+## back under it), `segs` round. It is shaded smooth round and along, as a
+## spun or pressed thing is, except where a point is given twice: a crease.
+static func lathe(key: String, profile: PackedVector2Array, segs := 16) -> ArrayMesh:
+	var m: ArrayMesh = _shapes.get("l|" + key)
+	if m != null:
+		return m
+	var count := profile.size()
+	# each run's outward normal in the outline's plane (zero where a point repeats)
+	var side := PackedVector2Array()
+	for i in count - 1:
+		var t := profile[i + 1] - profile[i]
+		side.append(Vector2(-t.y, t.x).normalized() if t.length() > 1e-5 else Vector2.ZERO)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in count - 1:
+		if side[i] == Vector2.ZERO:
+			continue
+		var n0 := side[i]
+		if i > 0 and side[i - 1] != Vector2.ZERO:
+			n0 = (side[i - 1] + side[i]).normalized()
+		var n1 := side[i]
+		if i < count - 2 and side[i + 1] != Vector2.ZERO:
+			n1 = (side[i] + side[i + 1]).normalized()
+		var p0 := profile[i]
+		var p1 := profile[i + 1]
+		for s in segs:
+			var a0 := TAU * s / segs
+			var a1 := TAU * (s + 1) / segs
+			var c0 := Vector2(cos(a0), sin(a0))
+			var c1 := Vector2(cos(a1), sin(a1))
+			var q00 := Vector3(p0.x * c0.x, p0.y, p0.x * c0.y)
+			var q01 := Vector3(p0.x * c1.x, p0.y, p0.x * c1.y)
+			var q10 := Vector3(p1.x * c0.x, p1.y, p1.x * c0.y)
+			var q11 := Vector3(p1.x * c1.x, p1.y, p1.x * c1.y)
+			var m00 := Vector3(n0.x * c0.x, n0.y, n0.x * c0.y)
+			var m01 := Vector3(n0.x * c1.x, n0.y, n0.x * c1.y)
+			var m10 := Vector3(n1.x * c0.x, n1.y, n1.x * c0.y)
+			var m11 := Vector3(n1.x * c1.x, n1.y, n1.x * c1.y)
+			# (a ring on the axis has no width: one triangle there, not two)
+			if p1.x > 1e-5:
+				_smooth_tri(v, n, [q00, q10, q11], [m00, m10, m11])
+			if p0.x > 1e-5:
+				_smooth_tri(v, n, [q00, q11, q01], [m00, m11, m01])
+	m = _commit(v, n)
+	_shapes["l|" + key] = m
+	return m
+
+
+## A triangle with a normal at each corner, wound the way Godot draws front
+## faces (see _tri) by the way its corners' normals point.
+static func _smooth_tri(v: PackedVector3Array, n: PackedVector3Array, q: Array, qn: Array) -> void:
+	var a: Vector3 = q[0]
+	var b: Vector3 = q[1]
+	var c: Vector3 = q[2]
+	var face: Vector3 = qn[0] + qn[1] + qn[2]
+	if (b - a).cross(c - a).dot(face) > 0.0:
+		v.append_array([a, c, b])
+		n.append_array([qn[0], qn[2], qn[1]])
+	else:
+		v.append_array([a, b, c])
+		n.append_array([qn[0], qn[1], qn[2]])
+
+
 ## A round wire, pipe or rope along `points` (not cached: every run is its
 ## own), `sides` round, its frame carried along so it doesn't twist.
 static func tube_mesh(points: PackedVector3Array, r: float, sides := 4) -> ArrayMesh:

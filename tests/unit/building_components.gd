@@ -67,6 +67,17 @@ func valid(root: Node3D, what: String) -> void:
 	check(count > 0, what + ": nothing built")
 
 
+## The box round the corners of the parts built as nodes under `root`, in its
+## space: tighter than _bounds for a turned round part (a dish's reflector),
+## whose own box, turned, reaches past it.
+func _hull(root: Node3D) -> AABB:
+	var pts := _points(root)
+	var box := AABB(pts[0], Vector3.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	return box
+
+
 ## The box round everything drawn under `node`, in its parent's space.
 ## How many of a model's meshes (or their surfaces) are lit glass.
 func _lit(node: Node) -> int:
@@ -441,6 +452,129 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 						check(false, "a room's dressing stands at %s (seed %d)" % [Vector3(x, y, z), s])
 		rk.sink.root.free()
 
+	# A playground's equipment keeps to the room the playground gives it
+	# (the slide's tower is wider than its chute: the layout leaves it the
+	# room either side), and stays a few parts a piece.
+	var plays := {"swing": [func(k: BuildingKit): BuildingPlay.swings(k, Color.BLUE, true), Vector3(3.75, 2.55, 1.85)],
+		"slide": [func(k: BuildingKit): BuildingPlay.slide(k, Color.RED, Color.YELLOW), Vector3(3.9, 2.95, 1.45)],
+		"climber": [func(k: BuildingKit): BuildingPlay.climber(k, Color.GREEN), Vector3(2.4, 1.75, 2.4)],
+		"seesaw": [func(k: BuildingKit): BuildingPlay.seesaw(k, Color.YELLOW), Vector3(3.8, 1.2, 0.7)],
+		"sandbox": [func(k: BuildingKit): BuildingPlay.sandpit(k, k.rng), Vector3(3.0, 0.6, 3.0)],
+		"roundabout": [func(k: BuildingKit): BuildingPlay.roundabout(k, [Color.RED, Color.BLUE]), Vector3(2.3, 1.05, 2.3)],
+		"spring_rider": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.35, 1.3, 0.4)],
+		"duck": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.35, 1.3, 0.4)]}
+	var pg_boxes := {}
+	for pg_kind: String in plays:
+		var pl: Array = plays[pg_kind]
+		var plk := kit()
+		(pl[0] as Callable).call(plk)
+		var plb := _bounds(plk.sink.root, Transform3D.IDENTITY)
+		var pll: Vector3 = pl[1]
+		check(plb.size.x <= pll.x and plb.size.z <= pll.z and plb.end.y <= pll.y and plb.position.y >= -0.05, "a playground's piece keeps to its room (%s: %s, %s)" % [pg_kind, plb, pll])
+		check(plk.sink.parts <= 12, "a playground's piece is a few parts (%s: %d)" % [pg_kind, plk.sink.parts])
+		pg_boxes[pg_kind] = plb
+		plk.sink.root.free()
+	# ...and on any lot a playground is given (TownGen.playground_layout),
+	# no piece stands in another, in the railings, or on the benches and bin
+	# inside the gate
+	for pg_w: float in [13.0, 14.5, 17.0]:
+		for pg_depth: float in [14.5, 11.0, 9.4]:
+			var pg_rects := []
+			for pg_piece: Array in TownGen.playground_layout(pg_w, pg_depth):
+				var pg_b: AABB = pg_boxes[pg_piece[0]]
+				var pg_at: Vector2 = pg_piece[1]
+				# (in the lot's frame: x along the street, y into the lot; a
+				# piece turned "n" runs its own x into the lot)
+				var pg_r := Rect2(pg_at.x + pg_b.position.x, pg_at.y - pg_b.end.z, pg_b.size.x, pg_b.size.z)
+				if pg_piece[2] == "n":
+					pg_r = Rect2(pg_at.x - pg_b.end.z, pg_at.y + pg_b.position.x, pg_b.size.z, pg_b.size.x)
+				elif pg_piece[2] == "n_back":
+					pg_r = Rect2(pg_at.x - pg_b.end.z, pg_at.y - pg_b.end.x, pg_b.size.z, pg_b.size.x)
+				pg_rects.append([pg_piece[0], pg_r, pg_piece[0] in ["climber", "roundabout"]])
+			var pg_inside := Rect2(-pg_w * 0.5 + 0.35, -pg_depth * 0.5 + 0.35, pg_w - 0.7, pg_depth - 0.7)
+			# (and the council's notice, either side of the gate: see BuildingPlay.surfacing)
+			var pg_gate := [Rect2(pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6), Rect2(-pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6),
+				Rect2(-0.3, -pg_depth * 0.5 + 0.9, 0.6, 0.6), Rect2(1.5, -pg_depth * 0.5 + 0.55, 0.5, 0.3), Rect2(-2.0, -pg_depth * 0.5 + 0.55, 0.5, 0.3)]
+			for pg_i in pg_rects.size():
+				var pg_a: Array = pg_rects[pg_i]
+				check(pg_inside.encloses(pg_a[1]), "a playground's %s keeps inside its railings (%s x %s)" % [pg_a[0], pg_w, pg_depth])
+				for pg_g: Rect2 in pg_gate:
+					check(not pg_g.intersects(pg_a[1]), "a playground's %s keeps off the benches and the notice by the gate (%s x %s)" % [pg_a[0], pg_w, pg_depth])
+				for pg_j in range(pg_i + 1, pg_rects.size()):
+					var pg_c: Array = pg_rects[pg_j]
+					var pg_ra: Rect2 = pg_a[1]
+					var pg_rc: Rect2 = pg_c[1]
+					var pg_apart := not pg_ra.intersects(pg_rc)
+					if pg_a[2] and pg_c[2]:
+						# (two round things: their circles)
+						pg_apart = pg_ra.get_center().distance_to(pg_rc.get_center()) > (pg_ra.size.x + pg_rc.size.x) * 0.5
+					check(pg_apart, "a playground's %s and %s stand apart (%s x %s)" % [pg_a[0], pg_c[0], pg_w, pg_depth])
+	# ...and its floor, whichever way the lot runs: the rubber and its edging
+	# keep inside the railings and lie on the ground, the rubber faces up and
+	# carries its colours (and its wear) at every corner, the notice stands
+	# on the ground, and it is a few parts
+	for pg_side: float in [1.0, -1.0]:
+		var pfk := kit()
+		# (a lot of a size no town has, so its rubber is made here and its
+		# arrays are still the ones it was made from)
+		BuildingPlay.surfacing(pfk, 14.3, 10.7, TownGen.playground_layout(14.3, 10.7), pg_side, pfk.rng)
+		var pfb := _bounds(pfk.sink.root, Transform3D.IDENTITY)
+		check(pfb.size.x <= 13.55 and pfb.size.z <= 9.95 and pfb.position.y >= -0.15 and pfb.position.y < 0.0 and pfb.end.y <= 2.0, "a playground's floor keeps inside its railings, on the ground (%s)" % [pfb])
+		check(pfk.sink.parts <= 12, "a playground's floor is a few parts (%d)" % pfk.sink.parts)
+		var pf_pours := 0
+		for pf_child in pfk.sink.root.get_children():
+			var pfm := pf_child as MeshInstance3D
+			if pfm == null or pfm.material_override != Mats.get_mat("rubber_crumb"):
+				continue
+			pf_pours += 1
+			var pfa: Array = pfm.mesh.get_meta(&"src") if pfm.mesh.has_meta(&"src") else pfm.mesh.surface_get_arrays(0)
+			var pfv: PackedVector3Array = pfa[Mesh.ARRAY_VERTEX]
+			var pfc: PackedColorArray = pfa[Mesh.ARRAY_COLOR]
+			check(pfc.size() == pfv.size(), "the rubber carries a colour at every corner")
+			var pf_flat := true
+			var pf_up := true
+			var pf_worn := 1.0
+			for pf_i in range(0, pfv.size(), 3):
+				for pf_k in 3:
+					var pf_p := pfv[pf_i + pf_k]
+					pf_flat = pf_flat and pf_p.y >= BuildingPlay.POUR_TOP - 0.011 and pf_p.y <= BuildingPlay.POUR_TOP + 0.02 and absf(pf_p.x) <= 6.651 and absf(pf_p.z) <= 4.851
+					pf_worn = minf(pf_worn, pfc[pf_i + pf_k].a)
+				# (Godot's front faces wind clockwise seen from outside)
+				pf_up = pf_up and (pfv[pf_i + 1] - pfv[pf_i]).cross(pfv[pf_i + 2] - pfv[pf_i]).y <= 0.0
+			check(pf_flat, "the rubber lies on the ground inside its edging (side %s)" % pg_side)
+			check(pf_up, "the rubber faces up (side %s)" % pg_side)
+			check(pf_worn < 0.3, "the rubber is worn through somewhere (side %s: %s)" % [pg_side, pf_worn])
+		check(pf_pours == 1, "a playground's floor is one pour (%d)" % pf_pours)
+		# (and the dead leaves lie on it, in drifts: a few dozen of them, all
+		# inside the edging and just over the rubber)
+		var lf_count := 0
+		var lf_inside := true
+		var lf_out := Vector3.ZERO
+		for lf_child in pfk.sink.root.get_children():
+			var lfm := lf_child as MeshInstance3D
+			if lfm == null or lfm.material_override != Mats.get_mat("plain") or not lfm.mesh.has_meta(&"src"):
+				continue
+			var lfv: PackedVector3Array = (lfm.mesh.get_meta(&"src") as Array)[Mesh.ARRAY_VERTEX]
+			if lfv.is_empty() or lfv[0].y > 0.2:
+				continue
+			lf_count += lfv.size() / 6
+			for lf_p in lfv:
+				if not (absf(lf_p.x) <= 6.651 and absf(lf_p.z) <= 4.851 and lf_p.y > BuildingPlay.POUR_TOP + 0.01 and lf_p.y < BuildingPlay.POUR_TOP + 0.03):
+					lf_inside = false
+					lf_out = lf_p
+		check(lf_count >= 30 and lf_count <= 250, "a playground's floor has a few dozen leaves (%d)" % lf_count)
+		check(lf_inside, "the leaves lie just over the rubber inside the edging (side %s: %s)" % [pg_side, lf_out])
+		pfk.sink.root.free()
+	# A spring rider's animal is one moulding: its outline smoothed round
+	# its points, the right way round, its faces triangulated (not the fan
+	# it falls back on)
+	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK, BuildingPlay._HORSE_SADDLE, BuildingPlay._DUCK_WING] + BuildingPlay._HORSE_DARK:
+		var rd_outline := BuildingPlay._smooth(rd_points, 4 if rd_points.size() > 12 else 2)
+		var rd_area := 0.0
+		for rd_i in rd_outline.size():
+			rd_area += rd_outline[rd_i].cross(rd_outline[(rd_i + 1) % rd_outline.size()])
+		check(rd_area > 0.0 and not Geometry2D.triangulate_polygon(rd_outline).is_empty(), "a spring rider's moulding is a simple outline, counter-clockwise (%d corners)" % rd_outline.size())
+
 	# A side's HQ stands its containers and command post where its parts are,
 	# turned the way the battle puts it: its wall out in front (-z, towards
 	# the enemy), its gate on the road's side (+x), its drive in running out
@@ -638,6 +772,45 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
 					rnp_x += 0.05
 				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
+	# A research post's dress keeps to its block and the ground beside it: the
+	# parapet on its roof, the generator and blast wall by its walls.
+	var rp := Structure.preview_model("research", 0)
+	var rpb := _bounds(rp, Transform3D.IDENTITY)
+	check(rp.get_child_count() > 0 and rpb.size.x <= 10.5 and rpb.size.z <= 9.8 and rpb.position.y >= -0.05 and rpb.end.y < 9.5, "a research post keeps to its plot (%s)" % rpb)
+	rp.free()
+	# Its glazing stands a hand back in the reveal its wall panels leave, with
+	# the panels' depth to spare behind the glass.
+	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	# Its T-walls stand on their feet within their own length; its dish's
+	# frame sits on the deck and the reflector clears it; the reflector's
+	# concave face looks along its boresight, every face of it wound the way
+	# its normals point (so neither side shows its back).
+	var rtk := kit()
+	BuildingDepot.t_wall(rtk, 1.25, 2.0, Color(0.5, 0.5, 0.48), rtk.rng)
+	var rtb := _bounds(rtk.sink.root, Transform3D.IDENTITY)
+	check(absf(rtb.position.y) < 0.002 and rtb.end.y < 2.07 and rtb.size.x < 1.27 and rtb.size.z < 0.86, "a T-wall stands on its foot within its own length (%s)" % rtb)
+	rtk.sink.root.free()
+	var rdk := kit()
+	BuildingFittings.dish(rdk, Vector3(0, 3.0, 0), 1.2, Vector3(0.75, 0, 0.25), Color(0.8, 0.8, 0.77), 0.9, true)
+	var rdb := _hull(rdk.sink.root)
+	check(rdb.position.y >= 2.999 and rdb.end.y < 6.0 and rdb.size.x < 2.9 and rdb.size.z < 2.9, "a roof dish stands on its frame on the deck (%s)" % rdb)
+	rdk.sink.root.free()
+	for rr: float in [0.3, 1.2]:
+		for rf_rim: bool in [false, true]:
+			var rfa := BuildingFittings.reflector(rr, 0.3 if rr > 0.5 else 0.2, rf_rim).surface_get_arrays(0)
+			var rfv: PackedVector3Array = rfa[Mesh.ARRAY_VERTEX]
+			var rfn: PackedVector3Array = rfa[Mesh.ARRAY_NORMAL]
+			var rf_wrong := 0
+			for i in range(0, rfv.size(), 3):
+				if (rfv[i + 1] - rfv[i]).cross(rfv[i + 2] - rfv[i]).dot(rfn[i] + rfn[i + 1] + rfn[i + 2]) > 0.0:
+					rf_wrong += 1
+			check((rf_rim or rfn[0].y > 0.9) and rf_wrong == 0, "a dish's reflector faces its boresight, wound as it's shaded (r %.1f, rim %s: %d wrong)" % [rr, rf_rim, rf_wrong])
+	# Stencilled lettering is real geometry, flat on its face and the size asked
+	var rsk := kit()
+	BuildingFittings.stencil(rsk, "R-654", 0.3, Color(0.1, 0.1, 0.1))
+	var rsb := _hull(rsk.sink.root)
+	check(rsb.size.y > 0.28 and rsb.size.y < 0.36 and rsb.size.x > 0.8 and rsb.size.x < 1.3 and rsb.size.z < 0.001, "a stencil is lettering of the height asked, flat on its face (%s)" % rsb)
+	rsk.sink.root.free()
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's; a stop
@@ -1103,7 +1276,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for name: String in reach:
 		var fk := kit()
 		(reach[name][0] as Callable).call(fk)
-		var fb := _bounds(fk.sink.root, Transform3D.IDENTITY)
+		var fb := _hull(fk.sink.root)
 		var span: Vector2 = reach[name][1]
 		check(fk.sink.root.get_child_count() > 0 and fb.position.x >= span.x and fb.end.x <= span.y, "a %s keeps its width on the wall (%s)" % [name, fb])
 		check(fb.position.z >= -0.2 and fb.end.z <= reach[name][2] and fb.position.y >= -0.05 and fb.end.y <= 2.65, "a %s keeps to the face, clear of the gutter (%s)" % [name, fb])

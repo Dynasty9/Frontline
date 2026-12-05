@@ -341,6 +341,22 @@ triangle fingerprints for the ruined and intact subjects without drawing.
 Set `FL_CAPTURE_REF` to record the material revision; `motion.json` records every
 camera transform. Keep the same fixture on both checkouts for edge comparisons.
 
+## Research-post cosmetic review
+
+`building-surfaces.tscn -- --building-single --building-kinds=research:0
+--building-seed=7 --building-review --building-out=OUTPUT` records three native
+perspective views at 50, 23 and 21 metres, with a 35-degree field of view. Use
+engine flags `--fixed-fps 12 --resolution 1600x900`; each view lasts three seconds.
+The appearance seed is the preview entity ID (7 gives model RNG seed 55433).
+The final view includes a small matched grazing-light sweep.
+
+Use the same capture script on both source revisions and set `FL_CAPTURE_REF`.
+The fixed cameras do not depend on model bounds. `review-capture.json` records
+every camera and light transform, exposure, renderer and seed; each view also
+saves an early checkpoint. This preview fixture uses the game's model code, without a world or
+simulation. Label it as a fixture, preserve existing
+stills, and keep raw frames outside Git.
+
 ### Stop and parking signs
 
 `--building-single --building-kinds=stop_sign_face,stop_sign_worn,stop_sign_back,stop_sign_edge,kerbside_stop,stop_sign_full,parking_sign_face`

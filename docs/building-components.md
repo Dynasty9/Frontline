@@ -587,6 +587,89 @@ negative inset so the frame stands proud of the face and glaze it fully (`glazin
 would show the block behind. Door leaves that swing are built in their own hinge kit (`BuildingKit.nodes(pivot)`);
 `BuildingOpenings.leaf` runs the leaf out along `toward` from the hinge line.
 
+## The playground
+
+A town playground's equipment is `BuildingPlay`'s, built as councils buy it and as ten years of children and
+weather leave it: heavy round steel tube powder-coated (a swing's top beam is 114 mm tube, its legs 89 mm, so the
+frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
+stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
+signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
+colours (`panel`), all of them chalky and paler, on surfaces of their own (`powder_coat`, `galv_kit`, and `hdpe`
+with a slight sheen and the mottle of moulded plastic)
+that take the years in the surface shader (`kit_weather`; `kit_rust` none on plastic): what faces up bleached chalky
+in patches, the paint chipped
+through to grey zinc, mud splashed up the lowest 30 cm of every leg and a collar of wet dirt where it meets the
+rubber, rust just above that and blooming here and there:
+- **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
+  beam's domed end, a saddle under it), bearing hangers on bands round the beam, two seats on galvanised
+  chain: a flat seat is a strap of rubber sagging between steel clamps, shackled to the chains; one of them is often
+  a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
+  sides under a rolled rim that dips at the front, a strap up the front to a rolled bar so the leg holes are either
+  side, the chains' shackles through its rim.
+- **A tower slide** (`slide`): four 114 mm posts, a deck 1.2 m up, moulded side panels with a rolled rim, bolted
+  to the posts at their corners by bolt heads you can see, portholes cut through them (`Geo.holed`) with a lip round
+  each, a smooth moulded pitched roof (a rolled lip along its eaves and gables, three rounded ribs a side, a ridge
+  cap), a ladder with
+  hand loops at the
+  top, a bar over the chute to make children sit, and a polished chute (`stainless`, bright and mirror-smooth) in
+  coloured sides falling at 32 degrees
+  (1.6 m of slope from a 1.2 m deck) to a run-out on its own legs.
+- **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, one triangle in nine filled with a panel
+  (more read as a patchwork from the battle camera).
+- **A seesaw** (`seesaw`): a box-section beam with rounded ends on a pivot frame bolted to a small concrete plinth
+  standing a hand proud of the rubber, moulded rubber seats (a dished pan
+  curling up into a back) and hoop handles, and under each seat
+  an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
+  staggered rows of tread blocks round the crown.
+- **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand scuffed lumpy, trodden in
+  footprints and dug (one of four ways; the hole down to damp, darker sand), its normals steepened so its relief
+  catches the light, castles turned out of the bucket, the bucket and a spade stuck in it.
+- **A roundabout** (`roundabout`): steel deck plates painted blue, a shade apart plate by plate, chipped back to the
+  zinc, inside a galvanised rim, a skirt under it, a hub with six arms bent down to the deck and tied by a ring.
+- **Spring riders** (`spring_rider`): a horse or a duck cut twice from 19 mm polyethylene board (`Geo.board`, a
+  smoothed outline, `_smooth`, 25 mm two-colour board whose dark core shows round every routed edge), the two
+  boards a hand apart either side of a seat block and
+  the block the spring bolts to, layers of board in other colours let into each face (`Geo.inlay`: the horse's
+  mane, tail, hooves, muzzle and saddle, the duck's wing, the eyes), a rubber pad on the seat, a bar through the
+  head with rubber grips, a footrest bar through the body, on one painted coil of 24 mm bar.
+
+**The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
+the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
+round the roundabout poured in a second colour a few millimetres proud, trowelled to a clean edge that curves
+smoothly round its corners. Every corner of it carries its own colour
+(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading, all over and a little more in
+places, the dust and dirt feet bring in greying a stride-wide way from the gate to each piece, sand kicked out round
+the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
+in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
+swing seat (a trough along the swing's arc, deepest in the middle), at the slide's run-out and its ladder, in rings
+round the roundabout's foot and the dome, either side of the seesaw's tyres, round the spring riders, in front of the
+benches and along the way in from the gate (where it's worn, and round the sandpit, the base pour has a corner every
+30 cm, so the fields follow their spots, not the grid). Those soft gradients are only the fields: the surface does
+the rest per pixel. Its coat is a salt-and-pepper of granule clusters close to, each antialiased, giving way to the
+share of them it averages to as the pixels grow, so it keeps one tone at any distance; the bays it was trowelled in
+show as straight, slightly darker joints every 3.1 m. Dried puddles have left a skin of silt inside a paler tide
+line, and green-black algae creeps in from the edging along the shaded back; there is no dirt laid at random, only
+where feet and the wind take it. Worn, the coat is first abraded, dulled and greyed, the black
+crumb showing in flecks, then through to the base in the trough's middle, the edge crumbling granule by granule
+close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
+along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
+sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,000 vertices in one
+part and 2,500 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
+playground 70 to 140 ms cold, 3 to 6 ms cached, 82,000 vertices).
+
+Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
+bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
+lot: swings and slide at the back, sandpit, dome and roundabout in front behind the benches, the seesaw between;
+on a narrow or shallow lot the rows close up and the dome stands off along the street, and the fixture checks
+that no piece stands in another, the railings, the benches or the notice on any lot a playground can be given,
+and that the floor keeps inside the railings, faces up, carries its colours and is worn somewhere. The spring
+riders are put down after everything else in the town (`TownGen.playground_riders`), so every older piece keeps its
+look. Render them with `--building-kinds=playground` (laid out on a lot as a town lays them, on their floor), or
+the town's own with `--capture-set=town --capture-views=playground,playground-battle` in
+`tests/fixtures/environment-views.gd` (seed 1 has one; `playground-swing`, `-slide`, `-spring-rider` and
+`-roundabout` look at the equipment from a few metres off).
+
 ## Headquarters
 
 A side's HQ (Structure `depot`) is drawn by `BuildingDepot.compound` where its three solid parts stand. It faces the
@@ -649,6 +732,73 @@ there are three.
   a soft sheen), their ends puckered with folds round a darker middle.
 
 Render them with `--building-kinds=bales`.
+
+## The research post
+
+A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre
+thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`),
+built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
+under a slab whose edge shows as a band below the parapet. Each panel's two lifting anchors near its top are
+grouted over (round mortar patches a shade paler than the grimed wall), the plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
+- **The roof:** a parapet with its coping, the coping's outer arris worn round and catching the light; the deck under a mineral felt membrane (the `felt` surface: dull,
+  mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
+  rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out, its ponds
+  with `tide`: broad, soft, ragged grey-brown silt bands where their edges stood, heavier on the low side, a faint
+  film inside, rather than the algae of a concrete roof's); scuppers
+  through the parapet at two corners to hoppers and downpipes; a hatch on its curb (the felt dressed up its foot, a matte painted lid with two ribs, hinges, a handle
+  and hasp), mushroom vents, the air
+  conditioner, the guyed mast with the side's flag on its halyard (`Structure._cloth`: a smooth cloth hanging from
+  the hoist's top in light air, its folds running down it, faded further than other buildings' flags; the line
+  runs from the mast head to its clips and down to a cleat); lightning protection (an air terminal at each corner, tape along the coping, the
+  down conductor to a test clamp and an earth pit).
+- **The satellite terminal:** a 2.4 m prime-focus dish (`BuildingFittings.dish` with `frame`) on a ballast frame of
+  steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
+  the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
+  stands (`_tray`) to the hooded entry where they go down through the roof (closed on its weather sides, open
+  under its eaves on the two the trays come in from).
+- **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, laid out
+  from the panels' joints (two panes a panel, a mullion at every joint), its grey frames proud of the glass; the
+  glass the houses' reflective surface laid in five bands behind the frames (`ribbon` with no `glass`): what it
+  mirrors, painted in, the sky lightest high up, the haze, and the dark line of trees across the way at its foot,
+  since a mirror shows one flat colour where the sky it catches is even; a venetian blind let down part way
+  behind every pane but at most one a side
+  (the `glass_blind` surface: the glass's sheen over painted slats a couple of inches apart, each a shade off the
+  next, a bottom rail), a pane or two
+  left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
+  window and up to the gland where it goes in; the building's number stencilled front and back
+  (`BuildingFittings.stencil`); grime gathered under the slab (`BuildingWeathering.grime`), never across the glass
+  or the door.
+- **At the door:** two twelve-foot precast T-walls on a slab (`BuildingDepot.t_wall`: a tapering stem on a foot
+  whose top falls to its toes, wider for a tall wall, dull steel lifting loops, form-tie holes and the form's panel line, brown
+  rust wandering and thinning down from the loops, mud splashed up the outer face and over the foot, its top
+  corners chipped pale across the chamfer and down the face where the crane's chains caught them), darker than the building and set a little out of line; a hood and a lamp over the door, the leaf painted
+  with its hinges, lever, kick plate and closer, the step cast with the panels; the post's plate beside it, a red
+  band over white stencilled RESTRICTED / NO ENTRY.
+- **The generator:** on a concrete pad, in its canopy on skids (its roof a sheet with rolled edges and a drip lip
+  turned down, its corners folded, swage lines across its ends), with doors, louvres, the radiator's grille at its
+  end, standing proud of the canopy with their dark throats behind the slats, the doors' seams, handles and locks,
+  a data plate and its rating stencilled on a door, lifting rails and eyes and a fuel cap on top, its exhaust
+  between the rails under a flap rain cap hinged on its mouth, the canopy's roof faded and dusty and blackened round and
+  downwind of the stack.
+
+Lettering on buildings (`BuildingFittings.stencil`) is a stencil type of its own (`_stencil_glyph`), not the vehicles'
+blocky tactical numbers (`VehicleMarkings`): strokes a seventh of the height, round bowls (arcs) on the figures and
+the round capitals, and every stroke that would close an island (0, 6, 8, 9, D, O, R) stopping short, leaving the
+bridge that held the card's centre in. Given a `halo` (the colour it's sprayed on), two fainter, wider copies under
+the paint are its overspray. One cached flat mesh a text and width.
+
+A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
+one cached mesh a size: `reflector`) in a matte light grey (`DISH`: a white dish would focus the sun on its feed),
+its rim rolled into a bead and its back a shade lighter, its normals leaning out toward the rim as a rounder
+shell's would (a dish tilted up shows its back to the roof below, and lit only from there it read near black), a big
+one's back framed by four ribs out from the hub. One under half a metre is an offset dish, its LNB on an arm
+up from its lower rim; a bigger one is prime focus, deeper, its flared feed horn (a dark mouth in a flange, toward the dish), LNB and finned transmitter held at the focus on
+four 25 mm tubular struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather than
+through a roof's membrane (flat house roofs' dishes have one too). The post's model is baked, as the concrete
+bunker's is, so its stains merge with the rest rather than costing a draw call each. Render the post with
+`--building-kinds=research:0,research:1` (`--building-rear` for the back), and in a seed-3 battle from the battle
+camera with `--capture-set=research` of `tests/fixtures/environment-views.gd` (a post is put up behind each side's
+first base, as its commander would).
 
 ## Utility poles
 
@@ -788,9 +938,10 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingRoofs.flat`, `mono`, `canopy`, `sawtooth` | Flat house roofs; watchtower roof; barracks porch and house door hoods; factory north lights |
 | `BuildingFittings` rainwater goods | Every pitched and flat house roof, the barracks, the boat shed |
 | `BuildingFittings.chimney`, `flue`, `stack`, `steel_stack`, `pipe` | House chimneys; barracks stove, bunker vent, factory cowls, generator exhaust; the components sheet's brick works chimney; the factory's boiler stack and pipe runs |
-| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes) |
+| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes on poles, walls and ballast frames) |
 | `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
 | `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingDepot.t_wall` | The research post's blast wall |
 | `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |
 | `BuildingPillbox.walls`, `roof`, `embrasure`, `door`, `weather` | The Coalition's concrete bunker |
