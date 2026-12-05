@@ -248,6 +248,7 @@ func _ready() -> void:
 	# (the server browser and the lobby take the menu's place, and the corner)
 	main_box.visibility_changed.connect(_refresh_rejoin)
 	_refresh_rejoin()
+	_offer_boot_camp.call_deferred()  # (after main has read the test switches: --set)
 	# a Join or Find Match link from the website: the one we were started with,
 	# and any a second copy hands on while we run
 	Links.link_opened.connect(open_link)
@@ -715,6 +716,8 @@ func _mission_solo() -> void:
 	if not OS.has_feature("web"):
 		var local_err := LocalServer.launch({"mission": _ms_key, "ai_fill": true}, int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
+		if local_err == OK and _ms_key == "bootcamp":
+			_acknowledge_boot_camp_offer()
 		return
 	var port := Net.DEFAULT_PORT
 	var err := ERR_CANT_CREATE
@@ -727,6 +730,8 @@ func _mission_solo() -> void:
 		return
 	Net.set_setting("mission", _ms_key)
 	Net.start_game()
+	if _ms_key == "bootcamp":
+		_acknowledge_boot_camp_offer()
 
 
 ## Host the chosen mission for friends: the host setup, on that mission.
@@ -1098,6 +1103,38 @@ func _refresh_rejoin() -> void:
 	go.pressed.connect(_rejoin)
 	h.add_child(go)
 	notices.add_child(rejoin_card)
+
+
+## On a first launch, top right: Boot Camp, the course that teaches the
+## controls. An accepted launch request or Not now puts the offer away
+## (it stays first under Missions).
+func _offer_boot_camp() -> void:
+	if not bool(Settings.get_v("boot_camp_offer")):
+		return
+	var p := _notice("New to Frontline?", "BOOT CAMP · 8 MIN", false)
+	p.name = "BootCampNotice"
+	p.tooltip_text = "A short course, a step at a time: the camera, orders, building, fire support and your XO."
+	var h: HBoxContainer = p.get_meta("row")
+	var later := UiKit.button("Not now", "quiet", 0, 26)
+	later.pressed.connect(_acknowledge_boot_camp_offer)
+	h.add_child(later)
+	var go := UiKit.primary_button("Start", 0, 26, 12)
+	go.pressed.connect(func():
+		Sfx.ui("click")
+		_ms_key = "bootcamp"
+		_mission_solo())
+	h.add_child(go)
+	notices.add_child(p)
+
+
+## Acknowledges the offer, not course readiness or completion. A rejected
+## launch keeps the card available to retry from either menu entry.
+func _acknowledge_boot_camp_offer() -> void:
+	Settings.set_v("boot_camp_offer", false)
+	if notices != null:
+		var card := notices.get_node_or_null("BootCampNotice")
+		if card != null:
+			card.queue_free()
 
 
 ## Back into that battle as the player we were there: the host gives us our
