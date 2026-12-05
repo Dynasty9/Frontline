@@ -231,11 +231,12 @@ static func build_all(navs: Array) -> void:
 	# The extension bindings belong to the main thread; local-grid costing stays parallel.
 	for h: HNav in navs:
 		h._prepare()
+		World.pump_now()
 	var tasks := PackedInt64Array()
 	for h: HNav in navs:
 		tasks.append(WorkerThreadPool.add_group_task(h._cluster_key, NCC, -1, true, "Nav: cluster keys"))
 	for g in tasks:
-		WorkerThreadPool.wait_for_group_task_completion(g)
+		World.wait_group(g)
 	var first := {}  # key -> the cluster (nav * NCC + ci) costed for it
 	var todo: Array[PackedInt32Array] = []  # per nav: the clusters to cost
 	var alike := PackedInt32Array()  # cluster, and the one it shares with, in turn
@@ -262,7 +263,7 @@ static func build_all(navs: Array) -> void:
 		if not cls.is_empty():
 			tasks.append(WorkerThreadPool.add_group_task(func(j: int): h._cluster_costs(cls[j]), cls.size(), -1, true, "Nav: entrance costs"))
 	for g in tasks:
-		WorkerThreadPool.wait_for_group_task_completion(g)
+		World.wait_group(g)
 	for q in range(0, alike.size(), 2):
 		var d := alike[q]
 		var r := alike[q + 1]
@@ -271,6 +272,7 @@ static func build_all(navs: Array) -> void:
 		h._keys = []
 	for h: HNav in navs:
 		h._link_all()
+		World.pump_now()
 
 
 ## The entrances along every border.

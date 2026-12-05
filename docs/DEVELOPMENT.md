@@ -316,6 +316,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       the wait is real seconds: then save the screen as it is (panel and
                                                       all), take a picture (user://screenshots), and quit
 --fx-demo=1.4 --fx-every=3                            set off explosions near the camera (visual test, no damage)
+  [--fx-kind=frag|he|fuel --fx-off=X,Z --fx-up=H]     of that kind, all on one spot X,Z from the camera's focus, H above the ground
+--throw-demo=frag,smoke,rocket,atgm,mortar,arty       real grenades, rockets and shells across the camera's focus, in turn
+  [--throw-every=2.5 --throw-fuse=3.4 --throw-t=3]    that often; a grenade's fuse, a shell's time of flight
 --shot-demo[=rifle|mg|hmg|...] [--shot-demo-every=1.5] [--shot-demo-cannon]
                                                       rounds fired at earth, stone, sandbags, wood, leaves, steel and a man
                                                       in a row across the camera's focus (visual test, no damage); a slow

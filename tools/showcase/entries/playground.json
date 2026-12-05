@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/playground.md",
+  "summary": "A town playground built like the real thing: ten years old, on a worn rubber floor.",
+  "medium": "still",
+  "stage": "tests/fixtures/environment-views.gd (--capture-set=town: the playground close up, at the battle camera, and its kit from the RTS camera's nearest) on the generated town (seed 1) for main and this branch, as capture.json records",
+  "rationale": "The change is in how the playground looks, most of all from the battle camera, so matched stills lead: the town's own playground on the same map and seed, close up and as a 1:1 crop of the default battle camera (the owner's concern), then the kit from the RTS camera's nearest in the battle's own light, four 1:1 crops. Nothing moves, so no clip.",
+  "source_ref": "6b4a0fc3e8f6c5b9b5aae1fbe5ad6f5ba8117389",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "sources": [
+    {
+      "file": "changelog/unreleased/playground/comparison.jpg",
+      "sha256": "fa8ab53062429660e5bcb94ca3f6b3cc66c2a87dffdefc36a0292a6b875ea1c2"
+    },
+    {
+      "file": "changelog/unreleased/playground/equipment.jpg",
+      "sha256": "8ea648b8d987485194d0e0787bc7511c5e8c1cd76d17b954583ab9fa0678293f"
+    },
+    {
+      "file": "changelog/unreleased/playground/capture.json",
+      "sha256": "6a581a51cbbba7fb4f44156106b9794fbed96bab94f1e32522a02004750ea585"
+    }
+  ],
+  "output": null
+}

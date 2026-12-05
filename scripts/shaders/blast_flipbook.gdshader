@@ -18,6 +18,11 @@ uniform float mirror = 1.0;
 uniform float opacity = 1.0;
 uniform float fuel = 0.0;
 uniform float ground_dust = 0.0;
+uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts (0: as the fuel burns)
+uniform float lead = 0.0; // seconds of the simulation skipped at the start
+uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float lean = 1.0; // how far its top is carried off to one side
+uniform float last_frame = 63.0; // how much of the simulation it plays
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
 uniform vec3 tint : source_color = vec3(0.46, 0.40, 0.32);
@@ -60,8 +65,8 @@ void vertex() {
 	world_scale = length(MODEL_MATRIX[0].xyz);
 	elevation = smoothstep(0.574, 0.906, abs(INV_VIEW_MATRIX[2].y));
 	float progress = clamp(age / duration, 0.0, 1.0);
-	animation = vec4(pow(progress, 0.6666667) * 63.0,
-		1.0 - smoothstep(mix(0.84, 0.65, ground_dust), 1.0, progress),
+	animation = vec4(pow(progress, 0.6666667) * last_frame,
+		1.0 - smoothstep(fade_start, 1.0, progress),
 		1.0 - ground_dust * 0.55 * exp(-age * 4.0),
 		mix(1.0, 0.25 + 0.75 * smoothstep(0.015, 0.14, age), ground_dust));
 	float frame = floor(animation.x);
@@ -89,7 +94,7 @@ void vertex() {
 	// Looser dust aloft travels with the wind while the foot stays near the impact.
 	float height_above_base = max(0.0, center_height * stretch + VERTEX.y * span * INV_VIEW_MATRIX[1].y);
 	float entrained = smoothstep(0.0, span * 0.55, height_above_base);
-	center.xz += vec2(cos(heading), sin(heading)) * entrained * span * world_scale * 0.16 * (1.0 - elevation) * smoothstep(0.0, 0.35, age);
+	center.xz += vec2(cos(heading), sin(heading)) * entrained * span * world_scale * 0.16 * lean * (1.0 - elevation) * smoothstep(0.0, 0.35, age);
 	center += wind * age * smoothstep(0.0, 0.65, age) * (0.12 + 0.85 * entrained);
 	mat4 billboard = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard;
@@ -209,9 +214,24 @@ void fragment() {
 	}
 	if (fuel > 0.0) {
 		float heat = clamp(n.a / max(alpha, 0.003), 0.0, 1.0) * fuel;
+		float burning = 1.0;
+		float glare = 2.2;
+		if (burn > 0.0) {
+			// High explosive is all fire the instant it goes off and none a
+			// moment later. It does not cool through orange to red as burning
+			// fuel does: it is white-hot, and then it is smoke, the fire going
+			// out of the cloud from its thin edges in.
+			float lit = age - lead;
+			// (white-hot through the thick of it, its lit billows the brightest)
+			float body = clamp(sunlight * 0.75 + sky * 0.4, 0.0, 1.0);
+			heat = max(heat, smoothstep(0.05, 0.95, alpha) * mix(0.55, 1.3, body * body));
+			// (its shaded billows go dark first, so it breaks up as it goes out)
+			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + (1.0 - alpha) * burn * 0.5 + (1.0 - body) * burn * 0.7);
+			glare = 3.4;
+		}
 		vec3 fire_color = mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.3, 0.025), smoothstep(0.02, 0.35, heat));
 		fire_color = mix(fire_color, vec3(1.0, 0.82, 0.42), smoothstep(0.35, 0.95, heat));
-		color = mix(color, fire_color * (1.0 + 2.2 * heat), smoothstep(0.09, 0.57, heat));
+		color = mix(color, fire_color * (1.0 + glare * heat), smoothstep(0.09, 0.57, heat) * burning);
 	}
 	// The quad is the cloud's middle, not its front surface. Hardware depth
 	// testing here cuts a straight line through smoke intersecting armor or

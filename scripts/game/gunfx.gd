@@ -78,11 +78,11 @@ func _ready() -> void:
 	var fx := Settings.fx_mult()
 	_tr = _ring(quad, TRACER_SHADER, int(320 * maxf(fx, 0.6)), true, 0.6)
 	_fl = _ring(quad, FLASH_SHADER, 200, true, 0.8)
-	_pf = _ring(quad, PUFF_SHADER, int(1200 * maxf(fx, 0.5)), true, 0.0)
+	_pf = _ring(quad, PUFF_SHADER, int(3200 * maxf(fx, 0.5)), true, 0.0)
 	_sp = _ring(quad, SPARK_SHADER, int(700 * maxf(fx, 0.5)), true, 0.7)
 	_gr = _ring(quad, SPARK_SHADER.replace("blend_add", "blend_mix"), int(1400 * maxf(fx, 0.5)), true, 0.1)
 	(_gr.mi.material_override as ShaderMaterial).set_shader_parameter("grit", true)
-	_ch = _ring(box, CHUNK_SHADER, int(1100 * maxf(fx, 0.5)), false, 0.0)
+	_ch = _ring(_shard_mesh(), CHUNK_SHADER, int(1100 * maxf(fx, 0.5)), false, 0.0)
 	var curtain := PlaneMesh.new()
 	curtain.orientation = PlaneMesh.FACE_Z
 	curtain.size = Vector2.ONE
@@ -90,7 +90,7 @@ func _ready() -> void:
 	var ejecta_shader: Shader = load("res://scripts/shaders/blast_ejecta.gdshader")
 	_ej = _ring(curtain, ejecta_shader.code, int(180 * maxf(fx, 0.5)), true, 0.15)
 	(_ej.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
-	_br = _ring(box, "", 700, false, 0.0, _ch.mm.mesh, (_ch.mi.material_override as ShaderMaterial))
+	_br = _ring(box, "", 700, false, 0.0, box, (_ch.mi.material_override as ShaderMaterial))
 	for m in [_fl, _pf]:
 		(m.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	copy_lighting()
@@ -107,6 +107,50 @@ func _ready() -> void:
 		l.set_meta(&"air_flash", true)  # (AirLights hears of its flashes as they happen)
 		add_child(l)
 		_lights.append([l, 0.0])
+
+
+## A broken bit of anything: a lump with no two faces square to each other,
+## which CHUNK_SHADER stretches into a clod, a chip, a splinter or a leaf.
+## (A box, tumbling, reads as confetti.)
+static func _shard_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7411
+	var pts := PackedVector3Array()
+	# two rings of five and a point at each end, every one knocked off true
+	pts.append(Vector3(rng.randf_range(-0.12, 0.12), 0.5, rng.randf_range(-0.12, 0.12)))
+	for ring in 2:
+		var y := 0.2 - 0.42 * ring
+		for i in 5:
+			var a := (float(i) + 0.5 * ring) / 5.0 * TAU + rng.randf_range(-0.25, 0.25)
+			var r := rng.randf_range(0.36, 0.5)
+			pts.append(Vector3(cos(a) * r, y + rng.randf_range(-0.09, 0.09), sin(a) * r))
+	pts.append(Vector3(rng.randf_range(-0.1, 0.1), -0.5, rng.randf_range(-0.1, 0.1)))
+	var tris := PackedInt32Array()
+	for i in 5:
+		var j := (i + 1) % 5
+		tris.append_array(PackedInt32Array([0, 1 + j, 1 + i, 1 + i, 1 + j, 6 + i, 1 + j, 6 + j, 6 + i, 11, 6 + i, 6 + j]))
+	# flat faces: each triangle its own corners and normal
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	for t in range(0, tris.size(), 3):
+		var a3 := pts[tris[t]]
+		var b3 := pts[tris[t + 1]]
+		var c3 := pts[tris[t + 2]]
+		var n := (c3 - a3).cross(b3 - a3).normalized()
+		if n.dot(a3 + b3 + c3) < 0.0:
+			var sw := b3
+			b3 = c3
+			c3 = sw
+			n = -n
+		vs.append_array(PackedVector3Array([a3, b3, c3]))
+		ns.append_array(PackedVector3Array([n, n, n]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func _ring(mesh: Mesh, code: String, cap: int, see_through: bool, sort_bias: float, share_mesh: Mesh = null, share_mat: ShaderMaterial = null) -> Ring:
@@ -243,6 +287,12 @@ func flame(p: Vector3, axis: Vector3, width: float, life: float, col: Color, del
 ## water); wind_k: how much the wind carries it; heat: for how many seconds
 ## it's still burning gas, glowing before it cools into smoke.
 func puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag := 2.0, rise := 0.0, grav := 0.0, wind_k := 1.0, delay := 0.0, heat := 0.0) -> void:
+	# (as chunk(): a colour chosen by eye, brought into the linear light
+	# Forward+ shades in, or all smoke and dust draws pale as chalk)
+	if not Vfx.gl:
+		var a := col.a
+		col = col.srgb_to_linear()
+		col.a = a
 	_pf.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, wind_k, heat)), p), col, Color(_t0() + delay, life, randf(), grav))
 
 
@@ -262,6 +312,11 @@ func grit(p: Vector3, v: Vector3, life: float, col: Color, width := 0.02, streak
 ## `spin`), lying where it lands on floor_y until `life` is up. Brass is
 ## metal and lies about longer (its own ring); the rest is earth, stone, wood.
 func chunk(p: Vector3, v: Vector3, ext: Vector3, life: float, col: Color, floor_y: float, spin := 12.0, drag := 0.3, delay := 0.0, brass := false) -> void:
+	# (an instance's colour is taken as it stands: Forward+ works in linear
+	# light, so a colour chosen by eye has to be brought there first, or every
+	# clod comes out pale as chalk)
+	if not Vfx.gl:
+		col = col.srgb_to_linear()
 	(_br if brass else _ch).put(Transform3D(Basis(v, Vector3(1.0, spin, drag), ext), p), Color(col.r, col.g, col.b, 1.0 if brass else 0.0), Color(_t0() + delay, life, randf(), floor_y))
 
 
@@ -280,8 +335,30 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 		var dir := Vector3(cos(a) * h, y, sin(a) * h)
 		var speed := randf_range(24.0, 65.0) * k
 		grit(p + Vector3(0, 0.08, 0), dir * speed, randf_range(0.16, 0.38), Color(0.22, 0.21, 0.19, 0.85), 0.012 * k, 0.007, 1.4, gy)
+	if kind != "fuel":
+		# A few of the casing's splinters show for an instant, white-hot.
+		for i in int((7.0 if kind == "frag" else 13.0 * k) * q):
+			var a := randf() * TAU
+			var y := randf_range(0.03 if ground else -0.7, 0.75)
+			var h := sqrt(1.0 - y * y)
+			spark(p + Vector3(0, 0.1, 0), Vector3(cos(a) * h, y, sin(a) * h) * randf_range(26.0, 62.0) * k, randf_range(0.1, 0.28), HOT, 0.014 * k, 0.011, 2.6, 9.8, gy)
 	if not ground or detail < 0.5:
 		return
+	if kind == "he" and size >= 0.9:
+		_smoking_debris(p, size, q, gy)
+		# The blast wave runs out along the ground ahead of the cloud, lifting
+		# the dust off it in a ring that is gone in a second.
+		var wave_n := int(16.0 * q)
+		for i in wave_n:
+			var angle := (float(i) + randf()) / float(wave_n) * TAU
+			var outward := Vector3(cos(angle), 0.0, sin(angle))
+			var at := p + outward * 0.8 * k
+			at.y = ground_y(at) + 0.12
+			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(SOIL.r, SOIL.g, SOIL.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+		# And when the cloud has gone, the charge's smoke still hangs and drifts.
+		var heavy := size >= 2.0
+		for i in int((9.0 if heavy else 5.0) * q):
+			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.6, 0.59, 0.56, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
@@ -303,7 +380,7 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 				wall_angle = -(atan2(face.y, face.x) + TAU)
 				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
 		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(SOIL.r, SOIL.g, SOIL.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
-	var earth_color := Color(0.16, 0.13, 0.09, 0.9)
+	var earth_color := Color(0.25, 0.19, 0.13, 1.0)  # (warm and solid: thin and dark over grass it read as foliage)
 	# Custom MultiMesh colors have no source_color conversion. Match the
 	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
 	if not Vfx.gl:
@@ -344,6 +421,38 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 		puff(Vector3(at.x, floor_y + 0.06, at.z), Vector3.UP * 0.35, 0.06 * k, 0.35 * k, 0.9, Color(SOIL.r, SOIL.g, SOIL.b, 0.22), 2.0, 0.0, 0.0, 0.6, t)
 
 
+## The bigger pieces a shell throws out of the ground go off in long arcs,
+## each trailing the dust and smoke that streams off it, and thump down well
+## clear of the crater. All of it is laid out now and left to the GPU: the
+## piece, a glow on it while it's hot, and its trail as puffs timed along the
+## path it will fly.
+func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
+	var k := sqrt(maxf(size, 0.1))
+	const DRAG := 0.3
+	var from := p + Vector3(0, 0.15, 0)
+	for i in int(clampf(1.0 + 1.6 * size, 2.0, 5.0) * q):
+		var a := randf() * TAU
+		var up := randf_range(0.5, 0.9)
+		var h := sqrt(1.0 - up * up)
+		var v := Vector3(cos(a) * h, up, sin(a) * h) * randf_range(10.0, 17.0) * k
+		var vt := Vector3(0, -9.8 / DRAG, 0)
+		var t := 0.0
+		var at := from
+		var floor_y := gy
+		var fade := randf_range(0.5, 0.9)
+		while t < 2.8:
+			t += 0.1
+			at = from + vt * t + (v - vt) * ((1.0 - exp(-DRAG * t)) / DRAG)
+			if at.y < gy - 2.0 or (at.y < gy + 1.5 and at.y <= ground_y(at) + 0.05):
+				floor_y = ground_y(at)
+				break
+			puff(at, _jit(0.25), 0.08 * k, randf_range(0.3, 0.46) * k, randf_range(1.3, 2.0), Color(0.47, 0.42, 0.35, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
+		var s := randf_range(0.07, 0.13) * k
+		chunk(from, v, Vector3(s, s * 0.7, s * 1.2), t + 6.0, Color(0.2, 0.17, 0.13), floor_y, 13.0, DRAG)
+		spark(from, v, minf(t, randf_range(0.45, 0.8)), HOT, 0.03 * k, 0.012, DRAG, 9.8, floor_y)
+		puff(Vector3(at.x, floor_y + 0.08, at.z), Vector3.UP * 0.5, 0.1 * k, 0.6 * k, 1.1, Color(SOIL.r, SOIL.g, SOIL.b, 0.3), 2.0, 0.0, 0.0, 0.6, t)
+
+
 ## A flash lighting up what's round it for a moment (the same gun firing
 ## again keeps its light).
 func light(p: Vector3, energy: float, rng_m: float) -> void:
@@ -377,7 +486,7 @@ func light(p: Vector3, energy: float, rng_m: float) -> void:
 # --- guns --------------------------------------------------------------------------
 
 const SMOKE := Color(0.62, 0.61, 0.58)  # propellant smoke
-const SOIL := Color(0.58, 0.52, 0.42)  # dry earth thrown up as dust (fine dust shows far paler than the ground)
+const SOIL := Color(0.6, 0.53, 0.42)  # dry earth thrown up as dust (fine dust shows paler than the ground)
 const SOIL_GRIT := Color(0.3, 0.25, 0.18)
 
 
@@ -567,6 +676,29 @@ func ricochet(p: Vector3, dir: Vector3, bright: bool, delay := 0.0) -> void:
 	for i in randi_range(3, 5):
 		spark(p, (d + _jit(0.7)).normalized() * randf_range(4.0, 10.0), randf_range(0.1, 0.3), HOT, 0.009, 0.018, 1.6, 9.8, ground_y(p), delay)
 	flash(p, 0.08, 0.03, Color(1.0, 0.82, 0.55, 1.0), delay)
+
+
+## A shell or a rocket striking armour plate: for an instant the steel at
+## the strike is white-hot, and what it throws off is burning metal - a
+## shower of sparks fanning out from the plate, the heavier drops of it
+## arcing away and going out as they fall, and a puff of grey smoke and
+## scale knocked off the hull.
+func plate_strike(p: Vector3, normal: Vector3, cam_d: float) -> void:
+	var fx := Settings.fx_mult() * clampf(1.4 - cam_d / 160.0, 0.35, 1.0)
+	var n := normal.normalized() if normal.length() > 0.01 else Vector3.UP
+	var gy := ground_y(p)
+	flash(p + n * 0.1, 0.55, 0.07, Color(1.0, 0.86, 0.6, 1.0))
+	flash(p + n * 0.1, 1.3, 0.11, Color(1.0, 0.7, 0.4, 0.25))
+	for i in int(22.0 * fx):
+		# the fan off the plate: fast, short-lived, close to its surface
+		var d := (n * randf_range(0.15, 1.0) + _jit(1.0)).normalized()
+		spark(p + n * 0.05, d * randf_range(9.0, 26.0), randf_range(0.12, 0.35), HOT, 0.012, 0.016, 2.2, 9.8, gy)
+	for i in int(9.0 * fx):
+		# the drops of burning steel: slower, falling in arcs, cooling as they go
+		var d := (n + Vector3(0, 0.5, 0) + _jit(0.8)).normalized()
+		spark(p + n * 0.05, d * randf_range(4.0, 10.0), randf_range(0.6, 1.25), Color(1.0, 0.5, 0.18, 0.9), 0.016, 0.01, 0.5, 9.8, gy)
+	for i in int(3.0 * fx) + 1:
+		puff(p + n * 0.15, n * randf_range(1.5, 4.0) + _jit(0.8), 0.12, randf_range(0.5, 0.9), randf_range(1.0, 1.8), Color(0.45, 0.45, 0.45, 0.4), 4.0, 0.3, 0.0, 0.8)
 
 
 ## A tank's main gun: a flash of fire the size of a car, gone in a blink, the

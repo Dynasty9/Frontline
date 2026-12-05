@@ -22,6 +22,16 @@ const PITCH_MAX := -20.0
 ## Never lower than this over the ground: close in, tilting up stops before
 ## the lens ends up in the hedges and the roofs.
 const MIN_HEIGHT := 6.5
+## MIN_HEIGHT clears the hedges, not a town: a two-storey house stands taller,
+## and low over a street, tilted up, the lens went into its attic. So it also
+## keeps ROOF_CLEAR over the buildings under it, rising over ROOF_EASE metres
+## either side of their walls so it glides up over a roof rather than jumping.
+const ROOF_CLEAR := 1.5
+const ROOF_EASE := 5.0
+## The pieces a lens could end up inside (not trees, whose leaves it may brush,
+## nor the walls and cars MIN_HEIGHT already clears).
+const ROOFED := {"house_wall": true, "tall_wall": true, "floor": true, "roof": true, "church": true,
+	"factory": true, "depot": true, "barracks": true, "research": true}
 ## Rays at or above the horizon are taken as meeting the ground this steeply
 ## (so an order given with the cursor in the sky lands far out, not behind us).
 const MIN_RAY_DIP := 0.05
@@ -515,6 +525,26 @@ static func pitch_for(d: float, t: float) -> float:
 	return minf(p, -rad_to_deg(asin(clampf(MIN_HEIGHT / maxf(d, 0.1), 0.0, 1.0))))
 
 
+## How far the lens at p must rise to keep ROOF_CLEAR over the buildings round
+## it (see ROOF_CLEAR): all of it over a roof, less and less out to ROOF_EASE
+## metres beyond the walls.
+func _roof_lift(p: Vector3) -> float:
+	var lift := 0.0
+	for st: Structure in world.structures_near(p, ROOF_EASE):
+		if not ROOFED.has(st.skind):
+			continue
+		var top := st.position.y + st._vis_height() + ROOF_CLEAR
+		if st.skind == "roof":
+			top += minf(st.foot.x, st.foot.y) * 0.75  # (a pitched roof's ridge stands over its eaves)
+		if top - p.y <= lift:
+			continue
+		var axes: Array = Defs._axes(st.yaw)
+		var d := Vector2(p.x - st.position.x, p.z - st.position.z)
+		var outside := Vector2(maxf(0.0, absf(d.dot(axes[0])) - st.foot.x), maxf(0.0, absf(d.dot(axes[1])) - st.foot.y)).length()
+		lift = maxf(lift, (top - p.y) * (1.0 - smoothstep(0.0, ROOF_EASE, outside)))
+	return lift
+
+
 func _mount_visible() -> bool:
 	if not is_instance_valid(mount_subject) or not is_instance_valid(mount_marker):
 		return false
@@ -552,6 +582,7 @@ func _apply() -> void:
 	cam.position = Vector3(0, 0, dist)
 	if world != null:
 		position.y += maxf(0.0, world.ground_y(cam.global_position) + MIN_HEIGHT - cam.global_position.y)
+		position.y += _roof_lift(cam.global_position)
 	if _shake > 0.0:
 		cam.h_offset = randf_range(-1, 1) * _shake * 0.4
 		cam.v_offset = randf_range(-1, 1) * _shake * 0.4

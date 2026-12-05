@@ -373,7 +373,10 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
 	if _visible_at(p):
+		var t0 := Time.get_ticks_usec()
 		vfx.explode(p, size, kind, on_hull)
+		if OS.has_environment("FL_DEBUG_FXCOST"):
+			print("FXCOST %s %.1f %d us" % [kind, size, Time.get_ticks_usec() - t0])
 		if wet:
 			vfx.splash(Vector3(p.x, WaterMap.LEVEL, p.z), size * 0.45)  # (against a hull: spray round her)
 		elif not on_hull and world.phys and above_ground < 1.6 and size >= 1.2:
@@ -452,6 +455,7 @@ func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:
 	if distance < 230.0:
 		gunfx.impact(HIT_METAL, p, normal, 1.35, distance)
 		gunfx.light(p + normal * 0.12, 0.75, 0.85)
+		gunfx.plate_strike(p, normal, distance)
 	_tank_sound("hull_strike", p, distance, bus)
 
 
