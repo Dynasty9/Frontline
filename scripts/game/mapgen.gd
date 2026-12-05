@@ -1364,7 +1364,9 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 			var yaw: float = axis + s[2] + (PI if si == 0 or si == 2 else 0.0)
 			if ruined and rng.randf() < 0.3:
 				if rng.randf() < 0.6:
-					world.spawn("structure", {"skind": "rubble", "pos": wp, "yaw": yaw + rng.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, 0, 1.2)})
+					# (its size.y the house's colour index one up: the heap
+					# is of what the house was built of, see Structure._rubble_of)
+					world.spawn("structure", {"skind": "rubble", "pos": wp, "yaw": yaw + rng.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, float(color) + 1.0, 1.2)})
 				continue
 			var variant := 0
 			if k == door_i:
@@ -1488,7 +1490,7 @@ func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: in
 			var wp := c + b * Vector3(x, 0, z0 + (k + 0.5) * seg_len)
 			if ruined and pr.randf() < 0.3:
 				if pr.randf() < 0.6:
-					_late.append({"skind": "rubble", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw + pr.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, 0, 1.2)})
+					_late.append({"skind": "rubble", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw + pr.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, float(color) + 1.0, 1.2)})
 				continue
 			var variant := 1 if seg_len > 2.0 and pr.randf() < 0.5 else 0
 			_late.append({"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": false, "dark": ruined})

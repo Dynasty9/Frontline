@@ -927,9 +927,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   third of the windows, in the barracks and the research post, under the factory's north lights and in the door
   lanterns (a gleam at night, a glimmer on a dark day); a ruin's lamps are out, and so are a house's once it's
   shelled, loses a wall or its roof catches fire. Weeds grow at the foot of walls and ivy up some of
-  them (most often on old stone), and a ruin's floor carries its fallen roof: soot, charred rafters, broken
-  tiles, plaster and glass; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
-  a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies
+  them (most often on old stone), and a ruin's floor carries its fallen roof: drifts of ash, charred rafters burned
+  through into lengths, broken tiles, the ceiling's plaster and glass; a burned house's windows have lost their
+  glass and curtains, its shutters hang scorched or are gone, its frames, doors and fittings are smoked and its
+  pictures gone, and its rooms' plaster is smoke-blackened and broken off most under the break, round the windows
+  and in the corners. A ruin's walls are broken off raggedly along their tops in their own brick or stone,
+  the face and the room's side each at its own height with the broken core between them, a stone house's top course
+  its own loose stones, the brick stepping back a course and a half brick at a time on its own joints, the render broken back off the brick
+  under it in rounded bites with hairline cracks running down from them (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
+  frame, hollow between its skins, its boards burned back raggedly, scorched black to
+  blistered for a metre and more below the burn, standing highest at the corners and lowest over the
+  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
+  rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
+  charred boards), a charred joist and bent rods
+  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
