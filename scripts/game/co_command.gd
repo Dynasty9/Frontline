@@ -264,8 +264,10 @@ func activity(p: Presence, where := false) -> String:
 				"mortar_illum": "Mortar illumination mission", "pit_illum": "Mortar illumination mission",
 				"arty_he": "Artillery fire mission"}.get(p.kind, "Targeting")) + at
 		Mode.ORDER:
-			return String({"assault": "Ordering an attack", "defend": "Ordering a defence"}.get(p.kind, "Giving a move order")) + at
+			return String({"assault": "Ordering an attack", "defend": "Ordering a defence", "rope": "Ordering a fast-rope"}.get(p.kind, "Giving a move order")) + at
 		Mode.ARMED:
+			if p.kind == "rope":
+				return "Fast-rope: picking the spot"
 			return "Attack-move: picking the spot" if p.kind == "assault" else "Defend: picking the spot"
 	return ""
 
