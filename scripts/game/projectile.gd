@@ -49,6 +49,16 @@ var drop := ""  # a transport on a drop run: the squad it carries (see Paradrop;
 var aboard := 0  # (server) how many of them haven't jumped yet
 var drop_sid := 0  # (server) their squad, once the first man is out
 var land := Vector3.ZERO  # (server) the spot the stick is meant to come down on
+# air defence (see AirDefence)
+var air_hp := 0.0  # (host) a support aircraft the air defence may engage: what it can still take (0: it isn't one)
+var air_max := 0.0
+var air_abort := 0.5  # (host) below this share of it the pilot breaks off
+var flares_left := 0  # (host) salvoes of flares it has left
+var flare_t := -99.0  # (host) when it last fired one
+var claim := 0  # (host, a SAM) the aircraft it's counted against (AirDefence.missile_away)
+var _lure := Vector3.INF  # (host, a SAM) the flares it has gone for instead
+var _lure_t := 0.0
+var _aborted := false  # (host, a sortie) hit too hard to go on: heading home
 var _visual_launch_offset := Vector3.ZERO
 var _visual_launch_bound := false
 
@@ -134,6 +144,17 @@ func on_spawned() -> void:
 		_warn_target()
 	if srv and world.defence != null:
 		world.defence.watch(self)
+	if srv and ptype == "sam":
+		AirDefence.of(world).missile_away(self)
+	elif srv and team >= 0 and ptype in ["jet", "a10", "ac130"]:
+		# every sortie is an aircraft to the other side's air defence
+		if drop != "":
+			# a transport is committed to its run: it takes what Defs.PARA says and never breaks off
+			mark_air_target(float(Defs.PARA.hp), 0, 0.0)
+		else:
+			var sortie := AirDefence.sortie_def(mk, ptype)
+			mark_air_target(float(sortie.hp), int(sortie.flares), float(sortie.abort))
+		AirDefence.of(world).flown[team] += 1
 	if world.has_view:
 		_build_model()
 		if ptype in ["rocket", "atgm", "recoilless", "sam"]:
@@ -292,8 +313,8 @@ func _jet(dt: float) -> void:
 	if _bombs0 < 0.0:
 		_bombs0 = fuse
 	var run_y := world.terrain.landform.height(target) + _alt
-	if sight <= 0.0 and fuse <= 0.0 and along > 15.0:
-		# the stick is gone: break away, climbing
+	if sight <= 0.0 and fuse <= 0.0 and (along > 15.0 or _aborted):
+		# the stick is gone (or he's been hit and has given it up): break away, climbing
 		_phase = 1
 		var out := _run.rotated(Vector3.UP, _side * JET_BREAK)
 		var climb := minf(0.42, maxf(_hold_y(run_y + 150.0, 2.0, 0.3, 0.42), _clear_gamma(Defs.flat(vel).normalized(), 60.0)))
@@ -338,10 +359,10 @@ func _drop_run(dt: float) -> void:
 		world.despawn(self)
 
 
-## (server) Anti-aircraft fire finding a transport (Paradrop.plane_hit; nothing
-## else in the air off the map can be hit).
+## (server) Anti-aircraft fire finding a transport: it is a marked aircraft
+## like any sortie (air_hit), and Paradrop counts what went down with it.
 func aircraft_hit(dmg: float, src) -> void:
-	Paradrop.plane_hit(self, dmg, src)
+	air_hit(dmg, src if src is Entity else null)
 
 
 ## A transport is a big, slow target; anything else is what Entity says.
@@ -551,31 +572,144 @@ func _atgm(dt: float) -> void:
 
 
 ## Surface-to-air missile: fast, it turns hard onto the aircraft and bursts
-## beside it on a proximity fuse.
+## beside it on a proximity fuse. What kind it is (its `mk`: a gun vehicle's,
+## a shoulder-fired one, a SAM truck's) decides how it flies and what it
+## carries (AirDefence.MISSILES). One that flares have drawn off flies at the
+## flares as they fall and bursts among them.
 func _sam(dt: float) -> void:
+	var md := AirDefence.missile(mk)
 	var tgt: Entity = world.entity(tgt_id)
-	if tgt and not tgt.gone:
+	if _lure != Vector3.INF:
+		tgt = null
+		target = _lure + Vector3(0, -4.0 * (life_t - _lure_t), 0)
+	elif tgt and not tgt.gone:
 		target = tgt.center_point()
 	var want := (target - position).normalized()
 	var cur := vel.normalized()
 	var ang := cur.angle_to(want)
 	if ang > 0.001:
-		cur = cur.slerp(want, clampf(4.2 * dt / ang, 0.0, 1.0))
-	var spd := minf(95.0, vel.length() + 50.0 * dt)
+		cur = cur.slerp(want, clampf(float(md.turn) * dt / ang, 0.0, 1.0))
+	var spd := minf(float(md.speed), vel.length() + float(md.accel) * dt)
 	vel = cur * spd
 	var np := position + vel * dt
 	var ground := world.terrain.ray_ground(position, np)
 	if not ground.is_empty():
 		np = ground.position
-	var src: Entity = world.entity(thrower_id)
-	var near := ground.is_empty() and tgt != null and not tgt.gone and np.distance_to(target) < 3.2
-	if not ground.is_empty() or near or life_t > 6.0 or np.y < world.ground_y(np) + 0.1:
-		if near and Paradrop.is_plane(tgt):
-			(tgt as Projectile).aircraft_hit(Paradrop.SAM_DMG, src)  # (a transport isn't among the vehicles the burst finds)
-		world.combat.explode(target if near else np, {"dmg": 60.0, "radius": 4.0, "fling": 2.0, "at": 620.0 if near else 0.0, "src": src, "team": team, "by": by, "size": 0.9, "struct_mult": 0.5})
+	# (it covers metres a tick: the fuse goes by how near this tick's flight passes)
+	var pass_d := Defs.dist_point_segment(target, position, np)
+	if ground.is_empty() and _lure != Vector3.INF and pass_d < 3.5:
+		# among the flares: the fuse fires on nothing
+		world.fx_event([Fx.EXPLODE, np, float(md.size), "he"])
+		world.despawn(self)
+		return
+	var near := ground.is_empty() and tgt != null and not tgt.gone and pass_d < (5.0 if tgt is Projectile else 3.2)
+	if near:
+		AirDefence.of(world).warhead(self, tgt, target)
+		world.despawn(self)
+		return
+	if not ground.is_empty() or life_t > float(md.life) or np.y < world.ground_y(np) + 0.1:
+		var src: Entity = world.entity(thrower_id)
+		world.combat.explode(np, {"dmg": float(md.dmg), "radius": float(md.radius), "fling": 2.0, "at": 0.0, "src": src, "team": team, "by": by, "size": float(md.size), "struct_mult": 0.5})
 		world.despawn(self)
 		return
 	position = np
+
+
+## (host, a SAM) Flares have its seeker: it steers for them from here on.
+func lure(at: Vector3) -> void:
+	_lure = at
+	_lure_t = life_t
+
+
+# --- support aircraft under fire -------------------------------------------------------
+# A sortie is a Projectile, and nothing shot at those until air defence was
+# told which of them are aircraft. mark_air_target is that telling: anything
+# that flies a run (the strike jets, the gun runs, the orbiting gunships, and
+# whatever else is added: a transport, a drop) calls it once on the host and
+# is from then on a target for missiles and anti-aircraft guns. What happens
+# when it's hit is here too.
+
+## (host) Makes this aircraft a target for air defence: `hp_` is what it takes
+## to bring it down (a gun vehicle's missile does 260, a shoulder-fired one
+## 200, a SAM truck's 420: AirDefence.MISSILES), `flares` how many salvoes of
+## decoy flares it carries, `abort` the share of its hp below which it breaks
+## off its run and goes home (0: it presses on until it's shot down).
+func mark_air_target(hp_: float, flares := 0, abort := 0.5) -> void:
+	if not srv or hp_ <= 0.0:
+		return
+	air_hp = hp_
+	air_max = hp_
+	air_abort = abort
+	flares_left = flares
+	var ad := AirDefence.of(world)
+	if not self in ad.sorties:
+		ad.sorties.append(self)
+
+
+## (host) A warhead or a burst of cannon shells has hit it. True if that
+## brought it down.
+func air_hit(dmg: float, src: Entity = null) -> bool:
+	if not srv or gone or air_hp <= 0.0:
+		return false
+	air_hp -= dmg
+	world.stat("sortie_hit")
+	if drop != "":
+		world.stat("para_plane_hit")
+	if air_hp <= 0.0:
+		if drop != "":
+			Paradrop.plane_down(self, src)  # (the men still aboard go with it)
+		else:
+			_shot_down()
+		return true
+	if not _aborted and air_hp < air_max * air_abort:
+		_aborted = true
+		_break_off()
+	return false
+
+
+## What the radio calls it: the aircraft's name from the support it flies.
+func air_name() -> String:
+	for k in Defs.SUPPORT:
+		var sd: Dictionary = Defs.SUPPORT[k]
+		if mk != "" and String(sd.get("model", "")) == mk:
+			return String(sd.name).get_slice(" ", 0) + " " + String(sd.name).get_slice(" ", 1)
+	return "Aircraft"
+
+
+## Hit hard, the pilot gives it up: a jet jettisons what it hasn't dropped
+## and breaks away, a gun run pulls off, an orbiting gunship rolls out and
+## leaves its station. (aborted(): for a run of another kind to ask.)
+func _break_off() -> void:
+	world.stat("sortie_driven_off")
+	world.send_msg(team, "alert", "%s hit by air defence - breaking off!" % air_name(), position)
+	world.send_msg(1 - team, "info", "Enemy %s hit - it's breaking off." % air_name(), position)
+	match ptype:
+		"jet":
+			if sight <= 0.0:
+				fuse = 0.0
+		"a10":
+			if _phase < 3:
+				_phase = 3
+		"ac130":
+			# (its orbit ends here; every player's copy flies it out from the same moment)
+			stay = clampf(life_t - AC_IN, 0.1, on_station())
+			world.push_props(self, {"stay": stay})
+
+
+## (host) Has air defence driven this aircraft off its run.
+func aborted() -> bool:
+	return _aborted
+
+
+## It comes apart in the air: the fireball, the word on both radios, and
+## nothing more from it (bombs already falling fall on).
+func _shot_down() -> void:
+	world.stat("sortie_shot_down")
+	world.fx_event([Fx.EXPLODE, position, 2.6, "fuel"])
+	world.fx_event([Fx.DEBRIS, position, Color(0.2, 0.2, 0.2), 14])
+	world.send_msg(team, "alert", "%s shot down at %s!" % [air_name(), Defs.grid_ref(position)], position)
+	world.send_msg(1 - team, "info", "Enemy %s shot down!" % air_name(), position)
+	world.despawn(self)
 
 
 ## Whatever armour it's coming at sees the launch (and pops smoke).
@@ -738,6 +872,8 @@ func _view_process(dt: float) -> void:
 
 
 func on_despawn() -> void:
+	if srv and ptype == "sam" and world.air_defence:
+		world.air_defence.missile_gone(self)
 	if _gun_smoke and is_instance_valid(_gun_smoke):
 		Vfx.set_emitting(_gun_smoke, false)
 		var gs := _gun_smoke

@@ -476,6 +476,29 @@ func scenario(sname: String) -> void:
 			world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(20, 0, -55), "yaw": PI}).order_stop()
 			for i in 2:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-10 + i * 20, 0, -40))
+		"airdef":
+			# air defence, both ways. North: a Rebel S-750 Rhea back from the line
+			# and two Igla teams forward of it, under a Coalition Blackfoot (which
+			# has flares) and an AC-130. South-east: a Coalition Defender and an AA
+			# team under a Kajman and a Xi'an. Out west, beyond either radar: an
+			# AA team by itself and an Orca, which has no flares, flying over it.
+			# FL_DEBUG_AA=1 prints each launch, decoy and hit.
+			world.spawn("vehicle", {"vkind": "tempest_sam", "team": 1, "owner": b, "pos": Vector3(0, 0, -240), "yaw": PI}).order_stop()
+			for x: float in [-25.0, 25.0]:
+				r.spawn_squad("igla_team", 1, b, Vector3(x, 0, -40))
+			var bf: Vehicle = world.spawn("vehicle", {"vkind": "blackfoot", "team": 0, "owner": a, "pos": Vector3(0, 20, 110), "yaw": 0.0})
+			r.spawn_squad("aa_team", 0, a, Vector3(-350, 0, 60))
+			var oc: Vehicle = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(-350, 20, -110), "yaw": PI})
+			world.spawn("vehicle", {"vkind": "hemtt_sam", "team": 0, "owner": a, "pos": Vector3(300, 0, 230), "yaw": 0.0}).order_stop()
+			r.spawn_squad("aa_team", 0, a, Vector3(280, 0, 120))
+			var kj: Vehicle = world.spawn("vehicle", {"vkind": "kajman", "team": 1, "owner": b, "pos": Vector3(280, 20, -40), "yaw": PI})
+			r.support_ready = [{"ac130": 0.0}, {"xian": 0.0}]
+			if not world.settings.get("static", false):
+				bf.order_move(Vector3(0, 0, -20))
+				oc.order_move(Vector3(-350, 0, 150))
+				kj.order_move(Vector3(280, 0, 100))
+				r.call_support(-1, 0, "ac130", Vector3(0, 0, -150))
+				r.call_support(-2, 1, "xian", Vector3(290, 0, 170))
 		"support":
 			for i in 3:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-12 + i * 12, 0, -30))

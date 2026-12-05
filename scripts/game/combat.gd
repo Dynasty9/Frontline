@@ -239,6 +239,10 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			# a transport on its drop run: flak guns are made for it, anything else barely marks it
 			(tgt as Projectile).aircraft_hit(float(w.dmg) * (2.0 if w.get("aa", false) else (0.45 if w.get("ap", false) else 0.05)), shooter)
 			impact = 3
+		elif tgt is Projectile:
+			# cannon shells into a support aircraft overhead (AirDefence)
+			if (tgt as Projectile).air_hit(float(w.dmg), shooter):
+				world.stat("aa_gun_kill")
 	world.battle.shot(shooter, hit)
 	if world.settings.get("debug", false):
 		world.stat("t%d_shots" % shooter.team)

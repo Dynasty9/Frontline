@@ -883,7 +883,7 @@ func _make_model(e: Dictionary) -> Node3D:
 		"infantry":
 			# armed men stand to, weapon up; the rest at ease
 			var armed: bool = String(Defs.UNITS[e.key].weapon) in ["rifle", "ak", "smg", "lmg"]
-			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0:
+			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0 or int(Defs.UNITS[e.key].get("manpads", 0)) > 0:
 				return _soldier(String(e.key), side, Soldier.Act.LAUNCH)  # launcher shouldered
 			return _soldier(String(e.key), side, Soldier.Act.SHOOT if armed else Soldier.Act.IDLE)
 		"squads":
@@ -1430,6 +1430,8 @@ func _build_entries() -> Array:
 			kit.append("%d smoke" % int(u.smokes))
 		if int(u.get("rockets", 0)) > 0:
 			kit.append("%d %s" % [int(u.rockets), "RPG-7 rockets" if int(u.team) == 1 else "AT rockets"])
+		if int(u.get("manpads", 0)) > 0:
+			kit.append("%d %s" % [int(u.manpads), "Igla missiles" if int(u.team) == 1 else "Titan AA missiles"])
 		if int(u.get("mortar", 0)) > 0:
 			kit.append("%d mortar bombs" % int(u.mortar))
 		if int(u.get("drones", 0)) > 0:
@@ -1443,6 +1445,8 @@ func _build_entries() -> Array:
 			role = "engineer"
 		elif int(u.get("rockets", 0)) > 0:
 			role = "anti-tank"
+		elif int(u.get("manpads", 0)) > 0:
+			role = "anti-aircraft"
 		elif int(u.get("mortar", 0)) > 0:
 			role = "indirect fire"
 		elif int(u.get("drones", 0)) > 0:
@@ -1503,7 +1507,10 @@ func _build_entries() -> Array:
 		if v.has("atgm"):
 			guns.append("%d anti-tank missiles" % int(v.atgm[0]))
 		if v.has("sam"):
-			guns.append("%d anti-aircraft missiles" % int(v.sam[0]))
+			guns.append("%d %santi-aircraft missiles%s" % [int(v.sam[0]), "radar-guided " if String(v.get("sam_seeker", "")) == "radar" else "",
+				", %d-%d m" % [int(v.get("sam_min", 0.0)), int(v.sam_range)] if v.has("sam_min") else ""])
+		if int(v.get("flares", 0)) > 0:
+			guns.append("%d salvoes of decoy flares" % int(v.flares))
 		if int(v.get("rockets", 0)) > 0 and String(v.get("base", "")) == "attack_heli":
 			guns.append("rocket pods")
 		if v.has("art"):
@@ -1696,6 +1703,8 @@ func _unit_desc(k: String, u: Dictionary) -> String:
 		return "Builds bases and defences, digs trenches%s and repairs tracks." % (" and tunnels" if int(u.team) == 1 else "")
 	if int(u.get("rockets", 0)) > 0:
 		return "Hunts vehicles and bunkers with rockets; pops up from cover to fire."
+	if int(u.get("manpads", 0)) > 0:
+		return "Carries a shoulder-fired heat-seeking missile: brings down helicopters and drones within 120 m, and has a go at any jet or gunship that comes that near. One shot, then a long reload; an aircraft's flares can draw it off. Never fires it at the ground."
 	if int(u.get("mortar", 0)) > 0:
 		return "Carries a light mortar and drops bombs on anything his side has spotted, behind cover too."
 	if int(u.get("drones", 0)) > 0:

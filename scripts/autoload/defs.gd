@@ -141,6 +141,9 @@ var UNITS := {
 	"r_mortar": {"name": "Mortarman", "team": 1, "weapon": "ak", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
 	"crewman": {"name": "Crewman", "team": 0, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "crew": true},
 	"r_crewman": {"name": "Crewman", "team": 1, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 0, "build": 1.0, "heal": 1.0, "crew": true},
+	# the anti-aircraft missile gunners (manpads: missiles carried; see AirDefence)
+	"aa_soldier": {"name": "AA Specialist", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
+	"igla": {"name": "Igla Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"bearer": {"name": "Stretcher Bearer", "team": -1, "weapon": "", "hp": 100.0, "frags": 0, "smokes": 0, "build": 0.0, "heal": 1.5, "bearer": true},
 }
 
@@ -155,6 +158,8 @@ var SQUADS := {
 	"pkm_team": {"name": "PKM Team", "team": 1, "cost": 70, "time": 9.0, "members": ["pkm", "fighter"], "desc": "Machine gun that pins enemies down."},
 	"rpg_team": {"name": "RPG Team", "team": 1, "cost": 80, "time": 10.0, "members": ["rpg", "rpg"], "desc": "RPGs against vehicles."},
 	"r_mortar_team": {"name": "Mortar Team", "team": 1, "cost": 90, "time": 11.0, "members": ["r_mortar", "fighter"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
+	"aa_team": {"name": "AA Team", "team": 0, "cost": 90, "time": 11.0, "members": ["aa_soldier", "rifleman"], "desc": "A Titan AA launcher and three heat-seeking missiles: brings down helicopters and drones within 120 m. Flares can fool it."},
+	"igla_team": {"name": "Igla Team", "team": 1, "cost": 80, "time": 10.0, "members": ["igla", "fighter"], "desc": "A shoulder-fired Igla and three heat-seeking missiles: brings down helicopters and drones within 120 m. Flares can fool it."},
 	"mech_team": {"name": "Mech Infantry", "team": 0, "cost": 0, "time": 0.0, "members": ["rifleman", "rifleman", "mg_gunner", "at_soldier"], "desc": "Rides in an IFV."},
 	"mech_cell": {"name": "Mech Cell", "team": 1, "cost": 0, "time": 0.0, "members": ["fighter", "fighter", "pkm", "rpg"], "desc": "Rides in a BTR."},
 	"crew": {"name": "Tank Crew", "team": 0, "cost": 0, "time": 0.0, "members": ["crewman", "crewman", "crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
@@ -184,7 +189,7 @@ var VEHICLES := {
 		"base": "afv", "size": Vector3(2.3, 2.6, 6.0), "weight": 1, "gun_h": 2.2, "desc": "Eight-wheeled APC with a 14.5 mm gun. Carries a fighter cell."},
 	"humvee": {"name": "Humvee", "team": 0, "cost": 120, "time": 15.0, "hp": 460.0, "armor": 1, "speed": 12.0, "turn": 1.9, "cannon": false, "mg": "m2", "cap": 2,
 		"base": "car", "size": Vector3(2.2, 2.0, 4.8), "weight": 0, "gun_h": 2.0, "desc": "Fast armoured car with a roof .50 cal. Scouts, hunts technicals, shreds soft targets."},
-	"gunship": {"name": "Attack Helicopter", "tier": 2, "team": 0, "cost": 380, "time": 35.0, "hp": 1100.0, "armor": 1, "speed": 22.0, "turn": 2.2, "cannon": false, "mg": "chaingun", "cap": 4, "air": true,
+	"gunship": {"name": "Attack Helicopter", "tier": 2, "team": 0, "cost": 380, "time": 35.0, "hp": 1100.0, "armor": 1, "speed": 22.0, "turn": 2.2, "cannon": false, "mg": "chaingun", "cap": 4, "air": true, "flares": 2,
 		"base": "attack_heli", "size": Vector3(2.0, 2.2, 6.5), "weight": 0, "gun_h": 0.8, "desc": "Circles its target firing a 30 mm chain gun and rocket salvos. Dreads .50 cals and AA technicals."},
 	"aa_tech": {"name": "AA Technical", "tier": 1, "team": 1, "cost": 150, "time": 18.0, "hp": 380.0, "armor": 0, "speed": 10.5, "turn": 1.8, "cannon": false, "mg": "zu23", "cap": 2, "aa": true,
 		"base": "spaa", "size": Vector3(2.0, 1.9, 4.6), "weight": 0, "gun_h": 2.0, "desc": "Twin 23 mm cannon on a pickup. Tears helicopters, drones and anything soft apart."},
@@ -328,7 +333,7 @@ func supports_for(team: int) -> Array:
 
 var BUILDINGS := {
 	"fob": {"name": "FOB", "cost": 250, "time": 70.0, "hp": 2500.0, "size": Vector2(14, 14), "teams": [0, 1], "desc": "Forward base: +20 unit cap, ammo, lays a supply road."},
-	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "fpv_team", "r_mortar_team"]]},
+	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "aa_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "igla_team", "fpv_team", "r_mortar_team"]]},
 	"factory": {"name": "Factory", "cost": 250, "time": 45.0, "hp": 2200.0, "size": Vector2(11, 10), "teams": [0, 1], "desc": "Builds vehicles.", "produces": [["tank", "ifv", "humvee"], ["technical", "btr", "old_tank", "aa_tech"]]},
 	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
 	"dock": {"name": "Boat Dock", "cost": 170, "time": 32.0, "hp": 1300.0, "size": Vector2(14, 12), "teams": [0, 1], "desc": "Builds boats. On the shore of the sea or the river, facing open water, on your own half of the map.", "produces": [[], []]},
@@ -386,6 +391,9 @@ var UPGRADES := {
 	"c_air_defence": {"name": "Air Defence", "cost": 150, "time": 35.0, "teams": [0], "branch": "land", "col": 1, "tier": 2, "requires": "c_mech",
 		"unlocks": ["cheetah", "nyx_aa"],
 		"desc": "Radar-laid guns and missiles on tracks: an umbrella over the armour against helicopters and drones."},
+	"c_area_defence": {"name": "Area Air Defence", "cost": 200, "time": 45.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_air_defence",
+		"unlocks": ["hemtt_sam"],
+		"desc": "A radar-guided missile battery on a truck: it reaches three times as far as the guns, and no flare fools it. Jets and gunships overhead are in its envelope too."},
 	"c_fires": {"name": "Fire Support", "cost": 240, "time": 55.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_armour",
 		"unlocks": ["scorcher", "sandstorm", "hemtt_cram"],
 		"desc": "Self-propelled howitzers and rocket launchers of your own, firing on anything your side has spotted - and the Praetorian gun truck, which shoots the enemy's shells and rockets out of the air."},
@@ -425,6 +433,9 @@ var UPGRADES := {
 	"r_air_defence": {"name": "Air Defence", "cost": 150, "time": 35.0, "teams": [1], "branch": "land", "col": 1, "tier": 2, "requires": "r_advisers",
 		"unlocks": ["tigris"],
 		"desc": "A CSAT twin 35 mm gun and missile carrier under its own radar."},
+	"r_area_defence": {"name": "Area Air Defence", "cost": 200, "time": 45.0, "teams": [1], "branch": "land", "col": 2, "tier": 3, "requires": "r_air_defence",
+		"unlocks": ["tempest_sam"],
+		"desc": "CSAT lends a radar-guided missile launcher on a truck: it reaches three times as far as the guns, and no flare fools it. Jets and gunships overhead are in its envelope too."},
 	"r_corps": {"name": "Expeditionary Corps", "cost": 300, "time": 65.0, "teams": [1], "branch": "land", "col": 2, "tier": 3, "requires": "r_armour",
 		"unlocks": ["angara", "angara_k", "futura", "sochor", "tempest_cram"],
 		"desc": "A CSAT expeditionary corps: the T-140 with its active protection, the railgun Futura, self-propelled artillery and the Kashtan gun truck that shoots shells and rockets out of the air."},

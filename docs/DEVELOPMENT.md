@@ -413,6 +413,8 @@ FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, 
 --scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
                                                       is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
                                                       para_lost); FL_DEBUG_PARA=1 prints each hit on a transport and each landing
+--scenario=airdef                                     air defence: a Rhea and two Igla teams under a Blackfoot and an AC-130, a Defender and an AA team under a Kajman and a Xi'an, an AA team alone under an Orca
+FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)

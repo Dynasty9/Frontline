@@ -142,6 +142,7 @@ const UNITS = table("UNITS").map(({ id, body }) => ({
   frags: num(body, "frags") ?? 0,
   smokes: num(body, "smokes") ?? 0,
   rockets: num(body, "rockets") ?? 0,
+  manpads: num(body, "manpads") ?? 0,
   mortar: num(body, "mortar") ?? 0,
   drones: num(body, "drones") ?? 0,
   build: num(body, "build") ?? 1,
@@ -327,6 +328,7 @@ function unitRole(u: (typeof UNITS)[number]) {
   if (u.medic) return "medic"
   if (u.engineer) return "engineer"
   if (u.rockets > 0) return "anti-tank"
+  if (u.manpads > 0) return "anti-aircraft"
   if (u.mortar > 0) return "indirect fire"
   if (u.drones > 0) return "drone operator"
   if (u.weapon === "lmg") return "automatic rifleman"
@@ -340,6 +342,8 @@ function unitDescription(u: (typeof UNITS)[number]) {
   if (u.engineer)
     return `Builds bases and defences, digs trenches${u.team === 1 ? " and tunnels" : ""} and repairs tracks.`
   if (u.rockets > 0) return "Hunts vehicles and bunkers with rockets; pops up from cover to fire."
+  if (u.manpads > 0)
+    return "Carries a shoulder-fired heat-seeking missile: brings down helicopters and drones within 120 m, and has a go at any jet or gunship that comes that near. One shot, then a long reload; an aircraft's flares can draw it off. Never fires it at the ground."
   if (u.mortar > 0) return "Carries a light mortar and drops bombs on anything his side has spotted, behind cover too."
   if (u.drones > 0) return "Flies kamikaze FPV drones into infantry and armour from behind cover."
   if (u.bearer) return "Carries the wounded and the dead back to the medic tent."
@@ -355,6 +359,7 @@ const soldiers: Entry[] = UNITS.map((u) => {
     u.frags > 0 && plural(u.frags, "frag grenade"),
     u.smokes > 0 && `${u.smokes} smoke`,
     u.rockets > 0 && `${u.rockets} ${u.team === 1 ? "RPG-7 rockets" : "AT rockets"}`,
+    u.manpads > 0 && `${u.manpads} ${u.team === 1 ? "Igla missiles" : "Titan AA missiles"}`,
     u.mortar > 0 && `${u.mortar} mortar bombs`,
     u.drones > 0 && `${u.drones} FPV drones`,
   ].filter(Boolean)

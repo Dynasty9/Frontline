@@ -75,6 +75,8 @@ static func squad_symbol(mem: Array) -> Array:
 		return ["inf", "ENG"]
 	if (types.has("at_soldier") or types.has("rpg")) and mem.size() <= 2:
 		return ["inf", "AT"]
+	if types.has("aa_soldier") or types.has("igla"):
+		return ["inf", "AA"]
 	if (types.has("mg_gunner") or types.has("pkm")) and mem.size() <= 2:
 		return ["inf", "MG"]
 	if types.has("fpv_op"):

@@ -8,7 +8,7 @@ extends RefCounted
 ## Every model key this file builds (the Field Manual's model pages list them).
 const KEYS: Array[String] = ["hunter", "hunter_hmg", "hunter_gmg", "prowler", "prowler_hmg", "prowler_at",
 		"marshall", "rhino", "rhino_up", "slammer", "slammer_up", "scorcher", "sandstorm", "panther", "bobcat", "cheetah",
-		"hemtt", "hemtt_cargo", "hemtt_ammo", "hemtt_repair", "hemtt_medical", "hemtt_fuel", "stomper", "hemtt_cram"]
+		"hemtt", "hemtt_cargo", "hemtt_ammo", "hemtt_repair", "hemtt_medical", "hemtt_fuel", "stomper", "hemtt_cram", "hemtt_sam"]
 
 const GUN := Color(0.3, 0.32, 0.24)  # painted gun barrels
 const STOW := Color(0.33, 0.35, 0.25)  # olive stowage, ammo cans
@@ -64,6 +64,8 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_hemtt(k, team, "fuel", seed)
 		"hemtt_cram":
 			_hemtt(k, team, "cram", seed)
+		"hemtt_sam":
+			_hemtt(k, team, "sam", seed)
 		"stomper":
 			_stomper(k, team)
 		_:
@@ -2032,7 +2034,7 @@ static func _hemtt_tail(k: VehicleModels, paint: Color, z1: float) -> void:
 ## HEMTT variants by body: "troop" (benches under a canvas tilt), "cargo"
 ## (crates and pallets), "ammo" (ammunition pallets and a loading crane),
 ## "repair" (a workshop box), "medical" (an ambulance box with red crosses),
-## "fuel" (a tanker).
+## "fuel" (a tanker), "sam" (the Defender's missile battery and radar: VmSam).
 static func _hemtt(k: VehicleModels, team: int, body: String, seed := 0) -> void:
 	var m := k.root
 	var paint := Color(0.3, 0.32, 0.23) if team != 1 else Color(0.46, 0.42, 0.32)
@@ -2177,6 +2179,11 @@ static func _hemtt(k: VehicleModels, team: int, body: String, seed := 0) -> void
 					_beam(k, m, Vector3(s * 0.72, 0.935, 5.5), Vector3(s * 0.72, 0.83, 5.13), 0.03, 0.012, "gunmetal_w")
 				_roof_unit(k, m, Vector3(0.6, 3.15, -0.8), Vector3(0.5, 0.28, 0.5), paint)
 				_roof_unit(k, m, Vector3(-0.3, 3.15, 3.6), Vector3(0.8, 0.28, 0.7), paint)
+		"sam":
+			# six canisters in two rows on their turntable over the tandem, the
+			# radar on its mast behind the cab
+			_hemtt_deck(k, paint)
+			VmSam.battery(k, m, 1.39, 2.75, -1.75, cam, null, 2, 3, Vector3(1.62, 1.08, 3.7), false)
 		"fuel":
 			_hemtt_deck(k, paint, -2.4, 5.05)
 			# the tank: an oval barrel on cradles with its end caps, the walkway

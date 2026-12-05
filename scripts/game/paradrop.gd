@@ -30,8 +30,6 @@ const THROW_TAU := 0.45
 const LINE := 6.2
 const CANOPY_R := 3.3
 const LINGER := 9.0
-## How far a guided missile's burst hurts a transport (it has four engines).
-const SAM_DMG := 300.0
 
 
 ## Is this the squad a paradrop support carries? (false for a support that drops nobody)
@@ -258,17 +256,13 @@ static func _touch_down(s: Soldier) -> void:
 			s.say("Agh, my ankle!" if what != "woods" else "Hung up in the trees!", true)
 
 
-## (host) A hit on a transport. It goes down when it has taken all it can, and
-## the men still aboard go with it.
-static func plane_hit(p: Projectile, dmg: float, src) -> void:
+## (host) A transport has taken all it can (Projectile.air_hit): it goes down,
+## and the men still aboard go with it.
+static func plane_down(p: Projectile, src) -> void:
 	if p.gone or p.drop == "":
 		return
-	p.hp -= dmg
-	p.world.stat("para_plane_hit")
 	if OS.has_environment("FL_DEBUG_PARA"):
-		print("PARA t=%.1f transport hit for %.0f by %s, %.0f left, %d aboard" % [p.world.time, dmg, (src as Entity).display_name() if src is Entity else "?", p.hp, p.aboard])
-	if p.hp > 0.0:
-		return
+		print("PARA t=%.1f transport down, %d aboard" % [p.world.time, p.aboard])
 	var w := p.world
 	var sd_name := String(p.mk).capitalize()
 	for k in Defs.SUPPORT:

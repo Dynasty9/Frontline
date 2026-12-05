@@ -110,6 +110,13 @@ var aps_t := 0.0
 var cram_left := 0
 var cram_t := 0.0
 var _ammo_told := false  # (client) the host has said what is left of them
+# air defence (see AirDefence): an aircraft's decoy flares, who has it on
+# radar, and since when a launcher has been standing still
+var flares_left := 0  # (host) salvoes of flares left in the dispensers
+var flare_t := -99.0  # (host) when the last salvo went
+var radar_mask := 0  # (host) the sides whose radar (or missile gunner) has it, until radar_t
+var radar_t := -1.0
+var halted_t := 0.0  # (host) when it last moved
 # artillery: fire missions queued by the player, the salvo in progress
 var fire_queue: Array = []
 var arty_t := 4.0
@@ -479,6 +486,7 @@ func set_cram(n: int) -> void:
 	cram_left = n
 	if srv:
 		world.push_props(self, {"cram": cram_left})
+	flares_left = int(vdef.get("flares", 0))
 
 
 func get_exclude() -> Array:
@@ -910,6 +918,8 @@ func sim(dt: float) -> void:
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
+	if vdef.has("sam_setup") and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
+		halted_t = world.time  # (a launcher on the move: it sets up again when it stops)
 	if knock_v.length_squared() > 0.0025:
 		var np := position + knock_v * dt
 		if world.nav.walkable(np) and Defs.in_map(np, 4.0):
@@ -993,6 +1003,9 @@ func sim(dt: float) -> void:
 			smash_t = 0.15
 			_smash()
 	var laid := _salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
+	if vdef.has("sam_setup"):
+		# a missile battery raises its canisters once it has stood long enough to fire
+		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup)
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
 	var spooled := is_heli() and (_rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
@@ -1622,6 +1635,11 @@ func _smash() -> void:
 
 
 func _scan() -> void:
+	if vdef.has("radar"):
+		# a missile launcher under its own radar: aircraft are all it looks for
+		target = AirDefence.of(world).radar_scan(self)
+		_report_self()
+		return
 	var best: Entity = null
 	var bs := -1e9
 	var eye := turret_pos()
@@ -1684,7 +1702,17 @@ func _scan() -> void:
 		var fd := Defs.flat(forced_target.position - position).length()
 		if fd < 75.0:
 			best = forced_target
+	if (best == null or not (best is Vehicle and best.is_air())) and (sam_left > 0 or vdef.get("aa", false)) and not is_air():
+		# nothing flying near: an anti-aircraft crew looks up for a jet or a gunship overhead
+		var sortie := AirDefence.of(world).sortie_for(self)
+		if sortie != null:
+			best = sortie
 	target = best
+	_report_self()
+
+
+## Enemy infantry close by know it's there (their squads are told).
+func _report_self() -> void:
 	for s in world.soldiers_near(position, 30.0):
 		if s.team != team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
 			s.squad.report(self)
@@ -1771,7 +1799,7 @@ func _fire_tick() -> void:
 			return
 	var mg: String = vdef.mg
 	var gs := base() == "attack_heli"
-	var mg_range := 70.0 if not (gs or base() == "spaa" or Paradrop.flying(target)) else 105.0
+	var mg_range := 70.0 if not (gs or base() == "spaa" or AirDefence.flies(target)) else 105.0
 	if mg != "" and mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (target is Structure and not gs) and not (target is Vehicle and vdef.armor >= 2 and target.vdef.armor >= 2 and mg != "chaingun"):
 		var w: Dictionary = Defs.WEAPONS[mg]
 		if mg_burst <= 0:
@@ -1786,8 +1814,8 @@ func _fire_tick() -> void:
 
 ## Guided missiles: an ATGM at armour or a bunker, a SAM at anything flying.
 func _try_missiles(err: float, dist: float) -> bool:
-	if Paradrop.flying(target):
-		if sam_left > 0 and world.time > sam_t and dist < float(vdef.get("sam_range", 160.0)):
+	if AirDefence.flies(target):
+		if sam_left > 0 and world.time > sam_t and AirDefence.may_launch(self, dist, err):
 			_launch("sam", target)
 			sam_left -= 1
 			sam_t = world.time + float((vdef.sam as Array)[1])
@@ -1808,7 +1836,8 @@ func _launch(kind: String, t: Entity) -> void:
 	var from := turret_pos() + fwd * 1.0 + Vector3(0, 0.45, 0)
 	var aim := t.center_point()
 	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else 38.0)
-	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim})
+	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim,
+		"mk": String(vdef.get("sam_seeker", "")) if kind == "sam" else ""})
 	world.fx_event([Fx.LAUNCH, from, v.normalized()])
 	world.stat("veh_" + kind)
 	last_fire_t = world.time

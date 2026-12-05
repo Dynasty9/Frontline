@@ -366,6 +366,20 @@ const LAYOUTS := {
 	},
 	"hemtt_medical": {},
 	"hemtt_repair": {},
+	"hemtt_sam": {
+		"gun": {
+			"pivot": [
+				0.0,
+				1.3899999856948853,
+				2.75
+			],
+			"point": [
+				0.0,
+				2.6100001335144043,
+				0.04999995231628418
+			]
+		}
+	},
 	"hummingbird": {},
 	"humvee": {
 		"mg": {
@@ -1191,6 +1205,20 @@ const LAYOUTS := {
 	},
 	"tempest_medical": {},
 	"tempest_repair": {},
+	"tempest_sam": {
+		"gun": {
+			"pivot": [
+				0.0,
+				1.5,
+				2.450000047683716
+			],
+			"point": [
+				0.0,
+				2.8299999237060547,
+				0.04999995231628418
+			]
+		}
+	},
 	"tigris": {
 		"gun": {
 			"pivot": [
