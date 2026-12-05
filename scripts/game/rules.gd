@@ -1405,6 +1405,8 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 		m = 1 << e.team
 	elif e is Soldier and e.life == Soldier.Life.HIDDEN and e.team >= 0:
 		m = 1 << e.team
+	elif e is Vehicle and world.time < (e as Vehicle).radar_t:
+		m |= (e as Vehicle).radar_mask  # (an aircraft on the other side's radar: AirDefence)
 	if m != e.vis_mask:
 		e.vis_mask = m
 		e.net_dirty = true

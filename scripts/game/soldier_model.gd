@@ -236,10 +236,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
 	nade.visible = false
 	is_mortar = int(u.get("mortar", 0)) > 0
-	if int(u.get("rockets", 0)) > 0 or is_mortar:
+	var is_aa := int(u.get("manpads", 0)) > 0
+	if int(u.get("rockets", 0)) > 0 or is_mortar or is_aa:
 		tube = _joint(torso, Vector3.ZERO)
 		var tcol := Color(0.29, 0.31, 0.22) if team == 0 else Color(0.27, 0.27, 0.22)
-		if is_mortar:
+		if is_aa:
+			# a shoulder-fired anti-aircraft missile (Titan AA / Igla): the long
+			# launch tube with the seeker's cover at its mouth, the gripstock and
+			# its battery under the front, the open sight on top
+			Res.mi(tube, Res.cyl(0.04, 0.04, 1.45, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.052, 0.052, 0.09, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, -0.7), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.046, 0.058, 0.1, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, 0.72), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.05, 0.11, 0.26)), Res.mat(dark), Vector3(0, -0.085, -0.3), Vector3.ZERO, false)
+			Res.mi(tube, Res.cyl(0.03, 0.03, 0.1, 10), Res.mat(dark), Vector3(0, -0.11, -0.5), Vector3(0.3, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.02, 0.09, 0.14)), Res.mat(dark), Vector3(-0.045, 0.07, -0.34), Vector3.ZERO, false)
+		elif is_mortar:
 			# a 60 mm mortar tube with its base cap and carrying handle
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.95, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.055, 0.055, 0.06, 12), Res.mat(dark), Vector3(0, 0, 0.47), Vector3(PI / 2, 0, 0), false)

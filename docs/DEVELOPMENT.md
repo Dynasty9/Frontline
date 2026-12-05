@@ -399,6 +399,8 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
 --scenario=fire                                       a wood, a hedgerow, crates, cars, a watchtower and a house, some of it alight
                                                       from the start, a fighter cell dug in among it (fire spread, burns, fleeing)
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
+--scenario=airdef                                     air defence: a Rhea and two Igla teams under a Blackfoot and an AC-130, a Defender and an AA team under a Kajman and a Xi'an, an AA team alone under an Orca
+FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)

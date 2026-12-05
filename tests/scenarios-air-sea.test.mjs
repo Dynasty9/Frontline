@@ -39,6 +39,26 @@ scenarioTests([
     },
   },
   {
+    scenario: "airdef",
+    seed: 1,
+    secs: 60,
+    does: "missile trucks and shoulder-fired teams bring down three helicopters through their flares, and drive two gunships off station",
+    check: async (f) => {
+      f.atLeast("sam_launch", 3, "the missile trucks fired");
+      f.atLeast("sam_kill", 2, "and brought down a gunship helicopter each");
+      f.atLeast("manpads_launch", 2, "the shoulder-fired teams fired");
+      f.atLeast("manpads_kill", 1, "and one brought down the helicopter with no flares");
+      f.atLeast("flares_popped", 3, "the helicopters and the AC-130 popped flares");
+      f.atLeast("flare_decoy", 1, "which drew a heat-seeker off");
+      f.atLeast("sortie_hit", 2, "the fixed-wing gunships were hit");
+      f.atLeast("sortie_driven_off", 2, "and both broke off");
+      const helis = (await f.vehicles({})).filter((v) => ["blackfoot", "kajman", "orca"].includes(v.kind) && v.hp > 0);
+      assert.deepEqual(helis.map((v) => v.kind), [], "no helicopter is left flying");
+      const trucks = (await f.vehicles({})).filter((v) => ["hemtt_sam", "tempest_sam"].includes(v.kind) && v.hp > 0);
+      assert.equal(trucks.length, 2, "both missile trucks came through");
+    },
+  },
+  {
     scenario: "recon",
     seed: 1,
     secs: 30,

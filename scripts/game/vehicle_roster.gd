@@ -11,7 +11,11 @@ extends RefCounted
 ## Fields beyond the basics (see Defs.VEHICLES): tier 1-3; cat (production
 ## page); faction; role; pattern (the real vehicle); gun {dmg, at, radius, cd,
 ## size} for a main gun; atgm / sam [missiles, reload s]; art {shell, min, max,
-## salvo, gap, cd, lay, scatter, muzzle}; service "repair" / "ammo" /
+## salvo, gap, cd, lay, scatter, muzzle}; a SAM launcher's sam_range /
+## sam_min (m), sam_seeker ("radar": flares don't fool it), sam_setup (s it
+## must have stood still) and radar (m: how far it sees aircraft, and only
+## aircraft); flares (salvoes of decoy flares an aircraft carries: see
+## AirDefence); service "repair" / "ammo" /
 ## "medical"; carry (squad that rides inside); sight (m); alt / orbit for
 ## drones; model (shares another's model).
 
@@ -118,7 +122,7 @@ static func table() -> Dictionary:
 		Vector3(3.8, 3.6, 15.9), 0, {"sling": 1, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true, "load": 160,
 		"desc": "Twin-rotor heavy lifter: flies twice the supply of the light helicopter to your neediest FOB, ignoring roads."})
 	t["blackfoot"] = _v("AH-99 Blackfoot", 0, 2, "air", "NATO", "Attack helicopter", "RAH-66 Comanche", 400, 36.0, 1000.0, 1, 23.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7,
+		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
 		"desc": "Stealthy attack helicopter: chin 20 mm, rockets and anti-tank missiles."})
 	t["falcon"] = _v("MQ-12 Falcon", 0, 3, "air", "NATO", "Armed rotary drone", "MQ-8 Fire Scout", 230, 22.0, 300.0, 0, 16.0, 2.0, "uav",
 		Vector3(1.6, 1.8, 7.0), 0, {"hit": 0.7, "mg": "", "cap": 1, "air": true, "atgm": [6, 9.0], "sight": 75.0, "alt": 24.0, "orbit": 22.0, "symbol": ["air", "UAV"],
@@ -204,7 +208,7 @@ static func table() -> Dictionary:
 		Vector3(2.55, 3.3, 9.0), 1, {"mg": "", "service": "medical", "cap": 2, "desc": "Armoured ambulance: treats the wounded within 11 m."})
 	# ---------------------------------------------------------------- Rebels: air
 	t["kajman"] = _v("Mi-48 Kajman", 1, 2, "air", "CSAT", "Heavy attack helicopter", "Mi-28 cockpit, Ka-52 rotors, Mi-24 cabin", 420, 38.0, 1250.0, 1, 21.0, 2.0, "attack_heli",
-		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8,
+		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
 		"desc": "Flying tank: coaxial rotors, a 30 mm chin gun, rocket pods and anti-tank missiles."})
 	t["orca"] = _v("PO-30 Orca", 1, 1, "air", "CSAT", "Light utility helicopter", "Kamov Ka-60 Kasatka", 260, 26.0, 520.0, 0, 22.0, 2.4, "lift_heli",
 		Vector3(2.2, 3.4, 13.5), 0, {"sling": 0, "mg": "", "cap": 2, "air": true, "carry": "fighter_cell",
@@ -239,6 +243,17 @@ static func table() -> Dictionary:
 	t["ghosthawk_stub"] = _v("UH-80 Ghost Hawk (Stub Wings)", 0, 2, "air", "NATO", "Armed utility helicopter", "Black Hawk with ESSS stub wings", 330, 32.0, 640.0, 1, 21.0, 2.3, "attack_heli",
 		Vector3(2.4, 3.2, 15.3), 0, {"mg": "minigun", "cap": 3, "air": true, "rockets": 6, "gun_h": 0.9,
 		"desc": "Ghost Hawk with stub wings and rocket pods: a gunship that can still take a door gunner's view."})
+	# ---------------------------------------------------------------- area air defence
+	# A missile battery on a truck, under its own radar (see AirDefence): it
+	# out-ranges the gun vehicles three times over and flares don't fool its
+	# missiles, but it carries few, reloads slowly, can't fire on the move or
+	# at anything close, and has nothing at all for the ground.
+	t["hemtt_sam"] = _v("MIM-145 Defender", 0, 3, "support", "NATO", "Surface-to-air missile launcher", "Oshkosh M977 HEMTT with a NASAMS-pattern canister launcher and radar", 320, 32.0, 420.0, 0, 8.5, 1.5, "spaa",
+		Vector3(2.5, 3.6, 10.0), 1, {"mg": "", "cap": 3, "gun_h": 2.6, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
+		"desc": "Four radar-guided missiles on a truck: halted for five seconds, it kills any helicopter, jet or gunship its radar finds 60-300 m away, flares or no flares. Slow to reload, unarmoured, and helpless against anything on the ground."})
+	t["tempest_sam"] = _v("S-750 Rhea", 1, 3, "support", "CSAT", "Surface-to-air missile launcher", "KamAZ-63968 Typhoon-K with a Tor-pattern launcher and radar", 310, 32.0, 460.0, 0, 8.5, 1.5, "spaa",
+		Vector3(2.55, 3.8, 9.0), 1, {"mg": "", "cap": 3, "gun_h": 2.7, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
+		"desc": "CSAT's missile truck: four radar-guided missiles for any helicopter, jet or gunship its radar finds 60-300 m away, once it has stood still five seconds. Flares don't fool them. Slow to reload, unarmoured, and helpless against anything on the ground."})
 	# ---------------------------------------------------------------- naval (the Boat Dock)
 	# draft: how deep the hull sits; seats: men it carries (they land on any shore);
 	# displacement: a deep hull that ploughs through the water rather than planing over it

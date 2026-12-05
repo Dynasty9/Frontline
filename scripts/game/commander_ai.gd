@@ -915,6 +915,8 @@ func _pick_vehicle(enemy_armor: int) -> String:
 				w = 1.6 + (1.2 if int(d.get("atgm", [0])[0]) > 0 and enemy_armor > 0 else 0.0)
 			"spaa":
 				w = 0.3 + (3.0 if _enemy_air() else 0.0)
+				if d.has("radar"):
+					w = _sam_truck_weight()
 			"arty":
 				w = 0.8
 			"util":
@@ -943,6 +945,35 @@ func _air_pick(kind: String) -> String:
 		if is_kind:
 			opts.append(k)
 	return String(opts[rng.randi() % opts.size()]) if not opts.is_empty() else ""
+
+
+## How much a missile battery is wanted: nothing until the enemy is using the
+## air in earnest (an attack helicopter or two, or sorties overhead), then one
+## for every three or so aircraft he's shown, and never more than two.
+func _sam_truck_weight() -> float:
+	var threat := AirDefence.of(world).air_threat(team)
+	var have := 0
+	for v in world.vehicles:
+		if v.team == team and not v.gone and v.vdef.has("radar"):
+			have += 1
+	if threat < 1.5 or have >= mini(2, 1 + int(threat / 3.5)):
+		return 0.0
+	return 1.2 + minf(threat, 6.0) * 0.6
+
+
+## A MANPADS team is wanted: the enemy flies, and there's fewer than one team
+## for every two aircraft of his we've seen (three at most).
+func _aa_team_wanted(counts: Dictionary) -> bool:
+	var threat := AirDefence.of(world).air_threat(team)
+	if threat < 1.0:
+		return false
+	var key := "aa_team" if team == Defs.ARMY else "igla_team"
+	var have := int(counts.get(key, 0))
+	for b in _my_structs("barracks", true):
+		for q in b.queue:
+			if String(q.item) == key:
+				have += 1  # (one in training counts: the next look mustn't order it again)
+	return have < mini(3, int(ceil(threat * 0.5)))
 
 
 func _enemy_air() -> bool:
@@ -1008,6 +1039,8 @@ func _production(sqs: Array) -> void:
 		var def: Dictionary = Defs.SQUADS[key]
 		if sup >= int(def.cost) + 30 + saving + boat_save:
 			_cmd({"t": "train", "building": b.eid, "item": key})
+			if key == "aa_team" or key == "igla_team":
+				world.stat("ai_aa_team")
 			sup -= int(def.cost)
 			counts[key] = int(counts.get(key, 0)) + 1
 	for hp in _my_structs("helipad", true):
@@ -1059,6 +1092,8 @@ func _production(sqs: Array) -> void:
 
 
 func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
+	if (eng_n >= 1 or world.time > 120.0) and _aa_team_wanted(counts):
+		return "aa_team" if team == Defs.ARMY else "igla_team"
 	if team == Defs.ARMY:
 		if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 			return "engineer_team"
@@ -1186,8 +1221,8 @@ func _military(sqs: Array) -> void:
 			boats.append(v)  # (the navy has its own orders: see NavalAI)
 		elif vb == "uav":
 			drones.append(v)
-		elif vb == "arty" or v.vdef.has("service"):
-			back.append(v)
+		elif vb == "arty" or v.vdef.has("service") or v.vdef.has("radar"):
+			back.append(v)  # (a missile battery stands back with the guns: its reach covers the front from there)
 		elif vb == "lift_heli" and v.passengers.is_empty():
 			if int(v.vdef.get("sling", -1)) >= 0:
 				lifters.append(v)
@@ -1202,7 +1237,7 @@ func _military(sqs: Array) -> void:
 		var ed := _enemy_dir()
 		for i in back.size():
 			var bv: Vehicle = back[i]
-			var spot: Vector3 = fbase.position - ed * (24.0 if bv.base() == "arty" else 10.0) + ed.cross(Vector3.UP) * (i - back.size() * 0.5) * 9.0
+			var spot: Vector3 = fbase.position - ed * (24.0 if bv.base() == "arty" or bv.vdef.has("radar") else 10.0) + ed.cross(Vector3.UP) * (i - back.size() * 0.5) * 9.0
 			if Defs.flat(bv.position - spot).length() > 14.0 and bv.path_i >= bv.path.size():
 				_cmd({"t": "move", "vehicles": [bv.eid], "pos": spot})
 	# drones circle over whatever we're attacking, or ahead of the front
@@ -1225,7 +1260,12 @@ func _military(sqs: Array) -> void:
 			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir, "plain": not flanks})
 			world.stat("ai_wave_t%d" % team)
 			var vids := []
+			# (helicopters stay out of air defence we know is covering the objective)
+			var denied := AirDefence.of(world).covered(team, attack_target.position)
 			for v in vehs:
+				if denied and v.is_heli():
+					world.stat("ai_heli_held_back")
+					continue
 				vids.append(v.eid)
 			if not vids.is_empty():
 				_cmd({"t": "assault", "vehicles": vids, "pos": attack_target.position - dir * 25.0, "face": dir})

@@ -1287,7 +1287,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Coalition, NATO: Hunter (M-ATV, unarmed / HMG / GMG), Prowler (DAGOR, unarmed / HMG / AT), AMV-7 Marshall
     (Patria AMV, 40 mm), Rhino MGS and MGS UP (Rooikat, 120 mm), M2A1 Slammer and M2A4 Slammer UP (Merkava IV,
     carries a fire team), IFV-6c Panther (Namer), CRV-6e Bobcat (repair), IFV-6a Cheetah (twin 35 mm + missiles),
-    M4 Scorcher (155 mm), M5 Sandstorm (rockets), HEMTT transport / ammo / repair / medical, UGV Stomper, and the
+    M4 Scorcher (155 mm), M5 Sandstorm (rockets), MIM-145 Defender (missile truck), HEMTT transport / ammo / repair / medical, UGV Stomper, and the
     AH-9 Pawnee, MH-9 Hummingbird, UH-80 Ghost Hawk (and stub wings), CH-67 Huron, AH-99 Blackfoot, MQ-12 Falcon and
     AR-2 Darter at the Helipad.
   - Coalition, AAF (the allied army): Strider (Fennek), AFV-4 Gorgon (Pandur II), FV-720 Mora (Warrior), MBT-52
@@ -1297,7 +1297,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     transport and ambulance, Zamak transport / repair / MRL, and a stolen M900.
   - Rebels, CSAT-supplied: Ifrit (Karatel, unarmed / HMG / GMG), Qilin (LSV, unarmed / minigun / AT), MSE-3 Marid,
     BTR-K Kamysh, T-100 Varsuk, T-100X Futura (railgun), T-140 Angara and T-140K, ZSU-39 Tigris, 2S9 Sochor,
-    Tempest transport / ammo / medical / repair, Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
+    Tempest transport / ammo / medical / repair, S-750 Rhea (missile truck), Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
     KH-3A Fenghuang.
 - **The doctrine tree** (`Defs.UPGRADES`, the Research Post, Y). Light vehicles, trucks, transport helicopters,
   small drones and light boats are there from the start; everything else is unlocked by one step of the side's
@@ -1305,9 +1305,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Land. Coalition: Mechanised Infantry (IFVs and carriers: IFV, Marshall, Gorgon, Mora, Panther, Nyx
     autocannon and recon, Prowler AT, Bobcat), then Armoured Warfare (the tanks and tank destroyers) and Air
     Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm), Urban Armour Packages (Slammer UP,
-    Rhino UP) and Unmanned Ground Vehicles (Stomper). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
+    Rhino UP), Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor) and Area Air Defence (Rhea).
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
@@ -1386,6 +1386,39 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   or until the vehicle is moved on and stops again; badly hit, everyone bails out regardless.
 - Armour classes: soft-skinned pickups and trucks bleed from rifle fire; light armour (Humvee, helicopters) shrugs
   it off and needs .50 cals, cannons, AA or rockets; tanks only fear anti-tank weapons.
+- **Air defence** (`air_defence.gd`). Three layers, each with its own missile, and what the aircraft do about them:
+  - *Gun vehicles* (Cheetah, Tigris, Nyx AA, the ZU-23 truck): cannon to about 110 m, and on the first three a
+    heat-seeking missile to 160 m.
+  - *Shoulder-fired teams* (`aa_team`: an AA Specialist with three Titan AA missiles and a rifleman; `igla_team`:
+    an Igla Gunner and a fighter; from the Barracks, 90 and 80 supplies): a heat-seeker good for 18 to 120 m, a
+    second and a half to shoulder and lock, thirteen to reload. The gunner looks for aircraft and nothing else
+    (`Soldier._try_manpads`): he never fires it at the ground, fights with his rifle the rest of the time, and
+    draws more missiles from an ammunition truck or a FOB.
+  - *Missile trucks* (the Coalition's **MIM-145 Defender** on a HEMTT, CSAT's **S-750 Rhea** on a Tempest; Factory,
+    tier 3, the doctrine step Area Air Defence after Air Defence): four radar-guided missiles reaching from 60 to
+    300 m, fourteen seconds apart, rearmed by an ammunition truck. The truck has no armour and no other weapon,
+    and can't fire on the move: it must have stood still for five seconds, when the launcher comes up off the deck.
+    Its radar reaches 320 m and shows its side every helicopter and drone inside that the ground doesn't hide
+    (aircraft only: `Vehicle.radar_mask`), so it engages without anyone having eyes on the target. A quadcopter is
+    too small for any missile; the guns deal with those.
+  - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
+    Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
+    pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker
+    launched meanwhile has a chance to go for it instead (six in ten for a shoulder-fired missile, five in ten for
+    a gun vehicle's), flying at the flares and bursting there. A radar-guided missile takes no notice. The
+    transports, the light helicopters, the jets and the Xi'an carry none; a helicopter's load is replaced when
+    an ammunition truck rearms it.
+  - *Support aircraft can be shot at.* The jets, gun runs, orbiting gunships and drones that fly support are
+    targets for missiles and anti-aircraft guns while they're over the battlefield (`Projectile.mark_air_target`,
+    what each can take in `AirDefence.SORTIES`). One missile rarely brings one down, but hit below a share of
+    its strength the pilot breaks off: a jet jettisons what it hasn't dropped, a gun run pulls up, a gunship leaves
+    its orbit early. Enough hits and it comes apart in the air. Drones press on until they're shot down. So
+    air defence near the target contains a strike; it doesn't make the sky safe.
+  - *Launchers don't waste missiles*: one in the air for a target (two for a big one) and the rest hold theirs.
+  - *The AI commander* buys shoulder-fired teams and, with the doctrine, a missile truck or two in proportion to
+    the helicopters it has seen and the sorties flown against it (`AirDefence.air_threat`); the truck stands back
+    with the artillery behind the forward base. It holds its helicopters out of an attack on ground it knows an
+    enemy gun or missile vehicle covers (`AirDefence.covered`).
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm

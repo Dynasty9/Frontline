@@ -52,6 +52,7 @@ var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+var air_defence: AirDefence  # (server) what's flying and who is shooting at it (AirDefence.of)
 ## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.

@@ -12,7 +12,7 @@ extends RefCounted
 
 ## Every model key this file builds (the Field Manual's model pages list them).
 const KEYS: Array[String] = ["ifrit", "ifrit_hmg", "ifrit_gmg", "qilin", "qilin_mg", "qilin_at", "marid", "kamysh", "tigris", "varsuk", "futura", "sochor",
-	"angara", "angara_k", "tempest", "tempest_ammo", "tempest_repair", "tempest_medical", "tempest_fuel"]
+	"angara", "angara_k", "tempest", "tempest_ammo", "tempest_repair", "tempest_medical", "tempest_fuel", "tempest_sam"]
 
 const CAM := "camo_tank_rebel"
 const WHEEL_PAINT := Color(0.31, 0.29, 0.22)  # road wheels and hubs, a shade darker than the hull
@@ -60,6 +60,8 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_tempest(k, team, "medical")
 		"tempest_fuel":
 			_tempest(k, team, "fuel")
+		"tempest_sam":
+			_tempest(k, team, "sam")
 		_:
 			return false
 	return true
@@ -1802,6 +1804,11 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 			k._box(m, Vector3(1.0, 0.3, 0.9), Vector3(0, 3.38, -1.2), "gunmetal_w")
 			k._box(m, Vector3(0.6, 0.2, 0.6), Vector3(0.4, 3.32, 2.6), c)
 			_cross(k, m, Vector3(0, 3.235, 1.0), Vector3.UP)
+		"sam":
+			# the Rhea: four fat canisters, two over two, and a search radar
+			# under its radome with the tracking array in front of it (VmSam)
+			_tempest_flatbed(k, 0.0, false)
+			VmSam.battery(k, m, 1.5, 2.45, -1.5, c, null, 2, 2, Vector3(1.5, 1.3, 3.4), true)
 		"fuel":
 			_tempest_flatbed(k, 0.0, false)
 			VehicleEquipment.vessel(k, m, Vector3(0, 2.38, 0.9), Vector3(2.36, 1.72, 5.72), [-2.1, 0.0, 2.1], c)

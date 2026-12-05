@@ -94,6 +94,8 @@ var reserve := 0
 var frags := 0
 var smokes := 0
 var rockets := 0
+var manpads := 0  # (host) shoulder-fired anti-aircraft missiles left (AirDefence)
+var manpads_cd := 0.0
 var drones_left := 0
 var suppression := 0.0
 var bleed := 0.0
@@ -521,6 +523,7 @@ func on_spawned() -> void:
 		frags = int(udef.frags) + (1 if world.rules.has_upgrade(team, "grenades") and not is_bearer() else 0)
 		smokes = int(udef.smokes)
 		rockets = int(udef.get("rockets", 0))
+		manpads = int(udef.get("manpads", 0))
 		mortar_rounds = int(udef.get("mortar", 0))
 		drones_left = int(udef.get("drones", 0))
 		think_t = world.rng.randf() * 0.3
@@ -2247,7 +2250,10 @@ func _action_done() -> void:
 		"launch":
 			var t: Entity = act_data.get("target")
 			if t and not t.gone:
-				world.combat.fire_rocket(self, t)
+				if act_data.get("aa", false):
+					AirDefence.of(world).fire_manpads(self, t)
+				else:
+					world.combat.fire_rocket(self, t)
 		"mortar":
 			world.combat.fire_mortar(self, position + Vector3(0, 1.0, 0), act_data.pos, String(act_data.kind))
 		"launch_drone":
@@ -2351,6 +2357,25 @@ func _try_rocket() -> bool:
 	world.stat("rocket")
 	_begin_action("launch", 0.8, {"target": tgt})
 	say("RPG!" if team == 1 else "Rocket out! Backblast clear!", true)
+	return true
+
+
+## The man with the anti-aircraft launcher: an aircraft in reach, and he
+## shoulders it, waits for the seeker's tone and fires. One tube, a long
+## reload, a few missiles; never at anything on the ground.
+func _try_manpads() -> bool:
+	if manpads <= 0 or world.time < manpads_cd:
+		return false
+	manpads_cd = world.time + 0.5  # (he looks up again in half a second)
+	if squad and squad.ambush:
+		return false
+	var tgt: Entity = AirDefence.of(world).gunner_target(self)
+	if tgt == null or not may_engage(tgt):
+		return false
+	manpads -= 1
+	manpads_cd = world.time + AirDefence.MANPADS_RELOAD
+	_begin_action("launch", AirDefence.MANPADS_AIM, {"target": tgt, "aa": true})
+	say(_pick(["Tone! Missile away!", "Got tone - firing!", "Aircraft! Launching!"]) if team == 0 else _pick(["Igla! Firing!", "Helicopter! Missile out!", "I have it - launching!"]), true)
 	return true
 
 
@@ -2586,6 +2611,8 @@ func resupply(dt: float) -> void:
 		smokes = mini(int(udef.smokes), smokes + 1)
 	if world.rng.randf() < dt * 0.12:
 		rockets = mini(int(udef.get("rockets", 0)), rockets + 1)
+	if manpads < int(udef.get("manpads", 0)) and world.rng.randf() < dt * 0.08:
+		manpads += 1
 	if world.rng.randf() < dt * 0.05:
 		drones_left = mini(int(udef.get("drones", 0)), drones_left + 1)
 	if world.rng.randf() < dt * 0.2:

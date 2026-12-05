@@ -235,6 +235,10 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		elif tgt is Drone:
 			tgt.shot_down()
 			impact = 3
+		elif tgt is Projectile:
+			# cannon shells into a support aircraft overhead (AirDefence)
+			if (tgt as Projectile).air_hit(float(w.dmg), shooter):
+				world.stat("aa_gun_kill")
 	world.battle.shot(shooter, hit)
 	if world.settings.get("debug", false):
 		world.stat("t%d_shots" % shooter.team)
