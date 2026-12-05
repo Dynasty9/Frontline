@@ -68,3 +68,14 @@ func test_shade_is_taken_below_the_surface() -> void:
 	var guard := WaterView.WATER_SHADER.rfind("#if", at)
 	assert(WaterView.WATER_SHADER.substr(guard, 60).contains("CURRENT_RENDERER != RENDERER_COMPATIBILITY"), "Not where the water is lit per vertex: the browser")
 	assert(WaterView.WATER_SHADER.substr(at, 200).contains("(1.0 - foam)"), "Foam floats: it takes the shade at the surface")
+
+
+func test_bow_slams_by_weight_and_speed() -> void:
+	assert(Vfx.bow_slam(0.0, 1.0, 0) == 0.0, "Level water throws nothing")
+	assert(Vfx.bow_slam(0.3, 0.1, 0) == 0.0, "Nor does a boat dawdling, whatever the sea")
+	assert(Vfx.bow_slam(0.05, 0.6, 0) > 0.0, "A light boat slaps into a small wave")
+	assert(Vfx.bow_slam(0.05, 0.6, 2) == 0.0, "A ship shoulders it aside")
+	assert(Vfx.bow_slam(0.12, 0.6, 2) > 0.0, "and plunges into a big one")
+	assert(Vfx.bow_slam(0.06, 0.6, 1) < Vfx.bow_slam(0.09, 0.6, 1), "The more water, the harder")
+	assert(Vfx.bow_slam(0.06, 0.25, 1) < Vfx.bow_slam(0.06, 0.6, 1), "The faster, the harder")
+	assert(Vfx.bow_slam(5.0, 1.0, 0) == 1.0, "Never more than all of it")
