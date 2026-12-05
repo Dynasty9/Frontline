@@ -91,6 +91,11 @@ func _start(p: Vector3, size: float, life: float, strength: float, fire: bool) -
 		pl[6] = strength
 		pl[7] = fire
 		pl[8] = 0.0
+	# (a burst's smoke is the brown-grey of burnt explosive and earth, not the
+	# pale grey a fire's column weathers to)
+	var m2: ShaderMaterial = pl[1]
+	m2.set_shader_parameter("shade_col", Color(0.4, 0.42, 0.46) if fire else Color(0.3, 0.28, 0.25))
+	m2.set_shader_parameter("lit_col", Color(0.93, 0.92, 0.9) if fire else Color(0.6, 0.56, 0.5))
 	(pl[0] as FogVolume).visible = true
 	return pl
 
@@ -149,7 +154,10 @@ func tick(dt: float, on: bool) -> void:
 		# (a blast's thins away over its life; a fire's stands as long as it
 		# burns, its life pushed on at every look, and thins out once it's out)
 		var fade := smoothstep(0.0, 5.0, life - age) if pl[7] else pow(1.0 - age / life, 1.4)
-		var k := float(pl[6]) * smoothstep(0.0, 2.5, age) * fade
+		# (a blast's pall is what its cloud thins out into: it gathers as that
+		# cloud goes, and thinly. Thick over the burst from the first second,
+		# it hid the burst's own smoke behind a pale haze)
+		var k := float(pl[6]) * (smoothstep(0.0, 2.5, age) if pl[7] else 0.3 * smoothstep(1.5, 7.0, age)) * fade
 		(pl[1] as ShaderMaterial).set_shader_parameter("density", 0.34 * k * _debug_k)
 		var m: ShaderMaterial = pl[1]
 		m.set_shader_parameter("spread", clampf(age / 20.0, 0.0, 1.0))

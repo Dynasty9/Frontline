@@ -21,6 +21,9 @@ uniform float ground_dust = 0.0;
 uniform float burn = 0.0; // a charge going off: how many seconds its fire lasts (0: as the fuel burns)
 uniform float lead = 0.0; // seconds of the simulation skipped at the start
 uniform float fade_start = 0.84; // how far through its life it starts to thin away
+uniform float relief = 0.0; // how much its billows are picked out by the sky's light
+uniform float relief_dark = 0.03;
+uniform float relief_gain = 1.5;
 uniform float lean = 1.0; // how far its top is carried off to one side
 uniform float last_frame = 63.0; // how much of the simulation it plays
 // How steeply the camera looks down (as a sine) where the cloud starts to go
@@ -32,6 +35,7 @@ uniform float tip_back = 1.0;
 uniform bool interpolate = true;
 uniform bool motion_enabled = false;
 uniform vec3 tint : source_color = vec3(0.46, 0.40, 0.32);
+uniform vec3 thin_tint : source_color = vec3(0.46, 0.40, 0.32); // its colour where it is thin (its own, or the dust's it rose through)
 uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float sun_energy = 1.5;
@@ -215,7 +219,16 @@ void fragment() {
 	vec3 lobes = mix(n.rgb, p.rgb, step(vec3(0.0), light_local));
 	float sunlight = dot(lobes, weights) / max(alpha, 0.003);
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(alpha, 0.003);
-	vec3 color = tint * (sun_col * sun_energy * sunlight + amb_col * amb_energy * (0.16 + sky * 0.55));
+	// (a charge's smoke thins into the dust it went off in: dark through its
+	// thick, the dust's own colour at its edges, not a dark shape laid on a pale one)
+	// (only its thin rim, and only while it is still in the dust: old smoke is
+	// thin all through, and took the dust's pale colour as it rose)
+	vec3 body_tint = mix(thin_tint, tint, max(smoothstep(0.05, 0.5, alpha), smoothstep(0.5, 1.5, age - lead)));
+	// (relief: seen from above, a dark cloud in its own shade is a flat stain.
+	// Its billows' tops take the sky and the folds between them go dark, so
+	// it has a shape whichever side the sun is on)
+	float sky_lit = mix(0.16 + sky * 0.55, min(relief_dark + sky * sky * relief_gain, 0.9), relief);
+	vec3 color = body_tint * (sun_col * sun_energy * sunlight + amb_col * amb_energy * sky_lit);
 	// The dense earth core stays darker than dust at the sunlit perimeter.
 	color *= animation.z * (1.0 - 0.26 * ground_dust * alpha * (1.0 - clamp(sunlight, 0.0, 1.0)));
 	if (v_top_col.r + v_top_col.g + v_top_col.b > 1e-3) {
@@ -239,6 +252,9 @@ void fragment() {
 		float air_lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), v_al)), v_al * v_al) / max(alpha, 0.003);
 		color += tint * v_air * (0.2 + air_lit) * animation.z;
 	}
+	// (a charge: how much of this point is fire, and how much of its smoke shows yet)
+	float fire_k = 0.0;
+	float smoke_k = 1.0;
 	if (fuel > 0.0) {
 		float heat = clamp(n.a / max(alpha, 0.003), 0.0, 1.0) * fuel;
 		float burning = 1.0;
@@ -249,25 +265,43 @@ void fragment() {
 			// fuel does: it is white-hot, and then it is smoke, the fire going
 			// out of the cloud from its thin edges in.
 			float lit = age - lead;
+			smoke_k = smoothstep(burn * 0.45, burn * 0.45 + 0.4, lit);
 			// The fire is a ball round where the charge went off, not the whole
-			// of the cloud painted white: white-hot at its heart, orange where
-			// it thins toward its rim, and the smoke thrown clear of it dark.
-			float reach = world_scale * min(1.5 + 10.0 * lit, 3.1);
-			float rim = length(relative_pos - vec3(0.0, 0.18 * reach, 0.0)) / reach;
-			float ball = 1.0 - smoothstep(0.6, 1.4, rim);
-			// (its lit billows the brightest)
-			float body = clamp(sunlight * 0.75 + sky * 0.4, 0.0, 1.0);
-			heat = max(heat, smoothstep(0.05, 0.95, alpha) * mix(0.7, 1.3, body * body)) * mix(0.3, 1.0, ball);
-			// (it goes out from its rim in, toward where it began, its shaded
-			// billows a little before the rest)
-			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + (1.0 - alpha) * burn * 0.4 + (1.0 - body) * burn * 0.3 + rim * burn * 0.32);
-			// (and reddens as it does)
-			heat *= mix(0.4, 1.0, burning);
-			glare = 3.4;
+			// of the cloud painted one colour: its billows burn yellow where
+			// they swell toward the eye and deep orange in the folds between
+			// them, white only at its heart in the first instant, and the
+			// smoke thrown clear of it is dark from the start.
+			float reach = world_scale * min(2.7 + 5.0 * lit, 4.2);
+			float rim = length(relative_pos - vec3(0.0, 0.25 * reach, 0.0)) / reach;
+			float ball = 1.0 - smoothstep(0.4, 1.15, rim);
+			// (its billows read through the baked lobes from one fixed side and
+			// from above, not from the sun: the fire shows its shape by its own
+			// light, the same by day and by night)
+			const vec3 key = vec3(0.49, 0.6, 0.63);
+			float keyed = dot(mix(n.rgb, p.rgb, step(vec3(0.0), key)), key * key) / max(alpha, 0.003);
+			float body = clamp(keyed * 0.9 + p.g / max(alpha, 0.003) * 0.3, 0.0, 1.0);
+			float first = 1.0 - smoothstep(0.0, burn * 0.3, lit);
+			float folds = mix(0.42, 1.05, body) + 0.4 * first * (1.0 - rim);
+			heat = max(heat * 1.5, ball * smoothstep(0.03, 0.6, alpha) * folds);
+			// (it goes out from its rim in, its folds first, and reddens as it does)
+			burning = 1.0 - smoothstep(burn * 0.3, burn, lit + rim * burn * 0.35 + (1.0 - body) * burn * 0.25);
+			heat *= mix(0.3, 1.0, burning);
+			glare = 2.6;
+			// The fire is seen at once, soft at its rim. The smoke it leaves
+			// comes up out of the dust as the fire goes: in its first moments
+			// it is a smooth cap with no billows in it yet, and shown then it
+			// lay on the dust as a flat grey film.
+			fire_k = smoothstep(0.09, 0.57, heat) * burning * smoothstep(1.2, 0.55, rim);
 		}
 		vec3 fire_color = mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.3, 0.025), smoothstep(0.02, 0.35, heat));
 		fire_color = mix(fire_color, vec3(1.0, 0.82, 0.42), smoothstep(0.35, 0.95, heat));
-		color = mix(color, fire_color * (1.0 + glare * heat), smoothstep(0.09, 0.57, heat) * burning);
+		float fire_share = smoothstep(0.09, 0.57, heat) * burning;
+		if (burn > 0.0) {
+			// (while its smoke is not yet seen, what shows is all fire: dim
+			// flame is thin flame, not grey smoke)
+			fire_share = fire_share / max(fire_share + smoke_k * (1.0 - fire_share), 0.001);
+		}
+		color = mix(color, fire_color * (1.0 + glare * heat), fire_share);
 	}
 	// The quad is the cloud's middle, not its front surface. Hardware depth
 	// testing here cuts a straight line through smoke intersecting armor or
@@ -296,5 +330,5 @@ void fragment() {
 	// keeps its denser core. Density scales extinction, not final coverage.
 	float transmission_floor = mix(0.0001, 0.008, ground_dust);
 	float dense_alpha = 1.0 - pow(max(1.0 - alpha, transmission_floor), opacity * animation.w * visible_density);
-	ALPHA = dense_alpha * animation.y;
+	ALPHA = mix(dense_alpha * smoke_k, max(dense_alpha, alpha * 0.9), fire_k) * animation.y;
 }

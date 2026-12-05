@@ -17,6 +17,7 @@ class Blast:
 	var generation := 0
 	var opacity := 1.0  # (for its shadow: SmokeShadow)
 	var heading := 0.0  # which way its top opens out and leans
+	var tint := Color.WHITE
 	var fuel := false
 	# Source-facing cover faces in metres relative to this burst. Each finite
 	# face clips only its own span and height, leaving gaps and wall ends open.
@@ -203,10 +204,10 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	if core:
 		# (the simulation's first frames are a speck: a charge is a ball of
 		# fire at once, so it starts a few frames in)
-		lead = 0.11 if kind == "core" else 0.08
+		lead = 0.3 if kind == "core" else 0.2
 		b.start -= lead
 		b.life += lead
-	b.material.set_shader_parameter("burn", (0.07 if kind == "core_frag" else 0.19 * sqrt(maxf(size, 0.4))) if core else 0.0)
+	b.material.set_shader_parameter("burn", (0.28 if kind == "core_frag" else 0.7 * sqrt(maxf(size, 0.4))) if core else 0.0)
 	b.material.set_shader_parameter("lead", lead)
 	# From the height a commander watches from, the view from above flattens
 	# a burst into a stain on the ground: nothing in it stands up. Fire and
@@ -216,7 +217,8 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	b.material.set_shader_parameter("tip_back", 0.45 if key == "fuel" else 0.6)
 	# (the charge's smoke goes up before the wind has it: it must not slide off
 	# sideways as one stiff plank)
-	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else 1.0)
+	b.material.set_shader_parameter("relief", 1.0 if core else (0.8 if key == "dust" else 0.0))
+	b.material.set_shader_parameter("lean", (0.75 if with else 0.3) if core else (0.45 if key == "dust" else 1.0))
 	# (a charge's smoke thins away as it climbs, and never grows into the tall
 	# column a fuel fire feeds)
 	b.material.set_shader_parameter("fade_start", (0.45 if heavy else 0.3) if core else (0.65 if key == "dust" else 0.84))
@@ -237,7 +239,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	b.material.set_shader_parameter("motion_enabled", use_motion)
 	var tint := Color(0.19, 0.18, 0.17) if kind == "fuel" else Color(0.55, 0.49, 0.40)
 	if core:
-		tint = Color(0.35, 0.32, 0.28) if kind == "core" else Color(0.37, 0.355, 0.33)
+		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
 		if not ground:
 			tint = Color(0.2, 0.2, 0.2)  # (no dust in it up there: the charge's own smoke, near black)
 	# The soil cloud follows the flash and fast ejecta. Lower optical density
@@ -246,7 +248,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 	if small_soil:
 		density *= lerpf(0.38, 0.86, loose_soil)
 	if core:
-		density = (0.6 if heavy else 0.42) if ground else 0.7
+		density = (0.9 if ground else 0.7)
 		if kind == "core_frag":
 			# (a grenade's puff is thin: dense and small it sat on the grass like a stone)
 			density = 0.3
@@ -264,7 +266,9 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		if vfx.world.atmo and vfx.world.atmo.mood == "rain":
 			tint = tint.darkened(0.18)
 			density *= 0.65
+	b.tint = tint
 	b.material.set_shader_parameter("tint", tint)
+	b.material.set_shader_parameter("thin_tint", tint.lerp(with.tint, 0.8) if with else tint)
 	b.material.set_shader_parameter("opacity", density)
 	b.opacity = density
 	b.fuel = key == "fuel" and not core  # (a charge's smoke throws a puff's shade, not a burning wreck's long one)

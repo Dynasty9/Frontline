@@ -38,6 +38,12 @@ caption = "The same shell from the same camera: a flat stain beside the burst be
   smoke, leaving a dark shadow on the grass with nothing over it. It now comes out of the burst, leaves with the
   smoke it belongs to, and throws only as much shade as it has smoke. The last puffs are the colour of that smoke
   instead of white.
+- **Fire that looks like fire.** The fireball was a smooth orange dome that blinked out. It now has the folds of
+  the flame in it, bright where it rolls towards you and darker between, and burns out from its edges inwards.
+  Embers are thrown up out of it and cool from yellow to dull red as they fall, instead of white streaks.
+- **Dark smoke and pale dust are one cloud.** The charge's smoke sat on the dust as a flat dark patch on a pale
+  one. It now starts out the colour of the dust it comes up through and darkens as it billows, its folds picked
+  out by the sky, and the smoke that lingers afterwards is the same colour instead of a dark smudge.
 - **Pulled right out.** From the furthest zoom the smoke stood too upright for so steep a camera and was seen
   edge on, a dark sliver, and the dust sat metres to one side of it. Both now sit on the burst at every zoom.
 - **Grenades.** A grenade's smoke was small and dense enough to look like a grey stone on the grass. It is a thin
