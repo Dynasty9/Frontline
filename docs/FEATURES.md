@@ -1753,7 +1753,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   water's Fresnel and the light's own inverse-square falloff, not the engine light's range): far wider along the view
   direction on the ground than across it, the more so the lower the eye and the rougher the water (the rain-stippled
   film over the stone, which the shader takes as smoother than the stone itself), widened by the source's size
-  (Karis), and a headlamp or a window seen only from in front. The water decides it: a puddle shows a short sharp
+  (Karis), and a headlamp or a window seen only from in front. Looked down on (the command camera) the streak shortens
+  to a soft, rounder glint, with no hot core and a steeper fall-off, rather than a comet. The water decides it: a puddle shows a short sharp
   stripe, wet asphalt a long soft one, a gravel track's ruts the light broken into pools, soaked grass only a faint glint. It fades
   as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
   puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
@@ -1765,14 +1766,19 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   asphalt darkens by about 60% and its film is smooth (roughness 0.1 to 0.2, the puddles 0.03), so the street
   paving takes the engine's screen-space reflections; the road ribbons, drawn after the solid scene (their edges
   blend into the ground), march the reflected ray through the frame already drawn themselves (`WetLights.MIRROR_GLSL`:
-  20 growing steps and a short refinement, near road only, blurred as the water roughens, faded at the screen's
-  edge, where the sky is all it has). Rain rings only in standing water, small and quick; the film on the asphalt
+  28 steps each a fifth longer, a thickness as long as the step just taken so no edge is stepped over, and a short
+  refinement; near road only, gathered from five taps smeared up and down the screen and blurred as the water
+  roughens, so the reflection is soft rather than a stair-stepped copy, faded at the screen's edge, where the sky is
+  all it has; `FL_DEBUG_WET_MIRROR_OFF=1` leaves it off, and `FL_DEBUG_SSR_OFF=1` the engine's, to tell them apart in a render). Rain rings only in standing water, small and quick; the film on the asphalt
   just shivers. In the rain after dark the rain itself is lit, not glowing: drops and splashes take the lamps'
   and headlights' light (brightest looking into it) and all but vanish in the dark between; street lamps carry a
   halo in the wet air (`Decor.HALO`); the far hills and the mountain go into the murk, which thickens rather than
   thins with height there and is lit as the sky behind is (`Atmosphere.RAIN_VEIL`, `RAIN_VEIL_GLOW`, `FOG_SKY`, and no
-  cloud banks on the peak); grass darkens as it soaks, its beaded blades glinting dimly round a lamp or headlight
-  that faces the eye (`WetLights.wet_light_sheen`). Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches the streaks, the mirror and the grass's glint off and on in place), was 0.24 ms a frame at 1080p on High with a wet road filling the view, and 0.18 ms on a town street (within its noise).
+  cloud banks on the peak); under the night's lid the cloud is one even grey-blue all round, with no glow round the
+  hidden moon in the sky (`Atmosphere.SUN_GLOW`) or in the fog (`FOG_SCATTER`: the engine's sun scatter lit the murk
+  on the cool rim light's side), the far showers the murk's own colour (`RainCurtains.SHADE`), and a weak, soft light
+  from the cloud overhead keeping the fields just visible; grass darkens as it soaks, its beaded blades glinting dimly round a lamp or headlight
+  that faces the eye (`WetLights.wet_light_sheen`). Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches the streaks, the mirror and the grass's glint off and on in place), is 0.25 ms a frame at 1080p on High with a wet road filling the view, and 0.08 ms on a town street (within its noise).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open

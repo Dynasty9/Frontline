@@ -29,8 +29,8 @@ const MOODS := {
 		"horizon": Color(0.29, 0.3, 0.33), "fog": Color(0.24, 0.26, 0.3), "fog_d": 0.0052, "ambient": 0.55, "soft": 9.0, "clouds": 0.0, "exposure": 1.55},
 	# rain at night: no moon or stars through the cloud, only the lamps, the
 	# windows, the headlights and the fires, and every wet road doubling them
-	"rain_night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.5, 0.56, 0.68), "energy": 0.05, "zenith": Color(0.005, 0.0055, 0.007),
-		"horizon": Color(0.022, 0.022, 0.026), "fog": Color(0.026, 0.027, 0.032), "fog_d": 0.0042, "ambient": 0.15, "soft": 9.0, "clouds": 0.0, "exposure": 1.6},
+	"rain_night": {"elev": 72.0, "azim": 125.0, "sun": Color(0.56, 0.6, 0.7), "energy": 0.14, "zenith": Color(0.03, 0.036, 0.05),
+		"horizon": Color(0.072, 0.084, 0.108), "fog": Color(0.068, 0.08, 0.104), "fog_d": 0.0042, "ambient": 0.26, "soft": 9.0, "clouds": 0.0, "exposure": 1.6},
 	"hazy": {"elev": 38.0, "azim": 25.0, "sun": Color(1.0, 0.9, 0.76), "energy": 1.7, "zenith": Color(0.42, 0.52, 0.66),
 		"horizon": Color(0.82, 0.8, 0.74), "fog": Color(0.8, 0.77, 0.7), "fog_d": 0.0042, "ambient": 0.65, "soft": 1.5, "clouds": 0.25, "exposure": 1.05},
 	# a winter's day under a lid of snow cloud: no shadows to speak of, the light
@@ -553,6 +553,7 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
 	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
@@ -580,7 +581,7 @@ func _build_env() -> void:
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _d.fog
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.12
+	env.fog_sun_scatter = FOG_SCATTER_K
 	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH
 	env.fog_sky_affect = 0.35
 	env.ssao_radius = 1.4
@@ -1243,6 +1244,13 @@ static func _flare_canopy() -> ArrayMesh:
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
 const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5}
+## How much of the glow round the sun (or the moon) shows in the sky. Under
+## the rain's lid by night none: the moon is lost behind it, and the cloud is
+## one even dark grey-blue all round, not bright on the moon's side and black
+## on the other (and the wet roads, mirroring the sky, showed the split as a
+## bright film beside black puddles). At dusk a little of the sunset's side
+## still shows through.
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
@@ -1302,6 +1310,7 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
 	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
@@ -1364,7 +1373,7 @@ func apply_settings() -> void:
 		mountain_clouds.apply_settings(self)
 	_update_terrain_probe()
 	env.ssao_enabled = s.get_v("ssao")
-	env.ssr_enabled = s.get_v("ssr")
+	env.ssr_enabled = s.get_v("ssr") and not OS.has_environment("FL_DEBUG_SSR_OFF")  # (off: to tell its reflections from the roads' own in a render)
 	env.ssr_max_steps = 48 if int(s.get_v("ao_q")) >= 2 else 24
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
@@ -1597,6 +1606,7 @@ func _set_painted(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
 	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
@@ -2620,7 +2630,13 @@ const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
 const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
 ## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
 ## volume's 0.15).
-const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 0.9}
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0}
+## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
+## The engine does it for every directional light, the cool rim light as well,
+## so under the rain's lid by night, with neither sun nor moon to see, it
+## lit one side of the murk a cold blue and left the other black.
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04}
+const FOG_SCATTER_K := 0.12
 
 
 func _apply_haze(distance: float) -> void:
@@ -2655,6 +2671,7 @@ func _apply_haze(distance: float) -> void:
 	# (in the rain after dark the far sky is the same murk as the far hills:
 	# with the sky clear of the fog they stood out against it, lit paler)
 	env.fog_sky_affect = by_mood(FOG_SKY, 0.35)
+	env.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
 	env.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
@@ -3037,6 +3054,7 @@ uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
 uniform float dark_cloud = 0.0;  // how far the cloud goes to the night's (Atmosphere.DARK_CLOUD)
 uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
+uniform float sun_glow = 1.0;  // and of its glow in the sky round it (Atmosphere.SUN_GLOW)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
 uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
@@ -3058,7 +3076,9 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		col = mix(hz * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12);
+	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + (pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12) * sun_glow);
+	// (under a thick lid the cloud is lit evenly, not brighter toward the light)
+	sd *= sun_glow;
 	if (h > 0.0 && stars > 0.0) {
 		vec3 sd3 = normalize(d) * 420.0;
 		vec3 cell = floor(sd3);

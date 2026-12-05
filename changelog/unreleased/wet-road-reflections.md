@@ -25,7 +25,8 @@ caption = "Without (left) and with (right): a street and a column in the rain at
 - **What reflects:** street lamps, headlights and tail lights, lit windows, fires and burning wrecks, and the flash of
   a shell bursting nearby. A rifle's muzzle flash is too small to show, and tracers don't reflect.
 - **How it looks:** wet asphalt goes near-black and glossy, and reflects the street around it: shopfronts, lamp
-  posts and lit windows. The lower you look along the road, the longer the streaks. Standing water gives a short,
+  posts and lit windows, softly and smeared up and down by the water, never as a sharp copy. The lower you look along
+  the road, the longer the streaks; from the command camera a lamp is a short, soft glint. Standing water gives a short,
   sharp stripe and the wet film on asphalt a long, soft one, each with a bright core. A gravel track breaks the light
   up into its puddles. Pavements, kerbs and the town square get wet too, and soaked grass glints faintly near a lamp.
   Dry ground shows nothing.

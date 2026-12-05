@@ -15,32 +15,33 @@
     "Before still has the darker, glossier wet asphalt and pavements (they are the materials, not the switch), so the pairs show the reflections themselves.",
     "Checked against Wikimedia Commons photographs of rainy streets at night (near-black asphalt, crisp vertical light columns broken by puddles, lamps with halos): the streaks' length and core, the asphalt's darkness and the patchy pooling follow them; the game's film is uniform where real roads hold oil sheens and tyre tracks.",
     "GPU cost measured on one machine (RTX 3090) with other sessions sharing it; the bench's interleaved off/on blocks keep that load out of the difference.",
-    "The browser build (Compatibility) draws neither the streaks nor the mirror: checked to compile and render without errors."
+    "The browser build (Compatibility) draws neither the streaks nor the mirror: checked to compile and render without errors.",
+    "Second review round: the road ribbons' mirror marches finer steps and smears what it finds up and down (no stair-stepped copies), and from the command camera a lamp is a short soft glint; re-priced at +0.25 ms with a wet road filling the view and +0.08 ms (within noise) on a town street."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/wet-road-reflections/street-night-before.jpg",
-      "sha256": "45e94819af4e7f87c7b620189402a235058a74ae0c1165c8860cd7891a3aabc2"
+      "sha256": "d02940f971eda239b38569f79ed800a11c279e11cc821094a9a6014948607d92"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/street-night-after.jpg",
-      "sha256": "cf5570fd1d24daf99821737b2f8f553a1936db9002600fecb3057e38a5f34116"
+      "sha256": "c04c02bd55c4b9a468cafa25d49aabe189b2be630e4f3b12071e658fd076fd02"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/road-night-before.jpg",
-      "sha256": "7700b7ef7920f5e6a22484f3a072746add2d92cac86f65ae043dc743dc047c39"
+      "sha256": "f85071c37b5f53f3686f5a1db33d06c2388d4235674aec61e87107b1da1da4b7"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/road-night-after.jpg",
-      "sha256": "4da4eff94dc0b79fc7304bf6d61efae1131e074a79dbf3d7d9110e1551a5f596"
+      "sha256": "cae7e3c05aa385af70cfb36091392f2c053d1f2e0041fb779976f6f1de616e6b"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/fires-in-the-rain.jpg",
-      "sha256": "292ee1b0e2110ebaee5d74bcbe7b19bfc3bc0b688f323b3ce0ae8c7e05f0186f"
+      "sha256": "d50209eab2c1a06985b83b939ba092c1b54a564a6211041eecb0afb5a63d35bb"
     },
     {
       "file": "changelog/unreleased/wet-road-reflections/more-views.jpg",
-      "sha256": "c95d07833808cc6d31b353afca8ce93a259c3e19175dbe2fabc0eb59b395c38e",
+      "sha256": "eaddc1867755754f42d0124ac0438d00b9dc6a5a623d725d0d4c1ecca76ea7b4",
       "caption": "Rows: street (photo pose as street, --mood=rain_dusk), convoy road camera --mood=rain_dusk, --aivai town --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2 --mood=rain_night, convoy --focus=0,-60 --zoom=45 --pitch=-30 --mood=rain_night; each half 1280x720 scaled to 640x360, off | on."
     }
   ],

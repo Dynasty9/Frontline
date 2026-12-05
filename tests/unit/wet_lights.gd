@@ -151,7 +151,14 @@ func test_the_ground_roads_and_streets_draw_the_reflection() -> void:
 	# screen-space reflections) mirror the street themselves, switched with the rest
 	check(Atmosphere.ROAD_SHADER.contains("vec4 mir = wet_mirror(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, ROUGHNESS, film);"), "the road ribbons mirror the street")
 	var m := WetLights.MIRROR_GLSL
-	check(m.contains("if (wet_light_info.z <= 0.0 || wm_wet <= 0.01") and m.contains("for (int i = 0; i < 20; i++)"), "only where it's wet and switched on, in a bounded march")
+	check(m.contains("if (wet_light_info.z <= 0.0 || wm_wet <= 0.01") and m.contains("for (int i = 0; i < 28; i++)"), "only where it's wet and switched on, in a bounded march")
+	# fine enough steps that an edge's reflection doesn't fall into stair steps,
+	# and what it finds softened up and down the screen, never a sharp copy
+	check(m.contains("t *= 1.2;") and m.contains("float tol = max(0.6, (t - prev_t) * 1.2);"), "the march steps finely and can't step over an edge")
+	check(m.count("textureLod(wet_screen, hit_uv") == 5, "the reflection is gathered from a few taps, smeared up and down")
+	# from up high a lamp in the wet is a short soft glint, not a comet
+	var streaks := WetLights.GLSL
+	check(streaks.contains("float graze = 1.0 - smoothstep(0.25, 0.75, ndv);") and streaks.contains("float stretch = 1.0 + (6.0 * (1.0 - ndv) * (1.0 - ndv) + wr * 3.0) * graze;"), "the streak draws out only for a low eye")
 	check(m.contains("#else
 vec4 wet_mirror(") and m.contains("return vec4(0.0);
 }
@@ -193,6 +200,11 @@ func test_rain_at_dusk_and_at_night() -> void:
 		check(AirLayers.MOOD.has(m) and AirLayers.RAIN_CURTAINS.has(m) and WeatherGrid.MOOD_AIR.has(m) and float(WeatherGrid.MOOD_AIR[m][2]) > 0.0, "the air knows %s, and it rains in it" % m)
 		check(SettingsPanel.MOODS.has(m) and PhotoMode.MOODS.has(m) and Curtain.MOOD_TEXT.has(m), "the settings, photo mode and the curtain know %s" % m)
 		check(Atmosphere.pick_mood({"mood": m, "seed": 5}) == m, "%s can be asked for" % m)
+		# under the lid neither sun nor moon lights one side of the murk: no
+		# glow round it in the sky and none in the fog, and the far showers are
+		# no darker than the air round them
+		check(float(Atmosphere.SUN_GLOW.get(m, 1.0)) < 1.0 and float(Atmosphere.FOG_SCATTER.get(m, Atmosphere.FOG_SCATTER_K)) < Atmosphere.FOG_SCATTER_K, "%s has no bright side" % m)
+		check(float(RainCurtains.SHADE.get(m, 0.3)) < 0.3, "the far showers in %s are the murk's own grey" % m)
 	check(SettingsPanel.MOODS.size() == SettingsPanel.MOOD_NAMES.size(), "every mood in the settings has a name")
 	# a battle in the rain at night soaks the ground (so the lights reflect)
 	var atmo := Atmosphere.new()
@@ -200,4 +212,6 @@ func test_rain_at_dusk_and_at_night() -> void:
 	check(atmo.soaked(), "the wet night soaks the ground")
 	atmo.mood = "night"
 	check(not atmo.soaked() or OS.has_environment("FL_DEBUG_WET"), "the dry night doesn't")
+	check(float(Atmosphere.SUN_GLOW.rain_night) == 0.0 and float(Atmosphere.FOG_SCATTER.rain_night) == 0.0 and float(RainCurtains.SHADE.rain_night) == 0.0, "the wet night is the same grey-blue all round")
+	check(Atmosphere.PAINTED_SKY.contains("uniform float sun_glow") and Atmosphere.PAINTED_SKY.contains("sd *= sun_glow;"), "the sky's glow round the light can be turned down")
 	atmo.free()

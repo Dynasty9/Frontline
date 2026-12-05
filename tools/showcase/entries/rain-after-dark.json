@@ -12,7 +12,8 @@
   },
   "limitations": [
     "Stills only: the rain's motion and the thunder are the existing rain mood's, unchanged.",
-    "Compared with Wikimedia Commons photographs of rainy dusks and nights: a flat grey-blue overcast with the far land lost in it, lamps haloed in the wet air, rain seen only where lit. The mountain at dusk stays a faint ghost (about 5% darker than the sky) rather than vanishing outright."
+    "Compared with Wikimedia Commons photographs of rainy dusks and nights: a flat grey-blue overcast with the far land lost in it, lamps haloed in the wet air, rain seen only where lit. The mountain at dusk stays a faint ghost (about 5% darker than the sky) rather than vanishing outright.",
+    "Second review round: the night's lid is one even grey-blue all round (no glow toward the hidden moon in the sky or the fog, far showers the murk's own colour) and a weak soft light from the cloud keeps the fields just visible."
   ],
   "sources": [
     {
@@ -21,7 +22,7 @@
     },
     {
       "file": "changelog/unreleased/rain-after-dark/rain-at-dusk.jpg",
-      "sha256": "4b6a70d929ec24cc1eeab944b96e5d8b6ca2d8d527441b608cb6a5ca3aa47c8d"
+      "sha256": "e3701668b849614ef4adbba48fcd33cd370417c5222f73cfdd8fccd2cc0d3e28"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/night.jpg",
@@ -29,15 +30,15 @@
     },
     {
       "file": "changelog/unreleased/rain-after-dark/rain-at-night.jpg",
-      "sha256": "cf5570fd1d24daf99821737b2f8f553a1936db9002600fecb3057e38a5f34116"
+      "sha256": "c04c02bd55c4b9a468cafa25d49aabe189b2be630e4f3b12071e658fd076fd02"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/town-from-above.jpg",
-      "sha256": "685d28967126be681f7b8a78b224568142993e34e704e387b0d0310b24c20f77"
+      "sha256": "99f2af1c044f4a96734f27d3fea6deceae6fc3c5af3c0334027e4d6eefcc64a9"
     },
     {
       "file": "changelog/unreleased/rain-after-dark/column-at-dusk.jpg",
-      "sha256": "482a992972a8f2773d537f488e8d36ea4f1734d2ead32a9ea2c0a42fc4d542aa"
+      "sha256": "9ac0467fff0fe79f868edf38e6b326a792b67307aed51e3c5f82aed09a071b94"
     }
   ],
   "output": null

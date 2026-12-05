@@ -51,6 +51,9 @@ var mirror := 0.0  # whether the wet road mirrors the street (1) or not
 ## FL_DEBUG_WET_LIGHTS: a line a second of what's reflected.
 var _debug := OS.has_environment("FL_DEBUG_WET_LIGHTS")
 var _debug_t := 0
+## (FL_DEBUG_WET_MIRROR_OFF leaves the road ribbons' own mirror off, to tell
+## it apart from the engine's screen-space reflections in a render)
+var _mirror_off := OS.has_environment("FL_DEBUG_WET_MIRROR_OFF")
 var _img: Image
 var _tex: ImageTexture
 var _buf := PackedFloat32Array()
@@ -200,7 +203,7 @@ func _upload(n: int, wet: float) -> void:
 	strength = K if n > 0 and wet > 0.0 else 0.0
 	# (the wet road's mirror of the street, WetLights.MIRROR_GLSL, by day as
 	# well as by night: on wherever the ground is wet and the effects allow)
-	mirror = 1.0 if wet > 0.0 else 0.0
+	mirror = 1.0 if wet > 0.0 and not _mirror_off else 0.0
 	if n == 0 and not _was and mirror == _mirror_was:
 		return
 	_was = n > 0
@@ -253,7 +256,18 @@ vec3 wet_light_streaks(vec3 p, vec3 n, vec3 eye, float wl_rough, float wl_wet) {
 	// ground is far smoother than the ground)
 	float wr = min(wl_rough, mix(0.28, 0.1, clamp(wl_wet * 2.0 - 1.0, 0.0, 1.0)));
 	float a0 = max(wr * wr, 0.002);
-	float stretch = 1.0 + 6.0 * (1.0 - ndv) * (1.0 - ndv) + wr * 3.0;
+	// how low the eye is over the water (1 looking along the street, 0 from
+	// the command camera's height): the long narrow streak with its hot core
+	// is a low eye's sight; looked down on, the ripples' tilts spread a lamp's
+	// mirror image about as much across as along, a short soft glint (kept a
+	// streak from up there it read as a comet with a white head)
+	float graze = 1.0 - smoothstep(0.25, 0.75, ndv);
+	float narrow = mix(1.0, 0.3, graze);
+	float core_k = 0.3 * graze;
+	float stretch = 1.0 + (6.0 * (1.0 - ndv) * (1.0 - ndv) + wr * 3.0) * graze;
+	// (and its fall-off steeper: the microfacet lobe's long tail is what drew
+	// the comet's tail out toward the camera)
+	float tail = 1.0 + 1.5 * (1.0 - graze);
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < count; i++) {
 		vec4 at = texelFetch(wet_lights, ivec2(i, 0), 0);
@@ -275,7 +289,7 @@ vec3 wet_light_streaks(vec3 p, vec3 n, vec3 eye, float wl_rough, float wl_wet) {
 		// as the water's roughness alone would make it (the source's own size
 		// still widens it), and a hot core runs down its middle, where the
 		// calmest water mirrors the light whole
-		float ay = max(a0 * 0.3, 0.0015) + at.w * inversesqrt(d2) * 0.5;
+		float ay = max(a0 * narrow, 0.0015) + at.w * inversesqrt(d2) * 0.5;
 		float ax = a * stretch;
 		vec3 h = normalize(l + v);
 		float hx = dot(h, t);
@@ -285,7 +299,7 @@ vec3 wet_light_streaks(vec3 p, vec3 n, vec3 eye, float wl_rough, float wl_wet) {
 		float cx = ax * 0.35;
 		float cy = ay * 0.5;
 		float qc = (hx * hx) / (cx * cx) + (hy * hy) / (cy * cy) + hz * hz;
-		float D = 0.7 / (3.14159 * ax * ay * q * q) + 0.3 / (3.14159 * cx * cy * qc * qc);
+		float D = (1.0 - core_k) / (3.14159 * ax * ay * pow(q, tail + 1.0)) + core_k / (3.14159 * cx * cy * qc * qc);
 		// water's Fresnel, near nothing looked into, a mirror at a glance
 		// (with a floor: from high above, as the command camera looks, the
 		// water still gives back the lamps as glints, as the eye expects of a
@@ -305,7 +319,8 @@ vec3 wet_light_streaks(vec3 p, vec3 n, vec3 eye, float wl_rough, float wl_wet) {
 	}
 	// (a lamp's mirror image is far brighter than anything round it: kept
 	// below the point where it would bloom every puddle white)
-	return min(sum * w, vec3(6.0));
+	// (and from up high below the point where a lamp's glint whites out)
+	return min(sum * w, vec3(mix(1.5, 6.0, graze)));
 }
 
 // Wet grass: the water beaded on blades turned every way is a scatter of tiny
@@ -382,11 +397,14 @@ vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, floa
 		return vec4(0.0);
 	}
 	// steps that lengthen with the distance travelled: fine near the
-	// surface, where contact matters, coarse far off
+	// surface, where contact matters, coarse far off (but never so coarse that
+	// an edge's outline falls into stair steps a step long: a fifth longer
+	// each time)
 	float t = 0.25 + 0.02 * -vp.z;
 	vec2 hit_uv = vec2(-1.0);
 	float prev_t = 0.0;
-	for (int i = 0; i < 20; i++) {
+	float fit = 1.0;
+	for (int i = 0; i < 28; i++) {
 		vec3 q = vp + r * t;
 		vec4 c = proj * vec4(q, 1.0);
 		vec2 uv = c.xy / c.w * 0.5 + 0.5;
@@ -397,11 +415,17 @@ vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, floa
 		vec4 sp = inv_proj * vec4(uv * 2.0 - 1.0, zd, 1.0);
 		float scene_z = sp.z / sp.w;
 		float behind = scene_z - q.z;  // (> 0: the ray has passed behind what's drawn there)
-		if (behind > 0.0 && behind < max(0.6, t * 0.12)) {
+		// (as thick as the step just taken, so a ray can't step clean over an
+		// edge it passed behind)
+		float tol = max(0.6, (t - prev_t) * 1.2);
+		if (behind > 0.0 && behind < tol) {
+			// (a ray that only just counts as passing behind the surface,
+			// at the edge of what it's sure of, shows its find faintly)
+			fit = 1.0 - smoothstep(0.5, 1.0, behind / tol);
 			// halve back onto the surface it went through
 			float lo = prev_t;
 			float hi = t;
-			for (int k = 0; k < 4; k++) {
+			for (int k = 0; k < 5; k++) {
 				float mid = (lo + hi) * 0.5;
 				vec3 m = vp + r * mid;
 				vec4 mc = proj * vec4(m, 1.0);
@@ -420,7 +444,7 @@ vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, floa
 			break;
 		}
 		prev_t = t;
-		t *= 1.38;
+		t *= 1.2;
 	}
 	if (hit_uv.x < 0.0) {
 		return vec4(0.0);
@@ -428,11 +452,21 @@ vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, floa
 	// fade at the picture's edges and with the distance the ray ran (what lies
 	// beyond the screen or far up the street isn't known)
 	vec2 edge = smoothstep(vec2(0.0), vec2(0.08), hit_uv) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), hit_uv));
-	float sure = edge.x * edge.y * (1.0 - smoothstep(30.0, 70.0, t)) * (1.0 - smoothstep(50.0, 90.0, -vp.z));
+	float sure = edge.x * edge.y * (1.0 - smoothstep(30.0, 70.0, t)) * (1.0 - smoothstep(50.0, 90.0, -vp.z)) * (0.35 + 0.65 * fit);
 	// the rougher the water, the more the image blurs, and the more with the
-	// distance to what it shows
-	float lod = clamp(wm_rough * (2.0 + t * 0.25) * 6.0, 0.0, 6.0);
-	return vec4(textureLod(wet_screen, hit_uv, lod).rgb, sure);
+	// distance to what it shows; and the ripples draw it out up and down the
+	// screen far more than across (a reflection in a wet street is smeared
+	// toward the eye, never a sharp copy), so it's gathered from a few taps
+	// spread mostly vertically, softening the edges of what it shows
+	float lod = clamp(wm_rough * (2.0 + t * 0.25) * 6.0, 0.5, 6.0);
+	float spread = (0.003 + wm_rough * 0.03) * (1.0 + t * 0.04);
+	vec2 sv = vec2(spread * 0.3, spread);
+	vec3 img = textureLod(wet_screen, hit_uv, lod).rgb * 0.36;
+	img += textureLod(wet_screen, hit_uv + sv * vec2(1.0, 1.0), lod).rgb * 0.18;
+	img += textureLod(wet_screen, hit_uv - sv * vec2(1.0, 1.0), lod).rgb * 0.18;
+	img += textureLod(wet_screen, hit_uv + sv * vec2(-0.5, 2.2), lod + 0.5).rgb * 0.14;
+	img += textureLod(wet_screen, hit_uv - sv * vec2(-0.5, 2.2), lod + 0.5).rgb * 0.14;
+	return vec4(img, sure);
 }
 #else
 vec4 wet_mirror(vec3 vp, vec3 vn, mat4 proj, mat4 inv_proj, float wm_rough, float wm_wet) {
