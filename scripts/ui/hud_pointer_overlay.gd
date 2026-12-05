@@ -100,6 +100,8 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 				lbl = "Attack-move · "
 			"defend":
 				lbl = "Defend · "
+			"rope":
+				lbl = "Fast-rope · "
 		var cs: String = w.terrain.describe(gp, gp + inp.preview_face * 40.0) if w.terrain else ""
 		if not near_info.is_empty():
 			cs = Cover.describe(near_info)

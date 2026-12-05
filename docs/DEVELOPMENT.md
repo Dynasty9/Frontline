@@ -388,6 +388,11 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 --scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
                                                       truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
+--scenario=fastrope                                   helicopters fast-rope their sections: a Ghost Hawk into a walled yard, an Orca
+                                                      sent by the Rebel commander short of a hut, a Hummingbird shot down mid-rope
+                                                      (fast_rope_start, fast_roped, fast_rope_fell, ai_fast_rope)
+FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario: where the helicopters are, their phase, who is aboard and on the ropes
+                                                      (and on a client, each time a helicopter's ropes go out or come in)
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight

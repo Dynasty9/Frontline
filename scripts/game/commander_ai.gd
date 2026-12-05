@@ -797,6 +797,25 @@ func _sling_ops(lifters: Array, front: Structure) -> void:
 			world.stat("ai_sling_pickup")
 
 
+const ROPE_SHORT := 60.0  # how far short of the objective the ropes go down
+
+
+## Troop helicopters in an attack don't land on the objective: the ground by
+## a base or a town is built on, and setting down, emptying and lifting off
+## again under its guns takes far longer than a hover. Their men go down the
+## ropes short of it and attack from there (elsewhere, at the front FOB, they
+## land as before). Returns the helicopters sent.
+func _air_assault(vehs: Array, objective: Vector3, dir: Vector3) -> Array:
+	var ids := []
+	for v: Vehicle in vehs:
+		if v.can_rope() and not v.lift_phase in [9, 10]:
+			ids.append(v.eid)
+	if not ids.is_empty():
+		_cmd({"t": "rope", "vehicles": ids, "pos": objective - dir * ROPE_SHORT, "assault": objective})
+		world.stat("ai_fast_rope")
+	return ids
+
+
 func _count_near(f: Structure, kind: String, r: float) -> int:
 	if f == null:
 		return 0
@@ -1265,9 +1284,11 @@ func _military(sqs: Array) -> void:
 			var dest: Vector3 = attack_target.position - dir * 4.0
 			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir, "plain": not flanks})
 			world.stat("ai_wave_t%d" % team)
+			var roped := _air_assault(vehs, attack_target.position, dir)
 			var vids := []
 			for v in vehs:
-				vids.append(v.eid)
+				if not v.eid in roped:
+					vids.append(v.eid)
 			if not vids.is_empty():
 				_cmd({"t": "assault", "vehicles": vids, "pos": attack_target.position - dir * 25.0, "face": dir})
 	elif not vehs.is_empty() and t - last_wave_t > 60.0:

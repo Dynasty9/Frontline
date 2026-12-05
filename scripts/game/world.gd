@@ -2529,6 +2529,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						take_command(peer, [], [v, sv])
 						v.order_sling(sv)
 						break
+		"rope":
+			# transport helicopters put the men aboard down ropes from a hover
+			# over the spot (Vehicle.order_rope); several take a spot each
+			if d.has("pos"):
+				var ropers := vehs.filter(func(v: Vehicle): return v.can_rope())
+				take_command(peer, [], ropers)
+				var then: Vector3 = d.assault if d.get("assault") is Vector3 else Vector3.INF
+				for i in ropers.size():
+					var rv: Vehicle = ropers[i]
+					var abreast := Defs.flat(d.pos - rv.position).normalized().cross(Vector3.UP)
+					rv.order_rope(d.pos + abreast * (i - (ropers.size() - 1) * 0.5) * 24.0, then)
 		"board":
 			var bv = entities.get(int(d.get("target", 0)))
 			if bv is Vehicle and bv.team == team:

@@ -79,6 +79,37 @@ scenarioTests([
     },
   },
   {
+    scenario: "fastrope",
+    seed: 1,
+    secs: 55,
+    does: "helicopters hover and put their men down the ropes: into a walled yard, short of a hut the Rebel commander wants, and one is shot down mid-rope",
+    check: async (f, t) => {
+      f.atLeast("fast_rope_start", 3, "all three came to the hover and kicked the ropes out");
+      f.never("dismount", "nobody landed to let them out");
+      await t.test("the Ghost Hawk's squad is in the yard, unhurt", async () => {
+        const [hawk] = await f.vehicles({ kind: "ghosthawk" });
+        assert.equal(hawk.passengers, 0, "nobody left aboard");
+        const squad = (await f.soldiers({ team: 0 })).filter((s) => dist(s.pos, [-20, -50]) < 25);
+        assert.equal(squad.length, 5, `the whole squad is by the yard (${squad.length} of 5)`);
+        assert.ok(squad.every((s) => s.life === "ALIVE" && s.hp >= 100), "nobody was hurt coming down");
+      });
+      await t.test("the Rebel commander ropes its cell in short of the hut, and they take it", async () => {
+        f.atLeast("ai_fast_rope", 1, "the commander chose the ropes over a landing");
+        f.atLeast("plan_assault", 1, "the cell attacked from the foot of the ropes");
+        const cell = await f.soldiers({ team: 1 });
+        assert.equal(cell.filter((s) => s.life === "ALIVE").length, 6, "all six down safely");
+        assert.ok(cell.every((s) => dist(s.pos, [190, 70]) < 30), "and up at the hut");
+      });
+      await t.test("the Hummingbird is shot down with men on the ropes: they fall, the rest go down with her", async () => {
+        const birds = await f.vehicles({ kind: "hummingbird" });
+        assert.ok(birds.every((v) => v.hp <= 0), "she's down");
+        f.atLeast("fast_rope_fell", 2, "the two on the ropes fell");
+        f.atLeast("heli_going_down", 1, "and she went in");
+      });
+      assert.equal(f.n("fast_roped") + f.n("fast_rope_fell"), f.n("fast_rope_man"), "every man who took a rope reached the ground one way or the other");
+    },
+  },
+  {
     scenario: "naval",
     seed: 1,
     secs: 60,
