@@ -136,6 +136,20 @@ func capture() -> void:
 			if piece[0] == "hay":
 				views.append(["farm", piece[1], 34.0, -42.0, 0.7])
 				break
+		# the playground (its soft surfacing marks the middle of the lot),
+		# close up, and as the default battle camera sees it
+		for piece: Array in world.decor:
+			if piece[0] == "soft" and town.grow(20.0).has_point(Vector2(piece[1].x, piece[1].z)):
+				views.append(["playground", piece[1], 15.0, -42.0, 0.7])
+				views.append(["playground-battle", piece[1], 55.0, -44.1, 0.7])
+				break
+		# and its equipment from a few metres off, as someone walking round it
+		# sees it
+		for kind: String in ["swing", "slide", "spring_rider", "roundabout"]:
+			for piece: Array in world.decor:
+				if piece[0] == kind and town.grow(20.0).has_point(Vector2(piece[1].x, piece[1].z)):
+					views.append(["playground-" + kind.replace("_", "-"), piece[1], 7.5, -30.0, 0.7])
+					break
 		print("CAPTURE town bounds=", town)
 	if "--capture-set=hq" in OS.get_cmdline_user_args():
 		# each side's HQ as its own commander first sees it (the battle starts

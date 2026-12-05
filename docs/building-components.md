@@ -463,6 +463,89 @@ negative inset so the frame stands proud of the face and glaze it fully (`glazin
 would show the block behind. Door leaves that swing are built in their own hinge kit (`BuildingKit.nodes(pivot)`);
 `BuildingOpenings.leaf` runs the leaf out along `toward` from the hinge line.
 
+## The playground
+
+A town playground's equipment is `BuildingPlay`'s, built as councils buy it and as ten years of children and
+weather leave it: heavy round steel tube powder-coated (a swing's top beam is 114 mm tube, its legs 89 mm, so the
+frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
+stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
+signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
+colours (`panel`), all of them chalky and paler, on surfaces of their own (`powder_coat`, `galv_kit`, and `hdpe`
+with a slight sheen and the mottle of moulded plastic)
+that take the years in the surface shader (`kit_weather`; `kit_rust` none on plastic): what faces up bleached chalky
+in patches, the paint chipped
+through to grey zinc, mud splashed up the lowest 30 cm of every leg and a collar of wet dirt where it meets the
+rubber, rust just above that and blooming here and there:
+- **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
+  beam's domed end, a saddle under it), bearing hangers on bands round the beam, two seats on galvanised
+  chain: a flat seat is a strap of rubber sagging between steel clamps, shackled to the chains; one of them is often
+  a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
+  sides under a rolled rim that dips at the front, a strap up the front to a rolled bar so the leg holes are either
+  side, the chains' shackles through its rim.
+- **A tower slide** (`slide`): four 114 mm posts, a deck 1.2 m up, moulded side panels with a rolled rim, bolted
+  to the posts at their corners by bolt heads you can see, portholes cut through them (`Geo.holed`) with a lip round
+  each, a smooth moulded pitched roof (a rolled lip along its eaves and gables, three rounded ribs a side, a ridge
+  cap), a ladder with
+  hand loops at the
+  top, a bar over the chute to make children sit, and a polished chute (`stainless`, bright and mirror-smooth) in
+  coloured sides falling at 32 degrees
+  (1.6 m of slope from a 1.2 m deck) to a run-out on its own legs.
+- **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, one triangle in nine filled with a panel
+  (more read as a patchwork from the battle camera).
+- **A seesaw** (`seesaw`): a box-section beam with rounded ends on a pivot frame bolted to a small concrete plinth
+  standing a hand proud of the rubber, moulded rubber seats (a dished pan
+  curling up into a back) and hoop handles, and under each seat
+  an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
+  staggered rows of tread blocks round the crown.
+- **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand scuffed lumpy, trodden in
+  footprints and dug (one of four ways; the hole down to damp, darker sand), its normals steepened so its relief
+  catches the light, castles turned out of the bucket, the bucket and a spade stuck in it.
+- **A roundabout** (`roundabout`): steel deck plates painted blue, a shade apart plate by plate, chipped back to the
+  zinc, inside a galvanised rim, a skirt under it, a hub with six arms bent down to the deck and tied by a ring.
+- **Spring riders** (`spring_rider`): a horse or a duck cut twice from 19 mm polyethylene board (`Geo.board`, a
+  smoothed outline, `_smooth`, 25 mm two-colour board whose dark core shows round every routed edge), the two
+  boards a hand apart either side of a seat block and
+  the block the spring bolts to, layers of board in other colours let into each face (`Geo.inlay`: the horse's
+  mane, tail, hooves, muzzle and saddle, the duck's wing, the eyes), a rubber pad on the seat, a bar through the
+  head with rubber grips, a footrest bar through the body, on one painted coil of 24 mm bar.
+
+**The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
+the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
+round the roundabout poured in a second colour a few millimetres proud, trowelled to a clean edge that curves
+smoothly round its corners. Every corner of it carries its own colour
+(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading, all over and a little more in
+places, the dust and dirt feet bring in greying a stride-wide way from the gate to each piece, sand kicked out round
+the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
+in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
+swing seat (a trough along the swing's arc, deepest in the middle), at the slide's run-out and its ladder, in rings
+round the roundabout's foot and the dome, either side of the seesaw's tyres, round the spring riders, in front of the
+benches and along the way in from the gate (where it's worn, and round the sandpit, the base pour has a corner every
+30 cm, so the fields follow their spots, not the grid). Those soft gradients are only the fields: the surface does
+the rest per pixel. Its coat is a salt-and-pepper of granule clusters close to, each antialiased, giving way to the
+share of them it averages to as the pixels grow, so it keeps one tone at any distance; the bays it was trowelled in
+show as straight, slightly darker joints every 3.1 m. Dried puddles have left a skin of silt inside a paler tide
+line, and green-black algae creeps in from the edging along the shaded back; there is no dirt laid at random, only
+where feet and the wind take it. Worn, the coat is first abraded, dulled and greyed, the black
+crumb showing in flecks, then through to the base in the trough's middle, the edge crumbling granule by granule
+close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
+along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
+sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,000 vertices in one
+part and 2,500 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
+playground 70 to 140 ms cold, 3 to 6 ms cached, 82,000 vertices).
+
+Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
+bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
+lot: swings and slide at the back, sandpit, dome and roundabout in front behind the benches, the seesaw between;
+on a narrow or shallow lot the rows close up and the dome stands off along the street, and the fixture checks
+that no piece stands in another, the railings, the benches or the notice on any lot a playground can be given,
+and that the floor keeps inside the railings, faces up, carries its colours and is worn somewhere. The spring
+riders are put down after everything else in the town (`TownGen.playground_riders`), so every older piece keeps its
+look. Render them with `--building-kinds=playground` (laid out on a lot as a town lays them, on their floor), or
+the town's own with `--capture-set=town --capture-views=playground,playground-battle` in
+`tests/fixtures/environment-views.gd` (seed 1 has one; `playground-swing`, `-slide`, `-spring-rider` and
+`-roundabout` look at the equipment from a few metres off).
+
 ## Headquarters
 
 A side's HQ (Structure `depot`) is drawn by `BuildingDepot.compound` where its three solid parts stand. It faces the
