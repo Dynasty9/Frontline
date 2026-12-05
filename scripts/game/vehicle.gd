@@ -459,6 +459,7 @@ func rearm() -> void:
 	atgm_left = int(a[0])
 	var s: Array = vdef.get("sam", [0, 0.0])
 	sam_left = int(s[0])
+	flares_left = int(vdef.get("flares", 0))
 	if srv or not _ammo_told:
 		if vdef.has("aps"):
 			set_aps(int(vdef.aps.get("n", 0)))
@@ -486,7 +487,6 @@ func set_cram(n: int) -> void:
 	cram_left = n
 	if srv:
 		world.push_props(self, {"cram": cram_left})
-	flares_left = int(vdef.get("flares", 0))
 
 
 func get_exclude() -> Array:
