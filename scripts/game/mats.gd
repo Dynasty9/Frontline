@@ -1656,6 +1656,11 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("roof_tiles"), "col_a": Color(0.5, 0.22, 0.14), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 0.7, "photo_color": preload("res://assets/town/roof_tiles_color.jpg"), "photo_surface": preload("res://assets/town/roof_tiles_surface.png")}
 		"roof_concrete":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+		"felt":
+			# a flat roof's mineral felt: dull granules too fine to see from a
+			# few metres, the faint mottling of a membrane laid in rolls and
+			# weathered unevenly, no aggregate flecks, no joints
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.35, 0.33), "col_b": Color(0.24, 0.25, 0.23), "rough": 0.97, "bump": 0.7, "grime": 0.4, "pitting": 0.0, "seams": 0.0, "scale": 2.2}
 		"fence_wood", "fence_rail":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
 		"fence_painted":
@@ -1731,6 +1736,15 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
+		"glass_blind":
+			# a window with a venetian blind let down behind it: the glass's
+			# sheen lying over the slats, a couple of inches apart (the wood
+			# pattern's boards, scaled down: the line between each fades out
+			# with distance), dimmer than a slat out in the open would be
+			# (each slat a little lighter or darker than the next, as they
+			# tilt and catch the light from the room a little differently;
+			# one colour, so no grain: they're painted aluminium, not wood)
+			return {"pattern": WOOD, "col_a": Color(0.41, 0.41, 0.39), "col_b": Color(0.41, 0.41, 0.39), "scale": 4.0, "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"armor_glass":
 			# ballistic glass: laminated blocks a hand thick, green-dark through
 			# their depth, scuffed and filmed with dust out in the field

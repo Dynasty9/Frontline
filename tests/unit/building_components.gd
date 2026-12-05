@@ -67,6 +67,17 @@ func valid(root: Node3D, what: String) -> void:
 	check(count > 0, what + ": nothing built")
 
 
+## The box round the corners of the parts built as nodes under `root`, in its
+## space: tighter than _bounds for a turned round part (a dish's reflector),
+## whose own box, turned, reaches past it.
+func _hull(root: Node3D) -> AABB:
+	var pts := _points(root)
+	var box := AABB(pts[0], Vector3.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	return box
+
+
 ## The box round everything drawn under `node`, in its parent's space.
 ## How many of a model's meshes (or their surfaces) are lit glass.
 func _lit(node: Node) -> int:
@@ -515,6 +526,45 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
+	# A research post's dress keeps to its block and the ground beside it: the
+	# parapet on its roof, the generator and blast wall by its walls.
+	var rp := Structure.preview_model("research", 0)
+	var rpb := _bounds(rp, Transform3D.IDENTITY)
+	check(rp.get_child_count() > 0 and rpb.size.x <= 10.5 and rpb.size.z <= 9.8 and rpb.position.y >= -0.05 and rpb.end.y < 9.5, "a research post keeps to its plot (%s)" % rpb)
+	rp.free()
+	# Its glazing stands a hand back in the reveal its wall panels leave, with
+	# the panels' depth to spare behind the glass.
+	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	# Its T-walls stand on their feet within their own length; its dish's
+	# frame sits on the deck and the reflector clears it; the reflector's
+	# concave face looks along its boresight, every face of it wound the way
+	# its normals point (so neither side shows its back).
+	var rtk := kit()
+	BuildingDepot.t_wall(rtk, 1.25, 2.0, Color(0.5, 0.5, 0.48), rtk.rng)
+	var rtb := _bounds(rtk.sink.root, Transform3D.IDENTITY)
+	check(absf(rtb.position.y) < 0.002 and rtb.end.y < 2.07 and rtb.size.x < 1.27 and rtb.size.z < 0.86, "a T-wall stands on its foot within its own length (%s)" % rtb)
+	rtk.sink.root.free()
+	var rdk := kit()
+	BuildingFittings.dish(rdk, Vector3(0, 3.0, 0), 1.2, Vector3(0.75, 0, 0.25), Color(0.8, 0.8, 0.77), 0.9, true)
+	var rdb := _hull(rdk.sink.root)
+	check(rdb.position.y >= 2.999 and rdb.end.y < 6.0 and rdb.size.x < 2.9 and rdb.size.z < 2.9, "a roof dish stands on its frame on the deck (%s)" % rdb)
+	rdk.sink.root.free()
+	for rr: float in [0.3, 1.2]:
+		for rf_rim: bool in [false, true]:
+			var rfa := BuildingFittings.reflector(rr, 0.3 if rr > 0.5 else 0.2, rf_rim).surface_get_arrays(0)
+			var rfv: PackedVector3Array = rfa[Mesh.ARRAY_VERTEX]
+			var rfn: PackedVector3Array = rfa[Mesh.ARRAY_NORMAL]
+			var rf_wrong := 0
+			for i in range(0, rfv.size(), 3):
+				if (rfv[i + 1] - rfv[i]).cross(rfv[i + 2] - rfv[i]).dot(rfn[i] + rfn[i + 1] + rfn[i + 2]) > 0.0:
+					rf_wrong += 1
+			check((rf_rim or rfn[0].y > 0.9) and rf_wrong == 0, "a dish's reflector faces its boresight, wound as it's shaded (r %.1f, rim %s: %d wrong)" % [rr, rf_rim, rf_wrong])
+	# Stencilled lettering is real geometry, flat on its face and the size asked
+	var rsk := kit()
+	BuildingFittings.stencil(rsk, "R-654", 0.3, Color(0.1, 0.1, 0.1))
+	var rsb := _hull(rsk.sink.root)
+	check(rsb.size.y > 0.28 and rsb.size.y < 0.36 and rsb.size.x > 0.8 and rsb.size.x < 1.3 and rsb.size.z < 0.001, "a stencil is lettering of the height asked, flat on its face (%s)" % rsb)
+	rsk.sink.root.free()
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's; a stop
@@ -976,7 +1026,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for name: String in reach:
 		var fk := kit()
 		(reach[name][0] as Callable).call(fk)
-		var fb := _bounds(fk.sink.root, Transform3D.IDENTITY)
+		var fb := _hull(fk.sink.root)
 		var span: Vector2 = reach[name][1]
 		check(fk.sink.root.get_child_count() > 0 and fb.position.x >= span.x and fb.end.x <= span.y, "a %s keeps its width on the wall (%s)" % [name, fb])
 		check(fb.position.z >= -0.2 and fb.end.z <= reach[name][2] and fb.position.y >= -0.05 and fb.end.y <= 2.65, "a %s keeps to the face, clear of the gutter (%s)" % [name, fb])
