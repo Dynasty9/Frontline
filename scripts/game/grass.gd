@@ -19,6 +19,10 @@ var _scar_dirty := false
 var bush: ArrayMesh
 var stone: ArrayMesh
 var woodland: Woodland
+var clutter: GroundClutter
+var _roads_img: Image  # the biome map with the road field packed in (BlockedJob), for the clutter
+var _wear := PackedByteArray()  # the wear map (BlockedJob.wear), RGBA a metre
+var wear_tex: ImageTexture
 var canopy_img: Image
 var _shrub_noise := FastNoiseLite.new()
 var level := -1
@@ -39,6 +43,8 @@ func _ready() -> void:
 	stone = _make_stone()
 	woodland = Woodland.new()
 	woodland.setup()
+	clutter = GroundClutter.new()
+	clutter.setup()
 	# (red: blast scars and burnt grass; green: snow melted off it, SnowMelt)
 	scar_img = Image.create(MapDims.N, MapDims.N, false, Image.FORMAT_RG8)
 	scar_tex = ImageTexture.create_from_image(scar_img)
@@ -155,6 +161,8 @@ func _view_process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if wear_tex != null:
+		Mats.set_ground_wear(null)  # (the next battle's paving starts clean)
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)  # nothing may be left running on a worker
 		_task = -1
@@ -187,6 +195,15 @@ func _lay_out() -> void:
 	canopy_img = Image.create_from_data(MapDims.N >> 1, MapDims.N >> 1, false, Image.FORMAT_R8, _job.canopy)
 	if is_instance_valid(_job.biome):
 		atmo.biome_tex.set_image(_job.biome)
+		_roads_img = _job.biome
+	_wear = _job.wear
+	var wear_img := Image.create_from_data(MapDims.N, MapDims.N, false, Image.FORMAT_RGBA8, _wear)
+	if wear_tex == null:
+		wear_tex = ImageTexture.create_from_image(wear_img)
+	else:
+		wear_tex.set_image(wear_img)
+	atmo.ground_mat.set_shader_parameter("ground_wear", wear_tex)
+	Mats.set_ground_wear(wear_tex)  # (the yards and pavements show it too)
 	atmo.ground_mat.set_shader_parameter("woodland_ready", woodland != null)
 	_job = null
 	_clear()
@@ -303,6 +320,9 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.surface = atmo._surface_img
 	j.detail = atmo._detail_img
 	j.habitat = atmo._habitat
+	j.clutter = GroundClutter.sources_near(w, cell)
+	j.roads = _roads_img
+	j.wear = _wear
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -367,7 +387,91 @@ func _blocked_job() -> BlockedJob:
 	for t in 3:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
+	j.field_tracks = field_tracks(w)
+	j.aprons = GroundClutter.aprons(w)
 	return j
+
+
+## Where the farmers drive round their fields: a tractor's headland track
+## along the inside of each line of field wall or hedge out in the country, a
+## few metres in from it and on past its ends. The walls of one line (on the
+## same 45 degree heading, within a few metres of one another) make one track,
+## on the side picked from where the line is.
+static func field_tracks(w) -> Array:
+	var walls := {}  # Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
+	var town: Rect2 = w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
+	for st in w.structures:
+		if st.gone or st.skind != "low_wall" or st.foot.x < 1.5:
+			continue
+		var p: Vector3 = st.position
+		if town.has_area() and town.has_point(Vector2(p.x, p.z)):
+			continue  # (a garden wall)
+		var heading := posmod(roundi(float(st.yaw) * 4.0 / PI), 4)  # (walls run on a 45 degree grid)
+		var along := Vector3(cos(heading * PI * 0.25), 0, -sin(heading * PI * 0.25))
+		var across := Vector3(-along.z, 0, along.x)
+		var key := Vector2i(heading, roundi(p.dot(across) / 4.0))
+		var t := p.dot(along)
+		var foot: float = st.foot.x
+		if not walls.has(key):
+			walls[key] = []
+		walls[key].append([t - foot, t + foot, p.dot(across)])
+	# A line is the walls along it that follow on with no more than a gateway
+	# between them: two fields' walls that happen to share a line a long way
+	# apart are two lines (one track across the map between them would cross
+	# the town and everything else in its way).
+	var lines := []  # [heading, lo, hi, sum across, count]
+	for key: Vector2i in walls:
+		var pieces: Array = walls[key]
+		pieces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[2] < b[2]))
+		var run: Array = []
+		for piece: Array in pieces:
+			if not run.is_empty() and piece[0] - run[2] < 6.0:
+				run[2] = maxf(run[2], piece[1])
+				run[3] += piece[2]
+				run[4] += 1
+				continue
+			if not run.is_empty():
+				lines.append(run)
+			run = [key.x, piece[0], piece[1], piece[2], 1]
+		if not run.is_empty():
+			lines.append(run)
+	# the longest lines first; a line just beside one that has a track already
+	# shares it (a farmer drives one headland, not one along every row)
+	lines.sort_custom(func(a: Array, b: Array) -> bool:
+		var la: float = a[2] - a[1]
+		var lb: float = b[2] - b[1]
+		if la != lb:
+			return la > lb
+		if a[0] != b[0]:
+			return a[0] < b[0]
+		return a[1] < b[1] or (a[1] == b[1] and a[3] / a[4] < b[3] / b[4]))
+	var polys := []
+	var laid := []  # [heading, across, lo, hi]
+	for line: Array in lines:
+		var lo: float = line[1]
+		var hi: float = line[2]
+		if hi - lo < 14.0:
+			continue  # (a stretch of wall on its own: no field)
+		var heading: int = line[0]
+		var mid: float = line[3] / line[4]
+		var side := 1.0 if hash(Vector3i(heading, roundi(mid), roundi(lo))) & 4 else -1.0
+		var off: float = mid + side * 5.0
+		var near := false
+		for other: Array in laid:
+			if other[0] == heading and absf(other[1] - off) < 9.0 and other[2] < hi and lo < other[3]:
+				near = true
+		if near:
+			continue
+		var along := Vector3(cos(heading * PI * 0.25), 0, -sin(heading * PI * 0.25))
+		var across := Vector3(-along.z, 0, along.x)
+		var a := across * off + along * (lo - 3.0)
+		var b := across * off + along * (hi + 3.0)
+		var c := (a + b) * 0.5
+		if town.has_area() and (town.has_point(Vector2(a.x, a.z)) or town.has_point(Vector2(b.x, b.z)) or town.has_point(Vector2(c.x, c.z))):
+			continue  # (no farmer drives through the town)
+		laid.append([heading, off, lo, hi])
+		polys.append(PackedVector3Array([a, b]))
+	return polys
 
 
 ## 1 m grid of places grass must not grow: building floors, walls, roads.
@@ -379,7 +483,13 @@ class BlockedJob:
 	var water := PackedByteArray()  # the water mask's pixels (RGBA8)
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
+	var aprons: Array = []  # what spreads debris round its foot (GroundClutter.aprons)
 	var blocked := PackedByteArray()
+	## What wear and litter has marked the ground, a texel a metre (the ground
+	## shader draws it): red how near a field track's middle (as road_field's),
+	## green and blue the debris round the buildings (GroundClutter.paint).
+	var wear := PackedByteArray()
 
 	func run() -> void:
 		blocked.resize(MapDims.N * MapDims.N)
@@ -426,6 +536,15 @@ class BlockedJob:
 					var weight := 1.0 - smoothstep(tree.y * 0.2, tree.y, distance)
 					var index := z * n + x
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
+		wear.resize(MapDims.N * MapDims.N * 4)
+		if not field_tracks.is_empty():
+			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
+			for i in MapDims.N * MapDims.N:
+				wear[i << 2] = field[i << 1]
+		var painted := Time.get_ticks_usec()
+		GroundClutter.paint(aprons, wear)
+		if OS.has_environment("FL_DEBUG_CLUTTER"):
+			print("CLUTTER wear map: %d aprons, %.1f ms" % [aprons.size(), (Time.get_ticks_usec() - painted) / 1000.0])
 		if is_instance_valid(biome):
 			biome = Grass.pack_biome(biome, Image.create_from_data(n, n, false, Image.FORMAT_R8, canopy), Grass.road_field(roads, biome.get_width(), gravel))
 
@@ -467,7 +586,7 @@ static func blocked_in(blocked: PackedByteArray, p: Vector3) -> bool:
 ## one of the gravel roads: two bytes a texel (the ground shader draws the
 ## roads from it: see Atmosphere.GROUND_SHADER).
 const ROAD_REACH := 4.5
-static func road_field(polys: Array, size: int, gravel := []) -> PackedByteArray:
+static func road_field(polys: Array, size: int, gravel := [], square := false) -> PackedByteArray:
 	var field := PackedByteArray()
 	field.resize(size * size * 2)
 	var half := float(size) * 0.5
@@ -483,6 +602,9 @@ static func road_field(polys: Array, size: int, gravel := []) -> PackedByteArray
 			for z in range(maxi(0, floori(lo.y)), mini(size, ceili(hi.y) + 1)):
 				for x in range(maxi(0, floori(lo.x)), mini(size, ceili(hi.x) + 1)):
 					var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / scale
+					# (square: cut off square at the ends, as a field track stops, not rounded)
+					if square and ((q - a).dot(b - a) < 0.0 or (q - b).dot(a - b) < 0.0):
+						continue
 					var d := Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q)
 					if d < ROAD_REACH:
 						var near := int(round((1.0 - d / ROAD_REACH) * 255.0))
@@ -556,6 +678,9 @@ class ChunkJob:
 	var noise: FastNoiseLite
 	var trees: Array[Vector3] = []
 	var wood_aabbs: Array[AABB] = []
+	var clutter: Array = []  # what sheds debris (GroundClutter.sources_near)
+	var roads: Image  # the packed biome map: its blue the road field
+	var wear: PackedByteArray  # the wear map (BlockedJob.wear)
 	# what it worked out
 	var xf: Array = []
 	var cd: Array = []
@@ -564,6 +689,46 @@ class ChunkJob:
 	var stone_xf: Array = []  # (standing on y 0: Grass._finish puts them on the ground)
 	var wood_xf: Array = []
 	var wood_cd: Array = []
+	var clutter_xf: Array = []  # [per GroundClutter mesh] (above the ground: the shader puts them on it)
+	var clutter_cd: Array = []
+
+	## 1 on a road's middle, 0 ROAD_REACH metres from it (road_field).
+	func road_near(p: Vector3) -> float:
+		if roads == null or roads.get_format() != Image.FORMAT_RGBA8:
+			return 0.0
+		var size := roads.get_width()
+		var x := clampi(floori((p.x + half) / (half * 2.0) * size), 0, size - 1)
+		var z := clampi(floori((p.z + half) / (half * 2.0) * size), 0, size - 1)
+		return roads.get_pixel(x, z).b
+
+	## On one of a field track's two wheel lines (the ground shader's ruts).
+	func on_rut(p: Vector3) -> bool:
+		var d := (1.0 - _wear_at(p, 0) / 255.0) * Grass.ROAD_REACH
+		return absf(d - 0.9) < 0.3
+
+	## The bottom of a hollow, where the ground shader lays mud and, in rain, a
+	## puddle (its `hollow`, without the fine noise).
+	func hollow(p: Vector3) -> float:
+		var east := landform.height(p + Vector3(6, 0, 0))
+		var west := landform.height(p - Vector3(6, 0, 0))
+		var south := landform.height(p + Vector3(0, 0, 6))
+		var north := landform.height(p - Vector3(0, 0, 6))
+		# (on the flat only, as the shader: a ditch or a bank holds no water)
+		var slope := Vector2(east - west, south - north).length() / 12.0
+		return smoothstep(0.05, 0.16, (east + west + south + north) * 0.25 - landform.height(p)) * (1.0 - smoothstep(0.04, 0.1, slope))
+
+	## How thick the debris lies here, 0..1 (GroundClutter.paint).
+	func debris(p: Vector3) -> float:
+		return _wear_at(p, 1) / 255.0
+
+	func _wear_at(p: Vector3, channel: int) -> int:
+		if wear.size() != MapDims.N * MapDims.N * 4:
+			return 0
+		var ix := floori(p.x) + (MapDims.N >> 1)
+		var iz := floori(p.z) + (MapDims.N >> 1)
+		if ix < 0 or iz < 0 or ix >= MapDims.N or iz >= MapDims.N:
+			return 0
+		return wear[((iz * MapDims.N + ix) << 2) + channel]
 
 	func is_blocked(p: Vector3) -> bool:
 		return Grass.blocked_in(blocked, p)
@@ -590,6 +755,12 @@ class ChunkJob:
 		for z in WET_CELLS:
 			for x in WET_CELLS:
 				wet[z * WET_CELLS + x] = moisture(origin + Vector3(x, 0, z) * (CHUNK / (WET_CELLS - 1)))
+		# (and the hollows the water stands in, the same way)
+		var sunk := PackedFloat32Array()
+		sunk.resize(WET_CELLS * WET_CELLS)
+		for z in WET_CELLS:
+			for x in WET_CELLS:
+				sunk[z * WET_CELLS + x] = hollow(origin + Vector3(x, 0, z) * (CHUNK / (WET_CELLS - 1)))
 		for i in count:
 			var p := origin + Vector3(rng.randf() * CHUNK, 0, rng.randf() * CHUNK)
 			if absf(p.x) > half + 14.0 or absf(p.z) > half + 14.0 or is_blocked(p):
@@ -609,8 +780,12 @@ class ChunkJob:
 			# Shorter urban grass exposes the soil and blade texture between clumps.
 			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
-			xf.append(Transform3D(basis, p))
-			cd.append(Color(g, rng.randf(), m, 0))
+			var cdata := Color(g, rng.randf(), m, 0)
+			# (the wheels keep it down, the rubble's buried it, it's drowned: still drawn from
+			# the generator, so the plants after it grow where they did)
+			if not on_rut(p) and debris(p) < 0.45 and Grass._wet_at(sunk, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK) < 0.6:
+				xf.append(Transform3D(basis, p))
+				cd.append(cdata)
 			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
 				# grass grows up to a track's edge; a shrub would be cut back from it
 				if not _near_bare(p, 1.5):
@@ -626,6 +801,7 @@ class ChunkJob:
 			stone_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s3, s3 * 0.6, s3)), Vector3(p.x, s3 * 0.15, p.z)))
 		if not wood_aabbs.is_empty():
 			Woodland.place(self, wood_aabbs)
+		GroundClutter.place(self)
 
 	func _near_bare(p: Vector3, r: float) -> bool:
 		for d: Vector3 in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
@@ -672,6 +848,8 @@ func _nodes_for(job: ChunkJob) -> Array:
 		nodes.append(sn)
 	if woodland and not job.wood_xf.is_empty():
 		woodland.add_nodes(self, job, nodes)
+	if clutter:
+		clutter.add_nodes(self, job, nodes)
 	return nodes
 
 

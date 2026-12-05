@@ -487,6 +487,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 static var _paving := {}
 static var _crater_tex: Texture2DArray = null
 static var _trench_tex: Texture2D = null
+static var _wear_tex: Texture2D = null
 
 
 static func paving(kind: String) -> ShaderMaterial:
@@ -515,6 +516,8 @@ static func paving(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 	if _trench_tex:
 		m.set_shader_parameter("trench_tex", _trench_tex)
+	if _wear_tex:
+		m.set_shader_parameter("ground_wear", _wear_tex)
 	_paving[kind] = m
 	return m
 
@@ -531,6 +534,19 @@ static func set_street_wet(value: float) -> void:
 ## The ground's deformation and trench masks (the atmosphere hands them over
 ## as they're made and remade); paving cuts holes and wall weathering follows
 ## the ground, including in merged meshes and Compatibility material copies.
+## The ground's wear map (Grass.BlockedJob.wear): the yards and pavements
+## draw the debris round the buildings from it as the ground does. null clears
+## it (a battle without one).
+static func set_ground_wear(wear: Texture2D) -> void:
+	_wear_tex = wear
+	var mats: Array = _paving.values()
+	for v in _vc_cache.values():
+		if v.get_shader_parameter("crater_cut") == true:
+			mats.append(v)
+	for m in mats:
+		set_shared(m, &"ground_wear", wear)
+
+
 static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 	if crater:
 		_crater_tex = crater
@@ -1962,6 +1978,12 @@ uniform sampler2DArray crater_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D trench_tex : hint_default_black, filter_linear, repeat_disable;
 uniform float crater_half = 256.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// (paving: the grit and dust round the buildings, the ground's wear map's
+// green and blue: Mats.set_ground_wear. Not in the browser, where the
+// texture units are all spoken for.)
+uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;
+#endif
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform vec3 pofs = vec3(0.0);
@@ -2249,6 +2271,29 @@ void fragment() {
 			float mossy = smoothstep(0.5, 0.7, tfbm(wpos.xz * 0.35 + 7.0));
 			col = mix(col, mix(col * 0.55, vec3(0.06, 0.075, 0.035), mossy * 0.8), joint * 0.7);
 		}
+		#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		if (crater_cut) {
+			// The grit and plaster dust a house sheds, a fallen one's spill of
+			// broken brick (GroundClutter.paint), lies over its yard and the
+			// pavement in front as over the open ground beside them: ragged at
+			// its edge, gathered thickest where it fell, the colour of what it
+			// came from.
+			vec4 marks = texture(ground_wear, (wpos.xz + crater_half) / (crater_half * 2.0));
+			float strewn = smoothstep(0.05, 0.42, marks.g + (tfbm(wpos.xz * 0.53 + 3.1) - 0.5) * 0.55 + (tnoise(wpos.xz * 2.1) - 0.5) * 0.25);
+			if (strewn > 0.001) {
+				float what = marks.b;
+				vec3 db_brick = vec3(0.3, 0.13, 0.08);
+				vec3 db_plaster = vec3(0.44, 0.41, 0.35);
+				vec3 db_stone = vec3(0.3, 0.29, 0.27);
+				vec3 db_earth = vec3(0.17, 0.135, 0.095);
+				vec3 db = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, what)), smoothstep(0.33, 0.67, what));
+				// (chips and grains in it, lighter and darker, a few centimetres across)
+				float grain = tnoise(wpos.xz * 13.0 + 0.7) * 0.6 + tnoise(wpos.xz * 31.0 + 5.3) * 0.4;
+				db *= 0.62 + 0.75 * grain;
+				col = mix(col, db, strewn * (0.55 + 0.4 * smoothstep(0.3, 0.7, grain)));
+			}
+		}
+		#endif
 		h = 0.5;
 	} else if (pattern == 3) {
 		col = col_a * (0.86 + 0.22 * tfbm(uv * 2.1 + off));
