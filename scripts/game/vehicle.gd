@@ -103,6 +103,13 @@ var atgm_left := 0
 var atgm_t := 0.0
 var sam_left := 0
 var sam_t := 0.0
+# missile defence (see MissileDefence): the charges of an active protection
+# system and when the next can fire; a gun truck's bursts and when its next is due
+var aps_left := 0
+var aps_t := 0.0
+var cram_left := 0
+var cram_t := 0.0
+var _ammo_told := false  # (client) the host has said what is left of them
 # artillery: fire missions queued by the player, the salvo in progress
 var fire_queue: Array = []
 var arty_t := 4.0
@@ -242,6 +249,12 @@ func apply_props(d: Dictionary) -> void:
 		prio = d.prio
 	if d.has("smoke"):
 		smoke_left = d.smoke
+	if d.has("aps"):
+		aps_left = d.aps
+		_ammo_told = true
+	if d.has("cram"):
+		cram_left = d.cram
+		_ammo_told = true
 	if d.has("pax"):
 		pax = d.pax
 
@@ -251,6 +264,10 @@ func get_props() -> Dictionary:
 		"roe": roe, "prio": prio, "smoke": smoke_left, "pax": pax}
 	if bent_skirts:
 		d["bent_skirts"] = bent_skirts
+	if vdef.has("aps"):
+		d["aps"] = aps_left
+	if vdef.has("cram"):
+		d["cram"] = cram_left
 	return d
 
 
@@ -329,6 +346,8 @@ func on_spawned() -> void:
 	net_yaw = rotation.y
 	net_init = true
 	rearm()
+	if srv and world.defence != null:  # (a bare world, as some tests build, has none)
+		world.defence.guard(self)
 	if base() in ["lift_heli", "uav"]:
 		uav_dest = Vector3(position.x, 0.0, position.z)
 	if world.has_view:
@@ -427,6 +446,33 @@ func rearm() -> void:
 	atgm_left = int(a[0])
 	var s: Array = vdef.get("sam", [0, 0.0])
 	sam_left = int(s[0])
+	if srv or not _ammo_told:
+		if vdef.has("aps"):
+			set_aps(int(vdef.aps.get("n", 0)))
+		if vdef.has("cram"):
+			set_cram(int(vdef.cram.get("n", 0)))
+
+
+## The charges left in its active protection system (players see the count).
+func set_aps(n: int) -> void:
+	if n == aps_left:
+		return
+	if srv and world.time > 0.0 and n > aps_left:
+		world.stat("aps_rearmed")
+	aps_left = n
+	if srv:
+		world.push_props(self, {"aps": aps_left})
+
+
+## The bursts left in a gun truck's drums.
+func set_cram(n: int) -> void:
+	if n == cram_left:
+		return
+	if srv and world.time > 0.0 and n > cram_left:
+		world.stat("cram_rearmed")
+	cram_left = n
+	if srv:
+		world.push_props(self, {"cram": cram_left})
 
 
 func get_exclude() -> Array:

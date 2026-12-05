@@ -261,6 +261,28 @@ static func table() -> Dictionary:
 	t["gun_trawler"] = _v("Gun Trawler", 1, 2, "naval", "FIA", "Armed trawler", "Converted fishing trawler, ZU-23-2", 260, 30.0, 1350.0, 0, 5.0, 0.75, "boat",
 		Vector3(5.5, 6.5, 18.0), 2, {"mg": "zu23", "aa": true, "cap": 3, "draft": 1.85, "displacement": true, "gun_h": 4.6, "sight": 85.0,
 		"desc": "A steel fishing boat with a twin 23 mm cannon welded on the foredeck: shreds helicopters, light boats and anything on the beach."})
+	# ---------------------------------------------------------------- missile defence (see MissileDefence)
+	# cram {r, cd, p, n}: a counter-rocket, artillery and mortar gun. Halted, it
+	# fires a burst every cd seconds at an enemy shell, rocket or missile inside
+	# its dome (r metres round it: a base or a platoon position, not the map),
+	# each burst killing the round with chance p, from n bursts in its drums.
+	t["hemtt_cram"] = _v("HEMTT Praetorian", 0, 3, "support", "NATO", "Counter-rocket, artillery and mortar gun truck", "Oshkosh M977 HEMTT with a Centurion C-RAM (land-based Phalanx) mount", 280, 30.0, 420.0, 0, 9.0, 1.6, "spaa",
+		Vector3(2.5, 3.9, 10.0), 1, {"mg": "cram20", "gun_h": 3.35, "cap": 3, "aa": true, "sight": 70.0, "cram": {"r": 60.0, "cd": 0.7, "p": 0.7, "n": 30},
+		"desc": "A radar-laid 20 mm rotary cannon on a truck bed. Halted, it shoots down shells, rockets, mortar bombs and missiles coming into the 60 m round it. It gets most of a mortar's or a gun's rounds; a rocket salvo comes faster than it can fire and half of it lands. 30 bursts, then it needs an ammo truck."})
+	t["tempest_cram"] = _v("Tempest Kashtan", 1, 3, "support", "CSAT", "Counter-rocket, artillery and mortar gun truck", "KamAZ-63968 Typhoon-K with a twin 30 mm Pantsir-style gun mount", 270, 30.0, 480.0, 1, 9.0, 1.6, "spaa",
+		Vector3(2.55, 4.0, 9.0), 1, {"mg": "cram30", "gun_h": 3.5, "cap": 3, "aa": true, "sight": 70.0, "cram": {"r": 60.0, "cd": 0.85, "p": 0.8, "n": 26},
+		"desc": "Twin 30 mm rotary cannon under a tracking radar on an armoured truck. Halted, it shoots down shells, rockets, mortar bombs and missiles coming into the 60 m round it: a little slower to fire than the Praetorian, a little surer, and as easily swamped by a salvo. 26 bursts, then it needs an ammo truck."})
+	# aps {n, cd, arc, elev, p}: a hard-kill active protection system. n charges,
+	# each destroying (with chance p) a rocket or guided missile about to hit, a
+	# few metres off the hull; cd seconds to bring the next to bear; arc: how far
+	# either side of the way the turret faces it covers (PI: all round); elev:
+	# the steepest dive it can meet (rad). A gun's solid shot is far too fast
+	# for it, and shells and bombs too heavy to break up.
+	(t["slammer_up"] as Dictionary)["aps"] = {"n": 4, "cd": 1.5, "arc": PI, "elev": 0.95, "p": 0.9}
+	(t["slammer_up"] as Dictionary)["desc"] = "Urban package: reactive armour all round, a remote .50 cal and a Trophy-style active protection system - four charges that shoot down rockets and missiles from any side, one every second and a half."
+	for ak: String in ["angara", "angara_k"]:
+		(t[ak] as Dictionary)["aps"] = {"n": 6, "cd": 0.8, "arc": 2.1, "elev": 0.25, "p": 0.9}
+		(t[ak] as Dictionary)["desc"] = String(t[ak].desc) + " An Afghanit-style active protection system under the turret shoots down rockets and missiles coming from the way it faces: six charges, quick to fire again, blind behind and to a missile diving on the roof."
 	return t
 
 

@@ -350,6 +350,20 @@ const LAYOUTS := {
 	},
 	"hemtt": {},
 	"hemtt_ammo": {},
+	"hemtt_cram": {
+		"mg": {
+			"pivot": [
+				0.0,
+				1.5,
+				1.5
+			],
+			"point": [
+				0.0,
+				2.7799999713897705,
+				-0.5499999523162842
+			]
+		}
+	},
 	"hemtt_medical": {},
 	"hemtt_repair": {},
 	"hummingbird": {},
@@ -1161,6 +1175,20 @@ const LAYOUTS := {
 	},
 	"tempest": {},
 	"tempest_ammo": {},
+	"tempest_cram": {
+		"mg": {
+			"pivot": [
+				0.0,
+				1.6200000047683716,
+				1.2999999523162842
+			],
+			"point": [
+				1.0800000429153442,
+				2.240000009536743,
+				-1.0
+			]
+		}
+	},
 	"tempest_medical": {},
 	"tempest_repair": {},
 	"tigris": {

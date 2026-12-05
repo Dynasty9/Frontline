@@ -8,7 +8,7 @@ extends RefCounted
 ## Every model key this file builds (the Field Manual's model pages list them).
 const KEYS: Array[String] = ["hunter", "hunter_hmg", "hunter_gmg", "prowler", "prowler_hmg", "prowler_at",
 		"marshall", "rhino", "rhino_up", "slammer", "slammer_up", "scorcher", "sandstorm", "panther", "bobcat", "cheetah",
-		"hemtt", "hemtt_cargo", "hemtt_ammo", "hemtt_repair", "hemtt_medical", "hemtt_fuel", "stomper"]
+		"hemtt", "hemtt_cargo", "hemtt_ammo", "hemtt_repair", "hemtt_medical", "hemtt_fuel", "stomper", "hemtt_cram"]
 
 const GUN := Color(0.3, 0.32, 0.24)  # painted gun barrels
 const STOW := Color(0.33, 0.35, 0.25)  # olive stowage, ammo cans
@@ -62,6 +62,8 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_hemtt(k, team, "medical", seed)
 		"hemtt_fuel":
 			_hemtt(k, team, "fuel", seed)
+		"hemtt_cram":
+			_hemtt(k, team, "cram", seed)
 		"stomper":
 			_stomper(k, team)
 		_:
@@ -1432,6 +1434,17 @@ static func _mk_turret(k: VehicleModels, team: int, cam: String, up: bool, seed 
 		var gt := t
 		_rcws(k, t, Vector3(-0.15, 0.8, 1.55), "hmg", cam, 0.9)
 		k.turret = gt
+		# the active protection system (the Trophy pattern): a flat radar panel
+		# looking out from each corner of the roof, and on each side a launcher
+		# on its trainable arm under an armoured cover, its tray of charges
+		# pointed out over the side modules
+		for s in [-1.0, 1.0]:
+			for fz: float in [-0.25, 1.05]:
+				var out := Vector3(s * 0.9, 0.12, -0.45 if fz < 0.0 else 0.45).normalized()
+				VehicleMounts.radar_array(k, t, Vector3(0.3, 0.2, 0.03), Vector3(s * 1.18, 0.93, fz) + out * 0.015, "gunmetal_w", null, VmCsat._face_rot(out, Vector3.UP, true))
+				k._box(t, Vector3(0.1, 0.14, 0.1), Vector3(s * 1.1, 0.87, fz), cam, null, Vector3.ZERO, false)
+			k._add(t, VehicleMounts._bevel(Vector3(0.34, 0.2, 0.52), 0.02), cam, null, Vector3(s * 1.12, 0.9, 0.42))
+			VehicleWeapons.launch_tube(k, t, Vector3(s * 1.32, 0.94, 0.42), 0.07, 0.3, "paint", STOW, null, Vector3(s, 0.25, 0).normalized())
 
 
 ## A hanging chain with a ball on its end (the Merkava's curtain).
@@ -2177,6 +2190,11 @@ static func _hemtt(k: VehicleModels, team: int, body: String, seed := 0) -> void
 			# the hazard placard
 			if not k.burnt:
 				k._box(m, Vector3(0.36, 0.26, 0.02), Vector3(0, 1.62, 5.06), "paint", Color(0.62, 0.48, 0.12), Vector3.ZERO, false)
+		"cram":
+			# the bare deck with the gun mount bolted down over the tandem (the
+			# Centurion: a ship's Phalanx on a trailer bed, here on the truck's own)
+			_hemtt_deck(k, paint, -2.4, 5.05)
+			VmCsat.cram_mount(k, Vector3(0, 1.4, 1.5), cam, false)
 
 
 ## The roof of a shelter body (VehicleCargo.shelter) from z0 to z1, `width`

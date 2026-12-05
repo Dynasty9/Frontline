@@ -1282,12 +1282,44 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   AI tank on an attack that sees rocket teams ahead with none of its own infantry about halts and shoots
   from where it is until they catch up (or pushes on after a while). *Pull back for repairs*: badly damaged,
   the crew takes it back to the nearest FOB to be patched up; a player can send it straight back in.
+- **Missile defence** (`missile_defence.gd`). Two things shoot down what's fired at the ground, both run by the
+  host from one list of the rounds in flight that either could stop, so a battle with neither costs nothing.
+  - **Active protection** is a property of the heaviest tanks (`"aps"` on their roster rows) rather than a step of
+    its own on the doctrine tree: the tree already sells protection as the up-armoured variant of a tank, the real
+    Merkava IV and Armata are the tanks that carry such systems, and a charge count is one more line of ammunition
+    on a vehicle the player already knows. A radar on the turret sees a rocket, recoilless round or guided missile
+    about to hit and fires a charge that breaks it up a few metres from the hull (nine times in ten). The Slammer
+    UP's Trophy has four charges, covers all round and reaches up to meet a diving missile, and takes a second and
+    a half to bring the next charge up. The Angara's Afghanit has six in tubes under the turret and reloads faster,
+    but they point where the turret points: nothing covers the rear third, and a missile diving on the roof comes
+    in over them. Neither can do anything about a tank gun's shot, which is too fast and too heavy; a second
+    rocket close behind the first arrives while the launcher reloads; and an empty tray stops nothing until an
+    ammo truck refills it. The burst throws its fragments outwards, so men standing within five metres on that
+    side are hit: infantry keep clear of a tank that's being shot at. The charges show on the vehicle's order bar
+    like its other ammunition.
+  - **Gun trucks** (the HEMTT Praetorian and the Tempest Kashtan, `"cram"` on their rows) watch the sky over a
+    60 m dome, about a platoon position or a FOB. Halted, each tracks the mortar bombs, shells, Grad rockets and
+    missiles that are going to land inside it, whoever fired them and whether they came from a tube on the map or
+    a called-in barrage, takes the one that will land soonest and fires a burst at it: a kill bursts the round in
+    the air, harmlessly (seven bursts in ten for the Praetorian, eight for the Kashtan, less against a fast
+    direct-fire rocket). One burst every 0.7 s (0.85 for the Kashtan) is plenty for a mortar section and not
+    nearly enough for a rocket ripple, most of which lands; thirty bursts (twenty-six) empty the magazine in one
+    heavy bombardment, and an ammo truck refills it. A truck on the move can't engage. The same gun fires at
+    aircraft and at men and light vehicles in the open, as any anti-aircraft cannon does.
+  - The AI commander buys a gun truck once the enemy's shells have been landing on its side (more readily the
+    more have), keeps it with the trucks at the forward FOB, and sends an empty one to park by an ammo truck. It
+    counts the enemy's protected tanks and trains that many more missile teams, since one launcher no longer
+    kills one tank.
+  - Counters: `aps_shot`, `aps_intercept`, `aps_miss`, `aps_leak_reload` / `_empty` / `_arc` / `_top` / `_close`,
+    `aps_frag_hit`, `aps_rearmed`; `cram_burst`, `cram_intercept`, `cram_miss`, `cram_leak`, `cram_rearmed`,
+    `ai_cram_rearm`. `FL_DEBUG_APS=1` prints each round a protected tank sees and what it made of it.
 - **The Arma 3 garage.** Alongside the original vehicles, both sides field Arma 3's (`vehicle_roster.gd`), each
   modelled on the real vehicle Arma's is based on:
   - Coalition, NATO: Hunter (M-ATV, unarmed / HMG / GMG), Prowler (DAGOR, unarmed / HMG / AT), AMV-7 Marshall
     (Patria AMV, 40 mm), Rhino MGS and MGS UP (Rooikat, 120 mm), M2A1 Slammer and M2A4 Slammer UP (Merkava IV,
     carries a fire team), IFV-6c Panther (Namer), CRV-6e Bobcat (repair), IFV-6a Cheetah (twin 35 mm + missiles),
-    M4 Scorcher (155 mm), M5 Sandstorm (rockets), HEMTT transport / ammo / repair / medical, UGV Stomper, and the
+    M4 Scorcher (155 mm), M5 Sandstorm (rockets), HEMTT transport / ammo / repair / medical, HEMTT Praetorian
+    (Centurion C-RAM: a 20 mm rotary gun and its radar on the flatbed), UGV Stomper, and the
     AH-9 Pawnee, MH-9 Hummingbird, UH-80 Ghost Hawk (and stub wings), CH-67 Huron, AH-99 Blackfoot, MQ-12 Falcon and
     AR-2 Darter at the Helipad.
   - Coalition, AAF (the allied army): Strider (Fennek), AFV-4 Gorgon (Pandur II), FV-720 Mora (Warrior), MBT-52
@@ -1297,17 +1329,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     transport and ambulance, Zamak transport / repair / MRL, and a stolen M900.
   - Rebels, CSAT-supplied: Ifrit (Karatel, unarmed / HMG / GMG), Qilin (LSV, unarmed / minigun / AT), MSE-3 Marid,
     BTR-K Kamysh, T-100 Varsuk, T-100X Futura (railgun), T-140 Angara and T-140K, ZSU-39 Tigris, 2S9 Sochor,
-    Tempest transport / ammo / medical / repair, Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
+    Tempest transport / ammo / medical / repair, Tempest Kashtan (Pantsir's twin 30 mm), Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
     KH-3A Fenghuang.
 - **The doctrine tree** (`Defs.UPGRADES`, the Research Post, Y). Light vehicles, trucks, transport helicopters,
   small drones and light boats are there from the start; everything else is unlocked by one step of the side's
   tree, and every vehicle the Factory, the Helipad and the Dock can build is on it (the economy test checks).
   - Land. Coalition: Mechanised Infantry (IFVs and carriers: IFV, Marshall, Gorgon, Mora, Panther, Nyx
     autocannon and recon, Prowler AT, Bobcat), then Armoured Warfare (the tanks and tank destroyers) and Air
-    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm), Urban Armour Packages (Slammer UP,
-    Rhino UP) and Unmanned Ground Vehicles (Stomper). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
+    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
+    Packages (Slammer UP with its active protection, Rhino UP) and Unmanned Ground Vehicles (Stomper). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan).
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).

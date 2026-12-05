@@ -119,6 +119,9 @@ var WEAPONS := {
 	"twin35": {"name": "Twin 35 mm", "dmg": 20.0, "range": 130.0, "interval": 0.06, "burst": Vector2i(8, 14), "acc": 0.5, "mag": 300, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.2, "aa": true},
 	"minigun": {"name": "Minigun", "dmg": 19.0, "range": 85.0, "interval": 0.035, "burst": Vector2i(14, 26), "acc": 0.3, "mag": 2000, "ammo": 99999, "reload": 3.0, "supp": 30.0, "snd": "minigun"},
 	"m197": {"name": "20 mm chin gun", "dmg": 26.0, "range": 110.0, "interval": 0.1, "burst": Vector2i(5, 9), "acc": 0.52, "mag": 400, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.3},
+	# the counter-rocket, artillery and mortar guns (MissileDefence): what they fire at aircraft and at the ground between rounds
+	"cram20": {"name": "20 mm rotary cannon", "dmg": 20.0, "range": 120.0, "interval": 0.04, "burst": Vector2i(14, 22), "acc": 0.45, "mag": 1500, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "minigun", "ap": true, "he": 1.0, "aa": true},
+	"cram30": {"name": "Twin 30 mm rotary cannon", "dmg": 22.0, "range": 125.0, "interval": 0.05, "burst": Vector2i(10, 16), "acc": 0.48, "mag": 1000, "ammo": 99999, "reload": 4.0, "supp": 42.0, "snd": "ac", "ap": true, "he": 1.3, "aa": true},
 }
 
 # hp, weapon and kit per soldier type
@@ -364,11 +367,11 @@ var UPGRADES := {
 		"unlocks": ["cheetah", "nyx_aa"],
 		"desc": "Radar-laid guns and missiles on tracks: an umbrella over the armour against helicopters and drones."},
 	"c_fires": {"name": "Fire Support", "cost": 240, "time": 55.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_armour",
-		"unlocks": ["scorcher", "sandstorm"],
-		"desc": "Self-propelled howitzers and rocket launchers of your own, firing on anything your side has spotted."},
+		"unlocks": ["scorcher", "sandstorm", "hemtt_cram"],
+		"desc": "Self-propelled howitzers and rocket launchers of your own, firing on anything your side has spotted - and the Praetorian gun truck, which shoots the enemy's shells and rockets out of the air."},
 	"c_urban": {"name": "Urban Armour Packages", "cost": 180, "time": 45.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_armour",
 		"unlocks": ["slammer_up", "rhino_up"],
-		"desc": "Reactive armour, slat cages and remote guns for fighting tanks in towns, where every window can hide an RPG."},
+		"desc": "Reactive armour, slat cages and remote guns for fighting tanks in towns, where every window can hide an RPG - and on the Slammer, an active protection system that shoots the RPG down."},
 	"c_robotics": {"name": "Unmanned Ground Vehicles", "cost": 140, "time": 40.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_air_defence",
 		"unlocks": ["stomper"],
 		"desc": "Robot gun carriers: slow and tough, and nobody inside to lose."},
@@ -403,8 +406,8 @@ var UPGRADES := {
 		"unlocks": ["tigris"],
 		"desc": "A CSAT twin 35 mm gun and missile carrier under its own radar."},
 	"r_corps": {"name": "Expeditionary Corps", "cost": 300, "time": 65.0, "teams": [1], "branch": "land", "col": 2, "tier": 3, "requires": "r_armour",
-		"unlocks": ["angara", "angara_k", "futura", "sochor"],
-		"desc": "A CSAT expeditionary corps: the T-140, the railgun Futura and self-propelled artillery."},
+		"unlocks": ["angara", "angara_k", "futura", "sochor", "tempest_cram"],
+		"desc": "A CSAT expeditionary corps: the T-140 with its active protection, the railgun Futura, self-propelled artillery and the Kashtan gun truck that shoots shells and rockets out of the air."},
 	# ---------------------------------------------------------------- Rebels: air
 	"r_aviation": {"name": "Armed Helicopters", "cost": 160, "time": 40.0, "teams": [1], "branch": "air", "col": 0, "tier": 2,
 		"unlocks": ["orca_armed"],

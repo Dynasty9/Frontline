@@ -919,6 +919,7 @@ func _pick_vehicle(enemy_armor: int) -> String:
 				w = 0.8
 			"util":
 				w = 0.5 if d.has("service") else 0.8
+		w = _defence_weight(d, w, enemy_armor)
 		w *= 1.0 + 0.25 * (int(d.get("tier", 1)) - 1)
 		picks.append([k, w])
 		total += w
@@ -930,6 +931,36 @@ func _pick_vehicle(enemy_armor: int) -> String:
 		if x <= 0.0:
 			return String(p[0])
 	return String(picks.back()[0])
+
+
+## Missile defence in the choice of a vehicle. A gun truck is worth nothing
+## until their guns, rockets or mortars have been falling on us, and a good
+## deal once they are and we have none (a second, late on, for a second
+## position). And where the enemy's tanks carry active protection, a missile
+## carrier's single shots are mostly thrown away: a tank's gun, which nothing
+## shoots down, is the better answer, and a tank of our own with a system on
+## it the best one when they have rockets of their own to throw.
+func _defence_weight(d: Dictionary, w: float, enemy_armor: int) -> float:
+	if d.has("cram"):
+		var md: MissileDefence = world.defence
+		if md == null or md.shelled[team] < 6 or not md.under_fire(team, 300.0):
+			return 0.0
+		var have := 0
+		for v in world.vehicles:
+			if v.team == team and not v.gone and v.vdef.has("cram"):
+				have += 1
+		return 3.5 if have == 0 else (0.6 if have == 1 and world.time > 900.0 else 0.0)
+	if _enemy_aps > 0:
+		if String(d.get("base", "")) == "tank":
+			w += 0.8 * _enemy_aps
+		elif int(d.get("atgm", [0])[0]) > 0 and enemy_armor > 0 and _enemy_aps * 2 >= enemy_armor:
+			w = maxf(0.6, w - 1.0)
+	if d.has("aps") and enemy_armor > 0:
+		w += 0.5
+	return w
+
+
+var _enemy_aps := 0  # their vehicles in sight that carry an active protection system
 
 
 ## An unlocked helipad item of a kind: "supply", "attack_heli", "lift_heli", "uav".
@@ -965,9 +996,12 @@ func _production(sqs: Array) -> void:
 		if _is_engineer_squad(sq):
 			eng_n += 1
 	var enemy_armor := 0
+	_enemy_aps = 0
 	for v in world.vehicles:
 		if v.team != team and v.team >= 0 and not v.is_auto() and v.visible_to_team(team):
 			enemy_armor += 1
+			if v.vdef.has("aps"):
+				_enemy_aps += 1
 	# save up for a vehicle once we have a factory and few vehicles
 	var my_veh := 0
 	for v in world.vehicles:
@@ -1063,7 +1097,7 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 		if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 			return "engineer_team"
 		var roll := rng.randf()
-		if enemy_armor > 0 and int(counts.get("at_team", 0)) < enemy_armor + 1 and roll < 0.5:
+		if enemy_armor > 0 and int(counts.get("at_team", 0)) < enemy_armor + 1 + _enemy_aps and roll < 0.5:
 			return "at_team"
 		if roll < 0.5:
 			return "rifle_squad"
@@ -1075,7 +1109,7 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 	if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 		return "digger_team"
 	var roll2 := rng.randf()
-	if enemy_armor > 0 and int(counts.get("rpg_team", 0)) < enemy_armor + 1 and roll2 < 0.45:
+	if enemy_armor > 0 and int(counts.get("rpg_team", 0)) < enemy_armor + 1 + _enemy_aps and roll2 < 0.45:
 		return "rpg_team"
 	if roll2 < 0.4:
 		return "fighter_cell"
@@ -1186,8 +1220,8 @@ func _military(sqs: Array) -> void:
 			boats.append(v)  # (the navy has its own orders: see NavalAI)
 		elif vb == "uav":
 			drones.append(v)
-		elif vb == "arty" or v.vdef.has("service"):
-			back.append(v)
+		elif vb == "arty" or v.vdef.has("service") or v.vdef.has("cram"):
+			back.append(v)  # (a gun truck guards the base the guns and the trucks stand at: its dome covers them all)
 		elif vb == "lift_heli" and v.passengers.is_empty():
 			if int(v.vdef.get("sling", -1)) >= 0:
 				lifters.append(v)
@@ -1203,6 +1237,13 @@ func _military(sqs: Array) -> void:
 		for i in back.size():
 			var bv: Vehicle = back[i]
 			var spot: Vector3 = fbase.position - ed * (24.0 if bv.base() == "arty" else 10.0) + ed.cross(Vector3.UP) * (i - back.size() * 0.5) * 9.0
+			if bv.vdef.has("cram") and bv.cram_left <= 0:
+				# its drums are empty: it pulls in beside the ammunition truck
+				for ov: Vehicle in back:
+					if String(ov.vdef.get("service", "")) == "ammo":
+						spot = ov.position + ed.cross(Vector3.UP) * 7.0
+						world.stat("ai_cram_rearm")
+						break
 			if Defs.flat(bv.position - spot).length() > 14.0 and bv.path_i >= bv.path.size():
 				_cmd({"t": "move", "vehicles": [bv.eid], "pos": spot})
 	# drones circle over whatever we're attacking, or ahead of the front
