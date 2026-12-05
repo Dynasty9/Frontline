@@ -868,7 +868,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   played slower the bigger it is, as deep-water waves of that size run (one on Low, two on Medium, all from
   High); whitecaps show where the patch's crests break, sooner the harder it blows, torn into ribbons down the
   wind. Seen along, the surface reflects as a ruffled one does (the mean over its waves' slopes, not a
-  mirror's), so the far sea takes the sky softly. Shade lies in the water, not on it: the surface looks the
+  mirror's), so the far sea takes the sky softly. (The browser's renderer has sixteen textures to a shader and none to spare:
+  there the sea keeps the rivers' rippled pattern.) On the beach the ground shader follows the same breakers
+  (`WaterView.SWASH_GLSL`): the sand each run-up covered is dark and glossy as it runs back and dull again before
+  the next. Shade lies in the water, not on it: the surface looks the
   sun's shadow up some way down the bent line of sight (`LIGHT_VERTEX`; part of the way to the bed, a depth
   varied by the ripples), so a hull's or a pier's shade is a soft darkening of the water's own colour, and
   foam, which floats, is shaded at the surface. What disturbs the water is drawn each frame into one map laid over

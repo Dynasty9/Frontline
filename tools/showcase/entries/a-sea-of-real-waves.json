@@ -15,12 +15,13 @@
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
     "Unit tests water_sea, water_deform, scenery_water, air_layers pass",
-    "Off-screen renders at High (look), Low (shot) and the browser's renderer (web): the sea drawn, no shader errors beyond the five link failures main already has there"
+    "Off-screen renders at High (look) and Low (shot): the sea drawn, no shader errors. On the browser's renderer (web) the water keeps its earlier ripples: with the baked waves its shader passed the renderer's 16-texture limit in some lighting variants (10 link failures against main's 6 at the same view; 6 with the fallback)"
   ],
   "limitations": [
     "Stills only: the waves' motion and the loop are not shown.",
     "No GPU cost was measured: the sea samples the wave patch up to four times a pixel on High.",
-    "The wave patch is baked for one wind; heavier weather scales its slopes rather than re-simulating it."
+    "The wave patch is baked for one wind; heavier weather scales its slopes rather than re-simulating it.",
+    "Not in the browser build, whose renderer has no texture unit to spare for the wave patch."
   ],
   "sources": [
     {

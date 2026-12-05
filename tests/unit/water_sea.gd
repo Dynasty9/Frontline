@@ -57,6 +57,10 @@ func test_surface_draws_the_wind_sea_at_every_quality() -> void:
 	for wq in 4:
 		var w := WaterView.WATER_SHADER.replace("__WQ__", str(wq))
 		assert(w.contains("uniform sampler2DArray sea_waves") and w.contains("sea_patch(p, SEA_DIR_0"), "The sea's waves come from the baked patch")
+	# (the browser's renderer has no texture unit left for it)
+	var declared := WaterView.WATER_SHADER.find("uniform sampler2DArray sea_waves")
+	var guard := WaterView.WATER_SHADER.rfind("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY", declared)
+	assert(guard >= 0 and declared - guard < 200 and WaterView.WATER_SHADER.substr(guard, declared - guard).contains("#define BAKED_SEA 0"), "Not on the browser's renderer")
 	assert(WaterView.WATER_SHADER.contains("smoothstep(0.0, 0.08, rm.y)"), "A look thrown down into the water isn't marched for a mirror image")
 
 
@@ -79,3 +83,14 @@ func test_bow_slams_by_weight_and_speed() -> void:
 	assert(Vfx.bow_slam(0.06, 0.6, 1) < Vfx.bow_slam(0.09, 0.6, 1), "The more water, the harder")
 	assert(Vfx.bow_slam(0.06, 0.25, 1) < Vfx.bow_slam(0.06, 0.6, 1), "The faster, the harder")
 	assert(Vfx.bow_slam(5.0, 1.0, 0) == 1.0, "Never more than all of it")
+
+
+func test_sand_follows_the_same_breakers() -> void:
+	var g := WaterView.SWASH_GLSL
+	assert(g.contains("time * %.2f) / %.2f" % [WaterView.SURF_C, WaterView.SURF_L]), "The breakers' speed and spacing")
+	assert(g.contains("%.3f * 0.82" % WaterView.SURGE), "How high the run-up stands")
+	assert(g.contains("y - (%.3f)" % WaterMap.LEVEL), "Measured from the sea's level")
+	# the shoreline and the fronts' bends, as the surface has them
+	for part: String in ["22.0 * sin(p.y * 0.0105 + ", "9.0 * sin(p.y * 0.031 + ", "4.0 * sin(p.y * 0.077 + ", "1.8 * sin(p.y * 0.043 + ", "0.7 * sin(p.y * 0.13 + "]:
+		assert(g.contains(part) and WaterView.WATER_SHADER.contains(part), part)
+	assert(Atmosphere.GROUND_SHADER.contains("swash_film(p, wpos.y, surf_coast, water_time)"), "The ground asks it")

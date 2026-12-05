@@ -41,3 +41,5 @@ caption = "The same squall before"
   as a tan smudge on the surface; it now shows the sky.
 - Rivers and ponds keep their own ripples. Low water quality draws the wind's waves alone, Medium adds the
   short ones, High and Ultra the ripples close to and the long heave.
+- The browser build keeps the sea's earlier ripples (its renderer has no room for another texture in the
+  water), with the softer far sea.

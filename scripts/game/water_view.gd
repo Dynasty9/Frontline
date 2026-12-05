@@ -130,6 +130,25 @@ const SURF_L := 15.0
 const SURF_C := 2.1
 const SURF_H := 0.3
 const SURGE := 0.32
+## The swash as the sand sees it (the ground shader takes this in): the film
+## of water a breaker's run-up leaves on the beach, shining till it has
+## drained away into the sand and the next one comes. The same breakers the
+## surface draws (coast_into, surf_run and surge_at below, with SURF_L, SURF_C,
+## SURGE and WaterMap.LEVEL written out: a test holds them together).
+## swash_film(p, y, coast, time): 0 to 1 at p (x, z), the sand's height y.
+const SWASH_GLSL := """
+float swash_film(vec2 p, float y, vec3 coast, float time) {
+	if (coast.z < 0.5) {
+		return 0.0;
+	}
+	float into = p.x - (coast.x + 22.0 * sin(p.y * 0.0105 + coast.y) + 9.0 * sin(p.y * 0.031 + coast.y * 2.3) + 4.0 * sin(p.y * 0.077 + coast.y * 0.7));
+	float s = fract((into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00);
+	// (as high up the sand as the surge stood at its height...)
+	float reach = 0.320 * 0.82 * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	// (...wet from the moment it ran back, dull again before the next)
+	return (1.0 - smoothstep(reach - 0.06, reach + 0.02, y - (-0.450))) * smoothstep(0.03, 0.12, s) * (1.0 - smoothstep(0.3, 0.95, s));
+}
+"""
 
 ## Patches of foam on the water (see foam()).
 const RING := 0  # a shell's splash: a ring running outward, foam where the column fell back
@@ -1094,7 +1113,15 @@ uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D chop_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
 // the wind sea: slope downwind and across, the breaking crests' foam, height (WaterView.SEA_CASCADES)
+// (the browser's renderer has sixteen textures to a shader, its lights' and
+// shadows' among them, and the water's are all spoken for: there the sea
+// keeps the rippled pattern the rivers use)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define BAKED_SEA 0
+#else
+#define BAKED_SEA 1
 uniform sampler2DArray sea_waves : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 #if WQ >= 1
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 // (only ever read at full size: no mipmaps of the screen to make each frame)
@@ -1231,6 +1258,7 @@ vec2 chop_at(vec2 p, float size, vec2 off, vec2 vel, bool bends, float lag) {
 	return mix(a, b, w) * inversesqrt(w * w + (1.0 - w) * (1.0 - w));
 }
 
+#if BAKED_SEA
 // the wind sea at p, the patch laid `size` times its own size along `dir`
 // (and so played sqrt(size) times slower: a wave four times as long runs
 // twice as fast and takes twice as long to pass). Two frames, blended. .xy
@@ -1250,6 +1278,7 @@ vec4 sea_patch(vec2 p, vec2 dir, float size, float lag) {
 	vec2 sl = (v.rg * 2.0 - 1.0) * SEA_SLOPE;
 	return vec4(sl.x * dir + sl.y * vec2(-dir.y, dir.x), v.b, v.a);
 }
+#endif
 
 #if WQ >= 2
 #if WQ >= 3
@@ -1440,7 +1469,12 @@ void fragment() {
 	// fresh water: the wind's ripples, carried on the current
 	vec2 c1 = vec2(0.0);
 	vec2 c2 = vec2(0.0);
-	if (salt < 0.99) {
+#if BAKED_SEA
+	float rippled = 1.0 - salt;
+#else
+	float rippled = 1.0;
+#endif
+	if (rippled > 0.01) {
 		c1 = chop_at(p, 12.0, vec2(0.0), vel, bends, lag);
 #if WQ >= 1
 		c2 = chop_at(p, 4.7, vec2(0.31, 0.17), vel * 1.2 + vec2(-vel.y, vel.x) * 0.25, bends, lag + 0.25);
@@ -1451,6 +1485,7 @@ void fragment() {
 	vec2 wind_sea = vec2(0.0);
 	vec2 wind_broad = vec2(0.0);
 	float white = 0.0;
+#if BAKED_SEA
 	if (salt > 0.01) {
 		vec4 w0 = sea_patch(p, SEA_DIR_0, SEA_SIZE_0, 0.0);
 		wind_broad = w0.xy * SEA_SHOWN_0;
@@ -1469,6 +1504,7 @@ void fragment() {
 		}
 #endif
 	}
+#endif
 	// the current's lanes: smooth slicks and lines of bubbles drawn out down
 	// the stream and carried along it (off the map's edge the flow map has no
 	// more river to follow)
@@ -1493,7 +1529,7 @@ void fragment() {
 	// (how hard the wind sea runs: with the weather, more in the gusts, laid flat where the water's churned)
 	float seak = salt * mix(0.6, 1.4, smoothstep(0.3, 0.75, gust)) * (0.4 + 0.8 * sea.y) * (1.0 - 0.6 * aer) * swell_k;
 	vec2 gs = g;
-	g += (c1 * 0.6 * (1.0 - far * 0.7) + c2 * 0.4 * (1.0 - smoothstep(25.0, 150.0, dist))) * chop * 1.5 * (1.0 - salt) + wind_sea * seak * 1.7;
+	g += (c1 * 0.6 * (1.0 - far * 0.7) + c2 * 0.4 * (1.0 - smoothstep(25.0, 150.0, dist))) * chop * 1.5 * rippled + wind_sea * seak * 1.7;
 #if WQ >= 1
 	if (rain > 0.0) {
 		// rain: every drop a ring spreading out and dying away
@@ -1507,7 +1543,7 @@ void fragment() {
 	// how much sky it reflects, by the broader slopes (by every ripple it sparkles)
 	// (the sea's by all its waves: looked along, it's the small ones' faces,
 	// here turned to the sky and there to the eye, that give it its grain)
-	vec2 broad = c1 * chop * 0.6 * (1.0 - salt) + mix(wind_sea, wind_broad, 0.25) * seak * 1.3;
+	vec2 broad = c1 * chop * 0.6 * rippled + mix(wind_sea, wind_broad, 0.25) * seak * 1.3;
 	vec3 ns = normalize(vec3(-(gs.x + broad.x), up, -(gs.y + broad.y)));
 	// (a ruffled surface seen along it never mirrors like a still one: each
 	// pixel takes in many small waves, the ones facing the eye most, so less
@@ -1606,6 +1642,10 @@ void fragment() {
 	vec2 wf = vec2(dot(p, WIND), dot(p, vec2(-WIND.y, WIND.x)));
 	float torn = texture(foam_tex, vec2(wf.x * 0.045 - water_time * 0.02, wf.y * 0.19)).r;
 	float caps = smoothstep(cap_at, cap_at + 0.55, white) * swell_k * mix(0.3, 0.78, smoothstep(0.3, 0.7, torn));
+#if !BAKED_SEA
+	// (without the baked sea: flecks the wind tears off the tops of the swell, more in the gusts)
+	caps = smoothstep(0.3, 0.58, bunch) * mix(0.45, 1.0, smoothstep(0.4, 0.8, gust)) * smoothstep(0.5, 0.75, texture(foam_tex, p / 9.0 + WIND * water_time * 0.08).r);
+#endif
 	// (bubbles strung out along the lanes of the current)
 	caps += smoothstep(0.66, 0.9, lane) * 0.16 * spd * lane_k;
 #if WQ >= 2
