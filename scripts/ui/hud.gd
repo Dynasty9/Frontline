@@ -1966,6 +1966,8 @@ func mode_text() -> String:
 		return "Attack-move: click where to push (drag to face)  -  they bound forward cover to cover and fight what they meet"
 	if inp.order_mode == "defend":
 		return "Defend: click the ground to hold, drag to set the facing  -  they spread out into the best cover there"
+	if inp.order_mode == "rope":
+		return "Fast-rope: click where the men go down the ropes  -  she hovers there until the last is off; right-click cancels"
 	if inp.order_mode.begins_with("intent:"):
 		var ik := inp.order_mode.trim_prefix("intent:")
 		return "Delegate · %s: %s  -  right-click cancels" % [String(INTENTS[ik][0]), String(INTENTS[ik][2]).get_slice(".", 0)]
@@ -2208,6 +2210,8 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 	if men == 0:
 		return
 	_button("Dismount", Keys.label("dismount"), "Drop the ramp: all %d inside get out and dig in." % men, func(): world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles}))
+	if inp.selection_can_rope():
+		_button("Fast-rope", Keys.label("fast_rope"), "Then click a spot: the helicopter hovers over it and the men slide down two ropes, a pair every second or so, and form up underneath. It needs no clear ground to land on - a street, a yard, a wood - but she is a still target until the last man is off. Order her away and whoever is still aboard stays aboard.", func(): inp.cancel_modes(); inp.order_mode = "rope")
 	if with_pax != 1:
 		return
 	if men >= 2:
@@ -2324,6 +2328,7 @@ func _card_active() -> void:
 	if inp == null:
 		return
 	var hand := {"Attack-move": inp.order_mode == "assault", "Defend": inp.order_mode == "defend", "Grenade": inp.ability == "frag",
+		"Fast-rope": inp.order_mode == "rope",
 		"Hold sector": inp.order_mode == "intent:hold", "Take objective": inp.order_mode == "intent:take", "Screen": inp.order_mode == "intent:screen",
 		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",

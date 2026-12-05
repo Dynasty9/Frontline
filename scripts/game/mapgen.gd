@@ -877,6 +877,46 @@ func scenario(sname: String) -> void:
 					world.get_tree().create_timer(4.0 + k * 5.0, true, true).timeout.connect(func():
 						if OS.has_environment("FL_DEBUG_SLING"):
 							print("SLING t=%.0f mohawk=%s ph=%d humvee=%s btr=%s" % [world.time, mh.position.snapped(Vector3.ONE * 0.1), mh.lift_phase, hv.position.snapped(Vector3.ONE * 0.1), bt.position.snapped(Vector3.ONE * 0.1)]))
+		"fastrope":
+			# fast-roping: a Ghost Hawk puts its rifle squad down the ropes into
+			# a walled yard among trees, where it couldn't land; an Orca's
+			# fighter cell is sent in by the Rebel commander, to go down the
+			# ropes short of a hut and attack it; and a Hummingbird is shot
+			# down with the first of its fire team on the ropes
+			var yard := Vector3(-20, 0, -50)
+			for i in 4:
+				var out := Defs.dir_of(i * PI * 0.5)
+				_spawn("tall_wall", yard + out * 9.0, i * PI * 0.5, -1, {"size": Vector3(14, 2.6, 0.5)})
+				_try("tree", yard + out * 13.0 + out.cross(Vector3.UP) * 6.0, 0.0, -1)
+				_try("tree", yard + out * 14.0 - out.cross(Vector3.UP) * 5.0, 0.0, -1)
+			var gh = world.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			gh.embark_new_squad()
+			var hut := Vector3(190, 0, 70)
+			_house(hut, 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			var oc = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(190, 0, -70), "yaw": PI})
+			oc.embark_new_squad()
+			var hb = world.spawn("vehicle", {"vkind": "hummingbird", "team": 0, "owner": a, "pos": Vector3(-150, 0, 60), "yaw": 0.0})
+			hb.embark_new_squad()
+			if not world.settings.get("static", false):
+				var hit := func(again: Callable) -> void:
+					if not is_instance_valid(world) or not is_instance_valid(hb) or hb.gone or hb.hp <= 0.0:
+						return
+					if hb._roping.size() >= 2:
+						hb.take_damage(hb.max_hp * 2.0, null)
+					else:
+						world.get_tree().create_timer(0.25, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					hb.order_rope(Vector3(-150, 0, -20))
+					hit.call(hit)
+					gh.order_rope(yard)
+					if b < 0:
+						CommanderAI.new(world, 1)._air_assault([oc], hut, Vector3(0, 0, 1))
+					else:
+						oc.order_rope(hut - Vector3(0, 0, CommanderAI.ROPE_SHORT), hut))
+				for k in 10:
+					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func():
+						if OS.has_environment("FL_DEBUG_ROPE"):
+							print("ROPE t=%.0f ghosthawk=%s ph=%d aboard=%d on_rope=%d orca=%s ph=%d aboard=%d" % [world.time, gh.position.snapped(Vector3.ONE * 0.1), gh.lift_phase, gh.passengers.size(), gh._roping.size(), oc.position.snapped(Vector3.ONE * 0.1), oc.lift_phase, oc.passengers.size()]))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

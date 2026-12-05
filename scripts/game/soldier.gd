@@ -837,7 +837,9 @@ func sim(dt: float) -> void:
 	say_cd -= dt
 	if hit_dirt_t > 0.0:
 		hit_dirt_t -= dt
-	if flinging:
+	if roped != null:
+		_rope_hang()
+	elif flinging:
 		_fling_tick(dt)
 	else:
 		match life:
@@ -3269,6 +3271,63 @@ func _captive(dt: float) -> void:
 	posture = Post.STAND
 	if life == Life.CAPTIVE and is_moving():
 		_move_tick(dt, 1.7)
+
+
+# --- fast-roping (see Vehicle._rope_work) ------------------------------------------------
+
+var roped: Vehicle = null  # the helicopter whose rope he's sliding down
+
+
+## Out of the door and onto the rope: the helicopter brings him down it.
+func rope_out(v: Vehicle, at: Vector3, yaw: float) -> void:
+	life = Life.ALIVE
+	hidden_reason = ""
+	hidden_in = null
+	riding = null
+	roped = v
+	position = at
+	rotation.y = yaw
+	posture = Post.STAND
+	act = Act.CLIMB
+	at_cover = false
+	stop_moving()
+
+
+## On the rope he does nothing but hold on (if she's gone from over him, he drops).
+func _rope_hang() -> void:
+	if not is_instance_valid(roped) or roped.gone:
+		rope_fall(Vector3.ZERO)
+		return
+	if life == Life.ALIVE:
+		posture = Post.STAND
+		act = Act.CLIMB
+
+
+## Boots on the ground at the foot of the rope: let go, step clear, get down.
+func rope_land(foot: Vector3) -> void:
+	roped = null
+	position = world.nav.nearest_walkable(foot)
+	position.y = world.ground_y(position)
+	_gy_t = -1.0
+	act = Act.IDLE
+	posture = Post.CROUCH
+	at_cover = false
+	next_cover_eval = 0.0
+	hold_pos = position
+
+
+## The rope's gone, or he's been hit on it: he falls the rest of the way,
+## carrying the helicopter's speed, and the height decides how badly he's hurt
+## (a couple of metres is a hard landing; from the top it breaks him).
+func rope_fall(v: Vector3) -> void:
+	roped = null
+	var h := position.y - world.ground_y(position)
+	flinging = true
+	fling_v = Defs.flat(v) * 0.6 + Vector3.DOWN
+	act = Act.FLUNG
+	stop_moving()
+	if h > 2.0 and (life == Life.ALIVE or life == Life.DOWNED):
+		take_damage((h - 2.0) * 11.0, null, Vector3.DOWN, "fall")
 
 
 func hide_in(reason: String, t: float, where: Structure) -> void:

@@ -1358,6 +1358,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rotor is usually gone, and broken blade and torn panels lie strewn round her. Over deep water she ditches and sinks. The kill, its stats and the messages count at the moment she's hit.
 - **Boarding:** select infantry and right-click your truck, APC, Slammer or a landed helicopter: they climb in
   (as many as fit) and ride until they dismount or it arrives.
+- **Fast-roping.** A troop helicopter with men aboard needn't land to let them out. Select her, press Shift+U (or
+  Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
+  kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
+  second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
+  them down hold the foot of the ropes for the rest; then the ropes are hauled in and she flies home (or stays
+  where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
+  into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
+  them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
+  the hover: she hangs still over the spot the whole time. Ordered away or told to stop mid-rope, nobody else
+  leaves the cabin, the pilot holds until the men already on the ropes are down, and the rest stay aboard. Shot
+  down mid-rope, the men on the ropes fall from wherever they'd got to (a couple of metres is a hard landing,
+  from the top it puts a man down) and those still aboard go in with her. A man hit on the rope lets go. The
+  AI commander's troop helicopters rope their sections in 60 m short of the objective when they join an attack,
+  rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
+  before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
+  from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`).
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
