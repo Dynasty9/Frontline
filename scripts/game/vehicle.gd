@@ -1610,6 +1610,11 @@ func _scan() -> void:
 			continue
 		bs = sc
 		best = e
+	if vdef.get("aa", false) or sam_left > 0:
+		# a transport on its drop run (Paradrop): slow, low and full of men
+		var plane := Paradrop.plane_for(self, eye, ex, float(vdef.get("sam_range", 160.0)) if sam_left > 0 else 105.0)
+		if plane != null and 160.0 - Defs.flat(plane.position - position).length() > bs:
+			best = plane
 	if best == null and vdef.cannon:
 		for st in world.structures_near(position, 55.0):
 			if st.team < 0 or st.team == team or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
@@ -1710,7 +1715,7 @@ func _fire_tick() -> void:
 			return
 	var mg: String = vdef.mg
 	var gs := base() == "attack_heli"
-	var mg_range := 70.0 if not (gs or base() == "spaa" or (target is Vehicle and target.is_air())) else 105.0
+	var mg_range := 70.0 if not (gs or base() == "spaa" or Paradrop.flying(target)) else 105.0
 	if mg != "" and mg_t <= 0.0 and err < 0.15 and dist < mg_range and not (target is Structure and not gs) and not (target is Vehicle and vdef.armor >= 2 and target.vdef.armor >= 2 and mg != "chaingun"):
 		var w: Dictionary = Defs.WEAPONS[mg]
 		if mg_burst <= 0:
@@ -1725,7 +1730,7 @@ func _fire_tick() -> void:
 
 ## Guided missiles: an ATGM at armour or a bunker, a SAM at anything flying.
 func _try_missiles(err: float, dist: float) -> bool:
-	if target is Vehicle and target.is_air():
+	if Paradrop.flying(target):
 		if sam_left > 0 and world.time > sam_t and dist < float(vdef.get("sam_range", 160.0)):
 			_launch("sam", target)
 			sam_left -= 1

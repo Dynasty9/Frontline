@@ -141,6 +141,7 @@ func tick(dt: float) -> void:
 	_support()
 	_illuminate(sqs)
 	_recon()
+	_paradrop()
 	_economy(sqs)
 	_production(sqs)
 	_military(sqs)
@@ -271,7 +272,8 @@ func _shuffle(a: Array) -> void:
 func _support_kind() -> String:
 	# (star shells are for seeing him, not hitting him: _illuminate. They're left
 	# out before the shuffle, so the draws, and a seed's battle, are as they were.)
-	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false))
+	# (nor are paratroopers fire: _paradrop)
+	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false) and not Defs.SUPPORT[k].has("drop"))
 	_shuffle(opts)
 	for k in opts:
 		if Defs.SUPPORT[k].get("recon", false) or Defs.SUPPORT[k].get("illum", false):
@@ -320,6 +322,83 @@ func _recon() -> void:
 	_cmd({"t": "support", "kind": k, "pos": tgt, "dir": Defs.flat(tgt - front.position).normalized()})
 	world.stat("ai_recon")
 	_recon_t = t + recon_gap
+
+
+var _para_t := 320.0
+
+
+## Paratroopers go where the trucks and the helicopters can't yet: onto a town
+## or village that isn't ours, too far forward to walk a squad to in good
+## time, and lightly held - nobody much seen there, no armour, and above all
+## no anti-aircraft gun on the way in, since a transport is the easiest
+## aircraft on the field to shoot down. The squad that lands is one more of
+## the company's, and the nearest to the town, so holding it falls to them
+## (_towns). Sparingly, and only with supply to spare.
+func _paradrop() -> void:
+	var t := world.time
+	if t < _para_t or not scouts:
+		return
+	_para_t = t + 15.0
+	var kind := ""
+	for k in Defs.supports_for(team):
+		if Defs.SUPPORT[k].has("drop") and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 120 + _fob_reserve():
+			kind = k
+			break
+	var hq: Structure = world.rules.depots[team]
+	if kind == "" or hq == null or hq.gone:
+		return
+	var enemy := 1 - team
+	var best: Structure = null
+	var bs := -1e9
+	var bdir := Vector3.ZERO
+	for tn in world.rules.towns():
+		if tn.team == team:
+			continue
+		var d := _dist_from(team, tn.zone_c)
+		var de := _dist_from(enemy, tn.zone_c)
+		if d < 140.0 or de < 110.0:
+			continue  # near enough to walk to, or right under their base
+		var dir := Defs.flat(tn.zone_c - hq.position).normalized()
+		if not drop_zone_ok(tn.zone_c, dir):
+			continue
+		var s := minf(d, 400.0) * 0.2 + minf(de, 300.0) * 0.1 + (40.0 if tn.team == enemy else 0.0) + (30.0 if tn.variant == 1 else 0.0)
+		if s > bs:
+			bs = s
+			best = tn
+			bdir = dir
+	if best == null:
+		return
+	_cmd({"t": "support", "kind": kind, "pos": world.nav.nearest_walkable(best.zone_c), "dir": bdir})
+	world.stat("ai_paradrop")
+	_para_t = t + 90.0
+
+
+## Is `c` somewhere to drop men, run in along `dir`? Not onto more than a
+## couple of the enemy that we can see, not beside his armour or his guns,
+## and with no anti-aircraft vehicle in reach of the drop or of the last few
+## hundred metres of the run-in.
+func drop_zone_ok(c: Vector3, dir: Vector3) -> bool:
+	var men := 0
+	for s in world.soldiers_near(c, 60.0):
+		if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE and s.visible_to_team(team):
+			men += 1
+	if men > 2:
+		return false
+	for st in world.structures_near(c, 55.0):
+		if st.team >= 0 and st.team != team and ((st.seen_mask >> team) & 1) == 1 and st.skind in ["hmg_nest", "mg_nest", "bunker", "watchtower"]:
+			return false
+	for v in world.vehicles:
+		if v.team == team or v.team < 0 or v.gone or not v.visible_to_team(team):
+			continue
+		var to: Vector3 = Defs.flat(v.position - c)
+		if to.length() < 80.0:
+			return false  # anything with a gun on it, on the drop zone
+		if v.vdef.get("aa", false) or v.sam_left > 0:
+			# off the track, or short of it: within reach of the transport as it comes
+			var along := clampf(to.dot(dir), -320.0, 60.0)
+			if (to - dir * along).length() < 190.0:
+				return false
+	return true
 
 
 func _idle_count() -> int:

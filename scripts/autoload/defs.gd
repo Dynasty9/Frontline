@@ -157,6 +157,9 @@ var SQUADS := {
 	"crew": {"name": "Tank Crew", "team": 0, "cost": 0, "time": 0.0, "members": ["crewman", "crewman", "crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
 	"r_crew": {"name": "Tank Crew", "team": 1, "cost": 0, "time": 0.0, "members": ["r_crewman", "r_crewman", "r_crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
 	"fpv_team": {"name": "FPV Team", "team": 1, "cost": 100, "time": 12.0, "members": ["fpv_op", "fighter"], "desc": "Flies kamikaze drones into soldiers and tanks."},
+	# airborne: they come by parachute (the paradrop supports), not from the Barracks
+	"para_section": {"name": "Airborne Section", "team": 0, "cost": 0, "time": 0.0, "members": ["rifleman", "rifleman", "rifleman", "mg_gunner", "at_soldier", "medic"], "desc": "Paratroopers: three riflemen, a machine gunner, an AT man and a medic. Dropped by the V-44X Blackfish."},
+	"para_cell": {"name": "Desant Cell", "team": 1, "cost": 0, "time": 0.0, "members": ["fighter", "fighter", "fighter", "pkm", "rpg", "r_medic"], "desc": "CSAT-trained parachutists: three fighters, a PKM, an RPG and a medic. Dropped by the Y-32 Xi'an."},
 }
 
 ## Every vehicle says what it is as well as what it's called. base: how it
@@ -259,7 +262,24 @@ var SUPPORT := {
 		"fly": "watch", "model": "fenghuang", "stay": 55.0,
 		"pattern": "KH-3A Fenghuang (CASC CH-3A Rainbow), its missiles left off for fuel",
 		"desc": "CSAT lends a Fenghuang: it circles the spot for most of a minute and shows your side everything within 80 m of it."},
+	# airborne drops (drop: the squad that jumps; see Paradrop)
+	"blackfish_drop": {"name": "V-44X Blackfish Airborne Drop", "team": 0, "cost": 260, "cooldown": 210.0, "shape": "line", "r": 30.0, "fly": "drop", "model": "blackfish", "drop": "para_section",
+		"pattern": "V-44X Blackfish (enlarged V-22 / V-280 tiltrotor), a stick of six paratroopers on static lines",
+		"desc": "A Blackfish runs in along the line at 75 m and an Airborne Section goes out of the door one after another: six men under canopies, a quarter of a minute coming down, drifting on the wind. They can be shot as they hang and can't shoot back; on the ground they shed their harness and form up on the spot. Anti-aircraft guns and missiles can bring the aircraft down, and whoever hasn't jumped goes with it. Drag to set the run-in."},
+	"xian_drop": {"name": "Y-32 Xi'an Desant Drop", "team": 1, "cost": 230, "cooldown": 210.0, "shape": "line", "r": 30.0, "fly": "drop", "model": "xian", "drop": "para_cell",
+		"pattern": "Y-32 Xi'an VTOL, a stick of six parachutists",
+		"desc": "A Xi'an crosses the line at 75 m and a Desant Cell jumps: six parachutists coming down for a quarter of a minute, helpless in the air, a squad behind the enemy once they land. Keep it away from anti-aircraft guns: a transport shot down takes the men still aboard with it. Drag to set the run-in."},
 }
+## A parachute drop (Paradrop). The transport runs in at `alt` metres over the
+## spot at `speed` m/s and takes `hp` damage before it goes down; the men leave
+## the door `gap` metres apart, fall free for `open` seconds, then come down
+## at `fall` m/s under the canopy, carried downwind at `drift` times the wind
+## (Fires.WIND) and steering up to `steer` m/s for a clear place to land,
+## scattered up to `scatter` metres from the line. `harness`: seconds on the
+## ground getting out of it. The chances of a man hurting himself coming down
+## in the trees (`woods`), on a roof or a wall (`hard`) or in the open (`open_ground`).
+const PARA := {"alt": 75.0, "speed": 52.0, "hp": 400.0, "gap": 9.0, "open": 1.0, "fall": 5.2, "drift": 1.2, "steer": 3.0, "scatter": 7.0, "harness": 1.6,
+	"woods": 0.3, "hard": 0.5, "open_ground": 0.04}
 ## An illumination flare (Flares): bursts this high over its target (m), falls
 ## at this rate under its chute (m/s), burns [min, max] seconds, drifts on the
 ## wind at this multiple of it, hangs its charge this far below the chute (m),

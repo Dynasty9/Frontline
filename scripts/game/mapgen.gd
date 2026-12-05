@@ -499,6 +499,25 @@ func scenario(sname: String) -> void:
 			r.call_support(-1, 0, "gryphon_recon", Vector3(0, 0, -45), Vector3(1, 0, 0))
 			r.call_support(-2, 1, "fenghuang_watch", Vector3(0, 0, 60))
 			r.call_support(-2, 1, "caesar_spotter", Vector3(0, 0, 40))
+		"paradrop":
+			# airborne drops (Paradrop). A Blackfish runs in from the west and an
+			# Airborne Section jumps onto the field between a farmhouse and a wood:
+			# six canopies coming down on the wind, and a Rebel cell coming across
+			# the fields for them once they're seen. From the east a Xi'an brings
+			# a Desant Cell in over a Cheetah, which shoots it down with its men
+			# still aboard. With --static nothing is called in and nobody moves
+			# (tests/paradrop.test.mjs calls its own drops).
+			_house(PARA_HOUSE, 9.0, 7.0, 0.0, 1.0, false, 0.0)
+			_woods(Vector3(64, 0, -74), 12)
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(-30, 0, -150))
+			world.spawn("vehicle", {"vkind": "cheetah", "team": 0, "owner": a, "pos": Vector3(190, 0, 80), "yaw": 0.0}).order_stop()
+			r.support_ready = [{"blackfish_drop": 0.0}, {"xian_drop": 0.0}]
+			if not world.settings.get("static", false):
+				r.call_support(a, 0, "blackfish_drop", Vector3(-30, 0, -30), Vector3(1, 0, 0))
+				r.call_support(b, 1, "xian_drop", Vector3(40, 0, 80), Vector3(-1, 0, 0))
+				world.get_tree().create_timer(16.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and world.winner < 0:
+						world.execute_cmd(b, {"t": "assault", "squads": [cell.sid], "pos": Vector3(-30, 0, -40), "face": Vector3(0, 0, 1)}))
 		"showroom":
 			var kinds := ["tank", "old_tank", "technical", "truck"]
 			for i in kinds.size():
@@ -1609,6 +1628,11 @@ func _foothill_woods(area: float) -> void:
 		if planted >= 12:
 			world.key_points.append({"pos": c, "kind": "woods"})
 			remaining -= 1
+
+
+## The farmhouse of the "paradrop" scenario (a drop called onto its roof must
+## come down round it: tests/paradrop.test.mjs).
+const PARA_HOUSE := Vector3(-10, 0, -66)
 
 
 func _woods(c: Vector3, n: int) -> void:

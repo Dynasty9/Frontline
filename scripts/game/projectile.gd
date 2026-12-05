@@ -44,6 +44,10 @@ var sight := 0.0  # a recon flight: how far either side of its track its camera 
 var fire_at := -1.0  # a gun run: when its burst began (world time; -1 not yet)
 var stay := 0.0  # a recon pass: how far on it flies; an orbit: how long it stays on station (0: the default)
 var _mark_t := 0.0
+var drop := ""  # a transport on a drop run: the squad it carries (see Paradrop; "" any other aircraft)
+var aboard := 0  # (server) how many of them haven't jumped yet
+var drop_sid := 0  # (server) their squad, once the first man is out
+var land := Vector3.ZERO  # (server) the spot the stick is meant to come down on
 var _visual_launch_offset := Vector3.ZERO
 var _visual_launch_bound := false
 
@@ -91,11 +95,15 @@ func apply_props(d: Dictionary) -> void:
 		stay = d.stay
 	if d.has("fire"):
 		fire_at = d.fire
+	if d.has("drop"):
+		drop = d.drop
+	if d.has("land"):
+		land = d.land
 
 
 func get_props() -> Dictionary:
 	return {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
-		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at}
+		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop}
 
 
 func on_spawned() -> void:
@@ -117,6 +125,10 @@ func on_spawned() -> void:
 		position = Vector3(on.x, position.y, on.z)
 		vel = _track_dir(along) * vel.length()
 		net_pos = position
+	if srv and drop != "":
+		aboard = Paradrop.stick_of(drop)
+		max_hp = float(Defs.PARA.hp)
+		hp = max_hp
 	if srv and ptype in ["rocket", "atgm", "recoilless"]:
 		_warn_target()
 	if world.has_view:
@@ -269,6 +281,9 @@ func _pose_model(dt: float, fw: Vector3, roll: float) -> void:
 ## high-drag bombs timed to land across the target, then hauls round in a hard
 ## climbing break away from the bursts. A recon pass flies straight through.
 func _jet(dt: float) -> void:
+	if drop != "":
+		_drop_run(dt)
+		return
 	_start_run()
 	var along := Defs.flat(position - target).dot(_run)
 	if _bombs0 < 0.0:
@@ -299,6 +314,46 @@ func _jet(dt: float) -> void:
 
 
 ## How far round a bomb run hauls after the drop (rad).
+## A transport's drop run: in level along the line at drop height, straight and
+## steady through the release point while the stick goes out of the door
+## (Paradrop.plane_tick), then a gentle climbing turn for home. It can be shot
+## at the whole way (aircraft_hit).
+func _drop_run(dt: float) -> void:
+	_start_run()
+	var along := Defs.flat(position - target).dot(_run)
+	var run_y := world.terrain.landform.height(target) + _alt
+	if aboard <= 0 and along > Paradrop.exit_along(Paradrop.stick_of(drop), Paradrop.stick_of(drop)) + 25.0:
+		_phase = 1
+		var out := _run.rotated(Vector3.UP, _side * 0.9)
+		var climb := minf(0.3, maxf(_hold_y(run_y + 110.0, 4.0, 0.2, 0.3), _clear_gamma(Defs.flat(vel).normalized(), 60.0)))
+		_fly(dt, out, climb, deg_to_rad(35.0), 2.5, 1.0)
+	else:
+		var ahead := _track_point(along + _spd * 0.9)
+		_fly(dt, ahead - position, minf(0.45, maxf(_hold_y(run_y), _clear_gamma(_run, 35.0))), 1.2, 3.0)
+	Paradrop.plane_tick(self, along)
+	if not gone and (Defs.flat(position - target).length() > 540.0 or life_t > 40.0):
+		world.despawn(self)
+
+
+## (server) Anti-aircraft fire finding a transport (Paradrop.plane_hit; nothing
+## else in the air off the map can be hit).
+func aircraft_hit(dmg: float, src) -> void:
+	Paradrop.plane_hit(self, dmg, src)
+
+
+## A transport is a big, slow target; anything else is what Entity says.
+func hit_factor() -> float:
+	return 1.3 if drop != "" else 1.0
+
+
+func center_point() -> Vector3:
+	return position if drop != "" else super()
+
+
+func exposed_points() -> Array:
+	return [position] if drop != "" else super()
+
+
 const JET_BREAK := 2.2
 ## A bomb run's height over the target (BOMB_THROW is worked out for it).
 const JET_ALT := 60.0
@@ -512,6 +567,8 @@ func _sam(dt: float) -> void:
 	var src: Entity = world.entity(thrower_id)
 	var near := ground.is_empty() and tgt != null and not tgt.gone and np.distance_to(target) < 3.2
 	if not ground.is_empty() or near or life_t > 6.0 or np.y < world.ground_y(np) + 0.1:
+		if near and Paradrop.is_plane(tgt):
+			(tgt as Projectile).aircraft_hit(Paradrop.SAM_DMG, src)  # (a transport isn't among the vehicles the burst finds)
 		world.combat.explode(target if near else np, {"dmg": 60.0, "radius": 4.0, "fling": 2.0, "at": 620.0 if near else 0.0, "src": src, "team": team, "by": by, "size": 0.9, "struct_mult": 0.5})
 		world.despawn(self)
 		return

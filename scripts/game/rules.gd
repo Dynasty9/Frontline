@@ -87,6 +87,11 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
 			return
+		"drop":
+			# a transport and its stick of paratroopers (Paradrop)
+			Paradrop.launch(world, kind, team, pos, dir, by)
+			_sup_msg(team, foe, "%s inbound, drop on %s. %s standing in the door." % [air_name, gr, String(Defs.SQUADS[String(sd.drop)].name)], "Enemy transport inbound!" if warn else "", pos)
+			return
 		"jet":
 			var start := pos - dir * 330.0
 			start.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(start)) + Projectile.JET_ALT

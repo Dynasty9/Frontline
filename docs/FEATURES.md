@@ -1399,6 +1399,25 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
+  - **Airborne drops** (`Paradrop`): the Coalition's **V-44X Blackfish Airborne Drop** (260 supply, an Airborne
+    Section: three riflemen, a machine gunner, an AT man and a medic) and the Rebels' **Y-32 Xi'an Desant Drop**
+    (230, a Desant Cell: three fighters, a PKM, an RPG and a medic), every 210 s. Drag the line: the transport
+    runs in along it at 75 m and 52 m/s, through a release point short of the spot by the men's forward throw and
+    upwind of it by what the wind will carry them, and the stick goes out of the door 9 m apart. Each paratrooper
+    is a soldier from the moment he jumps: a second of free fall, then the canopy fills and he comes down at about
+    5 m/s (some fifteen seconds in the air), carried on the wind (`Fires.WIND`, as the flares and the smoke are)
+    and slipping up to 3 m/s toward a clear place to land near the spot, each man a few metres off the line (from
+    the battle's seed). Under the canopy he can be shot and cannot shoot, take cover or be given a move; a man
+    killed there falls, one wounded comes down where the wind takes him. On the ground he spends a moment getting
+    out of his harness, the canopy spills and lies a few seconds, and he goes to his place in the squad, which is
+    its commander's from the first man out (orders given while they hang are carried out as each lands). A man
+    steers clear of deep water, roofs and woods if there is open ground in reach; one who comes down in the trees
+    or on a roof or a wall anyway may be hurt (30% and 50%; 4% in the open), and one in deep water is put ashore.
+    **The transport can be shot down**: anything that engages helicopters engages it the same way (the Cheetah,
+    Tigris and AA technical's guns, surface-to-air missiles; other heavy guns barely mark it). It takes 400
+    damage, a missile doing 300, and when it goes down the men who haven't jumped are lost with it. No other
+    off-map aircraft can be hit. The map shows the transport as any aircraft and a small canopy over each man
+    still in the air. `FL_DEBUG_PARA=1` prints every hit on a transport and every landing.
   - Mortar and artillery shells are drawn a little larger than life with a smoke trail, so you can follow the arcs.
   - **The aircraft fly as aeroplanes** (`FlightModel`, flown by `Projectile._fly`). The flight model is a pilot's
     stick and throttle: the roll axis rolls it about its nose, the pitch axis asks the wing for g (neutral holds
@@ -1419,7 +1438,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     fly off climbing. The nose rides above the flight path by the angle of attack the wing's load needs.
     Clients work out velocity and bank from the snapshots.
   - The AI calls them on dense groups of spotted enemies, never danger-close to its own troops, running gun runs
-    in from its own lines.
+    in from its own lines. It drops its paratroopers (regular and veteran commanders, with supply to spare) onto a
+    town or village that isn't its own, too far forward to walk a squad to and well clear of the enemy's base,
+    where it can see no more than a couple of his men, none of his vehicles or gun positions, and no
+    anti-aircraft vehicle within reach of the drop or of the run-in; the squad that lands then holds the town.
 
 **Base building and supply** (`structure.gd`, `rules.gd`)
 - Placed buildings are just construction sites. Soldiers walk over and build them by hand, even mid-fight (engineers are 2x faster).
@@ -2463,7 +2485,7 @@ level is a skill between recruit (0) and veteran (2):
 | Answers a threat to a FOB | every 45 s, one squad | every 20 s, two | every 12 s, three |
 | Attack waves | a squad smaller, at least 70 s apart, goes with what it has after 320 s | 3 squads (4 after ten minutes), 25 s, 200 s | a squad bigger, 20 s, 160 s |
 | Attacks | head-on (no base of fire, no flanking) | fix and flank (AttackPlan) | fix and flank |
-| Ambushes, recon flights, answering a call for help | never | yes | yes, ambushes and recon more often |
+| Ambushes, recon flights, airborne drops, answering a call for help | never | yes | yes, ambushes and recon more often |
 | Fire support | only on a big target (9+), every 90 s at most | on 4+ | on 3+ |
 | Battered squads pulled out | never | under a third left | under half left |
 | Towns and outposts | looked at every 15 s / 40 s | 6 s / 15 s | 6 s / 15 s |

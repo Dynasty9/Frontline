@@ -1466,14 +1466,19 @@ func _build_entries() -> Array:
 		for m in s.members:
 			names.append(String(Defs.UNITS[m].name))
 		var free: bool = int(s.cost) == 0
+		# (paratroopers come with the support that drops them)
+		var dropped := ""
+		for sk in Defs.SUPPORT:
+			if String(Defs.SUPPORT[sk].get("drop", "")) == k:
+				dropped = String(Defs.SUPPORT[sk].name)
 		out.append({"cat": "squads", "key": k, "name": String(s.name), "team": int(s.team),
-			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else "%d men · comes with its vehicle" % s.members.size(),
+			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else ("%d men · comes by parachute" if dropped != "" else "%d men · comes with its vehicle") % s.members.size(),
 			"desc": String(s.desc), "stats": [
 				["Men", "%d" % s.members.size(), float(s.members.size()) / 6.0],
 				["Firepower", "%.0f damage / s" % _squad_fire(s), _squad_fire(s) / fmax],
 				["Cost", ("%d supply" % int(s.cost)) if not free else "-", float(s.cost) / cmax],
 				["Training time", ("%d s" % int(s.time)) if not free else "-", -1.0],
-			], "rel": ["Members: " + ", ".join(names), "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
+			], "rel": ["Members: " + ", ".join(names), ("Dropped by: the " + dropped) if dropped != "" else "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
 
 	# vehicles
 	var vhp: float = mx.call(Defs.VEHICLES, func(v): return v.hp)
@@ -1607,9 +1612,10 @@ func _build_entries() -> Array:
 			"desc": String(s2.desc), "stats": [
 				["Cost", "%d supply" % int(s2.cost), float(s2.cost) / sco],
 				["Cooldown", "%d s" % int(s2.cooldown), float(s2.cooldown) / scd],
-				["Sees" if s2.get("recon", false) else "Area", ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
+				["Sees" if s2.get("recon", false) else ("Lands within" if s2.has("drop") else "Area"), ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
 				["Aimed as", shape, -1.0],
-			], "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
+			] + ([["Drops", "%s (%d men)" % [String(Defs.SQUADS[String(s2.drop)].name), (Defs.SQUADS[String(s2.drop)].members as Array).size()], -1.0],
+				["Jumps from", "%d m, about %d s coming down" % [int(Defs.PARA.alt), int(Defs.PARA.alt / Defs.PARA.fall)], -1.0]] if s2.has("drop") else []), "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
 
 	# battlefield cover
 	for c in COVER:
