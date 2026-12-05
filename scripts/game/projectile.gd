@@ -28,6 +28,7 @@ var origin := Vector3.ZERO
 var target := Vector3.ZERO
 var shell_t := 3.0
 var tgt_id := 0
+var shot_down := false  # (server) broken up in the air by a defence (MissileDefence), not by what it hit
 var _whistled := false
 # aircraft
 var _fire_el := -1.0
@@ -119,6 +120,8 @@ func on_spawned() -> void:
 		net_pos = position
 	if srv and ptype in ["rocket", "atgm", "recoilless"]:
 		_warn_target()
+	if srv and world.defence != null:
+		world.defence.watch(self)
 	if world.has_view:
 		_build_model()
 		if ptype in ["rocket", "atgm", "recoilless", "sam"]:

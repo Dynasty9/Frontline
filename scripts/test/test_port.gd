@@ -336,7 +336,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"id": v.eid, "kind": v.vkind, "team": v.team, "owner": v.owner_peer, "hp": snappedf(v.hp, 0.1),
 						"max_hp": v.max_hp, "pos": _xz(v.position), "yaw": snappedf(wrapf(v.rotation.y, -PI, PI), 0.001),
 						"speed": snappedf(v.speed, 0.01), "vel": _xz(v.velocity), "passengers": v.passengers.size(),
-						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0})
+						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "aps": v.aps_left, "cram": v.cram_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0})
 		"structures":
 			for st in w.structures:
 				if (team == -9 or st.team == team) and (st.skind == kind if kind != "" else not st.skind in SCENERY) and (ids.is_empty() or ids.has(st.eid)):

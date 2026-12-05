@@ -141,6 +141,7 @@ game/naval_ai.gd        the AI's navy: docks, gunboat patrols, amphibious raids
 game/tactics.gd         moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews
 game/ambush_plan.gd     a deliberate road ambush: rally point, the L, the killing zone, spring, withdraw
 game/vehicle_brain.gd   the vehicle crew's behaviour tree: smoke and back out, front armour on, wait for infantry, repairs
+game/missile_defence.gd shooting down what's fired at the ground: tanks' active protection charges, the gun trucks' domes
 game/map_dims.gd        the map's size, which everything sized to the map derives from
 game/combat.gd          LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover
 game/fires.gd           what burns, catching alight, spreading downwind, burning down (server; drawn by vfx.gd)
@@ -381,6 +382,11 @@ FL_DEBUG_FLARES=1 (env)                               print each illumination fl
 FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
                                                       the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
+--scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
+                                                      down, a volley, the Angara's rear and roof and an empty tray get through,
+                                                      and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
+                                                      truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night

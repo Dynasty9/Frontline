@@ -1101,6 +1101,96 @@ func scenario(sname: String) -> void:
 					var off := Vector3(world.rng.randf_range(-1.5, 1.5), 0, world.rng.randf_range(-1.5, 1.5))
 					world.spawn("projectile", {"ptype": "frag", "team": 1, "pos": c + off + Vector3(0, 0.3, 0), "vel": Vector3(0, 0.5, 0), "thrower": 0,
 						"fuse": world.rng.randf_range(1.2, 3.4)}))
+		"aps":
+			# active protection: a Slammer UP (charges all round) and, well out of
+			# its sight, a T-140 Angara (charges across the way its turret faces),
+			# each holding its fire while rockets and missiles come at it from the
+			# front, the flank, the rear and above, one at a time and in volleys.
+			# Two men stand where no man should, by the Slammer's flank; an ammo
+			# truck comes up at the end and reloads it. (static: no rounds are
+			# fired, the truck stays where it is.)
+			var sl: Vehicle = world.spawn("vehicle", {"vkind": "slammer_up", "team": 0, "owner": a, "pos": Vector3(-20, 0, 0), "yaw": 0.0})
+			var an: Vehicle = world.spawn("vehicle", {"vkind": "angara", "team": 1, "owner": b, "pos": Vector3(150, 0, 0), "yaw": PI})
+			var at_truck: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			for tk: Vehicle in [sl, an, at_truck]:
+				tk.order_stop()
+				tk.set_standing("roe", 2)
+				# (their smoke dischargers are empty, so neither crew answers a
+				# launch with a wall of smoke and a dash for cover: each sits where
+				# it is and its protection is all that's between it and the round)
+				tk.smoke_left = 0
+			for bi in 2:
+				world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(-27.5, 0, 1.0 - bi * 2.0), "yaw": PI * 0.5, "name": "B%d" % bi})
+			if not world.settings.get("static", false):
+				# [when, what, whose, from, at whom]
+				var shots := [
+					[3.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # head on: shot down
+					[6.0, "rocket", 1, Vector3(-75, 1.6, 0), sl],  # a pair from the flank: the first is shot down,
+					[6.3, "rocket", 1, Vector3(-75, 1.6, 2), sl],  # the second is on the armour before the next charge is up
+					[10.0, "atgm", 1, Vector3(-20, 1.6, 95), sl],  # a missile over the back deck: all round, and up
+					[14.0, "recoilless", 1, Vector3(20, 1.6, 40), sl],  # the last charge
+					[16.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # and nothing left for this one
+					[34.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # reloaded: shot down
+					[4.0, "rocket", 0, Vector3(150, 1.6, 55), an],  # head on: shot down
+					[8.0, "rocket", 0, Vector3(150, 1.6, -55), an],  # from behind, where it has nothing
+					[12.0, "atgm", 0, Vector3(150, 1.6, 95), an],  # diving on the roof: nothing there either
+				]
+				for sh: Array in shots:
+					world.get_tree().create_timer(float(sh[0]), true, true).timeout.connect(func():
+						var tgt: Vehicle = sh[4]
+						if not is_instance_valid(world) or not is_instance_valid(tgt) or tgt.gone:
+							return
+						var from: Vector3 = sh[3]
+						from.y += world.ground_y(from)
+						var aim := tgt.center_point()
+						var kind := String(sh[1])
+						var dir := (aim - from).normalized()
+						if kind == "atgm":
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": (dir + Vector3(0, 0.3, 0)).normalized() * 26.0, "thrower": 0, "tgt": tgt.eid, "target": aim})
+						else:
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": dir * (90.0 if kind == "recoilless" else 60.0), "thrower": 0}))
+				world.get_tree().create_timer(18.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and is_instance_valid(at_truck) and not at_truck.gone:
+						at_truck.order_move(Vector3(-20, 0, 9)))
+		"cram":
+			# counter-rocket, artillery and mortar guns: a Praetorian gun truck
+			# guards a squad's position while the Rebels' off-map mortars, the
+			# Coalition's own 155s turned on it (a drill), a rocket barrage and a
+			# rocket truck's ripple come down on it, until its drums are empty and
+			# an ammo truck comes up; across the field a Kashtan guards a fighter
+			# cell against a mortar barrage of its own. (static: nothing is fired
+			# but what a test orders; the rocket truck is in range of the position.)
+			var gun: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_cram", "team": 0, "owner": a, "pos": Vector3(0, 0, 12), "yaw": 0.0})
+			var kash: Vehicle = world.spawn("vehicle", {"vkind": "tempest_cram", "team": 1, "owner": b, "pos": Vector3(170, 0, -150), "yaw": PI})
+			var ammo: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(0, 0, 80), "yaw": 0.0})
+			var mrl: Vehicle = world.spawn("vehicle", {"vkind": "zamak_mrl", "team": 1, "owner": b, "pos": Vector3(-60, 0, -190), "yaw": PI})
+			for cv: Vehicle in [gun, kash, ammo, mrl]:
+				cv.order_stop()
+				cv.set_standing("roe", 2)
+			var held := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -6))
+			held.order_defend(Vector3(0, 0, -6), Vector3(0, 0, -1))
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(170, 0, -135))
+			cell.order_defend(Vector3(170, 0, -135), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				# [when, which support, whose, where]
+				var fire := [
+					[3.0, "mortars", 1, Vector3(0, 0, -8)],
+					[6.0, "mortars", 0, Vector3(170, 0, -132)],
+					[14.0, "artillery", 1, Vector3(0, 0, -18)],
+					[26.0, "barrage", 1, Vector3(0, 0, -22)],
+				]
+				for fm: Array in fire:
+					world.get_tree().create_timer(float(fm[0]), true, true).timeout.connect(func():
+						if is_instance_valid(world) and world.winner < 0:
+							world.rules._launch(String(fm[1]), int(fm[2]), fm[3], Vector3(0, 0, 1) if int(fm[2]) == 1 else Vector3(0, 0, -1)))
+				for mt: float in [36.0, 44.0]:
+					world.get_tree().create_timer(mt, true, true).timeout.connect(func():
+						if is_instance_valid(world) and is_instance_valid(mrl) and not mrl.gone:
+							mrl.fire_queue.append(Vector3(0, 0, -16))
+							mrl.arty_t = minf(mrl.arty_t, world.time))
+				world.get_tree().create_timer(56.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and is_instance_valid(ammo) and not ammo.gone:
+						ammo.order_move(Vector3(6, 0, 22)))
 		_:
 			push_error("Unknown scenario: %s" % sname)
 	r.rebuild_network(0)

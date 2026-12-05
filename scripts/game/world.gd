@@ -52,6 +52,7 @@ var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+var defence: MissileDefence  # (server) what shoots rounds down on their way in: active protection, gun trucks
 ## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
@@ -151,6 +152,7 @@ func _ready() -> void:
 	rng.seed = int(settings.get("seed", 1))
 	dark = Atmosphere.pick_mood(settings) == "night"
 	flares = Flares.new(self)
+	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
 	# Joining), out of sight under the loading screen: drawing it meanwhile only
@@ -947,6 +949,7 @@ func _simulate(dt: float) -> void:
 				e.sim(dt)
 				if has_view and e is Vehicle:
 					e.ip_capture()
+	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
 	for sq in squads.values():
 		sq.tick(dt)
