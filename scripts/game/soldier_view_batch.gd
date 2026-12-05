@@ -280,6 +280,8 @@ func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	# (the poses' meshes are drawn with the distant material: these are men, units)
+	node.material_override = Mats.distant_unit_material(Mats.UNIT_MAN)
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()

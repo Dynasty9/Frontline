@@ -297,7 +297,7 @@ static var _cache := {}
 
 static func shader() -> Shader:
 	if _shader == null:
-		var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
+		var surface: String = _with_unit_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL))
 		_shader = CloudShadow.make(code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER))), CloudShadow.CLEARCOAT | CloudShadow.PROBES)
 	return _shader
 
@@ -456,12 +456,47 @@ static func _round(v: Variant) -> Variant:
 	return v
 
 
+## Which unit's copy of a material get_mat hands out: set while a soldier
+## (UNIT_MAN, SoldierModel.build) or a side's vehicle (UNIT_VEHICLE,
+## VehicleModels.Build) is built, never for a wreck, a parked car or the
+## scenery (UNIT_NONE). See UNIT_LIFT_GLSL.
+const UNIT_NONE := 0
+const UNIT_VEHICLE := 1
+const UNIT_MAN := 2
+static var for_unit := UNIT_NONE
+## (FL_DEBUG_UNIT_MASK: units drawn flat magenta, to measure them against the
+## ground in a frame rendered the same way without it; =edge: the light on
+## his outline alone, in white)
+static var _unit_lift := (3.0 if OS.get_environment("FL_DEBUG_UNIT_MASK") == "edge" else 2.0) if OS.has_environment("FL_DEBUG_UNIT_MASK") else 1.0
+
+
+## Whether a material (or the copy it was made from) is a unit's.
+static func is_unit(m: Material) -> bool:
+	return unit_param(m, &"unit_lift") > 0.0
+
+
+## A material's unit_lift or unit_round (0 where never set).
+static func unit_param(m: Material, param: StringName) -> float:
+	var b := base_of(m) as ShaderMaterial
+	var v: Variant = b.get_shader_parameter(param) if b else null
+	return float(v) if v != null else 0.0
+
+
+## A unit's copy of a material made as `unit` (UNIT_MAN or UNIT_VEHICLE).
+static func _as_unit(m: ShaderMaterial, unit: int) -> void:
+	m.set_shader_parameter("unit_lift", _unit_lift)
+	m.set_shader_parameter("unit_round", 1.0 if unit == UNIT_MAN else 0.0)
+
+
 ## kind: a preset name (see _preset). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
-	if _cache.has(kind):
-		return _cache[kind]
+	var key := kind + "#unit%d" % for_unit if for_unit != UNIT_NONE else kind
+	if _cache.has(key):
+		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.resource_name = kind
+	if for_unit != UNIT_NONE:
+		_as_unit(m, for_unit)
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
@@ -477,7 +512,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 		m.set_shader_parameter("crater_half", MapDims.HALF)
 		m.set_shader_parameter("terrain_bound", true)
-	_cache[kind] = m
+	_cache[key] = m
 	return m
 
 
@@ -826,6 +861,7 @@ static func _free_parts(victims: Array) -> void:
 
 static var _flat_cache := {}
 static var _distant_material: ShaderMaterial
+static var _distant_unit_materials := {}
 
 
 ## Snapshot an articulated model without changing its joints or meshes.
@@ -873,6 +909,11 @@ static func attach_distance_lod(root: Node3D, distance: float, originals: Array,
 	coarse.visibility_range_begin_margin = LOD_FADE
 	coarse.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	coarse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (the mesh is shared with wrecks of the same build: a unit's says so here)
+	if not originals.is_empty():
+		var made := base_of((originals[0] as MeshInstance3D).get_active_material(0)) as ShaderMaterial
+		if is_unit(made):
+			coarse.material_override = distant_unit_material(UNIT_MAN if unit_param(made, &"unit_round") > 0.0 else UNIT_VEHICLE)
 	for original: MeshInstance3D in originals:
 		original.visibility_range_end = distance
 		original.visibility_range_end_margin = LOD_FADE
@@ -1034,8 +1075,30 @@ static func _distant_dirt(group: Dictionary, material: ShaderMaterial) -> Array:
 static func distant_material() -> ShaderMaterial:
 	if _distant_material == null:
 		_distant_material = ShaderMaterial.new()
-		_distant_material.shader = CloudShadow.make(DISTANT_SHADER)
+		_distant_material.shader = CloudShadow.make(_with_unit_lift(DISTANT_SHADER))
 	return _distant_material
+
+
+## The distant material for units (see UNIT_LIFT_GLSL): soldiers' baked poses
+## (UNIT_MAN), and a side's vehicle from afar (UNIT_VEHICLE).
+static func distant_unit_material(unit: int) -> ShaderMaterial:
+	if not _distant_unit_materials.has(unit):
+		var m := distant_material().duplicate() as ShaderMaterial
+		_as_unit(m, unit)
+		_distant_unit_materials[unit] = m
+	return _distant_unit_materials[unit]
+
+
+static func _with_unit_lift(src: String) -> String:
+	return src.replace("// UNIT_LIFT_UNIFORMS", UNIT_LIFT_UNIFORMS).replace("// UNIT_LIFT", UNIT_LIFT_GLSL)
+
+
+## A shader drawn only on soldiers (the skinned riflemen's skin and camouflage,
+## the procedural men's flat colours), lifted as a unit (UNIT_LIFT_GLSL) by
+## default: its uniforms with the cloud shadow's, its term ahead of the cloud's.
+static func unit_shader(src: String) -> String:
+	var own := UNIT_LIFT_UNIFORMS.replace("unit_lift = 0.0", "unit_lift = %.1f" % _unit_lift).replace("unit_round = 0.0", "unit_round = 1.0")
+	return src.replace("// CLOUD_SHADOW", own + "// CLOUD_SHADOW").replace("	// CLOUD_FRAGMENT", UNIT_LIFT_GLSL + "	// CLOUD_FRAGMENT")
 
 
 ## The surface welded and simplified onto `importer`. Hundreds of instances
@@ -1810,6 +1873,7 @@ static func _preset(kind: String) -> Dictionary:
 const DISTANT_SHADER := """
 shader_type spatial;
 // CLOUD_SHADOW
+// UNIT_LIFT_UNIFORMS
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1817,8 +1881,90 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
+	// UNIT_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
+"""
+
+
+## How a unit (Mats.for_unit) stands out from the ground it's on from the
+## command height, as the eye picks a man out of a field. A soldier's kit is
+## dull and dark on purpose, and from 50 m he is a dozen pixels of it against
+## grass, as dark as the shrubs and their shadows round him. What tells him
+## from them is his outline: the ground and a bush's crown face the sky, but a
+## man stands up out of the ground, and the sky light grazing his sides
+## catches on his cloth where the ground's flat face never shows it (a Fresnel
+## term of the sky's own light, and at dusk and night of the low sun's or the
+## moon's light in the air: Atmosphere._unit_tick puts it in unit_sky). It is
+## drawn a little stronger than life, the way battle paintings and RTS games
+## do it, and his colours lifted a shade (unit_look.x). His body stays dark:
+## the light keeps to his edges. A vehicle takes the same light by its plates.
+## It all comes in with distance (from unit_look.z to unit_look.w metres off),
+## so a close look, the Field Manual or a photo shows him as he is. Nothing
+## here draws a man who isn't already drawn: fog of war and concealment hide
+## the whole model (Soldier/Vehicle._view_process), so there is nothing to
+## light. unit_lift 2 (FL_DEBUG_UNIT_MASK) draws him flat magenta, for
+## measuring; 3 (=edge) the light on his outline alone.
+const UNIT_LIFT_UNIFORMS := """
+uniform float unit_lift = 0.0;  // a unit's material (Mats.for_unit)
+uniform float unit_round = 0.0;  // a man's (UNIT_MAN), lit round as one body; a vehicle's (0) by its plates
+global uniform vec4 unit_sky;  // the sky light catching a unit's edges (rgb, linear) and how close to his outline (a, a power; Atmosphere._unit_tick)
+global uniform vec4 unit_look;  // x the colour lift, y how round the light takes him (0 his surfaces' own normals, 1 a body's), z..w the distance it comes in over (m)
+"""
+const UNIT_LIFT_GLSL := """
+	if (unit_lift > 0.0) {
+		float u_far = smoothstep(unit_look.z, unit_look.w, length(VERTEX));
+		if (unit_lift > 2.5) { u_far = 1.0; }
+		if (unit_lift > 1.5 && unit_lift < 2.5) {
+			ALBEDO = vec3(0.0);
+			EMISSION = vec3(1.0, 0.0, 1.0);
+		} else if (u_far > 0.0) {
+			// (a man's kit only: a vehicle is big enough to read by its shape)
+			float u_lift = 1.0 + unit_look.x * u_far * unit_round;
+			ALBEDO = min(ALBEDO * (OUTPUT_IS_SRGB ? pow(u_lift, 1.0 / 2.2) : u_lift), vec3(1.0));
+			// (grazing: only the edges the sky light skims, his outline, so the
+			// faces turned to the eye keep their own dark colour. A man's kit is
+			// all small folds and pouches, each with edges of its own: lit by
+			// their own normals he came out speckled. So the light rounds him
+			// as one upright body, a normal turned out from the part's axis (the
+			// surface's own only a little), and from above, as the commander
+			// sees him, it is his outline left and right that it skims, never
+			// the top of his helmet or pack.)
+			vec3 u_eye_w = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+			vec3 u_rim_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+			vec3 u_round_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - MODEL_MATRIX[3].xyz;
+			u_round_w.y = 0.0;
+			u_eye_w.y = 0.0;
+			u_rim_n.y = 0.0;
+			// (side-on to the eye either way: a man running leans out ahead of
+			// his feet, and a part beyond the axis is still his body, not his
+			// back. Close to the axis its direction means nothing, and past a
+			// man's reach it isn't a body's: a vehicle's flank is a flat plate
+			// and takes its own normal. A deck or a roof faces the sky, not
+			// the side, and takes none of it.)
+			float u_upright = length(u_rim_n);
+			float u_across = length(u_round_w);
+			float u_body = unit_look.y * unit_round * smoothstep(0.04, 0.16, u_across) * (1.0 - smoothstep(1.0, 2.5, u_across));
+			if (u_across > 0.001) {
+				u_rim_n = mix(u_rim_n, u_round_w / u_across, u_body);
+			}
+			float u_facing = dot(u_rim_n, u_eye_w) * inversesqrt(max(dot(u_rim_n, u_rim_n) * dot(u_eye_w, u_eye_w), 1e-6));
+			float u_edge = pow(1.0 - abs(u_facing), unit_sky.a) * mix(u_upright, 1.0, u_body);
+			// (a vehicle is built of broad plates, each catching the sky at its
+			// own angle to the eye, as light does: a deck or a glacis turned up
+			// to the eye takes little, a flank side-on takes most)
+			u_edge = mix(pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), unit_sky.a), u_edge, unit_round) * u_far;
+			vec3 u_sky = unit_sky.rgb * u_edge;
+			// (cloth takes it in its own colour, mostly: a sheen, not a glow)
+			vec3 u_cloth = OUTPUT_IS_SRGB ? pow(ALBEDO, vec3(2.2)) : ALBEDO;
+			u_sky *= mix(vec3(1.0), u_cloth * 3.0, 0.6);
+			EMISSION += OUTPUT_IS_SRGB ? pow(u_sky, vec3(1.0 / 2.2)) : u_sky;
+			if (unit_lift > 2.5) {
+				ALBEDO = vec3(0.0);
+				EMISSION = vec3(u_edge);
+			}
+		}
+	}
 """
 
 
@@ -1973,6 +2119,7 @@ instance uniform vec3 pofs = vec3(0.0);
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
 // CLOUD_SHADOW
+// UNIT_LIFT_UNIFORMS
 
 varying vec3 tp;
 varying vec3 tn;
@@ -3247,6 +3394,7 @@ void fragment() {
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
 	}
+	// UNIT_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """

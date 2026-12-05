@@ -1638,6 +1638,21 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   graphics setting (Cloud shadows on everything; on from High, and in Cinematic; off, the grass and bushes fold the
   shade into their colour instead), works in both renderers and is drawn only on each screen, never simulated.
   Vehicle windows and the opt-in mocap soldiers still take full sun.
+- **Units stand out from the ground** (`Mats.UNIT_LIFT_GLSL`, the `unit_sky` and `unit_look` globals;
+  `Atmosphere._unit_tick`): from the command height a soldier is a dozen pixels of dark kit, as dark as the shrubs
+  and shadows round him, so the sky light grazing his sides picks out his outline, drawn a little stronger than life
+  as RTS games and battle paintings do. It is a Fresnel term of the sky's own light (at dusk and night also the low
+  sun's or the moon's light in the air, by the lamplight curve), added as emission in the unit's own cloth colour:
+  cool by day, warm at dusk, faint and moonlit at night. A man is lit as one upright body (the normal turned out from
+  his axis, measured across the view), so his many small pouches and folds don't speckle and his body keeps its dark
+  colours, lifted a shade; a vehicle takes it on its own plates (a flank side-on to the eye most, a deck none). It
+  comes in from 20 to 45 m off, so close views, photo mode and the Field Manual are unchanged. Which materials take
+  it is decided as a model is built (`Mats.for_unit`: `SoldierModel.build`, a side's vehicle in
+  `VehicleModels.Build`; never wrecks, burnt hulks or vehicles nobody owns), down to the distant meshes and the men's
+  baked poses. It reveals nothing: units the fog of war or concealment hide aren't drawn at all. Both renderers.
+  Measured on `--scenario=attack --seed=3` from 55 m, the step in lightness across the men's outline went from 4.7 to
+  7.6 L* at dusk and the colour step from 5.7 to 8.2 dE at night; `FL_DEBUG_UNIT_MASK=1` draws units flat magenta to
+  measure them against the ground, `=edge` the outline's light alone, and `FL_DEBUG_UNIT_LOOK` tunes it.
 - **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
   column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
   them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of

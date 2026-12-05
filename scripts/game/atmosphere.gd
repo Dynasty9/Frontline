@@ -1958,6 +1958,7 @@ func _view_process(_dt: float) -> void:
 		window_lights.tick(real_dt)
 	_cine_tick(real_dt)
 	_ssgi_tick()
+	_unit_tick()
 	_contact_tick()
 	if _cine_ab_on:
 		_cine_ab(real_dt)
@@ -2281,6 +2282,37 @@ const SSGI_BLEED := 1.6
 const SSGI_FAR_BLEED := 1.3
 ## The brightest a surface's estimated colour may be (a white wall's ~0.8).
 const SSGI_ALBEDO_CAP := 0.8
+
+
+## How units stand out from the ground from the command height (Mats'
+## UNIT_LIFT_GLSL): their colours lifted by UNIT_LIFT, and the sky light
+## skimming their outline UNIT_SKY times the sky's own, held to the outline by
+## UNIT_EDGE (a Fresnel power) and rounding them as one body by UNIT_ROUND. At
+## dusk and night the sky alone is dim or near black, but the air the low sun or
+## the moon shines through still silhouettes a man: UNIT_MOON of their light is
+## scattered in then (by the lamplight's curve, as dusk and night come on). All of it comes in from UNIT_NEAR
+## to UNIT_FAR metres off. FL_DEBUG_UNIT_LOOK="lift,round,sky,moon,near,far,edge"
+## to tune them; FL_DEBUG_UNIT_MASK=edge to see the outline's light alone.
+const UNIT_LIFT := 0.15
+const UNIT_ROUND := 0.8
+const UNIT_SKY := 3.0
+const UNIT_MOON := 0.4
+const UNIT_NEAR := 20.0
+const UNIT_FAR := 45.0
+const UNIT_EDGE := 4.0
+
+
+func _unit_tick() -> void:
+	var k := PackedFloat32Array([UNIT_LIFT, UNIT_ROUND, UNIT_SKY, UNIT_MOON, UNIT_NEAR, UNIT_FAR, UNIT_EDGE])
+	if OS.has_environment("FL_DEBUG_UNIT_LOOK"):
+		var f := OS.get_environment("FL_DEBUG_UNIT_LOOK").split(",")
+		for i in mini(f.size(), k.size()):
+			k[i] = float(f[i])
+	var sky := ((_d.zenith as Color).srgb_to_linear().lerp((_d.horizon as Color).srgb_to_linear(), 0.5))
+	var amb := sky * env.ambient_light_energy * env.ambient_light_sky_contribution * k[2]
+	var moon := sun.light_color.srgb_to_linear() * sun.light_energy * k[3] * by_mood(LAMPLIGHT, 0.0)
+	RenderingServer.global_shader_parameter_set(&"unit_sky", Vector4(amb.r + moon.r, amb.g + moon.g, amb.b + moon.b, k[6]))
+	RenderingServer.global_shader_parameter_set(&"unit_look", Vector4(k[0], k[1], k[4], k[5]))
 
 
 ## The sky light a surface gets, for telling its colour from its lighting:

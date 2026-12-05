@@ -126,6 +126,9 @@ const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.
 ## suits, the Rebels as Genome and Gurlukovich soldiers in balaclavas, berets
 ## and mismatched field jackets.
 func build(utype: String, team: int, seed: int) -> void:
+	# (a soldier is a unit: his parts take the units' materials, Mats.for_unit)
+	var was_unit := Mats.for_unit
+	Mats.for_unit = Mats.UNIT_MAN
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -332,6 +335,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
+	Mats.for_unit = was_unit
 
 
 
