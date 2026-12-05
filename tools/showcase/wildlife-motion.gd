@@ -1,12 +1,15 @@
 extends SceneTree
 ## Matched wildlife clips for the changelog: a flock of starlings feeding in
-## the open, frightened into the air and followed against the sky, or a shoal
-## of fish in a pond seen from above, frightened and coming back together.
+## the open, frightened into the air and followed against the sky; a shoal of
+## fish in a pond seen from above, frightened and coming back together; or deer
+## (a coyote, a bear) at the edge of the woods, seen from the side, grazing and
+## then put to flight; or a lineup of every animal standing still side by
+## side, for a look at the models (lineup_big.jpg, lineup_small.jpg).
 ## Run at fixed 30 Hz in the game's project (the same stage records an older
 ## build, for a before and after):
 ##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
 ##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
-##     --wl-stage=birds --wl-out=DIR --wl-seconds=12
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup [--wl-shots=big,deer,...])
 ## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
 
 const STARLING := 1
@@ -46,6 +49,10 @@ func capture() -> void:
 	var frames := int(seconds * 30.0)
 	if stage == "fish":
 		await _fish(world, wl, cam, frames, out)
+	elif stage == "lineup":
+		await _lineup(world, wl, cam, out)
+	elif stage in ["deer", "coyote", "bear"]:
+		await _beasts(world, wl, cam, frames, out, ["deer", "coyote", "bear"].find(stage))
 	else:
 		await _birds(world, wl, cam, frames, out)
 	print("WILDLIFE_STAGE done %d frames" % frames)
@@ -178,3 +185,163 @@ func _fish(world, wl, cam: Camera3D, frames: int, out: String) -> void:
 		cam.global_transform = Transform3D(Basis.looking_at(look - eye), eye)
 		await process_frame
 		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
+
+
+func _beasts(world, wl, cam: Camera3D, frames: int, out: String, sp: int) -> void:
+	# where that kind lives, well away from every man and vehicle
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var lim: float = MapDims.HALF * 0.85
+	var p := Vector3.INF
+	for k in 6000:
+		var q := Vector3(rng.randf_range(-lim, lim), 0.0, rng.randf_range(-lim, lim))
+		if not wl._beast_spot(q, sp):
+			continue
+		var ok := true
+		for s in world.soldiers:
+			if not s.gone and Vector2(s.position.x - q.x, s.position.z - q.z).length() < 150.0:
+				ok = false
+				break
+		if ok:
+			p = q
+			break
+	if p.x == INF:
+		print("WILDLIFE_STAGE no ground for it here")
+		p = _quiet_spot(world, wl)
+	world.cam.focus_pos = p
+	world.cam.dist = 30.0
+	await process_frame
+	var kind: int = wl.DEER + sp
+	var h = null
+	for g in wl._herds:
+		if g.kind == kind:
+			h = g
+		else:
+			g.on = false
+	h.want = true
+	wl._place_herd(h, p)
+	h.shown = true
+	var side: Vector3 = Basis(Vector3.UP, rng.randf() * TAU) * Vector3(1.0, 0.0, 0.0)
+	var dist: float = [16.0, 11.0, 14.0][sp]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wl-dist="):
+			dist = float(arg.get_slice("=", 1))
+	var scared := false
+	var stared := false
+	var look: Vector3 = h.c
+	for n in frames:
+		var t := n / 30.0
+		# a bear sees the camera first and stands up to look at it
+		if sp == 2 and t >= frames / 30.0 * 0.3 and not stared:
+			stared = true
+			wl._stare(h, h.c + side * 40.0)
+			h.timer = 3.0
+		if t >= frames / 30.0 * (0.75 if sp == 2 else 0.55) and not scared:
+			scared = true
+			wl.startle(h.c + side * 40.0, 30.0)
+		if h.on:
+			look = look.lerp(h.c, minf(1.0, 2.0 / 30.0))
+		var gy: float = world.ground_y(look)
+		var at := Vector3(look.x, gy + 0.6, look.z)
+		var eye := at + side * dist
+		eye.y = maxf(world.ground_y(eye), gy) + 1.4
+		world.cam.focus_pos = at
+		cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
+		await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/f%04d.jpg" % [out, n], 0.92)
+
+
+## One of each, standing still in a row in the open: the big ones from a few
+## metres off, then the small ones from close up. Drawn straight into the
+## wildlife's own batches, everything else of it sent away.
+func _lineup(world, wl, cam: Camera3D, out: String) -> void:
+	# a level bit of open grass, so the row stands on even ground
+	var p := _quiet_spot(world, wl)
+	# the row is seen with the sun behind the camera, so they're lit side on
+	var fwd := Vector3(0.0, 0.0, -1.0)
+	for l in root.find_children("*", "DirectionalLight3D", true, false):
+		var d: Vector3 = -(l as DirectionalLight3D).global_transform.basis.z
+		d.y = 0.0
+		if d.length() > 0.1:
+			fwd = d.normalized()
+		break
+	var back := -fwd  # (toward the camera)
+	var along := Vector3(back.z, 0.0, -back.x)  # (the row's own +x)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var lim: float = MapDims.HALF * 0.8
+	for k in 4000:
+		var q := Vector3(rng.randf_range(-lim, lim), 0.0, rng.randf_range(-lim, lim))
+		if not wl._field(q) or world.terrain.kind_at(q) != 0:
+			continue
+		var y0: float = world.ground_y(q)
+		var flat := true
+		for d in [along * -7.0, along * 7.0, back * 11.0, back * -3.0]:
+			if absf(world.ground_y(q + d) - y0) > 0.35:
+				flat = false
+				break
+		var clear := true
+		for s in world.soldiers:
+			if not s.gone and Vector2(s.position.x - q.x, s.position.z - q.z).length() < 120.0:
+				clear = false
+				break
+		if flat and clear:
+			p = q
+			break
+	for arr in [wl._flocks, wl._ducks, wl._soarers, wl._bats, wl._runners, wl._schools, wl._pods, wl._herds]:
+		for g in arr:
+			g.on = false
+			g.want = false
+	world.cam.focus_pos = p
+	world.cam.dist = 12.0
+	var side := Basis.looking_at(-along)  # (facing along the row: seen side on)
+	# [mesh, x along the row, z, colour, size, extra pitch, bear risen]
+	var big := [
+		[wl.DEER, -6.0, 0.0, Color(0.0, 0.1, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.DEER, -3.6, 0.6, Color(0.0, 0.0, 0.0, 1.0), 1.0, 0.0, 0.0],
+		[wl.COYOTE, -1.4, 0.0, Color(0.0, 1.0 / 8.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.BEAR, 1.0, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.6), 1.0, 0.0, 0.0],
+		[wl.BEAR, 3.5, 0.3, Color(0.0, 2.0 / 8.0 + 0.1, 0.0, 0.0), 1.0, 0.0, 1.0],
+		[wl.BEAR, 5.0, 0.8, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 0.46, 0.0, 0.0]]
+	var small := [
+		[wl.HARE, -1.0, 0.0, Color(0.0, 1.0 / 8.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.RAT, -0.45, 0.1, Color(0.0, 0.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.SONG, -0.1, 0.0, Color(0.5, 0.0 / 8.0, 1.0, 0.0), 1.2, 0.0, 0.0],
+		[wl.SONG, 0.15, 0.05, Color(0.5, 1.0 / 8.0, 1.0, 0.0), 1.25, 0.0, 0.0],
+		[wl.SONG, 0.42, 0.0, Color(0.5, 8.0 / 8.0, 1.0, 0.0), 1.6, 0.0, 0.0],
+		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 8.0, 1.0, 0.0), 0.9, 0.0, 0.0],
+		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 8.0, 1.0, 0.0), 1.0, 0.0, 0.0],
+		[wl.FISH, 2.05, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 1.2, 0.0, 0.0]]
+	# [name, row, eye along the row, eye out in front, eye's height, looking at (along, height)]:
+	# the two rows whole, then close up on a few of them
+	var shots := [
+		["big", big, -0.4, 11.5, 1.2, -0.4, 0.6], ["small", small, 0.5, 3.3, 0.45, 0.5, 0.12],
+		["deer", big, -5.2, 3.4, 1.25, -4.9, 0.9], ["coyote", big, -1.4, 2.2, 0.65, -1.4, 0.45],
+		["bear", big, 2.3, 4.6, 1.0, 2.3, 0.7], ["hare", small, -0.75, 1.3, 0.3, -0.75, 0.18],
+		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06]]
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wl-shots="):
+			only = arg.get_slice("=", 1)
+	for sh in shots:
+		if only != "" and not (sh[0] in only.split(",")):
+			continue
+		var row: Array = sh[1]
+		var eye: Vector3 = p + along * float(sh[2]) + back * float(sh[3])
+		eye.y = world.ground_y(eye) + float(sh[4])
+		var at: Vector3 = p + along * float(sh[5])
+		at.y = world.ground_y(at) + float(sh[6])
+		for n in 24:
+			for e in row:
+				var q: Vector3 = p + along * float(e[1]) + back * float(e[2])
+				q.y = world.ground_y(q) + (0.25 if e[0] == wl.FISH else 0.0)
+				var stand := 0.2 if e[0] == wl.SONG or e[0] == wl.BIG else 0.0
+				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + stand + float(e[6]) * wl.RISE)
+				if float(e[6]) > 0.0:
+					var piv := Vector3(0.0, 0.58, 0.36) * float(e[4])
+					q += side * (piv - Basis(Vector3.RIGHT, wl.RISE) * piv)
+				(wl._b[int(e[0])]).put(q, bas, float(e[4]), e[3])
+			world.cam.focus_pos = at
+			cam.global_transform = Transform3D(Basis.looking_at(at - eye), eye)
+			await process_frame
+		root.get_viewport().get_texture().get_image().save_jpg("%s/lineup_%s.jpg" % [out, sh[0]], 0.92)
