@@ -55,6 +55,13 @@ at its next stage. The battle is the one its seed gives either way
 the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
 starts the battle as soon as the battlefield is laid out.
 
+The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
+launch or `--prewarm`): once the game's classes are compiled it has the files any
+battle's view reads the first time (`World.view_assets`: the ground's material
+photographs, the infantry's character and rifle) read on the loader's threads, and
+builds the opening convoys' truck models a piece a frame (`World.warm_models`), so a
+battle's loading screen waits for neither.
+
 Run a measured 500-unit case with:
 
 ```powershell

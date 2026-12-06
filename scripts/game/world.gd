@@ -188,6 +188,31 @@ func _ready() -> void:
 		add_child(phys)
 
 
+## What a battle's view reads from disk the first time one is built, and
+## keeps: the ground's material photographs, the infantry's character and
+## rifle. Two seconds and more of the first battle's loading screen, none of
+## it the battle's own, so the menu has them read in the background while
+## it's up (GameScripts.warm_view), and the battle finds them in memory.
+static func view_assets() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for suffix: String in Atmosphere.MATERIAL_SETS:
+		paths.append_array(Atmosphere.material_paths(suffix))
+	if not InfantryAssets.gameplay_model.is_empty():
+		paths.append(InfantryAssets.gameplay_model)
+		paths.append(InfantryAssets.Rifle.SCENE)
+	return paths
+
+
+## The models the opening convoys take (see build), a piece of one at a time
+## while the menu is up: six trucks were a second and a half of every
+## battle's loading screen. True once they're all there.
+static func warm_models(budget_us: int) -> bool:
+	for side in 2:
+		VehicleModels.want_spare("truck", side)
+	VehicleModels.step_spares(budget_us)
+	return VehicleModels.spares_ready()
+
+
 ## The squads each side starts a battle with (see MapGen.generate).
 const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_team"]
 

@@ -12,6 +12,10 @@ kind = "improved"
   takes about one, and comes out the same picture.
 - **The far mountains don't hold anything up.** The country beyond the map is worked out in the background while
   the rest of your view is put together.
+- **The menu gets your view ready.** While you're in the menu, the game now reads the ground's textures and the
+  soldiers' models it used to read behind the first battle's loading screen, and builds the trucks of the opening
+  supply convoys. On the computer measured that was about three seconds of the first loading screen, and a
+  second and a half of every one after.
 - **Less waiting on a ready battlefield.** With everything built, the loading screen stayed up another second and
   more before it lifted. It now lifts after about half a second.
 - The battlefields are the same: nothing here changes a map, only how soon you see it.

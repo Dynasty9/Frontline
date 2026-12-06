@@ -683,27 +683,38 @@ static var _material_arrays: Array[Texture2DArray] = []
 static func terrain_materials() -> Array[Texture2DArray]:
 	if _material_arrays.is_empty():
 		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix in ["color_height", "surface"]:
+		for suffix: String in MATERIAL_SETS:
 			var images: Array[Image] = []
-			for name in TERRAIN_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png"
-			var gravel: Texture2D = load(gravel_path)
-			var grains := gravel.get_image()
-			grains.convert(Image.FORMAT_RGBA8)
-			images.append(grains)
-			for name in MEADOW_MATERIALS + DETAIL_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			for name in TRACK_MATERIALS:
-				var texture: Texture2D = load("res://assets/town/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
+			for path: String in material_paths(suffix):
+				var texture: Texture2D = load(path)
+				var image := texture.get_image()
+				if image.get_format() != Image.FORMAT_RGBA8:
+					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+				images.append(image)
 			var array := Texture2DArray.new()
 			var error := array.create_from_images(images)
 			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
 			_material_arrays.append(array)
 	return _material_arrays
+
+
+const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
+
+
+## The files one of terrain_materials' two sets is read from, a layer each in
+## the shader's order. (Twenty-six files between them, most of a second and a
+## half of the first battle's loading: World.view_assets has them read while
+## the menu is up.)
+static func material_paths(suffix: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for name: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
+	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for name: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	return paths
 
 
 const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES

@@ -52,6 +52,10 @@ var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
+## While the menu is up, what any battle's view needs is got ready behind it
+## (GameScripts.warm_view), this much of a frame at a time.
+var _warm_view := false
+const WARM_VIEW_US := 2000
 var _curtain_layer: CanvasLayer
 var _model_callback: JavaScriptObject
 
@@ -217,6 +221,7 @@ func _ready() -> void:
 		GameScripts.compile_in_background()
 		if args.is_empty() or args.has("prewarm"):
 			LocalServer.want_standby()
+			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
 	if args.has("menu-cursor"):
 		var mc := String(args["menu-cursor"]).split(",")
@@ -585,6 +590,7 @@ func _on_game_start(s: Dictionary) -> void:
 			await world.built
 	else:
 		await world.build()
+	GameScripts.view_built()
 	if not is_instance_valid(world):
 		return
 	if OS.has_feature("web"):
@@ -1049,6 +1055,8 @@ func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:
+		if _warm_view:
+			GameScripts.warm_view(WARM_VIEW_US)
 		# --manual=category[,entry[,side]]: open the field manual on a page
 		if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
 			set_meta("manual_open", true)
