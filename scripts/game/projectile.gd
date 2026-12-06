@@ -1277,7 +1277,7 @@ func _add_motor(nozzle: float, sz: float, ground_light: bool) -> void:
 	core.scale = Vector3(0.035, 0.035, 0.11) * sz
 	var plume := Res.mi(_flame, sph, _flame_mat(1), Vector3(0, 0, 0.2 * sz), Vector3.ZERO, false)
 	plume.scale = Vector3(0.075, 0.075, 0.3) * sz
-	if not (world.fx and world.fx.vfx):
+	if not (world and world.fx and world.fx.vfx):
 		return
 	var vfx: Vfx = world.fx.vfx
 	if world.fx.gunfx == null:
@@ -1345,16 +1345,19 @@ func _ballute_view(dt: float) -> void:
 	_ballute.rotation = Vector3(sin(t * 13.0) * 0.05 + sin(t * 31.0) * 0.02, cos(t * 11.0) * 0.05 + sin(t * 27.0) * 0.02, 0.0) * fill
 
 
-## A Grad rocket, nose down -Z, at its own length (2.9 m) and drawn a little
-## fatter than life: the pointed nose and its fuze, the long drab tube of the
-## motor, the four curved fins that spring open round the tail as it leaves
-## its tube. Its motor burns for the first GRAD_BURN seconds of the flight -
-## the flame, a thick white trail and the motor's light on it - and then the
-## rest of the way it coasts, dark, a streak against the sky (_grad_view).
+## A Grad rocket, nose down -Z, at its own length and drawn a little fatter
+## than life: the pointed nose and its fuze, the long drab tube of the motor,
+## the four fins that spring open round the tail as it leaves its tube. The
+## coalition's launchers (team 0) fire the bigger 227 mm rocket, nearly four
+## metres of it; everyone else the 122 mm Grad. Its motor burns for the first
+## GRAD_BURN seconds of the flight - the flame, a thick white trail and the
+## motor's light on it - and then the rest of the way it coasts, dark, a
+## streak against the sky (_grad_view).
 func _build_grad() -> void:
-	var length := 2.9
-	var r := 0.075
-	var nose := 0.42
+	var big := team == 0
+	var length := 3.9 if big else 2.9
+	var r := 0.12 if big else 0.075
+	var nose := length * 0.145
 	var down := Vector3(PI / 2, 0, 0)
 	var skin := Res.mat(Color(0.27, 0.3, 0.23), 0.65)
 	var steel := Res.mat(Color(0.2, 0.21, 0.2), 0.5)
@@ -1362,13 +1365,13 @@ func _build_grad() -> void:
 	Res.mi(model, Res.cyl(r, r * 0.14, nose, 10), skin, Vector3(0, 0, -length * 0.5 + nose * 0.5), down, false)
 	Res.mi(model, Res.cyl(r * 0.16, r * 0.06, 0.06, 6), steel, Vector3(0, 0, -length * 0.5 - 0.02), down, false)
 	# (the joint where the warhead screws onto the motor, and the nozzle block)
-	Res.mi(model, Res.cyl(r * 1.04, r * 1.04, 0.04, 10), steel, Vector3(0, 0, -length * 0.5 + 0.8), down, false)
+	Res.mi(model, Res.cyl(r * 1.04, r * 1.04, 0.04, 10), steel, Vector3(0, 0, -length * 0.5 + length * 0.28), down, false)
 	Res.mi(model, Res.cyl(r * 0.82, r * 0.98, 0.07, 10), steel, Vector3(0, 0, length * 0.5 - 0.02), down, false)
 	for a: float in [PI * 0.25, PI * 0.75]:
-		Res.mi(model, Res.box(Vector3(r * 2.0 + 0.22, 0.008, 0.2)), steel, Vector3(0, 0, length * 0.5 - 0.14), Vector3(0, 0, a), false)
-	_add_streak(0.14)
+		Res.mi(model, Res.box(Vector3(r * 2.0 + r * 3.0, 0.008, r * 2.6)), steel, Vector3(0, 0, length * 0.5 - r * 1.9), Vector3(0, 0, a), false)
+	_add_streak(r * 1.9)
 	_streak.position.z = length * 0.5 - 0.5
-	_motor_sz = 1.9
+	_motor_sz = 2.5 if big else 1.9
 	_add_motor(length * 0.5 + 0.02, _motor_sz, false)
 
 

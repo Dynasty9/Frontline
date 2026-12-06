@@ -1,0 +1,44 @@
+{
+  "entry": "changelog/unreleased/projectiles-in-flight.md",
+  "title": "Rocket ripples, retarded bombs and sabots in flight",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Grad rockets climb on a burning motor and a thick trail, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc.",
+  "medium": "motion",
+  "stage": "Game scenario off-screen: --scenario=convoy at night and by day, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=grad, bomb, arty, apfsds; FL_DEBUG_ROCKETS_AT=4) firing each round across or into the camera's focus; before renders from a9a7e3ff with this branch's world.gd (the switch alone), after from this branch.",
+  "rationale": "A Grad ripple at night is a moving light and a trail that builds, so a short clip leads; matched before/after stills show the Grad, the bomb and the shell's arc each at a moment where the difference is plain, and a close-up still shows the sabot petals, which are new.",
+  "source_ref": "dines/projectiles-in-flight (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg (JPEG frames on a pipe).",
+  "sources": [
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/grad-ripple-night.webm",
+      "sha256": "d3abacd7d1e3d635293bc5c4763baee4779ec4e21499a48d9e7c21e0d4846582",
+      "caption": "Seconds 4.0-9.0 at 30 fps, scaled to 1280x720: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=45 --pitch=-6, FL_DEBUG_ROCKETS_KIND=grad FL_DEBUG_ROCKETS=0.4 (a Coalition 227 mm rocket every 0.4 s from 15 m short of the focus)."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/grad-ripple-night.jpg",
+      "sha256": "17e2725abb48864679414e79a7a22c96bc2d3757d1204a1b5011509713f23b20",
+      "caption": "Frame 60 of the clip (6.0 s), full 1600x900."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/grad-before-after.jpg",
+      "sha256": "4752e165338f181b97287b4202a22491fa579488daa9b4f0ea63ff93446d71a2",
+      "caption": "Before | after, crops x0-1100 y0-620 of the frame at 5.45 s scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=45 --pitch=-6, FL_DEBUG_ROCKETS_KIND=grad FL_DEBUG_ROCKETS=0.4."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/bomb-before-after.jpg",
+      "sha256": "c15eae2bd966a506519df53db2f17c19e832bfbe27c596b3b5cca782410ad896",
+      "caption": "Before | after, crops x400-1000 y60-400 of the frame at 6.75 s scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=30 --pitch=-6, FL_DEBUG_ROCKETS_KIND=bomb (released 45 m up at 85 m/s, 70 m short of the focus)."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/shell-before-after.jpg",
+      "sha256": "98704b35b99f068bf2043c812cf7d7e82a58dd7d222d81bf9af8b1fbcb8bb77e",
+      "caption": "Before | after, crops x900-1500 y0-340 of the frame at 11.5 s scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=30 --pitch=-8, FL_DEBUG_ROCKETS_KIND=arty (a 155 mm shell from 160 m off coming down 18 m past the focus)."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/sabot.jpg",
+      "sha256": "774ef01dcbe8ec82f18f1f02ef0bbf02e899aedba9e67f48572f0dba4b754d32",
+      "caption": "After only: crop x560-1600 y280-865 of the frame at 4.1 s scaled to 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=10 --pitch=-12, FL_DEBUG_ROCKETS_KIND=apfsds (a tank round fired from 4 m short of the focus, shedding its sabot)."
+    }
+  ],
+  "output": null
+}

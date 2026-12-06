@@ -674,7 +674,8 @@ func _debug_rocket_pass() -> void:
 			var o := at - across * 15.0
 			o.y = ground_y(o) + 1.5
 			var tgt := at + across * 300.0
-			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
+			# (FL_DEBUG_ROCKETS_TEAM=1: the other side's, the smaller 122 mm rocket)
+			spawn("projectile", {"ptype": kind, "team": OS.get_environment("FL_DEBUG_ROCKETS_TEAM").to_int(), "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
 			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
 		"frag":
 			var f := at - across * 7.0 + Vector3(0, 1.5, 0)

@@ -2558,8 +2558,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
   the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
   dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
-  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
-  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
+  the browser build). A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
+  while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
+  is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along
+  the way they came each frame (`_trail_along`, shared with the rockets' particle trail), a continuous line to
+  follow the arc by rather than a string of pale puffs. A bomb from a jet is a drab 500 lb bomb with the yellow
+  band of a live filling and its tail can, and behind it on its tether the air bag the tail lets out, which fills
+  in a moment and shakes in the airflow (`_build_bomb`, `_ballute_view`): it's what brakes the bomb and stands it on
+  its nose. A tank round fired at a vehicle is shot, and its three alloy sabot petals peel off a few metres out of
+  the muzzle and tumble away short (`Fx._sabot`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
+  `grad`, `arty`, `bomb` or `ac105`; `FL_DEBUG_ROCKETS_AT` delays the first). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.
