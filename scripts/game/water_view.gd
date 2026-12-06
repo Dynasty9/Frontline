@@ -174,7 +174,7 @@ const SEA_L := 40.0
 const SEA_T := 16.0
 const SEA_FRAMES := 64
 const SEA_SLOPE := 0.75  # the slope the sheet stores as 1
-const SEA_CASCADES := [[1.0, 0.0, 1.0], [0.3, 0.31, 0.8], [0.09, -0.52, 0.6], [5.0, -0.27, 0.2]]
+const SEA_CASCADES := [[1.0, 0.0, 1.0], [0.3, 0.31, 1.0], [0.09, -0.52, 1.0], [5.0, -0.27, 0.2]]
 static var _sea_made: Texture2DArray
 
 const DEFORM_N := [512, 1024, 1024, 2048]
@@ -1558,7 +1558,9 @@ void fragment() {
 	// more of it the farther off, where the waves drawn one by one close in
 	// are too small to draw)
 	float rough = mix(0.05, mix(0.1, 0.22, clamp(sea.y, 0.0, 1.0)) * mix(0.6, 1.0, far), salt);
-	float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(ns, eye), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
+	// (close to, each small wave has its own share of sky: that is the sea's grain)
+	vec3 nfr = normalize(mix(n, ns, mix(0.45, 1.0, far)));
+	float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(nfr, eye), 0.0, 1.0), 5.0 * exp(-2.69 * rough)) / (1.0 + 22.7 * pow(rough, 1.5));
 #if WQ >= 1
 	// what lies under the water, bent by the ripples (but never something in front of it)
 	float zd = texture(depth_tex, SCREEN_UV).r;
@@ -1685,7 +1687,7 @@ void fragment() {
 	// the sky in it, and its clouds (mostly as the broad slopes of the waves
 	// turn it, so a swell shows as long bands of light; the ripples sparkle)
 	vec3 rr = reflect(-eye, n);
-	vec3 rb = reflect(-eye, normalize(mix(n, ns, 0.6)));
+	vec3 rb = reflect(-eye, normalize(mix(n, ns, mix(0.3, 0.6, far))));
 	vec3 r = vec3(rb.x, sqrt(rb.y * rb.y + rough * rough), rb.z);
 	vec3 sky = mix(horizon, zenith, pow(r.y, 0.5));
 	// (the clouds by the broadest slopes only, and blurred the more the flatter
@@ -1768,7 +1770,7 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// (lit per vertex there, which would lose every glint: the sun's glitter
 	// is worked out here instead, for each pixel)
-	float sd = clamp(dot(rr, sun_dir), 0.0, 1.0);
+	float sd = clamp(dot(reflect(-eye, nf), sun_dir), 0.0, 1.0);
 	EMISSION += sun_col * (pow(sd, 1400.0) * 4.0 + pow(sd, 160.0) * 0.16 + pow(sd, 20.0) * 0.012) * glint;
 #endif
 }

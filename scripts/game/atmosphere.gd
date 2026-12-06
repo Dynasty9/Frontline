@@ -3377,7 +3377,7 @@ void fragment() {
 	// (as far up the beach as the last big wave reached: a line that follows the
 	// sand's own height, uneven where the sand is, not the map's squares)
 	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	float wet_sand = smoothstep(0.2, 0.6, wm.g) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes

@@ -17,18 +17,19 @@
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Unit tests water_sea (colours, spray) and water_deform pass",
+    "Unit tests water_sea (colours, spray) and water_deform pass; the world scene tests pass; a headless naval run exits clean",
+    "GPU passes with the view held still (--gpu-profile, 1600x900, High, RTX 3090): open sea 7.4-7.6 ms before, 6.8-7.2 after; the beach 7.1-7.2 before, 6.8-7.0 after (a third open-sea run, disturbed by other work on the machine, read 9.8 and is left out)",
     "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the water drawn, no shader errors beyond those main has there"
   ],
   "limitations": [
     "Stills only: how the foam and the glitter move is not shown.",
     "The stills of this release's other water entries were taken before this change and show the earlier colours.",
-    "GPU cost not measured for this change: it adds five texture reads a pixel of water (three for the foam, two for the glitter)."
+    "GPU timing is from short runs on a shared machine: differences under about 0.3 ms are noise."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-after.jpg",
-      "sha256": "3b2a8a5bb0abdcebba96aafce0ac2cc311670b0ceaf5232ca8abb158b592c078"
+      "sha256": "cab5409a6bafe65c7bd28d366fd7dc76adcb143015c2531bc31d2161fec89370"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-before.jpg",
@@ -36,7 +37,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-after.jpg",
-      "sha256": "720f5fada39315c0f888de9d73ae87c2d161e3bab9e79edfe98ea39d4592fcda"
+      "sha256": "7ddba993827b57f5d493837d9a03e1be6ed03e830cf9137a90e78332268f6168"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-before.jpg",
@@ -44,7 +45,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-after.jpg",
-      "sha256": "8feb12bdc55854705720da340b352efc4a13b96c85efe547d38ab95b895ea6be"
+      "sha256": "c5d40754f8319d6188cfdf225d66a809ed339411cce8774a874f537677c90bca"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-before.jpg",
@@ -52,7 +53,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-after.jpg",
-      "sha256": "9f834ee9d2d3a2536f5fdd50bd95f4fc4adc1e5a839dde54aa244c9f846ae919"
+      "sha256": "67ef765b7197f6311108b0bf0867098a30e875cd23fc0fc4ce986a744fea832b"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-before.jpg",
@@ -60,7 +61,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-after.jpg",
-      "sha256": "7e5bf92f9d6f1b599f521d505cf3a005e3f14b7c16eb10381eb409f112ad6f99"
+      "sha256": "4e2638e6c1b1314dd66390a88de9a72d63547f9ed5987e89f17d6a6ed76f1a58"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-before.jpg",
@@ -68,7 +69,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-after.jpg",
-      "sha256": "aad1917dc62cd15689f2ce2a8573e304962c115c9c822edfd609143e65b8fdab"
+      "sha256": "97f6cb3404d2ed07b9ec51db4c3740a75bb0e38f4a8d827654448bdd06886e6b"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-before.jpg",
