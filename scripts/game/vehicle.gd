@@ -2715,6 +2715,9 @@ func _wreck_out(hard := 0.0) -> void:
 		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 2.0, "fuel"])
 	if world.battle:
 		world.battle.end_blame(was)
+	if world.fires and not is_boat():
+		# her tanks split and the fuel runs out burning into the grass round her
+		world.fires.fuel_spill(ground, 1.0 + (0.6 * hard if heli else 0.25 * weight()))
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.5, 0), Color(0.15, 0.15, 0.14), 24 if heli else 16])
 	for s in world.soldiers_near(position, 7.0):
 		s.flinch_from(position, Defs.flat(s.position - position).length(), 7.0)

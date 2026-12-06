@@ -147,6 +147,31 @@ func start_patch(p: Vector3, r: float, life: float, gen: int) -> void:
 	world.stat("grass_fire")
 
 
+## A vehicle brewing up at p: its tanks split and burning fuel runs out
+## round it, downhill if the ground falls away, and sets the grass going
+## there (more often the more fuel: `k` 1 a car or truck, more for a tank or a
+## helicopter that came down hard). Nothing catches on a road, in the town or
+## in the rain.
+func fuel_spill(p: Vector3, k: float) -> void:
+	if wet or patches.size() >= MAX_PATCHES:
+		return
+	if world.rng.randf() >= clampf(0.45 * k, 0.0, 0.9):
+		return
+	# (it runs off downhill: the lowest of the ground a couple of metres round)
+	var at := p
+	var low: float = world.ground_y(p)
+	for i in 6:
+		var q: Vector3 = p + Vector3(cos(i * TAU / 6.0), 0.0, sin(i * TAU / 6.0)) * 2.5
+		var h: float = world.ground_y(q)
+		if h < low - 0.05:
+			low = h
+			at = q
+	if not _grass_at(at):
+		return
+	start_patch(at, world.rng.randf_range(2.2, 3.2) * sqrt(k), world.rng.randf_range(16.0, 26.0), 0)
+	world.stat("fuel_spill_fire")
+
+
 ## Is there a fire close enough to p to burn a man standing there?
 func hot_at(p: Vector3) -> bool:
 	var cx := int((p.x + MapDims.HALF) / CELL)
