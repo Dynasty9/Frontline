@@ -2100,11 +2100,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     from above and below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into
     the sky's haze. The sun's colour lights them, so golden hour and dusk paint them gold and orange against shaded
     sides the colour of the sky. The view's clouds are marched at half the resolution (the sky shader's half-res
-    pass, about 1 ms at 1080p on a fast card with the sky filling the view) with each ray's start dithered by
+    pass), and where that answer is neither clear sky nor solid cloud (an edge, the thin stuff trailing from one)
+    the ray is marched again for the very pixel with a shorter march to the sun, so silhouettes are sharp at full
+    resolution: about 1.7 ms together at 1080p on a fast card with the sky filling the view. The engine fogs the
+    half-res pass's output as it does the finished sky, which would fog the clouds twice; a quarter-res pass drawn
+    black holds just that fog, and it is taken off. Each ray's start is dithered by
     quarter-steps shared out over each 2 x 2 block of pixels (traded round frame by frame) and interleaved gradient
     noise within the quarter, so the filter up, and FSR 2 or TAA after it, see the same average everywhere and no
     weave shows; the sky's lighting map takes a coarse march of its own. A broad second reading of the pattern
-    leaves stretches of sky sparse and heaps the cumulus up in others. Over fair-weather cumulus two fifths of the
+    leaves stretches of sky sparse and heaps the cumulus up in others. A deck's base hangs lower where it is
+    thick and lifts where it thins, so overcast and snow skies show swags and brighter gaps. Over fair-weather cumulus two fifths of the
     flat layer stays as streaks of cirrus far above, and the soft cloud banks round the mountains are hidden while
     these clouds are drawn. Midday trades its photograph for the scattered or
     painted sky, whose clouds would clash. The camera reaches the shader through a global (`vc_eye`), so moving it

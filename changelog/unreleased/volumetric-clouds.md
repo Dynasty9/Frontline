@@ -36,5 +36,5 @@ caption = "From the command camera tilted low, golden hour's cumulus fill the sk
 - The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.
 - With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash
   with them.
-- They cost about a millisecond a frame at 1080p on a fast graphics card with the sky filling the view, and nothing
+- They cost under two milliseconds a frame at 1080p on a fast graphics card with the sky filling the view, and nothing
   while the camera looks down at the ground. The browser version keeps the painted clouds.
