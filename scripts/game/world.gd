@@ -391,12 +391,21 @@ var _staged := false  # build() is waiting a frame between its stages
 var _answer_ms := 0
 var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
 var _stage_us := 0
+var _debug_load := OS.has_environment("FL_DEBUG_LOAD")
+## (FL_DEBUG_LOAD, a client) What each step of _load_tick has cost: the time
+## spent in it, and the frames it was the step for (a step that waits, on the
+## host or on the buildings in view, takes many frames and little time).
+const LOAD_STEPS := ["Waiting for the map", "Street furniture", "Shaping the ground", "Moving in", "Taking cover"]
+var _step_us := PackedInt64Array([0, 0, 0, 0, 0])
+var _step_frames := PackedInt32Array([0, 0, 0, 0, 0])
 
 
 ## (FL_DEBUG_LOAD=1) Prints how long the stage just ended took, as the next
 ## one is named: where a slow load spends its time. (The loading screen's
 ## stages, so one name can come up more than once.)
 func _stage_took(next: String) -> void:
+	if not srv:
+		return  # (a client lays nothing out: its own steps are _load_tick's)
 	var now := Time.get_ticks_usec()
 	if _stage_us > 0:
 		print("LOAD %-32s %6d ms" % [_stage_was, (now - _stage_us) / 1000])
@@ -1509,7 +1518,9 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_decor_node.queue_free()
 	_decor_node = Decor.new()
 	add_child(_decor_node)
-	_decor_node.build(self, decor)
+	# (a joining player's is built as it comes into view: Decor.build. A
+	# measured run's all at once, so none of it is built in the frames measured.)
+	_decor_node.build(self, decor, not srv and not settings.has("perf_at"))
 	if _road_meshes[2]:
 		# (the town's main streets are drawn as wide as the decor says they
 		# are: Atmosphere.make_road_mesh)
@@ -1707,7 +1718,14 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if not srv and not loaded:
+		if not _debug_load:
+			_load_tick()
+			return
+		var step := _load_step
+		var began := Time.get_ticks_usec()
 		_load_tick()
+		_step_us[step] += Time.get_ticks_usec() - began
+		_step_frames[step] += 1
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -1868,6 +1886,8 @@ func _load_done() -> void:
 		return
 	if structure_view != null and structure_view.warming():
 		return
+	if _decor_node != null and _decor_node.warming():
+		return
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -1884,6 +1904,10 @@ func _load_done() -> void:
 		hud.refresh_minimap()
 	_try_focus()
 	_load_stage("Ready", 1.0)
+	if _debug_load:
+		for i in LOAD_STEPS.size():
+			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
+		print("LOAD view: %d entities built %d ms after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])
 

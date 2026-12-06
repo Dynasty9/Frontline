@@ -9,6 +9,10 @@ kind = "improved"
   appear.
 - **Routes in half the time, too.** The cover map and the network of routes your men and vehicles plan their moves
   on are ready in about 2.5 seconds rather than 4.8, so the battle starts sooner once the map is up.
+- **No more frozen loading screen for the town's furniture.** Your own game used to stop for a few seconds
+  building every fence, lamp, bench and road verge on the map before it showed you the battle. It now builds
+  what your opening view shows and brings the rest in over the battle's first half minute, nearest first, as it
+  already does with buildings.
 - **The same battlefields.** A seed gives exactly the map, the cover and the routes it gave before; only the wait
   is shorter.
 - Measured as the average of three different maps on a four-core computer.

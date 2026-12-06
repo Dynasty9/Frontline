@@ -196,7 +196,7 @@ def pr_body(version: str, baked: str, bump: str, draft_url: str, downloads: list
         f"**Merging this releases Frontline {tag}: {r['name']}.** It publishes [the release]({draft_url}) on GitHub,"
         f" tagged `{tag}`, with the downloads below; puts it on [the website]({changelog.WEBSITE}) (the downloads and"
         f" the changelog page); and tells the matchmaker, and through it every copy of the game, that there's an"
-        f" update. Railway redeploys the website and the matchmaker as it merges.",
+        f" update. Railway deploys the website and the matchmaker from it once it's published (the `production` branch).",
         "",
         "| | |",
         "| --- | --- |",

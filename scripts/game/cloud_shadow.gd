@@ -208,16 +208,24 @@ float cloud_sun(vec3 p) {
 
 // The contact shadows' share of the sun at this pixel (ContactShadowFx), for
 // a surface at this distance from the camera: one drawn in front of what the
-// image was worked out for (glass, smoke, water) takes none of it.
+// image was worked out for (glass, smoke, water) takes none of it. They're
+// Forward+'s alone, so Compatibility doesn't declare the image: it would take
+// one of the 16 textures a shader has there (ShaderBudget).
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 global uniform sampler2D contact_shadow : filter_nearest, repeat_disable;
+#endif
 global uniform vec4 contact_shadow_on;  // whether the image is there (x)
 
 float contact_sun(vec2 uv, float dist) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return 1.0;
+#else
 	if (contact_shadow_on.x <= 0.0) {
 		return 1.0;
 	}
 	vec2 m = textureLod(contact_shadow, uv, 0.0).rg;
 	return abs(m.g - dist) < 0.02 * dist + 0.06 ? m.r : 1.0;
+#endif
 }
 """
 
