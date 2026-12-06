@@ -327,13 +327,20 @@ void fragment() {
 ## the sunlight the smoke lets through to a point. The point's own sun ray,
 ## followed down to the map's plane, finds the smoke on it; only the part of
 ## that smoke hanging above the point shades it. The map fades out toward its
-## edges, so its end is never a line on the ground.
+## edges, so its end is never a line on the ground. The browser's renderer
+## draws no smoke shade (supported()), so there the texture isn't even
+## declared: it would take one of the 16 a shader has (ShaderBudget).
 const PATTERN := """
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 global uniform sampler2D smoke_shadow : filter_linear, repeat_disable;
+#endif
 global uniform vec4 smoke_shadow_map;  // the map's corner (x, z), 1 / its span, how much it shows
 global uniform vec4 smoke_shadow_sun;  // the sun's ray sideways a metre up (x, z), the plane's height
 
 float smoke_sun(vec3 p) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return 1.0;
+#else
 	if (smoke_shadow_map.w <= 0.0) {
 		return 1.0;
 	}
@@ -351,4 +358,5 @@ float smoke_sun(vec3 p) {
 	float smoke_s = max(smoke_v.b / smoke_v.r * 16.0, 0.5);
 	float smoke_above = 1.0 - smoothstep(smoke_y - 1.8 * smoke_s, smoke_y + 1.8 * smoke_s, p.y);
 	return exp(-smoke_v.r * smoke_above * smoke_edge * smoke_shadow_map.w);
+#endif
 }"""

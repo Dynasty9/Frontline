@@ -972,9 +972,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   third of the windows, in the barracks and the research post, under the factory's north lights and in the door
   lanterns (a gleam at night, a glimmer on a dark day); a ruin's lamps are out, and so are a house's once it's
   shelled, loses a wall or its roof catches fire. Weeds grow at the foot of walls and ivy up some of
-  them (most often on old stone), and a ruin's floor carries its fallen roof: soot, charred rafters, broken
-  tiles, plaster and glass; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
-  a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies
+  them (most often on old stone), and a ruin's floor carries its fallen roof: drifts of ash, charred rafters burned
+  through into lengths, broken tiles, the ceiling's plaster and glass; a burned house's windows have lost their
+  glass and curtains, its shutters hang scorched or are gone, its frames, doors and fittings are smoked and its
+  pictures gone, and its rooms' plaster is smoke-blackened and broken off most under the break, round the windows
+  and in the corners. A ruin's walls are broken off raggedly along their tops in their own brick or stone,
+  the face and the room's side each at its own height with the broken core between them, a stone house's top course
+  its own loose stones, the brick stepping back a course and a half brick at a time on its own joints, the render broken back off the brick
+  under it in rounded bites with hairline cracks running down from them (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
+  frame, hollow between its skins, its boards burned back raggedly, scorched black to
+  blistered for a metre and more below the burn, standing highest at the corners and lowest over the
+  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
+  rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
+  charred boards), a charred joist and bent rods
+  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
@@ -1439,7 +1450,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
   kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
   second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
-  them down hold the foot of the ropes for the rest; then the ropes are hauled in and she flies home (or stays
+  them down hold the foot of the ropes for the rest; then the ropes are cast off and she flies home (or stays
   where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
   into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
   them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
@@ -1451,7 +1462,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
   before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
   from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
-  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`).
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
+  with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
+  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
+  it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
+  lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
@@ -1618,7 +1634,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   flag face the rear, where the traffic comes from and the side's commander first looks from. A regular army's
   containers are olive, tan or grey; a militia's are rusty, faded commercial ones.
 - Buildings: FOB, barracks, factory, medic tent, research post, helipad (supply helicopters fly over cut
-  roads), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
+  roads; nothing may be built within 5 m of its pad), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
   camouflage nets, ammo caches, watchtowers (see 85 m, 115 m with a lookout up; shoot over walls), and Rebel
   tunnel entrances (move squads through the network or bring them back out with "Exit here"): a shaft dug down,
   shored with timber round its mouth with a ladder into it, sandbagged, a sheet of corrugated iron propped over its
@@ -2244,6 +2260,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
   legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
   the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  Levels of detail: every kind is built three times, at falling cost, and each animal is drawn from the level its
+  distance calls for, measured against its size (a sparrow drops its detail far sooner than a bear). Near, everything:
+  eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's paired fins, round legs and the full grain of fur
+  and feathers in the shader. Middle distance: the eyes, toes and small fins go, bodies and legs are lofted from fewer
+  sides, the grain stops and only the coat's colouring and markings remain. Far: the plainest silhouette, with
+  markings gone too and fish just silver. Each level is a batch of its own, so the choice costs a distance check per
+  animal and at most two more draws per kind; the far level carries a quarter to a half of the near one's triangles. The
+  ranges follow Settings > Graphics > View distance / detail (Near 0.6x, Medium 1x, Far 1.5x).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise

@@ -255,16 +255,140 @@ for the wings); `--scenario=storeys` blows in a wall under a floor.
 
 A heap of rubble (where the map has a house wall down, or where one is brought down in a fight) is
 `BuildingWeathering.heap` over the same boxes it always covered with: a faceted mound of broken masonry, highest
-at a crown off to one side, with lumps of brick (some still mortared together) and slabs of painted plaster on
-it, a joist or two run up out of it (charred or bare), and reinforcing rods bent out of it. Only a joist or a rod
+at a crown off to one side, lumpy (humps on its flanks), shaded smooth (not in facets) in the concrete photograph's
+grit, which no slope draws out, with lumps of brick (some still mortared together) and slabs of painted plaster on it and down
+its slopes and round its foot, a joist or two lying on it (charred or bare, one end buried, the other resting on it
+or the ground), and reinforcing rods bent out of it. Only a joist or a rod
 stands proud of the cover boxes, and lumps at its edges bed into the ground; the fixture checks every size a
 fallen wall leaves. Render two with `--building-kinds=rubble`.
 
+A heap where a house's wall came down is of what that wall was built of: the wall gives the heap its colour index
+one up in `size.y` (`Structure._rubble_of`; 0, for any other heap, keeps the mixed brick, stone and concrete), and
+the heap takes the house's finish and colours from it. A brick or rendered house's heap is its own bricks (half,
+whole, and two courses still mortared together, `BuildingWeathering.piece`) and crumbling lumps of grey-buff
+mortar (`MORTAR`) on brick-red and grey-buff dust, a rendered one's with slabs of its paint among them; a stone
+house's is its stones; a weatherboarded one's its boards and studs burned to charcoal on ash, a few tiles from its
+roof among them. Nothing in the game reads a heap's `size.y` as a height (`_vis_height` and `_fire_box`
+leave it out), so its cover, picking and fire are as before.
+
 A house that has gone dark (a ruin, or hit hard, holed or burning: see the lamplight above) also sheds debris at
-the foot of every wall (`BuildingWeathering.spill`: lumps of brick and render, plaster flakes, roof-tile shards,
-a splinter of timber, glass), thickest by the wall and thinning out over a metre and a half, all lying flat; it
+the foot of every wall (`BuildingWeathering.spill`: lumps of what the wall was built of, flakes of its render or
+crumbs of its mortar, roof-tile shards, a splinter of timber, glass), thickest by the wall and thinning out over a
+metre and a half, all lying flat. A brick wall drops its own bricks, a rendered one the common brick under its
+render and its render painted side up, a stone one its stones, and only a stone one drops stone; a burned
+weatherboarded one charred ends of its boards and flakes of its paint; it
 comes with the wall's rebuild when the house goes dark. Under a shot-out window lies its glass
 (`BuildingWeathering.shards`). Both draw from a stream of their own.
+
+## Ruins
+
+A ruined house's walls break off along their tops. A wall knows it's a ruin's when it's dark and stands on a
+ruin's floor (with no world, a dark wall). Its body stands whole to `Structure.RUIN_CUT` (2 m), drawn
+square-edged, its inside lining a little higher (`RUIN_LINED`); each of its parts that stood higher is noted with the colour it was
+drawn in (`_crown_parts`), and its broken crown is that part's own masonry carried on up in the same surface and
+colour, so the break reads as the same wall and not as lumps laid on it.
+
+`_ruin_profile` works out the break. A masonry wall is two leaves, the face's and the room's, with a core between,
+and each leaf breaks on its own: its runs are `[x0, x1, base, top, colour, leaf]`, `leaf` 1 for the face's, -1 for
+the room's and 0 for both (a corner's end, a brick or a stone long, is bonded through and stands as the face does;
+where a wall runs on into its next length its end is two leaves and the core, as anywhere along it).
+The columns are every width a brick breaks to (a quarter brick to two bricks; a stone's length) between the parts'
+and openings' edges, each standing to one of the wall's bed joints (`_ruin_courses`: brick every fourteenth of a
+metre, 12 mm up, and stone at its three course heights, where the surface lays them out in the world, so a course
+breaks off whole along its joint). Knots along the wall say roughly how high it stands: highest at the ends (the piers and
+corners hold best), lowest over an opening (its masonry goes first once the lintel's burned), lower all along a bay
+that took a blast. Along that it wanders a course or two up and down, a brick stands proud here and there, one is
+knocked out there, and now and then it drops several courses where a crack ran down; then `_ruin_rack` racks each
+leaf back as masonry breaks (a few courses at most from one column to the next, never alone more than a course above
+both neighbours, a stone never). The room's leaf breaks a few courses above or below the face's, the difference
+wandering along the wall; it's common brick, so in a stone house it breaks along a brick's courses. Neither leaf
+breaks lower than `RUIN_LOW` (2.25 m, over the cupboards, clocks and lamps that hang or stand on it) or an
+opening's head, and a shop's front stands whole under its fascia. Last, `_ruin_bond` lays each brick leaf course by
+course as a bricklayer's bond breaks: every course ends on one of its own perpend joints (now and then mid-brick, a
+half brick) and none reaches out past the course it stands on, so the top steps a course and a half brick at a time
+and every edge falls on the photograph's joints. Where those joints are is read off the brick photograph itself
+(`Structure.BRICK_PERPENDS`, fourteen courses of five, its bed joints at `BRICK_BED`), placed by where the wall stands
+in the world (`_bond_frame`; a wall that isn't square to the world, as the photograph is laid, gets a regular bond).
+A preview takes where its caller will stand it (`preview_model(..., at)`) so the studio's walls line up as a town's.
+
+A weatherboarded wall doesn't break, it burns (`_ruin_burn`): its break is a line the fire reached, a tenth of a
+metre at a time, from the same knots, wandering up and down along the wall, held to the same floor (`RUIN_LOW`, an
+opening's head). `_ruin_timber` draws what a timber frame looks like after the fire, not the wall's body carried
+on up. Above its body it's hollow, a frame with a skin either side: its studs (one at each end, either side of an
+opening, about 0.6 m apart between, a second row behind the plaster of a house's rooms) charred (the `charred`
+surface: timber cracked to charcoal, matte) and standing each to its own height, some above the boards, some burned
+to stumps, their tops gone to a point; the boards nailed across them outside, course by course, each burned back to
+its own length near that line, their ends charred and tapering (the upper edge goes first, flames climb); boards
+inside too (`_ruin_skin`), burned lower and more raggedly, since the fire was in the building; and between the skins, where the frame stood on the body, a charred sole
+along each skin and black charcoal with burned ends of boards fallen into it. Every length of board takes its colour
+from how far under the burn it is: charcoal just under it (dark grey, some of it furred with ash), then the paint
+burned off and the wood under it toasted a pale brown (a band that reads from afar), then the paint blistered,
+grey wood showing, then duller paint a metre and a half down, darker over an opening where the smoke poured up.
+Every board left outside, above the body and over its top courses (each over its own lap), is one scorch, corner by
+corner from the edge the boards burned back to, smoothed along the wall (`_scorch_board`, `_scorch_col`, one
+vertex-coloured mesh, closed boxes, so from the room a board's back shows, not a sliver of its top), so it runs on
+from board to board, those up at the edge in the `charred` surface; the room's side of the body is scorched the same way
+down from the inner skin's line, and the skin itself is smoked dark all over. Studs and posts are
+charcoal greyed with ash in places, the `charred` surface cracked in blocks a few centimetres across. A burned
+barn's tools burned or fell with its frame, and it sheds charred ends of its boards and flakes of its paint.
+
+`_ruin_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
+set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRICK`, the same brick the plaster
+shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
+on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
+running along the world's z): the brick photograph on its long faces; where a course broke off on top, the beds of
+the bricks under it, each a brick of its own (a stretcher long along the wall, a header wide across it, each row
+half a brick on, the joints between sunk and dark with the wall's mortar), each its own colour from the photograph
+at that brick, the photograph's grain read along the course from inside its own bricks, broken in facets a few
+centimetres across, matte, with thin crusts of the bed mortar the course above was laid in still stuck to it; and at
+a course's broken end, the bricks' ends: the photograph laid across the wall, a header to each of its bricks, on the
+same courses, so nothing is stretched along a face that looks along the wall. Its relief and roughness are read
+where its colour is. A course end that steps down to its neighbour has as often as not had its corner knocked off (a
+sloping break across it, a cached wedge). A stone leaf's top
+course is its own stones, and so is its room's leaf (a stone house's rooms are its rubble stone behind their
+plaster, not brick)
+(`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
+the core (`_ruin_core`, the `ruin_core` surface: broken brick or rubble in lime) stands lower than either, with
+broken bits lying on it. The render outside has come away back from the break (`_ruin_render_strip`: one mesh along
+each run of the edge, its colours in its vertices, points two to ten centimetres apart): a slow wander by the metre,
+and on that scallop after scallop where a flake of it let go, rounded, a hand to a forearm across, now and then a big
+bite, the cusps between them blunted; it lets go of the brick's steps rather than following them, and never back to
+the body's level top for long. Its thickness shows at the edge as a lip of fresh break, paler than the weathered
+face; hairline cracks run down a hand or two from the bottoms of a few bites and a dark streak or two of rain from
+others (`BuildingWeathering.stain`); now and then a sheet of it peels off, standing off the face over its own
+shadow, and a flake still hangs on at the edge here and there. Inside, the room's plaster stands to
+`RUIN_LINED` (2.2 m, everywhere under the room's leaf), the room's leaf flush with it above. It is a few grids
+(`_ruin_lining`) whose vertex colours carry two things to the plaster shader: in their alpha where the fire and
+water did most (under the break, round the openings, into the house's corners), where it breaks more of the plaster
+off and little mid-wall, each break's edge a pale ridge with a thin shadow on the masonry beside it; in their colour
+the paint darkened by the smoke, which the shader lays on the masonry where the plaster's gone too (the paint's own
+light is much the same whatever its colour): a charcoal grey, patchy and streaked, from about a metre and a half
+up, where the smoke hung under the ceiling, feathering down over half a metre to a grey-brown tide line at its
+lowest and a dirtier wash below, heaviest in plumes up from the openings. The room's leaf above it is smoked too. A room's plaster has no cement patches as a render has; a stone house's
+(`ruin_plaster_stone`) is on rubble stone.
+
+A burned house is burned inside too. Its windows have lost their glass (a few shards left in the putty) and
+curtains; its shutters hang wide or have come off, scorched nearly black; its openings' reveals are charred black
+under their heads and smoked down their sides, ash on their sills, and a plume of soot rises over each outside on the
+render or the brick of the break (`_plume`), and licks up the face either side of it, black at its edge (a
+`BuildingWeathering.stain` each side); its frames and doors are scorched
+(`BuildingKit.soot`: everything a kit builds darkened and browned, the more the higher it is), and so is everything
+fixed to its rooms' walls, which keep their places, low or high; nothing hangs on them any more. Along the foot of each wall inside lies what fell
+(`BuildingWeathering.fallen_in`: flakes of its plaster, smoked or white where they broke, shards of tile, charred
+ends, a drift of ash), and its floor (`BuildingWeathering.ruin`) is sooted dark under a film of grey ash, broad drifts
+of no shape laid one over another inside its walls with the tiles showing between, darker drifts over it, the
+rafters that came down burned through into two or three lengths each and lying askew, the ceiling's plaster in
+lumps and slabs, charred laths, broken tiles and glass, a rug in it charred. A brick or a stone lies
+knocked askew on a leaf here and there, more lie flat at the wall's foot on either side (a slab of render among
+them, none in a doorway), and where the wall still stands to the eaves a joist that bore on it is a charred stub in
+its pocket with soot up the brick round it: the fire was in the roof, so that's where the scorch is. Nothing hangs on
+a ruin's face above where it may break (no air conditioner up on it, no dish, no hood over the door), and the war's
+marks keep to its body; nothing stands or hangs off its room face higher than `RUIN_LOW` but those joist stubs, and
+what it drops outside, more than a stride off its face, lies on the ground. The
+wall's parts, its cover, stay whole: all of the crown is above a standing man's eyes.
+Render a rendered, a brick, a stone and a weatherboarded one with
+`--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber`; the town views `ruin` and
+`ruin-command` show one in the world.
 
 ## Barns
 
@@ -608,6 +732,77 @@ there are three.
   a soft sheen), their ends puckered with folds round a darker middle.
 
 Render them with `--building-kinds=bales`.
+
+## The helipad
+
+A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
+- **Laid to the ground.** The pad keeps the fall of the ground under it (a forward pad is graded, not levelled),
+  lifted where the ground humps above that plane so it never sinks into it (`Structure` hands it the ground's
+  height). It lies on a bed: a band of gravel at its edge, then earth the colour of the scoured ground round it, out
+  across a ragged margin, made up into a shoulder where the ground falls away and cut back where it rises.
+- **The ground round it** is the grass's (`Grass`): the downwash has scoured it bare at the pad's edge and flattened,
+  thinned and dried the grass to straw for a dozen metres and more, further downwind and reaching out in fingers
+  (`Grass.wash_at`). The ground shader draws it from the road field (`Grass.wash_field`: kept below a track's middle
+  so no wheel ruts run round the pad, its kind `Grass.WASH_KIND` so the shader knows it from a track) as the meadow's
+  own bare soil feathered out into turf dried to straw, and each grass clump carries how hard it's been scoured (its
+  custom data's alpha) so the grass shader dries it right down to straw, not just its tips. The trucks have worn a track to the pad from its side's
+  nearest FOB or HQ within 90 m (`Grass._pad_track`), or, where that base is too near for one, men a path on foot. A regular army's gravel bed and fuel pit are kept
+  clear of grass; a militia's slab has the grass up to its edge. A pad built mid-battle asks for the grass to be laid
+  out again (`World`), as a bunker does.
+- **The pad.** A regular army's is AM-2 aluminium landing mat, 38 mm thick, with tapered ramp panels staked along its
+  edges; a militia's is an old concrete slab standing 0.1 m proud, its edge broken back in a few rounded, ragged
+  bites (in 5 cm steps, the arris rounded down to the broken face) with earth, lumps and rubble lying in them.
+- **Its surface is a pattern** drawn in the pad's own frame (Mats `landing_mat` and `pad_concrete`, patterns 29 and
+  30; `pad_mark` in the surface shader is the 6.8 m touchdown circle, the 3.2 m H and the pad's number, 1 to 4, by
+  the pad's place in the world: a stencilled "P" and the figure, on the slab stencilled on again since and spared
+  the wear that takes the rest of its paint, `pad_number`). The mat's
+  3.66 by 0.61 m panels lie in a brick bond under a dark olive-drab non-skid coat, dusted khaki toward its edges, one mat with only the faintest
+  difference panel to panel, the odd single panel swapped in from another mat (a sandier coat, or worn toward the
+  metal); dark joints with the dirt packed in either side
+  and a locking bar at every panel's end, so the grid reads from the battle camera, every panel's edges rounded down
+  into its joints in the bump; the coat chipped to the metal along the panel edges and worn through in hard-edged
+  patches of bright, polished metal where the wheels come down and the crews walk from the nozzle. The slab is
+  poured in three bays each way, a darker, warmer old grey, its sawn joints spalled along their arrises, a strip of
+  green-black algae a few centimetres wide in them and patches of it along its edge, tea-brown stains where water
+  stood and dried; a crack across most bays and across the corner of some, dark where it's open and greyer where
+  it's hairline, a patchy dirty halo along it, its arrises broken out here and there to paler fresh concrete; worn down to the stones in places (rounded scaled patches in the concrete's own grit and pebbles), some bays cut
+  out and poured again, potholes filled with cold asphalt.
+  Both carry the paint (the mat's worn thin over the grit; the militia's rolled on by hand, patchy, never put back
+  over a patch, the ghost of an older circle round it) and what the helicopters leave: rubber and scuffs where the
+  wheels come down and arcs of it scrubbed where an aircraft was turned on the spot, soot in a fan aft of each
+  exhaust, streaked along the blast, oil soaked out round under the gearbox and the engines with a darker tide-line
+  where it dried, drips round them, and the spill where the hose comes on (`BuildingAirfield.NOZZLE`),
+  and the dust the downwash blows back toward the edges. An old pad has had years more of the soot and oil.
+- **Round it:** amber edge lights that glow by night (Mats `beacon`); tie-down rings let into the mat, two with their
+  chains still shackled on and lying where they were dropped (`BuildingAirfield._chain_mesh`: links lying flat and
+  on edge in turn), or the militia's half-buried tyres, their sidewalls painted white and the blocks of their treads left black; a
+  standard windsock (3.6 m sock, 0.9 m throat, five bands, a faded orange) on a 5 m galvanised mast hinged at its
+  foot (a militia's is a 48 mm scaffold tube in an old drum of concrete), its thin galvanised throat hoop and a
+  second hoop inside it hung from a spine and two stays off the swivel's collar, the sock tapering to half its throat, flying with the weather's wind and filled by its
+  breeze (`Fires.BREEZE`, a gust either way): held round between the hoops, and past the frame, the less wind, the
+  more it bends over where the air gives out and hangs (some 60 degrees at the tail in a breeze of 0.4), tapering to
+  under half its throat, its slack fabric flattening and twisting, creased sharp in three big folds, pinched every
+  metre or so and rippling (each ring down it bellied out or drawn in in turn), its normals the folded cloth's own
+  so they take the light; the fuel off the pad's side toward the corner the windsock and the flag leave free
+  (`BuildingAirfield.fuel_pit`: as far from the H as it can lie inside the 5 m ring the pad keeps clear round its
+  footprint, where nothing else may be built (`Defs.PAD_CLEAR`, `World.placement_error`); its tank some 8 m from the
+  H, inside a rotor's sweep, where a field refuelling point keeps its tanks tens of metres off): a pillow tank (its welded seams across its top, webbing handles round its flange) in a
+  lined pit inside a rounded earth bank 0.6 m high, battered back outside at 50 degrees or so and rounded round its corners, its line
+  wandering, clods on its outer face and its foot run out ragged (the earthworks' bank material, grown over
+  toward its foot through its UVs as a trench's banks are), the liner rucked up the inside and over the crest under two staggered
+  courses of sandbags (`BuildingAirfield._bag_mesh`: the game's bag shape with its seam's welt; their necks tied
+  off in tufts, paler where the cloth bunches, all in one mesh, `_bag_necks`), a bag laid round each corner, each bag sized, slumped,
+  turned and tied off its own way, in faded olive, hessian brown or coyote, the lower course dirtier; and a pump skid past its end bonded to
+  a grounding rod (a militia's faded, rusting drums on a pallet over ground black with spilt fuel, a hand pump in one), the hose run onto the pad to the nozzle on
+  its drip pan; a wheeled extinguisher (a militia's sand drum and extinguishers), chocks, and the flag, a draped cloth mesh
+  (`BuildingAirfield.flag_mesh`) turned to the wind.
+
+The windsock takes a wind direction in the pad's local space; placed pads use the shared weather wind, so the sock
+stays downwind when the pad is rotated.
+
+Render both sides' with `--building-kinds=helipad:0,helipad:1`; in a generated world with
+`tools/showcase/helipad-world.gd`; and where each side's commander would put one in the seed 3 battle with
+`tests/fixtures/environment-views.gd --capture-set=helipad`.
 
 ## The research post
 

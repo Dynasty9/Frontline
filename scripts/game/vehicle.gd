@@ -4373,45 +4373,237 @@ func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> 
 	_cables.multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
 
 
+const ROPE_THICK := 0.065  # a 40 mm fast rope, drawn a little heavy so it reads from the air
+const ROPE_TAIL := 3.0  # spare rope lying on the ground at the foot, so it never lifts clear
+const ROPE_HANG := 18  # (view) pieces the hanging rope is drawn in
+const ROPE_LIE := 16  # (view) and the rope lying on the ground
+const ROPE_SHADER := """shader_type spatial;
+// Eight-strand plaited rope: the strands cross in a diamond weave, olive with
+// a paler fleck, and the hollows between them sit darker.
+uniform vec3 strand : source_color = vec3(0.23, 0.25, 0.15);
+uniform vec3 fleck : source_color = vec3(0.42, 0.42, 0.29);
+varying float along;
+void vertex() {
+	// the pieces are stretched to length, so the weave is counted in metres
+	along = (UV.y * 2.0 - 0.5) * length(MODEL_MATRIX[1].xyz);
+}
+void fragment() {
+	float u = UV.x * 8.0;
+	float v = along * 22.0;
+	float a = abs(fract(u + v) - 0.5);
+	float b = abs(fract(u - v) - 0.5);
+	float weave = smoothstep(0.05, 0.3, min(a, b));
+	float over = step(0.5, fract((u + v) * 0.5));
+	vec3 woven = mix(strand * 0.45, mix(strand, fleck, over * 0.55), weave);
+	// too far off to pick out a strand: one even colour, not a shimmer
+	float far = clamp(fwidth(v) * 2.5, 0.0, 1.0);
+	ALBEDO = mix(woven, mix(strand, fleck, 0.2) * 0.85, far);
+	ROUGHNESS = 0.95;
+}
+"""
+
 var _rope_lines: MultiMeshInstance3D
-var _rope_len := 0.0  # (view) how much rope is paid out
+var _rope_bars: Array[MeshInstance3D] = []
+var _rope_len := 0.0  # (view) how much rope has run out of the door
+var _rope_run := 0.0  # (view) how fast it's running out
+var _rope_drop := -1.0  # (view) how far the cast-off ropes have fallen (-1: still made fast)
+var _rope_drop_v := 0.0
+var _rope_lie_t := 0.0  # (view) how long they've lain where they fell
+var _rope_tops: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # (view) where each was made fast when it was let go
+var _rope_vt := 0.0  # (view) her own clock for the sway, so it runs as smooth as the picture
+var _rope_pts := PackedVector3Array()
+var _rope_pins := PackedVector3Array()
 
 
-## (view) The ropes hang plumb from the bars over the cabin doors to the
-## ground, however she's tilted: kicked out in a second, hauled in slower.
+## (view) The fast ropes. Each is kicked out of its door as a coil and runs out
+## under its own weight until the tail is on the ground; then it hangs from
+## the bar over the door, bowed and stirred by the downwash, pulled straight
+## through the hands and boots of the men on it and loose below the lowest of
+## them. Nobody hauls a fast rope back in: the crew chief pulls the pin, it
+## falls where it hung and lies there.
 func _rope_view(dt: float) -> void:
 	if ropes <= 0 and _rope_len <= 0.0:
-		if _rope_lines:
-			_rope_lines.visible = false
 		return
 	if _rope_lines == null:
-		var spans := MultiMesh.new()
-		spans.transform_format = MultiMesh.TRANSFORM_3D
-		spans.mesh = Res.cyl(0.5, 0.5, 1.0, 6)
-		spans.instance_count = 2
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.30, 0.31, 0.20)
-		mat.roughness = 0.95
-		_rope_lines = MultiMeshInstance3D.new()
-		_rope_lines.multimesh = spans
-		_rope_lines.material_override = mat
-		_rope_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_rope_lines)
+		_rope_build()
+	var out := ropes > 0
+	if out and _rope_drop >= 0.0:
+		# rigged again over the old ropes: start a fresh pair
+		_rope_drop = -1.0
+		_rope_len = 0.0
+		_rope_run = 0.0
 	var full := 0.0
 	for i in 2:
-		var top := to_global(_rope_top_local(i))
-		full = maxf(full, top.y - world.ground_y(top))
-	_rope_len = move_toward(_rope_len, full if ropes > 0 else 0.0, dt * (16.0 if ropes > 0 else 9.0))
-	_rope_lines.visible = _rope_len > 0.05
-	if not _rope_lines.visible:
-		return
+		if out:
+			_rope_tops[i] = to_global(_rope_top_local(i))
+		full = maxf(full, _rope_tops[i].y - world.ground_y(_rope_tops[i]) + ROPE_TAIL)
+	if out:
+		if _rope_len <= 0.0:
+			_rope_lines.global_transform = Transform3D(Basis.IDENTITY, global_position)
+			_rope_lines.scale = Vector3.ONE
+		# the coil falls away from the door: slow for the first metre, then it runs
+		_rope_run = minf(_rope_run + 14.0 * dt, 22.0)
+		_rope_len = minf(_rope_len + _rope_run * dt, full)
+	elif _rope_drop < 0.0:
+		_rope_drop = 0.0
+		_rope_drop_v = 0.0
+		_rope_lie_t = 0.0
+		_rope_len = maxf(_rope_len, 0.01)
+	else:
+		_rope_drop_v += 9.8 * dt
+		_rope_drop += _rope_drop_v * dt
+		if _rope_drop > full:
+			# down: it lies a while, then it's lost in the grass
+			_rope_lie_t += dt
+			if _rope_lie_t > 14.0:
+				_rope_len = 0.0
+				_rope_lines.visible = false
+				return
+	for bar in _rope_bars:
+		bar.visible = out
+	_rope_lines.visible = true
+	var thick := ROPE_THICK * clampf(14.0 - _rope_lie_t, 0.0, 1.0)
+	var org := _rope_lines.global_position
+	var mm := _rope_lines.multimesh
+	_rope_vt += dt
 	for i in 2:
-		var a := _rope_top_local(i)
-		var top := to_global(a)
-		var b := to_local(top + Vector3.DOWN * minf(_rope_len, top.y - world.ground_y(top)))
-		var span := b - a
-		var basis := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(0.09, span.length(), 0.09))
-		_rope_lines.multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
+		_rope_shape(i, _rope_vt)
+		var at := i * (ROPE_HANG + ROPE_LIE)
+		for k in ROPE_HANG + ROPE_LIE:
+			var a := _rope_pts[k]
+			var span := _rope_pts[k + 1] - a
+			var l := span.length()
+			if l < 0.004:
+				mm.set_instance_transform(at + k, Transform3D(Basis.from_scale(Vector3.ZERO), a - org))
+				continue
+			var basis := Basis(Quaternion(Vector3.UP, span / l)).scaled_local(Vector3(thick, l + 0.012, thick))
+			mm.set_instance_transform(at + k, Transform3D(basis, a + span * 0.5 - org))
+
+
+func _rope_build() -> void:
+	var spans := MultiMesh.new()
+	spans.transform_format = MultiMesh.TRANSFORM_3D
+	spans.mesh = Res.cyl(0.5, 0.5, 1.0, 8)
+	spans.instance_count = 2 * (ROPE_HANG + ROPE_LIE)
+	var sh := Shader.new()
+	sh.code = ROPE_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_rope_lines = MultiMeshInstance3D.new()
+	_rope_lines.multimesh = spans
+	_rope_lines.material_override = mat
+	# drawn in the world, not on her: a rope that's been let go stays where it
+	# fell when she flies off
+	_rope_lines.top_level = true
+	add_child(_rope_lines)
+	_rope_pts.resize(ROPE_HANG + ROPE_LIE + 1)
+	# the bar each rope is made fast to, swung out over the door
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.09, 0.1, 0.1)
+	steel.roughness = 0.6
+	steel.metallic = 0.5
+	for i in 2:
+		var tip := _rope_top_local(i)
+		var root := Vector3(tip.x * 0.55, tip.y + 0.12, tip.z)
+		var arm := tip - root
+		var bar := MeshInstance3D.new()
+		bar.mesh = Res.cyl(0.035, 0.035, 1.0, 6)
+		bar.material_override = steel
+		bar.transform = Transform3D(Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1.0, arm.length() + 0.1, 1.0)), (root + tip) * 0.5)
+		add_child(bar)
+		_rope_bars.append(bar)
+
+
+## (view) The line rope `i` takes, top to tail, into _rope_pts: ROPE_HANG
+## pieces in the air and ROPE_LIE on the ground.
+func _rope_shape(i: int, t: float) -> void:
+	var top := _rope_tops[i]
+	var gy := world.ground_y(top)
+	var side := (global_transform.basis.x * (1.0 if (i & 1) == 0 else -1.0)).slide(Vector3.UP).normalized()
+	var fore := Vector3.UP.cross(side)
+	var ph := float(i) * 2.4 + float(eid) * 0.7
+	var paid := _rope_len
+	if _rope_drop >= 0.0:
+		top.y = maxf(top.y - _rope_drop, gy + 0.03)
+	var hang := minf(paid, top.y - gy)  # rope in the air
+	var lie := paid - hang  # rope on the ground
+	var end := Vector3(top.x, top.y - hang, top.z)
+	# What holds it: the bar, the hands and boots of each man on it (highest
+	# first), and the ground under the tail.
+	_rope_pins.clear()
+	_rope_pins.append(top)
+	if _rope_drop < 0.0:
+		var men: Array = world.soldiers_near(Vector3(top.x, gy, top.z), 1.2)
+		var last_y := top.y
+		for pass_n in 2:
+			var best: Soldier = null
+			for s: Soldier in men:
+				if s.act != Soldier.Act.ROPE or s.life != Soldier.Life.ALIVE or s.global_position.y + 1.5 >= last_y - 0.2:
+					continue
+				if best == null or s.global_position.y > best.global_position.y:
+					best = s
+			if best == null:
+				break
+			var f := best.global_transform.basis.z.slide(Vector3.UP).normalized() * -1.0
+			var p := best.global_position
+			if p.y + 1.5 < end.y:
+				break
+			_rope_pins.append(p + f * 0.3 + Vector3.UP * 1.5)
+			_rope_pins.append(Vector3(p.x, maxf(p.y + 0.42, end.y), p.z) + f * 0.2)
+			last_y = p.y + 0.42
+	_rope_pins.append(end)
+	# Loose rope bows out between the things that hold it and swings in the
+	# downwash; rope with a man's weight on it only shivers. A tail still in
+	# the air has nothing to hold it and whips.
+	var grounded := lie > 0.0
+	var falling := _rope_drop >= 0.0
+	var total := 0.0
+	for k in _rope_pins.size() - 1:
+		total += _rope_pins[k].distance_to(_rope_pins[k + 1])
+	var seg := 0
+	var from := 0.0
+	var last := _rope_pins.size() - 2
+	for k in ROPE_HANG + 1:
+		var d := total * float(k) / float(ROPE_HANG)
+		while seg < last and d > from + _rope_pins[seg].distance_to(_rope_pins[seg + 1]):
+			from += _rope_pins[seg].distance_to(_rope_pins[seg + 1])
+			seg += 1
+		var a := _rope_pins[seg]
+		var b := _rope_pins[seg + 1]
+		var l := maxf(a.distance_to(b), 0.001)
+		var u := clampf((d - from) / l, 0.0, 1.0)
+		var p := a.lerp(b, u)
+		var loaded := seg < last and _rope_pins.size() > 2
+		var free := seg == last and not grounded
+		var amp := 0.012 if loaded else minf(l * 0.035, 0.42)
+		var bow := sin(u * PI)
+		var whip := 0.0
+		if free:
+			# pinned at the top only: the swing grows all the way down
+			bow = u * u * 1.6
+			whip = u * minf(l * 0.05, 0.5)
+		if falling:
+			# let go: it crumples as it comes down
+			bow = sin(u * PI * 3.0 + ph) * 0.6
+			amp = minf(l * 0.05, 0.3)
+		var sway := sin(t * 1.7 + ph) * 0.55 + sin(t * 2.9 + ph * 1.7) * 0.25
+		var cross := sin(t * 2.3 + ph * 0.6 + u * 2.6) * 0.5
+		p += side * (amp * bow * (0.55 + sway) + whip * sin(t * 4.3 + ph + u * 3.0))
+		p += fore * (amp * bow * cross * (2.0 if free else 1.0))
+		p.y = maxf(p.y, gy + 0.03)
+		_rope_pts[k] = p
+	# The tail on the ground: it lands in a loose curl out from under the door,
+	# and a rope that's been let go piles more of itself on top.
+	var turn := 0.0
+	var here := _rope_pts[ROPE_HANG]
+	var step := lie / float(ROPE_LIE)
+	var tight := 2.2 / maxf(lie, 2.0) + 0.55
+	for k in ROPE_LIE:
+		turn += step * tight * (1.0 + 0.5 * sin(float(k) * 1.9 + ph))
+		var dir := side * cos(turn + ph) + fore * sin(turn + ph)
+		here += dir * step
+		here.y = world.ground_y(here) + 0.03 + (0.02 if (k & 1) == 1 else 0.0)
+		_rope_pts[ROPE_HANG + 1 + k] = here
 
 
 var spray: GeometryInstance3D
