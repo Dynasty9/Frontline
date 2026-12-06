@@ -9,7 +9,7 @@ extends SceneTree
 ## build, for a before and after):
 ##   godot --fixed-fps 30 --resolution 854x480 --script tools/showcase/wildlife-motion.gd -- \
 ##     --scenario=naval --seed=3 --mood=day --preset=low --nohud --set=wildlife:2 \
-##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup [--wl-shots=big,deer,...])
+##     --wl-stage=birds --wl-out=DIR --wl-seconds=12   (birds, fish, deer, coyote, bear, lineup [--wl-shots=big,deer,...] [--wl-lod=0|1|2])
 ## Frames are written as DIR/f0000.jpg on; the world's loading isn't in them.
 
 const STARLING := 1
@@ -330,6 +330,9 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wl-shots="):
 			only = arg.get_slice("=", 1)
+		elif arg.begins_with("--wl-lod="):
+			# (every animal at one level of detail, 0 the finest, for a look at it)
+			wl.Batch.force = int(arg.get_slice("=", 1))
 	for sh in shots:
 		if only != "" and not (sh[0] in only.split(",")):
 			continue

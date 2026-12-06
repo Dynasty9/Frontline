@@ -1609,7 +1609,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   flag face the rear, where the traffic comes from and the side's commander first looks from. A regular army's
   containers are olive, tan or grey; a militia's are rusty, faded commercial ones.
 - Buildings: FOB, barracks, factory, medic tent, research post, helipad (supply helicopters fly over cut
-  roads), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
+  roads; nothing may be built within 5 m of its pad), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
   camouflage nets, ammo caches, watchtowers (see 85 m, 115 m with a lookout up; shoot over walls), and Rebel
   tunnel entrances (move squads through the network or bring them back out with "Exit here"): a shaft dug down,
   shored with timber round its mouth with a ladder into it, sandbagged, a sheet of corrugated iron propped over its
@@ -2235,6 +2235,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
   legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
   the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  Levels of detail: every kind is built three times, at falling cost, and each animal is drawn from the level its
+  distance calls for, measured against its size (a sparrow drops its detail far sooner than a bear). Near, everything:
+  eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's paired fins, round legs and the full grain of fur
+  and feathers in the shader. Middle distance: the eyes, toes and small fins go, bodies and legs are lofted from fewer
+  sides, the grain stops and only the coat's colouring and markings remain. Far: the plainest silhouette, with
+  markings gone too and fish just silver. Each level is a batch of its own, so the choice costs a distance check per
+  animal and at most two more draws per kind; the far level carries a quarter to a half of the near one's triangles. The
+  ranges follow Settings > Graphics > View distance / detail (Near 0.6x, Medium 1x, Far 1.5x).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise

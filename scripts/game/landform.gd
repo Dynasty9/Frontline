@@ -93,12 +93,25 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 		delta.resize(heights.size())
 		for z in range(1, n - 1):
 			for x in range(1, n - 1):
+				# (the lowest of the four neighbours, the first of those as low:
+				# west, east, north, south, each written out rather than listed
+				# in an array made for every cell of every pass)
 				var i := z * n + x
 				var low := i
-				for j in [i - 1, i + 1, i - n, i + n]:
-					if heights[j] < heights[low]:
-						low = j
-				var amount := maxf(0.0, heights[i] - heights[low] - STEP * 0.8) * 0.22
+				var floor_h := heights[i]
+				if heights[i - 1] < floor_h:
+					low = i - 1
+					floor_h = heights[low]
+				if heights[i + 1] < floor_h:
+					low = i + 1
+					floor_h = heights[low]
+				if heights[i - n] < floor_h:
+					low = i - n
+					floor_h = heights[low]
+				if heights[i + n] < floor_h:
+					low = i + n
+					floor_h = heights[low]
+				var amount := maxf(0.0, heights[i] - floor_h - STEP * 0.8) * 0.22
 				delta[i] -= amount
 				delta[low] += amount
 		for i in heights.size():
@@ -130,12 +143,14 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 	roll.fractal_type = FastNoiseLite.FRACTAL_FBM
 	roll.fractal_octaves = 2
 	roll.fractal_gain = 0.35
+	var seaside: bool = not water.coast.is_empty()
 	for z in n:
+		var wz := z * STEP - half
+		var coast_x: float = water.coast_x(wz) if seaside else 0.0  # (the shoreline at this row)
 		for x in n:
 			var i := z * n + x
 			var wx := x * STEP - half
-			var wz := z * STEP - half
-			var coast := 1.0 if water.coast.is_empty() else smoothstep(0.0, 85.0, water.coast_x(wz) - wx - 18.0)
+			var coast := 1.0 if not seaside else smoothstep(0.0, 85.0, coast_x - wx - 18.0)
 			# Blend the boundary into the distant ground ring without a vertical seam.
 			var edge := smoothstep(0.0, 36.0, half - maxf(absf(wx), absf(wz)))
 			# Keep the beach graded when runoff deposits sediment at the foot of the hills.
@@ -149,7 +164,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 			if fractured:
 				# (fading over a wider margin than the hills, so the floor never banks up steeply)
 				var margin := smoothstep(0.0, 140.0, half - maxf(absf(wx), absf(wz)))
-				var shore := 1.0 if water.coast.is_empty() else smoothstep(0.0, 140.0, water.coast_x(wz) - wx - 18.0)
+				var shore := 1.0 if not seaside else smoothstep(0.0, 140.0, coast_x - wx - 18.0)
 				var swell := ROLL_METRES * (1.0 + clampf(roll.get_noise_2d(wx, wz) * 1.5, -1.0, 1.0))
 				heights[i] += swell * calm[i] * shore * margin
 	# Rain cuts branching gullies and deposits scree at their feet. Do not clamp

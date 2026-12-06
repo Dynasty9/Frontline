@@ -161,8 +161,12 @@ func _ready() -> void:
 	loaded = srv
 	set_process(not srv)
 	visible = srv
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("The ground")
 	terrain = TerrainMap.new(self)
 	_load_mark("terrain ready")
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("Setting up")
 	water = WaterMap.new(self)
 	if has_view:
 		_build_environment()
@@ -374,6 +378,8 @@ func build() -> void:
 		_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("")
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
 	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
@@ -383,6 +389,19 @@ func build() -> void:
 
 var _staged := false  # build() is waiting a frame between its stages
 var _answer_ms := 0
+var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
+var _stage_us := 0
+
+
+## (FL_DEBUG_LOAD=1) Prints how long the stage just ended took, as the next
+## one is named: where a slow load spends its time. (The loading screen's
+## stages, so one name can come up more than once.)
+func _stage_took(next: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _stage_us > 0:
+		print("LOAD %-32s %6d ms" % [_stage_was, (now - _stage_us) / 1000])
+	_stage_was = next
+	_stage_us = now
 
 
 ## (a stage of a staged build, on the desktop) Has the window answer the
@@ -407,6 +426,8 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took(text)
 	if _pump.is_valid():
 		_pump.call()
 	if LocalServer.child:
@@ -512,8 +533,9 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
-		# New earth banks bury plants that are already streamed into the view.
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		# New earth banks bury plants that are already streamed into the view,
+		# and a new helipad's downwash strips them off its pad and bed.
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -554,7 +576,7 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -803,7 +825,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
-	for st in structures_near(pos, 16.0):
+	var clear := Defs.clear_of(kind)
+	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
 		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
@@ -813,6 +836,12 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
+		# a helipad keeps a ring round its pad clear, whichever goes up first:
+		# nothing is built inside it, nor the pad laid where its ring takes in
+		# something already standing (each footprint grown by its own ring)
+		var st_clear := Defs.clear_of(st.skind)
+		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
+			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
@@ -1480,7 +1509,9 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_decor_node.queue_free()
 	_decor_node = Decor.new()
 	add_child(_decor_node)
-	_decor_node.build(self, decor)
+	# (a joining player's is built as it comes into view: Decor.build. A
+	# measured run's all at once, so none of it is built in the frames measured.)
+	_decor_node.build(self, decor, not srv and not settings.has("perf_at"))
 	if _road_meshes[2]:
 		# (the town's main streets are drawn as wide as the decor says they
 		# are: Atmosphere.make_road_mesh)
@@ -1838,6 +1869,8 @@ func _load_done() -> void:
 	if soldier_view != null and soldier_view.warming():
 		return
 	if structure_view != null and structure_view.warming():
+		return
+	if _decor_node != null and _decor_node.warming():
 		return
 	loaded = true
 	_load_mark("client ready")

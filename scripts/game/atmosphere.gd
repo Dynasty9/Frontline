@@ -678,12 +678,25 @@ static func terrain_materials() -> Array[Texture2DArray]:
 	return _material_arrays
 
 
+const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
+
+
+## The ground's and the roads' shaders as CloudShadow.make is given them (and
+## ShaderBudget's test).
+static func ground_source() -> String:
+	return MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS))
+
+
+static func road_source() -> String:
+	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS)))
+
+
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground = MeshInstance3D.new()
 	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS)), CloudShadow.OWN_LIGHT | CloudShadow.PROBES)
+	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -735,7 +748,7 @@ func _build_ground() -> void:
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS))), CloudShadow.PROBES)
+	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
@@ -3128,12 +3141,20 @@ uniform bool terrain_detail = true;
 uniform sampler2D surface_bake : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform sampler2D scenery_bake : hint_default_white, filter_linear, repeat_disable;
 uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D biome_tex : filter_linear, repeat_enable;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+// Compatibility (the browser) gives a shader 16 textures, the engine's own
+// among them (ShaderBudget), and the ground would want 17. There it goes
+// without the scans' relief and roughness (a browser lights the ground per
+// vertex, so a pixel's normal does little there anyway), the leafy grass
+// photograph (the pasture survey stands in) and, beyond the map, the forest
+// cover.
 uniform sampler2D backdrop_tex : filter_linear_mipmap, repeat_disable;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D forest_cover : hint_default_black, filter_linear, repeat_disable;
+#endif
 uniform bool woodland_ready = false;
 uniform vec3 grass_a : source_color = vec3(0.24, 0.29, 0.19);
 uniform vec3 grass_b : source_color = vec3(0.32, 0.36, 0.24);
@@ -3203,11 +3224,21 @@ vec4 surface_color(float layer, vec3 p, vec3 weights) {
 	return x * weights.x + y * weights.y + z * weights.z;
 }
 
+// A scan's relief: normal XY, baked crevice visibility and roughness, in one
+// linear-data texture (on Compatibility a flat, rough stand-in: see above).
+vec4 surface_scan(vec3 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return vec4(0.5, 0.5, 0.8, 0.9);
+#else
+	return texture(material_surfaces, uv);
+#endif
+}
+
 // Normal XY, baked crevice visibility and roughness share one linear-data texture.
 vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-	vec4 x = texture(material_surfaces, vec3(p.zy, layer));
-	vec4 y = texture(material_surfaces, vec3(p.xz, layer));
-	vec4 z = texture(material_surfaces, vec3(p.xy, layer));
+	vec4 x = surface_scan(vec3(p.zy, layer));
+	vec4 y = surface_scan(vec3(p.xz, layer));
+	vec4 z = surface_scan(vec3(p.xy, layer));
 	vec2 nx = x.rg * 2.0 - 1.0;
 	vec2 ny = y.rg * 2.0 - 1.0;
 	vec2 nz = z.rg * 2.0 - 1.0;
@@ -3266,8 +3297,14 @@ float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 wa
 // shade; thin dry turf shows through first where its own relief stands highest.
 vec3 meadow_color(vec2 p, float moisture, float blend) {
 	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// (the survey scaled to the leafy scan's mean light, for its light and shade)
+	vec3 blades_a = scan_linear(texture(material_colors, vec3(p * 0.5, 7.0)).rgb) * (0.2445 / 0.0747);
+	vec3 blades_b = scan_linear(texture(material_colors, vec3(turned * 0.43 + 0.37, 7.0)).rgb) * (0.2445 / 0.0747);
+#else
 	vec3 blades_a = scan_linear(texture(meadow_grass, p * 0.5).rgb);
 	vec3 blades_b = scan_linear(texture(meadow_grass, turned * 0.43 + 0.37).rgb);
+#endif
 	float light_a = dot(blades_a, vec3(0.2126, 0.7152, 0.0722));
 	float light_b = dot(blades_b, vec3(0.2126, 0.7152, 0.0722));
 	float blades = mix(light_a, light_b, height_blend(light_a * 2.5, light_b * 2.5, blend));
@@ -3508,8 +3545,8 @@ void fragment() {
 		float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
 		vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
 		vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
-		vec4 across_x = texture(material_surfaces, vec3(gully_p.zy, 9.0));
-		vec4 across_z = texture(material_surfaces, vec3(gully_p.xy, 9.0));
+		vec4 across_x = surface_scan(vec3(gully_p.zy, 9.0));
+		vec4 across_z = surface_scan(vec3(gully_p.xy, 9.0));
 		// (the side projections as surface_data builds them, with the channel walls steepened)
 		vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
 		vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
@@ -3552,8 +3589,12 @@ void fragment() {
 	if (terrain_detail) {
 		float woodland;
 		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+			woodland = 0.0;
+#else
 			woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
 			woodland *= forest_habitat(p, geology, slope);
+#endif
 		} else {
 			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
 			woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
@@ -3620,6 +3661,9 @@ void fragment() {
 		if (near_road > 0.01) {
 			float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
 			float gravelled = smoothstep(0.3, 0.7, road_map.a);
+			// (round a helipad, its alpha a little above a track's: the ground
+			// the downwash has scoured, Grass.wash_field)
+			float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
 			// across the road, outward: down the nearness field
 			vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
 				texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
@@ -3639,7 +3683,8 @@ void fragment() {
 			float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
 			// (in tufts with the earth between them, not a lawn)
 			float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
-			float coverage = smoothstep(mix(-0.25, -0.55, gravelled), 0.9, worn) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+			// (the scoured ground feathers out into the turf over metres, not at a line)
+			float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
 			float track = height_blend(moss_sample.a, trail.a, coverage);
 			// the trail's grain, in the dust of this country (its mean linear colour
 			// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
@@ -3711,6 +3756,12 @@ void fragment() {
 			vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
 			// (a gravel road's spill thins out over a metre of soil and stones)
 			dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
+			// Round a helipad the downwash has stripped the meadow to its own bare
+			// soil (not a track's pale dust), and past that beaten the grass flat
+			// and dried it to straw, the more the nearer the pad.
+			dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
+			float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
+			moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
 			dust *= 1.0 - wet * 0.3;
 			// what grass there is down the crown is trampled and dusty
 			moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);
@@ -3743,7 +3794,7 @@ void fragment() {
 	float shore_roughness = 0.9;
 	if (shore_stone > 0.001) {
 		col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
-		vec4 grain = texture(material_surfaces, vec3(p * 0.65, 5.0));
+		vec4 grain = surface_scan(vec3(p * 0.65, 5.0));
 		vec3 grain_n = grain.rgb * 2.0 - 1.0;
 		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
 		shore_roughness = clamp(grain.a, 0.65, 1.0);
