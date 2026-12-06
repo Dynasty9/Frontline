@@ -4,6 +4,230 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.3.1: Battles load faster
+
+*6 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.3.1)
+
+### Improved
+
+#### Battles load faster
+
+Laying out a battlefield takes about half as long: the ground, the town, the woods and the routes across them are worked out in about six seconds where they took eleven and a half.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Half the wait for the map.** A full 1 km battle's ground, water, town, farms and woods are laid out in about
+  3.7 seconds, where they took 6.8: that is the stretch of the loading screen before the battlefield starts to
+  appear.
+- **Routes in half the time, too.** The cover map and the network of routes your men and vehicles plan their moves
+  on are ready in about 2.5 seconds rather than 4.8, so the battle starts sooner once the map is up.
+- **No more frozen loading screen for the town's furniture.** Your own game used to stop for a few seconds
+  building every fence, lamp, bench and road verge on the map before it showed you the battle. It now builds
+  what your opening view shows and brings the rest in over the battle's first half minute, nearest first, as it
+  already does with buildings.
+- **The same battlefields.** A seed gives exactly the map, the cover and the routes it gave before; only the wait
+  is shorter.
+- Measured as the average of three different maps on a four-core computer.
+
+</details>
+
+#### Fast ropes that look like ropes
+
+The ropes helicopters put their men down are now thick plaited fast ropes that hang, sway and coil on the ground, and the men slide down them hands and boots on the rope.
+
+![A Ghost Hawk over a walled yard: the ropes bow in the rotor wash, their tails coiled on the ground](changelog/v2.3.1/fast-rope-look/fast-rope.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **The ropes** were two straight rods. Now each runs out of its door under its own weight, hangs bowed and
+  stirring in the downwash, pulls straight under the men on it and leaves a few metres of tail coiled on the
+  ground. It casts a shadow.
+- **The men** no longer climb down as if on a ladder. They slide as they really do, with no harness: hands on the
+  rope in front of the face, knees up and boots clamped round it, rifle slung across the back.
+- **When the last man is down** the ropes are cast off rather than hauled in: they fall where they hung and lie
+  there for a few seconds.
+- Nothing about how fast-roping plays has changed.
+
+![Two men near the foot of the ropes: gloves on the rope, boots clamped round it, rifles slung](changelog/v2.3.1/fast-rope-look/on-the-rope.jpg)
+
+</details>
+
+#### Helipads laid out as forward landing pads
+
+A helipad is a forward landing pad now: the Coalition's aluminium landing mat or the Rebels' old cracked concrete, laid to the ground on a bed of gravel and worn by the helicopters, with a full-size windsock, a fuel point and a fire point beside it.
+
+![Both sides' helipads where their commanders build them in a battle, from the battle camera, before and after](changelog/v2.3.1/helipad/comparison.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **The Coalition's pad** is aluminium landing mat: long panels laid in a staggered bond under a dark olive-drab non-skid coat, dusted khaki toward its edges, dust packed along the joints so the grid reads from the battle camera, the coat worn through to bright bare metal where the wheels come down, a stencilled pad number. **The Rebels'** is an old concrete slab: poured in bays, cracked, dark algae in its joints, stained where water stood, patched with new concrete, its edge broken back in ragged scallops with broken pieces and rubble lying off it, its pad number stencilled on again. They mark its edge with half-buried tyres, their sidewalls painted white and their treads left black.
+- **Laid to the ground:** a pad follows the fall of the ground under it and sits on a bed of gravel and bare earth, built up where the ground drops away.
+- **Worn by use:** the downwash scours the ground round a pad back to bare soil and thins the grass round it, further downwind; a truck track or a footpath runs to it from the nearest base. The paint is worn where the wheels come down, with soot and oil stains round the H. No two pads wear the same, and the grass no longer grows up through a pad built mid-battle.
+- **Round it:** a full-size windsock in faded orange on a thin hoop, half filled by the breeze, tapering and rippling as it bends over and hangs; a cloth flag; the Coalition's fuel bladder in a lined pit inside an earth bank off the pad's corner, sandbags along its crest, its hose run past a pump to a nozzle at the pad's edge (the Rebels' fuel is a stack of faded, rusting drums with a hand pump, their windsock on a scaffold tube in a drum of concrete); a wheeled fire extinguisher (the Rebels' a sand drum); chocks.
+- **Room round it:** nothing can be built within 5 m of a pad's edge, and a pad can't be laid within 5 m of another building, so the windsock, the fuel point and a helicopter's rotors have their room.
+
+![Close up: the Coalition's landing mat and fuel pit, the Rebels' concrete pad, and a pad on sloping ground, before and after](changelog/v2.3.1/helipad/closeup.jpg)
+
+</details>
+
+#### A clearer battlefield: map and key stats stay, lists come when needed
+
+The minimap, the status line and your objectives stay on screen; the order of battle, fire missions and log stay out of sight until you move the cursor to their edge. Warnings and newly pinned or broken squads still show.
+
+![The same moment: before, every list up; after, the battle with the map and key stats, the left column when the cursor goes to it, and how a pinned squad and a warning still get through (staged for the picture)](changelog/v2.3.1/hide-side-panels/comparison.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Always on screen:** the minimap, the status line (your side, supply and its rate, units, FOBs, towns and the clock) and a mission's objectives.
+- **Out of sight until you reach for them:** move the cursor to the left for the order of battle and fire missions, or to the right for the log. Each comes up at once and fades away when you go back to the battle.
+- **Nothing urgent is missed:** cautions, warnings and teammates' chat still appear in the log's place. A squad that has just been pinned, is routing or is low on ammunition, or a vehicle just immobilised or badly hit, gets a line where the order of battle would be for six seconds. Click it to select the unit.
+- **Everything is up** for the first seconds of a battle, on the tactical map, and whenever a menu or the message history is open. Your selection and its orders show as before.
+- Prefer the lists up all the time? Turn off **Settings > Interface > Hide side lists**.
+
+</details>
+
+#### Squad names when you need them, and one line for one event
+
+Squad names on the map appear when they help, pointing at a unit in the order of battle marks it on the map, and a report several units make at once is one line in the log.
+
+![The same moments before and after: a busy fight (the log) and a quiet advance (the map)](changelog/v2.3.1/right-info/comparison.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Squad names on the map** appear when they help: for the units you've selected or are pointing at, ones under fire, ones you've just given an order, and on the tactical map. The rest of the time the symbol and its strength say enough, and the battle isn't buried under names.
+- **Pointing at a squad or vehicle** in the order of battle, or on the map, marks it with gold corner brackets, so you can find it at once.
+- **The log** puts the same report from several units into one line: "Bravo 1, Charlie 1 and Delta 1 are moving out of the shellfire." That leaves room for the warnings that matter.
+
+Scrolling the order of battle keeps the highlight on the row actually under your pointer, even when the pointer stays still. Reports from different units are grouped for four seconds after the first one. A repeat from the same unit is counted on its line, while a change of urgency and chat messages each get their own line.
+
+</details>
+
+#### Ruined houses' walls break off along their tops
+
+The walls of a house that burned and fell in are broken off raggedly along their tops in their own brick or stone instead of standing to a clean level edge, and the house is burned inside.
+
+[Watch: Fresh matched silhouette, room and garden passes on the current ruin: irregular plaster around the window and render below the crown. Neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim.](https://web-production-5a4c1.up.railway.app/changelog/#v2.3.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/ruin-motion.webm))
+
+| Before | After |
+| --- | --- |
+| ![Before: A ruin in the town from the command camera (same map, same seed): its walls broken off raggedly along their tops instead of standing to a level edge.](changelog/v2.3.1/ruin-walls/command-before.jpg) | ![After: A ruin in the town from the command camera (same map, same seed): its walls broken off raggedly along their tops instead of standing to a level edge.](changelog/v2.3.1/ruin-walls/command-after.jpg) |
+
+*A ruin in the town from the command camera (same map, same seed): its walls broken off raggedly along their tops instead of standing to a level edge.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Rendered, brick, stone and weatherboarded ruins: the walls broken off course by course, the rooms sooted from head height up with their fittings scorched and their floors dark under ash, heaps of each house's own brick, stone or charred boards, and a weatherboarded house's walls burned down to charred studs over scorched boards.](changelog/v2.3.1/ruin-walls/houses-before.jpg) | ![After: Rendered, brick, stone and weatherboarded ruins: the walls broken off course by course, the rooms sooted from head height up with their fittings scorched and their floors dark under ash, heaps of each house's own brick, stone or charred boards, and a weatherboarded house's walls burned down to charred studs over scorched boards.](changelog/v2.3.1/ruin-walls/houses-after.jpg) |
+
+*Rendered, brick, stone and weatherboarded ruins: the walls broken off course by course, the rooms sooted from head height up with their fittings scorched and their floors dark under ash, heaps of each house's own brick, stone or charred boards, and a weatherboarded house's walls burned down to charred studs over scorched boards.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Inside a rendered ruin: the wall sooted charcoal grey from head height up, the plaster broken off round the window and under the break to the brick of the break itself, the glass gone, the frame and reveals charred, the kitchen and radiator scorched, debris along the floor.](changelog/v2.3.1/ruin-walls/room-before.jpg) | ![After: Inside a rendered ruin: the wall sooted charcoal grey from head height up, the plaster broken off round the window and under the break to the brick of the break itself, the glass gone, the frame and reveals charred, the kitchen and radiator scorched, debris along the floor.](changelog/v2.3.1/ruin-walls/room-after.jpg) |
+
+*Inside a rendered ruin: the wall sooted charcoal grey from head height up, the plaster broken off round the window and under the break to the brick of the break itself, the glass gone, the frame and reveals charred, the kitchen and radiator scorched, debris along the floor.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A rendered wall's break from its garden, the room behind it: the brick stepping back a course and a half brick at a time, the render broken back off it in rounded bites, hairline cracks running down from some of them.](changelog/v2.3.1/ruin-walls/render-before.jpg) | ![After: A rendered wall's break from its garden, the room behind it: the brick stepping back a course and a half brick at a time, the render broken back off it in rounded bites, hairline cracks running down from some of them.](changelog/v2.3.1/ruin-walls/render-after.jpg) |
+
+*A rendered wall's break from its garden, the room behind it: the brick stepping back a course and a half brick at a time, the render broken back off it in rounded bites, hairline cracks running down from some of them.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **A ruin's walls break off raggedly** along their brick courses or stones: each broken course ends on its own
+  joints, stepping back a course and a half brick at a time, highest at the corners and between the windows, lowest
+  over the windows.
+- **The face and the room's side break apart,** each to its own height with the broken core lower between them; a
+  stone house's top course is its own stones, settled askew.
+- **On a rendered house the break is the brick under the render,** the render broken back off it in rounded bites
+  large and small, its thickness showing as a pale lip, hairline cracks running down from some of the bites.
+- **A burned house is burned inside.** Its rooms' walls are sooted a charcoal grey from about head height up,
+  smoke-stained below, the plaster broken off most under the break and round the windows; the window glass is gone,
+  the frames and reveals are charred, and the kitchen units and radiators are scorched dark; the floor is dark under
+  grey drifts of ash, with the rafters that fell lying in charred lengths and fallen plaster and tiles along the
+  walls. A stone house's rooms are stone, not brick, behind their plaster.
+- **A weatherboarded house burns rather than breaks:** its walls burn down to charred studs standing at their own
+  heights over boards burned back raggedly, charcoal at the burned edge running down through scorched wood into the
+  paint.
+- **What falls is what the house was built of:** heaps of its own brick or stone (charred boards for a
+  weatherboarded one), lumpy, with pieces down their slopes, and its own brick or stone lying at the foot of its
+  walls.
+- The walls give the same cover as before.
+
+![The break up close in brick, stone and weatherboard, and the ruin in the town from its garden](changelog/v2.3.1/ruin-walls/close-up.jpg)
+
+[Watch: Weatherboard ruin: the former solid stepped outline compared with the current exposed charred studs and shorter boards. Matched exterior and oblique views, separate-ref neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim.](https://web-production-5a4c1.up.railway.app/changelog/#v2.3.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/timber-motion.webm))
+
+</details>
+
+#### The website's 3D models no longer download the whole game
+
+Turning over one vehicle in the website's Field Manual used to download the entire game first, about 250 MB. It now downloads about 40 MB and starts by itself, without asking.
+
+<details>
+<summary>Explore this change</summary>
+
+- **A sixth of the download:** the Field Manual's 3D viewer fetches the game without its battlefield photographs
+  (ground, town walls, foliage, the sky, the soldiers' detailed models), none of which a model on the stage shows.
+  Vehicles, buildings and soldiers look exactly as they did.
+- **No more asking first:** the download is small enough that the first model you open simply loads.
+- **Air support still flies:** the gun runs and air strikes you can watch from a vehicle's page keep their real
+  explosions.
+- Watching a battle on the website downloads everything, as before.
+
+</details>
+
+#### Wildlife detail by distance
+
+Animals carry their finest detail (eyes, beaks, toes, small fins, the grain of fur and feathers) only up close, and simpler models further off, so lots of wildlife costs less.
+
+![The same animals at the near, middle and far levels of detail (top to bottom), seen from close up to show what each keeps.](changelog/v2.3.1/wildlife-detail-levels/levels.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- Each animal now has three levels of detail, chosen by how far it is from the camera and how big it is: a sparrow
+  simplifies a few metres off, a bear well over a hundred.
+- **Near**: everything, with eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's side fins and the fine
+  grain of fur and feathers.
+- **Middle**: the eyes, toes and small fins go and bodies are built from fewer sides; coats keep their colouring
+  and markings but lose the grain.
+- **Far**: the plainest shape, a quarter to half the triangles of the near model, with the markings gone too.
+- The distances follow Settings > Graphics > View distance / detail.
+
+</details>
+
+### Fixed
+
+#### The browser build draws the ground and the town again
+
+In the browser, and on computers that fall back to the compatibility renderer, the ground drew flat white and the town's buildings went missing. Both are back.
+
+![A town on fire in the browser build: the grass, the watchtower, the burning house and the car all drawn](changelog/v2.3.1/browser-ground-and-town/fire.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: The same view in the browser build: the town square's houses and the ground are drawn again.](changelog/v2.3.1/browser-ground-and-town/before.jpg) | ![After: The same view in the browser build: the town square's houses and the ground are drawn again.](changelog/v2.3.1/browser-ground-and-town/after.jpg) |
+
+*The same view in the browser build: the town square's houses and the ground are drawn again.*
+
+<details>
+<summary>Explore this change</summary>
+
+- The ground, roads, paving, buildings and vehicles asked the graphics card for more textures at once than a browser
+  allows, so they weren't drawn at all. They now keep within the limit.
+- To fit, the browser build does without a few fine details the desktop build keeps: the ground's small-scale relief,
+  the grain in brick, plaster and asphalt, the worn patches on armour and the soft shade
+  under men and vehicles. The desktop build looks as it did.
+
+</details>
+
 ## v2.3.0: Air defence in depth: missile trucks, shoulder-fired teams and flares
 
 *6 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.3.0)
