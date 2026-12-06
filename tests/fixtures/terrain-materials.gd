@@ -40,10 +40,10 @@ func _ready() -> void:
 		grains.convert(Image.FORMAT_RGBA8)
 		if DisplayServer.get_name() != "headless":
 			assert(array.get_layer_data(5).get_data() == grains.get_data(), "Gravel array layer must retain every imported texel and mip")
-	# (the browser's renderer is at its 16 texture units: anything more on the
-	# ground is Forward+ only, behind CURRENT_RENDERER, like the wear map)
-	var forward_only := Atmosphere.GROUND_SHADER.count("#if CURRENT_RENDERER != RENDERER_COMPATIBILITY\nuniform sampler")
-	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - forward_only == 12, "Beach detail must reuse the existing terrain sampler budget")
+	# (the wear map is Forward+ only, behind CURRENT_RENDERER: the browser's
+	# renderer has no texture unit to spare for it)
+	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear")
+	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - wear == 12, "Beach detail must reuse the existing terrain sampler budget")
 	var asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
 	var original := Image.new()
 	assert(original.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/town/road_damaged_clean_surface.png")) == OK)
