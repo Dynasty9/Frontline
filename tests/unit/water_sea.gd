@@ -94,3 +94,32 @@ func test_sand_follows_the_same_breakers() -> void:
 	for part: String in ["22.0 * sin(p.y * 0.0105 + ", "9.0 * sin(p.y * 0.031 + ", "4.0 * sin(p.y * 0.077 + ", "1.8 * sin(p.y * 0.043 + ", "0.7 * sin(p.y * 0.13 + "]:
 		assert(g.contains(part) and WaterView.WATER_SHADER.contains(part), part)
 	assert(Atmosphere.GROUND_SHADER.contains("swash_film(p, wpos.y, surf_coast, water_time)"), "The ground asks it")
+
+
+func _shader_colour(src: String, name: String) -> Color:
+	var re := RegEx.new()
+	re.compile(name + "[^=;]*= vec3[(]([0-9.]+), ([0-9.]+), ([0-9.]+)[)]")
+	var m := re.search(src)
+	assert(m != null, "The water's shader gives %s a colour" % name)
+	return Color(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3)))
+
+
+func test_water_scatters_little_light_and_that_blue_green() -> void:
+	# (a sea that throws back a fifth of the sunlight, most of it green, is paint)
+	var sea := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 sea_tint")
+	var shoal := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 shoal_tint")
+	var fresh := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 fresh_tint")
+	assert(maxf(sea.r, maxf(sea.g, sea.b)) < 0.12, "The deep sea is dark: its colour is the sky's")
+	assert(sea.b > sea.g and sea.g > sea.r * 3.0, "and what it does scatter is blue-green")
+	assert(shoal.g > sea.g * 2.0 and shoal.g < 0.25, "Over sand it's paler and greener, not turquoise")
+	assert(maxf(fresh.r, maxf(fresh.g, fresh.b)) < 0.12 and fresh.g > fresh.b, "Fresh water is dark and greenish")
+
+
+func test_spray_is_the_smoke_broken_into_drops() -> void:
+	assert(Vfx.SMOKE_SHADER.count("// __SPRAY__") == 1, "The smoke's shader has one place for the drops")
+	var at := Vfx.SMOKE_SHADER.find("// __SPRAY__")
+	for word in ["nuv", "age", "float a ="]:
+		var found := Vfx.SMOKE_SHADER.find(word)
+		assert(found >= 0 and found < at, "The drops use the puff's own %s" % word)
+	assert(Vfx.SPRAY_GRAIN.contains("a = min(a *"), "and only thin it, never add to it")
+

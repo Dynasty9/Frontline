@@ -17,7 +17,7 @@
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Unit tests water_sea and water_deform pass",
+    "Unit tests water_sea (colours, spray) and water_deform pass",
     "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the water drawn, no shader errors beyond those main has there"
   ],
   "limitations": [
@@ -28,7 +28,7 @@
   "sources": [
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-after.jpg",
-      "sha256": "a13d70437437f795623eecb61a88be56d8f9748c0e37eeea7ac1ebf719401575"
+      "sha256": "3b2a8a5bb0abdcebba96aafce0ac2cc311670b0ceaf5232ca8abb158b592c078"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-before.jpg",
@@ -36,7 +36,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-after.jpg",
-      "sha256": "e6d8fb418182293793fc9759a49bb3d974375cc88e7ecd672f2edd94b2602115"
+      "sha256": "720f5fada39315c0f888de9d73ae87c2d161e3bab9e79edfe98ea39d4592fcda"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-before.jpg",
@@ -44,7 +44,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-after.jpg",
-      "sha256": "5abeedfaf474b1e55dc86ad7ad785562e6936a5d69606b4cc29a530a0625616c"
+      "sha256": "8feb12bdc55854705720da340b352efc4a13b96c85efe547d38ab95b895ea6be"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-before.jpg",
@@ -52,7 +52,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-after.jpg",
-      "sha256": "e3c057a3db417efaa545dc3bc16163e05a5038f96b60c0784e77600693410909"
+      "sha256": "9f834ee9d2d3a2536f5fdd50bd95f4fc4adc1e5a839dde54aa244c9f846ae919"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-before.jpg",

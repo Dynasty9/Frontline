@@ -58,7 +58,9 @@ caption = "The same pond before"
   thins it opens into lace with fine bubbles in it, and the last of it fades without greying the sea around it.
 - **Sunlight:** the sun glitters off the sea in a scatter of small points, as it does off real ripples.
 - **Wakes:** the white water astern wanders and frays as it's left behind, and the two arms of the bow wave
-  break only here and there along their length.
+  break only here and there along their length, their crests heaping and sagging as they run.
+- **Spray** from a shell or a bullet in the water, and off a boat's bows, is a ragged cloud of drops and no
+  longer soft round puffs.
 - **Whitecaps** far off are small flecks of white. Reflected clouds lie more softly in the water.
 - **Shores:** sand under water is darker, wet sand; the wet line up a beach follows the lie of the sand; still
   water no longer has a white line or a web of light drawn round its banks.

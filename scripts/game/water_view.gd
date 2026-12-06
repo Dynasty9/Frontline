@@ -1605,7 +1605,7 @@ void fragment() {
 		// (sunlight added to the bed's own, in the sun's colour: the sand keeps
 		// its colour, warmer and brighter along the lines)
 		vec3 tint = sun_col / max(max(sun_col.r, sun_col.g), max(sun_col.b, 0.001));
-		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * 0.6 * caustic_k * reach;
+		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * 0.45 * caustic_k * reach;
 	}
 	// (and sand under water is wet sand: darker than the dry beach beside it)
 	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.12, rthick));
@@ -1869,9 +1869,11 @@ void fragment() {
 		// (it breaks only here and there along its length, and not for long: an
 		// arm of the wake is a wave, with white on it where it topples)
 		float broke = smoothstep(0.3, 0.75, texture(foam_tex, wp / 55.0 + vec2(hb, kind) * 0.37).r);
-		amt = (0.18 + 0.68 * sqrt(spd)) * (exp(-age / 0.8) + 0.4 * exp(-age / 2.2) * broke) * ridge * entry;
+		amt = (0.18 + 0.68 * sqrt(spd)) * (exp(-age / 0.8) * mix(0.55, 1.0, broke) + 0.4 * exp(-age / 2.2) * broke) * ridge * entry;
 		float u2 = 1.0 - across * across;
-		h = (0.06 + 0.22 * spd) * size * cos(across * 7.854) * u2 * u2 * exp(-a / 6.0) * entry;
+		// (and no crest is one height all along: it heaps and sags as it runs)
+		float heap = texture(foam_tex, wp / 38.0 + vec2(kind, hb) * 0.53).r;
+		h = (0.06 + 0.22 * spd) * size * cos(across * 7.854) * u2 * u2 * exp(-a / 6.0) * entry * mix(0.45, 1.25, smoothstep(0.25, 0.75, heap));
 	}
 	// (the oldest of it dies away rather than ending at a line)
 	float end = 1.0 - smoothstep(11.0, 16.0, age);
