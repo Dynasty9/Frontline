@@ -52,6 +52,8 @@ var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+var defence: MissileDefence  # (server) what shoots rounds down on their way in: active protection, gun trucks
+var air_defence: AirDefence  # (server) what's flying and who is shooting at it (AirDefence.of)
 ## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
@@ -151,6 +153,7 @@ func _ready() -> void:
 	rng.seed = int(settings.get("seed", 1))
 	dark = Atmosphere.pick_mood(settings) == "night"
 	flares = Flares.new(self)
+	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
 	# Joining), out of sight under the loading screen: drawing it meanwhile only
@@ -948,6 +951,7 @@ func _simulate(dt: float) -> void:
 				e.sim(dt)
 				if has_view and e is Vehicle:
 					e.ip_capture()
+	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
 	for sq in squads.values():
 		sq.tick(dt)
@@ -2527,6 +2531,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						take_command(peer, [], [v, sv])
 						v.order_sling(sv)
 						break
+		"rope":
+			# transport helicopters put the men aboard down ropes from a hover
+			# over the spot (Vehicle.order_rope); several take a spot each
+			if d.has("pos"):
+				var ropers := vehs.filter(func(v: Vehicle): return v.can_rope())
+				take_command(peer, [], ropers)
+				var then: Vector3 = d.assault if d.get("assault") is Vector3 else Vector3.INF
+				for i in ropers.size():
+					var rv: Vehicle = ropers[i]
+					var abreast := Defs.flat(d.pos - rv.position).normalized().cross(Vector3.UP)
+					rv.order_rope(d.pos + abreast * (i - (ropers.size() - 1) * 0.5) * 24.0, then)
 		"board":
 			var bv = entities.get(int(d.get("target", 0)))
 			if bv is Vehicle and bv.team == team:

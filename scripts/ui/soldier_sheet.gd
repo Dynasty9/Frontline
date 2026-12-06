@@ -46,10 +46,10 @@ func _ready() -> void:
 	var rows: Array = []
 	if team != "1":
 		rows.append([["rifleman", 0, 3], ["rifleman", 0, 11], ["medic", 0, 5], ["engineer", 0, 9], ["mg_gunner", 0, 4],
-			["at_soldier", 0, 6], ["mortar_gunner", 0, 8], ["crewman", 0, 2]])
+			["at_soldier", 0, 6], ["aa_soldier", 0, 7], ["mortar_gunner", 0, 8], ["crewman", 0, 2]])
 	if team != "0":
 		rows.append([["fighter", 1, 3], ["fighter", 1, 12], ["fighter", 1, 21], ["fighter", 1, 30], ["r_medic", 1, 5], ["digger", 1, 9],
-			["pkm", 1, 4], ["rpg", 1, 6], ["fpv_op", 1, 8], ["r_crewman", 1, 2], ["bearer", -1, 1]])
+			["pkm", 1, 4], ["rpg", 1, 6], ["igla", 1, 7], ["fpv_op", 1, 8], ["r_crewman", 1, 2], ["bearer", -1, 1]])
 	var gap := 0.95
 	var w := 0.0
 	for ri in rows.size():
@@ -93,7 +93,7 @@ func _man(ut: String, team: int, seed: int, pose: String, i: int) -> SoldierMode
 		"mix":
 			act = [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.IDLE, Soldier.Act.RUN][i % 4]
 			spd = 4.6 if act == Soldier.Act.RUN else 0.0
-			if int(Defs.UNITS[ut].get("rockets", 0)) > 0:
+			if int(Defs.UNITS[ut].get("rockets", 0)) > 0 or int(Defs.UNITS[ut].get("manpads", 0)) > 0:
 				act = Soldier.Act.LAUNCH
 				spd = 0.0
 	for f in 14:

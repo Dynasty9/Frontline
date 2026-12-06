@@ -2640,6 +2640,7 @@ func build_water(w: WaterMap) -> void:
 	var sea_x: float = float(w.coast.x) if not w.coast.is_empty() else 1e9
 	ground_mat.set_shader_parameter("water_mask", water_tex)
 	ground_mat.set_shader_parameter("sea_x", sea_x)
+	ground_mat.set_shader_parameter("surf_coast", Vector3(float(w.coast.x), float(w.coast.s), 1.0) if not w.coast.is_empty() else Vector3.ZERO)
 	ground_mat.set_shader_parameter("scenery_coast_phase", float(w.coast.s) if not w.coast.is_empty() else 0.0)
 	if water_view == null:
 		water_view = WaterView.new(world)
@@ -3149,7 +3150,9 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
 uniform float sea_x = 1e9;
-""" + SnowMelt.GLSL + """// CLOUD_SHADOW
+uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
+global uniform float water_time;
+""" + WaterView.SWASH_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
 """ + SnowLie.GLSL + """
 varying vec3 wpos;
@@ -3336,6 +3339,10 @@ void fragment() {
 	// the sand the surf runs over stays dark and wet
 	float wet_sand = smoothstep(0.5, 0.92, wm.g) * wm.b * (1.0 - wm.a);
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
+	// and where a breaker has just run back off it the sand shines, a film of
+	// water on it that sinks away before the next comes
+	float film = wm.b * (1.0 - wm.a) * swash_film(p, wpos.y, surf_coast, water_time);
+	col *= 1.0 - film * 0.22;
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
 	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a);
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
@@ -3911,16 +3918,18 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
 	ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
 	ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
+	ROUGHNESS = mix(ROUGHNESS, 0.07, film);
 	ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
 	ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
 	ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
 	ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
-	SPECULAR = mix(0.25, 0.38, wet);
+	SPECULAR = mix(mix(0.25, 0.38, wet), 0.5, film);
 	float e = 0.12;
 	float hc = hgt(p);
 	float hx = hgt(p + vec2(e, 0.0));
 	float hz = hgt(p + vec2(0.0, e));
-	float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5);
+	// (a film of water lies level over the sand's grain)
+	float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5) * (1.0 - film * 0.8);
 	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
 	// Small craters need the height field's quarter-metre spacing. Sampling
 	// two metres either side can skip their walls and shade a dug bowl flat.

@@ -341,7 +341,14 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			var a := randf() * TAU
 			var y := randf_range(0.03 if ground else -0.7, 0.75)
 			var h := sqrt(1.0 - y * y)
-			spark(p + Vector3(0, 0.1, 0), Vector3(cos(a) * h, y, sin(a) * h) * randf_range(26.0, 62.0) * k, randf_range(0.1, 0.28), HOT, 0.014 * k, 0.011, 2.6, 9.8, gy)
+			spark(p + Vector3(0, 0.1, 0), Vector3(cos(a) * h, y, sin(a) * h) * randf_range(26.0, 62.0) * k, randf_range(0.08, 0.22), Color(1.0, 0.42, 0.1, 0.42), 0.014 * k, 0.007, 2.6, 9.8, gy)
+	if kind != "fuel" and detail >= 0.5:
+		# Embers: burning grains of the charge and the earth it lit, lobbed up
+		# out of the fire and hanging a moment as they go from yellow to red.
+		for i in int((5.0 if kind == "frag" else 14.0 * k) * q):
+			var a := randf() * TAU
+			var out := randf_range(0.6, 3.2) * k
+			spark(p + Vector3(0, 0.3 * k, 0) + _jit(0.3 * k), Vector3(cos(a) * out, randf_range(2.5, 7.5) * k, sin(a) * out), randf_range(0.5, 1.2), Color(1.0, 0.38, 0.08, 0.5), 0.028 * k, 0.006, 1.8, 5.0, gy, randf_range(0.0, 0.12))
 	if not ground or detail < 0.5:
 		return
 	if kind == "he" and size >= 0.9:
@@ -357,8 +364,11 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(SOIL.r, SOIL.g, SOIL.b, 0.2), 4.2, 0.05, 0.0, 0.3)
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
-		for i in int((9.0 if heavy else 5.0) * q):
-			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.6 * k), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.6, 0.59, 0.56, 0.17 if heavy else 0.15), 1.0, 0.3, 0.0, 1.0, randf_range(0.7, 3.0 if heavy else 1.5))
+		for i in int((7.0 if heavy else 5.0) * q):
+			# (out of the top of the cloud, and carried no faster than it is)
+			var late := randf_range(0.7, 1.6)
+			# (and the colour of the smoke it came out of, not a white ball beside it)
+			puff(p + Vector3(0, randf_range(1.2, 3.0) * k, 0) + _jit(0.5 * k) + Fires.WIND * (late * 0.5), Vector3(0, 0.6, 0) + _jit(0.35), 0.9 * k, randf_range(2.0, 3.0) * k * (1.4 if heavy else 1.0), randf_range(11.0, 18.0) if heavy else randf_range(5.0, 8.5), Color(0.36, 0.33, 0.29, 0.14 if heavy else 0.12), 1.0, 0.3, 0.0, 1.0, late)
 	# A burning vehicle throws fragments, but its fuel cloud does not drive
 	# the same dense fountain of soil as a shell detonating in the ground.
 	var earth := 0.5 if kind == "fuel" else 1.0
@@ -449,7 +459,7 @@ func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
 			puff(at, _jit(0.25), 0.08 * k, randf_range(0.3, 0.46) * k, randf_range(1.3, 2.0), Color(0.47, 0.42, 0.35, 0.55 * exp(-t * fade)), 2.0, 0.2, 0.0, 0.8, t)
 		var s := randf_range(0.07, 0.13) * k
 		chunk(from, v, Vector3(s, s * 0.7, s * 1.2), t + 6.0, Color(0.2, 0.17, 0.13), floor_y, 13.0, DRAG)
-		spark(from, v, minf(t, randf_range(0.45, 0.8)), HOT, 0.03 * k, 0.012, DRAG, 9.8, floor_y)
+		spark(from, v, minf(t, randf_range(0.45, 0.8)), Color(1.0, 0.42, 0.1, 0.42), 0.017 * k, 0.008, DRAG, 9.8, floor_y)
 		puff(Vector3(at.x, floor_y + 0.08, at.z), Vector3.UP * 0.5, 0.1 * k, 0.6 * k, 1.1, Color(SOIL.r, SOIL.g, SOIL.b, 0.3), 2.0, 0.0, 0.0, 0.6, t)
 
 
@@ -1145,7 +1155,10 @@ void fragment() {
 		ALPHA = clamp((1.0 - smoothstep(0.3, 1.0, abs(x))) * v_col.a * min(v_k * 1.6, 1.0) * (1.0 - UV.y * 0.6), 0.0, 1.0);
 	} else {
 		float core = exp(-x * x * 5.0);
-		vec3 c = mix(v_col.rgb, vec3(1.0, 0.92, 0.75), (1.0 - UV.y) * 0.6 * v_k);
+		// (a spark cools as it flies: yellow-white at its head while it is
+		// new, orange, then a dull red as it goes out)
+		vec3 c = mix(vec3(1.0, 0.2, 0.04), v_col.rgb, smoothstep(0.05, 0.6, v_k));
+		c = mix(c, vec3(1.0, 0.92, 0.75), (1.0 - UV.y) * 0.35 * v_k * v_k);
 		ALBEDO = c * core * (1.0 - UV.y * 0.7) * v_k * intensity * v_col.a;
 		ALPHA = 1.0;
 	}

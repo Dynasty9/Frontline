@@ -121,6 +121,46 @@ func _part_boxes(node: Node3D, parent: Transform3D, out: Array[AABB]) -> void:
 			_part_boxes(child, xf, out)
 
 
+## The upward faces of what's built under `node` that are wholly higher than
+## `y`: [how deep (in z) the deepest of them is, how many there are].
+func _tops_above(node: Node3D, parent: Transform3D, y: float) -> Vector2:
+	var xf := parent * node.transform
+	var out := Vector2.ZERO
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var n := (f[i + 1] - f[i]).cross(f[i + 2] - f[i])
+			if n.length() < 1e-8 or absf(n.normalized().y) < 0.9 or minf(f[i].y, minf(f[i + 1].y, f[i + 2].y)) <= y:
+				continue
+			out.x = maxf(out.x, maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) - minf(f[i].z, minf(f[i + 1].z, f[i + 2].z)))
+			out.y += 1
+	for child in node.get_children():
+		if child is Node3D:
+			var sub := _tops_above(child, xf, y)
+			out = Vector2(maxf(out.x, sub.x), out.y + sub.y)
+	return out
+
+
+## The triangles under `node` wholly off a wall's room face (z under
+## `z_max`) and wholly higher than `y`, but for those from `upto` up (a
+## ruin's joist stubs, near its old top): how many.
+func _room_side_above(node: Node3D, parent: Transform3D, z_max: float, y: float, upto: float) -> int:
+	var xf := parent * node.transform
+	var n := 0
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var lo := minf(f[i].y, minf(f[i + 1].y, f[i + 2].y))
+			if maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) < z_max and lo > y and lo < upto:
+				n += 1
+	for child in node.get_children():
+		if child is Node3D:
+			n += _room_side_above(child, xf, z_max, y, upto)
+	return n
+
+
 ## How high the triangles `tris` stand over (p.x, p.z), from p.y (or -1).
 func _top_at(tris: PackedVector3Array, p: Vector3) -> float:
 	var top := -1.0
@@ -738,6 +778,89 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 					hw_reach[hw_side] += float(hw_r) / 24.0
 					break
 	check(hw_reach[0] > hw_reach[1] + 2.0, "a helipad's downwash reaches further downwind (%.1f m, %.1f m)" % hw_reach)
+	# A ruin's wall (dark, with no world: as a ruined house's) breaks off along
+	# its top, no higher than the wall stood nor out past its ends, in render,
+	# brick, stone or boards, plain or round an opening; what lies fallen at
+	# its foot lies flat within a metre of it inside, and outside no further
+	# than the debris a dark house sheds (BuildingWeathering.spill, out to a
+	# metre and a half and a lath's length). Its parts, its cover, stay whole.
+	for ci in [1, 2, 4, BuildingMaterials.HOUSE.find("timber")]:
+		for v in 4:
+			var rw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, true)
+			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
+			var rwb := _bounds(rw, Transform3D.IDENTITY)
+			var lwb := _bounds(lw, Transform3D.IDENTITY)
+			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
+			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
+			# (and nothing hangs or stands off its room face higher than the
+			# wall still stands everywhere, RUIN_LOW, but the charred joist
+			# stubs in their pockets near its old top)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
+			# (and what it dropped outside, more than a stride off its face,
+			# lies on the ground: nothing out there higher than a knee)
+			var rout := _room_side_above(rw, Transform3D(Basis.FLIP_Z, Vector3.ZERO), -0.6, 0.6, INF)
+			check(rout == 0, "what fell outside a ruin's wall lies on the ground (%d, %d: %d faces up off it)" % [ci, v, rout])
+			rw.free()
+			lw.free()
+	# ... and a weatherboarded one burns rather than breaks: above where it may
+	# break off (RUIN_LOW and a little) it's a frame and its boards, so nothing
+	# up there has a top deeper than a stud (the old crown stood in blocks the
+	# wall's whole depth, flat-topped like a battlement)
+	var tmb_ci := BuildingMaterials.HOUSE.find("timber")
+	for tmb_v in 4:
+		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
+		# (a shop's front stands whole, its plate on the head of its window)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
+		tmb_w.free()
+	# ... along its courses: brick at its bed joints (a fourteenth of a metre
+	# apart in the world, wherever the wall's foot is), stone at its three
+	# course heights in turn, from where its body stops to where it stood.
+	for foot: float in [0.0, 0.31, 12.47]:
+		for finish: String in ["brick", "stone"]:
+			var lv := Structure._ruin_courses(finish, foot)
+			var ok := lv[0] == Structure.RUIN_CUT and lv[lv.size() - 1] == Structure.RUIN_TOP and lv.size() >= 5
+			for i in range(1, lv.size() - 1):
+				var y: float = lv[i] + foot
+				ok = ok and lv[i] > lv[i - 1]
+				if finish == "brick":
+					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
+				else:
+					var o := fposmod(y, 0.86)
+					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
+			check(ok, "a ruin's %s wall breaks along its courses (%.2f: %s)" % [finish, foot, lv])
+	# ... in two leaves, the face's and the room's, each standing end to end
+	# along the wall (no gap down to its body) and nowhere lower than over
+	# the room's plaster (RUIN_LINED), its runs in order, none above the old
+	# top nor below its body.
+	for rnp_ci in [1, 2, 4]:
+		for rnp_v in 4:
+			for rnp_l: float in [2.8, 4.6]:
+				var rnp_gaps: Array = [[], [Rect2(-0.65, 1.0, 1.3, 1.0)], [Rect2(-0.95, 0.0, 1.9, 2.2)],
+					[Rect2(-Structure.shop_window_w(rnp_l) * 0.5, Structure.SHOP_SILL, Structure.shop_window_w(rnp_l), Structure.SHOP_HEAD - Structure.SHOP_SILL)]][rnp_v]
+				var rnp_st := Structure.new()
+				rnp_st.skind = "house_wall"
+				rnp_st.variant = rnp_v
+				rnp_st.dark = true
+				var rnp_rng := RandomNumberGenerator.new()
+				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
+				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				rnp_st.free()
+				var rnp_ok := true
+				var rnp_ends := {1: -INF, -1: -INF}
+				for rnp_r: Array in rnp_runs:
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					for rnp_leaf: int in [1, -1]:
+						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
+							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
+							rnp_ends[rnp_leaf] = float(rnp_r[1])
+				var rnp_x := -rnp_l * 0.5 + 0.01
+				while rnp_x < rnp_l * 0.5 - 0.01:
+					for rnp_side: int in [1, -1]:
+						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+					rnp_x += 0.05
+				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
 	# A research post's dress keeps to its block and the ground beside it: the
 	# parapet on its roof, the generator and blast wall by its walls.
 	var rp := Structure.preview_model("research", 0)
@@ -933,6 +1056,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		for child in rk2.sink.root.get_children():
 			var box: AABB = (child as MeshInstance3D).transform * (child as MeshInstance3D).mesh.get_aabb()
 			check(box.end.y <= 0.26 and absf(box.get_center().x) < 4.5 and absf(box.get_center().z) < 3.8, "a ruin's debris lies flat in its room (%s)" % box)
+			# (and its fallen rafters, burned through, lie inside its walls, end
+			# to end: nothing pokes out through them)
+			if box.size.y > 0.06:
+				check(box.position.x >= -4.3 and box.end.x <= 4.3 and box.position.z >= -3.6 and box.end.z <= 3.6, "a ruin's fallen rafters lie inside its walls (%s)" % box)
 		rk2.sink.root.free()
 	# Rain and the war on a wall keep to its face (boards and sandbags on the
 	# sill no more than a hand's breadth out), strikes miss the openings, and a
@@ -1358,6 +1485,45 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var spb := _bounds(spk.sink.root, Transform3D.IDENTITY)
 		check(spb.position.y >= -0.04 and spb.end.y <= 0.2 and spb.position.x >= -1.55 and spb.end.x <= 1.55 and spb.position.z >= 0.0 and spb.end.z <= 1.85, "debris lies flat by its wall (%s)" % spb)
 		spk.sink.root.free()
+	# What comes off a wall, and what a fallen one leaves in a heap, is what
+	# it was built of: a brick or rendered wall's are its bricks and mortar
+	# (never the grey stone of a stone wall's), a stone wall's its stones
+	# (never a brick), a weatherboarded one's its charred boards (neither);
+	# and still lying flat, in the same place.
+	var stone_mat := Mats.get_mat("rubble")
+	var brick_mat := Mats.get_mat("brick")
+	var cap_mat := Mats.get_mat("fieldstone_cap")
+	var char_mat := Mats.get_mat("charred")
+	for made: String in ["brick", "render", "stone", "boards"]:
+		var wrong := 0
+		var own := 0
+		for s in 6:
+			var mk := kit()
+			mk.rng.seed = s
+			var col := Color(0.6, 0.55, 0.46) if made == "stone" else Color(0.42, 0.27, 0.22)
+			BuildingWeathering.spill(mk, 2.8, Color(0.72, 0.66, 0.55), mk.rng, made, col)
+			var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
+			check(mb.position.y >= -0.04 and mb.end.y <= 0.2 and mb.position.x >= -1.55 and mb.end.x <= 1.55 and mb.position.z >= 0.0 and mb.end.z <= 1.85, "a %s wall's debris lies flat by it (%s)" % [made, mb])
+			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else null)
+			for c in mk.sink.root.get_children():
+				var mi := c as MeshInstance3D
+				if mi == null:
+					continue
+				var m := mi.material_override
+				if m == stone_mat or m == brick_mat:
+					wrong += 1
+				elif made == "boards":
+					if m == cap_mat:
+						wrong += 1
+					elif m == char_mat:
+						own += 1
+				elif m == cap_mat:
+					var e := mi.mesh.get_aabb().size
+					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
+					own += 1
+					if brick_size == (made == "stone"):
+						wrong += 1
+		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, {"stone": "stone", "boards": "charred boards"}.get(made, "brick"), own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)
 	check(_bounds(dark_wall, Transform3D.IDENTITY).end.z > _bounds(lit_wall, Transform3D.IDENTITY).end.z + 0.5, "a dark house's wall has its debris in front of it")
