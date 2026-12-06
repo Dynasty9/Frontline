@@ -3799,8 +3799,8 @@ void fragment() {
 	float fish = wet > 2.5 ? 2.0 : (wet > 1.5 ? 1.0 : 0.0);  // 1 a perch, 2 a mackerel
 	vec3 c = col;
 	float silver = 0.0;
-	if (detail < 1) {
-		silver = fish > 0.5 ? 0.35 : 0.0;  // (far off: plain colours)
+	if (detail < 1 && fin < 0.5) {
+		silver = fish > 0.5 ? 0.35 : 0.0;  // (far off: plain colours, no markings)
 	} else if (fish > 0.5 && fin < 0.5) {
 		// above the belly, the markings: a perch's dark bars down the flanks, a
 		// mackerel's wavy black stripes across its back; a line along each side,
@@ -3830,8 +3830,10 @@ void fragment() {
 		} else if (mp.z > 0.11) {
 			c = mix(c, PAL[fish < 1.5 ? 12 : 24], 0.4);
 		}
-		float ray = mp.z > 0.11 ? atan(mp.y, mp.z - 0.11) * 70.0 : mp.z * 900.0;
-		c *= 0.86 + 0.14 * sin(ray);
+		if (detail >= 1) {
+			float ray = mp.z > 0.11 ? atan(mp.y, mp.z - 0.11) * 70.0 : mp.z * 900.0;
+			c *= 0.86 + 0.14 * sin(ray);
+		}
 	}
 	if (wet > 0.5 && wet < 0.7 && fin < 0.5) {
 		// a bottlenose: a dark cape along the back, a paler grey down the flanks
