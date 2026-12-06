@@ -53,6 +53,7 @@ changes any of them:
 | Defenses | Emplacements are crewed by any idle soldier standing next to them. Right-click a bunker with a squad to garrison it. Select a mortar pit for HE / smoke fire missions |
 | Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
+| At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter W / S / A / D are the stick, Q / E the pedals, Shift / Ctrl the collective, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), F or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification |
 | Photo mode | **F9** opens and closes it (Esc closes it too). WASD fly the way the lens looks (Shift faster, Ctrl slower), E / Q up and down, Z / C roll (Backspace levels it), hold a mouse button and drag to look, the wheel zooms, Space takes the picture, F2 hides the panel |
 | Command view | Tab tactical map (**hold Tab**: battle statistics), O order of battle (click a unit to select it and look at it, double-click to zoom in), the buttons beside the minimap turn map layers on and off (unit symbols, orders and attack plans, intelligence, fog of war, weapon ranges, soldier labels) |
 | Other | Home cycles FOBs, Space jumps to the last alert or ping (both glide there), Enter chats (Shift+Enter: team), L message history, F1 help, F3 performance overlay, **F4 field manual**, **` (or ~) the console**, Esc menu |
@@ -2528,6 +2529,38 @@ Captured contact IK anchors low supporting feet in world space, blends the ankle
 
 This is an opt-in evaluation, not a complete production animation library. Authored directional crouch, precise finger wrapping, mounted reloads, vehicle boarding/seating, prone get-up, final art quality and large-crowd performance still need work. The M2 fixture passes; mounted M240 and original-model DShK reach/clearance are known remaining issues.
 
+
+### Taking a vehicle's controls
+
+Any vehicle on your side can be driven, flown or steered by hand, the supply haulers that otherwise run themselves
+included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
+
+- **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
+  by, and nothing fires unless you fire it. M or Esc hands it back where it stands (or flies) and the crew carry
+  on. One player to a vehicle; a vehicle that is destroyed, shot down or slung under a helicopter is let go.
+- **The same machine.** A piloted vehicle keeps its engine, brakes, grip, turning circle, hull and rotor
+  (`PilotDrive`). Cars steer no tighter than full lock or than their tyres hold at speed; tracked hulls pivot on
+  the spot; boats answer an engine order and a helm order as slowly as they do for their coxswain; helicopters fly
+  by tilting the disc (`HelicopterFlight.step_manual`): cyclic, collective and pedals, a bank that carries the nose
+  round at speed, and a hover hold that stops her when the stick is let go.
+- **Guns.** The mouse lays the sight and the turret follows at its own traverse rate, so the gun can lag the
+  sight. Weapons keep their rates of fire and reloads. The main gun and machine guns fire along the gun's line;
+  self-propelled guns drop a round at a range set by how high the sight is laid; missiles need a vehicle, aircraft
+  or bunker near the sight line; a gunship's rockets go where the nose points.
+- **Views.** Outside (behind the vehicle), Seat (the driver's, pilot's or coxswain's head), Sight (down the gun,
+  three magnifications) and Hatch (the commander's head out of the top). From Seat, in anything that flies and in
+  unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.
+- **Instruments.** `PilotHud` shows speed, heading tape with the sight's bearing, height and climb for aircraft,
+  engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
+  instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
+  arty, heli, uav, naval, wheeled), picked up by name.
+- **Multiplayer.** The host still moves the vehicle. The pilot's computer sends his controls thirty times a
+  second, each tick numbered (and each sent three times against loss), and flies the same ticks itself at once
+  so the vehicle answers without waiting for the line. The host flies each tick exactly once (catching up after a
+  hitch, never more than one a tick over time) and reports where that left her; the pilot's computer puts her
+  there and flies again the ticks not yet answered. The two agree exactly on open ground. Clients keep no map of
+  obstacles, so running into a wall, a wreck or the bank is the host's word, eased in rather than snapped.
+  Shooting is the host's alone.
 
 ## Battle recordings and browser spectators
 

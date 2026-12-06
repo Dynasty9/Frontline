@@ -335,6 +335,10 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --focus-town[=dx,dz] / --focus-decor=kind[,n]         camera on the town, or on a piece of street furniture
 --focus-vehicle=kind[,n]                              camera on the nth vehicle of a kind (zero-based, first by default)
 --focus-vehicle-at=SECONDS                            switch to that vehicle at this simulation time (default 1 second)
+--pilot=kind[,n]                                      the player takes that vehicle's controls (needs --play; --pilot-at=SECONDS, default 1.5)
+--pilot-view=Outside|Seat|Sight|Hatch                 the view from it
+--pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
+                                                      off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -386,6 +390,8 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
+FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
+                                                      how often the host put it somewhere else and the furthest (0 on open ground)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it

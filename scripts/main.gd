@@ -1423,6 +1423,30 @@ func _process(_dt: float) -> void:
 						push_error("Unknown camera mount for %s: %s" % [v.vkind, view])
 				world.set_meta("veh_focused", true)
 				break
+	# --pilot=kind[,n]: the player takes that vehicle's controls (--pilot-at=S,
+	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
+	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
+	# controls so (aim: the sight's bearing off the hull's, radians to the left).
+	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
+		var seat := String(args["pilot"]).split(",")
+		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
+		for v in world.vehicles:
+			if v.vkind == seat[0] and v.team == world.local_team:
+				if skip > 0:
+					skip -= 1
+					continue
+				world.pilot.request(v)
+				world.set_meta("pilot_asked", true)
+				break
+	if world.has_meta("pilot_asked") and not world.has_meta("pilot_set") and world.pilot.vehicle != null and world.pilot.view != null:
+		world.set_meta("pilot_set", true)
+		if args.has("pilot-view"):
+			world.pilot.view.next_view(StringName(args["pilot-view"]))
+		var held := {}
+		for part in String(args.get("pilot-hold", "")).split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		world.pilot.view.test_hold = held
 	# --focus-decor=kind[,n]: the camera on the nth piece of street furniture of a kind
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")

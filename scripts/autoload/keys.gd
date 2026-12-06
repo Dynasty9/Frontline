@@ -27,10 +27,13 @@ const GLOBAL_CTX := ["cam", "ui"]
 ## but the interface's own keys (the photo mode key itself, the overlay, the
 ## console): they clash with those and with each other, and nothing else.
 const PHOTO_CTX := "photo"
+## The same for a vehicle's controls: live only while the player is at them,
+## when the commander's camera and orders are off.
+const PILOT_CTX := "pilot"
 
 ## The categories in the order they're listed.
 const CATEGORIES := ["Camera", "Saved views", "Orders", "Abilities & fire support", "Building", "Control groups",
-	"Co-commanders", "Interface", "Photo mode", "Observer"]
+	"Co-commanders", "Vehicle controls", "Interface", "Photo mode", "Observer"]
 
 ## [id, label, category, context, default, default (second), what it does]
 const ACTIONS := [
@@ -82,6 +85,7 @@ const ACTIONS := [
 	["fire_discipline", "Fire discipline: free, return, hold", "Orders", "cmd", KEY_J, NONE, "Each press moves the selection on to the next: fire at will, return fire only, hold fire (unless overrun)."],
 	["target_priority", "Target priority: auto, armour, infantry", "Orders", "cmd", KEY_N, NONE, "Vehicles: what the crew shoots at first."],
 	["dismount", "Dismount", "Orders", "cmd", KEY_U, NONE, "Everyone out of the selected vehicles (the command card can drop only some)."],
+	["pilot_enter", "Take a vehicle's controls", "Orders", "cmd", KEY_M, NONE, "Select one vehicle of yours: you drive, fly or steer it and lay its guns yourself until you hand it back."],
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],
 	["smoke", "Throw smoke", "Abilities & fire support", "cmd", KEY_T, NONE, "Vehicles on their own: fire the smoke dischargers."],
 	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target."],
@@ -109,6 +113,23 @@ const ACTIONS := [
 	["group_set_0", "Set group 0", "Control groups", "cmd", KEY_0 | KEY_MASK_CTRL, NONE, ""],
 	["ping", "Ping at the cursor (hold: wheel)", "Co-commanders", "cmd", NONE, NONE, "Tap: ping what's under the cursor. Hold: the ping wheel. (Alt + click does the same.)"],
 	["coop_next", "Look at the next co-commander's view", "Co-commanders", "cmd", NONE, NONE, "Each press glides to the next commander on your side."],
+	["pilot_fwd", "Drive forward / nose down / ahead", "Vehicle controls", "pilot", KEY_W, KEY_UP, "The accelerator, a helicopter's stick forward, a boat's engines ahead."],
+	["pilot_back", "Reverse / nose up / astern", "Vehicle controls", "pilot", KEY_S, KEY_DOWN, ""],
+	["pilot_left", "Steer left / bank left", "Vehicle controls", "pilot", KEY_A, KEY_LEFT, "The wheel or the helm; in a helicopter, the stick."],
+	["pilot_right", "Steer right / bank right", "Vehicle controls", "pilot", KEY_D, KEY_RIGHT, ""],
+	["pilot_yaw_left", "Pedal left (helicopters)", "Vehicle controls", "pilot", KEY_Q, NONE, "Swings the nose without banking."],
+	["pilot_yaw_right", "Pedal right (helicopters)", "Vehicle controls", "pilot", KEY_E, NONE, ""],
+	["pilot_up", "Climb (collective up)", "Vehicle controls", "pilot", KEY_SHIFT, NONE, ""],
+	["pilot_down", "Descend (collective down)", "Vehicle controls", "pilot", KEY_CTRL, NONE, ""],
+	["pilot_brake", "Brake", "Vehicle controls", "pilot", KEY_SPACE, NONE, ""],
+	["pilot_hover", "Hover hold on / off", "Vehicle controls", "pilot", KEY_H, NONE, "Helicopters: let go of the stick and she comes to a stop and stays there."],
+	["pilot_fire", "Fire the main armament", "Vehicle controls", "pilot", -MOUSE_BUTTON_LEFT, NONE, "The gun where there is one; otherwise the machine gun. Self-propelled guns fire where the sight is laid."],
+	["pilot_fire2", "Fire the second weapon", "Vehicle controls", "pilot", -MOUSE_BUTTON_RIGHT, NONE, "The coaxial machine gun; a gunship's rockets."],
+	["pilot_missile", "Launch a missile", "Vehicle controls", "pilot", KEY_F, -MOUSE_BUTTON_MIDDLE, "At the vehicle, aircraft or bunker nearest the sight."],
+	["pilot_smoke", "Smoke dischargers", "Vehicle controls", "pilot", KEY_G, NONE, ""],
+	["pilot_view", "Next view", "Vehicle controls", "pilot", KEY_V, NONE, "Outside, the driver's or pilot's seat, the gunner's sight, the commander's hatch."],
+	["pilot_zoom", "Sight magnification", "Vehicle controls", "pilot", KEY_Z, NONE, "The mouse wheel does the same."],
+	["pilot_exit", "Hand the vehicle back", "Vehicle controls", "pilot", KEY_M, NONE, "Its crew take over again. (Escape does the same.)"],
 	["tactical", "Tactical map", "Interface", "ui", KEY_TAB, NONE, ""],
 	["orbat", "Order of battle", "Interface", "ui", KEY_O, NONE, ""],
 	["doctrine", "Doctrine tree", "Interface", "ui", KEY_Y, NONE, "Research: what each step of the land, air, sea and infantry branches costs, needs and unlocks."],
@@ -243,7 +264,7 @@ func clashes(id: String, code: int) -> Array:
 
 
 static func _clash_ctx(a: String, b: String) -> bool:
-	if a == PHOTO_CTX or b == PHOTO_CTX:
+	if a == PHOTO_CTX or b == PHOTO_CTX or a == PILOT_CTX or b == PILOT_CTX:
 		return a == b or a == "ui" or b == "ui"
 	return a == b or a in GLOBAL_CTX or b in GLOBAL_CTX
 
