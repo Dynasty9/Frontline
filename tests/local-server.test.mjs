@@ -22,7 +22,6 @@ function battle(extra) {
 }
 
 const client = (output) => output.match(/^CLIENT entities=.*$/m)?.[0];
-const builtAfter = (output) => Number(output.match(/LOAD view: \d+ entities built (\d+) ms/)?.[1]);
 
 test("a battle takes over the battlefield its simulation laid out ahead", { timeout: 420_000 }, async () => {
   const after = await battle([]);
@@ -36,8 +35,9 @@ test("a battle takes over the battlefield its simulation laid out ahead", { time
   assert.match(ahead.output, /its battlefield laid out ahead/, "the standby's battlefield was the battle's");
   assert.ok(client(after.output), after.output);
   assert.equal(client(ahead.output), client(after.output), "the same battle, twelve seconds in");
-  // (laid out after Start the player's copy waits out the laying out: several
-  // seconds on any computer. Ahead, it has only its own building to do.)
-  assert.ok(builtAfter(ahead.output) < builtAfter(after.output) * 0.6,
-    `built ${builtAfter(ahead.output)} ms after Start, laid out ahead; ${builtAfter(after.output)} ms laid out after it`);
+  // The battlefield was built before the battle was handed over (the
+  // simulation says how long it then held it), not after. (Not judged by the
+  // clock: with other tests running, either wait can be anything.)
+  assert.match(ahead.output, /LOAD \(held for its battle\)/, "the battlefield was laid out before Start");
+  assert.doesNotMatch(after.output, /LOAD \(held for its battle\)/);
 });
