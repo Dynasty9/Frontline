@@ -3303,11 +3303,28 @@ func _destroyed(quiet := false) -> void:
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
 	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != "roof" or (not rammed and st.size.y <= BuildingStoreys.GROUND + 0.5):
+		if st.gone or st.skind != "roof":
 			continue
 		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
-		if Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+			continue
+		if rammed or st.size.y > BuildingStoreys.GROUND + 0.5 or st._walls_gone(half):
 			st.call_deferred("_fall_in", rammed)
+
+
+## (server, a single storey's roof) Another of the walls under it is down:
+## with a third of them gone it has too little left to stand on, and falls in.
+var _walls_lost := 0
+var _walls_had := 0
+
+
+func _walls_gone(half: Vector2) -> bool:
+	if _walls_had == 0:
+		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if w.skind == "house_wall" and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
+				_walls_had += 1
+	_walls_lost += 1
+	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
 
 
 ## A roof (and the storey under it) falling in: the debris, and it's gone.

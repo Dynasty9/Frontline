@@ -963,7 +963,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   sticking out. Masonry coming down - a wall blown in, a storey or a roof falling, a building destroyed - throws a
   rolling cloud of its own dust (brick dust reddish, render and plaster pale, concrete grey) that boils up off it,
   runs out low along the ground and drifts off downwind, with the rumble of it, rather than flashing like a shell
-  (`Fx.COLLAPSE`, `Vfx.collapse_dust`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
+  (`Fx.COLLAPSE`, `Vfx.collapse_dust`). Every house wall blown down leaves its heap. A wall knocked out brings down
+  the storey over it with its roof; a single storey's roof rides out one or two walls gone and falls in once a third
+  of the walls under it are down (`Structure._walls_gone`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
