@@ -1211,8 +1211,8 @@ static func lamplight(m: String) -> float:
 ## of the sun's off the street and the sill, in a room much dimmer than out of
 ## doors, warm at golden hour and next to nothing at night.
 static func room_daylight(d: Dictionary) -> Vector3:
-	var sky: Color = Color(d.horizon) * float(d.ambient) * 0.9
-	var sun: Color = Color(d.sun) * float(d.energy) * 0.14 * clampf(sin(deg_to_rad(float(d.elev))) * 1.5, 0.0, 1.0)
+	var sky: Color = Color(d.horizon) * float(d.ambient) * 1.1
+	var sun: Color = Color(d.sun) * float(d.energy) * 0.2 * clampf(sin(deg_to_rad(float(d.elev))) * 1.5, 0.0, 1.0)
 	return Vector3(sky.r + sun.r, sky.g + sun.g, sky.b + sun.b)
 
 

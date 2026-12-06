@@ -3174,8 +3174,9 @@ void fragment() {
 				vec3 tb = (mix(lo, hi, step(0.0, rs)) - p0) / rs;
 				float t = min(tb.x, min(tb.y, tb.z));
 				vec3 q = p0 + rd * t;
-				vec3 room_walls[8] = vec3[8](vec3(0.6, 0.52, 0.38), vec3(0.34, 0.42, 0.5), vec3(0.36, 0.43, 0.3), vec3(0.55, 0.33, 0.31),
-					vec3(0.68, 0.6, 0.48), vec3(0.4, 0.4, 0.39), vec3(0.56, 0.41, 0.18), vec3(0.2, 0.32, 0.22));
+				// (muted, as plaster and old paper are: linear albedos)
+				vec3 room_walls[8] = vec3[8](vec3(0.5, 0.44, 0.34), vec3(0.32, 0.37, 0.41), vec3(0.33, 0.37, 0.28), vec3(0.46, 0.32, 0.3),
+					vec3(0.56, 0.51, 0.42), vec3(0.36, 0.36, 0.35), vec3(0.46, 0.36, 0.2), vec3(0.2, 0.28, 0.21));
 				vec3 wall = room_walls[wall_i];
 				vec3 alb;
 				float edge;
@@ -3188,9 +3189,22 @@ void fragment() {
 						float sw2 = max(fwidth(q.x) * 9.0, 1e-3);
 						alb *= mix(0.84 + 0.16 * clamp(sin(q.x * 9.0) / sw2 + 0.5, 0.0, 1.0), 0.92, clamp(sw2 - 0.5, 0.0, 1.0));
 					}
+					// in most rooms a doorway near one corner, open on a dark
+					// hall: the thing the eye catches sliding across the back
+					// wall as you pass, and what says the room goes back
+					float door_x = sx + (((rh >> 17u) & 1u) == 1u ? 1.0 : -1.0) * (hw - 0.75);
+					if (((rh >> 18u) & 3u) != 0u && abs(q.x - door_x) < 0.45 && q.y - lo.y < 2.05) {
+						alb = wall * 0.3;  // (the hall beyond, lit only through the room)
+						edge = 0.25;
+					}
+					// a picture hung over the middle of the wall, in its frame
+					vec2 pic = vec2(q.x - sx + (door_x - sx) * 0.15, q.y - lo.y - 1.55);
+					if (((rh >> 20u) & 1u) == 1u && abs(pic.x) < 0.38 && abs(pic.y) < 0.27) {
+						alb = abs(pic.x) > 0.33 || abs(pic.y) > 0.22 ? vec3(0.08, 0.05, 0.03) : room_walls[(wall_i + 2) & 7] * 0.7;
+					}
 				} else if (tb.x <= tb.y) {
-					// a side wall, a shade darker (the window's light falls across it)
-					alb = wall * 0.85;
+					// a side wall, darker: the window's light skims across it
+					alb = wall * 0.72;
 					edge = min(min(q.y - lo.y, hi.y - q.y), q.z - lo.z);
 					if (stripes) {
 						float sw3 = max(fwidth(q.z) * 9.0, 1e-3);
@@ -3198,7 +3212,7 @@ void fragment() {
 					}
 				} else if (rd.y < 0.0) {
 					// the floor: boards, or a rug in the middle of it
-					alb = ((rh >> 16u) & 1u) == 1u ? vec3(0.13, 0.07, 0.035) : vec3(0.2, 0.08, 0.06);
+					alb = ((rh >> 16u) & 1u) == 1u ? vec3(0.3, 0.18, 0.09) : vec3(0.32, 0.14, 0.1);
 					upright = false;
 					edge = min(min(q.x - lo.x, hi.x - q.x), q.z - lo.z);
 				} else {
@@ -3238,10 +3252,12 @@ void fragment() {
 					}
 				}
 				float dd = clamp(-q.z / depth, 0.0, 1.0);
-				float ao = mix(0.55, 1.0, smoothstep(0.0, 0.45, edge));
+				float ao = mix(0.45, 1.0, smoothstep(0.0, 0.6, edge));
 				// daylight in at the window, falling off toward the back, the
 				// ceiling taking only what the floor throws back up
-				vec3 light = room_day * mix(1.4, 0.3, sqrt(dd)) * (q.y > hi.y - 0.01 ? 0.55 : 1.0);
+				// (and from the sill down onto the floor: the walls dim upward)
+				float up = clamp((q.y - lo.y) / (hi.y - lo.y), 0.0, 1.0);
+				vec3 light = room_day * mix(1.3, 0.5, dd) * mix(1.0, 0.55, up) * (q.y > hi.y - 0.01 ? 0.6 : 1.0);
 				// the lamp (the glass's own glow above, so its colour and flicker)
 				vec3 lamp = EMISSION;
 				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
@@ -3260,11 +3276,11 @@ void fragment() {
 				}
 				float cosv = -rd.z;
 				float fres = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
-				float through = (1.0 - fres) * 0.85;
+				float through = (1.0 - fres) * 0.75;
 				room *= through;
 				EMISSION = OUTPUT_IS_SRGB ? pow(room, vec3(1.0 / 2.2)) : room;
 				// (the dull sheen of old glass gives way to what's behind it)
-				ALBEDO *= mix(1.0, 0.3, through);
+				ALBEDO *= mix(1.0, 0.55, through);
 			}
 		}
 	}
