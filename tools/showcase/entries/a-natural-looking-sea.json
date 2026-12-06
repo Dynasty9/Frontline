@@ -29,7 +29,7 @@
   "sources": [
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-after.jpg",
-      "sha256": "cab5409a6bafe65c7bd28d366fd7dc76adcb143015c2531bc31d2161fec89370"
+      "sha256": "08af79aadc3cd9cf4820490ada49fadacb24d9d1081e15a1e311f3f1ed73be04"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-before.jpg",
@@ -37,7 +37,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-after.jpg",
-      "sha256": "7ddba993827b57f5d493837d9a03e1be6ed03e830cf9137a90e78332268f6168"
+      "sha256": "3c8d3721ece25a5dd06ff5d36b86d97e81d7ad6aa7cd367106c471e43ad34a35"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-before.jpg",
@@ -45,7 +45,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-after.jpg",
-      "sha256": "c5d40754f8319d6188cfdf225d66a809ed339411cce8774a874f537677c90bca"
+      "sha256": "4a28acd853bc505ca2c7fc3b4bb972c225d40879488a873bfcfa2411b8757422"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-before.jpg",
@@ -53,7 +53,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-after.jpg",
-      "sha256": "67ef765b7197f6311108b0bf0867098a30e875cd23fc0fc4ce986a744fea832b"
+      "sha256": "1e1e93c4d36fb6ad0d469a24506eab78fe8638715400133997af7ca050217969"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-before.jpg",
@@ -61,7 +61,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-after.jpg",
-      "sha256": "4e2638e6c1b1314dd66390a88de9a72d63547f9ed5987e89f17d6a6ed76f1a58"
+      "sha256": "4d03917cead7eccbd8ce949f86ea45b2d9db0f5a78489991a57b329e65c50947"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-before.jpg",
@@ -69,7 +69,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-after.jpg",
-      "sha256": "97f6cb3404d2ed07b9ec51db4c3740a75bb0e38f4a8d827654448bdd06886e6b"
+      "sha256": "0e602929141e9d736f5075264b950baa3e61799080c28e089d3dd8371a8d0a5f"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-before.jpg",
