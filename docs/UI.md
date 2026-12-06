@@ -164,18 +164,16 @@ another answer but never talks over real traffic (`HudRadio.ack`).
 
 ## Quiet by default
 
-The panels on the edges are out of sight while the cursor is on the battlefield, and each comes up as the hand
-goes to its edge (`Hud.reveal`): the status line at the top, the ORBAT and FIRES on the left, the minimap and its
-column at the bottom left, the log, objectives and command roster on the right. Each edge's scrim goes with its
-panel. They come up at once and go gently; everything is up for the first seconds of a battle, on the tactical
-map and behind any dialog. The selection and the orders aren't edge panels: they're there while something is
-selected. What can't wait still gets through: a caution or warning (and a teammate's chat) stays in the log's
-place, and a squad newly pinned, routing or short of ammunition, or a vehicle newly immobilised or badly hit,
-gets a line where the ORBAT would be for six seconds (`HudAlarms`), once per new alarm; click it to pick the
-unit. One thing never hides: the PANELS switch, top centre (`HudPin`), with the battle clock beside it while the
-status line is away. Pressed (or its key, Show side panels, if bound), it pins every panel up, lit in the
-accent and underlined; pressed again, they hide. It is the same as Settings > Interface > Hide side panels (with
-the panels pinned, Quiet side panels steps the left column back to half strength).
+What the commander needs at a glance is always up: the minimap, the status line (side, supply and its rate,
+units, FOBs, towns, the clock) and a mission's objectives. The long lists are out of sight while the cursor is on
+the battlefield, and come up as the hand goes to their edge (`Hud.reveal`): the ORBAT and FIRES on the left, the
+log and the co-commanders' roster on the right (below the objectives). They come up at once and go gently;
+everything is up for the first seconds of a battle, on the tactical map and behind any dialog. The selection and
+the orders are there while something is selected. What can't wait still gets through: a caution or warning (and
+a teammate's chat) stays in the log's place, and a squad newly pinned, routing or short of ammunition, or a vehicle
+newly immobilised or badly hit, gets a line where the ORBAT would be for six seconds (`HudAlarms`), once per new
+alarm; click it to pick the unit. Settings > Interface > Hide side lists turns this off (then Quiet side panels
+steps the left column back to half strength instead).
 
 Say a thing when it's new or when it needs the commander, then get out of the way. An order is drawn for a moment
 as it's given and again only while its unit is selected or under the hand (`HudOverlay.order_alpha`); a row of the

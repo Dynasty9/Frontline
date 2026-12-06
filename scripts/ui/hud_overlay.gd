@@ -606,8 +606,7 @@ func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 		var sp := cam.unproject_position(top)
 		var behind := cam.is_position_behind(top)
 		var margin := 46.0
-		var top_m := margin + HudPin.H + 12.0  # clear of the PANELS switch, top centre
-		var inside := not behind and sp.x > margin and sp.x < vs.x - margin and sp.y > top_m and sp.y < vs.y - margin
+		var inside := not behind and sp.x > margin and sp.x < vs.x - margin and sp.y > margin and sp.y < vs.y - margin
 		var dist := Defs.flat(p - w.cam.focus_pos).length()
 		if inside:
 			var bob := sin(t * 2.4) * 2.0
@@ -626,7 +625,6 @@ func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 				d = Vector2(0, 1)
 			var k := minf((mid.x - margin) / maxf(absf(d.x), 0.001), (mid.y - margin) / maxf(absf(d.y), 0.001))
 			var e := mid + d * k
-			e.y = maxf(e.y, top_m)
 			var dn := d.normalized()
 			HudObjectives.diamond(self, e, 13.0, String(o[0]), col, 0.95)
 			var tip := e + dn * 23.0

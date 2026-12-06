@@ -156,7 +156,7 @@ func _ready() -> void:
 		["note", "ui_note", "", null, ""],
 		["check", "labels", "Unit activity labels", null, "Close up: each soldier's name and what he's doing. Further out: a status icon per man."],
 		["check", "bubbles", "Speech bubbles", null, "Shouts, radio calls and the men's banter."],
-		["check", "hud_hide", "Hide side panels", null, "The status line, order of battle, fire missions, minimap and log stay out of sight while you look at the battle; move the cursor to an edge to bring its panel up. Warnings, and squads that are newly pinned or broken, still show."],
+		["check", "hud_hide", "Hide side lists", null, "The order of battle, fire missions and log stay out of sight while you look at the battle; move the cursor to the left or right edge to bring them up. The minimap, the status line and objectives are always shown, and warnings and squads that are newly pinned or broken still show."],
 		["check", "hud_calm", "Quiet side panels", null, "With panels shown: the order of battle and the fire missions step back while you look at the battle, and come up as the cursor goes to them."],
 		["check", "cover_preview", "Cover preview", null, "Pips under the cursor showing the cover each man will take (green heavy, yellow light, red exposed)."],
 		["check", "coop_show", "Co-commanders' views and cursors", null, "In co-op: where the other commanders on your side are looking, their cursors, what they've selected and what they're lining up, in their colours. (Pings and the Command Net show either way.)"],
