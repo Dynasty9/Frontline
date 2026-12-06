@@ -637,7 +637,7 @@ func apply_light(d: Dictionary, weights: Dictionary) -> void:
 		caustics.set_strength(_caustic_k * THROWN)
 	# rain and a grey sky: a darker, duller sea
 	var dull := _by(weights, {"overcast": 1.0, "rain": 1.0, "snow": 1.0, "night": 1.0}, 0.0)
-	mat.set_shader_parameter("sea_tint", Color(0.025, 0.14, 0.21).lerp(Color(0.08, 0.15, 0.17), dull))
+	mat.set_shader_parameter("sea_tint", Color(0.014, 0.072, 0.1).lerp(Color(0.034, 0.068, 0.076), dull))
 	# the sea the weather brings: glassy at dawn, a storm sea in the rain (and
 	# the breeze getting up through the morning while time passes)
 	sea = Vector2.ZERO
@@ -649,7 +649,7 @@ func apply_light(d: Dictionary, weights: Dictionary) -> void:
 	_pack()
 	for m in [mat, patch_mat]:
 		Mats.set_shared(m, "sea", sea)
-	mat.set_shader_parameter("shoal_tint", Color(0.12, 0.46, 0.46).lerp(Color(0.16, 0.28, 0.27), dull))
+	mat.set_shader_parameter("shoal_tint", Color(0.055, 0.2, 0.18).lerp(Color(0.07, 0.125, 0.115), dull))
 
 
 func _process(dt: float) -> void:
@@ -1159,12 +1159,12 @@ uniform vec3 sun_col = vec3(1.0);
 // (linear colours) what the water scatters back: peaty green-brown fresh
 // water, blue-green sea, the breakers clouded with sand
 uniform vec3 fresh_tint : source_color = vec3(0.2, 0.22, 0.12);
-uniform vec3 sea_tint : source_color = vec3(0.025, 0.14, 0.21);
-uniform vec3 shoal_tint : source_color = vec3(0.12, 0.46, 0.46);  // (the sea over sand: turquoise)
+uniform vec3 sea_tint : source_color = vec3(0.014, 0.072, 0.1);
+uniform vec3 shoal_tint : source_color = vec3(0.055, 0.2, 0.18);  // (the sea over sand: greener, paler)
 uniform vec3 surf_tint : source_color = vec3(0.34, 0.4, 0.3);
 // how fast each colour dies away through a metre of water
 uniform vec3 fresh_absorb = vec3(1.25, 1.05, 1.3);
-uniform vec3 sea_absorb = vec3(0.6, 0.2, 0.15);
+uniform vec3 sea_absorb = vec3(0.72, 0.3, 0.27);
 uniform vec3 foam_col : source_color = vec3(0.92, 0.94, 0.94);
 const float SHADE_DEPTH = 1.8;  // how far down (m, along the look) the water's shade is taken
 const float SHADE_THROW = 2.2;  // ...and how far along the water (m) that may carry it
@@ -1349,9 +1349,15 @@ vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
 #endif
 
 float lace(vec2 p) {
-	float a = texture(foam_tex, p / 3.3 + vec2(water_time * 0.011, water_time * 0.006)).r;
-	float b = texture(foam_tex, p / 1.35 - vec2(water_time * 0.017, -water_time * 0.01)).r;
-	return a * 0.62 + b * 0.38;
+	// (fine bubbles in the coarser net)
+	vec2 q = p;
+	float a = texture(foam_tex, q / 3.3 + vec2(water_time * 0.011, water_time * 0.006)).r;
+	float b = texture(foam_tex, q / 1.35 - vec2(water_time * 0.017, -water_time * 0.01)).r;
+	float c = texture(foam_tex, q / 0.43 + vec2(water_time * 0.02, 0.013)).r;
+	// (and thicker here, thinner there, as the water under it wells up and draws apart)
+	float d = texture(detail_tex, p / 6.1 + vec2(0.0, water_time * 0.004)).r;
+	// (a net within a net: the big holes of the coarse one laced across by the finer)
+	return max(a, b * 0.94) * 0.72 + c * 0.16 + d * 0.2 - 0.06;
 }
 
 // the slope of the rings spreading from raindrops, one to a cell
@@ -1398,7 +1404,7 @@ vec3 caustics(vec2 p, float soft) {
 
 // `amt` of foam: solid white at 1, opening into a lace of bubbles as it thins
 float foam_of(float amt, float l) {
-	return smoothstep(1.0 - amt, 1.0 - amt + 0.22, l) * smoothstep(0.0, 0.08, amt);
+	return smoothstep(1.0 - amt - 0.08, 1.0 - amt + 0.3, l) * smoothstep(0.0, 0.08, amt);
 }
 
 void fragment() {
@@ -1498,7 +1504,7 @@ void fragment() {
 		wind_sea += sea_patch(p, SEA_DIR_1, SEA_SIZE_1, 0.71).xy * SEA_SHOWN_1;
 #endif
 #if WQ >= 2
-		float fine = 1.0 - smoothstep(20.0, 90.0, dist);
+		float fine = 1.0 - smoothstep(40.0, 220.0, dist);
 		if (fine > 0.0) {
 			wind_sea += sea_patch(p, SEA_DIR_2, SEA_SIZE_2, 0.19).xy * SEA_SHOWN_2 * fine;
 		}
@@ -1594,13 +1600,15 @@ void fragment() {
 	vec3 bedw = (INV_VIEW_MATRIX * vec4(rp.xyz, 1.0)).xyz;
 	float below = max(__LEVEL__ - bedw.y, 0.0);
 	vec2 cp = bedw.xz - sun_dir.xz / max(sun_dir.y, 0.25) * below * 0.75;
-	float reach = smoothstep(0.03, 0.22, below) * (1.0 - smoothstep(1.2, 3.2, below)) * (1.0 - smoothstep(15.0, 90.0, dist));
+	float reach = smoothstep(0.03, 0.22, below) * (1.0 - smoothstep(1.2, 3.2, below)) * (1.0 - smoothstep(12.0, 70.0, dist));
 	if (reach > 0.0 && caustic_k > 0.0) {
 		// (sunlight added to the bed's own, in the sun's colour: the sand keeps
 		// its colour, warmer and brighter along the lines)
 		vec3 tint = sun_col / max(max(sun_col.r, sun_col.g), max(sun_col.b, 0.001));
-		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * 0.8 * caustic_k * reach;
+		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * 0.6 * caustic_k * reach;
 	}
+	// (and sand under water is wet sand: darker than the dry beach beside it)
+	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.12, rthick));
 #endif
 	// the breakers: a white front with foam trailing behind it, sand stirred up
 	float surf = 0.0;
@@ -1619,7 +1627,7 @@ void fragment() {
 	tint = mix(tint, surf_tint, zone * 0.4);
 	// water a screw or a shell has churned full of air: pale and milky, the
 	// bed lost under it
-	tint = mix(tint, mix(tint, shoal_tint, 0.6) * 1.3 + vec3(0.02), aer * 0.6);
+	tint = mix(tint, mix(tint, shoal_tint, 0.6) * 1.15 + vec3(0.012), aer * 0.55);
 	tr *= 1.0 - aer * 0.4;
 	// foam: a line wherever the water meets something (the bank, a hull, a
 	// pile), the breakers, whitecaps where the crests bunch up enough to break
@@ -1657,11 +1665,22 @@ void fragment() {
 	// (seen from afar the lace blurs to grey: thresholding that would break the
 	// foam into blocks, so it gives way to a soft wash of white)
 	float blur = smoothstep(0.04, 0.2, length(fwidth(p)));
+#if BAKED_SEA
+	// (but a whitecap far off is a fleck of white, not a grey smear: those keep their edges)
+	float rest = clamp(amt - caps, 0.0, 1.0);
+	float fleck = min(caps * caps * caps * 1.7, 0.85) * salt;
+	float foam = mix(foam_of(amt, l), max(rest * rest * 0.7, fleck), blur);
+#else
 	float foam = mix(foam_of(amt, l), amt * amt * 0.7, blur);
+#endif
 	// (what a wake or a splash has left: thinner the less of it, where the
 	// rest would open into lace and be gone)
 	float left = clamp(dfm.g, 0.0, 1.0);
-	foam = 1.0 - (1.0 - foam) * (1.0 - min(left * mix(0.16 + 1.04 * smoothstep(0.29, 0.71, l), 0.78, blur), 0.94));
+	// (thick of it - right astern, a splash's heart - it's a sheet of white with
+	// only pinholes in it; the net of lace is what's left as it thins)
+	float sheet = smoothstep(0.4, 0.85, left);
+	float open = mix(0.16 + 1.04 * smoothstep(0.29, 0.71, l), 0.82 + 0.3 * smoothstep(0.15, 0.6, l), sheet);
+	foam = 1.0 - (1.0 - foam) * (1.0 - min(left * mix(open, 0.85 * left, blur), 0.96));
 	// the sky in it, and its clouds (mostly as the broad slopes of the waves
 	// turn it, so a swell shows as long bands of light; the ripples sparkle)
 	vec3 rr = reflect(-eye, n);
@@ -1675,8 +1694,8 @@ void fragment() {
 	rc.y = sqrt(rc.y * rc.y + rough * rough);
 	float graze = 1.0 - smoothstep(0.08, 0.6, rc.y);
 	vec2 cuv = rc.xz / (rc.y + 0.18) * 0.09 + vec2(water_time * 0.0015, water_time * 0.0007);
-	float cl = smoothstep(1.0 - clouds - 0.15 - 0.15 * graze, 1.0 - clouds + 0.35 + 0.15 * graze, textureLod(detail_tex, cuv, mix(0.5, 3.0, graze)).r) * smoothstep(0.0, 0.2, rc.y);
-	sky = mix(sky, mix(horizon * 0.95, cloud_color, 0.55), cl * 0.8);
+	float cl = smoothstep(1.0 - clouds - 0.15 - 0.15 * graze, 1.0 - clouds + 0.35 + 0.15 * graze, textureLod(detail_tex, cuv, mix(1.5, 3.5, graze)).r) * smoothstep(0.0, 0.2, rc.y);
+	sky = mix(sky, mix(horizon * 0.95, cloud_color, 0.55), cl * 0.6);
 	if (terrain_reflections) { sky = vec3(0.0); }
 #if WQ >= 2
 	// (by the broad slopes: every ripple would shatter it)
@@ -1702,7 +1721,9 @@ void fragment() {
 	vec3 amb = terrain_reflections ? vec3(0.0) : mix(horizon, zenith, 0.5) * ambient;
 #if WQ >= 1
 	vec3 scatter = tint * (1.0 - tr);
-	ALBEDO = mix(scatter * (1.0 - fres), foam_col, foam);
+	// (foam's not a flat white: heaped here, thin there, and the thin of it greyer)
+	vec3 froth = foam_col * mix(0.78, 1.0, smoothstep(0.3, 0.75, l) * foam);
+	ALBEDO = mix(scatter * (1.0 - fres), froth, foam);
 	EMISSION = ((bed * tr * tdown + scatter * amb) * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
 	// (soft where it laps the bank)
 	ALPHA = clamp(smoothstep(0.0, mix(0.05, 0.22, salt), thick) + foam, 0.0, 1.0);
@@ -1727,7 +1748,13 @@ void fragment() {
 	LIGHT_VERTEX = VERTEX + sight * sunk * (0.25 + 0.5 * l + 0.25 * grain) * (1.0 - foam);
 #endif
 	ROUGHNESS = mix(0.05, 0.6, foam);
-	NORMAL = normalize(mix((VIEW_MATRIX * vec4(n, 0.0)).xyz, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foam * 0.7));
+	// the sun's glitter comes off ripples far smaller than any wave drawn here:
+	// a hand's breadth of water each, so it's a scatter of points, never a
+	// patch of white as wide as a wave's face (close to; from far off they
+	// average out)
+	vec2 fine_r = (texture(chop_tex, p / 1.7 + WIND * water_time * 0.09).xy + texture(chop_tex, p.yx / 0.61 - vec2(water_time * 0.06, water_time * 0.045)).xy - 1.0) * 2.0;
+	vec3 nf = normalize(vec3(n.x - fine_r.x * 0.3 * n.y, n.y, n.z - fine_r.y * 0.3 * n.y));
+	NORMAL = normalize(mix((VIEW_MATRIX * vec4(nf, 0.0)).xyz, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foam * 0.7));
 	glint = (1.0 - foam) * mix(0.3, 1.0, fres) * sun_k;
 	crest_k = clamp((wpos.y - __LEVEL__) / 0.45, 0.0, 1.0) * swell_k * (1.0 - foam) * sun_k;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -1808,12 +1835,14 @@ void fragment() {
 		// the wash: white water churned up astern in streaks, breaking up as
 		// it spreads, the water under it full of air long after the white has gone
 		float wash = max(hb * (0.92 + 0.40 * sqrt(a)) + 0.07 * vel * sqrt(a), 0.01);
-		float x = abs(lat) / wash;
 		float l = texture(foam_tex, wp / 2.6).r * 0.6 + texture(foam_tex, wp / 1.05).r * 0.4;
+		// (never a ruled band: it wanders and frays as the eddies in it carry it about)
+		float fray = (texture(foam_tex, wp / 170.0).r - 0.5) * 2.0;
+		float x = abs(lat + fray * wash * 0.5 * min(a * 0.5, 1.0)) / (wash * (1.0 + fray * 0.5 * min(a * 0.4, 1.0))) + (l - 0.5) * 0.3 * min(a, 1.0);
 		float core = 1.0 - smoothstep(0.38 + (l - 0.5) * 0.45, 1.0, x);
 		float streak = texture(foam_tex, vec2(lat / wash * 0.45 + hb * 0.1, age * 0.05)).r;
 		amt = sqrt(spd) * (0.95 * exp(-age / 1.5) + 0.36 * exp(-age / 4.0) * streak) * core;
-		aer = sqrt(spd) * 0.7 * exp(-age / 4.5) * (1.0 - smoothstep(0.45, 1.15, x)) * smoothstep(0.0, 0.4, a) * mix(0.55, 1.0, l);
+		aer = sqrt(spd) * 0.7 * exp(-age / 3.2) * (1.0 - smoothstep(0.3, 0.95, x)) * smoothstep(0.0, 0.4, a) * mix(0.55, 1.0, l);
 		// the waves that follow her: their crests square across her track (bent
 		// back toward the arms), as far apart as a wave must be to keep her
 		// speed - 2 pi v^2 / g - so they stand still beside her as she goes
@@ -1828,8 +1857,11 @@ void fragment() {
 		// (the bow parts the water at a point: the crest grows over her first
 		// half-beam of travel)
 		float entry = smoothstep(0.0, max(0.5, hb), a * vel);
-		float ridge = 1.0 - smoothstep(0.0, 0.4, abs(across));
-		amt = (0.18 + 0.68 * sqrt(spd)) * exp(-age / 2.2) * ridge * entry;
+		float ridge = 1.0 - smoothstep(0.0, 0.3, abs(across));
+		// (it breaks only here and there along its length, and not for long: an
+		// arm of the wake is a wave, with white on it where it topples)
+		float broke = smoothstep(0.3, 0.75, texture(foam_tex, wp / 55.0 + vec2(hb, kind) * 0.37).r);
+		amt = (0.18 + 0.68 * sqrt(spd)) * (exp(-age / 0.8) + 0.4 * exp(-age / 2.2) * broke) * ridge * entry;
 		float u2 = 1.0 - across * across;
 		h = (0.06 + 0.22 * spd) * size * cos(across * 7.854) * u2 * u2 * exp(-a / 6.0) * entry;
 	}

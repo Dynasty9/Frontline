@@ -3337,14 +3337,19 @@ void fragment() {
 	vec3 shore_col = mix(bank, sand, wm.b);
 	col = mix(col, shore_col, smoothstep(0.0, 0.7, wm.g));
 	// the sand the surf runs over stays dark and wet
-	float wet_sand = smoothstep(0.5, 0.92, wm.g) * wm.b * (1.0 - wm.a);
+	// (as far up the beach as the last big wave reached: a line that follows the
+	// sand's own height, uneven where the sand is, not the map's squares)
+	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
+	float wet_sand = smoothstep(0.2, 0.6, wm.g) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
-	float film = wm.b * (1.0 - wm.a) * swash_film(p, wpos.y, surf_coast, water_time);
+	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a);
+	// (the sea's by how deep the sand lies under it, so the change follows the
+	// waterline and not the map's squares)
+	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a * mix(1.0, smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
 	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
