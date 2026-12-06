@@ -668,9 +668,8 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 ## pad's half width): its middle and how far its berm reaches each way (x,
 ## z), so the grass is cleared off it too (Grass._blocked_job). Off the
 ## pad's side toward the corner the windsock and the flag leave free, as
-## far from the touchdown as it can lie without reaching further past the
-## pad's footprint than its fittings ever did (anything may be built hard
-## up against the footprint: World.placement_error): its bank 4.4 m out
+## far from the touchdown as it can lie inside the ring the pad keeps clear
+## round it (Defs.PAD_CLEAR, 5 m: World.placement_error): its bank 4.4 m out
 ## past the pad's side and 1.7 m past the corner's end, as the windsock's
 ## footing is, its tank some 8 m from the H. (A field refuelling point
 ## keeps its tanks tens of metres off; a site this size can't.)

@@ -692,8 +692,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# A helipad's pad and its fittings keep about its footprint (the windsock
 	# and the flag stand a pace or two off its edges, the fuel pit off its
 	# side toward a corner; only the sock itself flies further, with the
-	# wind), for either side: anything may be built hard up against the
-	# footprint (World.placement_error).
+	# wind), for either side: inside the ring nothing else may be built in
+	# (Defs.PAD_CLEAR, World.placement_error).
 	for side in 2:
 		var hp := Structure.preview_model("helipad", side)
 		var hpb := _bounds(hp, Transform3D.IDENTITY)

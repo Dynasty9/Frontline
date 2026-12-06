@@ -784,8 +784,8 @@ A side's helipad is `BuildingAirfield.helipad`, laid out as a forward pad:
   under half its throat, its slack fabric flattening and twisting, creased sharp in three big folds, pinched every
   metre or so and rippling (each ring down it bellied out or drawn in in turn), its normals the folded cloth's own
   so they take the light; the fuel off the pad's side toward the corner the windsock and the flag leave free
-  (`BuildingAirfield.fuel_pit`: as far from the H as it can lie without reaching further past the footprint than the
-  pad's fittings already did, since anything may be built hard up against the footprint; its tank some 8 m from the
+  (`BuildingAirfield.fuel_pit`: as far from the H as it can lie inside the 5 m ring the pad keeps clear round its
+  footprint, where nothing else may be built (`Defs.PAD_CLEAR`, `World.placement_error`); its tank some 8 m from the
   H, inside a rotor's sweep, where a field refuelling point keeps its tanks tens of metres off): a pillow tank (its welded seams across its top, webbing handles round its flange) in a
   lined pit inside a rounded earth bank 0.6 m high, battered back outside at 50 degrees or so and rounded round its corners, its line
   wandering, clods on its outer face and its foot run out ragged (the earthworks' bank material, grown over
