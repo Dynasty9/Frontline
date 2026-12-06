@@ -1377,44 +1377,46 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var span := maxf(ext.x, ext.z)
 	var k := collapse_size(ext)
 	var q := Settings.fx_mult()
-	# (dust is the colour of what it came from, paler and greyer: fine powder
-	# scatters light as the solid doesn't)
-	var dust := _desat(col, 0.55).lerp(Color(0.62, 0.6, 0.56), 0.45)
-	var thin := dust.lerp(Color(0.7, 0.69, 0.66), 0.4)
+	# (dust is the colour of what it came from, greyed: fine powder scatters
+	# light as the solid doesn't)
+	var dust := _desat(col, 0.35).lerp(Color(0.55, 0.52, 0.48), 0.3)
+	var thin := dust.lerp(Color(0.62, 0.6, 0.57), 0.35)
 	var box := Vector3(ext.x, maxf(ext.y * 0.5, 0.4), maxf(ext.z, 0.5))
 	var rot := Basis(Vector3.UP, yaw)
-	var out: Array[GeometryInstance3D] = []
-	# the curtain: up off the length of it and spreading
-	var pm := _pm(Vector3.UP, 35.0, 1.0, 2.6 + 0.6 * k, Vector3(WIND.x * 0.5, -0.12, WIND.z * 0.5), 1.6 * k, 2.8 * k)
+	var out: Array = []  # [emitter, its offset up from the middle]
+	# the curtain: billowing up off the whole of it, heaviest low down,
+	# spreading as it rises and hanging there
+	var pm := _pm(Vector3.UP, 50.0, 0.6, 1.8 + 0.4 * k, Vector3(WIND.x * 0.5, -0.1, WIND.z * 0.5), 2.0 * k, 3.4 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = box
-	pm.damping_min = 0.9
-	pm.damping_max = 1.6
+	pm.damping_min = 0.6
+	pm.damping_max = 1.2
 	pm.angular_velocity_min = -12.0
 	pm.angular_velocity_max = 12.0
 	# (full-bodied from its first frame: it hides the moment the building gives
 	# way to its heap of rubble)
-	pm.scale_curve = _curve([Vector2(0, 0.75), Vector2(0.25, 1.0), Vector2(1, 1.8)])
-	pm.color_ramp = _ramp([0.0, 0.02, 0.5, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.5), Color(thin.r, thin.g, thin.b, 0.0)])
-	var curtain := _sys(int((16 + 10 * k) * q) + 6, 9.0, pm, smoke_mat)
-	curtain.explosiveness = 0.75
+	pm.scale_curve = _curve([Vector2(0, 0.75), Vector2(0.25, 1.0), Vector2(1, 1.7)])
+	pm.color_ramp = _ramp([0.0, 0.02, 0.45, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.95), Color(thin.r, thin.g, thin.b, 0.6), Color(thin.r, thin.g, thin.b, 0.0)])
+	var curtain := _sys(int((24 + 16 * k) * q) + 8, 10.0, pm, smoke_mat)
+	curtain.explosiveness = 0.8
 	curtain.basis = rot
-	out.append(part(curtain))
-	# the rolling front: low and fast along the ground, out in every way but
-	# mostly off the faces, slowing as it spreads
-	pm = _pm(Vector3(0, 0.08, 1), 180.0, 4.0 + 1.5 * k, 7.5 + 2.0 * k, Vector3(WIND.x * 0.4, 0.05, WIND.z * 0.4), 1.2 * k, 2.0 * k)
+	Mats.set_inst(curtain, &"density", 1.3)
+	out.append([part(curtain), -box.y * 0.3])
+	# the rolling front: the air the falling mass shoves aside carries the
+	# dust out low and fast along the ground, out of the faces most, slowing
+	# as it spreads
+	pm = _pm(Vector3(0, 0.05, 1), 180.0, 1.8 + 0.8 * k, 3.6 + 1.2 * k, Vector3(WIND.x * 0.4, 0.08, WIND.z * 0.4), 1.9 * k, 3.0 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(ext.x, 0.2, maxf(ext.z, 0.4))
-	pm.flatness = 0.85
-	pm.damping_min = 2.2
-	pm.damping_max = 3.4
-	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 1.6)])
-	pm.color_ramp = _ramp([0.0, 0.04, 0.6, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.85), Color(thin.r, thin.g, thin.b, 0.35), Color(thin.r, thin.g, thin.b, 0.0)])
-	var front := _sys(int((14 + 8 * k) * q) + 6, 6.5, pm, smoke_mat)
+	pm.flatness = 0.9
+	pm.damping_min = 2.0
+	pm.damping_max = 3.2
+	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.6)])
+	pm.color_ramp = _ramp([0.0, 0.03, 0.6, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.4), Color(thin.r, thin.g, thin.b, 0.0)])
+	var front := _sys(int((30 + 16 * k) * q) + 12, 7.0, pm, smoke_mat)
 	front.explosiveness = 0.95
 	front.basis = rot
-	front.position.y = -box.y + 0.3
-	out.append(part(front))
+	out.append([part(front), -box.y + 0.5])
 	# grit and fragments raining out of it
 	pm = _pm(Vector3.UP, 50.0, 1.5, 4.5, Vector3(0, -9.8, 0), 0.6, 1.4)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -1422,19 +1424,20 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	pm.angle_min = 0.0
 	pm.angle_max = 0.0
 	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.6)])
-	var dk := dust.darkened(0.35)
+	var dk := dust.darkened(0.45)
 	pm.color_ramp = _ramp([0.0, 0.85, 1.0], [Color(dk.r, dk.g, dk.b, 1.0), Color(dk.r, dk.g, dk.b, 1.0), Color(dk.r, dk.g, dk.b, 0.0)])
 	var gq := QuadMesh.new()
 	gq.size = Vector2(0.07, 0.07)
 	var grit := _sys(int((20 + 14 * k) * q) + 6, 1.6, pm, smoke_mat, gq)
 	grit.basis = rot
 	Mats.set_inst(grit, &"density", 2.0)
-	out.append(part(grit))
-	for ps in out:
+	out.append([part(grit), 0.0])
+	for o in out:
+		var ps: GeometryInstance3D = o[0]
 		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
 		Mats.set_inst(ps, &"heat", 0.0)
 		add_child(ps)
-		ps.global_position = p
+		ps.global_position = p + Vector3(0, float(o[1]), 0)
 		set_emitting(ps, true)
 		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
 
