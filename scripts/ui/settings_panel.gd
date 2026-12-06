@@ -44,11 +44,19 @@ func _ready() -> void:
 	pr.add_child(ql)
 	_presets = UiSeg.make(["Low", "Medium", "High", "Ultra", "Cinematic"], -1)
 	_presets.set_tooltip("Cinematic is Ultra with all of the cinematic lighting on top: for a fast graphics card, screenshots and replays.")
-	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _sync())
+	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
 	pr.add_child(_presets)
 	var custom := UiKit.mono_label("", 11, UiKit.WARN)
 	custom.name = "Custom"
 	pr.add_child(custom)
+	# the preset this computer suggests, checked again in the next battle
+	var detect := UiKit.button("Detect", "secondary", 80, 26)
+	detect.tooltip_text = "Pick the preset for this computer: a guess from its graphics chip and screen now, checked against the frame rate in your next battle."
+	detect.pressed.connect(func(): GraphicsTuner.detect(); _sync())
+	pr.add_child(detect)
+	var auto := UiKit.mono_label("", 11, UiKit.FAINT)
+	auto.name = "Auto"
+	pr.add_child(auto)
 	# tabs: capitals, the open one underlined in the accent
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 18)
@@ -356,6 +364,14 @@ func _apply(key: String, v) -> void:
 	if _syncing:
 		return
 	Settings.set_v(key, v)
+	if Settings.PRESETS.low.has(key):
+		_chose()
+
+
+## The player has chosen their graphics: the automatic check stands aside.
+func _chose() -> void:
+	if int(Settings.get_v("auto_graphics")) != GraphicsTuner.OFF:
+		Settings.set_v("auto_graphics", GraphicsTuner.OFF)
 
 
 func _sync() -> void:
@@ -364,6 +380,10 @@ func _sync() -> void:
 	var cl := find_child("Custom", true, false) as Label
 	if cl:
 		cl.text = "CUSTOM" if Settings.preset == "custom" else ""
+	var al := find_child("Auto", true, false) as Label
+	if al:
+		var st := int(Settings.get_v("auto_graphics"))
+		al.text = "CHECKED IN YOUR NEXT BATTLE" if st == GraphicsTuner.TUNE or st == GraphicsTuner.LOWER else ""
 	for key in _rows:
 		var c: Control = _rows[key]
 		var v = Settings.get_v(key)

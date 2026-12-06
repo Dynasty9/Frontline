@@ -190,6 +190,11 @@ func _ready() -> void:
 	probe.name = "PerfProbe"
 	probe.main = self
 	add_child(probe)
+	var tuner := GraphicsTuner.new()
+	tuner.name = "GraphicsTuner"
+	tuner.probe = probe
+	tuner.main = self
+	add_child(tuner)
 	var overlay: CanvasLayer = preload("res://scripts/ui/perf_overlay.gd").new()
 	overlay.name = "PerfOverlay"  # (photo mode puts it away while it's on)
 	overlay.probe = probe

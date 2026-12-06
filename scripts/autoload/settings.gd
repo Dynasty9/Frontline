@@ -92,6 +92,8 @@ var v := {
 	"volume": 0.8, "vol_music": 0.6, "vol_effects": 1.0, "vol_ambience": 0.8, "vol_ui": 0.8, "battle_music": true, "mute_bg": false,
 	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false,
 	"light_probes": 2,
+	# GraphicsTuner's state: whether the first battles still check the preset fits
+	"auto_graphics": 2,
 }
 ## Volume sliders -> the mixer bus each one sets.
 const VOLUME_BUS := {"volume": "Master", "vol_music": "Music", "vol_effects": "Effects", "vol_ambience": "Ambience", "vol_ui": "Interface"}
@@ -103,7 +105,15 @@ func _ready() -> void:
 		v.water = 1  # (a browser starts on Medium water, until the player picks)
 		v.wildlife = 1  # (and on Some wildlife: the game's scripts run slower there)
 		v.light_probes = 1  # (and the light probes' cheap version: per-vertex lighting, a slower GPU)
+	var fresh := not FileAccess.file_exists(PATH)
 	_load()
+	# A first launch starts on the preset this computer's hardware suggests
+	# (not everyone on High), and its first battles check that it fits. A
+	# browser keeps its own defaults (above): it can't say what it's drawing on.
+	if fresh and not _test_launch() and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		apply_preset(GraphicsTuner.guess_here())
+		v.auto_graphics = GraphicsTuner.TUNE
+		save()
 	apply_global()
 	# the interface follows the window: resizing it or going fullscreen rescales it
 	get_tree().root.size_changed.connect(apply_ui_scale)
@@ -424,6 +434,10 @@ func _load(path := PATH) -> void:
 	# it (it costs the graphics card a little more than the indirect light)
 	if not cf.has_section_key("main", "ssgi"):
 		v.ssgi = int(PRESETS[preset].ssgi) if PRESETS.has(preset) else 0
+	# the graphics check came later: a preset from before it may only be
+	# lowered (it may have been picked), and a custom setup was the player's own
+	if not cf.has_section_key("main", "auto_graphics"):
+		v.auto_graphics = GraphicsTuner.LOWER if PRESETS.has(preset) else GraphicsTuner.OFF
 	# v2: temporal AA (and FSR 2 at native scale) smeared the procedural
 	# surfaces whenever the camera moved; move saved setups to MSAA + SMAA
 	if int(cf.get_value("main", "cfg_version", 1)) < 2:
