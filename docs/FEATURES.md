@@ -778,7 +778,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
-  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, slide, climbing frame, sandbox, seesaw, roundabout), a small
+  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, a tower slide, a climbing dome, sandpit, seesaw, roundabout and spring riders, all of it years old and faded, on a wet-pour rubber floor worn through under the swings and round the roundabout), a small
   park, allotments, a car park, a bombed-out lot and a water tower on the edge of town.
 - Fences are built as the real ones are (`BuildingFences`), one bay between two posts, climbing with the ground.
   A house keeps one look: white or painted pickets, chestnut paling, or iron railings with spear heads on a dwarf
@@ -862,7 +862,27 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
   gathers wherever the water meets a bank, a hull or a pile. Impacts throw up narrow sheets of spray that fall
   back into the spreading foam. Boats ride the same waves the player sees (the
-  CPU samples the waves the shader draws). **Water quality** (Settings > Graphics) trades this against speed:
+  CPU samples the waves the shader draws). The sea's wind waves ride that swell: a 40 m patch of open sea
+  simulated offline from the spectrum a steady wind raises (`tools/vfx/bake_sea_waves.py`: slopes, height and
+  the foam left where crests fold over, 64 looping moments in a texture array), laid down at four sizes, each
+  played slower the bigger it is, as deep-water waves of that size run (one on Low, two on Medium, all from
+  High); whitecaps show where the patch's crests break, sooner the harder it blows, torn into ribbons down the
+  wind. Seen along, the surface reflects as a ruffled one does (the mean over its waves' slopes, not a
+  mirror's), so the far sea takes the sky softly. (The browser's renderer has sixteen textures to a shader and none to spare:
+  there the sea keeps the rivers' rippled pattern.) On the beach the ground shader follows the same breakers
+  (`WaterView.SWASH_GLSL`): the sand each run-up covered is dark and glossy as it runs back and dull again before
+  the next. Shade lies in the water, not on it: the surface looks the
+  sun's shadow up some way down the bent line of sight (`LIGHT_VERTEX`; part of the way to the bed, a depth
+  varied by the ripples), so a hull's or a pier's shade is a soft darkening of the water's own colour, and
+  foam, which floats, is shaded at the surface. What disturbs the water is drawn each frame into one map laid over
+  the water the camera looks at (the deformation layer: how far the surface is lifted, the foam on it, the air
+  churned under it; a 2D canvas of a few strips and squares, so it costs next to nothing, and it isn't drawn at
+  all while the water lies undisturbed), and the surface reads it: a boat's bow wave runs out in a V as a crest
+  with a trough either side, the waves that follow her stand across her track as far apart as her speed sets
+  them, a shell's splash sends rings out, and all of them bend the reflections and the bed as the sea's own
+  waves do; the foam they leave is the surface's own, and water churned full of air lies pale and smooth. The
+  layer follows the camera in whole texels, a hand's width of water each close in and a metre pulled right
+  back. (In a browser it carries the foam and the churned water only.) **Water quality** (Settings > Graphics) trades this against speed:
   Low draws no see-through water (copying the screen for it is the costly part, most of all in a browser) and
   fewer waves on a coarser grid; Medium is the full surface; High adds the reflections, the light on the bed
   and the wind's streaks; Ultra a finer grid for the swell and longer reflections.
@@ -927,9 +947,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   third of the windows, in the barracks and the research post, under the factory's north lights and in the door
   lanterns (a gleam at night, a glimmer on a dark day); a ruin's lamps are out, and so are a house's once it's
   shelled, loses a wall or its roof catches fire. Weeds grow at the foot of walls and ivy up some of
-  them (most often on old stone), and a ruin's floor carries its fallen roof: soot, charred rafters, broken
-  tiles, plaster and glass; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
-  a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies
+  them (most often on old stone), and a ruin's floor carries its fallen roof: drifts of ash, charred rafters burned
+  through into lengths, broken tiles, the ceiling's plaster and glass; a burned house's windows have lost their
+  glass and curtains, its shutters hang scorched or are gone, its frames, doors and fittings are smoked and its
+  pictures gone, and its rooms' plaster is smoke-blackened and broken off most under the break, round the windows
+  and in the corners. A ruin's walls are broken off raggedly along their tops in their own brick or stone,
+  the face and the room's side each at its own height with the broken core between them, a stone house's top course
+  its own loose stones, the brick stepping back a course and a half brick at a time on its own joints, the render broken back off the brick
+  under it in rounded bites with hairline cracks running down from them (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
+  frame, hollow between its skins, its boards burned back raggedly, scorched black to
+  blistered for a metre and more below the burn, standing highest at the corners and lowest over the
+  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
+  rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
+  charred boards), a charred joist and bent rods
+  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
@@ -1201,7 +1232,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Trawler** (a converted steel fishing boat with a ZU-23-2 on the foredeck). Boats find their way on their own
   grid of open water (shallows only to nose in to a beach; the low bridge stops them), sit in the water at
   their draft, pitch and roll over the swell, lift their bows as they get on the plane, heel into turns and
-  throw spray off the bow going hard. Each leaves a wake on the water: white water churned up astern in streaks
+  throw spray off the bow going hard, and any boat whose bow meets a wave faster than she can lift to it (`Vfx.bow_slam`: the sea standing above where she holds her bow, by her weight and speed) throws a sheet out either side and leaves foam round her stem. Each leaves a wake on the water: white water churned up astern in streaks
   that spread and fade into a smooth streak, and the bow wave running out in a V at the Kelvin angle (a wake
   hides with a boat hidden in the fog of war).
   Each boat has a tuned cruise cap, thrust, engine/helm response and turning profile;
@@ -2171,7 +2202,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Wildlife** (`wildlife.gd`), drawn only on each player's own screen and never simulated or sent by the server,
   so it can't change a battle or its seed. Flocks of sparrows and starlings (pigeons about the town) feed on bare
   ground - tracks, yards, pavements, mud, shell holes, where the grass doesn't hide them - hopping and pecking,
-  and move on now and then; hares graze in the open; rats run along the walls in town and keep to their own
+  and move on now and then; hares graze in the open; deer graze at the edge of the woods, a coyote or a pair goes
+  about the country and, rarely, a black bear (now and then with a cub) forages deep in the trees; rats run along the walls in town and keep to their own
   stretch of it; crows and buzzards turn circles overhead (gulls along the coast), throwing shadows; fish swim
   under the surface of the rivers and ponds and sometimes jump; mallards paddle and upend to feed; dolphins
   cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. At night the
@@ -2180,6 +2212,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   falling trees, low helicopters, a death among them and at the men and vehicles the local player can see coming
   near - never at a hidden enemy - and a flock goes up with a rush of wings (the flocks nearby going up after
   it), a rat runs for a hole in the nearest wall, a hare zigzags off, fish dart away, crows and gulls make off.
+  Deer, coyotes and bears notice from further off: at the edge of that distance they stop and stare (a bear rears
+  up on its hind legs for a look), and nearer, or at a shot, they run - deer bounding with their white tails up,
+  for the most wooded ground nearby, a coyote straight away until it stops to look back. At peace a herd keeps to
+  its ground: deer graze, step on and look up, a coyote trots its round, sniffs and pounces on mice in the grass,
+  a bear ambles nose down; and a herd drifting out of the trees turns back for them. They walk, trot and gallop on
+  legs the shader swings (each gait with its own footfall order), lower their heads to graze and lean with the
+  slope. They're seldom seen - each kind only gets a chance to turn up now and then (a bear least often, and not
+  in the snow) - and never in or by the town.
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,
@@ -2187,7 +2227,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
-  drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  drawn. How they look comes from the shader too, at no cost to the frame: each is countershaded (dark above,
+  shading to a pale belly round the flanks, as nearly every animal is), with a grain of fur or feathers from a
+  little noise, a sheen where fur catches the light at the edge, wet-skinned dolphins, and fish painted by species in the shader (a perch in the rivers, olive with dark
+  bars and orange lower fins; a mackerel at sea, wavy black stripes over its back) on silver scales, with eyes, a
+  mouth, a gill line, a line down each side and rayed fins. Bucks
+  carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
+  legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
+  the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise

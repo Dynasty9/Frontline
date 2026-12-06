@@ -691,7 +691,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# can finish between simulation steps before its first visible particle.
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
-		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k
+		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
 		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
 		if kind != "fuel":
 			# the glare round it: for a couple of frames the burst is too bright
@@ -706,7 +706,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		cloud.material.set_shader_parameter("duration", cloud.life)
 	elif kind != "fuel" and detail > 0.3:
 		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground)
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
 		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
@@ -1529,6 +1529,34 @@ func make_spray(size: float) -> GeometryInstance3D:
 	d.local_coords = false
 	d.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 8, 24))
 	return part(d)
+
+
+## How hard a bow drives into the water coming at it (0 to 1): `dig` is how
+## far (m) the sea stands above where she's holding her bow, `k` her speed as
+## a share of her best. A light boat slaps into every wave; a ship shoulders
+## most aside and plunges only into the big ones; none of them when dawdling.
+static func bow_slam(dig: float, k: float, weight: int) -> float:
+	var need := 0.03 if weight <= 0 else (0.045 if weight == 1 else 0.08)
+	return clampf((dig - need) / need, 0.0, 1.0) * smoothstep(0.15, 0.45, k)
+
+
+## The sheets of spray a bow throws out as it drives into a wave: two
+## emitters, port and starboard, to hang at her stem (she faces -Z) and
+## restart at each slam (see Vehicle._boat_view).
+func make_bow_sheets(size: float) -> Array:
+	var out: Array = []
+	var lift := sqrt(size)
+	for s: float in [-1.0, 1.0]:
+		var pm := _pm(Vector3(s * 0.9, 0.8, -0.25).normalized(), 24.0, 3.5 * lift, 8.5 * lift, Vector3(0, -14.0, 0), 0.5 * size, 1.3 * size)
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(0.15 * size, 0.1, 1.2 * size)
+		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.5, 1.0), Vector2(1, 1.5)])
+		pm.color_ramp = _ramp([0.0, 0.08, 0.55, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.95, 0.97, 0.98, 0.85), Color(0.9, 0.93, 0.94, 0.45), Color(0.88, 0.91, 0.92, 0.0)])
+		var d := _sys(int(30 * size), 1.1, pm, smoke_mat)
+		d.explosiveness = 0.86
+		d.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 12, 28))
+		out.append(part(d))
+	return out
 
 
 # --- a boat going down ---------------------------------------------------------------

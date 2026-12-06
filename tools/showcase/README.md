@@ -30,6 +30,7 @@ lead artifact; original notes and supporting media remain under **Explore this c
 | Ground damage and blast timing | Immediate flash, lighter dust and actual crater aftermath | `blast-ground`: two six-second HE shots, open ground and stone cover, fixed 24 Hz |
 | Text | Reliability, compatibility, unrecorded sound or unmeasured performance | Short player outcome and original detail |
 | Vehicle surfaces | Fixed-light roster sheets, close-ups and material swatches | `vehicle-surfaces.tscn`; `--surface-out`, `--surface-kinds`, `--surface-team`, `--surface-single`, `--surface-swatches`, `--surface-offset` |
+| Ruined room finish | Default 55 m / 48° command-camera scale and a matched native-model room-side orbit; fixed studio light | `ruin-room-motion.tscn`; `--review-out=DIR`, `--review-label=BEFORE_OR_AFTER`, `--review-sample` (two stills), `--review-command-only` (15 command-scale frames) |
 | Building surfaces | Fixed-light building sheets, close-ups and the shared construction parts; matched before/after framing | `building-surfaces.tscn`; `--building-out`, `--building-kinds` (subjects, `kind:side[:variant]`), `--building-single`, `--building-rear`, `--building-night`, `--building-components`, `--building-match=capture.json`, `--offscreen` |
 
 The website uses the main site’s Signal tokens and shadcn/Radix components.
@@ -333,6 +334,28 @@ frames; the current harness prevents that extra callback. Current mainline
 harness controls also retain the newer zoom/probe options. These historical
 clips isolate the surface-history fix and do not validate later renderer edits.
 Do not grade the comparison or use software capture time as GPU performance.
+
+The ruin-room motion fixture also accepts `--review-intact` for an unchanged
+intact-house comparison, and `--review-geometry-only` to write sorted transformed
+triangle fingerprints for the ruined and intact subjects without drawing.
+Set `FL_CAPTURE_REF` to record the material revision; `motion.json` records every
+camera transform. Keep the same fixture on both checkouts for edge comparisons.
+
+## Research-post cosmetic review
+
+`building-surfaces.tscn -- --building-single --building-kinds=research:0
+--building-seed=7 --building-review --building-out=OUTPUT` records three native
+perspective views at 50, 23 and 21 metres, with a 35-degree field of view. Use
+engine flags `--fixed-fps 12 --resolution 1600x900`; each view lasts three seconds.
+The appearance seed is the preview entity ID (7 gives model RNG seed 55433).
+The final view includes a small matched grazing-light sweep.
+
+Use the same capture script on both source revisions and set `FL_CAPTURE_REF`.
+The fixed cameras do not depend on model bounds. `review-capture.json` records
+every camera and light transform, exposure, renderer and seed; each view also
+saves an early checkpoint. This preview fixture uses the game's model code, without a world or
+simulation. Label it as a fixture, preserve existing
+stills, and keep raw frames outside Git.
 
 ### Stop and parking signs
 

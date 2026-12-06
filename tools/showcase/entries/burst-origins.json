@@ -1,0 +1,44 @@
+{
+  "entry": "changelog/unreleased/burst-origins.md",
+  "summary": "Burst smoke stands on the burst from the game camera at every zoom; the fireball, light, lingering smoke and pall all start there.",
+  "medium": "motion",
+  "stage": "--scenario=attack --seed=3 --focus=60,60 --zoom=20|22|24|45 at the camera's own pitch (no --pitch), --fx-demo=0.6|1.4|2.6 --fx-kind=frag|he --fx-off=0,0; look profile, High, 60 fps --write-movie",
+  "rationale": "The faults only show from the game camera's steep pitch and in how the smoke rises and drifts off, so the entry leads with real-time clips from that camera (a shell at zoom 24, a bomb at zoom 45, grenades at zoom 20) and one before/after pair of the same shell 0.75 s after it lands at zoom 22.",
+  "source_ref": "a56a0530b9ccd8e05c95b3937d9633af00cfa3ff",
+  "before_ref": "a56a0530",
+  "sources": [
+    {
+      "file": "changelog/unreleased/burst-origins/bomb-poster.jpg",
+      "sha256": "c5efc6d2a20b3581ee2009e28253742defa177a407f8e412b3e7f5991de00cb2"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/bomb.webm",
+      "sha256": "6a185d80f8d1b0c1d7d5c58891437b41f48fa308770b5cfef3f4f985d15c4996"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/flat-before.jpg",
+      "sha256": "f020aad88b360b5b208db4e85b2471313b94b66358f99204df3e7bd4be13db9d"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/grenades-poster.jpg",
+      "sha256": "2ea9625a45105d7a7eb49f068bdccc3992b8946ca3a13e68dbd8727da5fb7315"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/grenades.webm",
+      "sha256": "c96c047f6c48916c358aa64f183f2b51af2a91e0302bd3fa49e92ca5bf15db32"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/shell-poster.jpg",
+      "sha256": "ed1f0e486af047277554439f3b1965a36678998bbaaea1a070164622c837db42"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/shell.webm",
+      "sha256": "1523678c2d1ea437a85a0a5e31d202cdf4c19736d7d5d94b6dc156a116286fa0"
+    },
+    {
+      "file": "changelog/unreleased/burst-origins/standing-after.jpg",
+      "sha256": "1f1c2363345ae7caab2474dc94ad7271678efa9f8cbb96f4619310d60d6f7b52"
+    }
+  ],
+  "output": null
+}
