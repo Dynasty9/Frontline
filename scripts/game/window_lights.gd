@@ -131,6 +131,19 @@ func tick(dt: float) -> void:
 		_aim(free, picked[key], glow, shade.has(key))
 
 
+## The lit windows, for the wet street to reflect (WetLights): each pane's
+## glow, seen from in front of it, a little dimmer than the lamp's own pool
+## (the glass glows over its whole size, not as a bulb).
+func wet_sources(wet: WetLights, cam: Vector3, fwd: Vector3) -> void:
+	for i in _pool.size():
+		var l := _pool[i]
+		if _keys[i] == "" or not l.visible or l.light_energy <= 0.05:
+			continue
+		var out := -l.global_basis.z
+		var glass := l.global_position + out * LAMP_BACK
+		wet.offer(glass, l.light_color.srgb_to_linear() * (l.light_energy * 0.5), 0.6, Vector3(out.x, 0.0, out.z).normalized(), -0.2, cam, fwd)
+
+
 ## Light the rooms of the nearest lived-in houses whose roofs have lifted away
 ## (`glow` 0: none, as when the lights' shadows are off, since without one a
 ## lamp in a room lights the street through its walls).
