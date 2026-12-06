@@ -9,7 +9,7 @@ caption = "An S-750 Rhea, launcher raised, sends a missile after a gunship"
 
 [[screenshots]]
 file = "defender.jpg"
-caption = "The Coalition's MIM-145 Defender on its HEMTT"
+caption = "The Coalition's MIM-145 Defender fires from its raised canisters"
 
 [[screenshots]]
 file = "flares.jpg"

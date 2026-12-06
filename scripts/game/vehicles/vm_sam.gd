@@ -7,6 +7,10 @@ extends RefCounted
 ## the generator and the cable drum that run it.
 
 const Z90 := Vector3(0, 0, PI / 2)  # a cylinder lying along X
+const X90 := Vector3(PI / 2, 0, 0)  # one lying along Z, fore and aft
+## Where the pack hinges, from the turntable's foot: what it swings up about,
+## and so what the missiles' way out of it swings about too (Vehicle.pack_mouth).
+const HINGE := Vector3(0, 0.74, 0.7)
 
 
 ## Builds the battery on the truck's deck. `deck_y`: the deck's top;
@@ -25,29 +29,65 @@ static func battery(k: VehicleModels, m: Node3D, deck_y: float, turn_z: float, m
 	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.13, 0.6, 0.7), Vector3(s * hw, 0.58, 0.55), cam, col)
 		k._cyl(t, 0.1, 0.1, 0.2, Vector3(s * hw, 0.74, 0.7), Z90, "gunmetal_w", null, 10)
-	# the elevating ram's foot
-	k._box(t, Vector3(0.3, 0.2, 0.42), Vector3(0, 0.4, -0.5), "gunmetal_w")
-	# the pack: the canisters in their frame, hinged at its back end, their
-	# frangible covers at the front and the blow-out panel behind
-	var e := k._pivot(t, Vector3(0, 0.74, 0.7))
+	# the feet of the two elevating rams
+	for s: float in [-1.0, 1.0]:
+		k._box(t, Vector3(0.2, 0.16, 0.3), Vector3(s * 0.32, 0.38, -0.45), "gunmetal_w")
+	# the blast plate behind the pack, canted to throw the motor's flame up and
+	# away from the deck, and the junction box the firing cables run to
+	k._box(t, Vector3(pack.x * 0.9, 0.62, 0.05), Vector3(0, 0.5, 1.2), "gunmetal_w", null, Vector3(-0.5, 0, 0))
+	k._box(t, Vector3(0.34, 0.26, 0.2), Vector3(-0.42, 0.44, -0.62), cam, col)
+	# the pack: sealed canisters side by side in an open cradle, hinged at its
+	# back end. Each is a missile's shipping box and its launch rail in one, so
+	# they are separate boxes with daylight between them, not one slab: banded
+	# with stiffening hoops, a pale frangible cover on the mouth the missile
+	# breaks through, a dark blow-out panel at the back. The Rhea's are round
+	# tubes (`dome`), the Defender's square.
+	var e := k._pivot(t, HINGE)
 	k.elev = e
 	var cy := pack.y * 0.5 - 0.06
 	var cz := -pack.z * 0.5 + 0.35
-	k._box(e, Vector3(pack.x, pack.y, pack.z), Vector3(0, cy, cz), cam, col)
-	for bz: float in [-0.12, -0.5, -0.88]:
-		k._box(e, Vector3(pack.x + 0.05, pack.y + 0.05, 0.07), Vector3(0, cy, cz + pack.z * (bz + 0.5)), "gunmetal_w")
-	# (the seams between the canisters, along the pack's top and sides)
-	for i in range(1, cols):
-		var x := lerpf(-pack.x * 0.5, pack.x * 0.5, float(i) / cols)
-		k._box(e, Vector3(0.025, 0.012, pack.z - 0.1), Vector3(x, cy + pack.y * 0.5 + 0.004, cz), "plain_dark", null, Vector3.ZERO, false)
-	for i in range(1, rows):
-		var y := lerpf(-pack.y * 0.5, pack.y * 0.5, float(i) / rows)
-		for s: float in [-1.0, 1.0]:
-			k._box(e, Vector3(0.012, 0.025, pack.z - 0.1), Vector3(s * (pack.x * 0.5 + 0.004), cy + y, cz), "plain_dark", null, Vector3.ZERO, false)
 	var front := cz - pack.z * 0.5
-	VehicleWeapons.missile_face(k, e, Vector3(0, cy, front), Vector2(pack.x, pack.y), rows, cols, minf(pack.x / cols, pack.y / rows) * 0.36, "gunmetal_w", null, Vector3.ZERO, true, Vector2.ZERO, 0.05)
-	k._box(e, Vector3(pack.x - 0.06, pack.y - 0.06, 0.04), Vector3(0, cy, cz + pack.z * 0.5 + 0.02), "plain_dark")
-	k._box(e, Vector3(0.2, 0.28, 0.2), Vector3(0, -0.06, front + 0.7), "gunmetal_w")
+	var cw := pack.x / cols
+	var ch := pack.y / rows
+	var gap := 0.06
+	var r := minf(cw, ch) * 0.5 - gap * 0.5
+	var cover := Color(0.6, 0.58, 0.48) if not dome else Color(0.5, 0.49, 0.42)
+	var hoops: Array[float] = [front + 0.3, cz, cz + pack.z * 0.5 - 0.3]
+	for i in cols:
+		for j in rows:
+			var x := -pack.x * 0.5 + cw * (i + 0.5)
+			var y := cy - pack.y * 0.5 + ch * (j + 0.5)
+			if dome:
+				k._cyl(e, r, r, pack.z, Vector3(x, y, cz), X90, cam, col, 14)
+				for hz in hoops:
+					k._cyl(e, r + 0.025, r + 0.025, 0.07, Vector3(x, y, hz), X90, "gunmetal_w", null, 14)
+				# (the domed cap over the mouth, and the flat one behind)
+				k._cyl(e, r * 0.62, r * 0.98, 0.1, Vector3(x, y, front - 0.05), X90, "paint", cover, 14)
+				k._cyl(e, r * 0.9, r * 0.9, 0.04, Vector3(x, y, cz + pack.z * 0.5 + 0.02), X90, "plain_dark", null, 14)
+			else:
+				k._box(e, Vector3(cw - gap, ch - gap, pack.z), Vector3(x, y, cz), cam, col)
+				for hz in hoops:
+					k._box(e, Vector3(cw - gap + 0.04, ch - gap + 0.04, 0.07), Vector3(x, y, hz), "gunmetal_w")
+				k._box(e, Vector3(cw - gap - 0.05, ch - gap - 0.05, 0.03), Vector3(x, y, front - 0.015), "paint", cover)
+				k._box(e, Vector3(cw - gap - 0.08, ch - gap - 0.08, 0.03), Vector3(x, y, cz + pack.z * 0.5 + 0.015), "plain_dark")
+	# the cradle they are strapped into: two rails underneath, cross-members and
+	# uprights at each hoop, a strap over the top, and the lugs it hinges on
+	for s: float in [-1.0, 1.0]:
+		k._box(e, Vector3(0.09, 0.1, pack.z - 0.15), Vector3(s * (pack.x * 0.5 - 0.14), -0.11, cz), "gunmetal_w")
+		k._box(e, Vector3(0.16, 0.24, 0.24), Vector3(s * (pack.x * 0.5 - 0.14), -0.04, 0.0), "gunmetal_w")
+	for hz in hoops:
+		k._box(e, Vector3(pack.x + 0.12, 0.07, 0.09), Vector3(0, -0.1, hz), "gunmetal_w")
+		k._box(e, Vector3(pack.x + 0.12, 0.035, 0.07), Vector3(0, cy + pack.y * 0.5 + 0.02, hz), "gunmetal_w")
+		for s: float in [-1.0, 1.0]:
+			k._box(e, Vector3(0.045, pack.y + 0.1, 0.07), Vector3(s * (pack.x * 0.5 + 0.04), cy - 0.02, hz), "gunmetal_w")
+	# the two rams that lift it: fixed to the pack, they meet their feet on the
+	# turntable when it is raised (lying down, their lower ends are out of
+	# sight in the turntable under the pack)
+	for s: float in [-1.0, 1.0]:
+		var top := Vector3(s * 0.32, -0.14, -1.35)
+		var foot := Vector3(s * 0.32, -1.08, -0.53)
+		VehicleMounts.boom(k, e, top, foot, 0.05, 0.05, "plain_dark")
+		VehicleMounts.boom(k, e, top.lerp(foot, 0.45), foot, 0.11, 0.11, "gunmetal_w")
 	k.gun_tip = k._tip(e, Vector3(0, cy, front - 0.05))
 	# the pack's rest on the deck, forward of the turntable, where it lies travelling
 	for s: float in [-1.0, 1.0]:

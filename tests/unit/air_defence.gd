@@ -167,6 +167,23 @@ func test_a_sam_truck_fires_only_set_up_at_a_target_in_its_envelope() -> void:
 	check(float(truck.vdef.sam_range) > float(cheetah.vdef.get("sam_range", 160.0)) + 100.0, "the truck far outranges it")
 
 
+func test_a_missile_leaves_the_raised_pack_the_way_it_points() -> void:
+	for kind: String in ["hemtt_sam", "tempest_sam"]:
+		var truck := _vehicle(kind, 0, Vector3(10, 0, 20))
+		truck.rotation.y = 0.7
+		truck.turret_yaw = 1.9
+		var rest := truck.weapon_muzzle("gun")
+		var mouth := truck.pack_mouth()
+		check(mouth.size() == 2, "%s has a pack" % kind)
+		var at: Vector3 = mouth[0]
+		var dir: Vector3 = mouth[1]
+		check(at.y > rest.y + 1.0, "raised, its mouth is well above where it lies travelling")
+		check(Defs.flat(at - truck.position).length() > 0.8, "and nowhere near the middle of the truck")
+		check(dir.y > 0.5, "it points up at the sky")
+		check(Defs.flat(dir).normalized().dot(Defs.dir_of(truck.rotation.y + truck.turret_yaw)) > 0.99, "the way the turntable faces")
+	check(_vehicle("cheetah", 0, Vector3.ZERO).pack_mouth().is_empty(), "a gun vehicle has no pack")
+
+
 func test_a_radar_shows_its_side_the_aircraft_and_picks_one_in_the_envelope() -> void:
 	var truck := _vehicle("tempest_sam", 1, Vector3.ZERO)
 	var near := _vehicle("blackfoot", 0, Vector3(0, 20, -30))

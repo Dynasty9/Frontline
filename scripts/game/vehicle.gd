@@ -10,6 +10,7 @@ const F_ELEV := 8  # gun laid up for indirect fire / launcher raised
 const F_GROUND := 16  # a helicopter sitting on the ground (rotor idling)
 const F_SPOOL := 32  # a helicopter's rotor at (or winding up to) flight speed
 const F_CRASH := 64  # a helicopter shot down, on its way to the ground
+const PACK_RISE := 2.2  # (s) how long before it is ready a missile truck starts raising its pack
 
 var vkind := "tank"
 var vdef: Dictionary = {}
@@ -1004,8 +1005,10 @@ func sim(dt: float) -> void:
 			_smash()
 	var laid := _salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
 	if vdef.has("sam_setup"):
-		# a missile battery raises its canisters once it has stood long enough to fire
-		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup)
+		# a missile battery raises its canisters as the last thing in setting up
+		# (the pack takes a couple of seconds to come up), so it stands raised
+		# by the time it may fire and the missile leaves the way it points
+		laid = sam_left > 0 and world.time - halted_t >= float(vdef.sam_setup) - PACK_RISE
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
 	var spooled := is_heli() and (_rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
@@ -1831,11 +1834,38 @@ func _try_missiles(err: float, dist: float) -> bool:
 	return false
 
 
+## A missile truck's raised canister pack: [where its mouth is, which way it
+## points] in the world ([] for a vehicle without one). The model's muzzle
+## socket is the mouth with the pack lying on its rest; raised, it has swung
+## up about the hinge at the pack's back end (VmSam.HINGE), and the turntable
+## has swung the lot round onto the target.
+func pack_mouth() -> Array:
+	if not vdef.has("sam_setup"):
+		return []
+	var item: Dictionary = VehicleSockets.layout(vkind).get("gun", {})
+	if not item.has("pivot"):
+		return []
+	var pv: Array = item.pivot
+	var pt: Array = item.point
+	var pivot := Vector3(float(pv[0]), float(pv[1]), float(pv[2]))
+	var hinge := pivot + VmSam.HINGE
+	var up := Basis(Vector3.RIGHT, float(vdef.get("elev", 0.6)))
+	var local := hinge + up * (Vector3(float(pt[0]), float(pt[1]), float(pt[2])) - hinge)
+	var round := Basis(Vector3.UP, turret_yaw)
+	var pose := Basis(Vector3.UP, rotation.y)
+	return [position + pose * (pivot + round * (local - pivot)), (pose * round * up * Vector3.FORWARD).normalized()]
+
+
 func _launch(kind: String, t: Entity) -> void:
 	var fwd := Defs.dir_of(rotation.y + turret_yaw)
 	var from := turret_pos() + fwd * 1.0 + Vector3(0, 0.45, 0)
 	var aim := t.center_point()
 	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else 38.0)
+	var mouth := pack_mouth() if kind == "sam" else []
+	if not mouth.is_empty():
+		# out of its canister the way the pack points, then it turns for the target
+		from = mouth[0]
+		v = (mouth[1] as Vector3) * 38.0
 	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim,
 		"mk": String(vdef.get("sam_seeker", "")) if kind == "sam" else ""})
 	world.fx_event([Fx.LAUNCH, from, v.normalized()])
