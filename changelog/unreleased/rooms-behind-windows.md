@@ -6,17 +6,22 @@ kind = "improved"
 [[comparisons]]
 before = "close-day-before.jpg"
 after = "close-day-after.jpg"
-caption = "A house by day. Behind each window there is now a room: its back wall, its floor, darker toward the back."
+caption = "A cottage by day, from the road. Before, each pane was a flat dark sheet. Now each one shows a room: a picture on the back wall, a bookcase, the walls and floor, darker toward the back."
 
 [[comparisons]]
 before = "close-golden-before.jpg"
 after = "close-golden-after.jpg"
-caption = "The same house at golden hour. The rooms take the warm evening light coming in through the windows."
+caption = "The same windows at golden hour. The rooms take the warm evening light coming in."
 
 [[comparisons]]
 before = "close-night-before.jpg"
 after = "close-night-after.jpg"
-caption = "The same house at night. The window with a lamp on shows a lit room, darker toward the corners. The others stay dark."
+caption = "At night. The window with a lamp on was a flat yellow pane; now it shows the lit room, its walls and its picture. Rooms with no lamp stay dark."
+
+[[comparisons]]
+before = "street-night-before.jpg"
+after = "street-night-after.jpg"
+caption = "The whole cottage at night, seen from along the road."
 
 [[screenshots]]
 file = "command-camera.jpg"
