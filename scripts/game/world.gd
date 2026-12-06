@@ -161,8 +161,12 @@ func _ready() -> void:
 	loaded = srv
 	set_process(not srv)
 	visible = srv
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("The ground")
 	terrain = TerrainMap.new(self)
 	_load_mark("terrain ready")
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("Setting up")
 	water = WaterMap.new(self)
 	if has_view:
 		_build_environment()
@@ -374,6 +378,8 @@ func build() -> void:
 		_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("")
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
 	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
@@ -383,6 +389,19 @@ func build() -> void:
 
 var _staged := false  # build() is waiting a frame between its stages
 var _answer_ms := 0
+var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
+var _stage_us := 0
+
+
+## (FL_DEBUG_LOAD=1) Prints how long the stage just ended took, as the next
+## one is named: where a slow load spends its time. (The loading screen's
+## stages, so one name can come up more than once.)
+func _stage_took(next: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _stage_us > 0:
+		print("LOAD %-32s %6d ms" % [_stage_was, (now - _stage_us) / 1000])
+	_stage_was = next
+	_stage_us = now
 
 
 ## (a stage of a staged build, on the desktop) Has the window answer the
@@ -407,6 +426,8 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took(text)
 	if _pump.is_valid():
 		_pump.call()
 	if LocalServer.child:
