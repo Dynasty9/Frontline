@@ -867,6 +867,8 @@ func _view_process(dt: float) -> void:
 			_streak_view(nxt.distance_to(shell_pos(k)) / maxf(0.02 * shell_t, 0.001))
 		if ptype == "grad":
 			_grad_view()
+		elif trail:
+			_trail_along(0.3)
 		return
 	if not srv:
 		position = position.lerp(net_pos, 1.0 - exp(-dt * 20.0)) if position.distance_to(net_pos) < 15.0 else net_pos
@@ -946,12 +948,12 @@ func _build_model() -> void:
 				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == "mortar" else Color(0.55, 0.58, 0.52))
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(big)
-				add_child(trail)
+				model.add_child(trail)
 		"ac105":
 			_build_shell(1.5)
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(true)
-				add_child(trail)
+				model.add_child(trail)
 		"ac40", "ac25":
 			# tracer: a glowing streak raining down from the orbit
 			var ln := 7.0 if ptype == "ac40" else 4.5
@@ -1458,13 +1460,20 @@ func _motor_view() -> void:
 	if world.fx.gunfx:
 		_lay_smoke()
 	elif trail:
-		var at := model.global_position
-		var step := minf(at.distance_to(_motor_was), 12.0) if _motor_was != Vector3.INF else 0.0
-		_motor_was = at
-		Vfx.pm_set(trail, &"emission_box_extents", Vector3(0.03, 0.03, step * 0.5))
-		# (GPU particles start from where the emitter was last frame: there the
-		# box reaches forward to where the nozzle is now; CPU ones, from now)
-		trail.position.z = _flame.position.z + 0.15 + step * (-0.5 if trail is GPUParticles3D else 0.5)
+		_trail_along(_flame.position.z + 0.15)
+
+
+## (view) Its trail's emitter, a box down the model's Z from `z0` aft, made as
+## long as the way the model came this frame, so the smoke of a frame lies
+## along the whole of it: a line and not a string of beads.
+func _trail_along(z0: float) -> void:
+	var at := model.global_position
+	var step := minf(at.distance_to(_motor_was), 12.0) if _motor_was != Vector3.INF else 0.0
+	_motor_was = at
+	Vfx.pm_set(trail, &"emission_box_extents", Vector3(0.03, 0.03, step * 0.5))
+	# (GPU particles start from where the emitter was last frame: there the
+	# box reaches forward to where it is now; CPU ones, from now)
+	trail.position.z = z0 + step * (-0.5 if trail is GPUParticles3D else 0.5)
 
 
 ## (view) The motor's smoke, laid along the way the nozzle came this frame: a

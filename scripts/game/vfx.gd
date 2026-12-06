@@ -1333,14 +1333,27 @@ func burn_for(h: Node3D, fire_s: float, smoke_s: float) -> void:
 	set_burning(h, 1.0, 1.0)
 
 
-## Thin grey wisps behind a mortar or artillery shell so its arc can be followed.
+## The thin grey thread a mortar bomb or a shell draws behind it, so its arc
+## can be followed: a shell's base bleeding a little smoke, not a rocket's
+## plume. Its emitter is a box down its local Z, which its owner stretches
+## each frame over the way it came (Projectile._trail_along), so it lies as
+## one fine line however far a frame carries the shell, and not as a string
+## of pale discs.
 func make_shell_trail(heavy := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 30.0, 0.1, 0.4, Vector3(0.2, 0.25, 0.1), 0.35 if not heavy else 0.6, 0.6 if not heavy else 1.0)
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
-	pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.75, 0.74, 0.72, 0.0), Color(0.72, 0.71, 0.7, 0.42), Color(0.8, 0.8, 0.8, 0.0)])
-	var p := _sys(60 if heavy else 40, 1.3 if heavy else 0.9, pm, smoke_mat)
+	var pm := _pm(Vector3.UP, 180.0, 0.02, 0.12, WIND * 0.3 + Vector3(0, 0.15, 0), 0.55 if not heavy else 0.75, 0.7 if not heavy else 0.95)
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.02, 0.02, 0.02)
+	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.2)])
+	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.8, 0.8, 0.79, 0.0), Color(0.78, 0.78, 0.77, 0.2 if heavy else 0.16), Color(0.82, 0.82, 0.82, 0.0)])
+	var life := 1.4 if heavy else 1.0
+	var rate := (100.0 if gl else 560.0) * maxf(0.5, Settings.fx_mult())
+	var p := _sys(int(rate * life), life, pm, smoke_mat)
 	p.one_shot = false
 	p.explosiveness = 0.0
+	p.randomness = 0.1
+	p.fixed_fps = 0  # (emitted as the frames come, not in clumps)
 	p.emitting = true
 	Mats.set_inst(p, &"density", 0.9)
 	p.visibility_aabb = AABB(Vector3(-200, -60, -200), Vector3(400, 260, 400))

@@ -632,7 +632,7 @@ func gone_entity(eid: int) -> Entity:
 ## on the screen, so a render catches a rocket in flight where it looks (its
 ## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
 ## or sam (a missile steers for a point 35 m past the focus, a little high);
-## cannon (a tank round); mortar, arty (a shell whose arc comes down just
+## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
 ## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
 ## overhead); ac105, ac40, ac25 (gunship rounds from above).
 ## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default).
@@ -653,8 +653,15 @@ func _debug_rocket_pass() -> void:
 	from.y = ground_y(from) + 1.6
 	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
 	match kind:
-		"cannon":
-			fx_event([Fx.CANNON, from, at + across * 60.0 + Vector3(0, 1.0, 0), 0])
+		"cannon", "apfsds":
+			# (apfsds: fired from just short of the focus, and shown shedding its
+			# sabot as a round fired at a vehicle does)
+			var to := at + across * 60.0 + Vector3(0, 1.0, 0)
+			if kind == "apfsds":
+				from = at - across * 4.0 + Vector3(0, 2.2, 0)
+				if fx:
+					fx._sabot(from, (to - from).normalized())
+			fx_event([Fx.CANNON, from, to, 0])
 		"mortar", "mortar_smoke", "mortar_illum", "arty":
 			# a long arc whose last stretch comes down through the frame
 			var o := at - across * 160.0

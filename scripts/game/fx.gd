@@ -415,6 +415,33 @@ func _on_boat(p: Vector3) -> bool:
 
 ## A tank or gun firing its main armament: the hull rocks back and the
 ## turret jolts, the muzzle blast, and the round's tracer.
+## (view) Is there a vehicle where a gun's round ends: then it was fired with
+## armour-piercing shot, a dart in a sabot (against anything else, high
+## explosive, which has none).
+func _armour_at(p: Vector3) -> bool:
+	for x in world.vehicles:
+		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
+			return true
+	return false
+
+
+## (view) An armour-piercing round sheds its sabot: the three alloy petals
+## that held the dart in the bore are torn off by the air a few metres out
+## of the muzzle, and go tumbling away in a cone, slowing fast and falling
+## short while the dart flies on.
+func _sabot(from: Vector3, dir: Vector3) -> void:
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+	var up := side.cross(dir).normalized()
+	var a0 := randf() * TAU
+	var gy := world.ground_y(from)
+	for i in 3:
+		var a := a0 + TAU * float(i) / 3.0
+		var out := side * cos(a) + up * sin(a)
+		var v := dir * randf_range(80.0, 130.0) + out * randf_range(16.0, 28.0)
+		gunfx.chunk(from + dir * 3.0 + out * 0.05, v, Vector3(0.06, 0.025, 0.4), randf_range(5.0, 8.0), Color(0.58, 0.59, 0.6), gy, randf_range(25.0, 40.0), 2.4, 0.0, true)
+
+
 func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 	var dir := (to - from).normalized()
 	var v: Vehicle = src if src is Vehicle else null
@@ -434,6 +461,8 @@ func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 		Sfx.play(sound, from, 3.0, 1.0, report_bus)
 	if cd < 260.0:
 		gunfx.cannon_blast(from, dir, cd)
+	if cd < 160.0 and _armour_at(to):
+		_sabot(from, dir)
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel
 		world.atmo.heat.pulse(from + dir * 1.6, 0.8, dir, 1.8, 1.0, 0.4, 2.0, 0.35)
