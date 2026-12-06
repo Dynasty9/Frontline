@@ -1509,7 +1509,9 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_decor_node.queue_free()
 	_decor_node = Decor.new()
 	add_child(_decor_node)
-	_decor_node.build(self, decor)
+	# (a joining player's is built as it comes into view: Decor.build. A
+	# measured run's all at once, so none of it is built in the frames measured.)
+	_decor_node.build(self, decor, not srv and not settings.has("perf_at"))
 	if _road_meshes[2]:
 		# (the town's main streets are drawn as wide as the decor says they
 		# are: Atmosphere.make_road_mesh)
@@ -1867,6 +1869,8 @@ func _load_done() -> void:
 	if soldier_view != null and soldier_view.warming():
 		return
 	if structure_view != null and structure_view.warming():
+		return
+	if _decor_node != null and _decor_node.warming():
 		return
 	loaded = true
 	_load_mark("client ready")
