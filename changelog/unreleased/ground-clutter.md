@@ -29,10 +29,11 @@ caption = "Before and after: the pale blots that repeated across the meadows are
   Stones lie at the feet of the stone field walls, split boards and dug earth round the military's posts, torn
   panels round the burnt-out wrecks.
 - **On bare ground:** clods and pebbles over bare and churned soil, lying in drifts and nests, mostly grit with the
-  odd bigger stone, and no two shaped alike.
+  odd bigger stone, and no two shaped alike. The edge of a bare patch frays into the turf in tongues and tussocks
+  instead of a clean line.
 - **Round the fields:** a tractor's track runs along the inside of the field walls and hedges (on the field's
   side, never the road's): two wheel lines that wander and come and go, nearly grassed over in one stretch and
-  churned to mud in the next. Rain lies in them first.
+  churned to mud in the next, and on across any bare patch in their way. Rain lies in them first.
 - **In the towns too:** the grit and dust round a house now lies on its yard and the pavement in front, not only
   on open ground.
 - **No more blots on the meadows:** the pale, blurred spots that repeated across every field are gone.

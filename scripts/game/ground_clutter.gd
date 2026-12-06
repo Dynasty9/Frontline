@@ -36,10 +36,10 @@ const BRICK := [Color(0.13, 0.045, 0.027), Color(0.16, 0.068, 0.04), Color(0.1, 
 const PLASTER := [Color(0.25, 0.225, 0.185), Color(0.21, 0.2, 0.175), Color(0.28, 0.26, 0.22)]
 const CONCRETE := [Color(0.16, 0.16, 0.15), Color(0.2, 0.19, 0.175)]
 const SLATE := [Color(0.06, 0.06, 0.065), Color(0.17, 0.07, 0.045)]  # (slate, clay tile)
-const STONE := [Color(0.11, 0.105, 0.095), Color(0.16, 0.15, 0.13), Color(0.085, 0.08, 0.075)]
+const STONE := [Color(0.11, 0.105, 0.095), Color(0.16, 0.15, 0.13), Color(0.085, 0.08, 0.075), Color(0.18, 0.168, 0.145)]
 const TIMBER := [Color(0.09, 0.07, 0.05), Color(0.12, 0.1, 0.078)]
 const RUST := [Color(0.08, 0.035, 0.018), Color(0.032, 0.031, 0.03), Color(0.06, 0.045, 0.032)]
-const SOIL := [Color(0.1, 0.08, 0.057), Color(0.13, 0.104, 0.074)]  # (dried on top, paler than the mud)
+const SOIL := [Color(0.12, 0.096, 0.068), Color(0.155, 0.124, 0.088), Color(0.06, 0.047, 0.033)]  # (dried pale on top, or still dark and wet)
 
 const LUMP := 0  # (the meshes: an irregular stone or clod)
 const BLOCK := 1  # (a box broken off square: brick, slab, board, sheet)
@@ -196,17 +196,17 @@ static func place(job: Grass.ChunkJob) -> void:
 	# ground between, and mostly grit, with now and then a stone the size of
 	# a fist.
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
-	for i in int(300.0 * thin):
+	for i in int(400.0 * thin):
 		var c := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
 		var drift := job.noise.get_noise_2d(c.x * 2.3, c.z * 2.3)
-		var n := int(rng.randf_range(1.0, 8.0) * clampf(0.55 + drift * 1.5, 0.1, 1.8))
+		var n := int(rng.randf_range(1.0, 8.0) * clampf(0.6 + drift * 1.5, 0.25, 1.8))
 		var spread := rng.randf_range(0.15, 1.1)
 		var stony := rng.randf()
 		for k in n:
 			# (the draws first, so a piece that can't lie here leaves the rest as they were)
 			var p := c + Vector3((rng.randf() - rng.randf()) * spread, 0, (rng.randf() - rng.randf()) * spread)
 			var roll := rng.randf()
-			var stone := rng.randf() < stony * 0.6
+			var stone := rng.randf() < stony * 0.7
 			var r := rng.randf()
 			var tone := rng.randf()
 			var yaw := rng.randf() * TAU
@@ -446,6 +446,9 @@ void fragment() {
 	vec3 col = tint * (0.82 + 0.3 * speck) * mix(0.7, 1.0, smoothstep(0.0, 0.7, low));
 	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));  // (faceted: broken, not polished)
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	// (the top dried and dusted paler than the sides, which keeps a clod
+	// apart from the soil it lies on)
+	col *= 0.85 + 0.35 * smoothstep(0.3, 0.9, up.y);
 	col *= 1.0 - rain_wet * 0.35;
 	if (snow_cover > 0.0) {
 		col = mix(col, vec3(0.78, 0.8, 0.85), snow_cover * smoothstep(0.35, 0.8, up.y));
