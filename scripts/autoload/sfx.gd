@@ -150,6 +150,8 @@ func _recipes() -> Array:
 		["prop", _prop_loop],
 		["arty_whistle", _incoming],
 		["fire", _fire_loop],
+		["collapse", _collapse],
+		["cook_off", _cook_off],
 		# wildlife (wildlife.gd), on the ambience
 		["birdsong", _birdsong],
 		["birdsong2", _birdsong],
@@ -696,6 +698,58 @@ func _thunder(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		var roll := (0.6 + 0.4 * sin(TAU * 1.3 * t) * sin(TAU * 0.7 * t + 2.0)) * exp(-t * 0.7)
 		var crack := w * exp(-t * 14.0) * 0.6
 		s[i] = (lp2 * 9.0 * roll + crack) * minf(1.0, t * 30.0)
+	return _wav(s)
+
+
+## Masonry coming down: a deep crunch as the wall gives, then a long
+## grinding rumble of brick and stone tumbling on itself, the odd chunk
+## knocking loose in it, dying away as the heap settles.
+func _collapse(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(3.2 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var grit := 0.0
+	var knock := 0.0
+	var kf := 90.0
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := rng.randf() * 2.0 - 1.0
+		lp += (w - lp) * 0.06
+		lp2 += (lp - lp2) * 0.08
+		grit += (w - grit) * 0.4
+		# chunks knocking loose: more of them early, while it's still falling
+		if rng.randf() < 0.0009 * exp(-t * 0.9):
+			knock = rng.randf_range(0.4, 1.0)
+			kf = rng.randf_range(60.0, 160.0)
+		knock *= 0.9993
+		ph += TAU * kf / RATE
+		var give := exp(-t * 6.0) * (lp2 * 14.0 + w * 0.25)
+		var roll := lp2 * 10.0 * (0.7 + 0.3 * sin(TAU * 2.1 * t)) * exp(-t * 1.1) * minf(1.0, t * 8.0)
+		var rubble := (grit - lp) * 0.22 * exp(-t * 1.4)
+		s[i] = (give + roll + rubble + sin(ph) * knock * 0.35 * exp(-t * 0.6)) * minf(1.0, t * 400.0)
+	return _wav(s)
+
+
+## A round cooking off in a burning hull: a flat, sharp crack (no barrel to
+## make a report of it), the rattle of the hull round it.
+func _cook_off(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.45 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var hp := 0.0
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := rng.randf() * 2.0 - 1.0
+		lp += (w - lp) * 0.08
+		hp = w - lp
+		var crack := hp * exp(-t * 70.0) * 1.1
+		var thump := lp * 6.0 * exp(-t * 18.0)
+		var rattle := sin(TAU * 410.0 * t) * sin(TAU * 1270.0 * t) * 0.18 * exp(-t * 22.0)
+		s[i] = (crack + thump + rattle) * minf(1.0, t * 4000.0)
 	return _wav(s)
 
 

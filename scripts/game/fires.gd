@@ -45,6 +45,22 @@ const FUEL := {
 	"camo_net": [0.9, 16.0, "ash", 1.5],  # a net of dry scrim goes up in a flash
 	"barricade": [0.3, 90.0, "stands", 4.0],  # tyres and pallets: slow to catch, they smoulder black for ages
 }
+## Firebrands: a fire well alight lofts burning embers up its column, and
+## the wind carries them on and drops them well beyond the reach of its heat
+## (spotting). That's how a fire jumps a street, a firebreak or a field: a
+## roof catches two houses down, a spot fire starts in the grass downwind of
+## a burning wood. Per kind, how readily it throws them (a roof's timbers and
+## a tall tree's crown most; low, compact fires hardly at all), and whether
+## they're tall enough to fly far.
+const BRANDS := {
+	"roof": 1.0, "church_roof": 1.3, "tree": 0.6, "watchtower": 0.7, "barracks": 0.8,
+	"wreck": 0.45, "barricade": 0.5, "log_bunker": 0.3, "medic_tent": 0.4, "camo_net": 0.3,
+}
+## A brand's chance a second, at full blaze and BRANDS 1.
+const BRAND_RATE := 0.16
+## How far downwind they come down (m): a light breeze carries most a street's
+## width or two, a few much further.
+const BRAND_REACH := Vector2(7.0, 26.0)
 const TICK := 0.25
 const CELL := 4.0  # the heat map's cells (m)
 const MAX_PATCHES := 36
@@ -224,6 +240,8 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 			_scorch(st.position, b, func(p): return box_dist(st, p), st.radius + 3.0, 1.0 + 1.2 * b, st.fire_k in ["roof", "church_roof"])
 		if b > 0.45:
 			_spread(st, b)
+		if b > 0.6:
+			_brands(st, b)
 
 
 ## Heat and sparks off a fire at full blaze: whatever will burn nearby may
@@ -245,6 +263,70 @@ func _spread(st: Structure, b: float) -> void:
 			p *= 0.25
 		if world.rng.randf() < p:
 			ignite(o, 0.15)
+
+
+## Firebrands off a fire at full blaze, once a second: now and then one
+## comes down downwind, beyond the heat's reach, and may set alight what it
+## lands on (a roof, a tree, a crate stack) or the dry grass.
+func _brands(st: Structure, b: float) -> void:
+	var rate := float(BRANDS.get(st.fire_k, 0.0))
+	if rate <= 0.0:
+		return
+	var p := BRAND_RATE * rate * b * (0.2 if wet else 1.0)
+	if world.rng.randf() >= p:
+		return
+	var land := brand_landing(st)
+	if not Defs.in_map(land, 2.0):
+		return
+	land.y = world.ground_y(land)
+	var top := st.position + Vector3(0, maxf(st.size.y, 2.0) * 0.8, 0)
+	world.stat("firebrand")
+	world.fx_event([Fx.FIREBRAND, top, land])
+	land_brand(land, st)
+
+
+## Where the next brand off `st` comes down (on the flat): downwind, past
+## the reach of its heat (_spread), further off a tall fire.
+func brand_landing(st: Structure) -> Vector3:
+	# (the taller the fire, the higher they go and the further they're carried)
+	var lift := 1.35 if st.fire_k in ["roof", "church_roof", "tree", "watchtower"] else 1.0
+	var reach: float = world.rng.randf_range(BRAND_REACH.x, BRAND_REACH.y) * lift * (0.6 + BREEZE)
+	# (most within a few degrees either side of the wind, some caught by an eddy)
+	var dir: Vector3 = Basis(Vector3.UP, world.rng.randf_range(-0.35, 0.35) * (1.0 + world.rng.randf())) * WIND
+	return Defs.flat(st.position) + dir * (st.radius * 0.6 + reach)
+
+
+## A burning brand comes down at p (from the fire `src`): it may set alight
+## whatever will burn there, or start the grass smouldering into a fire.
+func land_brand(p: Vector3, src: Structure = null) -> void:
+	var best: Structure = null
+	var best_k := ""
+	var best_d := 2.5
+	for o in world.structures_near(p, 8.0):
+		if o == src or o.gone or o.burn > 0.0 or o.burnt:
+			continue
+		var k: String = o.fire_kind()
+		if k == "" or float(FUEL[k][0]) <= 0.0:
+			continue
+		var d := box_dist(o, p)
+		if d < best_d:
+			best = o
+			best_k = k
+			best_d = d
+	if best != null:
+		# (dry timber and thatch take one readily; a tree in leaf seldom)
+		if world.rng.randf() < 0.4 * float(FUEL[best_k][0]) * (0.3 if wet else 1.0):
+			if ignite(best, 0.12):
+				world.stat("fire_spot")
+		return
+	if wet or patches.size() >= MAX_PATCHES or not _grass_at(p):
+		return
+	for o in patches:
+		if Defs.flat((o[0] as Vector3) - p).length() < float(o[1]) + 1.0:
+			return  # (it's burning there already)
+	if world.rng.randf() < 0.12:
+		start_patch(p, world.rng.randf_range(1.2, 1.8), world.rng.randf_range(10.0, 16.0), 1)
+		world.stat("fire_spot_grass")
 
 
 ## A grass fire, once a second: it sets alight what stands in it, burns the

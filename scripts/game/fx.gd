@@ -25,6 +25,8 @@ const SINK := 18  # a boat founders: [SINK, eid, pos]
 const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
+const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBRAND, from, where it lands] (Fires._brands)
+const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -200,6 +202,11 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			Sfx.play_far(String(ev[1]), float(ev[2]), 1.0, dist)
 		FIRE:
 			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]))
+		FIREBRAND:
+			if _visible_at(ev[2]):
+				vfx.firebrand(ev[1], ev[2])
+		COLLAPSE:
+			_collapse(ev[1], ev[2], float(ev[3]), ev[4])
 		BURNT_OUT:
 			Sfx.play("thud", ev[1], -2.0, 0.7)
 			if _visible_at(ev[1]):
@@ -403,6 +410,22 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 50.0 and Settings.get_v("shake"):
 			world.cam.shake(size * 0.5 * (1.0 - d / 50.0))
+
+
+## A wall, a storey or a building coming down: the rumble of it, the ground
+## shaking under the camera if it's close, and its dust (Vfx.collapse_dust),
+## which also drifts off into the battle's air as a blast's does.
+func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
+	var k := clampf(sqrt(maxf(ext.x * ext.z * 4.0, 1.0)) * 0.45, 0.6, 3.0)
+	Sfx.play("collapse", p, -4.0 + 3.0 * k, 1.15 - 0.1 * k)
+	if world.atmo and world.atmo.air:
+		world.atmo.air.grid.blast(p, 0.6 * k, false, 0.0)
+	if _visible_at(p):
+		vfx.collapse_dust(p, ext, yaw, col)
+	if world.cam:
+		var d := world.cam.focus_pos.distance_to(p)
+		if d < 35.0 and Settings.get_v("shake"):
+			world.cam.shake(0.12 * k * (1.0 - d / 35.0))
 
 
 ## A blast against a boat's hull (it burns, it doesn't splash).

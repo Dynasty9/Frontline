@@ -1059,6 +1059,37 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	em.visibility_aabb = aabb
 	em.name = "Embers"
 	h.add_child(part(em))
+	if k >= 1.0 and not engine_grille:
+		# a big fire lofts burning flecks high up its column, where the wind
+		# takes them: they float off downwind well beyond the flames, glowing
+		# and winking out, some still alight when they come down (the ones
+		# that start fires are Fires._brands')
+		pm = _pm(Vector3.UP, 20.0, 3.0, 6.0, Vector3(0, -0.35, 0) + WIND * 2.4, 0.7, 1.3)
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = ext * 0.6
+		pm.angle_min = 0.0
+		pm.angle_max = 0.0
+		pm.damping_min = 0.5
+		pm.damping_max = 0.9
+		pm.turbulence_enabled = true
+		pm.turbulence_noise_strength = 3.0
+		pm.turbulence_noise_scale = 4.0
+		pm.turbulence_influence_min = 0.08
+		pm.turbulence_influence_max = 0.2
+		pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.6, 0.85), Vector2(1, 0.0)])
+		pm.color_ramp = _ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.9), Color(1, 0.35, 0.12, 0.6), Color(0.8, 0.2, 0.05, 0)])
+		var bq := QuadMesh.new()
+		bq.size = Vector2(0.05, 0.09)
+		var br := _sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, spark_mat, bq)
+		br.one_shot = false
+		br.explosiveness = 0.0
+		br.randomness = 0.8
+		br.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+		br.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+		br.position.y = ext.y
+		br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
+		br.name = "Brands"
+		h.add_child(part(br))
 	# smoke: thick where it boils off the top of the flames, which light it from below
 	var sc: Array = SMOKE_COLS[smoke_kind]
 	var c0: Color = sc[0]
@@ -1324,6 +1355,133 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), 1.0 + 2.2 * maxf(ext.x, ext.z))
 
 
+## Masonry coming down (a wall blown in, a storey or a whole building
+## falling): no flash and no fire, but the dust of the mortar and plaster and
+## the brick itself bursting out of it. A curtain of it boils up off the whole
+## length of what fell, the heaviest of it pushed out low along the ground by
+## the air the falling mass shoves aside (a rolling front that runs out a
+## good way past the heap, as a demolition's does), then the cloud hangs and
+## drifts off downwind, settling and thinning over some seconds. Grit rains
+## out of it. Its colour is the building's: brick dust reddish, render and
+## plaster pale, concrete grey. `ext` the half extents of what fell, `yaw`
+## its heading, `col` its colour.
+func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
+	var span := maxf(ext.x, ext.z)
+	var k := clampf(sqrt(maxf(ext.x * ext.z * 4.0, 1.0)) * 0.45, 0.6, 3.0)
+	var q := Settings.fx_mult()
+	# (dust is the colour of what it came from, paler and greyer: fine powder
+	# scatters light as the solid doesn't)
+	var dust := _desat(col, 0.55).lerp(Color(0.62, 0.6, 0.56), 0.45)
+	var thin := dust.lerp(Color(0.7, 0.69, 0.66), 0.4)
+	var box := Vector3(ext.x, maxf(ext.y * 0.5, 0.4), maxf(ext.z, 0.5))
+	var rot := Basis(Vector3.UP, yaw)
+	var out: Array[GeometryInstance3D] = []
+	# the curtain: up off the length of it and spreading
+	var pm := _pm(Vector3.UP, 35.0, 1.0, 2.6 + 0.6 * k, Vector3(WIND.x * 0.5, -0.12, WIND.z * 0.5), 1.6 * k, 2.8 * k)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = box
+	pm.damping_min = 0.9
+	pm.damping_max = 1.6
+	pm.angular_velocity_min = -12.0
+	pm.angular_velocity_max = 12.0
+	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.25, 1.0), Vector2(1, 1.8)])
+	pm.color_ramp = _ramp([0.0, 0.05, 0.5, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.5), Color(thin.r, thin.g, thin.b, 0.0)])
+	var curtain := _sys(int((16 + 10 * k) * q) + 6, 9.0, pm, smoke_mat)
+	curtain.explosiveness = 0.75
+	curtain.basis = rot
+	out.append(part(curtain))
+	# the rolling front: low and fast along the ground, out in every way but
+	# mostly off the faces, slowing as it spreads
+	pm = _pm(Vector3(0, 0.08, 1), 180.0, 4.0 + 1.5 * k, 7.5 + 2.0 * k, Vector3(WIND.x * 0.4, 0.05, WIND.z * 0.4), 1.2 * k, 2.0 * k)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(ext.x, 0.2, maxf(ext.z, 0.4))
+	pm.flatness = 0.85
+	pm.damping_min = 2.2
+	pm.damping_max = 3.4
+	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 1.6)])
+	pm.color_ramp = _ramp([0.0, 0.04, 0.6, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.85), Color(thin.r, thin.g, thin.b, 0.35), Color(thin.r, thin.g, thin.b, 0.0)])
+	var front := _sys(int((14 + 8 * k) * q) + 6, 6.5, pm, smoke_mat)
+	front.explosiveness = 0.95
+	front.basis = rot
+	front.position.y = -box.y + 0.3
+	out.append(part(front))
+	# grit and fragments raining out of it
+	pm = _pm(Vector3.UP, 50.0, 1.5, 4.5, Vector3(0, -9.8, 0), 0.6, 1.4)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = box
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.6)])
+	var dk := dust.darkened(0.35)
+	pm.color_ramp = _ramp([0.0, 0.85, 1.0], [Color(dk.r, dk.g, dk.b, 1.0), Color(dk.r, dk.g, dk.b, 1.0), Color(dk.r, dk.g, dk.b, 0.0)])
+	var gq := QuadMesh.new()
+	gq.size = Vector2(0.07, 0.07)
+	var grit := _sys(int((20 + 14 * k) * q) + 6, 1.6, pm, smoke_mat, gq)
+	grit.basis = rot
+	Mats.set_inst(grit, &"density", 2.0)
+	out.append(part(grit))
+	for ps in out:
+		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
+		Mats.set_inst(ps, &"heat", 0.0)
+		add_child(ps)
+		ps.global_position = p
+		set_emitting(ps, true)
+		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
+
+
+var _brands_flying: Array = []  # [holder, from, to, t, secs, lift, wobble seed]
+
+
+## A firebrand (Fires._brands): a burning fleck lofted out of a fire's column,
+## floating and tumbling off downwind on an arc, shedding sparks, and coming
+## down where the host says it lands. Looks only.
+func firebrand(from: Vector3, to: Vector3) -> void:
+	if _brands_flying.size() >= 24:
+		return
+	var d := Defs.flat(to - from).length()
+	var pm := _pm(Vector3.UP, 180.0, 0.1, 0.5, Vector3(0, 0.6, 0) + WIND * 0.6, 0.6, 1.1)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.4, 1.0], [Color(1, 1, 1, 1), Color(1, 0.6, 0.3, 0.8), Color(1, 0.4, 0.15, 0)])
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.12)
+	var tr := _sys(14, 0.55, pm, spark_mat, q)
+	tr.one_shot = false
+	tr.explosiveness = 0.0
+	tr.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	tr.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	tr.visibility_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	var h := part(tr)
+	add_child(h)
+	h.global_position = from
+	set_emitting(h, true)
+	# (a brand floats: a few metres a second however far it goes)
+	_brands_flying.append([h, from, to, 0.0, clampf(d / 5.5, 1.6, 5.0), 2.5 + d * 0.18, randf() * 10.0])
+
+
+func _tick_brands(dt: float) -> void:
+	for i in range(_brands_flying.size() - 1, -1, -1):
+		var b: Array = _brands_flying[i]
+		var h: Node3D = b[0]
+		if not is_instance_valid(h):
+			_brands_flying.remove_at(i)
+			continue
+		b[3] = float(b[3]) + dt
+		var u := clampf(float(b[3]) / float(b[4]), 0.0, 1.0)
+		var from: Vector3 = b[1]
+		var to: Vector3 = b[2]
+		# up on the heat first, then a long drift down on the wind, fluttering
+		var arc := sin(PI * sqrt(u)) * float(b[5])
+		var w := float(b[6])
+		var flutter := Vector3(sin(w + u * 17.0), 0.0, cos(w * 1.3 + u * 13.0)) * 0.6 * sin(PI * u)
+		h.global_position = from.lerp(to, u * u * (3.0 - 2.0 * u) * 0.35 + u * 0.65) + Vector3(0, arc, 0) + flutter
+		if u >= 1.0:
+			set_emitting(h, false)
+			get_tree().create_timer(0.8).timeout.connect(h.queue_free)
+			_brands_flying.remove_at(i)
+
+
 var _timed: Array = []  # [holder, t, fire_secs, smoke_secs]
 
 
@@ -1446,6 +1604,13 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	set_emitting(e, fire > 0.2)
 	if is_emitting(e):
 		set_ratio(e, clampf(fire * fx, 0.05, 1.0))
+	var br := h.get_node_or_null("Brands") as GeometryInstance3D
+	if br:
+		# (only a fire that's roaring throws them: Fires._brands)
+		set_emitting(br, fire > 0.6)
+		if is_emitting(br):
+			set_ratio(br, clampf((fire - 0.5) * 2.0 * fx, 0.05, 1.0))
+		br.visible = fire > 0.6
 	set_emitting(s, smoke > 0.02)
 	if is_emitting(s):
 		# A smouldering vent still emits continuously. Modulate its density
@@ -1842,6 +2007,8 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	_rig_clock += dt
 	_tick_plumes(dt)
+	if not _brands_flying.is_empty():
+		_tick_brands(dt)
 	if not _sinking.is_empty() or not _flotsam.is_empty():
 		_tick_sinking(dt)
 	for i in range(_late_clods.size() - 1, -1, -1):

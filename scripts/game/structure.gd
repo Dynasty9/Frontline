@@ -3270,7 +3270,10 @@ func _destroyed(quiet := false) -> void:
 	if not quiet:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
 	if not quiet and size.x > 3.0 and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 0.5, 0), 0.6])
+		if skind != "medic_tent":
+			# (masonry doesn't go up in a flash when it falls: it comes down in
+			# a cloud of its own dust)
+			_collapse_dust(size * 0.5)
 		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
@@ -3299,9 +3302,17 @@ func _fall_in(rammed := false) -> void:
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, size.y * 0.5, 0), _main_color(), 18])
 	if rammed:
 		world.fx_event([Fx.SOUND, "thud", position])
-	else:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 0.8])
+	# the floors and the roof crash down inside the walls, and the dust of it
+	# all boils up out of the shell
+	_collapse_dust(Vector3(size.x * 0.5, size.y * 0.5, size.z * 0.5))
 	world.despawn(self)
+
+
+## The dust of it coming down (Fx.COLLAPSE), from the middle of the box
+## `half` (half extents) it filled.
+func _collapse_dust(half: Vector3) -> void:
+	world.stat("collapse_dust")
+	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y, 0), half, yaw, _main_color()])
 
 
 ## The storeys under the roof of a house that has them (its eaves above the

@@ -64,6 +64,7 @@ scenarioTests([
       f.atLeast("fire_tree", 4, "the fire went through the wood (two trees were lit)");
       f.atLeast("fire_hedge", 3, "and along the hedgerow (one section was lit)");
       f.atLeast("burnt_down", 2, "things burnt down");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
       // Damage and escape are forced in the fixture below: troops can avoid this fire.
     },
   },
