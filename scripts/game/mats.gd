@@ -3189,17 +3189,18 @@ void fragment() {
 						float sw2 = max(fwidth(q.x) * 9.0, 1e-3);
 						alb *= mix(0.84 + 0.16 * clamp(sin(q.x * 9.0) / sw2 + 0.5, 0.0, 1.0), 0.92, clamp(sw2 - 0.5, 0.0, 1.0));
 					}
-					// in most rooms a doorway near one corner, open on a dark
+					// in half the rooms a doorway near one corner, open on a dark
 					// hall: the thing the eye catches sliding across the back
 					// wall as you pass, and what says the room goes back
 					float door_x = sx + (((rh >> 17u) & 1u) == 1u ? 1.0 : -1.0) * (hw - 0.75);
-					if (((rh >> 18u) & 3u) != 0u && abs(q.x - door_x) < 0.45 && q.y - lo.y < 2.05) {
+					if (((rh >> 18u) & 1u) == 1u && abs(q.x - door_x) < 0.4 && q.y - lo.y < 2.05) {
 						alb = wall * 0.3;  // (the hall beyond, lit only through the room)
 						edge = 0.25;
 					}
-					// a picture hung over the middle of the wall, in its frame
+					// a picture hung on the back wall, in its frame (what the eye finds
+					// first looking straight in, and sees slide as it moves)
 					vec2 pic = vec2(q.x - sx + (door_x - sx) * 0.15, q.y - lo.y - 1.55);
-					if (((rh >> 20u) & 1u) == 1u && abs(pic.x) < 0.38 && abs(pic.y) < 0.27) {
+					if (abs(pic.x) < 0.38 && abs(pic.y) < 0.27) {
 						alb = abs(pic.x) > 0.33 || abs(pic.y) > 0.22 ? vec3(0.08, 0.05, 0.03) : room_walls[(wall_i + 2) & 7] * 0.7;
 					}
 				} else if (tb.x <= tb.y) {
@@ -3261,9 +3262,12 @@ void fragment() {
 				// the lamp (the glass's own glow above, so its colour and flicker)
 				vec3 lamp = EMISSION;
 				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
+				// (a bulb's light is whiter than the glow it makes through the
+				// glass: the room under it pales toward warm white)
+				lamp = mix(lamp, vec3(dot(lamp, vec3(0.3, 0.55, 0.15))), 0.45) * 2.2;
 				vec3 lp = vec3(sx, hi.y - 0.45, -depth * 0.5);
 				vec3 lv = q - lp;
-				light += lamp * (0.35 + 2.2 / (1.0 + 0.6 * dot(lv, lv)));
+				light += lamp * (0.12 + 2.6 / (1.0 + 1.4 * dot(lv, lv)));
 				vec3 room = alb * light * ao;
 				// a curtain half drawn across, just inside the glass: the light
 				// through it from outside by day, from the lamp behind by night
