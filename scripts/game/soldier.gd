@@ -2973,6 +2973,10 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 			_die()
 		return
 	hp -= amount
+	# a side being spared (the tutorial's, while its player learns) is hurt and
+	# pinned like anyone, but nobody on it goes down
+	if team == world.spare_team:
+		hp = maxf(hp, minf(world.spare_floor, hp + amount))
 	suppression = minf(100.0, suppression + 22.0)
 	if src is Entity and src.team != team and src.team >= 0:
 		_fired_on()

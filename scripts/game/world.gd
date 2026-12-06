@@ -71,6 +71,11 @@ var delegation: Delegation = null  # (server) units handed to the XO with an int
 var battle: BattleStats = null  # (server) the record the after-action report is made from
 var report: Dictionary = {}  # the latest after-action report this peer may see (BattleStats.report)
 var mission: MissionDirector = null  # (server) the mission being played, if it is one
+## (server) A side whose men can't be killed just now, or -1: a hit takes one
+## of them no lower than spare_floor. The tutorial spares its player's section
+## while he's learning what the buttons do.
+var spare_team := -1
+var spare_floor := 15.0
 var mission_info: Dictionary = {}  # the mission's state as the HUD shows it (every peer)
 var mission_rx_t := 0.0  # world time mission_info arrived (its clocks run on from there)
 var team_info: Array = [{}, {}]
@@ -2329,6 +2334,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
 		return
+	if mission:
+		mission.on_cmd(peer, d)
 	var t: String = d.get("t", "")
 	var sqs := _command_squads(peer, d.get("squads", []))
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
