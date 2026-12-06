@@ -1471,6 +1471,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   automatic system floods the engine bay a second after it starts and most often has it out (one charge), and
   engineers or a repair truck put it out before mending anything. Only a hull that's burning shows flames; one badly
   hurt but not alight pours smoke (counters `vehicle_fire`, `vehicle_fire_out_*`, `vehicle_burnt_out`).
+  A vehicle standing in a fire's heat (`Vehicle.scorch`, from `Fires`: burning grass round it, a burning house or a
+  wreck brewing up beside it) can catch too: a soft skin readily, its paint and tyres burning meanwhile; light armour
+  seldom; a tank drives through a grass fire unharmed (counter `vehicle_fire_caught`).
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of

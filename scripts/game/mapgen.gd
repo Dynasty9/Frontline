@@ -1103,9 +1103,11 @@ func scenario(sname: String) -> void:
 			# with its magazine whole (it burns and cooks off), a technical
 			# brewing up on the grass (its fuel runs out burning), a house's
 			# roof alight with another house downwind of it (firebrands), and a
-			# third house that loses a wall (it comes down in its dust)
+			# third house that loses a wall (it comes down in its dust), and a
+			# truck parked downwind of the tank (the heat off the wreck sets it going)
 			var tank: Vehicle = world.spawn("vehicle", {"vkind": "old_tank", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10), "yaw": 0.4})
 			tank.brew_up_next = -1
+			world.spawn("vehicle", {"vkind": "fia_truck", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10) + Fires.WIND * 7.0, "yaw": 0.4})
 			var tech: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(12, 0, -12), "yaw": -0.3})
 			_house(Vector3(-6, 0, -40), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
 			_house(Vector3(-6, 0, -40) + Fires.WIND * 15.0, 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})

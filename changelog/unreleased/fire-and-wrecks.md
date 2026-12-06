@@ -14,8 +14,12 @@ kind = "improved"
 - **Burning fuel:** a vehicle that brews up spills burning fuel into the grass round it.
 - **Vehicles catch fire:** a hit that leaves a vehicle badly damaged may set it burning. The men in the back bail out,
   and the fire eats the vehicle until the crew beats it out, a modern tank's or IFV's extinguisher floods the engine
-  bay, engineers put it out, or it brews up.
+  bay, engineers put it out, or it brews up. A truck parked in burning grass, or beside a burning house or wreck,
+  soon catches too; a tank drives through a grass fire.
 - **Honest damage:** a damaged building or vehicle shows flames only when it's really on fire; otherwise it smokes.
   A timber hut, tent or log bunker that's shot to pieces can really catch fire.
+- **Burning houses:** once a house's fire has taken hold, flames show in its windows as well as through the roof, and
+  die back to a glow as it burns out.
 - **Collapse:** a wall, a storey or a building coming down throws a rolling cloud of its own dust (reddish from brick,
-  pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell.
+  pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell. Blow out a third of a
+  cottage's walls and its roof comes down on what's left.

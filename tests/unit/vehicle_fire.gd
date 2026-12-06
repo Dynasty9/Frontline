@@ -86,3 +86,23 @@ func test_engineers_put_the_fire_out_first() -> void:
 	check(v.hp > was, "and after that the repair mends it")
 	v.free()
 	world.free()
+
+
+## Standing in a fire (Vehicle.scorch, from Fires): a soft skin in burning
+## grass soon catches; a tank never does.
+func test_a_truck_in_burning_grass_catches_and_a_tank_does_not() -> void:
+	var world := _world()
+	var lit := {"technical": 0, "tank": 0}
+	for kind: String in lit:
+		for i in 40:
+			var v := _vehicle(world, kind)
+			for t in 20:  # twenty seconds in the flames
+				v.scorch(1.0)
+			if v.on_fire:
+				lit[kind] += 1
+			elif kind == "tank":
+				eq(v.hp, v.max_hp, "the grass fire hurt a tank")
+			v.free()
+	check(lit["technical"] > 25, "technicals in burning grass seldom caught (%d of 40)" % lit["technical"])
+	eq(lit["tank"], 0, "a tank caught fire from burning grass")
+	world.free()

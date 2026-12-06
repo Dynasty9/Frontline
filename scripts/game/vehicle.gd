@@ -2701,7 +2701,13 @@ func _maybe_catch_fire(amount: float) -> void:
 		return
 	var armour := clampi(int(vdef.get("armor", 0)), 0, 2)
 	var p := float(FIRE_CATCH[armour]) * clampf(0.5 + 3.0 * amount / maxf(max_hp, 1.0), 0.5, 1.6)
-	if world.rng.randf() >= p:
+	if world.rng.randf() < p:
+		catch_fire()
+
+
+## (server) It's alight: the alarm goes up and whoever's in the back bails out.
+func catch_fire() -> void:
+	if on_fire or gone or hp <= 0.0:
 		return
 	on_fire = true
 	_fire_t = 0.0
@@ -2710,6 +2716,32 @@ func _maybe_catch_fire(amount: float) -> void:
 	if not passengers.is_empty():
 		keep_aboard = false
 		dismount()
+
+
+## [chance a second, at full heat, that a fire it stands in sets it alight;
+## its paint and tyres burning, of its whole strength a second] by armour.
+## A truck or a technical in burning grass, or parked against a burning
+## house, soon catches: tyres, fuel lines, a canvas tilt, the load. Light
+## armour's rubber and stowage seldom do, and a tank drives through a grass
+## fire as through smoke.
+const SCORCH := [[0.14, 0.006], [0.025, 0.0], [0.0, 0.0]]
+
+
+## (server, once a second) It stands in a fire's heat, `heat` 0..1 (a grass
+## fire round it, a burning building beside it).
+func scorch(heat: float) -> void:
+	if gone or hp <= 0.0 or on_fire or is_air() or is_boat():
+		return
+	var row: Array = SCORCH[clampi(int(vdef.get("armor", 0)), 0, 2)]
+	if float(row[1]) > 0.0:
+		hp -= max_hp * float(row[1]) * heat
+		if hp <= 0.0:
+			world.stat("vehicle_burnt_out")
+			_destroyed()
+			return
+	if world.rng.randf() < float(row[0]) * heat:
+		world.stat("vehicle_fire_caught")
+		catch_fire()
 
 
 ## A fire-suppression system: modern armour on the Coalition side and the

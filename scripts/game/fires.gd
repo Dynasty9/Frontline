@@ -359,6 +359,12 @@ func _spread(st: Structure, b: float) -> void:
 			p *= 0.25
 		if world.rng.randf() < p:
 			ignite(o, 0.15)
+	# and a vehicle parked against it: the heat off a burning house or a wreck
+	# brewing up blisters the paint and sets the tyres going
+	for v in world.vehicles_near(st.position, reach + st.radius):
+		var vd := maxf(box_dist(st, v.position) - 1.2, 0.0)
+		if vd < reach * 0.6:
+			v.scorch(b * (1.0 - vd / (reach * 0.6)) * (0.25 if wet else 0.6))
 
 
 ## Fire runs uphill: its flames lean into the slope above it and dry and
@@ -475,6 +481,10 @@ func _patch_beat(pt: Array) -> void:
 		var fk: String = st.fire_kind()
 		if fk != "" and box_dist(st, c) < r + 0.8 and world.rng.randf() < 0.12 * float(FUEL[fk][0]):
 			ignite(st, 0.15)
+	for v in world.vehicles_near(c, r + 3.0):
+		var vd := Defs.flat(v.position - c).length() - r
+		if vd < 1.0:
+			v.scorch(b * clampf(1.0 - vd, 0.3, 1.0))
 	if int(pt[3]) >= 2 or patches.size() >= MAX_PATCHES or life < 5.0 or world.rng.randf() > 0.05:
 		return
 	# the grass downwind catches (a strike's fire creeps on a way, then dies out:
