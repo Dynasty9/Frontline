@@ -26,6 +26,7 @@ const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBRAND, from, where it lands] (Fires._brands)
+const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, strength 0..1, seconds of flame jet (0 none)] (Fires.cook)
 const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 
 const CANNON_TRACER_SPEED := 950.0
@@ -202,6 +203,8 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			Sfx.play_far(String(ev[1]), float(ev[2]), 1.0, dist)
 		FIRE:
 			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]))
+		COOK_OFF:
+			_cook_off(ev[1], float(ev[2]), float(ev[3]))
 		FIREBRAND:
 			if _visible_at(ev[2]):
 				vfx.firebrand(ev[1], ev[2])
@@ -426,6 +429,17 @@ func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 35.0 and Settings.get_v("shake"):
 			world.cam.shake(0.12 * k * (1.0 - d / 35.0))
+
+
+## A round cooking off in a burning hull: the crack and a flash, and close
+## to, the sparks and the flame (Vfx.cook_off).
+func _cook_off(p: Vector3, k: float, jet: float) -> void:
+	Sfx.play("cook_off", p, -4.0 + 6.0 * k, randf_range(0.85, 1.15))
+	if jet > 0.0:
+		Sfx.play("launch", p, 2.0, 0.55)
+	_light(p, 2.0 + 3.0 * k, 6.0 + 6.0 * k, 0.3)
+	if _visible_at(p):
+		vfx.cook_off(p, k, jet)
 
 
 ## A blast against a boat's hull (it burns, it doesn't splash).

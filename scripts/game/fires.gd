@@ -100,6 +100,8 @@ func ignite(st: Structure, heat := 0.15) -> bool:
 	st.set_burn(clampf(heat, 0.1, 1.0))
 	if st.skind == "roof":
 		st.house_dark()  # the house is on fire: its lamps go out
+	if k == "wreck":
+		_load_rounds(st)
 	burning.append([st, st.position, st.radius + 2.5])
 	_stamp(st.position, st.radius + 2.5, 1)
 	world.stat("fire_" + k)
@@ -235,6 +237,10 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 			st.char_out()
 		return
 	st.set_burn(b)
+	if st.cook_left > 0 and b > 0.5:
+		# (about one every three seconds while it's roaring)
+		if world.rng.randf() < dt * COOK_RATE:
+			cook(st)
 	if beat:
 		if b > 0.25:
 			_scorch(st.position, b, func(p): return box_dist(st, p), st.radius + 3.0, 1.0 + 1.2 * b, st.fire_k in ["roof", "church_roof"])
@@ -242,6 +248,67 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 			_spread(st, b)
 		if b > 0.6:
 			_brands(st, b)
+
+
+## Ammunition cooking off in a burning hull (Structure.cook_left). A tank or
+## IFV knocked out with its magazine intact burns with its rounds going off
+## one at a time as the heat reaches them: mostly a sharp crack and a spray of
+## sparks and fragments out of the hatches, now and then a whole round going
+## up, and the first may vent as a jet of flame roaring out of the turret for
+## a couple of seconds. An ammunition truck is far worse. A light vehicle's
+## belts only crackle. (A tank whose magazine went up all at once and blew the
+## turret off has nothing left to cook.) Nobody should be near: the fragments
+## carry a few metres, and the heat keeps men off already (hot_at).
+const COOK_RATE := 0.33
+
+
+## How much is still aboard to cook off, from what the wreck used to be.
+func _load_rounds(st: Structure) -> void:
+	var vd: Dictionary = Defs.VEHICLES.get(st.vk, {})
+	if vd.is_empty() or st.turret_off:
+		return
+	if String(vd.get("service", "")) == "ammo":
+		st.cook_left = world.rng.randi_range(14, 22)
+		st.cook_big = 0.35
+	elif bool(vd.get("cannon", false)):
+		st.cook_left = world.rng.randi_range(8, 14)
+		st.cook_big = 0.18
+	elif String(vd.get("mg", "")) != "" and int(vd.get("armor", 0)) >= 1 and int(vd.get("weight", 0)) >= 1:
+		# an IFV's or APC's racks of autocannon rounds and its missiles
+		st.cook_left = world.rng.randi_range(6, 10)
+		st.cook_big = 0.08
+	elif String(vd.get("mg", "")) != "":
+		st.cook_left = world.rng.randi_range(3, 6)
+		st.cook_big = 0.0
+
+
+## One round cooks off in the burning wreck st.
+func cook(st: Structure) -> void:
+	if st.cook_left <= 0:
+		return
+	var first := st.cook_big > 0.0 and st.cook_left >= 8 and not st.has_meta(&"cooked")
+	st.set_meta(&"cooked", true)
+	st.cook_left -= 1
+	world.stat("wreck_cook_off")
+	var l := Vector3(world.rng.randf_range(-0.6, 0.6) * st.foot.x, maxf(st.size.y, 1.2) * 0.75, world.rng.randf_range(-0.5, 0.5) * st.foot.y)
+	var p := st.position + Basis(Vector3.UP, st.yaw) * l
+	p.y += world.ground_y(st.position)
+	if not first and world.rng.randf() < st.cook_big:
+		# a whole round goes up: a fireball out of the hull, and the
+		# fragments of it
+		world.stat("wreck_cook_off_big")
+		world.combat.explode(p, {"dmg": 60.0, "radius": 4.5, "fling": 5.0, "src": null, "size": 1.0, "vfx": "fuel"})
+		return
+	# a crack and a spray of sparks and bits out of the hatches; the first
+	# vents as a jet of flame up out of the turret
+	world.fx_event([Fx.COOK_OFF, p, 1.0 if first else world.rng.randf_range(0.3, 0.7), 2.6 if first else 0.0])
+	for s in world.soldiers_near(p, 3.5):
+		if s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN:
+			continue
+		var d := Defs.flat(s.position - p).length()
+		if d < 3.0 and world.rng.randf() < 0.6:
+			s.take_damage(world.rng.randf_range(8.0, 22.0) * (1.0 - d / 3.5), null, Defs.flat(s.position - p).normalized(), "explosion")
+		s.flinch_from(p, d, 3.5)
 
 
 ## Heat and sparks off a fire at full blaze: whatever will burn nearby may

@@ -93,6 +93,8 @@ var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
 var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
+var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
+var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
 var _wreck_soot: ShaderMaterial
 var _loose_turret: Node3D
 var _turret_seat := Transform3D.IDENTITY

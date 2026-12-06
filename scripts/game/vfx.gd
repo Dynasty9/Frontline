@@ -1429,6 +1429,75 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
 
 
+## A round cooking off in a burning hull (Fires.cook): a spray of white-hot
+## sparks and fragments bursting up and out of the hatches, a little puff of
+## dark smoke after it, and, for the first and worst (jet > 0), a jet of flame
+## roaring straight up out of the turret for `jet` seconds, as a magazine
+## venting through its hatches does, before it dies back into the fire.
+func cook_off(p: Vector3, k: float, jet: float) -> void:
+	var q := Settings.fx_mult()
+	var pm := _pm(Vector3.UP, 55.0, 6.0 * k + 3.0, 14.0 * k + 5.0, Vector3(0, -9.8, 0), 0.6, 1.2)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.4
+	pm.damping_max = 1.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.3, 1.0], [Color(1, 1, 1, 1), Color(1, 0.75, 0.4, 1), Color(1, 0.4, 0.15, 0)])
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.04, 0.3)
+	var sp := _sys(int((14 + 30 * k) * q) + 4, 1.1, pm, spark_mat, sq)
+	sp.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	sp.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	sp.explosiveness = 1.0
+	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
+	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
+	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.1, 0.09, 0.08, 0.0), Color(0.1, 0.09, 0.08, 0.75), Color(0.3, 0.29, 0.28, 0.0)])
+	var sm := _sys(int(4 + 6 * k), 2.6, pm, smoke_mat)
+	Mats.set_inst(sm, &"heat", 0.7)
+	Mats.set_inst(sm, &"heat_fade", 0.15)
+	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
+	var life := 4.0
+	if jet > 0.0:
+		# the jet: flame driven hard out of the hatch by the burning charges,
+		# a narrow column several metres high, with sparks thrown up its core
+		pm = _pm(Vector3.UP, 7.0, 9.0, 14.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.9, 1.5)
+		pm.angle_min = 0.0
+		pm.angle_max = 0.0
+		pm.damping_min = 2.5
+		pm.damping_max = 4.0
+		pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 0.35)])
+		var fl := _sys(int(48 * q) + 12, 0.5, pm, blast_flame_mat)
+		fl.one_shot = false
+		fl.explosiveness = 0.0
+		fl.randomness = 0.3
+		Mats.set_inst(fl, &"seed", randf() * 100.0)
+		var jf := part(fl)
+		jf.name = "Jet"
+		parts.append(jf)
+		pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
+		pm.angle_min = 0.0
+		pm.angle_max = 0.0
+		pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
+		pm.color_ramp = _ramp([0.0, 1.0], [Color(1, 1, 1, 1), Color(1, 0.5, 0.2, 0)])
+		var js := _sys(int(36 * q) + 8, 1.0, pm, spark_mat, sq)
+		js.one_shot = false
+		js.explosiveness = 0.0
+		js.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+		js.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+		var jsp := part(js)
+		jsp.name = "Jet"
+		parts.append(jsp)
+		life = jet + 3.0
+	for ps in parts:
+		ps.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 30, 24))
+		add_child(ps)
+		ps.global_position = p
+		set_emitting(ps, true)
+		if ps.name == &"Jet":
+			get_tree().create_timer(jet).timeout.connect(func(): if is_instance_valid(ps): set_emitting(ps, false))
+		get_tree().create_timer(life).timeout.connect(ps.queue_free)
+
+
 var _brands_flying: Array = []  # [holder, from, to, t, secs, lift, wobble seed]
 
 
