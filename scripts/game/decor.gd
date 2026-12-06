@@ -428,6 +428,29 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 	return mesh
 
 
+## A subdivided box's arrays, kept by its size and subdivisions: a primitive
+## mesh's arrays are read back from the graphics card, most of a millisecond
+## each, and a town's thousand-odd kerbs, walks and paint marks come in a few
+## hundred sizes. A copy of every array in it, not just of the Array: with
+## the packed arrays shared, the kept ones were changed by the meshes made
+## from them (the town came out different), so each caller gets its own.
+static var _grids := {}
+
+
+static func _grid_arrays(grid: BoxMesh) -> Array:
+	var key := Vector4(grid.size.x, grid.size.y, grid.size.z, grid.subdivide_width * 4096 + grid.subdivide_depth)
+	var kept: Array = _grids.get(key, [])
+	if kept.is_empty():
+		if _grids.size() >= 4096:
+			_grids.clear()  # (a long run's worth: start again)
+		kept = grid.get_mesh_arrays()
+		_grids[key] = kept
+	var out := []
+	for a in kept:
+		out.append(a.duplicate() if a != null else null)
+	return out
+
+
 func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows := 2.0) -> ArrayMesh:
 	var grid := BoxMesh.new()
 	grid.size = Res.box_size(box)
@@ -435,7 +458,7 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows :=
 	if lowered.is_finite():
 		grid.subdivide_width = 2
 	grid.subdivide_depth = maxi(0, ceili(grid.size.z / rows) - 1)
-	var arrays := grid.get_mesh_arrays()
+	var arrays := _grid_arrays(grid)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var xf := _at * local
