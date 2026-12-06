@@ -304,15 +304,31 @@ static func straw(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGe
 ## on y = 0 (its cover is the boxes Structure gives it: about 0.7 m high, a
 ## metre at its crown off to one side): a faceted mound of broken masonry,
 ## lumps of brick and slabs of plaster on it, a charred joist or two and
-## bent reinforcing rods sticking out.
-static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator) -> void:
-	var nx := maxi(8, int(L / 0.22))
-	var nz := maxi(5, int(D / 0.2))
+## bent reinforcing rods sticking out. `made` says what the wall that came
+## down was built of (BuildingMaterials' finish; `brick` the colour of its
+## brick or stone, `face` its render's): a brick or rendered wall's heap is
+## its own bricks, whole, broken and still mortared together, and lumps of
+## its mortar, slabs of its render among them, the dust brick-red and
+## grey-buff; a stone wall's its stones; a weatherboarded one's its boards
+## and studs burned to charcoal, on ash, a few tiles from its roof among them.
+## Without it, brick and stone and concrete. Its mound is lumpy, pieces lying
+## down its slopes and out round its foot as well as on top.
+static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator, made := "", brick := Color(0.5, 0.29, 0.22), face: Variant = null) -> void:
+	var bricky := made in ["brick", "render"]
+	var stony := made == "stone"
+	var burned := made == "boards"
+	var nx := maxi(10, int(L / 0.16))
+	var nz := maxi(7, int(D / 0.15))
 	var ph := rng.randf() * TAU
 	var cx := L * 0.15
 	var lumps := PackedFloat32Array()
 	for i in (nx + 1) * (nz + 1):
-		lumps.append(rng.randf_range(-0.09, 0.09))
+		lumps.append(rng.randf_range(-0.12, 0.12))
+	# (and lumps under the dust as big as a barrow-load: a few low humps of
+	# their own on its flanks)
+	var humps: Array[Vector4] = []
+	for i in rng.randi_range(4, 7):
+		humps.append(Vector4(rng.randf_range(-L * 0.42, L * 0.42), rng.randf_range(-D * 0.34, D * 0.34), rng.randf_range(0.16, 0.38), rng.randf_range(0.22, 0.5)))
 	var at := func(i: int, j: int) -> Vector3:
 		var x := -L * 0.5 + L * i / nx
 		var z := -D * 0.5 + D * j / nz
@@ -320,56 +336,113 @@ static func heap(k: BuildingKit, L: float, D: float, rng: RandomNumberGenerator)
 		var ez := absf(z) / (D * 0.5)
 		var body := 0.62 * (1.0 - pow(ex, 3.0)) * (1.0 - pow(ez, 2.5))
 		var crown := 0.85 * exp(-(pow((x - cx) / (L * 0.32), 2.0) + pow((z - 0.1) / 0.6, 2.0))) * (1.0 - pow(ez, 2.5))
+		for hp: Vector4 in humps:
+			body = maxf(body, hp.w * exp(-(pow(x - hp.x, 2.0) + pow(z - hp.y, 2.0)) / (hp.z * hp.z)) * (1.0 - pow(ez, 2.5)) * (1.0 - pow(ex, 3.0)))
 		var rough := 0.0 if i == 0 or j == 0 or i == nx or j == nz else lumps[j * (nx + 1) + i] + 0.04 * sin(x * 6.0 + ph)
 		return Vector3(x, maxf(0.0, maxf(body, crown) + rough), z)
+	# (its surface shaded smooth across the grid, not in facets: dust and
+	# small broken stuff, the concrete photograph's grit, which no slope
+	# draws out into streaks)
+	var pts := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			pts.append(at.call(i, j))
+	var nrm := PackedVector3Array()
+	for j in nz + 1:
+		for i in nx + 1:
+			var dx: Vector3 = pts[j * (nx + 1) + mini(i + 1, nx)] - pts[j * (nx + 1) + maxi(i - 1, 0)]
+			var dz: Vector3 = pts[mini(j + 1, nz) * (nx + 1) + i] - pts[maxi(j - 1, 0) * (nx + 1) + i]
+			var nm := dz.cross(dx).normalized()
+			nrm.append(nm if nm.y >= 0.0 else -nm)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for j in nz:
 		for i in nx:
-			var a: Vector3 = at.call(i, j)
-			var b: Vector3 = at.call(i + 1, j)
-			var c: Vector3 = at.call(i + 1, j + 1)
-			var d: Vector3 = at.call(i, j + 1)
-			for tri: Array in [[a, b, c], [a, c, d]]:
-				var nm: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
-				if nm.y < 0.0:
-					nm = -nm
-				BuildingKit._tri(v, n, tri[0], tri[1], tri[2], nm)
-	# (dust and grit: the broken pieces are on it)
-	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.5, 0.46, 0.41))
+			var q := [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i]
+			for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+				var a: Vector3 = pts[tri[0]]
+				var b: Vector3 = pts[tri[1]]
+				var c: Vector3 = pts[tri[2]]
+				if (b - a).cross(c - a).y > 0.0:
+					v.append_array([a, c, b])
+					n.append_array([nrm[tri[0]], nrm[tri[2]], nrm[tri[1]]])
+				else:
+					v.append_array([a, b, c])
+					n.append_array([nrm[tri[0]], nrm[tri[1]], nrm[tri[2]]])
+	k.part(BuildingKit._commit(v, n), "concrete", Transform3D.IDENTITY, Color(0.24, 0.23, 0.22) if burned else (brick.lerp(MORTAR, 0.35) if bricky or stony else Color(0.5, 0.46, 0.41)))
 	var top := func(x: float, z: float) -> float:
 		var p: Vector3 = at.call(clampi(roundi((x / L + 0.5) * nx), 0, nx), clampi(roundi((z / D + 0.5) * nz), 0, nz))
 		return p.y
 	# lumps of brick (some still mortared together) and of concrete and stone
-	for i in rng.randi_range(16, 26):
-		var x := rng.randf_range(-L * 0.42, L * 0.42)
-		var z := rng.randf_range(-D * 0.38, D * 0.38)
+	# (a brick wall's in bricks: half as many again, as they're smaller than
+	# lumps, for as much brick on the heap)
+	var lumps_n := rng.randi_range(22, 32)
+	for i in lumps_n + (lumps_n >> 1) if bricky else lumps_n:
+		var x := rng.randf_range(-L * 0.5, L * 0.5)
+		var z := rng.randf_range(-D * 0.47, D * 0.47)
 		var s := rng.randf_range(0.8, 2.0)
 		var roll := rng.randf()
+		if burned:
+			var turn := Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+			var y := float(top.call(x, z)) + 0.01
+			if roll < 0.55:
+				# (a board burned through, charcoal both faces)
+				k.block(Vector3(rng.randf_range(0.3, 0.9), 0.022, rng.randf_range(0.1, 0.16)), Vector3(x, y + 0.011, z), "charred", Color(0.12, 0.11, 0.1).lerp(Color(0.24, 0.22, 0.2), rng.randf_range(0.0, 0.5)), turn, false)
+			elif roll < 0.8:
+				# (a stud's charred length)
+				k.block(Vector3(rng.randf_range(0.5, 1.3), 0.095, 0.045), Vector3(x, y + 0.04, z), "charred", Color(0.11, 0.1, 0.09), turn, false)
+			elif roll < 0.92:
+				# (a tile off its roof)
+				k.block(Vector3(0.27, 0.014, 0.19), Vector3(x, y + 0.007, z), "paint", Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.1, 0.45)), turn, false)
+			else:
+				# (a lump of ash and cinder)
+				k.block(Vector3(0.12, 0.06, 0.1) * s, Vector3(x, y, z), "concrete", Color(0.26, 0.25, 0.24).darkened(rng.randf_range(0.0, 0.3)), turn, false)
+			continue
+		if bricky or stony:
+			var turn := Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
+			# (half bedded in the dust, some of them)
+			var y := maxf(float(top.call(x, z)) + rng.randf_range(-0.015, 0.025), 0.05 * s)
+			if stony:
+				# (its stones, broken and whole)
+				k.block(Vector3(0.18, 0.09, 0.13) * s, Vector3(x, y, z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
+			elif roll < 0.85:
+				# (its own bricks: half ones, whole ones, two still mortared
+				# together)
+				piece(k, Vector3(x, y, z), turn, brick.darkened(rng.randf_range(-0.05, 0.25)), 0 if s < 1.1 else (1 if s < 1.7 else 2))
+			else:
+				# (a crumbling lump of its mortar)
+				k.box(Vector3(0.1, 0.045, 0.08) * s, Vector3(x, y, z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+			continue
 		var col := Color(0.5, 0.29, 0.22) if roll < 0.55 else (Color(0.55, 0.54, 0.5) if roll < 0.85 else Color(0.62, 0.58, 0.5))
-		k.box(Vector3(0.22, 0.08, 0.12) * s if roll < 0.55 else Vector3(0.2, 0.12, 0.16) * s, Vector3(x, float(top.call(x, z)) + 0.02, z), "paint" if roll < 0.55 else "concrete",
+		# (at the heap's foot on the ground, not into it)
+		k.box(Vector3(0.22, 0.08, 0.12) * s if roll < 0.55 else Vector3(0.2, 0.12, 0.16) * s, Vector3(x, maxf(float(top.call(x, z)) + 0.02, 0.07 * s), z), "paint" if roll < 0.55 else "concrete",
 			col.darkened(rng.randf_range(0.0, 0.3)).lerp(Color(0.5, 0.48, 0.44), 0.25), Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)), false)
-	# slabs of plaster, still painted on one side
-	for i in rng.randi_range(3, 6):
+	# slabs of plaster, still painted on one side (a burned barn has none)
+	for i in rng.randi_range(3, 6) if not burned else 0:
 		var x := rng.randf_range(-L * 0.4, L * 0.4)
 		var z := rng.randf_range(-D * 0.35, D * 0.35)
+		# (outside, the render, painted on its face, where the wall had it)
+		var slab: Color = face if face is Color and rng.randf() < 0.5 else Color(0.74, 0.69, 0.6)
 		k.plate(Vector3(rng.randf_range(0.35, 0.8), 0.035, rng.randf_range(0.25, 0.55)), Vector3(x, float(top.call(x, z)) + 0.03, z), "plaster",
-			Color(0.74, 0.69, 0.6).darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
+			slab.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.45, 0.45), rng.randf() * TAU, rng.randf_range(-0.45, 0.45)), true)
 	# a joist or two, charred or bare, run up out of the heap
+	# (lying on the heap, one end buried in it and the other resting on it
+	# or on the ground at its foot: nothing holds a joist up in the air)
 	for i in rng.randi_range(1, 2):
 		var x := rng.randf_range(-L * 0.3, L * 0.3)
 		var z := rng.randf_range(-D * 0.2, D * 0.2)
-		var base := Vector3(x, float(top.call(x, z)) * 0.5, z)
+		var base := Vector3(x, float(top.call(x, z)) - 0.05, z)
 		var yaw := rng.randf() * TAU
 		var rise := rng.randf_range(0.25, 0.6)
 		var ln := rng.randf_range(1.1, 1.9)
-		var tip := base + Vector3(cos(yaw) * cos(rise), sin(rise), sin(yaw) * cos(rise)) * ln
-		tip.x = clampf(tip.x, -L * 0.5 - 0.3, L * 0.5 + 0.3)
-		tip.z = clampf(tip.z, -D * 0.5 - 0.3, D * 0.5 + 0.3)
-		var charred := rng.randf() < 0.5
-		k.bar(base, tip, 0.14, 0.09, "burnt" if charred else "wood_dark", CHAR if charred else Color(0.36, 0.27, 0.18))
-	# reinforcing rods bent out of a lump of concrete
-	for i in rng.randi_range(0, 3):
+		var tip := base + Vector3(cos(yaw), 0.0, sin(yaw)) * ln * cos(rise)
+		tip.x = clampf(tip.x, -L * 0.5 - 0.2, L * 0.5 + 0.2)
+		tip.z = clampf(tip.z, -D * 0.5 - 0.2, D * 0.5 + 0.2)
+		tip.y = float(top.call(clampf(tip.x, -L * 0.5, L * 0.5), clampf(tip.z, -D * 0.5, D * 0.5))) + 0.05
+		var charred := rng.randf() < 0.5 or burned
+		k.bar(base, tip, 0.14, 0.09, "charred" if charred else "wood_dark", Color(0.12, 0.11, 0.1) if charred else Color(0.36, 0.27, 0.18))
+	# reinforcing rods bent out of a lump of concrete (none in timber)
+	for i in rng.randi_range(0, 3) if not burned else 0:
 		var x := rng.randf_range(-L * 0.35, L * 0.35)
 		var z := rng.randf_range(-D * 0.3, D * 0.3)
 		var a := Vector3(x, float(top.call(x, z)), z)
@@ -587,30 +660,84 @@ const TILE := Vector2(0.27, 0.19)
 const FELT := Color(0.045, 0.04, 0.037)
 
 
+## Lime mortar, grey-buff: what held a brick or stone wall together, lying in
+## lumps and dust where it came down.
+const MORTAR := Color(0.57, 0.53, 0.46)
+
+
+## A broken piece of a brick wall, in bricks of colour `col`, its middle at
+## `p` and turned `turn`: `n` 0 half a brick, 1 a whole one, 2 two courses
+## still mortared together (the upper a half brick along on the lower, the
+## bed joint between them showing). Its middle is half a course over its
+## underside for 0 and 1, a course for 2 (whose bricks it is between).
+static func piece(k: BuildingKit, p: Vector3, turn: Vector3, col: Color, n: int) -> void:
+	var sz := Vector3(0.105 if n == 0 else 0.21, 0.065, 0.1)
+	if n < 2:
+		k.box(sz, p, "fieldstone_cap", col, turn, false)
+		return
+	var b := Basis.from_euler(turn)
+	k.box(sz, p + b * Vector3(-0.0525, -0.0385, 0.0), "fieldstone_cap", col, turn, false)
+	k.box(sz, p + b * Vector3(0.0525, 0.0385, 0.0), "fieldstone_cap", col.darkened(0.06), turn, false)
+	k.block(Vector3(0.19, 0.012, 0.092), p + b * Vector3(0.0525, 0.0, 0.0), "concrete", MORTAR, turn, false)
+
+
 ## What a ruined or shelled house sheds at the foot of a wall `length` long,
 ## in its face kit (+z out, y = 0 the ground): lumps of brick and render,
 ## flakes of plaster, shards of roof tile, splinters of timber and glass,
 ## thickest near the wall and thinning out to a metre and a half from it,
 ## all lying flat (a man walks over it, nothing stands where he would).
-## `wall` is the wall's own colour, for the render that came off it.
-static func spill(k: BuildingKit, length: float, wall: Color, rng: RandomNumberGenerator) -> void:
+## `wall` is the wall's own colour, for the render that came off it. `made`
+## says what the wall was built of (BuildingMaterials' finish, with `brick`
+## the colour of its brick or stone): a brick or rendered wall drops its
+## own bricks, whole and broken and a few still mortared together, and
+## grey-buff crumbs of mortar (a rendered one flakes of its render, painted
+## side up); a stone one its stones; a weatherboarded one charred ends of
+## its boards and flakes of its blistered paint. Without it, lumps of stone
+## and brick.
+static func spill(k: BuildingKit, length: float, wall: Color, rng: RandomNumberGenerator, made := "", brick := Color(0.55, 0.3, 0.22)) -> void:
 	var hx := length * 0.5 - 0.15
 	var near := func() -> float: return 0.15 + pow(rng.randf(), 1.8) * 1.4
 	for i in rng.randi_range(7, 12):
 		var s := rng.randf_range(0.07, 0.15)
-		k.box(Vector3(s * 1.5, s * 0.8, s), Vector3(rng.randf_range(-hx, hx), s * 0.35, near.call()), "rubble" if i % 3 != 0 else "brick",
+		var p := Vector3(rng.randf_range(-hx, hx), s * 0.35, near.call())
+		if made in ["brick", "render", "stone", "boards"]:
+			var turn := Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
+			if made == "boards":
+				# (a board's end burned off, charcoal through)
+				k.block(Vector3(s * 2.6, 0.022, s * 1.1), Vector3(p.x, 0.012, maxf(p.z, 0.22)), "charred", Color(0.12, 0.11, 0.1).lerp(Color(0.24, 0.22, 0.2), rng.randf_range(0.0, 0.5)), turn, false)
+			elif made == "stone":
+				# (a stone of it, or a piece of one)
+				k.block(Vector3(s * 1.6, s * 0.8, s * 1.1), Vector3(p.x, s * 0.32, p.z), "fieldstone_cap", brick.darkened(rng.randf_range(-0.06, 0.2)), turn, false)
+			elif i % 4 == 3:
+				# (a lump of the mortar it was laid in)
+				k.box(Vector3(s * 1.2, s * 0.5, s), Vector3(p.x, s * 0.22, p.z), "concrete", MORTAR.darkened(rng.randf_range(0.0, 0.2)), turn, false)
+			else:
+				# (a brick, half of one, or two still mortared together)
+				var n: int = [0, 1, 1, 2][rng.randi() % 4]
+				piece(k, Vector3(p.x, 0.027 + (0.0385 if n == 2 else 0.0), p.z), turn, brick.darkened(rng.randf_range(-0.05, 0.2)), n)
+			continue
+		k.box(Vector3(s * 1.5, s * 0.8, s), p, "rubble" if i % 3 != 0 else "brick",
 			Color(0.58, 0.55, 0.5).darkened(rng.randf_range(0.0, 0.3)) if i % 3 != 0 else Color(0.55, 0.3, 0.22), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0), false)
 	for i in rng.randi_range(4, 8):
+		# (render off a rendered wall, painted side up; off brick or stone,
+		# crumbs of the mortar)
+		var flake: Color = wall if made == "render" else (MORTAR if made in ["brick", "stone"] else (wall.darkened(0.35) if made == "boards" else wall.lerp(Color(0.8, 0.78, 0.72), 0.4)))
 		k.plate(Vector3(rng.randf_range(0.1, 0.32), 0.018, rng.randf_range(0.08, 0.2)), Vector3(rng.randf_range(-hx, hx), 0.012, near.call()), "plaster",
-			wall.lerp(Color(0.8, 0.78, 0.72), 0.4).darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
+			flake.darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-0.1, 0.1), rng.randf() * TAU, rng.randf_range(-0.1, 0.1)))
 	for i in rng.randi_range(4, 9):
 		k.plate(Vector3(rng.randf_range(0.1, 0.22), 0.014, rng.randf_range(0.08, 0.16)), Vector3(rng.randf_range(-hx, hx), 0.01, near.call()), "paint",
 			Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.0, 0.35)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * TAU, rng.randf_range(-0.15, 0.15)))
 	for i in rng.randi_range(0, 2):
 		var ln := rng.randf_range(0.5, 1.2)
-		# (lying roughly along the wall, as it fell from it)
-		k.box(Vector3(0.06, 0.04, ln), Vector3(rng.randf_range(-hx, hx) * 0.55, 0.02, near.call() + 0.3), "wood_dark" if rng.randf() < 0.5 else "burnt",
-			Color(0.36, 0.27, 0.18) if rng.randf() < 0.5 else CHAR, Vector3(0, PI * 0.5 + rng.randf_range(-0.45, 0.45), 0), false)
+		var x := rng.randf_range(-hx, hx) * 0.55
+		var z: float = near.call() + 0.3
+		var kind := "wood_dark" if rng.randf() < 0.5 else "burnt"
+		var col := Color(0.36, 0.27, 0.18) if rng.randf() < 0.5 else CHAR
+		var skew := rng.randf_range(-0.45, 0.45)
+		# (lying roughly along the wall, as it fell from it, its far end no
+		# further out than the rest)
+		z = minf(z, 1.8 - absf(sin(skew)) * ln * 0.5)
+		k.box(Vector3(0.06, 0.04, ln), Vector3(x, 0.02, z), kind, col, Vector3(0, PI * 0.5 + skew, 0), false)
 	for i in rng.randi_range(3, 6):
 		k.plate(Vector3(rng.randf_range(0.04, 0.1), 0.004, rng.randf_range(0.03, 0.08)), Vector3(rng.randf_range(-hx, hx), 0.006, near.call() * 0.6), "glass", BuildingOpenings.GLASS, Vector3(0, rng.randf() * TAU, 0))
 
@@ -624,23 +751,152 @@ static func shards(k: BuildingKit, x: float, w: float, rng: RandomNumberGenerato
 
 
 ## The floor of a house that burned and fell in, `size` its footprint, its
-## top at `top`: soot where the fire was, rafters lying charred across it,
-## broken tiles, lumps of plaster and brick, glass.
+## top at `top`: a film of grey ash over most of it, the tiles showing
+## through here and there, and darker drifts of soot and ash where the fire
+## was hottest, all of no shape; the
+## rafters that came down with the roof, burned through into two or three
+## lengths each and lying askew, an end up on the rubble; broken tiles, the
+## ceiling's plaster in lumps and slabs, charred laths, glass.
 static func ruin(k: BuildingKit, size: Vector3, top: float, rng: RandomNumberGenerator) -> void:
 	var hx := size.x * 0.5 - 0.6
 	var hz := size.z * 0.5 - 0.6
-	for i in rng.randi_range(2, 3):
-		var s := Vector2(rng.randf_range(1.5, 3.0), rng.randf_range(1.2, 2.4))
-		k.plate(Vector3(s.x, 0.004, s.y), Vector3(rng.randf_range(-hx, hx) * 0.6, top + 0.002 + i * 0.001, rng.randf_range(-hz, hz) * 0.6), "burnt", CHAR.lightened(0.05 * i), Vector3(0, rng.randf() * TAU, 0))
+	# (the film: broad drifts laid one over another, a millimetre apart)
+	# (inside the walls, however it lies: see ash)
+	var within := func(r: float) -> Vector2:
+		var reach := r * 1.15
+		return Vector2(maxf(size.x * 0.5 - 0.25 - reach, 0.0), maxf(size.z * 0.5 - 0.25 - reach, 0.0))
+	var film := rng.randi_range(11, 15)
+	for i in film:
+		var r := minf(rng.randf_range(1.2, 2.5), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
+		var span: Vector2 = within.call(r)
+		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.001 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.6, 0.95)),
+			Color(0.31, 0.3, 0.29).darkened(rng.randf_range(0.0, 0.18)), rng, Color(0.17, 0.165, 0.16))
+	for i in rng.randi_range(4, 6):
+		var r := minf(rng.randf_range(0.6, 1.4), minf(size.x, size.z) * 0.5 / 1.15 - 0.25)
+		var span: Vector2 = within.call(r)
+		ash(k, Vector3(rng.randf_range(-span.x, span.x), top + 0.0012 + film * 0.0008 + i * 0.0008, rng.randf_range(-span.y, span.y)), Vector2(r, r * rng.randf_range(0.55, 0.9)),
+			CHAR.lerp(Color(0.34, 0.33, 0.31), rng.randf_range(0.1, 0.5)), rng, Color(0.2, 0.195, 0.188))
 	for i in rng.randi_range(2, 4):
 		var ln := rng.randf_range(1.8, minf(3.6, size.x))
-		k.box(Vector3(0.12, 0.13, ln), Vector3(rng.randf_range(-hx, hx) * 0.7, top + 0.065 + i * 0.002, rng.randf_range(-hz, hz) * 0.7), "burnt", CHAR, Vector3(rng.randf_range(-0.02, 0.02), rng.randf() * TAU, 0))
+		var c := Vector3(rng.randf_range(-hx, hx) * 0.7, top, rng.randf_range(-hz, hz) * 0.7)
+		var yaw := rng.randf() * TAU
+		var sec := Vector2(rng.randf_range(0.08, 0.12), rng.randf_range(0.1, 0.13))
+		var along := Vector3(cos(yaw), 0, -sin(yaw))
+		# (burned through where the fire was hottest: two or three lengths,
+		# a gap of ash between, each lying its own way, an end up on what
+		# fell before it)
+		var cuts := rng.randi_range(2, 3)
+		var x := -ln * 0.5
+		for j in cuts:
+			var pl := ln / cuts - rng.randf_range(0.06, 0.2)
+			var mid := c + along * (x + pl * 0.5)
+			var lift := rng.randf_range(0.0, 0.07)
+			var tilt := atan2(lift, pl) * (1.0 if rng.randf() < 0.5 else -1.0)
+			var turn := yaw + rng.randf_range(-0.25, 0.25)
+			# (inside the walls, end to end)
+			var reach := Vector2(absf(cos(turn)), absf(sin(turn))) * pl * 0.5 + Vector2(0.06, 0.06)
+			var room := Vector2(size.x * 0.5 - 0.3, size.z * 0.5 - 0.3)
+			mid.x = clampf(mid.x, -maxf(room.x - reach.x, 0.0), maxf(room.x - reach.x, 0.0))
+			mid.z = clampf(mid.z, -maxf(room.y - reach.y, 0.0), maxf(room.y - reach.y, 0.0))
+			k.block(Vector3(pl, sec.y, sec.x), mid + Vector3(0, sec.y * 0.5 + lift * 0.5, 0), "charred", Color(0.11, 0.1, 0.09).lerp(Color(0.2, 0.18, 0.16), rng.randf_range(0.0, 0.4)),
+				Vector3(rng.randf_range(-0.04, 0.04), turn, tilt))
+			x += ln / cuts
 	for i in rng.randi_range(14, 22):
 		k.plate(Vector3(rng.randf_range(0.12, 0.28), 0.016, rng.randf_range(0.1, 0.2)), Vector3(rng.randf_range(-hx, hx), top + 0.01, rng.randf_range(-hz, hz)),
 			"paint", Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.0, 0.4)), Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12)))
+	# (the ceiling that came down: its plaster in lumps and slabs, white
+	# underneath and sooted on the side that faced the fire, and the charred
+	# laths it was keyed to)
 	for i in rng.randi_range(8, 14):
-		var s := rng.randf_range(0.06, 0.14)
-		k.box(Vector3(s * 1.4, s, s), Vector3(rng.randf_range(-hx, hx), top + s * 0.45, rng.randf_range(-hz, hz)),
-			"rubble" if i % 3 != 0 else "brick", Color(0.6, 0.57, 0.52).darkened(rng.randf_range(0.0, 0.3)), Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0))
+		var s := rng.randf_range(0.06, 0.16)
+		var face_up := rng.randf() < 0.5
+		k.block(Vector3(s * 1.6, s * 0.3, s * 1.2), Vector3(rng.randf_range(-hx, hx), top + s * 0.12, rng.randf_range(-hz, hz)), "plaster",
+			Color(0.74, 0.7, 0.62).darkened(rng.randf_range(0.0, 0.15)) if face_up else Color(0.3, 0.28, 0.26), Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)), false)
+	for i in rng.randi_range(6, 10):
+		k.block(Vector3(rng.randf_range(0.25, 0.6), 0.012, 0.035), Vector3(rng.randf_range(-hx, hx), top + 0.008, rng.randf_range(-hz, hz)), "charred", Color(0.13, 0.12, 0.1),
+			Vector3(0, rng.randf() * TAU, rng.randf_range(-0.05, 0.05)), false)
 	for i in rng.randi_range(4, 8):
 		k.plate(Vector3(rng.randf_range(0.04, 0.1), 0.004, rng.randf_range(0.03, 0.08)), Vector3(rng.randf_range(-hx, hx), top + 0.006, rng.randf_range(-hz, hz)), "glass", BuildingOpenings.GLASS, Vector3(0, rng.randf() * TAU, 0))
+
+
+## A drift of ash or soot lying flat at `c`, about `r` across each way (x
+## and z), of no particular shape: a ragged outline round its middle, its
+## colour `col` thinning out over its outer half to `under` (what it lies
+## on, as near as a colour gets it), so it has no edge.
+static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomNumberGenerator, under := Color(0.2, 0.195, 0.188)) -> void:
+	var n := 12
+	var ph := rng.randf() * TAU
+	var rim: Array[Vector3] = []
+	for i in n:
+		var a := TAU * i / n
+		var f := (0.62 + 0.38 * (0.5 + 0.5 * sin(a * 3.0 + ph))) * rng.randf_range(0.75, 1.15)
+		rim.append(Vector3(cos(a) * r.x * f, 0.0, sin(a) * r.y * f))
+	var pack := func(cc: Color) -> Color:
+		var t := Mats.tint_for("concrete", cc)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+	var inner: Color = pack.call(col)
+	var outer: Color = pack.call(under)
+	var v := PackedVector3Array()
+	var nm := PackedVector3Array()
+	var cs := PackedColorArray()
+	var up := Mats.stored_normal(Vector3.UP)
+	for i in n:
+		var j := i + 1 if i + 1 < n else 0
+		var m0: Vector3 = rim[i] * 0.5
+		var m1: Vector3 = rim[j] * 0.5
+		for tri: Array in [[Vector3.ZERO, m0, m1, inner, inner, inner], [m0, rim[i], rim[j], inner, outer, outer], [m0, rim[j], m1, inner, outer, inner]]:
+			var a: Vector3 = tri[0]
+			var b: Vector3 = tri[1]
+			var d: Vector3 = tri[2]
+			if (b - a).cross(d - a).y > 0.0:
+				v.append_array([a, d, b])
+				cs.append_array([tri[3], tri[5], tri[4]])
+			else:
+				v.append_array([a, b, d])
+				cs.append_array([tri[3], tri[4], tri[5]])
+			nm.append_array([up, up, up])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nm
+	arrays[Mesh.ARRAY_COLOR] = cs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays, true)
+	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
+
+
+## What fell on the floor of a burned room along the foot of a wall
+## `length` long, in the room's face kit (+z into the room, y = 0 the
+## ground, the floor's top at `floor_y`): flakes of the room's plaster in its
+## paint (`paint`), smoked, or white where they broke; shards of roof tile,
+## charred ends of joists and laths, a drift of ash; thickest by the wall,
+## out to most of a metre, within its length and clear of a doorway
+## (`doors`, their x ranges).
+static func fallen_in(k: BuildingKit, length: float, doors: Array, paint: Color, rng: RandomNumberGenerator, floor_y := 0.06) -> void:
+	var hx := length * 0.5 - 0.3
+	var spot := func() -> Vector3:
+		var x := rng.randf_range(-hx, hx)
+		for d: Vector2 in doors:
+			if x > d.x - 0.1 and x < d.y + 0.1:
+				x = d.x - 0.15 if x < (d.x + d.y) * 0.5 else d.y + 0.15
+		return Vector3(clampf(x, -hx, hx), floor_y, 0.08 + pow(rng.randf(), 1.6) * 0.45)
+	for i in rng.randi_range(6, 10):
+		var p: Vector3 = spot.call()
+		var smoked := paint.darkened(rng.randf_range(0.25, 0.55))
+		k.block(Vector3(rng.randf_range(0.08, 0.22), 0.012, rng.randf_range(0.06, 0.16)), p + Vector3(0, 0.007, 0), "plaster",
+			smoked if rng.randf() < 0.7 else Color(0.78, 0.75, 0.68), Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12)), false)
+	for i in rng.randi_range(3, 6):
+		var p: Vector3 = spot.call()
+		k.block(Vector3(rng.randf_range(0.08, 0.18), 0.014, rng.randf_range(0.06, 0.12)), p + Vector3(0, 0.008, 0), "paint",
+			Color(0.5, 0.24, 0.16).darkened(rng.randf_range(0.0, 0.35)), Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * TAU, rng.randf_range(-0.15, 0.15)), false)
+	for i in rng.randi_range(2, 4):
+		var p: Vector3 = spot.call()
+		var t := rng.randf_range(0.035, 0.07)
+		k.block(Vector3(rng.randf_range(0.15, 0.45), t, t * 1.3), p + Vector3(0, t * 0.5, 0), "charred", Color(0.12, 0.11, 0.1).lerp(Color(0.22, 0.2, 0.18), rng.randf_range(0.0, 0.5)),
+			Vector3(0, rng.randf() * TAU, rng.randf_range(-0.1, 0.1)), false)
+	if rng.randf() < 0.75:
+		var p: Vector3 = spot.call()
+		ash(k, Vector3(p.x, floor_y + 0.003, 0.12 + rng.randf() * 0.25), Vector2(rng.randf_range(0.25, 0.38), rng.randf_range(0.18, 0.3)), Color(0.24, 0.23, 0.22).darkened(rng.randf_range(0.0, 0.3)), rng)
