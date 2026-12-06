@@ -23,8 +23,13 @@ function battle(extra) {
 
 const client = (output) => output.match(/^CLIENT entities=.*$/m)?.[0];
 
+// The battle laid out after Start, in a simulation started for it: what the
+// others must come out as. (Played once, for both tests.)
+let plain = null;
+const fresh = () => (plain ??= battle([]));
+
 test("a battle takes over the battlefield its simulation laid out ahead", { timeout: 420_000 }, async () => {
-  const after = await battle([]);
+  const after = await fresh();
   const ahead = await battle(["--prewarm=ready"]);
   for (const run of [after, ahead]) {
     assert.equal(run.code, 0, run.output);
@@ -40,4 +45,19 @@ test("a battle takes over the battlefield its simulation laid out ahead", { time
   // clock: with other tests running, either wait can be anything.)
   assert.match(ahead.output, /LOAD \(held for its battle\)/, "the battlefield was laid out before Start");
   assert.doesNotMatch(after.output, /LOAD \(held for its battle\)/);
+});
+
+// A battle's simulation has compiled the game, which a fresh one takes
+// seconds over: when the battle is left it is kept, and the next battle is
+// fought in it. It must be the battle a fresh simulation gives.
+test("the next battle is fought in the last one's simulation, and is the same battle", { timeout: 420_000 }, async () => {
+  const first = await fresh();
+  const again = await battle(["--rematch=3"]);
+  assert.equal(again.code, 0, again.output);
+  assert.doesNotMatch(again.output, /SCRIPT ERROR/);
+  assert.match(again.output, /REMATCH at t=/);
+  assert.match(again.output, /battle's simulation kept as the standby/);
+  assert.match(again.output, /child standing by again/);
+  assert.equal(again.output.match(/LOCAL_SERVER launched pid=/g)?.length, 1, "one simulation process for both battles");
+  assert.equal(client(again.output), client(first.output), "the same battle, twelve seconds in");
 });

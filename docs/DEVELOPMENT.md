@@ -55,6 +55,14 @@ at its next stage. The battle is the one its seed gives either way
 the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
 starts the battle as soon as the battlefield is laid out.
 
+A battle's simulation isn't stopped when the battle is left: it lets its world go and
+becomes the next battle's standby (`LocalServer.release`, `.recycle`), so only the first
+battle of a session waits for a simulation to compile. It is the battle a fresh
+simulation gives (`tests/local-server.test.mjs`, with `--rematch=S`: S seconds in, the
+battle is left and started again). A process is kept for six battles, then replaced; a
+battle left before it had loaded, a benchmark's, or one whose simulation has stopped
+answering is stopped as before.
+
 The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
 launch or `--prewarm`): once the game's classes are compiled it has the files any
 battle's view reads the first time (`World.view_assets`: the ground's material

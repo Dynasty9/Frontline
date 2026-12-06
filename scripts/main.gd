@@ -33,6 +33,7 @@ var probe: PerfProbe
 var console: Console
 var args := {}
 var _quit_at := -1.0
+var _rematch := {}  # --rematch: the battle's options, until it has been started again
 ## How much longer than --quit-after a test client waits for the host's world
 ## before it gives up and quits anyway (its summary then says waited=-1).
 const CLIENT_WAIT := 300.0
@@ -140,6 +141,7 @@ func _ready() -> void:
 	if args.has("managed-server"):
 		Net.game_start.connect(_on_game_start)
 		LocalServer.ahead_wanted.connect(_lay_out_ahead)
+		LocalServer.recycled.connect(_stand_by_again)
 		if args.has("standby"):
 			LocalServer.wait_child(String(args["managed-server"]))
 		else:
@@ -322,6 +324,12 @@ func _ready() -> void:
 					await get_tree().create_timer(0.2).timeout
 			else:
 				await get_tree().create_timer(float(args.prewarm)).timeout
+		if args.has("rematch"):
+			# --rematch=S: S seconds into the battle the player leaves it and
+			# starts the same one again, as from the menu (its simulation is
+			# the first battle's, kept: LocalServer.release)
+			_rematch = options
+			LocalServer.want_standby()
 		var err := LocalServer.launch(options, int(args.get("team", -1)))
 		if err != OK:
 			push_error("Local server launch failed: %d" % err)
@@ -932,6 +940,22 @@ func _warm_up(cur: Curtain) -> void:
 		cur.finish(2.2)
 
 
+## (a battle's simulation, kept for the next battle: LocalServer.release) The
+## battle it fought goes, and its lobby with it, as when a host leaves one.
+func _stand_by_again() -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if world:
+		if world.recording:
+			world.recording.finish()
+		world.name = "OldWorld"
+		world.queue_free()
+		world = null
+	Net.leave()
+
+
 var _ahead: Node = null  # (a standby simulation) the world laid out ahead of its battle
 
 
@@ -987,7 +1011,8 @@ func return_to_menu(msg: String) -> void:
 	if args.has("perf-json"):
 		push_error("Benchmark interrupted: " + msg)
 		get_tree().quit(1)
-	LocalServer.stop()
+	# (its simulation, loaded and running, is kept for the next battle)
+	LocalServer.release(world != null and bool(world.get("loaded")))
 	if args.is_empty() or args.has("prewarm"):
 		LocalServer.want_standby()  # (the next battle's)
 	if _curtains:
@@ -1731,6 +1756,16 @@ func _process(_dt: float) -> void:
 	var run_t: float = world.time
 	if not world.srv:
 		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
+		var options := _rematch
+		_rematch = {}
+		print("REMATCH at t=%.1f" % world.time)
+		return_to_menu("")
+		var err := LocalServer.launch(options, int(args.get("team", -1)))
+		if err != OK:
+			push_error("Local server launch failed: %d" % err)
+			get_tree().quit(1)
+		return
 	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
 		set_meta("dropped", true)
 		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])

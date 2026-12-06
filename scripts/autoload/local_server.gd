@@ -32,6 +32,19 @@ var _standby_token := ""
 var _standby_failures := 0
 var _standby_beat_ms := 0
 var _waiting := false  # (the child) started in standby, its battle not yet chosen
+# A battle's simulation has compiled the game already. When its battle is
+# over it isn't stopped: it lets its world go and stands by for the next one
+# (release), which then waits for no compile at all. Not for ever: a process
+# that has fought several battles is replaced by a fresh one.
+const RECYCLE_MOST := 6
+## With this many processors the standby is started with the title, beside
+## the menu's own compile, and is ready that many seconds sooner.
+const STANDBY_AT_ONCE := 8
+var _recycles := 0  # (the launcher) how many battles this standby's process has fought
+var _standby_recycled := false  # (the launcher) the standby is a battle's simulation, kept
+var _perf := false  # (the launcher) the battle is a benchmark's, with a process of its own switches
+## (the child) Its battle is over and it stands by for the next: its world goes.
+signal recycled
 # A standby that has compiled goes on to lay out a battlefield, for the
 # battle the menu shows the player is about to start (hint): the seconds of
 # laying out a map, spent before Start is pressed. A battle started as hinted
@@ -64,10 +77,14 @@ func launch(options: Dictionary, team: int) -> int:
 	_team = team
 	var cfg := options.duplicate(true)
 	# (a benchmark's switches go on the command line: it starts its own)
-	if _standby_pid > 0 and OS.is_process_running(_standby_pid) and not options.has("perf_at"):
+	_perf = options.has("perf_at")
+	if _standby_pid > 0 and OS.is_process_running(_standby_pid) and not _perf:
 		pid = _standby_pid
 		session = _standby_session
 		token = _standby_token
+		if not _standby_recycled:
+			_recycles = 0
+		_standby_recycled = false
 		_standby_pid = -1
 		_standby_session = ""
 		_standby_token = ""
@@ -84,6 +101,7 @@ func launch(options: Dictionary, team: int) -> int:
 		_started_ms = Time.get_ticks_msec()
 		return OK
 	_stop_standby()
+	_recycles = 0
 	token = Crypto.new().generate_random_bytes(24).hex_encode()
 	session = _new_session(token)
 	cfg["parent_pid"] = OS.get_process_id()
@@ -128,7 +146,8 @@ func _new_session(key: String) -> String:
 
 ## (the menu) Keep a simulation started ahead of the next battle, from once
 ## the menu's own compile is done (two compiles at once would slow the title
-## on a small machine) until a battle takes it.
+## on a small machine; one with processors to spare starts it at once:
+## STANDBY_AT_ONCE) until a battle takes it.
 func want_standby() -> void:
 	if OS.has_feature("web") or child:
 		return
@@ -257,6 +276,7 @@ func _as_started(s: Dictionary) -> Dictionary:
 
 
 func _start_standby() -> void:
+	_recycles = 0
 	_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
 	_standby_session = _new_session(_standby_token)
 	_write_to(_standby_session, ".heartbeat", {"sequence": Time.get_ticks_msec()})
@@ -281,12 +301,13 @@ func _stop_standby() -> void:
 
 func _clear_standby() -> void:
 	if not _standby_session.is_empty():
-		for suffix in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead"]:
+		for suffix in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead", ".recycle", ".ready", ".error", ".speed"]:
 			if FileAccess.file_exists(_standby_session + suffix):
 				DirAccess.remove_absolute(_standby_session + suffix)
 	_standby_pid = -1
 	_standby_session = ""
 	_standby_token = ""
+	_standby_recycled = false
 
 
 ## (the launcher, each poll) Keep the standby alive, or start one when it's
@@ -297,7 +318,8 @@ func _tend_standby(now: int) -> void:
 		if not OS.is_process_running(_standby_pid):
 			# (a battle then starts one of its own, as before)
 			_debug("standby exited")
-			_standby_failures += 1
+			if not _standby_recycled:
+				_standby_failures += 1  # (one kept from a battle may decline: a fresh one is started)
 			_clear_standby()
 		else:
 			if now >= _standby_beat_ms:
@@ -307,7 +329,9 @@ func _tend_standby(now: int) -> void:
 		return
 	if not _standby_wanted or pid > 0 or Net.in_game or _standby_failures >= 2:
 		return
-	if ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	# (two compiles at once would slow the title on a small machine: there it
+	# waits for the menu's own to finish)
+	if OS.get_processor_count() < STANDBY_AT_ONCE and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	_start_standby()
 
@@ -343,6 +367,7 @@ func start_child(path: String) -> void:
 		_fail_child("Incompatible local server configuration")
 		return
 	_config = parsed
+	_took_ahead = false
 	token = String(_config.token)
 	parent_pid = int(_config.parent_pid)
 	var port := 20000 + int(Crypto.new().generate_random_bytes(2).decode_u16(0)) % 30000
@@ -363,7 +388,8 @@ func start_child(path: String) -> void:
 			Net.settings["fixed_seed"] = int(_ahead.seed)
 			_took_ahead = true
 		_ahead = {}
-	Net.lobby_updated.connect(_client_registered)
+	if not Net.lobby_updated.is_connected(_client_registered):
+		Net.lobby_updated.connect(_client_registered)
 	_write(".ready", {"port": port, "version": Net.NET_VERSION, "ahead": _took_ahead})
 	_debug("child listening on %d" % port)
 	_started_ms = Time.get_ticks_msec()
@@ -418,6 +444,8 @@ func _process(_dt: float) -> void:
 		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
 			_debug("child exit: launcher lease expired or stopped")
 			get_tree().quit()
+		elif FileAccess.file_exists(session + ".recycle"):
+			_stand_by_again()
 		elif _waiting:
 			if FileAccess.file_exists(session + ".json"):
 				start_child(session)
@@ -505,6 +533,50 @@ func _fail_child(message: String) -> void:
 	get_tree().quit(1)
 
 
+## (the launcher) The battle is left. Its simulation is kept as the next
+## battle's standby if it can be (`reusable`: the battle was loaded and
+## running, so the simulation is whole and idle between ticks): it has
+## compiled the game, which a fresh one takes seconds over. Otherwise, and
+## where a standby is already kept or isn't wanted, it's stopped.
+func release(reusable: bool) -> void:
+	if child:
+		return
+	if reusable and _standby_wanted and pid > 0 and connected and not _perf and _standby_pid <= 0 and _recycles < RECYCLE_MOST and OS.is_process_running(pid):
+		for suffix in [".json", ".ready", ".error", ".speed", ".progress", ".hint", ".ahead"]:
+			if FileAccess.file_exists(session + suffix):
+				DirAccess.remove_absolute(session + suffix)
+		_write(".recycle", {})
+		_debug("battle's simulation kept as the standby pid=%d" % pid)
+		_standby_pid = pid
+		_standby_session = session
+		_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
+		_standby_recycled = true
+		_recycles += 1
+		_hint_sent = null
+		pid = -1
+		session = ""
+	stop()
+
+
+## (the child) Its battle is over, and the launcher keeps it for the next:
+## the world goes (main.gd), and it waits as a standby does.
+func _stand_by_again() -> void:
+	DirAccess.remove_absolute(session + ".recycle")
+	if _waiting:
+		return
+	_debug("child standing by again")
+	recycled.emit()
+	_waiting = true
+	_took_ahead = false
+	_ahead = {}
+	_hint_seen = ""
+	_config = {}
+	token = ""
+	disconnected_peer = 0
+	Engine.time_scale = 1.0
+	Engine.max_fps = 10
+
+
 func stop() -> void:
 	if child:
 		return
@@ -521,7 +593,7 @@ func stop() -> void:
 	_retry_ms = 0
 	_retries = 0
 	if not session.is_empty():
-		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead"]:
+		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead", ".recycle"]:
 			if FileAccess.file_exists(session + suffix):
 				DirAccess.remove_absolute(session + suffix)
 	token = ""
