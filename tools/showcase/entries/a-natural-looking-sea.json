@@ -5,7 +5,7 @@
   "stage": "Off-screen game renders (tools/launch.py look): the naval scenario, seed 3, for the sea; a standard battle map, seed 3, for the river and the pond; fixed cameras, matched before/after",
   "rationale": "What changed is colour, foam and glitter at one moment: matched stills from the same seeded moment show the turquoise sea, the netted foam and the wave-wide glints against the new look.",
   "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
-  "before_ref": "This branch at a7fc264f (before the change) rendered with the same commands.",
+  "before_ref": "main at 8d89ef92 (before the change) rendered with the same commands.",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
     "wake": "--scenario=naval --seed=3 --nohud --focus=403,-66 --zoom=18 --cam-yaw=0 --shot-at=17",
