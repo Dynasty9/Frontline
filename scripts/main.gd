@@ -20,6 +20,7 @@ extends Node
 ##   (and Online's own: --matchmaker=URL --account=PATH --no-stun)
 ##   --timescale=X --quit-after=SECONDS --stats=SECONDS --verbose
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
+##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
 ##   --insignia-sheet=PATH the whole collection of insignia on one image, then quit
@@ -1096,6 +1097,11 @@ func _process(_dt: float) -> void:
 	if _stats_every > 0.0 and world.srv and world.time >= _stats_t:
 		_stats_t = world.time + _stats_every
 		print(world.debug_stats())
+	# --sampler-audit: every scene shader drawn by then keeps to Compatibility's
+	# texture units (ShaderBudget), or the run fails
+	if args.has("sampler-audit") and not has_meta("sampler_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
+		set_meta("sampler_audit", true)
+		GameScripts.load_script("res://scripts/game/shader_budget.gd").print_audit(get_tree().root)
 	if args.has("screenshot") and not _shot_done and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)) + _shot_i * float(args.get("shot-every", 0.5)):
 		var path := String(args.screenshot)
 		var count := int(args.get("shots", 1))

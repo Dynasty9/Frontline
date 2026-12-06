@@ -61,3 +61,59 @@ func test_contracted_route_search_preserves_costs_through_edits_and_danger() -> 
 	assert(native.get_id_path(mid + 1, mid + 2) == reference.get_id_path(mid + 1, mid + 2))
 	assert(native.get_id_path(0, mid + 1).is_empty())
 	assert(native.get_id_path(-1, 0).is_empty())
+
+
+func test_a_graph_handed_over_whole_and_its_copy_route_as_one_built_call_by_call() -> void:
+	assert(ClassDB.class_exists("RouteGraph"))
+	var by_call = ClassDB.instantiate("RouteGraph")
+	var whole = ClassDB.instantiate("RouteGraph")
+	var copy = ClassDB.instantiate("RouteGraph")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 55
+	var width := 20
+	var ids := PackedInt64Array()
+	var places := PackedVector3Array()
+	var weights := PackedFloat64Array()
+	var pairs := PackedInt64Array()
+	for i in width * width:
+		ids.append(i)
+		places.append(Vector3(i % width, 0, i / width) * 16.0)
+		weights.append(1.0)
+	var mid := width * width
+	for i in width * width:
+		for other in [i + 1 if i % width + 1 < width else -1, i + width if i + width < width * width else -1]:
+			if other < 0:
+				continue
+			ids.append(mid)
+			places.append(places[i].lerp(places[other], 0.5))
+			weights.append(rng.randf_range(0.5, 6.0))
+			pairs.append_array(PackedInt64Array([i, mid, mid, other]))
+			mid += 1
+	pairs.append_array(PackedInt64Array([0, 1, 0, 0, 3, 999999]))  # a link twice over, to itself, to nothing
+	for i in ids.size():
+		by_call.add_point(ids[i], places[i], weights[i])
+	for i in range(0, pairs.size(), 2):
+		by_call.connect_points(pairs[i], pairs[i + 1])
+	whole.add_points(ids, places, weights)
+	whole.connect_pairs(pairs)
+	copy.copy_from(whole)
+	whole.add_points(ids, places.slice(1), weights)  # (lists that don't match add nothing)
+	for phase in 3:
+		for graph in [by_call, whole, copy]:
+			if phase == 1:
+				# (a copy is its own graph: what's changed in one stays out of the others)
+				for id in range(width * width, mid, 5):
+					graph.set_point_weight_scale(id, 9.0)
+			elif phase == 2:
+				for id in range(width * width, mid, 11):
+					graph.remove_point(id)
+				graph.add_point(mid + 7, Vector3(8, 0, 8), 2.0)
+				graph.connect_points(mid + 7, 0)
+				graph.connect_points(mid + 7, 21)
+		assert(whole.get_point_count() == by_call.get_point_count() and copy.get_point_count() == by_call.get_point_count())
+		for q in 200:
+			var a := rng.randi_range(0, mid + 7)
+			var b := rng.randi_range(0, mid + 7)
+			var expected: PackedInt64Array = by_call.get_id_path(a, b)
+			assert(whole.get_id_path(a, b) == expected, "Handed over whole, the same graph")
+			assert(copy.get_id_path(a, b) == expected, "and so is its copy")

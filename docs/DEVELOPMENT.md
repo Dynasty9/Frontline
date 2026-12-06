@@ -451,6 +451,8 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
+                                                      the loading screen's stages): where a slow load spends its time
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece
@@ -887,6 +889,13 @@ to what that renderer can do:
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
   where the alpha matters.
+- **16 textures a shader**, the engine's own among them (the sky's radiance, two reflection probes, the light's
+  shadow map): a scene shader that reads more than `ShaderBudget.BUDGET` (12) of its own, global ones included,
+  fails to link and draws nothing, with only "texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)" in the
+  log. Leave what a shader can do without there behind `#if CURRENT_RENDERER != RENDERER_COMPATIBILITY` (the
+  ground, the roads and the surface shader do). `tests/unit/shader_budget.gd` counts the big shaders as the game
+  builds them; `--sampler-audit` (with `--shot-at`) counts everything drawn in a rendered run and fails it if any is
+  over.
 - **A MultiMesh's vertex colours read black** there unless it has instance colours (`use_colors`): `COLOR` comes
   out multiplied by an instance colour that isn't there. Per-vertex data a shader needs goes in `UV2` instead
   (`wildlife.gd`); `INSTANCE_CUSTOM` arrives fine.
