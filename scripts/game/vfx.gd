@@ -25,6 +25,7 @@ var world: World
 var noise_tex: ImageTexture
 var scorch_tex: ImageTexture
 var smoke_mat: ShaderMaterial
+var spray_mat: ShaderMaterial  # water thrown into the air: the smoke's puff broken into drops
 var screen_volume_mat: ShaderMaterial
 var flare_smoke_mat: ShaderMaterial
 var blast_flame_mat: ShaderMaterial
@@ -319,6 +320,8 @@ func _make_materials() -> void:
 	flare_smoke_mat.set_shader_parameter("motion_map", load("res://assets/vfx/fuel_motion.png"))
 	flare_smoke_mat.set_shader_parameter("bounds_map", load("res://assets/vfx/fuel_bounds.png"))
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
+	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
+	spray_mat.set_shader_parameter("noise_tex", noise_tex)
 	flash_mat = _shader_mat(FLASH_SHADER)
 	spark_mat = _shader_mat(SPARK_SHADER)
 	tracer_mat = _shader_mat(TRACER_SHADER)
@@ -367,7 +370,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, flare_smoke_mat, screen_volume_mat]:
+	for material in [smoke_mat, spray_mat, flare_smoke_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -1463,24 +1466,24 @@ func splash(p: Vector3, size: float) -> void:
 	var k := clampf(size, 0.4, 2.6)
 	var lift := sqrt(k)
 	# Slow spray fills the base while faster sheets rise, narrow and fall into the foam.
-	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.65 * k, 1.35 * k)
+	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.5 * k, 1.1 * k)
 	col.angle_min = -24.0
 	col.angle_max = 24.0
 	col.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	col.emission_sphere_radius = 0.65 * k
 	col.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.4, 1.0), Vector2(1, 0.45)])
 	col.color_ramp = _ramp([0.0, 0.06, 0.6, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.96, 0.98, 0.99, 1.0), Color(0.88, 0.91, 0.93, 0.55), Color(0.85, 0.88, 0.9, 0.0)])
-	var c := _sys(int(40 * k), 1.9 + 0.20 * k, col, smoke_mat, Res.quad(Vector2(0.85, 2.2)))
+	var c := _sys(int(56 * k), 1.9 + 0.20 * k, col, spray_mat, Res.quad(Vector2(0.85, 2.2)))
 	c.explosiveness = 0.80
 	Mats.set_inst(c, &"density", 0.85)
-	var sp := _pm(Vector3.UP, 65.0, 3.0 * lift, 8.5 * lift, Vector3(0, -8.0, 0), 0.5 * k, 1.1 * k)
+	var sp := _pm(Vector3.UP, 65.0, 3.0 * lift, 8.5 * lift, Vector3(0, -8.0, 0), 0.4 * k, 0.9 * k)
 	sp.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.92, 0.95, 0.96, 0.0), Color(0.92, 0.95, 0.96, 0.8), Color(0.9, 0.93, 0.94, 0.0)])
-	var s := _sys(int(30 * k), 1.3, sp, smoke_mat)
+	var s := _sys(int(44 * k), 1.3, sp, spray_mat)
 	var ring := _pm(Vector3.UP, 88.0, 2.5 * k, 5.0 * k, Vector3.ZERO, 1.0 * k, 2.2 * k)
 	ring.damping_min = 2.0
 	ring.damping_max = 3.0
 	ring.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.9, 0.93, 0.92, 0.0), Color(0.9, 0.93, 0.92, 0.55), Color(0.88, 0.9, 0.9, 0.0)])
-	var r := _sys(int(16 * k), 2.6, ring, smoke_mat)
+	var r := _sys(int(16 * k), 2.6, ring, spray_mat)
 	for ps: GeometryInstance3D in [part(c), part(s), part(r)]:
 		add_child(ps)
 		ps.global_position = p + Vector3(0, 0.1, 0)
@@ -1503,7 +1506,7 @@ func make_spray(size: float) -> GeometryInstance3D:
 	pm.emission_box_extents = Vector3(0.9 * size, 0.05, 0.6)
 	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 1.3)])
 	pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.93, 0.95, 0.96, 0.0), Color(0.93, 0.95, 0.96, 0.6), Color(0.9, 0.92, 0.93, 0.0)])
-	var d := _sys(int(26 * size), 0.9, pm, smoke_mat)
+	var d := _sys(int(26 * size), 0.9, pm, spray_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0
 	d.emitting = false
@@ -1533,7 +1536,7 @@ func make_bow_sheets(size: float) -> Array:
 		pm.emission_box_extents = Vector3(0.15 * size, 0.1, 1.2 * size)
 		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.5, 1.0), Vector2(1, 1.5)])
 		pm.color_ramp = _ramp([0.0, 0.08, 0.55, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.95, 0.97, 0.98, 0.85), Color(0.9, 0.93, 0.94, 0.45), Color(0.88, 0.91, 0.92, 0.0)])
-		var d := _sys(int(30 * size), 1.1, pm, smoke_mat)
+		var d := _sys(int(30 * size), 1.1, pm, spray_mat)
 		d.explosiveness = 0.86
 		d.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 12, 28))
 		out.append(part(d))
@@ -1956,6 +1959,13 @@ func _view_process(dt: float) -> void:
 
 # --- shaders --------------------------------------------------------------------
 
+## Spray is drops, not vapour: where smoke is a soft billow, thrown water is
+## a ragged cloud of specks with the air showing between them, thinning as it
+## flies apart (put into SMOKE_SHADER for spray_mat).
+const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age * 0.25, -age * 0.4)).r;
+	float drops_b = texture(noise_tex, nuv * 19.0 + vec2(0.61, age * 0.3)).g;
+	a = min(a * smoothstep(0.4 + age * 0.12, 0.6 + age * 0.12, drops_a * 0.55 + drops_b * 0.45) * 1.7, 1.0);"""
+
 const SMOKE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -2029,6 +2039,7 @@ void fragment() {
 	float shape = 1.0 - smoothstep(0.34, 0.99, edge);
 	shape *= mix(1.0, smoothstep(0.15, 0.6, billow), clamp(age * 0.8, 0.0, 0.6));
 	float a = shape * COLOR.a * density;
+	// __SPRAY__
 	float dz = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
 	float scene_z = -vp.z / vp.w;
