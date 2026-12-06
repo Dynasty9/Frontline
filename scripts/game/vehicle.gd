@@ -1860,15 +1860,23 @@ func _launch(kind: String, t: Entity) -> void:
 	var fwd := Defs.dir_of(rotation.y + turret_yaw)
 	var from := turret_pos() + fwd * 1.0 + Vector3(0, 0.45, 0)
 	var aim := t.center_point()
-	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else 38.0)
+	var mk := String(vdef.get("sam_seeker", "")) if kind == "sam" else ""
+	var md: Dictionary = AirDefence.missile(mk) if kind == "sam" else {}
+	var v := ((aim - from).normalized() + Vector3(0, 0.3 if kind == "atgm" else 0.5, 0)).normalized() * (26.0 if kind == "atgm" else float(md.eject))
 	var mouth := pack_mouth() if kind == "sam" else []
 	if not mouth.is_empty():
 		# out of its canister the way the pack points, then it turns for the target
 		from = mouth[0]
-		v = (mouth[1] as Vector3) * 38.0
-	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim,
-		"mk": String(vdef.get("sam_seeker", "")) if kind == "sam" else ""})
-	world.fx_event([Fx.LAUNCH, from, v.normalized()])
+		v = (mouth[1] as Vector3) * float(md.eject)
+	world.spawn("projectile", {"ptype": kind, "team": team, "pos": from, "vel": v, "thrower": eid, "tgt": t.eid, "target": aim, "mk": mk})
+	if kind == "sam" and float(md.ignite) > 0.0:
+		# thrown out cold: no flame at the launcher (the missile shows its own puff of gas)
+		world.fx_event([Fx.SOUND, "thud", from])
+	else:
+		world.fx_event([Fx.LAUNCH, from, v.normalized()])
+		if not mouth.is_empty():
+			# a canister's motor blows out of its back end, onto the blast plate
+			world.fx_event([Fx.LAUNCH, from - v.normalized() * (float(md.len) + 0.5), -v.normalized()])
 	world.stat("veh_" + kind)
 	last_fire_t = world.time
 

@@ -1450,6 +1450,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Its radar reaches 320 m and shows its side every helicopter and drone inside that the ground doesn't hide
     (aircraft only: `Vehicle.radar_mask`), so it engages without anyone having eyes on the target. A quadcopter is
     too small for any missile; the guns deal with those.
+  - *How a missile leaves* (`AirDefence.MISSILES`: "len", "dia", "eject", "ignite", "ramp"; `Vehicle.pack_mouth`,
+    `Projectile._sam`, `_build_missile`, `_burning`). Each is drawn at the size of the round it's modelled on and
+    launched the way that round is. The Defender's (an AIM-120 out of a NASAMS canister, 3.66 m by 178 mm) is a
+    hot launch: the motor lights in the canister and blows out of its back onto the blast plate, the missile comes
+    out of the mouth slowly on a small flame that grows to the full plume over a third of a second, and it flies
+    straight until it has the speed for its fins to bite, then comes round onto the target. The Rhea's (the Tor's
+    9M331, 2.9 m by 235 mm) is a cold launch: a gas charge throws it out of its tube dark and silent, it coasts for
+    half a second, and the motor lights with a flash a dozen metres up. A shoulder-fired missile (Stinger, Igla:
+    1.5 m by 70 mm) is kicked out of the tube by its launch motor and lights its flight motor a few metres clear of
+    the gunner. Until its motor is alight a missile neither steers nor climbs; the truck's pack is up before it
+    fires (it starts to rise two seconds before the truck is ready), and the missile leaves from its mouth.
   - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
     Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
     pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker

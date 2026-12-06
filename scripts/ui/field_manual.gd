@@ -1507,7 +1507,7 @@ func _build_entries() -> Array:
 		if v.has("atgm"):
 			guns.append("%d anti-tank missiles" % int(v.atgm[0]))
 		if v.has("sam"):
-			guns.append("%d %santi-aircraft missiles%s" % [int(v.sam[0]), "radar-guided " if String(v.get("sam_seeker", "")) == "radar" else "",
+			guns.append("%d %santi-aircraft missiles%s" % [int(v.sam[0]), "radar-guided " if String(v.get("sam_seeker", "")).begins_with("radar") else "",
 				", %d-%d m" % [int(v.get("sam_min", 0.0)), int(v.sam_range)] if v.has("sam_min") else ""])
 		if int(v.get("flares", 0)) > 0:
 			guns.append("%d salvoes of decoy flares" % int(v.flares))

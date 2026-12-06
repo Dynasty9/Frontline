@@ -7,7 +7,7 @@ extends RefCounted
 ##     a heat-seeker, 160 m;
 ##   - "ir" a shoulder-fired one (a MANPADS team's Titan AA or Igla): a small
 ##     heat-seeker, 120 m, enough for a helicopter or a drone;
-##   - "radar" a SAM truck's: fast, long-ranged (300 m), a warhead that brings
+##   - "radar" (and "radar_cold", the same missile launched cold) a SAM truck's: fast, long-ranged (300 m), a warhead that brings
 ##     down anything, steered by the truck's radar and not by the target's heat.
 ##
 ## A radar sees aircraft, and only aircraft, as far as it reaches wherever the
@@ -32,10 +32,34 @@ extends RefCounted
 ## how hard it turns (rad/s), how long its motor and battery last (s), its
 ## warhead against an aircraft's skin ("at": Vehicle.explosion_hit) and against
 ## a sortie (hp), the blast, and what a flare salvo does to its seeker.
+##
+## And how it leaves, after the real rounds. "len" and "dia" are the round's
+## own (m: it is drawn that size). "eject" is how fast it comes out (m/s),
+## "ignite" how long after that its flight motor lights (s), "ramp" how long
+## the motor takes from lighting to full thrust (s):
+##   - "" a short-range heat-seeker off a vehicle's rail (Stinger-sized, 1.5 m
+##     by 70 mm): the motor lights on the rail and it goes;
+##   - "ir" from the shoulder (FIM-92 Stinger, 9K38 Igla): a small launch
+##     motor throws it clear of the tube and burns out inside it, it coasts a
+##     few metres so the flight motor doesn't light in the gunner's face, then
+##     the motor lights;
+##   - "radar" the Defender's (AIM-120 AMRAAM out of a NASAMS canister, 3.66 m
+##     by 178 mm): a hot launch, the motor lit in the canister and blowing out
+##     of its back, the missile slow out of the mouth and then gone;
+##   - "radar_cold" the Rhea's (9M331 of the Tor, 2.9 m by 235 mm): a cold
+##     launch, a gas charge throwing it out of its tube unlit, the motor
+##     lighting when it is well clear of the vehicle.
+## Until it lights a missile neither steers nor climbs: it goes where it was
+## thrown, and begins to fall.
 const MISSILES := {
-	"": {"speed": 95.0, "accel": 50.0, "turn": 4.2, "life": 6.0, "at": 620.0, "dmg": 60.0, "radius": 4.0, "air": 260.0, "size": 0.9},
-	"ir": {"speed": 88.0, "accel": 55.0, "turn": 3.8, "life": 5.0, "at": 420.0, "dmg": 45.0, "radius": 3.5, "air": 200.0, "size": 0.75},
-	"radar": {"speed": 150.0, "accel": 90.0, "turn": 3.2, "life": 8.0, "at": 900.0, "dmg": 90.0, "radius": 5.0, "air": 420.0, "size": 1.2},
+	"": {"speed": 95.0, "accel": 50.0, "turn": 4.2, "life": 6.0, "at": 620.0, "dmg": 60.0, "radius": 4.0, "air": 260.0, "size": 0.9,
+		"len": 1.52, "dia": 0.07, "eject": 30.0, "ignite": 0.0, "ramp": 0.15},
+	"ir": {"speed": 88.0, "accel": 55.0, "turn": 3.8, "life": 5.0, "at": 420.0, "dmg": 45.0, "radius": 3.5, "air": 200.0, "size": 0.75,
+		"len": 1.52, "dia": 0.07, "eject": 28.0, "ignite": 0.3, "ramp": 0.12},
+	"radar": {"speed": 150.0, "accel": 90.0, "turn": 3.2, "life": 8.0, "at": 900.0, "dmg": 90.0, "radius": 5.0, "air": 420.0, "size": 1.2,
+		"len": 3.66, "dia": 0.178, "eject": 14.0, "ignite": 0.0, "ramp": 0.35, "wings": true},
+	"radar_cold": {"speed": 150.0, "accel": 90.0, "turn": 3.2, "life": 8.0, "at": 900.0, "dmg": 90.0, "radius": 5.0, "air": 420.0, "size": 1.2,
+		"len": 2.9, "dia": 0.235, "eject": 24.0, "ignite": 0.55, "ramp": 0.2},
 }
 ## The chance one salvo of flares draws a missile off, by its seeker.
 const DECOY := {"": 0.5, "ir": 0.6, "radar": 0.0}
@@ -102,6 +126,11 @@ static func of(w: World) -> AirDefence:
 ## What a missile of this seeker is (MISSILES).
 static func missile(mk: String) -> Dictionary:
 	return MISSILES.get(mk, MISSILES[""])
+
+
+## What guides it ("", "ir" or "radar"), whichever way it is launched.
+static func seeker(mk: String) -> String:
+	return mk.get_slice("_", 0)
 
 
 ## What a sortie flown by model `mk` as `ptype` can take (SORTIES).
@@ -240,14 +269,14 @@ static func may_launch(v: Vehicle, dist: float, err: float) -> bool:
 ## counted, its target is spoken for, and whatever it's flying at gets its
 ## warning and pops flares if it has any left.
 func missile_away(m: Projectile) -> void:
-	world.stat({"ir": "manpads_launch", "radar": "sam_launch"}.get(m.mk, "aa_missile_launch"))
+	world.stat({"ir": "manpads_launch", "radar": "sam_launch"}.get(seeker(m.mk), "aa_missile_launch"))
 	var tgt: Entity = world.entity(m.tgt_id) if m.tgt_id != 0 else null
 	if tgt == null or tgt.gone:
 		return
 	_debug("launch '%s' by %d at %s, %.0f m" % [m.mk, m.thrower_id, _name(tgt), Defs.flat(tgt.position - m.position).length()])
 	_claims[tgt.eid] = int(_claims.get(tgt.eid, 0)) + 1
 	m.claim = tgt.eid
-	var chance := float(DECOY.get(m.mk, 0.5))
+	var chance := float(DECOY.get(seeker(m.mk), 0.5))
 	if tgt is Vehicle:
 		var v := tgt as Vehicle
 		v.fired_on_t = world.time
@@ -321,7 +350,7 @@ func missile_gone(m: Projectile) -> void:
 func warhead(m: Projectile, tgt: Entity, at: Vector3) -> void:
 	var md := missile(m.mk)
 	var src: Entity = world.entity(m.thrower_id)
-	var kill := {"ir": "manpads_kill", "radar": "sam_kill"}.get(m.mk, "aa_missile_kill") as String
+	var kill := {"ir": "manpads_kill", "radar": "sam_kill"}.get(seeker(m.mk), "aa_missile_kill") as String
 	_debug("'%s' warhead on %s" % [m.mk, _name(tgt)])
 	if tgt is Projectile:
 		world.fx_event([Fx.EXPLODE, at, float(md.size), "he"])
@@ -347,8 +376,9 @@ func gunner_target(s: Soldier) -> Entity:
 func fire_manpads(s: Soldier, t: Entity) -> void:
 	var from := s.eye_pos() + Defs.dir_of(s.rotation.y) * 0.7 + Vector3(0, 0.15, 0)
 	var dir := ((t.center_point() - from).normalized() + Vector3(0, 0.25, 0)).normalized()
-	world.spawn("projectile", {"ptype": "sam", "mk": "ir", "team": s.team, "pos": from, "vel": dir * 34.0, "thrower": s.eid, "tgt": t.eid, "target": t.center_point()})
+	world.spawn("projectile", {"ptype": "sam", "mk": "ir", "team": s.team, "pos": from, "vel": dir * float(missile("ir").eject), "thrower": s.eid, "tgt": t.eid, "target": t.center_point()})
 	world.fx_event([Fx.LAUNCH, from, dir, s.eid])
+	world.fx_event([Fx.SOUND, "thud", from])  # (the launch motor's kick: the flight motor is heard when it lights)
 	if t is Vehicle:
 		# everyone on his side sees what he shot at for a moment
 		var v := t as Vehicle

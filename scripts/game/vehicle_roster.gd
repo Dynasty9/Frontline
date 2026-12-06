@@ -12,7 +12,7 @@ extends RefCounted
 ## page); faction; role; pattern (the real vehicle); gun {dmg, at, radius, cd,
 ## size} for a main gun; atgm / sam [missiles, reload s]; art {shell, min, max,
 ## salvo, gap, cd, lay, scatter, muzzle}; a SAM launcher's sam_range /
-## sam_min (m), sam_seeker ("radar": flares don't fool it), sam_setup (s it
+## sam_min (m), sam_seeker ("radar": flares don't fool it; "radar_cold": thrown out of its tube before its motor lights), sam_setup (s it
 ## must have stood still) and radar (m: how far it sees aircraft, and only
 ## aircraft); flares (salvoes of decoy flares an aircraft carries: see
 ## AirDefence); service "repair" / "ammo" /
@@ -252,7 +252,7 @@ static func table() -> Dictionary:
 		Vector3(2.5, 3.6, 10.0), 1, {"mg": "", "cap": 3, "gun_h": 2.6, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
 		"desc": "Four radar-guided missiles on a truck: halted for five seconds, it kills any helicopter, jet or gunship its radar finds 60-300 m away, flares or no flares. Slow to reload, unarmoured, and helpless against anything on the ground."})
 	t["tempest_sam"] = _v("S-750 Rhea", 1, 3, "support", "CSAT", "Surface-to-air missile launcher", "KamAZ-63968 Typhoon-K with a Tor-pattern launcher and radar", 310, 32.0, 460.0, 0, 8.5, 1.5, "spaa",
-		Vector3(2.55, 3.8, 9.0), 1, {"mg": "", "cap": 3, "gun_h": 2.7, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
+		Vector3(2.55, 3.8, 9.0), 1, {"mg": "", "cap": 3, "gun_h": 2.7, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar_cold", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
 		"desc": "CSAT's missile truck: four radar-guided missiles for any helicopter, jet or gunship its radar finds 60-300 m away, once it has stood still five seconds. Flares don't fool them. Slow to reload, unarmoured, and helpless against anything on the ground."})
 	# ---------------------------------------------------------------- naval (the Boat Dock)
 	# draft: how deep the hull sits; seats: men it carries (they land on any shore);

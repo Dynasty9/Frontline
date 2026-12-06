@@ -184,6 +184,52 @@ func test_a_missile_leaves_the_raised_pack_the_way_it_points() -> void:
 	check(_vehicle("cheetah", 0, Vector3.ZERO).pack_mouth().is_empty(), "a gun vehicle has no pack")
 
 
+func test_a_missile_thrown_out_cold_coasts_until_its_motor_lights() -> void:
+	var heli := _vehicle("kajman", 1, Vector3(150, 60, 0))
+	for mk: String in ["radar_cold", "ir"]:
+		var md := AirDefence.missile(mk)
+		check(float(md.ignite) > 0.0, "'%s' leaves its tube before its motor lights" % mk)
+		var m := _missile(mk, 0, heli)
+		m.position = Vector3(0, 30, 0)
+		m.vel = Vector3(0, 0.7, -0.7).normalized() * float(md.eject)  # (thrown away from the target)
+		var thrown := m.vel
+		m.life_t = float(md.ignite) * 0.5
+		m._sam(1.0 / 30.0)
+		check(m.vel.length() <= thrown.length() + 0.01, "unlit, nothing pushes it")
+		check(m.vel.y < thrown.y, "and it starts to fall")
+		check(is_equal_approx(m.vel.x, thrown.x) and is_equal_approx(m.vel.z, thrown.z), "going where it was thrown, not at the target")
+		m.life_t = float(md.ignite) + float(md.ramp) + 0.1
+		var before := m.vel
+		m._sam(1.0 / 30.0)
+		check(m.vel.length() > before.length() + 1.0, "lit, it accelerates")
+		check(m.vel.normalized().dot((heli.center_point() - m.position).normalized()) > before.normalized().dot((heli.center_point() - m.position).normalized()), "and comes round towards the target")
+
+
+func test_a_hot_launch_builds_thrust_and_flies_straight_before_it_steers() -> void:
+	var heli := _vehicle("kajman", 1, Vector3(150, 60, 0))
+	var md := AirDefence.missile("radar")
+	eq(float(md.ignite), 0.0, "the Defender's motor lights in the canister")
+	var m := _missile("radar", 0, heli)
+	m.position = Vector3(0, 30, 0)
+	m.vel = Vector3(0, 0.7, -0.7).normalized() * float(md.eject)
+	m.life_t = 0.02
+	var out := m.vel
+	m._sam(1.0 / 30.0)
+	var early := m.vel.length() - out.length()
+	var turned := out.normalized().angle_to(m.vel.normalized())
+	check(early > 0.0 and early < float(md.accel) / 30.0 * 0.6, "barely alight, it has a fraction of its thrust (%.2f m/s gained)" % early)
+	check(turned < float(md.turn) / 30.0 * 0.3, "and slow out of the tube, its fins hardly bite (%.3f rad)" % turned)
+	m.life_t = float(md.ramp) + 0.5
+	m.vel = m.vel.normalized() * float(md.speed) * 0.8
+	var fast := m.vel
+	m._sam(1.0 / 30.0)
+	check(fast.normalized().angle_to(m.vel.normalized()) > turned * 3.0, "at speed it turns hard")
+	for mk: String in AirDefence.MISSILES:
+		var d: Dictionary = AirDefence.MISSILES[mk]
+		check(float(d.len) > 1.0 and float(d.len) < 6.0 and float(d.dia) > 0.05 and float(d.dia) < 0.4, "'%s' is the size of a real round" % mk)
+	eq(AirDefence.seeker("radar_cold"), "radar", "a cold-launched radar missile is a radar missile to flares and the tally")
+
+
 func test_a_radar_shows_its_side_the_aircraft_and_picks_one_in_the_envelope() -> void:
 	var truck := _vehicle("tempest_sam", 1, Vector3.ZERO)
 	var near := _vehicle("blackfoot", 0, Vector3(0, 20, -30))

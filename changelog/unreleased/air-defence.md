@@ -5,7 +5,7 @@ kind = "new"
 
 [[screenshots]]
 file = "rhea.jpg"
-caption = "An S-750 Rhea, launcher raised, sends a missile after a gunship"
+caption = "An S-750 Rhea's missile, thrown out of its tube unlit, lights its motor above the truck"
 
 [[screenshots]]
 file = "defender.jpg"
@@ -21,6 +21,10 @@ caption = "A Blackfoot throws out flares as a shoulder-fired missile comes up at
   side every helicopter and drone within 320 m that the ground doesn't hide. The truck must stand still for five
   seconds before it can fire, can't hit anything closer than 60 m, reloads slowly, has no armour and can do
   nothing about troops or tanks. Keep it back, and keep an ammunition truck near it.
+- **Launches after the real thing:** every anti-aircraft missile is the size of the round it's modelled on and leaves
+  the way that round does. The Defender's comes out of its raised canister on a small flame that builds to the full
+  plume, and flies straight before it turns for its target. The Rhea's is thrown out of its tube unlit and lights its
+  motor in the air above the truck. A shoulder-fired missile is kicked clear of the tube before its motor lights.
 - **Anti-aircraft teams:** an AA team (Coalition) or an Igla team (Rebels) from the Barracks. The gunner carries
   three heat-seeking missiles good to 120 m: one shot, then a long reload. He fires only at aircraft.
 - **Flares:** attack helicopters, the A-10s and the big gunships pop flares when a missile is launched at them.
