@@ -30,6 +30,11 @@
       "file": "changelog/unreleased/wildlife-looks/fish.jpg",
       "sha256": "d224f17c084b13f2ab5e62e9ab840abe73e091214ad082697273e46741eee807",
       "caption": "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
+    },
+    {
+      "file": "changelog/unreleased/wildlife-looks/duck-dolphin-coyote.jpg",
+      "sha256": "2c5505f5dcec44d629e18f45d5a06c44558f72f29236a23083fcff66d64a97fb",
+      "caption": "A mallard drake, a dolphin and a coyote, before (top) and after (bottom)."
     }
   ],
   "output": null

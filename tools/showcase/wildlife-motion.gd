@@ -316,13 +316,16 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 	var fishes := [
 		[wl.FISH, -0.22, 0.0, Color(0.3, 2.0 / 8.0, 0.015, 0.0), 1.2, 0.0, 0.0],
 		[wl.FISH, 0.24, 0.05, Color(0.6, 4.0 / 8.0, 0.015, 0.0), 1.2, 0.0, 0.0]]
+	# a dolphin, as if breaking the surface
+	var sea := [[wl.DOLPHIN, 0.0, 0.0, Color(0.2, 3.0 / 8.0, 0.04, 1.0), 1.0, 0.0, 0.0]]
 	# [name, row, eye along the row, eye out in front, eye's height, looking at (along, height)]:
 	# the two rows whole, then close up on a few of them
 	var shots := [
 		["big", big, -0.4, 11.5, 1.2, -0.4, 0.6], ["small", small, 0.5, 3.3, 0.45, 0.5, 0.12],
 		["deer", big, -5.2, 3.4, 1.25, -4.9, 0.9], ["coyote", big, -1.4, 2.2, 0.65, -1.4, 0.45],
 		["bear", big, 2.3, 4.6, 1.0, 2.3, 0.7], ["hare", small, -0.75, 1.3, 0.3, -0.75, 0.18],
-		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06], ["fish", fishes, 0.0, 0.75, 0.3, 0.0, 0.25]]
+		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06], ["fish", fishes, 0.0, 0.75, 0.3, 0.0, 0.25],
+		["duck", small, 1.45, 1.0, 0.25, 1.4, 0.1], ["dolphin", sea, 0.0, 3.6, 0.9, 0.0, 0.6]]
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wl-shots="):
@@ -338,7 +341,7 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		for n in 24:
 			for e in row:
 				var q: Vector3 = p + along * float(e[1]) + back * float(e[2])
-				q.y = world.ground_y(q) + (0.25 if e[0] == wl.FISH else 0.0)
+				q.y = world.ground_y(q) + (0.25 if e[0] == wl.FISH else (0.6 if e[0] == wl.DOLPHIN else 0.0))
 				var stand := 0.2 if e[0] == wl.SONG or e[0] == wl.BIG else 0.0
 				var bas: Basis = side * Basis(Vector3.RIGHT, float(e[5]) + stand + float(e[6]) * wl.RISE)
 				if float(e[6]) > 0.0:

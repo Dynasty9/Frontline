@@ -3082,6 +3082,9 @@ static func _bird_mesh(ln: float, bw: float, span: float, chord: float, head: fl
 		_stick(st, Vector3(0.0, y + bw * 0.4, -h * 0.4), Vector3(0.0, hy - head * 0.3, hz + head * 0.2), bw * 0.42, head * 0.6, P_HEAD, P_HEAD)
 	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.68, hy], [hz, head, head, hy],
 		[hz + head * 0.7, head * 0.72, head * 0.72, hy], [hz + head, 0.0, 0.0, hy]], 7, P_HEAD, P_HEAD)
+	for sx in [1.0, -1.0]:
+		var e := Vector3(sx * head * 0.8, hy + head * 0.2, hz - head * 0.38)
+		_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.2, head * 0.17, P_TIP, P_TIP)
 	var bz := hz - head * 0.75
 	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
 	# the tail
@@ -3228,6 +3231,7 @@ static func _dolphin_mesh() -> ArrayMesh:
 	_flat(st, [[Vector3(0, 0.2, -0.12), P_WING, 0.0], [Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
 	_flat(st, [[Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.47, 0.27), P_WING, 0.1], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
 	for sx in [1.0, -1.0]:
+		_stick(st, Vector3(sx * 0.118, 0.04, -0.8), Vector3(sx * 0.13, 0.04, -0.805), 0.016, 0.013, P_TIP, P_TIP)
 		# the flukes
 		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.3, 0.035, 1.12), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0]], Vector3.UP)
 		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0], [Vector3(0, 0.035, 1.09), P_WING, 1.0]], Vector3.UP)
@@ -3319,8 +3323,9 @@ static func _coyote_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var no := Vector2(INF, INF)
-	_loft(st, [[-0.42, 0.0, 0.0, 0.5], [-0.38, 0.065, 0.095, 0.5], [-0.28, 0.1, 0.13, 0.48], [-0.1, 0.095, 0.115, 0.48],
-		[0.12, 0.08, 0.095, 0.49], [0.3, 0.08, 0.09, 0.5], [0.38, 0.0, 0.0, 0.51]], 8, P_BACK, P_BELLY)
+	# (a deep chest, the belly tucked up behind it, lean haunches)
+	_loft(st, [[-0.43, 0.0, 0.0, 0.5], [-0.39, 0.065, 0.1, 0.49], [-0.3, 0.1, 0.145, 0.47], [-0.16, 0.095, 0.13, 0.48],
+		[0.02, 0.078, 0.095, 0.5], [0.18, 0.085, 0.1, 0.5], [0.32, 0.075, 0.085, 0.51], [0.39, 0.0, 0.0, 0.52]], 10, P_BACK, P_BELLY)
 	# (the ruff makes the neck thick)
 	_stick(st, Vector3(0.0, 0.5, -0.3), Vector3(0.0, 0.62, -0.44), 0.1, 0.07, P_BACK, P_BACK, 1.0)
 	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
@@ -3335,7 +3340,7 @@ static func _coyote_mesh() -> ArrayMesh:
 	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.044, 0.047, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
 	_loft(st, [[0.59, 0.0, 0.0, 0.28], [0.61, 0.036, 0.038, 0.255], [0.66, 0.0, 0.0, 0.2]], 6, P_TIP, P_TIP, no, 0.0, -1.0)
 	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
-		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.04, 0.022, 0.016), Vector3(0.062, 0.022, 0.016), P_TIP)
+		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.05, 0.024, 0.016), Vector3(0.075, 0.025, 0.016), P_TIP)
 	return st.commit()
 
 
@@ -3517,6 +3522,9 @@ const vec3 PAL[54] = {
 
 varying vec3 col;
 varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
+varying vec3 mp;  // (the same, unscaled and unfolded: for a drake's markings)
+varying float pt;  // the part
+varying float spf;  // the species
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -3534,6 +3542,7 @@ float vnoise(vec3 x) {
 
 void vertex() {
 	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
+	mp = VERTEX;
 	// the legs: stood on, on the ground; drawn up into the feathers in the air
 	VERTEX.y += UV.y * (1.0 - INSTANCE_CUSTOM.b);
 	if (UV2.x > 0.5) {
@@ -3544,7 +3553,7 @@ void vertex() {
 		float out_ = UV.x * (fold + INSTANCE_CUSTOM.a * 0.45 * (1.0 - fold));
 		VERTEX.x -= sign(VERTEX.x) * out_ * 0.93;
 		VERTEX.z = VERTEX.z * (1.0 - 0.45 * fold) + out_ * 0.32;
-		VERTEX.y -= out_ * 0.12 * fold;
+		VERTEX.y -= out_ * 0.05 * fold;
 		float a = (INSTANCE_CUSTOM.r * 2.0 - 1.0) * 1.05 * (1.0 - fold);
 		// (a wing isn't a board: the hand sweeps further than the arm, so it bends through the beat)
 		float th = a * (0.6 + 0.6 * UV.x) * sign(VERTEX.x);
@@ -3557,18 +3566,39 @@ void vertex() {
 	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
 	// (the back shades into the breast round the sides, not at a line)
 	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
+	pt = float(part);
+	spf = float(sp);
 }
 
 void fragment() {
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;  // the normal as modelled (the engine turns a back face's round)
+	// the normal as modelled (the engine turns a back face's round); a wing or a
+	// tail is a single sheet, seen from either side, so it faces the eye
+	// whichever way its triangle winds
+	bool sheet = pt > 1.5 && pt < 3.5;
+	if (sheet ? dot(NORMAL, VIEW) < 0.0 : !FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	vec3 c = col;
+	if (spf > 5.5 && spf < 6.5) {
+		// a mallard drake: the white collar under the green head, the chestnut
+		// breast, the black curl over his tail and the blue patch on each wing
+		if (pt > 3.5 && pt < 4.5) {
+			c = mix(c, vec3(0.92), 1.0 - smoothstep(0.004, 0.008, abs(mp.y - 0.142)));
+			c = mix(c, vec3(0.4, 0.22, 0.13), smoothstep(0.138, 0.132, mp.y));
+		} else if (pt < 1.5) {
+			c = mix(c, vec3(0.42, 0.24, 0.14), smoothstep(-0.07, -0.11, mp.z) * smoothstep(0.03, 0.07, mp.y));
+			c = mix(c, vec3(0.05, 0.05, 0.06), smoothstep(0.12, 0.15, mp.z) * smoothstep(0.08, 0.1, mp.y));
+		} else if (pt > 1.5 && pt < 2.5) {
+			float patch = smoothstep(0.015, 0.03, mp.z) * smoothstep(0.1, 0.13, abs(mp.x)) * smoothstep(0.3, 0.26, abs(mp.x));
+			c = mix(c, vec3(0.16, 0.2, 0.58), patch);
+		}
 	}
 	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is
 	// shaded at its middle, outside the triangle, where the colour runs past its
 	// range - and a power of a negative number is NaN, a black blot spreading)
 	// feathers: a soft mottle, and a sheen at the edge where they catch the light
 	float n = vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4;
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
+	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.35;
 	RIM = 0.3;
@@ -3637,7 +3667,7 @@ void vertex() {
 	wet = sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0;
 	// (a fish's fins and eyes aren't silvered like its sides; the code for a
 	// perch's or a mackerel's markings rides in the fourth place)
-	fin = (sp == 2 || sp == 4) && part >= 2 ? 1.0 : 0.0;
+	fin = sp >= 2 && part >= 2 ? 1.0 : 0.0;
 	wet += sp == 4 ? 2.0 : (sp == 2 ? 1.0 : 0.0);
 }
 
@@ -3684,6 +3714,13 @@ void fragment() {
 		}
 		float ray = mp.z > 0.11 ? atan(mp.y, mp.z - 0.11) * 70.0 : mp.z * 900.0;
 		c *= 0.86 + 0.14 * sin(ray);
+	}
+	if (wet > 0.5 && wet < 0.7 && fin < 0.5) {
+		// a bottlenose: a dark cape along the back, a paler grey down the flanks
+		// sweeping up behind the flipper, the belly palest
+		float cape = smoothstep(0.35, 0.6, up + 0.18 * sin(mp.z * 2.6 + 0.6));
+		c = mix(mix(PAL[19], PAL[18], 0.55), PAL[18] * 0.8, cape);
+		c = mix(PAL[19], c, smoothstep(-0.75, -0.35, up));
 	}
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * mix(0.82 + 0.34 * n, 0.94 + 0.12 * n, w);  // (clamped: see the bird shader)
 	// fur is matte and catches the light at the edge; a fish is silvered, a dolphin wet
