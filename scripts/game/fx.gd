@@ -24,6 +24,7 @@ const BURNT_OUT := 17  # something burnt through falls in: [BURNT_OUT, pos, half
 const SINK := 18  # a boat founders: [SINK, eid, pos]
 const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
+const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -183,6 +184,8 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			world.flares.add(int(ev[1]), ev[2], float(ev[3]), float(ev[4]), float(ev[5]), int(ev[6]))
 			# the burst charge's dull crack high up, the canister thrown out
 			Sfx.play("thud", ev[2], -6.0, 1.7)
+		DECOYS:
+			_decoys(ev[2], ev[3])
 		MORTAR:
 			Sfx.play("mortar", ev[1], -2.0)
 			gunfx.mortar_blast(ev[1], _cam_d(ev[1]))
@@ -337,16 +340,19 @@ func _flash(p: Vector3, life: float, size: float) -> void:
 	gunfx.flash(p, size * 0.45 * randf_range(0.8, 1.2), life, GunFx.HOT)
 
 
-func _light(p: Vector3, energy: float, rng_m: float) -> void:
+## `up`: how far over p the light is. It comes from the fire itself, which
+## for a burst on the ground is a ball sitting on it: its smoke is lit from
+## below and inside, and what stands near it throws its shadow outward.
+func _light(p: Vector3, energy: float, rng_m: float, up := 1.5) -> void:
 	# (the smoke and the air round it light up with it, in the browser too)
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
-		air.flash(p + Vector3(0, 1.5, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
+		air.flash(p + Vector3(0, up, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
 	if _lights.is_empty():
 		return
 	var l: OmniLight3D = _lights[_light_i]
 	_light_i = (_light_i + 1) % _lights.size()
-	l.global_position = p + Vector3(0, 1.5, 0)
+	l.global_position = p + Vector3(0, up, 0)
 	l.light_energy = energy
 	l.omni_range = rng_m
 	# (its bloom in the air: by day a burst's flash is a blink the daylight
@@ -369,7 +375,7 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			vfx.splash(Vector3(p.x, WaterMap.LEVEL, p.z), size)
 		return
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
-	_light(p, 4.5 * size, 12.0 + 9.0 * size)
+	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
 	if _visible_at(p):
@@ -448,6 +454,22 @@ func _launch(from: Vector3, dir: Vector3, src) -> void:
 		gunfx.launch_blast(from, dir, cd)
 	if world.atmo:
 		world.atmo.heat.pulse(from - dir * 1.8, 0.7, -dir, 1.8, 0.9, 0.45, 2.0, 0.35)  # (the back-blast's)
+
+
+## An aircraft's decoy flares: burning pellets thrown out below and behind
+## it in two fans, each trailing smoke as it falls away, far brighter (and
+## hotter, which is the point) than the engines they're there to hide.
+func _decoys(at: Vector3, vel: Vector3) -> void:
+	var cd := _cam_d(at)
+	if cd > 420.0:
+		return
+	Sfx.play("thud", at, -8.0, 2.2)
+	var back := -Defs.flat(vel).normalized() if Defs.flat(vel).length() > 1.0 else Vector3.ZERO
+	var side := back.cross(Vector3.UP) if back != Vector3.ZERO else Vector3.RIGHT
+	for s: float in [-1.0, 1.0]:
+		vfx.puff("decoy", at + Vector3(0, -0.5, 0), (Vector3.DOWN + back * 0.5 + side * s * 0.75).normalized())
+	_puff("smoke", at + Vector3(0, -1.5, 0))
+	gunfx.light(at + Vector3(0, -2.5, 0), 3.0, 16.0)
 
 
 func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:

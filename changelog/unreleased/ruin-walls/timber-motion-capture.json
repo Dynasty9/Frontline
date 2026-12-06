@@ -1,0 +1,80 @@
+{
+  "subject": "house_ruin_timber",
+  "before_ref": "297066cdc3a92f1fcf31ef57da14fac6474b910f",
+  "current_ref": "903c3cf0bd4f7e93a2194324258ff305dfc6e21a",
+  "comparison": "Pre-timber-rework parent versus current PR art, including later finishing; separate-ref neutral scenery, not main integration or an isolated single-commit delta.",
+  "footprint_m": [
+    9,
+    7.6
+  ],
+  "material": 6,
+  "floor": 37,
+  "renderer": "Godot 4.7.2 ed1daf0bf; Compatibility OpenGL 4.5; Mesa 25.0.7-2+deb13u1 llvmpipe LLVM 19.1.7, 256 bits; software",
+  "stage": "Untracked copies of each ref tools/showcase/building-surfaces.gd/.tscn; before adds the identical timber subject. Actual _house implementation and materials remain from their respective refs.",
+  "flags": [
+    "--building-kinds=house_ruin_timber",
+    "--building-single",
+    "--building-orbit-review",
+    "--building-match=match.json"
+  ],
+  "harness_overrides": {
+    "frames": 72,
+    "fps": 12,
+    "single_cell_requested": [
+      960,
+      600
+    ],
+    "native_drawn_cell": [
+      640,
+      400
+    ],
+    "camera": "t=frame/71; close=smoothstep(20,36,frame); target=(0,1.4,lerp(0,-1.2,close)); angle=lerp(-.48,.48,t); orthographic_size=lerp(12.5,8,close); eye=target+(sin(angle)*18,lerp(8,3.8,close),-cos(angle)*18); look_at(target)",
+    "reason": "Original 4m orbit enters the 9x7.6m subject; exterior orbit retains context. Local harness replaces original 48-frame motion with 72 frames."
+  },
+  "lighting": {
+    "sun_degrees": [
+      -42,
+      -38,
+      0
+    ],
+    "sun_energy": 1.25,
+    "ambient_energy": 0.6,
+    "exposure": 1,
+    "tonemap": "Filmic",
+    "animation": "none"
+  },
+  "matching": "All 72 recorded camera transforms, orthographic sizes and sun transforms are identical between refs.",
+  "processing": "Crop blank right/bottom canvas only to native 640x400 per side; side-by-side 1280x432 with plain labels; no scene recoloring, scaling or enhancement. Silent VP9, 12fps, 6 seconds.",
+  "limitations": [
+    "Software Compatibility only; no hardware, performance, gameplay or integrated-main rendering claim.",
+    "Charred board faces remain dark; motion primarily shows silhouette, openings and board termination, not fine char texture.",
+    "No material, geometry or gameplay changes made for capture."
+  ],
+  "logs": [
+    "Unsupported VSync warning; cached shader recompilation if needed; both captures finish BUILDING_AUDIT rendered=1."
+  ],
+  "assets": {
+    "timber-motion.webm": {
+      "sha256": "a459e9ad2a9df243a0309329bc2d22f76d630f53e588c97253fcb3f61a75e653",
+      "bytes": 656560
+    },
+    "timber-motion.jpg": {
+      "sha256": "10dc275de1a7f7b3fa2df28b94d439536490ce5490720b30284e348edb3e015a",
+      "bytes": 75168
+    }
+  },
+  "harness_sha256": {
+    "before": "96a0044250a877ec6b1a23ac24cb0f34a4827b244b206c8b45929c39467cde9b",
+    "head": "af46eee450d872d0be29f297c4226f87ec880f51bb6f54209594b8207eb5cba6"
+  },
+  "pose_sha256": "db079bd53f4ed3ca56fcb283999313211a221e038531066b7d33a4efc5f57f27",
+  "validation": {
+    "component": "building_components: 1 passed, 0 failed; 23510 ms",
+    "imports": "Both exact-ref editor imports completed; nested tools/woodland project warning only.",
+    "presentation_tests": "14 changelog tests, 4 audit tests, 1 catalog test passed.",
+    "camera_matching": "72/72 identical transforms and orthographic sizes; fixed sun and exposure.",
+    "decode": "Complete FFmpeg decode passed; VP9 1280x432, 12fps, 6 seconds, no audio.",
+    "gallery": "Actual release UI with inert Pending tag; fresh /2 selects timber-motion.webm; playback reaches end; seeks 0, 3.5, 5.8, 1 seconds; existing plaster video remains selectable; inspected 1000px and 840px widths.",
+    "filing": "Exactly one Pending ruin entry: 2 videos, 4 comparisons, 1 screenshot; no historical ruin duplicate."
+  }
+}

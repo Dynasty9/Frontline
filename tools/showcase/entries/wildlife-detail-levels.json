@@ -1,0 +1,16 @@
+{
+  "entry": "changelog/unreleased/wildlife-detail-levels.md",
+  "summary": "Animals keep their eyes, toes, small fins and the grain of fur and feathers only up close; further off they are drawn from simpler models.",
+  "medium": "still",
+  "stage": "tools/showcase/wildlife-motion.gd --wl-stage=lineup --wl-shots=deer,birds,fish --wl-lod=0|1|2 on --aivai, seed 3, day, Low preset, wildlife Plenty, 1280x720, fixed 30 fps, software renderer",
+  "rationale": "Levels of detail are about what each level keeps, so the same animals are shown at all three levels from the same close camera, where the difference can be seen; --wl-lod forces every animal to one level. In play the simpler levels are only used far enough away that the lost detail is a pixel or two.",
+  "source_ref": "this change, each level forced",
+  "sources": [
+    {
+      "file": "changelog/unreleased/wildlife-detail-levels/levels.jpg",
+      "sha256": "4ffbe50bf874911a50fd945f530369435b595ba4b4c3ea39888ffe51d221d7dc",
+      "caption": "The same animals at the near, middle and far levels of detail (top to bottom), seen from close up to show what each keeps."
+    }
+  ],
+  "output": null
+}

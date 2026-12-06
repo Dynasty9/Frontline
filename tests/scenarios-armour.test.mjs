@@ -131,4 +131,54 @@ scenarioTests([
       }
     },
   },
+  {
+    scenario: "aps",
+    seed: 1,
+    secs: 40,
+    does: "active protection shoots down single rockets and missiles, and a volley, a blind side and an empty tray get through",
+    every: 1,
+    during: async (f) => {
+      const [slammer] = await f.vehicles({ kind: "slammer_up" });
+      f.least = Math.min(f.least ?? 99, slammer.aps);
+    },
+    check: async (f) => {
+      f.atLeast("aps_intercept", 5, "rockets and missiles were shot down");
+      f.atLeast("aps_leak_reload", 1, "the second rocket of a volley came in before the next charge was up");
+      f.atLeast("aps_leak_empty", 1, "with its last charge gone the Slammer took a rocket");
+      f.atLeast("aps_leak_arc", 1, "the Angara has nothing covering its back");
+      f.atLeast("aps_leak_top", 1, "nor against a missile diving on its roof");
+      f.atLeast("at_hit", 4, "and what got through hit");
+      f.atLeast("aps_frag_hit", 1, "the men standing by the Slammer were caught by a burst");
+      assert.equal(f.least, 0, "the Slammer ran out of charges");
+      f.atLeast("aps_rearmed", 1, "and the ammo truck reloaded it");
+      const tanks = await f.vehicles();
+      const slammer = tanks.find((v) => v.kind === "slammer_up");
+      const angara = tanks.find((v) => v.kind === "angara");
+      assert.ok(slammer.hp > 0 && angara.hp > 0, "both tanks came through");
+      assert.ok(slammer.aps >= 3, `the Slammer has charges again (${slammer.aps})`);
+      assert.ok(angara.aps <= 5, `the Angara spent one and has had no truck (${angara.aps})`);
+    },
+  },
+  {
+    scenario: "cram",
+    seed: 1,
+    secs: 75,
+    does: "gun trucks shoot down most of the mortar bombs and shells, a rocket barrage swamps one, and an ammo truck refills it",
+    check: async (f) => {
+      f.atLeast("support_mortars", 2, "mortar barrages came down on both");
+      f.atLeast("support_artillery", 1, "and 155s");
+      f.atLeast("support_barrage", 1, "and a rocket barrage");
+      f.atLeast("arty_round", 16, "and two ripples from a rocket truck");
+      f.atLeast("cram_intercept", 20, "rounds were shot down");
+      f.atLeast("cram_miss", 3, "not every burst is a kill");
+      f.atLeast("cram_leak", 12, "and the salvoes saturated them: rounds landed");
+      assert.ok(f.n("cram_intercept") + f.n("cram_miss") === f.n("cram_burst"), "every burst either killed its round or missed");
+      f.atLeast("cram_rearmed", 1, "the ammo truck refilled the Praetorian");
+      const trucks = await f.vehicles();
+      const gun = trucks.find((v) => v.kind === "hemtt_cram");
+      const kashtan = trucks.find((v) => v.kind === "tempest_cram");
+      assert.ok(gun && gun.hp > 0, "the Praetorian came through");
+      assert.ok(kashtan && kashtan.hp > 0 && kashtan.cram < 26, `the Kashtan fought off its barrage (${kashtan?.cram} bursts left)`);
+    },
+  },
 ]);

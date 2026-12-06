@@ -363,11 +363,23 @@ func _make_biome() -> void:
 	n.fractal_octaves = 4
 	biome_img = n.get_seamless_image(MapDims.BIOME, MapDims.BIOME, false, false, 0.1, true)
 	var bo := MapDims.BIOME / 2 - N / 2
-	for z in N:
-		for x in N:
-			var b := biome_img.get_pixel(x + bo, z + bo).r
-			if b > 0.725:
-				base[z * N + x] = MUD
+	if biome_img.get_format() == Image.FORMAT_L8:
+		# (the noise's bytes read as they lie, a row at a time, not a million
+		# pixels asked for one by one: a grey above 0.725 is a byte of 185 or more)
+		var grey := biome_img.get_data()
+		var across := biome_img.get_width()
+		for z in N:
+			var row := (z + bo) * across + bo
+			var at := z * N
+			for x in N:
+				if grey[row + x] >= 185:
+					base[at + x] = MUD
+	else:
+		for z in N:
+			for x in N:
+				var b := biome_img.get_pixel(x + bo, z + bo).r
+				if b > 0.725:
+					base[z * N + x] = MUD
 	_biome_seed = s
 	_biome_last = biome_img
 	_mud_last = base.duplicate()
@@ -659,7 +671,18 @@ func _tree_woods(p: Vector3, delta: int) -> void:
 			var d := Vector3(x - H + 0.5, 0.0, z - H + 0.5) - p  # (centre(i) - p)
 			if Vector3(d.x, 0.0, d.z).length() < 3.8:
 				woods[i] = clampi(int(woods[i]) + delta, 0, 255)
-				_refresh_cell(i)
+				# (_refresh_cell, written out: a wood is two thousand trees, each
+				# shading forty-odd cells)
+				if cov[i] - 1 <= LIGHT and (cdir[i] == 255 or cdir[i] == OMNI):
+					var b := ground_cover(crater[i], rubble[i], woods[i], base[i])
+					cov[i] = b + 1
+					cdir[i] = OMNI if b == LIGHT else 255
+				if _nav_hold:
+					if _nav_held[i] == 0:
+						_nav_held[i] = 1
+						_nav_list.append(i)
+				elif world.nav:
+					world.nav.terrain_changed(i)
 	version += 1
 
 
@@ -713,18 +736,29 @@ func tick(budget := 2500) -> void:
 	else:
 		var task := WorkerThreadPool.add_group_task(func(j: int): (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
 		World.wait_group(task)
+	# Of what's written here the routes weigh only a cell's rubble and trench
+	# (nav_weight). A battle's map has had every cell weighed by now, as it
+	# stood when it was laid out (release_nav), and nearly all of the fifty
+	# thousand cells round its walls come out with neither, as they went in:
+	# weighing each again was most of a second of a host's loading. A cell
+	# never weighed (a scenario's), or one changed once the routes' graphs are
+	# built (a repair is queued by the telling), is told as before.
+	var nav = world.nav
+	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null or nav.hnav_i.built
 	for job: CoverJob in jobs:
 		var out := job.out
 		var jc := job.cells
 		for q in jc.size():
 			var i := jc[q]
 			_dirty[i] = 0
+			var same := not tell_all and rubble[i] == out[q * 5] and trench[i] == out[q * 5 + 1]
 			rubble[i] = out[q * 5]
 			trench[i] = out[q * 5 + 1]
 			solid[i] = out[q * 5 + 2]
 			cov[i] = out[q * 5 + 3]
 			cdir[i] = out[q * 5 + 4]
-			_nav_refresh(i)
+			if not same:
+				_nav_refresh(i)
 	_qhead = end
 	if _qhead >= _queue.size():
 		_queue.clear()
@@ -1106,6 +1140,7 @@ func _nav_refresh(i: int) -> void:
 ## times, every tree of a wood, the whole sea). Only before Nav.finalize: once
 ## the hierarchical graphs are built, the order cells come in matters to them.
 var _nav_hold := false
+var _nav_weighed := false  # release_nav has had the routes weigh every cell (see tick)
 var _nav_held := PackedByteArray()
 var _nav_list := PackedInt32Array()
 
@@ -1127,6 +1162,7 @@ func release_nav() -> void:
 	if world.nav:
 		if cells.size() == N * N:
 			world.nav.recompute_all()  # (every cell: the whole grid in one pass)
+			_nav_weighed = true
 		else:
 			for i in cells:
 				world.nav.terrain_changed(i)

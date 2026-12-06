@@ -7,6 +7,14 @@ extends Node3D
 
 const CHUNK := 32.0
 var HALF := MapDims.HALF
+## How far out a helipad's downwash scours the ground and the grass (more
+## downwind: wash_at), and which way the wind blows (Fires.WIND, flat).
+const WASH_REACH := 13.0
+## (what wash_field writes for a road's kind there: a little above a track's
+## 0, well below a gravel road's 255, so the ground shader knows the scoured
+## ground from a road)
+const WASH_KIND := 42
+const WASH_WIND := Vector2(0.924, 0.382)
 
 var atmo: Atmosphere
 var mat: ShaderMaterial
@@ -26,6 +34,7 @@ var _wildlife_level := -1
 var _queue: Array = []
 var _rebuild_t := -1.0
 var _blocked := PackedByteArray()
+var _wash := PackedFloat32Array()  # the helipads, for the grass round them (wash_at)
 var _bounds := {}  # local terrain heights for chunks still waiting to be built
 var _built := {}  # Vector2i -> Array of nodes
 var _center := Vector2i(999999, 999999)
@@ -184,6 +193,7 @@ func _start_rebuild(first_view := false) -> void:
 ## queue up, the nearest the camera first.
 func _lay_out() -> void:
 	_blocked = _job.blocked
+	_wash = _job.pads
 	canopy_img = Image.create_from_data(MapDims.N >> 1, MapDims.N >> 1, false, Image.FORMAT_R8, _job.canopy)
 	if is_instance_valid(_job.biome):
 		atmo.biome_tex.set_image(_job.biome)
@@ -296,6 +306,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.town = w.town_rect
 	j.coast = w.water != null and not w.water.coast.is_empty()
 	j.blocked = _blocked
+	j.wash = _wash
 	j.canopy = canopy_img if woodland else null
 	j.landform = w.terrain.landform
 	j.slopes = w.terrain.slopes
@@ -351,6 +362,24 @@ func _blocked_job() -> BlockedJob:
 			if st.skind == "bunker":
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
+			elif st.skind == "helipad":
+				# Round a helipad the downwash scours the ground and flattens and
+				# dries the grass (see wash_at), and the trucks that come to it
+				# wear a track from the base. A regular army's gravel bed and its
+				# fuel pit are kept clear; a militia's old slab has the grass up
+				# to its edge.
+				var track := _pad_track(w, st)
+				if track.size() > 1:
+					j.roads.append(track)
+				# (a base too near for a track still has the paths men have worn
+				# to it: track[0] says which way and how far, metres)
+				var path: Vector3 = track[0] if track.size() == 1 else Vector3.ZERO
+				j.pads.append_array(PackedFloat32Array([st.position.x, st.position.z, float(st.yaw), st.foot.x, st.foot.y, path.x, path.z]))
+				if st.team != 1:
+					cleared += Vector2(1.2, 1.2)
+					var pit: Array = BuildingAirfield.fuel_pit(st.foot.x)
+					var at: Vector3 = st.position + Basis(Vector3.UP, float(st.yaw)) * (pit[0] as Vector3)
+					j.boxes.append([Vector2(at.x, at.z), pit[1], float(st.yaw)])
 			j.boxes.append([Vector2(st.position.x, st.position.z), cleared, float(st.yaw)])
 	# sidewalks, squares, gardens and the like
 	for e in w.decor:
@@ -370,6 +399,91 @@ func _blocked_job() -> BlockedJob:
 	return j
 
 
+## The track the trucks have worn to a helipad from its side's nearest base
+## (a FOB or the HQ, if there's one within 90 m): from the pad's edge to a few
+## metres short of the base, bowed a little, as the drivers came round. Empty
+## where there's no base near; where the base is too near for a track, just
+## the way and the length (x, z) of the paths men have worn on foot from the
+## pad's edge to it.
+static func _pad_track(w, pad) -> PackedVector3Array:
+	var base = null
+	for st in w.structures_near(pad.position, 90.0):
+		if st.team == pad.team and st.skind in ["fob", "depot"] and not st.gone:
+			if base == null or Defs.flat(st.position - pad.position).length() < Defs.flat(base.position - pad.position).length():
+				base = st
+	if base == null:
+		return PackedVector3Array()
+	var way: Vector3 = Defs.flat(base.position - pad.position)
+	var apart := way.length()
+	var dir := way / maxf(apart, 0.001)
+	var from: Vector3 = pad.position + dir * (pad.foot.x + 1.0)
+	var to: Vector3 = base.position - dir * (maxf(base.foot.x, base.foot.y) + 4.0)
+	if Defs.flat(to - from).dot(dir) < 4.0:
+		return PackedVector3Array([dir * clampf(apart - pad.foot.x - maxf(base.foot.x, base.foot.y) + 2.0, 3.0, 12.0)])
+	var bow := Vector3(-dir.z, 0, dir.x) * (to - from).length() * (0.08 if fposmod(floorf(pad.position.x), 2.0) < 1.0 else -0.08)
+	return PackedVector3Array([Vector3(from.x, 0, from.z), (from + to) * 0.5 + bow, Vector3(to.x, 0, to.z)])
+
+
+## How hard the downwash of one of the helipads in `pads` (x, z, yaw, half x
+## and half z, and the way and length of the path worn to a base nearby, x
+## and z: seven floats each, _blocked_job) has scoured the ground at `p`: 1
+## at the pad's edge, falling to nothing a dozen metres or so out, further
+## downwind, reaching out in fingers where the air spills off the pad, and
+## worn along the path. (On the grass's worker threads: typed throughout.)
+static func wash_at(pads: PackedFloat32Array, p: Vector3) -> float:
+	var most := 0.0
+	var i := 0
+	while i + 6 < pads.size():
+		var d := Vector2(p.x - pads[i], p.z - pads[i + 1])
+		var far := WASH_REACH * 1.8 + maxf(pads[i + 3], pads[i + 4])
+		if d.length_squared() < far * far:
+			var c := cos(pads[i + 2])
+			var s := sin(pads[i + 2])
+			var q := Vector2(d.x * c - d.y * s, d.x * s + d.y * c)
+			var out := Vector2(maxf(absf(q.x) - pads[i + 3], 0.0), maxf(absf(q.y) - pads[i + 4], 0.0)).length()
+			var a := atan2(d.y, d.x)
+			var phase := pads[i] * 0.37 + pads[i + 1] * 0.61
+			var fingers := 0.62 + 0.22 * sin(a * 5.0 + phase) + 0.16 * sin(a * 11.0 + phase * 1.7)
+			var lee := maxf(0.0, d.normalized().dot(WASH_WIND))
+			most = maxf(most, 1.0 - smoothstep(0.0, WASH_REACH * fingers * (1.0 + 0.7 * lee), out))
+			var path := Vector2(pads[i + 5], pads[i + 6])
+			if path.length_squared() > 0.01:
+				# (two or three men abreast, wandering a little)
+				var start := path.normalized() * maxf(pads[i + 3], pads[i + 4])
+				var t := clampf((d - start).dot(path) / path.length_squared(), 0.0, 1.0)
+				var off := (d - start - path * t).length() + sin(t * 9.0 + phase) * 0.3
+				most = maxf(most, (1.0 - smoothstep(0.5, 1.3, off)) * (1.0 - smoothstep(0.7, 1.0, t)) * 0.8)
+		i += 7
+	return most
+
+
+## The road field (road_field) with the ground round each helipad worn too: the
+## ground shader draws it as the meadow's bare soil, scoured nearly bare at
+## the pad's edge and feathered out into straw-dry turf further out (the
+## nearness kept below a track's middle, so no wheel ruts run round the pad;
+## the kind WASH_KIND, so the shader knows it from a track).
+static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: int) -> PackedByteArray:
+	var half := float(size) * 0.5
+	var scale := float(size) / MapDims.SIZE
+	var i := 0
+	while i + 6 < pads.size():
+		var c := Vector2(pads[i], pads[i + 1])
+		var far := WASH_REACH * 1.8 + maxf(pads[i + 3], pads[i + 4])
+		var lo := (c - Vector2.ONE * far) * scale + Vector2.ONE * half
+		var hi := (c + Vector2.ONE * far) * scale + Vector2.ONE * half
+		var one := pads.slice(i, i + 7)
+		for z in range(maxi(0, floori(lo.y)), mini(size, ceili(hi.y) + 1)):
+			for x in range(maxi(0, floori(lo.x)), mini(size, ceili(hi.x) + 1)):
+				var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / scale
+				var near := int(round(wash_at(one, Vector3(q.x, 0.0, q.y)) * 0.72 * 255.0))
+				var at := (z * size + x) << 1
+				if near > field[at]:
+					field[at] = near
+					field[at + 1] = WASH_KIND
+		i += 7
+	return field
+
+
 ## 1 m grid of places grass must not grow: building floors, walls, roads.
 class BlockedJob:
 	var biome: Image
@@ -379,6 +493,7 @@ class BlockedJob:
 	var water := PackedByteArray()  # the water mask's pixels (RGBA8)
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var pads := PackedFloat32Array()  # the helipads (Grass.wash_at)
 	var blocked := PackedByteArray()
 
 	func run() -> void:
@@ -427,7 +542,10 @@ class BlockedJob:
 					var index := z * n + x
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
 		if is_instance_valid(biome):
-			biome = Grass.pack_biome(biome, Image.create_from_data(n, n, false, Image.FORMAT_R8, canopy), Grass.road_field(roads, biome.get_width(), gravel))
+			var field := Grass.road_field(roads, biome.get_width(), gravel)
+			if not pads.is_empty():
+				field = Grass.wash_field(field, pads, biome.get_width())
+			biome = Grass.pack_biome(biome, Image.create_from_data(n, n, false, Image.FORMAT_R8, canopy), field)
 
 	func _mark(x: int, z: int) -> void:
 		var ix := x + MapDims.N / 2
@@ -547,6 +665,7 @@ class ChunkJob:
 	var coast: bool
 	var blocked: PackedByteArray
 	var canopy: Image
+	var wash: PackedFloat32Array
 	var landform: Landform
 	var slopes: PackedFloat32Array
 	var biome: Image
@@ -598,6 +717,11 @@ class ChunkJob:
 				continue  # the sea, past the edge
 			var g := amount(p)
 			var m := Grass._wet_at(wet, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK)
+			# Round a helipad the downwash has thinned the grass, dried it to
+			# straw and beaten it flat, the more the nearer the pad.
+			var scoured := Grass.wash_at(wash, p) if not wash.is_empty() else 0.0
+			g *= 1.0 - scoured * 0.85
+			m *= 1.0 - scoured * 0.95
 			# Damp ground grows thick, tall grass; a dry crest keeps thin short tufts.
 			var shade := Grass.canopy_in(canopy, p)
 			var lush := g * lerpf(0.55, 1.15, m) * lerpf(1.0, 0.16, shade)
@@ -605,12 +729,12 @@ class ChunkJob:
 				if rng.randf() < 0.004:
 					stones.append(p)
 				continue
-			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m)
+			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m) * (1.0 - scoured * 0.55)
 			# Shorter urban grass exposes the soil and blade texture between clumps.
 			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
 			xf.append(Transform3D(basis, p))
-			cd.append(Color(g, rng.randf(), m, 0))
+			cd.append(Color(g, rng.randf(), m, scoured))
 			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
 				# grass grows up to a track's edge; a shrub would be cut back from it
 				if not _near_bare(p, 1.5):
@@ -801,6 +925,7 @@ varying float h;
 varying float g;
 varying float rnd;
 varying float wet;
+varying float beaten;  // round a helipad, how hard its downwash has dried and flattened it (Grass.wash_at)
 varying float burnt;
 varying float drifted;  // (snow) lying deep 1, thin where the wind or the sun has thinned it 0 (SnowLie)
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
@@ -813,6 +938,7 @@ void vertex() {
 	g = INSTANCE_CUSTOM.r;
 	rnd = INSTANCE_CUSTOM.g;
 	wet = INSTANCE_CUSTOM.b;
+	beaten = INSTANCE_CUSTOM.a;
 	vec3 o = MODEL_MATRIX[3].xyz;
 #ifdef CLOUD_PATTERN
 	cloud_v = cloud_sun(o);
@@ -866,6 +992,9 @@ void fragment() {
 	// Tips cure to straw where the ground dries out, as the turf beneath them does.
 	float cured = clamp((1.0 - wet) * 0.8 + (1.0 - g) * 0.4 + (rnd - 0.7) * 0.6 - 0.08, 0.0, 0.9);
 	col = mix(col, dry_col, cured * smoothstep(0.2, 1.0, h));
+	// Round a helipad the downwash has dried it right down to straw, pale
+	// as it's beaten flat, not just its tips.
+	col = mix(col, dry_col * (1.0 + 0.2 * rnd), smoothstep(0.02, 0.3, beaten) * 0.85 * smoothstep(0.0, 0.4, h));
 	col *= mix(1.0, 0.86, wet) * (0.85 + 0.3 * rnd);
 	// scorched brown at the edge of a scar, burnt to black stubble where it burnt through
 	vec3 scorched = mix(vec3(0.09, 0.075, 0.05), vec3(0.026, 0.024, 0.021), smoothstep(0.55, 1.0, burnt));
