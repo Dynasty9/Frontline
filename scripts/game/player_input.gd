@@ -255,7 +255,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## goes to the earlier). Placing a building puts its own keys in front.
 const KEY_ACTIONS := ["chat_team", "chat", "support", "grenade", "smoke", "attack_move", "defend", "take_back", "delegate",
 	"intent_hold", "intent_take", "intent_screen", "intent_reserve", "intent_ambush", "cam_follow", "cam_mount",
-	"stance", "fire_discipline", "target_priority", "dismount",
+	"stance", "fire_discipline", "target_priority", "fast_rope", "dismount",
 	"fire_mission", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
 	"view_go_3", "view_go_4", "retreat", "hold", "tactical", "cycle_fob", "next_idle", "orbat", "doctrine", "jump_alert", "log", "hide_hud",
 	"help", "manual", "photo_mode", "director", "pause", "slower", "faster", "view_side", "ping", "coop_next",
@@ -345,6 +345,10 @@ func _key(ev: InputEvent) -> void:
 			if not sel_vehicles.is_empty():
 				world.send_cmd({"t": "dismount", "vehicles": sel_vehicles})
 				Sfx.ui("click")
+		"fast_rope":
+			if selection_can_rope():
+				cancel_modes()
+				order_mode = "rope"
 		"attack_move":
 			if has_units():
 				cancel_modes()
@@ -963,6 +967,12 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_marker(gp, UiKit.ACCENT)
 		Sfx.ui("click")
 		return
+	if kind == "rope":
+		# transport helicopters hover over the spot and their men go down the ropes
+		world.send_cmd({"t": "rope", "vehicles": sel_vehicles, "pos": gp})
+		_marker(gp, Color(0.6, 0.9, 1.0))
+		Sfx.ui("click")
+		return
 	var tgt := pick(screen)
 	var lt := world.local_team
 	if tgt is Structure and tgt.skind == "town" and tgt.team != lt:
@@ -1070,6 +1080,16 @@ func order_at(gp: Vector3) -> void:
 func _has_engineers() -> bool:
 	for s in selected_soldiers():
 		if s.udef.get("engineer", false):
+			return true
+	return false
+
+
+## Is a troop helicopter with men aboard among the selection (one that could
+## put them down its ropes)?
+func selection_can_rope() -> bool:
+	for id in sel_vehicles:
+		var v = world.entity(id)
+		if v is Vehicle and v.base() == "lift_heli" and not v.pax.is_empty():
 			return true
 	return false
 

@@ -6,7 +6,8 @@ extends Entity
 enum Life {ALIVE, DOWNED, DEAD, SURRENDER, CAPTIVE, HIDDEN}
 enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
-	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED}
+	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED,
+	CHUTE}
 enum Cov {NONE, LOW, LEAN, HIDE}
 const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category, code]. %s = the related
@@ -28,6 +29,7 @@ const DOING := [
 	["Throwing himself on a grenade!", "stress", "SMOTHER"], ["Kicking the grenade away", "fight", "KICKING"], ["Clearing the house", "fight", "CLEARING"],
 	["Stacking on the door", "fight", "STACKED"], ["Cooking a grenade", "fight", "COOKING"], ["Hitting the dirt", "stress", "PRONE"],
 	["Catching his breath", "idle", "WINDED"], ["Holding fire", "fight", "HOLDING"],
+	["Coming down by parachute", "move", "CHUTE"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -96,6 +98,8 @@ var reserve := 0
 var frags := 0
 var smokes := 0
 var rockets := 0
+var manpads := 0  # (host) shoulder-fired anti-aircraft missiles left (AirDefence)
+var manpads_cd := 0.0
 var drones_left := 0
 var suppression := 0.0
 var bleed := 0.0
@@ -159,6 +163,12 @@ var view_lod := false
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
 var detached := false  # under a direct order of his own until the squad is given one
+# Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
+var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)
+var chute_v := Vector3.ZERO  # (server) how he's moving through the air
+var chute_land := Vector3.ZERO  # (server) the clear spot he's steering for
+var chute_cut := 0.0  # (server) seconds more on the ground getting out of his harness
+var _canopy: Node3D  # (view) the canopy drawn over him
 # The player's standing orders for him (given to him or to his whole squad).
 # Stance: AUTO is his own judgement; otherwise he lies down, keeps low or stays
 # up wherever he is. Fire discipline: FREE (fire at will), RETURN (only once
@@ -416,6 +426,8 @@ func _update_doing_work() -> void:
 						d = 49
 					Act.WINDED:
 						d = 51
+					Act.CHUTE:
+						d = 53
 			if d == 0:
 				if hit_dirt_t > 0.0 and act != Act.DIVE:
 					d = 50
@@ -498,6 +510,8 @@ func apply_props(d: Dictionary) -> void:
 		stance = d.stance
 	if d.has("roe"):
 		roe = d.roe
+	if d.has("chute"):
+		chute = 0.0  # (server) spawned in the air, out of an aircraft's door
 
 
 func get_props() -> Dictionary:
@@ -515,7 +529,7 @@ func on_spawned() -> void:
 	udef = Defs.UNITS[utype]
 	wdef = Defs.WEAPONS.get(udef.weapon, {})
 	if srv:
-		if world.water and world.water.too_deep(position):
+		if chute < 0.0 and world.water and world.water.too_deep(position):
 			position = world.nav.nearest_walkable(position)
 			position.y = world.ground_y(position)
 		var armor := world.rules.has_upgrade(team, "armor")
@@ -528,6 +542,7 @@ func on_spawned() -> void:
 		frags = int(udef.frags) + (1 if world.rules.has_upgrade(team, "grenades") and not is_bearer() else 0)
 		smokes = int(udef.smokes)
 		rockets = int(udef.get("rockets", 0))
+		manpads = int(udef.get("manpads", 0))
 		mortar_rounds = int(udef.get("mortar", 0))
 		drones_left = int(udef.get("drones", 0))
 		think_t = world.rng.randf() * 0.3
@@ -844,7 +859,11 @@ func sim(dt: float) -> void:
 	say_cd -= dt
 	if hit_dirt_t > 0.0:
 		hit_dirt_t -= dt
-	if flinging:
+	if roped != null:
+		_rope_hang()
+	elif chute >= 0.0 or chute_cut > 0.0:
+		Paradrop.fall(self, dt)  # under his canopy, or just down and getting out of it
+	elif flinging:
 		_fling_tick(dt)
 	else:
 		match life:
@@ -1416,6 +1435,8 @@ func _seek_cover(anchor: Vector3, radius: float, threats: Array) -> void:
 
 
 func go_to(p: Vector3, kind: String, mode: int) -> void:
+	if chute >= 0.0:
+		return  # in the air: he goes to his place (hold_pos) when he's down and out of his harness
 	_cancel_prone_backstep()
 	# retreats keep well clear of known enemy fire; ordinary moves skirt it
 	var care := 0.0
@@ -2254,7 +2275,10 @@ func _action_done() -> void:
 		"launch":
 			var t: Entity = act_data.get("target")
 			if t and not t.gone:
-				world.combat.fire_rocket(self, t)
+				if act_data.get("aa", false):
+					AirDefence.of(world).fire_manpads(self, t)
+				else:
+					world.combat.fire_rocket(self, t)
 		"mortar":
 			world.combat.fire_mortar(self, position + Vector3(0, 1.0, 0), act_data.pos, String(act_data.kind))
 		"launch_drone":
@@ -2358,6 +2382,25 @@ func _try_rocket() -> bool:
 	world.stat("rocket")
 	_begin_action("launch", 0.8, {"target": tgt})
 	say("RPG!" if team == 1 else "Rocket out! Backblast clear!", true)
+	return true
+
+
+## The man with the anti-aircraft launcher: an aircraft in reach, and he
+## shoulders it, waits for the seeker's tone and fires. One tube, a long
+## reload, a few missiles; never at anything on the ground.
+func _try_manpads() -> bool:
+	if manpads <= 0 or world.time < manpads_cd:
+		return false
+	manpads_cd = world.time + 0.5  # (he looks up again in half a second)
+	if squad and squad.ambush:
+		return false
+	var tgt: Entity = AirDefence.of(world).gunner_target(self)
+	if tgt == null or not may_engage(tgt):
+		return false
+	manpads -= 1
+	manpads_cd = world.time + AirDefence.MANPADS_RELOAD
+	_begin_action("launch", AirDefence.MANPADS_AIM, {"target": tgt, "aa": true})
+	say(_pick(["Tone! Missile away!", "Got tone - firing!", "Aircraft! Launching!"]) if team == 0 else _pick(["Igla! Firing!", "Helicopter! Missile out!", "I have it - launching!"]), true)
 	return true
 
 
@@ -2593,6 +2636,8 @@ func resupply(dt: float) -> void:
 		smokes = mini(int(udef.smokes), smokes + 1)
 	if world.rng.randf() < dt * 0.12:
 		rockets = mini(int(udef.get("rockets", 0)), rockets + 1)
+	if manpads < int(udef.get("manpads", 0)) and world.rng.randf() < dt * 0.08:
+		manpads += 1
 	if world.rng.randf() < dt * 0.05:
 		drones_left = mini(int(udef.get("drones", 0)), drones_left + 1)
 	if world.rng.randf() < dt * 0.2:
@@ -3097,7 +3142,7 @@ func revive(full := false) -> void:
 
 
 func fling_from(c: Vector3, power: float) -> void:
-	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging:
+	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging or chute >= 0.0:
 		return
 	var d := Defs.flat(position - c)
 	var dir := d.normalized() if d.length() > 0.05 else Defs.dir_of(world.rng.randf() * TAU)
@@ -3276,6 +3321,63 @@ func _captive(dt: float) -> void:
 	posture = Post.STAND
 	if life == Life.CAPTIVE and is_moving():
 		_move_tick(dt, 1.7)
+
+
+# --- fast-roping (see Vehicle._rope_work) ------------------------------------------------
+
+var roped: Vehicle = null  # the helicopter whose rope he's sliding down
+
+
+## Out of the door and onto the rope: the helicopter brings him down it.
+func rope_out(v: Vehicle, at: Vector3, yaw: float) -> void:
+	life = Life.ALIVE
+	hidden_reason = ""
+	hidden_in = null
+	riding = null
+	roped = v
+	position = at
+	rotation.y = yaw
+	posture = Post.STAND
+	act = Act.CLIMB
+	at_cover = false
+	stop_moving()
+
+
+## On the rope he does nothing but hold on (if she's gone from over him, he drops).
+func _rope_hang() -> void:
+	if not is_instance_valid(roped) or roped.gone:
+		rope_fall(Vector3.ZERO)
+		return
+	if life == Life.ALIVE:
+		posture = Post.STAND
+		act = Act.CLIMB
+
+
+## Boots on the ground at the foot of the rope: let go, step clear, get down.
+func rope_land(foot: Vector3) -> void:
+	roped = null
+	position = world.nav.nearest_walkable(foot)
+	position.y = world.ground_y(position)
+	_gy_t = -1.0
+	act = Act.IDLE
+	posture = Post.CROUCH
+	at_cover = false
+	next_cover_eval = 0.0
+	hold_pos = position
+
+
+## The rope's gone, or he's been hit on it: he falls the rest of the way,
+## carrying the helicopter's speed, and the height decides how badly he's hurt
+## (a couple of metres is a hard landing; from the top it breaks him).
+func rope_fall(v: Vector3) -> void:
+	roped = null
+	var h := position.y - world.ground_y(position)
+	flinging = true
+	fling_v = Defs.flat(v) * 0.6 + Vector3.DOWN
+	act = Act.FLUNG
+	stop_moving()
+	if h > 2.0 and (life == Life.ALIVE or life == Life.DOWNED):
+		take_damage((h - 2.0) * 11.0, null, Vector3.DOWN, "fall")
 
 
 func hide_in(reason: String, t: float, where: Structure) -> void:
@@ -4230,7 +4332,7 @@ func crew_mount(include_mortar_pit := false) -> Structure:
 
 ## A body lying still is sent like a building: when it changes, and now and then.
 func is_static() -> bool:
-	return life == Life.DEAD and not flinging and act != Act.CARRIED and act != Act.DRAGGED
+	return life == Life.DEAD and not flinging and chute < 0.0 and act != Act.CARRIED and act != Act.DRAGGED
 
 
 func health_frac() -> float:
@@ -4287,6 +4389,8 @@ func _view_process(dt: float, blend := -1.0) -> void:
 			facing.y = lerp_angle(facing.y, net_yaw, blend)
 			if facing != rotation:
 				rotation = facing
+	if act == Act.CHUTE and not is_instance_valid(_canopy):
+		_canopy = Paradrop.Canopy.make(self)
 	var v := life != Life.HIDDEN and seen_by_local()
 	if v != _vis:
 		visible = v

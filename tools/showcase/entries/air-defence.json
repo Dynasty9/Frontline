@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/air-defence.md",
+  "summary": "Both sides get a long-range missile truck and a shoulder-fired anti-aircraft team; gunships answer with flares, and support aircraft can be driven off or shot down.",
+  "medium": "still",
+  "stage": "--scenario=airdef --seed=1; shot profile, Low, rendered off-screen at 1280x720 and enlarged; the trucks at --focus=0,-240 and --focus=300,230 --zoom=17 --pitch=-20 at the moment they fire (--shot-at=5.08)",
+  "rationale": "Three new things a player has to recognise on the field: the two missile trucks and a gunship throwing flares. A still of each (the Rhea launching, the Defender on its HEMTT, the Blackfoot's flares) shows them; ranges, loads and what decoys what are in the text. A launch is a second of motion (the canister's flame building, the cold-launched missile lighting in the air): a clip of each is owed; the stills catch one moment of it.",
+  "source_ref": "735bcea",
+  "sources": [
+    {
+      "file": "changelog/unreleased/air-defence/defender.jpg",
+      "sha256": "b31c033658991c8619f2819550c6a62346b8aa1f12aced92def5fce6db9ebf50"
+    },
+    {
+      "file": "changelog/unreleased/air-defence/flares.jpg",
+      "sha256": "7c95e212379f9167859f9bd7f49f8aa019a06a79be6b5d1cb0860839a68c3705"
+    },
+    {
+      "file": "changelog/unreleased/air-defence/rhea.jpg",
+      "sha256": "4f7d7e1db632c0352b44a1e7db721408aafd77a348d5def7f675031895b4624c"
+    }
+  ],
+  "output": null
+}

@@ -3,6 +3,8 @@ use std::collections::HashMap;
 
 mod formation_ground;
 mod landform_erosion;
+mod landform_reserve;
+mod landform_rows;
 mod route_graph;
 
 struct FrontlineSimulation;

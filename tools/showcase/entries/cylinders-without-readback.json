@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/cylinders-without-readback.md",
+  "summary": "Mats._arrays gives a straight CylinderMesh (rings 0 or 1, no UV2) the unit cylinder's arrays with the same sides, rings, caps and flip_faces, read back once, its vertices scaled, instead of a surface_get_arrays readback per cylinder.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading and frame-time change with nothing to see: every cylinder's arrays were compared with a real readback while a solo battle loaded (1,000 cylinders) and the vehicle roster built (3,000), none different once flip_faces was carried; the 836 straight-cylinder readbacks in a seed 3 load were about 0.63 s.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

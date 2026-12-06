@@ -627,6 +627,10 @@ func _draw_units(w: World, sc: float) -> void:
 		var p := _pt(s.position)
 		_ink.draw_rect(Rect2(p - Vector2(rr + 0.9, rr + 0.9), Vector2(rr * 2.0 + 1.8, rr * 2.0 + 1.8)), edge)
 		_ink.draw_rect(Rect2(p - Vector2(rr, rr), Vector2(rr * 2.0, rr * 2.0)), c)
+		if s.act == Soldier.Act.CHUTE and s.life == Soldier.Life.ALIVE:
+			# coming down by parachute: a canopy over his dot
+			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, edge, 2.6, true)
+			_ink.draw_arc(p + Vector2(0, -rr * 0.6), rr * 2.6, PI, TAU, 8, c, 1.2, true)
 	for v in w.vehicles:
 		if not v.visible or v.team < 0:
 			continue

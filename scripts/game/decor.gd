@@ -33,12 +33,14 @@ const BREAKABLE := {
 	"swing": [Vector3(3.5, 2.5, 1.6), 150.0], "slide": [Vector3(3.2, 1.9, 0.8), 120.0],
 	"climber": [Vector3(2.0, 1.9, 2.0), 120.0], "seesaw": [Vector3(3.4, 0.7, 0.4), 60.0],
 	"roundabout": [Vector3(2.2, 1.0, 2.2), 150.0], "statue": [Vector3(1.8, 4.5, 1.8), 2000.0],
+	"spring_rider": [Vector3(1.1, 1.1, 0.35), 40.0],
 	"traffic_light": [Vector3(0.5, 3.4, 0.5), 120.0], "phone_box": [Vector3(1.0, 2.6, 1.0), 300.0],
 	"post_box": [Vector3(0.55, 1.4, 0.55), 200.0], "ad_column": [Vector3(1.4, 2.9, 1.4), 600.0],
 	"hoarding": [Vector3(5.0, 3.8, 0.6), 150.0], "street_name": [Vector3(0.9, 2.6, 0.9), 20.0],
 	"trough": [Vector3(2.0, 0.75, 0.62), 150.0], "plough": [Vector3(2.5, 1.2, 1.2), 300.0],
 	"harrow": [Vector3(2.4, 0.3, 1.6), 200.0], "churn_stand": [Vector3(2.5, 1.7, 1.0), 80.0],
 	"hen_house": [Vector3(3.6, 1.6, 3.0), 40.0], "barrow": [Vector3(0.7, 0.7, 1.5), 20.0],
+	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
 }
 
 var world
@@ -426,14 +428,37 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 	return mesh
 
 
-func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF) -> ArrayMesh:
+## A subdivided box's arrays, kept by its size and subdivisions: a primitive
+## mesh's arrays are read back from the graphics card, most of a millisecond
+## each, and a town's thousand-odd kerbs, walks and paint marks come in a few
+## hundred sizes. A copy of every array in it, not just of the Array: with
+## the packed arrays shared, the kept ones were changed by the meshes made
+## from them (the town came out different), so each caller gets its own.
+static var _grids := {}
+
+
+static func _grid_arrays(grid: BoxMesh) -> Array:
+	var key := Vector4(grid.size.x, grid.size.y, grid.size.z, grid.subdivide_width * 4096 + grid.subdivide_depth)
+	var kept: Array = _grids.get(key, [])
+	if kept.is_empty():
+		if _grids.size() >= 4096:
+			_grids.clear()  # (a long run's worth: start again)
+		kept = grid.get_mesh_arrays()
+		_grids[key] = kept
+	var out := []
+	for a in kept:
+		out.append(a.duplicate() if a != null else null)
+	return out
+
+
+func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows := 2.0) -> ArrayMesh:
 	var grid := BoxMesh.new()
 	grid.size = Res.box_size(box)
 	grid.subdivide_width = maxi(0, ceili(grid.size.x / 2.0) - 1)
 	if lowered.is_finite():
 		grid.subdivide_width = 2
-	grid.subdivide_depth = maxi(0, ceili(grid.size.z / 2.0) - 1)
-	var arrays := grid.get_mesh_arrays()
+	grid.subdivide_depth = maxi(0, ceili(grid.size.z / rows) - 1)
+	var arrays := _grid_arrays(grid)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var xf := _at * local
@@ -462,6 +487,81 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF) -> Arra
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	Mats.keep_arrays(mesh, arrays)
 	return mesh
+
+
+## Road paint the cars run over more in some places than others: a paving
+## box (`size`, placed by `local`) whose vertex alpha says how much more worn
+## the paint is there (`wear` of the vertex in the box, 0 to 1: the pattern
+## wears it through and greys it with rubber), tinted `col`. Its material
+## keeps the vertex colours (Mats.vc_variant), so it merges with the rest.
+## `lengthwise`: rows of vertices every half metre along it (z), so the wear
+## can change along a short line.
+func _worn_paint(size: Vector3, local: Transform3D, col: Color, wear: Callable, lengthwise := false) -> void:
+	var box: Mesh = Res.box(size)
+	if lengthwise:
+		var grid := BoxMesh.new()
+		grid.size = size
+		box = grid
+	var mesh := _paving_mesh(box, local, Vector2.INF, 0.5 if lengthwise else 2.0)
+	var arrays: Array = mesh.get_meta(&"src")
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# (the colour as the merge stores a tint: see Mats._append)
+	var tn := Mats.tint_for("road_paint", col)
+	if not Mats.per_material:
+		tn = tn.srgb_to_linear()
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		colors[i] = Color(tn.r, tn.g, tn.b, 1.0 - clampf(float(wear.call(vertices[i])), 0.0, 1.0))
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var worn := ArrayMesh.new()
+	worn.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(worn, arrays)
+	_bake.part(worn, Mats.vc_variant(Mats.paving("road_paint")), local, null, false, _at)
+
+
+## An oil stain soaked into the road at `c` (in the piece), `radius` across
+## (x and z) and as thick as `strength` at its heart: a ragged disc whose
+## vertex alpha falls from the heart to nothing at its rim, laid on the
+## ground, the pattern breaking up its edge (Mats "oil").
+func _stain(c: Vector3, radius: Vector2, strength: float) -> void:
+	const SEGMENTS := 12
+	var phase := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
+	var amp := Vector3(rng.randf_range(0.08, 0.2), rng.randf_range(0.05, 0.16), rng.randf_range(0.03, 0.1))
+	var xf := _at * Transform3D(Basis.IDENTITY, c)
+	var at := func(a: float, k: float) -> Vector3:
+		var r := k * (1.0 + amp.x * sin(a + phase.x) + amp.y * sin(2.0 * a + phase.y) + amp.z * sin(3.0 * a + phase.z))
+		var v := Vector3(cos(a) * radius.x * r, 0.0, sin(a) * radius.y * r)
+		v.y = world.terrain.landform.height(xf * v) - _at.origin.y - c.y + 0.047
+		return v
+	var heart: Vector3 = at.call(0.0, 0.0)
+	var mid := PackedVector3Array()
+	var rim := PackedVector3Array()
+	for i in SEGMENTS:
+		var a := TAU * i / SEGMENTS
+		mid.append(at.call(a, 0.45))
+		rim.append(at.call(a, 1.0))
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var heavy := Color(1, 1, 1, strength)
+	var thin := Color(1, 1, 1, strength * 0.75)
+	var none := Color(1, 1, 1, 0.0)
+	for i in SEGMENTS:
+		var j := (i + 1) % SEGMENTS
+		verts.append_array([heart, mid[i], mid[j], mid[i], rim[j], mid[j], mid[i], rim[i], rim[j]])
+		cols.append_array([heavy, thin, thin, thin, none, thin, thin, none, none])
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays)
+	_bake.part(mesh, Mats.paving("oil"), Transform3D(Basis.IDENTITY, c), null, false, _at)
 
 
 func _leaf(r: float, p: Vector3, col: Color, shadow := true) -> void:
@@ -541,7 +641,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			_m(Res.box(Vector3(s.x, 0.002, s.z)), "asphalt", Vector3(0, 0.04, 0), null, Vector3.ZERO, false, true)
 		"zebra":
 			var wd := float(ex)
-			var n := 6
+			var n := maxi(6, roundi(wd / 0.9))  # (stripes about as wide as the gaps between them, however wide the street)
 			# The centre line stops short of a crossing: the same asphalt as the
 			# road (it's laid in world space, so it joins without a seam) over it.
 			# (2 mm thick: its sides mustn't show as lines on the road)
@@ -549,6 +649,98 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			for i in n:
 				var z := -wd * 0.5 + (i + 0.5) * wd / n
 				_m(Res.box(Vector3(2.6, 0.01, wd / n * 0.5)), "road_paint", Vector3(0, 0.044, z), Color(0.95, 0.95, 0.93), Vector3.ZERO, false, true)
+		"bays":
+			# A parking bay in a main street's parking lane (TownGen.kerbside),
+			# the lane's width: the line across its near end, and its far end too
+			# when it's the last of its run, from the lane's own line (`ex.y` says
+			# which side that is) to a hand short of the kerb. (The paint is older
+			# than the zebras', and some lines older than others.) Every car that
+			# has parked here ran its wheels over the end of the line by the lane,
+			# so it's worn most there; and they have dripped oil, a faint stain
+			# spread down the bay where they stand and darker drips under their
+			# engines, and the grit and leaves the rain washes to the kerb lie in
+			# the gutter along it.
+			var bay: Vector3 = ex
+			var paint := Color(0.74, 0.73, 0.69)
+			var lane_side := bay.y * TownGen.BAY_W * 0.5
+			for x: float in ([-0.5, 0.5] if bay.z > 0.5 else [-0.5]):
+				var age := rng.randf_range(0.0, 0.25)
+				var run_over := rng.randf_range(0.3, 0.65)
+				var wear := func(v: Vector3) -> float:
+					var t := clampf(1.0 - absf(v.z + bay.y * 0.125 - lane_side) / 1.4, 0.0, 1.0)
+					return age + run_over * t * t
+				_worn_paint(Vector3(0.1, 0.01, TownGen.BAY_W - 0.25), Transform3D(Basis.IDENTITY, Vector3(bay.x * x, 0.044, bay.y * 0.125)), paint, wear, true)
+			var middle := -bay.y * 0.1  # (a car stands nearer the kerb than the lane)
+			if rng.randf() < 0.9:
+				_stain(Vector3(rng.randf_range(-0.4, 0.4), 0.0, middle + rng.randf_range(-0.1, 0.1)), Vector2(rng.randf_range(2.3, 2.9), rng.randf_range(0.75, 0.95)), rng.randf_range(0.16, 0.26))
+			_stain(Vector3(rng.randf_range(-0.3, 0.3), 0.0, -lane_side * 0.82), Vector2(bay.x * 0.55, rng.randf_range(0.22, 0.32)), rng.randf_range(0.22, 0.34))
+			for i in [0, 1, 1, 2, 2, 3][rng.randi() % 6]:
+				var r := rng.randf_range(0.12, 0.38)
+				var end := 1.0 if rng.randf() < 0.5 else -1.0
+				_stain(Vector3(end * rng.randf_range(0.5, 1.8), 0.0, middle + rng.randf_range(-0.3, 0.3)), Vector2(r * rng.randf_range(0.8, 1.4), r * rng.randf_range(0.7, 1.1)), rng.randf_range(0.65, 1.0))
+		"lane_edge":
+			# the solid line down a main street marking its parking lane off from
+			# the traffic (TownGen._lane_lines), as worn as the bays' paint, and
+			# more in places, where cars pulling in and out run over it
+			var phase := Vector2(rng.randf() * TAU, rng.randf() * TAU)
+			var wear := func(v: Vector3) -> float:
+				return 0.05 + 0.2 * sin(v.x * 0.55 + phase.x) + 0.15 * sin(v.x * 1.7 + phase.y)
+			_worn_paint(Vector3(float(ex), 0.01, 0.12), Transform3D(Basis.IDENTITY, Vector3(0, 0.044, 0)), Color(0.74, 0.73, 0.69), wear)
+		"street_wide":
+			pass  # (how wide a main street is: the road itself is drawn that wide, Atmosphere.make_road_mesh)
+		"stop_line":
+			# where the traffic stops at a junction or the lights (TownGen.
+			# crossings): a broad bar across its lane, the paint as old as the
+			# lane lines'
+			_m(Res.box(Vector3(float(ex), 0.01, 0.3)), "road_paint", Vector3(0, 0.044, 0), Color(0.86, 0.86, 0.82), Vector3.ZERO, false, true)
+		"tactile":
+			# blistered paving behind a dropped kerb at a zebra (TownGen.
+			# crossings): buff slabs 0.4 m square on the lowered pavement, each
+			# studded with six rows of six domes (Mats "tactile" draws them, on
+			# a grid fixed in the world: the slabs are laid on that grid, at
+			# most a few centimetres off where the pad was put, so every slab
+			# has its rows whole)
+			var pad: Vector3 = ex
+			var nx := maxi(1, roundi(pad.x / 0.4))
+			var nz := maxi(1, roundi(pad.z / 0.4))
+			var corner := _at * Vector3(-pad.x * 0.5, 0.0, -pad.z * 0.5)
+			var snap := Vector3(roundf(corner.x * 15.0) / 15.0 - corner.x, 0.0, roundf(corner.z * 15.0) / 15.0 - corner.z)
+			var shift := _at.basis.inverse() * snap
+			shift.y = 0.0
+			for i in nx:
+				for j in nz:
+					var c := Vector3((i + 0.5) * pad.x / nx - pad.x * 0.5, 0.0, (j + 0.5) * pad.z / nz - pad.z * 0.5) + shift
+					var tone := Res.vary(Color(0.6, 0.53, 0.4), 0.025, rng)
+					_m(Res.box(Vector3(pad.x / nx - 0.012, 0.016, pad.z / nz - 0.012)), "tactile", c + Vector3(0, 0.038, 0), tone, Vector3.ZERO, false, true)
+		"buildout":
+			# a kerb build-out across a main street's parking lane at the end of
+			# a run of bays (TownGen._buildouts): the pavement brought out to
+			# the lane's line and kerbed on its three sides (`ex.z` says which
+			# way, in its frame, the road lies), and in it the street tree's pit
+			# under a cast-iron grate of bars
+			var bo: Vector3 = ex
+			_m(Res.box(Vector3(bo.x, 0.12, bo.y)), "pavement", Vector3(0, 0.06, 0), null, Vector3.ZERO, false, true)
+			_m(Res.box(Vector3(bo.x, 0.17, 0.18)), "curbstone", Vector3(0, 0.085, bo.z * (bo.y * 0.5 - 0.09)), null, Vector3.ZERO, false, true)
+			for x: float in [-1.0, 1.0]:
+				_m(Res.box(Vector3(0.18, 0.17, bo.y - 0.18)), "curbstone", Vector3(x * (bo.x * 0.5 - 0.09), 0.085, -bo.z * 0.09), null, Vector3.ZERO, false, true)
+			_m(Res.box(Vector3(1.0, 0.01, 1.0)), "earth", Vector3(0, 0.118, 0), Color(0.16, 0.12, 0.08), Vector3.ZERO, false)
+			var iron := Color(0.14, 0.13, 0.12)
+			for e: float in [-0.48, 0.48]:
+				_m(Res.box(Vector3(1.0, 0.025, 0.05)), "steel", Vector3(0, 0.125, e), iron, Vector3.ZERO, false)
+				_m(Res.box(Vector3(0.05, 0.025, 1.0)), "steel", Vector3(e, 0.125, 0), iron, Vector3.ZERO, false)
+			for i in 7:
+				var z := -0.36 + i * 0.12
+				if absf(z) < 0.2:
+					for x: float in [-0.3, 0.3]:
+						_m(Res.box(Vector3(0.26, 0.02, 0.035)), "steel", Vector3(x, 0.124, z), iron, Vector3.ZERO, false)
+				else:
+					_m(Res.box(Vector3(0.9, 0.02, 0.035)), "steel", Vector3(0, 0.124, z), iron, Vector3.ZERO, false)
+		"sign_park":
+			# (BuildingKerbside)
+			BuildingKerbside.parking_sign(BuildingKit.baked(_bake, rng, _at))
+		"pay_station":
+			# (BuildingKerbside)
+			BuildingKerbside.pay_station(BuildingKit.baked(_bake, rng, _at))
 		"lamp":
 			# a street lamp (BuildingKerbside): a village's on a wooden pole, or a
 			# town's steel column; its lens glows where its head hangs
@@ -704,63 +896,38 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# a farm's or a cottage's mailbox on its post (BuildingKerbside)
 			BuildingKerbside.mailbox(BuildingKit.baked(_bake, rng, _at), [Color(0.2, 0.35, 0.25), Color(0.6, 0.15, 0.12), Color(0.15, 0.25, 0.45), Color(0.12, 0.12, 0.12)][rng.randi() % 4], rng.randf() < 0.3)
 		"soft":
+			# a playground's poured rubber floor and its edging (BuildingPlay),
+			# worn where its equipment stands (the lot, a metre wider and
+			# deeper, laid out as TownGen lays it; y says which way into the lot
+			# runs here)
 			var s2: Vector3 = ex
-			# poured rubber crumb, in the colours councils buy it in (chosen
-			# from the lot's size, so the rest of the street's look is untouched)
-			var pour: Color = [Color(0.4, 0.19, 0.14), Color(0.4, 0.19, 0.14), Color(0.19, 0.27, 0.18), Color(0.17, 0.23, 0.3)][absi(roundi(s2.x * 10.0 + s2.z * 7.0)) & 3]
-			_m(Res.box(Vector3(s2.x, 0.04, s2.z)), "rubber_crumb", Vector3(0, 0.02, 0), pour, Vector3.ZERO, false)
+			var lot := Vector2(s2.x + 1.0, s2.z + 1.0)
+			BuildingPlay.surfacing(BuildingKit.baked(_bake, rng, _at), lot.x, lot.y, TownGen.playground_layout(lot.x, lot.y), -1.0 if s2.y < 0.0 else 1.0, rng)
 		"swing":
-			var c1: Color = PAINT[rng.randi() % PAINT.size()]
-			for x in [-1.7, 1.7]:
-				for z in [-0.75, 0.75]:
-					_beam(Vector3(x, 0, z), Vector3(x, 2.5, 0), 0.08, "paint", c1)
-			_beam(Vector3(-1.75, 2.5, 0), Vector3(1.75, 2.5, 0), 0.09, "paint", c1)
-			for x in [-0.75, 0.75]:
-				for dx in [-0.22, 0.22]:
-					_beam(Vector3(x + dx, 2.48, 0), Vector3(x + dx, 0.58, 0), 0.02, "metal_dark", null, false)
-				_m(Res.box(Vector3(0.5, 0.05, 0.22)), "rubber", Vector3(x, 0.56, 0))
+			# (BuildingPlay)
+			BuildingPlay.swings(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()], rng.randf() < 0.6)
 		"slide":
-			var c2: Color = PAINT[rng.randi() % PAINT.size()]
-			for z in [-0.28, 0.28]:
-				_beam(Vector3(-1.6, 0, z), Vector3(-1.3, 1.9, z), 0.06, "metal_dark", Color(0.6, 0.6, 0.6))
-			for i in 5:
-				var y := 0.3 + i * 0.32
-				_m(Res.box(Vector3(0.05, 0.04, 0.56)), "metal_dark", Vector3(-1.6 + y * 0.16, y, 0), Color(0.6, 0.6, 0.6), Vector3.ZERO, false)
-			_m(Res.box(Vector3(0.8, 0.07, 0.8)), "paint", Vector3(-1.0, 1.55, 0), c2)
-			for z in [-0.4, 0.4]:
-				_m(Res.box(Vector3(0.8, 0.4, 0.04)), "paint", Vector3(-1.0, 1.8, z), c2)
-			_m(Res.box(Vector3(2.85, 0.05, 0.62)), "paint", Vector3(0.65, 0.9, 0), Color(0.85, 0.25, 0.15), Vector3(0, 0, -0.48))
-			for z in [-0.31, 0.31]:
-				_m(Res.box(Vector3(2.85, 0.14, 0.04)), "paint", Vector3(0.65, 0.97, z), Color(0.85, 0.25, 0.15), Vector3(0, 0, -0.48))
-			for z in [-0.3, 0.3]:
-				_beam(Vector3(-0.6, 0, z), Vector3(-0.6, 1.55, z), 0.06, "metal_dark", Color(0.6, 0.6, 0.6))
+			# (BuildingPlay)
+			# (its panels never the frame's colour)
+			var frame := rng.randi() % PAINT.size()
+			BuildingPlay.slide(BuildingKit.baked(_bake, rng, _at), PAINT[frame], PAINT[(frame + 1 + rng.randi() % (PAINT.size() - 1)) % PAINT.size()])
 		"climber":
-			var c3: Color = PAINT[rng.randi() % PAINT.size()]
-			for i in 3:
-				for j in 3:
-					_beam(Vector3(-1.0 + i, 0, -1.0 + j), Vector3(-1.0 + i, 1.9, -1.0 + j), 0.05, "paint", c3)
-			for y in [0.65, 1.3, 1.9]:
-				for j in 3:
-					_beam(Vector3(-1.0, y, -1.0 + j), Vector3(1.0, y, -1.0 + j), 0.05, "paint", c3)
-					_beam(Vector3(-1.0 + j, y, -1.0), Vector3(-1.0 + j, y, 1.0), 0.05, "paint", c3)
+			# (BuildingPlay)
+			BuildingPlay.climber(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()])
 		"seesaw":
-			_m(Res.box(Vector3(0.25, 0.45, 0.35)), "metal_dark", Vector3(0, 0.22, 0))
-			_m(Res.box(Vector3(3.4, 0.07, 0.32)), "paint", Vector3(0, 0.52, 0), PAINT[2], Vector3(0, 0, 0.14))
-			for x in [-1.3, 1.3]:
-				_beam(Vector3(x, 0.52 + x * 0.14, -0.14), Vector3(x, 0.82 + x * 0.14, -0.14), 0.04, "metal_dark", null, false)
+			# (BuildingPlay)
+			BuildingPlay.seesaw(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()])
 		"sandbox":
-			for z in [-1.32, 1.32]:
-				_m(Res.box(Vector3(2.8, 0.28, 0.16)), "wood", Vector3(0, 0.14, z))
-				_m(Res.box(Vector3(0.16, 0.28, 2.5)), "wood", Vector3(z, 0.14, 0))
-			_m(Res.box(Vector3(2.5, 0.06, 2.5)), "earth", Vector3(0, 0.05, 0), Color(0.82, 0.74, 0.55), Vector3.ZERO, false)
-			_m(Res.cyl(0.12, 0.09, 0.16, 8), "paint", Vector3(0.6, 0.16, 0.4), PAINT[1], Vector3.ZERO, false)
+			# (BuildingPlay)
+			BuildingPlay.sandpit(BuildingKit.baked(_bake, rng, _at), rng)
 		"roundabout":
-			_m(Res.cyl(0.15, 0.2, 0.3, 8), "metal_dark", Vector3(0, 0.15, 0))
-			_m(Res.cyl(1.1, 1.1, 0.08, 18), "paint", Vector3(0, 0.34, 0), PAINT[0])
-			_m(Res.cyl(0.05, 0.05, 0.9, 6), "metal_dark", Vector3(0, 0.8, 0))
-			for i in 4:
-				var a2 := TAU * i / 4.0
-				_beam(Vector3(cos(a2) * 0.9, 0.38, sin(a2) * 0.9), Vector3(cos(a2) * 0.2, 1.0, sin(a2) * 0.2), 0.04, "metal_dark", Color(0.6, 0.6, 0.6), false)
+			# (BuildingPlay)
+			# (its deck in two of the colours, a different pair from town to town)
+			var deck := rng.randi() % PAINT.size()
+			BuildingPlay.roundabout(BuildingKit.baked(_bake, rng, _at), [PAINT[deck], PAINT[(deck + 1 + rng.randi() % (PAINT.size() - 1)) % PAINT.size()]])
+		"spring_rider":
+			# (BuildingPlay)
+			BuildingPlay.spring_rider(BuildingKit.baked(_bake, rng, _at), int(ex) if ex != null else 0, rng)
 		"water_tower":
 			# the town's water tower (BuildingLandmarks)
 			BuildingLandmarks.water_tower(BuildingKit.baked(_bake, rng, _at), rng)

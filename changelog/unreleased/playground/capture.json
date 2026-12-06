@@ -1,0 +1,37 @@
+{
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "source_ref": "6b4a0fc3e8f6c5b9b5aae1fbe5ad6f5ba8117389",
+  "engine": "Godot 4.7.2 stable ed1daf0bf, Forward+, Windows (NVIDIA RTX 3090)",
+  "stage": "tests/fixtures/environment-views.gd as of source_ref (--capture-set=town, views playground, playground-battle, playground-swing, playground-slide, playground-spring-rider and playground-roundabout), run against each checkout",
+  "command": "godot --path CHECKOUT --resolution 1600x900 --script SOURCE_CHECKOUT/tests/fixtures/environment-views.gd -- --aivai --seed=1 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=playground,playground-battle,playground-swing,playground-slide,playground-spring-rider,playground-roundabout --capture-prefix=OUTPUT (through tools/launch.py look: a hidden window, High graphics)",
+  "views": "The town's soft piece (the playground's floor; seed 1 has the town's one playground, a 17 m by 14.5 m lot) as the focus: playground at 15 m, pitch -42, yaw 0.7; playground-battle at 55 m, pitch -44.1, yaw 0.7 (RtsCamera.pitch_for(55) at the default zoom). playground-swing, -slide, -spring-rider and -roundabout focus on that piece at the RTS camera's nearest (asked 7.5 m), pitch -30, yaw 0.7. main has no playground views of its own, so the before run takes the fixture from source_ref by its path.",
+  "comparisons": [
+    {
+      "subjects": [
+        "town"
+      ],
+      "views": [
+        "playground",
+        "playground-battle"
+      ],
+      "file": "comparison.jpg",
+      "layout": "Two rows, before | after, 792 px halves 16 px apart: the close view scaled from 1600x900 to 792x446, and an unscaled 792x446 crop of the battle view centred on (800, 450), the playground's middle, as a 1600x900 screen shows it at the default zoom"
+    },
+    {
+      "subjects": [
+        "playground"
+      ],
+      "views": [
+        "playground-swing",
+        "playground-slide",
+        "playground-spring-rider",
+        "playground-roundabout"
+      ],
+      "file": "equipment.jpg",
+      "layout": "2 x 2: from each view an unscaled 800x450 crop, (400, 330) to (1200, 780), round the piece the camera is focused on; labels in Arial Narrow Bold",
+      "after_only": true
+    }
+  ],
+  "notes": "Before is main (3a0832ce), after is this branch with main merged and its passes on the floor, the kit and its weathering (source_ref). Same map, same seed, same lot and layout, so the equipment, its colours and the floor are what differ. The equipment is shown in the town's own light rather than the studio (whose dithered soft shadows and bare floor round the lot were artefacts of the stage). The orbit clip of the scenery fixture was dropped: it showed nothing the stills don't.",
+  "composition": "PIL: comparison rows labelled in Arial Narrow, JPEG quality 82; the equipment sheet JPEG quality 84"
+}

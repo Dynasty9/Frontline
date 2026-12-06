@@ -28,12 +28,13 @@ var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
-	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14, 15 and 16
-	# record the same entities (15 added the flare effect and the rules of night,
-	# 16 only a live message, battle moments, never recorded), so their
-	# recordings play as they were. This is a replay-only adapter, not permission
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 17
+	# record the same entities (15 only added the flare effect and the rules of
+	# night; 16 new kinds of unit, vehicle and support, and the decoy effect;
+	# 17 only a live message, battle moments, never recorded), so an older
+	# recording plays as it was. This is a replay-only adapter, not permission
 	# for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 16 and (protocol == 13 or protocol == 14 or protocol == 15)))
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 17 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16)))
 
 func _ready() -> void:
 	layer = 30
@@ -445,6 +446,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["look"] = 0  # (a wing's roof: the roof whose looks it shares)
 		prop_types.structure["entry"] = 0  # (a furnished floor: the wall its door is in)
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
+		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
 		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
@@ -569,9 +571,9 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if not item[1].is_finite() or item[1].length() > 100000 or not is_finite(item[2]):
 			return false
-		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave"] and not item[3] is Vector3:
+		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave", "bays", "street_wide", "tactile", "buildout"] and not item[3] is Vector3:
 			return false
-		if item[0] in ["zebra", "stall", "hay"] and item[3] != null and not (item[3] is int or item[3] is float):
+		if item[0] in ["zebra", "stall", "hay", "lane_edge", "stop_line"] and item[3] != null and not (item[3] is int or item[3] is float):
 			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false
