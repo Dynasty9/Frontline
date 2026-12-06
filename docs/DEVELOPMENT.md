@@ -392,6 +392,8 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
 FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
                                                       how often the host put it somewhere else and the furthest (0 on open ground)
+FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
+                                                      side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
