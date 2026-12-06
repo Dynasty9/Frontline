@@ -24,6 +24,7 @@ const BURNT_OUT := 17  # something burnt through falls in: [BURNT_OUT, pos, half
 const SINK := 18  # a boat founders: [SINK, eid, pos]
 const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
+const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -183,6 +184,8 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			world.flares.add(int(ev[1]), ev[2], float(ev[3]), float(ev[4]), float(ev[5]), int(ev[6]))
 			# the burst charge's dull crack high up, the canister thrown out
 			Sfx.play("thud", ev[2], -6.0, 1.7)
+		DECOYS:
+			_decoys(ev[2], ev[3])
 		MORTAR:
 			Sfx.play("mortar", ev[1], -2.0)
 			gunfx.mortar_blast(ev[1], _cam_d(ev[1]))
@@ -451,6 +454,22 @@ func _launch(from: Vector3, dir: Vector3, src) -> void:
 		gunfx.launch_blast(from, dir, cd)
 	if world.atmo:
 		world.atmo.heat.pulse(from - dir * 1.8, 0.7, -dir, 1.8, 0.9, 0.45, 2.0, 0.35)  # (the back-blast's)
+
+
+## An aircraft's decoy flares: burning pellets thrown out below and behind
+## it in two fans, each trailing smoke as it falls away, far brighter (and
+## hotter, which is the point) than the engines they're there to hide.
+func _decoys(at: Vector3, vel: Vector3) -> void:
+	var cd := _cam_d(at)
+	if cd > 420.0:
+		return
+	Sfx.play("thud", at, -8.0, 2.2)
+	var back := -Defs.flat(vel).normalized() if Defs.flat(vel).length() > 1.0 else Vector3.ZERO
+	var side := back.cross(Vector3.UP) if back != Vector3.ZERO else Vector3.RIGHT
+	for s: float in [-1.0, 1.0]:
+		vfx.puff("decoy", at + Vector3(0, -0.5, 0), (Vector3.DOWN + back * 0.5 + side * s * 0.75).normalized())
+	_puff("smoke", at + Vector3(0, -1.5, 0))
+	gunfx.light(at + Vector3(0, -2.5, 0), 3.0, 16.0)
 
 
 func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:

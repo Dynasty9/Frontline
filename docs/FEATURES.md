@@ -1282,12 +1282,44 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   AI tank on an attack that sees rocket teams ahead with none of its own infantry about halts and shoots
   from where it is until they catch up (or pushes on after a while). *Pull back for repairs*: badly damaged,
   the crew takes it back to the nearest FOB to be patched up; a player can send it straight back in.
+- **Missile defence** (`missile_defence.gd`). Two things shoot down what's fired at the ground, both run by the
+  host from one list of the rounds in flight that either could stop, so a battle with neither costs nothing.
+  - **Active protection** is a property of the heaviest tanks (`"aps"` on their roster rows) rather than a step of
+    its own on the doctrine tree: the tree already sells protection as the up-armoured variant of a tank, the real
+    Merkava IV and Armata are the tanks that carry such systems, and a charge count is one more line of ammunition
+    on a vehicle the player already knows. A radar on the turret sees a rocket, recoilless round or guided missile
+    about to hit and fires a charge that breaks it up a few metres from the hull (nine times in ten). The Slammer
+    UP's Trophy has four charges, covers all round and reaches up to meet a diving missile, and takes a second and
+    a half to bring the next charge up. The Angara's Afghanit has six in tubes under the turret and reloads faster,
+    but they point where the turret points: nothing covers the rear third, and a missile diving on the roof comes
+    in over them. Neither can do anything about a tank gun's shot, which is too fast and too heavy; a second
+    rocket close behind the first arrives while the launcher reloads; and an empty tray stops nothing until an
+    ammo truck refills it. The burst throws its fragments outwards, so men standing within five metres on that
+    side are hit: infantry keep clear of a tank that's being shot at. The charges show on the vehicle's order bar
+    like its other ammunition.
+  - **Gun trucks** (the HEMTT Praetorian and the Tempest Kashtan, `"cram"` on their rows) watch the sky over a
+    60 m dome, about a platoon position or a FOB. Halted, each tracks the mortar bombs, shells, Grad rockets and
+    missiles that are going to land inside it, whoever fired them and whether they came from a tube on the map or
+    a called-in barrage, takes the one that will land soonest and fires a burst at it: a kill bursts the round in
+    the air, harmlessly (seven bursts in ten for the Praetorian, eight for the Kashtan, less against a fast
+    direct-fire rocket). One burst every 0.7 s (0.85 for the Kashtan) is plenty for a mortar section and not
+    nearly enough for a rocket ripple, most of which lands; thirty bursts (twenty-six) empty the magazine in one
+    heavy bombardment, and an ammo truck refills it. A truck on the move can't engage. The same gun fires at
+    aircraft and at men and light vehicles in the open, as any anti-aircraft cannon does.
+  - The AI commander buys a gun truck once the enemy's shells have been landing on its side (more readily the
+    more have), keeps it with the trucks at the forward FOB, and sends an empty one to park by an ammo truck. It
+    counts the enemy's protected tanks and trains that many more missile teams, since one launcher no longer
+    kills one tank.
+  - Counters: `aps_shot`, `aps_intercept`, `aps_miss`, `aps_leak_reload` / `_empty` / `_arc` / `_top` / `_close`,
+    `aps_frag_hit`, `aps_rearmed`; `cram_burst`, `cram_intercept`, `cram_miss`, `cram_leak`, `cram_rearmed`,
+    `ai_cram_rearm`. `FL_DEBUG_APS=1` prints each round a protected tank sees and what it made of it.
 - **The Arma 3 garage.** Alongside the original vehicles, both sides field Arma 3's (`vehicle_roster.gd`), each
   modelled on the real vehicle Arma's is based on:
   - Coalition, NATO: Hunter (M-ATV, unarmed / HMG / GMG), Prowler (DAGOR, unarmed / HMG / AT), AMV-7 Marshall
     (Patria AMV, 40 mm), Rhino MGS and MGS UP (Rooikat, 120 mm), M2A1 Slammer and M2A4 Slammer UP (Merkava IV,
     carries a fire team), IFV-6c Panther (Namer), CRV-6e Bobcat (repair), IFV-6a Cheetah (twin 35 mm + missiles),
-    M4 Scorcher (155 mm), M5 Sandstorm (rockets), HEMTT transport / ammo / repair / medical, UGV Stomper, and the
+    M4 Scorcher (155 mm), M5 Sandstorm (rockets), MIM-145 Defender (missile truck), HEMTT transport / ammo / repair / medical, HEMTT Praetorian
+    (Centurion C-RAM: a 20 mm rotary gun and its radar on the flatbed), UGV Stomper, and the
     AH-9 Pawnee, MH-9 Hummingbird, UH-80 Ghost Hawk (and stub wings), CH-67 Huron, AH-99 Blackfoot, MQ-12 Falcon and
     AR-2 Darter at the Helipad.
   - Coalition, AAF (the allied army): Strider (Fennek), AFV-4 Gorgon (Pandur II), FV-720 Mora (Warrior), MBT-52
@@ -1297,17 +1329,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     transport and ambulance, Zamak transport / repair / MRL, and a stolen M900.
   - Rebels, CSAT-supplied: Ifrit (Karatel, unarmed / HMG / GMG), Qilin (LSV, unarmed / minigun / AT), MSE-3 Marid,
     BTR-K Kamysh, T-100 Varsuk, T-100X Futura (railgun), T-140 Angara and T-140K, ZSU-39 Tigris, 2S9 Sochor,
-    Tempest transport / ammo / medical / repair, Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
+    Tempest transport / ammo / medical / repair, Tempest Kashtan (Pantsir's twin 30 mm), S-750 Rhea (missile truck), Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
     KH-3A Fenghuang.
 - **The doctrine tree** (`Defs.UPGRADES`, the Research Post, Y). Light vehicles, trucks, transport helicopters,
   small drones and light boats are there from the start; everything else is unlocked by one step of the side's
   tree, and every vehicle the Factory, the Helipad and the Dock can build is on it (the economy test checks).
   - Land. Coalition: Mechanised Infantry (IFVs and carriers: IFV, Marshall, Gorgon, Mora, Panther, Nyx
     autocannon and recon, Prowler AT, Bobcat), then Armoured Warfare (the tanks and tank destroyers) and Air
-    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm), Urban Armour Packages (Slammer UP,
-    Rhino UP) and Unmanned Ground Vehicles (Stomper). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
+    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
+    Packages (Slammer UP with its active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea).
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
@@ -1358,6 +1390,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rotor is usually gone, and broken blade and torn panels lie strewn round her. Over deep water she ditches and sinks. The kill, its stats and the messages count at the moment she's hit.
 - **Boarding:** select infantry and right-click your truck, APC, Slammer or a landed helicopter: they climb in
   (as many as fit) and ride until they dismount or it arrives.
+- **Fast-roping.** A troop helicopter with men aboard needn't land to let them out. Select her, press Shift+U (or
+  Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
+  kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
+  second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
+  them down hold the foot of the ropes for the rest; then the ropes are hauled in and she flies home (or stays
+  where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
+  into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
+  them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
+  the hover: she hangs still over the spot the whole time. Ordered away or told to stop mid-rope, nobody else
+  leaves the cabin, the pilot holds until the men already on the ropes are down, and the rest stay aboard. Shot
+  down mid-rope, the men on the ropes fall from wherever they'd got to (a couple of metres is a hard landing,
+  from the top it puts a man down) and those still aboard go in with her. A man hit on the rope lets go. The
+  AI commander's troop helicopters rope their sections in 60 m short of the objective when they join an attack,
+  rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
+  before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
+  from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`).
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
@@ -1386,6 +1435,50 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   or until the vehicle is moved on and stops again; badly hit, everyone bails out regardless.
 - Armour classes: soft-skinned pickups and trucks bleed from rifle fire; light armour (Humvee, helicopters) shrugs
   it off and needs .50 cals, cannons, AA or rockets; tanks only fear anti-tank weapons.
+- **Air defence** (`air_defence.gd`). Three layers, each with its own missile, and what the aircraft do about them:
+  - *Gun vehicles* (Cheetah, Tigris, Nyx AA, the ZU-23 truck): cannon to about 110 m, and on the first three a
+    heat-seeking missile to 160 m.
+  - *Shoulder-fired teams* (`aa_team`: an AA Specialist with three Titan AA missiles and a rifleman; `igla_team`:
+    an Igla Gunner and a fighter; from the Barracks, 90 and 80 supplies): a heat-seeker good for 18 to 120 m, a
+    second and a half to shoulder and lock, thirteen to reload. The gunner looks for aircraft and nothing else
+    (`Soldier._try_manpads`): he never fires it at the ground, fights with his rifle the rest of the time, and
+    draws more missiles from an ammunition truck or a FOB.
+  - *Missile trucks* (the Coalition's **MIM-145 Defender** on a HEMTT, CSAT's **S-750 Rhea** on a Tempest; Factory,
+    tier 3, the doctrine step Area Air Defence after Air Defence): four radar-guided missiles reaching from 60 to
+    300 m, fourteen seconds apart, rearmed by an ammunition truck. The truck has no armour and no other weapon,
+    and can't fire on the move: it must have stood still for five seconds, when the launcher comes up off the deck.
+    Its radar reaches 320 m and shows its side every helicopter and drone inside that the ground doesn't hide
+    (aircraft only: `Vehicle.radar_mask`), so it engages without anyone having eyes on the target. A quadcopter is
+    too small for any missile; the guns deal with those.
+  - *How a missile leaves* (`AirDefence.MISSILES`: "len", "dia", "eject", "ignite", "ramp"; `Vehicle.pack_mouth`,
+    `Projectile._sam`, `_build_missile`, `_burning`). Each is drawn at the size of the round it's modelled on and
+    launched the way that round is. The Defender's (an AIM-120 out of a NASAMS canister, 3.66 m by 178 mm) is a
+    hot launch: the motor lights in the canister and blows out of its back onto the blast plate, the missile comes
+    out of the mouth slowly on a small flame that grows to the full plume over a third of a second, and it flies
+    straight until it has the speed for its fins to bite, then comes round onto the target. The Rhea's (the Tor's
+    9M331, 2.9 m by 235 mm) is a cold launch: a gas charge throws it out of its tube dark and silent, it coasts for
+    half a second, and the motor lights with a flash a dozen metres up. A shoulder-fired missile (Stinger, Igla:
+    1.5 m by 70 mm) is kicked out of the tube by its launch motor and lights its flight motor a few metres clear of
+    the gunner. Until its motor is alight a missile neither steers nor climbs; the truck's pack is up before it
+    fires (it starts to rise two seconds before the truck is ready), and the missile leaves from its mouth.
+  - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
+    Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
+    pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker
+    launched meanwhile has a chance to go for it instead (six in ten for a shoulder-fired missile, five in ten for
+    a gun vehicle's), flying at the flares and bursting there. A radar-guided missile takes no notice. The
+    transports, the light helicopters, the jets and the Xi'an carry none; a helicopter's load is replaced when
+    an ammunition truck rearms it.
+  - *Support aircraft can be shot at.* The jets, gun runs, orbiting gunships and drones that fly support are
+    targets for missiles and anti-aircraft guns while they're over the battlefield (`Projectile.mark_air_target`,
+    what each can take in `AirDefence.SORTIES`). One missile rarely brings one down, but hit below a share of
+    its strength the pilot breaks off: a jet jettisons what it hasn't dropped, a gun run pulls up, a gunship leaves
+    its orbit early. Enough hits and it comes apart in the air. Drones press on until they're shot down. So
+    air defence near the target contains a strike; it doesn't make the sky safe.
+  - *Launchers don't waste missiles*: one in the air for a target (two for a big one) and the rest hold theirs.
+  - *The AI commander* buys shoulder-fired teams and, with the doctrine, a missile truck or two in proportion to
+    the helicopters it has seen and the sorties flown against it (`AirDefence.air_threat`); the truck stands back
+    with the artillery behind the forward base. It holds its helicopters out of an attack on ground it knows an
+    enemy gun or missile vehicle covers (`AirDefence.covered`).
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
@@ -1399,6 +1492,25 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
+  - **Airborne drops** (`Paradrop`): the Coalition's **V-44X Blackfish Airborne Drop** (260 supply, an Airborne
+    Section: three riflemen, a machine gunner, an AT man and a medic) and the Rebels' **Y-32 Xi'an Desant Drop**
+    (230, a Desant Cell: three fighters, a PKM, an RPG and a medic), every 210 s. Drag the line: the transport
+    runs in along it at 75 m and 52 m/s, through a release point short of the spot by the men's forward throw and
+    upwind of it by what the wind will carry them, and the stick goes out of the door 9 m apart. Each paratrooper
+    is a soldier from the moment he jumps: a second of free fall, then the canopy fills and he comes down at about
+    5 m/s (some fifteen seconds in the air), carried on the wind (`Fires.WIND`, as the flares and the smoke are)
+    and slipping up to 3 m/s toward a clear place to land near the spot, each man a few metres off the line (from
+    the battle's seed). Under the canopy he can be shot and cannot shoot, take cover or be given a move; a man
+    killed there falls, one wounded comes down where the wind takes him. On the ground he spends a moment getting
+    out of his harness, the canopy spills and lies a few seconds, and he goes to his place in the squad, which is
+    its commander's from the first man out (orders given while they hang are carried out as each lands). A man
+    steers clear of deep water, roofs and woods if there is open ground in reach; one who comes down in the trees
+    or on a roof or a wall anyway may be hurt (30% and 50%; 4% in the open), and one in deep water is put ashore.
+    **The transport can be shot down**: anything that engages helicopters engages it the same way (the Cheetah,
+    Tigris and AA technical's guns, surface-to-air missiles; other heavy guns barely mark it). It takes 400
+    damage, a missile doing 300, and when it goes down the men who haven't jumped are lost with it. No other
+    off-map aircraft can be hit. The map shows the transport as any aircraft and a small canopy over each man
+    still in the air. `FL_DEBUG_PARA=1` prints every hit on a transport and every landing.
   - Mortar and artillery shells are drawn a little larger than life with a smoke trail, so you can follow the arcs.
   - **The aircraft fly as aeroplanes** (`FlightModel`, flown by `Projectile._fly`). The flight model is a pilot's
     stick and throttle: the roll axis rolls it about its nose, the pitch axis asks the wing for g (neutral holds
@@ -1419,7 +1531,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     fly off climbing. The nose rides above the flight path by the angle of attack the wing's load needs.
     Clients work out velocity and bank from the snapshots.
   - The AI calls them on dense groups of spotted enemies, never danger-close to its own troops, running gun runs
-    in from its own lines.
+    in from its own lines. It drops its paratroopers (regular and veteran commanders, with supply to spare) onto a
+    town or village that isn't its own, too far forward to walk a squad to and well clear of the enemy's base,
+    where it can see no more than a couple of his men, none of his vehicles or gun positions, and no
+    anti-aircraft vehicle within reach of the drop or of the run-in; the squad that lands then holds the town.
 
 **Base building and supply** (`structure.gd`, `rules.gd`)
 - Placed buildings are just construction sites. Soldiers walk over and build them by hand, even mid-fight (engineers are 2x faster).
@@ -2463,7 +2578,7 @@ level is a skill between recruit (0) and veteran (2):
 | Answers a threat to a FOB | every 45 s, one squad | every 20 s, two | every 12 s, three |
 | Attack waves | a squad smaller, at least 70 s apart, goes with what it has after 320 s | 3 squads (4 after ten minutes), 25 s, 200 s | a squad bigger, 20 s, 160 s |
 | Attacks | head-on (no base of fire, no flanking) | fix and flank (AttackPlan) | fix and flank |
-| Ambushes, recon flights, answering a call for help | never | yes | yes, ambushes and recon more often |
+| Ambushes, recon flights, airborne drops, answering a call for help | never | yes | yes, ambushes and recon more often |
 | Fire support | only on a big target (9+), every 90 s at most | on 4+ | on 3+ |
 | Battered squads pulled out | never | under a third left | under half left |
 | Towns and outposts | looked at every 15 s / 40 s | 6 s / 15 s | 6 s / 15 s |

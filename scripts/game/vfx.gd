@@ -14,7 +14,7 @@ const RIG_LIFE := 2.6
 ## Lingering plumes: [scale, column particles, column life, haze particles, haze life, seconds of emission]
 const PLUMES := {"M": [1.0, 30, 13.0, 6, 16.0, 7.0], "L": [1.7, 52, 20.0, 10, 24.0, 16.0]}
 const MAX_PLUMES := {"M": 8, "L": 6}
-const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
+const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt", "decoy"]
 
 ## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
 static var _hide_screens := OS.has_environment("FL_DEBUG_SMOKE_HIDE")
@@ -820,6 +820,23 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			bmat.roughness = 0.3
 			p = _sys(3, 1.6, pm, bmat, bm)
 			p.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+		"decoy":
+			# an aircraft's decoy flares: magnesium pellets kicked out of the
+			# dispenser in a fan, slowing in the air and sinking, white-hot and
+			# then orange as they burn out a couple of seconds on
+			pm = _pm(Vector3.UP, 28.0, 10.0, 19.0, Vector3(0, -5.5, 0), 0.8, 1.25)
+			pm.damping_min = 1.2
+			pm.damping_max = 2.0
+			pm.angle_min = 0.0
+			pm.angle_max = 0.0
+			pm.particle_flag_align_y = true
+			pm.scale_curve = _curve([Vector2(0, 0.7), Vector2(0.15, 1.0), Vector2(1, 0.45)])
+			pm.color_ramp = _ramp([0.0, 0.6, 1.0], [Color(1, 1, 1, 1), Color(1, 0.8, 0.5, 0.9), Color(1, 0.45, 0.15, 0)])
+			var fm := QuadMesh.new()
+			fm.size = Vector2(0.6, 1.3)
+			p = _sys(8, 2.4, pm, spark_mat, fm)
+			p.explosiveness = 0.8
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 		_:  # spark
 			pm = _pm(Vector3.UP, 55.0, 4.0, 11.0, Vector3(0, -9.8, 0), 0.4, 0.9)
 			pm.angle_min = 0.0
@@ -832,6 +849,8 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			p = _sys(10, 0.35, pm, spark_mat, spm)
 			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	p.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(16, 14, 16))
+	if kind == "decoy":
+		p.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))  # (they fall a long way)
 	var n := part(p)
 	add_child(n)
 	return n
@@ -842,7 +861,7 @@ func puff(kind: String, pos: Vector3, dir := Vector3.UP) -> void:
 	if entry.is_empty():
 		return
 	var arr: Array = entry[0]
-	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12
+	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12  # (decoy: 12, six salvoes at once)
 	var p: GeometryInstance3D
 	if arr.size() < cap:
 		p = _build_small(kind)

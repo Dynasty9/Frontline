@@ -478,6 +478,29 @@ func scenario(sname: String) -> void:
 			world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(20, 0, -55), "yaw": PI}).order_stop()
 			for i in 2:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-10 + i * 20, 0, -40))
+		"airdef":
+			# air defence, both ways. North: a Rebel S-750 Rhea back from the line
+			# and two Igla teams forward of it, under a Coalition Blackfoot (which
+			# has flares) and an AC-130. South-east: a Coalition Defender and an AA
+			# team under a Kajman and a Xi'an. Out west, beyond either radar: an
+			# AA team by itself and an Orca, which has no flares, flying over it.
+			# FL_DEBUG_AA=1 prints each launch, decoy and hit.
+			world.spawn("vehicle", {"vkind": "tempest_sam", "team": 1, "owner": b, "pos": Vector3(0, 0, -240), "yaw": PI}).order_stop()
+			for x: float in [-25.0, 25.0]:
+				r.spawn_squad("igla_team", 1, b, Vector3(x, 0, -40))
+			var bf: Vehicle = world.spawn("vehicle", {"vkind": "blackfoot", "team": 0, "owner": a, "pos": Vector3(0, 20, 110), "yaw": 0.0})
+			r.spawn_squad("aa_team", 0, a, Vector3(-350, 0, 60))
+			var oc: Vehicle = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(-350, 20, -110), "yaw": PI})
+			world.spawn("vehicle", {"vkind": "hemtt_sam", "team": 0, "owner": a, "pos": Vector3(300, 0, 230), "yaw": 0.0}).order_stop()
+			r.spawn_squad("aa_team", 0, a, Vector3(280, 0, 120))
+			var kj: Vehicle = world.spawn("vehicle", {"vkind": "kajman", "team": 1, "owner": b, "pos": Vector3(280, 20, -40), "yaw": PI})
+			r.support_ready = [{"ac130": 0.0}, {"xian": 0.0}]
+			if not world.settings.get("static", false):
+				bf.order_move(Vector3(0, 0, -20))
+				oc.order_move(Vector3(-350, 0, 150))
+				kj.order_move(Vector3(280, 0, 100))
+				r.call_support(-1, 0, "ac130", Vector3(0, 0, -150))
+				r.call_support(-2, 1, "xian", Vector3(290, 0, 170))
 		"support":
 			for i in 3:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-12 + i * 12, 0, -30))
@@ -501,6 +524,25 @@ func scenario(sname: String) -> void:
 			r.call_support(-1, 0, "gryphon_recon", Vector3(0, 0, -45), Vector3(1, 0, 0))
 			r.call_support(-2, 1, "fenghuang_watch", Vector3(0, 0, 60))
 			r.call_support(-2, 1, "caesar_spotter", Vector3(0, 0, 40))
+		"paradrop":
+			# airborne drops (Paradrop). A Blackfish runs in from the west and an
+			# Airborne Section jumps onto the field between a farmhouse and a wood:
+			# six canopies coming down on the wind, and a Rebel cell coming across
+			# the fields for them once they're seen. From the east a Xi'an brings
+			# a Desant Cell in over a Cheetah, which shoots it down with its men
+			# still aboard. With --static nothing is called in and nobody moves
+			# (tests/paradrop.test.mjs calls its own drops).
+			_house(PARA_HOUSE, 9.0, 7.0, 0.0, 1.0, false, 0.0)
+			_woods(Vector3(64, 0, -74), 12)
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(-30, 0, -150))
+			world.spawn("vehicle", {"vkind": "cheetah", "team": 0, "owner": a, "pos": Vector3(190, 0, 80), "yaw": 0.0}).order_stop()
+			r.support_ready = [{"blackfish_drop": 0.0}, {"xian_drop": 0.0}]
+			if not world.settings.get("static", false):
+				r.call_support(a, 0, "blackfish_drop", Vector3(-30, 0, -30), Vector3(1, 0, 0))
+				r.call_support(b, 1, "xian_drop", Vector3(40, 0, 80), Vector3(-1, 0, 0))
+				world.get_tree().create_timer(16.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and world.winner < 0:
+						world.execute_cmd(b, {"t": "assault", "squads": [cell.sid], "pos": Vector3(-30, 0, -40), "face": Vector3(0, 0, 1)}))
 		"showroom":
 			var kinds := ["tank", "old_tank", "technical", "truck"]
 			for i in kinds.size():
@@ -879,6 +921,46 @@ func scenario(sname: String) -> void:
 					world.get_tree().create_timer(4.0 + k * 5.0, true, true).timeout.connect(func():
 						if OS.has_environment("FL_DEBUG_SLING"):
 							print("SLING t=%.0f mohawk=%s ph=%d humvee=%s btr=%s" % [world.time, mh.position.snapped(Vector3.ONE * 0.1), mh.lift_phase, hv.position.snapped(Vector3.ONE * 0.1), bt.position.snapped(Vector3.ONE * 0.1)]))
+		"fastrope":
+			# fast-roping: a Ghost Hawk puts its rifle squad down the ropes into
+			# a walled yard among trees, where it couldn't land; an Orca's
+			# fighter cell is sent in by the Rebel commander, to go down the
+			# ropes short of a hut and attack it; and a Hummingbird is shot
+			# down with the first of its fire team on the ropes
+			var yard := Vector3(-20, 0, -50)
+			for i in 4:
+				var out := Defs.dir_of(i * PI * 0.5)
+				_spawn("tall_wall", yard + out * 9.0, i * PI * 0.5, -1, {"size": Vector3(14, 2.6, 0.5)})
+				_try("tree", yard + out * 13.0 + out.cross(Vector3.UP) * 6.0, 0.0, -1)
+				_try("tree", yard + out * 14.0 - out.cross(Vector3.UP) * 5.0, 0.0, -1)
+			var gh = world.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			gh.embark_new_squad()
+			var hut := Vector3(190, 0, 70)
+			_house(hut, 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			var oc = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(190, 0, -70), "yaw": PI})
+			oc.embark_new_squad()
+			var hb = world.spawn("vehicle", {"vkind": "hummingbird", "team": 0, "owner": a, "pos": Vector3(-150, 0, 60), "yaw": 0.0})
+			hb.embark_new_squad()
+			if not world.settings.get("static", false):
+				var hit := func(again: Callable) -> void:
+					if not is_instance_valid(world) or not is_instance_valid(hb) or hb.gone or hb.hp <= 0.0:
+						return
+					if hb._roping.size() >= 2:
+						hb.take_damage(hb.max_hp * 2.0, null)
+					else:
+						world.get_tree().create_timer(0.25, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					hb.order_rope(Vector3(-150, 0, -20))
+					hit.call(hit)
+					gh.order_rope(yard)
+					if b < 0:
+						CommanderAI.new(world, 1)._air_assault([oc], hut, Vector3(0, 0, 1))
+					else:
+						oc.order_rope(hut - Vector3(0, 0, CommanderAI.ROPE_SHORT), hut))
+				for k in 10:
+					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func():
+						if OS.has_environment("FL_DEBUG_ROPE"):
+							print("ROPE t=%.0f ghosthawk=%s ph=%d aboard=%d on_rope=%d orca=%s ph=%d aboard=%d" % [world.time, gh.position.snapped(Vector3.ONE * 0.1), gh.lift_phase, gh.passengers.size(), gh._roping.size(), oc.position.snapped(Vector3.ONE * 0.1), oc.lift_phase, oc.passengers.size()]))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight
@@ -1103,6 +1185,96 @@ func scenario(sname: String) -> void:
 					var off := Vector3(world.rng.randf_range(-1.5, 1.5), 0, world.rng.randf_range(-1.5, 1.5))
 					world.spawn("projectile", {"ptype": "frag", "team": 1, "pos": c + off + Vector3(0, 0.3, 0), "vel": Vector3(0, 0.5, 0), "thrower": 0,
 						"fuse": world.rng.randf_range(1.2, 3.4)}))
+		"aps":
+			# active protection: a Slammer UP (charges all round) and, well out of
+			# its sight, a T-140 Angara (charges across the way its turret faces),
+			# each holding its fire while rockets and missiles come at it from the
+			# front, the flank, the rear and above, one at a time and in volleys.
+			# Two men stand where no man should, by the Slammer's flank; an ammo
+			# truck comes up at the end and reloads it. (static: no rounds are
+			# fired, the truck stays where it is.)
+			var sl: Vehicle = world.spawn("vehicle", {"vkind": "slammer_up", "team": 0, "owner": a, "pos": Vector3(-20, 0, 0), "yaw": 0.0})
+			var an: Vehicle = world.spawn("vehicle", {"vkind": "angara", "team": 1, "owner": b, "pos": Vector3(150, 0, 0), "yaw": PI})
+			var at_truck: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			for tk: Vehicle in [sl, an, at_truck]:
+				tk.order_stop()
+				tk.set_standing("roe", 2)
+				# (their smoke dischargers are empty, so neither crew answers a
+				# launch with a wall of smoke and a dash for cover: each sits where
+				# it is and its protection is all that's between it and the round)
+				tk.smoke_left = 0
+			for bi in 2:
+				world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(-27.5, 0, 1.0 - bi * 2.0), "yaw": PI * 0.5, "name": "B%d" % bi})
+			if not world.settings.get("static", false):
+				# [when, what, whose, from, at whom]
+				var shots := [
+					[3.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # head on: shot down
+					[6.0, "rocket", 1, Vector3(-75, 1.6, 0), sl],  # a pair from the flank: the first is shot down,
+					[6.3, "rocket", 1, Vector3(-75, 1.6, 2), sl],  # the second is on the armour before the next charge is up
+					[10.0, "atgm", 1, Vector3(-20, 1.6, 95), sl],  # a missile over the back deck: all round, and up
+					[14.0, "recoilless", 1, Vector3(20, 1.6, 40), sl],  # the last charge
+					[16.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # and nothing left for this one
+					[34.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # reloaded: shot down
+					[4.0, "rocket", 0, Vector3(150, 1.6, 55), an],  # head on: shot down
+					[8.0, "rocket", 0, Vector3(150, 1.6, -55), an],  # from behind, where it has nothing
+					[12.0, "atgm", 0, Vector3(150, 1.6, 95), an],  # diving on the roof: nothing there either
+				]
+				for sh: Array in shots:
+					world.get_tree().create_timer(float(sh[0]), true, true).timeout.connect(func():
+						var tgt: Vehicle = sh[4]
+						if not is_instance_valid(world) or not is_instance_valid(tgt) or tgt.gone:
+							return
+						var from: Vector3 = sh[3]
+						from.y += world.ground_y(from)
+						var aim := tgt.center_point()
+						var kind := String(sh[1])
+						var dir := (aim - from).normalized()
+						if kind == "atgm":
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": (dir + Vector3(0, 0.3, 0)).normalized() * 26.0, "thrower": 0, "tgt": tgt.eid, "target": aim})
+						else:
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": dir * (90.0 if kind == "recoilless" else 60.0), "thrower": 0}))
+				world.get_tree().create_timer(18.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and is_instance_valid(at_truck) and not at_truck.gone:
+						at_truck.order_move(Vector3(-20, 0, 9)))
+		"cram":
+			# counter-rocket, artillery and mortar guns: a Praetorian gun truck
+			# guards a squad's position while the Rebels' off-map mortars, the
+			# Coalition's own 155s turned on it (a drill), a rocket barrage and a
+			# rocket truck's ripple come down on it, until its drums are empty and
+			# an ammo truck comes up; across the field a Kashtan guards a fighter
+			# cell against a mortar barrage of its own. (static: nothing is fired
+			# but what a test orders; the rocket truck is in range of the position.)
+			var gun: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_cram", "team": 0, "owner": a, "pos": Vector3(0, 0, 12), "yaw": 0.0})
+			var kash: Vehicle = world.spawn("vehicle", {"vkind": "tempest_cram", "team": 1, "owner": b, "pos": Vector3(170, 0, -150), "yaw": PI})
+			var ammo: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(0, 0, 80), "yaw": 0.0})
+			var mrl: Vehicle = world.spawn("vehicle", {"vkind": "zamak_mrl", "team": 1, "owner": b, "pos": Vector3(-60, 0, -190), "yaw": PI})
+			for cv: Vehicle in [gun, kash, ammo, mrl]:
+				cv.order_stop()
+				cv.set_standing("roe", 2)
+			var held := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -6))
+			held.order_defend(Vector3(0, 0, -6), Vector3(0, 0, -1))
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(170, 0, -135))
+			cell.order_defend(Vector3(170, 0, -135), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				# [when, which support, whose, where]
+				var fire := [
+					[3.0, "mortars", 1, Vector3(0, 0, -8)],
+					[6.0, "mortars", 0, Vector3(170, 0, -132)],
+					[14.0, "artillery", 1, Vector3(0, 0, -18)],
+					[26.0, "barrage", 1, Vector3(0, 0, -22)],
+				]
+				for fm: Array in fire:
+					world.get_tree().create_timer(float(fm[0]), true, true).timeout.connect(func():
+						if is_instance_valid(world) and world.winner < 0:
+							world.rules._launch(String(fm[1]), int(fm[2]), fm[3], Vector3(0, 0, 1) if int(fm[2]) == 1 else Vector3(0, 0, -1)))
+				for mt: float in [36.0, 44.0]:
+					world.get_tree().create_timer(mt, true, true).timeout.connect(func():
+						if is_instance_valid(world) and is_instance_valid(mrl) and not mrl.gone:
+							mrl.fire_queue.append(Vector3(0, 0, -16))
+							mrl.arty_t = minf(mrl.arty_t, world.time))
+				world.get_tree().create_timer(56.0, true, true).timeout.connect(func():
+					if is_instance_valid(world) and is_instance_valid(ammo) and not ammo.gone:
+						ammo.order_move(Vector3(6, 0, 22)))
 		_:
 			push_error("Unknown scenario: %s" % sname)
 	r.rebuild_network(0)
@@ -1611,6 +1783,11 @@ func _foothill_woods(area: float) -> void:
 		if planted >= 12:
 			world.key_points.append({"pos": c, "kind": "woods"})
 			remaining -= 1
+
+
+## The farmhouse of the "paradrop" scenario (a drop called onto its roof must
+## come down round it: tests/paradrop.test.mjs).
+const PARA_HOUSE := Vector3(-10, 0, -66)
 
 
 func _woods(c: Vector3, n: int) -> void:

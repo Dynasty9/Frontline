@@ -67,6 +67,10 @@ const DRILLS := [
 		"Alone, it's a target", "A tank driving into a town or a wood on its own is a dead tank: it halts and shoots from where it is until its infantry catch up and deal with the rocket teams - or, after a while, pushes on regardless."],
 	["v_withdraw", "Pull back for repairs", Soldier.Post.STAND, Soldier.Act.IDLE, "tank", "Badly damaged (a third of its strength left)",
 		"Out of the fight while it's patched up", "The crew takes it back to the nearest FOB, where the mechanics patch it up (engineers and a repair truck do it faster), and it's ready for work again. A player can send it straight back in; the AI's waits until it's fixed."],
+	["v_aps", "Active protection", Soldier.Post.STAND, Soldier.Act.IDLE, "tank_aps", "A rocket or guided missile in its last metres to the hull (M2A4 Slammer UP, T-140 Angara)",
+		"A few charges, a pause between them, and a burst no man should stand beside", "Radar panels on the turret see the round coming and a charge is fired to meet it: it goes off in a flash and a spray of fragments a few metres from the armour. Each tank has only a handful of charges (the APS readout on its card) and needs a moment before the next - so the second rocket of a volley, or the one after the last charge, hits as it always did. The Slammer's covers every side and a missile diving on its roof; the Angara's fires quicker and has more charges, but only across the way its turret faces, and a diving missile comes in over it. Neither can stop a tank gun's shot, a shell or a bomb. An ammo truck reloads it. Infantry within five metres of the burst are hit by its fragments."],
+	["v_cram", "Shooting shells down", Soldier.Post.STAND, Soldier.Act.IDLE, "cram_truck", "Halted, with enemy shells, rockets, mortar bombs or missiles coming into the 60 m round it (HEMTT Praetorian, Tempest Kashtan)",
+		"A salvo comes faster than it fires; its drums run dry", "Its radar picks each round up as it comes into the dome and lays the cannon on the one that will land soonest: a burst of tracer, and more often than not an airburst where the round was. Rounds bound for somewhere else are let go. It fires a burst every second or less, so a mortar's bombs or a battery's shells mostly die in the air, while a rocket barrage - sixteen in four seconds - swamps it and half get through. Every burst comes out of its drums (the C-RAM readout on its card): empty, it's a truck, until it parks by an ammo truck. It can't fire on the move. Between rounds the same cannon is an anti-aircraft gun. Park it where its dome covers what matters: the FOB, the guns, the squads holding the line in front of them."],
 	["s_bound", "Bounding overwatch", Soldier.Post.CROUCH, Soldier.Act.RUN, "", "Moving where contact is likely (the enemy about, or seen near where it's going)",
 		"Slower: half the squad is always down", "The squad splits into its two fire teams. One goes firm - down, spread out, each man watching his sector - while the other dashes 30-odd metres to the next cover; then it goes firm and the first team bounds through, past it. Nobody is ever caught in the open without a team covering him. Out of contact it travels in its wedge instead; ordered to run (Shift) it just runs."],
 	["s_recon", "Recon by fire", Soldier.Post.CROUCH, Soldier.Act.SHOOT, "", "Bounding past where the enemy was last heard or seen",
@@ -879,7 +883,7 @@ func _make_model(e: Dictionary) -> Node3D:
 		"infantry":
 			# armed men stand to, weapon up; the rest at ease
 			var armed: bool = String(Defs.UNITS[e.key].weapon) in ["rifle", "ak", "smg", "lmg"]
-			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0:
+			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0 or int(Defs.UNITS[e.key].get("manpads", 0)) > 0:
 				return _soldier(String(e.key), side, Soldier.Act.LAUNCH)  # launcher shouldered
 			return _soldier(String(e.key), side, Soldier.Act.SHOOT if armed else Soldier.Act.IDLE)
 		"squads":
@@ -1192,6 +1196,10 @@ func _drill_diorama(key: String, side: int) -> Node3D:
 func _crew_diorama(what: String, side: int) -> Node3D:
 	var g := Node3D.new()
 	var vk := "humvee" if what == "humvee" else ("tank" if side != 1 else "old_tank")
+	if what == "tank_aps":
+		vk = "slammer_up" if side != 1 else "angara"
+	elif what == "cram_truck":
+		vk = "hemtt_cram" if side != 1 else "tempest_cram"
 	g.add_child(_on_the_ground(VehicleModels.build(vk, side, 7).root))
 	if what == "tank_smoke":
 		var rng := RandomNumberGenerator.new()
@@ -1422,6 +1430,8 @@ func _build_entries() -> Array:
 			kit.append("%d smoke" % int(u.smokes))
 		if int(u.get("rockets", 0)) > 0:
 			kit.append("%d %s" % [int(u.rockets), "RPG-7 rockets" if int(u.team) == 1 else "AT rockets"])
+		if int(u.get("manpads", 0)) > 0:
+			kit.append("%d %s" % [int(u.manpads), "Igla missiles" if int(u.team) == 1 else "Titan AA missiles"])
 		if int(u.get("mortar", 0)) > 0:
 			kit.append("%d mortar bombs" % int(u.mortar))
 		if int(u.get("drones", 0)) > 0:
@@ -1435,6 +1445,8 @@ func _build_entries() -> Array:
 			role = "engineer"
 		elif int(u.get("rockets", 0)) > 0:
 			role = "anti-tank"
+		elif int(u.get("manpads", 0)) > 0:
+			role = "anti-aircraft"
 		elif int(u.get("mortar", 0)) > 0:
 			role = "indirect fire"
 		elif int(u.get("drones", 0)) > 0:
@@ -1466,14 +1478,19 @@ func _build_entries() -> Array:
 		for m in s.members:
 			names.append(String(Defs.UNITS[m].name))
 		var free: bool = int(s.cost) == 0
+		# (paratroopers come with the support that drops them)
+		var dropped := ""
+		for sk in Defs.SUPPORT:
+			if String(Defs.SUPPORT[sk].get("drop", "")) == k:
+				dropped = String(Defs.SUPPORT[sk].name)
 		out.append({"cat": "squads", "key": k, "name": String(s.name), "team": int(s.team),
-			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else "%d men · comes with its vehicle" % s.members.size(),
+			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else ("%d men · comes by parachute" if dropped != "" else "%d men · comes with its vehicle") % s.members.size(),
 			"desc": String(s.desc), "stats": [
 				["Men", "%d" % s.members.size(), float(s.members.size()) / 6.0],
 				["Firepower", "%.0f damage / s" % _squad_fire(s), _squad_fire(s) / fmax],
 				["Cost", ("%d supply" % int(s.cost)) if not free else "-", float(s.cost) / cmax],
 				["Training time", ("%d s" % int(s.time)) if not free else "-", -1.0],
-			], "rel": ["Members: " + ", ".join(names), "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
+			], "rel": ["Members: " + ", ".join(names), ("Dropped by: the " + dropped) if dropped != "" else "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
 
 	# vehicles
 	var vhp: float = mx.call(Defs.VEHICLES, func(v): return v.hp)
@@ -1490,7 +1507,10 @@ func _build_entries() -> Array:
 		if v.has("atgm"):
 			guns.append("%d anti-tank missiles" % int(v.atgm[0]))
 		if v.has("sam"):
-			guns.append("%d anti-aircraft missiles" % int(v.sam[0]))
+			guns.append("%d %santi-aircraft missiles%s" % [int(v.sam[0]), "radar-guided " if String(v.get("sam_seeker", "")).begins_with("radar") else "",
+				", %d-%d m" % [int(v.get("sam_min", 0.0)), int(v.sam_range)] if v.has("sam_min") else ""])
+		if int(v.get("flares", 0)) > 0:
+			guns.append("%d salvoes of decoy flares" % int(v.flares))
 		if int(v.get("rockets", 0)) > 0 and String(v.get("base", "")) == "attack_heli":
 			guns.append("rocket pods")
 		if v.has("art"):
@@ -1511,10 +1531,17 @@ func _build_entries() -> Array:
 		]
 		if v.has("carry"):
 			st2.append(["Carries", "%s (%d men)" % [String(Defs.SQUADS[v.carry].name), Defs.SQUADS[v.carry].members.size()], -1.0])
+		if String(v.get("base", "")) == "lift_heli" and v.has("carry") and not v.get("auto", false):
+			st2.append(["Fast-rope", "hovers %d m up and the men slide down two ropes" % int(Vehicle.ROPE_AGL), -1.0])
 		if v.has("service"):
 			st2.append(["Service", {"repair": "repairs vehicles within 13 m", "ammo": "rearms men and vehicles within 13 m", "medical": "treats the wounded within 11 m"}.get(String(v.service), String(v.service)), -1.0])
 		if v.has("sight"):
 			st2.append(["Sees", "%d m" % int(v.sight), -1.0])
+		if v.has("aps"):
+			st2.append(["Active protection", "%d charges, one every %.1f s, %s" % [int(v.aps.n), float(v.aps.cd),
+				"all round" if float(v.aps.arc) > 3.0 else "across the turret's front; blind to a diving missile"], -1.0])
+		if v.has("cram"):
+			st2.append(["Shoots down", "shells, rockets and missiles within %d m: %d bursts, one every %.1f s" % [int(v.cram.r), int(v.cram.n), float(v.cram.cd)], -1.0])
 		var by := Defs.unlocked_by(int(v.team), k)
 		if by != "":
 			var br := String(Defs.UPGRADES[by].get("branch", "land"))
@@ -1607,9 +1634,10 @@ func _build_entries() -> Array:
 			"desc": String(s2.desc), "stats": [
 				["Cost", "%d supply" % int(s2.cost), float(s2.cost) / sco],
 				["Cooldown", "%d s" % int(s2.cooldown), float(s2.cooldown) / scd],
-				["Sees" if s2.get("recon", false) else "Area", ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
+				["Sees" if s2.get("recon", false) else ("Lands within" if s2.has("drop") else "Area"), ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
 				["Aimed as", shape, -1.0],
-			], "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
+			] + ([["Drops", "%s (%d men)" % [String(Defs.SQUADS[String(s2.drop)].name), (Defs.SQUADS[String(s2.drop)].members as Array).size()], -1.0],
+				["Jumps from", "%d m, about %d s coming down" % [int(Defs.PARA.alt), int(Defs.PARA.alt / Defs.PARA.fall)], -1.0]] if s2.has("drop") else []), "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
 
 	# battlefield cover
 	for c in COVER:
@@ -1636,7 +1664,8 @@ func _build_entries() -> Array:
 		out.append({"cat": "drills", "key": dr[0], "name": dr[1], "team": -1, "both": true,
 			"sub": String(dr[5]), "desc": String(dr[7]), "stats": [
 				["When", String(dr[5]), -1.0], ["The risk", String(dr[6]), -1.0]],
-			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else ("Every tank, IFV, APC and armed car" if String(dr[0]).begins_with("v_") else "Every soldier, both sides"), "A behaviour tree decides it (see README)"]})
+			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else (("The vehicles fitted with it" if String(dr[0]) in ["v_aps", "v_cram"] else "Every tank, IFV, APC and armed car") if String(dr[0]).begins_with("v_") else "Every soldier, both sides"),
+				"It fires on its own (see docs/FEATURES.md)" if String(dr[0]) in ["v_aps", "v_cram"] else "A behaviour tree decides it (see README)"]})
 
 	# upgrades
 	for k in Defs.UPGRADES:
@@ -1674,6 +1703,8 @@ func _unit_desc(k: String, u: Dictionary) -> String:
 		return "Builds bases and defences, digs trenches%s and repairs tracks." % (" and tunnels" if int(u.team) == 1 else "")
 	if int(u.get("rockets", 0)) > 0:
 		return "Hunts vehicles and bunkers with rockets; pops up from cover to fire."
+	if int(u.get("manpads", 0)) > 0:
+		return "Carries a shoulder-fired heat-seeking missile: brings down helicopters and drones within 120 m, and has a go at any jet or gunship that comes that near. One shot, then a long reload; an aircraft's flares can draw it off. Never fires it at the ground."
 	if int(u.get("mortar", 0)) > 0:
 		return "Carries a light mortar and drops bombs on anything his side has spotted, behind cover too."
 	if int(u.get("drones", 0)) > 0:
