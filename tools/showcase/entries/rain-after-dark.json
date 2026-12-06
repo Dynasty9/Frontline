@@ -1,0 +1,45 @@
+{
+  "entry": "changelog/unreleased/rain-after-dark.md",
+  "summary": "Two new moods, rain at dusk and rain at night: rain and wet ground with the lamps, windows and headlights of dusk and night.",
+  "medium": "still",
+  "stage": "python tools/launch.py look --res 1280x720 (High, hidden desktop) on this branch; dry dusk/night and rain_dusk/rain_night battles from the same seed and camera.",
+  "rationale": "A new mood is a look, so the same street in the dry mood and the wet one, from the same seed and pose, shows what it adds; a command-camera still and a column show it at the scales players see.",
+  "source_ref": "dines/wet-road-streaks-fd9b0c (Godot 4.7.2, Windows).",
+  "capture": {
+    "street": "--aivai --seed=3 --mood=<dusk|rain_dusk|night|rain_night> --nohud --focus=10,-10 --zoom=14 --pitch=5 --cam-yaw=0 --photo-at=8 --photo=pos:34:1.5:-11,yaw:100,pitch:-3 --photo-capture --photo-quit",
+    "town": "--aivai --seed=3 --mood=rain_night --nohud --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2 --shot-at=8 --quit-after=9",
+    "column": "--scenario=convoy --seed=3 --mood=rain_dusk --nohud --focus=0,-75 --zoom=20 --pitch=8 --cam-yaw=3.14 --shot-at=12 --quit-after=13"
+  },
+  "limitations": [
+    "Stills only: the rain's motion and the thunder are the existing rain mood's, unchanged.",
+    "Compared with Wikimedia Commons photographs of rainy dusks and nights: a flat grey-blue overcast with the far land lost in it, lamps haloed in the wet air, rain seen only where lit. The mountain at dusk stays a faint ghost (about 5% darker than the sky) rather than vanishing outright.",
+    "Second review round: the night's lid is one even grey-blue all round (no glow toward the hidden moon in the sky or the fog, far showers the murk's own colour) and a weak soft light from the cloud keeps the fields just visible."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/rain-after-dark/dusk.jpg",
+      "sha256": "6d6c225422c5c76281a80578331bbd1499015a0e0d2335cc8705336f393d4eef"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/rain-at-dusk.jpg",
+      "sha256": "e3701668b849614ef4adbba48fcd33cd370417c5222f73cfdd8fccd2cc0d3e28"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/night.jpg",
+      "sha256": "58bd3660260d04739e08a6c1135d703039f66d395cd773b526576e6268237d2b"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/rain-at-night.jpg",
+      "sha256": "c04c02bd55c4b9a468cafa25d49aabe189b2be630e4f3b12071e658fd076fd02"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/town-from-above.jpg",
+      "sha256": "99f2af1c044f4a96734f27d3fea6deceae6fc3c5af3c0334027e4d6eefcc64a9"
+    },
+    {
+      "file": "changelog/unreleased/rain-after-dark/column-at-dusk.jpg",
+      "sha256": "9ac0467fff0fe79f868edf38e6b326a792b67307aed51e3c5f82aed09a071b94"
+    }
+  ],
+  "output": null
+}
