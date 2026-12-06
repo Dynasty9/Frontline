@@ -6,6 +6,14 @@ extends RefCounted
 ## menu can list them without compiling the whole game they're played in.
 
 const LIST := [
+	# the tutorial: on a small hand-laid map of its own ("arena": its size; see
+	# TutorialMission.ground), for one player ("solo"), and not to be lost ("safe")
+	{"key": "tutorial", "title": "First Command", "op": "Operation First Light", "side": 0, "seed": 7, "mood": "day", "mins": 10,
+		"solo": true, "safe": true, "arena": 512,
+		"blurb": "New to Frontline? Take a rifle squad through its first fight, one order at a time.",
+		"force": "A rifle squad, then a second, and a battery on call",
+		"area": "A country lane: a wall, a farm, and the village of Aldern",
+		"brief": "Your first command. Sergeant Mercer talks you through it: looking around, moving into cover, winning a firefight, flanking, calling artillery, taking a village and holding it. Nothing here can be lost, so take your time."},
 	{"key": "bridgehead", "title": "Bridgehead", "op": "Operation Broken Crossing", "side": 0, "seed": 1, "mood": "dawn", "mins": 5,
 		"blurb": "Clear a riverside village, seize its bridge and hold it against the counterattack.",
 		"force": "Two rifle squads, an MG team, an AT team and an AMV-7 Marshall",
@@ -44,5 +52,11 @@ static func find(key: String) -> Dictionary:
 
 
 ## The missions the menu offers.
+## The side of the hand-laid map a mission is played on, in metres (0: the
+## ordinary generated battlefield).
+static func arena(key: String) -> int:
+	return int(find(key).get("arena", 0)) if key != "" else 0
+
+
 static func playable() -> Array:
 	return LIST.filter(func(m): return not m.get("hidden", false))

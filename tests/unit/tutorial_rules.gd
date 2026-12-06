@@ -109,9 +109,20 @@ func test_do_also_completes() -> void:
 	eq(_state("train"), MissionDirector.DONE, "the world already being so completes it, whatever was ordered")
 
 
+func test_also_completes_any_kind() -> void:
+	var there := [false]
+	d.add("wall", "Move to the wall", "reach", {"pos": Vector3.ZERO, "also": func() -> bool: return there[0]})
+	d.start("wall")
+	d._evaluate(0.5)
+	eq(_state("wall"), MissionDirector.ACTIVE, "nobody there, and nothing else to say it's done")
+	there[0] = true
+	d._evaluate(0.5)
+	eq(_state("wall"), MissionDirector.DONE, "a step is done once what it was for has happened anyway")
+
+
 func test_support_and_train_note_their_kind() -> void:
 	d.on_cmd(ME, {"t": "support", "kind": "mortar"})
-	d.on_cmd(ME, {"t": "train", "kind": "rifle_squad"})
+	d.on_cmd(ME, {"t": "train", "item": "rifle_squad"})
 	eq(int(d.noted.get("support:mortar", 0)), 1, "support:mortar")
 	eq(int(d.noted.get("train:rifle_squad", 0)), 1, "train:rifle_squad")
 

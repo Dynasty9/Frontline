@@ -167,8 +167,11 @@ func on_cmd(peer: int, d: Dictionary) -> void:
 	if t == "":
 		return
 	note(t, d)
-	if t in ["support", "train"] and d.has("kind"):
-		note("%s:%s" % [t, String(d.kind)], d)
+	# which support, and what's being trained
+	if t == "support" and d.has("kind"):
+		note("support:%s" % String(d.kind), d)
+	elif t == "train" and d.has("item"):
+		note("train:%s" % String(d.item), d)
 
 
 ## Sets an objective going; done and failed (Callables) run when it ends.
@@ -310,6 +313,14 @@ func _evaluate(dt: float) -> void:
 			continue
 		var c: Vector3 = o.pos if o.pos is Vector3 else Vector3.INF
 		var r: float = o.r
+		# "also": the world already as this step would leave it, however that
+		# came about (the men it sends to a wall have gone on past it and won
+		# the fight it was cover for): done, so no step hangs on a thing that
+		# no longer matters
+		var also: Callable = o.get("also", Callable())
+		if also.is_valid() and also.call():
+			_complete(o)
+			continue
 		match String(o.kind):
 			"reach":
 				if _held_by_us(o, c, r) >= maxi(1, int(o.need)):
@@ -387,10 +398,8 @@ func _evaluate(dt: float) -> void:
 					_failed(o)
 			"do":
 				# something the player has to do himself: done once he's been
-				# seen to (note), or once the world is already as it would
-				# leave it ("also"), so a step can't hang on a thing done early
-				var also: Callable = o.get("also", Callable())
-				if o.get("did", false) or (also.is_valid() and also.call()):
+				# seen to (note)
+				if o.get("did", false):
 					_complete(o)
 			"timer":
 				o.prog = float(o.prog) + dt

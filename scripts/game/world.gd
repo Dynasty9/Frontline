@@ -133,7 +133,10 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
+	# a mission with a small map of its own (the tutorial) is that size whatever
+	# the lobby says: every peer reads it from the mission it's sent
+	var arena := MissionList.arena(String(settings.get("mission", "")))
+	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -260,7 +263,10 @@ func build() -> void:
 				MapGen.new(self).scenario(String(settings.scenario))
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
-			await mgen.generate()
+			if MissionList.arena(String(settings.mission)) > 0:
+				Missions.ground(String(settings.mission), mgen)
+			else:
+				await mgen.generate()
 			mission = MissionDirector.new(self, String(settings.mission), mgen)
 			mission.setup()
 			set_mission_info(mission.info())
