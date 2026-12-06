@@ -1125,7 +1125,7 @@ func scenario(sname: String) -> void:
 					world.fires.ignite(st, 0.8)
 			cue.call(4.0, func():
 				for st in world.structures:
-					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -39)).length() < 3.0:
+					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
 						st.take_damage(st.hp + 1.0, null)
 						break)
 		"breach":

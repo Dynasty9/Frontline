@@ -1355,6 +1355,14 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), 1.0 + 2.2 * maxf(ext.x, ext.z))
 
 
+## How big a collapse is (0.7 a garden wall's length, 3 a whole building),
+## from the half extents of what fell: its largest face, so a long thin
+## wall counts as much as the floor it stood round.
+static func collapse_size(ext: Vector3) -> float:
+	var face := maxf(ext.x * ext.z, maxf(ext.x * ext.y, ext.z * ext.y)) * 4.0
+	return clampf(sqrt(maxf(face, 1.0)) * 0.42, 0.7, 3.0)
+
+
 ## Masonry coming down (a wall blown in, a storey or a whole building
 ## falling): no flash and no fire, but the dust of the mortar and plaster and
 ## the brick itself bursting out of it. A curtain of it boils up off the whole
@@ -1367,7 +1375,7 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 ## its heading, `col` its colour.
 func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var span := maxf(ext.x, ext.z)
-	var k := clampf(sqrt(maxf(ext.x * ext.z * 4.0, 1.0)) * 0.45, 0.6, 3.0)
+	var k := collapse_size(ext)
 	var q := Settings.fx_mult()
 	# (dust is the colour of what it came from, paler and greyer: fine powder
 	# scatters light as the solid doesn't)
@@ -2149,7 +2157,7 @@ func _view_process(dt: float) -> void:
 		# fires flicker and gutter: a fast shimmer over slower surges
 		var kk := float(h.get_meta("k", 1.0))
 		l.light_energy = f * fire_light * (0.7 + 0.35 * kk) * (1.0 + 0.3 * sin(t * 17.0 + i * 1.7) + 0.2 * sin(t * 29.0 + i) + 0.25 * sin(t * 3.1 + i * 0.6)) if f > 0.02 else 0.0
-		l.visible = f > 0.02 and not gl  # (no fire light in the browser build: see Fx)
+		l.visible = f > 0.02 and not gl and not h.has_meta(&"unlit")  # (no fire light in the browser build: see Fx)
 		if h.has_meta("off_at") and t > float(h.get_meta("off_at")):
 			h.remove_meta("off_at")
 			for nm in ["Fire", "Embers", "Smoke"]:

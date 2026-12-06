@@ -371,6 +371,9 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			wf.visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
 	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null))
@@ -414,6 +417,9 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
+	for wf in _window_fires:
+		world.fx.vfx.smoulder(wf, 20.0, false)
+	_window_fires.clear()
 
 
 # --- parts ---------------------------------------------------------------------
@@ -3282,7 +3288,8 @@ func _destroyed(quiet := false) -> void:
 		if skind != "medic_tent":
 			# (masonry doesn't go up in a flash when it falls: it comes down in
 			# a cloud of its own dust)
-			_collapse_dust(size * 0.5)
+			# (a house wall's size.y names its colours: it's a storey high)
+			_collapse_dust(Vector3(size.x, 3.0 if skind == "house_wall" else _vis_height(), size.z) * 0.5)
 		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
@@ -5645,10 +5652,48 @@ func _burn_view() -> void:
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
 		world.fx.vfx.set_fire(_fire_fx, burn)
+		if skind == "roof":
+			_window_fires_view()
 	elif _fire_fx and was > 0:
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == "wreck" else (45.0 if skind in ["rubble", "car"] else 30.0))
 		_fire_fx = null
+		for wf in _window_fires:
+			world.fx.vfx.smoulder(wf, 25.0, false)
+		_window_fires.clear()
+
+
+## (view, a roof) The house under a burning roof is burning too: once it's
+## well alight, flames lick out of the tops of its windows and doorways and
+## smoke rolls up the wall over them, the way a house fire vents (the roof's
+## own flames carry the light; these add none). As the roof dies down so do
+## they.
+var _window_fires: Array = []
+var _windows_lit := false
+const WINDOW_FIRES := 5
+
+
+func _window_fires_view() -> void:
+	if not _windows_lit and burn > 0.45:
+		_windows_lit = true
+		var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
+		var found: Array = []
+		for st: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if st.skind == "house_wall" and not st.gone and st.variant in [1, 2, 3] \
+					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
+				found.append(st)
+		# (a few of them: the fire breaks out of one window here and another there)
+		found.sort_custom(func(a, b): return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
+		for st: Structure in found.slice(0, WINDOW_FIRES):
+			var head := 1.75 if st.variant == 2 else 1.85
+			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			wf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(wf)
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
+			_window_fires.append(wf)
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it

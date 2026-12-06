@@ -419,7 +419,7 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 ## shaking under the camera if it's close, and its dust (Vfx.collapse_dust),
 ## which also drifts off into the battle's air as a blast's does.
 func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
-	var k := clampf(sqrt(maxf(ext.x * ext.z * 4.0, 1.0)) * 0.45, 0.6, 3.0)
+	var k := Vfx.collapse_size(ext)
 	Sfx.play("collapse", p, -4.0 + 3.0 * k, 1.15 - 0.1 * k)
 	if world.atmo and world.atmo.air:
 		world.atmo.air.grid.blast(p, 0.6 * k, false, 0.0)
