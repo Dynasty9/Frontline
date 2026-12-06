@@ -10,13 +10,51 @@ protocol = re.search(r"const NET_VERSION := (\d+)", (root / "scripts/autoload/ne
 assert protocol, "NET_VERSION missing"
 destination = pathlib.Path(sys.argv[1])
 assert (destination / "index.wasm").is_file() and (destination / "index.pck").is_file(), "Export the game first"
-# Compress once during the build, rather than on every first visit to a model or battle.
-download = 0
-for filename in ("index.wasm", "index.pck", "index.js"):
-    source = destination / filename
-    packed = gzip.compress(source.read_bytes(), mtime=0)
+
+
+# Compress once during the build, rather than on every first visit to a model
+# or battle. A file that hardly shrinks (most textures are compressed already)
+# is served as it is: returns what a visit downloads.
+def compress(source):
+    raw = source.read_bytes()
+    packed = gzip.compress(raw, mtime=0)
+    if len(packed) > 0.9 * len(raw) and source.stem != "index":
+        return len(raw)
     source.with_suffix(source.suffix + ".gz").write_bytes(packed)
-    download += len(packed)
-# bytes: what a first visit downloads (compressed), which the site says before it starts one
-manifest = {"format": 1, "protocol": int(protocol[1]), "manual": 3, "bytes": download}
+    return len(packed)
+
+
+download = sum(compress(destination / filename) for filename in ("index.wasm", "index.pck", "index.js"))
+# The packs viewer_build.py put beside the game (the real textures, the
+# characters): the page fetches the ones its address asks for (?packs=town,sky;
+# all of them when it doesn't say, as a battle needs) and hands them to the
+# game with its own pack, so they count in its loading bar and are there before
+# its first script runs.
+files = sorted(p for p in destination.iterdir() if p.suffix in (".pck", ".zip") and p.name != "index.pck")
+packs = {p.stem: compress(p) for p in files}
+if packs:
+    page = destination / "index.html"
+    html = page.read_text()
+    anchor = "const engine = new Engine(GODOT_CONFIG);"
+    assert html.count(anchor) == 1, "The export's page no longer starts the game the way the pack loader expects"
+    loader = """
+(function () {
+	const sizes = %s;
+	const asked = new URLSearchParams(location.search).get('packs');
+	const wanted = Object.keys(sizes).filter((file) => asked === null || asked.split(',').includes(file.split('.')[0]));
+	const init = engine.init.bind(engine);
+	let fetched = null;
+	engine.init = function (base) {
+		const ready = init(base);
+		fetched = fetched || Promise.all(wanted.map(function (file) {
+			engine.config.fileSizes[file] = sizes[file];
+			return engine.preloadFile(file, file);
+		}));
+		return Promise.all([ready, fetched]);
+	};
+}());""" % json.dumps({p.name: p.stat().st_size for p in files})
+    page.write_text(html.replace(anchor, anchor + loader))
+# bytes: what a first visit downloads (compressed) before any pack, which the
+# site says before it starts one; packs: what each of those adds
+manifest = {"format": 1, "protocol": int(protocol[1]), "manual": 4, "bytes": download, "packs": packs}
 (destination / "viewer.json").write_text(json.dumps(manifest) + "\n")
