@@ -42,6 +42,7 @@ const TEXT := {
 const ORDER := ["look", "select", "cover", "contact", "flank", "fires", "village", "reinforce", "defend"]
 
 var ctx := {}
+const FIRES_WAIT := 35.0  # s from the call to judging the fire mission: flight, and the rounds landing
 var _did := {}  # (autopilot) what it has ordered for which step, and when
 
 
@@ -126,7 +127,7 @@ func setup(d: MissionDirector) -> void:
 		watch.add(man)
 	watch.order_defend(VILLAGE + Vector3(0, 0, 6.0), -NORTH)
 
-	d.add("look", TEXT.look, "do", {"want": "tut:zoom", "also": func() -> bool: return _looked(d)})
+	d.add("look", TEXT.look, "do", {"want": "", "also": func() -> bool: return _looked(d)})
 	d.add("select", TEXT.select % first.callsign(), "do", {"want": "tut:select"})
 	d.add("cover", TEXT.cover % first.callsign(), "reach", {"pos": WALL, "r": 11.0, "need": 3, "also": func() -> bool: return _picket_gone() or _past_wall(d)})
 	d.add("contact", TEXT.contact, "do", {"want": "contact:long_enough", "also": func() -> bool: return _picket_beaten()})
@@ -187,6 +188,7 @@ func _gun(d: MissionDirector) -> void:
 	d.start("fires", func():
 		d.radio("Mercer: Gun's gone. Village is ahead: get both squads onto it and it's ours.", VILLAGE)
 		d.start("village", func(): _reinforce(d)))
+	_watch_fires(d)
 
 
 func _reinforce(d: MissionDirector) -> void:
@@ -197,6 +199,7 @@ func _reinforce(d: MissionDirector) -> void:
 		"text": "A village you hold sends supply back to your base, and supply buys men. Click the barracks by your base, then Rifle Squad."})
 	d.radio("Mercer: Aldern's ours, and its first lorry-load is in at the base. Supply buys men, sir: get another squad raised at the barracks.", BARRACKS)
 	d.start("reinforce", func(): _defend(d))
+	_watch_reinforce(d)
 
 
 func _defend(d: MissionDirector) -> void:
@@ -249,6 +252,54 @@ func _watch_defence(d: MissionDirector) -> void:
 		d.radio("Mercer: Third squad coming up behind you, sir. Hold on.", VILLAGE)
 		return
 	d.after(2.0, func(): _watch_defence(d))
+
+
+## One fire mission is all the step's supply buys, and shells miss: if the
+## gun has outlived a call, the battery is ready again and paid for, and
+## Mercer says what else would do it.
+func _watch_fires(d: MissionDirector) -> void:
+	if int(d.obj("fires").state) != MissionDirector.ACTIVE:
+		return
+	if _fires_missed(d, true):
+		d.world.rules.support_ready[d.side]["artillery"] = 0.0
+		_afford(float(Defs.SUPPORT.artillery.cost))
+		d.radio("Mercer: He's still firing, sir. The battery's ready again: put it right on the gun, or take the squads round him.", GUN)
+	d.after(2.0, func(): _watch_fires(d))
+
+
+## A fire mission was called, its shells have had time to land, and the gun
+## (`standing`) is still there. True once for each call.
+func _fires_missed(d: MissionDirector, standing: bool) -> bool:
+	var calls := int(d.noted.get("support:artillery", 0))
+	if calls > int(ctx.get("calls", 0)):
+		ctx["calls"] = calls
+		ctx["called_at"] = d.world.time
+		ctx["told"] = false
+		return false
+	if calls == 0 or not standing or bool(ctx.get("told", true)):
+		return false
+	if d.world.time - float(ctx.get("called_at", 0.0)) < FIRES_WAIT:
+		return false
+	ctx["told"] = true
+	return true
+
+
+## Supply spent on something else (a second barracks, a line of sandbags)
+## would leave the step with nothing to train a squad on, and a mission has
+## no lorries to bring more: it's made up for as long as the step waits.
+func _watch_reinforce(d: MissionDirector) -> void:
+	if int(d.obj("reinforce").state) != MissionDirector.ACTIVE:
+		return
+	_afford(float(Defs.SQUADS.rifle_squad.cost))
+	d.after(2.0, func(): _watch_reinforce(d))
+
+
+## Make the base's supply up to what the step in hand costs.
+func _afford(cost: float) -> void:
+	var fb: Structure = ctx.get("fob")
+	if is_instance_valid(fb) and fb.supply < cost:
+		fb.supply = cost
+		fb.net_dirty = true
 
 
 ## A step's prompt, numbered among the steps (the card shows "5 / 9").

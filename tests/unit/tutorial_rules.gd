@@ -183,3 +183,35 @@ func test_spared_soldier_keeps_floor() -> void:
 	var other := _man(1)
 	other.take_damage(500.0, mine, Vector3.FORWARD)
 	check(other.hp <= 0.0 or other.life != Soldier.Life.ALIVE, "the other side gets no such favour")
+
+
+func test_solo_missions_not_hostable() -> void:
+	var keys: Array = MissionList.hostable().map(func(m): return String(m.key))
+	check(not keys.is_empty(), "there are missions to host")
+	check(not keys.has("tutorial"), "the tutorial is for one: it isn't offered to host")
+	check(MissionList.playable().any(func(m): return String(m.key) == "tutorial"), "though it is there to play")
+
+
+func test_step_supply_topped_up() -> void:
+	var tm := TutorialMission.new()
+	var fob := Structure.new()
+	_made.append(fob)
+	tm.ctx = {"fob": fob}
+	fob.supply = 20.0
+	tm._afford(100.0)
+	eq(fob.supply, 100.0, "supply spent on something else is made up to what the step costs")
+	fob.supply = 140.0
+	tm._afford(100.0)
+	eq(fob.supply, 140.0, "and left alone when there's enough")
+
+
+func test_missed_fire_mission_comes_round_again() -> void:
+	var tm := TutorialMission.new()
+	field.time = 100.0
+	check(not tm._fires_missed(d, true), "nothing called yet")
+	d.on_cmd(ME, {"t": "support", "kind": "artillery"})
+	check(not tm._fires_missed(d, true), "the shells are still on their way")
+	field.time = 100.0 + TutorialMission.FIRES_WAIT + 1.0
+	check(not tm._fires_missed(d, false), "the gun is gone: nothing to make up")
+	check(tm._fires_missed(d, true), "the gun outlived the fire mission")
+	check(not tm._fires_missed(d, true), "said once for each call")

@@ -106,6 +106,15 @@ test("each step moves on when he has done it", async () => {
   assert.ok(CONTACT in s, "and the enemy has opened fire");
 });
 
+test("zooming alone is not looking around", async () => {
+  await game.load({ mission: "tutorial", play: true });
+  await game.step(2);
+  await report("zoom");
+  assert.equal((await steps())[LOOK], ACTIVE, "the wheel first: still to pan and turn");
+  await report("turn", "pan");
+  assert.equal((await steps())[LOOK], DONE, "all three, in any order");
+});
+
 test("nobody dies while he is learning", async () => {
   await game.load({ mission: "tutorial", play: true });
   await game.step(2);
