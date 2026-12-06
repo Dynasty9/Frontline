@@ -207,8 +207,8 @@ func fits(mine: Dictionary, s: Dictionary) -> bool:
 
 
 ## (the child, in standby, once the game has compiled) Lay out the battle the
-## launcher hints at, if it hasn't been: a skirmish's own ground (a mission's,
-## or a test setup's, is laid out when it's started).
+## launcher hints at, if it hasn't been: a skirmish's ground or a mission's (a
+## test setup's is laid out when it's started).
 func _tend_ahead() -> void:
 	if not ResourceLoader.has_cached(GameScripts.WORLD) and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) != ResourceLoader.THREAD_LOAD_LOADED:
 		return
@@ -226,14 +226,12 @@ func _tend_ahead() -> void:
 	if FileAccess.file_exists(session + ".ahead"):
 		DirAccess.remove_absolute(session + ".ahead")
 	var cfg: Dictionary = parsed
-	if cfg.is_empty() or cfg.has("mission") or cfg.has("scenario") or cfg.has("perf_at"):
+	if cfg.is_empty() or cfg.has("scenario") or cfg.has("perf_at"):
 		if had:
 			ahead_wanted.emit({})  # (none: the one laid out goes)
 		return
 	var s := _battle_settings(cfg)
-	# (as Net.start_game sets them)
-	s["seed"] = int(s.get("fixed_seed", randi()))
-	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	Net.ground_settings(s, randi())  # (as Net.start_game sets them)
 	_ahead = s
 	_debug("laying out ahead seed=%d" % int(s.seed))
 	ahead_wanted.emit(s.duplicate(true))
@@ -270,8 +268,7 @@ func ahead_stale() -> bool:
 ## the battlefield laid out ahead unless it fixes its own.
 func _as_started(s: Dictionary) -> Dictionary:
 	var out := s.duplicate(true)
-	out["seed"] = int(out.get("fixed_seed", _ahead.seed))
-	out["mood"] = String(out.get("mood", Settings.get_v("mood")))
+	Net.ground_settings(out, int(_ahead.seed))
 	return out
 
 

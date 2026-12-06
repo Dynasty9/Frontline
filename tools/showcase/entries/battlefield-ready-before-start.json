@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/battlefield-ready-before-start.md",
-  "summary": "The single-player simulation started in standby behind the menu goes on, once compiled, to lay out the battlefield the menu would start (ground, town, cover and routes), and holds it until the battle is started; a battle with matching settings takes it over and musters its forces.",
+  "summary": "The single-player simulation started in standby behind the menu goes on, once compiled, to lay out the battlefield the menu would start (ground, town, cover and routes), and holds it until the battle is started; a battle with matching settings takes it over and musters its forces. A mission's ground is laid out the same way while its briefing is open.",
   "medium": "text",
   "stage": "text",
-  "rationale": "A loading-time change with nothing to see: measured with FL_DEBUG_LOAD=1 in headless --local-server runs on seed 3, the player's copy had the battle built 2.2 s after it began to load with the battlefield laid out ahead (--prewarm=ready) against 8.5 to 9.8 s laid out after Start. The finished worlds were compared by hash (entities, random state, navigation grids, roads and 300 sample routes) on seeds 3 and 11 and are identical; tests/local-server.test.mjs holds the two battles to the same state twelve seconds in.",
+  "rationale": "A loading-time change with nothing to see: measured with FL_DEBUG_LOAD=1 in headless --local-server runs on seed 3, the player's copy had the battle built 2.2 s after it began to load with the battlefield laid out ahead (--prewarm=ready) against 8.5 to 9.8 s laid out after Start. The finished worlds were compared by hash (entities, random state, navigation grids, roads and 300 sample routes) on seeds 3 and 11 and are identical; tests/local-server.test.mjs holds the two battles to the same state twelve seconds in. A mission (bridgehead) laid out ahead was built in the player's copy 3.2 s after it began to load against 6.9 s, and is in the same state twelve seconds in.",
   "source_ref": "HEAD",
   "sources": [],
   "output": null

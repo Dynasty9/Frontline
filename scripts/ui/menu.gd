@@ -629,6 +629,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## alone or host it for friends.
 func _build_mission_panel() -> void:
 	ms_panel = _side_panel(1260, -320, 330)
+	# (the simulation in standby lays out the mission whose briefing is open,
+	# and the menu's battle again once it's closed)
+	ms_panel.visibility_changed.connect(_hint_battle)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ms_panel.add_child(v)
@@ -685,6 +688,7 @@ func _open_missions() -> void:
 
 func _pick_mission(key: String) -> void:
 	_ms_key = key
+	_hint_battle()
 	for k in _ms_cards:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
@@ -716,7 +720,7 @@ func _mission_solo() -> void:
 	var m := MissionList.find(_ms_key)
 	ms_panel.visible = false
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"mission": _ms_key, "ai_fill": true}, int(m.side))
+		var local_err := LocalServer.launch(_mission_options(), int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -841,9 +845,18 @@ func _battle_options() -> Dictionary:
 ## (The AI's level changes nothing of the ground: left out, so picking another
 ## doesn't have it laid out again.)
 func _hint_battle() -> void:
+	if ms_panel != null and ms_panel.visible and _ms_key != "":
+		# (with a mission's briefing open, that mission's ground)
+		LocalServer.hint(_mission_options())
+		return
 	var options := _battle_options()
 	options.erase("ai_difficulty")
 	LocalServer.hint(options)
+
+
+## The options the chosen mission is started with.
+func _mission_options() -> Dictionary:
+	return {"mission": _ms_key, "ai_fill": true}
 
 
 func _single_player(side := 0) -> void:

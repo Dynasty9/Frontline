@@ -236,6 +236,21 @@ signal battle_given
 var _given := false
 
 
+## (a world laid out ahead) Laid out as far as it can be without its battle,
+## it waits for it, nothing ticking (give_battle).
+func _hold_for_battle() -> void:
+	if _debug_load:
+		_stage_took("(held for its battle)")
+	waiting = true
+	LocalServer.ahead_laid_out()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	await battle_given
+	process_mode = Node.PROCESS_MODE_INHERIT
+	waiting = false
+	if _debug_load:
+		_stage_took("Mustering the forces")
+
+
 ## (a world laid out ahead) Its battle: the settings the players start it with.
 func give_battle(s: Dictionary) -> void:
 	_given = true
@@ -310,6 +325,13 @@ func build() -> void:
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
 			await mgen.generate()
+			if ahead:
+				# (a mission's forces and works go onto its ground before the
+				# routes are worked out round them: it's held with the ground
+				# laid out, and the rest follows its battle)
+				if abandoned:
+					return
+				await _hold_for_battle()
 			mission = MissionDirector.new(self, String(settings.mission), mgen)
 			mission.setup()
 			set_mission_info(mission.info())
@@ -321,16 +343,7 @@ func build() -> void:
 					await _ground_and_routes()
 				if abandoned:
 					return  # (main.gd frees it: see _lay_out_ahead)
-				if _debug_load:
-					_stage_took("(held for its battle)")
-				waiting = true
-				LocalServer.ahead_laid_out()
-				process_mode = Node.PROCESS_MODE_DISABLED
-				await battle_given
-				process_mode = Node.PROCESS_MODE_INHERIT
-				waiting = false
-				if _debug_load:
-					_stage_took("Mustering the forces")
+				await _hold_for_battle()
 				gen.muster()
 		_load_mark("map generated")
 		if not _staged and LocalServer.child:

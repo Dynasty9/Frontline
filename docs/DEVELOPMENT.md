@@ -51,7 +51,10 @@ started with those settings takes it over and musters its forces; any setting th
 differs but who plays and how the AI commands (`LocalServer.AHEAD_FREE`) has the
 battle laid out as before, and one that arrives part way through stops the laying out
 at its next stage. The battle is the one its seed gives either way
-(`tests/local-server.test.mjs`). A held battlefield is about a gigabyte of memory, so
+(`tests/local-server.test.mjs`). A mission's ground is laid out the same way while its
+briefing is open (the menu hints at it), and held without its forces or routes: the
+mission's own forces and works go onto it, and the routes round them, once it's started.
+A held battlefield is about a gigabyte of memory, so
 the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
 starts the battle as soon as the battlefield is laid out.
 

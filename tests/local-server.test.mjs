@@ -8,9 +8,9 @@ import { ROOT } from "./lib/game.mjs";
 // is pressed, and the battle then takes that battlefield over: it must be
 // the battle the same seed gives when it's laid out after Start.
 
-function battle(extra) {
+function battle(extra, what = ["--seed=3"]) {
   const executable = process.env.GODOT || "godot";
-  const args = ["--headless", "--path", ROOT, "--", "--local-server", "--seed=3", "--team=0", "--quit-after=12", ...extra];
+  const args = ["--headless", "--path", ROOT, "--", "--local-server", ...what, "--team=0", "--quit-after=12", ...extra];
   return new Promise((resolve, reject) => {
     const game = spawn(executable, args, { env: { ...process.env, FL_DEBUG_LOCAL_SERVER: "1", FL_DEBUG_LOAD: "1" } });
     let output = "";
@@ -60,4 +60,21 @@ test("the next battle is fought in the last one's simulation, and is the same ba
   assert.match(again.output, /child standing by again/);
   assert.equal(again.output.match(/LOCAL_SERVER launched pid=/g)?.length, 1, "one simulation process for both battles");
   assert.equal(client(again.output), client(first.output), "the same battle, twelve seconds in");
+});
+
+// A mission's ground is laid out ahead too, while its briefing is open; its
+// forces and works go onto it, and the routes round them, once it's started.
+test("a mission takes over the ground laid out for it, and is the same mission", { timeout: 420_000 }, async () => {
+  const mission = ["--mission=bridgehead"];
+  const after = await battle([], mission);
+  const ahead = await battle(["--prewarm=ready"], mission);
+  for (const run of [after, ahead]) {
+    assert.equal(run.code, 0, run.output);
+    assert.doesNotMatch(run.output, /SCRIPT ERROR/);
+  }
+  assert.match(ahead.output, /its battlefield laid out ahead/);
+  assert.match(ahead.output, /LOAD \(held for its battle\)/);
+  assert.doesNotMatch(after.output, /LOAD \(held for its battle\)/);
+  assert.ok(client(after.output), after.output);
+  assert.equal(client(ahead.output), client(after.output), "the same mission, twelve seconds in");
 });
