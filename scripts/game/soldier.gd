@@ -7,7 +7,7 @@ enum Life {ALIVE, DOWNED, DEAD, SURRENDER, CAPTIVE, HIDDEN}
 enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
 	IDLE_CHAT, IDLE_LAUGH, IDLE_SMOKE, IDLE_SIT, IDLE_STRETCH, IDLE_CHECK, IDLE_LOOK, KICK, SMOTHER, COOK, WINDED,
-	CHUTE}
+	CHUTE, ROPE}
 enum Cov {NONE, LOW, LEAN, HIDE}
 const DIVE_SECONDS := 0.5  # throwing himself flat, from his feet to the dirt
 ## Player-facing activity labels: [text, category]. %s = the related entity's name.
@@ -27,7 +27,7 @@ const DOING := [
 	["Throwing himself on a grenade!", "stress"], ["Kicking the grenade away", "fight"], ["Clearing the house", "fight"],
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
-	["Coming down by parachute", "move"],
+	["Coming down by parachute", "move"], ["Sliding down the rope", "move"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -426,6 +426,8 @@ func _update_doing_work() -> void:
 						d = 51
 					Act.CHUTE:
 						d = 53
+					Act.ROPE:
+						d = 54
 			if d == 0:
 				if hit_dirt_t > 0.0 and act != Act.DIVE:
 					d = 50
@@ -3331,7 +3333,7 @@ func rope_out(v: Vehicle, at: Vector3, yaw: float) -> void:
 	position = at
 	rotation.y = yaw
 	posture = Post.STAND
-	act = Act.CLIMB
+	act = Act.ROPE
 	at_cover = false
 	stop_moving()
 
@@ -3343,7 +3345,7 @@ func _rope_hang() -> void:
 		return
 	if life == Life.ALIVE:
 		posture = Post.STAND
-		act = Act.CLIMB
+		act = Act.ROPE
 
 
 ## Boots on the ground at the foot of the rope: let go, step clear, get down.
@@ -4276,7 +4278,7 @@ var body_offset := Transform3D.IDENTITY
 ## stride time to settle while keeping it within one boot length of the unit.
 func _update_body(dt: float) -> void:
 	body_offset = ip_offset() if srv else Transform3D.IDENTITY
-	if life != Life.ALIVE or not debug_pose.is_empty() or act in [Act.DIVE, Act.FLUNG, Act.VAULT, Act.CLIMB]:
+	if life != Life.ALIVE or not debug_pose.is_empty() or act in [Act.DIVE, Act.FLUNG, Act.VAULT, Act.CLIMB, Act.ROPE]:
 		_body_pos = Vector3.INF
 		return
 	var sample := transform * body_offset

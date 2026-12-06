@@ -1425,7 +1425,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
   kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
   second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
-  them down hold the foot of the ropes for the rest; then the ropes are hauled in and she flies home (or stays
+  them down hold the foot of the ropes for the rest; then the ropes are cast off and she flies home (or stays
   where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
   into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
   them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
@@ -1437,7 +1437,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
   before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
   from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
-  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`).
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
+  with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
+  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
+  it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
+  lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
