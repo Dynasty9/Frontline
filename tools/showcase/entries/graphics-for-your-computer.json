@@ -1,15 +1,55 @@
 {
   "entry": "changelog/unreleased/graphics-for-your-computer.md",
   "summary": "A first launch picks the graphics preset from the hardware, the first battles step it down (or up once) by the measured frame rate, and a slow battle on settings the player chose offers an Optimize button.",
-  "medium": "still",
-  "stage": "Off-screen game render (tools/launch.py shot, 1280x720), the attack scenario, seed 3, with FL_TUNER=offer showing the Optimize card as the battle starts",
-  "rationale": "The one new thing a player sees is the Optimize card; one still shows it in the HUD. Which preset a player ends up on isn't something a picture shows: those rules are checked by tests/unit/graphics_tuner.gd, and the steps were watched with FL_DEBUG_TUNER.",
-  "source_ref": "this branch's working tree at the commit that adds the screenshot",
+  "medium": "motion",
+  "stage": "Actual SettingsPanel in an isolated menu-only fixture, with pointer selection and viewport-routed Tab/Enter; no World or timing probe",
+  "rationale": "The supplemental clip makes keyboard focus, activation, the immediate preset change and the pending-check label visible. The original Optimize still is retained separately.",
+  "source_ref": "93b02f2301a10a814df9203d50726a99139a9e76",
   "sources": [
     {
       "file": "changelog/unreleased/graphics-for-your-computer/optimize.jpg",
       "sha256": "27e9d1a78d28409c07a8dda81d5600eca5f0dbd3cf596b2031e40110809f3925"
+    },
+    {
+      "file": "changelog/unreleased/graphics-for-your-computer/quality-detect.webm",
+      "sha256": "eb2d62087e1cf978bb84b18b3e3ed25823bb1ee8682344ebf63c9b1eecb81360"
+    },
+    {
+      "file": "changelog/unreleased/graphics-for-your-computer/quality-detect.jpg",
+      "sha256": "fc22601e4ad6079475d6861f5783cf22a12ad5c30f5ee7132532a38a85d37370"
     }
   ],
-  "output": null
+  "output": "changelog/unreleased/graphics-for-your-computer/quality-detect.webm",
+  "existing_still_provenance": {
+    "stage": "Off-screen game render (tools/launch.py shot, 1280x720), the attack scenario, seed 3, with FL_TUNER=offer showing the Optimize card as the battle starts",
+    "rationale": "The one new thing a player sees is the Optimize card; one still shows it in the HUD. Which preset a player ends up on isn't something a picture shows: those rules are checked by tests/unit/graphics_tuner.gd, and the steps were watched with FL_DEBUG_TUNER.",
+    "source_ref": "this branch's working tree at the commit that adds the screenshot"
+  },
+  "capture": {
+    "renderer": "Godot 4.7.2 Compatibility OpenGL 4.5; Mesa llvmpipe LLVM 19.1.7 (software)",
+    "frames": 180,
+    "fps": 30,
+    "duration_seconds": 6,
+    "source_resolution": [
+      960,
+      720
+    ],
+    "crop": [
+      196,
+      125,
+      568,
+      470
+    ],
+    "ui_scale_preference": 1.25,
+    "effective_scale": 0.75,
+    "input": "Manual Medium before recording; Tab at 1s; Enter at 2.5s; Low/pending state held to 6s",
+    "profile": "disposable",
+    "limitations": "Real Settings component, isolated from full menu startup. No battle, hardware-performance, Mac or Optimize-loop evidence."
+  },
+  "validation": [
+    "180-frame full decode passed",
+    "Chromium playback to end and exact seeks at 0.5, 1.5, 3, 5.5 seconds passed over local range-capable HTTP",
+    "Focus and preset change reviewed at native 568px embedded width",
+    "Actual ReleaseCard/Stage gallery at source head: correct poster/video SHA256, clip/still selection, playback to end, four exact seeks, focus/result frames reviewed; no page errors."
+  ]
 }

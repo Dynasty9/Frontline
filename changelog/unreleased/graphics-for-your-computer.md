@@ -6,6 +6,11 @@ kind = "new"
 [[screenshots]]
 file = "optimize.jpg"
 caption = "A battle running slowly on settings you chose: the game offers to optimize them rather than changing them itself"
+
+[[videos]]
+file = "quality-detect.webm"
+poster = "quality-detect.jpg"
+caption = "Real Settings UI in an isolated Compatibility/llvmpipe fixture: Tab focuses Detect; Enter changes a manually selected Medium preset to Low and shows the next check as pending. No hardware performance or in-battle Optimize demonstration."
 +++
 
 - **A first guess from your hardware:** a separate graphics card starts on High; a chip built into the processor (an
