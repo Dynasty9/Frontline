@@ -1401,6 +1401,15 @@ func show_game_over(w: int) -> void:
 	var facts := ""
 	if not world.mission_info.is_empty():
 		facts = _mission_head(hv)
+		if String(world.mission_info.get("key", "")) == "tutorial" and int(world.mission_info.get("over", 0)) == 1:
+			# the tutorial, played to the end: remembered, and a word on what
+			# it left out and where that's to be found
+			if world.local_team >= 0:
+				Settings.set_v("tutorial", Settings.TUTORIAL_DONE)
+			var more := UiKit.label(Keys.fill("Not covered here: vehicles, engineers and building, your XO, doctrine, control groups and the tactical map. The Field Manual ({manual}) has them all, and Play vs AI is the place to try them."), 14, UiKit.DIM)
+			more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			more.custom_minimum_size = Vector2(520, 0)
+			hv.add_child(more)
 	else:
 		hv.add_child(UiKit.caps("After-action report", 11, UiKit.FAINT, 600, 2))
 		var t := UiKit.caps("", 34, UiKit.TEXT, 600, 4)
