@@ -11,12 +11,12 @@ caption = "Golden hour from the grass: the painted cloud layer, then cumulus lit
 [[comparisons]]
 before = "dusk-before.jpg"
 after = "dusk-after.jpg"
-caption = "Dusk: the low sun paints the clouds' undersides pink and orange against the cooling sky."
+caption = "Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky."
 
 [[comparisons]]
 before = "day-before.jpg"
 after = "day-after.jpg"
-caption = "Midday: fair-weather cumulus with white tops and grey, flat bases."
+caption = "Midday: fair-weather cumulus, grey underneath with the sun bright round their edges."
 
 [[comparisons]]
 before = "rain-before.jpg"
@@ -35,5 +35,5 @@ caption = "From the command camera tilted low, golden hour's cumulus fill the sk
 - The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.
 - With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash
   with them.
-- They are drawn at a quarter of the screen's resolution and cost about 0.2 ms a frame at 1080p on a fast graphics
-  card, and nothing while the camera looks down at the ground. The browser version keeps the painted clouds.
+- They cost about a millisecond a frame at 1080p on a fast graphics card with the sky filling the view, and nothing
+  while the camera looks down at the ground. The browser version keeps the painted clouds.

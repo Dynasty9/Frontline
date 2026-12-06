@@ -1939,16 +1939,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     base, thickness, deck fill, cumulus-or-stratus and density: `VolumetricClouds.LAYERS`) is marched along each view
     ray over a round earth. Where the cloud is and how thick comes from the cloud shadows' own pattern and drift,
     softened, read where the sun's ray through the slab meets the ground, so each patch of shade on the field lies
-    under the cloud that casts it (the shadows spread 2.5 times wider while the clouds are on, to their size); far
+    under the cloud that casts it (the shadows spread 3.5 times wider while the clouds are on, to their size); far
     off a second, turned reading keeps the pattern's tile from repeating across the sky. Two baked tiling volumes
-    carve it (`tools/vfx/bake_sky_clouds.py`: a Perlin-Worley shape and Worley wisps eroding its edges); cumulus are
-    flat-bottomed and domed, towering where the cover is thickest. Each sample is lit by a short march towards the
-    sun (Beer-Lambert), a dual-lobe Henyey-Greenstein phase for the silver lining round the sun, a few octaves of
-    multiple scattering (Wrenninge 2013), a "powder" darkening of sunward edges and the sky's light from above and
-    below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into the sky's haze.
-    The sun's colour lights them, so golden hour and dusk paint their tops. The view's clouds are marched at a
-    quarter of the resolution (the sky shader's quarter-res pass) with a dithered start that FSR 2 and TAA average
-    away; the sky's lighting map takes a coarse march of its own. Midday trades its photograph for the scattered or
+    carve it (`tools/vfx/bake_sky_clouds.py`). The pattern is only a wide ramp read through a turbulent offset that
+    differs at every height, so the Perlin-Worley shape draws each cloud's edge and no cloud is its outline stood on
+    end; the Worley detail then bites the whole surface into small billows and frays the base into wisps (it only
+    takes cloud away, so no scraps stand off the surface). Cumulus are flat-bottomed and domed, thin at the base
+    and dense towards the top. The ray strides through clear air and takes short steps (28 m near, longer far off)
+    from just before a cloud until it has been clear of one a while (Schneider's cheap and full samples). Each
+    sample is lit by a march towards the sun (Beer-Lambert, its nearest sample in full detail so billows shade one
+    another), a dual-lobe Henyey-Greenstein phase for the silver lining round the sun, a few octaves of multiple
+    scattering (Wrenninge 2013), Schneider's 2017 in-scatter term (light gathers in a cloud's body and leaks from
+    its edges and creases, so billows stand out bright with dark folds between), a darker base and the sky's light
+    from above and below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into
+    the sky's haze. The sun's colour lights them, so golden hour and dusk paint them gold and orange against shaded
+    sides the colour of the sky. The view's clouds are marched at half the resolution (the sky shader's half-res
+    pass, about 1 ms at 1080p on a fast card with the sky filling the view) with each ray's start dithered by
+    interleaved gradient noise, which the filter up smooths away (FSR 2 and TAA average it further); the sky's
+    lighting map takes a coarse march of its own. Midday trades its photograph for the scattered or
     painted sky, whose clouds would clash. The camera reaches the shader through a global (`vc_eye`), so moving it
     never re-renders the sky's lighting.
   - **Time passes** (`time_of_day.gd`, on in Cinematic): the battle's light moves on as it goes. The battle opens at

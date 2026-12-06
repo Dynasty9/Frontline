@@ -13,7 +13,7 @@
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/golden-after.jpg",
-      "sha256": "4a433b4c8c21ce0685b0762e1e19bd96b161e7274ba643e5d2ea0bbcdd7e4266"
+      "sha256": "56d2dc156aaec69a136acf88275e4a1b833f953ebbe2165e2487a20e1103a41e"
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/dusk-before.jpg",
@@ -21,7 +21,7 @@
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/dusk-after.jpg",
-      "sha256": "705b58fe48f233ea2919b920d5622cda91d781db8ba05c687685b52ba526f70c"
+      "sha256": "36ef2f2c414dadd909f9063d5d7eea5ad240677a1c2e2fa1ab9549530f2b89ca"
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/day-before.jpg",
@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/day-after.jpg",
-      "sha256": "00518b0aeca7355610ae61c446a69b58384b966049f00b3ded723f49a9041394"
+      "sha256": "db7f91923c1726766383270dbde323a32d1a649c88cc5158099813c291f0333d"
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/rain-before.jpg",
@@ -37,11 +37,11 @@
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/rain-after.jpg",
-      "sha256": "498785c41eb2c65a9d1a96bc63345a92cc784a6d719ec8ddc06b76d88f027a35"
+      "sha256": "ed4bbf118c73dafb89e5859758280e8dac17c033880e84944c7e2d0c97532844"
     },
     {
       "file": "changelog/unreleased/volumetric-clouds/command-view.jpg",
-      "sha256": "62edac371473092050d16b73905f6ff7ba6fbeeb0fa4a1c94fca555afae38da9"
+      "sha256": "ed17a0107b7fae8387ae3e495f6da665d8787cfcccc1b7c9f25b065aa702f33b"
     }
   ],
   "output": null

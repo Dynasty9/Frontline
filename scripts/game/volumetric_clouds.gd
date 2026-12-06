@@ -11,32 +11,35 @@ extends RefCounted
 ## and how thick (the same `cloud_noise` the cloud shadows read, at the same
 ## drift, so the shade crossing the field is under the cloud that casts it,
 ## CloudShadow), and two small tiling volumes carve it: a billowy Perlin-Worley
-## shape and finer Worley wisps eating at its edges (baked by
+## shape that draws each cloud's edge, and finer Worley detail that bites its
+## surface into small billows and frays its base (baked by
 ## tools/vfx/bake_sky_clouds.py). Each sample is lit by the sunlight left after
 ## a short march towards the sun (Beer-Lambert), with a dual-lobe
 ## Henyey-Greenstein phase for the bright forward scatter of the silver lining,
 ## a few octaves of the same falling off slower for the light scattered over and
 ## over inside a cloud (Wrenninge, "Oz: The Great and Volumetric", 2013), the
-## "powder" darkening of a cloud's sunward edges, and the sky's light from above
-## and below. The light gathered over each step is integrated the
+## gathering of light in a cloud's body that leaves its creases dark (Schneider,
+## "Nubis", SIGGRAPH 2017), and the sky's light from above and below. The light gathered over each step is integrated the
 ## energy-conserving way (Hillaire, "Physically Based Sky, Atmosphere and Cloud
 ## Rendering in Frostbite", 2016), so a coarse step neither brightens nor dims.
 ##
-## It costs: the main view's clouds are marched at a quarter of the resolution
-## (the sky shader's quarter-res pass) and filtered up, a dithered start along
-## each ray hiding the steps (FSR 2 and TAA average the dither over frames),
+## It costs (about 1 ms at 1080p with the sky filling the view): the main
+## view's clouds are marched at half the resolution (the sky shader's half-res
+## pass) and filtered up, long strides through clear air and short steps in
+## cloud, a dithered start along each ray hiding the steps (FSR 2 and TAA
+## average the dither over frames),
 ## and the sky's lighting map takes a cheap march of its own. It goes into the
 ## painted and the physical sky alike (inject), and draws nothing where the
-## renderer has no quarter-res pass (the browser's: supported()).
+## renderer has no half-res pass (the browser's: supported()).
 
 ## The slab of cloud by mood: [base (m), thickness (m), fill (how much of the
 ## sky is cloud whatever the pattern says: a deck), cumulus (1: heaped, tallest
 ## where thickest; 0: a flat-topped deck), density (per metre at full)].
 const LAYERS := {
-	"day": [1300.0, 1100.0, 0.0, 1.0, 0.07],
-	"golden": [1400.0, 950.0, 0.0, 1.0, 0.07],
-	"dawn": [1300.0, 800.0, 0.0, 0.8, 0.06],
-	"dusk": [1500.0, 850.0, 0.0, 0.9, 0.06],
+	"day": [1300.0, 750.0, 0.0, 1.0, 0.07],
+	"golden": [1400.0, 700.0, 0.0, 1.0, 0.07],
+	"dawn": [1300.0, 650.0, 0.0, 0.8, 0.06],
+	"dusk": [1500.0, 650.0, 0.0, 0.9, 0.06],
 	"hazy": [1700.0, 600.0, 0.05, 0.6, 0.03],
 	"night": [1400.0, 900.0, 0.0, 0.8, 0.04],
 	"overcast": [1000.0, 1300.0, 0.62, 0.15, 0.035],
@@ -48,7 +51,7 @@ const LAYERS := {
 const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "snow": 0.55, "night": 0.3}
 ## How much wider the cloud pattern (and so the shadows) is spread while these
 ## clouds are drawn (CloudShadow.set_spread).
-const SPREAD := 2.5
+const SPREAD := 3.5
 ## The shape volume spans about this many metres, the detail this many: each
 ## made to divide the cloud pattern's own tile (MapDims.BIOME *
 ## CloudShadow.STRETCH * SPREAD) a whole number of times, so the drift wraps
@@ -64,7 +67,7 @@ static var _cover: ImageTexture
 
 
 ## Whether the renderer can draw them: Forward+ or Mobile, with their
-## quarter-res sky pass, not the browser's Compatibility renderer.
+## half-res sky pass, not the browser's Compatibility renderer.
 static func supported() -> bool:
 	return not OS.has_feature("web") and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
@@ -123,17 +126,17 @@ static func shader_for(base: Shader) -> Shader:
 static func inject(code: String) -> String:
 	var mode := code.find("render_mode ")
 	if mode >= 0:
-		code = code.substr(0, mode + 12) + "use_quarter_res_pass, " + code.substr(mode + 12)
+		code = code.substr(0, mode + 12) + "use_half_res_pass, " + code.substr(mode + 12)
 	else:
 		var eol := code.find("\n", code.find("shader_type sky"))
-		code = code.substr(0, eol + 1) + "render_mode use_quarter_res_pass;\n" + code.substr(eol + 1)
+		code = code.substr(0, eol + 1) + "render_mode use_half_res_pass;\n" + code.substr(eol + 1)
 	var start := code.find("void sky()")
 	var body := code.find("{", start) + 1
 	var at := code.rfind("COLOR = col;")
 	assert(start > 0 and at > body)
 	var after := at + "COLOR = col;".length()
 	# (a sky shader may not return: the sky's own drawing goes in the else)
-	return code.substr(0, start) + SHADER + code.substr(start, body - start) + QUARTER \
+	return code.substr(0, start) + SHADER + code.substr(start, body - start) + HALF_RES \
 		+ code.substr(body, at - body) + COMPOSITE + code.substr(at, after - at) + "\n\t}" + code.substr(after)
 
 
@@ -169,17 +172,24 @@ static func apply(m: ShaderMaterial, atmo: Atmosphere, on: bool) -> void:
 	var d: Dictionary = atmo._d
 	var sun_col: Color = d.sun
 	var energy := float(d.energy) * atmo.by_mood(SUN_GAIN, 1.0)
-	m.set_shader_parameter("vc_light", Vector3(sun_col.r, sun_col.g, sun_col.b) * energy)
+	var lit := sun_col.srgb_to_linear()
+	m.set_shader_parameter("vc_light", Vector3(lit.r, lit.g, lit.b) * energy)
 	var zen: Color = (d.zenith as Color).srgb_to_linear()
 	var hz: Color = (d.horizon as Color).srgb_to_linear()
 	# the sky's light on a cloud: the dome above its top, the duller horizon and
 	# the ground under its base
-	m.set_shader_parameter("vc_amb_top", Vector3(zen.r + hz.r, zen.g + hz.g, zen.b + hz.b) * 0.5 * float(d.ambient) * 1.4)
+	m.set_shader_parameter("vc_amb_top", Vector3(zen.r * 1.4 + hz.r * 0.6, zen.g * 1.4 + hz.g * 0.6, zen.b * 1.4 + hz.b * 0.6) * 0.5 * float(d.ambient) * 1.4)
 	m.set_shader_parameter("vc_amb_base", Vector3(hz.r, hz.g, hz.b) * float(d.ambient) * 0.3)
 	m.set_shader_parameter("vc_temporal", 1.0 if _temporal() else 0.0)
 	# FL_DEBUG_VC=1..6 draws one term in place of the clouds: the cover, the shape noise and the distance where each
 	# ray meets the slab, the pattern's scale, then what shows through and what is scattered
 	m.set_shader_parameter("vc_debug", OS.get_environment("FL_DEBUG_VC").to_float())
+	# FL_DEBUG_VC_K=a,b,c,d,e,f,g,h tries other shape and light constants (vc_shape_k, vc_lit_k)
+	if OS.has_environment("FL_DEBUG_VC_K"):
+		var k := OS.get_environment("FL_DEBUG_VC_K").split_floats(",")
+		if k.size() >= 8:
+			m.set_shader_parameter("vc_shape_k", Vector4(k[0], k[1], k[2], k[3]))
+			m.set_shader_parameter("vc_lit_k", Vector4(k[4], k[5], k[6], k[7]))
 
 
 static func _by_mood(atmo: Atmosphere, i: int) -> float:
@@ -217,6 +227,8 @@ uniform vec3 vc_amb_base = vec3(0.2);
 uniform vec2 vc_shift = vec2(0.0);
 uniform float vc_temporal = 0.0;
 uniform float vc_debug = 0.0;
+uniform vec4 vc_shape_k = vec4(0.4, 0.9, 160.0, 0.8);  // cover from, to; warp (m); erosion
+uniform vec4 vc_lit_k = vec4(1.0, 0.7, 0.5, 1.0);  // sun; billows' contrast; sky light; density
 uniform vec2 vc_spans = vec2(0.000434, 0.00347);  // the shape and detail volumes a metre
 global uniform vec4 cloud_shadow;  // (CloudShadow: strength, drift, scale)
 global uniform vec4 vc_eye;  // the camera, the frame (for the dither)
@@ -231,8 +243,14 @@ float vc_shell(float e, float mu, float h) {
 	return c / max(b + s, 1e-3);  // (-b + s, without the cancellation)
 }
 
+float vc_remap(float v, float lo, float hi) {
+	return (v - lo) / max(hi - lo, 1e-4);
+}
+
 // how much cloud the pattern puts over a point, 0..1: the cloud shadows' own
-// pattern and drift, read where the sun's ray through this column meets the ground
+// pattern and drift, read where the sun's ray through this column meets the
+// ground. A wide ramp, not a cut-out: the pattern says roughly where, and the
+// billows of the shape volume draw the cloud's actual edge.
 float vc_cover(vec2 xz) {
 	vec2 q = xz - vc_shift;
 	float c = textureLod(vc_pattern, q * cloud_shadow.w + cloud_shadow.yz, 0.0).r;
@@ -244,29 +262,60 @@ float vc_cover(vec2 xz) {
 		float c2 = textureLod(vc_pattern, r * cloud_shadow.w + vec2(0.37, 0.71), 0.0).r;
 		c = mix(c, c2 + (c - 0.5) * 0.4, far);
 	}
-	return clamp(smoothstep(0.45, 0.75, c) + vc_layer.z, 0.0, 1.0);
+	// (eased in: a faint patch of the pattern makes no cloud, not a scrap of one)
+	float a = clamp(vc_remap(c, vc_shape_k.x, vc_shape_k.y), 0.0, 1.0);
+	return clamp(a * a * (3.0 - 2.0 * a) + vc_layer.z, 0.0, 1.0);
 }
 
-float vc_remap(float v, float lo, float hi) {
-	return (v - lo) / max(hi - lo, 1e-4);
-}
-
-// cloud density at p (0..1): h the height through the slab (0 base, 1 top), a the cover
-float vc_density_at(vec3 p, float h, float a, vec3 drift, bool fine) {
-	// cumulus: rounded below, towering where the cover is thickest; a deck: flat
-	// cumulus: flat-bottomed, domed, towering only where the cover is thickest; a deck: flat
-	float top = mix(0.75, 0.2 + 0.8 * sqrt(a), vc_layer.w);
-	float profile = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(top * mix(0.6, 0.2, vc_layer.w), top, h));
-	// (its contrast raised, so the billows, not the pattern's outline, shape the cloud's sides)
-	float s = smoothstep(0.25, 0.95, texture(vc_shape, (p + drift) * vc_spans.x).r);
-	float base = clamp(vc_remap(s * profile, 1.0 - a, 1.0), 0.0, 1.0) * a;
-	if (base <= 0.0 || !fine) {
-		return base;
+// cloud density at p (0..1): `drift` the wind's carry. Schneider's recipe: the
+// shape volume under a height profile, cut back by the cover, its edges eaten
+// by the detail volume.
+// (`mode` 0: the shape alone, for the light's way in; 1: in full; 2: the shape
+// with room to spare, for the strides that look for cloud)
+float vc_density_at(vec3 p, vec3 drift, int mode) {
+	float h = (p.y - vc_layer.x) / vc_layer.y;
+	if (h <= 0.0 || h >= 1.0) {
+		return 0.0;
 	}
-	// the wisps: billows low down, whispy higher up
-	float dn = texture(vc_detail, (p + drift * 1.3) * vc_spans.y).r;
-	float dm = mix(dn, 1.0 - dn, clamp(h * 4.0, 0.0, 1.0));
-	return clamp(vc_remap(base, dm * 0.5, 1.0), 0.0, 1.0);
+	vec3 q = p + drift;
+	// the air is turbulent: the pattern is read a few hundred metres aside, a
+	// different way at every height, so no cloud is its outline stood on end
+	vec2 warp = (vec2(texture(vc_shape, q.zxy * vc_spans.x * 0.31 + 0.31).r, texture(vc_shape, q.yzx * vc_spans.x * 0.27 + 0.67).r) - 0.5)
+		* 2.0 * vc_shape_k.z;
+	float a = vc_cover(p.xz + warp);
+	if (a <= 0.01) {
+		return 0.0;
+	}
+	// cumulus: a flat base and a dome above it, steep at the cloud's edge and
+	// level over its middle; a deck: flat
+	float top = mix(0.8, 0.12 + 0.88 * sqrt(a * (2.0 - a)), vc_layer.w);
+	float grad = smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(top * 0.6, top, h));
+	if (grad <= 0.0) {
+		return 0.0;
+	}
+	float s = texture(vc_shape, q * vc_spans.x).r;
+	// thin and soft at the base, dense and crisp towards the top
+	float rise = mix(0.45, 1.0, clamp(h / max(top, 0.05), 0.0, 1.0));
+	// (even in the thick of the cover the shape volume has its say, so a
+	// cloud's surface is its billows and not the smooth swell of the pattern)
+	float need = 1.0 - a * mix(0.95, 0.85, vc_layer.w);
+	if (mode == 2) {
+		return s * grad > need - vc_shape_k.w * 0.38 - 0.06 ? 1.0 : 0.0;
+	}
+	if (mode == 0) {
+		return clamp(vc_remap(s * grad, need, 1.0) * 2.0, 0.0, 1.0) * rise;
+	}
+	if (s * grad < need - vc_shape_k.w * 0.38) {
+		return 0.0;
+	}
+	// the detail: it bites the whole surface into small hard billows (the
+	// cauliflower of a growing cumulus), and frays the base into wisps. It only
+	// ever takes cloud away, so no scraps are left standing off the surface.
+	vec3 dq = (q + vec3(warp.x, 0.0, warp.y) * 0.3) * vc_spans.y;
+	float dn = texture(vc_detail, dq).r * 0.65 + texture(vc_detail, dq * 3.3 + 0.37).r * 0.35;
+	float dm = mix(1.0 - dn, dn, clamp(h * 5.0, 0.0, 1.0));
+	float base = vc_remap((s - (1.0 - dm) * vc_shape_k.w) * grad, need - vc_shape_k.w * 0.38, 1.0);
+	return clamp(base * 1.8, 0.0, 1.0) * rise;
 }
 
 float vc_hg(float c, float g) {
@@ -295,14 +344,18 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 		float v = vc_debug < 1.5 ? vc_cover(pd.xz) : (vc_debug < 2.5 ? texture(vc_shape, (pd + vec3(offd.x, 0.0, offd.y)) * vc_spans.x).r : (vc_debug < 3.5 ? t0 / 20000.0 : cloud_shadow.w * 4608.0));
 		return vec4(vec3(v), 0.0);
 	}
-	int n = cheap ? 12 : 56;
-	float max_step = cheap ? 600.0 : 170.0;
-	float len = min(t1 - t0, float(n) * max_step);
-	float dt = len / float(n);
-	// (white noise: a gradient pattern's lines showed through as streaks)
-	vec3 dq = fract(vec3(frag.xyx + vc_eye.w * vc_temporal * 17.0) * vec3(0.1031, 0.1030, 0.0973));
-	dq += dot(dq, dq.yzx + 33.33);
-	float dither = fract((dq.x + dq.y) * dq.z);
+	// Long strides through clear air, on the cheap density; at the first cloud a
+	// step back and short ones, until the ray has been clear of it a while
+	// (Schneider 2015). The short step grows with distance, as the detail shrinks.
+	int n = cheap ? 14 : 128;
+	float t_end = min(t1, t0 + 22000.0);
+	float fine_step = cheap ? (t_end - t0) / 14.0 : clamp(t0 * 0.012, 28.0, 220.0);
+	float stride = cheap ? fine_step : fine_step * 3.0;
+	// where along its step each ray starts: interleaved gradient noise (Jimenez
+	// 2014), whose neighbours differ evenly, so the filter up from half
+	// resolution smooths it away as it could not white noise
+	vec2 fq = frag + vc_eye.w * vc_temporal * 5.588;
+	float dither = fract(52.9829189 * fract(dot(fq, vec2(0.06711056, 0.00583715))));
 	vec3 ro = vec3(vc_eye.x, e, vc_eye.z);
 	vec2 off = cloud_shadow.w > 0.0 ? cloud_shadow.yz / cloud_shadow.w : vec2(0.0);
 	vec3 drift = vec3(off.x, 0.0, off.y);
@@ -312,46 +365,57 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 	float ph[3];
 	float gk = 1.0;
 	for (int k = 0; k < 3; k++) {
-		ph[k] = mix(vc_hg(cosl, -0.2 * gk), vc_hg(cosl, 0.78 * gk), 0.62);
+		ph[k] = mix(vc_hg(cosl, -0.2 * gk), vc_hg(cosl, 0.75 * gk), 0.5);
 		gk *= 0.5;
 	}
 	float curve = (1.0 - mu * mu) / (2.0 * VC_EARTH);
-	float light_step = thick * (cheap ? 0.2 : 0.07);
+	float light_step = thick * (cheap ? 0.16 : 0.045);
 	vec3 S = vec3(0.0);
 	float T = 1.0;
+	float t = t0 + dither * stride;
+	bool inside = cheap;
+	int clear = 0;
 	for (int i = 0; i < n; i++) {
-		float t = t0 + (float(i) + dither) * dt;
+		if (t > t_end) {
+			break;
+		}
 		vec3 p = ro + d * t;
 		p.y = e + t * mu + t * t * curve;
-		float h = (p.y - base) / thick;
-		if (h < 0.0 || h > 1.0) {
+		if (!inside) {
+			if (vc_density_at(p, drift, cheap ? 0 : 2) > 0.0) {
+				inside = true;
+				clear = 0;
+				t -= stride - fine_step;
+			} else {
+				t += stride;
+			}
 			continue;
 		}
-		float a = vc_cover(p.xz);
-		if (a <= 0.01) {
-			continue;
-		}
-		float den = vc_density_at(p, h, a, drift, !cheap);
+		float dt = fine_step;
+		t += dt;
+		float den = vc_density_at(p, drift, cheap ? 0 : 1);
 		if (den <= 0.002) {
+			clear++;
+			if (clear > 5 && !cheap) {
+				inside = false;
+			}
 			continue;
 		}
-		float sigma = den * vc_density;
+		clear = 0;
+		float h = (p.y - base) / thick;
+		float sigma = den * vc_density * vc_lit_k.w;
 		// the sunlight left after its way in through the cloud towards p
 		float od = 0.0;
 		float ls = light_step;
 		float lt = 0.0;
-		int nl = cheap ? 2 : 5;
+		int nl = cheap ? 3 : 6;
 		for (int j = 0; j < nl; j++) {
 			lt += ls;
-			vec3 q = p + L * (lt - ls * 0.5);
-			float qh = (q.y - base) / thick;
-			if (qh > 1.0) {
-				break;
-			}
-			od += vc_density_at(q, qh, vc_cover(q.xz), drift, false) * ls;
-			ls *= 1.7;
+			// (the nearest in full: the billows shade one another)
+			od += vc_density_at(p + L * (lt - ls * 0.5), drift, j == 0 && !cheap ? 1 : 0) * ls;
+			ls *= 1.6;
 		}
-		od *= vc_density;
+		od *= vc_density * vc_lit_k.w;
 		// single scattering and the octaves of light scattered over and over
 		float sun = 0.0;
 		float ak = 1.0;
@@ -361,15 +425,23 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 			ak *= 0.5;
 			bk *= 0.5;
 		}
-		// powder: the sunward skin of a cloud, not yet filled with scattered light, is darker
-		float powder = 1.0 - exp(-od * 3.0 - sigma * 60.0);
-		sun *= mix(1.0, powder, 0.55 * (0.5 - 0.5 * cosl) + 0.25);
-		vec3 amb = mix(vc_amb_base, vc_amb_top, smoothstep(0.0, 1.0, h)) * (1.0 - 0.5 * den);
-		vec3 lum = (vc_light * sun * 0.8 + amb) * sigma;
+		// light gathers in the body of a cloud and leaks from its thin edges and
+		// creases: the round billows stand out bright with dark folds between
+		// (Schneider 2017's in-scatter probability), more so towards the top
+		float gather = 0.05 + pow(den, mix(0.5, 1.6, clamp((h - 0.2) / 0.6, 0.0, 1.0)));
+		sun *= mix(1.0, min(gather * 1.6, 1.2), vc_lit_k.y * (0.6 - 0.4 * cosl));
+		// (and little of it finds the very base of a cloud)
+		sun *= 0.35 + 0.65 * smoothstep(0.02, 0.22, h);
+		// the sky lights the top and sides; little reaches the flat base but
+		// what the ground throws back
+		float open = exp(-od * 0.5);
+		vec3 amb = mix(vc_amb_base, vc_amb_top * (0.35 + 0.65 * open), smoothstep(0.0, 0.7, h));
+		vec3 lum = (vc_light * sun * vc_lit_k.x + amb * vc_lit_k.z) * sigma;
 		float tr = exp(-sigma * dt);
 		S += T * (lum - lum * tr) / max(sigma, 1e-7);
 		T *= tr;
-		if (T < 0.02) {
+		if (T < 0.01) {
+			T = 0.0;
 			break;
 		}
 	}
@@ -382,19 +454,19 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 }
 """
 
-## The quarter-res pass: only the clouds (the sky behind is drawn at full res).
-const QUARTER := """
-	if (AT_QUARTER_RES_PASS) {
+## The half-res pass: only the clouds (the sky behind is drawn at full res).
+const HALF_RES := """
+	if (AT_HALF_RES_PASS) {
 		vec4 vcq = AT_CUBEMAP_PASS ? vec4(0.0, 0.0, 0.0, 1.0) : vol_clouds(normalize(EYEDIR), FRAGCOORD.xy, false);
 		COLOR = vcq.rgb;
 		ALPHA = vcq.a;
 	} else {
 """
 
-## The full-res pass lays the clouds over the sky: the view's from the quarter-res
+## The full-res pass lays the clouds over the sky: the view's from the half-res
 ## pass, the lighting map's marched coarsely here (it is small).
 const COMPOSITE := """if (vc_on > 0.0) {
-		vec4 vcf = AT_CUBEMAP_PASS ? vol_clouds(normalize(EYEDIR), FRAGCOORD.xy, true) : QUARTER_RES_COLOR;
+		vec4 vcf = AT_CUBEMAP_PASS ? vol_clouds(normalize(EYEDIR), FRAGCOORD.xy, true) : HALF_RES_COLOR;
 		col = col * vcf.a + vcf.rgb;
 	}
 	"""

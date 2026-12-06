@@ -60,7 +60,7 @@ func _check_settings() -> void:
 func _check_inject() -> void:
 	for code: String in [Atmosphere.with_photo(Atmosphere.SKY_SHADER), PhysicalSky.base_shader().code]:
 		var out := VolumetricClouds.inject(code)
-		_check("a quarter-res pass", out.contains("use_quarter_res_pass") and out.contains("if (AT_QUARTER_RES_PASS)"))
+		_check("a half-res pass", out.contains("use_half_res_pass") and out.contains("if (AT_HALF_RES_PASS)"))
 		_check("braces balance", out.count("{") == out.count("}"), "%d / %d" % [out.count("{"), out.count("}")])
 		_check("the clouds go over the finished sky", out.find("col = col * vcf.a + vcf.rgb;") < out.rfind("COLOR = col;"))
 		_check("the sky's own drawing is all there", out.contains(code.substr(code.find("{", code.find("void sky()")) + 1, 200)))
