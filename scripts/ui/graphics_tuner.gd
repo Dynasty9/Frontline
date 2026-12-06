@@ -235,9 +235,13 @@ func _offer(w: Node, frame: float) -> void:
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
 	var go := UiKit.button("Optimize", "primary", 130, 30)
+	go.focus_mode = Control.FOCUS_ALL
+	go.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
 	go.pressed.connect(func(): Sfx.ui("click"); optimize())
 	row.add_child(go)
 	var no := UiKit.button("Not now", "quiet", 0, 30)
+	no.focus_mode = Control.FOCUS_ALL
+	no.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
 	no.pressed.connect(func(): Sfx.ui("click"); dismiss())
 	row.add_child(no)
 	root.add_child(_card)

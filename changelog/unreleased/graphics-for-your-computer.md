@@ -22,3 +22,5 @@ caption = "A battle running slowly on settings you chose: the game offers to opt
   battle's drawing drops under 30 frames a second, a card offers to **Optimize**. It lowers the graphics a step and
   keeps checking until the battle runs smoothly. **Not now** leaves them alone for the rest of the battle.
 - If you already play on one of the presets, your next battles check it too, but they only ever lower it.
+
+- Detect, Optimize and Not now can be reached with Tab and activated with Enter or Space, with a visible focus outline.

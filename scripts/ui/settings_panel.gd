@@ -51,6 +51,8 @@ func _ready() -> void:
 	pr.add_child(custom)
 	# the preset this computer suggests, checked again in the next battle
 	var detect := UiKit.button("Detect", "secondary", 80, 26)
+	detect.focus_mode = Control.FOCUS_ALL
+	detect.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
 	detect.tooltip_text = "Pick the preset for this computer: a guess from its graphics chip and screen now, checked against the frame rate in your next battle."
 	detect.pressed.connect(func(): GraphicsTuner.detect(); _sync())
 	pr.add_child(detect)
