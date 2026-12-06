@@ -2554,6 +2554,20 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
+- **Cars and trucks** (`hud_wheeled.gd`). Seat: a dial cluster (tachometer, speedometer, fuel, temperature,
+  volts, gear, lamps); trucks, vans and haulers get a lorry's plain panel (speed, fuel, temperature, brake air).
+  The game has no fuel or engine speed, so fuel stands steady, the engine's speed follows road speed and throttle
+  through the gears, and a hurt vehicle runs hot and lights its lamps. Sight: what the weapon is aimed with, by
+  `sight_kind()`: a ring and post (pintle guns), a reflex window (light machine guns, miniguns), a remote weapon
+  station's screen (range along the gun line, belt, bearing, elevation, the next field of view's brackets), a
+  launcher's tracking sight with its lock gate (ATGM carriers), a telescope with a range ladder (recoilless
+  rifles). Outside and Hatch keep the plain overlay.
+- **Artillery** (`hud_arty.gd`). A gun-laying panel in every view: bearing laid and ordered and the elevation in
+  mils (6400 to the circle for western pieces, 6000 written 00-00 for eastern), range to the fall of shot
+  (`Vehicle.pilot_fall_of_shot`), time of flight, charge, the piece's state (ready, traversing, laying, firing,
+  loading) and its rounds or tubes; a north-up plan with the piece's reach as rings and the fall of shot with
+  its spread; the fall of shot marked on the ground. Sight: a panoramic telescope graduated in true mils at
+  each magnification, under an azimuth scale.
 - **Multiplayer.** The host still moves the vehicle. The pilot's computer sends his controls thirty times a
   second, each tick numbered (and each sent three times against loss), and flies the same ticks itself at once
   so the vehicle answers without waiting for the line. The host flies each tick exactly once (catching up after a
