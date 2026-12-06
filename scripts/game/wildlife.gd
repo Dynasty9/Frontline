@@ -3164,18 +3164,51 @@ static func _hare_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## A fish a third of a metre long, deep-bodied, with a forked tail and a
-## dorsal fin.
+## A fish a third of a metre long: a perch in the rivers, a mackerel at sea
+## (the shader paints which). Deepest behind the head, narrowing to the tail
+## stock; a big eye, spiny and soft dorsal fins, a pair of fins under the
+## chest and behind the gills, an anal fin, and a deep-forked tail.
 static func _fish_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bend := Vector2(-0.08, 0.22)
-	_loft(st, [[-0.17, 0.0, 0.0, 0.0], [-0.14, 0.018, 0.028, 0.0], [-0.08, 0.028, 0.05, 0.004], [0.0, 0.026, 0.052, 0.006],
-		[0.07, 0.016, 0.032, 0.004], [0.12, 0.006, 0.012, 0.0], [0.13, 0.0, 0.0, 0.0]], 8, P_BACK, P_BELLY, bend)
+	_loft(st, [[-0.172, 0.0, 0.0, -0.004], [-0.165, 0.01, 0.012, -0.003], [-0.148, 0.018, 0.026, 0.0], [-0.12, 0.025, 0.04, 0.004],
+		[-0.085, 0.029, 0.05, 0.007], [-0.04, 0.03, 0.054, 0.008], [0.01, 0.027, 0.049, 0.007], [0.055, 0.02, 0.036, 0.005],
+		[0.09, 0.012, 0.022, 0.003], [0.115, 0.007, 0.012, 0.001], [0.13, 0.0, 0.0, 0.0]], 10, P_BACK, P_BELLY, bend)
 	var side := Vector3.RIGHT
-	_flat(st, [[Vector3(0, 0.0, 0.12), P_WING, 0.85], [Vector3(0, 0.065, 0.225), P_WING, 1.0], [Vector3(0, 0.0, 0.19), P_WING, 1.0]], side)
-	_flat(st, [[Vector3(0, 0.0, 0.12), P_WING, 0.85], [Vector3(0, 0.0, 0.19), P_WING, 1.0], [Vector3(0, -0.065, 0.225), P_WING, 1.0]], side)
-	_flat(st, [[Vector3(0, 0.052, -0.04), P_WING, 0.1], [Vector3(0, 0.085, 0.0), P_WING, 0.2], [Vector3(0, 0.045, 0.05), P_WING, 0.4]], side)
+	for sx in [1.0, -1.0]:
+		# the eye: a gold ring flush with the head, the black pupil standing proud of it
+		var ec := Vector3(sx * 0.02, 0.012, -0.132)
+		_stick(st, ec - Vector3(sx * 0.004, 0.0, 0.0), ec, 0.0098, 0.0094, P_HEAD, P_HEAD)
+		_stick(st, ec, ec + Vector3(sx * 0.0042, 0.0, 0.0), 0.0058, 0.0052, P_TIP, P_TIP)
+		# the fins behind the gills, and under the chest, laid back along the body
+		var sn := Vector3(sx * 0.3, 1.0, 0.0).normalized()
+		_flat(st, [[Vector3(sx * 0.026, -0.008, -0.098), P_WING, 0.1], [Vector3(sx * 0.044, -0.02, -0.052), P_WING, 0.2], [Vector3(sx * 0.03, -0.022, -0.075), P_WING, 0.15]], sn)
+		_flat(st, [[Vector3(sx * 0.01, -0.043, -0.078), P_WING, 0.1], [Vector3(sx * 0.02, -0.07, -0.04), P_WING, 0.2], [Vector3(sx * 0.008, -0.047, -0.045), P_WING, 0.15]], Vector3(sx, -0.3, 0.0).normalized())
+	# the tail: two pointed lobes and the fork between
+	var rt := Vector3(0.0, 0.011, 0.122)
+	var rb := Vector3(0.0, -0.011, 0.122)
+	var ut := Vector3(0.0, 0.072, 0.232)
+	var lt := Vector3(0.0, -0.072, 0.232)
+	var fk := Vector3(0.0, 0.0, 0.192)
+	_flat(st, [[rt, P_WING, 0.85], [Vector3(0.0, 0.045, 0.16), P_WING, 0.92], [ut, P_WING, 1.0]], side)
+	_flat(st, [[rt, P_WING, 0.85], [ut, P_WING, 1.0], [fk, P_WING, 1.0]], side)
+	_flat(st, [[rt, P_WING, 0.85], [fk, P_WING, 1.0], [rb, P_WING, 0.85]], side)
+	_flat(st, [[rb, P_WING, 0.85], [fk, P_WING, 1.0], [lt, P_WING, 1.0]], side)
+	_flat(st, [[rb, P_WING, 0.85], [lt, P_WING, 1.0], [Vector3(0.0, -0.045, 0.16), P_WING, 0.92]], side)
+	# the spiny first dorsal fin (tall at the front) and the soft second, and the anal fin
+	var d0 := Vector3(0.0, 0.056, -0.075)
+	var d1 := Vector3(0.0, 0.098, -0.05)
+	var d2 := Vector3(0.0, 0.088, -0.02)
+	var d3 := Vector3(0.0, 0.07, 0.012)
+	var d4 := Vector3(0.0, 0.052, 0.018)
+	_flat(st, [[d0, P_WING, 0.05], [d1, P_WING, 0.08], [Vector3(0.0, 0.06, -0.03), P_WING, 0.1]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d1, P_WING, 0.08], [d2, P_WING, 0.12]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d2, P_WING, 0.12], [d3, P_WING, 0.2]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d3, P_WING, 0.2], [d4, P_WING, 0.22]], side)
+	_flat(st, [[Vector3(0.0, 0.047, 0.022), P_WING, 0.25], [Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
+	_flat(st, [[Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.05, 0.078), P_WING, 0.45], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
+	_flat(st, [[Vector3(0.0, -0.032, 0.035), P_WING, 0.3], [Vector3(0.0, -0.064, 0.055), P_WING, 0.38], [Vector3(0.0, -0.022, 0.078), P_WING, 0.45]], side)
 	return st.commit()
 
 
@@ -3550,13 +3583,13 @@ const CRITTER_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 
-// rat, hare, river fish, dolphin, sea fish (sRGB): back, belly, fins and tail, dark, pink, white
+// rat, hare, river fish (a perch), dolphin, sea fish (a mackerel) (sRGB): back, belly, fins and tail, dark, pink, white
 const vec3 PAL[30] = {
 	vec3(0.4, 0.34, 0.28), vec3(0.6, 0.55, 0.49), vec3(0.4, 0.33, 0.28), vec3(0.06, 0.05, 0.05), vec3(0.68, 0.5, 0.47), vec3(0.85, 0.83, 0.8),
 	vec3(0.52, 0.41, 0.28), vec3(0.82, 0.77, 0.68), vec3(0.5, 0.4, 0.28), vec3(0.08, 0.07, 0.06), vec3(0.62, 0.46, 0.4), vec3(0.95, 0.95, 0.93),
-	vec3(0.36, 0.39, 0.28), vec3(0.78, 0.76, 0.66), vec3(0.62, 0.4, 0.24), vec3(0.06, 0.06, 0.05), vec3(0.6, 0.45, 0.4), vec3(0.85, 0.85, 0.82),
+	vec3(0.38, 0.44, 0.26), vec3(0.82, 0.78, 0.6), vec3(0.78, 0.42, 0.22), vec3(0.06, 0.06, 0.05), vec3(0.78, 0.62, 0.3), vec3(0.85, 0.85, 0.82),
 	vec3(0.24, 0.27, 0.31), vec3(0.74, 0.76, 0.78), vec3(0.21, 0.23, 0.27), vec3(0.06, 0.06, 0.07), vec3(0.62, 0.62, 0.64), vec3(0.9, 0.9, 0.9),
-	vec3(0.3, 0.42, 0.45), vec3(0.86, 0.88, 0.89), vec3(0.36, 0.43, 0.46), vec3(0.06, 0.06, 0.07), vec3(0.6, 0.6, 0.62), vec3(0.9, 0.9, 0.9)
+	vec3(0.22, 0.42, 0.42), vec3(0.88, 0.9, 0.9), vec3(0.42, 0.48, 0.5), vec3(0.06, 0.06, 0.07), vec3(0.6, 0.6, 0.62), vec3(0.9, 0.9, 0.9)
 };
 // how many waves to the metre run down each one's body
 const float WAVE[5] = {28.0, 8.0, 15.0, 2.6, 15.0};
@@ -3564,6 +3597,9 @@ const float WAVE[5] = {28.0, 8.0, 15.0, 2.6, 15.0};
 varying vec3 col;
 varying float wet;
 varying vec3 lp;  // where on the body, as modelled (for fur and scales)
+varying vec3 mp;  // (the same, unscaled and unbent: for a fish's markings)
+varying float up;  // how far the surface faces up, on the body as modelled
+varying float fin;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -3582,6 +3618,8 @@ float vnoise(vec3 x) {
 void vertex() {
 	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 4);
 	lp = VERTEX * (sp >= 2 ? (sp == 3 ? 6.0 : 90.0) : 70.0);
+	mp = VERTEX;
+	up = NORMAL.y;
 	float bend = sin(INSTANCE_CUSTOM.r * TAU - VERTEX.z * WAVE[sp]) * INSTANCE_CUSTOM.b * UV2.x;
 	if (INSTANCE_CUSTOM.a > 0.5) {
 		VERTEX.y += bend;
@@ -3597,21 +3635,62 @@ void vertex() {
 		col = PAL[sp * 6 + part];
 	}
 	wet = sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0;
+	// (a fish's fins and eyes aren't silvered like its sides; the code for a
+	// perch's or a mackerel's markings rides in the fourth place)
+	fin = (sp == 2 || sp == 4) && part >= 2 ? 1.0 : 0.0;
+	wet += sp == 4 ? 2.0 : (sp == 2 ? 1.0 : 0.0);
 }
 
 void fragment() {
-	if (!FRONT_FACING) {
+	// (a fin is a single sheet, seen from either side: it faces the eye
+	// whichever way its triangle happens to wind)
+	if (fin > 0.5 ? dot(NORMAL, VIEW) < 0.0 : !FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
 	// fur has a grain, a fish's scales a fine glint; a dolphin's skin is smooth
 	float n = vnoise(lp) * 0.6 + vnoise(lp * 2.4) * 0.4;
 	float w = clamp(wet, 0.0, 1.0);
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * mix(0.82 + 0.34 * n, 0.94 + 0.12 * n, w);  // (clamped: see the bird shader)
+	float fish = wet > 2.5 ? 2.0 : (wet > 1.5 ? 1.0 : 0.0);  // 1 a perch, 2 a mackerel
+	vec3 c = col;
+	float silver = 0.0;
+	if (fish > 0.5 && fin < 0.5) {
+		// above the belly, the markings: a perch's dark bars down the flanks, a
+		// mackerel's wavy black stripes across its back; a line along each side,
+		// and the gill cover's edge
+		float flank = smoothstep(-0.55, 0.1, up);
+		float mark = 0.0;
+		if (fish < 1.5) {
+			float bars = smoothstep(0.45, 0.85, sin((mp.z + 0.06) * 165.0 + mp.y * 20.0) * 0.5 + 0.5);
+			mark = bars * flank * smoothstep(-0.11, -0.07, mp.z) * smoothstep(0.1, 0.06, mp.z) * 0.75;
+		} else {
+			float wave = sin((mp.z + sin(mp.y * 260.0) * 0.006) * 330.0);
+			mark = smoothstep(0.55, 0.9, wave) * smoothstep(0.15, 0.55, up) * smoothstep(-0.12, -0.08, mp.z) * 0.85;
+		}
+		mark = max(mark, (1.0 - smoothstep(0.0, 0.0018, abs(mp.y - 0.012 + mp.z * 0.06))) * smoothstep(-0.6, -0.2, up) * smoothstep(0.1, 0.05, mp.z) * 0.35);
+		mark = max(mark, (1.0 - smoothstep(0.0, 0.003, abs(mp.z + 0.108 - mp.y * 0.25))) * 0.4);
+		// the mouth, a dark cut back from the snout
+		mark = max(mark, (1.0 - smoothstep(0.0, 0.0016, abs(mp.y + 0.0045))) * (1.0 - smoothstep(-0.158, -0.148, mp.z)) * 0.8);
+		c = mix(c, PAL[int(fish) == 1 ? 15 : 27], mark);
+		// the scales: silver under the colour, brightest on the belly
+		silver = mix(0.55, 0.25, smoothstep(-0.4, 0.5, up)) * (1.0 - mark);
+	} else if (fish > 0.5 && mp.x * mp.x < 0.0001) {
+		// the fins down the middle: a perch's dorsals are grey-green (the first
+		// with a black spot at its back), only the fins below bright orange, the
+		// tail between; each fin's rays show as fine lines
+		if (fish < 1.5 && mp.y > 0.04 && mp.z < 0.1) {
+			c = mix(PAL[12], PAL[15], 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.012, length(mp.yz - vec2(0.068, -0.005)))));
+		} else if (mp.z > 0.11) {
+			c = mix(c, PAL[fish < 1.5 ? 12 : 24], 0.4);
+		}
+		float ray = mp.z > 0.11 ? atan(mp.y, mp.z - 0.11) * 70.0 : mp.z * 900.0;
+		c *= 0.86 + 0.14 * sin(ray);
+	}
+	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * mix(0.82 + 0.34 * n, 0.94 + 0.12 * n, w);  // (clamped: see the bird shader)
 	// fur is matte and catches the light at the edge; a fish is silvered, a dolphin wet
-	ROUGHNESS = mix(0.9, 0.28, w);
+	ROUGHNESS = fish > 0.5 ? mix(0.3 + 0.15 * n, 0.55, fin) : mix(0.9, 0.28, w);
 	SPECULAR = mix(0.18, 0.55, w);
-	METALLIC = wet > 0.9 ? 0.3 : 0.0;
-	RIM = 0.4 * (1.0 - w);
+	METALLIC = fish > 0.5 ? silver * (1.0 - fin) : 0.0;
+	RIM = fish > 0.5 ? 0.25 * (1.0 - fin) : 0.4 * (1.0 - w);
 	RIM_TINT = 0.6;
 }
 """

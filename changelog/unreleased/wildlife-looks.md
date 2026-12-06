@@ -1,6 +1,6 @@
 +++
 title = "Better-looking wildlife"
-summary = "Deer, coyotes, bears, hares, rats, birds and fish have truer shapes and coats: dark backs shading to pale bellies, a grain of fur and feathers, antlers on bucks, and birds that stand on their legs."
+summary = "Deer, coyotes, bears, hares, rats, birds and fish have truer shapes and coats: dark backs shading to pale bellies, a grain of fur and feathers, antlers on bucks, birds that stand on their legs, and striped perch and mackerel."
 kind = "improved"
 
 [[screenshots]]
@@ -18,6 +18,10 @@ caption = "Close up: a buck and a grazing doe, before (top) and after (bottom)."
 [[screenshots]]
 file = "birds.jpg"
 caption = "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
+
+[[screenshots]]
+file = "fish.jpg"
+caption = "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
 +++
 
 - Every animal is countershaded the way real ones are, darker along the back and paler underneath, and coats have a
@@ -28,6 +32,10 @@ caption = "Close up: a sparrow, a starling, a pigeon and a crow feeding on the g
 - **Black bears** have a shoulder hump, a big round head, small round ears and a tan muzzle, and are no longer flat black.
 - **Birds** feeding on the ground stand up on their legs, heads up, instead of lying half sunk in the grass. Their legs
   tuck away in flight, and folded wings lie along their sides instead of sticking out.
+- **Fish** are no longer plain silver lozenges. River fish are perch: olive-green with dark bars down the flanks,
+  orange fins below and grey-green spiny fins on the back. Sea fish are mackerel: blue-green backs with wavy black
+  stripes over silver bellies. Both have eyes, a mouth, the gill cover's edge, a line along each side, fins with
+  rays, and a deep-forked tail. Their fins are no longer drawn black from one side.
 - **Rats** stand on little pink feet, with a pointed head, eyes and ears. **Hares** have long flat ears with black
   tips, and their heads sit properly on their bodies.
 - Legs and necks are round instead of square, and a leg carries the coat's colour down from the body, darkening

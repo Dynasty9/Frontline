@@ -312,13 +312,17 @@ func _lineup(world, wl, cam: Camera3D, out: String) -> void:
 		[wl.BIG, 0.85, 0.05, Color(0.5, 2.0 / 8.0, 1.0, 0.0), 0.9, 0.0, 0.0],
 		[wl.DUCK, 1.45, 0.0, Color(0.5, 6.0 / 8.0, 1.0, 0.0), 1.0, 0.0, 0.0],
 		[wl.FISH, 2.05, 0.0, Color(0.0, 2.0 / 8.0, 0.0, 0.0), 1.2, 0.0, 0.0]]
+	# a perch and a mackerel, a little way up off the grass, mid-stroke
+	var fishes := [
+		[wl.FISH, -0.22, 0.0, Color(0.3, 2.0 / 8.0, 0.015, 0.0), 1.2, 0.0, 0.0],
+		[wl.FISH, 0.24, 0.05, Color(0.6, 4.0 / 8.0, 0.015, 0.0), 1.2, 0.0, 0.0]]
 	# [name, row, eye along the row, eye out in front, eye's height, looking at (along, height)]:
 	# the two rows whole, then close up on a few of them
 	var shots := [
 		["big", big, -0.4, 11.5, 1.2, -0.4, 0.6], ["small", small, 0.5, 3.3, 0.45, 0.5, 0.12],
 		["deer", big, -5.2, 3.4, 1.25, -4.9, 0.9], ["coyote", big, -1.4, 2.2, 0.65, -1.4, 0.45],
 		["bear", big, 2.3, 4.6, 1.0, 2.3, 0.7], ["hare", small, -0.75, 1.3, 0.3, -0.75, 0.18],
-		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06]]
+		["birds", small, 0.4, 1.2, 0.22, 0.4, 0.06], ["fish", fishes, 0.0, 0.75, 0.3, 0.0, 0.25]]
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--wl-shots="):

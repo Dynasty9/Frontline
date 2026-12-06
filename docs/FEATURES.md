@@ -2078,7 +2078,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
   drawn. How they look comes from the shader too, at no cost to the frame: each is countershaded (dark above,
   shading to a pale belly round the flanks, as nearly every animal is), with a grain of fur or feathers from a
-  little noise, a sheen where fur catches the light at the edge, silvered fish and wet-skinned dolphins. Bucks
+  little noise, a sheen where fur catches the light at the edge, wet-skinned dolphins, and fish painted by species in the shader (a perch in the rivers, olive with dark
+  bars and orange lower fins; a mackerel at sea, wavy black stripes over its back) on silver scales, with eyes, a
+  mouth, a gill line, a line down each side and rayed fins. Bucks
   carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
   legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
   the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).

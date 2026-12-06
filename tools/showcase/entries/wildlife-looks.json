@@ -3,7 +3,7 @@
   "summary": "Every animal is countershaded with a grain of fur or feathers; deer, coyotes, bears, hares and rats have truer shapes, bucks carry antlers, legs carry the coat down, and birds stand on their legs.",
   "medium": "still",
   "stage": "tools/showcase/wildlife-motion.gd --wl-stage=lineup on --aivai, seed 3, day, Low preset, wildlife Plenty, 1280x720, fixed 30 fps, software renderer",
-  "rationale": "The change is how the animals look, so stills of the same animals before and after show it. The lineup stage stands one of each side on, on level open grass with the sun behind the camera, drawn straight into the wildlife's batches; it takes the two rows whole and then close-ups (--wl-shots). Before is wildlife.gd as of 70b2efad (before this work) with the same stage, the first deer as a doe and the birds unpitched, since neither bucks nor standing birds existed; after is this change. Each image is the band holding the animals, before above after.",
+  "rationale": "The change is how the animals look, so stills of the same animals before and after show it. The lineup stage stands one of each side on, on level open grass with the sun behind the camera, drawn straight into the wildlife's batches; it takes the two rows whole and then close-ups (--wl-shots). Before is wildlife.gd as of 70b2efad (before this work) with the same stage, the first deer as a doe and the birds unpitched, since neither bucks nor standing birds existed; after is this change. Each image is the band holding the animals, before above after. The fish close-up compares with the fish as of the previous commit on this branch, which was still the original fish.",
   "source_ref": "70b2efad compared with this change",
   "sources": [
     {
@@ -25,6 +25,11 @@
       "file": "changelog/unreleased/wildlife-looks/birds.jpg",
       "sha256": "f26cedccb4a980272c6466beca24616daea3c4c8ddf8a295cd6133ab6f48677d",
       "caption": "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
+    },
+    {
+      "file": "changelog/unreleased/wildlife-looks/fish.jpg",
+      "sha256": "d224f17c084b13f2ab5e62e9ab840abe73e091214ad082697273e46741eee807",
+      "caption": "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
     }
   ],
   "output": null
