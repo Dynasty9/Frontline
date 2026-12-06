@@ -333,3 +333,45 @@ frames; the current harness prevents that extra callback. Current mainline
 harness controls also retain the newer zoom/probe options. These historical
 clips isolate the surface-history fix and do not validate later renderer edits.
 Do not grade the comparison or use software capture time as GPU performance.
+
+
+## Research-post cosmetic review
+
+`building-surfaces.tscn -- --building-single --building-kinds=research:0
+--building-seed=7 --building-review --building-out=OUTPUT` records three native
+perspective views at 50, 23 and 21 metres, with a 35-degree field of view. Use
+engine flags `--fixed-fps 12 --resolution 1600x900`; each view lasts three seconds.
+The appearance seed is the preview entity ID (7 gives model RNG seed 55433).
+The final view includes a small matched grazing-light sweep.
+
+Use the same capture script on both source revisions and set `FL_CAPTURE_REF`.
+The fixed cameras do not depend on model bounds. `review-capture.json` records
+every camera and light transform, exposure, renderer and seed; each view also
+saves an early checkpoint. This preview fixture uses the game's model code, without a world or
+simulation. Label it as a fixture, preserve existing
+stills, and keep raw frames outside Git.
+
+### Stop and parking signs
+
+`--building-single --building-kinds=stop_sign_face,stop_sign_worn,stop_sign_back,stop_sign_edge,kerbside_stop,stop_sign_full,parking_sign_face`
+renders the stop sign's face in the sun (orthographic, 1 m high; `stop_sign_worn` is seed `WORN`'s, gouged
+below the word), its back in the sun with the rails and clamps, the whole sign top to foot
+(`stop_sign_full`, its collar), its edge
+seen along the face (the folded rim), the face in its own shade at an angle, and the parking sign's face. Seed 3's
+junctions from the game's camera come from `tests/fixtures/environment-views.gd` with `--capture-set=town` and
+`FL_ONLY_VIEW="stop20,36.2,3.2,20,-39,0.25;stop55,27.8,-13.2,55,-44,2.9"` (several views separated by `;`).
+
+### Stop-sign motion review
+
+Use `--building-single --building-kinds=stop_sign_face --building-stop-review`
+with `--fixed-fps 12 --resolution 1600x900` before the user-argument separator.
+Set `FL_CAPTURE_REF` and `--building-out` separately for each checkout. The same
+stage on both revisions captures 144 frames: a close angular view, a pullback
+to 55 m at 44 degrees and 48-degree FOV, then an approach. The sign-center target
+makes this a scenery fixture, not a town gameplay camera. The subject uses the
+existing stage seed 5; light and exposure stay fixed. `motion-capture.json` records
+every camera/light transform. Retain the first-frame checkpoint and compare those
+records before encoding. A centered 800 by 450 crop from each 1600 by 900 frame
+keeps the native pixel scale in a side-by-side clip. Default-distance evidence
+shows the octagon and white word shape, not readable individual letters. (A review
+stage: the stop-sign entry now ships stills only.)

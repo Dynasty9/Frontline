@@ -136,6 +136,20 @@ func capture() -> void:
 			if piece[0] == "hay":
 				views.append(["farm", piece[1], 34.0, -42.0, 0.7])
 				break
+		# the playground (its soft surfacing marks the middle of the lot),
+		# close up, and as the default battle camera sees it
+		for piece: Array in world.decor:
+			if piece[0] == "soft" and town.grow(20.0).has_point(Vector2(piece[1].x, piece[1].z)):
+				views.append(["playground", piece[1], 15.0, -42.0, 0.7])
+				views.append(["playground-battle", piece[1], 55.0, -44.1, 0.7])
+				break
+		# and its equipment from a few metres off, as someone walking round it
+		# sees it
+		for kind: String in ["swing", "slide", "spring_rider", "roundabout"]:
+			for piece: Array in world.decor:
+				if piece[0] == kind and town.grow(20.0).has_point(Vector2(piece[1].x, piece[1].z)):
+					views.append(["playground-" + kind.replace("_", "-"), piece[1], 7.5, -30.0, 0.7])
+					break
 		print("CAPTURE town bounds=", town)
 	if "--capture-set=hq" in OS.get_cmdline_user_args():
 		# each side's HQ as its own commander first sees it (the battle starts
@@ -149,6 +163,39 @@ func capture() -> void:
 				views.append([hq + "rear", st.position, 26.0, -36.0, float(st.yaw) + 0.55])
 				views.append([hq + "front", st.position, 26.0, -36.0, float(st.yaw) + PI + 0.55])
 				views.append([hq + "plan", st.position, 34.0, -89.0, float(st.yaw)])
+	if "--capture-set=research" in OS.get_cmdline_user_args():
+		# a research post for each side where its commander puts one (behind
+		# its first base, facing the enemy as the AI turns it), built, then
+		# seen as the commander sees it, closer from its door side and from its
+		# back, and close by its door; the battle opens hours before any is
+		# built, so it's put up here
+		views = []
+		# (TrenchNet by path: a class named here would compile before the
+		# autoloads it leans on exist)
+		var trench_net = load("res://scripts/game/trench_net.gd")
+		for team in 2:
+			var fobs: Array = world.rules.fobs(team)
+			if fobs.is_empty():
+				continue
+			var fwd := Vector3.FORWARD if team == 0 else Vector3.BACK
+			var yaw: float = trench_net.snap_yaw(atan2(-fwd.x, -fwd.z))  # (as Defs.yaw_of)
+			var spot := Vector3.INF
+			for ring in 6:
+				for step in 12:
+					var p: Vector3 = fobs[0].position + fwd.rotated(Vector3.UP, PI + (step - 5.5) * 0.25) * (18.0 + ring * 4.0)
+					p = trench_net.snap_foot(p, "research", yaw)
+					if spot == Vector3.INF and world.placement_error(team, "research", p, yaw) == "":
+						spot = p
+			assert(spot != Vector3.INF, "Found no room for a research post")
+			var post = world.spawn("structure", {"skind": "research", "team": team, "pos": spot, "yaw": yaw, "built": true, "progress": 1.0})
+			var name := "research%d-" % team
+			views.append([name + "command", post.position, 55.0, -52.0, yaw])
+			views.append([name + "front", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + PI + 0.6])
+			views.append([name + "rear", post.position + Vector3(0, 1.5, 0), 22.0, -30.0, yaw + 0.6])
+			# and close, low over the T-walls: the glazing in its reveal by daylight
+			views.append([name + "close", post.position + Vector3(0, 2.0, 0), 11.0, -16.0, yaw + PI + 0.75])
+			# and its glazed side from a man's height (placed below)
+			views.append([name + "glazing", post.position, 20.0, -30.0, yaw])
 	if "--capture-set=hq-roadside" in OS.get_cmdline_user_args():
 		# The generated HQ's local +x is the roadside; +z is its own rear.
 		# Match both variants in the same generated world without moving them.
@@ -160,10 +207,12 @@ func capture() -> void:
 				views.append([name + "-roadside-command", st.position + frame * Vector3(3, 0, 1), 50.0, -52.0, float(st.yaw) + 0.85])
 				views.append([name + "-roadside-close", st.position + frame * Vector3(7, 0, 1.5), 22.0, -32.0, float(st.yaw) + 1.05])
 	# (FL_ONLY_VIEW="name,x,z,distance,pitch,yaw": just that view, to match a
-	# camera another revision chose)
+	# camera another revision chose; several separated by ";")
 	if OS.has_environment("FL_ONLY_VIEW"):
-		var f := OS.get_environment("FL_ONLY_VIEW").split(",")
-		views = [[f[0], Vector3(float(f[1]), 0, float(f[2])), float(f[3]), float(f[4]), float(f[5])]]
+		views = []
+		for one in OS.get_environment("FL_ONLY_VIEW").split(";"):
+			var f := one.split(",")
+			views.append([f[0], Vector3(float(f[1]), 0, float(f[2])), float(f[3]), float(f[4]), float(f[5])])
 	if "--capture-set=trenches" in OS.get_cmdline_user_args():
 		views = [["trenches", Vector3(0, 0, -28), 24.0, -48.0, 0.5]]
 	if "--capture-set=fortifications" in OS.get_cmdline_user_args():
@@ -434,6 +483,16 @@ func capture() -> void:
 					world.cam.cam.global_position = eye
 					world.cam.cam.look_at(target)
 					break
+		if String(view[0]).begins_with("research") and String(view[0]).ends_with("-glazing"):
+			# a research post's glazed -x side from 9 m out at a man's eye, a
+			# little toward its door end (the RTS camera keeps well above that)
+			var b := Basis(Vector3.UP, float(view[4]))
+			var target: Vector3 = view[1] + b * Vector3(-3.2, 0, -0.5)
+			target.y = world.ground_y(target) + 2.0
+			var eye: Vector3 = view[1] + b * Vector3(-9.5, 0, -3.0)
+			eye.y = world.ground_y(eye) + 1.75
+			world.cam.cam.global_position = eye
+			world.cam.cam.look_at(target)
 		if view[0] in ["house-kerb", "brick-kerb", "stone-kerb"]:
 			# square on to the wall from 7 m out (its outside is its +z)
 			var wall: Vector3 = view[1]

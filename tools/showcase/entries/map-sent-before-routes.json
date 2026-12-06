@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/map-sent-before-routes.md",
+  "summary": "A local server answers its player's _client_ready straight after MapGen.generate (multiplayer.poll), then polls while terrain.tick and Nav.finalize wait on their worker groups (World.wait_group, World.pump_now), so the client's load overlaps the host's cover and routes.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: Start to playable in a solo Low battle (seed 3, quiet machine) went from 31.2 and 34.0 s to 27.1-31.2 s over four runs; the map now leaves the server at 'map generated', 4 s before 'navigation ready'. tests/local_server_test and the unit tests pass.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

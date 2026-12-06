@@ -107,13 +107,14 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 		_aprons()
 	for group in roads:
 		for path in group:
-			reserve_path(path, 15.0, 110.0)
+			_note_path(path, 15.0, 110.0)
 	for river in water.rivers:
-		reserve_path(river.pts, float(river.w) * 0.5 + 18.0, 125.0, 125.0)
+		_note_path(river.pts, float(river.w) * 0.5 + 18.0, 125.0, 125.0)
 	for pond in water.ponds:
-		reserve_disc(pond.c, float(pond.r) + 12.0, 45.0, 110.0)
+		_note_disc(pond.c, float(pond.r) + 12.0, 45.0, 110.0)
 	for site in settlements:
-		reserve_disc(site[0], site[1], 100.0, 100.0)
+		_note_disc(site[0], site[1], 100.0, 100.0)
+	_reserve_noted()
 	# Till and old river terraces leave a valley floor rolling, not planed: a few
 	# metres over a few hundred, enough to fold a squad from view. Roads ride over
 	# it; water and settlements keep their level ground.
@@ -376,18 +377,49 @@ func _erode(seed_value: int, branching := false) -> void:
 			p = next
 
 
-func reserve_path(points: PackedVector3Array, width: float, blend: float, level := 0.0) -> void:
+func _note_path(points: PackedVector3Array, width: float, blend: float, level := 0.0) -> void:
 	for i in range(points.size() - 1):
 		var a := points[i]
 		var b := points[i + 1]
 		var steps := maxi(1, ceili(Defs.flat(b - a).length() / (STEP * 2.0)))
 		for j in steps + 1:
-			reserve_disc(a.lerp(b, float(j) / steps), width, blend, level)
+			_note_disc(a.lerp(b, float(j) / steps), width, blend, level)
 
 
 ## Hills give way to graded ground here, over `blend` metres; with a `level`
 ## margin the rolling valley floor flattens too, over that many metres.
 func reserve_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
+	_reserve_one(p, radius, blend, level)
+
+
+## (generate) A disc to reserve, noted to be laid with the rest (_reserve_noted).
+func _note_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
+	_discs.append_array([p.x, p.z, radius, blend, level])
+
+
+## The noted discs, laid on the ground: in the native extension when it's
+## loaded (Windows and Linux; a road is a chain of a couple of thousand
+## overlapping discs, each over thousands of cells, seconds of script), the
+## same sums to the bit; or here, in the order they came (each takes the
+## least of what it and the rest give a cell, so the order changes nothing).
+var _discs := PackedFloat64Array()
+
+
+func _reserve_noted() -> void:
+	# (the extension's bindings belong to the main thread)
+	if ClassDB.class_exists("LandformReserve") and not OS.has_environment("FL_GD_RESERVE") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		var out: Array = ClassDB.instantiate("LandformReserve").call("reserve_discs", reserve, calm, n, half, STEP, _discs)
+		if out.size() == 2:
+			reserve = out[0]
+			calm = out[1]
+			_discs.clear()
+			return
+	for k in range(0, _discs.size(), 5):
+		_reserve_one(Vector3(_discs[k], 0.0, _discs[k + 1]), _discs[k + 2], _discs[k + 3], _discs[k + 4])
+	_discs.clear()
+
+
+func _reserve_one(p: Vector3, radius: float, blend: float, level: float) -> void:
 	var reach := radius + maxf(blend, level)
 	var lo := Vector2i(floori((p.x - reach + half) / STEP), floori((p.z - reach + half) / STEP)).clamp(Vector2i.ZERO, Vector2i.ONE * (n - 1))
 	var hi := Vector2i(ceili((p.x + reach + half) / STEP), ceili((p.z + reach + half) / STEP)).clamp(Vector2i.ZERO, Vector2i.ONE * (n - 1))

@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/bows-throw-spray.md",
+  "summary": "A bow driven into a wave throws sheets of spray out either side and leaves foam round the stem.",
+  "medium": "still",
+  "stage": "Off-screen game render (tools/launch.py look), the naval scenario, seed 3, a fixed camera on the patrol boat at 12.3 s, a quarter of a second after a slam",
+  "rationale": "The sheets are a shape in the air at one moment; a matched still shows them against the same frame without. A clip would show their rise and fall better.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "The commit before it on this branch (143b7b42), same command without the switch.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900 cropped, --fixed-fps 30",
+    "view": "FL_DEBUG_SLAM=1 --scenario=naval --seed=3 --nohud --mood=day --focus=388,-86 --zoom=10 --pitch=-30 --cam-yaw=0 --shot-at=12.3"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit test water_sea (bow_slam) passes",
+    "Unforced runs print 4 slams in 30 s in golden light and 10 in rain for the two patrol boats (FL_DEBUG_SPRAY)",
+    "Off-screen renders at High (look), Low (shot) and the browser's renderer (web, CPU particles): sheets drawn, no script or shader errors"
+  ],
+  "limitations": [
+    "The pictured slam is forced at full strength with FL_DEBUG_SLAM; most slams in fair weather are a third to a half as strong.",
+    "A still: the sheets' motion is not shown.",
+    "Spindrift off the wave crests in a blow was tried and left out: it read as dots or not at all."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/bows-throw-spray/slam-after.jpg",
+      "sha256": "3b9b08dcae0e213b6e5bdd83a18b2f573f6069de117a312cdfde656c1c774517"
+    },
+    {
+      "file": "changelog/unreleased/bows-throw-spray/slam-before.jpg",
+      "sha256": "63e6fcbe9b1bc55c1d15677c57ba9742b251be11ddae526cbb903628226d1e82"
+    }
+  ],
+  "output": null
+}

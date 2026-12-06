@@ -19,6 +19,8 @@ const COMPONENTS := ["wall_plaster", "wall_brick", "wall_stone", "wall_timber", 
 	"dish", "mast", "drum", "crate", "pallet", "wire_cable", "wire_barbed", "wire_topping", "fence_picket", "fence_post_rail",
 	"fence_railings", "fence_close_board", "fence_paling", "fence_chain_link", "fence_bow_top", "fence_security", "fence_panels", "fence_improvised"]
 
+## The stage seed a stop sign is gouged below its word with (stop_sign_worn).
+const WORN := 4
 var output := "/tmp/building-surfaces"
 var kinds: Array[String] = []
 var single := false
@@ -26,6 +28,9 @@ var components := false
 var view_direction := Vector3(1.0, 0.7, -1.35)
 var night := false  # --building-night: the lamps on, the sun down
 var motion := false
+var review := false
+var appearance_seed := 0
+var stop_review := false
 var orbit_review := false
 var motion_cells := []
 var cameras := {}  # subject -> [centre x, y, z, size, distance] as framed (in capture.json)
@@ -45,11 +50,18 @@ func _ready() -> void:
 			output = arg.trim_prefix("--building-out=")
 		elif arg.begins_with("--building-kinds="):
 			kinds.assign(arg.trim_prefix("--building-kinds=").split(","))
+		elif arg == "--building-stop-review":
+			stop_review = true
+			motion = true
 		elif arg == "--building-orbit-review":
 			orbit_review = true
 			motion = true
 		elif arg == "--building-motion":
 			motion = true
+		elif arg == "--building-review":
+			review = true
+		elif arg.begins_with("--building-seed="):
+			appearance_seed = int(arg.trim_prefix("--building-seed="))
 		elif arg == "--building-single":
 			single = true
 		elif arg == "--building-rear":
@@ -69,7 +81,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(output)
 	var manifest := {"renderer": RenderingServer.get_current_rendering_method(), "subjects": kinds, "single": single,
 		"components": components, "view_direction": str(view_direction), "motion": motion, "orbit_review": orbit_review,
-		"motion_frames": 48 if motion else 0, "motion_stage": ("Orthographic native component fixture; fixed exposure and lighting, camera orbit" if orbit_review else "Orthographic native component fixture; fixed exposure, grazing directional light") if motion else ""}
+		"motion_frames": (144 if stop_review else 48) if motion else 0, "stop_review": stop_review, "motion_stage": ("Perspective native stop-sign fixture; matched pullback and approach" if stop_review else "Orthographic native component fixture; fixed exposure and lighting, camera orbit" if orbit_review else "Orthographic native component fixture; fixed exposure, grazing directional light") if motion else ""}
 	FileAccess.open(output.path_join("capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "\t"))
 	var per_page := 1 if single else (6 if components else 6)
 	for start in range(0, kinds.size(), per_page):
@@ -86,7 +98,9 @@ func _ready() -> void:
 		var name := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
 		get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
 		print("BUILDING_CAPTURE " + name)
-		if motion:
+		if review:
+			await _review(name)
+		elif motion:
 			await _motion(name)
 		motion_cells.clear()
 		grid.free()
@@ -186,10 +200,30 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		camera.size = 1.25 if kind == "kerbside_stop" else 1.8
 		camera.position = center + Vector3(1.7, 0.65, -3.5)
 		camera.look_at(center)
+	if kind == "stop_sign_full":
+		# the whole stop sign, top to foot, the face in its own shade: the
+		# post, its splashed foot and the collar it's set in
+		center = Vector3(0, 1.3, 0)
+		camera.size = 2.8
+		camera.position = center + Vector3(1.7, 0.65, -3.5)
+		camera.look_at(center)
+	if kind in ["stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "parking_sign_face"]:
+		# the stop sign close enough to read its lettering's shapes: its face
+		# a little off square with the sun on it (one gouged low down), its bare back in the sun, or its edge seen along the
+		# face (the folded rim, the clamps behind); the parking sign's face as
+		# the stop sign's
+		center = Vector3(0, 2.12 if kind == "parking_sign_face" else 2.15, 0)
+		camera.size = 1.2 if kind == "parking_sign_face" else 1.0
+		var eye := {"stop_sign_face": Vector3(0.9, 0.3, -3.5), "stop_sign_worn": Vector3(0.9, 0.3, -3.5), "stop_sign_back": Vector3(1.6, 0.8, 3.0), "stop_sign_edge": Vector3(3.3, 0.35, -0.9), "parking_sign_face": Vector3(0.9, 0.3, -3.5)}
+		camera.position = center + (eye[kind] as Vector3)
+		camera.look_at(center)
+		# (the back with the sun on it, from above and to one side, so the
+		# rails and clamps throw their shadows on the sheet)
+		sun.rotation_degrees = Vector3(-38, 25, 0) if kind == "stop_sign_back" else Vector3(-35, 160, 0)
 	cameras[kind] = [center.x, center.y, center.z, camera.size, camera.position.distance_to(center)]
-	motion_cells.append({"camera": camera, "sun": sun, "center": center, "size": camera.size})
+	motion_cells.append({"camera": camera, "sun": sun, "environment": env, "center": center, "size": camera.size})
 	var label := Label.new()
-	label.text = kind.replace("_", " ").to_upper()
+	label.text = "RESEARCH POST - NATIVE FIXTURE" if review else kind.replace("_", " ").to_upper()
 	label.position = Vector2(14, 12)
 	label.add_theme_font_size_override("font_size", 24 if single else 16)
 	cell.add_child(label)
@@ -308,6 +342,56 @@ func _subject(kind: String) -> Node3D:
 				street.call("belongings", k.at_point(Vector3(-4.6, 0, -1.4)), rng)
 				street.call("belongings", k.at_point(Vector3(-1.2, 0, -1.6)), rng)
 			return kit_root
+		"playground":
+			# a playground's equipment on its soft surfacing (BuildingPlay, where it exists)
+			var play := Node3D.new()
+			if ResourceLoader.exists("res://scripts/game/building_play.gd"):
+				var bp: GDScript = load("res://scripts/game/building_play.gd")
+				var pr := RandomNumberGenerator.new()
+				pr.seed = 2
+				var pk := BuildingKit.nodes(play, pr)
+				var cols := [Color(0.78, 0.2, 0.14), Color(0.2, 0.42, 0.75), Color(0.92, 0.72, 0.18), Color(0.25, 0.6, 0.3), Color(0.85, 0.42, 0.12)]
+				if bp.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "surfacing"):
+					# laid out on a lot as a town lays one out (TownGen.playground_layout),
+					# on its rubber floor, the street and its gate towards -z
+					var lot := Vector2(15.0, 14.5)
+					var plan: Array = TownGen.playground_layout(lot.x, lot.y)
+					bp.call("surfacing", pk, lot.x, lot.y, plan, 1.0, pr)
+					var yaws := {"d": 0.0, "n": -PI * 0.5, "n_back": PI * 0.5, "": 0.0}
+					var rider := 0
+					for piece: Array in plan:
+						var at: Vector2 = piece[1]
+						var pp := pk.at_point(Vector3(at.x, 0, at.y), Vector3(0, yaws[piece[2]], 0))
+						match String(piece[0]):
+							"swing":
+								bp.call("swings", pp, cols[3], true)
+							"slide":
+								bp.call("slide", pp, cols[0], cols[1])
+							"climber":
+								bp.call("climber", pp, cols[4])
+							"sandbox":
+								bp.call("sandpit", pp, pr)
+							"seesaw":
+								bp.call("seesaw", pp, cols[1])
+							"roundabout":
+								bp.call("roundabout", pp, [cols[0], cols[2]])
+							"spring_rider":
+								bp.call("spring_rider", pp, rider, pr)
+								rider += 1
+					return play
+				pk.box(Vector3(14.0, 0.04, 10.0), Vector3(0, -0.02, 0), "rubber", Color(0.32, 0.36, 0.3))
+				bp.call("swings", pk.at_point(Vector3(-4.0, 0, 2.8)), cols[1], true)
+				bp.call("slide", pk.at_point(Vector3(3.2, 0, 2.6), Vector3(0, PI, 0)), cols[0], cols[2])
+				bp.call("climber", pk.at_point(Vector3(3.6, 0, -2.4)), cols[3])
+				bp.call("sandpit", pk.at_point(Vector3(-3.8, 0, -2.4)), pr)
+				bp.call("seesaw", pk.at_point(Vector3(0, 0, 0.2), Vector3(0, PI * 0.5, 0)), cols[2])
+				bp.call("roundabout", pk.at_point(Vector3(0.2, 0, -3.4)), cols)
+				if bp.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "spring_rider"):
+					# (and its spring riders, where it has them)
+					bp.call("spring_rider", pk.at_point(Vector3(-1.3, 0, 3.6), Vector3(0, PI * 0.5, 0)), 0, pr)
+					bp.call("spring_rider", pk.at_point(Vector3(-0.1, 0, 3.3), Vector3(0, PI * 0.5, 0)), 1, pr)
+					bp.call("spring_rider", pk.at_point(Vector3(5.8, 0, -0.4), Vector3(0, PI * 0.5, 0)), 2, pr)
+			return play
 		"poles":
 			# the overhead line along a verge: a plain pole, one carrying the
 			# street's transformer, another plain, the wires strung between
@@ -409,13 +493,15 @@ func _subject(kind: String) -> Node3D:
 					br.seed = 3 + i
 					farm.call("bales", BuildingKit.nodes(row, br).at_point(Vector3(-4.5 + i * 3.0, 0, 0), Vector3(0, 0.3 * i, 0)), 3 - i % 2, i >= 2, br)
 			return row
-		"kerbside_stop", "kerbside_lamp_joint":
+		"kerbside_stop", "kerbside_lamp_joint", "stop_sign_face", "stop_sign_worn", "stop_sign_back", "stop_sign_edge", "stop_sign_full", "parking_sign_face":
 			var detail := Node3D.new()
 			var rng := RandomNumberGenerator.new()
-			rng.seed = 5
+			# (seed WORN gives a sign gouges below its word)
+			rng.seed = WORN if kind == "stop_sign_worn" else 5
 			var kit := BuildingKit.nodes(detail, rng)
-			if kind == "kerbside_stop": BuildingKerbside.stop_sign(kit, rng)
-			else: BuildingKerbside.column(kit)
+			if kind == "kerbside_lamp_joint": BuildingKerbside.column(kit)
+			elif kind == "parking_sign_face": BuildingKerbside.parking_sign(kit)
+			else: BuildingKerbside.stop_sign(kit, rng)
 			return detail
 		"kerbside":
 			# street lamps, a lantern, a hydrant, a stop sign, a mailbox and the
@@ -481,7 +567,7 @@ func _subject(kind: String) -> Node3D:
 		"factory":
 			return Structure.preview_model("factory", 0)
 		"research":
-			return Structure.preview_model("research", 0)
+			return Structure.preview_model("research", 0, 0, Vector3.ZERO, false, appearance_seed)
 		"medic_tent":
 			return Structure.preview_model("medic_tent", 0)
 		"bunker":
@@ -507,7 +593,7 @@ func _subject(kind: String) -> Node3D:
 	if ":" in kind:
 		# any structure kind, for a side: "barricade:1", "ammo_cache:0"
 		var spec := kind.split(":")
-		return Structure.preview_model(spec[0], int(spec[1]), int(spec[2]) if spec.size() > 2 else 0)
+		return Structure.preview_model(spec[0], int(spec[1]), int(spec[2]) if spec.size() > 2 else 0, Vector3.ZERO, false, appearance_seed)
 	var holder := Node3D.new()
 	var builder := "res://tools/showcase/building-components.gd"
 	if components and ResourceLoader.exists(builder):
@@ -766,6 +852,9 @@ func _bounds(node: Node3D, parent: Transform3D) -> AABB:
 ## Actual building materials under grazing light; orthographic fixture, not gameplay.
 ## --building-motion writes 48 frames for playback at --fixed-fps 12.
 func _motion(kind: String) -> void:
+	if stop_review:
+		await _stop_motion(kind)
+		return
 	var folder := output.path_join(kind + "-frames")
 	assert(DirAccess.make_dir_recursive_absolute(folder) == OK)
 	for frame in 48:
@@ -783,3 +872,83 @@ func _motion(kind: String) -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		assert(get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.png" % frame)) == OK)
+
+
+## Fixed research-post inspection cameras, independent of changing model bounds.
+## Native preview geometry only: no simulation, site layout or equipment behavior.
+func _review(kind: String) -> void:
+	assert(single and motion_cells.size() == 1 and kind.get_slice(":", 0) == "research", "Review requires one research post")
+	var cell: Dictionary = motion_cells[0]
+	var camera: Camera3D = cell.camera
+	var sun: DirectionalLight3D = cell.sun
+	var env: Environment = cell.environment
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 35.0
+	var views := [
+		["Command-distance silhouette", Vector3(0, 3.2, 0), 50.0, Vector3(1, 0.9, -1.35), Vector3(-32, -38, 0)],
+		["Front close: surface joins", Vector3(0.5, 3.4, 0), 23.0, Vector3(1, 0.8, -1.35), Vector3(-32, -38, 0)],
+		["Rear close: materials and contact", Vector3(0.8, 2.8, 0.4), 21.0, Vector3(1.15, 0.85, 1.35), Vector3(-22, 135, 0)],
+	]
+	var records := []
+	for index in views.size():
+		var spec: Array = views[index]
+		var center: Vector3 = spec[1]
+		var distance := float(spec[2])
+		camera.position = center + (spec[3] as Vector3).normalized() * distance
+		camera.look_at(center)
+		sun.rotation_degrees = spec[4]
+		for warmup in 12: await get_tree().process_frame
+		var folder := output.path_join("view-%d" % index)
+		assert(DirAccess.make_dir_recursive_absolute(folder) == OK)
+		var frames := []
+		for frame in 36:
+			var orbit := sin(TAU * float(frame) / 35.0) * 0.065
+			camera.position = center + (spec[3] as Vector3).rotated(Vector3.UP, orbit).normalized() * distance
+			camera.look_at(center)
+			if index == 2: sun.rotation_degrees.y = 135.0 + sin(TAU * float(frame) / 35.0) * 12.0
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var shot := get_viewport().get_texture().get_image()
+			assert(shot.save_png(folder.path_join("%04d.png" % frame)) == OK)
+			if frame == 0: assert(shot.save_png(folder.path_join("checkpoint.png")) == OK)
+			frames.append({"camera": str(camera.global_transform), "distance": distance, "fov": camera.fov, "sun": str(sun.global_transform)})
+		records.append({"label": spec[0], "frames": frames})
+		FileAccess.open(output.path_join("review-views.json"), FileAccess.WRITE).store_string(JSON.stringify(records, "\t"))
+		print("BUILDING_REVIEW view=", index)
+	var manifest := {"source_ref": OS.get_environment("FL_CAPTURE_REF"), "subject": kind, "appearance_entity_id": appearance_seed,
+		"renderer": RenderingServer.get_current_rendering_method(), "resolution": str(get_viewport().size), "fps": 12,
+		"exposure": env.tonemap_exposure, "tonemap": env.tonemap_mode, "msaa": "4x", "views": records,
+		"stage": "Native perspective research-post fixture; fixed command-distance and close inspection, no gameplay simulation",
+		"arguments": OS.get_cmdline_user_args()}
+	FileAccess.open(output.path_join("review-capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "\t"))
+
+## Matched native stop-sign pullback. No simulation or model modifications.
+func _stop_motion(kind: String) -> void:
+	assert(single and kind == "stop_sign_face")
+	var folder := output.path_join("stop-motion")
+	assert(DirAccess.make_dir_recursive_absolute(folder) == OK)
+	var records: Array = []
+	for frame in 144:
+		var t := float(frame) / 12.0
+		var pull := smoothstep(2.0, 6.0, t) * (1.0 - smoothstep(8.0, 11.5, t))
+		var distance := exp(lerpf(log(2.2), log(55.0), pull))
+		var pitch := lerpf(5.0, 44.0, pull)
+		var yaw := 0.25 + sin(t * TAU / 12.0) * 0.08
+		for cell: Dictionary in motion_cells:
+			var camera: Camera3D = cell.camera
+			camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+			camera.fov = 48.0
+			var direction := Vector3(sin(yaw) * cos(deg_to_rad(pitch)), sin(deg_to_rad(pitch)), -cos(yaw) * cos(deg_to_rad(pitch)))
+			camera.position = cell.center + direction * distance
+			camera.look_at(cell.center)
+			records.append({"frame": frame, "distance": distance, "pitch": pitch, "yaw": yaw, "camera": str(camera.transform), "sun": str(cell.sun.transform)})
+		if frame == 0:
+			for warmup in 12:
+				await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		assert(get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.png" % frame)) == OK)
+		if frame == 0:
+			print("STOP_CHECKPOINT ", output)
+	var record := {"source_ref": OS.get_environment("FL_CAPTURE_REF"), "renderer": RenderingServer.get_current_rendering_method(), "seed": 5, "fps": 12, "fov": 48, "resolution": [1600, 900], "frames": records, "stage": "Native scenery fixture; sign center targeted, default-distance 55m / pitch 44 degrees / FOV 48; no world simulation", "exposure": 1, "msaa": "4x"}
+	FileAccess.open(output.path_join("motion-capture.json"), FileAccess.WRITE).store_string(JSON.stringify(record, "  "))

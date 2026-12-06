@@ -1966,6 +1966,8 @@ func mode_text() -> String:
 		return "Attack-move: click where to push (drag to face)  -  they bound forward cover to cover and fight what they meet"
 	if inp.order_mode == "defend":
 		return "Defend: click the ground to hold, drag to set the facing  -  they spread out into the best cover there"
+	if inp.order_mode == "rope":
+		return "Fast-rope: click where the men go down the ropes  -  she hovers there until the last is off; right-click cancels"
 	if inp.order_mode.begins_with("intent:"):
 		var ik := inp.order_mode.trim_prefix("intent:")
 		return "Delegate · %s: %s  -  right-click cancels" % [String(INTENTS[ik][0]), String(INTENTS[ik][2]).get_slice(".", 0)]
@@ -2015,6 +2017,7 @@ func _update_card() -> void:
 				var sv := world.entity(int(id)) as Vehicle
 				if sv:
 					key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
+					key += ":%d,%d" % [sv.aps_left, sv.cram_left]
 	if st and Defs.BUILDINGS.get(st.skind, {}).has("produces") and world.local_team >= 0:
 		key += str(world.team_info[world.local_team].get("up", []))  # research unlocks vehicle tiers
 	if not key.begins_with("units:inf") and not (_card_page.begins_with("prod:") and key == _page_base) and not (_card_page == "intent" and key.begins_with("units:")):
@@ -2187,6 +2190,10 @@ func _infantry_standing(inp: PlayerInput) -> void:
 ## several aboard.
 func _vehicle_orders(inp: PlayerInput) -> void:
 	var smokes := -1
+	var aps := -1
+	var aps_of := 0
+	var cram := -1
+	var cram_of := 0
 	var pax: Array = []
 	var men := 0
 	var with_pax := 0
@@ -2196,6 +2203,12 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 			continue
 		if int(v.vdef.get("armor", 0)) >= 1 and not v.is_air():
 			smokes = maxi(smokes, v.smoke_left)
+		if v.vdef.has("aps"):
+			aps = maxi(aps, 0) + v.aps_left
+			aps_of += int(v.vdef.aps.n)
+		if v.vdef.has("cram"):
+			cram = maxi(cram, 0) + v.cram_left
+			cram_of += int(v.vdef.cram.n)
 		if not v.pax.is_empty():
 			with_pax += 1
 			pax = v.pax
@@ -2205,9 +2218,19 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 		var sb := _button("Smoke", Keys.label("smoke"), "Fire the smoke dischargers now: a wall of smoke towards the nearest threat (or the way the turret points). %d salvo%s left; the crew also fire them on their own at a missile launch." % [smokes, "" if smokes == 1 else "es"], func(): inp.pop_smoke())
 		sb.disabled = smokes <= 0
 		(sb.get_meta("name") as Label).text = "SMOKE %d" % smokes
+	# what is left to shoot rounds down with: a readout, not an order (the
+	# systems fire on their own)
+	if aps >= 0:
+		var ab := _button("APS", str(aps), "Active protection: %d of %d charges left. Each shoots down one rocket or guided missile a few metres off the hull, with a pause before the next - a volley, a missile diving on the roof or a tank gun gets through. Men standing by the tank are hurt by the burst. An ammo truck reloads it." % [aps, aps_of], func(): pass)
+		ab.disabled = true
+	if cram >= 0:
+		var cb := _button("C-RAM", str(cram), "Counter-rocket, artillery and mortar gun: %d of %d bursts left. Halted, it fires on enemy shells, rockets and missiles coming into the 60 m round it: it gets most of a mortar's or a gun's rounds, but a rocket salvo saturates it. An ammo truck refills it." % [cram, cram_of], func(): pass)
+		cb.disabled = true
 	if men == 0:
 		return
 	_button("Dismount", Keys.label("dismount"), "Drop the ramp: all %d inside get out and dig in." % men, func(): world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles}))
+	if inp.selection_can_rope():
+		_button("Fast-rope", Keys.label("fast_rope"), "Then click a spot: the helicopter hovers over it and the men slide down two ropes, a pair every second or so, and form up underneath. It needs no clear ground to land on - a street, a yard, a wood - but she is a still target until the last man is off. Order her away and whoever is still aboard stays aboard.", func(): inp.cancel_modes(); inp.order_mode = "rope")
 	if with_pax != 1:
 		return
 	if men >= 2:
@@ -2324,6 +2347,7 @@ func _card_active() -> void:
 	if inp == null:
 		return
 	var hand := {"Attack-move": inp.order_mode == "assault", "Defend": inp.order_mode == "defend", "Grenade": inp.ability == "frag",
+		"Fast-rope": inp.order_mode == "rope",
 		"Hold sector": inp.order_mode == "intent:hold", "Take objective": inp.order_mode == "intent:take", "Screen": inp.order_mode == "intent:screen",
 		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",
