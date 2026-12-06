@@ -2648,8 +2648,8 @@ func build_water(w: WaterMap) -> void:
 	water_view.build(w, detail_tex)
 	ground_mat.set_shader_parameter("river_tips", water_view.river_tips)
 	if world.terrain.landform.peak > 1.0:
-		water_view.mat.set_shader_parameter("fresh_tint", Color(0.1, 0.32, 0.30))
-		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.85, 0.32, 0.28))
+		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
+		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
 	if air:
 		air.survey()

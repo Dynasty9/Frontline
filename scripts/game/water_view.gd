@@ -1158,7 +1158,7 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_col = vec3(1.0);
 // (linear colours) what the water scatters back: peaty green-brown fresh
 // water, blue-green sea, the breakers clouded with sand
-uniform vec3 fresh_tint : source_color = vec3(0.2, 0.22, 0.12);
+uniform vec3 fresh_tint : source_color = vec3(0.075, 0.09, 0.046);
 uniform vec3 sea_tint : source_color = vec3(0.014, 0.072, 0.1);
 uniform vec3 shoal_tint : source_color = vec3(0.055, 0.2, 0.18);  // (the sea over sand: greener, paler)
 uniform vec3 surf_tint : source_color = vec3(0.34, 0.4, 0.3);
@@ -1635,12 +1635,13 @@ void fragment() {
 #if WQ >= 1
 	// (on the beach the surf's film is thin all over: only its very edge froths)
 	float cw = mix(0.14, mix(0.05, 0.3, smoothstep(2.0, 8.0, into)), salt);
-	float contact = (1.0 - smoothstep(0.0, cw, thick)) * mix(0.55, mix(0.5, 0.85, smoothstep(2.0, 8.0, into)), salt);
+	// (still water leaves no white line round its banks: a few bubbles caught there, no more)
+	float contact = (1.0 - smoothstep(0.0, cw, thick)) * mix(0.3, mix(0.5, 0.85, smoothstep(2.0, 8.0, into)), salt);
 #else
 	float contact = (1.0 - smoothstep(0.0, 0.05, m.r)) * 0.7;
 #endif
 	// Beach wash breaks into patches; a continuous contact line outlines the rasterized bank.
-	contact *= mix(1.0, mix(0.12, 0.5, smoothstep(0.3, 0.75, l)), salt);
+	contact *= mix(mix(0.0, 1.0, smoothstep(0.45, 0.8, l)), mix(0.12, 0.5, smoothstep(0.3, 0.75, l)), salt);
 	// (whitecaps: the wind sea's crests breaking, the foam they leave trailing
 	// behind them; none in a light air, more as it gets up and in the gusts,
 	// and first where the swell's own crests heap the water up)
@@ -1726,11 +1727,13 @@ void fragment() {
 	ALBEDO = mix(scatter * (1.0 - fres), froth, foam);
 	EMISSION = ((bed * tr * tdown + scatter * amb) * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
 	// (soft where it laps the bank)
-	ALPHA = clamp(smoothstep(0.0, mix(0.05, 0.22, salt), thick) + foam, 0.0, 1.0);
+	ALPHA = clamp(smoothstep(0.0, mix(0.16, 0.22, salt), thick) + foam, 0.0, 1.0);
 #else
 	// (laid over the bed: the deeper, the less of it shows through)
-	ALBEDO = mix(tint * (1.0 - fres), foam_col, foam);
-	EMISSION = (tint * amb * 0.5 * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
+	// (with no bed to show through, the shallows' own colour stands in for it)
+	vec3 body = mix(tint * 1.5, vec3(0.2, 0.19, 0.13), salt * (1.0 - smoothstep(0.0, 2.5, depth)) * 0.7);
+	ALBEDO = mix(body * (1.0 - fres), foam_col, foam);
+	EMISSION = (body * amb * 0.5 * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
 	ALPHA = clamp(mix(0.4, 0.95, smoothstep(0.0, 4.0, depth)) + fres * 0.3 + foam, 0.0, 1.0);
 #endif
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -1752,7 +1755,12 @@ void fragment() {
 	// a hand's breadth of water each, so it's a scatter of points, never a
 	// patch of white as wide as a wave's face (close to; from far off they
 	// average out)
+#if WQ >= 1
 	vec2 fine_r = (texture(chop_tex, p / 1.7 + WIND * water_time * 0.09).xy + texture(chop_tex, p.yx / 0.61 - vec2(water_time * 0.06, water_time * 0.045)).xy - 1.0) * 2.0;
+#else
+	// (Low draws only the broadest waves: its ripples are coarser, to break the glints on those)
+	vec2 fine_r = (texture(chop_tex, p / 6.0 + WIND * water_time * 0.03).xy + texture(chop_tex, p.yx / 2.3 - vec2(water_time * 0.02, water_time * 0.015)).xy - 1.0) * 3.0;
+#endif
 	vec3 nf = normalize(vec3(n.x - fine_r.x * 0.3 * n.y, n.y, n.z - fine_r.y * 0.3 * n.y));
 	NORMAL = normalize(mix((VIEW_MATRIX * vec4(nf, 0.0)).xyz, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foam * 0.7));
 	glint = (1.0 - foam) * mix(0.3, 1.0, fres) * sun_k;

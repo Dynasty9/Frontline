@@ -1,0 +1,79 @@
+{
+  "entry": "changelog/unreleased/a-natural-looking-sea.md",
+  "summary": "Water has a real sea's and a real river's colours, its foam thins to lace, the sun's glitter is a scatter of points and wakes fray as they fade.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look): the naval scenario, seed 3, for the sea; a standard battle map, seed 3, for the river and the pond; fixed cameras, matched before/after",
+  "rationale": "What changed is colour, foam and glitter at one moment: matched stills from the same seeded moment show the turquoise sea, the netted foam and the wave-wide glints against the new look.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "This branch at a7fc264f (before the change) rendered with the same commands.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
+    "wake": "--scenario=naval --seed=3 --nohud --focus=403,-66 --zoom=18 --cam-yaw=0 --shot-at=17",
+    "coast": "--scenario=naval --seed=3 --nohud --focus=402,-45 --zoom=62 --cam-yaw=0 --shot-at=17",
+    "offshore": "--scenario=naval --seed=3 --nohud --focus=470,-20 --zoom=80 --pitch=-35 --cam-yaw=0 --shot-at=8",
+    "horizon": "--scenario=naval --seed=3 --nohud --focus=430,-20 --zoom=30 --pitch=-9 --cam-yaw=1.5708 --shot-at=8",
+    "river": "--aivai --seed=3 --nohud --focus=-258,-40 --zoom=45 --pitch=-40 --cam-yaw=0 --shot-at=6",
+    "pond": "--aivai --seed=3 --nohud --focus=126,-273 --zoom=30 --pitch=-35 --cam-yaw=0 --shot-at=6"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests water_sea and water_deform pass",
+    "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the water drawn, no shader errors beyond those main has there"
+  ],
+  "limitations": [
+    "Stills only: how the foam and the glitter move is not shown.",
+    "The stills of this release's other water entries were taken before this change and show the earlier colours.",
+    "GPU cost not measured for this change: it adds five texture reads a pixel of water (three for the foam, two for the glitter)."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/wake-after.jpg",
+      "sha256": "a13d70437437f795623eecb61a88be56d8f9748c0e37eeea7ac1ebf719401575"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/wake-before.jpg",
+      "sha256": "f2ad25dcb4972baa6f7c4f8c20cd503c9d287be81b648810fe0fbc8a508b8343"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/coast-after.jpg",
+      "sha256": "e6d8fb418182293793fc9759a49bb3d974375cc88e7ecd672f2edd94b2602115"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/coast-before.jpg",
+      "sha256": "7c570065d3bd25331a4e0a0e1e917a9e30b841c5c20ca6db8b0989d580ca7f82"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/offshore-after.jpg",
+      "sha256": "5abeedfaf474b1e55dc86ad7ad785562e6936a5d69606b4cc29a530a0625616c"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/offshore-before.jpg",
+      "sha256": "5efb23ddf31a2d13e5d2dfabd1be2aa19429b6f3fc8fae6e1a696e34e6217760"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/horizon-after.jpg",
+      "sha256": "e3c057a3db417efaa545dc3bc16163e05a5038f96b60c0784e77600693410909"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/horizon-before.jpg",
+      "sha256": "96b1ab6dde2c92fe458db348613e2a9178c73c0375c09738c173160338855748"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/river-after.jpg",
+      "sha256": "7e5bf92f9d6f1b599f521d505cf3a005e3f14b7c16eb10381eb409f112ad6f99"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/river-before.jpg",
+      "sha256": "3fb4f6e3336c0cdf775dfbc1a148e5358c043de457b25d355708d299be652265"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/pond-after.jpg",
+      "sha256": "aad1917dc62cd15689f2ce2a8573e304962c115c9c822edfd609143e65b8fdab"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/pond-before.jpg",
+      "sha256": "b3068d3cdc8a8fe8f86cdd167731f88967862c67c2cccd363d15dcb28e63727a"
+    }
+  ],
+  "output": null
+}
