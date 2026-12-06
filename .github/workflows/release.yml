@@ -19,8 +19,9 @@ name: Release
 # branch that says what's in the release: its version, what it was built from,
 # its downloads and checksums, and the release notes. Merging that pull request
 # runs Publish release (publish.yml), which tags the release's commit and
-# publishes it, while Railway puts it on the website and tells the matchmaker,
-# and through it every copy of the game, that it's out. (main only takes pull
+# publishes it, then moves the `production` branch to it, from which Railway
+# puts it on the website and tells the matchmaker, and through it every copy
+# of the game, that it's out. (main only takes pull
 # requests, so the workflow can't commit there itself.)
 #
 #   - The version is the newest vX.Y.Z tag plus the step you chose.
