@@ -45,11 +45,13 @@ const LAYERS := {
 	"night": [1400.0, 900.0, 0.0, 0.8, 0.04],
 	"overcast": [1000.0, 1300.0, 0.52, 0.3, 0.03],
 	"rain": [800.0, 1500.0, 0.45, 0.35, 0.035],
+	"rain_dusk": [800.0, 1500.0, 0.45, 0.35, 0.035],
+	"rain_night": [800.0, 1500.0, 0.45, 0.35, 0.035],
 	"snow": [900.0, 1400.0, 0.56, 0.25, 0.03],
 }
 ## How strongly the sun lights the cloud, as against the sky's light, by mood:
 ## under a deck the sunlight that reaches the cloud is already the deck's.
-const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "snow": 0.55, "night": 0.3}
+const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "rain_dusk": 0.45, "snow": 0.55, "night": 0.3, "rain_night": 0.3}
 ## How much wider the cloud pattern (and so the shadows) is spread while these
 ## clouds are drawn (CloudShadow.set_spread).
 const SPREAD := 3.5

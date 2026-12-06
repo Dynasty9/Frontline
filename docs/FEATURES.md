@@ -1425,7 +1425,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
   kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
   second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
-  them down hold the foot of the ropes for the rest; then the ropes are hauled in and she flies home (or stays
+  them down hold the foot of the ropes for the rest; then the ropes are cast off and she flies home (or stays
   where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
   into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
   them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
@@ -1437,7 +1437,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
   before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
   from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
-  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`).
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
+  with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
+  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
+  it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
+  lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
@@ -1604,7 +1609,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   flag face the rear, where the traffic comes from and the side's commander first looks from. A regular army's
   containers are olive, tan or grey; a militia's are rusty, faded commercial ones.
 - Buildings: FOB, barracks, factory, medic tent, research post, helipad (supply helicopters fly over cut
-  roads), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
+  roads; nothing may be built within 5 m of its pad), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
   camouflage nets, ammo caches, watchtowers (see 85 m, 115 m with a lookout up; shoot over walls), and Rebel
   tunnel entrances (move squads through the network or bring them back out with "Exit here"): a shaft dug down,
   shored with timber round its mouth with a ladder into it, sandbagged, a sheet of corrugated iron propped over its
@@ -1706,11 +1711,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
-- Nine lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **snow**)
+- Eleven lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **rain at dusk**, **rain at night**, **snow**)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  sky and lightning flashes are followed by thunder. Rain at dusk and rain at night (`rain_dusk`, `rain_night`; a random battle that falls at dusk or by night is a wet one three times in ten, `Atmosphere.DARK_RAIN_CHANCE`) bring the rain after dark: the street lamps, window lights and headlights on as at dusk and night, no moon or stars through the cloud, the fires damped as in any rain (`Atmosphere.is_rain`), the night as dark as a dry one (`is_night`), and every wet road and puddle smearing the lights down it (`WetLights`). Like rain, they are weather: Time passes holds them. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
   holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
   what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
   brown.
@@ -1889,6 +1894,42 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
   (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
+  On wet ground the lights are seen in it too (`wet_lights.gd`): a street lamp, a pair of headlights, a vehicle's
+  red tail lights, a lit window, a burning wreck or a shell's flash smeared down the wet road toward the eye, the
+  long streak a film of a city at night in the rain shows. Each frame the twelve such lights that matter most to the
+  camera (the steady ones AirLights finds, the bigger flashes, the Headlights' lamps and the WindowLights' panes,
+  scored by brightness, size and distance, those behind the camera dropped) go into a small texture the ground, the
+  town's road ribbons and the street paving (the pavements, kerbs and the square with the road: a town reads wet from
+  the command camera too) read, and each adds a microfacet reflection of every one (anisotropic GGX, a narrow hot core in a softer lobe, with
+  water's Fresnel and the light's own inverse-square falloff, not the engine light's range): far wider along the view
+  direction on the ground than across it, the more so the lower the eye and the rougher the water (the rain-stippled
+  film over the stone, which the shader takes as smoother than the stone itself), widened by the source's size
+  (Karis), and a headlamp or a window seen only from in front. Looked down on (the command camera) the streak shortens
+  to a soft, rounder glint, with no hot core and a steeper fall-off, rather than a comet. The water decides it: a puddle shows a short sharp
+  stripe, wet asphalt a long soft one, a gravel track's ruts the light broken into pools, soaked grass only a faint glint. It fades
+  as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
+  puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
+  when they're big (light energy times range of 20 or more: a shell, not a rifle). Tracers stay out: a light on the
+  ground under one was judged wrong, and their reflection would be a hair-thin line. It shows best in the rain at
+  dusk and at night, with the lamps and headlights on; by day's rain it shows the fires, flashes and windows. `FL_DEBUG_WET=1` soaks the ground under any light for renders
+  of wet streets at night or dusk, `FL_DEBUG_WET_LIGHTS_OFF=1` leaves the reflections off for "before" renders, and
+  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second. The wet road is a dark mirror besides: soaked
+  asphalt darkens by about 60% and its film is smooth (roughness 0.1 to 0.2, the puddles 0.03), so the street
+  paving takes the engine's screen-space reflections; the road ribbons, drawn after the solid scene (their edges
+  blend into the ground), march the reflected ray through the frame already drawn themselves (`WetLights.MIRROR_GLSL`:
+  28 steps each a fifth longer, a thickness as long as the step just taken so no edge is stepped over, and a short
+  refinement; near road only, gathered from five taps smeared up and down the screen and blurred as the water
+  roughens, so the reflection is soft rather than a stair-stepped copy, faded at the screen's edge, where the sky is
+  all it has; `FL_DEBUG_WET_MIRROR_OFF=1` leaves it off, and `FL_DEBUG_SSR_OFF=1` the engine's, to tell them apart in a render). Rain rings only in standing water, small and quick; the film on the asphalt
+  just shivers. In the rain after dark the rain itself is lit, not glowing: drops and splashes take the lamps'
+  and headlights' light (brightest looking into it) and all but vanish in the dark between; street lamps carry a
+  halo in the wet air (`Decor.HALO`); the far hills and the mountain go into the murk, which thickens rather than
+  thins with height there and is lit as the sky behind is (`Atmosphere.RAIN_VEIL`, `RAIN_VEIL_GLOW`, `FOG_SKY`, and no
+  cloud banks on the peak); under the night's lid the cloud is one even grey-blue all round, with no glow round the
+  hidden moon in the sky (`Atmosphere.SUN_GLOW`) or in the fog (`FOG_SCATTER`: the engine's sun scatter lit the murk
+  on the cool rim light's side), the far showers the murk's own colour (`RainCurtains.SHADE`), and a weak, soft light
+  from the cloud overhead keeping the fields just visible; grass darkens as it soaks, its beaded blades glinting dimly round a lamp or headlight
+  that faces the eye (`WetLights.wet_light_sheen`). Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches the streaks, the mirror and the grass's glint off and on in place), is 0.25 ms a frame at 1080p on High with a wet road filling the view, and 0.08 ms on a town street (within its noise).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -2265,6 +2306,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
   legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
   the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  Levels of detail: every kind is built three times, at falling cost, and each animal is drawn from the level its
+  distance calls for, measured against its size (a sparrow drops its detail far sooner than a bear). Near, everything:
+  eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's paired fins, round legs and the full grain of fur
+  and feathers in the shader. Middle distance: the eyes, toes and small fins go, bodies and legs are lofted from fewer
+  sides, the grain stops and only the coat's colouring and markings remain. Far: the plainest silhouette, with
+  markings gone too and fish just silver. Each level is a batch of its own, so the choice costs a distance check per
+  animal and at most two more draws per kind; the far level carries a quarter to a half of the near one's triangles. The
+  ranges follow Settings > Graphics > View distance / detail (Near 0.6x, Medium 1x, Far 1.5x).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise

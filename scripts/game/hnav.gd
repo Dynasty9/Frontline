@@ -79,6 +79,18 @@ var _keys: Array = []  # while building: what each cluster's costs hang on (see 
 var mid_f := PackedFloat64Array()  # per side, per cluster: the danger factor its mids carry
 var danger_n := PackedInt32Array()  # per side, per cluster: goes up whenever its danger changes at all
 var border_dn := {}  # _bkey -> Vector4i: the danger_n of each side when its entrances were last weighted
+## While a whole graph is being built (build_all): its points and links, listed
+## in the order they'd have been added one by one, and handed to the graphs
+## whole at the end (_flush). A full map's three graphs are a few hundred
+## thousand points and as many links again, each in three copies: a call for
+## every one was a second and a half of a host's loading.
+var _bulk := false
+var _b_ids := PackedInt64Array()
+var _b_pos := PackedVector3Array()
+var _b_w := PackedFloat64Array()  # base weights (before danger)
+var _b_cl := PackedInt32Array()  # each point's cluster (whose danger weighs it)
+var _b_pairs := PackedInt64Array()  # links: two ids each
+var _picks: Array = []  # while building: per cluster, where the entrances go on its right and lower borders
 
 
 func _init(g: Object, is_vehicle: bool) -> void:
@@ -229,10 +241,18 @@ func build() -> void:
 ## than numbered across both graphs and divided back out.
 static func build_all(navs: Array) -> void:
 	# The extension bindings belong to the main thread; local-grid costing stays parallel.
+	# (Where each border's entrances go is read off the cells on the workers;
+	# the entrances themselves are made here, in order.)
+	var tasks := PackedInt64Array()
+	for h: HNav in navs:
+		h._picks.resize(NCC * 2)
+		tasks.append(WorkerThreadPool.add_group_task(h._cluster_picks, NCC, -1, true, "Nav: entrances"))
+	for g in tasks:
+		World.wait_group(g)
+	tasks.clear()
 	for h: HNav in navs:
 		h._prepare()
 		World.pump_now()
-	var tasks := PackedInt64Array()
 	for h: HNav in navs:
 		tasks.append(WorkerThreadPool.add_group_task(h._cluster_key, NCC, -1, true, "Nav: cluster keys"))
 	for g in tasks:
@@ -275,15 +295,28 @@ static func build_all(navs: Array) -> void:
 		World.pump_now()
 
 
-## The entrances along every border.
+## (On a worker thread.) Where the entrances go on cluster ci's right and
+## lower borders (none past the map's edge), each into its own slot.
+func _cluster_picks(ci: int) -> void:
+	var o := _corner[ci]
+	if o.x + C < MapDims.N:
+		_picks[ci * 2] = _border_picks(ci, ci + 1)
+	if o.y + C < MapDims.N:
+		_picks[ci * 2 + 1] = _border_picks(ci, ci + NC)
+
+
+## The entrances along every border, where _cluster_picks put them. From here
+## to _flush the graphs' points and links are only listed (_bulk).
 func _prepare() -> void:
+	_bulk = true
 	for cz in NC:
 		for cx in NC:
 			var ci := cz * NC + cx
 			if cx < NC - 1:
-				_make_border(ci, ci + 1, _border_picks(ci, ci + 1))
+				_make_border(ci, ci + 1, _picks[ci * 2])
 			if cz < NC - 1:
-				_make_border(ci, ci + NC, _border_picks(ci, ci + NC))
+				_make_border(ci, ci + NC, _picks[ci * 2 + 1])
+	_picks = []
 	_keys.resize(NCC)
 
 
@@ -327,8 +360,48 @@ func _link_all() -> void:
 		link_ver[ci] = ver[ci]
 		for t in 2:
 			mid_f[t * NCC + ci] = 1.0 + float(danger[t][ci])
+	_flush()
 	built = true
 	dirty.clear()
+
+
+## The points and links listed since _prepare, into the three graphs: the
+## same points, weights and links as one call each would have made, in the
+## same order. The native graph takes them whole; and each side's copy of a
+## new map's graph, with no danger marked on it yet, is the plain one over
+## again, so it's copied rather than built a second and third time.
+func _flush() -> void:
+	_bulk = false
+	var g0 = graphs[PLAIN]
+	var whole: bool = g0.has_method("add_points") and g0.has_method("copy_from")
+	var fresh: bool = g0.get_point_count() == 0
+	_fill(g0, _b_w, whole)
+	for t in 2:
+		var g = g_team[t]
+		var d: PackedFloat32Array = danger[t]
+		if whole and fresh and g.get_point_count() == 0 and d.count(0.0) == d.size():
+			g.copy_from(g0)
+			continue
+		var w := _b_w.duplicate()
+		for i in w.size():
+			w[i] = _b_w[i] * (1.0 + float(d[_b_cl[i]]))
+		_fill(g, w, whole)
+	_b_ids = PackedInt64Array()
+	_b_pos = PackedVector3Array()
+	_b_w = PackedFloat64Array()
+	_b_cl = PackedInt32Array()
+	_b_pairs = PackedInt64Array()
+
+
+func _fill(g, weights: PackedFloat64Array, whole: bool) -> void:
+	if whole:
+		g.add_points(_b_ids, _b_pos, weights)
+		g.connect_pairs(_b_pairs)
+		return
+	for i in _b_ids.size():
+		g.add_point(_b_ids[i], _b_pos[i], weights[i])
+	for i in range(0, _b_pairs.size(), 2):
+		g.connect_points(_b_pairs[i], _b_pairs[i + 1])
 
 
 ## Rebuild queued clusters (a few per call, so a collapsing house never stalls a tick).
@@ -527,12 +600,22 @@ func _fresh_danger(k: int) -> void:
 ## (Each team's copy weighs a node by that side's danger where it stands.)
 func _g_add(id: int, pos: Vector3, ci: int, base := 1.0) -> void:
 	node_cl[id] = ci
+	if _bulk:
+		_b_ids.append(id)
+		_b_pos.append(pos)
+		_b_w.append(base)
+		_b_cl.append(ci)
+		return
 	graphs[PLAIN].add_point(id, pos, base)
 	g_team[0].add_point(id, pos, base * (1.0 + float(danger[0][ci])))
 	g_team[1].add_point(id, pos, base * (1.0 + float(danger[1][ci])))
 
 
 func _g_connect(a: int, b: int) -> void:
+	if _bulk:
+		_b_pairs.append(a)
+		_b_pairs.append(b)
+		return
 	graphs[PLAIN].connect_points(a, b)
 	g_team[0].connect_points(a, b)
 	g_team[1].connect_points(a, b)
@@ -694,19 +777,14 @@ func _make_border(a: int, b: int, picks: PackedInt32Array) -> void:
 
 ## Links every pair of entrances inside one cluster, at the costs _pair_costs
 ## found (for a new graph: nothing is linked yet). It's _link, pair by pair,
-## with what _link looks up for each (positions, danger) worked out once: the
-## same nodes, ids and weights, added to each graph in the same order.
+## with what _link looks up for each (positions) worked out once: the same
+## nodes, ids and weights, listed for the graphs in the same order (_flush).
 func _intra(ci: int) -> void:
 	var cm: PackedFloat64Array = costs[ci]
 	var nodes: Array = cl_nodes[ci]
 	var n := nodes.size()
 	if n < 2:
 		return
-	var g0 = graphs[PLAIN]
-	var g1 = g_team[0]
-	var g2 = g_team[1]
-	var f1 := 1.0 + float(danger[0][ci])
-	var f2 := 1.0 + float(danger[1][ci])
 	var own: Dictionary = cl_mids[ci]
 	var pos := PackedVector3Array()
 	pos.resize(n)
@@ -724,25 +802,22 @@ func _intra(ci: int) -> void:
 			var pb := pos[j]
 			var l := pa.distance_to(pb)
 			if l < 0.5:
-				g0.connect_points(a, b)
-				g1.connect_points(a, b)
-				g2.connect_points(a, b)
+				_b_pairs.append(a)
+				_b_pairs.append(b)
 				continue
 			var w := clampf(2.0 * c / l - 1.0, 0.05, 60.0)
 			var m := next_id
 			next_id += 1
 			node_base[m] = w
 			node_cl[m] = ci
-			var pm := (pa + pb) * 0.5
-			g0.add_point(m, pm, w)
-			g1.add_point(m, pm, w * f1)
-			g2.add_point(m, pm, w * f2)
-			g0.connect_points(a, m)
-			g1.connect_points(a, m)
-			g2.connect_points(a, m)
-			g0.connect_points(m, b)
-			g1.connect_points(m, b)
-			g2.connect_points(m, b)
+			_b_ids.append(m)
+			_b_pos.append((pa + pb) * 0.5)
+			_b_w.append(w)
+			_b_cl.append(ci)
+			_b_pairs.append(a)
+			_b_pairs.append(m)
+			_b_pairs.append(m)
+			_b_pairs.append(b)
 			mids[mini(a, b) * 2147483648 + maxi(a, b)] = m
 			own[m] = true
 
@@ -767,10 +842,15 @@ func _pair_costs(ci: int, lg: AStarGrid2D) -> PackedFloat64Array:
 	return out
 
 
+## (A cluster's grid holds what the mirrors hold of its cells, mark_dirty
+## keeping both in step: the cells are read from the mirrors, an array's
+## element each, not asked of the grid a call at a time. A map's build asks
+## for a few hundred thousand of these.)
 func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	if a == b:
 		return 0.0
-	if lg.is_point_solid(a) or lg.is_point_solid(b):
+	var n := MapDims.N
+	if _solid[a.y * n + a.x] != 0 or _solid[b.y * n + b.x] != 0:
 		return -1.0
 	var p: Array[Vector2i] = lg.get_id_path(a, b)
 	if p.is_empty():
@@ -779,7 +859,7 @@ func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	var prev := p[0]
 	for k in range(1, p.size()):
 		var q := p[k]
-		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * lg.get_point_weight_scale(q)
+		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * _weight[q.y * n + q.x]
 		prev = q
 	return c
 

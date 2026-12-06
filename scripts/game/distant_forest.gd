@@ -169,6 +169,8 @@ uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform float sea_x = 1000000000.0;
 uniform float snow_line = 100.0;
 uniform float terrain_air = 0.0;
+uniform float air_max = 0.48;  // (the most of it there can be: Atmosphere.RAIN_VEIL_MAX)
+uniform float air_inside = 0.0;  // (1: the map's own far ground too, past 500 m: the rain after dark)
 uniform vec3 air_color : source_color = vec3(0.5, 0.6, 0.7);
 global uniform float snow_cover;  // (Atmosphere._snow_tick)
 varying float shade;
@@ -210,8 +212,8 @@ void vertex() {
 	// The same thin air the ground beneath fades into (Atmosphere's ground shader),
 	// or every distant stand reads as a dark stipple on pale, hazed slopes.
 	float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, center) - 500.0) * terrain_air;
-	haze = min(0.48, 1.0 - exp(-optical_depth * exp(-max(center.y, 0.0) / 520.0)));
-	haze *= smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, max(abs(center.x), abs(center.z)));
+	haze = min(air_max, 1.0 - exp(-optical_depth * exp(-max(center.y, 0.0) / 520.0)));
+	haze *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, max(abs(center.x), abs(center.z))), air_inside);
 }
 void fragment() {
 	vec4 low = texture(atlas, vec3(UV, frames.x));

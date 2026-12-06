@@ -11,9 +11,9 @@ RUN curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${G
  && rm /tmp/godot.zip /tmp/templates.tpz
 WORKDIR /src
 COPY . .
-RUN mkdir -p /viewer && godot --headless --path . --import \
- && godot --headless --path . --export-release Web /viewer/index.html \
- && python3 .github/scripts/viewer_manifest.py /viewer
+# (the game small, with its photographs in packs beside it: viewer_build.py)
+RUN godot --headless --path . --import \
+ && python3 .github/scripts/viewer_build.py /viewer --keep
 # small copies of the changelog's pictures, for the Updates page's lists
 RUN python3 .github/scripts/changelog_thumbs.py /thumbs
 
