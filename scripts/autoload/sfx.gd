@@ -133,7 +133,14 @@ func _recipes() -> Array:
 		["big_boom", _boom.bind(2.6, 1.0, 38.0)],
 		["rotor", _rotor_loop],
 		["wind", _wind_loop],
-		["rumble", _rumble_loop],
+		["far_gun_0", _far_gun],
+		["far_gun_1", _far_gun],
+		["far_gun_2", _far_gun],
+		["far_gun_3", _far_gun],
+		["far_gun_4", _far_gun],
+		["far_mg_0", _far_mg],
+		["far_mg_1", _far_mg],
+		["far_mg_2", _far_mg],
 		["rain", _rain_loop],
 		["thunder", _thunder],
 		["brrt", _burst.bind(2.65, 65.0, 0.16, 1.0, 1.55)],
@@ -159,6 +166,10 @@ func _recipes() -> Array:
 		["ui_slam", _ui_slam.bind(false)],
 		["ui_slam_low", _ui_slam.bind(true)],
 		["ui_medal", _ui_medal],
+		# grenades (projectile.gd)
+		["grenade_bounce", _grenade_bounce],
+		["spoon", _spoon],
+		["smoke_pop", _smoke_pop],
 	]
 
 
@@ -535,61 +546,65 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		# the rush: noise between ~250 Hz and ~1.5 kHz
 		lp += (w - lp) * 0.28
 		hp += (lp - hp) * 0.07
-		s[i] = band * 0.22 * (0.55 + 0.45 * g) + (lp - hp) * 0.35 * (0.35 + 0.65 * g * g)
+		# (the rush swells only a little with the gusts: a deep swell of broad
+		# noise, coming and going every few seconds, is what surf sounds like)
+		s[i] = band * 0.22 * (0.55 + 0.45 * g) + (lp - hp) * 0.35 * (0.7 + 0.3 * g)
 	return _wav(_normalize(_seamless(s, fade), -20.0), true)
 
 
-## The battle somewhere else: muffled artillery thumps with long tails, far-off
-## machine-gun bursts, and a faint low murmur between them (8 s loop).
-func _rumble_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
-	var secs := 8.0
+## The battle somewhere else, a gun at a time: one far-off thump, muffled by
+## the kilometres between (nothing much above a few hundred hertz), with a long
+## rolling tail as it echoes off the hills; some guns fire a pair or a ripple.
+## Each recipe name seeds its own, so the five variants differ. Played now and
+## then by Atmosphere (more often the hotter the battle), never as a loop: a
+## loop's pattern of thumps came round every eight seconds, and its bed of low
+## noise between them sounded like surf.
+func _far_gun(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var secs := rng.randf_range(2.6, 3.6)
 	var n := int(secs * RATE)
-	var fade := int(0.5 * RATE)
 	var s := PackedFloat32Array()
-	s.resize(n + fade)
-	var lp := 0.0
-	var lp2 := 0.0
-	var hp := 0.0
-	for i in n + fade:
-		lp += ((rng.randf() * 2.0 - 1.0) - lp) * 0.03
-		lp2 += (lp - lp2) * 0.03
-		hp += (lp2 - hp) * 0.012
-		s[i] = lp2 - hp
-	s = _seamless(s, fade)
-	# distant guns, one in each fifth of the loop so they never bunch up (a tail
-	# running past the end carries on at the start: it's a loop)
-	for j in 5:
-		var k0 := int((j * secs / 5.0 + rng.randf_range(0.0, secs / 5.0 - 0.6)) * RATE)
-		var amp := rng.randf_range(0.35, 1.0)
-		var f0 := rng.randf_range(42.0, 62.0)
+	s.resize(n)
+	var shots := 1 if rng.randf() < 0.6 else rng.randi_range(2, 3)
+	var at := 0.0
+	for j in shots:
+		var k0 := int(at * RATE)
+		var amp := rng.randf_range(0.6, 1.0) * (1.0 if j == 0 else 0.7)
+		var f0 := rng.randf_range(40.0, 60.0)
 		var a := 0.0
 		var b := 0.0
-		for i in int(2.2 * RATE):
-			var t := float(i) / RATE
-			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.08
-			b += (a - b) * 0.08
-			var env := (1.0 - exp(-t * 60.0)) * exp(-t * 2.6)
-			s[(k0 + i) % n] += (b * 6.0 + sin(TAU * f0 * t) * 0.3 * exp(-t * 5.0)) * env * amp
-	# a machine gun firing a long way off
-	for j in 3:
-		var t0 := rng.randf_range(0.0, secs)
-		var rate := rng.randf_range(8.0, 12.0)
-		var amp := rng.randf_range(0.04, 0.09)
-		for q in rng.randi_range(4, 9):
-			var k0 := int((t0 + q / rate + rng.randf_range(0.0, 0.01)) * RATE)
-			var a := 0.0
-			for i in int(0.08 * RATE):
-				a += ((rng.randf() * 2.0 - 1.0) - a) * 0.25
-				s[(k0 + i) % n] += a * exp(-float(i) / RATE * 55.0) * amp
-	# take out what's below hearing: it only reads as pressure, like surf
-	# (run round the loop twice so the filter starts where it ends)
+		for i in range(k0, n):
+			var t := float(i - k0) / RATE
+			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.07
+			b += (a - b) * 0.07
+			# a soft onset (the crack is lost at this range), then the roll
+			var env := (1.0 - exp(-t * 40.0)) * (exp(-t * 3.2) + 0.25 * exp(-t * 0.9))
+			s[i] += (b * 6.0 + sin(TAU * f0 * t) * 0.35 * exp(-t * 4.0)) * env * amp
+		at += rng.randf_range(0.35, 0.9)
+	# take out what's below hearing (it only reads as pressure), and fade the end
 	var h := 0.0
-	for pass_i in 2:
-		for i in n:
-			h += (s[i] - h) * 0.01
-			if pass_i == 1:
-				s[i] -= h
-	return _wav(_normalize(s, -22.0), true)
+	for i in n:
+		h += (s[i] - h) * 0.01
+		s[i] -= h
+		s[i] *= clampf(float(n - i) / (0.3 * RATE), 0.0, 1.0)
+	return _wav(_normalize(s, -18.0))
+
+
+## A machine gun firing a long way off: a short burst of dull taps.
+func _far_mg(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var rate := rng.randf_range(8.0, 12.0)
+	var taps := rng.randi_range(4, 10)
+	var n := int((float(taps) / rate + 0.3) * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for q in taps:
+		var k0 := int((float(q) / rate + rng.randf_range(0.0, 0.012)) * RATE)
+		var a := 0.0
+		var b := 0.0
+		for i in range(k0, mini(n, k0 + int(0.12 * RATE))):
+			a += ((rng.randf() * 2.0 - 1.0) - a) * 0.3
+			b += (a - b) * 0.3
+			s[i] += b * exp(-float(i - k0) / RATE * 45.0) * rng.randf_range(0.8, 1.0)
+	return _wav(_normalize(s, -22.0))
 
 
 ## Rain: dense hiss with patter (seamless 3 s loop).
@@ -730,6 +745,50 @@ func _thud(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in n:
 		var t := float(i) / RATE
 		s[i] = (sin(TAU * 110.0 * t) * 0.8 + (rng.randf() - 0.5) * 0.3) * exp(-t * 30.0)
+	return _wav(s)
+
+
+## A grenade coming down on the ground: half a kilo of steel, a dull knock
+## with a short ring in it.
+func _grenade_bounce(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.16 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var knock := sin(TAU * 185.0 * t) * exp(-t * 55.0) * 0.8
+		var ring := (sin(TAU * 2140.0 * t) * 0.16 + sin(TAU * 3370.0 * t) * 0.09) * exp(-t * 70.0)
+		var grit := (rng.randf() - 0.5) * 0.35 * exp(-t * 120.0)
+		s[i] = (knock + ring + grit) * minf(t * 3000.0, 1.0)
+	return _wav(s)
+
+
+## The safety lever springing off as a grenade leaves the hand: a light
+## metallic ping.
+func _spoon(_rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.14 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		s[i] = (sin(TAU * 3120.0 * t) * 0.3 + sin(TAU * 4710.0 * t) * 0.18 + sin(TAU * 6890.0 * t) * 0.08) * exp(-t * 42.0) * minf(t * 4000.0, 1.0)
+	return _wav(s)
+
+
+## A smoke grenade starting to burn: the fuze's pop, then the hiss of the
+## smoke forced out of its vents, dying down as the cloud builds.
+func _smoke_pop(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(2.4 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.35
+		var pop := (sin(TAU * 240.0 * t) * 0.7 + white * 0.5) * exp(-t * 60.0)
+		var hiss := (white - low) * 0.34 * minf(t * 14.0, 1.0) * exp(-t * 1.5) * (0.85 + 0.15 * sin(TAU * 9.0 * t))
+		s[i] = pop + hiss
 	return _wav(s)
 
 

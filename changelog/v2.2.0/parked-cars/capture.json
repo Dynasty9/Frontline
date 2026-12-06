@@ -1,0 +1,97 @@
+{
+  "before_ref": "f58517ecdfa8a0d0ad83666d3238d06e8463fe61",
+  "source_ref": "1941d6a2853085c35aa89ddf9d9825756d5b949a",
+  "engine": "Godot 4.7.2 stable ed1daf0bf",
+  "renderer": "forward_plus",
+  "resolution": [
+    1600,
+    900
+  ],
+  "stage": "main.gd off-screen screenshot (seed-3 battle, High, day)",
+  "comparisons": [
+    {
+      "subjects": [
+        "the town from the battle camera"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=0,0 --zoom=60 --pitch=-45 --cam-yaw=0.7",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "down a main street"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=0,30 --zoom=22 --pitch=-22 --cam-yaw=2.5",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "a kerb build-out"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=-11,-22.4 --zoom=10 --pitch=-22 --cam-yaw=0.8",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "the crossroads"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=1.2,-5 --zoom=13 --pitch=-30 --cam-yaw=0.9",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "a run of bays: worn lines, oil in the bays, grit in the gutter"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=-6,24 --zoom=13 --pitch=-32 --cam-yaw=-1.0",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    },
+    {
+      "subjects": [
+        "a zebra's dropped kerb and its tactile paving"
+      ],
+      "command": "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=1.2,0.7 --zoom=4 --pitch=-45 --cam-yaw=0.9",
+      "crop": [
+        0,
+        0,
+        1600,
+        900
+      ]
+    }
+  ],
+  "review": {
+    "file": "review.jpg",
+    "before": "this pull request's previous round (aba2ccf3: lined bays with crisp paint and clean lanes, the tactile pads in the kerbstone photo, main merged in)",
+    "after": "source_ref",
+    "views": [
+      "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=-6,24 --zoom=13 --pitch=-32 --cam-yaw=-1.0",
+      "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=-12,24.8 --zoom=5 --pitch=-80 --cam-yaw=1.57",
+      "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=1.2,0.7 --zoom=4 --pitch=-45 --cam-yaw=0.9",
+      "godot --path CHECKOUT --resolution 1600x900 -- --aivai --seed=3 --offscreen --nohud --perf=0 --set=perf:0 --preset=high --mood=day --screenshot=OUT.png --shot-at=4 --focus=0,30 --zoom=22 --pitch=-22 --cam-yaw=2.5"
+    ]
+  },
+  "notes": "Before and after are the same seed-3 battle map, same cameras, no retouching. Each half is scaled to 792 px wide on the sheet. comparison.jpg is main (before_ref) against this change; main lays the town out differently on this seed, since this change widens the main streets. review.jpg, for the pull request, is the previous round of this change (aba2ccf3) against this one: a run of bays, looking down into a bay, a zebra's tactile paving and down a main street."
+}

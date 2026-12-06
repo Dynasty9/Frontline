@@ -1,0 +1,4 @@
+version = "2.2.1"
+name = "Less stutter while the camera follows a squad"
+date = "2026-12-04"
+pull_requests = [304, 362, 363, 365, 366, 367, 370, 374, 375, 376]

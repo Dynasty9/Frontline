@@ -19,13 +19,29 @@ const CORNER_R := 1.6  # the kerb's radius round a crossroads corner (the sidewa
 
 ## Where a post stands on a crossroads corner (from the crossing's middle,
 ## toward the sx, sz corner): on the rounded paving, 0.55 m back from its kerb.
-static func corner_post(sx: float, sz: float) -> Vector3:
-	return Vector3(sx, 0, sz) * (CURB + CORNER_R - (CORNER_R - 0.55) * sqrt(0.5))
+## (`wide_x`, `wide_z`: how much wider than a side street the streets running
+## along x and along z are there, PARK_LANE for a main street.)
+static func corner_post(sx: float, sz: float, wide_x := 0.0, wide_z := 0.0) -> Vector3:
+	var back := CURB + CORNER_R - (CORNER_R - 0.55) * sqrt(0.5)
+	return Vector3(sx * (back + wide_z), 0, sz * (back + wide_x))
 
 const FRONT := 5.2  # lot frontage line
 const S := 40.0  # between parallel streets
 const REACH := 56.0  # the main streets run this far each way from the middle
 const LOT_D := 14.5  # lot depth
+## The main streets are wider than the side streets by a parking lane down
+## each side, outside the two traffic lanes, marked off from them by a solid
+## line: the kerbs, pavements and lots along them stand that much further
+## back. Cars park there and the traffic gets by; the side streets have no
+## room for it.
+const PARK_LANE := 2.2
+const BAY_L := 5.8  # a parking bay marked out in a parking lane: its length along it (room to pull in and out)
+const BAY_W := PARK_LANE  # and its width: the lane's
+const PARK_OUT := CURB + PARK_LANE - BAY_W * 0.5  # a car parked in one: its middle from the middle of the road
+const BUILD_L := 2.6  # a kerb build-out between runs of bays: its length along the kerb
+## The decor that lies flat on the ground or hangs overhead: nothing stands
+## on it, nothing need keep clear of it.
+const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "wire", "drop", "garden", "soft"]
 
 var mg  # MapGen
 var world
@@ -54,8 +70,10 @@ var church_at := Vector3.INF  # where the parish church stands (none: INF)
 var _church_decor: Array = []  # its churchyard's dressing (decor, after everything else)
 var _shop_decor: Array = []  # what the shops put out (decor, after the yards'; see _shop_wares)
 var _street_decor: Array = []  # the streets' furniture (decor, after the shops'; see _street_furniture)
+var _lane_decor: Array = []  # the main streets' lane lines (decor, after everything else; see _lane_lines)
 var _vacant: Array = []  # [front, n, d, W] of each car park and bombed-out lot, for the hoardings
 var farmsteads: Array = []  # {"base", "t", "n"} of each farm (its gate, along the road, away from it), for farmyards()
+var _playgrounds: Array = []  # [middle, n, d, W, depth] of each playground, for playground_riders()
 
 
 func _init(m) -> void:
@@ -106,6 +124,19 @@ static func _dkey(d: Vector3) -> Vector2i:
 
 func _has_dir(node: Vector3, d: Vector3) -> bool:
 	return (node_dirs.get(_key(node), {}) as Dictionary).has(_dkey(d))
+
+
+## How much wider than a side street piece `pc` is (its parking lanes).
+static func _wide(pc: Array) -> float:
+	return PARK_LANE if pc[2] else 0.0
+
+
+## How much wider than a side street the street running off `node` along `d`
+## is: the main streets are the two through the middle of the town.
+func _arm(node: Vector3, d: Vector3) -> float:
+	var along_x := absf(d.x) > 0.5 and absf(node.z - center.z) < 0.5
+	var along_z := absf(d.z) > 0.5 and absf(node.x - center.x) < 0.5
+	return PARK_LANE if along_x or along_z else 0.0
 
 
 func _straight(a: Vector3, b: Vector3) -> PackedVector3Array:
@@ -237,28 +268,35 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 
 func streetscape() -> void:
 	# sidewalks and curbs along both sides of every piece of street
+	# (the main streets' kerbs and pavements a parking lane further out: see PARK_LANE)
 	for pc in pieces:
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
 		var L := a.distance_to(b)
 		var yaw := yaw_along(d)
+		var ex := _wide(pc)
 		for s: float in [-1.0, 1.0]:
 			var n := _perp(d) * s
-			var t0 := WALK if _has_dir(a, n) else 0.0
-			var t1 := L - WALK if _has_dir(b, n) else L
+			var t0 := WALK + _arm(a, n) if _has_dir(a, n) else 0.0
+			var t1 := L - WALK - _arm(b, n) if _has_dir(b, n) else L
 			var mid := a + d * (t0 + t1) * 0.5
 			var ws := Vector3(t1 - t0, 0.12, WALK - CURB)
-			var wp := mid + n * (CURB + WALK) * 0.5
+			var wp := mid + n * ((CURB + WALK) * 0.5 + ex)
 			_d("walk", wp, yaw, ws)
 			_pave(wp, yaw, ws)
-			_d("curb", mid + n * (CURB + 0.09), yaw, Vector3(t1 - t0, 0.17, 0.18))
+			_d("curb", mid + n * (CURB + ex + 0.09), yaw, Vector3(t1 - t0, 0.17, 0.18))
+			if ex > 0.0:
+				_pave(a + d * L * 0.5 + n * (CURB + ex * 0.5), yaw, Vector3(L, 0.0, ex))
 	# corners and junctions
 	for key in node_dirs:
 		var dirs: Dictionary = node_dirs[key]
 		var p := Vector3(key.x, 0, key.y)
 		if dirs.size() >= 2 and not (dirs.size() == 2 and (dirs.has(Vector2i(1, 0)) and dirs.has(Vector2i(-1, 0)) or dirs.has(Vector2i(0, 1)) and dirs.has(Vector2i(0, -1)))):
-			_d("junction", p, 0.0, Vector3(ROAD_HW * 2.0 + 0.1, 0.02, ROAD_HW * 2.0 + 0.1))
+			# (as wide across x as the street running along z, and the other way)
+			var jx := maxf(_arm(p, Vector3.BACK) if dirs.has(Vector2i(0, 1)) else 0.0, _arm(p, Vector3.FORWARD) if dirs.has(Vector2i(0, -1)) else 0.0)
+			var jz := maxf(_arm(p, Vector3.RIGHT) if dirs.has(Vector2i(1, 0)) else 0.0, _arm(p, Vector3.LEFT) if dirs.has(Vector2i(-1, 0)) else 0.0)
+			_d("junction", p, 0.0, Vector3((ROAD_HW + jx) * 2.0 + 0.1, 0.02, (ROAD_HW + jz) * 2.0 + 0.1))
 		for sx: int in [-1, 1]:
 			for sz: int in [-1, 1]:
 				var hx: bool = dirs.has(Vector2i(sx, 0))
@@ -267,7 +305,9 @@ func streetscape() -> void:
 				var w := WALK - CURB
 				if hx and hz:
 					# the kerb turns the corner on a radius, as lorries need it to
-					var cp := p + Vector3(sx * m, 0, sz * m)
+					# (back from each street's kerb: the one along x sets how far
+					# out along z it is, and the other way round)
+					var cp := p + Vector3(sx * (m + _arm(p, Vector3(0, 0, sz))), 0, sz * (m + _arm(p, Vector3(sx, 0, 0))))
 					_d("walk_corner", cp, 0.0, Vector3(sx * w, CORNER_R, sz * w))
 					_pave(cp, 0.0, Vector3(w, 0.12, w))
 				elif not hx and not hz and dirs.has(Vector2i(-sx, 0)) and dirs.has(Vector2i(0, -sz)):
@@ -279,12 +319,60 @@ func streetscape() -> void:
 					_pave(r1, 0.0, Vector3(WALK, 0.12, w))
 					_d("curb", p + Vector3(sx * CURB * 0.5, 0, sz * (CURB + 0.09)), 0.0, Vector3(CURB, 0.17, 0.18))
 					_d("curb", p + Vector3(sx * (CURB + 0.09), 0, sz * CURB * 0.5), PI * 0.5, Vector3(CURB, 0.17, 0.18))
-	# zebra crossings round the central crossroads
+	# zebra crossings round the central crossroads (across the parking lanes too)
+	var zebras: Array[Vector3] = []
 	for d4: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-		_d("zebra", center + d4 * 7.0, yaw_along(d4), ROAD_HW * 2.0 - 0.4)
+		zebras.append(center + d4 * (7.0 + PARK_LANE))
+		_d("zebra", zebras.back(), yaw_along(d4), (ROAD_HW + PARK_LANE) * 2.0 - 0.4)
+	_lane_lines(zebras)
 	_street_lights()
 	_town_poles()
 	_street_bits()
+
+
+## The main streets' lanes: down both sides of both of them, the solid line
+## that marks the parking lane off from the traffic, from one side street's
+## corner to the next and stopped short of the zebras; and, for the road's own
+## surface (Atmosphere.make_road_mesh), how wide each main street is. Put after
+## the rest of the decor, so every older piece keeps its look.
+func _lane_lines(zebras: Array[Vector3]) -> void:
+	var main_decor := decor
+	decor = _lane_decor
+	for ax: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		_d("street_wide", center, yaw_along(ax), Vector3(REACH * 2.0, 0.0, (ROAD_HW + PARK_LANE) * 2.0))
+	for pc in pieces:
+		if not pc[2]:
+			continue
+		var a: Vector3 = pc[0]
+		var b: Vector3 = pc[1]
+		var d := (b - a).normalized()
+		var L := a.distance_to(b)
+		for s: float in [-1.0, 1.0]:
+			var n := _perp(d) * s
+			# where it doesn't run: round a side street's corner, the last metre
+			# before the street leaves town, either side of a zebra
+			var gaps: Array[Vector2] = []
+			for e: Array in [[a, 0.0], [b, L]]:
+				var node: Vector3 = e[0]
+				var r := 0.0
+				if _has_dir(node, n):
+					r = CURB + _arm(node, n) + CORNER_R + 0.6
+				elif (node_dirs.get(_key(node), {}) as Dictionary).size() <= 1:
+					r = 1.0
+				gaps.append(Vector2(float(e[1]) - r, float(e[1]) + r))
+			for z in zebras:
+				if absf((z - a).dot(n)) < 1.0:
+					gaps.append(Vector2((z - a).dot(d) - 2.4, (z - a).dot(d) + 2.4))
+			gaps.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+			gaps.append(Vector2(L, L))
+			var t := 0.0
+			for g: Vector2 in gaps:
+				var end := clampf(g.x, 0.0, L)
+				if end - t > 1.0:
+					_d("lane_edge", a + d * (t + end) * 0.5 + n * (CURB + 0.06), yaw_along(d), end - t)
+				t = maxf(t, g.y)
+	_lane_decor = decor
+	decor = main_decor
 
 
 func _street_lights() -> void:
@@ -298,10 +386,12 @@ func _street_lights() -> void:
 		while t < L - 3.0:
 			var n := _perp(d) * flip
 			flip = -flip
-			if (t < 7.0 and _has_dir(a, n)) or (L - t < 7.0 and _has_dir(b, n)):
+			if (t < 7.0 + _arm(a, n) and _has_dir(a, n)) or (L - t < 7.0 + _arm(b, n) and _has_dir(b, n)):
 				t += 17.0
 				continue
-			var p := a + d * t + n * 4.3
+			# (in the middle of town by the kerb, clear of the shops' awnings;
+			# elsewhere at the back of the pavement, by the garden fences)
+			var p := a + d * t + n * ((CURB + 0.45 if _core(pc) else 4.3) + _wide(pc))
 			_d("lamp", p, yaw_along(-n))
 			_reserve(p, Vector2(0.3, 0.3), 0.0)
 			t += 17.0
@@ -313,6 +403,8 @@ func _town_poles() -> void:
 	for pc in pieces:
 		if not pc[2] and rng.randf() < 0.4:
 			continue
+		if _core(pc):
+			continue  # (the middle of town has its cables under the pavements)
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -321,7 +413,7 @@ func _town_poles() -> void:
 		var prev = null
 		var t := 3.5
 		while t < L - 2.0:
-			var p := a + d * t + n * 4.55
+			var p := a + d * t + n * (4.55 + _wide(pc))
 			var clash := false
 			for e in decor:
 				if e[0] == "lamp" and (e[1] as Vector3).distance_to(p) < 2.5:
@@ -329,7 +421,7 @@ func _town_poles() -> void:
 					break
 			if clash:
 				p += d * 3.0
-			if _has_dir(a, n) and t < 6.0 or _has_dir(b, n) and L - t < 6.0:
+			if _has_dir(a, n) and t < 6.0 + _arm(a, n) or _has_dir(b, n) and L - t < 6.0 + _arm(b, n):
 				t += 26.0
 				continue
 			var pole := [p, yaw_along(d), n]
@@ -351,7 +443,7 @@ func _street_bits() -> void:
 		# a fire hydrant on some sidewalks
 		if rng.randf() < 0.6:
 			var n := _perp(d) * (1.0 if rng.randf() < 0.5 else -1.0)
-			_d("hydrant", a + d * (L * 0.5 + rng.randf_range(-4, 4)) + n * 4.3, yaw_along(d))
+			_d("hydrant", a + d * (L * 0.5 + rng.randf_range(-4, 4)) + n * (4.3 + _wide(pc)), yaw_along(d))
 		# side streets stop at the main street
 		if not pc[2]:
 			for e in [[b, d], [a, -d]]:
@@ -359,22 +451,22 @@ func _street_bits() -> void:
 				var dir: Vector3 = e[1]
 				if (node_dirs.get(_key(node), {}) as Dictionary).size() >= 3:
 					var right := dir.cross(Vector3.UP)
-					_d("sign_stop", node - dir * 6.0 + right * 4.2, Defs.yaw_of(-dir))
+					_d("sign_stop", node - dir * (6.0 + _arm(node, right)) + right * 4.2, Defs.yaw_of(-dir))
 	# the town's name on the way in
 	for d4: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
 		var end := center + d4 * (REACH + 3.0)
 		var right2 := (-d4).cross(Vector3.UP)
-		_d("sign_town", end + right2 * 5.0, Defs.yaw_of(d4))
+		_d("sign_town", end + right2 * (5.0 + PARK_LANE), Defs.yaw_of(d4))
 	# a bus stop on one of the main street's outer stretches
 	var outer := []
 	for pc in pieces:
-		if pc[2] and ((pc[0] as Vector3).distance_to(center) > S - 1.0 or (pc[1] as Vector3).distance_to(center) > S - 1.0):
+		if pc[2] and not _core(pc):
 			outer.append(pc)
 	if not outer.is_empty():
 		var pc2: Array = outer[rng.randi() % outer.size()]
 		var d2: Vector3 = ((pc2[1] as Vector3) - (pc2[0] as Vector3)).normalized()
 		var n2 := _perp(d2) * (1.0 if rng.randf() < 0.5 else -1.0)
-		var bp: Vector3 = (pc2[0] as Vector3).lerp(pc2[1], 0.5) + n2 * 5.6
+		var bp: Vector3 = (pc2[0] as Vector3).lerp(pc2[1], 0.5) + n2 * (5.6 + PARK_LANE)
 		_d("bus_stop", bp, yaw_along(d2) + (PI if n2.dot(_perp(d2)) < 0 else 0.0))
 		_reserve(bp, Vector2(1.9, 1.2), yaw_along(d2))
 		_d("bin", bp + d2 * 2.4 - n2 * 0.9, 0.0)
@@ -385,12 +477,22 @@ func _street_bits() -> void:
 func lots() -> void:
 	# the square: a corner of the central crossroads
 	var q := Vector3(1.0 if rng.randf() < 0.5 else -1.0, 0, 1.0 if rng.randf() < 0.5 else -1.0)
-	var pc_ := center + Vector3(q.x * (WALK + 10.0), 0, q.z * (WALK + 10.0))
+	var pc_ := center + Vector3(q.x * (WALK + PARK_LANE + 10.0), 0, q.z * (WALK + PARK_LANE + 10.0))
 	_reserve(pc_, Vector2(10.3, 10.3), 0.0)
 	_square(pc_, q)
 	# then every street's lots, main streets first so the corner houses face them
 	var order := pieces.duplicate()
 	order.sort_custom(func(x, y): return int(x[2]) > int(y[2]))
+	# the middle of town first: the main streets' inner stretches built up
+	# as a high street, shop by shop shoulder to shoulder; the yards behind
+	# them once they all stand, so none runs into the next street's backs
+	for pc in order:
+		if _core(pc):
+			for s: float in [-1.0, 1.0]:
+				_terrace(pc, _perp(((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()) * s)
+	_back_yards()
+	# (the playground, the park, the car park, the allotments and the bombed
+	# site go in among the houses further out)
 	var specials := ["playground", "park", "parking", "garden", "garden", "ruin"]
 	for i in range(specials.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -399,32 +501,41 @@ func lots() -> void:
 		specials[j] = t
 	var lot_i := 0
 	for pc in order:
+		if _core(pc):
+			continue
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
 		var L := a.distance_to(b)
 		for s: float in [-1.0, 1.0]:
 			var n := _perp(d) * s
-			var t0 := FRONT + 0.6 if _has_dir(a, n) else 0.5
-			var t1 := L - FRONT - 0.6 if _has_dir(b, n) else L - 0.5
+			var t0 := FRONT + 0.6 + _arm(a, n) if _has_dir(a, n) else 0.5
+			var t1 := L - FRONT - 0.6 - _arm(b, n) if _has_dir(b, n) else L - 0.5
 			var t := t0
 			while t1 - t >= 9.0:
 				var W := minf(rng.randf_range(11.0, 15.0), t1 - t)
 				if t1 - t - W < 9.0:
 					W = t1 - t
 				W = minf(W, 17.0)
-				var front := a + d * (t + W * 0.5) + n * FRONT
+				var front := a + d * (t + W * 0.5) + n * (FRONT + _wide(pc))
 				var near := front.distance_to(center) < 36.0
 				_depth = LOT_D
+				var room := false
 				for dep_try in [LOT_D, 11.0, 9.4]:
 					_depth = dep_try
 					if _lot_free(front, n, d, W):
+						room = true
 						break
+				if not room:
+					# (something's in the way, the yards behind a terrace round the
+					# corner say: the plot starts a little further on)
+					t += 1.0
+					continue
 				var kind := "house"
 				lot_i += 1
 				if near and pc[2] and rng.randf() < 0.6:
 					kind = "shop"
-				elif lot_i % 4 == 2 and not specials.is_empty() and W >= 11.0:
+				elif lot_i % 4 == 2 and not specials.is_empty() and W >= 11.0 and front.distance_to(center) > 44.0:
 					kind = specials.pop_back()
 					if kind in ["playground", "park"] and W < 13.0:
 						specials.append(kind)
@@ -447,6 +558,144 @@ func lots() -> void:
 				t += W + rng.randf_range(0.0, 1.0)
 	_drops()
 	_water_tower()
+
+
+## Whether street piece `pc` is in the middle of town: a main street's stretch
+## between the crossroads and the side streets, built up as a high street
+## (_terrace), not in lots.
+func _core(pc: Array) -> bool:
+	return pc[2] and (pc[0] as Vector3).distance_to(center) < S + 1.0 and (pc[1] as Vector3).distance_to(center) < S + 1.0
+
+
+## The houses of the terraces, for their yards (_back_yards): [front, n, d,
+## width, how far back from the front their back wall stands, shop].
+var _units: Array = []
+
+
+## Side `n` of a main street's stretch through the middle of town, built up
+## as a town builds its high street: a terrace of shops with flats over them
+## and the odd house among them, each on a narrow plot, shoulder to shoulder
+## (a party wall between each and the next: MapGen._house), their fronts on the
+## back of the pavement, two or three storeys and now and then one, from the
+## corner of the street it crosses to the next. Every few a passage between
+## two through to the yards behind (and to the backs of the houses on the
+## next street), as a terrace has its alleys; where the square, or the corner
+## house of the street round the corner, is in the way, the row stops and
+## takes up again past it. Their shopfronts, awnings and what they put out
+## on the pavement as any shop's (_lot_house); the yards later (_back_yards).
+func _terrace(pc: Array, n: Vector3) -> void:
+	var a: Vector3 = pc[0]
+	var b: Vector3 = pc[1]
+	var d := (b - a).normalized()
+	var L := a.distance_to(b)
+	var wide := _wide(pc)
+	# (the end walls' faces on the back of the pavement of the street crossing
+	# at a corner)
+	var t0 := WALK + _arm(a, n) + 0.2 if _has_dir(a, n) else 0.5
+	var t1 := L - (WALK + _arm(b, n) + 0.2) if _has_dir(b, n) else L - 0.5
+	var axis := atan2(n.x, n.z)  # (local +z away from the street, as a house's)
+	# (which of a house's ends, -x or +x, comes first along the street)
+	var first_end := 1 if Vector3(n.z, 0, -n.x).dot(d) > 0.0 else 2
+	var last_end := 3 - first_end
+	# one depth all along, so the party walls meet; the front walls' faces on
+	# the back of the pavement
+	var dep := snappedf(rng.randf_range(9.0, 10.5), 0.1)
+	var setback := -0.2
+	var t := t0
+	var prev_end := -INF
+	var row := 0
+	var alley_every := rng.randi_range(2, 4)
+	while t1 - t >= 4.6:
+		var w := snappedf(rng.randf_range(5.0, 7.4), 0.1)
+		if t1 - t - w < 4.6:
+			w = minf(t1 - t, 12.0)  # (the last on the corner takes up what's left)
+		# a passage after this one, where there's room for more past it
+		var alley := row + 1 >= alley_every and t1 - (t + w) > 10.0
+		var more := not alley and t1 - (t + w) >= 4.6
+		var party := 0
+		var shared := 0
+		if absf(prev_end - t) < 0.01:
+			party |= first_end
+			shared |= first_end
+		if more:
+			party |= last_end
+		var shop := rng.randf() < 0.78
+		var r := rng.randf()
+		# (two or three storeys, a shop now and then only the one)
+		var storeys := 3 if r < 0.38 else (1 if r > 0.92 and shop else 2)
+		var front := a + d * (t + w * 0.5) + n * (FRONT + wide)
+		var hc := front + n * (setback + dep * 0.5)
+		var plan := {"shop": shop, "terrace": true, "party": party, "shared": shared, "storeys": storeys}
+		var entrances: Array[Vector3] = []
+		_wing_at = []
+		if not mg._house(hc, w, dep, axis, 1.0, false, 0.08, entrances, false, plan):
+			# (no room: the square, or the corner of the street round the corner)
+			t += 0.5
+			prev_end = -INF
+			continue
+		world.stat("terrace_unit")
+		if storeys == 3:
+			world.stat("terrace_three_storeys")
+		if shop:
+			var shop_kind := rng.randi() % 5
+			_d("awning", hc - n * dep * 0.5, axis, Vector3(w - 0.6, int(plan.get("color", -1)) + 1, shop_kind))
+			_shop_wares(hc, n, w, dep, shop_kind, entrances)
+		_units.append([front, n, d, w, setback + dep, shop])
+		prev_end = t + w
+		t += w
+		row += 1
+		if alley:
+			# the passage: paved, from the pavement through to the yards
+			var gap := snappedf(rng.randf_range(2.2, 2.8), 0.1)
+			_d("path", a + d * (t + gap * 0.5) + n * (FRONT + wide + LOT_D * 0.5 - 0.2), axis, Vector3(gap - 0.4, 0, LOT_D + 0.4))
+			world.stat("terrace_alley")
+			t += gap
+			prev_end = -INF
+			row = 0
+			alley_every = rng.randi_range(2, 4)
+
+
+## The yards behind the terraces: a concrete yard to each, as deep as the lot
+## (shallower where the backs of the next street's houses or another
+## terrace's corner are in the way), a brick wall along its back with a gate
+## out to the alley, close-boarded fences between it and the next, and the
+## bins. Laid once every terrace stands.
+func _back_yards() -> void:
+	for u: Array in _units:
+		var front: Vector3 = u[0]
+		var n: Vector3 = u[1]
+		var d: Vector3 = u[2]
+		var w: float = u[3]
+		var back: float = float(u[4]) + 0.2  # (the back wall's face)
+		var yaw_d := yaw_along(d)
+		var axis := atan2(n.x, n.z)
+		var yd := 0.0
+		for want: float in [LOT_D - back, 3.2, 2.0]:
+			if want > 1.2 and mg._is_free(front + n * (back + want * 0.5), Vector2(w * 0.5 - 0.15, want * 0.5 - 0.05), yaw_d, 0.0, false):
+				yd = want
+				break
+		if yd <= 0.0:
+			continue
+		var yc := front + n * (back + yd * 0.5)
+		_d("drive", yc, axis, Vector3(w - 0.2, 0, yd - 0.1))
+		_reserve(yc, Vector2(w * 0.5, yd * 0.5), yaw_d)
+		# its back wall (brick), a gap in it for the gate
+		var gate := rng.randf_range(-w * 0.25, w * 0.25)
+		for e: float in [-1.0, 1.0]:
+			var x0 := -w * 0.5 if e < 0.0 else gate + 0.6
+			var x1 := gate - 0.6 if e < 0.0 else w * 0.5
+			if x1 - x0 > 0.6:
+				world.spawn("structure", {"skind": "low_wall", "pos": front + n * (back + yd - 0.25) + d * ((x0 + x1) * 0.5), "yaw": yaw_d, "size": Vector3(x1 - x0, 1.0, 0.5), "variant": 2})
+		# the fences either side (shared: put up once)
+		var timber := BuildingFences.code(BuildingFences.CLOSE_BOARD, rng.randi() % 4)
+		for e: float in [-1.0, 1.0]:
+			var sp := front + d * (w * 0.5 * e) + n * (back + yd * 0.5 - 0.25)
+			var key := _key(sp)
+			if yd > 1.5 and not _fence_keys.has(key):
+				_fence_keys[key] = true
+				_d("fence", sp, yaw_along(n), Vector3(yd - 0.6, 1.8, timber))
+		if rng.randf() < 0.6:
+			_d("bins", front + n * (back + 0.6) + d * (w * 0.5 - 0.7) * (1.0 if rng.randf() < 0.5 else -1.0), axis, rng.randi_range(1, 2) * 10 + rng.randi() % BuildingYards.BIN_COLS.size())
 
 
 func _lot_free(front: Vector3, n: Vector3, d: Vector3, W: float) -> bool:
@@ -823,7 +1072,8 @@ func _playground(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
 	var yaw := yaw_along(d)
 	var c := front + n * _depth * 0.5
 	_reserve(c, Vector2(W * 0.5, _depth * 0.5), yaw)
-	_d("soft", c, yaw, Vector3(W - 1.0, 0, _depth - 1.0))
+	# (its floor; y says whether into the lot runs along its +z or -z)
+	_d("soft", c, yaw, Vector3(W - 1.0, n.dot(_perp(d)), _depth - 1.0))
 	# a green railing all round, with the gate on the street
 	var bow := BuildingFences.BOW_TOP
 	_d("fence", front + n * 0.3 + d * (-W * 0.25 - 0.5), yaw, Vector3(W * 0.5 - 1.6, 1.0, bow))
@@ -832,17 +1082,72 @@ func _playground(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
 	for e: float in [-1.0, 1.0]:
 		_d("fence", front + d * (W * 0.5 - 0.3) * e + n * _depth * 0.5, yaw_along(n), Vector3(_depth - 0.6, 1.0, bow))
 	var lx := W * 0.5 - 3.2
-	_d("swing", c + d * (-lx + 0.8) + n * 3.5, yaw)
-	_d("slide", c + d * (lx - 1.2) + n * 3.2, yaw_along(n) + PI)
-	_d("climber", c + d * (lx - 1.5) - n * 2.4, yaw)
-	_d("sandbox", c + d * (-lx + 1.5) - n * 2.6, yaw)
-	_d("seesaw", c + n * 0.4, yaw_along(n))
-	_d("roundabout", c - n * 3.8 + d * 0.5)
+	for piece: Array in playground_layout(W, _depth):
+		if piece[0] != "spring_rider":
+			_d(piece[0], c + d * (piece[1] as Vector2).x + n * (piece[1] as Vector2).y, _play_yaw(piece[2], d, n))
+	_playgrounds.append([c, n, d, W, _depth])
 	_d("bench", front + n * 1.4 + d * (W * 0.25), Defs.yaw_of(n))
 	_d("bench", front + n * 1.4 - d * (W * 0.25), Defs.yaw_of(n))
 	_d("bin", front + n * 1.2)
 	mg._try("tree", c + d * (lx + 1.6) + n * (_depth * 0.5 - 1.6), 0.0, -1)
 	mg._try("tree", c - d * (lx + 1.6) + n * (_depth * 0.5 - 1.6), 0.0, -1)
+
+
+## Where a playground's equipment stands on a lot `W` wide and `depth` deep:
+## [kind, Vector2(along the street, into the lot from its middle), how it's
+## turned (see _play_yaw)]. The swings and the slide at the back, the
+## sandpit, the climbing dome and the roundabout at the front behind the
+## benches, the seesaw between, spring riders where there's room. On a
+## narrow or shallow lot the rows close up and the dome stands off along the
+## street rather than in the roundabout.
+static func playground_layout(W: float, depth: float) -> Array:
+	var lx := W * 0.5 - 3.2
+	var front := -depth * 0.5 + 2.1  # clear of the benches inside the gate
+	var back := depth * 0.5 - 0.55  # clear of the back railing
+	var swing := Vector2(-lx + 0.8, minf(3.5, back - 0.9))
+	var slide := Vector2(lx - 1.2, minf(3.2, back - 1.6))
+	var round := Vector2(0.5, maxf(-3.8, front + 0.97))
+	var sand := Vector2(minf(-lx + 1.5, -2.05), maxf(-2.6, front + 1.4))
+	# (the dome's and the roundabout's radii and a gap between them)
+	var dome_z := maxf(-2.4, front + 1.16)
+	var dz := absf(dome_z - round.y)
+	var dome := Vector2(maxf(maxf(lx - 1.5, 2.25), round.x + sqrt(maxf(0.0, 2.25 * 2.25 - dz * dz))), dome_z)
+	# the seesaw's low end clear of the roundabout
+	var seesaw := Vector2(0.0, maxf(0.4, round.y + 2.8))
+	# two riders at the back between the swings and the tower, out of the
+	# swings' way and behind the seesaw, and one past the slide's run-out
+	var rider_z := minf(maxf(seesaw.y + 2.5, back - 2.4), back - 0.55)
+	return [["swing", swing, "d"], ["slide", slide, "n_back"], ["climber", dome, "d"], ["sandbox", sand, "d"],
+		["seesaw", seesaw, "n"], ["roundabout", round, ""],
+		["spring_rider", Vector2(-0.125, rider_z), "n_back"], ["spring_rider", Vector2(0.875, rider_z - 0.3), "n_back"],
+		["spring_rider", Vector2(lx + 0.6, slide.y - 1.4), "n_back"]]
+
+
+## A playground piece's yaw: "d" along the street, "n" into the lot,
+## "n_back" out of it, "" as it comes (the roundabout: round anyway).
+static func _play_yaw(mode: String, d: Vector3, n: Vector3) -> float:
+	match mode:
+		"d":
+			return yaw_along(d)
+		"n":
+			return yaw_along(n)
+		"n_back":
+			return yaw_along(n) + PI
+	return 0.0
+
+
+## The playgrounds' spring riders, put last of all so every older piece of
+## the town keeps its place in the decor list and so its look.
+func playground_riders() -> void:
+	for pg: Array in _playgrounds:
+		var c: Vector3 = pg[0]
+		var n: Vector3 = pg[1]
+		var d: Vector3 = pg[2]
+		var i := 0
+		for piece: Array in playground_layout(pg[3], pg[4]):
+			if piece[0] == "spring_rider":
+				_d("spring_rider", c + d * (piece[1] as Vector2).x + n * (piece[1] as Vector2).y, _play_yaw(piece[2], d, n), i)
+				i += 1
 
 
 func _park(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
@@ -932,6 +1237,11 @@ func _street_furniture() -> void:
 			var k: String = e[0]
 			if k == "drive":
 				drives.append(e)
+			elif k == "awning":
+				# (nothing tall under a shop's awning: kept off the pavement it
+				# shades, 1.35 m out from the shopfront, as a drive is)
+				var width: float = (e[3] as Vector3).x
+				drives.append([k, (e[1] as Vector3) + Basis(Vector3.UP, float(e[2])) * Vector3(0, 0, -0.75), e[2], Vector3(width, 0, 1.5)])
 			elif not k in ["walk", "walk_corner", "curb", "junction", "zebra", "pave", "lot_pave", "yard", "wire", "drop", "garden", "fence", "soft"]:
 				taken.append([e[1], 1.0])
 	var clear := func(p: Vector3, r: float) -> bool:
@@ -955,7 +1265,7 @@ func _street_furniture() -> void:
 	if (node_dirs.get(_key(center), {}) as Dictionary).size() >= 4:
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
-				var tp := center + corner_post(sx, sz)
+				var tp := center + corner_post(sx, sz, PARK_LANE, PARK_LANE)
 				var yaw := Defs.yaw_of(Vector3(sx, 0, 0))
 				var side := signf((Basis(Vector3.UP, yaw) * Vector3.RIGHT).dot(Vector3(0, 0, sz)))
 				put.call("traffic_light", tp, yaw, side, 0.4)
@@ -974,7 +1284,7 @@ func _street_furniture() -> void:
 			var dd := (b - a).normalized()
 			var n := _perp(dd) * (1.0 if sr.randf() < 0.5 else -1.0)
 			var L := a.distance_to(b)
-			var pp := a + dd * sr.randf_range(WALK + 1.5, L - WALK - 1.5) + n * (4.15 if item[0] == "phone_box" else 4.3)
+			var pp := a + dd * sr.randf_range(WALK + PARK_LANE + 1.5, L - WALK - PARK_LANE - 1.5) + n * ((4.15 if item[0] == "phone_box" else 4.3) + PARK_LANE)
 			if put.call(item[0], pp, Defs.yaw_of(-n), sr.randi() % 3, item[1]):
 				break
 	# an advertising column on the square
@@ -1004,7 +1314,8 @@ func _street_furniture() -> void:
 		var first := sr.randi() % maxi(1, corners.size())
 		for i in corners.size():
 			var c: Vector3 = corners[(first + i) % corners.size()]
-			if put.call("street_name", p + c * (CURB + 0.45), Defs.yaw_of(Vector3(0, 0, -c.z)), null, 0.3):
+			var at := p + Vector3(c.x * (CURB + 0.45 + _arm(p, Vector3(0, 0, c.z))), 0, c.z * (CURB + 0.45 + _arm(p, Vector3(c.x, 0, 0))))
+			if put.call("street_name", at, Defs.yaw_of(Vector3(0, 0, -c.z)), null, 0.3):
 				break
 	# what people running from the fighting dropped on the pavements
 	for i in sr.randi_range(4, 7):
@@ -1014,10 +1325,10 @@ func _street_furniture() -> void:
 			var b: Vector3 = pc[1]
 			var dd := (b - a).normalized()
 			var L := a.distance_to(b)
-			if L < WALK * 2.0 + 3.0:
+			if L < (WALK + PARK_LANE) * 2.0 + 3.0:
 				break
 			var n := _perp(dd) * (1.0 if sr.randf() < 0.5 else -1.0)
-			var bp := a + dd * sr.randf_range(WALK + 1.0, L - WALK - 1.0) + n * sr.randf_range(3.5, 4.2)
+			var bp := a + dd * sr.randf_range(WALK + PARK_LANE + 1.0, L - WALK - PARK_LANE - 1.0) + n * (sr.randf_range(3.5, 4.2) + _wide(pc))
 			if put.call("belongings", bp, sr.randf() * TAU, null, 1.2):
 				break
 	_street_decor = decor
@@ -1414,6 +1725,8 @@ func _yard_free(p: Vector3, half: Vector2, yaw: float, margin: float, near: Arra
 ## or hangs overhead)
 static func _scenery_points(e: Array) -> Array:
 	var kind := String(e[0])
+	if kind in FLAT_DECOR:
+		return []
 	var p: Vector3 = e[1]
 	match kind:
 		"fence":
@@ -1429,8 +1742,6 @@ static func _scenery_points(e: Array) -> Array:
 		"tractor":
 			var ax := Basis(Vector3.UP, float(e[2])).z * 1.3
 			return [[p, 1.1], [p + ax, 1.1], [p - ax, 1.1]]
-		"yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "drive", "path", "pave", "lot_pave", "wire", "drop", "garden", "soft":
-			return []
 	if Decor.BREAKABLE.has(kind):
 		var sz: Vector3 = Decor.BREAKABLE[kind][0]
 		return [[p, minf(maxf(sz.x, sz.z) * 0.5, 2.0)]]
@@ -1511,7 +1822,9 @@ func roadside(cars: int, wrecks: int) -> void:
 		var poly: PackedVector3Array = main_road if rng.randf() < 0.5 else cross_road
 		var i := rng.randi_range(3, poly.size() - 4)
 		var p := poly[i]
-		if rect.has_point(Vector2(p.x, p.z)):
+		# (out of town: a main street ends right on its edge, and a car left on
+		# the verge there would stand in the street's parking lane)
+		if rect.grow(4.0).has_point(Vector2(p.x, p.z)):
 			continue
 		var t := Defs.flat(poly[i + 1] - poly[i - 1]).normalized()
 		var n := _perp(t) * (1.0 if rng.randf() < 0.5 else -1.0)
@@ -1521,6 +1834,239 @@ func roadside(cars: int, wrecks: int) -> void:
 		elif wrecks > 0:
 			if mg._try("wreck", p + n * rng.randf_range(8.0, 14.0), rng.randf() * TAU, -1) != null:
 				wrecks -= 1
+
+
+## Parking bays marked out down the main streets' parking lanes, as a town
+## marks its high street: runs of bays wherever a car may stand, each run with
+## its blue P sign where the traffic comes to it and, a long one, its ticket
+## machine on the pavement, kerb build-outs with street trees at their ends.
+## About three bays in five still have the car someone left there the morning
+## the fighting came, facing the way the traffic ran on its side (the odd one
+## the other way), now and then one burnt out where it stood. Anywhere else a car stands in its driveway or a car park (Lots), not
+## in the street, and the side streets have no parking lane. No bay is painted
+## in a junction's mouth, on a zebra, across a driveway's dropped kerb, by a
+## hydrant or at the bus stop. Both traffic lanes stay open past them: a lorry
+## or a tank still gets down the street (a car is rough going to a driver, who
+## can shove through it but would rather not; to a rifleman it's cover).
+## Battles only (a mission dresses its own streets), from a stream of their
+## own and after the rest of the scenery, so the map is otherwise as it was.
+func kerbside() -> void:
+	var kr := RandomNumberGenerator.new()
+	kr.seed = int(absf(center.x) * 11.0) * 7919 + int(absf(center.z) * 11.0) * 31 + 113
+	# where nobody parks: [point, how far along the kerb either way, and
+	# whether across the road too]
+	var keep_off: Array = []
+	for e: Array in decor:
+		match String(e[0]):
+			"curb_crossing", "walk_crossing":
+				keep_off.append([e[1], ((e[3] as Array)[0] as Vector3).x * 0.5 + 0.8, false])
+			"zebra":
+				keep_off.append([e[1], 6.0, true])
+			"hydrant":
+				keep_off.append([e[1], 2.5, false])
+			"bus_stop":
+				keep_off.append([e[1], 7.0, false])
+	# every kerb of both main streets, from one junction's mouth to the next
+	for pc: Array in pieces:
+		if not pc[2]:
+			continue
+		var a: Vector3 = pc[0]
+		var b: Vector3 = pc[1]
+		var d := (b - a).normalized()
+		var L := a.distance_to(b)
+		for s: float in [-1.0, 1.0]:
+			var n := _perp(d) * s  # (s = 1: the right-hand side going along d)
+			var t := _mouth(a, d, n) + kr.randf_range(0.0, 1.0)
+			var t1 := L - _mouth(b, -d, n)
+			var runs: Array[Vector2] = []
+			while t + BAY_L <= t1:
+				# as many bays as fit before the next no-parking spot, four at
+				# most before the lining leaves a gap (half the time room for a
+				# build-out and its tree)
+				var count := 0
+				while count < 4 and t + (count + 1) * BAY_L <= t1 and _kerb_free(a, d, n, t, t + (count + 1) * BAY_L, keep_off):
+					count += 1
+				if count == 0:
+					t += 0.5
+					continue
+				_bay_run(a, d, n, s, t, count, kr)
+				runs.append(Vector2(t, t + count * BAY_L))
+				t += count * BAY_L + (BUILD_L + 0.2 if kr.randf() < 0.5 else kr.randf_range(0.6, 1.5))
+			_buildouts(a, d, n, L, runs, keep_off, kr)
+
+
+## The kerb build-outs at the ends of a kerb's runs of bays (`runs`, [from,
+## to] along the street from `a`): the pavement brought out across the
+## parking lane to the lane's line, kerbed on three sides, a street tree in
+## an iron grate in each, as a high street's parking is framed. Where there's
+## room: clear of the next run, a junction's corner, a zebra, a driveway, a
+## hydrant and the bus stop. Most of them have their tree.
+func _buildouts(a: Vector3, d: Vector3, n: Vector3, L: float, runs: Array[Vector2], keep_off: Array, kr: RandomNumberGenerator) -> void:
+	# (from the end of a junction's corner, or a metre short of a bend's or
+	# the town's end)
+	var lo := WALK + _arm(a, n) + 0.1 if _has_dir(a, n) else 1.0
+	var b := a + d * L
+	var hi := L - (WALK + _arm(b, n) + 0.1 if _has_dir(b, n) else 1.0)
+	var yaw_d := yaw_along(d)
+	var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
+	var depth := PARK_LANE - 0.25
+	var done: Array[Vector2] = []
+	for i in runs.size():
+		# before the run and after it; a build-out runs on to the corner, or
+		# the run before, rather than leave a sliver of the lane between
+		var spans: Array[Vector2] = [Vector2(runs[i].x - 0.1 - BUILD_L, runs[i].x - 0.1), Vector2(runs[i].y + 0.1, runs[i].y + 0.1 + BUILD_L)]
+		var before := runs[i - 1].y + 0.1 if i > 0 else lo
+		if spans[0].x - before < 2.5:
+			spans[0].x = before
+		var after := runs[i + 1].x - 0.1 if i < runs.size() - 1 else hi
+		if after - spans[1].y < 2.5:
+			spans[1].y = after
+		for sp: Vector2 in spans:
+			if sp.x < lo - 0.01 or sp.y > hi + 0.01 or sp.y - sp.x < BUILD_L - 0.01 or sp.y - sp.x > BUILD_L + 2.6:
+				continue
+			if done.any(func(q: Vector2) -> bool: return sp.x < q.y - 0.05 and sp.y > q.x + 0.05):
+				continue
+			if not _kerb_free(a, d, n, sp.x, sp.y, keep_off) or kr.randf() < 0.2:
+				continue
+			done.append(sp)
+			var length := sp.y - sp.x
+			var c := a + d * (sp.x + sp.y) * 0.5 + n * (CURB + PARK_LANE - depth * 0.5)
+			_d("buildout", c, yaw_d, Vector3(length, depth, out))
+			world.stat("kerb_buildout")
+			if kr.randf() < 0.85 and mg._is_free(c, Vector2(0.3, 0.3), 0.0, 0.1, false):
+				mg._spawn("tree", c, kr.randf() * TAU, -1, {"variant": 4})
+				world.stat("street_tree")
+
+
+## One run of `count` bays on side `n` of the main street from `a` along `d`,
+## starting `at` along it: the bays, a car in three in five, the run's P sign on
+## the pavement where the traffic on this side comes to it, and on a run of
+## three or more its ticket machine by the middle bay.
+func _bay_run(a: Vector3, d: Vector3, n: Vector3, s: float, at: float, count: int, kr: RandomNumberGenerator) -> void:
+	var yaw_d := yaw_along(d)
+	# (which way across the bay, in its own frame, the traffic lane lies: its
+	# marks run from the lane's line toward the kerb)
+	var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
+	var burnt_before := false
+	for i in count:
+		var bp := a + d * (at + (i + 0.5) * BAY_L) + n * PARK_OUT
+		_d("bays", bp, yaw_d, Vector3(BAY_L, out, 1.0 if i == count - 1 else 0.0))
+		world.stat("parking_bay")
+		if kr.randf() >= 0.6:
+			burnt_before = false
+			continue
+		var p := bp + d * kr.randf_range(-0.15, 0.15)
+		var facing := d * s if kr.randf() < 0.85 else -d * s
+		var yaw := Defs.yaw_of(facing) + kr.randf_range(-0.02, 0.02)
+		# (mostly the family hatchbacks and estates a town drives, few of the
+		# sporty ones: a street of those read as a rally)
+		var v: int = [0, 0, 0, 1, 1, 2, 3, 4][kr.randi() % 8]
+		# (now and then one burnt out, never two side by side)
+		var burnt := kr.randf() < 0.07 and not burnt_before
+		burnt_before = burnt
+		var extra := {"variant": v + 6, "burnt": true} if burnt else {"variant": v}
+		if mg._is_free(p, Vector2(1.0, 2.3), yaw, 0.15, false):
+			mg._spawn("car", p, yaw, -1, extra)
+			world.stat("kerb_car")
+	# the sign at the end the traffic on this side reaches first, just behind
+	# the kerb, its face to the oncoming cars
+	var kerb := CURB + PARK_LANE + 0.18
+	var start := at if s > 0.0 else at + count * BAY_L
+	var sign_at := _kerb_spot(a + d * start + n * (kerb + 0.3), d, 0.9)
+	if sign_at.is_finite():
+		_d("sign_park", sign_at, Defs.yaw_of(-d * s))
+	if count >= 3:
+		var mid := _kerb_spot(a + d * (at + count * BAY_L * 0.5) + n * (kerb + 0.45), d, 1.2)
+		if mid.is_finite():
+			_d("pay_station", mid, Defs.yaw_of(-n))
+			_reserve(mid, Vector2(0.3, 0.25), yaw_d)
+
+
+## A spot on the pavement for a sign or a machine near `p`, slid along the kerb
+## (`d`) up to a couple of metres clear of the furniture already there (lamps,
+## poles, hydrants, bins, signs: anything standing, `r` apart); INF if none.
+func _kerb_spot(p: Vector3, d: Vector3, r: float) -> Vector3:
+	for slide: float in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
+		var q := p + d * slide
+		var clear := true
+		for e: Array in decor:
+			var at: Vector3 = e[1]
+			if absf(at.x - q.x) > r + 0.6 or absf(at.z - q.z) > r + 0.6:
+				continue
+			if String(e[0]) in FLAT_DECOR:
+				continue
+			if Defs.flat(at - q).length() < r:
+				clear = false
+				break
+		if clear:
+			return q
+	return Vector3.INF
+
+
+## How far from a street's end node to keep parking bays clear on side `n`
+## of the street running off it along `d`: the mouth of a junction or a bend
+## (and as far again as the street crossing it is wider than a side street),
+## a little short of where the street runs out of town, nothing where it
+## carries straight on.
+func _mouth(node: Vector3, d: Vector3, n: Vector3) -> float:
+	var dirs: Dictionary = node_dirs.get(_key(node), {})
+	if dirs.size() >= 3 or (dirs.size() == 2 and not dirs.has(_dkey(-d))):
+		return WALK + _arm(node, n) + (4.0 if _has_dir(node, n) or dirs.size() >= 3 else 2.0)
+	if dirs.size() <= 1:
+		return 5.0
+	return 0.5
+
+
+## Whether bays may be painted on side `n` between `from` and `to` along the
+## main street from `a` (along `d`): clear of every no-parking spot on this
+## side (or either side, for a zebra).
+func _kerb_free(a: Vector3, d: Vector3, n: Vector3, from: float, to: float, keep_off: Array) -> bool:
+	var reach := WALK + PARK_LANE + 2.0
+	for k: Array in keep_off:
+		var r: Vector3 = (k[0] as Vector3) - a
+		var across := Defs.flat(r).dot(n)
+		if (across < -1.0 and not k[2]) or absf(across) > reach:
+			continue
+		var along := Defs.flat(r).dot(d)
+		if along > from - float(k[1]) and along < to + float(k[1]):
+			return false
+	return true
+
+
+## How the town's junctions and crossings are marked, as its highways
+## department marks them: a stop line across a side street's lane where it
+## meets a street it gives way to (by its STOP sign), one across each main
+## street's lane before the zebra at the lights, and at both ends of each zebra
+## the kerb dropped flush with the road, for prams and wheelchairs, with a pad
+## of blistered tactile paving behind it that a blind man's cane and feet find
+## the crossing by. Every map (a mission's town has its crossings too), after
+## the rest of the decor, so every older piece keeps its look (the kerbs it
+## drops keep their places in the list).
+func crossings() -> void:
+	for pc in pieces:
+		if pc[2]:
+			continue
+		var a: Vector3 = pc[0]
+		var b: Vector3 = pc[1]
+		var d := (b - a).normalized()
+		for e in [[b, d], [a, -d]]:
+			var node: Vector3 = e[0]
+			var dir: Vector3 = e[1]
+			if (node_dirs.get(_key(node), {}) as Dictionary).size() >= 3:
+				# (a metre short of the kerb line of the street it meets, across
+				# the lane from the crown of the road to the kerb)
+				var right := dir.cross(Vector3.UP)
+				_d("stop_line", node - dir * (CURB + _arm(node, right) + 1.0) + right * ROAD_HW * 0.5, yaw_along(right), ROAD_HW - 0.3)
+	for d4: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var zebra := center + d4 * (7.0 + PARK_LANE)
+		# the traffic coming in to the lights stops a metre and a half short of
+		# the zebra's stripes (2.6 m across), its line over the traffic lane only
+		var right := (-d4).cross(Vector3.UP)
+		_d("stop_line", zebra + d4 * 2.8 + right * CURB * 0.5, yaw_along(right), CURB - 0.3)
+		for s: float in [-1.0, 1.0]:
+			var n := _perp(d4) * s
+			_curb_crossing(zebra + n * (FRONT + PARK_LANE), n, d4, 3.0)
+			_d("tactile", zebra + n * (CURB + PARK_LANE + 0.18 + 0.4), yaw_along(d4), Vector3(2.8, 0.0, 0.8))
 
 
 ## Keep the scattered scenery out of town and off the roads; hand the street
@@ -1598,10 +2144,12 @@ func finish(build_view := true) -> void:
 	decor.append_array(_shop_decor)
 	decor.append_array(_street_decor)
 	decor.append_array(_church_decor)
+	decor.append_array(_lane_decor)
 	_yard_decor = []
 	_shop_decor = []
 	_street_decor = []
 	_church_decor = []
+	_lane_decor = []
 	if build_view:
 		world.set_decor(decor, rect)
 

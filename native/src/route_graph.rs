@@ -2,6 +2,7 @@ use godot::prelude::*;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
+#[derive(Clone)]
 struct Point {
     id: i64,
     position: Vector3,
@@ -127,6 +128,51 @@ impl RouteGraph {
             .distance_to(self.points[b].as_ref().unwrap().position) as f64;
         self.points[a].as_mut().unwrap().edges.push((b, distance));
         self.points[b].as_mut().unwrap().edges.push((a, distance));
+    }
+
+    /// A new map's graph has a few hundred thousand points and as many links
+    /// again: handed over whole, each list in the order add_point and
+    /// connect_points would have been called, they make the same graph
+    /// without a call across the script boundary for every one.
+    #[func]
+    fn add_points(
+        &mut self,
+        ids: PackedInt64Array,
+        positions: PackedVector3Array,
+        weights: PackedFloat64Array,
+    ) {
+        let (ids, positions, weights) = (ids.as_slice(), positions.as_slice(), weights.as_slice());
+        if positions.len() != ids.len() || weights.len() != ids.len() {
+            return;
+        }
+        self.ids.reserve(ids.len());
+        for i in 0..ids.len() {
+            self.add_point(ids[i], positions[i], weights[i]);
+        }
+    }
+
+    /// Links, as pairs of ids in turn (see add_points).
+    #[func]
+    fn connect_pairs(&mut self, pairs: PackedInt64Array) {
+        for pair in pairs.as_slice().chunks_exact(2) {
+            self.connect_points(pair[0], pair[1]);
+        }
+    }
+
+    /// Becomes a copy of `other`: each side's view of a new map starts out as
+    /// the plain graph (no danger marked yet), so it's built once and copied.
+    #[func]
+    fn copy_from(&mut self, other: Gd<RouteGraph>) {
+        let other = other.bind();
+        self.ids = other.ids.clone();
+        self.points = other.points.clone();
+        self.free = other.free.clone();
+        self.costs = other.costs.clone();
+        self.parents = other.parents.clone();
+        self.visited = other.visited.clone();
+        self.generation = other.generation;
+        self.minimum_weight = other.minimum_weight;
+        self.open.clear();
     }
 
     #[func]

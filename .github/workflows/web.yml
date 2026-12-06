@@ -46,6 +46,9 @@ jobs:
           grep -qi '^Content-Encoding: gzip' /tmp/viewer-headers
           curl --fail -H 'Accept-Encoding: identity' http://localhost:8080/game/index.wasm -o /tmp/plain.wasm
           cmp /tmp/compressed.wasm /tmp/plain.wasm
+          # the game is the small one, with its photographs in packs beside it
+          curl --fail -s http://localhost:8080/game/viewer.json | grep -q '"town"'
+          test "$(curl --fail -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: identity' http://localhost:8080/game/index.pck)" -lt 60000000
           WEB_ORIGIN=http://localhost:8080 node .github/scripts/production_web_smoke.mjs
 
   check:

@@ -143,6 +143,9 @@ func build_boat_grid(w) -> void:
 	boat.update()
 	boat.fill_solid_region(boat.region, true)
 	var tb: PackedByteArray = terrain.base
+	var open := PackedByteArray()  # per boat cell: water all through (as the grid has it: not solid)
+	open.resize(boat_n * boat_n)
+	open.fill(0)
 	for bz in boat_n:
 		var row := bz * BR * N
 		for bx in boat_n:
@@ -161,6 +164,7 @@ func build_boat_grid(w) -> void:
 					elif k == TerrainMap.SHALLOW:
 						wet += 1
 			if wet == BR * BR:
+				open[bz * boat_n + bx] = 1
 				boat.set_point_solid(Vector2i(bx, bz), false)
 				if deep < BR * BR:
 					boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
@@ -168,25 +172,35 @@ func build_boat_grid(w) -> void:
 	# label the separate bodies of water (a boat can't get from one to another)
 	boat_body.resize(boat_n * boat_n)
 	boat_body.fill(-1)
+	# (each body takes the next number as its first cell is come to, row by
+	# row; the open cells are found by the array's own search and read from
+	# it, not asked of the grid a quarter of a million times)
 	var label := 0
-	for i in boat_n * boat_n:
-		if boat_body[i] >= 0 or boat.is_point_solid(Vector2i(i % boat_n, i / boat_n)):
-			continue
-		var stack := [i]
-		boat_body[i] = label
-		while not stack.is_empty():
-			var j: int = stack.pop_back()
-			var jx := j % boat_n
-			var jz := j / boat_n
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var q: Vector2i = Vector2i(jx, jz) + d
-				if q.x < 0 or q.y < 0 or q.x >= boat_n or q.y >= boat_n:
-					continue
-				var k: int = q.y * boat_n + q.x
-				if boat_body[k] < 0 and not boat.is_point_solid(q):
-					boat_body[k] = label
-					stack.append(k)
-		label += 1
+	var stack := PackedInt32Array()
+	var i := open.find(1)
+	while i >= 0:
+		if boat_body[i] < 0:
+			stack.append(i)
+			boat_body[i] = label
+			while not stack.is_empty():
+				var last := stack.size() - 1
+				var j := stack[last]
+				stack.resize(last)
+				var jx := j % boat_n
+				if jx < boat_n - 1 and open[j + 1] == 1 and boat_body[j + 1] < 0:
+					boat_body[j + 1] = label
+					stack.append(j + 1)
+				if jx > 0 and open[j - 1] == 1 and boat_body[j - 1] < 0:
+					boat_body[j - 1] = label
+					stack.append(j - 1)
+				if j + boat_n < open.size() and open[j + boat_n] == 1 and boat_body[j + boat_n] < 0:
+					boat_body[j + boat_n] = label
+					stack.append(j + boat_n)
+				if j >= boat_n and open[j - boat_n] == 1 and boat_body[j - boat_n] < 0:
+					boat_body[j - boat_n] = label
+					stack.append(j - boat_n)
+			label += 1
+		i = open.find(1, i + 1)
 
 
 ## Which body of water p is in (-1: none).
@@ -272,15 +286,18 @@ func find_boat_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 ## Builds the abstract graphs once the map is laid out.
 func finalize() -> void:
-	HNav.build_all([hnav_i, hnav_v, hnav_t])
-	# (the three grids' regions at once, each on a worker of its own)
+	# (the three grids' regions at once, each on a worker of its own, while the
+	# graphs are built: a region is read off its grid's cells alone, which
+	# nothing writes meanwhile, and nothing asks for one until both are done)
 	var grids: Array[NavRaster] = [inf, veh, tracked]
 	if OS.has_feature("nothreads"):
+		HNav.build_all([hnav_i, hnav_v, hnav_t])
 		for grid in grids:
 			grid.build_regions()
 	else:
 		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		HNav.build_all([hnav_i, hnav_v, hnav_t])
+		World.wait_group(task)
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
@@ -343,7 +360,10 @@ func remove_structure(st: Structure) -> void:
 				a.remove_at(i)
 		if a.is_empty():
 			cell_objs.erase(idx)
-		_recompute(idx)
+		if terrain != null and terrain._nav_hold:
+			terrain._nav_refresh(idx)  # (see _raster)
+		else:
+			_recompute(idx)
 
 
 func _raster(st: Structure, part: Dictionary) -> void:
@@ -363,11 +383,27 @@ func _raster(st: Structure, part: Dictionary) -> void:
 	var z1 := clampi(floori(c.y + ez + H), 0, N - 1)
 	var hi := h + Vector2(PAD_INF, PAD_INF)
 	var hv := h + Vector2(PAD_VEH, PAD_VEH)
+	# While a map is laid out its cells are weighed once, when it's done
+	# (TerrainMap.hold_nav): what stands in a cell is only noted till then,
+	# like the ground under it. A battle's map puts walls in sixty thousand
+	# cells, many of them several times over, and weighing each as it came was
+	# a second of a host's loading, all of it done again at the end.
+	var held: bool = terrain != null and terrain._nav_hold
+	# (Defs.point_in_obb for the two boxes, its sums written out with the
+	# part's axes worked out once: two calls a cell, and the axes made again
+	# in each, were most of what putting up a wall cost)
+	var axes: Array = Defs._axes(yaw)
+	var along: Vector2 = axes[0]
+	var across: Vector2 = axes[1]
+	var blocks_i := ik != FREE
+	var blocks_v := vk != FREE
 	for x in range(x0, x1 + 1):
 		for z in range(z0, z1 + 1):
-			var p := Vector2(x - H + 0.5, z - H + 0.5)
-			var in_i := ik != FREE and Defs.point_in_obb(p, c, hi, yaw)
-			var in_v := vk != FREE and Defs.point_in_obb(p, c, hv, yaw)
+			var d := Vector2(x - H + 0.5, z - H + 0.5) - c
+			var da := absf(d.dot(along))
+			var dc := absf(d.dot(across))
+			var in_i := blocks_i and da <= hi.x and dc <= hi.y
+			var in_v := blocks_v and da <= hv.x and dc <= hv.y
 			if not in_i and not in_v:
 				continue
 			var idx := z * N + x
@@ -377,7 +413,10 @@ func _raster(st: Structure, part: Dictionary) -> void:
 				cell_objs[idx] = a
 			a.append([st.eid, ik if in_i else FREE, vk if in_v else FREE])
 			st.nav_cells.append(idx)
-			_recompute(idx)
+			if held:
+				terrain._nav_refresh(idx)
+			else:
+				_recompute(idx)
 
 
 func _recompute(idx: int) -> void:
@@ -463,19 +502,27 @@ func recompute_all() -> void:
 		job.obj_i[idx] = ik
 		job.obj_v[idx] = vk
 		job.has_obj[idx] = 1
+	# (only the wet cells are looked at, found by the array's own search: a
+	# million cells asked one by one was most of a second of a host's loading.
+	# Deep water off a deck is too deep whatever its bed, WaterMap.cell_too_deep's
+	# first answers; a ford's cell hangs on its bed: WaterMap.fords_too_deep.)
 	var water = terrain.world.water if terrain != null else null
 	if water != null and not job.base.is_empty():
-		for idx in n:
-			var kind := job.base[idx]
-			if (kind == TerrainMap.WATER or kind == TerrainMap.SHALLOW) and water.cell_too_deep(terrain.center(idx)):
+		var decked: bool = not water.deck.is_empty()
+		var idx := job.base.find(TerrainMap.WATER)
+		while idx >= 0:
+			if not (decked and water.deck[idx] == 1):
 				job.deep[idx] = 1
+			idx = job.base.find(TerrainMap.WATER, idx + 1)
+		for i: int in water.fords_too_deep():
+			job.deep[i] = 1
 	var bands := (N + NavRows.BAND - 1) >> 4
 	if OS.has_feature("nothreads"):
 		for b in bands:
 			job.band(b)
 	else:
 		var task := WorkerThreadPool.add_group_task(job.band, bands, -1, true, "Nav: cells")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		World.wait_group(task)
 	ikind = job.iks
 	vkind = job.vks
 	tkind = job.tks

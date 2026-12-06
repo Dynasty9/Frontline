@@ -4,17 +4,11 @@
 //
 // One game serves the file; each test loads a fresh, seeded battle into it.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game, v3 } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 // Mortar rounds on each Rebel squad holding the front line (an observer's
 // demonstration barrage: no side fired it, so nobody is coming after it).

@@ -26,7 +26,9 @@ static func atlas_texture() -> Texture2DArray:
 		assert(error == OK, "Distant tree atlas layers must share size and mipmaps")
 	return _atlas
 
-static func coverage_image(seed_value: int, reach: float) -> Image:
+## `lowland`: the farmland round a map with no mountains, where the woods stand
+## back from the boundary behind a ragged edge rather than one straight line.
+static func coverage_image(seed_value: int, reach: float, lowland := false) -> Image:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
 	# Broad, ragged stands: seen edge-on from across the valley, small round patches
@@ -35,19 +37,25 @@ static func coverage_image(seed_value: int, reach: float) -> Image:
 	noise.domain_warp_enabled = true
 	noise.domain_warp_amplitude = 180.0
 	noise.domain_warp_frequency = 0.004
+	var clearing := FastNoiseLite.new()
+	clearing.seed = seed_value + 3
+	clearing.frequency = 0.0045
 	var img := Image.create(256, 256, false, Image.FORMAT_R8)
 	for z in 256:
 		for x in 256:
 			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * reach * 2.0 - Vector2.ONE * reach
 			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
 			var density := smoothstep(-0.06, 0.18, noise.get_noise_2d(p.x, p.y))
-			density *= smoothstep(48.0, 80.0, edge) * (1.0 - smoothstep(1300.0, 1370.0, edge))
+			var start := 48.0
+			if lowland:
+				# (fields first: the woods begin anywhere from a stone's throw to half a
+				# kilometre out, so their near edge wanders like a real wood's)
+				start += 420.0 * clampf(clearing.get_noise_2d(p.x, p.y) * 0.8 + 0.5, 0.0, 1.0)
+			density *= smoothstep(start, start + 32.0, edge) * (1.0 - smoothstep(1300.0, 1370.0, edge))
 			img.set_pixel(x, z, Color(density, 0, 0))
 	return img
 
 func setup(atmo: Atmosphere) -> void:
-	if atmo.world.terrain.landform.peak <= 1.0:
-		return
 	material = ShaderMaterial.new()
 	material.shader = CloudShadow.make(MapDims.shader(SHADER.replace("// BACKDROP_HEIGHT", Atmosphere.BACKDROP_HEIGHT)), CloudShadow.OWN_LIGHT)
 	material.set_shader_parameter("backdrop_tex", atmo.backdrop_tex)
@@ -55,7 +63,7 @@ func setup(atmo: Atmosphere) -> void:
 		material.set_shader_parameter("river_tips", atmo.water_view.river_tips)
 	material.set_shader_parameter("sea_x", atmo.ground_mat.get_shader_parameter("sea_x"))
 	material.set_shader_parameter("scenery_coast_phase", atmo.ground_mat.get_shader_parameter("scenery_coast_phase"))
-	material.set_shader_parameter("snow_line", maxf(150.0, atmo.world.terrain.landform.peak * 0.55))
+	material.set_shader_parameter("snow_line", atmo.snow_line())
 	material.set_shader_parameter("atlas", atlas_texture())
 	var air: Variant = atmo.ground_mat.get_shader_parameter("terrain_air")
 	set_air(atmo.ground_mat.get_shader_parameter("air_color"), float(air) if air != null else 0.0)
@@ -63,7 +71,9 @@ func setup(atmo: Atmosphere) -> void:
 	rng.seed = int(atmo.world.settings.get("seed", 1)) * 7919
 	var cells := {}
 	var reach := MapDims.HALF + 1400.0
-	coverage = coverage_image(int(rng.seed), reach)
+	var lowland := atmo.snow_line() >= 9999.0
+	coverage = coverage_image(int(rng.seed), reach, lowland)
+	var fields := _field_pattern(int(rng.seed)) if lowland else {}
 	atmo.ground_mat.set_shader_parameter("forest_cover", ImageTexture.create_from_image(coverage))
 	var n := ceili(reach * 2.0 / SPACING)
 	for z in n:
@@ -72,6 +82,8 @@ func setup(atmo: Atmosphere) -> void:
 			var edge := maxf(absf(p.x), absf(p.z)) - MapDims.HALF
 			var uv := (Vector2(p.x, p.z) + Vector2.ONE * reach) / (reach * 2.0)
 			var density := coverage.get_pixel(clampi(int(uv.x * 256.0), 0, 255), clampi(int(uv.y * 256.0), 0, 255)).r
+			if lowland:
+				density = maxf(density, _hedge(fields, Vector2(p.x, p.z), edge))
 			if edge < 48.0 or edge > 1370.0 or rng.randf() >= density:
 				continue
 			var cell := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
@@ -100,6 +112,33 @@ func setup(atmo: Atmosphere) -> void:
 		add_child(mesh)
 		tree_count += entries.size()
 	apply_settings()
+
+## The lowland's field boundaries: a grid of fields turned to the seed's own
+## angle, each side a little longer or shorter, so the hedgerows between them
+## read from across the plain as broken tree lines receding toward the hills.
+static func _field_pattern(seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 61
+	var gaps := FastNoiseLite.new()
+	gaps.seed = seed_value + 67
+	gaps.frequency = 0.012
+	return {"turn": rng.randf() * TAU, "size": Vector2(rng.randf_range(120.0, 170.0), rng.randf_range(90.0, 140.0)), "gaps": gaps}
+
+
+## How likely a tree stands at `p` along a hedgerow (0 off one, or in a gap).
+static func _hedge(fields: Dictionary, p: Vector2, edge: float) -> float:
+	if edge > 900.0:
+		return 0.0  # (past this the hedges are a haze on the land, not trees)
+	var size: Vector2 = fields.size
+	var q := p.rotated(float(fields.turn))
+	var dx := absf(fposmod(q.x, size.x) - size.x * 0.5)
+	var dz := absf(fposmod(q.y, size.y) - size.y * 0.5)
+	var off := minf(size.x * 0.5 - dx, size.y * 0.5 - dz)
+	if off > 3.5:
+		return 0.0
+	var gap := (fields.gaps as FastNoiseLite).get_noise_2d(p.x, p.y)
+	return smoothstep(-0.15, 0.1, gap) * 0.7 * smoothstep(48.0, 110.0, edge) * (1.0 - smoothstep(600.0, 900.0, edge))
+
 
 ## The ground's distance haze, so far stands fade with the slopes they grow on.
 func set_air(color: Variant, density: float) -> void:

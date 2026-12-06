@@ -17,6 +17,8 @@ const GLASS := Color(0.08, 0.1, 0.12)
 ## glass keeps GLASS, so a lamp's glow stays as it was).
 const PANE := Color(0.15, 0.17, 0.19)
 const IRON := Color(0.17, 0.16, 0.15)
+## The pale paint a rendered house's window surrounds are picked out in.
+const SURROUND := Color(0.86, 0.84, 0.79)
 
 
 ## A window: `c` is the middle of the opening on the face, `size` its width
@@ -32,6 +34,7 @@ const IRON := Color(0.17, 0.16, 0.15)
 ##   curtains     "drapes", "blind" or "nets" (BuildingFurnishings.curtains), in `curtain` colour
 ##   lit          a lamp on in the room: the whole panes glow by night (the `window_lit` glass)
 ##   sill, head   false for none
+##   surround     jambs dressed round it (surround(); by default as the house's material and colour say)
 static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> void:
 	var material: String = opts.get("material", "plaster")
 	var wall: Color = opts.get("wall", BuildingMaterials.color(material))
@@ -46,6 +49,8 @@ static func window(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> voi
 		sill(k, c.x, c.y - h * 0.5, w, inset, material, wall)
 	if opts.get("head", true):
 		head(k, c.x, c.y + h * 0.5, w, material, wall)
+	if opts.get("surround", surrounds(material)):
+		surround(k, Vector3(c.x, c.y - h * 0.5, 0), w, h, material, wall, false)
 	var fp := Vector3(c.x, c.y, -inset)
 	k.part(frame_shape(w, h, mullions, transom), fk, Transform3D(Basis.IDENTITY, fp), fc)
 	panes(k, fp, size, mullions, transom, opts.get("glazing", 0.4), opts.get("cracked", 0.5), "window_lit" if opts.get("lit", false) else "glass", opts.get("tape", false))
@@ -121,10 +126,91 @@ static func head(k: BuildingKit, x: float, y: float, w: float, material: String,
 			var sc := wall.lightened(0.08)
 			k.box(Vector3(w + 0.3, 0.22, 0.035), Vector3(x, y + 0.11, 0.0175), "stone", sc)
 			k.box(Vector3(0.16, 0.28, 0.06), Vector3(x, y + 0.13, 0.03), "stone", sc.lightened(0.05))
-		"brick", "cast", "panels":
+		"brick":
+			if soldiers(wall):
+				# a soldier course: bricks on end over the opening, a shade
+				# darker and a little proud, in one cached shape a width
+				var n := int(ceil((w + 0.2) / 0.075))
+				var mesh := BuildingKit.shape("soldiers|%d" % n, func() -> Array:
+					var out: Array = []
+					for i in n:
+						out.append(BuildingKit.piece(Vector3(0.067, 0.215, 0.02), Vector3((i - (n - 1) * 0.5) * 0.075, 0.1075, 0.01), Vector3.ZERO, true))
+					return out)
+				k.part(mesh, "brick", Transform3D(Basis.IDENTITY, Vector3(x, y, 0.0)), wall.darkened(0.12))
+			else:
+				k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
+		"cast", "panels":
 			k.box(Vector3(w + 0.3, 0.18, 0.03), Vector3(x, y + 0.09, 0.015), kind, BuildingMaterials.trim_color(material, wall, 0.02))
 		_:
-			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, BuildingMaterials.trim_color(material, wall, -0.1))
+			# (picked out with the surround, where there is one)
+			var hc := wall.lerp(SURROUND, 0.65) if surrounds(material) else BuildingMaterials.trim_color(material, wall, -0.1)
+			k.box(Vector3(w + 0.16, 0.13, 0.03), Vector3(x, y + 0.07, 0.015), kind, hc)
+
+
+## Whether a brick house of colour `wall` carries its walls over its openings
+## on soldier courses (bricks on end) rather than cast lintels: two shades in three,
+## by the colour, so every opening of a house agrees.
+static func soldiers(wall: Color) -> bool:
+	return ((hash(wall) >> 3) & 1) == 1
+
+
+## Whether a house in `material` and colour `wall` dresses its windows and
+## doors with surrounds: stone houses dressed jambs, as their quoins are, and
+## rendered ones a smooth band of render; brick and the rest none (their
+## reveals are the brick itself).
+static func surrounds(material: String) -> bool:
+	return BuildingMaterials.value(material, "finish", "render") in ["stone", "render"]
+
+
+## The surround up both sides of an opening `w` wide and `h` tall whose foot
+## is at `c` (on the face): what makes a window read as set into a wall rather
+## than painted on it. On render a band of smooth render a hand wide, picked
+## out in pale paint and proud of the wall, from the sill to the head; on stone dressed
+## blocks long and short in turn, as the quoins are. A doorway's (`door`) start
+## at the ground and stand proud of the plinth. One cached shape a size.
+static func surround(k: BuildingKit, c: Vector3, w: float, h: float, material: String, wall: Color, door: bool) -> void:
+	var stone: bool = BuildingMaterials.value(material, "finish", "render") == "stone"
+	var depth := 0.06 if door else (0.03 if stone else 0.022)
+	var mesh := BuildingKit.shape("surround|%s|%.2f|%.2f|%.3f" % ["stone" if stone else "render", w, h, depth], func() -> Array:
+		var out: Array = []
+		for sx: float in [-1.0, 1.0]:
+			if stone:
+				var n := maxi(2, int(round(h / 0.25)))
+				var bh := h / n
+				for i in n:
+					var bw := 0.26 if i % 2 == 0 else 0.16
+					out.append(BuildingKit.piece(Vector3(bw, bh - 0.008, depth), Vector3(sx * (w * 0.5 + bw * 0.5), (i + 0.5) * bh, depth * 0.5), Vector3.ZERO, true))
+			else:
+				out.append(BuildingKit.piece(Vector3(0.08, h, depth), Vector3(sx * (w * 0.5 + 0.04), h * 0.5, depth * 0.5)))
+		return out)
+	# (render surrounds are picked out in a pale paint, as the bands round a
+	# rendered house's windows are)
+	var col := wall.lightened(0.08) if stone else wall.lerp(SURROUND, 0.65)
+	k.part(mesh, "stone" if stone else BuildingMaterials.trim(material, "head"), Transform3D(Basis.IDENTITY, c), col)
+
+
+## An iron guard across the foot of a window `w` wide whose sill is at `c`
+## (on the face): a rail on brackets a hand out from the wall, its bars
+## between a bottom rail just over the sill and a top rail half a metre up,
+## a ring in the middle. One cached shape a width, in black paint.
+static func guard(k: BuildingKit, c: Vector3, w: float) -> void:
+	var gw := w + 0.12
+	var mesh := BuildingKit.shape("guard|%.2f" % gw, func() -> Array:
+		var out: Array = []
+		for y: float in [0.06, 0.5]:
+			out.append(BuildingKit.piece(Vector3(gw, 0.025, 0.02), Vector3(0, y, 0.13)))
+		var n := int(round(gw / 0.11))
+		for i in n + 1:
+			out.append(BuildingKit.piece(Vector3(0.014, 0.44, 0.014), Vector3(-gw * 0.5 + i * gw / n, 0.28, 0.13)))
+		for sx: float in [-1.0, 1.0]:
+			for y: float in [0.06, 0.5]:
+				out.append(BuildingKit.piece(Vector3(0.02, 0.02, 0.13), Vector3(sx * gw * 0.5, y, 0.065)))
+		# (the ring in the middle, as a square of flat bar)
+		for r: Array in [[Vector3(0.16, 0.014, 0.012), Vector3(0, 0.2, 0.13)], [Vector3(0.16, 0.014, 0.012), Vector3(0, 0.36, 0.13)],
+				[Vector3(0.014, 0.16, 0.012), Vector3(-0.08, 0.28, 0.13)], [Vector3(0.014, 0.16, 0.012), Vector3(0.08, 0.28, 0.13)]]:
+			out.append(BuildingKit.piece(r[0], r[1]))
+		return out)
+	k.part(mesh, "paint", Transform3D(Basis.IDENTITY, c), IRON)
 
 
 ## A window frame `w` x `h` round its opening (centred), with `mullions`
@@ -163,7 +249,16 @@ static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, tra
 			var mid := fp + Vector3((x0 + x1) * 0.5, (float(r[0]) + float(r[1])) * 0.5, 0)
 			var roll := k.rng.randf()
 			if roll < whole:
-				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, PANE if glass == "glass" else GLASS)
+				# (old glass: each pane catches the sky a little differently,
+				# a shade lighter or darker, greener or bluer: hashed from the
+				# wall and the pane, so no random number is drawn for it)
+				var pane: Color = GLASS
+				if glass == "glass":
+					var hv := hash(Vector3i(k.rng.seed & 0xffffff, ci, int(r[0] * 100.0)))
+					pane = PANE * (0.8 + 0.5 * float(hv & 255) / 255.0)
+					pane.g *= 0.96 + 0.08 * float((hv >> 8) & 255) / 255.0
+					pane.a = 1.0
+				k.plate(Vector3(cell.x, cell.y, 0.012), mid, glass, pane)
 				if tape:
 					# taped against the blast: a cross of paper tape corner to corner
 					var ang := atan2(cell.y, cell.x)
@@ -238,9 +333,16 @@ static func doorway(k: BuildingKit, c: Vector3, size: Vector2, opts := {}) -> vo
 	k.part(door_frame_shape(w, h), opts.get("frame_kind", "paint"), Transform3D(Basis.IDENTITY, c + Vector3(0, 0, -inset)), opts.get("frame", Color(0.86, 0.85, 0.8)))
 	if opts.get("head", true):
 		head(k, c.x, c.y + h, w, material, wall)
+	if opts.get("surround", surrounds(material)):
+		surround(k, c, w, h, material, wall, true)
 	if opts.get("step", true):
-		var sk: String = "stone" if BuildingMaterials.value(material, "finish", "") == "stone" else "concrete"
+		var finish: String = BuildingMaterials.value(material, "finish", "")
+		var sk: String = "stone" if finish == "stone" else "concrete"
 		var scol := Color(0.6, 0.58, 0.54)
+		if finish == "panels":
+			# (a precast building's step is cast with its panels)
+			sk = "precast"
+			scol = wall.darkened(0.1)
 		k.box(Vector3(w + 0.4, 0.14, 0.6), c + Vector3(0, 0.07, 0.3), sk, scol)
 	if opts.get("hood", false):
 		BuildingRoofs.canopy(k.at_point(c + Vector3(0, h + 0.3, 0)), w + 0.6, 0.7, opts.get("hood_covering", "roof_tile"), opts.get("hood_col", BuildingMaterials.color("roof_tile")), opts.get("frame", Color(0.86, 0.85, 0.8)))
@@ -262,8 +364,9 @@ static func door_frame_shape(w: float, h: float) -> ArrayMesh:
 ## leaf running out along `toward` = -1 or +1 on x), `size` its width and
 ## height. style: "panelled" (rails, stiles, fielded panels both faces),
 ## "ledged" (boards on ledges and braces, a thumb latch), "steel" (a plate on
-## a stiffened frame, lever handle, heavy hinges).
-static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, toward := 1.0) -> void:
+## a stiffened frame, lever handle, heavy hinges; `kind` its surface: bare dark
+## steel, or painted).
+static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, toward := 1.0, kind := "metal_dark") -> void:
 	var mid := Transform3D(Basis.IDENTITY, Vector3(toward * size.x * 0.5, 0, 0))
 	var free := toward * (size.x - 0.09)
 	match style:
@@ -273,7 +376,7 @@ static func leaf(k: BuildingKit, size: Vector2, style: String, col: Color, towar
 			k.cyl(0.012, 0.012, 0.09, Vector3(free, 1.0, 0.03), "metal_dark", IRON, Vector3(PI * 0.5, 0, 0), 6, false)
 			k.part(BuildingKit.ring(0.025, 0.04), "metal_dark", Mats.place(Vector3(free, 0.92, 0.04), Vector3(PI * 0.5, 0, 0)), IRON, false)
 		"steel":
-			k.part(leaf_shape(size, "steel"), "metal_dark", mid, col)
+			k.part(leaf_shape(size, "steel"), kind, mid, col)
 			for y: float in [0.25, size.y * 0.5, size.y - 0.25]:
 				k.cyl(0.022, 0.022, 0.16, Vector3(0, y, 0.0), "steel", IRON, Vector3.ZERO, 8, false)
 			k.plate(Vector3(0.14, 0.03, 0.03), Vector3(free + toward * 0.03, 1.0, 0.045), "steel", Color(0.5, 0.5, 0.48))
@@ -366,9 +469,11 @@ static func louvre(k: BuildingKit, c: Vector3, size: Vector2, col: Color, kind :
 
 
 ## A band of glazing `size` centred on `c`, `panes` wide: head and sill
-## rails, mullions, the glass behind them, a flashing over the sill.
-static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false) -> void:
-	k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", GLASS)
+## rails, mullions, the glass behind them (tinted `glass`, or null when the
+## caller glazes it), a flashing over the sill.
+static func ribbon(k: BuildingKit, c: Vector3, size: Vector2, panes: int, col: Color, kind := "metal_dark", lit := false, glass: Variant = GLASS) -> void:
+	if glass is Color:
+		k.plate(Vector3(size.x - 0.04, size.y - 0.04, 0.012), c + Vector3(0, 0, -0.02), "window_lit" if lit else "glass", glass)
 	k.part(BuildingKit.shape("ribbon|%.2f|%.2f|%d" % [size.x, size.y, panes], func() -> Array:
 		var out: Array = []
 		for sy: float in [-1.0, 1.0]:

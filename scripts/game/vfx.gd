@@ -14,7 +14,7 @@ const RIG_LIFE := 2.6
 ## Lingering plumes: [scale, column particles, column life, haze particles, haze life, seconds of emission]
 const PLUMES := {"M": [1.0, 30, 13.0, 6, 16.0, 7.0], "L": [1.7, 52, 20.0, 10, 24.0, 16.0]}
 const MAX_PLUMES := {"M": 8, "L": 6}
-const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
+const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt", "decoy"]
 
 ## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
 static var _hide_screens := OS.has_environment("FL_DEBUG_SMOKE_HIDE")
@@ -684,14 +684,19 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
 	pm_set(layers.flash, &"scale_max", 8.0 * flash_scale)
-	var flash_life := 0.055 if kind == "frag" else (0.08 if kind == "he" else 0.09)
+	var flash_life := 0.075 if kind == "frag" else (0.08 if kind == "he" else 0.09)
 	(layers.flash as Node).set(&"lifetime", flash_life)
 	if world and world.fx and world.fx.gunfx:
 		# The shared analytic flash starts immediately. A very short GPU emitter
 		# can finish between simulation steps before its first visible particle.
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
-		world.fx.gunfx.flash(p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k, radius, flash_life, GunFx.HOT)
+		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
+		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
+		if kind != "fuel":
+			# the glare round it: for a couple of frames the burst is too bright
+			# to look at, and washes out what is near it
+			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
 	else:
 		_fire_layer(layers.flash, 1.0, sv)
 	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
@@ -699,6 +704,9 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# A short flare leaves the vehicle’s own burner visible through the smoke.
 		cloud.life = 1.8
 		cloud.material.set_shader_parameter("duration", cloud.life)
+	elif kind != "fuel" and detail > 0.3:
+		# the charge itself: fire for an instant, then its dark smoke
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
 		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
@@ -812,6 +820,23 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			bmat.roughness = 0.3
 			p = _sys(3, 1.6, pm, bmat, bm)
 			p.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+		"decoy":
+			# an aircraft's decoy flares: magnesium pellets kicked out of the
+			# dispenser in a fan, slowing in the air and sinking, white-hot and
+			# then orange as they burn out a couple of seconds on
+			pm = _pm(Vector3.UP, 28.0, 10.0, 19.0, Vector3(0, -5.5, 0), 0.8, 1.25)
+			pm.damping_min = 1.2
+			pm.damping_max = 2.0
+			pm.angle_min = 0.0
+			pm.angle_max = 0.0
+			pm.particle_flag_align_y = true
+			pm.scale_curve = _curve([Vector2(0, 0.7), Vector2(0.15, 1.0), Vector2(1, 0.45)])
+			pm.color_ramp = _ramp([0.0, 0.6, 1.0], [Color(1, 1, 1, 1), Color(1, 0.8, 0.5, 0.9), Color(1, 0.45, 0.15, 0)])
+			var fm := QuadMesh.new()
+			fm.size = Vector2(0.6, 1.3)
+			p = _sys(8, 2.4, pm, spark_mat, fm)
+			p.explosiveness = 0.8
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 		_:  # spark
 			pm = _pm(Vector3.UP, 55.0, 4.0, 11.0, Vector3(0, -9.8, 0), 0.4, 0.9)
 			pm.angle_min = 0.0
@@ -824,6 +849,8 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			p = _sys(10, 0.35, pm, spark_mat, spm)
 			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	p.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(16, 14, 16))
+	if kind == "decoy":
+		p.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))  # (they fall a long way)
 	var n := part(p)
 	add_child(n)
 	return n
@@ -834,7 +861,7 @@ func puff(kind: String, pos: Vector3, dir := Vector3.UP) -> void:
 	if entry.is_empty():
 		return
 	var arr: Array = entry[0]
-	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12
+	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12  # (decoy: 12, six salvoes at once)
 	var p: GeometryInstance3D
 	if arr.size() < cap:
 		p = _build_small(kind)
@@ -1246,6 +1273,12 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(sm, &"scale_max", 3.0)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
 	Mats.set_inst(sm, &"density", 0.6)
+	# (its light from the height of the flames, not from the ground they burn
+	# on, where it only grazed the grass round it: a burning field lights the
+	# ground well out round it)
+	var glow := h.get_node("Glow") as OmniLight3D
+	glow.position.y = 1.0 + r * 0.08
+	glow.omni_range = maxf(glow.omni_range, 7.0 + r * 1.4)
 	set_fire(h, 1.0)
 	var embers: Decal = null
 	if Settings.get_v("decals"):
@@ -1329,22 +1362,37 @@ func make_gun_smoke() -> GeometryInstance3D:
 	return part(p)
 
 
-## Rocket / missile exhaust trail (continuous, world space).
-func make_trail() -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 180.0, 0.1, 0.5, Vector3(0.2, 0.5, 0.1), 0.35, 0.6)
+## Rocket / missile exhaust trail (continuous, world space): the dense white
+## smoke a motor pours out, a hand thick at the nozzle and swelling to a metre
+## and more as it hangs behind, then thinning away on the wind. Its first two
+## metres or so glow with the motor's heat; the flame's light on the rest of
+## it comes from AirLights (Projectile.motor). `speed` (m/s) sets how many
+## puffs it lays, about one every 20 cm (fewer in the browser, whose
+## particles are worked on the CPU), so the trail is a line and not a
+## string of beads; `along` makes its emitter a box down its local Z, which
+## its owner stretches each frame over the way it flew (emission_box_extents).
+const TRAIL_LIFE := 2.4
+
+
+func make_trail(speed := 60.0, along := false) -> GeometryInstance3D:
+	var pm := _pm(Vector3.UP, 180.0, 0.05, 0.3, WIND * 0.25 + Vector3(0, 0.25, 0), 0.9, 1.2)
 	pm.damping_min = 1.0
 	pm.damping_max = 2.0
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.0)])
-	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.75, 0.74, 0.72, 0.0), Color(0.75, 0.74, 0.72, 0.6), Color(0.8, 0.79, 0.77, 0.0)])
-	var t := _sys(70, 1.6, pm, smoke_mat)
+	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.1, 1.0), Vector2(1, 2.4)])
+	pm.color_ramp = _ramp([0.0, 0.01, 0.35, 1.0], [Color(0.88, 0.87, 0.85, 0.2), Color(0.88, 0.87, 0.85, 0.42), Color(0.84, 0.83, 0.81, 0.26), Color(0.8, 0.79, 0.77, 0.0)])
+	if along:
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(0.03, 0.03, 0.03)
+	var rate := clampf((speed if speed > 0.0 else 60.0) / 0.2, 40.0, 150.0 if gl else 360.0) * maxf(0.5, Settings.fx_mult())
+	var t := _sys(int(rate * TRAIL_LIFE), TRAIL_LIFE, pm, smoke_mat)
 	t.one_shot = false
 	t.explosiveness = 0.0
 	t.randomness = 0.1
 	t.fixed_fps = 0
-	t.visibility_aabb = AABB(Vector3(-60, -10, -60), Vector3(120, 40, 120))
-	Mats.set_inst(t, &"heat", 0.9)
-	Mats.set_inst(t, &"heat_fade", 0.06)
-	Mats.set_inst(t, &"density", 0.8)
+	t.visibility_aabb = AABB(Vector3(-120, -20, -120), Vector3(240, 60, 240))
+	Mats.set_inst(t, &"heat", 0.6)
+	Mats.set_inst(t, &"heat_fade", 0.035 / TRAIL_LIFE)
+	Mats.set_inst(t, &"density", 0.85)
 	t.emitting = true
 	return part(t)
 
@@ -1481,6 +1529,34 @@ func make_spray(size: float) -> GeometryInstance3D:
 	d.local_coords = false
 	d.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 8, 24))
 	return part(d)
+
+
+## How hard a bow drives into the water coming at it (0 to 1): `dig` is how
+## far (m) the sea stands above where she's holding her bow, `k` her speed as
+## a share of her best. A light boat slaps into every wave; a ship shoulders
+## most aside and plunges only into the big ones; none of them when dawdling.
+static func bow_slam(dig: float, k: float, weight: int) -> float:
+	var need := 0.03 if weight <= 0 else (0.045 if weight == 1 else 0.08)
+	return clampf((dig - need) / need, 0.0, 1.0) * smoothstep(0.15, 0.45, k)
+
+
+## The sheets of spray a bow throws out as it drives into a wave: two
+## emitters, port and starboard, to hang at her stem (she faces -Z) and
+## restart at each slam (see Vehicle._boat_view).
+func make_bow_sheets(size: float) -> Array:
+	var out: Array = []
+	var lift := sqrt(size)
+	for s: float in [-1.0, 1.0]:
+		var pm := _pm(Vector3(s * 0.9, 0.8, -0.25).normalized(), 24.0, 3.5 * lift, 8.5 * lift, Vector3(0, -14.0, 0), 0.5 * size, 1.3 * size)
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(0.15 * size, 0.1, 1.2 * size)
+		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.5, 1.0), Vector2(1, 1.5)])
+		pm.color_ramp = _ramp([0.0, 0.08, 0.55, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.95, 0.97, 0.98, 0.85), Color(0.9, 0.93, 0.94, 0.45), Color(0.88, 0.91, 0.92, 0.0)])
+		var d := _sys(int(30 * size), 1.1, pm, smoke_mat)
+		d.explosiveness = 0.86
+		d.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 12, 28))
+		out.append(part(d))
+	return out
 
 
 # --- a boat going down ---------------------------------------------------------------

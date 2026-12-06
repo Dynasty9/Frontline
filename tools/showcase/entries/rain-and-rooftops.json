@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/rain-and-rooftops.md",
+  "summary": "RtsCamera keeps ROOF_CLEAR over the buildings under the lens (_roof_lift, eased over ROOF_EASE m beyond their walls); the rain streak shader fades streaks within 2-6 m of the lens and widens far ones to 1.5 px with alpha scaled down.",
+  "medium": "still",
+  "stage": "Native Godot 4.7.2, --aivai --seed=3 --focus-town --preset=ultra; rooftops: --mood=snow --zoom=30 --pitch=-18 --cam-yaw=2.2 --pan=0.5,0 at 11 s; rain: frame 147 of the look-rain take (--mood=rain --zoom=30 --pitch=-24 --cam-yaw=0.2 --pan=0.6,0).",
+  "rationale": "Both are glitches you see at a moment, so one still each at that moment: the camera inside a roof against the same path clearing it, and the one-frame rain column. Measured on the 13 s rain take: the largest one-frame spike went from 288 px (921 in an older take) to 27 px of a 640x360 frame.",
+  "source_ref": "origin/main 3a0832ce compared with the same revision plus this change.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rain-and-rooftops/rooftops.jpg",
+      "sha256": "f82d018b2deefdeb30a251419ec3790e84bf6ac3bec2a9e5720acb65b03a3337"
+    },
+    {
+      "file": "changelog/unreleased/rain-and-rooftops/rain.jpg",
+      "sha256": "fd03e2575a091ebaa3962e9be0a8f23617e6436e8ae01168e2ab901c2d8a7aa5"
+    }
+  ],
+  "output": null
+}

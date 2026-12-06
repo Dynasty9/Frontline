@@ -12,7 +12,7 @@ extends RefCounted
 
 ## Every model key this file builds (the Field Manual's model pages list them).
 const KEYS: Array[String] = ["ifrit", "ifrit_hmg", "ifrit_gmg", "qilin", "qilin_mg", "qilin_at", "marid", "kamysh", "tigris", "varsuk", "futura", "sochor",
-	"angara", "angara_k", "tempest", "tempest_ammo", "tempest_repair", "tempest_medical", "tempest_fuel"]
+	"angara", "angara_k", "tempest", "tempest_ammo", "tempest_repair", "tempest_medical", "tempest_fuel", "tempest_cram", "tempest_sam"]
 
 const CAM := "camo_tank_rebel"
 const WHEEL_PAINT := Color(0.31, 0.29, 0.22)  # road wheels and hubs, a shade darker than the hull
@@ -58,8 +58,12 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_tempest(k, team, "repair")
 		"tempest_medical":
 			_tempest(k, team, "medical")
+		"tempest_cram":
+			_tempest(k, team, "cram")
 		"tempest_fuel":
 			_tempest(k, team, "fuel")
+		"tempest_sam":
+			_tempest(k, team, "sam")
 		_:
 			return false
 	return true
@@ -1739,6 +1743,10 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 	var c := CAM
 	_typhoon(k, team, 0 if kind == "" else hash(kind) & 0xffff)
 	match kind:
+		"cram":
+			# the bare bed, the gun mount bolted down over the tandem
+			_tempest_flatbed(k, 0.0, false)
+			cram_mount(k, Vector3(0, 1.52, 1.3), c, true)
 		"ammo":
 			_tempest_flatbed(k, 0.4)
 			# long missile crates stacked three high forward, rows of ammunition
@@ -1802,6 +1810,11 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 			k._box(m, Vector3(1.0, 0.3, 0.9), Vector3(0, 3.38, -1.2), "gunmetal_w")
 			k._box(m, Vector3(0.6, 0.2, 0.6), Vector3(0.4, 3.32, 2.6), c)
 			_cross(k, m, Vector3(0, 3.235, 1.0), Vector3.UP)
+		"sam":
+			# the Rhea: four fat canisters, two over two, and a search radar
+			# under its radome with the tracking array in front of it (VmSam)
+			_tempest_flatbed(k, 0.0, false)
+			VmSam.battery(k, m, 1.5, 2.45, -1.5, c, null, 2, 2, Vector3(1.5, 1.3, 3.4), true)
 		"fuel":
 			_tempest_flatbed(k, 0.0, false)
 			VehicleEquipment.vessel(k, m, Vector3(0, 2.38, 0.9), Vector3(2.36, 1.72, 5.72), [-2.1, 0.0, 2.1], c)
@@ -1855,6 +1868,68 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 				k._box(m, Vector3(0.06, 0.08, 0.02), Vector3(s * 0.7, 2.15, 4.43), "gunmetal_w", null, Vector3.ZERO, false)
 			# the boarding ladder hung on the tailgate, its stiles toward the truck
 			VehicleFrames.ladder(k, m, Vector3(0, 0.9, 4.55), 0.5, 0.3, 3, 0.05, Vector3(0, PI, 0), "gunmetal_w")
+
+
+## A counter-rocket, artillery and mortar gun mount bolted to a truck's deck,
+## its turntable at `at` (on the deck). Plain: the land Phalanx - a 20 mm
+## six-barrelled cannon in a yoke under the tall pale radome that holds its
+## search and tracking radars, the ammunition drum under the gun. `twin`: the
+## Pantsir pattern - an armoured turret with a rotary 30 mm on each flank, the
+## tracking radar's drum on its face and the search radar's bar over the back.
+## Behind either stands the generator and electronics cabinet it runs off.
+## The guns are noted as the vehicle's machine gun (k.mg_tip), so the crew lay
+## them and they recoil as any mounted gun does.
+static func cram_mount(k: VehicleModels, at: Vector3, cam: String, twin: bool) -> void:
+	var m := k.root
+	var pale: Variant = null if k.wreck else Color(0.7, 0.7, 0.66)
+	var dome := "plain_dark" if k.wreck else "plastic"
+	# the pallet it's bolted to, the cabinet and the generator behind it
+	k._add(m, VehicleMounts._bevel(Vector3(2.1, 0.1, 2.4), 0.02), "gunmetal_w", null, at + Vector3(0, 0.05, 0))
+	k._add(m, VehicleMounts._bevel(Vector3(1.9, 0.95, 1.0), 0.03), cam, null, at + Vector3(0, 0.475, 2.35))
+	for s in [-1.0, 1.0]:
+		k._box(m, Vector3(0.5, 0.5, 0.03), at + Vector3(s * 0.5, 0.5, 2.86), "gunmetal_w", null, Vector3.ZERO, false)
+	k._add(m, VehicleMounts._bevel(Vector3(1.5, 0.7, 0.9), 0.03), cam, null, at + Vector3(0, 0.35, -1.75))
+	k._cyl(m, 0.05, 0.05, 0.5, at + Vector3(0.6, 0.95, -1.75), Vector3.ZERO, "gunmetal_w", null, 8)
+	var t := k._pivot(m, at + Vector3(0, 0.1, 0))
+	k.turret = t
+	VehicleMounts.turret_ring(k, t, Vector3(0, 0.06, 0), 0.82, 0.9, 0.12, "gunmetal_w", null, 20)
+	if not twin:
+		# the barbette, the yoke's two arms, the drum between them under the gun
+		k._cyl(t, 0.6, 0.72, 0.5, Vector3(0, 0.37, 0), Vector3.ZERO, cam, null, 16)
+		for s in [-1.0, 1.0]:
+			k._add(t, VehicleMounts._bevel(Vector3(0.16, 0.95, 0.6), 0.03), cam, null, Vector3(s * 0.56, 1.05, 0.0))
+		k._cyl(t, 0.36, 0.36, 0.7, Vector3(0, 0.95, 0.05), Vector3(0, 0, PI / 2), "gunmetal_w", null, 14)
+		# the gun out of the yoke's face, its muzzle clamp ahead
+		var gy := 1.28
+		k._add(t, VehicleMounts._bevel(Vector3(0.5, 0.42, 0.6), 0.03), cam, null, Vector3(0, gy, -0.25))
+		var tip := VehicleWeapons.rotary(k, t, Vector3(0, gy, -0.5), Vector3(0, gy, -2.05), 6, 0.062, 0.02, [0.45, 0.9])
+		k.mg_tip = k._tip(t, tip)
+		# the radome: a drum with a domed crown, standing over the gun
+		k._cyl(t, 0.46, 0.46, 1.05, Vector3(0, 2.1, 0.1), Vector3.ZERO, dome, pale, 18)
+		VehicleMounts.radome(k, t, Vector3(0, 2.62, 0.1), Vector3(0.92, 0.6, 0.92), dome, pale)
+		k._cyl(t, 0.48, 0.48, 0.06, Vector3(0, 1.58, 0.1), Vector3.ZERO, "gunmetal_w", null, 18, false)
+		# the tracking radar's window low on the radome's face, the camera beside it
+		k._box(t, Vector3(0.2, 0.16, 0.2), Vector3(0.6, 1.72, -0.2), "gunmetal_w")
+		return
+	# the armoured turret, the sloped face plate
+	var b0 := [-0.8, -0.95, 0.8, -0.95, 0.95, -0.6, 0.95, 0.95, -0.95, 0.95, -0.95, -0.6]
+	var b1 := [-0.62, -0.6, 0.62, -0.6, 0.78, -0.4, 0.78, 0.85, -0.78, 0.85, -0.78, -0.4]
+	k._add(t, _chamfer_loft("csat_cram_tur", b0, b1, 0.12, 1.1, 0.04), cam, null, Vector3.ZERO)
+	var gy2 := 0.62
+	for s in [-1.0, 1.0]:
+		# each gun's trunnion housing on the flank and the gun out of it
+		k._add(t, VehicleMounts._bevel(Vector3(0.3, 0.4, 0.9), 0.03), cam, null, Vector3(s * 1.08, gy2, -0.1))
+		var tip2 := VehicleWeapons.rotary(k, t, Vector3(s * 1.08, gy2, -0.55), Vector3(s * 1.08, gy2, -2.3), 6, 0.07, 0.022, [0.45, 0.9])
+		if s > 0.0:
+			k.mg_tip = k._tip(t, tip2)
+		k._box(t, Vector3(0.2, 0.22, 0.4), Vector3(s * 1.08, gy2 - 0.3, 0.05), "gunmetal_w")
+	# the tracking radar (a dish in a drum behind its cover) on the face, the
+	# optical sight beside it, the search radar's bar on its post over the back
+	k._cyl(t, 0.34, 0.34, 0.28, Vector3(0, 1.38, -0.4), Vector3(PI / 2, 0, 0), cam, null, 16)
+	k._cyl(t, 0.29, 0.29, 0.04, Vector3(0, 1.38, -0.56), Vector3(PI / 2, 0, 0), dome, null if k.wreck else RADOME, 16, false)
+	VehicleMounts.sight(k, t, Vector3(-0.5, 1.24, -0.3), Vector3(0.26, 0.24, 0.3), [Rect2(Vector2(0, 0.02), Vector2(0.18, 0.12))], cam)
+	k._cyl(t, 0.07, 0.09, 0.5, Vector3(0, 1.35, 0.55), Vector3.ZERO, "gunmetal_w", null, 10)
+	VehicleMounts.radar_array(k, t, Vector3(1.3, 0.34, 0.06), Vector3(0, 1.75, 0.55), "gunmetal_w", null, Vector3(-0.2, 0, 0))
 
 
 ## The Tempest's load bed from behind the cab to the tail on its subframe,

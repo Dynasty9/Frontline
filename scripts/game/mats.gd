@@ -31,7 +31,17 @@ const WEATHERED_PHOTO := 21
 const ROAD_PAINT := 22
 const RUBBER_CRUMB := 23
 const FIELDSTONE := 24
+const TACTILE := 25
+const OIL := 26
+const SHEETING := 27
+const MILL := 28
+const LANDING_MAT := 29
+const PAD_CONCRETE := 30
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
+## The common brick a wall is built of behind its render, its plaster or its
+## face: what shows where the plaster has come off, and a ruin's room-side
+## leaf (Structure._ruin_crown).
+const COMMON_BRICK := Color(0.45, 0.29, 0.235)
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
 const ASPHALT_SHADER := """
@@ -499,6 +509,13 @@ static func paving(kind: String) -> ShaderMaterial:
 		# (above the ribbons, so their gutters and edges never show through a
 		# junction; paint above both)
 		m.render_priority = 0 if kind == "asphalt" else 1
+	elif kind == "oil":
+		# a stain soaked into the road: drawn over the road and its paint, as
+		# thick as the film the pattern leaves (none at its rim)
+		var sh := Shader.new()
+		sh.code = m.shader.code.replace("ALBEDO = col;", "ALBEDO = col; ALPHA = film;")
+		m.shader = sh
+		m.render_priority = 2
 	m.set_shader_parameter("crater_cut", true)
 	m.set_shader_parameter("crater_half", MapDims.HALF)
 	if _crater_tex:
@@ -514,7 +531,7 @@ static func paving(kind: String) -> ShaderMaterial:
 ## Rain on the streets: the paving laid over the road ribbons (junctions,
 ## markings, car parks) darkens and holds puddles just as the ribbons do.
 static func set_street_wet(value: float) -> void:
-	for kind in ["asphalt", "road_paint"]:
+	for kind in ["asphalt", "road_paint", "oil"]:
 		for m in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
@@ -1151,6 +1168,102 @@ static func _box_arrays(size: Vector3) -> Array:
 	return out
 
 
+## A straight cylinder's arrays as the renderer gives them back: the unit
+## cylinder's with as many sides, rings and caps, read back once, its corners
+## scaled. A cylinder's corners are its sides' sines and cosines times its
+## radius, at plus and minus half its height (and nought, with a ring), and
+## its normals point straight out whatever its size, so they come out the
+## same to the bit; a battlefield's posts, pipes, barrels and wheels were a
+## thousand readbacks, half a millisecond each.
+static var _unit_cylinders := {}
+
+
+static func _cylinder_arrays(cm: CylinderMesh) -> Array:
+	var key := "%d|%d|%d%d%d%d|%s" % [cm.radial_segments, cm.rings, int(cm.cap_top), int(cm.cap_bottom), int(cm.flip_faces), int(cm.add_uv2), str(cm.uv2_padding)]
+	var unit: Array = _unit_cylinders.get(key, [])
+	if unit.is_empty():
+		var u := CylinderMesh.new()
+		u.top_radius = 1.0
+		u.bottom_radius = 1.0
+		u.height = 1.0
+		u.radial_segments = cm.radial_segments
+		u.rings = cm.rings
+		u.cap_top = cm.cap_top
+		u.cap_bottom = cm.cap_bottom
+		u.flip_faces = cm.flip_faces
+		u.add_uv2 = cm.add_uv2
+		u.uv2_padding = cm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_cylinders[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A tapered cylinder's arrays as the renderer gives them back. Its tangents,
+## UVs and triangles are the unit cylinder's with as many sides, rings and
+## caps (they don't hang on its size); its corners and normals are worked out
+## as CylinderMesh does it, in single precision, the normals packed as the
+## renderer packs them (stored_normal): legs, trunks, funnels and lamp posts
+## were each read back from the graphics card.
+static func _tapered_arrays(cm: CylinderMesh) -> Array:
+	var out := _cylinder_arrays(cm).duplicate()
+	var top := cm.top_radius
+	var bottom := cm.bottom_radius
+	var h := cm.height
+	var segs := cm.radial_segments
+	var rings := cm.rings
+	var flip := -1.0 if cm.flip_faces else 1.0
+	var f := PackedFloat32Array([0.0])  # (each sum rounded to single precision, as the engine's)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	f[0] = bottom - top
+	var spread := f[0]
+	f[0] = spread / h
+	var side_y := f[0]
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	for i in segs + 1:
+		if i == segs:
+			xs.append(0.0)  # (the seam closes exactly)
+			zs.append(1.0)
+			continue
+		f[0] = float(i) / float(segs)
+		var u := f[0]
+		f[0] = sin(u * TAU)
+		xs.append(f[0])
+		f[0] = cos(u * TAU)
+		zs.append(f[0])
+	for j in rings + 2:
+		f[0] = float(j) / float(rings + 1)
+		var v := f[0]
+		f[0] = spread * v
+		f[0] = top + f[0]
+		var radius := f[0]
+		f[0] = h * v
+		var y := f[0]
+		f[0] = h * 0.5 - y
+		y = f[0]
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * radius, y, zs[i] * radius))
+			norms.append(stored_normal(Vector3(xs[i], side_y, zs[i]).normalized() * flip))
+	for cap: Array in [[cm.cap_top, top, 0.5, 1.0], [cm.cap_bottom, bottom, -0.5, -1.0]]:
+		if not cap[0]:
+			continue
+		f[0] = h * float(cap[2])
+		var y := f[0]
+		var n := stored_normal(Vector3(0.0, float(cap[3]), 0.0) * flip)
+		var r: float = cap[1]
+		verts.append(Vector3(0.0, y, 0.0))
+		norms.append(n)
+		for i in segs + 1:
+			verts.append(Vector3(xs[i] * r, y, zs[i] * r))
+			norms.append(n)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = norms
+	return out
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -1164,6 +1277,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var bm := mesh as BoxMesh
 		if bm.subdivide_width == 0 and bm.subdivide_height == 0 and bm.subdivide_depth == 0:
 			return _box_arrays(bm.size)
+	if si == 0 and mesh is CylinderMesh:
+		var cm := mesh as CylinderMesh
+		if cm.top_radius == cm.bottom_radius and cm.top_radius > 0.0 and cm.height > 0.0 and cm.rings <= 1 and not cm.add_uv2:
+			return _cylinder_arrays(cm)
+		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
+			return _tapered_arrays(cm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
@@ -1485,17 +1604,47 @@ static func _preset(kind: String) -> Dictionary:
 		"car_paint":
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.5, 0.5), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.38, "metal": 0.3, "bump": 0.4, "grime": 0.9, "rust": 0.45}
 		"wood_painted":
-			return {"pattern": WOOD, "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.8, "bump": 1.0, "grime": 0.7}
+			# (old paint on boards out in the weather: matte, no sheen)
+			return {"pattern": WOOD, "col_a": Color(0.3, 0.34, 0.22), "col_b": Color(0.22, 0.25, 0.16), "rough": 0.93, "bump": 1.0, "grime": 0.7}
 		"weapon":
 			# a gun's phosphated steel: near black with a grey-green cast,
 			# matte where it's dry and sheened where the oil lies
 			return {"pattern": PAINT, "col_a": Color(0.072, 0.075, 0.07), "col_b": Color(0.16, 0.165, 0.155), "rough": 0.5, "metal": 0.5, "bump": 0.3, "grime": 0.12}
 		"gunmetal_w":
 			return {"pattern": PAINT, "col_a": Color(0.14, 0.14, 0.135), "col_b": Color(0.34, 0.33, 0.31), "rough": 0.52, "metal": 0.55, "bump": 0.35, "grime": 0.2}
-		"plaster":
-			return {"photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": Color(0.5, 0.33, 0.26), "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+		"ruin_render":
+			# a ruin's render outside: the same, but with no patches made good
+			# in cement, whose hairline squares read beside its broken edge as
+			# a second, drawn break (Structure._face_surface)
+			var rr := _preset("plaster")
+			rr["patches"] = 0.0
+			return rr
+		"ruin_plaster_stone":
+			# a ruined stone house's rooms: under the plaster its rubble stone,
+			# squared roughly and laid in rough courses, in the stone's colour
+			var ps := _preset("ruin_plaster")
+			ps["brick_photo"] = false
+			ps.erase("stone_texture")
+			ps["col_c"] = Color(0.5, 0.47, 0.41)
+			ps["col_b"] = Color(0.4, 0.38, 0.34)
+			ps["scale"] = 0.45
+			return ps
+		"plaster", "ruin_plaster":
+			# (the brick under it, where it's come off, is the brick wall's own
+			# photograph in a common brick's colour)
+			# (a room's plaster is never made good in cement patches as a
+			# render is: a ruin's room has none)
+			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+		"ruin_brick", "ruin_brick_z":
+			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
+			# wall's photograph's joints: its beds and broken ends drawn from
+			# the photograph's own bricks (a wall along the world's z, _z)
+			var rb := _preset("brick")
+			rb["top_dust"] = 1.0
+			rb["bed_axis"] = 1 if kind == "ruin_brick_z" else 0
+			return rb
 		"brick":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
+			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"asphalt":
@@ -1509,7 +1658,16 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
 		"road_paint":
 			# Markings on the road: a thin film over the asphalt, worn by traffic.
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.9, 0.9, 0.87), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+		"oil":
+			# Oil soaked into the road under parked cars (Decor "bays"): its
+			# merged mesh's vertex alpha is how thick, from the drip's heart to
+			# its rim; the road's own grain shows through it (Mats.paving).
+			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+		"tactile":
+			# Blister paving behind a dropped kerb: cast concrete slabs studded
+			# with domes (the pattern draws them; Decor "tactile" lays the slabs).
+			return {"pattern": TACTILE, "col_a": Color(0.6, 0.53, 0.4), "rough": 0.86, "bump": 0.35, "grime": 0.0}
 		"curbstone":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
 		"concrete_floor":
@@ -1533,23 +1691,33 @@ static func _preset(kind: String) -> Dictionary:
 			# a dry-laid or pointed field-stone wall (a garden's, a field's):
 			# random rubble, grey and brown stones, the mortar darker
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 2.4, "grime": 0.7}
+		"ruin_core":
+			# the broken core of a ruin's wall between its leaves (Structure.
+			# _ruin_core): broken brick or rubble packed in lime, smaller than
+			# a field wall's stones, the dark between them the gaps it left
+			return {"pattern": FIELDSTONE, "col_a": Color(0.5, 0.46, 0.41), "col_b": Color(0.42, 0.39, 0.35), "col_c": Color(0.46, 0.36, 0.3), "rough": 0.96, "bump": 2.2, "grime": 0.3, "scale": 2.6}
 		"fieldstone_cap":
 			# the stones on edge along a field-stone wall's top (BuildingWalls.
 			# cock_and_hen): the same stone with no joints drawn on it, since
 			# each part is a stone of its own, its shade in its vertex colours
 			return {"pattern": FIELDSTONE, "col_a": Color(0.58, 0.55, 0.49), "col_b": Color(0.4, 0.38, 0.34), "col_c": Color(0.5, 0.45, 0.37), "rough": 0.93, "bump": 1.6, "grime": 0.7, "seams": 0.0}
 		"stone":
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
+			return {"masonry": 0.8, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.42, 0.4, 0.36), "col_c": Color(0.5, 0.46, 0.4), "rough": 0.9, "bump": 2.0, "grime": 0.7}
 		"church_stone":
 			# a church's walls: coursed rubble, the stones smaller and more
 			# varied than a house's, a little lichen and grime in the joints
-			return {"pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
+			return {"masonry": 0.7, "salts": 0.5, "pattern": STONE, "col_a": Color(0.58, 0.55, 0.5), "col_b": Color(0.47, 0.44, 0.39), "col_c": Color(0.56, 0.5, 0.42), "rough": 0.92, "bump": 2.2, "grime": 0.8, "scale": 1.6}
 		"rubble":
 			return {"pattern": STONE, "col_a": Color(0.55, 0.52, 0.47), "col_b": Color(0.36, 0.34, 0.3), "col_c": Color(0.5, 0.33, 0.25), "rough": 0.95, "bump": 2.4, "grime": 0.5, "scale": 2.0}
 		"roof_tile":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("roof_tiles"), "col_a": Color(0.5, 0.22, 0.14), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 0.7, "photo_color": preload("res://assets/town/roof_tiles_color.jpg"), "photo_surface": preload("res://assets/town/roof_tiles_surface.png")}
 		"roof_concrete":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+		"felt":
+			# a flat roof's mineral felt: dull granules too fine to see from a
+			# few metres, the faint mottling of a membrane laid in rolls and
+			# weathered unevenly, no aggregate flecks, no joints
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.35, 0.33), "col_b": Color(0.24, 0.25, 0.23), "rough": 0.97, "bump": 0.7, "grime": 0.4, "pitting": 0.0, "seams": 0.0, "scale": 2.2}
 		"fence_wood", "fence_rail":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
 		"fence_painted":
@@ -1566,6 +1734,12 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": CANVAS, "col_a": Color(0.36, 0.38, 0.25), "col_b": Color(0.28, 0.3, 0.2), "rough": 0.95, "bump": 0.8, "grime": 0.5}
 		"canvas_white":
 			return {"pattern": CANVAS, "col_a": Color(0.85, 0.84, 0.79), "col_b": Color(0.7, 0.68, 0.62), "rough": 0.95, "bump": 0.8, "grime": 0.5}
+		"charred":
+			# timber the fire went through (a ruin's frame and boards,
+			# Structure._ruin_timber): burned to charcoal, cracked across the
+			# grain in blocks a few centimetres across, dull black with no
+			# paint or metal left to shine
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"bark":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
 		"paint":
@@ -1588,6 +1762,24 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PLAIN, "col_a": Color(0.55, 0.55, 0.55), "rough": 0.85, "bump": 0.2, "grime": 0.3}
 		"plain_dark":
 			return {"pattern": PLAIN, "col_a": Color(0.18, 0.18, 0.18), "rough": 0.8, "bump": 0.2, "grime": 0.2}
+		"sheeting":
+			# a road sign's retroreflective sheeting (the SHEETING pattern): a
+			# satin film with no paint to wear through to bare metal in patches
+			# (its base dark enough that a sign's red tints to a deep red, not a
+			# coral, and a blue to a deep blue)
+			# (a trace of grime only so the shader finds the ground under it,
+			# which the road spray it carries is measured from)
+			# (its top film is a smooth acrylic: a sheen at a glancing angle)
+			return {"pattern": SHEETING, "col_a": Color(0.4, 0.4, 0.4), "rough": 0.3, "bump": 0.0, "grime": 0.01}
+		"aluminium":
+			# a sign's mill-finish aluminium blank and its rails (the MILL
+			# pattern): dull grey metal, its oxide mottled, the rolling marks
+			# faint along it; nothing to rust or chip
+			return {"pattern": MILL, "col_a": Color(0.58, 0.59, 0.6), "rough": 0.52, "metal": 0.35, "bump": 0.0, "grime": 0.5, "seams": 1.0}
+		"sign_post":
+			# the galvanised tube a sign stands on and the clamps that hold it:
+			# the zinc gone dull and spangled, splashed dark toward the pavement
+			return {"pattern": MILL, "col_a": Color(0.57, 0.57, 0.55), "rough": 0.68, "metal": 0.28, "bump": 0.0, "grime": 0.75, "seams": 0.0}
 		"bronze":
 			# cast bronze gone green with weather (a statue, a plaque): the
 			# verdigris clouded with the darker bronze where the rain doesn't
@@ -1595,8 +1787,58 @@ static func _preset(kind: String) -> Dictionary:
 			# streaks without its joints or pits, rather than paint's chips)
 			return {"pattern": CONCRETE, "col_a": Color(0.27, 0.37, 0.31), "col_b": Color(0.12, 0.14, 0.1), "rough": 0.55, "metal": 0.35, "bump": 0.15, "grime": 0.4, "seams": 0.0, "pitting": 0.0, "scale": 3.2}
 		"rubber_crumb":
-			# Playground safety surface; decor picks the colour of the pour.
-			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.45, 0.2, 0.15), "col_b": Color(0.7, 0.55, 0.45), "rough": 0.92, "bump": 0.6, "grime": 0.0, "scale": 1.0}
+			# A playground's wet-pour safety surface (BuildingPlay.surfacing):
+			# its vertex colours carry the pour's colours, its zones and what
+			# the years did to it, and their alpha how far feet wore it through
+			# to the black base, so col_a is a pale neutral they darken.
+			return {"pattern": RUBBER_CRUMB, "col_a": Color(0.7, 0.7, 0.7), "col_b": Color(0.86, 0.84, 0.8), "rough": 0.92, "bump": 0.9, "grime": 0.0, "scale": 1.0, "use_vcolor": true}
+		"powder_coat":
+			# a playground frame's polyester powder coat over galvanised tube:
+			# matte, gone chalky where the sun gets at it, chipped through to the
+			# zinc where it's knocked, mud splashed up its feet and rust round
+			# them (kit_weather)
+			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.42, 0.41, 0.39), "rough": 0.66, "metal": 0.0, "bump": 0.35, "grime": 0.35, "rust": 0.1, "scale": 3.0, "kit_weather": 1.0}
+		"galv_kit":
+			# a playground frame left bare galvanised: cool grey zinc with a
+			# metal's sheen, its spangle in small brighter crystals (the
+			# pattern's patches, a few centimetres across), dirt at its feet
+			return {"pattern": PAINT, "col_a": Color(0.55, 0.57, 0.6), "col_b": Color(0.7, 0.72, 0.75), "rough": 0.42, "metal": 0.6, "bump": 0.2, "grime": 0.2, "rust": 0.06, "scale": 7.0, "kit_weather": 0.45}
+		"hdpe":
+			# moulded polyethylene board (a playground's panels, roofs and
+			# animals): a dull waxy sheen, the colour right through it and
+			# mottled where the mix swirled in the mould, gone chalky on top,
+			# splashed low down (kit_weather)
+			return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.52, "bump": 0.15, "grime": 0.3, "kit_weather": 0.9, "kit_rust": 0.0}
+		"stainless":
+			# a slide's polished stainless chute: bright, smooth, the sky in it,
+			# fine lengthwise scratches dulling it a little
+			return {"pattern": PLAIN, "col_a": Color(0.72, 0.73, 0.75), "rough": 0.16, "metal": 0.95, "bump": 0.05, "grime": 0.15}
+		"landing_mat":
+			# AM-2 aluminium landing mat under its dark olive non-skid coat, for a
+			# forward helipad: the pattern lays its panels and paints the pad in
+			# the pad's own frame (col_b the paint, col_c the bare metal where
+			# the coat's worn through, col_d the dust blown over it, and the
+			# sand coat of a panel swapped in from a desert mat)
+			return {"pattern": LANDING_MAT, "col_a": Color(0.19, 0.2, 0.135), "col_b": Color(0.7, 0.69, 0.64), "col_c": Color(0.66, 0.67, 0.66), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "metal": 0.05, "bump": 0.85, "grime": 0.0, "local_space": true}
+		"pad_concrete":
+			# an old concrete helipad, cracked, spalled and patched (the same
+			# pattern's other half: col_c the newer concrete of its repairs)
+			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
+		"gravel":
+			# crushed stone graded and rolled for a pad's bed, gone dusty
+			return {"pattern": EARTH, "col_a": Color(0.5, 0.46, 0.4), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 1.2, "grime": 0.0, "scale": 2.2}
+		"beacon":
+			# the lens of a lamp that is simply on by night (a helipad's edge
+			# lights): amber glass by day, a steady glow as the light goes
+			return {"pattern": PLAIN, "col_a": Color(0.62, 0.46, 0.12), "col_c": Color(1.3, 0.9, 0.3), "rough": 0.2, "metal": 0.0, "bump": 0.0, "grime": 0.0, "lit": 2.0, "snow_hold": 0.0}
+		"bladder":
+			# a collapsible fuel tank's rubberised fabric: matte, near black,
+			# its folds and the dust settled on it
+			return {"pattern": CANVAS, "col_a": Color(0.125, 0.13, 0.115), "col_b": Color(0.085, 0.09, 0.08), "rough": 0.84, "bump": 0.5, "grime": 0.6, "scale": 1.5}
+		"tyre_paint":
+			# white paint brushed over an old tyre (a militia's helipad marks its
+			# edge with them): chalky, flaking off to the black rubber
+			return {"pattern": PAINT, "col_a": Color(0.8, 0.8, 0.77), "col_b": Color(0.06, 0.06, 0.06), "rough": 0.82, "metal": 0.0, "bump": 0.8, "grime": 0.6, "scale": 3.0}
 		"rubber":
 			return {"pattern": PLAIN, "col_a": Color(0.07, 0.07, 0.07), "rough": 0.85, "bump": 0.3, "grime": 0.4}
 		"straw":
@@ -1606,7 +1848,16 @@ static func _preset(kind: String) -> Dictionary:
 			# stretched plastic film (silage wrap): smooth, a soft sheen
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
+		"glass_blind":
+			# a window with a venetian blind let down behind it: the glass's
+			# sheen lying over the slats, a couple of inches apart (the wood
+			# pattern's boards, scaled down: the line between each fades out
+			# with distance), dimmer than a slat out in the open would be
+			# (each slat a little lighter or darker than the next, as they
+			# tilt and catch the light from the room a little differently;
+			# one colour, so no grain: they're painted aluminium, not wood)
+			return {"pattern": WOOD, "col_a": Color(0.41, 0.41, 0.39), "col_b": Color(0.41, 0.41, 0.39), "scale": 4.0, "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"armor_glass":
 			# ballistic glass: laminated blocks a hand thick, green-dark through
 			# their depth, scuffed and filmed with dust out in the field
@@ -1617,7 +1868,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a room lamp seen through glass and curtains: warm, and at its
 			# brightest only just over the glow threshold, so a window gleams
 			# rather than flares)
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0, "fire_glass": 1.0}
 		"track":
 			return {"pattern": TRACK, "col_a": Color(0.13, 0.12, 0.11), "col_b": Color(0.3, 0.27, 0.23), "rough": 0.7, "metal": 0.5, "bump": 2.0, "grime": 0.5, "local_space": true}
 		"camo_army":
@@ -1755,6 +2006,11 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 uniform int pattern = 0;
+uniform float plaster_loss = 0.0; // Ruined room linings only; broad loss of the finish.
+uniform bool brick_photo = false;  // plaster: the brick under it is stone_texture's photograph (photo_mean its mean), not drawn
+uniform float top_dust = 0.0;  // weathered photo: a ruin's broken brick (Structure._ruin_crown): its beds and broken ends drawn from the photograph's bricks
+uniform int bed_axis = 0;  // (which way the wall runs in the world: 0 along x, 1 along z)
+uniform float matte = 0.0;  // weathered photo: no rougher than this (charcoal has no sheen to speak of)
 uniform sampler2D photo_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D photo_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 photo_mean : source_color = vec3(0.5);
@@ -1771,7 +2027,8 @@ uniform float grime = 0.5;
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-""" + THAW_GLSL + """uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
+""" + THAW_GLSL + """#include "res://scripts/game/air_lights.gdshaderinc"
+uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
 uniform bool worn_armour = false;
@@ -1779,11 +2036,17 @@ uniform sampler2D armour_field : filter_linear, repeat_disable;
 instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rust = 0.0;
+uniform float kit_weather = 0.0;  // outdoor kit left out for years: sun-bleached tops, splashed feet, rust (see below)
+uniform float kit_rust = 1.0;  // how much of that is rust and chipped paint (none on plastic)
 uniform float pitting = 1.0;  // concrete: how much of the old pitting shows
-uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone)
+uniform float seams = 1.0;  // concrete: the formwork joints; fieldstone: the joints between stones (0: the part is one stone); mill finish: the rolling marks (0: zinc's spangle instead)
 uniform float boards = 0.0;  // concrete: the planks of the formwork it was cast against, printed on its walls
 uniform float cell_w = 1.05;  // HESCO: the width of a cell
+uniform float masonry = 0.0;  // a house wall's years: damp up from the ground (wall_wear)
+uniform float salts = 0.0;  // how pale the salts dry along the damp's tide line
+uniform float patches = 0.0;  // render made good in patches
 uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as the light goes
+uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool local_space = false;
 // Shared vehicle maps are linear data, projected in metres without mesh UVs.
@@ -1869,7 +2132,109 @@ float tfbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) {
 // How much of a feature `period` units across survives at this pixel
 // footprint: 1 when it spans 5+ pixels, 0 when it's under 1.5.
 float keep(float period, float px) { return smoothstep(1.5, 5.0, period / max(px, 1e-5)); }
+// What the years do to a house wall (the "masonry" surfaces): x how damp it is
+// from the ground up, y the line of salts the damp leaves where it dries, z
+// inside a patch of newer render (`patched` its hairline round the edge), w
+// which patch (0..1). `pos` is in the world, `up` its height above the ground,
+// `lw` and `px` the height and length a pixel spans. All of it is the wall's
+// place in the world, so every peer draws the same house the same way.
+vec4 wall_wear(vec3 pos, vec3 an, float up, float lw, float px, out float patched) {
+	float along = an.x > an.z ? pos.z : pos.x;
+	// Water wicks up out of the ground into brick and render to a tide line
+	// that wanders along the wall (higher where the ground under it holds the
+	// wet), its edge ragged by a hand's breadth either way, dark below it and
+	// blotchy, and where it dries the salts it carried up bloom pale along it.
+	float tide = mix(0.35, 1.1, smoothstep(0.25, 0.8, tnoise(vec2(along * 0.31, 3.7))))
+		+ (tnoise(vec2(along * 2.3, up * 1.1 + 7.1)) - 0.5) * 0.16;
+	float damp = (1.0 - smoothstep(tide - 0.12 - lw, tide + lw, up)) * (0.5 + 0.5 * smoothstep(0.3, 0.7, tnoise(vec2(along, up) * 2.7 + 1.7)));
+	float salt = (1.0 - smoothstep(0.0, 0.06 + lw * 1.5, abs(up - tide - 0.03))) * smoothstep(0.35, 0.75, tnoise(vec2(along * 4.0, up * 6.0) + 4.2));
+	// Render that blew or was shot off has been made good in patches a metre
+	// or so across, one in a few panels of wall: squarish, as a plasterer cuts
+	// back to sound render, with a hairline where the new meets the old.
+	vec2 cs = vec2(1.9, 1.3);
+	vec2 q = vec2(along, pos.y) / cs;
+	q.x += floor(q.y) * 0.37;
+	vec2 cell = floor(q);
+	float pick = h12(cell + 13.7);
+	float inside = 0.0;
+	patched = 0.0;
+	if (pick < 0.24) {
+		vec2 a = vec2(h12(cell + 2.3), h12(cell + 5.9)) * 0.3 + 0.08;
+		vec2 b = 1.0 - vec2(h12(cell + 8.1), h12(cell + 1.3)) * 0.3 - 0.08;
+		vec2 rag = vec2(tnoise(vec2(along, pos.y) * 5.0 + 3.0), tnoise(vec2(along, pos.y) * 5.0 + 9.0)) - 0.5;
+		vec2 g = fract(q) + rag * 0.045 / cs;
+		vec2 d = min(g - a, b - g) * cs;  // (metres in from its nearest edges)
+		float e = min(d.x, d.y);
+		float aa = px * 1.2 + 0.002;
+		inside = smoothstep(-aa, aa, e);
+		patched = 1.0 - smoothstep(0.002 + aa, 0.006 + aa * 2.0, abs(e));
+	}
+	return vec4(damp, salt, inside, pick / 0.24);
+}
 // CAMO_PRINT
+
+// The distance from `q` to the box from `lo` to `hi` (negative inside).
+float box_distance(vec2 q, vec2 lo, vec2 hi) {
+	vec2 e = abs(q - (lo + hi) * 0.5) - (hi - lo) * 0.5;
+	return length(max(e, vec2(0.0))) + min(max(e.x, e.y), 0.0);
+}
+
+// A stencilled character as the army's tactical stencil cuts it (the
+// proportions of VehicleMarkings.LETTERING "tactical"): heavy square bars
+// inside a cell 0.56 wide and 1 tall (`q` from its bottom left corner), each
+// upright stopped short of the top and bottom bars by the strip of card the
+// stencil's bridges leave, the middle joins whole. Which bars, a bit each in
+// `mask`: top 1, upper right 2, lower right 4, bottom 8, lower left 16,
+// upper left 32, middle 64, and 128 a 1 (the centre upright and its flag).
+// The distance to the nearest bar, in the cell's units.
+float stencil_figure(vec2 q, int mask) {
+	const float W = 0.56;
+	const float S = 0.17;
+	const float B = 0.035;
+	float top = (mask & 1) != 0 ? 1.0 - S - B : 1.0;
+	float bottom = (mask & 8) != 0 ? S + B : 0.0;
+	float d = 1000.0;
+	if ((mask & 1) != 0) { d = min(d, box_distance(q, vec2(0.0, 1.0 - S), vec2(W, 1.0))); }
+	if ((mask & 8) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.0), vec2(W, S))); }
+	if ((mask & 64) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.5 - S * 0.5), vec2(W, 0.5 + S * 0.5))); }
+	if ((mask & 32) != 0) { d = min(d, box_distance(q, vec2(0.0, 0.5), vec2(S, top))); }
+	if ((mask & 2) != 0) { d = min(d, box_distance(q, vec2(W - S, 0.5), vec2(W, top))); }
+	if ((mask & 16) != 0) { d = min(d, box_distance(q, vec2(0.0, bottom), vec2(S, 0.5))); }
+	if ((mask & 4) != 0) { d = min(d, box_distance(q, vec2(W - S, bottom), vec2(W, 0.5))); }
+	if ((mask & 128) != 0) {
+		d = min(d, box_distance(q, vec2(W * 0.5 - S * 0.5, 0.0), vec2(W * 0.5 + S * 0.5, 1.0)));
+		// (its flag, a bar down from the top to the left)
+		vec2 fa = vec2(W * 0.5, 1.0 - S * 0.5);
+		vec2 fb = vec2(W * 0.12 + S * 0.5, 0.72);
+		vec2 fd = fb - fa;
+		d = min(d, length(q - fa - fd * clamp(dot(q - fa, fd) / dot(fd, fd), 0.0, 1.0)) - S * 0.5);
+	}
+	return d;
+}
+
+// A forward helipad's pad number (1 to 4), in the pad's own frame, metres
+// from its middle: 1 under the paint, 0 off it, `aa` a pixel's width. A
+// stencilled "P" and the figure, 1 m tall, between the circle and the +z
+// edge, reading from that edge (the characters 0.76 m apart, as the stencil
+// spaces them).
+float pad_number(vec2 p, float aa, float number) {
+	int figure = number < 1.5 ? 128 : (number < 2.5 ? 91 : (number < 3.5 ? 79 : 102));
+	float d = min(stencil_figure(vec2(p.x + 0.66, 4.8 - p.y), 115), stencil_figure(vec2(p.x - 0.1, 4.8 - p.y), figure));
+	return 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+}
+
+// And its markings: the circle's line 0.34 m wide on a 6.8 m circle, the H
+// 3.2 m tall and 2 m across in 0.42 m strokes, its legs along z, and with
+// `with_number` set its number (pad_number) as well.
+float pad_mark(vec2 p, float aa, float number, float with_number) {
+	float ring = abs(length(p) - 3.4) - 0.17;
+	vec2 q = abs(p);
+	float legs = max(abs(q.x - 0.79) - 0.21, q.y - 1.6);
+	float bar = max(q.x - 0.79, q.y - 0.21);
+	float d = min(ring, min(legs, bar));
+	float mark = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
+	return with_number > 0.5 ? max(mark, pad_number(p, aa, number)) : mark;
+}
 
 // The atlas contains the hull and the rotating turret in their own local frames.
 vec3 armour_slice(vec2 xy, float z) {
@@ -1938,11 +2303,18 @@ void fragment() {
 	float m = metal;
 	float street_tar = 0.0;
 	float paint_worn = 0.0;
+	float kit_chip = 0.0;  // where paint (pattern 7) is chipped through
+	float film = 1.0;  // an oil stain's thickness here (OIL): what of it covers the road
+	vec2 surf_uv = uv + off * 0.03;  // where a photographed surface's relief is read (a ruin's broken brick remaps it)
+	float bed_rough = matte;  // (and no smoother than this: a broken bed has no sheen)
 	if (pattern == 1 || pattern == 2) {
-		// brick (pattern 2 = plaster with chipped areas showing brick)
-		vec2 bs = vec2(0.25, 0.085);
+		// brick (pattern 2 = plaster with chipped areas showing brick: laid as
+		// a brick wall's photograph lays its own, 14 courses to the metre and
+		// the joint 12 mm up, Structure.BRICK_BED, so where plaster has come
+		// off a wall whose broken top is that brick the courses run on into it)
+		vec2 bs = pattern == 2 ? vec2(0.2, 1.0 / 14.0) : vec2(0.25, 0.085);
 		float kb = keep(bs.y, px);
-		vec2 q = uv / bs;
+		vec2 q = (pattern == 2 ? uv - vec2(0.0, 0.012) : uv) / bs;
 		float row = floor(q.y);
 		q.x += mod(row, 2.0) * 0.5;
 		vec2 cell = floor(q);
@@ -1955,51 +2327,603 @@ void fragment() {
 		vec3 mortar = (pattern == 1 ? col_b : col_b * 0.9) * (0.9 + 0.2 * tnoise(uv * 27.0));
 		vec3 brick = mix(mortar, bc, b);
 		float bh = b * 0.7 + tnoise(uv * 35.0) * 0.15;
+		if (pattern == 2 && brick_photo) {
+			// (the brick wall's own photograph, laid where it lays it, so
+			// what the plaster shows is the brick of a broken top over it)
+			vec3 bp = texture(stone_texture, uv).rgb;
+			brick = bp * col_c / max(photo_mean, vec3(0.01));
+			bh = 0.35 + 0.5 * smoothstep(0.1, 0.3, dot(bp, vec3(0.333)));
+		}
 		if (pattern == 1) {
 			col = brick; h = bh;
 		} else {
 			float n = tfbm(uv * 0.9 + off);
-			float chip = smoothstep(0.69 - sw, 0.72 + sw, n + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06);
+			float chip = smoothstep(0.69 - sw, 0.72 + sw, n + plaster_loss + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06);
+			float lip = 0.0;
+			float lip_shade = 0.0;
+			float smoke = 0.0;
+			if (plaster_loss > 0.0) {
+				// Ruined linings: broad flakes with smaller broken chips along their edge.
+				// Keep the intact finish and the brick/mortar construction untouched.
+				// Where the fire and the water did most (under the break, round
+				// the windows, into the corners) the wall says in its vertex
+				// colours' alpha (Structure._ruin_lining): 1 left alone. How
+				// black the smoke left it is in their colour, the paint darkened.
+				vec2 edge_uv = uv + vec2(tnoise(uv * 1.7 + off), tnoise(uv * 2.1 + off + 9.2)) * 0.18;
+				float flakes = (tnoise(edge_uv * 5.7 + off) - 0.5) * 0.18;
+				float chips = (tnoise(edge_uv * 19.3 + off + 4.7) - 0.5) * 0.065 * keep(0.052, px);
+				float worse = use_vcolor ? (1.0 - COLOR.a) * 0.42 : 0.0;
+				// (and the masonry it fell off as black: the paint's own light
+				// is about the same whatever its colour, so the colour's light
+				// says how much of it the smoke left)
+				vec3 given_v = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+				smoke = use_vcolor ? 1.0 - clamp(dot(given_v, vec3(0.333)) / 0.92, 0.0, 1.0) : 0.0;
+				float loss = n + plaster_loss + worse + flakes + chips + (1.0 - smoothstep(0.0, 1.2, wpos.y - ground_y)) * 0.06;
+				// Let the upper lining peel back in uneven tongues below the exposed courses.
+				float peel_height = 1.78 + (tnoise(edge_uv * 2.7 + off + 6.4) - 0.5) * 0.7;
+				loss = max(loss, 0.705 + (wpos.y - ground_y - peel_height) * 0.55 + flakes + chips);
+				float edge_width = mix(0.006, 0.018, tnoise(edge_uv * 3.1 + off + 17.0));
+				float edge_aa = max(fwidth(loss) * 0.7, 0.001);
+				chip = smoothstep(0.705 - edge_width - edge_aa, 0.705 + edge_width + edge_aa, loss);
+				// (the plaster's broken edge stands a few millimetres proud of
+				// the brick: a pale ridge where its thickness catches the light,
+				// and on the brick a thin line of its shadow; a band of the
+				// loss's own measure, about 6 mm wide at the wall)
+				float per_m = max(fwidth(loss) / max(px, 0.0004), 0.5);
+				float band = per_m * 0.008;
+				lip = smoothstep(0.705 - edge_width - band * 1.6, 0.705 - edge_width, loss) * (1.0 - chip) * keep(0.004, px);
+				lip_shade = (1.0 - smoothstep(0.705 + edge_width, 0.705 + edge_width + band, loss)) * chip * keep(0.004, px);
+			}
 			vec3 pl = texture(photo_color, uv * 0.5).rgb * col_a * 1.8;
 			float streak = tfbm(vec2(uv.x * 3.0, uv.y * 0.35) + off);
 			pl = mix(pl, col_d, smoothstep(0.5, 0.8, streak) * 0.45);
-			col = mix(pl, brick, chip);
-			h = mix(0.9 + tnoise(uv * 18.0) * 0.1, bh * 0.6, chip);
+			// (soot lies patchy and streaked, never one flat black)
+			pl *= 1.0 + smoke * ((tnoise(vec2(uv.x * 1.6, uv.y * 0.9) + off + 3.1) - 0.5) * 1.3 + (tnoise(vec2(uv.x * 7.0, uv.y * 2.5) + 9.4) - 0.5) * 0.5);
+			// (the brick is brick whatever was painted over it: the part's
+			// tint is the paint's, so it's taken back out of the brick)
+			vec3 given = tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
+			// (and soot greys the paint as it darkens it: a charcoal, whatever
+			// colour was under it; the part's tint, the paint's, taken back
+			// out where it lies)
+			vec3 tinted = pl * given;
+			pl = mix(pl, vec3(dot(tinted, vec3(0.333))) * vec3(0.97, 0.94, 0.9) / max(given, vec3(0.05)), clamp(smoke * 1.6, 0.0, 1.0));
+			col = mix(pl * (1.0 + lip * 0.32), brick / max(given, vec3(0.05)) * (1.0 - lip_shade * 0.55) * mix(vec3(1.0), vec3(0.2, 0.18, 0.16), smoke), chip);
+			h = mix(0.9 + tnoise(uv * 18.0) * 0.1 + lip * 0.1, bh * 0.6 - lip_shade * 0.2, chip);
 			r = mix(rough, 0.95, chip);
 		}
 	} else if (pattern == 18) {
 		col = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		h = 0.5;
 	} else if (pattern == 23) {
-		// Poured rubber crumb under the swings: granules a few millimetres
-		// across, flecked paler, laid in one pour. The sun fades it in broad
-		// patches and feet pack it dark and smooth where they land. The grain
-		// is far finer than a pixel at any distance but the closest, so it
-		// fades to its average tone rather than shimmer.
+		// Wet-pour safety surfacing: a top coat of rubber granules a few
+		// millimetres across, set in a binder over a base of black crumb,
+		// trowelled in bays a few metres across. Close to, the coat is a
+		// speckle of granules each its own shade, darker and paler ones mixed
+		// in: a value a cell, a few centimetres across, faded to the average
+		// as the cells near a pixel's size (so it holds one tone with
+		// distance). Over it the years: the sun's fading, a little more in
+		// some places than others (the dirt is in the vertex colours, where
+		// feet and wind took it), and where rain stood and dried, a
+		// darker skin of silt inside a paler tide line; the bays' joints are
+		// straight, slightly darker lines.
 		float grain = mix(0.5, tnoise(uv * 140.0), keep(0.007, px));
-		float fleck = step(0.74, tnoise(uv * 95.0 + 7.3)) * keep(0.01, px);
-		col = col_a * (0.82 + 0.36 * grain);
-		col = mix(col, col_b, fleck * 0.55);
-		float faded = smoothstep(0.4, 0.75, tfbm(uv * 0.35 + off));
-		col = mix(col, col * 1.12 + vec3(0.015), faded * 0.5);
-		float trodden = smoothstep(0.55, 0.78, tfbm(uv * 0.6 + 11.0));
-		col *= 1.0 - trodden * 0.22;
-		r = mix(rough, rough - 0.2, trodden);
-		h = grain;
+		vec2 cell_uv = uv * 36.0;
+		float cell = h12(floor(cell_uv) + 17.0);
+		float k_cell = smoothstep(0.8, 1.8, (1.0 / 36.0) / max(px, 1e-5));
+		float speck = mix(0.5, cell, k_cell);
+		col = col_a * (0.86 + 0.28 * grain);
+		col *= 1.0 + (speck - 0.5) * 0.36;
+		col = mix(col, col_b, step(0.88, cell) * k_cell * 0.45 + 0.12 * 0.45 * (1.0 - k_cell));
+		col *= 1.0 - (step(cell, 0.08) * k_cell + 0.08 * (1.0 - k_cell)) * 0.35;
+		float faded = smoothstep(0.35, 0.75, tfbm(uv * 0.3 + off));
+		col = mix(col, col * 1.28 + vec3(0.03), faded * 0.35);
+		// (dried puddles: where the ground's own dip holds water, a skin of
+		// silt, and round it the tide line, paler, thin)
+		float pool = tfbm(uv * 0.28 + 57.0);
+		float pool_aa = max(fwidth(pool), 0.002);
+		float silt = smoothstep(0.68 - pool_aa, 0.68 + pool_aa, pool);
+		float tide = (1.0 - smoothstep(0.0, pool_aa * 2.0 + 0.006, abs(pool - 0.68))) * clamp(0.03 / max(px, 1e-5), 0.0, 1.0);
+		col = mix(col, col * 0.85, silt);
+		col = mix(col, col * 1.25 + vec3(0.025), tide * 0.7);
+		vec2 bay = abs(fract(uv / 3.1 + vec2(tnoise(uv * 0.37), tnoise(uv * 0.37 + 7.0)) * 0.004 + 0.5) - 0.5) * 3.1;
+		vec2 bay_aa = max(fwidth(bay), vec2(0.001));
+		float joint = max(1.0 - smoothstep(0.012 - bay_aa.x, 0.012 + bay_aa.x, bay.x), 1.0 - smoothstep(0.012 - bay_aa.y, 0.012 + bay_aa.y, bay.y));
+		col *= 1.0 - joint * 0.35 * clamp(0.024 / max(px, 1e-5), 0.0, 1.0);
+		// Where feet land and drag, the coat is worn into a shallow trough:
+		// round its edge abraded thin, its colour dulled and greyed with dust
+		// and the black crumb showing through in flecks, then in the middle
+		// through to the base, the edge crumbling unevenly rather than
+		// breaking off clean. How worn is in the vertex colours' alpha
+		// (1 - worn), roughened by noise a hand and a few fingers across (only
+		// as close as the pixels hold it); far off it's the share of base the
+		// edge averages to. The base is a dusty grey-black that takes the
+		// light as the rubber round it does; the colour the vertices carry is
+		// taken back out of it, since it's the same whatever the pour above.
+		float worn = use_vcolor ? 1.0 - COLOR.a : 0.0;
+		float crumble = (tnoise(uv * 2.1 + 5.1) - 0.5) * 0.22 + (tnoise(uv * 6.3 + 1.7) - 0.5) * 0.28 * keep(0.16, px) + (tnoise(uv * 15.0 + 8.8) - 0.5) * 0.18 * keep(0.067, px);
+		float cut = worn + crumble * smoothstep(0.3, 0.7, worn);
+		float abraded = smoothstep(0.2, 0.65, worn);
+		col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * 0.68, abraded * 0.75);
+		float wear_aa = max(fwidth(cut) * 1.5, 0.02);
+		float k_edge = keep(0.067, px);
+		float through = mix(smoothstep(0.66, 0.92, worn), smoothstep(0.78 - wear_aa, 0.78 + wear_aa, cut), k_edge);
+		float share = smoothstep(0.25, 0.75, worn) * 0.35 * (1.0 - through);
+		float flecks = mix(share, step(1.0 - share, cell), k_cell);
+		vec3 given = use_vcolor ? max(COLOR.rgb * vcolor_k, vec3(0.02)) : vec3(1.0);
+		vec3 base = vec3(0.042, 0.04, 0.038) * (0.7 + 0.6 * speck);
+		col = mix(col, base / given, max(through, flecks));
+		r = mix(rough, rough - 0.08, joint);
+		h = grain * 0.6 + speck * 0.4 - 0.35 * smoothstep(0.15, 0.95, worn);
+	} else if (pattern == 25) {
+		// Blister paving: a cast slab studded with flat-topped domes 25 mm
+		// across in rows 67 mm apart, six by six to the 0.4 m slab (Decor
+		// lays the slabs on the same grid in the world, so no joint cuts a
+		// dome). Close to, each dome catches the light on one flank and has a
+		// rim of grit round its foot; further off they only grain the slab.
+		float pitch_px = length(fwidth(wpos.xz)) * 15.0;
+		float kd = smoothstep(0.6, 0.2, pitch_px);
+		vec2 f = fract(wpos.xz * 15.0) - 0.5;
+		float d = length(f);
+		float dome = 1.0 - smoothstep(0.1, 0.2, d);
+		float foot = smoothstep(0.17, 0.21, d) * (1.0 - smoothstep(0.21, 0.3, d));
+		float mottle = tfbm(wpos.xz * 1.6 + 9.0);
+		col = col_a * (0.9 + 0.16 * mottle) * (0.96 + 0.08 * tnoise(wpos.xz * 37.0));
+		col *= mix(0.97, 1.0 + 0.05 * dome - 0.14 * foot, kd);
+		r = mix(rough, rough - 0.12 * dome, kd);
+		h = mix(0.5, dome, kd);
+	} else if (pattern == 26) {
+		// Oil dripped from the sumps of the cars parked here, soaked into the
+		// road: near black at the heart of a drip, spread at its edge into a
+		// brown stain the weather has faded, the road's grain through it
+		// where it's thin. The vertex alpha falls from the heart to the rim.
+		float spread = tfbm(wpos.xz * 1.8 + 3.3);
+		float fine = tnoise(wpos.xz * 11.0 + 1.7);
+		// (a stain has an edge: oil spreads to a ragged rim and stops)
+		float soak = COLOR.a * (0.5 + spread) + (fine - 0.5) * 0.2 - 0.12;
+		film = smoothstep(0.0, 0.06, soak) * clamp(0.25 + soak * 1.1, 0.0, 1.0);
+		col = mix(col_b, col_a, smoothstep(0.35, 0.8, film));
+		h = 0.5;
+	} else if (pattern == 29 || pattern == 30) {
+		// A forward helipad (BuildingAirfield.helipad), drawn in the pad's own
+		// frame (local_space): metres from its middle, a 10 m pad, the H's legs
+		// along z. 29 (LANDING_MAT) is a regular army's AM-2 aluminium landing
+		// mat, 30 (PAD_CONCRETE) a militia's old concrete slab. Both carry a touchdown circle painted
+		// round an H, and what the helicopters leave on them: rubber and
+		// exhaust soot over the touchdown zone, scuffed round where wheels
+		// turned on the spot, oil dripped from the gearboxes, fuel spilled
+		// where the hose comes on (BuildingAirfield.NOZZLE), and the dust the
+		// downwash blows off the ground round about, scoured from the middle
+		// and settled toward the edges and into every joint. The panels, the
+		// paint and the joints are the pad's own; the stains and the dust are
+		// laid by where it is, so no two pads wear alike.
+		vec2 p = tp.xz;
+		vec2 w = wpos.xz;
+		float aa = max(px, 0.0004);
+		float inward = 5.0 - max(abs(p.x), abs(p.y));
+		float drift = tfbm(w * 0.42 + 4.1);
+		float fine = tnoise(w * 7.3 + 1.9);
+		float zone = 1.0 - smoothstep(0.7, 3.1, length(p - vec2(0.0, 0.45)));
+		float dust = clamp((1.0 - smoothstep(-0.4, 1.4, inward)) * (0.12 + 0.6 * drift) + smoothstep(0.62, 0.88, drift) * 0.14 * (1.0 - zone) + (fine - 0.5) * 0.06, 0.0, 1.0);
+		// (and the sun and the rain have faded it unevenly, in broad patches)
+		float faded = tfbm(w * 0.17 + 2.7);
+		// where the wheels (or the skids) come down, a pace either side of
+		// the H's middle, a little further forward or back each landing;
+		// and the soot the exhausts lay down behind
+		float tracks = (1.0 - smoothstep(0.12, 0.5, abs(abs(p.x) - 1.3))) * (1.0 - smoothstep(1.4, 2.6, abs(p.y - 0.3)));
+		// (each engine's exhaust turned out and down aft, so its soot lies in
+		// a fan opening away behind it, streaked out along the blast)
+		float soot = 0.0;
+		for (int e = 0; e < 2; e++) {
+			float sx = e == 0 ? -1.0 : 1.0;
+			vec2 sv = p - vec2(sx * 0.55, 1.2);
+			float sr = length(sv);
+			float sa = atan(sv.x * sx, sv.y) - 0.35;
+			float fan = (1.0 - smoothstep(0.22, 0.55, abs(sa))) * smoothstep(0.1, 0.8, sr) * (1.0 - smoothstep(1.2, 3.6, sr));
+			soot = max(soot, fan * (0.55 + 0.45 * tnoise(vec2(sa * 14.0 + sx * 3.0, sr * 0.7))));
+		}
+		// Oil and fuel: the big stain under where the gearbox and engines
+		// sit, a few drips round it, and the spill where the nozzle's laid
+		// down. Each is a dark heart soaked in, its ragged edge spreading
+		// out browner and fading; on each pad they lie where its own
+		// helicopters sat.
+		vec2 pad_seed = floor(MODEL_MATRIX[3].xz);
+		float oil = 0.0;
+		float rag = tnoise(p * 2.1 + 3.3) - 0.5;
+		// (oil soaks out round from where it fell, its edge a darker
+		// tide-line where it dried: a big stain under the gearbox, smaller
+		// ones under the engines, and drips round them)
+		for (int i = 0; i < 9; i++) {
+			vec2 hc = pad_seed * 0.173 + vec2(float(i) * 3.7, float(i) * 1.9);
+			vec2 at = i == 0 ? vec2(h12(hc) - 0.5, h12(hc + 1.0) * 0.8 + 0.1) : (i < 3 ? (vec2(h12(hc + 2.0), h12(hc + 3.0)) - 0.5) * 3.0 : vec2(h12(hc + 2.0) - 0.5, h12(hc + 3.0) - 0.3) * 2.4);
+			float rad = i == 0 ? 0.6 + 0.3 * h12(hc + 4.0) : (i < 3 ? 0.2 + 0.2 * h12(hc + 4.0) : 0.03 + 0.07 * h12(hc + 4.0));
+			float d = length(p - at) / rad + rag * (i < 3 ? 0.12 : 0.05);
+			float td = (d - 0.86) / 0.09;
+			float tide = exp(-td * td) * 0.25;
+			oil = max(oil, ((1.0 - smoothstep(0.55, 1.0, d)) * (0.55 + 0.25 * (1.0 - smoothstep(0.0, 0.6, d))) + tide) * (i == 0 ? 1.0 : (i < 3 ? 0.75 : 0.9)));
+		}
+		float d_spill = length((p - vec2(-4.2, -1.6)) * vec2(1.0, 1.3)) / 0.7 + rag * 0.25;
+		float ts = (d_spill - 0.88) / 0.08;
+		oil = max(oil, (1.0 - smoothstep(0.4, 1.0, d_spill)) * 0.65 + exp(-ts * ts) * 0.2);
+		float scrub = clamp(tracks * smoothstep(0.3, 0.7, tfbm(w * 1.6 + 5.5) + 0.12) + smoothstep(0.66, 0.82, tfbm(w * 1.05 + 5.5)) * zone * 0.5, 0.0, 1.0);
+		float paint = 0.0;
+		vec3 base = col_a;
+		if (pattern == 29) {
+			// AM-2 panels, 3.66 by 0.61 m, laid in rows across the pad in a
+			// brick bond: each row's end joints half a panel on from the last
+			float row = floor((p.y + 5.0) / 0.61);
+			float fz = fract((p.y + 5.0) / 0.61);
+			float qx = (p.x + 5.0) / 3.66 + mod(row, 2.0) * 0.5;
+			vec2 cell = vec2(floor(qx), row);
+			float fx = fract(qx);
+			float dz = min(fz, 1.0 - fz) * 0.61;  // metres to the row's long joint
+			float dx = min(fx, 1.0 - fx) * 3.66;  // and to the panel's end
+			float shade = h12(cell + 7.7);
+			float age = h12(cell + 1.9);
+			// The dark olive non-skid coat, every panel a tint of its own (one
+			// batch greener, one browner, one faded), and here and there a
+			// single panel swapped in later from another mat: one with a
+			// sandier coat, or one with its coat worn back toward the metal.
+			vec3 coat = col_a * (0.965 + 0.07 * shade) * mix(vec3(0.98, 1.0, 1.02), vec3(1.02, 1.0, 0.97), h12(cell + 5.3));
+			coat = age < 0.02 ? mix(coat, col_d * 0.5, 0.2) : (age > 0.985 ? mix(coat, col_c * 0.3, 0.25) : coat);
+			// The non-skid: grit rolled into the coat, far finer than a pixel
+			// but close to, where it fades to its tone rather than shimmer.
+			float kg = keep(0.012, aa);
+			float grit = mix(0.5, tnoise(p * 83.0 + cell * 3.3), kg);
+			col = coat * (0.84 + 0.32 * grit);
+			h = 0.55 + (grit - 0.5) * 0.5;
+			// The coat worn through to the aluminium: chipped along the panel
+			// edges where boots and wheels catch them, and worn off in lanes
+			// where the wheels come down and the crews walk from the fuel
+			// nozzle to the aircraft, broken up by the grit (its peaks go first).
+			float chip = (1.0 - smoothstep(0.0, 0.045, min(dz, dx))) * smoothstep(0.55, 0.7, tnoise(p * vec2(29.0, 37.0) + 3.1)) * keep(0.03, aa);
+			vec2 walk = p - vec2(-4.2, -1.6);
+			vec2 path = vec2(4.2, 2.0);
+			float lane = (1.0 - smoothstep(0.25, 0.75, length(walk - path * clamp(dot(walk, path) / dot(path, path), 0.0, 1.0)))) * 0.8;
+			// (scuffed along the way the wheels slew as they touch down: streaks
+			// along z, broken up)
+			float tread = (1.0 - smoothstep(0.16, 0.3, abs(abs(p.x) - 1.3))) * (1.0 - smoothstep(1.3, 2.2, abs(p.y - 0.3)));
+			// (worn through in hard-edged patches, the bright metal polished by
+			// the wheels; close to, broken up by the grit, its peaks gone first)
+			float worn_lane = clamp(max(tread, lane) * smoothstep(0.55, 0.575, tnoise(vec2(p.x * 5.3, p.y * 1.1) + 2.2) * 0.6 + tnoise(p * 17.0) * 0.4 + 0.04), 0.0, 1.0);
+			float peaks = worn_lane * mix(1.0, smoothstep(0.25, 0.55, grit + worn_lane * 0.25), kg);
+			float bare = clamp(chip + peaks, 0.0, 1.0);
+			col = mix(col, col_c * (0.58 + 0.16 * grit), bare);
+			m = mix(metal, 0.6, bare);
+			r = mix(rough, 0.42, bare);
+			// The paint goes on over the grit and wears off it as the coat
+			// does: off its peaks first, so it thins to a speckle where the
+			// wheels sit, and it chips off the panel edges.
+			float speckle = mix(0.5, smoothstep(0.3, 0.75, tnoise(p * 61.0 + 4.4)), keep(0.016, aa));
+			float thin = clamp(scrub * 0.9 + zone * 0.25 + 0.14, 0.0, 1.0);
+			paint = pad_mark(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 1.0) * (1.0 - clamp(chip * 1.4 + smoothstep(0.35, 0.9, thin * (0.6 + speckle)), 0.0, 1.0));
+			col = mix(col, col_b * (0.78 + 0.24 * grit) * (0.9 + 0.12 * drift), paint);
+			// The joints: a dark gap along every row with the dirt packed in
+			// either side of it, a lip where one panel stands a hair proud of
+			// the next; at every panel's end the locking bar slid through, a
+			// strip of dull metal with a gap either side. From the air it's
+			// this grid of long, narrow, staggered panels that says landing
+			// mat. (A joint's line keeps its width, its strength fading as it
+			// goes under a pixel; the rows fade before they could crawl.)
+			float rows_k = keep(0.61, aa);
+			float lj = min(0.009 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.009), dz)) * rows_k;
+			float bj = min(0.007 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.007), abs(dx - 0.024))) * rows_k;
+			float joint_dirt = min(0.05 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.035), min(dz, abs(dx - 0.024)))) * rows_k;
+			float bar = (1.0 - smoothstep(0.02, 0.02 + aa, dx)) * keep(0.25, aa);
+			col = mix(col, mix(coat, col_c * 0.5, 0.55), bar * 0.6);
+			m = mix(m, 0.35, bar);
+			// (dust packs along every joint, paler than the dark coat, so the
+			// grid shows from the air; the gap itself stays dark, and out
+			// toward the edges is packed full)
+			col = mix(col, col_d * 0.42, joint_dirt * 0.4);
+			vec3 gap = mix(col_a * 0.25, col_d * 0.5, smoothstep(0.3, 0.8, dust) * 0.6);
+			col = mix(col, gap, clamp(lj + bj, 0.0, 1.0));
+			float lip = (h12(cell + 3.7) - 0.5) * (1.0 - smoothstep(0.0, 0.02, dz)) * rows_k;
+			// (every panel's edges rounded down into its joints, so the grid
+			// stands in relief in a low sun)
+			float bevel = (1.0 - smoothstep(0.0, 0.035, min(dz, abs(dx - 0.024)))) * keep(0.15, aa);
+			h += -0.45 * clamp(lj + bj, 0.0, 1.0) - 0.1 * bar - chip * 0.06 + lip * 0.25 - 0.3 * bevel;
+			// some panels hold more dirt than others (one by the fuel, one where men cross)
+			dust = clamp(dust + (h12(cell + 9.1) - 0.6) * 0.1 * (1.0 - zone), 0.0, 1.0);
+			base = coat;
+		} else {
+			// An old pad: three bays poured each way, sawn joints whose sealant
+			// failed long ago, their arrises spalled; the top worn off in places
+			// down to the stones; cracked right across some bays, and patched:
+			// some bays cut out square and poured again, potholes filled with
+			// cold asphalt.
+			const float BAY = 10.0 / 3.0;
+			vec3 photo = mix(vec3(1.0), texture(photo_color, p * 0.7 + vec2(0.31, 0.17)).rgb / max(photo_mean, vec3(0.01)), 0.55);
+			vec2 bay = floor((p + 5.0) / BAY);
+			float mottle = tfbm(p * 0.9 + bay * 7.0);
+			col = col_a * photo * (0.92 + 0.12 * h12(bay + 4.4)) * (0.86 + 0.28 * mottle);
+			// years of weather: grey-brown blooms where the damp lies, a bloom
+			// of lichen here and there
+			float damp = smoothstep(0.5, 0.8, tfbm(w * 0.33 + 13.0));
+			col = mix(col, col * vec3(0.72, 0.7, 0.64), damp * 0.6);
+			// and broad stains where water stood and dried, tea-brown, darker
+			// at the tide-line round them
+			float pool = tfbm(w * 0.19 + 51.0) + (tnoise(p * 1.3 + 7.0) - 0.5) * 0.08;
+			float stood = smoothstep(0.5, 0.6, pool);
+			float tide_line = stood * (1.0 - smoothstep(0.6, 0.68, pool));
+			col = mix(col, col * vec3(0.76, 0.69, 0.56), stood * 0.7 + tide_line * 0.3);
+			h = 0.5 + (dot(photo, vec3(0.333)) - 1.0) * 0.5;
+			// the joints, at a third and two thirds across
+			float jx = abs(abs(p.x) - BAY * 0.5);
+			float jz = abs(abs(p.y) - BAY * 0.5);
+			float jd = min(jx, jz);
+			float along = jx < jz ? p.y : p.x;
+			float broke = smoothstep(0.5, 0.8, tnoise(vec2(along * 2.3, jx < jz ? 3.0 : 9.0) + 11.0));
+			float jw = 0.012 + broke * 0.05 * (0.4 + tnoise(vec2(along * 11.0, 4.0)));
+			float spalled = 1.0 - smoothstep(jw, jw + aa, jd);
+			float gapw = 0.006 + broke * 0.004;
+			float joint = min(gapw / aa, 1.0) * (1.0 - smoothstep(gapw, gapw + aa, jd));
+			// Damp lies longest along the joints and round the edge, where the
+			// rain runs off and the grass grows up to it: dark weathering
+			// there, green-black with algae in blotches.
+			float algae = clamp(max(1.0 - smoothstep(0.0, 0.8, inward), (1.0 - smoothstep(0.0, 0.14, jd)) * 0.85) * smoothstep(0.3, 0.65, tfbm(w * 2.3 + 7.0) + 0.12), 0.0, 1.0);
+			col = mix(col, col * vec3(0.52, 0.58, 0.46), algae * 0.8);
+			// (in the joints themselves a strip of it a few centimetres wide,
+			// green-black, thick where the water lies longest)
+			float in_joint = (1.0 - smoothstep(0.012, 0.04 + 0.02 * tnoise(vec2(along * 1.7, 3.0)), jd)) * (0.55 + 0.45 * smoothstep(0.3, 0.6, tfbm(w * 1.6 + 3.0)));
+			col = mix(col, vec3(0.032, 0.042, 0.02) * (0.8 + 0.5 * tnoise(p * 23.0)), in_joint * 0.85);
+			// worn off in patches down to the stones
+			// (scaled patches, rounded and ragged at the edge, not dendrites)
+			float sn = tfbm(w * 0.55 + 31.0) + (tnoise(p * 2.4 + 1.1) - 0.5) * 0.1 + (tnoise(p * 9.0 + 4.1) - 0.5) * 0.04 + (1.0 - smoothstep(0.2, 1.9, length(p - vec2(-4.2, -1.6)))) * 0.1;
+			float ew = clamp(aa * 1.4, 0.004, 0.12);
+			// (and along the slab's edge, where it has crumbled back)
+			float crumbled = (1.0 - smoothstep(0.02, 0.1 + 0.14 * tnoise(p * 3.1 + 2.0), inward)) * smoothstep(0.42, 0.56, tnoise(p * 1.7 + 5.0));
+			float worn = max(max(smoothstep(0.645 - ew, 0.645 + ew, sn + (1.0 - smoothstep(0.0, 1.2, inward)) * 0.08), spalled), crumbled);
+			float stones = step(0.6, tnoise(p * 47.0 + 5.3)) * keep(0.03, aa);
+			vec3 agg = col_a * 0.55 * mix(vec3(0.85, 0.8, 0.72), vec3(1.35, 1.32, 1.26), stones) * (0.85 + 0.3 * tnoise(p * 19.0));
+			// (the exposed stones are the concrete's own: pale grit and
+			// darker pebbles in a matrix gone rough and dusty, near its tone
+			// from a distance; the spalls and the broken edge are deeper and
+			// darker, in shadow)
+			float shallow = worn * (1.0 - max(spalled, crumbled));
+			vec3 bare_agg = col * mix(vec3(0.8, 0.78, 0.74), vec3(1.12, 1.1, 1.05), mix(0.45, stones, keep(0.03, aa))) * (0.92 + 0.12 * tnoise(p * 19.0));
+			col = mix(col, mix(agg, bare_agg, shallow / max(worn, 0.001)), worn);
+			h = mix(h, 0.15 + stones * 0.25, worn);
+			r = mix(r, 0.97, worn);
+			// Cracks: across most bays a crack runs from joint to joint, near
+			// straight but jagged, wider where it's old, a dirty halo either
+			// side where the dust and the damp get in; and across the corner
+			// of some a corner crack. They stop at the joints, as cracks do.
+			vec2 bcen = (bay + 0.5) * BAY - 5.0;
+			float crack = 0.0;
+			float halo = 0.0;
+			float chipped = 0.0;
+			for (int i = 0; i < 2; i++) {
+				vec2 hb = bay + vec2(21.7, 3.1) * float(i + 1) + pad_seed * 0.071;
+				float has = step(h12(hb), i == 0 ? 0.6 : 0.35);
+				vec2 corner = vec2(h12(hb + 1.0) < 0.5 ? -1.0 : 1.0, h12(hb + 2.0) < 0.5 ? -1.0 : 1.0);
+				vec2 c0 = i == 0 ? bcen + (vec2(h12(hb + 5.1), h12(hb + 6.2)) - 0.5) * BAY * 0.4 : bcen + corner * BAY * (0.3 - 0.12 * h12(hb + 7.0));
+				float ang = i == 0 ? h12(hb + 3.3) * 3.1416 : atan(corner.y, corner.x);
+				vec2 nrm = vec2(cos(ang), sin(ang));
+				float run = dot(p - c0, vec2(-nrm.y, nrm.x));
+				float jag = (tnoise(vec2(run * 2.7, h12(hb) * 50.0)) - 0.5) * 0.16 + (tnoise(vec2(run * 11.0, 7.0 + float(i))) - 0.5) * 0.035;
+				float dist = abs(dot(p - c0, nrm) + jag);
+				// (as wide as a fingernail where it opened most, a hair where it
+				// barely parted)
+				float cn = max(tnoise(vec2(run * 2.3, 3.0 + float(i))), 0.0);
+				float cw = 0.0015 + 0.014 * cn * cn;
+				// (dark where it's open and full of dirt, greyer where it's
+				// hairline and clean)
+				crack = max(crack, has * min(cw / aa, 1.0) * (1.0 - smoothstep(cw, cw + aa, dist)) * (0.4 + 0.6 * smoothstep(0.3, 0.7, tnoise(vec2(run * 1.9, 6.0 + float(i))))));
+				// and off the long crack a branch or two, tapering out
+				vec2 tang = vec2(-nrm.y, nrm.x);
+				for (int j = 0; j < 2; j++) {
+					float sj = (h12(hb + 11.0 + float(j)) - 0.5) * BAY * 0.7;
+					float jag_o = (tnoise(vec2(sj * 2.7, h12(hb) * 50.0)) - 0.5) * 0.16 + (tnoise(vec2(sj * 11.0, 7.0 + float(i))) - 0.5) * 0.035;
+					vec2 o = c0 + tang * sj - nrm * jag_o;
+					float ba = (j == 0 ? 1.0 : -1.0) * (0.45 + 0.45 * h12(hb + 13.0 + float(j)));
+					vec2 bd = tang * cos(ba) + nrm * sin(ba);
+					float bl = 0.45 + 0.8 * h12(hb + 15.0 + float(j));
+					float bt = clamp(dot(p - o, bd) / bl, 0.0, 1.0);
+					float bdist = abs(length(p - o - bd * bt * bl) + (tnoise(vec2(bt * 7.0, float(j) * 3.0 + hb.x)) - 0.5) * 0.025);
+					float bw = 0.0012 + 0.006 * (1.0 - bt);
+					crack = max(crack, has * (i == 0 ? 1.0 : 0.0) * min(bw / aa, 1.0) * (1.0 - smoothstep(bw, bw + aa, bdist)));
+				}
+				halo = max(halo, has * (1.0 - smoothstep(0.0, 0.025 + 0.04 * tnoise(vec2(run * 3.0, 1.0)), dist)) * smoothstep(0.35, 0.65, tnoise(vec2(run * 1.3, 4.0 + float(i)))));
+				// (and here and there its arrises broken out, a few
+				// centimetres of the stones showing either side)
+				chipped = max(chipped, has * (1.0 - smoothstep(cw, cw + 0.04 + aa, dist)) * smoothstep(0.52, 0.6, tnoise(vec2(run * 3.7, 9.0 + float(i)))));
+			}
+			// (an arris broken out is fresh concrete: paler than the weathered
+			// top, its stones showing)
+			col = mix(col, mix(col * 1.22, agg * 1.5, 0.35), chipped * 0.85);
+			h = mix(h, 0.2, chipped);
+			// repairs: a bay cut out square and poured again, a hairline round it
+			vec2 pq = (p + vec2(0.7, 1.9)) / 2.3;
+			vec2 pc = floor(pq);
+			vec2 ps = pc + pad_seed * 0.031;
+			float pick = h12(ps + 13.1);
+			float patched = 0.0;
+			float seam = 0.0;
+			if (pick < 0.2 && max(abs(p.x), abs(p.y)) < 4.6) {
+				vec2 lo = vec2(h12(ps + 2.3), h12(ps + 5.9)) * 0.35 + 0.08;
+				vec2 hi = 1.0 - vec2(h12(ps + 8.1), h12(ps + 1.3)) * 0.35 - 0.08;
+				vec2 g = fract(pq);
+				vec2 d2 = min(g - lo, hi - g) * 2.3;
+				float e = min(d2.x, d2.y);
+				patched = smoothstep(-aa * 0.5, aa * 0.5, e);
+				seam = min(0.005 / aa, 1.0) * (1.0 - smoothstep(0.0, max(aa, 0.005), abs(e)));
+			}
+			// (newer, smoother, a float's arcs in it, and a tone of its own)
+			vec3 fresh = col_c * mix(texture(photo_color, p * 0.9 + vec2(0.63, 0.41)).rgb / max(photo_mean, vec3(0.01)), vec3(1.0), 0.6) * (0.9 + 0.5 * (pick - 0.1)) * (0.96 + 0.08 * sin(length(p - pc * 2.3) * 9.0));
+			col = mix(col, fresh, patched);
+			h = mix(h, 0.55, patched);
+			r = mix(r, rough - 0.05, patched);
+			worn *= 1.0 - patched;
+			crack *= 1.0 - patched;
+			halo *= 1.0 - patched;
+			// potholes filled with cold asphalt, black and coarse, pale stones in it
+			float pn = tfbm(w * 0.7 + 41.0) + (tnoise(w * 4.6 + 8.0) - 0.5) * 0.14;
+			float tar = smoothstep(0.745 - ew, 0.745 + ew, pn) * step(-0.2, inward);
+			vec3 cold = vec3(0.045, 0.043, 0.04) * mix(1.0, 3.2, step(0.68, tnoise(p * 53.0 + 2.0)) * keep(0.03, aa)) * (0.85 + 0.3 * tnoise(p * 13.0));
+			col = mix(col, cold, tar);
+			h = mix(h, 0.62 + 0.15 * tnoise(p * 21.0), tar);
+			r = mix(r, 0.85, tar);
+			crack *= 1.0 - tar;
+			halo *= 1.0 - tar;
+			// The paint, rolled on by hand (its edges wander), gone thin and
+			// patchy; never put back over a patch; and a ghost of the circle
+			// it was first painted as, a little wider, all but gone.
+			vec2 wob = (vec2(tnoise(p * 7.0), tnoise(p * 7.0 + 3.0)) - 0.5) * 0.035;
+			float thin = smoothstep(0.25, 0.62, tfbm(w * 1.4 + 2.0) + 0.12);
+			float flake = smoothstep(0.55, 0.7, tnoise(p * 23.0 + 1.3)) * keep(0.04, aa) * 0.6;
+			float ghost = (1.0 - smoothstep(-aa, aa, abs(length(p) - 3.92) - 0.13)) * 0.2 * thin;
+			paint = max(pad_mark(p + wob, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0), 0.0) * (0.45 + 0.55 * thin) * (1.0 - flake), ghost);
+			paint *= (1.0 - patched) * (1.0 - tar) * (1.0 - worn) * (1.0 - scrub * 0.8);
+			// (its number stencilled on again since, the paint thinner over
+			// the stones but whole, so it still reads from the air)
+			paint = max(paint, pad_number(p, aa, 1.0 + floor(h12(pad_seed + 7.7) * 4.0)) * (0.78 + 0.22 * thin) * (1.0 - flake * 0.4) * (1.0 - tar) * (1.0 - worn * 0.35));
+			col = mix(col, col_b * (0.8 + 0.25 * photo), paint);
+			// the joints, the cracks and what grows in them
+			float weed = smoothstep(0.6, 0.76, tnoise(p * 1.9 + 23.0)) * clamp(joint * 3.0 + halo, 0.0, 1.0);
+			col = mix(col, col * 0.62 + col_d * 0.06, halo * 0.55);
+			col = mix(col, mix(col_a * 0.06, vec3(0.03, 0.045, 0.015), weed), clamp(joint + crack + seam * 0.6, 0.0, 1.0));
+			h += -0.45 * clamp(joint + crack, 0.0, 1.0) - 0.15 * seam;
+			r = mix(r, 0.96, joint);
+			base = col_a * photo;
+		}
+		// paint is smoother than what it lies on
+		r = mix(r, 0.7, paint);
+		m = mix(m, 0.0, paint);
+		h = mix(h, 0.5 + (h - 0.5) * 0.6, paint);
+		// rubber and soot over the touchdown zone, and the arcs a wheel scrubs
+		// in rubber as the aircraft is turned on the spot: each a tyre's
+		// width where it bit, fading and narrowing as it ran on
+		float arcs = 0.0;
+		for (int i = 0; i < 4; i++) {
+			vec2 ha = pad_seed * 0.113 + vec2(float(i) * 5.1, 2.3);
+			vec2 av = p - vec2(h12(ha) - 0.5, h12(ha + 1.0) - 0.3) * 0.8;
+			float ar = 1.1 + 0.6 * h12(ha + 2.0);
+			float at = mod(atan(av.y, av.x) - h12(ha + 3.0) * 6.2832, 6.2832) / (0.35 + 0.5 * h12(ha + 4.0));
+			float on = smoothstep(0.0, 0.06, at) * (1.0 - smoothstep(0.7, 1.0, at));
+			float aw = 0.075 * (1.0 - 0.55 * clamp(at, 0.0, 1.0));
+			float band = 1.0 - smoothstep(aw, aw + aa, abs(length(av) - ar));
+			arcs = max(arcs, band * on * (0.55 + 0.45 * tnoise(vec2(at * 9.0, float(i) * 3.0))) * (1.0 - 0.5 * clamp(at, 0.0, 1.0)));
+		}
+		float rubber = smoothstep(0.5, 0.75, tnoise(vec2(p.x * 7.0, p.y * 0.9) + 13.0)) * tracks * keep(0.1, aa);
+		col *= 0.9 + 0.2 * faded;
+		float grimy = pattern == 30 ? 1.6 : 1.0;  // (an old pad's had years of it)
+		col *= 1.0 - (zone * 0.15 * (0.8 + 0.4 * tnoise(w * 0.55)) + soot * 0.3 * (0.8 + 0.4 * drift)) * grimy - arcs * 0.4 - rubber * 0.4;
+		// oil and fuel soaked in, long since dry: dark, no sheen left on it
+		col = mix(col, col * mix(vec3(0.7, 0.63, 0.54), vec3(0.32, 0.29, 0.26), smoothstep(0.4, 0.8, oil)), clamp(oil * 1.4, 0.0, 1.0));
+		m = mix(m, 0.0, oil);
+		// and the dust over all of it, paler on the paint
+		col = mix(col, col_d * (0.84 + 0.32 * fine), dust * 0.55);
+		r = mix(r, 0.96, dust * 0.8);
+		m = mix(m, 0.0, dust);
+		if (an.y < 0.5) {
+			// (the pad's edges: its section, dusty; an old slab's broken face
+			// shows the stones in it)
+			float grain = tnoise(vec2(tp.x + tp.z, tp.y) * 38.0);
+			col = pattern == 30 ? col_a * 0.58 * mix(vec3(0.82, 0.78, 0.72), vec3(1.3, 1.27, 1.2), step(0.58, grain)) * (0.85 + 0.3 * tnoise(vec2(tp.x + tp.z, tp.y) * 9.0)) : mix(base * 0.62, col_d * 0.8, 0.35);
+			m = metal;
+			r = rough;
+			h = 0.5;
+		}
 	} else if (pattern == 22) {
 		// Road paint is a thin film laid on the asphalt: it takes the stone's
 		// grain, and tyres wear it through to the road beneath, most where they
 		// run over it most.
 		vec3 road = street_surface(photo_color, noise_tex, wpos.xz, street_tar);
 		float grain = tnoise(wpos.xz * 22.0) * 0.6 + tnoise(wpos.xz * 7.0) * 0.4;
-		float worn = smoothstep(0.60, 0.78, tfbm(wpos.xz * 0.7 + 3.1) + (tnoise(wpos.xz * 9.0) - 0.5) * 0.25);
-		col = mix(col_a * (0.86 + 0.2 * grain) * mix(1.0, 0.82, smoothstep(0.4, 0.8, tfbm(wpos.xz * 0.35))), road / max(tint.rgb, vec3(0.05)), worn * 0.9);
+		// A line the cars run over more than the traffic does (the end of a
+		// bay's line by the lane, where every car parking there drives over
+		// it) says how much more in its vertex alpha (Decor "bays"); tyres
+		// leave it greyed with rubber there too.
+		float extra = 1.0 - (use_vcolor ? COLOR.a : tint.a);
+		float wear_n = tfbm(wpos.xz * 0.7 + 3.1) + (tnoise(wpos.xz * 9.0) - 0.5) * 0.25;
+		float worn = smoothstep(0.60, 0.78, wear_n);
+		// (there it's worn right through in ragged patches, the stone bare
+		// between islands of paint, not thinned all over)
+		float through = smoothstep(0.62, 0.68, wear_n * 0.5 + extra * 0.75 + (tnoise(wpos.xz * 17.0) - 0.5) * 0.4 + (tnoise(wpos.xz * 43.0 + 2.7) - 0.5) * 0.16);
+		worn = max(worn, through * smoothstep(0.0, 0.05, extra));
+		// and all over it the film has chipped, a few centimetres at a time,
+		// most where it has worn most: too fine to see from far off, where it
+		// only greys the line as a whole
+		float chip_n = tnoise(wpos.xz * 31.0) * 0.65 + tnoise(wpos.xz * 83.0 + 5.3) * 0.35;
+		float chip_px = length(fwidth(wpos.xz)) * 31.0;
+		float chips = smoothstep(0.66, 0.7, chip_n) * (0.4 + 0.6 * smoothstep(0.35, 0.7, tfbm(wpos.xz * 0.5 + 7.0)));
+		chips = mix(chips, 0.16, smoothstep(0.4, 1.5, chip_px));
+		worn = max(worn, chips * (0.85 + extra * 0.6));
+		float rubber = extra * (0.5 + 0.5 * tfbm(wpos.xz * 1.9 + 4.4));
+		col = mix(col_a * (0.82 + 0.26 * grain) * mix(1.0, 0.82, smoothstep(0.4, 0.8, tfbm(wpos.xz * 0.35))) * (1.0 - rubber * 0.3), road / max(tint.rgb, vec3(0.05)), worn * 0.94);
 		paint_worn = worn;
 		street_tar *= worn;
 		h = 0.5;
 	} else if (pattern == 21) {
 		// Keep the photographed variation while honoring the material and instance colours.
 		col = texture(photo_color, uv + off * 0.03).rgb * col_a / max(photo_mean, vec3(0.01));
+		if (top_dust > 0.0) {
+			// A ruin's broken brick, laid course by course on the photograph's
+			// own joints (Structure._ruin_bond). Its long faces are the
+			// photograph, as the wall's are. Where a course broke off on top,
+			// the beds of the bricks under it: the photograph's own bricks at
+			// their own scale, a brick deep across the wall at a time, the
+			// course's perpends crossing them, the mortar in those the wall's
+			// own, sunk in lengths. Where a course broke off at its end, the
+			// bricks' ends: the photograph laid across the wall, a header
+			// (half a brick) to each of its bricks, on the same courses. The
+			// relief and roughness are read where the colour is (surf_uv).
+			float along = bed_axis == 0 ? tp.x : tp.z;
+			float across = bed_axis == 0 ? tp.z : tp.x;
+			float facing = bed_axis == 0 ? tn.x : tn.z;
+			vec3 norm = col_a / max(photo_mean, vec3(0.01));
+			if (an.y > 0.7) {
+				// (the beds of the bricks under it, each a brick of its own: laid
+				// a stretcher long along the wall and a header wide across it,
+				// each row half a brick on from the next, the joints between
+				// them sunk and dark with the wall's mortar; each brick its own
+				// colour, the photograph's at that brick, softened; its bed
+				// broken in facets a few centimetres across, flat each and lit
+				// each its own way, and gritty; the grain and relief the
+				// photograph's own along the course, read from inside the row's
+				// bricks across it, so none of the photograph's joints cross a
+				// bed)
+				float rowc = across / 0.1125;
+				float crow = floor(rowc);
+				float stag = mod(crow, 2.0) * 0.5;
+				float alc = along / 0.225 + stag;
+				vec2 cellf = vec2(fract(alc), fract(rowc));
+				float cx = (floor(alc) + 0.5 - stag) * 0.225;
+				// (its relief read from inside one of the photograph's bricks,
+				// a brick's bed's worth of it to each cell, not drawn out across
+				// the wall)
+				surf_uv = vec2(cx - 0.09 + cellf.x * 0.18, wpos.y - 0.036 + (cellf.y - 0.5) * 0.04) * scale;
+				// (the photograph's pale, salted bricks would read white from
+				// above: each bed is the clay's own colour, a shade lighter or
+				// darker brick to brick, a quarter of the photograph's there)
+				vec3 bcol = mix(photo_mean * (0.78 + 0.44 * h12(vec2(floor(alc), crow) + 7.7)), textureLod(photo_color, vec2(cx, wpos.y - 0.036) * scale, 3.5).rgb, 0.25);
+				float grit = mix(0.5, tnoise(uv * 41.0 + 3.3), keep(0.025, px));
+				float facet = floor(tnoise(uv * 26.0 + 8.3) * 5.0) / 4.0;
+				float grain = 0.82 + 0.36 * tnoise(vec2(along, across) * 38.0 + 6.1);
+				// (a joint a centimetre wide, or a pixel and a bit where that's
+				// narrower: a top seen low across stays a bed of bricks, never
+				// one smooth slab)
+				vec2 jw = max(vec2(0.045, 0.09), vec2(1.3 * px / 0.225, 1.3 * px / 0.1125));
+				float inb = smoothstep(0.0, jw.x, cellf.x) * smoothstep(1.0, 1.0 - jw.x, cellf.x) * smoothstep(0.0, jw.y, cellf.y) * smoothstep(1.0, 1.0 - jw.y, cellf.y);
+				// (a top faces the sky and catches the full sun: as light a clay
+				// as the face's, it reads washed out, nearly white; laid a shade
+				// darker it reads as the same brick)
+				vec3 bed = bcol * norm * vec3(1.04, 0.97, 0.92) * (0.66 + 0.4 * facet) * (0.85 + 0.3 * grit) * grain * (0.9 + 0.2 * h12(vec2(floor(alc), crow))) * 0.68;
+				bed_rough = 0.96;
+				col = mix(vec3(0.349, 0.298, 0.243) * norm * 0.16 * (0.85 + 0.3 * grit), bed, inb);
+				// (and the bed mortar the course above was laid in, still stuck
+				// to it in thin crusts with crumbled edges, grey-buff: the
+				// brick's own light, its colour taken out and the part's tint
+				// allowed for, which is cooler than the photograph)
+				float crust = tnoise(vec2(along, across) * 9.0 + off.xy + 2.7) + (tnoise(vec2(along, across) * 31.0 + 5.1) - 0.5) * 0.3;
+				float stuck = smoothstep(0.64, 0.665, crust) * keep(0.03, px);
+				float luma = dot(col, vec3(0.333));
+				col = mix(col, vec3(luma) * vec3(1.8, 1.42, 0.9) * (0.72 + 0.25 * grit), stuck * 0.3);
+			} else if (abs(facing) > 0.7) {
+				surf_uv = vec2(across * 2.0, wpos.y) * scale;
+				col = texture(photo_color, surf_uv).rgb * norm;
+			}
+		}
 		float damp = smoothstep(0.38, 0.68, tfbm(wpos.xz * 0.15 + off));
 		float streak = smoothstep(0.45, 0.72, tfbm(vec2(uv.x * 1.8, uv.y * 0.3) + off));
 		col *= mix(1.0, 0.85 + 0.3 * tnoise(uv * 0.7 + off), weathering);
@@ -2106,11 +3030,18 @@ void fragment() {
 		float pw = 0.19;
 		float row = floor(uv.y / pw);
 		float fy = fract(uv.y / pw);
-		float gap = mix(0.85, smoothstep(0.0, 0.06, fy) * smoothstep(1.0, 0.94, fy), keep(pw * 0.5, px));
+		// (the gap between planks is a centimetre or so: drawn only while it
+		// spans a few pixels, or it breaks up into a row of dots along every
+		// board)
+		float gap = mix(0.85, smoothstep(0.0, 0.06, fy) * smoothstep(1.0, 0.94, fy), keep(pw * 0.12, px));
 		float grain = tfbm(vec2(uv.x * 1.3 + row * 7.3, uv.y * 30.0));
 		col = mix(col_b, col_a, grain) * (0.85 + 0.25 * mix(0.5, h12(vec2(row, off.y)), keep(pw, px)));
 		col *= 0.5 + 0.5 * gap;
 		h = gap * (0.8 + grain * 0.2);
+		// (a board's top edge is a few millimetres of end grain: no planks
+		// across it, and no relief, which on a face that narrow only
+		// flickers, pixel by pixel, along every lap)
+		h = mix(h, 0.8, step(0.7, abs(an.y)));
 	} else if (pattern == 6 && camo_style > 0) {
 		// a printed pattern (Camo): in motifs, round the part's own shape
 		// (each man's pattern is placed by his own pofs)
@@ -2168,6 +3099,7 @@ void fragment() {
 		col = col_a * (0.9 + 0.14 * tnoise(uv * 7.0 + off));
 		float wear = smoothstep(0.68 - sw, 0.74 + sw, tfbm(uv * 3.5 + off));
 		col = mix(col, col_b, wear);
+		kit_chip = wear;
 		m = mix(metal, 0.85, wear);
 		r = mix(rough, 0.35, wear);
 		float rs = tfbm(vec2(uv.x * 5.0, uv.y * 0.6) + off) * (0.4 + rust);
@@ -2321,6 +3253,63 @@ void fragment() {
 	} else if (pattern == 14) {
 		col = col_a * (0.95 + 0.08 * tnoise(uv * 30.0));
 		h = 0.5;
+	} else if (pattern == 27) {
+		// A road sign's retroreflective sheeting: a smooth film over a layer of
+		// tiny prisms, sealed in cells a few millimetres across. Up close the
+		// seals quilt the face in a faint diamond lattice and each cell's
+		// prisms catch the light a little differently; a few metres off they
+		// are finer than a pixel and fade to the film's own colour (keep)
+		// before they could shimmer.
+		vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * (0.7071 / 0.007);
+		vec2 f = fract(q);
+		float kc = keep(0.007, px);
+		float seal = (1.0 - smoothstep(0.0, 0.12, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)))) * kc;
+		float glint = (h12(floor(q)) - 0.5) * kc;
+		col = col_a * (1.0 - 0.018 * seal) * (1.0 + 0.03 * glint);
+		r = rough + glint * 0.12 + seal * 0.05;
+		h = 0.5;
+	} else if (pattern == 28) {
+		// Bare metal as a sign's maker and the highways crew leave it: mill-
+		// finish aluminium (a sign's blank, its rails) with its oxide grown in
+		// soft mottles, duller in some and brighter where it's thin, and the
+		// faint lines the rolls left along the sheet (`seams`; at 0 the
+		// galvanised tube and fittings instead, spangled). No relief: the
+		// sheet is flat.
+		float mot = tfbm(uv * 1.8 + off + 3.3);
+		float roll = (tnoise(vec2(uv.x * 0.25, uv.y * 170.0)) - 0.5) * keep(1.0 / 170.0, px) * seams;
+		col = col_a * (0.88 + 0.24 * mot) * (1.0 + roll * 0.07);
+		r = rough + (0.5 - mot) * 0.16 - roll * 0.08;
+		h = 0.5;
+		if (seams > 0.5) {
+			// a sheet's years out of doors: its oxide grown in chalky pale
+			// blooms, and dark tide marks where the rain dried on it in runs
+			float bloom = smoothstep(0.55, 0.78, tfbm(uv * 3.2 + 7.7));
+			col = mix(col, col * 1.1 + vec3(0.03), bloom * 0.6);
+			r = mix(r, 0.82, bloom);
+			float tide = smoothstep(0.6, 0.85, tnoise(vec2(uv.x * 14.0, uv.y * 1.6 + 2.9))) * keep(0.07, px);
+			col *= 1.0 - tide * 0.2;
+		}
+		if (seams < 0.5) {
+			// hot-dip zinc's spangle: crystals a couple of centimetres across,
+			// each turned its own way to the light, so each its own sheen (gone
+			// before they're small enough to sparkle)
+			vec2 sq = uv * 45.0;
+			vec2 ic = floor(sq);
+			vec2 fc = fract(sq);
+			float d1 = 8.0;
+			vec2 id = ic;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = vec2(float(i), float(j));
+					vec2 dv = g + vec2(h12(ic + g), h12(ic + g + 17.3)) - fc;
+					float dd = dot(dv, dv);
+					if (dd < d1) { d1 = dd; id = ic + g; }
+				}
+			}
+			float facet = (h12(id + 3.7) - 0.5) * keep(1.0 / 45.0, px);
+			col *= 1.0 + facet * 0.1;
+			r += facet * 0.22;
+		}
 	} else {
 		col = col_a * (0.92 + 0.12 * tnoise(uv * 5.0 + off));
 		h = 0.5 + tnoise(uv * 20.0) * 0.1;
@@ -2539,6 +3528,71 @@ void fragment() {
 	}
 	col *= tint.rgb;
 	if (use_vcolor) { col *= COLOR.rgb * vcolor_k; }
+	if (kit_weather > 0.0) {
+		// Kit left out for years (a playground's frames and moulded panels),
+		// in whatever colour it was painted: the sun bleaches what faces up
+		// chalky and pale, in patches; where the paint's chipped through the
+		// galvanising under it shows dull grey; mud and dust splash up the
+		// lowest hand-spans of every leg, thickest at the bottom, where a
+		// collar of wet dirt rings it at the rubber; rust blooms just above
+		// that, where water stands, and here and there where the coat's
+		// broken.
+		float kit_h = wpos.y - ground_y;
+		float kit_up = smoothstep(0.15, 0.9, tn.y);
+		// (moulded plastic's swirl of the mix, a hand across)
+		col *= 1.0 + (tnoise(uv * 5.5 + 9.0) - 0.5) * 0.16 * (1.0 - kit_rust) * keep(0.18, px);
+		float kit_patch = tnoise(wpos.xz * 1.3 + wpos.y * 0.7 + 3.3);
+		float kit_lum = dot(col, vec3(0.3, 0.55, 0.15));
+		col = mix(col, vec3(kit_lum) * 1.4 + vec3(0.02), kit_weather * (0.1 + 0.6 * kit_up) * (0.55 + 0.45 * kit_patch));
+		col = mix(col, vec3(0.2, 0.21, 0.21) * (0.8 + 0.4 * tnoise(uv * 23.0)) * (kit_lum > 0.25 ? 0.45 : 1.0), kit_chip * kit_weather * kit_rust);
+		vec2 kit_side = vec2(wpos.x + wpos.z, wpos.y);
+		float kit_reach = 0.3 + (tnoise(kit_side * vec2(7.0, 0.0)) - 0.5) * 0.14;
+		float kit_spatter = smoothstep(0.4, 0.6, tnoise(kit_side * 24.0) + (1.0 - kit_h / kit_reach) * 0.5);
+		float kit_low = 1.0 - smoothstep(kit_reach * 0.3, kit_reach, kit_h);
+		col = mix(col, vec3(0.1, 0.078, 0.055) * (0.85 + 0.3 * kit_patch), kit_low * kit_spatter * 0.85 * kit_weather);
+		float kit_collar = 1.0 - smoothstep(0.045, 0.075 + 0.03 * kit_patch, kit_h);
+		// (rust: brown, in patches and runs, thickest low down; never a band)
+		float kit_run = tnoise(vec2(kit_side.x * 18.0, kit_side.y * 2.2) + 41.0);
+		float kit_foot = (1.0 - smoothstep(0.05, 0.3, kit_h)) * (1.0 - kit_collar) * smoothstep(0.55, 0.72, tnoise(uv * 9.0 + 3.0) * 0.6 + kit_run * 0.4);
+		float kit_bloom = clamp(smoothstep(0.78, 0.86, tnoise(uv * 7.0 + 13.0) + (tnoise(uv * 23.0) - 0.5) * 0.2) * 0.75 + kit_foot, 0.0, 1.0);
+		kit_bloom *= kit_rust;
+		col = mix(col, vec3(0.075, 0.035, 0.015) * (0.6 + 0.8 * tnoise(uv * 31.0)), kit_bloom * kit_weather * (1.0 - kit_up * 0.6));
+		col = mix(col, vec3(0.035, 0.028, 0.02), kit_collar * kit_weather);
+		r = mix(r, 0.92, max(kit_low * kit_spatter, kit_bloom) * kit_weather);
+		r = mix(r, 0.55, kit_collar * kit_weather);
+		m *= 1.0 - max(kit_bloom, kit_collar) * kit_weather;
+	}
+	if (pattern == 27) {
+		// A sign's years on it (after the part's colour, which they act on):
+		// the sun bleaches a coloured film's dye toward a paler, pinker red (or
+		// a greyer blue), in patches as its batches and the shade it had fell,
+		// while white only dulls; a film of road grime settles over it all,
+		// and the rain runs it down the face in faint streaks.
+		float peak = max(col.r, max(col.g, col.b));
+		float bleach = 0.04 * smoothstep(0.36, 0.74, tfbm(uv * 1.6 + 5.1));
+		col += (vec3(peak) - col) * bleach;
+		// (the runs: a few faint ones a couple of centimetres wide, down the
+		// face from where the rain gathers along the top)
+		float run = smoothstep(0.52, 0.8, tnoise(vec2(uv.x * 22.0, uv.y * 0.9 + 3.3)))
+			* smoothstep(0.3, 0.65, tnoise(vec2(uv.x * 6.0, uv.y * 1.8 + 1.7))) * keep(0.04, px);
+		float filmed = 0.03 + 0.1 * smoothstep(0.3, 0.8, tfbm(uv * 4.0 + 2.1)) + 0.3 * run;
+		col = mix(col, vec3(0.04, 0.034, 0.026), filmed);
+		r = mix(r, 0.6, filmed);
+	}
+	if (pattern == 27 || pattern == 28) {
+		// What the traffic throws up thins with height, so a sign is dirtier
+		// toward its lower edge than its top, face and back (its height over
+		// the ground, as the grime at a wall's foot takes it); and dust settles
+		// on whatever faces up: a rail's top edge, the fold along a sign's top.
+		float spray = 1.0 - smoothstep(1.1, 2.8, wpos.y - ground_y);
+		float settled = smoothstep(0.55, 0.9, tn.y) * (0.6 + 0.4 * tnoise(uv * 6.0 + 1.3));
+		float dirtied = clamp(spray * 0.65 + settled * 0.42, 0.0, 0.65);
+		// (road grime is a dark brown: it darkens and browns a red, never
+		// pinks it, and browns a white)
+		col = mix(col, vec3(0.05, 0.034, 0.02), dirtied);
+		r = mix(r, 0.8, dirtied);
+		m *= 1.0 - dirtied;
+	}
 	if (paint_on) {
 		vec3 meant = col_a * tint.rgb * (use_vcolor ? COLOR.rgb * vcolor_k : vec3(1.0));
 		col = camo_paint(col, meant, wpos, tn, wpos.y - ground_y, r, m);
@@ -2576,9 +3630,14 @@ void fragment() {
 	float macro = tfbm(weather_pos.xz * 0.11 + weather_pos.y * 0.07 + off * 0.2);
 	if (vehicle_surface) { col *= 0.96 + 0.08 * macro; }
 	else if (pattern == 21) { col *= mix(1.0, 0.88 + 0.24 * macro, weathering); }
-	else if (pattern != 18 && pattern != 22 && pattern != 23) { col *= 0.88 + 0.24 * macro; }
+	else if (pattern == 23) { col *= 0.93 + 0.14 * macro; }
+	else if (pattern != 18 && pattern != 22 && pattern != 26 && pattern != 29 && pattern != 30) { col *= 0.88 + 0.24 * macro; }
 	// grime and dust toward the ground
 	float dirt = 0.0;
+	// (a pixel's span of the wall, for its wear's edges: taken out here, where
+	// every pixel still runs the same code)
+	float wear_lw = fwidth(wpos.y);
+	float wear_px = max(fwidth(wpos.x), fwidth(wpos.z));
 	if (vehicle_surface) {
 		if (grime > 0.0 && surface_mud > 0.0) {
 			// Tracks and tyres throw mud up the lower hull: a wet crust low down,
@@ -2620,25 +3679,43 @@ void fragment() {
 	} else {
 		float low = 1.0 - smoothstep(0.0, 0.9, weather_pos.y - ground_y);
 		float gn = tnoise(uv * 2.0 + off);
-		dirt = low * grime * (0.6 + 0.4 * gn);
+		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (masonry > 0.0 && an.y < 0.6) {
+			float crack = 0.0;
+			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);
+			// patched render: bare grey cement where it was never painted
+			// over, the rest the paint again but fresher; a hairline round it
+			// (gone at a distance, before it could thicken into a line)
+			vec3 cement = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.78, 0.78, 0.75) * (0.9 + 0.2 * tnoise(wpos.xy * 9.0 + wpos.zy * 9.0));
+			vec3 fresh = mix(col * 1.14, cement, step(0.5, fract(wear.w * 7.31)));
+			col = mix(col, fresh, wear.z * patches);
+			col *= 1.0 - crack * patches * 0.3 * (1.0 - smoothstep(0.003, 0.01, wear_px));
+			// the damp, its salts, and green where it never dries
+			float green = smoothstep(0.55, 0.8, tnoise(vec2(wpos.x + wpos.z, wpos.y * 2.5) * 1.3 + 11.0));
+			col = mix(col, col * mix(vec3(0.42), vec3(0.36, 0.45, 0.27), green), wear.x * masonry);
+			col = mix(col, mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.25, 0.7), wear.y * masonry * salts);
+			r = mix(r, r * 0.86, wear.x * masonry);
+		}
 	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
-	if ((pattern >= 18 && pattern <= 20 || pattern == 22) && an.y > 0.5) {
+	if ((pattern >= 18 && pattern <= 20 || pattern == 22 || pattern == 26) && an.y > 0.5) {
 		vec2 puv = wpos.xz / 2.2;
 		if (pattern == 19 || pattern == 20) { puv = uv; }
 		vec4 surface = texture(photo_surface, puv);
 		vec3 normal = surface.rgb * 2.0 - 1.0;
-		normal.xy *= pattern == 22 ? mix(0.08, 0.18, paint_worn) : 0.18;
+		normal.xy *= pattern == 22 ? mix(0.12, 0.18, paint_worn) : 0.18;
 		NORMAL = normalize((VIEW_MATRIX * vec4(ground_surface_basis(wpos) * normal, 0.0)).xyz);
 		ROUGHNESS = clamp(surface.a, 0.65, 1.0);
 		// tar is smoother than the aggregate; paint smoother still where it's whole
 		ROUGHNESS = mix(ROUGHNESS, 0.5, street_tar * 0.7);
 		if (pattern == 22) { ROUGHNESS = mix(0.58, ROUGHNESS, paint_worn); }
+		// (oil is smoother than the stone it soaks: a dull sheen where it's thick)
+		if (pattern == 26) { ROUGHNESS = mix(ROUGHNESS, rough, smoothstep(0.3, 0.9, film)); }
 	}
 	if (pattern == 21 || pattern == 2) {
-		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : uv + off * 0.03);
+		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : surf_uv);
 		vec3 n = photo.rgb * 2.0 - 1.0;
 		n.xy *= 0.45;
 		vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
@@ -2649,11 +3726,11 @@ void fragment() {
 		if (dot(tangent, tangent) > 0.000001 && dot(bitangent, bitangent) > 0.000001) {
 			NORMAL = normalize(normalize(tangent) * n.x + normalize(bitangent) * n.y + NORMAL * n.z);
 		}
-		ROUGHNESS = clamp(photo.a, 0.7, 1.0);
+		ROUGHNESS = clamp(photo.a, max(0.7, bed_rough), 1.0);
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;
-	if ((pattern == 18 || pattern == 22) && wet > 0.0) {
+	if ((pattern == 18 || pattern == 22 || pattern == 26) && wet > 0.0) {
 		// as the road ribbons do it: darkened by the rain, puddles in the dips
 		vec3 soaked = ALBEDO;
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked / 12.92, pow((soaked + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), soaked)); }
@@ -2676,9 +3753,39 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = vehicle_surface ? surface_coat_roughness : 0.22;
 	// lamplight in a window by dusk and night, brighter in some rooms than
 	// others (a hash of where the window is, so a batch keeps each one's)
-	if (lit > 0.0) {
+	if (lit > 1.5) {
+		// a lamp that is simply on by night, steady (a helipad's edge lights)
+		EMISSION = col_c * window_glow;
+	} else if (lit > 0.0) {
 		float room = fract(sin(dot(floor(wpos.xz * 0.6) + floor(wpos.y * 0.4), vec2(12.9898, 78.233))) * 43758.5453);
 		EMISSION = col_c * lit * window_glow * (0.4 + 0.75 * room);
+		// one house in seven has a fire in the grate, not a lamp: its windows
+		// flicker, redder (the same integer hash of its 4 m cell as
+		// WindowLights.hearth, so the light it throws outside flickers with it)
+		uvec2 hc = uvec2(ivec2(floor(wpos.xz * 0.25)) + 4096);
+		uint hh = (hc.x * 1597334677u) ^ (hc.y * 3812015801u);
+		hh = (hh ^ (hh >> 16u)) * 2246822519u;
+		hh ^= hh >> 13u;
+		if ((hh & 1023u) < 140u) {
+			float ph = float((hh >> 10u) & 255u) / 255.0 * 6.2832;
+			EMISSION *= vec3(1.0, 0.8, 0.6) * (0.8 + 0.12 * sin(TIME * 7.3 + ph) + 0.08 * sin(TIME * 17.9 + ph * 3.0));
+		}
+	}
+	// A room on fire seen through its windows: the glass glows with the flames
+	// behind it, orange and never still, brightest at the window nearest the
+	// heart of the fire. Only a fire on the inside of the glass (one burning in
+	// the street just shines on it).
+	if (fire_glass > 0.0 && air_light_info.x > 0.5) {
+		float inside = air_fire_behind(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		if (inside > 0.01) {
+			// (the flames behind it rise and shift: brighter tongues climbing the pane)
+			vec2 fp = vec2(wpos.x + wpos.z, wpos.y) * vec2(2.3, 1.4);
+			float tongues = tnoise(fp + vec2(0.0, -TIME * 1.6)) * 0.65 + tnoise(fp * 2.1 + vec2(TIME * 0.4, -TIME * 2.7)) * 0.35;
+			float lick = 0.75 + 0.15 * sin(TIME * 9.1 + wpos.x * 1.3) + 0.1 * sin(TIME * 23.0 + wpos.z * 2.1 + wpos.y);
+			float k = clamp(inside * 0.5, 0.0, 1.0) * lick;
+			vec3 fire = mix(vec3(0.5, 0.06, 0.01), vec3(1.0, 0.4, 0.08), smoothstep(0.35, 0.75, tongues) * k) * k * (0.35 + 0.9 * tongues);
+			EMISSION += OUTPUT_IS_SRGB ? pow(fire, vec3(1.0 / 2.2)) : fire;
+		}
 	}
 	// bump mapping from the pattern height (surface gradient); the height is
 	// band-limited above, so its screen-space slope is stable under motion
@@ -2702,7 +3809,7 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, surface_glaze, 0.0, 0.0)).xyz);
 	}
 	// Street paving already receives the same wetness as the road ribbons above.
-	if (rain_wet > 0.0 && pattern != 18 && pattern != 22) {
+	if (rain_wet > 0.0 && pattern != 18 && pattern != 22 && pattern != 26) {
 		// Out in the rain everything takes a film of water (after Lagarde,
 		// "Water drop 2b: dynamic rain and its effects", 2013). Rough, porous
 		// stuff (cloth, timber, concrete, earth on a track) soaks it up and
