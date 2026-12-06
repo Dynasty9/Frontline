@@ -24,8 +24,10 @@ const server = createServer((req, res) => {
     res.end(
       mode === "fallback"
         ? "<html>fallback</html>"
-        : JSON.stringify({ format: 1, manual: 3 }),
+        : JSON.stringify({ format: 1, manual: 4, packs: { vfx: 4 } }),
     );
+  else if (req.url === "/game/vfx.pck")
+    res.end(mode === "no-pack" ? "<html>fallback</html>" : Buffer.from("GDPC"));
   else
     res.end(
       mode === "bad-wasm"
@@ -39,6 +41,7 @@ try {
     "valid",
     "fallback",
     "bad-wasm",
+    "no-pack",
     "stale-asset",
     "soft-404",
   ]) {

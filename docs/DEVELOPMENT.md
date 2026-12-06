@@ -851,6 +851,12 @@ python -m http.server 8000 --directory build/web
 then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
+The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
+`.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
+textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
+by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+See "Battle viewer" in [web/README.md](../web/README.md).
+
 What's different in a browser (`OS.has_feature("web")`):
 
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
