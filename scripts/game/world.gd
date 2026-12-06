@@ -630,10 +630,14 @@ func gone_entity(eid: int) -> Entity:
 ## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
 ## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
 ## on the screen, so a render catches a rocket in flight where it looks (its
-## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless, atgm or sam for the
-## others (a missile steers for a point 35 m past the focus, a little high).
+## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
+## or sam (a missile steers for a point 35 m past the focus, a little high);
+## cannon (a tank round); mortar, arty (a shell whose arc comes down just
+## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
+## overhead); ac105, ac40, ac25 (gunship rounds from above).
+## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default).
 var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
-var _debug_rocket_at := 1.0
+var _debug_rocket_at := OS.get_environment("FL_DEBUG_ROCKETS_AT").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_AT") else 1.0
 
 
 func _debug_rocket_pass() -> void:
@@ -641,15 +645,42 @@ func _debug_rocket_pass() -> void:
 		return
 	_debug_rocket_at = time + _debug_rockets
 	var at := cam.focus_pos if cam else Vector3.ZERO
+	at.y = ground_y(at)
 	var across := Vector3.RIGHT
 	if cam and cam.cam:
 		across = Defs.flat(cam.cam.global_basis.x).normalized()
 	var from := at - across * 25.0
 	from.y = ground_y(from) + 1.6
 	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
-	var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
-	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, ground_y(at) + 2.5, 0)})
-	fx_event([Fx.LAUNCH, from, across])
+	match kind:
+		"cannon":
+			fx_event([Fx.CANNON, from, at + across * 60.0 + Vector3(0, 1.0, 0), 0])
+		"mortar", "mortar_smoke", "mortar_illum", "arty":
+			# a long arc whose last stretch comes down through the frame
+			var o := at - across * 160.0
+			o.y = ground_y(o) + 3.0
+			var tgt := at + across * 18.0
+			var T := (4.5 if kind != "arty" else 6.0) + 178.0 / float({"arty": 110.0}.get(kind, 60.0))
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": T, "thrower": 0})
+		"grad":
+			# launched just off to one side, so its burn climbs through the frame
+			var o := at - across * 15.0
+			o.y = ground_y(o) + 1.5
+			var tgt := at + across * 300.0
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
+			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
+		"frag":
+			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
+			spawn("projectile", {"ptype": "frag", "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
+		"bomb":
+			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
+		"ac105", "ac40", "ac25":
+			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
+		_:
+			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})
+			fx_event([Fx.LAUNCH, from, across])
 
 
 func _sweep_graveyard() -> void:

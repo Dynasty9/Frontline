@@ -825,6 +825,8 @@ func _view_process(dt: float) -> void:
 			var fw := vel.normalized()
 			if absf(fw.y) < 0.98:
 				model.look_at(model.global_position + fw, Vector3.UP)
+			if _ballute:
+				_ballute_view(dt)
 		if _vm:
 			for pv in _vm.wheels:
 				(pv as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)  # the propeller
@@ -863,6 +865,8 @@ func _view_process(dt: float) -> void:
 			model.look_at(model.global_position + (nxt - position), Vector3.UP if absf((nxt - position).normalized().y) < 0.98 else Vector3.RIGHT)
 		if _streak:
 			_streak_view(nxt.distance_to(shell_pos(k)) / maxf(0.02 * shell_t, 0.001))
+		if ptype == "grad":
+			_grad_view()
 		return
 	if not srv:
 		position = position.lerp(net_pos, 1.0 - exp(-dt * 20.0)) if position.distance_to(net_pos) < 15.0 else net_pos
@@ -930,15 +934,9 @@ func _build_model() -> void:
 			var air := Sfx.make_loop_player("falling_air", 12.0, -6.0)
 			air.max_distance = 115.0
 			add_child(air)
-			Res.mi(model, Res.cyl(0.16, 0.16, 1.5, 10), Mats.get_mat("gunmetal_w"), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-			Res.mi(model, Res.box(Vector3(0.7, 0.05, 0.35)), Mats.get_mat("gunmetal_w"), Vector3(0, 0, 0.75), Vector3.ZERO, false)
-			Res.mi(model, Res.box(Vector3(0.05, 0.7, 0.35)), Mats.get_mat("gunmetal_w"), Vector3(0, 0, 0.75), Vector3.ZERO, false)
+			_build_bomb()
 		"grad":
-			Res.mi(model, Res.cyl(0.07, 0.07, 1.6, 8), Res.mat(Color(0.3, 0.32, 0.26)), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-			Res.mi(model, Res.sphere(0.16, 6), Res.mat(Color(1.0, 0.7, 0.3), 0.5, 7.0, true), Vector3(0, 0, 0.85), Vector3.ZERO, false)
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_trail(24.0)  # (a salvo is many: a lighter trail each, high up)
-				add_child(trail)
+			_build_grad()
 		"mortar", "mortar_smoke", "mortar_illum", "arty":
 			# drawn a little larger than life, trailing wisps, so the arc reads from the air
 			var big := ptype == "arty"
@@ -1262,6 +1260,13 @@ func _build_rocket() -> void:
 		Res.mi(model, Res.cyl(0.042 * sz, 0.006 * sz, 0.16 * sz, 8), dark, Vector3(0, 0, -0.45 * sz), down, false)
 		Res.mi(model, Res.cyl(0.024 * sz, 0.024 * sz, 0.5 * sz, 6), Res.mat(Color(0.2, 0.21, 0.19), 0.6), Vector3(0, 0, 0.18 * sz), down, false)
 		_motor_sz = sz
+	_add_motor(nozzle, sz, true)
+
+
+## The motor's flame at the nozzle (`nozzle` m aft of the middle), its light on
+## its own smoke (AirLights) and, after dark, if `ground_light`, the small
+## harsh light it throws on the ground near it.
+func _add_motor(nozzle: float, sz: float, ground_light: bool) -> void:
 	_flame = Node3D.new()
 	_flame.position = Vector3(0, 0, nozzle)
 	model.add_child(_flame)
@@ -1277,11 +1282,12 @@ func _build_rocket() -> void:
 		trail = vfx.make_trail(maxf(vel.length(), ROCKET_TOP.get(ptype, 60.0)), true)
 		trail.position = Vector3(0, 0, nozzle + 0.15)
 		model.add_child(trail)
+		return
 	var dk: float = world.fx.gunfx.darkness()
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
 		air.motor(_flame, MOTOR_LIGHT, 2.2 * vfx.fire_light * sz, 7.0 * sz)
-	if not Vfx.gl and dk > 0.15:
+	if ground_light and not Vfx.gl and dk > 0.15:
 		# (no lights in the browser build; by day it would only be a glint)
 		_motor_light = OmniLight3D.new()
 		_motor_light.light_color = MOTOR_LIGHT
@@ -1293,6 +1299,92 @@ func _build_rocket() -> void:
 		_motor_e = MOTOR_ENERGY * dk * sz
 		_motor_light.light_energy = _motor_e
 		_flame.add_child(_motor_light)
+
+
+## A retarded 500 lb bomb, nose down -Z: the drab body with the yellow band
+## of a live filling, the fuze in its nose, the tail can; and behind it on
+## its tether the air bag that tail lets out as it leaves the rack - a cloth
+## balloon-parachute that snaps open, brakes the bomb and stands it on its
+## nose, so it falls steeply and lands well behind the jet that dropped it
+## (see _bomb_step). The bag fills in a moment and shakes in the airflow.
+func _build_bomb() -> void:
+	var down := Vector3(PI / 2, 0, 0)
+	var drab := Res.mat(Color(0.29, 0.32, 0.24), 0.55)
+	var steel := Res.mat(Color(0.22, 0.23, 0.22), 0.45)
+	var r := 0.137
+	Res.mi(model, Res.cyl(r, r * 0.25, 0.55, 12), drab, Vector3(0, 0, -0.825), down, false)
+	Res.mi(model, Res.cyl(r * 0.25, r * 0.1, 0.08, 8), steel, Vector3(0, 0, -1.14), down, false)
+	Res.mi(model, Res.cyl(r, r, 0.9, 12), drab, Vector3(0, 0, -0.1), down, false)
+	Res.mi(model, Res.cyl(r * 1.01, r * 1.01, 0.05, 12), Res.mat(Color(0.86, 0.7, 0.14), 0.6), Vector3(0, 0, -0.47), down, false)
+	Res.mi(model, Res.cyl(r * 0.6, r, 0.4, 12), drab, Vector3(0, 0, 0.55), down, false)
+	Res.mi(model, Res.cyl(r * 0.6, r * 0.6, 0.36, 10), steel, Vector3(0, 0, 0.93), down, false)
+	_ballute = Node3D.new()
+	_ballute.position = Vector3(0, 0, 1.11)
+	model.add_child(_ballute)
+	var cloth := Res.mat(Color(0.62, 0.56, 0.4), 0.95)
+	Res.mi(_ballute, Res.cyl(0.012, 0.012, 1.0, 4), Res.mat(Color(0.5, 0.48, 0.42), 0.9), Vector3(0, 0, 0.5), down, false)
+	Res.mi(_ballute, Res.cyl(0.55, 0.1, 0.55, 12), cloth, Vector3(0, 0, 1.25), down, false)
+	var bag := Res.mi(_ballute, Res.sphere(0.55, 12), cloth, Vector3(0, 0, 1.52), Vector3.ZERO, false)
+	bag.scale = Vector3(1.0, 1.0, 0.55)
+	_ballute.scale = Vector3(0.2, 0.2, 0.3)
+
+
+var _ballute: Node3D  # (view) a bomb's air bag, behind it on its tether
+
+
+## (view) The bag fills as it streams out behind, and then shakes in the air.
+func _ballute_view(dt: float) -> void:
+	_air_t += dt
+	var k := clampf(_air_t / 0.35, 0.0, 1.0)
+	var fill := k * k * (3.0 - 2.0 * k)
+	var t := _air_t + float(eid) * 0.37
+	var breathe := 1.0 + 0.04 * sin(t * 23.0)
+	_ballute.scale = Vector3(lerpf(0.2, 1.0, fill) * breathe, lerpf(0.2, 1.0, fill) * breathe, lerpf(0.3, 1.0, fill))
+	_ballute.rotation = Vector3(sin(t * 13.0) * 0.05 + sin(t * 31.0) * 0.02, cos(t * 11.0) * 0.05 + sin(t * 27.0) * 0.02, 0.0) * fill
+
+
+## A Grad rocket, nose down -Z, at its own length (2.9 m) and drawn a little
+## fatter than life: the pointed nose and its fuze, the long drab tube of the
+## motor, the four curved fins that spring open round the tail as it leaves
+## its tube. Its motor burns for the first GRAD_BURN seconds of the flight -
+## the flame, a thick white trail and the motor's light on it - and then the
+## rest of the way it coasts, dark, a streak against the sky (_grad_view).
+func _build_grad() -> void:
+	var length := 2.9
+	var r := 0.075
+	var nose := 0.42
+	var down := Vector3(PI / 2, 0, 0)
+	var skin := Res.mat(Color(0.27, 0.3, 0.23), 0.65)
+	var steel := Res.mat(Color(0.2, 0.21, 0.2), 0.5)
+	Res.mi(model, Res.cyl(r, r, length - nose, 10), skin, Vector3(0, 0, nose * 0.5), down, false)
+	Res.mi(model, Res.cyl(r, r * 0.14, nose, 10), skin, Vector3(0, 0, -length * 0.5 + nose * 0.5), down, false)
+	Res.mi(model, Res.cyl(r * 0.16, r * 0.06, 0.06, 6), steel, Vector3(0, 0, -length * 0.5 - 0.02), down, false)
+	# (the joint where the warhead screws onto the motor, and the nozzle block)
+	Res.mi(model, Res.cyl(r * 1.04, r * 1.04, 0.04, 10), steel, Vector3(0, 0, -length * 0.5 + 0.8), down, false)
+	Res.mi(model, Res.cyl(r * 0.82, r * 0.98, 0.07, 10), steel, Vector3(0, 0, length * 0.5 - 0.02), down, false)
+	for a: float in [PI * 0.25, PI * 0.75]:
+		Res.mi(model, Res.box(Vector3(r * 2.0 + 0.22, 0.008, 0.2)), steel, Vector3(0, 0, length * 0.5 - 0.14), Vector3(0, 0, a), false)
+	_add_streak(0.14)
+	_streak.position.z = length * 0.5 - 0.5
+	_motor_sz = 1.9
+	_add_motor(length * 0.5 + 0.02, _motor_sz, false)
+
+
+## How long a Grad's motor burns (s): it is all used in the first part of the
+## climb, and the rocket flies the rest of its arc on what it was given.
+const GRAD_BURN := 1.8
+
+
+## (view) A Grad in flight: its motor alight while it burns, then out.
+func _grad_view() -> void:
+	if _flame == null or not _flame.visible:
+		return
+	if life_t < GRAD_BURN:
+		_motor_view()
+		return
+	_flame.visible = false
+	if trail:
+		Vfx.set_emitting(trail, false)
 
 
 ## An anti-aircraft missile at its own size (AirDefence.MISSILES "len", "dia"):
@@ -1396,7 +1488,9 @@ func _lay_smoke() -> void:
 		return
 	var g: GunFx = world.fx.gunfx
 	var back := -came / step
-	var n := clampi(int(step / 0.3), 1, 40)
+	# (a Grad's thicker smoke takes fewer: a salvo has several burning at once,
+	# and the puffs are shared out of one ring)
+	var n := clampi(int(step / (0.3 if ptype != "grad" else 0.75)), 1, 40)
 	for i in n:
 		var on := _motor_was + came * ((float(i) + randf()) / float(n))
 		g.puff(on, back * randf_range(1.0, 3.0) + GunFx._jit(0.45), 0.22 * sz, randf_range(0.7, 1.1) * sz, randf_range(1.7, 2.9), Color(0.72, 0.72, 0.7, 0.4), 2.6, 0.22, 0.0, 0.85, 0.0, 0.05)
