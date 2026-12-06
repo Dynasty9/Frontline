@@ -74,7 +74,10 @@ const BATCH_BUDGET_US := 2000
 ## Behind the loading screen there's no frame to keep smooth: the pieces in
 ## view are built and merged several to a frame, where the battle's budgets
 ## took one a frame (most take more than 2 ms) and held the screen up seconds.
-const LOADING_BUDGET_US := 12000
+## As long a slice as the rest of the load takes (World.LOAD_SLICE_US): every
+## frame of it ran to this limit, so at 12 ms the wait was as much the frames
+## drawn in between (164 of them for a town in view) as the building itself.
+const LOADING_BUDGET_US := 40000
 ## The most corners in one of a block's merged meshes or shadow proxies (so
 ## making one is a few milliseconds, not a frame's worth).
 const MESH_CAP := 65536

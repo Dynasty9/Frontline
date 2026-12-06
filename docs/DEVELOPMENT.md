@@ -465,7 +465,8 @@ FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs 
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
                                                       the loading screen's stages): where a slow load spends its time. In a
                                                       player's own game (`LOAD view:`), what each step of building the battle
-                                                      it was sent cost, over how many frames, and when it was all built
+                                                      it was sent cost, over how many frames, when it was all built, and
+                                                      how long the ground's light took to bake
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece

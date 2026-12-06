@@ -892,6 +892,12 @@ func _reveal_next_frame(w: Node3D) -> void:
 		w.visible = true
 
 
+const WARM_UP_FRAMES := 24
+## (the frames are what compile the shaders; the time is for a computer that
+## draws them faster than the pipelines made in the background are ready)
+const WARM_UP_MS := 600
+
+
 ## After the build: hold the loading screen while the first frames render
 ## (and compile their shaders) behind it, then fade into the battlefield. A
 ## client's battle is still on its way from the host then: the screen stays up
@@ -909,10 +915,10 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + 24 or Time.get_ticks_msec() - t0 < 1100):
+	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
 		if not is_instance_valid(cur):
 			return
-		var k := clampf(float(Engine.get_frames_drawn() - f0) / 24.0, 0.0, 1.0)
+		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
 		cur.set_stage("Final checks" if k > 0.6 else "Deploying forces", 0.72 + 0.28 * k)
 		await get_tree().process_frame
 	if is_instance_valid(cur):

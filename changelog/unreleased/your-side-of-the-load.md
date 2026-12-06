@@ -1,0 +1,17 @@
++++
+title = "Your own game builds its battle sooner"
+summary = "Once the battlefield reaches your game, the buildings in view go up in about half as many frames of the loading screen, and the ground's light and the far mountains are worked out on every core instead of one."
+kind = "improved"
++++
+
+- **Buildings go up several to a frame.** Behind the loading screen your game builds and joins up the buildings,
+  walls and trees your opening view shows. It was taking a little of that work each frame and drawing a frame of
+  the loading screen in between: a town in view took 164 frames, and now takes 91.
+- **The ground's light on every core.** The light and shade baked into the ground (which hollows are dark, which
+  slopes the sun reaches, where water runs) took about a second and a half on one core. Shared out over four it
+  takes about one, and comes out the same picture.
+- **The far mountains don't hold anything up.** The country beyond the map is worked out in the background while
+  the rest of your view is put together.
+- **Less waiting on a ready battlefield.** With everything built, the loading screen stayed up another second and
+  more before it lifted. It now lifts after about half a second.
+- The battlefields are the same: nothing here changes a map, only how soon you see it.

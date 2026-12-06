@@ -175,7 +175,35 @@ func _make_noise() -> void:
 	detail_tex = ImageTexture.create_from_image(di)
 	# (a scenario's level field: the land round it is lowland, not mountains)
 	var lowland := String(world.settings.get("scenario", "")) != ""
-	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
+	# The country beyond the map is most of a second to work out, and nothing
+	# is drawn of it under the loading screen: a worker makes it while the rest
+	# of the view is put together, and the texture everything already holds
+	# takes it once it's there (_take_backdrop).
+	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
+	var country_seed := n.seed
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	if OS.has_feature("nothreads"):
+		job.call()
+		_take_backdrop(true)
+	else:
+		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+
+
+var _backdrop_task := -1
+var _backdrop_img: Image
+
+
+## The country beyond the map, once its worker has made it (`wait`: now,
+## since what comes next is drawn or baked from it).
+func _take_backdrop(wait: bool) -> void:
+	if _backdrop_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		_backdrop_task = -1
+	if _backdrop_img != null:
+		backdrop_tex.set_image(_backdrop_img)
+		_backdrop_img = null
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -1684,6 +1712,7 @@ func _tone(i: int) -> Vector3:
 
 
 func _exit_tree() -> void:
+	_take_backdrop(true)  # (its worker writes to this, here or not)
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
@@ -2712,6 +2741,9 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	# (before anything is baked from it, or drawn: a client's world is out of
+	# sight until it has loaded, by when its ground has been baked)
+	_take_backdrop(world.visible or not tm.landform.heights.is_empty() or String(world.settings.get("scenario", "")) != "")
 	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
 		# A scenario's flat field has no geology to bake, but the lowland round it
 		# still wants its light and shade, and its woods.
@@ -2725,7 +2757,10 @@ func _update_deform(dt: float) -> void:
 		for child in get_children():
 			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
