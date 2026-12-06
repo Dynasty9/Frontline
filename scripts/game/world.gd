@@ -512,8 +512,9 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
-		# New earth banks bury plants that are already streamed into the view.
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		# New earth banks bury plants that are already streamed into the view,
+		# and a new helipad's downwash strips them off its pad and bed.
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -554,7 +555,7 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -803,7 +804,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
-	for st in structures_near(pos, 16.0):
+	var clear := Defs.clear_of(kind)
+	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
 		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
@@ -813,6 +815,12 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
+		# a helipad keeps a ring round its pad clear, whichever goes up first:
+		# nothing is built inside it, nor the pad laid where its ring takes in
+		# something already standing (each footprint grown by its own ring)
+		var st_clear := Defs.clear_of(st.skind)
+		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
+			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
