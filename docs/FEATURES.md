@@ -960,7 +960,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
   rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
   charred boards), a charred joist and bent rods
-  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
+  sticking out. Masonry coming down - a wall blown in, a storey or a roof falling, a building destroyed - throws a
+  rolling cloud of its own dust (brick dust reddish, render and plaster pale, concrete grey) that boils up off it,
+  runs out low along the ground and drifts off downwind, with the rumble of it, rather than flashing like a shell
+  (`Fx.COLLAPSE`, `Vfx.collapse_dust`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
@@ -1002,7 +1005,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
   wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  a while before it burns itself out. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
+  embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
+  street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
+  may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
+  them. Big fires show the flecks drifting off downwind over their columns, and each brand that comes down is
+  drawn floating to where it lands (counters `firebrand`, `fire_spot`, `fire_spot_grass`). A burning roof, tower or
+  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
   marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
@@ -1010,6 +1019,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.
+- A burning wreck cooks off (`Fires.cook`): a tank or IFV knocked out with its magazine intact has its rounds
+  going off one at a time while it burns, about one every three seconds - a sharp crack and a spray of sparks and
+  fragments out of the hatches, now and then a whole round going up, and the first may vent as a jet of flame
+  roaring out of the turret for a couple of seconds. An ammunition truck is worse; a technical's or a Humvee's
+  belts only crackle; a tank whose turret was blown off has nothing left to cook. The fragments hurt men within a
+  few metres (counters `wreck_cook_off`, `wreck_cook_off_big`). A vehicle brewing up spills burning fuel that runs
+  off downhill and sets the grass round it alight (`Fires.fuel_spill`, `fuel_spill_fire`).
 - Men caught too close get burnt and get back out of the heat ("Fire! Get back!"); nobody takes cover behind
   something that's burning or in a patch of burning grass, and a man whose cover catches fire moves. Routes
   go round fires (men well round, drivers if it's not far out of their way). A roof fire burns whoever's in
@@ -1445,6 +1461,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
+  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`Vehicle._maybe_catch_fire`):
+  likelier the harder the hit and the thinner the armour (a truck or technical readily, a tank seldom). Men riding in
+  the back pile out at once, and the fire eats the hull - about a quarter of its strength in half a minute - until it
+  brews up or is put out: the crew fights it with hand extinguishers (sometimes in time), a modern IFV's or tank's
+  automatic system floods the engine bay a second after it starts and most often has it out (one charge), and
+  engineers or a repair truck put it out before mending anything. Only a hull that's burning shows flames; one badly
+  hurt but not alight pours smoke (counters `vehicle_fire`, `vehicle_fire_out_*`, `vehicle_burnt_out`).
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of

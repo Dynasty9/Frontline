@@ -10,6 +10,7 @@ const F_ELEV := 8  # gun laid up for indirect fire / launcher raised
 const F_GROUND := 16  # a helicopter sitting on the ground (rotor idling)
 const F_SPOOL := 32  # a helicopter's rotor at (or winding up to) flight speed
 const F_CRASH := 64  # a helicopter shot down, on its way to the ground
+const F_BURNING := 128  # on fire, not yet burnt out (on_fire)
 const PACK_RISE := 2.2  # (s) how long before it is ready a missile truck starts raising its pack
 
 var vkind := "tank"
@@ -513,6 +514,10 @@ func needs_repair() -> bool:
 
 
 func repair(amount: float) -> void:
+	if on_fire:
+		# (the engineers put the fire out before they start on anything else)
+		_fire_out("put out")
+		return
 	hp = minf(max_hp, hp + amount * max_hp / 40.0)
 	if track_broken:
 		track_fix += amount
@@ -919,6 +924,10 @@ func sim(dt: float) -> void:
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
+	if on_fire:
+		_engine_fire(dt)
+		if gone:
+			return
 	if vdef.has("sam_setup") and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
 		halted_t = world.time  # (a launcher on the move: it sets up again when it stops)
 	if knock_v.length_squared() > 0.0025:
@@ -1012,7 +1021,7 @@ func sim(dt: float) -> void:
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
 	var spooled := is_heli() and (_rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
-		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0)
+		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0) | (F_BURNING if on_fire else 0)
 
 
 # --- driving ----------------------------------------------------------------------------
@@ -2655,6 +2664,8 @@ func take_damage(amount: float, _src) -> void:
 	if OS.has_environment("FL_DEBUG_DMG"):
 		print("DMG %s hp=%.0f -%.1f from %s t=%.1f" % [vkind, hp, amount, _src.display_name() if _src else "?", world.time])
 	hp -= amount
+	if hp > 0.0 and not on_fire and amount > 0.0:
+		_maybe_catch_fire(amount)
 	if world.time > _alert_t and not is_auto() and amount > 50.0:
 		_alert_t = world.time + 20.0
 		world.send_msg(team, "alert", "%s under fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
@@ -2662,7 +2673,79 @@ func take_damage(amount: float, _src) -> void:
 		_destroyed()
 
 
+# --- on fire --------------------------------------------------------------------------
+#
+# A hit that leaves a vehicle badly hurt may set it burning (fuel or hydraulic
+# fluid from a holed line, oil in the engine bay, the stowage on the hull),
+# the more likely the harder the hit and the thinner the armour: a soft-skin
+# truck or a technical goes up readily, a tank seldom. Once alight it burns
+# on: the fire eats it until it's put out or it brews up. Whoever rides in
+# the back gets out at once. The crew fights it with the hand extinguishers,
+# which sometimes works; a modern tank's or IFV's automatic system floods the
+# engine bay the moment it starts and most often has it out in a second or
+# two, but it has one charge. Engineers (or a repair truck) put it out first
+# thing. On a client the hull shows its fire through F_BURNING.
+
+## [chance a hit that leaves it under FIRE_AT catches it, by armour (0 soft
+## skin, 1 light, 2 heavy)]
+const FIRE_CATCH := [0.45, 0.25, 0.12]
+const FIRE_AT := 0.25  # (of its strength left)
+const FIRE_EATS := 0.009  # (of its whole strength a second, at the height of it: a quarter in half a minute)
+var on_fire := false  # (server; clients read F_BURNING)
+var _fire_t := 0.0  # how long it's been burning
+var _halon := true  # a modern hull's automatic extinguisher still charged
+
+
+func _maybe_catch_fire(amount: float) -> void:
+	if is_air() or is_boat() or is_auto() or base() in ["uav", "ugv"] or hp > max_hp * FIRE_AT:
+		return
+	var armour := clampi(int(vdef.get("armor", 0)), 0, 2)
+	var p := float(FIRE_CATCH[armour]) * clampf(0.5 + 3.0 * amount / maxf(max_hp, 1.0), 0.5, 1.6)
+	if world.rng.randf() >= p:
+		return
+	on_fire = true
+	_fire_t = 0.0
+	world.stat("vehicle_fire")
+	world.send_msg(team, "alert", "%s is on fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
+	if not passengers.is_empty():
+		keep_aboard = false
+		dismount()
+
+
+## A fire-suppression system: modern armour on the Coalition side and the
+## Rebels' newest (a tier-2 or better tracked or armoured hull).
+func has_halon() -> bool:
+	return int(vdef.get("armor", 0)) >= 1 and int(vdef.get("tier", 1)) >= 2
+
+
+func _engine_fire(dt: float) -> void:
+	_fire_t += dt
+	if _halon and has_halon() and _fire_t > 1.2:
+		_halon = false
+		if world.rng.randf() < 0.75:
+			_fire_out("extinguisher")
+			return
+	# the crew at it with the hand extinguishers: a chance a second, best early
+	# while it's small
+	if world.rng.randf() < dt * (0.05 if _fire_t < 10.0 else 0.015):
+		_fire_out("crew")
+		return
+	# it grows over its first seconds, then eats the hull away
+	hp -= max_hp * FIRE_EATS * clampf(_fire_t / 6.0, 0.3, 1.0) * dt
+	if hp <= 0.0:
+		world.stat("vehicle_burnt_out")
+		_destroyed()
+
+
+func _fire_out(how: String) -> void:
+	on_fire = false
+	world.stat("vehicle_fire_out_" + how.replace(" ", "_"))
+	if not is_auto():
+		world.send_msg(team, "info", "%s: fire's out." % display_name(), position)
+
+
 func _destroyed() -> void:
+	on_fire = false
 	world.stat("vehicle_destroyed")
 	if world.battle:
 		world.battle.vehicle_destroyed(self)
@@ -4128,7 +4211,9 @@ func _view_process(dt: float) -> void:
 	if burner:
 		var hf := health_frac()
 		var st := 0
-		if hf < 0.2:
+		# (flames only while it's on fire: a hull that's badly hurt but not
+		# burning pours smoke)
+		if (flags & F_BURNING) != 0:
 			st = 3
 		elif hf < 0.4:
 			st = 2

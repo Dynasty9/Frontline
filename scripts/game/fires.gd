@@ -254,6 +254,8 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 	if st.hp <= 0.0:
 		st.hp = 0.0
 		st.set_burn(0.0)
+		if st.fire_k in ["roof", "church_roof", "watchtower", "barracks"]:
+			_fall_shower(st)
 		st.burned_down()
 		return
 	if st.fuel <= 0.0:
@@ -375,6 +377,23 @@ func _brands(st: Structure, b: float) -> void:
 	world.stat("firebrand")
 	world.fx_event([Fx.FIREBRAND, top, land])
 	land_brand(land, st)
+
+
+## A burning roof or tower falling in throws up a great shower of sparks
+## and burning brands, which rain down all round it, thickest downwind: the
+## moment a fire most often leaps to the next house.
+func _fall_shower(st: Structure) -> void:
+	world.stat("fire_fall_shower")
+	var top := st.position + Vector3(0, maxf(st.size.y, 2.0) * 0.8, 0)
+	for i in (2 if wet else world.rng.randi_range(3, 5)):
+		var dir: Vector3 = Basis(Vector3.UP, world.rng.randf_range(-PI, PI)) * Vector3.FORWARD
+		dir = (dir + WIND * 1.2).normalized()
+		var land: Vector3 = Defs.flat(st.position) + dir * (st.radius * 0.6 + world.rng.randf_range(3.0, 12.0))
+		if not Defs.in_map(land, 2.0):
+			continue
+		land.y = world.ground_y(land)
+		world.fx_event([Fx.FIREBRAND, top, land])
+		land_brand(land, st)
 
 
 ## Where the next brand off `st` comes down (on the flat): downwind, past
