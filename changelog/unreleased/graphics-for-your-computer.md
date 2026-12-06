@@ -2,6 +2,10 @@
 title = "Graphics picked for your computer"
 summary = "The game no longer starts everyone on High. A first launch picks the preset your graphics chip and screen can carry, and your first battles check it against the real frame rate, stepping down until the battle runs smoothly."
 kind = "new"
+
+[[screenshots]]
+file = "optimize.jpg"
+caption = "A battle running slowly on settings you chose: the game offers to optimize them rather than changing them itself"
 +++
 
 - **A first guess from your hardware:** a separate graphics card starts on High; a chip built into the processor (an
@@ -14,4 +18,7 @@ kind = "new"
   alone, and the battle says so.
 - **Your choice wins:** picking a preset or changing a graphics setting yourself turns the check off. **Detect**,
   next to the presets in Settings, runs it again.
+- **An Optimize button when a battle runs slowly:** if you chose your own settings (or the check has finished) and a
+  battle's drawing drops under 30 frames a second, a card offers to **Optimize**. It lowers the graphics a step and
+  keeps checking until the battle runs smoothly. **Not now** leaves them alone for the rest of the battle.
 - If you already play on one of the presets, your next battles check it too, but they only ever lower it.

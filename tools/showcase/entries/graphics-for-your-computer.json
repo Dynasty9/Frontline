@@ -1,10 +1,15 @@
 {
   "entry": "changelog/unreleased/graphics-for-your-computer.md",
-  "summary": "A first launch picks the graphics preset from the hardware, and the first battles step it down (or up once) by the measured frame rate.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "What changes is which preset a player ends up on, which a picture of any one preset can't show; the rules are checked by tests/unit/graphics_tuner.gd and the steps were watched with FL_DEBUG_TUNER.",
-  "source_ref": "HEAD",
-  "sources": [],
+  "summary": "A first launch picks the graphics preset from the hardware, the first battles step it down (or up once) by the measured frame rate, and a slow battle on settings the player chose offers an Optimize button.",
+  "medium": "still",
+  "stage": "Off-screen game render (tools/launch.py shot, 1280x720), the attack scenario, seed 3, with FL_TUNER=offer showing the Optimize card as the battle starts",
+  "rationale": "The one new thing a player sees is the Optimize card; one still shows it in the HUD. Which preset a player ends up on isn't something a picture shows: those rules are checked by tests/unit/graphics_tuner.gd, and the steps were watched with FL_DEBUG_TUNER.",
+  "source_ref": "this branch's working tree at the commit that adds the screenshot",
+  "sources": [
+    {
+      "file": "changelog/unreleased/graphics-for-your-computer/optimize.jpg",
+      "sha256": "27e9d1a78d28409c07a8dda81d5600eca5f0dbd3cf596b2031e40110809f3925"
+    }
+  ],
   "output": null
 }

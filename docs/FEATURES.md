@@ -374,6 +374,10 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
   pixels wouldn't help, so the graphics are left as they are and the battle says that instead. A setup from before
   this may only be lowered, a custom one isn't touched, and choosing a preset or a graphics setting yourself turns
   it off. **Detect**, beside the presets in Settings, starts it again from the guess.
+  With the check off or done it still watches: if a battle's drawing falls under 30 FPS (lower than the check's 45,
+  since the player chose), a card under the log offers **Optimize** once that battle: a step down, then the check
+  again from there, downward only. A custom setup goes to Medium (Low where Low is the guess). **Not now** leaves
+  the settings alone for the rest of the battle; nothing changes until the player says.
 - **Dynamic resolution** (Settings > Graphics, on in the Low preset): while the graphics card's own time for a frame
   passes 85% of what the frame rate allows (60 FPS, or the frame limit), the 3D scene is drawn at a lower render
   scale, 5% every half second down to 50%, and upscaled as Render scale is; under 60% it climbs back to Render scale.

@@ -19,6 +19,11 @@ extends Node
 ## left as they are. A player who picks a preset or a setting themselves turns
 ## it off; Settings' Detect starts it again.
 ##
+## With the check off or done, it still watches: a battle whose drawing falls
+## under 30 frames a second offers, once a battle, a card with an Optimize
+## button (a step down, then the check again), since a player who chose their
+## own settings should hear that they're too much rather than have them changed.
+##
 ## Settings.v.auto_graphics: OFF, LOWER (may only step down: a player with
 ## settings from before this existed, or after a step), TUNE (a guess: may
 ## step up once too), DONE.
@@ -31,6 +36,9 @@ const SAMPLE := 480
 const SAMPLE_S := 15.0
 const SAMPLE_MIN := 60
 const TARGET_MS := 1000.0 / 45.0
+## The frame rate under which a player who chose their own settings is offered
+## Optimize: lower than the check's, since they chose.
+const PROMPT_MS := 1000.0 / 30.0
 ## Battle seconds to wait before timing (the first frames compile shaders and
 ## settle the streaming), and again after a change of preset.
 const WARMUP_S := 12.0
@@ -45,6 +53,7 @@ const LADDER := ["low", "medium", "high"]
 var probe: Node  # PerfProbe (main.gd's), whose frame records this reads
 var main: Node
 var fed := false  # (a test feeding it frames: it runs whatever the window and the run)
+var offered := false  # Optimize offered in this battle (once a battle)
 
 var _world: Node
 var _wait := 0.0  # battle seconds to go before timing
@@ -53,12 +62,13 @@ var _ms := PackedFloat32Array()
 var _draw := PackedFloat32Array()
 var _sim := PackedFloat32Array()
 var _gpu := PackedFloat32Array()
+var _card: Control
 
 
 func _ready() -> void:
 	process_priority = 1001  # (after the probe has recorded the frame)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if forced() and active():
+	if forced() and active() and OS.get_environment("FL_TUNER") != "offer":
 		Settings.apply_preset(String(OS.get_environment("FL_TUNER")) if Settings.PRESETS.has(OS.get_environment("FL_TUNER")) else guess_here(), false)
 		Settings.v.auto_graphics = TUNE
 
@@ -66,7 +76,7 @@ func _ready() -> void:
 ## Whether the tuner runs in this game at all: not in a test run (whose
 ## settings are the test's), and not headless. FL_TUNER=1 runs it in a test
 ## run too (from the guess, saving nothing), to watch it at work with
-## FL_DEBUG_TUNER=1.
+## FL_DEBUG_TUNER=1; FL_TUNER=offer shows the Optimize card as a battle starts.
 static func active() -> bool:
 	return (not Settings.no_save or forced()) and DisplayServer.get_name() != "headless"
 
@@ -111,8 +121,8 @@ static func guess_here() -> String:
 ## median over the stretch (ms): the whole frame, the drawing's share (the
 ## renderer's CPU time and the view's scripts), the battle's simulation, and
 ## the graphics card's own time (0 where the renderer can't measure it).
-static func verdict(frame: float, draw: float, sim: float, gpu: float, may_raise: bool) -> int:
-	if frame > TARGET_MS:
+static func verdict(frame: float, draw: float, sim: float, gpu: float, may_raise: bool, target := TARGET_MS) -> int:
+	if frame > target:
 		# who held the frame up: lower graphics only help the drawing
 		var drawing := maxf(gpu, draw) if gpu > 0.0 else maxf(0.0, frame - sim)
 		return -1 if drawing >= sim else 0
@@ -142,11 +152,19 @@ func _process(dt: float) -> void:
 	var w: Node = main.world if main and is_instance_valid(main.world) else null
 	if w != _world:
 		_world = w
+		offered = false
+		_close_card()
 		_reset(WARMUP_S)
-	if (state != LOWER and state != TUNE) or w == null or not (active() or fed):
+	if w == null or not (active() or fed):
 		return
+	var tuning := state == LOWER or state == TUNE
+	if not tuning and (offered or String(Settings.preset) == "low"):
+		return  # (watching: one offer a battle, and nothing lower to offer)
 	if w.get("building") or not w.get("loaded") or get_tree().paused or not (get_window().has_focus() or forced() or fed) or Engine.time_scale > 1.01:
 		return  # (frames that say nothing about playing: loading, paused, in the background, sped up)
+	if not offered and OS.get_environment("FL_TUNER") == "offer":
+		_offer(w, 40.0)  # (FL_TUNER=offer: the card at once, to look at it)
+		return
 	if _wait > 0.0:
 		_wait -= dt * Engine.time_scale
 		return
@@ -159,6 +177,11 @@ func _process(dt: float) -> void:
 	if _ms.size() < SAMPLE and (_spent < SAMPLE_S or _ms.size() < SAMPLE_MIN):
 		return
 	var frame := _median(_ms)
+	if not tuning:
+		if verdict(frame, _median(_draw), _median(_sim), _median(_gpu), false, PROMPT_MS) < 0:
+			_offer(w, frame)
+		_reset(0.0)  # (and keep watching: a big fight later on can slow it)
+		return
 	var v := verdict(frame, _median(_draw), _median(_sim), _median(_gpu), state == TUNE)
 	var was := String(Settings.preset)
 	var to := step(was, v)
@@ -182,6 +205,67 @@ func _process(dt: float) -> void:
 	_reset(SETTLE_S)
 
 
+## The card offering Optimize, under the log top right.
+func _offer(w: Node, frame: float) -> void:
+	offered = true
+	if OS.has_environment("FL_DEBUG_TUNER"):
+		print("TUNER offer: %s at %.1f ms" % [Settings.preset, frame])
+	var hud: Node = w.get("hud")
+	var root: Control = hud.get("root") if hud and is_instance_valid(hud) else null
+	if root == null:
+		return
+	_card = PanelContainer.new()
+	_card.name = "OptimizeGraphics"
+	_card.process_mode = Node.PROCESS_MODE_ALWAYS  # (its buttons work while paused)
+	_card.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 12.0))
+	_card.anchor_left = 1.0
+	_card.anchor_right = 1.0
+	_card.offset_left = -394
+	_card.offset_right = -14
+	_card.offset_top = 300
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	_card.add_child(col)
+	col.add_child(UiKit.header("Graphics", "%.0f FPS" % (1000.0 / frame)))
+	var say := UiKit.label("The battle is running slowly, and the graphics are what's holding it up. Optimize lowers them until it runs smoothly.", 13)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.custom_minimum_size.x = 350
+	col.add_child(say)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	var go := UiKit.button("Optimize", "primary", 130, 30)
+	go.pressed.connect(func(): Sfx.ui("click"); optimize())
+	row.add_child(go)
+	var no := UiKit.button("Not now", "quiet", 0, 30)
+	no.pressed.connect(func(): Sfx.ui("click"); dismiss())
+	row.add_child(no)
+	root.add_child(_card)
+
+
+## Optimize: a step down now, and the check from there (further down only).
+func optimize() -> void:
+	_close_card()
+	var was := String(Settings.preset)
+	# a custom setup has no step: a middling preset (Low where Low is the guess)
+	var to := step(was, -1) if was != "custom" else ("low" if guess_here() == "low" else "medium")
+	Settings.apply_preset(to)
+	Settings.set_v("auto_graphics", LOWER)
+	_tell(_world, "info", "Graphics set to %s. They'll be timed again in a moment, and lowered further if they need it." % to.capitalize())
+	_reset(SETTLE_S)
+
+
+func dismiss() -> void:
+	_close_card()
+	_tell(_world, "info", "Settings > Quality > Detect picks graphics for this computer whenever you like.")
+
+
+func _close_card() -> void:
+	if _card and is_instance_valid(_card):
+		_card.queue_free()
+	_card = null
+
+
 func _reset(wait: float) -> void:
 	_wait = wait
 	_spent = 0.0
@@ -194,6 +278,8 @@ func _reset(wait: float) -> void:
 
 ## A line in the battle's message log, and a notice top right.
 static func _tell(w: Node, kind: String, text: String) -> void:
+	if w == null or not is_instance_valid(w):
+		return
 	var hud: Node = w.get("hud")
 	if hud and is_instance_valid(hud):
 		hud.add_message(kind, text)

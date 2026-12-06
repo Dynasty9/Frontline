@@ -47,6 +47,9 @@ func test_slow_drawing_steps_down_and_a_slow_simulation_doesnt() -> void:
 	eq(GraphicsTuner.verdict(16.7, 2.0, 3.0, 5.0, true), 1, "plenty of room, on a guess")
 	eq(GraphicsTuner.verdict(16.7, 2.0, 3.0, 5.0, false), 0, "plenty of room, on a preset that may only go down")
 	eq(GraphicsTuner.verdict(16.7, 2.0, 3.0, 0.0, true), 0, "no step up without the card's own time to go by")
+	# Optimize's offer goes by 30 fps, not the check's 45
+	eq(GraphicsTuner.verdict(25.0, 4.0, 3.0, 22.0, false, GraphicsTuner.PROMPT_MS), 0, "40 fps isn't slow enough to offer it")
+	eq(GraphicsTuner.verdict(40.0, 4.0, 3.0, 36.0, false, GraphicsTuner.PROMPT_MS), -1, "25 fps is")
 
 
 func test_steps_stay_between_low_and_high() -> void:
@@ -159,6 +162,43 @@ func test_a_slow_battle_steps_the_preset_down_and_it_stays_down() -> void:
 	probe.f_sim[0] = 30.0
 	_play(tuner, int(GraphicsTuner.WARMUP_S * 30.0) + GraphicsTuner.SAMPLE + 5)
 	eq(Settings.preset, "high", "the preset when the simulation is the slow part")
+	main.world.free()
+	for n in [tuner, main, probe]:
+		n.free()
+	Settings.no_save = was_save
+
+
+func test_a_player_who_chose_is_offered_optimize_and_it_steps_down() -> void:
+	var was_save: bool = Settings.no_save
+	Settings.no_save = true
+	var probe := FakeProbe.new()
+	var main := FakeMain.new()
+	main.world = FakeBattle.new()
+	var tuner := GraphicsTuner.new()
+	tuner.probe = probe
+	tuner.main = main
+	tuner.fed = true
+	add_child(tuner)
+	tuner.set_process(false)
+	Settings.apply_preset("ultra", false)
+	Settings.v.auto_graphics = GraphicsTuner.OFF
+	var stretch := int(GraphicsTuner.WARMUP_S * 30.0) + GraphicsTuner.SAMPLE + 5
+	# 40 fps on settings they chose: left alone, and not asked
+	probe.frames(25.0, 22.0)
+	_play(tuner, stretch)
+	check(not tuner.offered, "no offer at 40 fps")
+	eq(Settings.preset, "ultra", "their preset at 40 fps")
+	# 25 fps, the card the hold-up: offered, still unchanged until they say
+	probe.frames(40.0, 36.0)
+	_play(tuner, GraphicsTuner.SAMPLE + 5)
+	check(tuner.offered, "Optimize offered at 25 fps")
+	eq(Settings.preset, "ultra", "nothing changed before they choose")
+	# they press Optimize: a step down, and the check from there
+	tuner.optimize()
+	eq(Settings.preset, "high", "Optimize's first step")
+	eq(int(Settings.v.auto_graphics), GraphicsTuner.LOWER, "the check carries on, downward only")
+	_play(tuner, int(GraphicsTuner.SETTLE_S * 30.0) + GraphicsTuner.SAMPLE + 5)
+	eq(Settings.preset, "medium", "still slow on High: the check's next step")
 	main.world.free()
 	for n in [tuner, main, probe]:
 		n.free()

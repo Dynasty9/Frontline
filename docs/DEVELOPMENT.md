@@ -81,7 +81,8 @@ library update staging. Run the full local suite with `python tools/check_scalin
 Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
 computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
 options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
-`FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing, and `FL_DEBUG_TUNER=1`
+`FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
+the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
 prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 -> -1 (medium)`):
 - **Graphics:** shadow quality, adaptive shadows (cascades fitted to the view), shadows from fire and flares,
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
