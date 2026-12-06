@@ -212,24 +212,20 @@ The town square's monuments are `BuildingSquare`'s:
   as one shape: a plinth with a rounded arris, a cove, a shaft tapering a little, a square bead between fillet
   steps, a recessed neck, a second bead; then `BOLLARD_DOME`, a cornice that oversails it and a closed dome,
   turned on twenty-four sides because their rims are what the eye runs round from above, its first ring drawn in
-  to the twelve faces below so the two meet edge to edge; then a ball on a short neck, `BOLLARD_KNOB`, its foot
-  hidden in the dome; every turn sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over
+  to the twelve faces below so the two meet edge to edge; then a ball on a short neck, `BOLLARD_KNOB` (eight
+  sides), its foot hidden in the dome; every turn sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over
   the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`)
-  and is bedded in mortar, each post's its own (`_mortar`, `BOLLARD_MORTAR_SIDES`): a fillet a finger high against
-  the plinth thinning out across the slabs to an edge that comes up out of them jagged, swinging a couple of
-  centimetres in and out, a bite out of it here and there, its back dipping and swelling, two hairline cracks out
-  from the iron on the street side, in coarse, mottled cement grey a shade cool beside the paving (`mortar_bed`).
-  Gloss black (`iron_black`: no metal, smooth, the sky in the dome), the plinth kicked and dusty
-  (`iron_black_worn`), and both with the road's dried splash up their lowest few decimetres (the surface shader's
-  `road_film`: a dull film of dust, thick at the foot and thinning out in blotches; grime's darkening alone
-  doesn't show on black), the ball rubbed through to burnished iron (`iron_polished`, a warm grey, not all metal:
-  all metal it only mirrors the dark street round it), a band of reflective sheeting round the neck
+  through a round hole drilled in the slabs, the gap filled flush with mortar, each post's its own (`_mortar`,
+  `BOLLARD_MORTAR_SIDES`): a flat ring a couple of centimetres wide round the plinth, round but for a few
+  millimetres' wander and a nick here and there, coarse and dark with the street's dirt (`mortar_bed`). Gloss black all over, plinth and ball too (`iron_black`: no metal, smooth, the sky in the dome),
+  with a faint film of the road's dried splash round its foot (the surface shader's `road_film`: dust thinning
+  out in blotches; grime's darkening alone doesn't show on black), a band of reflective sheeting round the neck
   (`reflective`, with a sheen), a film a millimetre off the neck's faces (`BOLLARD_BAND_R`), grimed a shade at a
   time down to its lower edge, with its overlap. It wears where a real one does, from its own
   generator: at bumper height on the carriageway side, chips through the paint, each a ragged polygon bitten into
   here and there and flat on its face of the casting (grey iron with rust at the heart of some, or rusted right
-  over, inside a ring of the primer, mostly red oxide, wider in places, clustered where the bumpers come, rust
-  running down, tapering and wandering, from the big ones), and a bumper's cluster of scratches, bunched and
+  over, inside a narrow, uneven ring of the primer, mostly grey, now and then red oxide gone brown, two to four
+  clustered where the bumpers come, rust running down, tapering and wandering, from the odd big one), and a bumper's cluster of scratches, bunched and
   spaced at random, long and short, grey (through to the undercoat; one now and then to the iron), now and then
   with a smear of the other car's paint; now and then a plinth kicked to the iron, a post a degree out of plumb,
   and on one post in four the band half torn away along a ragged edge, leaving a strip of glue (`bollard_band`,

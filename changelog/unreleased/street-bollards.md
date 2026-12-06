@@ -1,6 +1,6 @@
 +++
 title = "The town square's bollards are cast iron"
-summary = "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set into the paving in a bed of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them."
+summary = "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set through the paving in a ring of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them."
 kind = "improved"
 
 [[screenshots]]
@@ -22,12 +22,12 @@ caption = "Matched seed-3 square sweep, two paving contacts and a worn reflector
 - **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square
   beads between fillets, a round cornice that oversails the neck, and a dome with a ball on top. It stands just
   under a metre above the paving.
-- **Gloss black paint**, the sky in its dome. At bumper height on the side facing the street it's chipped through
-  to grey iron, each chip ringed with red-oxide primer, and scored by bumpers; the road's dust has dried up its
-  foot, and the ball on top is rubbed to bare iron by hands.
+- **Gloss black paint** all over, the sky in its dome and the sunlit paving in its foot. At bumper height on the
+  side facing the street it's chipped here and there through to the grey primer and the iron, and scored by
+  bumpers; the road's dust has dried to a faint film round its foot.
 - **A band of reflective sheeting** stuck round its neck, a shade grubbier towards its lower edge; on some posts
   it's half torn away, leaving a strip of glue.
-- **Set into the paving**: each post goes down through the slabs and is bedded in its own patch of grey mortar,
-  its edge ragged and cracks running out from the iron on the street side.
+- **Set into the paving**: each post goes down through a round hole drilled in the slabs, the gap filled flush
+  with mortar gone dark with the street's dirt.
 - **A row, not a scatter**: a post every 1.6 m along each street side, too close for a car to get between.
 - **Bounce light** no longer lifts black gloss paint to a pale tan where it stands on sunlit paving.

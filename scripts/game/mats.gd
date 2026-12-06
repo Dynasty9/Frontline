@@ -1753,18 +1753,10 @@ static func _preset(kind: String) -> Dictionary:
 			# cast iron under coats of gloss black (a street bollard): the paint
 			# is what shines, not the iron, so it's no metal but smooth, the sky
 			# and the sun in it, a faint orange peel; where it's chipped is the
-			# bollard's own business (BuildingFittings.bollard), not a pattern's
-			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3, "road_film": 0.8}
-		"iron_polished":
-			# the same casting where hands rest on it (a bollard's ball): the
-			# paint rubbed through and the iron burnished, a warm grey sheen
-			# (not all metal: all metal it only mirrors the dark street round it)
-			return {"pattern": PLAIN, "col_a": Color(0.54, 0.5, 0.45), "rough": 0.3, "metal": 0.6, "bump": 0.05, "grime": 0.0}
-		"iron_black_worn":
-			# the same paint where boots and wheels have kicked it (a bollard's
-			# plinth): chipped and dull, rust coming through and the dust of the
-			# street on it
-			return {"pattern": PAINT, "col_a": Color(0.12, 0.12, 0.125), "col_b": Color(0.36, 0.33, 0.3), "rough": 0.5, "metal": 0.0, "bump": 0.2, "grime": 0.45, "rust": 0.3, "scale": 6.0, "road_film": 0.8}
+			# bollard's own business (BuildingFittings.bollard), not a pattern's;
+			# the road's dust only a faint film round its foot, black paint
+			# showing through it
+			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3, "road_film": 0.3}
 		"reflective":
 			# retroreflective sheeting (a band round a bollard): beads of glass in
 			# a white film, so a silvery white with a sheen by day, grubby,
@@ -1917,9 +1909,9 @@ static func _preset(kind: String) -> Dictionary:
 			# weathered and rain-streaked, none of the pitting of old walls
 			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
 		"mortar_bed":
-			# sand-and-cement mortar struck off with a trowel (round a bollard's
-			# foot): cement grey, a shade cool beside the paving's stone, coarse,
-			# mottled where it dried unevenly, the street's dirt in it
+			# sand-and-cement mortar filled flush round a bollard's foot where
+			# the slabs were cut for it: coarse, mottled where it dried
+			# unevenly, the street's dirt worked into it
 			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.345, 0.35), "col_b": Color(0.22, 0.22, 0.215), "rough": 0.95, "bump": 1.0, "grime": 0.25, "pitting": 0.0, "seams": 0.0, "scale": 12.0}
 		"shuttered":
 			# concrete cast in place against plank formwork (a pillbox): the
