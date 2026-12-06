@@ -1,0 +1,120 @@
+{
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "source_ref": "490fa8e2ee26d6ad921f95f3119c158336f814f6",
+  "engine": "Godot 4.7.2 stable ed1daf0bf",
+  "renderer": "forward_plus, 1600x900, High preset",
+  "comparisons": [
+    {
+      "pair": "battle",
+      "stage": "tests/fixtures/environment-views.gd",
+      "view": "research0-command",
+      "crop": [
+        160,
+        65,
+        1440,
+        785
+      ]
+    },
+    {
+      "pair": "door-side",
+      "stage": "tests/fixtures/environment-views.gd",
+      "view": "research0-front",
+      "crop": [
+        150,
+        100,
+        1430,
+        820
+      ]
+    },
+    {
+      "pair": "front",
+      "stage": "tools/showcase/building-surfaces.tscn",
+      "match": {
+        "research:0": [
+          0.63,
+          4.3,
+          -0.54,
+          13.5,
+          46.8
+        ]
+      },
+      "crop": [
+        160,
+        120,
+        1440,
+        840
+      ]
+    },
+    {
+      "pair": "back",
+      "stage": "tools/showcase/building-surfaces.tscn",
+      "flags": [
+        "--building-rear"
+      ],
+      "match": {
+        "research:0": [
+          -0.3,
+          4.3,
+          0.3,
+          13.5,
+          46.8
+        ]
+      },
+      "crop": [
+        160,
+        120,
+        1440,
+        840
+      ]
+    }
+  ],
+  "battle_command": "godot --path CHECKOUT --resolution 1600x900 --script tests/fixtures/environment-views.gd -- --capture-defer-draw --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=research --capture-prefix=OUTPUT",
+  "studio_command": "godot --path CHECKOUT --resolution 1600x900 tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-kinds=research:0 --building-single --building-match=MATCH [--building-rear]",
+  "details": {
+    "file": "details.jpg",
+    "stage": "tests/fixtures/environment-views.gd research0-close (11 m, -16 deg) and research0-glazing (a man's eye, 9.5 m off the -x side), battle daylight; tools/showcase/building-surfaces.tscn close-ups of the roof and generator (the after model)",
+    "cells": [
+      [
+        "battle close",
+        [
+          0,
+          0,
+          1600,
+          900
+        ]
+      ],
+      [
+        "roof",
+        [
+          220,
+          0,
+          1580,
+          765
+        ]
+      ],
+      [
+        "generator",
+        [
+          380,
+          0,
+          1600,
+          686
+        ]
+      ],
+      [
+        "battle glazing",
+        [
+          0,
+          0,
+          1600,
+          900
+        ]
+      ]
+    ],
+    "cell_size": [
+      796,
+      448
+    ]
+  },
+  "notes": "The before battle views ran this branch's fixture file against the main checkout (main has no research view): a Coalition research post put up behind its first FOB where its commander would build one. Pairs are native-resolution crops at 1280x720, JPEG quality 80, unlabelled."
+}

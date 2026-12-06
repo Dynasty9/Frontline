@@ -255,16 +255,140 @@ for the wings); `--scenario=storeys` blows in a wall under a floor.
 
 A heap of rubble (where the map has a house wall down, or where one is brought down in a fight) is
 `BuildingWeathering.heap` over the same boxes it always covered with: a faceted mound of broken masonry, highest
-at a crown off to one side, with lumps of brick (some still mortared together) and slabs of painted plaster on
-it, a joist or two run up out of it (charred or bare), and reinforcing rods bent out of it. Only a joist or a rod
+at a crown off to one side, lumpy (humps on its flanks), shaded smooth (not in facets) in the concrete photograph's
+grit, which no slope draws out, with lumps of brick (some still mortared together) and slabs of painted plaster on it and down
+its slopes and round its foot, a joist or two lying on it (charred or bare, one end buried, the other resting on it
+or the ground), and reinforcing rods bent out of it. Only a joist or a rod
 stands proud of the cover boxes, and lumps at its edges bed into the ground; the fixture checks every size a
 fallen wall leaves. Render two with `--building-kinds=rubble`.
 
+A heap where a house's wall came down is of what that wall was built of: the wall gives the heap its colour index
+one up in `size.y` (`Structure._rubble_of`; 0, for any other heap, keeps the mixed brick, stone and concrete), and
+the heap takes the house's finish and colours from it. A brick or rendered house's heap is its own bricks (half,
+whole, and two courses still mortared together, `BuildingWeathering.piece`) and crumbling lumps of grey-buff
+mortar (`MORTAR`) on brick-red and grey-buff dust, a rendered one's with slabs of its paint among them; a stone
+house's is its stones; a weatherboarded one's its boards and studs burned to charcoal on ash, a few tiles from its
+roof among them. Nothing in the game reads a heap's `size.y` as a height (`_vis_height` and `_fire_box`
+leave it out), so its cover, picking and fire are as before.
+
 A house that has gone dark (a ruin, or hit hard, holed or burning: see the lamplight above) also sheds debris at
-the foot of every wall (`BuildingWeathering.spill`: lumps of brick and render, plaster flakes, roof-tile shards,
-a splinter of timber, glass), thickest by the wall and thinning out over a metre and a half, all lying flat; it
+the foot of every wall (`BuildingWeathering.spill`: lumps of what the wall was built of, flakes of its render or
+crumbs of its mortar, roof-tile shards, a splinter of timber, glass), thickest by the wall and thinning out over a
+metre and a half, all lying flat. A brick wall drops its own bricks, a rendered one the common brick under its
+render and its render painted side up, a stone one its stones, and only a stone one drops stone; a burned
+weatherboarded one charred ends of its boards and flakes of its paint; it
 comes with the wall's rebuild when the house goes dark. Under a shot-out window lies its glass
 (`BuildingWeathering.shards`). Both draw from a stream of their own.
+
+## Ruins
+
+A ruined house's walls break off along their tops. A wall knows it's a ruin's when it's dark and stands on a
+ruin's floor (with no world, a dark wall). Its body stands whole to `Structure.RUIN_CUT` (2 m), drawn
+square-edged, its inside lining a little higher (`RUIN_LINED`); each of its parts that stood higher is noted with the colour it was
+drawn in (`_crown_parts`), and its broken crown is that part's own masonry carried on up in the same surface and
+colour, so the break reads as the same wall and not as lumps laid on it.
+
+`_ruin_profile` works out the break. A masonry wall is two leaves, the face's and the room's, with a core between,
+and each leaf breaks on its own: its runs are `[x0, x1, base, top, colour, leaf]`, `leaf` 1 for the face's, -1 for
+the room's and 0 for both (a corner's end, a brick or a stone long, is bonded through and stands as the face does;
+where a wall runs on into its next length its end is two leaves and the core, as anywhere along it).
+The columns are every width a brick breaks to (a quarter brick to two bricks; a stone's length) between the parts'
+and openings' edges, each standing to one of the wall's bed joints (`_ruin_courses`: brick every fourteenth of a
+metre, 12 mm up, and stone at its three course heights, where the surface lays them out in the world, so a course
+breaks off whole along its joint). Knots along the wall say roughly how high it stands: highest at the ends (the piers and
+corners hold best), lowest over an opening (its masonry goes first once the lintel's burned), lower all along a bay
+that took a blast. Along that it wanders a course or two up and down, a brick stands proud here and there, one is
+knocked out there, and now and then it drops several courses where a crack ran down; then `_ruin_rack` racks each
+leaf back as masonry breaks (a few courses at most from one column to the next, never alone more than a course above
+both neighbours, a stone never). The room's leaf breaks a few courses above or below the face's, the difference
+wandering along the wall; it's common brick, so in a stone house it breaks along a brick's courses. Neither leaf
+breaks lower than `RUIN_LOW` (2.25 m, over the cupboards, clocks and lamps that hang or stand on it) or an
+opening's head, and a shop's front stands whole under its fascia. Last, `_ruin_bond` lays each brick leaf course by
+course as a bricklayer's bond breaks: every course ends on one of its own perpend joints (now and then mid-brick, a
+half brick) and none reaches out past the course it stands on, so the top steps a course and a half brick at a time
+and every edge falls on the photograph's joints. Where those joints are is read off the brick photograph itself
+(`Structure.BRICK_PERPENDS`, fourteen courses of five, its bed joints at `BRICK_BED`), placed by where the wall stands
+in the world (`_bond_frame`; a wall that isn't square to the world, as the photograph is laid, gets a regular bond).
+A preview takes where its caller will stand it (`preview_model(..., at)`) so the studio's walls line up as a town's.
+
+A weatherboarded wall doesn't break, it burns (`_ruin_burn`): its break is a line the fire reached, a tenth of a
+metre at a time, from the same knots, wandering up and down along the wall, held to the same floor (`RUIN_LOW`, an
+opening's head). `_ruin_timber` draws what a timber frame looks like after the fire, not the wall's body carried
+on up. Above its body it's hollow, a frame with a skin either side: its studs (one at each end, either side of an
+opening, about 0.6 m apart between, a second row behind the plaster of a house's rooms) charred (the `charred`
+surface: timber cracked to charcoal, matte) and standing each to its own height, some above the boards, some burned
+to stumps, their tops gone to a point; the boards nailed across them outside, course by course, each burned back to
+its own length near that line, their ends charred and tapering (the upper edge goes first, flames climb); boards
+inside too (`_ruin_skin`), burned lower and more raggedly, since the fire was in the building; and between the skins, where the frame stood on the body, a charred sole
+along each skin and black charcoal with burned ends of boards fallen into it. Every length of board takes its colour
+from how far under the burn it is: charcoal just under it (dark grey, some of it furred with ash), then the paint
+burned off and the wood under it toasted a pale brown (a band that reads from afar), then the paint blistered,
+grey wood showing, then duller paint a metre and a half down, darker over an opening where the smoke poured up.
+Every board left outside, above the body and over its top courses (each over its own lap), is one scorch, corner by
+corner from the edge the boards burned back to, smoothed along the wall (`_scorch_board`, `_scorch_col`, one
+vertex-coloured mesh, closed boxes, so from the room a board's back shows, not a sliver of its top), so it runs on
+from board to board, those up at the edge in the `charred` surface; the room's side of the body is scorched the same way
+down from the inner skin's line, and the skin itself is smoked dark all over. Studs and posts are
+charcoal greyed with ash in places, the `charred` surface cracked in blocks a few centimetres across. A burned
+barn's tools burned or fell with its frame, and it sheds charred ends of its boards and flakes of its paint.
+
+`_ruin_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
+set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRICK`, the same brick the plaster
+shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
+on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
+running along the world's z): the brick photograph on its long faces; where a course broke off on top, the beds of
+the bricks under it, each a brick of its own (a stretcher long along the wall, a header wide across it, each row
+half a brick on, the joints between sunk and dark with the wall's mortar), each its own colour from the photograph
+at that brick, the photograph's grain read along the course from inside its own bricks, broken in facets a few
+centimetres across, matte, with thin crusts of the bed mortar the course above was laid in still stuck to it; and at
+a course's broken end, the bricks' ends: the photograph laid across the wall, a header to each of its bricks, on the
+same courses, so nothing is stretched along a face that looks along the wall. Its relief and roughness are read
+where its colour is. A course end that steps down to its neighbour has as often as not had its corner knocked off (a
+sloping break across it, a cached wedge). A stone leaf's top
+course is its own stones, and so is its room's leaf (a stone house's rooms are its rubble stone behind their
+plaster, not brick)
+(`_ruin_stones`), each its own length and shade, settled a little askew, one here and there gone. Between the leaves
+the core (`_ruin_core`, the `ruin_core` surface: broken brick or rubble in lime) stands lower than either, with
+broken bits lying on it. The render outside has come away back from the break (`_ruin_render_strip`: one mesh along
+each run of the edge, its colours in its vertices, points two to ten centimetres apart): a slow wander by the metre,
+and on that scallop after scallop where a flake of it let go, rounded, a hand to a forearm across, now and then a big
+bite, the cusps between them blunted; it lets go of the brick's steps rather than following them, and never back to
+the body's level top for long. Its thickness shows at the edge as a lip of fresh break, paler than the weathered
+face; hairline cracks run down a hand or two from the bottoms of a few bites and a dark streak or two of rain from
+others (`BuildingWeathering.stain`); now and then a sheet of it peels off, standing off the face over its own
+shadow, and a flake still hangs on at the edge here and there. Inside, the room's plaster stands to
+`RUIN_LINED` (2.2 m, everywhere under the room's leaf), the room's leaf flush with it above. It is a few grids
+(`_ruin_lining`) whose vertex colours carry two things to the plaster shader: in their alpha where the fire and
+water did most (under the break, round the openings, into the house's corners), where it breaks more of the plaster
+off and little mid-wall, each break's edge a pale ridge with a thin shadow on the masonry beside it; in their colour
+the paint darkened by the smoke, which the shader lays on the masonry where the plaster's gone too (the paint's own
+light is much the same whatever its colour): a charcoal grey, patchy and streaked, from about a metre and a half
+up, where the smoke hung under the ceiling, feathering down over half a metre to a grey-brown tide line at its
+lowest and a dirtier wash below, heaviest in plumes up from the openings. The room's leaf above it is smoked too. A room's plaster has no cement patches as a render has; a stone house's
+(`ruin_plaster_stone`) is on rubble stone.
+
+A burned house is burned inside too. Its windows have lost their glass (a few shards left in the putty) and
+curtains; its shutters hang wide or have come off, scorched nearly black; its openings' reveals are charred black
+under their heads and smoked down their sides, ash on their sills, and a plume of soot rises over each outside on the
+render or the brick of the break (`_plume`), and licks up the face either side of it, black at its edge (a
+`BuildingWeathering.stain` each side); its frames and doors are scorched
+(`BuildingKit.soot`: everything a kit builds darkened and browned, the more the higher it is), and so is everything
+fixed to its rooms' walls, which keep their places, low or high; nothing hangs on them any more. Along the foot of each wall inside lies what fell
+(`BuildingWeathering.fallen_in`: flakes of its plaster, smoked or white where they broke, shards of tile, charred
+ends, a drift of ash), and its floor (`BuildingWeathering.ruin`) is sooted dark under a film of grey ash, broad drifts
+of no shape laid one over another inside its walls with the tiles showing between, darker drifts over it, the
+rafters that came down burned through into two or three lengths each and lying askew, the ceiling's plaster in
+lumps and slabs, charred laths, broken tiles and glass, a rug in it charred. A brick or a stone lies
+knocked askew on a leaf here and there, more lie flat at the wall's foot on either side (a slab of render among
+them, none in a doorway), and where the wall still stands to the eaves a joist that bore on it is a charred stub in
+its pocket with soot up the brick round it: the fire was in the roof, so that's where the scorch is. Nothing hangs on
+a ruin's face above where it may break (no air conditioner up on it, no dish, no hood over the door), and the war's
+marks keep to its body; nothing stands or hangs off its room face higher than `RUIN_LOW` but those joist stubs, and
+what it drops outside, more than a stride off its face, lies on the ground. The
+wall's parts, its cover, stay whole: all of the crown is above a standing man's eyes.
+Render a rendered, a brick, a stone and a weatherboarded one with
+`--building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber`; the town views `ruin` and
+`ruin-command` show one in the world.
 
 ## Barns
 
@@ -463,6 +587,89 @@ negative inset so the frame stands proud of the face and glaze it fully (`glazin
 would show the block behind. Door leaves that swing are built in their own hinge kit (`BuildingKit.nodes(pivot)`);
 `BuildingOpenings.leaf` runs the leaf out along `toward` from the hinge line.
 
+## The playground
+
+A town playground's equipment is `BuildingPlay`'s, built as councils buy it and as ten years of children and
+weather leave it: heavy round steel tube powder-coated (a swing's top beam is 114 mm tube, its legs 89 mm, so the
+frames still read from the battle camera), moulded panels in a second colour, galvanised chain and fittings, a
+stainless chute, rubber seats. Nothing is a catalogue colour: a frame asked for in any colour comes out moss green,
+signal red, gentian blue or bare galvanised (`BuildingPlay.frame`), and moulded board in one of four faded
+colours (`panel`), all of them chalky and paler, on surfaces of their own (`powder_coat`, `galv_kit`, and `hdpe`
+with a slight sheen and the mottle of moulded plastic)
+that take the years in the surface shader (`kit_weather`; `kit_rust` none on plastic): what faces up bleached chalky
+in patches, the paint chipped
+through to grey zinc, mud splashed up the lowest 30 cm of every leg and a collar of wet dirt where it meets the
+rubber, rust just above that and blooming here and there:
+- **Swings** (`swings`): an A-frame of round tube at each end, the legs going into a cast bracket (a sleeve round the
+  beam's domed end, a saddle under it), bearing hangers on bands round the beam, two seats on galvanised
+  chain: a flat seat is a strap of rubber sagging between steel clamps, shackled to the chains; one of them is often
+  a toddler's cradle seat (`_cradle`): a rubber moulding, its shell wrapping the back and
+  sides under a rolled rim that dips at the front, a strap up the front to a rolled bar so the leg holes are either
+  side, the chains' shackles through its rim.
+- **A tower slide** (`slide`): four 114 mm posts, a deck 1.2 m up, moulded side panels with a rolled rim, bolted
+  to the posts at their corners by bolt heads you can see, portholes cut through them (`Geo.holed`) with a lip round
+  each, a smooth moulded pitched roof (a rolled lip along its eaves and gables, three rounded ribs a side, a ridge
+  cap), a ladder with
+  hand loops at the
+  top, a bar over the chute to make children sit, and a polished chute (`stainless`, bright and mirror-smooth) in
+  coloured sides falling at 32 degrees
+  (1.6 m of slope from a 1.2 m deck) to a run-out on its own legs.
+- **A climbing dome** (`climber`): a geodesic of 48 mm tube on cast hubs, one triangle in nine filled with a panel
+  (more read as a patchwork from the battle camera).
+- **A seesaw** (`seesaw`): a box-section beam with rounded ends on a pivot frame bolted to a small concrete plinth
+  standing a hand proud of the rubber, moulded rubber seats (a dished pan
+  curling up into a back) and hoop handles, and under each seat
+  an old car tyre half sunk in the ground for that end to come down on: bulging sidewalls with a moulded rib, two
+  staggered rows of tread blocks round the crown.
+- **A sandpit** (`sandpit`): sleeper kerbs with a seat board and corner seats, the sand scuffed lumpy, trodden in
+  footprints and dug (one of four ways; the hole down to damp, darker sand), its normals steepened so its relief
+  catches the light, castles turned out of the bucket, the bucket and a spade stuck in it.
+- **A roundabout** (`roundabout`): steel deck plates painted blue, a shade apart plate by plate, chipped back to the
+  zinc, inside a galvanised rim, a skirt under it, a hub with six arms bent down to the deck and tied by a ring.
+- **Spring riders** (`spring_rider`): a horse or a duck cut twice from 19 mm polyethylene board (`Geo.board`, a
+  smoothed outline, `_smooth`, 25 mm two-colour board whose dark core shows round every routed edge), the two
+  boards a hand apart either side of a seat block and
+  the block the spring bolts to, layers of board in other colours let into each face (`Geo.inlay`: the horse's
+  mane, tail, hooves, muzzle and saddle, the duck's wing, the eyes), a rubber pad on the seat, a bar through the
+  head with rubber grips, a footrest bar through the body, on one painted coil of 24 mm bar.
+
+**The floor** (`surfacing`, the town's `soft` piece) is wet-pour rubber inside a precast concrete edging, in one of
+the colours councils lay (`POURS`: green or terracotta, as faded) with the zones under the swings, at the slide and
+round the roundabout poured in a second colour a few millimetres proud, trowelled to a clean edge that curves
+smoothly round its corners. Every corner of it carries its own colour
+(the `rubber_crumb` surface reads them from its vertex colours): the sun's fading, all over and a little more in
+places, the dust and dirt feet bring in greying a stride-wide way from the gate to each piece, sand kicked out round
+the sandpit, grit and leaf mould blown into the edges and corners, moss along the back; and,
+in the alpha, how far feet have worn it, from where the equipment stands (`TownGen.playground_layout`): under each
+swing seat (a trough along the swing's arc, deepest in the middle), at the slide's run-out and its ladder, in rings
+round the roundabout's foot and the dome, either side of the seesaw's tyres, round the spring riders, in front of the
+benches and along the way in from the gate (where it's worn, and round the sandpit, the base pour has a corner every
+30 cm, so the fields follow their spots, not the grid). Those soft gradients are only the fields: the surface does
+the rest per pixel. Its coat is a salt-and-pepper of granule clusters close to, each antialiased, giving way to the
+share of them it averages to as the pixels grow, so it keeps one tone at any distance; the bays it was trowelled in
+show as straight, slightly darker joints every 3.1 m. Dried puddles have left a skin of silt inside a paler tide
+line, and green-black algae creeps in from the edging along the shaded back; there is no dirt laid at random, only
+where feet and the wind take it. Worn, the coat is first abraded, dulled and greyed, the black
+crumb showing in flecks, then through to the base in the trough's middle, the edge crumbling granule by granule
+close to and an averaged tone far off; the base is a dusty grey-black that takes the light as the rubber does. Dead leaves lie in drifts
+along the edging and in the corners (`_leaves`, a hundred or so, a part per colour), and sand kicked out of the
+sandpit lies round it in grains and scatters (`_spilt`). The council's notice stands
+on its post just inside the gate. The floor is built once a game per lot (25 to 45 ms, some 12,000 vertices in one
+part and 2,500 of leaves and spilt sand; the grain, joints, puddles and worn edges cost nothing on the CPU; a whole
+playground 70 to 140 ms cold, 3 to 6 ms cached, 82,000 vertices).
+
+Each piece is a few cached parts (one per colour and surface), built once a game in script (`BuildingPlay.Geo`:
+bent tube, swept chutes, slabs) and tinted where it stands. `TownGen.playground_layout` sets them out on the
+lot: swings and slide at the back, sandpit, dome and roundabout in front behind the benches, the seesaw between;
+on a narrow or shallow lot the rows close up and the dome stands off along the street, and the fixture checks
+that no piece stands in another, the railings, the benches or the notice on any lot a playground can be given,
+and that the floor keeps inside the railings, faces up, carries its colours and is worn somewhere. The spring
+riders are put down after everything else in the town (`TownGen.playground_riders`), so every older piece keeps its
+look. Render them with `--building-kinds=playground` (laid out on a lot as a town lays them, on their floor), or
+the town's own with `--capture-set=town --capture-views=playground,playground-battle` in
+`tests/fixtures/environment-views.gd` (seed 1 has one; `playground-swing`, `-slide`, `-spring-rider` and
+`-roundabout` look at the equipment from a few metres off).
+
 ## Headquarters
 
 A side's HQ (Structure `depot`) is drawn by `BuildingDepot.compound` where its three solid parts stand. It faces the
@@ -526,6 +733,73 @@ there are three.
 
 Render them with `--building-kinds=bales`.
 
+## The research post
+
+A research post (Structure `research`) is a precast block: its walls are cast concrete panels a quarter of a metre
+thick (`WALL_T`) with sealed joints (the `precast` surface, a weathered concrete's warm mid grey: `RESEARCH_WALL`),
+built round the band of glazing rather than as one box, so the glazing stands back in a real reveal (`REVEAL`),
+under a slab whose edge shows as a band below the parapet. Each panel's two lifting anchors near its top are
+grouted over (round mortar patches a shade paler than the grimed wall), the plinth is muddied where the rain splashes it, and the post stands on a concrete apron half a metre wide. `Structure._research_dress` fits it out:
+- **The roof:** a parapet with its coping, the coping's outer arris worn round and catching the light; the deck under a mineral felt membrane (the `felt` surface: dull,
+  mottled, no aggregate flecks), lapped every metre and turned up the parapet's inside under a bar, with the ponding
+  rings, patches and moss of a few winters (`BuildingRoofs.flat_wear` on the felt, its vents left out, its ponds
+  with `tide`: broad, soft, ragged grey-brown silt bands where their edges stood, heavier on the low side, a faint
+  film inside, rather than the algae of a concrete roof's); scuppers
+  through the parapet at two corners to hoppers and downpipes; a hatch on its curb (the felt dressed up its foot, a matte painted lid with two ribs, hinges, a handle
+  and hasp), mushroom vents, the air
+  conditioner, the guyed mast with the side's flag on its halyard (`Structure._cloth`: a smooth cloth hanging from
+  the hoist's top in light air, its folds running down it, faded further than other buildings' flags; the line
+  runs from the mast head to its clips and down to a cleat); lightning protection (an air terminal at each corner, tape along the coping, the
+  down conductor to a test clamp and an earth pit).
+- **The satellite terminal:** a 2.4 m prime-focus dish (`BuildingFittings.dish` with `frame`) on a ballast frame of
+  steel sections on rubber pads, weighed down with concrete blocks, and a smaller offset dish on a pole clamped to
+  the parapet, aimed the same way. The cables from the big dish and the mast run in a galvanised ladder tray on
+  stands (`_tray`) to the hooded entry where they go down through the roof (closed on its weather sides, open
+  under its eaves on the two the trays come in from).
+- **The walls:** ribbon glazing set a hand back in its reveal over a cast sill that throws the rain clear, laid out
+  from the panels' joints (two panes a panel, a mullion at every joint), its grey frames proud of the glass; the
+  glass the houses' reflective surface laid in five bands behind the frames (`ribbon` with no `glass`): what it
+  mirrors, painted in, the sky lightest high up, the haze, and the dark line of trees across the way at its foot,
+  since a mirror shows one flat colour where the sky it catches is even; a venetian blind let down part way
+  behind every pane but at most one a side
+  (the `glass_blind` surface: the glass's sheen over painted slats a couple of inches apart, each a shade off the
+  next, a bottom rail), a pane or two
+  left clear onto the dim room; the generator's cable to a switch on the side wall, and from it a conduit under the
+  window and up to the gland where it goes in; the building's number stencilled front and back
+  (`BuildingFittings.stencil`); grime gathered under the slab (`BuildingWeathering.grime`), never across the glass
+  or the door.
+- **At the door:** two twelve-foot precast T-walls on a slab (`BuildingDepot.t_wall`: a tapering stem on a foot
+  whose top falls to its toes, wider for a tall wall, dull steel lifting loops, form-tie holes and the form's panel line, brown
+  rust wandering and thinning down from the loops, mud splashed up the outer face and over the foot, its top
+  corners chipped pale across the chamfer and down the face where the crane's chains caught them), darker than the building and set a little out of line; a hood and a lamp over the door, the leaf painted
+  with its hinges, lever, kick plate and closer, the step cast with the panels; the post's plate beside it, a red
+  band over white stencilled RESTRICTED / NO ENTRY.
+- **The generator:** on a concrete pad, in its canopy on skids (its roof a sheet with rolled edges and a drip lip
+  turned down, its corners folded, swage lines across its ends), with doors, louvres, the radiator's grille at its
+  end, standing proud of the canopy with their dark throats behind the slats, the doors' seams, handles and locks,
+  a data plate and its rating stencilled on a door, lifting rails and eyes and a fuel cap on top, its exhaust
+  between the rails under a flap rain cap hinged on its mouth, the canopy's roof faded and dusty and blackened round and
+  downwind of the stack.
+
+Lettering on buildings (`BuildingFittings.stencil`) is a stencil type of its own (`_stencil_glyph`), not the vehicles'
+blocky tactical numbers (`VehicleMarkings`): strokes a seventh of the height, round bowls (arcs) on the figures and
+the round capitals, and every stroke that would close an island (0, 6, 8, 9, D, O, R) stopping short, leaving the
+bridge that held the card's centre in. Given a `halo` (the colour it's sprayed on), two fainter, wider copies under
+the paint are its overspray. One cached flat mesh a text and width.
+
+A dish (`BuildingFittings.dish`, and `wall_dish` on houses) is a turned bowl (`BuildingKit.lathe`, smooth-shaded,
+one cached mesh a size: `reflector`) in a matte light grey (`DISH`: a white dish would focus the sun on its feed),
+its rim rolled into a bead and its back a shade lighter, its normals leaning out toward the rim as a rounder
+shell's would (a dish tilted up shows its back to the roof below, and lit only from there it read near black), a big
+one's back framed by four ribs out from the hub. One under half a metre is an offset dish, its LNB on an arm
+up from its lower rim; a bigger one is prime focus, deeper, its flared feed horn (a dark mouth in a flange, toward the dish), LNB and finned transmitter held at the focus on
+four 25 mm tubular struts, its elevation set by a jack from its pole. `frame` stands it on a ballast frame rather than
+through a roof's membrane (flat house roofs' dishes have one too). The post's model is baked, as the concrete
+bunker's is, so its stains merge with the rest rather than costing a draw call each. Render the post with
+`--building-kinds=research:0,research:1` (`--building-rear` for the back), and in a seed-3 battle from the battle
+camera with `--capture-set=research` of `tests/fixtures/environment-views.gd` (a post is put up behind each side's
+first base, as its commander would).
+
 ## Utility poles
 
 The overhead line's poles (Decor `pole`) are `BuildingUtility.pole`. The wires Decor strings at 7.66 m still meet
@@ -550,8 +824,32 @@ The pieces at the kerb are `BuildingKerbside`'s:
 - **The square's lanterns** (`lantern_post`): a fluted cast post, its ladder bar, a glazed lantern with its roof
   and finial.
 - **A pillar hydrant** (`hydrant`): flange, barrel, bonnet, and outlets with chained caps.
-- **A stop sign** (`stop_sign`): the octagon with STOP in its white border, standing off its post on brackets,
-  its back bare galvanised steel.
+- **A stop sign** (`stop_sign`): a 750 mm octagon with die-cut rounded corners, its 25 mm white border and the red
+  inside it meeting edge to edge on one plane (`_octagon_mesh`: the red's outline is the border's inner edge point
+  for point), the aluminium blank behind them with its edge folded back 22 mm and turned in to a lip that catches
+  the light behind it (`stop_blank`), clamped to a galvanised post on two rails across its back (`_rail_and_clamp`:
+  one cached channel rail and one cached clamp, a saddle in the rail cradling the post and a strap curved round its
+  back, their ears drawn together by a stud either side with its nut, shared by every sign); a sloped cap lipped
+  over the post, a concrete collar at its foot. Each one stands a degree or so out of plumb and turned a little on
+  its post, and about half are gouged below the word (the piece's generator): ragged cuts through the film to grey
+  metal, the film lifted dark along one side, level with the word and clear of it. Its face is `sheeting` (the
+  `SHEETING` pattern: a retroreflective film as light grey and deep red as the real film, its prism cells a faint
+  lattice up close that fades out before it could shimmer, sun-bleached toward pink in patches, a film of road
+  grime and faint rain streaks; no paint to wear through); the blank is `aluminium` and the post, rails and clamps
+  `sign_post` (the `MILL` pattern: mottled oxide with chalky blooms and dried rain marks, the sheet's faint rolling
+  marks or the zinc's spangle, no relief). The white border carries the road's dirt along its lower edges in two
+  ragged bands, widest along the bottom (`_dirty_border`: the lower flats cut into quarters so the width can
+  wander, the bands, the white and the red all level and meeting point for point). Both patterns take road spray by
+  height over the ground (a dark brown-grey that darkens a red rather than pinking it), so a sign is dirtier toward
+  its lower edge, and dust on whatever faces up. STOP is one cached part every sign shares (`stop_letters`, from
+  `sign_word`): flat ribbons along each letter's centre line (lines and Bezier curves) in the highway sans road
+  signs use, a third of the sign's height, 3 mm proud of the red. The fixture checks it lies in front of the face
+  and inside the border, measured in the sign's own frame, that the red meets the border exactly, where the wear
+  may lie, and that the post stands on the ground.
+- **A parking sign** (`parking_sign`): the P (`sign_word`, the stop sign's type) on a blue panel in a white border,
+  and under it the hours plate, two lines of the same type (`_glyph` also draws M, A, h, 1, 8 and a dash) inside a
+  thin printed border; both blanks rounded and folded as the stop sign's (`panel_blank`, `_panel_mesh`), their
+  white dirtied along the lower edges the same way, each clamped on one of the same rails. The pay stations' P is the same.
 - **A mailbox on its post** (`mailbox`), with its flag up or down.
 - **The electricity board's cabinet** (`cabinet`), with louvres, doors and a danger plate.
 
@@ -640,9 +938,10 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingRoofs.flat`, `mono`, `canopy`, `sawtooth` | Flat house roofs; watchtower roof; barracks porch and house door hoods; factory north lights |
 | `BuildingFittings` rainwater goods | Every pitched and flat house roof, the barracks, the boat shed |
 | `BuildingFittings.chimney`, `flue`, `stack`, `steel_stack`, `pipe` | House chimneys; barracks stove, bunker vent, factory cowls, generator exhaust; the components sheet's brick works chimney; the factory's boiler stack and pipe runs |
-| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes) |
+| `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes on poles, walls and ballast frames) |
 | `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
 | `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingDepot.t_wall` | The research post's blast wall |
 | `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |
 | `BuildingPillbox.walls`, `roof`, `embrasure`, `door`, `weather` | The Coalition's concrete bunker |

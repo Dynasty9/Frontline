@@ -52,6 +52,8 @@ var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+var defence: MissileDefence  # (server) what shoots rounds down on their way in: active protection, gun trucks
+var air_defence: AirDefence  # (server) what's flying and who is shooting at it (AirDefence.of)
 ## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
@@ -151,6 +153,7 @@ func _ready() -> void:
 	rng.seed = int(settings.get("seed", 1))
 	dark = Atmosphere.pick_mood(settings) == "night"
 	flares = Flares.new(self)
+	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
 	# Joining), out of sight under the loading screen: drawing it meanwhile only
@@ -187,6 +190,32 @@ const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_t
 
 ## True while build() is under way.
 var building := false
+
+
+## (a local server, building) What to do while a stage of the build waits on
+## the worker threads: answer the network (see build). Empty otherwise.
+static var _pump := Callable()
+
+
+## Waits for a group task on the worker threads, keeping the network going
+## meanwhile while the build asks for it (_pump): the battlefield it has sent
+## its player goes out a window at a time, and a headless host otherwise
+## serves its peers only between frames.
+static func wait_group(task: int) -> void:
+	pump_now()
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		while not WorkerThreadPool.is_group_task_completed(task):
+			_pump.call()
+			OS.delay_msec(1)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	pump_now()
+
+
+## The network answered once, between two stretches of a build's work, while
+## the build asks for it (see wait_group).
+static func pump_now() -> void:
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_pump.call()
 
 
 ## The battle itself, once the world is in the tree: the ground and all that
@@ -233,6 +262,24 @@ func build() -> void:
 		else:
 			await MapGen.new(self).generate()
 		_load_mark("map generated")
+		if not _staged and LocalServer.child:
+			# A local server's player is sent the battlefield now, as it was laid
+			# out, and lays out its own ground and builds its view while this one
+			# settles the ground and works out the routes: seconds the copy has
+			# no use for, that it waited out before. Everything it's sent is
+			# final by now (the rest is the host's own: cover, routes, the AI),
+			# and the battle stays held till it has loaded (_local_loading).
+			_pump = multiplayer.poll
+			multiplayer.poll()
+			# Then it stays on the line until the player has all of it. A reliable
+			# message waits on the other end's word that it came, and a host busy
+			# with the routes for a second or more at a time had its unanswered
+			# pieces sent again later and later each time, until the map came
+			# in seconds after the routes were done.
+			var until := Time.get_ticks_msec() + 3000
+			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
+				multiplayer.poll()
+				OS.delay_msec(1)
 		await _breathe("Settling the ground", 0.56)
 		terrain.tick(1 << 30)
 		await _breathe("Charting the water", 0.6)
@@ -240,6 +287,11 @@ func build() -> void:
 		await _breathe("Plotting the routes", 0.62)
 		var tn := Time.get_ticks_msec()
 		nav.finalize()
+		_pump = Callable()
+		for p in _join_held:
+			if p in ready_peers:
+				_join_finish(p)
+		_join_held.clear()
 		_load_mark("navigation ready")
 		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
@@ -355,6 +407,8 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if _pump.is_valid():
+		_pump.call()
 	if LocalServer.child:
 		# Generation blocks the child loop; publish here so the launcher can show each stage.
 		LocalServer._write(".progress", {"text": text, "frac": frac})
@@ -896,6 +950,7 @@ func _simulate(dt: float) -> void:
 				e.sim(dt)
 				if has_view and e is Vehicle:
 					e.ip_capture()
+	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
 	for sq in squads.values():
 		sq.tick(dt)
@@ -1232,8 +1287,12 @@ func _client_ready() -> void:
 	if not srv:
 		return
 	var p := multiplayer.get_remote_sender_id()
+	if p in ready_peers:
+		# (again: it has all of the battlefield it was sent, see _tell_had)
+		_join_had[p] = true
+		return
 	# only players the lobby let in (not a peer that never said who it was)
-	if p in ready_peers or not Net.players.has(p):
+	if not Net.players.has(p):
 		return
 	var t0 := Time.get_ticks_usec()
 	var view := view_of(p)
@@ -1258,9 +1317,22 @@ func _client_ready() -> void:
 		pk = _pack(recs.slice(i, i + JOIN_PACK))
 		rpc_id(p, "_rpc_join_ents", pk)
 		sent += (pk[1] as PackedByteArray).size()
-	rpc_id(p, "_rpc_join_end")
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
+	ready_peers.append(p)
+	if _pump.is_valid():
+		# (answered while the build goes on: the word that that's all waits
+		# for the end of it, so the player can't finish loading, and give an
+		# order, before the routes it would follow are there)
+		_join_held.append(p)
+	else:
+		_join_finish(p)
+
+
+## The end of a peer's join: word that that's all there is, and the mission
+## or the outcome if there is one.
+func _join_finish(p: int) -> void:
+	rpc_id(p, "_rpc_join_end")
 	if not mission_info.is_empty():
 		rpc_id(p, "_rpc_mission", mission_info)
 	if winner >= 0:
@@ -1268,7 +1340,10 @@ func _client_ready() -> void:
 		# the end screen)
 		rpc_id(p, "_rpc_report", battle.report(-1))
 		rpc_id(p, "_rpc_over", winner)
-	ready_peers.append(p)
+
+
+var _join_held: Array[int] = []  # peers sent the battlefield mid-build, their join's end held (see build)
+var _join_had := {}  # those of them that have said they have all of it (see _tell_had)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1517,6 +1592,8 @@ func _rpc_join_map(pk: Array) -> void:
 		return
 	_join_landform = relief
 	_join_n = int(d.get("n", 0))
+	_join_got = 0
+	_tell_had()
 	water.from_dict(d.get("water", {}))
 	roads = d.get("roads", [[], [], []])
 	decor = d.get("decor", [])
@@ -1535,6 +1612,20 @@ func _rpc_join_ents(pk: Array) -> void:
 	for it in arr:
 		var k = it[1]
 		_queue_ent(int(it[0]), ENT_KINDS[int(k)] if k is int else String(k), it[2], it[3])
+	_join_got += arr.size()
+	_tell_had()
+
+
+## (client) Tells the host once it has every entity it said it was sending,
+## by saying it's ready again (a host sending them mid-build waits for the
+## word: see build; any other has answered already, and lets it go).
+func _tell_had() -> void:
+	if _join_got == _join_n and multiplayer.has_multiplayer_peer():
+		_join_got = -1  # (said)
+		_client_ready.rpc_id(1)
+
+
+var _join_got := 0
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1695,11 +1786,21 @@ func _load_mark(what: String) -> void:
 func _lay_ground() -> void:
 	_ground_water = WaterMap.new(self)
 	_ground_water.from_dict(water.to_dict())
+	# (the landform's own passes go here, in the native extension, which only
+	# the main thread may call: a fraction of a second, where the worker's
+	# script did them in seconds)
+	_landform_laid = TerrainMap.native_landform()
+	if _landform_laid:
+		terrain.install_landform(_join_landform)
 	_ground_task = WorkerThreadPool.add_task(_ground_job, false, "Laying out the ground")
 
 
+var _landform_laid := false
+
+
 func _ground_job() -> void:
-	terrain.install_landform(_join_landform)
+	if not _landform_laid:
+		terrain.install_landform(_join_landform)
 	var w := _ground_water
 	if not w.is_empty():
 		w.paint_kinds()
@@ -2429,6 +2530,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						take_command(peer, [], [v, sv])
 						v.order_sling(sv)
 						break
+		"rope":
+			# transport helicopters put the men aboard down ropes from a hover
+			# over the spot (Vehicle.order_rope); several take a spot each
+			if d.has("pos"):
+				var ropers := vehs.filter(func(v: Vehicle): return v.can_rope())
+				take_command(peer, [], ropers)
+				var then: Vector3 = d.assault if d.get("assault") is Vector3 else Vector3.INF
+				for i in ropers.size():
+					var rv: Vehicle = ropers[i]
+					var abreast := Defs.flat(d.pos - rv.position).normalized().cross(Vector3.UP)
+					rv.order_rope(d.pos + abreast * (i - (ropers.size() - 1) * 0.5) * 24.0, then)
 		"board":
 			var bv = entities.get(int(d.get("target", 0)))
 			if bv is Vehicle and bv.team == team:

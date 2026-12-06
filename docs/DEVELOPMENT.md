@@ -141,6 +141,7 @@ game/naval_ai.gd        the AI's navy: docks, gunboat patrols, amphibious raids
 game/tactics.gd         moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews
 game/ambush_plan.gd     a deliberate road ambush: rally point, the L, the killing zone, spring, withdraw
 game/vehicle_brain.gd   the vehicle crew's behaviour tree: smoke and back out, front armour on, wait for infantry, repairs
+game/missile_defence.gd shooting down what's fired at the ground: tanks' active protection charges, the gun trucks' domes
 game/map_dims.gd        the map's size, which everything sized to the map derives from
 game/combat.gd          LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover
 game/fires.gd           what burns, catching alight, spreading downwind, burning down (server; drawn by vfx.gd)
@@ -316,6 +317,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       the wait is real seconds: then save the screen as it is (panel and
                                                       all), take a picture (user://screenshots), and quit
 --fx-demo=1.4 --fx-every=3                            set off explosions near the camera (visual test, no damage)
+  [--fx-kind=frag|he|fuel --fx-off=X,Z --fx-up=H]     of that kind, all on one spot X,Z from the camera's focus, H above the ground
+--throw-demo=frag,smoke,rocket,atgm,mortar,arty       real grenades, rockets and shells across the camera's focus, in turn
+  [--throw-every=2.5 --throw-fuse=3.4 --throw-t=3]    that often; a grenade's fuse, a shell's time of flight
 --shot-demo[=rifle|mg|hmg|...] [--shot-demo-every=1.5] [--shot-demo-cannon]
                                                       rounds fired at earth, stone, sandbags, wood, leaves, steel and a man
                                                       in a row across the camera's focus (visual test, no damage); a slow
@@ -378,7 +382,17 @@ FL_DEBUG_FLARES=1 (env)                               print each illumination fl
 FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
                                                       the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
+--scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
+                                                      down, a volley, the Angara's rear and roof and an empty tray get through,
+                                                      and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
+                                                      truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
+--scenario=fastrope                                   helicopters fast-rope their sections: a Ghost Hawk into a walled yard, an Orca
+                                                      sent by the Rebel commander short of a hut, a Hummingbird shot down mid-rope
+                                                      (fast_rope_start, fast_roped, fast_rope_fell, ai_fast_rope)
+FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario: where the helicopters are, their phase, who is aboard and on the ropes
+                                                      (and on a client, each time a helicopter's ropes go out or come in)
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
@@ -396,6 +410,11 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
 --scenario=fire                                       a wood, a hedgerow, crates, cars, a watchtower and a house, some of it alight
                                                       from the start, a fighter cell dug in among it (fire spread, burns, fleeing)
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
+--scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
+                                                      is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
+                                                      para_lost); FL_DEBUG_PARA=1 prints each hit on a transport and each landing
+--scenario=airdef                                     air defence: a Rhea and two Igla teams under a Blackfoot and an AC-130, a Defender and an AA team under a Kajman and a Xi'an, an AA team alone under an Orca
+FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
@@ -579,7 +598,7 @@ test, runs alongside everything else).
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `height` over the ground and whether he's under a parachute, `chute`); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |

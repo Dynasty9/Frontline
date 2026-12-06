@@ -100,6 +100,8 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 				lbl = "Attack-move · "
 			"defend":
 				lbl = "Defend · "
+			"rope":
+				lbl = "Fast-rope · "
 		var cs: String = w.terrain.describe(gp, gp + inp.preview_face * 40.0) if w.terrain else ""
 		if not near_info.is_empty():
 			cs = Cover.describe(near_info)
@@ -145,6 +147,15 @@ func _support_preview(inp, mp: Vector2) -> void:
 			var b := gp + dir * 20.0
 			_ground_poly([a + side * 3.0, b + side * 3.0, b - side * 3.0, a - side * 3.0], red)
 			_ground_arrow(gp - dir * 34.0, gp - dir * 22.0, red)
+		"line" when sd.has("drop"):
+			# a drop: the strip the stick comes down on, and where the men form up
+			var half := Paradrop.exit_along(Paradrop.stick_of(String(sd.drop)) - 1, Paradrop.stick_of(String(sd.drop))) * 0.6 + float(Defs.PARA.scatter)
+			var a := gp - dir * half
+			var b := gp + dir * half
+			var wd := float(Defs.PARA.scatter)
+			_ground_poly([a + side * wd, b + side * wd, b - side * wd, a - side * wd], Color(1.0, 0.7, 0.4, 0.85))
+			_ground_ring(gp, 4.0, Color(1, 1, 1, 0.5))
+			_ground_arrow(gp - dir * (half + 22.0), gp - dir * (half + 6.0), red)
 		"line":
 			for i in 4:
 				_ground_ring(gp + dir * (-15.0 + i * 10.0), 4.0, Color(1.0, 0.7, 0.4, 0.85))

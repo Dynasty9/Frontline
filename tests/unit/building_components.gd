@@ -67,6 +67,17 @@ func valid(root: Node3D, what: String) -> void:
 	check(count > 0, what + ": nothing built")
 
 
+## The box round the corners of the parts built as nodes under `root`, in its
+## space: tighter than _bounds for a turned round part (a dish's reflector),
+## whose own box, turned, reaches past it.
+func _hull(root: Node3D) -> AABB:
+	var pts := _points(root)
+	var box := AABB(pts[0], Vector3.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	return box
+
+
 ## The box round everything drawn under `node`, in its parent's space.
 ## How many of a model's meshes (or their surfaces) are lit glass.
 func _lit(node: Node) -> int:
@@ -108,6 +119,46 @@ func _part_boxes(node: Node3D, parent: Transform3D, out: Array[AABB]) -> void:
 	for child in node.get_children():
 		if child is Node3D:
 			_part_boxes(child, xf, out)
+
+
+## The upward faces of what's built under `node` that are wholly higher than
+## `y`: [how deep (in z) the deepest of them is, how many there are].
+func _tops_above(node: Node3D, parent: Transform3D, y: float) -> Vector2:
+	var xf := parent * node.transform
+	var out := Vector2.ZERO
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var n := (f[i + 1] - f[i]).cross(f[i + 2] - f[i])
+			if n.length() < 1e-8 or absf(n.normalized().y) < 0.9 or minf(f[i].y, minf(f[i + 1].y, f[i + 2].y)) <= y:
+				continue
+			out.x = maxf(out.x, maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) - minf(f[i].z, minf(f[i + 1].z, f[i + 2].z)))
+			out.y += 1
+	for child in node.get_children():
+		if child is Node3D:
+			var sub := _tops_above(child, xf, y)
+			out = Vector2(maxf(out.x, sub.x), out.y + sub.y)
+	return out
+
+
+## The triangles under `node` wholly off a wall's room face (z under
+## `z_max`) and wholly higher than `y`, but for those from `upto` up (a
+## ruin's joist stubs, near its old top): how many.
+func _room_side_above(node: Node3D, parent: Transform3D, z_max: float, y: float, upto: float) -> int:
+	var xf := parent * node.transform
+	var n := 0
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var lo := minf(f[i].y, minf(f[i + 1].y, f[i + 2].y))
+			if maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) < z_max and lo > y and lo < upto:
+				n += 1
+	for child in node.get_children():
+		if child is Node3D:
+			n += _room_side_above(child, xf, z_max, y, upto)
+	return n
 
 
 ## How high the triangles `tris` stand over (p.x, p.z), from p.y (or -1).
@@ -401,6 +452,129 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 						check(false, "a room's dressing stands at %s (seed %d)" % [Vector3(x, y, z), s])
 		rk.sink.root.free()
 
+	# A playground's equipment keeps to the room the playground gives it
+	# (the slide's tower is wider than its chute: the layout leaves it the
+	# room either side), and stays a few parts a piece.
+	var plays := {"swing": [func(k: BuildingKit): BuildingPlay.swings(k, Color.BLUE, true), Vector3(3.75, 2.55, 1.85)],
+		"slide": [func(k: BuildingKit): BuildingPlay.slide(k, Color.RED, Color.YELLOW), Vector3(3.9, 2.95, 1.45)],
+		"climber": [func(k: BuildingKit): BuildingPlay.climber(k, Color.GREEN), Vector3(2.4, 1.75, 2.4)],
+		"seesaw": [func(k: BuildingKit): BuildingPlay.seesaw(k, Color.YELLOW), Vector3(3.8, 1.2, 0.7)],
+		"sandbox": [func(k: BuildingKit): BuildingPlay.sandpit(k, k.rng), Vector3(3.0, 0.6, 3.0)],
+		"roundabout": [func(k: BuildingKit): BuildingPlay.roundabout(k, [Color.RED, Color.BLUE]), Vector3(2.3, 1.05, 2.3)],
+		"spring_rider": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.35, 1.3, 0.4)],
+		"duck": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.35, 1.3, 0.4)]}
+	var pg_boxes := {}
+	for pg_kind: String in plays:
+		var pl: Array = plays[pg_kind]
+		var plk := kit()
+		(pl[0] as Callable).call(plk)
+		var plb := _bounds(plk.sink.root, Transform3D.IDENTITY)
+		var pll: Vector3 = pl[1]
+		check(plb.size.x <= pll.x and plb.size.z <= pll.z and plb.end.y <= pll.y and plb.position.y >= -0.05, "a playground's piece keeps to its room (%s: %s, %s)" % [pg_kind, plb, pll])
+		check(plk.sink.parts <= 12, "a playground's piece is a few parts (%s: %d)" % [pg_kind, plk.sink.parts])
+		pg_boxes[pg_kind] = plb
+		plk.sink.root.free()
+	# ...and on any lot a playground is given (TownGen.playground_layout),
+	# no piece stands in another, in the railings, or on the benches and bin
+	# inside the gate
+	for pg_w: float in [13.0, 14.5, 17.0]:
+		for pg_depth: float in [14.5, 11.0, 9.4]:
+			var pg_rects := []
+			for pg_piece: Array in TownGen.playground_layout(pg_w, pg_depth):
+				var pg_b: AABB = pg_boxes[pg_piece[0]]
+				var pg_at: Vector2 = pg_piece[1]
+				# (in the lot's frame: x along the street, y into the lot; a
+				# piece turned "n" runs its own x into the lot)
+				var pg_r := Rect2(pg_at.x + pg_b.position.x, pg_at.y - pg_b.end.z, pg_b.size.x, pg_b.size.z)
+				if pg_piece[2] == "n":
+					pg_r = Rect2(pg_at.x - pg_b.end.z, pg_at.y + pg_b.position.x, pg_b.size.z, pg_b.size.x)
+				elif pg_piece[2] == "n_back":
+					pg_r = Rect2(pg_at.x - pg_b.end.z, pg_at.y - pg_b.end.x, pg_b.size.z, pg_b.size.x)
+				pg_rects.append([pg_piece[0], pg_r, pg_piece[0] in ["climber", "roundabout"]])
+			var pg_inside := Rect2(-pg_w * 0.5 + 0.35, -pg_depth * 0.5 + 0.35, pg_w - 0.7, pg_depth - 0.7)
+			# (and the council's notice, either side of the gate: see BuildingPlay.surfacing)
+			var pg_gate := [Rect2(pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6), Rect2(-pg_w * 0.25 - 0.95, -pg_depth * 0.5 + 1.1, 1.9, 0.6),
+				Rect2(-0.3, -pg_depth * 0.5 + 0.9, 0.6, 0.6), Rect2(1.5, -pg_depth * 0.5 + 0.55, 0.5, 0.3), Rect2(-2.0, -pg_depth * 0.5 + 0.55, 0.5, 0.3)]
+			for pg_i in pg_rects.size():
+				var pg_a: Array = pg_rects[pg_i]
+				check(pg_inside.encloses(pg_a[1]), "a playground's %s keeps inside its railings (%s x %s)" % [pg_a[0], pg_w, pg_depth])
+				for pg_g: Rect2 in pg_gate:
+					check(not pg_g.intersects(pg_a[1]), "a playground's %s keeps off the benches and the notice by the gate (%s x %s)" % [pg_a[0], pg_w, pg_depth])
+				for pg_j in range(pg_i + 1, pg_rects.size()):
+					var pg_c: Array = pg_rects[pg_j]
+					var pg_ra: Rect2 = pg_a[1]
+					var pg_rc: Rect2 = pg_c[1]
+					var pg_apart := not pg_ra.intersects(pg_rc)
+					if pg_a[2] and pg_c[2]:
+						# (two round things: their circles)
+						pg_apart = pg_ra.get_center().distance_to(pg_rc.get_center()) > (pg_ra.size.x + pg_rc.size.x) * 0.5
+					check(pg_apart, "a playground's %s and %s stand apart (%s x %s)" % [pg_a[0], pg_c[0], pg_w, pg_depth])
+	# ...and its floor, whichever way the lot runs: the rubber and its edging
+	# keep inside the railings and lie on the ground, the rubber faces up and
+	# carries its colours (and its wear) at every corner, the notice stands
+	# on the ground, and it is a few parts
+	for pg_side: float in [1.0, -1.0]:
+		var pfk := kit()
+		# (a lot of a size no town has, so its rubber is made here and its
+		# arrays are still the ones it was made from)
+		BuildingPlay.surfacing(pfk, 14.3, 10.7, TownGen.playground_layout(14.3, 10.7), pg_side, pfk.rng)
+		var pfb := _bounds(pfk.sink.root, Transform3D.IDENTITY)
+		check(pfb.size.x <= 13.55 and pfb.size.z <= 9.95 and pfb.position.y >= -0.15 and pfb.position.y < 0.0 and pfb.end.y <= 2.0, "a playground's floor keeps inside its railings, on the ground (%s)" % [pfb])
+		check(pfk.sink.parts <= 12, "a playground's floor is a few parts (%d)" % pfk.sink.parts)
+		var pf_pours := 0
+		for pf_child in pfk.sink.root.get_children():
+			var pfm := pf_child as MeshInstance3D
+			if pfm == null or pfm.material_override != Mats.get_mat("rubber_crumb"):
+				continue
+			pf_pours += 1
+			var pfa: Array = pfm.mesh.get_meta(&"src") if pfm.mesh.has_meta(&"src") else pfm.mesh.surface_get_arrays(0)
+			var pfv: PackedVector3Array = pfa[Mesh.ARRAY_VERTEX]
+			var pfc: PackedColorArray = pfa[Mesh.ARRAY_COLOR]
+			check(pfc.size() == pfv.size(), "the rubber carries a colour at every corner")
+			var pf_flat := true
+			var pf_up := true
+			var pf_worn := 1.0
+			for pf_i in range(0, pfv.size(), 3):
+				for pf_k in 3:
+					var pf_p := pfv[pf_i + pf_k]
+					pf_flat = pf_flat and pf_p.y >= BuildingPlay.POUR_TOP - 0.011 and pf_p.y <= BuildingPlay.POUR_TOP + 0.02 and absf(pf_p.x) <= 6.651 and absf(pf_p.z) <= 4.851
+					pf_worn = minf(pf_worn, pfc[pf_i + pf_k].a)
+				# (Godot's front faces wind clockwise seen from outside)
+				pf_up = pf_up and (pfv[pf_i + 1] - pfv[pf_i]).cross(pfv[pf_i + 2] - pfv[pf_i]).y <= 0.0
+			check(pf_flat, "the rubber lies on the ground inside its edging (side %s)" % pg_side)
+			check(pf_up, "the rubber faces up (side %s)" % pg_side)
+			check(pf_worn < 0.3, "the rubber is worn through somewhere (side %s: %s)" % [pg_side, pf_worn])
+		check(pf_pours == 1, "a playground's floor is one pour (%d)" % pf_pours)
+		# (and the dead leaves lie on it, in drifts: a few dozen of them, all
+		# inside the edging and just over the rubber)
+		var lf_count := 0
+		var lf_inside := true
+		var lf_out := Vector3.ZERO
+		for lf_child in pfk.sink.root.get_children():
+			var lfm := lf_child as MeshInstance3D
+			if lfm == null or lfm.material_override != Mats.get_mat("plain") or not lfm.mesh.has_meta(&"src"):
+				continue
+			var lfv: PackedVector3Array = (lfm.mesh.get_meta(&"src") as Array)[Mesh.ARRAY_VERTEX]
+			if lfv.is_empty() or lfv[0].y > 0.2:
+				continue
+			lf_count += lfv.size() / 6
+			for lf_p in lfv:
+				if not (absf(lf_p.x) <= 6.651 and absf(lf_p.z) <= 4.851 and lf_p.y > BuildingPlay.POUR_TOP + 0.01 and lf_p.y < BuildingPlay.POUR_TOP + 0.03):
+					lf_inside = false
+					lf_out = lf_p
+		check(lf_count >= 30 and lf_count <= 250, "a playground's floor has a few dozen leaves (%d)" % lf_count)
+		check(lf_inside, "the leaves lie just over the rubber inside the edging (side %s: %s)" % [pg_side, lf_out])
+		pfk.sink.root.free()
+	# A spring rider's animal is one moulding: its outline smoothed round
+	# its points, the right way round, its faces triangulated (not the fan
+	# it falls back on)
+	for rd_points: Array in [BuildingPlay._HORSE, BuildingPlay._DUCK, BuildingPlay._BEAK, BuildingPlay._HORSE_SADDLE, BuildingPlay._DUCK_WING] + BuildingPlay._HORSE_DARK:
+		var rd_outline := BuildingPlay._smooth(rd_points, 4 if rd_points.size() > 12 else 2)
+		var rd_area := 0.0
+		for rd_i in rd_outline.size():
+			rd_area += rd_outline[rd_i].cross(rd_outline[(rd_i + 1) % rd_outline.size()])
+		check(rd_area > 0.0 and not Geometry2D.triangulate_polygon(rd_outline).is_empty(), "a spring rider's moulding is a simple outline, counter-clockwise (%d corners)" % rd_outline.size())
+
 	# A side's HQ stands its containers and command post where its parts are,
 	# turned the way the battle puts it: its wall out in front (-z, towards
 	# the enemy), its gate on the road's side (+x), its drive in running out
@@ -515,15 +689,137 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
+	# A ruin's wall (dark, with no world: as a ruined house's) breaks off along
+	# its top, no higher than the wall stood nor out past its ends, in render,
+	# brick, stone or boards, plain or round an opening; what lies fallen at
+	# its foot lies flat within a metre of it inside, and outside no further
+	# than the debris a dark house sheds (BuildingWeathering.spill, out to a
+	# metre and a half and a lath's length). Its parts, its cover, stay whole.
+	for ci in [1, 2, 4, BuildingMaterials.HOUSE.find("timber")]:
+		for v in 4:
+			var rw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, true)
+			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
+			var rwb := _bounds(rw, Transform3D.IDENTITY)
+			var lwb := _bounds(lw, Transform3D.IDENTITY)
+			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
+			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
+			# (and nothing hangs or stands off its room face higher than the
+			# wall still stands everywhere, RUIN_LOW, but the charred joist
+			# stubs in their pockets near its old top)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
+			# (and what it dropped outside, more than a stride off its face,
+			# lies on the ground: nothing out there higher than a knee)
+			var rout := _room_side_above(rw, Transform3D(Basis.FLIP_Z, Vector3.ZERO), -0.6, 0.6, INF)
+			check(rout == 0, "what fell outside a ruin's wall lies on the ground (%d, %d: %d faces up off it)" % [ci, v, rout])
+			rw.free()
+			lw.free()
+	# ... and a weatherboarded one burns rather than breaks: above where it may
+	# break off (RUIN_LOW and a little) it's a frame and its boards, so nothing
+	# up there has a top deeper than a stud (the old crown stood in blocks the
+	# wall's whole depth, flat-topped like a battlement)
+	var tmb_ci := BuildingMaterials.HOUSE.find("timber")
+	for tmb_v in 4:
+		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
+		# (a shop's front stands whole, its plate on the head of its window)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
+		tmb_w.free()
+	# ... along its courses: brick at its bed joints (a fourteenth of a metre
+	# apart in the world, wherever the wall's foot is), stone at its three
+	# course heights in turn, from where its body stops to where it stood.
+	for foot: float in [0.0, 0.31, 12.47]:
+		for finish: String in ["brick", "stone"]:
+			var lv := Structure._ruin_courses(finish, foot)
+			var ok := lv[0] == Structure.RUIN_CUT and lv[lv.size() - 1] == Structure.RUIN_TOP and lv.size() >= 5
+			for i in range(1, lv.size() - 1):
+				var y: float = lv[i] + foot
+				ok = ok and lv[i] > lv[i - 1]
+				if finish == "brick":
+					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
+				else:
+					var o := fposmod(y, 0.86)
+					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
+			check(ok, "a ruin's %s wall breaks along its courses (%.2f: %s)" % [finish, foot, lv])
+	# ... in two leaves, the face's and the room's, each standing end to end
+	# along the wall (no gap down to its body) and nowhere lower than over
+	# the room's plaster (RUIN_LINED), its runs in order, none above the old
+	# top nor below its body.
+	for rnp_ci in [1, 2, 4]:
+		for rnp_v in 4:
+			for rnp_l: float in [2.8, 4.6]:
+				var rnp_gaps: Array = [[], [Rect2(-0.65, 1.0, 1.3, 1.0)], [Rect2(-0.95, 0.0, 1.9, 2.2)],
+					[Rect2(-Structure.shop_window_w(rnp_l) * 0.5, Structure.SHOP_SILL, Structure.shop_window_w(rnp_l), Structure.SHOP_HEAD - Structure.SHOP_SILL)]][rnp_v]
+				var rnp_st := Structure.new()
+				rnp_st.skind = "house_wall"
+				rnp_st.variant = rnp_v
+				rnp_st.dark = true
+				var rnp_rng := RandomNumberGenerator.new()
+				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
+				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				rnp_st.free()
+				var rnp_ok := true
+				var rnp_ends := {1: -INF, -1: -INF}
+				for rnp_r: Array in rnp_runs:
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					for rnp_leaf: int in [1, -1]:
+						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
+							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
+							rnp_ends[rnp_leaf] = float(rnp_r[1])
+				var rnp_x := -rnp_l * 0.5 + 0.01
+				while rnp_x < rnp_l * 0.5 - 0.01:
+					for rnp_side: int in [1, -1]:
+						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+					rnp_x += 0.05
+				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
+	# A research post's dress keeps to its block and the ground beside it: the
+	# parapet on its roof, the generator and blast wall by its walls.
+	var rp := Structure.preview_model("research", 0)
+	var rpb := _bounds(rp, Transform3D.IDENTITY)
+	check(rp.get_child_count() > 0 and rpb.size.x <= 10.5 and rpb.size.z <= 9.8 and rpb.position.y >= -0.05 and rpb.end.y < 9.5, "a research post keeps to its plot (%s)" % rpb)
+	rp.free()
+	# Its glazing stands a hand back in the reveal its wall panels leave, with
+	# the panels' depth to spare behind the glass.
+	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	# Its T-walls stand on their feet within their own length; its dish's
+	# frame sits on the deck and the reflector clears it; the reflector's
+	# concave face looks along its boresight, every face of it wound the way
+	# its normals point (so neither side shows its back).
+	var rtk := kit()
+	BuildingDepot.t_wall(rtk, 1.25, 2.0, Color(0.5, 0.5, 0.48), rtk.rng)
+	var rtb := _bounds(rtk.sink.root, Transform3D.IDENTITY)
+	check(absf(rtb.position.y) < 0.002 and rtb.end.y < 2.07 and rtb.size.x < 1.27 and rtb.size.z < 0.86, "a T-wall stands on its foot within its own length (%s)" % rtb)
+	rtk.sink.root.free()
+	var rdk := kit()
+	BuildingFittings.dish(rdk, Vector3(0, 3.0, 0), 1.2, Vector3(0.75, 0, 0.25), Color(0.8, 0.8, 0.77), 0.9, true)
+	var rdb := _hull(rdk.sink.root)
+	check(rdb.position.y >= 2.999 and rdb.end.y < 6.0 and rdb.size.x < 2.9 and rdb.size.z < 2.9, "a roof dish stands on its frame on the deck (%s)" % rdb)
+	rdk.sink.root.free()
+	for rr: float in [0.3, 1.2]:
+		for rf_rim: bool in [false, true]:
+			var rfa := BuildingFittings.reflector(rr, 0.3 if rr > 0.5 else 0.2, rf_rim).surface_get_arrays(0)
+			var rfv: PackedVector3Array = rfa[Mesh.ARRAY_VERTEX]
+			var rfn: PackedVector3Array = rfa[Mesh.ARRAY_NORMAL]
+			var rf_wrong := 0
+			for i in range(0, rfv.size(), 3):
+				if (rfv[i + 1] - rfv[i]).cross(rfv[i + 2] - rfv[i]).dot(rfn[i] + rfn[i + 1] + rfn[i + 2]) > 0.0:
+					rf_wrong += 1
+			check((rf_rim or rfn[0].y > 0.9) and rf_wrong == 0, "a dish's reflector faces its boresight, wound as it's shaded (r %.1f, rim %s: %d wrong)" % [rr, rf_rim, rf_wrong])
+	# Stencilled lettering is real geometry, flat on its face and the size asked
+	var rsk := kit()
+	BuildingFittings.stencil(rsk, "R-654", 0.3, Color(0.1, 0.1, 0.1))
+	var rsb := _hull(rsk.sink.root)
+	check(rsb.size.y > 0.28 and rsb.size.y < 0.36 and rsb.size.x > 0.8 and rsb.size.x < 1.3 and rsb.size.z < 0.001, "a stencil is lettering of the height asked, flat on its face (%s)" % rsb)
+	rsk.sink.root.free()
 	# What stands at the kerb keeps to its spot: a lamp's head out over the
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
-	# (the bounds of a turned lantern or sign are a turned square's;
-	# the sign now turns in its face plane, making that box wider, not deeper).
+	# (the bounds of a turned lantern or sign are a turned square's; a stop
+	# sign's are a little deeper for its post's lean and its turn on the post).
 	var kerbs := [[func(k: BuildingKit): BuildingKerbside.column(k), Vector3(2.0, 6.45, 0.45)],
 		[func(k: BuildingKit): BuildingKerbside.pole_lamp(k), Vector3(1.45, 6.05, 0.65)],
 		[func(k: BuildingKit): BuildingKerbside.lantern_post(k), Vector3(0.75, 4.95, 0.75)],
 		[func(k: BuildingKit): BuildingKerbside.hydrant(k), Vector3(0.55, 0.8, 0.36)],
-		[func(k: BuildingKit): BuildingKerbside.stop_sign(k, k.rng), Vector3(1.03, 2.67, 0.12)],
+		[func(k: BuildingKit): BuildingKerbside.stop_sign(k, k.rng), Vector3(0.85, 2.6, 0.17)],
 		[func(k: BuildingKit): BuildingKerbside.mailbox(k, Color.BLUE, true), Vector3(0.3, 1.42, 0.5)],
 		[func(k: BuildingKit): BuildingKerbside.cabinet(k), Vector3(1.25, 1.5, 0.75)]]
 	for kb: Array in kerbs:
@@ -533,6 +829,113 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var kbl: Vector3 = kb[1]
 		check(kbb.size.x <= kbl.x and kbb.size.z <= kbl.z and kbb.end.y <= kbl.y and kbb.position.y >= -0.01, "a kerbside piece keeps to its spot (%s, %s)" % [kbb, kbl])
 		kbk.sink.root.free()
+	# A stop sign's STOP is one flat part lying a few millimetres in front of
+	# the red (never level with it, where the two would flicker, nor through
+	# it to the back), centred on the face, a third of its height, and clear
+	# of the white border all round; measured in the sign's own frame (the
+	# blank's), since the sign stands a little out of true on its post. The
+	# border and the red meet edge to edge on one plane, the blank's fold runs
+	# back from their edge, and the post's foot stands on the ground.
+	# A sign's wear (its gouges), where it has any, lies level with the legend,
+	# in the red and clear of the word, and never over another mark.
+	var stp_marks := [BuildingKerbside._scratches(0, false), BuildingKerbside._scratches(1, false), BuildingKerbside._scratches(2, false)]
+	var stp_worn := 0
+	for stp_seed in 8:
+		var stp_k := kit()
+		stp_k.rng.seed = stp_seed
+		BuildingKerbside.stop_sign(stp_k, stp_k.rng)
+		var stp_word := BuildingKerbside.stop_letters()
+		var stp_blank := BuildingKerbside.stop_blank()
+		var stp_frame := Transform3D()
+		var stp_word_xf := Transform3D()
+		var stp_found := 0
+		var stp_mark_xfs := []
+		for stp_child in stp_k.sink.root.get_children():
+			var stp_mi := stp_child as MeshInstance3D
+			if stp_mi == null:
+				continue
+			if stp_mi.mesh == stp_blank:
+				stp_frame = stp_mi.transform
+			elif stp_mi.mesh == stp_word:
+				stp_found += 1
+				stp_word_xf = stp_mi.transform
+			elif stp_mi.mesh in stp_marks:
+				stp_mark_xfs.append([stp_mi.transform, stp_mi.mesh])
+		check(stp_found == 1, "a stop sign's lettering is one part (%d)" % stp_found)
+		var stp_b: AABB = stp_frame.affine_inverse() * stp_word_xf * stp_word.get_aabb()
+		var stp_mark_boxes := []
+		for stp_m: Array in stp_mark_xfs:
+			stp_worn += 1
+			var stp_mb: AABB = stp_frame.affine_inverse() * (stp_m[0] as Transform3D) * (stp_m[1] as Mesh).get_aabb()
+			var stp_mm := stp_mb.get_center()
+			var stp_mh := stp_mb.size * 0.5
+			var stp_in: float = BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER - 0.01
+			check(not stp_mb.intersects(stp_b) and absf(stp_mm.z + 0.003) < 0.0005 and absf(stp_mm.x) + stp_mh.x <= stp_in and absf(stp_mm.y) + stp_mh.y <= stp_in and (absf(stp_mm.x) + stp_mh.x + absf(stp_mm.y) + stp_mh.y) / sqrt(2.0) <= stp_in, "a stop sign's wear lies in the red, level with the word and clear of it (%s)" % stp_mb)
+			for stp_other: AABB in stp_mark_boxes:
+				check(not stp_mb.intersects(stp_other), "a stop sign's marks never overlap (%s, %s)" % [stp_mb, stp_other])
+			stp_mark_boxes.append(stp_mb)
+		check(stp_b.size.z < 0.0005 and stp_b.end.z < -0.001 and stp_b.position.z > -0.006, "a stop sign's lettering lies just in front of its face (%s)" % stp_b)
+		var stp_mid := stp_b.get_center()
+		check(absf(stp_mid.x) < 0.005 and absf(stp_mid.y) < 0.005 and absf(stp_b.size.y - BuildingKerbside.STOP_CAP) < 0.005, "a stop sign's lettering is centred and a third of its height (%s)" % stp_b)
+		# (the red octagon's flats, less a margin: across, up and down, and
+		# on the diagonals)
+		var stp_flat: float = BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER - 0.02
+		var stp_half := stp_b.size * 0.5
+		check(stp_half.x + absf(stp_mid.x) <= stp_flat and stp_half.y + absf(stp_mid.y) <= stp_flat and (stp_half.x + stp_half.y) / sqrt(2.0) <= stp_flat, "a stop sign's lettering keeps inside its white border (%s)" % stp_b)
+		check(absf(stp_frame.origin.y - BuildingKerbside.STOP_Y) < 0.01 and stp_frame.basis.y.angle_to(Vector3.UP) < 0.04, "a stop sign stands near enough upright at its height (%s)" % stp_frame)
+		var stp_all := _bounds(stp_k.sink.root, Transform3D.IDENTITY)
+		check(stp_all.position.y > -0.005 and stp_all.position.y < 0.002, "a stop sign's post stands on the ground (%s)" % stp_all)
+		stp_k.sink.root.free()
+	check(stp_worn >= 2 and stp_worn <= 6, "some stop signs carry wear, not all (%d marks over eight seeds)" % stp_worn)
+	# The border and the red: one plane, the red's edge the clean white's inner
+	# edge exactly (no gap to see through, no overlap to flicker); the white
+	# and its two bands of road dirt tile the border, the dirt only along its
+	# lower third; and the blank's fold runs back from the border's edge.
+	var stp_white: ArrayMesh = BuildingKit.shape("sign_white|stop", func() -> Array: return [])
+	var stp_dirt: Array = [BuildingKit.shape("sign_dirt|stop", func() -> Array: return []), BuildingKit.shape("sign_grime|stop", func() -> Array: return [])]
+	var stp_red: ArrayMesh = BuildingKit.shape("sign_fill|stop", func() -> Array: return [])
+	var stp_rb: AABB = stp_white.get_aabb()
+	for stp_d: ArrayMesh in stp_dirt:
+		stp_rb = stp_rb.merge(stp_d.get_aabb())
+		var stp_ddb := stp_d.get_aabb()
+		check(stp_ddb.size.z < 0.0001 and stp_ddb.end.y < -BuildingKerbside.STOP_HALF * 0.3, "a stop sign's dirt lies along its border's lower edges only (%s)" % stp_ddb)
+	var stp_db := stp_red.get_aabb()
+	check(stp_rb.size.z < 0.0001 and stp_db.size.z < 0.0001 and absf(stp_rb.position.z - stp_db.position.z) < 0.0001, "a stop sign's border and red lie in one plane (%s, %s)" % [stp_rb, stp_db])
+	check(absf(stp_rb.size.x - BuildingKerbside.STOP_HALF * 2.0) < 0.001 and absf(stp_db.size.x - (BuildingKerbside.STOP_HALF - BuildingKerbside.STOP_BORDER) * 2.0) < 0.001, "a stop sign is 750 mm across its flats, its border 25 mm (%s, %s)" % [stp_rb, stp_db])
+	var stp_red_edge := {}
+	for stp_p in (stp_red.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		if stp_p.length() > 0.001:
+			stp_red_edge[stp_p] = true
+	var stp_inner := 0
+	for stp_p in (stp_white.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		if stp_red_edge.has(stp_p):
+			stp_inner += 1
+	check(stp_inner > 0 and stp_inner == (stp_white.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 2, "a stop sign's red meets its border's inner edge exactly (%d)" % stp_inner)
+	var stp_bb := BuildingKerbside.stop_blank().get_aabb()
+	check(absf(stp_bb.size.x - stp_rb.size.x) < 0.001 and absf(stp_bb.position.z) < 0.0001 and absf(stp_bb.size.z - BuildingKerbside.STOP_RIM) < 0.0001, "a stop sign's blank folds back from the border's edge (%s)" % stp_bb)
+	# The parking sign: within its spot (its post on the ground), its hours
+	# in two lines inside the plate's printed border and in front of it, the
+	# P in front of the blue; and the clamps on both signs are the same few
+	# shared meshes (one rail, one clamp a post size), not parts a bolt each.
+	var pks_k := kit()
+	BuildingKerbside.parking_sign(pks_k)
+	var pks_b := _bounds(pks_k.sink.root, Transform3D.IDENTITY)
+	check(pks_b.size.x <= 0.5 and pks_b.end.y <= 2.6 and pks_b.size.z <= 0.15 and absf(pks_b.position.y) < 0.002, "a parking sign keeps to its spot, on the ground (%s)" % pks_b)
+	var pks_words := [BuildingKerbside.sign_word("MO-SA", 0.06), BuildingKerbside.sign_word("8-18 h", 0.06)]
+	var pks_lines := 0
+	var pks_meshes := {}
+	for pks_child in pks_k.sink.root.get_children():
+		var pks_mi := pks_child as MeshInstance3D
+		pks_meshes[pks_mi.mesh] = int(pks_meshes.get(pks_mi.mesh, 0)) + 1
+		if pks_mi.mesh in pks_words:
+			pks_lines += 1
+			var pks_wb: AABB = pks_mi.transform * pks_mi.mesh.get_aabb()
+			var pks_mid := pks_wb.get_center() - Vector3(0, 1.91, 0)
+			check(absf(pks_mid.x) + pks_wb.size.x * 0.5 <= 0.21 and absf(pks_mid.y) + pks_wb.size.y * 0.5 <= 0.08 and pks_wb.end.z < -0.0575 and pks_wb.size.z < 0.0005, "a parking plate's hours lie inside its border, in front of it (%s)" % pks_wb)
+	check(pks_lines == 2, "a parking plate has its hours in two lines (%d)" % pks_lines)
+	var pks_clamp := BuildingKit.shape("sign_clamp|%.3f|%.3f" % [0.03, 0.054], func() -> Array: return [])
+	check(int(pks_meshes.get(pks_clamp, 0)) == 2, "a parking sign hangs on two shared clamps, one a panel (%d)" % int(pks_meshes.get(pks_clamp, 0)))
+	pks_k.sink.root.free()
 	# The water tower stands on its piers within its footprint, its finial at
 	# 13.5 m or so.
 	var towk := kit()
@@ -564,6 +967,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		for child in rk2.sink.root.get_children():
 			var box: AABB = (child as MeshInstance3D).transform * (child as MeshInstance3D).mesh.get_aabb()
 			check(box.end.y <= 0.26 and absf(box.get_center().x) < 4.5 and absf(box.get_center().z) < 3.8, "a ruin's debris lies flat in its room (%s)" % box)
+			# (and its fallen rafters, burned through, lie inside its walls, end
+			# to end: nothing pokes out through them)
+			if box.size.y > 0.06:
+				check(box.position.x >= -4.3 and box.end.x <= 4.3 and box.position.z >= -3.6 and box.end.z <= 3.6, "a ruin's fallen rafters lie inside its walls (%s)" % box)
 		rk2.sink.root.free()
 	# Rain and the war on a wall keep to its face (boards and sandbags on the
 	# sill no more than a hand's breadth out), strikes miss the openings, and a
@@ -869,7 +1276,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for name: String in reach:
 		var fk := kit()
 		(reach[name][0] as Callable).call(fk)
-		var fb := _bounds(fk.sink.root, Transform3D.IDENTITY)
+		var fb := _hull(fk.sink.root)
 		var span: Vector2 = reach[name][1]
 		check(fk.sink.root.get_child_count() > 0 and fb.position.x >= span.x and fb.end.x <= span.y, "a %s keeps its width on the wall (%s)" % [name, fb])
 		check(fb.position.z >= -0.2 and fb.end.z <= reach[name][2] and fb.position.y >= -0.05 and fb.end.y <= 2.65, "a %s keeps to the face, clear of the gutter (%s)" % [name, fb])
@@ -989,6 +1396,45 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var spb := _bounds(spk.sink.root, Transform3D.IDENTITY)
 		check(spb.position.y >= -0.04 and spb.end.y <= 0.2 and spb.position.x >= -1.55 and spb.end.x <= 1.55 and spb.position.z >= 0.0 and spb.end.z <= 1.85, "debris lies flat by its wall (%s)" % spb)
 		spk.sink.root.free()
+	# What comes off a wall, and what a fallen one leaves in a heap, is what
+	# it was built of: a brick or rendered wall's are its bricks and mortar
+	# (never the grey stone of a stone wall's), a stone wall's its stones
+	# (never a brick), a weatherboarded one's its charred boards (neither);
+	# and still lying flat, in the same place.
+	var stone_mat := Mats.get_mat("rubble")
+	var brick_mat := Mats.get_mat("brick")
+	var cap_mat := Mats.get_mat("fieldstone_cap")
+	var char_mat := Mats.get_mat("charred")
+	for made: String in ["brick", "render", "stone", "boards"]:
+		var wrong := 0
+		var own := 0
+		for s in 6:
+			var mk := kit()
+			mk.rng.seed = s
+			var col := Color(0.6, 0.55, 0.46) if made == "stone" else Color(0.42, 0.27, 0.22)
+			BuildingWeathering.spill(mk, 2.8, Color(0.72, 0.66, 0.55), mk.rng, made, col)
+			var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
+			check(mb.position.y >= -0.04 and mb.end.y <= 0.2 and mb.position.x >= -1.55 and mb.end.x <= 1.55 and mb.position.z >= 0.0 and mb.end.z <= 1.85, "a %s wall's debris lies flat by it (%s)" % [made, mb])
+			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else null)
+			for c in mk.sink.root.get_children():
+				var mi := c as MeshInstance3D
+				if mi == null:
+					continue
+				var m := mi.material_override
+				if m == stone_mat or m == brick_mat:
+					wrong += 1
+				elif made == "boards":
+					if m == cap_mat:
+						wrong += 1
+					elif m == char_mat:
+						own += 1
+				elif m == cap_mat:
+					var e := mi.mesh.get_aabb().size
+					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
+					own += 1
+					if brick_size == (made == "stone"):
+						wrong += 1
+		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, {"stone": "stone", "boards": "charred boards"}.get(made, "brick"), own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)
 	check(_bounds(dark_wall, Transform3D.IDENTITY).end.z > _bounds(lit_wall, Transform3D.IDENTITY).end.z + 0.5, "a dark house's wall has its debris in front of it")
