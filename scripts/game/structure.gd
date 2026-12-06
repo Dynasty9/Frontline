@@ -972,7 +972,7 @@ func exit_pos() -> Vector3:
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
 var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
-var holes := PackedVector3Array()  # (a house wall) its shell holes: along it, up it, radius
+var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
 ## Excavation survives bombardment; collapsed earth reduces the usable depth.
@@ -1015,7 +1015,7 @@ func take_damage(amount: float, _source = null) -> void:
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
 	hp -= amount
-	if skind == "house_wall" and hole_from != Vector3.INF:
+	if (skind == "house_wall" or skind == "roof") and hole_from != Vector3.INF:
 		if hp > 0.0 and amount >= HOLE_DMG:
 			_hole_at(hole_from, amount)
 		hole_from = Vector3.INF
@@ -1047,29 +1047,41 @@ func take_damage(amount: float, _source = null) -> void:
 # A rocket, a shell or a heavy grenade that bursts on a house wall without
 # bringing it down punches a hole through it, as big as the blast was heavy:
 # brick and block hole cleanly where the charge struck, the render round it
-# spalls off, and the face is scarred and sooted further out. The holes stay
-# as the fight goes on, so a house that's been fought over shows it, and a
-# wall holed again near an old hole has it torn wider. (Just looks: what
-# the wall stops is its strength, as before; a man can't climb through.)
+# spalls off, and the face is scarred and sooted further out. A mortar bomb
+# or a shell that comes down through a roof and bursts in the house blows
+# the tiles and battens out round where it came through. The holes stay as
+# the fight goes on, so a house that's been fought over shows it, and one
+# holed again near an old hole has it torn wider. (Just looks: what the wall
+# stops is its strength, as before; a man can't climb through.)
 
 const HOLE_DMG := 80.0  # (of damage in one blast)
 const MAX_HOLES := 4
 
 
-## (server) A blast at `p` that did `amount` holes this wall.
+## (server) A blast at `p` that did `amount` holes this wall or roof.
 func _hole_at(p: Vector3, amount: float) -> void:
 	var l := Basis(Vector3.UP, -yaw) * (p - position)
-	if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
-		return  # (it burst off its end, or against the wall at right angles to it)
-	var r := clampf(0.12 + amount / 450.0, 0.22, 0.7)
-	var half := size.x * 0.5 - r - 0.1
-	if half <= 0.0:
-		return
-	var at := Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
-	# (a round through the window or the door leaves no hole: it went in)
-	for g: Rect2 in _openings():
-		if g.grow(r * 0.5).has_point(at):
+	var r: float
+	var at: Vector2
+	if skind == "roof":
+		# (a burst inside the house: the round came down through the roof
+		# over it; a church's slate on its great trusses takes more than that)
+		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
 			return
+		r = clampf(0.25 + amount / 400.0, 0.4, 1.1)
+		at = Vector2(clampf(l.x, -size.x * 0.5 + r, size.x * 0.5 - r), clampf(l.z, -size.z * 0.5 + r, size.z * 0.5 - r))
+	else:
+		if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
+			return  # (it burst off its end, or against the wall at right angles to it)
+		r = clampf(0.12 + amount / 450.0, 0.22, 0.7)
+		var half := size.x * 0.5 - r - 0.1
+		if half <= 0.0:
+			return
+		at = Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
+		# (a round through the window or the door leaves no hole: it went in)
+		for g: Rect2 in _openings():
+			if g.grow(r * 0.5).has_point(at):
+				return
 	# torn wider where it's holed already
 	var near := -1
 	for i in holes.size():
@@ -1081,7 +1093,7 @@ func _hole_at(p: Vector3, amount: float) -> void:
 		return
 	if near >= 0:
 		var h := holes[near]
-		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 0.95))
+		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == "roof" else 0.95))
 	else:
 		holes.append(Vector3(at.x, at.y, r))
 	net_dirty = true
@@ -1091,9 +1103,11 @@ func _hole_at(p: Vector3, amount: float) -> void:
 		_draw_holes()
 
 
-## (view) Its shell holes, as decals through both its faces (Vfx.hole_texture).
-## They mark only this wall: its meshes carry Res.WALL_MARK_LAYER, which the
-## decals keep to. A ruin's broken top has none above its break.
+## (view) Its shell holes, as decals (Vfx.hole_texture): through both a
+## wall's faces, or down onto a roof's slopes (eaves to ridge; not the
+## gables and chimneys, which face aside). They mark only this wall or roof:
+## its meshes carry Res.WALL_MARK_LAYER, which the decals keep to. A ruin's
+## broken top has none above its break.
 func _draw_holes() -> void:
 	if model == null:
 		return
@@ -1106,17 +1120,24 @@ func _draw_holes() -> void:
 	var tex: ImageTexture = world.fx.vfx.hole_texture()
 	var node := Node3D.new()
 	node.name = "Holes"
+	var rise := 0.75 * minf(size.x, size.z) * 0.5 + 0.8  # (to over the steepest ridge)
 	for h in holes:
 		if _ruined and h.y + h.z * 0.5 > RUIN_CUT:
 			continue
 		var d := Decal.new()
 		d.texture_albedo = tex
 		d.cull_mask = Res.WALL_MARK_LAYER
-		# (projected along the wall's thickness: its -Y turned to face it)
-		d.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, h.x * 7.0)
-		d.position = Vector3(h.x, h.y, 0.0)
 		var w := h.z * 2.0 / 0.5  # (the hole is half the texture across, the scar the rest)
-		d.size = Vector3(w, 1.4, w)
+		if skind == "roof":
+			d.basis = Basis(Vector3.UP, h.x * 7.0 + h.y)
+			d.position = Vector3(h.x, size.y + rise * 0.5 - 0.3, h.y)
+			d.size = Vector3(w, rise + 0.6, w)
+			d.normal_fade = 0.2
+		else:
+			# (projected along the wall's thickness: its -Y turned to face it)
+			d.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, h.x * 7.0)
+			d.position = Vector3(h.x, h.y, 0.0)
+			d.size = Vector3(w, 1.4, w)
 		d.upper_fade = 0.0
 		d.lower_fade = 0.0
 		node.add_child(d)

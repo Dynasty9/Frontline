@@ -968,7 +968,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   of the walls under it are down (`Structure._walls_gone`). A rocket or shell that bursts against a house wall and
   doesn't bring it down holes it where it struck, as big as the blast was heavy: a torn black hole through both
   faces, broken brick round it, the face spalled and sooted further out; another hit beside it tears it wider, and a
-  round through a window or a hand grenade leaves none (`Structure._hole_at`, replicated as `holes`, drawn as decals
+  round through a window or a hand grenade leaves none. A mortar bomb or shell that comes down through a roof and
+  bursts in the house blows a hole in the tiles over where it burst (`Structure._hole_at`, replicated as `holes`, drawn as decals
   that mark only that wall; counter `wall_holed`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,

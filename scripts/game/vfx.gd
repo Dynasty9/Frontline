@@ -1538,10 +1538,12 @@ func hole_texture() -> ImageTexture:
 			# (torn, not drilled: a few big lobes where courses gave way, and
 			# small bites out of the edge)
 			var a := Vector2(cos(ang), sin(ang))
-			var lobes := n.get_noise_2d(a.x * 60.0, a.y * 60.0) * 0.16
-			var jag := lobes + n.get_noise_2d(a.x * 260.0 + 90.0, a.y * 260.0) * 0.035 + n.get_noise_2d(x * 2.0, y * 2.0) * 0.04
+			# ((the noise is sampled round a circle: its radius sets how many
+			# lobes - about four - and bites))
+			var lobes := n.get_noise_2d(a.x * 13.0, a.y * 13.0) * 0.28
+			var jag := lobes + n.get_noise_2d(a.x * 90.0 + 90.0, a.y * 90.0) * 0.06 + n.get_noise_2d(x * 2.0, y * 2.0) * 0.04
 			var hole := 0.3 + jag
-			var rim := hole + 0.14 + n.get_noise_2d(x * 1.3 + 50.0, y * 1.3) * 0.1
+			var rim := hole + 0.06 + maxf(n.get_noise_2d(x * 1.3 + 50.0, y * 1.3), 0.0) * 0.22
 			var grain := n.get_noise_2d(x * 6.0, y * 6.0) * 0.5 + 0.5
 			var col: Color
 			var al := 1.0
@@ -1553,7 +1555,7 @@ func hole_texture() -> ImageTexture:
 				# the broken edge: brick ends and mortar, darker inward where
 				# it's in the hole's shadow
 				var t := (r - hole) / maxf(rim - hole, 0.01)
-				col = brick.lerp(mortar, 0.25 + 0.5 * grain * grain).darkened(0.45 * (1.0 - t))
+				col = brick.lerp(mortar, 0.25 + 0.5 * grain * grain).darkened(0.3 + 0.4 * (1.0 - t))
 			else:
 				# the blast's scar: spalled pale near, sooty in streaks, fading
 				var t := clampf((r - rim) / maxf(1.0 - rim, 0.01), 0.0, 1.0)

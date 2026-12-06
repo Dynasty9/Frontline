@@ -71,3 +71,18 @@ func test_a_grenade_scars_but_does_not_hole() -> void:
 	w.take_damage(150.0)
 	eq(w.holes.size(), 1, "a rocket's worth didn't")
 	world.free()
+
+
+## A round that came down through a roof and burst in the house holes the
+## roof over where it burst; one that burst outside the house doesn't.
+func test_a_shell_bursting_in_the_house_holes_the_roof_over_it() -> void:
+	var world := _world()
+	var roof := _wall(world)
+	roof.skind = "roof"
+	roof.size = Vector3(8.0, 3.0, 6.0)
+	roof._hole_at(Vector3(1.5, 0.3, -1.0), 300.0)
+	eq(roof.holes.size(), 1, "a mortar bomb bursting in the house didn't hole its roof")
+	check(absf(roof.holes[0].x - 1.5) < 0.01 and absf(roof.holes[0].y + 1.0) < 0.01, "the roof's hole isn't over the burst (%s)" % roof.holes[0])
+	roof._hole_at(Vector3(6.0, 0.3, 0.0), 300.0)
+	eq(roof.holes.size(), 1, "a burst out in the garden holed the roof")
+	world.free()
