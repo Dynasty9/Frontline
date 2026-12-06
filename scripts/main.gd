@@ -135,6 +135,7 @@ func _ready() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if args.has("managed-server"):
 		Net.game_start.connect(_on_game_start)
+		LocalServer.ahead_wanted.connect(_lay_out_ahead)
 		if args.has("standby"):
 			LocalServer.wait_child(String(args["managed-server"]))
 		else:
@@ -285,11 +286,6 @@ func _ready() -> void:
 	elif args.has("replay"):
 		open_replay(String(args.replay))
 	elif args.has("local-server"):
-		if args.has("prewarm"):
-			# --prewarm=S: the battle started S seconds after the menu, as a
-			# player would, its simulation started in the meantime
-			LocalServer.want_standby()
-			await get_tree().create_timer(float(args.prewarm)).timeout
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
@@ -307,6 +303,20 @@ func _ready() -> void:
 		if args.has("mission"):
 			options["mission"] = String(args.mission)
 			options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
+		if args.has("prewarm"):
+			# --prewarm=S: the battle started S seconds after the menu, as a
+			# player would, its simulation started in the meantime (and, as
+			# the menu has it, its battlefield laid out)
+			# (--prewarm=ready: as soon as that's laid out, however long this
+			# computer takes, or after two minutes)
+			LocalServer.hint(options)
+			LocalServer.want_standby()
+			if String(args.prewarm) == "ready":
+				var until := Time.get_ticks_msec() + 120000
+				while not LocalServer.standby_laid_out() and Time.get_ticks_msec() < until:
+					await get_tree().create_timer(0.2).timeout
+			else:
+				await get_tree().create_timer(float(args.prewarm)).timeout
 		var err := LocalServer.launch(options, int(args.get("team", -1)))
 		if err != OK:
 			push_error("Local server launch failed: %d" % err)
@@ -546,10 +556,22 @@ func _on_game_start(s: Dictionary) -> void:
 			world.recording.finish()
 		world.name = "OldWorld"
 		world.queue_free()
-	world = GameScripts.load_script(GameScripts.WORLD).new()
-	world.name = "World"
-	world.settings = s
-	add_child(world)
+	# (a standby simulation) the battlefield it laid out ahead, if this is the
+	# battle it was laid out for
+	var given := false
+	if is_instance_valid(_ahead):
+		if bool(_ahead.get("waiting")) and LocalServer.fits(_ahead.get("settings"), s):
+			world = _ahead
+			given = true
+		else:
+			_ahead.name = "OldWorld"
+			_ahead.queue_free()
+		_ahead = null
+	if not given:
+		world = GameScripts.load_script(GameScripts.WORLD).new()
+		world.name = "World"
+		world.settings = s
+		add_child(world)
 	if cur:
 		world.build_stage.connect(func(text: String, frac: float):
 			if is_instance_valid(cur):
@@ -557,7 +579,12 @@ func _on_game_start(s: Dictionary) -> void:
 	if OS.has_feature("web"):
 		world.visible = false
 	# (with a window, a frame of the loading screen between its stages: World._breathe)
-	await world.build()
+	if given:
+		world.give_battle(s)
+		if world.building:
+			await world.built
+	else:
+		await world.build()
 	if not is_instance_valid(world):
 		return
 	if OS.has_feature("web"):
@@ -891,6 +918,28 @@ func _warm_up(cur: Curtain) -> void:
 	if is_instance_valid(cur):
 		cur.set_stage("Ready", 1.0)
 		cur.finish(2.2)
+
+
+var _ahead: Node = null  # (a standby simulation) the world laid out ahead of its battle
+
+
+## (a standby simulation) Lays a battlefield out before its battle is
+## started: the world waits, built but for its forces (World.ahead), for
+## _on_game_start to give it the battle. One laid out for other settings goes
+## (and with no settings, none is laid out in its place).
+func _lay_out_ahead(s: Dictionary) -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if s.is_empty():
+		return
+	_ahead = GameScripts.load_script(GameScripts.WORLD).new()
+	_ahead.name = "World"
+	_ahead.set("settings", s)
+	_ahead.set("ahead", true)
+	add_child(_ahead)
+	_ahead.call("build")
 
 
 func _on_net_error(msg: String) -> void:

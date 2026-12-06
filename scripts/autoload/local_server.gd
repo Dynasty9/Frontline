@@ -32,6 +32,17 @@ var _standby_token := ""
 var _standby_failures := 0
 var _standby_beat_ms := 0
 var _waiting := false  # (the child) started in standby, its battle not yet chosen
+# A standby that has compiled goes on to lay out a battlefield, for the
+# battle the menu shows the player is about to start (hint): the seconds of
+# laying out a map, spent before Start is pressed. A battle started as hinted
+# takes it over, forces mustered and all; any other is laid out as before.
+var _hint := {}  # (the launcher) the options the menu would start a battle with
+var _hint_sent = null  # (the launcher) what the standby was last told (null: nothing yet)
+var _hint_seen := ""  # (the child) the hint it last acted on, as written
+var _ahead := {}  # (the child) the settings of the battlefield it has laid out ahead
+var _took_ahead := false  # (the child) its battle is fought on that battlefield
+## (the child) A battlefield to lay out ahead of its battle, with these settings.
+signal ahead_wanted(settings: Dictionary)
 
 
 func _ready() -> void:
@@ -124,10 +135,132 @@ func want_standby() -> void:
 	_standby_wanted = true
 
 
+## (the menu) The options it would start a battle with as it stands now (as
+## launch takes them): the standby lays that battle's map out ahead. An empty
+## one for none.
+func hint(options: Dictionary) -> void:
+	_hint = options.duplicate(true)
+
+
+## (the launcher, each poll) The standby told what to lay out, when that has
+## changed: the menu's battle, or nothing while a battle that isn't its own
+## is on (one hosted here or joined: a battlefield held ready is a gigabyte
+## and more of memory, which that battle may want).
+func _tend_hint() -> void:
+	var want := {} if Net.in_game else _hint
+	if _hint_sent is Dictionary and want == _hint_sent:
+		return
+	_hint_sent = want.duplicate(true)
+	_write_to(_standby_session, ".hint", want)
+
+
+## What a battle's simulation takes from the options it's started with (the
+## rest is the launcher's own), as its lobby's settings.
+func _battle_settings(cfg: Dictionary) -> Dictionary:
+	var out := cfg.duplicate(true)
+	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
+		out.erase(key)
+	out["local_server"] = true
+	out["drop_in"] = false
+	out["ai_fill"] = bool(cfg.get("ai_fill", true))
+	return out
+
+
+## What a battle may differ in from the battlefield laid out ahead of it:
+## who plays and who commands the rest. Nothing of the ground hangs on these.
+const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficulty", "ai_difficulty_teams", "fixed_seed"]
+
+
+## Whether a battlefield laid out with settings `mine` is the one a battle
+## started with `s` would lay out: every setting but AHEAD_FREE the same
+## (one neither knows, too: what the ground hangs on isn't listed anywhere,
+## so anything that differs is taken to matter).
+func fits(mine: Dictionary, s: Dictionary) -> bool:
+	if mine.is_empty():
+		return false
+	for key in mine:
+		if not key in AHEAD_FREE and (not s.has(key) or s[key] != mine[key]):
+			return false
+	for key in s:
+		if not key in AHEAD_FREE and not mine.has(key):
+			return false
+	return true
+
+
+## (the child, in standby, once the game has compiled) Lay out the battle the
+## launcher hints at, if it hasn't been: a skirmish's own ground (a mission's,
+## or a test setup's, is laid out when it's started).
+func _tend_ahead() -> void:
+	if not ResourceLoader.has_cached(GameScripts.WORLD) and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) != ResourceLoader.THREAD_LOAD_LOADED:
+		return
+	if not FileAccess.file_exists(session + ".hint"):
+		return
+	var text := FileAccess.get_file_as_string(session + ".hint")
+	if text == _hint_seen:
+		return
+	var parsed = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		return  # (half written: next poll)
+	_hint_seen = text
+	var had := not _ahead.is_empty()
+	_ahead = {}
+	if FileAccess.file_exists(session + ".ahead"):
+		DirAccess.remove_absolute(session + ".ahead")
+	var cfg: Dictionary = parsed
+	if cfg.is_empty() or cfg.has("mission") or cfg.has("scenario") or cfg.has("perf_at"):
+		if had:
+			ahead_wanted.emit({})  # (none: the one laid out goes)
+		return
+	var s := _battle_settings(cfg)
+	# (as Net.start_game sets them)
+	s["seed"] = int(s.get("fixed_seed", randi()))
+	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	_ahead = s
+	_debug("laying out ahead seed=%d" % int(s.seed))
+	ahead_wanted.emit(s.duplicate(true))
+
+
+## (the child) The battlefield hinted at is laid out, and waits for its battle.
+func ahead_laid_out() -> void:
+	if child and _waiting:
+		_write(".ahead", {"seed": int(_ahead.get("seed", 0))})
+
+
+## (the launcher) Whether the standby has a battlefield laid out and waiting.
+func standby_laid_out() -> bool:
+	return _standby_pid > 0 and FileAccess.file_exists(_standby_session + ".ahead")
+
+
+## (the child, laying a battlefield out ahead: asked between the stages)
+## Whether it has stopped being wanted: the menu hints at another now, or a
+## battle it doesn't fit has been started. That battle would otherwise wait
+## for this one to be finished before its own was begun.
+func ahead_stale() -> bool:
+	if _ahead.is_empty():
+		return true
+	if FileAccess.file_exists(session + ".hint") and FileAccess.get_file_as_string(session + ".hint") != _hint_seen:
+		return true
+	if FileAccess.file_exists(session + ".json"):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
+		if parsed is Dictionary:
+			return not fits(_ahead, _as_started(_battle_settings(parsed)))
+	return false
+
+
+## A battle's settings as Net.start_game would complete them, on the seed of
+## the battlefield laid out ahead unless it fixes its own.
+func _as_started(s: Dictionary) -> Dictionary:
+	var out := s.duplicate(true)
+	out["seed"] = int(out.get("fixed_seed", _ahead.seed))
+	out["mood"] = String(out.get("mood", Settings.get_v("mood")))
+	return out
+
+
 func _start_standby() -> void:
 	_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
 	_standby_session = _new_session(_standby_token)
 	_write_to(_standby_session, ".heartbeat", {"sequence": Time.get_ticks_msec()})
+	_hint_sent = null
 	var argv := PackedStringArray(["--headless", "--log-file", _standby_session + ".log"])
 	if not OS.has_feature("template"):
 		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
@@ -148,7 +281,7 @@ func _stop_standby() -> void:
 
 func _clear_standby() -> void:
 	if not _standby_session.is_empty():
-		for suffix in [".json", ".stop", ".heartbeat"]:
+		for suffix in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead"]:
 			if FileAccess.file_exists(_standby_session + suffix):
 				DirAccess.remove_absolute(_standby_session + suffix)
 	_standby_pid = -1
@@ -166,9 +299,11 @@ func _tend_standby(now: int) -> void:
 			_debug("standby exited")
 			_standby_failures += 1
 			_clear_standby()
-		elif now >= _standby_beat_ms:
-			_standby_beat_ms = now + 1000
-			_write_to(_standby_session, ".heartbeat", {"sequence": now})
+		else:
+			if now >= _standby_beat_ms:
+				_standby_beat_ms = now + 1000
+				_write_to(_standby_session, ".heartbeat", {"sequence": now})
+			_tend_hint()
 		return
 	if not _standby_wanted or pid > 0 or Net.in_game or _standby_failures >= 2:
 		return
@@ -220,14 +355,16 @@ func start_child(path: String) -> void:
 	if err != OK:
 		_fail_child("Could not bind a private server port")
 		return
-	Net.settings = _config.duplicate(true)
-	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
-		Net.settings.erase(key)
-	Net.settings["local_server"] = true
-	Net.settings["drop_in"] = false
-	Net.settings["ai_fill"] = bool(_config.get("ai_fill", true))
+	Net.settings = _battle_settings(_config)
+	if not _ahead.is_empty():
+		# the battlefield laid out ahead is this battle's, if the battle is
+		# the one it was laid out for: then it's fought on that one's seed
+		if fits(_ahead, _as_started(Net.settings)):
+			Net.settings["fixed_seed"] = int(_ahead.seed)
+			_took_ahead = true
+		_ahead = {}
 	Net.lobby_updated.connect(_client_registered)
-	_write(".ready", {"port": port, "version": Net.NET_VERSION})
+	_write(".ready", {"port": port, "version": Net.NET_VERSION, "ahead": _took_ahead})
 	_debug("child listening on %d" % port)
 	_started_ms = Time.get_ticks_msec()
 
@@ -284,6 +421,8 @@ func _process(_dt: float) -> void:
 		elif _waiting:
 			if FileAccess.file_exists(session + ".json"):
 				start_child(session)
+			else:
+				_tend_ahead()
 		elif FileAccess.file_exists(session + ".speed"):
 			var speed = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
 			DirAccess.remove_absolute(session + ".speed")
@@ -338,7 +477,7 @@ func _process(_dt: float) -> void:
 		Net.join_team = _team
 		_port = int(ready.port)
 		var err := Net.join_game("127.0.0.1", _port)
-		_debug("connecting port=%d result=%d" % [int(ready.port), err])
+		_debug("connecting port=%d result=%d%s" % [int(ready.port), err, " (its battlefield laid out ahead)" if ready.get("ahead", false) else ""])
 		if err != OK:
 			stop()
 			Net.net_error.emit("Could not connect to the local simulation.")
@@ -382,7 +521,7 @@ func stop() -> void:
 	_retry_ms = 0
 	_retries = 0
 	if not session.is_empty():
-		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress"]:
+		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead"]:
 			if FileAccess.file_exists(session + suffix):
 				DirAccess.remove_absolute(session + suffix)
 	token = ""

@@ -104,6 +104,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
 	visibility_changed.connect(_on_visibility)
+	_hint_battle()
 	# the living map behind it all, darkened down the left so the menu reads
 	backdrop = TopoBackdrop.new()
 	backdrop.shade = 1.0
@@ -451,7 +452,9 @@ func _build_op_panel() -> void:
 		var dimensions := OptionButton.new()
 		for metres in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
-		dimensions.item_selected.connect(func(index: int): _map_size = dimensions.get_item_id(index))
+		dimensions.item_selected.connect(func(index: int):
+			_map_size = dimensions.get_item_id(index)
+			_hint_battle())
 		v.add_child(dimensions)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -828,9 +831,24 @@ func _on_lobby_updated() -> void:
 		_show_lobby()
 
 
+## The options a battle against the AI is started with, as the menu stands.
+func _battle_options() -> Dictionary:
+	return {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+
+
+## Tells the simulation waiting in standby which battle the menu would
+## start, so it lays that battlefield out while the player is still here.
+## (The AI's level changes nothing of the ground: left out, so picking another
+## doesn't have it laid out again.)
+func _hint_battle() -> void:
+	var options := _battle_options()
+	options.erase("ai_difficulty")
+	LocalServer.hint(options)
+
+
 func _single_player(side := 0) -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, side)
+		var local_err := LocalServer.launch(_battle_options(), side)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start a local game (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -849,7 +867,7 @@ func _single_player(side := 0) -> void:
 
 func _observe() -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, -1)
+		var local_err := LocalServer.launch(_battle_options(), -1)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT

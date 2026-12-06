@@ -44,6 +44,17 @@ compile; test runs don't, unless given `--prewarm` (with `--local-server`,
 `--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
 stops writing its heartbeat quits after a minute.
 
+Once it has compiled, the standby lays out the battlefield the menu would start
+(`LocalServer.hint`: the options `launch` would be given, written to `PATH.hint`), on a
+seed of its own, and holds it built but for the sides' forces (`World.ahead`). A battle
+started with those settings takes it over and musters its forces; any setting that
+differs but who plays and how the AI commands (`LocalServer.AHEAD_FREE`) has the
+battle laid out as before, and one that arrives part way through stops the laying out
+at its next stage. The battle is the one its seed gives either way
+(`tests/local-server.test.mjs`). A held battlefield is about a gigabyte of memory, so
+the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
+starts the battle as soon as the battlefield is laid out.
+
 Run a measured 500-unit case with:
 
 ```powershell
