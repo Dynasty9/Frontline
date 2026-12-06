@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/helipad.md",
+  "summary": "Helipads laid out as forward landing pads.",
+  "medium": "still",
+  "stage": "tests/fixtures/environment-views.gd --capture-set=helipad (seed 3 battle, each side's pad behind its first FOB, and one on a slope)",
+  "rationale": "Matched before/after stills from the battle camera (what players see most) and close up, in the real seed 3 battle where each side's commander would build its pad, plus a pad on sloping ground: the pad, the scoured ground and track round it, and how it meets the terrain. Appearance only, so stills.",
+  "source_ref": "bd7de598dc5c8bbabac4c5b151c46b351fd9c4b5",
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "sources": [
+    {
+      "file": "changelog/unreleased/helipad/comparison.jpg",
+      "sha256": "a41ada1d40f9812463cf73b512155ecf82dd0bcdd554019390af8da6a29487a5"
+    },
+    {
+      "file": "changelog/unreleased/helipad/closeup.jpg",
+      "sha256": "abb6d13b7efb569f3de3bf8b69dbbbdd49e5d04ec0e4c41c000e01f066e2fcb0"
+    },
+    {
+      "file": "changelog/unreleased/helipad/capture.json",
+      "sha256": "71037dc9b319f4d31cd8d32e55eac21ee54a06bfcc14c8daafd0aef2c42e78a7"
+    }
+  ],
+  "output": null
+}

@@ -69,7 +69,11 @@ static func piece_seed(i: int) -> int:
 	return 90210 + i * 7919
 
 
-func build(w, entries: Array) -> void:
+## lazy: a joining player's (whose loading screen waits on it): only what the
+## camera sees is built before the battle is shown, the rest of the map's over
+## the frames after it (see _build_some). A host builds it all at once, as
+## part of laying out its map.
+func build(w, entries: Array, lazy := false) -> void:
 	world = w
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.albedo_color = Color(1.0, 0.92, 0.75)
@@ -91,14 +95,19 @@ func build(w, entries: Array) -> void:
 		if not _chunk_items.has(key):
 			_chunk_items[key] = []
 		_chunk_items[key].append(i)
+		_chunk_lo[key] = (_chunk_lo[key] as Vector3).min(pos) if _chunk_lo.has(key) else pos
+		_chunk_hi[key] = (_chunk_hi[key] as Vector3).max(pos) if _chunk_hi.has(key) else pos
 		if BREAKABLE.has(kind):
 			var hk := Vector2i(floori(pos.x / 8.0), floori(pos.z / 8.0))
 			if not _hash.has(hk):
 				_hash[hk] = []
 			_hash[hk].append(i)
 	var t0 := Time.get_ticks_usec()
-	for key in _chunk_items:
-		_build_chunk(key)
+	for key: Vector2i in _chunk_items:
+		if lazy:
+			_todo[key] = true
+		else:
+			_build_chunk(key)
 	if OS.has_environment("FL_DEBUG_DECOR"):
 		print("DECOR built in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	_build_wires()
@@ -137,6 +146,28 @@ func build(w, entries: Array) -> void:
 
 ## (Re)builds one chunk: every piece still standing, merged per material.
 func _build_chunk(key: Vector2i) -> void:
+	_finish_open()
+	_chunk_begin(key)
+	_chunk_run(-1)
+
+
+## The chunk part built, if there is one, finished here and now: the next
+## thing made (another chunk, a fallen piece) uses the same tools.
+func _finish_open() -> void:
+	if _cur_open:
+		_chunk_run(-1)
+		_todo.erase(_cur_key)
+		_apply_mood_chunk(_cur_key)
+
+
+var _cur_open := false  # a chunk is part built (_chunk_begin .. _chunk_run)
+var _cur_key := Vector2i.ZERO
+var _cur_node: Node3D
+var _cur_i := 0  # the next of its pieces to make
+var _cur_wires := PackedVector3Array()  # the wires between the poles, kept aside meanwhile
+
+
+func _chunk_begin(key: Vector2i) -> void:
 	if _chunks.has(key):
 		(_chunks[key] as Node3D).queue_free()
 	var n := Node3D.new()
@@ -146,11 +177,30 @@ func _build_chunk(key: Vector2i) -> void:
 	_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_glow_n = 0
 	_lights = []
-	var keep := _wires
+	_cur_wires = _wires
 	_wires = PackedVector3Array()  # clotheslines belong to the chunk
 	_bake = Mats.Bake.new()
 	_fine_bake = Mats.Bake.new()
-	for i in _chunk_items[key]:
+	_cur_open = true
+	_cur_key = key
+	_cur_node = n
+	_cur_i = 0
+
+
+## Gets on with the chunk begun, piece by piece, till the clock (in
+## microseconds, Time.get_ticks_usec) reads `until` (-1: to the end). True
+## once it's whole (or none was under way).
+func _chunk_run(until: int) -> bool:
+	if not _cur_open:
+		return true
+	var key := _cur_key
+	var n := _cur_node
+	var items: Array = _chunk_items[key]
+	while _cur_i < items.size():
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return false
+		var i: int = items[_cur_i]
+		_cur_i += 1
 		var e: Array = _entries[i]
 		if e[5]:
 			continue
@@ -161,6 +211,8 @@ func _build_chunk(key: Vector2i) -> void:
 		_at = Transform3D.IDENTITY * h.transform
 		rng.seed = piece_seed(i)  # the same look every rebuild
 		_make(h, e[0], e[3])
+	_cur_open = false
+	_cur_node = null
 	_bake.commit(n)
 	var fine := Node3D.new()
 	fine.name = "FineStones"
@@ -175,7 +227,8 @@ func _build_chunk(key: Vector2i) -> void:
 	_bake = null
 	if not _wires.is_empty():
 		n.add_child(_lines_mi(_wires))
-	_wires = keep
+	_wires = _cur_wires
+	_cur_wires = PackedVector3Array()
 	if _glow_n > 0:
 		var gm := MeshInstance3D.new()
 		gm.mesh = _glow.commit()
@@ -183,6 +236,108 @@ func _build_chunk(key: Vector2i) -> void:
 		gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(gm)
 	_chunk_lights[key] = _lights
+	return true
+
+
+# --- what a joining player builds as it comes into view -----------------------------------
+
+## A joining player's chunks still to be built. Building the whole map's held
+## the loading screen still for seconds (a town, its farms and every road's
+## verges: five hundred chunks), most of it nowhere near the first view. So
+## the loading screen waits only for the chunks the camera sees (warming),
+## and the rest follow over the battle's first half minute, the nearest
+## first and a little each frame, a chunk going on from where the last
+## frame left it; whatever comes into view meanwhile goes to the front.
+var _todo := {}  # chunk key -> true
+var _order: Array[Vector2i] = []  # those, the next to build last
+var _view_n := 0  # how many at the end of _order the camera sees
+var _order_xf := Transform3D()  # the camera they were put in order for
+var _order_frame := -100
+var _order_stale := true
+var _asked := false  # the world has asked whether the view is built: the camera is where it will be
+var _chunk_lo := {}  # chunk key -> the least and the greatest of its pieces' positions
+var _chunk_hi := {}
+const LOADING_BUDGET_US := 12000  # a frame's building behind the loading screen (StructureView's)
+const VISIBLE_BUDGET_US := 6000  # of chunks in view
+const IDLE_BUDGET_US := 2000  # of the rest
+
+
+## (loading) Whether chunks the camera sees are still to be built.
+func warming() -> bool:
+	if _todo.is_empty():
+		return false
+	_asked = true
+	_put_in_order(true)
+	return _view_n > 0
+
+
+## The chunks to build, those in view after the rest and the nearest the
+## camera's focus last in each (the next is taken off the end): each one's
+## place packed into a whole number with its distance and sorted natively.
+## Done again when the camera has moved, not more often than every tenth
+## frame unless `now`.
+func _put_in_order(now := false) -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var xf := camera.global_transform if camera else Transform3D.IDENTITY
+	if not _order_stale and xf == _order_xf:
+		return
+	var frame := Engine.get_process_frames()
+	if not now and not _order_stale and frame < _order_frame + 10:
+		return
+	_order_xf = xf
+	_order_frame = frame
+	_order_stale = false
+	var focus: Vector3 = world.cam.focus_pos if world.cam else xf.origin
+	var planes: Array[Plane] = []
+	if camera:
+		planes = camera.get_frustum()
+	var keys: Array[Vector2i] = []
+	var packed := PackedInt64Array()
+	_view_n = 0
+	for key: Vector2i in _todo:
+		if _cur_open and key == _cur_key:
+			continue  # (under way: it's finished before any other is begun)
+		# (the pieces stand inside the chunk; a lamp or a pole rises ten metres
+		# over it, and a fence bay or a hoarding reaches a few past its edge)
+		var lo: Vector3 = _chunk_lo[key] - Vector3(6, 2, 6)
+		var hi: Vector3 = _chunk_hi[key] + Vector3(6, 12, 6)
+		var seen := camera != null and StructureView.intersects_view((lo + hi) * 0.5, (hi - lo) * 0.5, planes)
+		if seen:
+			_view_n += 1
+		var mid := Vector3((key.x + 0.5) * CHUNK, focus.y, (key.y + 0.5) * CHUNK)
+		var far := 0x3fffffff - mini(int(mid.distance_squared_to(focus)), 0x3fffffff)
+		packed.append(((1 if seen else 0) << 54) | (far << 24) | keys.size())
+		keys.append(key)
+	packed.sort()
+	_order.clear()
+	for k in packed:
+		_order.append(keys[k & 0xffffff])
+
+
+## A frame's worth of the chunks still to be built.
+func _build_some() -> void:
+	var loading: bool = not world.srv and not world.loaded
+	if loading and not world.focused and not _asked:
+		return  # (the camera isn't yet where the battle opens)
+	var t0 := Time.get_ticks_usec()
+	_put_in_order()
+	while true:
+		var seen := _view_n > 0
+		if loading and not seen and not _cur_open:
+			return  # (the rest once the battle is on)
+		var until := t0 + (LOADING_BUDGET_US if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
+		if not _cur_open:
+			if _order.is_empty() or Time.get_ticks_usec() >= until:
+				return
+			var key: Vector2i = _order.pop_back()
+			_view_n = maxi(0, _view_n - 1)
+			if not _todo.has(key):
+				continue
+			_chunk_begin(key)
+		if not _chunk_run(until):
+			return
+		_todo.erase(_cur_key)
+		_apply_mood_chunk(_cur_key)
 
 
 func _lens(h: Node3D, size: Vector3, p: Vector3) -> void:
@@ -226,8 +381,10 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	var e: Array = _entries[i]
 	if e[5]:
 		return
+	_finish_open()
 	e[5] = true
-	_dirty[e[4]] = true
+	if not _todo.has(e[4]):
+		_dirty[e[4]] = true  # (one still to be built is built without it)
 	var kind: String = e[0]
 	world.stat("decor_down")
 	# the piece itself falls under physics
@@ -280,6 +437,8 @@ func _process(dt: float) -> void:
 		if world and world.atmo and world.atmo.light_rev != _rev:
 			_rev = world.atmo.light_rev
 			_apply_mood()
+	if not _todo.is_empty():
+		_build_some()
 	# rebuild a couple of damaged chunks a frame
 	var n := 0
 	for key in _dirty.keys():
@@ -435,6 +594,29 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 	return mesh
 
 
+## A subdivided box's arrays, kept by its size and subdivisions: a primitive
+## mesh's arrays are read back from the graphics card, most of a millisecond
+## each, and a town's thousand-odd kerbs, walks and paint marks come in a few
+## hundred sizes. A copy of every array in it, not just of the Array: with
+## the packed arrays shared, the kept ones were changed by the meshes made
+## from them (the town came out different), so each caller gets its own.
+static var _grids := {}
+
+
+static func _grid_arrays(grid: BoxMesh) -> Array:
+	var key := Vector4(grid.size.x, grid.size.y, grid.size.z, grid.subdivide_width * 4096 + grid.subdivide_depth)
+	var kept: Array = _grids.get(key, [])
+	if kept.is_empty():
+		if _grids.size() >= 4096:
+			_grids.clear()  # (a long run's worth: start again)
+		kept = grid.get_mesh_arrays()
+		_grids[key] = kept
+	var out := []
+	for a in kept:
+		out.append(a.duplicate() if a != null else null)
+	return out
+
+
 func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows := 2.0) -> ArrayMesh:
 	var grid := BoxMesh.new()
 	grid.size = Res.box_size(box)
@@ -442,7 +624,7 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows :=
 	if lowered.is_finite():
 		grid.subdivide_width = 2
 	grid.subdivide_depth = maxi(0, ceili(grid.size.z / rows) - 1)
-	var arrays := grid.get_mesh_arrays()
+	var arrays := _grid_arrays(grid)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var xf := _at * local

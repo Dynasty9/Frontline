@@ -565,6 +565,16 @@ func _subject(kind: String) -> Node3D:
 		"house_ruin":
 			# a house that burned and fell in: no roof, the odd wall down
 			return _house(9.0, 7.6, 4, false, false, true)
+		"house_ruin_plaster":
+			# (the same, rendered: its broken tops the brick under the render;
+			# each ruin's floor its own, as every floor on a map is)
+			return _house(9.0, 7.6, 3, false, false, true, 0, {}, {}, -1, 17)
+		"house_ruin_brick":
+			return _house(9.0, 7.6, 2, false, false, true, 0, {}, {}, -1, 27)
+		"house_ruin_timber":
+			# (a weatherboarded house: its frame burned through, the boards
+			# hanging off it)
+			return _house(9.0, 7.6, 6, false, false, true, 0, {}, {}, -1, 37)
 		"house_stone":
 			return _house(8.6, 7.4, 4, true)
 		"house_window":
@@ -623,9 +633,13 @@ func _rotated(n: Node3D) -> Node3D:
 ## A house wall's preview, its lamps out (`dark`: a ruin's) and fitted out
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
-func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0) -> Node3D:
+func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0, at := Transform3D.IDENTITY) -> Node3D:
 	var script: Script = load("res://scripts/game/structure.gd")
 	for m: Dictionary in script.get_script_method_list():
+		# (and where it will stand, where a build takes that: a ruin lays its
+		# broken brick on the wall photograph's joints in the world)
+		if m.name == "preview_model" and (m.args as Array).size() >= 10:
+			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends, at])
 		if m.name == "preview_model" and (m.args as Array).size() >= 9:
 			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends])
 		if m.name == "preview_model" and (m.args as Array).size() >= 8:
@@ -658,7 +672,9 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 				variant = 1
 			variant = variants.get(si * 10 + k, variant)
 			if ruined and (si * 3 + k) % 4 == 1:
-				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, 0, 1.2), false, 300 + si * 10 + k)
+				# (of what the house was built of, as the map's heaps are: its
+				# colour index one up in size.y)
+				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, float(color) + 1.0, 1.2), false, 300 + si * 10 + k)
 				heap.position = lp
 				heap.rotation.y = yaw
 				root.add_child(heap)
@@ -670,7 +686,8 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 					ends |= 1 if si == 1 else 2
 				if k == segs - 1:
 					ends |= 2 if si == 1 else 1
-			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends)
+			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends,
+				Transform3D(Basis(Vector3.UP, yaw), lp))
 			wall.position = lp
 			wall.rotation.y = yaw
 			root.add_child(wall)

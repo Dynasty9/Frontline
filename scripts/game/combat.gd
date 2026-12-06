@@ -173,7 +173,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			# (enfilade); from the front the parapet takes most of it
 			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
 				p *= 0.45
-		if tgt is Vehicle and tgt.is_air() and not w.get("aa", false):
+		if Paradrop.flying(tgt) and not w.get("aa", false):
 			p *= 0.4
 		if tgt is Drone:
 			p = (0.08 if String(w.snd) == "hmg" else (0.045 if String(w.snd) == "mg" else 0.03)) * clampf(1.3 - dist / 40.0, 0.3, 1.0)
@@ -235,6 +235,14 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		elif tgt is Drone:
 			tgt.shot_down()
 			impact = 3
+		elif Paradrop.is_plane(tgt):
+			# a transport on its drop run: flak guns are made for it, anything else barely marks it
+			(tgt as Projectile).aircraft_hit(float(w.dmg) * (2.0 if w.get("aa", false) else (0.45 if w.get("ap", false) else 0.05)), shooter)
+			impact = 3
+		elif tgt is Projectile:
+			# cannon shells into a support aircraft overhead (AirDefence)
+			if (tgt as Projectile).air_hit(float(w.dmg), shooter):
+				world.stat("aa_gun_kill")
 	world.battle.shot(shooter, hit)
 	if world.settings.get("debug", false):
 		world.stat("t%d_shots" % shooter.team)

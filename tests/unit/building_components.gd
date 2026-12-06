@@ -121,6 +121,46 @@ func _part_boxes(node: Node3D, parent: Transform3D, out: Array[AABB]) -> void:
 			_part_boxes(child, xf, out)
 
 
+## The upward faces of what's built under `node` that are wholly higher than
+## `y`: [how deep (in z) the deepest of them is, how many there are].
+func _tops_above(node: Node3D, parent: Transform3D, y: float) -> Vector2:
+	var xf := parent * node.transform
+	var out := Vector2.ZERO
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var n := (f[i + 1] - f[i]).cross(f[i + 2] - f[i])
+			if n.length() < 1e-8 or absf(n.normalized().y) < 0.9 or minf(f[i].y, minf(f[i + 1].y, f[i + 2].y)) <= y:
+				continue
+			out.x = maxf(out.x, maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) - minf(f[i].z, minf(f[i + 1].z, f[i + 2].z)))
+			out.y += 1
+	for child in node.get_children():
+		if child is Node3D:
+			var sub := _tops_above(child, xf, y)
+			out = Vector2(maxf(out.x, sub.x), out.y + sub.y)
+	return out
+
+
+## The triangles under `node` wholly off a wall's room face (z under
+## `z_max`) and wholly higher than `y`, but for those from `upto` up (a
+## ruin's joist stubs, near its old top): how many.
+func _room_side_above(node: Node3D, parent: Transform3D, z_max: float, y: float, upto: float) -> int:
+	var xf := parent * node.transform
+	var n := 0
+	var mi := node as MeshInstance3D
+	if mi != null and mi.mesh != null:
+		var f := xf * mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var lo := minf(f[i].y, minf(f[i + 1].y, f[i + 2].y))
+			if maxf(f[i].z, maxf(f[i + 1].z, f[i + 2].z)) < z_max and lo > y and lo < upto:
+				n += 1
+	for child in node.get_children():
+		if child is Node3D:
+			n += _room_side_above(child, xf, z_max, y, upto)
+	return n
+
+
 ## How high the triangles `tris` stand over (p.x, p.z), from p.y (or -1).
 func _top_at(tris: PackedVector3Array, p: Vector3) -> float:
 	var top := -1.0
@@ -649,6 +689,178 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
+	# A helipad's pad and its fittings keep about its footprint (the windsock
+	# and the flag stand a pace or two off its edges, the fuel pit off its
+	# side toward a corner; only the sock itself flies further, with the
+	# wind), for either side: inside the ring nothing else may be built in
+	# (Defs.PAD_CLEAR, World.placement_error).
+	for side in 2:
+		var hp := Structure.preview_model("helipad", side)
+		var hpb := _bounds(hp, Transform3D.IDENTITY)
+		check(hp.get_child_count() > 0 and hpb.size.x <= 20.0 and hpb.size.z <= 20.0 and hpb.position.y >= -0.5 and hpb.end.y < 5.5, "a helipad keeps to its pad (%d: %s)" % [side, hpb])
+		hp.free()
+		var hpk := kit()
+		BuildingAirfield.helipad(hpk, Vector3(10, 3, 10), side, hpk.rng, Fires.WIND)
+		var hp_fit := AABB()
+		for hp_child in hpk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi != null and hp_mi.mesh != null and not hp_mi.mesh.has_meta(&"windsock"):
+				var hp_box := hp_mi.transform * hp_mi.mesh.get_aabb()
+				hp_fit = hp_box if hp_fit.size == Vector3.ZERO else hp_fit.merge(hp_box)
+		check(hp_fit.position.x >= -9.8 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
+		hpk.sink.root.free()
+	# On sloping, uneven ground the pad is laid to the ground's fall: no corner
+	# sinks into it or stands far off it, its bed runs between the pad's edge
+	# and the ground (never above or below both), and the fuel pit sits on it.
+	var hp_ground := func(p: Vector3) -> float: return 0.03 * p.x - 0.022 * p.z + 0.06 * sin(p.x * 0.45 + 0.3) * cos(p.z * 0.38)
+	for side in 2:
+		var gk := kit()
+		BuildingAirfield.helipad(gk, Vector3(10, 3, 10), side, gk.rng, Fires.WIND, hp_ground)
+		var hp_pads := 0
+		var hp_pits := 0
+		for hp_child in gk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi == null or hp_mi.mesh == null or hp_mi.material_override == null:
+				continue
+			var hp_kind := hp_mi.material_override.resource_name
+			if hp_kind in ["landing_mat", "pad_concrete"] and hp_mi.mesh.get_aabb().size.x > 9.0:
+				hp_pads += 1
+				var hp_box := hp_mi.mesh.get_aabb()
+				for hp_corner: Vector3 in [Vector3(-4.9, 0, -4.9), Vector3(4.9, 0, -4.9), Vector3(-4.9, 0, 4.9), Vector3(4.9, 0, 4.9)]:
+					var hp_top := hp_mi.transform * Vector3(hp_corner.x, hp_box.end.y, hp_corner.z)
+					var hp_over := hp_top.y - float(hp_ground.call(hp_top))
+					check(hp_over > 0.0 and hp_over < 0.32, "a helipad lies on its ground at its corners (%d: %.3f at %s)" % [side, hp_over, hp_top])
+			elif hp_kind in ["gravel", "earth"] and hp_mi.mesh is ArrayMesh:
+				var hp_verts: PackedVector3Array = hp_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				var hp_stray := 0
+				for hp_v in hp_verts:
+					var hp_g := float(hp_ground.call(hp_v))
+					if hp_v.y > hp_g + 0.34 or hp_v.y < hp_g - 0.35:
+						hp_stray += 1
+				check(hp_stray == 0, "a helipad's bed runs from the pad down to the ground (%d: %d stray)" % [side, hp_stray])
+			elif hp_mi.material_override is ShaderMaterial and (hp_mi.material_override as ShaderMaterial).shader == TrenchNet.bank_material(false).shader:
+				# (level, at its highest corner's height: never sunk into the ground)
+				hp_pits += 1
+				var hp_at := hp_mi.transform.origin
+				var hp_rise := hp_at.y - float(hp_ground.call(hp_at))
+				check(hp_rise > -0.01 and hp_rise < 0.25, "the fuel pit stands on the ground (%.3f)" % hp_rise)
+		check(hp_pads == 1 and hp_pits == (1 if side == 0 else 0), "a helipad has one pad, the Coalition's a fuel pit (%d, %d)" % [hp_pads, hp_pits])
+		gk.sink.root.free()
+	# Turning either pad must not turn its windsock away from the shared wind.
+	for side in 2:
+		for pad_yaw: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+			var sock_kit := kit()
+			BuildingAirfield.helipad(sock_kit, Vector3(10, 3, 10), side, sock_kit.rng, Basis(Vector3.UP, -pad_yaw) * Fires.WIND)
+			var sock_bands := {}
+			for child in sock_kit.sink.root.get_children():
+				var sock_mesh := child as MeshInstance3D
+				if sock_mesh != null and sock_mesh.mesh != null and sock_mesh.mesh.has_meta(&"windsock"):
+					sock_bands[int(sock_mesh.mesh.get_meta(&"windsock"))] = sock_mesh.transform * sock_mesh.mesh.get_aabb().get_center()
+			check(sock_bands.size() == 5, "the windsock has five striped bands")
+			if sock_bands.size() == 5:
+				var pad_downwind: Vector3 = Basis(Vector3.UP, pad_yaw) * ((sock_bands[4] as Vector3) - (sock_bands[0] as Vector3))
+				pad_downwind.y = 0.0
+				# (its tail swings a few degrees off the wind's line as the air
+				# spills from it, never more)
+				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.99, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
+			sock_kit.sink.root.free()
+	# Round a helipad the ground is scoured: hardest at the pad's edge, nothing
+	# a few dozen metres out, and further downwind than up (Grass.wash_at).
+	var hw_pads := PackedFloat32Array([0.0, 0.0, 0.3, 5.0, 5.0, 0.0, 0.0])
+	var hw_wind := Vector3(Fires.WIND.x, 0, Fires.WIND.z).normalized()
+	check(is_equal_approx(Grass.wash_at(hw_pads, Vector3(0.0, 0.0, 1.0)), 1.0) and Grass.wash_at(hw_pads, Vector3(45.0, 0.0, 0.0)) == 0.0, "a helipad's downwash scours its edge and dies away")
+	var hw_reach := [0.0, 0.0]
+	for hw_side in 2:
+		for hw_i in 24:
+			var hw_dir := Basis(Vector3.UP, (hw_i - 11.5) / 11.5 * PI * 0.25) * (hw_wind if hw_side == 0 else -hw_wind)
+			for hw_r in range(1, 50):
+				if Grass.wash_at(hw_pads, hw_dir * float(hw_r)) <= 0.0:
+					hw_reach[hw_side] += float(hw_r) / 24.0
+					break
+	check(hw_reach[0] > hw_reach[1] + 2.0, "a helipad's downwash reaches further downwind (%.1f m, %.1f m)" % hw_reach)
+	# A ruin's wall (dark, with no world: as a ruined house's) breaks off along
+	# its top, no higher than the wall stood nor out past its ends, in render,
+	# brick, stone or boards, plain or round an opening; what lies fallen at
+	# its foot lies flat within a metre of it inside, and outside no further
+	# than the debris a dark house sheds (BuildingWeathering.spill, out to a
+	# metre and a half and a lath's length). Its parts, its cover, stay whole.
+	for ci in [1, 2, 4, BuildingMaterials.HOUSE.find("timber")]:
+		for v in 4:
+			var rw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, true)
+			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
+			var rwb := _bounds(rw, Transform3D.IDENTITY)
+			var lwb := _bounds(lw, Transform3D.IDENTITY)
+			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
+			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
+			# (and nothing hangs or stands off its room face higher than the
+			# wall still stands everywhere, RUIN_LOW, but the charred joist
+			# stubs in their pockets near its old top)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
+			# (and what it dropped outside, more than a stride off its face,
+			# lies on the ground: nothing out there higher than a knee)
+			var rout := _room_side_above(rw, Transform3D(Basis.FLIP_Z, Vector3.ZERO), -0.6, 0.6, INF)
+			check(rout == 0, "what fell outside a ruin's wall lies on the ground (%d, %d: %d faces up off it)" % [ci, v, rout])
+			rw.free()
+			lw.free()
+	# ... and a weatherboarded one burns rather than breaks: above where it may
+	# break off (RUIN_LOW and a little) it's a frame and its boards, so nothing
+	# up there has a top deeper than a stud (the old crown stood in blocks the
+	# wall's whole depth, flat-topped like a battlement)
+	var tmb_ci := BuildingMaterials.HOUSE.find("timber")
+	for tmb_v in 4:
+		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
+		# (a shop's front stands whole, its plate on the head of its window)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
+		tmb_w.free()
+	# ... along its courses: brick at its bed joints (a fourteenth of a metre
+	# apart in the world, wherever the wall's foot is), stone at its three
+	# course heights in turn, from where its body stops to where it stood.
+	for foot: float in [0.0, 0.31, 12.47]:
+		for finish: String in ["brick", "stone"]:
+			var lv := Structure._ruin_courses(finish, foot)
+			var ok := lv[0] == Structure.RUIN_CUT and lv[lv.size() - 1] == Structure.RUIN_TOP and lv.size() >= 5
+			for i in range(1, lv.size() - 1):
+				var y: float = lv[i] + foot
+				ok = ok and lv[i] > lv[i - 1]
+				if finish == "brick":
+					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
+				else:
+					var o := fposmod(y, 0.86)
+					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
+			check(ok, "a ruin's %s wall breaks along its courses (%.2f: %s)" % [finish, foot, lv])
+	# ... in two leaves, the face's and the room's, each standing end to end
+	# along the wall (no gap down to its body) and nowhere lower than over
+	# the room's plaster (RUIN_LINED), its runs in order, none above the old
+	# top nor below its body.
+	for rnp_ci in [1, 2, 4]:
+		for rnp_v in 4:
+			for rnp_l: float in [2.8, 4.6]:
+				var rnp_gaps: Array = [[], [Rect2(-0.65, 1.0, 1.3, 1.0)], [Rect2(-0.95, 0.0, 1.9, 2.2)],
+					[Rect2(-Structure.shop_window_w(rnp_l) * 0.5, Structure.SHOP_SILL, Structure.shop_window_w(rnp_l), Structure.SHOP_HEAD - Structure.SHOP_SILL)]][rnp_v]
+				var rnp_st := Structure.new()
+				rnp_st.skind = "house_wall"
+				rnp_st.variant = rnp_v
+				rnp_st.dark = true
+				var rnp_rng := RandomNumberGenerator.new()
+				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
+				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				rnp_st.free()
+				var rnp_ok := true
+				var rnp_ends := {1: -INF, -1: -INF}
+				for rnp_r: Array in rnp_runs:
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					for rnp_leaf: int in [1, -1]:
+						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
+							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
+							rnp_ends[rnp_leaf] = float(rnp_r[1])
+				var rnp_x := -rnp_l * 0.5 + 0.01
+				while rnp_x < rnp_l * 0.5 - 0.01:
+					for rnp_side: int in [1, -1]:
+						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+					rnp_x += 0.05
+				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
 	# A research post's dress keeps to its block and the ground beside it: the
 	# parapet on its roof, the generator and blast wall by its walls.
 	var rp := Structure.preview_model("research", 0)
@@ -844,6 +1056,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		for child in rk2.sink.root.get_children():
 			var box: AABB = (child as MeshInstance3D).transform * (child as MeshInstance3D).mesh.get_aabb()
 			check(box.end.y <= 0.26 and absf(box.get_center().x) < 4.5 and absf(box.get_center().z) < 3.8, "a ruin's debris lies flat in its room (%s)" % box)
+			# (and its fallen rafters, burned through, lie inside its walls, end
+			# to end: nothing pokes out through them)
+			if box.size.y > 0.06:
+				check(box.position.x >= -4.3 and box.end.x <= 4.3 and box.position.z >= -3.6 and box.end.z <= 3.6, "a ruin's fallen rafters lie inside its walls (%s)" % box)
 		rk2.sink.root.free()
 	# Rain and the war on a wall keep to its face (boards and sandbags on the
 	# sill no more than a hand's breadth out), strikes miss the openings, and a
@@ -1349,6 +1565,45 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var spb := _bounds(spk.sink.root, Transform3D.IDENTITY)
 		check(spb.position.y >= -0.04 and spb.end.y <= 0.2 and spb.position.x >= -1.55 and spb.end.x <= 1.55 and spb.position.z >= 0.0 and spb.end.z <= 1.85, "debris lies flat by its wall (%s)" % spb)
 		spk.sink.root.free()
+	# What comes off a wall, and what a fallen one leaves in a heap, is what
+	# it was built of: a brick or rendered wall's are its bricks and mortar
+	# (never the grey stone of a stone wall's), a stone wall's its stones
+	# (never a brick), a weatherboarded one's its charred boards (neither);
+	# and still lying flat, in the same place.
+	var stone_mat := Mats.get_mat("rubble")
+	var brick_mat := Mats.get_mat("brick")
+	var cap_mat := Mats.get_mat("fieldstone_cap")
+	var char_mat := Mats.get_mat("charred")
+	for made: String in ["brick", "render", "stone", "boards"]:
+		var wrong := 0
+		var own := 0
+		for s in 6:
+			var mk := kit()
+			mk.rng.seed = s
+			var col := Color(0.6, 0.55, 0.46) if made == "stone" else Color(0.42, 0.27, 0.22)
+			BuildingWeathering.spill(mk, 2.8, Color(0.72, 0.66, 0.55), mk.rng, made, col)
+			var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
+			check(mb.position.y >= -0.04 and mb.end.y <= 0.2 and mb.position.x >= -1.55 and mb.end.x <= 1.55 and mb.position.z >= 0.0 and mb.end.z <= 1.85, "a %s wall's debris lies flat by it (%s)" % [made, mb])
+			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else null)
+			for c in mk.sink.root.get_children():
+				var mi := c as MeshInstance3D
+				if mi == null:
+					continue
+				var m := mi.material_override
+				if m == stone_mat or m == brick_mat:
+					wrong += 1
+				elif made == "boards":
+					if m == cap_mat:
+						wrong += 1
+					elif m == char_mat:
+						own += 1
+				elif m == cap_mat:
+					var e := mi.mesh.get_aabb().size
+					var brick_size := absf(e.y - 0.065) < 0.004 and absf(e.z - 0.1) < 0.004
+					own += 1
+					if brick_size == (made == "stone"):
+						wrong += 1
+		check(wrong == 0 and own > 20, "a %s wall falls as its own %s (%d pieces, %d of something else)" % [made, {"stone": "stone", "boards": "charred boards"}.get(made, "brick"), own, wrong])
 	var lit_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31)
 	var dark_wall := Structure.preview_model("house_wall", -1, 0, Vector3(2.8, 1.0, 0.4), false, 31, true)
 	check(_bounds(dark_wall, Transform3D.IDENTITY).end.z > _bounds(lit_wall, Transform3D.IDENTITY).end.z + 0.5, "a dark house's wall has its debris in front of it")

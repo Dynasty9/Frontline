@@ -236,10 +236,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
 	nade.visible = false
 	is_mortar = int(u.get("mortar", 0)) > 0
-	if int(u.get("rockets", 0)) > 0 or is_mortar:
+	var is_aa := int(u.get("manpads", 0)) > 0
+	if int(u.get("rockets", 0)) > 0 or is_mortar or is_aa:
 		tube = _joint(torso, Vector3.ZERO)
 		var tcol := Color(0.29, 0.31, 0.22) if team == 0 else Color(0.27, 0.27, 0.22)
-		if is_mortar:
+		if is_aa:
+			# a shoulder-fired anti-aircraft missile (Titan AA / Igla): the long
+			# launch tube with the seeker's cover at its mouth, the gripstock and
+			# its battery under the front, the open sight on top
+			Res.mi(tube, Res.cyl(0.04, 0.04, 1.45, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.052, 0.052, 0.09, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, -0.7), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.046, 0.058, 0.1, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, 0.72), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.05, 0.11, 0.26)), Res.mat(dark), Vector3(0, -0.085, -0.3), Vector3.ZERO, false)
+			Res.mi(tube, Res.cyl(0.03, 0.03, 0.1, 10), Res.mat(dark), Vector3(0, -0.11, -0.5), Vector3(0.3, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.02, 0.09, 0.14)), Res.mat(dark), Vector3(-0.045, 0.07, -0.34), Vector3.ZERO, false)
+		elif is_mortar:
 			# a 60 mm mortar tube with its base cap and carrying handle
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.95, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.055, 0.055, 0.06, 12), Res.mat(dark), Vector3(0, 0, 0.47), Vector3(PI / 2, 0, 0), false)
@@ -1097,7 +1108,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			Soldier.Act.CRAWL, Soldier.Act.CLIMB, Soldier.Act.DIVE, Soldier.Act.FLINCH, Soldier.Act.PICKUP, Soldier.Act.LIMP,
 			Soldier.Act.VAULT, Soldier.Act.DAZED, Soldier.Act.MELEE, Soldier.Act.HANDSUP, Soldier.Act.LAUNCH,
 			Soldier.Act.IDLE_CHAT, Soldier.Act.IDLE_LAUGH, Soldier.Act.IDLE_SMOKE, Soldier.Act.IDLE_SIT, Soldier.Act.IDLE_STRETCH, Soldier.Act.IDLE_LOOK,
-			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED]:
+			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE, Soldier.Act.ROPE]:
 		ik_l = false
 		ik_r = false
 	if act == Soldier.Act.IDLE_CHECK:
@@ -1246,6 +1257,40 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				t_head = Vector3(-0.15, 0, 0)
 				show_nade = true
 				k = 12.0
+			Soldier.Act.CHUTE:
+				# under the canopy: hands up on the risers, feet and knees together
+				# and a little bent for the landing, the rifle slung, looking down
+				# at where he's going
+				var swing := sin(act_time * 1.5 + seedf) * 0.06
+				_sling()
+				t_arl = Vector3(PI - 0.45, 0, -0.3)
+				t_arr = Vector3(PI - 0.45, 0, 0.3)
+				t_fal = Vector3(0.35, 0, 0)
+				t_far = Vector3(0.35, 0, 0)
+				t_thl = Vector3(0.3 + swing, 0, 0.04)
+				t_thr = Vector3(0.3 + swing, 0, -0.04)
+				t_shl = Vector3(-0.5, 0, 0)
+				t_shr = Vector3(-0.5, 0, 0)
+				t_torso = Vector3(-0.08, 0, swing)
+				t_head = Vector3(0.3, 0, 0)
+			Soldier.Act.ROPE:
+				# down the fast rope: no harness, just his gloves and his boots. Hands
+				# one over the other on the rope in front of his face, elbows in,
+				# knees up and feet clamped round it as the brake, the rifle slung
+				# across his back, looking down for the ground
+				var jig := sin(act_time * 7.0 + seedf) * 0.03
+				_sling()
+				t_arl = Vector3(2.05, 0, -0.38)
+				t_arr = Vector3(1.75, 0, 0.38)
+				t_fal = Vector3(1.15, 0, 0)
+				t_far = Vector3(1.35, 0, 0)
+				t_thl = Vector3(0.95 + jig, 0, 0.1)
+				t_thr = Vector3(0.8 - jig, 0, -0.1)
+				t_shl = Vector3(-1.25, 0, 0)
+				t_shr = Vector3(-1.05, 0, 0)
+				t_torso = Vector3(-0.14, 0, jig * 0.5)
+				t_head = Vector3(0.35, 0, 0)
+				k = 14.0
 			Soldier.Act.WINDED:
 				# blown: bent over, hands on his knees, his back heaving; the rifle
 				# hangs from its sling

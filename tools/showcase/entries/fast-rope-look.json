@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/fast-rope-look.md",
+  "summary": "Fast ropes hang, sway and coil like rope, and the men slide down them in a proper fast-rope pose.",
+  "medium": "still",
+  "stage": "--scenario=fastrope --seed=1 --map-size=512; shot profile, Low, Compatibility renderer, 1280x720; the wide still enlarged to 1600x900, the close one cropped from a second camera and enlarged",
+  "rationale": "The change is how the rope and the men on it look. A wide still shows the rope's curve and the tails on the ground under the hovering helicopter; a close one shows the pose, hands and boots on the rope. The sway and the cast-off are motion and are described in the text; a clip would show them better and is owed.",
+  "source_ref": "HEAD",
+  "sources": [
+    {
+      "file": "changelog/unreleased/fast-rope-look/fast-rope.jpg",
+      "sha256": "9a2ed36e22d0591fbd436bc5dae0491afda0183354d0dc3433b2a7afcf41195c"
+    },
+    {
+      "file": "changelog/unreleased/fast-rope-look/on-the-rope.jpg",
+      "sha256": "36fe3667bd7e3556933063a253d544e55e99329ac9ca2902fd5f0f8a3e57e83b"
+    }
+  ],
+  "output": null
+}

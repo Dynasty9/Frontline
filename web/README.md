@@ -195,12 +195,21 @@ true when that changes.
 Each catalogue embeds one model at a time. Search, filters, figures and camera buttons are React/CSS; the iframe
 renders only the Field Manual's model stage, using its existing models, lighting and camera, and opens any entry by
 its key (vehicles, soldiers, squads, weapons, buildings and fire support; upgrades have none). The browser build
-accepts `?manual=<entry key>` and skips the menu and battlefield. `/game/viewer.json` advertises `manual: 3`; older
-or missing exports keep the text catalogue usable. Build the Web export and run `.github/scripts/viewer_manifest.py
-web/public/game` from the repository root to enable it locally. Camera messages are accepted only from the
+accepts `?manual=<entry key>` and skips the menu and battlefield. `/game/viewer.json` advertises `manual: 4`; older
+or missing exports keep the text catalogue usable. Run `python .github/scripts/viewer_build.py web/public/game` from
+the repository root (the project imported, `GODOT` set) to enable it locally. Camera messages are accepted only from the
 same-origin parent, and readiness messages only from the selected iframe. Embedded models remain still until dragged
-or rotated with the buttons. The viewer is the whole game (about 250 MB compressed on a first visit, which
-`viewer.json`'s `bytes` gives), so it waits behind **Load 3D models**, with its size, until the visitor has loaded it
-once on that device (remembered in `localStorage`).
+or rotated with the buttons. The viewer is the game without its photographs. A browser downloads a whole pack before the game starts, and
+nearly all of the game's (about 290 MB compressed) is textures no model on the stage shows: ground, town walls,
+foliage, explosion clouds, the sky, the skinned soldiers. `viewer_build.py` exports the game with those folders'
+textures as 64-pixel thumbnails, so every script still loads, and writes the real ones beside it as packs
+(`terrain.pck`, `town.pck`, `foliage.pck`, `vfx.pck`, `sky.pck`, and `infantry.zip`). The exported page fetches the
+packs its address names (`?packs=vfx`; all of them when it names none, as `/watch` and a battle need) with the game's
+own pack, and the game mounts them over the thumbnails before its first script runs (`InfantryAssets`). The model
+stage asks for the explosions alone, for its sorties: about 42 MB on a first visit (`viewer.json`'s `bytes` and
+`packs` give the sizes), which starts by itself. A build that isn't split is the whole game, and waits behind
+**Load 3D models**, with its size, until the visitor has agreed once on that device (remembered in `localStorage`).
+A texture folder added to the game that the stage never shows belongs in `viewer_build.py`'s `PACKS` and
+`InfantryAssets.WEB_PACKS`.
 
-The model viewer stays mounted across selection, empty search results and moving between catalogues. Once ready, it receives the latest selection through the same-origin message bridge and acknowledges the rendered vehicle key. The export packaging script precompresses WASM, PCK and JavaScript; nginx serves these gzip files when supported, retaining cache revalidation across deployments.
+The model viewer stays mounted across selection, empty search results and moving between catalogues. Once ready, it receives the latest selection through the same-origin message bridge and acknowledges the rendered vehicle key. The export packaging script precompresses WASM, PCK and JavaScript (and each pack that shrinks); nginx serves these gzip files when supported, retaining cache revalidation across deployments.
