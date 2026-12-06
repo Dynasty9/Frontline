@@ -3,7 +3,7 @@
   "summary": "A ruined house's walls broken off course by course on their own joints, two leaves with the core between, the render broken back to a jagged edge and the plaster flaking off the same brick; a weatherboarded one burned to its hollow charred frame, scorched below; burned inside (glass gone, rooms and fittings smoked, the plaster broken off most under the break and round the windows, ash and fallen rafters on the floor); the rubble at its foot and in its heaps of its own brick, stone or charred boards.",
   "medium": "motion",
   "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
-  "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard, with the heaps where walls came down, now of each house's own brick or stone), the room side of the rendered ruin close and well lit (the plaster broken off the brick the break is made of, where fire and water did most: the owner asked for the inner walls to flake; the room burned, its window, fittings and floor), and the rendered wall's break close, from its garden so that what shows past the wall is the room's floor rather than the stage's blank ground (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone. Fresh supplemental motion now shows the current reworked ruin at matched silhouette, low room and garden views on literal main and the exact PR head. This is a new software Compatibility capture, not either superseded clip; the current paired stills remain intact.",
+  "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard, with the heaps where walls came down, now of each house's own brick or stone), the room side of the rendered ruin close and well lit (the plaster broken off the brick the break is made of, where fire and water did most: the owner asked for the inner walls to flake; the room burned, its window, fittings and floor), and the rendered wall's break close, from its garden so that what shows past the wall is the room's floor rather than the stage's blank ground (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone. Fresh supplemental motion now shows the current reworked ruin at matched silhouette, low room and garden views on literal main and the exact PR head. This is a new software Compatibility capture, not either superseded clip; the current paired stills remain intact. Supplemental timber motion separately compares the pre-rework solid outline with current charred studs and shortened boards; it preserves the plaster video and all stills. Exact separate refs, matching and software limits are in timber-motion-capture.json.",
   "source_ref": "6cd10dc27f871c676960985e0426ca3d52a754bc",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
   "sources": [
@@ -58,6 +58,18 @@
     {
       "file": "changelog/unreleased/ruin-walls/motion-capture.json",
       "sha256": "3c16646ef907aedab6937bbeb42405bfa2332276552148b826596d70b5cab99c"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/timber-motion.webm",
+      "sha256": "a459e9ad2a9df243a0309329bc2d22f76d630f53e588c97253fcb3f61a75e653"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/timber-motion.jpg",
+      "sha256": "10dc275de1a7f7b3fa2df28b94d439536490ce5490720b30284e348edb3e015a"
+    },
+    {
+      "file": "changelog/unreleased/ruin-walls/timber-motion-capture.json",
+      "sha256": "fdfc026a1050d54adf2907ac900ec9f33a4f46d15fc7eaaff0aba62bc10a2f06"
     }
   ],
   "output": null,

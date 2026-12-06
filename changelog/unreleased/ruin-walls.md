@@ -31,6 +31,11 @@ caption = "The break up close in brick, stone and weatherboard, and the ruin in 
 file = "ruin-motion.webm"
 poster = "ruin-motion.jpg"
 caption = "Fresh matched silhouette, room and garden passes on the current ruin: irregular plaster around the window and render below the crown. Neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim."
+
+[[videos]]
+file = "timber-motion.webm"
+poster = "timber-motion.jpg"
+caption = "Weatherboard ruin: the former solid stepped outline compared with the current exposed charred studs and shorter boards. Matched exterior and oblique views, separate-ref neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim."
 +++
 - **A ruin's walls break off raggedly** along their brick courses or stones: each broken course ends on its own
   joints, stepping back a course and a half brick at a time, highest at the corners and between the windows, lowest
