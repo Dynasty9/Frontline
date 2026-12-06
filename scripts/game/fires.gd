@@ -352,11 +352,32 @@ func _spread(st: Structure, b: float) -> void:
 		if d > reach:
 			continue
 		var dir := Defs.flat(o.position - st.position).normalized()
-		var p := 0.1 * float(FUEL[k][0]) * b * (1.0 - d / reach) * (1.0 + 0.9 * dir.dot(WIND))
+		var rise: float = world.ground_y(o.position) - world.ground_y(st.position)
+		var p := 0.1 * float(FUEL[k][0]) * b * (1.0 - d / reach) * (1.0 + 0.9 * dir.dot(WIND)) \
+			* slope_factor(rise, Defs.flat(o.position - st.position).length())
 		if wet:
 			p *= 0.25
 		if world.rng.randf() < p:
 			ignite(o, 0.15)
+
+
+## Fire runs uphill: its flames lean into the slope above it and dry and
+## heat what's there before they reach it, and runs slowly down. How much
+## likelier it is to catch something `rise` metres higher over `run` metres
+## (lower: less likely): about half again up a one-in-five slope, at most
+## two and a half times, never below two fifths.
+static func slope_factor(rise: float, run: float) -> float:
+	return 1.0 + clampf(rise / maxf(run, 1.0) * 2.5, -0.6, 1.5)
+
+
+## The way uphill from p, as steep as the ground is (rise over run, on the
+## flat): zero on level ground.
+func upslope(p: Vector3) -> Vector3:
+	var e := 3.0
+	var gx: float = world.ground_y(p + Vector3(e, 0, 0)) - world.ground_y(p - Vector3(e, 0, 0))
+	var gz: float = world.ground_y(p + Vector3(0, 0, e)) - world.ground_y(p - Vector3(0, 0, e))
+	var g := Vector3(gx, 0.0, gz) / (2.0 * e)
+	return g if g.length() > 0.02 else Vector3.ZERO
 
 
 ## Firebrands off a fire at full blaze, once a second: now and then one
@@ -458,7 +479,11 @@ func _patch_beat(pt: Array) -> void:
 		return
 	# the grass downwind catches (a strike's fire creeps on a way, then dies out:
 	# about one more patch for each a shell starts)
-	var dir := Basis(Vector3.UP, world.rng.randf_range(-1.1, 1.1)) * WIND
+	# (and runs up a slope: the way it goes leans uphill as much as downwind
+	# where the ground's steep)
+	var up := upslope(c)
+	var lean := (WIND + up * clampf(up.length() * 4.0, 0.0, 1.5)).normalized() if up != Vector3.ZERO else WIND
+	var dir := Basis(Vector3.UP, world.rng.randf_range(-1.1, 1.1)) * lean
 	var np: Vector3 = c + dir * r * world.rng.randf_range(1.3, 1.8)
 	if not Defs.in_map(np, 6.0) or not _grass_at(np):
 		return

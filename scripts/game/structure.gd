@@ -1016,6 +1016,11 @@ func take_damage(amount: float, _source = null) -> void:
 		_destroyed()
 	elif skind == "car" and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
 		world.fires.ignite(self, 0.3)  # holed and leaking: the fuel goes up
+	elif skind in SMOKE_KINDS and amount >= 20.0 and burn <= 0.0 and hp < max_hp * 0.3 and world.fires and world.rng.randf() < 0.3:
+		# a timber hut, a tent or a log bunker shot to pieces: the splintered
+		# wood and whatever's inside catch (stone and concrete only smoke)
+		if world.fires.ignite(self, 0.3):
+			world.stat("building_hit_fire")
 
 
 func smash(_by) -> void:
@@ -3880,7 +3885,9 @@ var _damage_fx: Node3D
 var _dmg_state := 0
 
 
-## Damaged buildings smoke; badly damaged or wrecked ones burn.
+## Damaged buildings smoke, badly damaged or wrecked ones thickly. (Flames
+## are the fire's own: one that's actually alight burns through Fires, and
+## shows it in _burn_view.)
 func _damage_view() -> void:
 	var f := hp / maxf(1.0, max_hp)
 	var st := 0 if f > 0.55 else (1 if f > 0.3 else 2)
@@ -3894,7 +3901,7 @@ func _damage_view() -> void:
 		_damage_fx.position = Vector3(foot.x * 0.3, minf(_vis_height() * 0.8, 4.5), -foot.y * 0.2)
 		add_child(_damage_fx)
 	if _damage_fx:
-		world.fx.vfx.set_burning(_damage_fx, [0.0, 0.0, 0.7][st], [0.0, 0.45, 1.0][st])
+		world.fx.vfx.set_burning(_damage_fx, 0.0, [0.0, 0.45, 1.0][st])
 
 
 # --- fire --------------------------------------------------------------------------

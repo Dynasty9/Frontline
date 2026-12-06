@@ -1002,8 +1002,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the closer, the likelier (a grenade rarely, a shell or a bomb often) - and a car that's been shot to pieces
   may go up. A vehicle that brews up burns where it died.
 - A fire takes a few seconds to get hold, roars, then dies down as its fuel runs out. While it roars it
-  throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
-  wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
+  throws heat and sparks at whatever will burn nearby, far more readily downwind than up, and uphill than down
+  (its flames lean into the slope above it: about half again up a one-in-five slope, `Fires.slope_factor`), so a
+  hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
   a while before it burns itself out. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
   embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a

@@ -91,3 +91,10 @@ func test_rain_damps_the_brands() -> void:
 	check(caught[0] >= 8, "dry crates hardly ever caught (%d of 60)" % caught[0])
 	check(caught[1] * 2 < caught[0], "wet crates caught about as readily as dry (%d to %d of 60)" % [caught[1], caught[0]])
 	world.free()
+
+
+func test_fire_runs_uphill() -> void:
+	check(Fires.slope_factor(2.0, 10.0) > 1.4, "a fire hardly favours a one-in-five slope above it")
+	check(Fires.slope_factor(-2.0, 10.0) < 0.7, "a fire runs down a slope as readily as along the flat")
+	eq(Fires.slope_factor(0.0, 5.0), 1.0, "the flat")
+	check(Fires.slope_factor(30.0, 1.0) <= 2.5 and Fires.slope_factor(-30.0, 1.0) >= 0.4, "a cliff is out of bounds")
