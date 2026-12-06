@@ -347,9 +347,9 @@ func _shader_mat(code: String) -> ShaderMaterial:
 ## a cloud reads a little darker than the moonlit field (as by day), never a
 ## black hole in it. (The night's sky colours the smoke's ambient comes from
 ## are far darker than the light the ground gets, hence more of both.)
-const SMOKE_SUN := {"night": 1.2}
-const SMOKE_SKY := {"night": 1.8}
-const FIRE_LIGHT := {"night": 2.6, "dusk": 1.5, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
+const SMOKE_SUN := {"night": 1.2, "rain_night": 1.2}
+const SMOKE_SKY := {"night": 1.8, "rain_night": 1.8}
+const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
 
 
 ## Copies the scene's sun / sky light into the smoke shader.
