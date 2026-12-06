@@ -53,7 +53,26 @@ test("the autopilot plays it through and wins", { timeout: 300_000 }, async () =
   assert.equal(objs.length, 9, "all nine steps were shown");
   for (const o of objs) assert.equal(o[2], DONE, `"${o[1]}" was done`);
   assert.equal(world.key_points.filter((k) => k.kind === "village").length, 1, "on its own small map: one village");
+  // the last fight is a real one, but a fair one: three squads that did as
+  // they were told come out of it as squads
+  const { soldiers } = await game.query("soldiers", { team: 0 });
+  const up = soldiers.filter((m) => m.life === "ALIVE" || m.life === "HIDDEN").length;
+  assert.ok(up >= 10, `most of his men are still on their feet at the end (${soldiers.map((m) => m.life).join(" ")})`);
   assert.equal((await game.scriptErrors()).count, 0, "no script errors");
+});
+
+test("the men go into the last fight patched up", { timeout: 300_000 }, async () => {
+  // (played, with the autopilot giving the orders: the player's own squads)
+  await game.load({ mission: "tutorial", play: true, autoplay: true });
+  let s = {};
+  for (let t = 0; t < 500 && !("Hold the village" in s); t += 5) {
+    await game.step(5);
+    s = await steps();
+  }
+  assert.ok("Hold the village" in s, "it reached the defence");
+  const { soldiers } = await game.query("soldiers", { team: 0 });
+  const hurt = soldiers.filter((m) => m.life === "ALIVE" && m.hp < 60);
+  assert.equal(hurt.length, 0, `nobody starts it on his last legs (${hurt.map((m) => m.hp).join(" ")})`);
 });
 
 test("it waits for the player", async () => {

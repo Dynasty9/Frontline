@@ -113,6 +113,7 @@ var _log_key: Label  # and, after it, the key that closes it
 var toasts: HudToasts
 var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
+var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
 var chat_edit: LineEdit
@@ -279,6 +280,14 @@ func _ready() -> void:
 	objectives.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives.visible = false
 	root.add_child(objectives)
+
+	# the coach: a mission step's prompt, and what it points at (over everything)
+	coach = HudCoach.new()
+	coach.hud = self
+	coach.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.z_index = 5
+	root.add_child(coach)
 
 	# the command net: the other commanders on our side, under the objectives
 	coop_roster = HudCoopRoster.new()
@@ -613,6 +622,72 @@ func _center_panel(sz: Vector2) -> PanelContainer:
 	root.add_child(p)
 	UiKit.fit_center(p, sz)
 	return p
+
+
+## Where a part of the HUD, or a thing in the world, is on the screen now, for
+## the coach to point at (HudCoach): "card:<a command-card button>",
+## "fires:<a support kind>", "top:supply", "minimap", "objectives", "select"
+## (the selection panel), "squad:<its id>", "struct:<an entity id>". An empty
+## rect when it isn't there to be pointed at (a button whose panel isn't up, a
+## squad that's gone or behind the camera).
+func rect_of(target: String) -> Rect2:
+	var arg := target.get_slice(":", 1)
+	match target.get_slice(":", 0):
+		"card":
+			if card_panel.visible:
+				for b in card.get_children():
+					if b is Control and b.visible and String(b.get_meta("order", "")) == arg:
+						return (b as Control).get_global_rect()
+		"fires":
+			var fb: Button = _support_btns.get(arg)
+			if fb != null and is_instance_valid(fb) and fb.is_visible_in_tree():
+				return fb.get_global_rect()
+		"top":
+			# the supply figure, or ("top:bar") the whole line it's on
+			return Rect2(top.global_position, Vector2(520.0, 46.0) if arg == "bar" else Vector2(250.0, 28.0))
+		"orbat":
+			return orbat.get_global_rect() if orbat.visible else Rect2()
+		"minimap":
+			return minimap_panel.get_global_rect() if minimap_panel.visible else Rect2()
+		"objectives":
+			return Rect2(root.size.x - 394.0, 8.0, 380.0, objectives.need_h) if objectives.visible else Rect2()
+		"select":
+			return sel_panel.get_global_rect() if sel_panel.visible else Rect2()
+		"squad":
+			var pts: Array[Vector3] = []
+			var sid := int(arg)
+			for s in world.soldiers:
+				if s.sid == sid and s.life == Soldier.Life.ALIVE:
+					pts.append(s.global_position + Vector3(0, 0.9, 0))
+			return _screen_box(pts, 26.0)
+		"struct":
+			var st = world.entities.get(int(arg))
+			if st is Structure and not st.gone:
+				var at: Array[Vector3] = [st.global_position + Vector3(0, 1.5, 0)]
+				return _screen_box(at, 54.0)
+	return Rect2()
+
+
+## A place on the ground, as the coach points at it: a box round where it
+## shows on the screen.
+func rect_at(pos: Vector3) -> Rect2:
+	var at: Array[Vector3] = [Vector3(pos.x, world.ground_y(pos), pos.z)]
+	return _screen_box(at, 34.0)
+
+
+## The box on the screen round some points in the world, `pad` outside them
+## (empty if none of them is in front of the camera).
+func _screen_box(pts: Array[Vector3], pad: float) -> Rect2:
+	var cam3: Camera3D = world.cam.cam
+	var box := Rect2()
+	var any := false
+	for p in pts:
+		if cam3.is_position_behind(p):
+			continue
+		var q := cam3.unproject_position(p)
+		box = box.expand(q) if any else Rect2(q, Vector2.ZERO)
+		any = true
+	return box.grow(pad) if any else Rect2()
 
 
 ## A key for the help text, as it's bound now ("unbound" if it isn't).

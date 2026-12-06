@@ -134,7 +134,7 @@ func setup(d: MissionDirector) -> void:
 	d.add("fires", TEXT.fires, "destroy", {"pos": GUN, "eids": [gunner.eid], "r": 14.0})
 	d.add("village", TEXT.village, "do", {"want": "", "pos": VILLAGE, "r": float(Defs.TOWN_RADIUS[0]), "also": func() -> bool: return _town_ours(d)})
 	d.add("reinforce", TEXT.reinforce, "do", {"want": "", "also": func() -> bool: return _reinforced(d)})
-	d.add("defend", TEXT.defend, "hold", {"pos": VILLAGE, "r": 36.0, "secs": 90.0, "mark": false})
+	d.add("defend", TEXT.defend, "hold", {"pos": VILLAGE, "r": 36.0, "secs": 90.0})
 	_coach(d)
 	d.radio("Mercer: Sergeant Mercer, sir. The squad's yours. Have a look at the ground before we step off.")
 	d.start("look", func():
@@ -147,19 +147,19 @@ func setup(d: MissionDirector) -> void:
 ## The prompts: what each step shows beside the thing it's about.
 func _coach(d: MissionDirector) -> void:
 	var first := int(ctx.first)
-	d.set_coach("look", {"title": "Look around", "target": "", "report": ["pan", "turn", "zoom"],
+	_prompt(d, "look", {"title": "Look around", "target": "", "report": ["pan", "turn", "zoom"],
 		"text": "Move the view with {pan}, turn it with {cam_turn_left} and {cam_turn_right}, and zoom with the mouse wheel."})
-	d.set_coach("select", {"title": "Take command", "target": "squad:%d" % first, "report": ["select"],
+	_prompt(d, "select", {"title": "Take command", "target": "squad:%d" % first, "report": ["select"],
 		"text": "Left-click one of your men, or drag a box round them."})
-	d.set_coach("cover", {"title": "Move into cover", "target": "ground", "report": [],
+	_prompt(d, "cover", {"title": "Move into cover", "target": "ground", "report": [],
 		"text": "Right-click behind the wall. The dots show where each man will go: green is good cover, yellow only hides him, red is open ground."})
-	d.set_coach("contact", {"title": "Suppression", "target": "", "report": [],
+	_prompt(d, "contact", {"title": "Suppression", "target": "", "report": [],
 		"text": "Your squad fires back on its own. Men under fire keep their heads down and shoot badly: pin the enemy, and he can't hurt you."})
-	d.set_coach("fires", {"title": "Fire support", "target": "fires:artillery", "report": [],
+	_prompt(d, "fires", {"title": "Fire support", "target": "fires:artillery", "report": [],
 		"text": "Click 155 mm Artillery, or press {support}. Then click the gun position."})
-	d.set_coach("village", {"title": "Take the village", "target": "ground", "report": [],
+	_prompt(d, "village", {"title": "Take the village", "target": "ground", "report": [],
 		"text": "Select both squads and right-click the village. Hold its ground with no enemy on it and it's yours."})
-	d.set_coach("defend", {"title": "Defend", "target": "card:Defend|ground", "report": [],
+	_prompt(d, "defend", {"title": "Defend", "target": "card:Defend|ground", "report": [],
 		"text": "Select your squads, press {defend}, then click the north edge of the village. Drag to face them toward the enemy."})
 
 
@@ -173,7 +173,7 @@ func _contact(d: MissionDirector) -> void:
 		ctx["second"] = second.sid
 		# (named now it's here: a squad's callsign comes with it)
 		d.obj("flank").text = TEXT.flank % second.callsign()
-		d.set_coach("flank", {"title": "Attack-move", "target": "card:Attack-move|squad:%d" % second.sid, "report": [],
+		_prompt(d, "flank", {"title": "Attack-move", "target": "card:Attack-move|squad:%d" % second.sid, "report": [],
 			"text": "%s has come up behind you. Select it, press {attack_move}, and click beside the farm: they fight whatever they meet on the way." % second.callsign()})
 		d.radio("Mercer: We've got their heads down. %s is up behind us, sir: send them round the left of the farm while we keep firing." % second.callsign(), FLANK)
 		d.start("flank", func(): _gun(d)))
@@ -193,7 +193,7 @@ func _reinforce(d: MissionDirector) -> void:
 	var cost := float(Defs.SQUADS.rifle_squad.cost)
 	_grant(d, cost + 50.0)
 	var bk: Structure = ctx.get("barracks")
-	d.set_coach("reinforce", {"title": "Reinforce", "target": "card:Rifle Squad|struct:%d" % (bk.eid if is_instance_valid(bk) else 0), "report": [],
+	_prompt(d, "reinforce", {"title": "Reinforce", "target": "card:Rifle Squad|struct:%d" % (bk.eid if is_instance_valid(bk) else 0), "report": [],
 		"text": "A village you hold sends supply back to your base, and supply buys men. Click the barracks by your base, then Rifle Squad."})
 	d.radio("Mercer: Aldern's ours, and its first lorry-load is in at the base. Supply buys men, sir: get another squad raised at the barracks.", BARRACKS)
 	d.start("reinforce", func(): _defend(d))
@@ -201,12 +201,35 @@ func _reinforce(d: MissionDirector) -> void:
 
 func _defend(d: MissionDirector) -> void:
 	var w := d.world
-	w.spare_team = -1  # the last fight is a real one
+	# the last fight is a real one, and a fair one: men who've been kept on
+	# their feet at the last of their health go into it patched up, pouches
+	# full, with their nerve back
+	w.spare_team = -1
+	for s in w.soldiers:
+		if s.team == d.side and s.owner_peer in d.owners and s.life == Soldier.Life.ALIVE:
+			s.hp = s.max_hp
+			s.suppression = 0.0
+			s.resupply(10.0)
+	for sq in w.squads.values():
+		if sq.team == d.side and sq.owner in d.owners:
+			sq.morale = 100.0
 	d.radio("Mercer: They're coming back for it. Get the squads on the north edge and dug in. Hold ninety seconds and the company's here.", DEFENCE)
 	d.start("defend", func(): d.win("Aldern held. The squad's yours, sir."))
-	d.after(10.0, func(): d.enemy("fighter_cell", ENEMY_START + Vector3(-20, 0, 0)).order_assault(VILLAGE, -NORTH))
-	d.after(40.0, func(): d.enemy("fighter_cell", ENEMY_START + Vector3(24, 0, 0)).order_assault(VILLAGE, -NORTH))
+	d.after(10.0, func(): _raiders(d, ENEMY_START + Vector3(-20, 0, 0), 4))
+	d.after(45.0, func(): _raiders(d, ENEMY_START + Vector3(24, 0, 0), 3))
 	_watch_defence(d)
+
+
+## The counterattack comes in two small parties: enough to make a fight of
+## it to the end, not to overrun three squads on their first day.
+func _raiders(d: MissionDirector, from: Vector3, n: int) -> void:
+	var w := d.world
+	var sq := w.new_squad(d.foe, d.ai_owner(d.foe), "fighter_cell")
+	for i in n:
+		var man: Soldier = w.spawn("soldier", {"utype": "fighter", "team": d.foe, "owner": d.ai_owner(d.foe),
+			"pos": w.nav.nearest_walkable(from + Vector3(i * 2.0, 0, 0)), "squad": sq.sid, "name": w.rules.random_name(d.foe)})
+		sq.add(man)
+	sq.order_assault(VILLAGE, -NORTH)
 
 
 ## The defence can't be lost: down to its last few men, a relief squad comes
@@ -226,6 +249,13 @@ func _watch_defence(d: MissionDirector) -> void:
 		d.radio("Mercer: Third squad coming up behind you, sir. Hold on.", VILLAGE)
 		return
 	d.after(2.0, func(): _watch_defence(d))
+
+
+## A step's prompt, numbered among the steps (the card shows "5 / 9").
+func _prompt(d: MissionDirector, id: String, coach: Dictionary) -> void:
+	coach["step"] = ORDER.find(id) + 1
+	coach["of"] = ORDER.size()
+	d.set_coach(id, coach)
 
 
 ## Supply at the player's base, for what the step in hand costs.
