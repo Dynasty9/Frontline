@@ -12,7 +12,7 @@ fetches the ones its address asks for before the game starts
 
     python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
 
-The project must be imported already. The thumbnails are made by changing the
+The project must be imported already. The thumbnails come from changing the
 textures' import settings for the length of the export; they're put back
 afterwards, and the project imported again unless --keep says not to bother
 (a build that throws the checkout away).

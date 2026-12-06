@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/website-models-without-the-whole-game.md",
+  "summary": "The website's browser build is split by .github/scripts/viewer_build.py: the game exported with its heavy texture folders as thumbnails, the real textures and the characters as packs beside it (tools/web_packs.gd), fetched by the exported page when its address names them and mounted by InfantryAssets; the Field Manual's model stage asks for the explosions alone.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A download-size change with nothing new to see: the split build's manifest gives 35.7 MB for the game and 6.1 MB for the explosion pack, against about 250 MB for the whole game, and a tank, a truck, three buildings and a rifleman rendered the same in headless Chromium with and without the other packs.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
