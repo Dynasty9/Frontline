@@ -3795,16 +3795,35 @@ void fragment() {
 		float lane_near = ground_marks.r;
 		if (lane_near > 0.6) {
 			float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
-			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.14;
-			float lane_w = mix(0.26, 0.38, texture(detail_tex, p / 6.3 + 0.57).r);
+			// Along the track its use comes and goes: stretches the grass has
+			// nearly taken back, stretches pressed in plain, and soft stretches
+			// churned to mud and puddled, the soil thrown up in a lip either
+			// side. Each wheel line wanders on its own, wider and narrower,
+			// ragged at its edge, with a fainter line beside it where the
+			// tractor once ran a little wider.
+			float lane_use = texture(detail_tex, p / 23.0 + 0.61).r * 0.7 + texture(detail_tex, p / 9.0 + 0.17).r * 0.3;
+			float lane_fine = texture(detail_tex, p / 3.7 + 0.31).r;
+			float lane_grain = texture(detail_tex, p / 1.1 + 0.77).r;
+			float churn = smoothstep(0.63, 0.8, lane_use + (lane_fine - 0.5) * 0.25);
+			float worn = mix(0.3, 1.0, smoothstep(0.26, 0.46, lane_use));
+			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.3 + (lane_fine - 0.5) * 0.16;
+			float lane_w = mix(0.15, 0.36, texture(detail_tex, p / 6.3 + 0.57).r) * mix(0.8, 1.25, lane_grain) * (1.0 + churn * 0.6);
 			float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
-			float soft = smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45);
-			float wheel = exp(-lk * lk) * soft * meadow_turf * (1.0 - road_track);
+			float lk2 = (lane_d - 1.28 - lane_wobble * 1.7) / (lane_w * 0.8);
+			float soft = max(smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45), churn);
+			float rut = exp(-lk * lk) + 0.4 * exp(-lk2 * lk2) * (1.0 - churn) * smoothstep(0.45, 0.6, lane_fine);
+			rut = clamp(rut * (1.0 + (lane_grain - 0.5) * 0.9), 0.0, 1.0);
+			float wheel = rut * soft * worn * meadow_turf * (1.0 - road_track);
+			// (the soil a deep wheel squeezed up either side of its rut)
+			float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * churn * meadow_turf * (1.0 - road_track);
+			moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
 			if (wheel > 0.001) {
 				vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
 				float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
 				// (pressed: darker and smoother than the soil of a track worn bare)
 				vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
+				// (churned: darker, wetter mud, the tread's marks in it)
+				pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
 				// the turf at its edges is flattened and bruised, not torn away
 				float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
 				moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
@@ -3815,9 +3834,10 @@ void fragment() {
 					texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
 				vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
 				// (a rut a few centimetres deep)
-				moss_n = track_normal(moss_n, lane_out, 0.07 * 2.0 * lk / lane_w * exp(-lk * lk), soft * meadow_turf);
+				moss_n = track_normal(moss_n, lane_out, mix(0.05, 0.12, churn) * 2.0 * lk / lane_w * exp(-lk * lk), soft * worn * meadow_turf);
 				exposed *= 1.0 - bare;
-				puddle = max(puddle, wet * smoothstep(0.35, 0.75, wheel * soft));
+				// (rain stands first where it's churned)
+				puddle = max(puddle, wet * smoothstep(mix(0.4, 0.2, churn), 0.75, wheel * soft) * mix(0.6, 1.0, churn));
 			}
 		}
 		// Round the buildings and walls the ground is strewn with what they've

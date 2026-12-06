@@ -191,20 +191,36 @@ static func place(job: Grass.ChunkJob) -> void:
 				var q := centre + Vector3(rng.randf_range(-spread, spread), 0, rng.randf_range(-spread, spread))
 				_piece(job, rng, xf, cd, q, kind, tone)
 	# Clods, pebbles and the odd stone over bare and churned soil, thicker
-	# where it's barest.
+	# where it's barest. Not sown evenly: they lie in drifts and nests where a
+	# plough or a boot turned them up or the rain washed them together, bare
+	# ground between, and mostly grit, with now and then a stone the size of
+	# a fist.
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
-	for i in int(1000.0 * thin):
-		var p := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
-		var roll := rng.randf()
-		var stone := rng.randf() < 0.3
-		if absf(p.x) > job.half - 1.0 or absf(p.z) > job.half - 1.0 or job.is_blocked(p):
-			continue
-		var bare := 1.0 - job.amount(p) * job.amount(p)
-		if roll > bare * 0.85 + job.debris(p) * 0.4 or job.road_near(p) > 0.05:
-			continue
-		var col := _pick(STONE if stone else SOIL, rng.randf())
-		var size := rng.randf_range(0.1, 0.28) if not stone else rng.randf_range(0.08, 0.32)
-		_add(xf, cd, LUMP, p, rng.randf() * TAU, rng.randf_range(-0.3, 0.3), Vector3(size, size * rng.randf_range(0.45, 0.7), size * rng.randf_range(0.7, 1.2)), _vary(col, rng), rng)
+	for i in int(300.0 * thin):
+		var c := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
+		var drift := job.noise.get_noise_2d(c.x * 2.3, c.z * 2.3)
+		var n := int(rng.randf_range(1.0, 8.0) * clampf(0.55 + drift * 1.5, 0.1, 1.8))
+		var spread := rng.randf_range(0.15, 1.1)
+		var stony := rng.randf()
+		for k in n:
+			# (the draws first, so a piece that can't lie here leaves the rest as they were)
+			var p := c + Vector3((rng.randf() - rng.randf()) * spread, 0, (rng.randf() - rng.randf()) * spread)
+			var roll := rng.randf()
+			var stone := rng.randf() < stony * 0.6
+			var r := rng.randf()
+			var tone := rng.randf()
+			var yaw := rng.randf() * TAU
+			var tilt := rng.randf_range(-0.35, 0.35)
+			var squash := rng.randf_range(0.4, 0.75)
+			var long := rng.randf_range(0.65, 1.35)
+			if absf(p.x) > job.half - 1.0 or absf(p.z) > job.half - 1.0 or job.is_blocked(p):
+				continue
+			var bare := 1.0 - job.amount(p) * job.amount(p)
+			if roll > bare * 0.85 + job.debris(p) * 0.4 or job.road_near(p) > 0.05:
+				continue
+			var col := _pick(STONE if stone else SOIL, tone)
+			var size := 0.05 + (0.3 if stone else 0.22) * r * r
+			_add(xf, cd, LUMP, p, yaw, tilt, Vector3(size, size * squash, size * long), _vary(col, rng), rng)
 	job.clutter_xf = xf
 	job.clutter_cd = cd
 
@@ -404,6 +420,10 @@ void vertex() {
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	dug = dug || texture(trench_mask, at).r > 0.5;
 #endif
+	// (no two alike: each piece's corners pushed in or out by its own hash,
+	// the faces left flat, so a pebble is knobbly and a brick knocked about)
+	float knock = fract(sin(dot(VERTEX * 7.1 + INSTANCE_CUSTOM.a * 31.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	VERTEX *= 0.8 + 0.4 * knock;
 	if (dug) {
 		VERTEX *= 0.0;
 	}
@@ -424,6 +444,7 @@ void fragment() {
 	// the soil it lies in
 	float speck = clutter_noise(wpos * 48.0 + grit * 17.0);
 	vec3 col = tint * (0.82 + 0.3 * speck) * mix(0.7, 1.0, smoothstep(0.0, 0.7, low));
+	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));  // (faceted: broken, not polished)
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	col *= 1.0 - rain_wet * 0.35;
 	if (snow_cover > 0.0) {

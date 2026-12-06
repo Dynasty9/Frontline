@@ -416,7 +416,7 @@ func _blocked_job() -> BlockedJob:
 	for t in 3:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
-	j.field_tracks = field_tracks(w)
+	j.field_tracks = field_tracks(w, j.roads)
 	j.aprons = GroundClutter.aprons(w)
 	return j
 
@@ -426,7 +426,7 @@ func _blocked_job() -> BlockedJob:
 ## few metres in from it and on past its ends. The walls of one line (on the
 ## same 45 degree heading, within a few metres of one another) make one track,
 ## on the side picked from where the line is.
-static func field_tracks(w) -> Array:
+static func field_tracks(w, roads: Array = []) -> Array:
 	var walls := {}  # Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
 	var town: Rect2 = w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
 	for st in w.structures:
@@ -483,7 +483,20 @@ static func field_tracks(w) -> Array:
 			continue  # (a stretch of wall on its own: no field)
 		var heading: int = line[0]
 		var mid: float = line[3] / line[4]
+		var along := Vector3(cos(heading * PI * 0.25), 0, -sin(heading * PI * 0.25))
+		var across := Vector3(-along.z, 0, along.x)
+		# (the field's side of the wall, not the road's: a line of wall along a
+		# road has its track on the far side or none)
 		var side := 1.0 if hash(Vector3i(heading, roundi(mid), roundi(lo))) & 4 else -1.0
+		var clear := false
+		for flip in 2:
+			var o: float = mid + side * 5.0
+			if _road_clear(roads, [across * o + along * lo, across * o + along * (lo + hi) * 0.5, across * o + along * hi], 9.0):
+				clear = true
+				break
+			side = -side
+		if not clear:
+			continue
 		var off: float = mid + side * 5.0
 		var near := false
 		for other: Array in laid:
@@ -491,8 +504,6 @@ static func field_tracks(w) -> Array:
 				near = true
 		if near:
 			continue
-		var along := Vector3(cos(heading * PI * 0.25), 0, -sin(heading * PI * 0.25))
-		var across := Vector3(-along.z, 0, along.x)
 		var a := across * off + along * (lo - 3.0)
 		var b := across * off + along * (hi + 3.0)
 		var c := (a + b) * 0.5
@@ -584,6 +595,20 @@ static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: i
 					field[at + 1] = WASH_KIND
 		i += 7
 	return field
+
+
+## Whether every one of `points` is at least `reach` from all of `roads`
+## (PackedVector3Array polylines).
+static func _road_clear(roads: Array, points: Array, reach: float) -> bool:
+	for poly: PackedVector3Array in roads:
+		for i in poly.size() - 1:
+			var a := Vector2(poly[i].x, poly[i].z)
+			var b := Vector2(poly[i + 1].x, poly[i + 1].z)
+			for q: Vector3 in points:
+				var p := Vector2(q.x, q.z)
+				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_squared_to(p) < reach * reach:
+					return false
+	return true
 
 
 ## 1 m grid of places grass must not grow: building floors, walls, roads.

@@ -23,6 +23,11 @@
       "caption": "Open ground from the commander camera at golden hour, and a close crop of the bare earth by day."
     },
     {
+      "file": "changelog/unreleased/ground-clutter/tracks.jpg",
+      "sha256": "a1165b5ff7cee004a90367d11eb14948c889ad29da34ffe8fb4e2f5b2085de97",
+      "caption": "A field track by day and in rain, before and after."
+    },
+    {
       "file": "changelog/unreleased/ground-clutter/tiling.jpg",
       "sha256": "be441d53ece09d3c9ded2bc8bd488a29d48d906736e2decb02c29d30ec81c8bf",
       "caption": "Meadow by day and a town house with its yard, before and after."
@@ -56,6 +61,12 @@
         "focus_struct": "floor,4",
         "zoom": 16,
         "pitch": -55
+      },
+      {
+        "name": "tracks",
+        "focus": "14,-283",
+        "zoom": 22,
+        "pitch": -55
       }
     ],
     "moods": [
@@ -71,6 +82,7 @@
     "Forward+ before/after renders reviewed for day, golden and rain at all three views.",
     "Compatibility renderer (--rendering-method gl_compatibility) checked on the hamlet view: clutter draws; the field tracks and debris aprons are left out there, which keeps the ground shader within 16 texture units.",
     "Web profile (per-vertex lighting) shows the same pre-existing texture-unit failures (6) as main; the new shaders add none.",
-    "Town yards and pavements draw the debris skirt from the same wear map (Forward+ only); checked with --rendering-method gl_compatibility on the house view: no shader errors."
+    "Town yards and pavements draw the debris skirt from the same wear map (Forward+ only); checked with --rendering-method gl_compatibility on the house view: no shader errors.",
+    "Field-track and pebble rework re-checked against origin/main renders (day, rain) and with --rendering-method gl_compatibility: no shader errors."
   ]
 }
