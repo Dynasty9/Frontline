@@ -408,7 +408,7 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 		return _swat_mats[key]
 	if _swat_shader == null:
 		_swat_shader = Shader.new()
-		_swat_shader.code = Mats.code(LightProbes.inject(SWAT_SHADER.replace("// CAMO", GLSL)))
+		_swat_shader.code = Mats.code(LightProbes.inject(Mats.man_shader(SWAT_SHADER.replace("// CAMO", GLSL))))
 	var m := ShaderMaterial.new()
 	m.shader = _swat_shader
 	m.set_shader_parameter("albedo_tex", original.albedo_texture)

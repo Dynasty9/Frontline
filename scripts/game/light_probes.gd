@@ -1151,7 +1151,7 @@ static func skin_material(m: StandardMaterial3D) -> ShaderMaterial:
 	if _skin_shader == null:
 		# (through CloudShadow, as the world's surfaces are: the sun cut in a room
 		# and the fill light shut out with the sky, as well as the clouds' shade)
-		_skin_shader = CloudShadow.make(SKIN_SHADER, CloudShadow.PROBES)
+		_skin_shader = CloudShadow.make(Mats.man_shader(SKIN_SHADER), CloudShadow.PROBES)
 	var s := ShaderMaterial.new()
 	s.shader = _skin_shader
 	s.set_shader_parameter("albedo", m.albedo_color)
@@ -1192,7 +1192,7 @@ static func _flat_twin(m: Material) -> ShaderMaterial:
 	if _flat.has(sm):
 		return _flat[sm]
 	if _flat_shader == null:
-		_flat_shader = CloudShadow.make(FLAT_SHADER, CloudShadow.PROBES)
+		_flat_shader = CloudShadow.make(Mats.man_shader(FLAT_SHADER), CloudShadow.PROBES)
 	var t := ShaderMaterial.new()
 	t.shader = _flat_shader
 	t.set_shader_parameter("albedo", sm.albedo_color)

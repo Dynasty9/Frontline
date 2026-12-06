@@ -1789,6 +1789,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   graphics setting (Cloud shadows on everything; on from High, and in Cinematic; off, the grass and bushes fold the
   shade into their colour instead), works in both renderers and is drawn only on each screen, never simulated.
   Vehicle windows and the opt-in mocap soldiers still take full sun.
+- **Men read from the command height** (`Soldier.view_grow`, `Mats.MAN_LIFT_GLSL`): from 50 m a soldier in dark
+  kit was a dozen pixels as dark as the shrubs round him. As the camera draws away (from 25 to 75 m) each man is
+  drawn up to 1.35 times his size, still under a storey's ceiling, and his kit's colours are lifted toward the middle
+  tones, the darkest cloth most, as RTS games draw their men. He is posed at his own size and scaled once posed, so
+  the rifle and foot rigs work in true metres; only the picture changes, never sight, cover or fire. Up close, in
+  the Field Manual and in photo mode he is as he is. Men hidden by fog of war or concealment aren't drawn at all,
+  so it gives nobody away. Vehicles keep their own size and colours: they read by their shape. Both renderers;
+  `FL_DEBUG_UNIT_VIEW=0` turns it off for comparisons.
 - **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
   column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
   them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of
