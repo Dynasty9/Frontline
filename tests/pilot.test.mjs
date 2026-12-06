@@ -97,3 +97,15 @@ test("a boat steered by hand", async () => {
   assert.ok(Math.hypot(now.pos[0] - rhib.pos[0], now.pos[1] - rhib.pos[1]) > 15, `engines ahead, she makes way (${now.pos})`);
   assert.ok(Math.abs(now.yaw - rhib.yaw) > 0.2, "and answers her helm");
 });
+
+test("a self-propelled gun fired by hand", async () => {
+  await game.load({ scenario: "roster", seed: 1, static: true });
+  const gun = await one({ kind: "scorcher" });
+  await game.order(0, "pilot", { vehicle: gun.id });
+  const before = (await game.stats()).counters.arty_round ?? 0;
+  await game.order(0, "pilot_input", { fire: true, brake: true });
+  await game.step(12);
+  const { counters } = await game.stats();
+  assert.equal(counters.pilot_arty, 1, "the trigger began one mission (the piece is still loading for the next)");
+  assert.ok((counters.arty_round ?? 0) > before, "and its rounds went out");
+});

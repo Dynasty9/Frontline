@@ -1807,7 +1807,9 @@ func _arty_tick(dt: float) -> void:
 	elif not piloted:
 		tp = world.rules.mortar_target(team, position, float(a.get("min", 40.0)), float(a.get("max", 230.0)))
 	if tp == Vector3.INF:
-		arty_t = world.time + 2.0
+		# (a crew look again in a couple of seconds; a player's trigger isn't kept waiting)
+		if not piloted:
+			arty_t = world.time + 2.0
 		return
 	_salvo_at = tp
 	_salvo = int(a.get("salvo", 3))
@@ -3712,6 +3714,7 @@ func _pilot_fire(inp: PilotInput) -> void:
 		if vdef.has("art"):
 			if _salvo <= 0 and world.time >= arty_t and fire_queue.is_empty():
 				fire_queue.append(pilot_fall_of_shot())
+				world.stat("pilot_arty")
 		elif has_cannon:
 			if cannon_t <= 0.0:
 				var from := barrel_tip()

@@ -122,7 +122,7 @@ func _typing() -> bool:
 
 
 func _process(_dt: float) -> void:
-	if v == null or not is_instance_valid(v):
+	if v == null or not is_instance_valid(v) or not v.is_inside_tree():
 		return
 	if world.winner >= 0:
 		# the battle's over: out of the seat, for the end of it to be seen
