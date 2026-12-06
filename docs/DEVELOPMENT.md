@@ -451,6 +451,8 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
+                                                      the loading screen's stages): where a slow load spends its time
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece
