@@ -20,6 +20,9 @@ const MERGE_S := 4.0  # how long after a unit's report another unit's same repor
 const MERGE_KINDS := ["info", "alert", "warn"]  # units' reports (not players' comings and goings, nor chat)
 
 var hud: Hud
+## How far the right edge is up (Hud.reveal): out of sight, only what can't wait
+## is drawn (a caution or warning, a teammate's chat), closed up at the top.
+var reveal := 1.0
 var items: Array = []  # [kind, text, age, life, time stamp, template, count, who, what, grouping age]
 
 
@@ -154,6 +157,10 @@ func _draw_content() -> void:
 		if routine(kind, String(it[1])):
 			a *= 0.7
 		var level := kind in ["alert", "warn"]
+		if not level and kind != "chat":
+			if reveal <= 0.01:
+				continue
+			a *= reveal
 		var lc: Color = UiKit.BAD if kind == "alert" else (UiKit.WARN if kind == "warn" else UiKit.ACCENT)
 		var lines := MapSymbols.wrap(String(parts[1]), 13, 400, w - TIME_W - FROM_W - 8.0)
 		var h := 6.0 + lines.size() * 17.0 + (6.0 if level else 0.0)

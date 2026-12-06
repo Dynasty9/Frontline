@@ -83,8 +83,7 @@ darkens toward that edge (`UiScrim`), so it reads over any ground without a box:
   it for each FOB says what its trucks are doing.
 - **Left**: the ORBAT (one ruled line per squad and vehicle, by domain: infantry, support, land, air, sea) and
   under it FIRES (the ready missions; the rest folded into one line). The minimap and its tool column at the
-  bottom. The column steps back to half strength while the cursor is out on the battlefield (`Hud.calm`) and
-  comes up as it goes to it.
+  bottom. Out of sight while the cursor is out on the battlefield, up as it goes to them (see Quiet by default).
 - **Lower middle**: the command net (`HudRadio`), one transmission at a time, centred just above the selection.
 - **Bottom**: the selection (the squad's name, its codes, the plan's stages, a cell per man) and the orders as keys.
   The bottom scrim only darkens while there's something selected.
@@ -164,6 +163,17 @@ it in prose, typed on, held while they're read and cut. One at a time; a squad a
 another answer but never talks over real traffic (`HudRadio.ack`).
 
 ## Quiet by default
+
+What the commander needs at a glance is always up: the minimap, the status line (side, supply and its rate,
+units, FOBs, towns, the clock) and a mission's objectives. The long lists are out of sight while the cursor is on
+the battlefield, and come up as the hand goes to their edge (`Hud.reveal`): the ORBAT and FIRES on the left, the
+log and the co-commanders' roster on the right (below the objectives). They come up at once and go gently;
+everything is up for the first seconds of a battle, on the tactical map and behind any dialog. The selection and
+the orders are there while something is selected. What can't wait still gets through: a caution or warning (and
+a teammate's chat) stays in the log's place, and a squad newly pinned, routing or short of ammunition, or a vehicle
+newly immobilised or badly hit, gets a line where the ORBAT would be for six seconds (`HudAlarms`), once per new
+alarm; click it to pick the unit. Settings > Interface > Hide side lists turns this off (then Quiet side panels
+steps the left column back to half strength instead).
 
 Say a thing when it's new or when it needs the commander, then get out of the way. An order is drawn for a moment
 as it's given and again only while its unit is selected or under the hand (`HudOverlay.order_alpha`); a row of the
