@@ -52,6 +52,8 @@ const SUN_GAIN := {"overcast": 0.6, "rain": 0.45, "snow": 0.55, "night": 0.3}
 ## How much wider the cloud pattern (and so the shadows) is spread while these
 ## clouds are drawn (CloudShadow.set_spread).
 const SPREAD := 3.5
+## How much of the sky's flat cloud layer stays above the cumulus, as cirrus.
+const CIRRUS := 0.4
 ## The shape volume spans about this many metres, the detail this many: each
 ## made to divide the cloud pattern's own tile (MapDims.BIOME *
 ## CloudShadow.STRETCH * SPREAD) a whole number of times, so the drift wraps
@@ -144,8 +146,8 @@ static func inject(code: String) -> String:
 ## moods, by_mood), its sun or moon, and its sky's colours.
 static func apply(m: ShaderMaterial, atmo: Atmosphere, on: bool) -> void:
 	m.set_shader_parameter("vc_on", 1.0 if on else 0.0)
-	m.set_shader_parameter("flat_clouds", 0.0 if on else 1.0)
 	if not on:
+		m.set_shader_parameter("flat_clouds", 1.0)
 		return
 	var n := noise()
 	m.set_shader_parameter("vc_shape", n[0])
@@ -157,6 +159,9 @@ static func apply(m: ShaderMaterial, atmo: Atmosphere, on: bool) -> void:
 		layer[i] = _by_mood(atmo, i)
 	density = _by_mood(atmo, 4)
 	m.set_shader_parameter("vc_layer", layer)
+	# over fair-weather cumulus a little of the flat layer stays, far above them:
+	# thin streaks of cirrus; under a deck there is no seeing it
+	m.set_shader_parameter("flat_clouds", CIRRUS * clampf(1.0 - layer.z * 3.0, 0.0, 1.0))
 	m.set_shader_parameter("vc_density", density)
 	var tile := float(MapDims.BIOME) * CloudShadow.STRETCH * SPREAD
 	m.set_shader_parameter("vc_spans", Vector2(maxf(roundf(tile / SHAPE_SPAN), 1.0), maxf(roundf(tile / DETAIL_SPAN), 1.0)) / tile)
@@ -228,7 +233,7 @@ uniform vec2 vc_shift = vec2(0.0);
 uniform float vc_temporal = 0.0;
 uniform float vc_debug = 0.0;
 uniform vec4 vc_shape_k = vec4(0.4, 0.9, 160.0, 0.8);  // cover from, to; warp (m); erosion
-uniform vec4 vc_lit_k = vec4(1.0, 0.7, 0.5, 1.0);  // sun; billows' contrast; sky light; density
+uniform vec4 vc_lit_k = vec4(1.25, 0.7, 0.5, 1.0);  // sun; billows' contrast; sky light; density
 uniform vec2 vc_spans = vec2(0.000434, 0.00347);  // the shape and detail volumes a metre
 global uniform vec4 cloud_shadow;  // (CloudShadow: strength, drift, scale)
 global uniform vec4 vc_eye;  // the camera, the frame (for the dither)
@@ -262,6 +267,9 @@ float vc_cover(vec2 xz) {
 		float c2 = textureLod(vc_pattern, r * cloud_shadow.w + vec2(0.37, 0.71), 0.0).r;
 		c = mix(c, c2 + (c - 0.5) * 0.4, far);
 	}
+	// the same pattern read broadly: stretches of sky with little in them, and
+	// others where the cumulus crowd and heap up
+	c += (textureLod(vc_pattern, q.yx * cloud_shadow.w * 0.19 + vec2(0.13, 0.57), 0.0).r - 0.5) * 0.22;
 	// (eased in: a faint patch of the pattern makes no cloud, not a scrap of one)
 	float a = clamp(vc_remap(c, vc_shape_k.x, vc_shape_k.y), 0.0, 1.0);
 	return clamp(a * a * (3.0 - 2.0 * a) + vc_layer.z, 0.0, 1.0);
@@ -312,10 +320,14 @@ float vc_density_at(vec3 p, vec3 drift, int mode) {
 	// cauliflower of a growing cumulus), and frays the base into wisps. It only
 	// ever takes cloud away, so no scraps are left standing off the surface.
 	vec3 dq = (q + vec3(warp.x, 0.0, warp.y) * 0.3) * vc_spans.y;
-	float dn = texture(vc_detail, dq).r * 0.65 + texture(vc_detail, dq * 3.3 + 0.37).r * 0.35;
+	float dn = texture(vc_detail, dq).r * 0.75 + texture(vc_detail, dq * 2.3 + 0.37).r * 0.25;
 	float dm = mix(1.0 - dn, dn, clamp(h * 5.0, 0.0, 1.0));
 	float base = vc_remap((s - (1.0 - dm) * vc_shape_k.w) * grad, need - vc_shape_k.w * 0.38, 1.0);
-	return clamp(base * 1.8, 0.0, 1.0) * rise;
+	// (out where the shape alone would be clear air, only the peaks of the
+	// detail are left: they fade, or they stand round the cloud as specks)
+	float fringe = smoothstep(0.0, 0.14, s * grad - need + vc_shape_k.w * 0.38);
+	// (a growing top has a hard edge; the base trails off)
+	return clamp(base * mix(1.4, 4.0, clamp(h / max(top, 0.05), 0.0, 1.0)), 0.0, 1.0) * rise * fringe;
 }
 
 float vc_hg(float c, float g) {
@@ -351,11 +363,15 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 	float t_end = min(t1, t0 + 22000.0);
 	float fine_step = cheap ? (t_end - t0) / 14.0 : clamp(t0 * 0.012, 28.0, 220.0);
 	float stride = cheap ? fine_step : fine_step * 3.0;
-	// where along its step each ray starts: interleaved gradient noise (Jimenez
-	// 2014), whose neighbours differ evenly, so the filter up from half
-	// resolution smooths it away as it could not white noise
-	vec2 fq = frag + vc_eye.w * vc_temporal * 5.588;
-	float dither = fract(52.9829189 * fract(dot(fq, vec2(0.06711056, 0.00583715))));
+	// Where along its step each ray starts: every 2 x 2 block of pixels takes the
+	// four quarters of a step between them (and trades them round frame by
+	// frame), so the filter up from half resolution, and FSR 2 or TAA after it,
+	// see the same average everywhere; interleaved gradient noise (Jimenez 2014)
+	// places each within its quarter, which keeps the steps from showing as rings.
+	vec2 cell = mod(floor(frag), 2.0);
+	float quarter = mod(cell.x * 2.0 + cell.y * 3.0 + vc_eye.w * vc_temporal, 4.0);
+	float ign = fract(52.9829189 * fract(dot(floor(frag), vec2(0.06711056, 0.00583715))));
+	float dither = (quarter + ign) * 0.25;
 	vec3 ro = vec3(vc_eye.x, e, vc_eye.z);
 	vec2 off = cloud_shadow.w > 0.0 ? cloud_shadow.yz / cloud_shadow.w : vec2(0.0);
 	vec3 drift = vec3(off.x, 0.0, off.y);
@@ -422,14 +438,15 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap) {
 		float bk = 1.0;
 		for (int k = 0; k < 3; k++) {
 			sun += ak * exp(-bk * od) * ph[k];
-			ak *= 0.5;
+			ak *= 0.6;
 			bk *= 0.5;
 		}
 		// light gathers in the body of a cloud and leaks from its thin edges and
 		// creases: the round billows stand out bright with dark folds between
 		// (Schneider 2017's in-scatter probability), more so towards the top
 		float gather = 0.05 + pow(den, mix(0.5, 1.6, clamp((h - 0.2) / 0.6, 0.0, 1.0)));
-		sun *= mix(1.0, min(gather * 1.6, 1.2), vc_lit_k.y * (0.6 - 0.4 * cosl));
+		// (seen against the light; a cloud lit from behind the eye is bright to its skin)
+		sun *= mix(1.0, min(gather * 1.6, 1.2), vc_lit_k.y * smoothstep(-0.3, 0.7, cosl));
 		// (and little of it finds the very base of a cloud)
 		sun *= 0.35 + 0.65 * smoothstep(0.02, 0.22, h);
 		// the sky lights the top and sides; little reaches the flat base but

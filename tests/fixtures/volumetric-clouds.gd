@@ -132,7 +132,8 @@ func _check_toggle() -> void:
 			else:
 				_check("%s: on" % what, a._vc_on and float(on.get_shader_parameter("vc_on")) == 1.0)
 				_check("%s: the sky's shader with the clouds" % what, on.shader.code.contains("vol_clouds("))
-				_check("%s: no flat layer" % what, float(on.get_shader_parameter("flat_clouds")) == 0.0)
+				_check("%s: of the flat layer only cirrus, and none under a deck" % what, is_equal_approx(float(on.get_shader_parameter("flat_clouds")),
+						VolumetricClouds.CIRRUS * clampf(1.0 - float(VolumetricClouds.LAYERS[mood][2]) * 3.0, 0.0, 1.0)))
 				_check("%s: no photograph to stand them in" % what, on != a._photo_sky)
 				_check("%s: its own slab" % what, on.get_shader_parameter("vc_layer") == Vector4(VolumetricClouds.LAYERS[mood][0], VolumetricClouds.LAYERS[mood][1],
 					VolumetricClouds.LAYERS[mood][2], VolumetricClouds.LAYERS[mood][3]))

@@ -32,6 +32,7 @@ caption = "From the command camera tilted low, golden hour's cumulus fill the sk
   a Clouds switch of its own on any preset.
 - Every time of day has its own sky: fair-weather cumulus at midday, golden-lit heaps in the evening, pink and orange
   undersides at dusk, faint moonlit cloud at night, and a low, dark deck in rain, overcast and snow.
+- Thin cirrus streaks the sky far above them in fair weather.
 - The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.
 - With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash
   with them.

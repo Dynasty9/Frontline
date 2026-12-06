@@ -2101,8 +2101,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     the sky's haze. The sun's colour lights them, so golden hour and dusk paint them gold and orange against shaded
     sides the colour of the sky. The view's clouds are marched at half the resolution (the sky shader's half-res
     pass, about 1 ms at 1080p on a fast card with the sky filling the view) with each ray's start dithered by
-    interleaved gradient noise, which the filter up smooths away (FSR 2 and TAA average it further); the sky's
-    lighting map takes a coarse march of its own. Midday trades its photograph for the scattered or
+    quarter-steps shared out over each 2 x 2 block of pixels (traded round frame by frame) and interleaved gradient
+    noise within the quarter, so the filter up, and FSR 2 or TAA after it, see the same average everywhere and no
+    weave shows; the sky's lighting map takes a coarse march of its own. A broad second reading of the pattern
+    leaves stretches of sky sparse and heaps the cumulus up in others. Over fair-weather cumulus two fifths of the
+    flat layer stays as streaks of cirrus far above, and the soft cloud banks round the mountains are hidden while
+    these clouds are drawn. Midday trades its photograph for the scattered or
     painted sky, whose clouds would clash. The camera reaches the shader through a global (`vc_eye`), so moving it
     never re-renders the sky's lighting.
   - **Time passes** (`time_of_day.gd`, on in Cinematic): the battle's light moves on as it goes. The battle opens at

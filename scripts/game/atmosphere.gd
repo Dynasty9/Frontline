@@ -1555,6 +1555,8 @@ func _apply_vclouds() -> void:
 		if m.shader != want:
 			m.shader = want
 		VolumetricClouds.apply(m, self, on)
+	if mountain_clouds:
+		mountain_clouds.apply_settings(self)  # (the banks give way to them)
 	if on and world and world.cam and world.cam.cam:
 		VolumetricClouds.set_eye(world.cam.cam.global_position, Engine.get_frames_drawn())
 

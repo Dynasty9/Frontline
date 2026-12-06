@@ -29,7 +29,8 @@ func setup(atmo: Atmosphere) -> void:
 
 func apply_settings(atmo: Atmosphere) -> void:
 	var quality := clampi(int(Settings.get_v("mountain_clouds")), 0, 4)
-	visible = quality > 0
+	# (soft banks of the old kind look painted beside clouds with depth)
+	visible = quality > 0 and not atmo._vc_on
 	material.set_shader_parameter("steps", [8, 8, 12, 20, 32][quality])
 	material.set_shader_parameter("detail", quality >= 3)
 	material.set_shader_parameter("still", bool(Settings.get_v("reduce_motion")))
