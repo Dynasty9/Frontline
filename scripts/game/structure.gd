@@ -3276,7 +3276,9 @@ func _destroyed(quiet := false) -> void:
 		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
 	if not quiet:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
-	if not quiet and size.x > 3.0 and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
+	# (a house's walls are built in lengths of under 3 m, each one a wall that
+	# comes down in its own heap; anything else that small isn't worth one)
+	if not quiet and (size.x > 3.0 or (skind == "house_wall" and size.x > 1.5)) and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
 		if skind != "medic_tent":
 			# (masonry doesn't go up in a flash when it falls: it comes down in
 			# a cloud of its own dust)

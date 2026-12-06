@@ -1,0 +1,21 @@
++++
+title = "Fire that jumps, wrecks that cook off, walls that fall in dust"
+summary = "Big fires throw burning embers downwind and start new fires beyond their heat, knocked-out armour cooks off its ammunition as it burns, badly hit vehicles can catch fire, and masonry comes down in a cloud of its own dust."
+kind = "improved"
++++
+
+- **Firebrands:** a fire at full blaze lofts burning embers that the wind carries off and drops well downwind. A
+  burning roof can set another alight across the street, and a burning wood starts spot fires in the grass beyond it.
+  A roof falling in throws a shower of them. Rain all but stops them.
+- **Fire runs uphill** faster than down, as well as with the wind.
+- **Ammunition cooks off:** a tank or IFV knocked out with its magazine intact burns with its rounds going off one by
+  one: sharp cracks and sprays of sparks out of the hatches, now and then a whole round going up, sometimes a jet of
+  flame roaring out of the turret. Stay clear: the fragments carry a few metres. Ammunition trucks are worse.
+- **Burning fuel:** a vehicle that brews up spills burning fuel into the grass round it.
+- **Vehicles catch fire:** a hit that leaves a vehicle badly damaged may set it burning. The men in the back bail out,
+  and the fire eats the vehicle until the crew beats it out, a modern tank's or IFV's extinguisher floods the engine
+  bay, engineers put it out, or it brews up.
+- **Honest damage:** a damaged building or vehicle shows flames only when it's really on fire; otherwise it smokes.
+  A timber hut, tent or log bunker that's shot to pieces can really catch fire.
+- **Collapse:** a wall, a storey or a building coming down throws a rolling cloud of its own dust (reddish from brick,
+  pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell.

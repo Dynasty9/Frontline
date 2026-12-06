@@ -1384,8 +1384,10 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	pm.damping_max = 1.6
 	pm.angular_velocity_min = -12.0
 	pm.angular_velocity_max = 12.0
-	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.25, 1.0), Vector2(1, 1.8)])
-	pm.color_ramp = _ramp([0.0, 0.05, 0.5, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.5), Color(thin.r, thin.g, thin.b, 0.0)])
+	# (full-bodied from its first frame: it hides the moment the building gives
+	# way to its heap of rubble)
+	pm.scale_curve = _curve([Vector2(0, 0.75), Vector2(0.25, 1.0), Vector2(1, 1.8)])
+	pm.color_ramp = _ramp([0.0, 0.02, 0.5, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.5), Color(thin.r, thin.g, thin.b, 0.0)])
 	var curtain := _sys(int((16 + 10 * k) * q) + 6, 9.0, pm, smoke_mat)
 	curtain.explosiveness = 0.75
 	curtain.basis = rot

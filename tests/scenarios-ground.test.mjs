@@ -69,6 +69,19 @@ scenarioTests([
     },
   },
   {
+    scenario: "burn",
+    seed: 1,
+    secs: 60,
+    does: "a knocked-out tank cooks off, a technical spills burning fuel, a burning roof throws brands, a house wall comes down in its dust",
+    check: async (f) => {
+      f.atLeast("vehicle_destroyed", 2, "both vehicles were knocked out");
+      f.atLeast("wreck_cook_off", 4, "the tank's rounds cooked off as it burned");
+      f.atLeast("fire_roof", 1, "the roof caught");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
+      f.atLeast("collapse_dust", 1, "the wall came down in a cloud of dust");
+    },
+  },
+  {
     scenario: "flares",
     seed: 1,
     secs: 45,
