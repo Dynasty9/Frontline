@@ -227,6 +227,43 @@ export const Reel: Story = {
   },
 }
 
+/** The top of a release: a clip or picture from each change, cut together and named, one tap from its details. */
+export const ReleasePreview: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const preview = within(canvas.getByRole("region", { name: "Preview of this release" }))
+    const rows = canvasElement.querySelectorAll<HTMLDetailsElement>("details[name]")
+    // held still so the story decides when it turns
+    await userEvent.click(preview.getByRole("button", { name: "Pause preview" }))
+    await expect(preview.getByRole("button", { name: "Play preview" })).toBeVisible()
+    await userEvent.click(preview.getByRole("button", { name: "Preview the next change" }))
+    await expect(preview.getByText(filmed.entries[2].title)).toBeVisible()
+    await expect(preview.getByText(filmed.entries[2].summary)).toBeVisible()
+    await expect(preview.getByText("2 / 2")).toBeVisible()
+    // the change on screen is one tap from its details
+    await userEvent.click(preview.getByRole("button", { name: /View this change/ }))
+    await waitFor(() => expect(rows[2]).toHaveAttribute("open"))
+    await expect(within(rows[2]).getByLabelText("The squad finds the ford.")).toBeVisible()
+    // a change with nothing to show has no gallery, and doesn't borrow the next change's clip
+    await userEvent.click(rows[1].querySelector("summary")!)
+    await waitFor(() => expect(rows[1]).toHaveAttribute("open"))
+    await expect(within(rows[1]).getByText("Change 2 of 3")).toBeVisible()
+    await expect(rows[1].querySelector("video, [data-frame]")).toBeNull()
+  },
+}
+
+/** Left alone, the preview turns to the next change by itself and comes round again. */
+export const ReleasePreviewPlays: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const preview = within(within(canvasElement).getByRole("region", { name: "Preview of this release" }))
+    await expect(preview.getByText(filmed.entries[0].title)).toBeVisible()
+    await waitFor(() => expect(preview.getByText(filmed.entries[2].title)).toBeVisible(), { timeout: 10000 })
+    await waitFor(() => expect(preview.getByText(filmed.entries[0].title)).toBeVisible(), { timeout: 10000 })
+  },
+}
+
 /** "With footage" leaves only the changes that have a clip to watch. */
 export const WithFootage: Story = {
   args: { release: filmed },

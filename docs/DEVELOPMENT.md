@@ -141,6 +141,7 @@ game/naval_ai.gd        the AI's navy: docks, gunboat patrols, amphibious raids
 game/tactics.gd         moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews
 game/ambush_plan.gd     a deliberate road ambush: rally point, the L, the killing zone, spring, withdraw
 game/vehicle_brain.gd   the vehicle crew's behaviour tree: smoke and back out, front armour on, wait for infantry, repairs
+game/missile_defence.gd shooting down what's fired at the ground: tanks' active protection charges, the gun trucks' domes
 game/map_dims.gd        the map's size, which everything sized to the map derives from
 game/combat.gd          LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover
 game/fires.gd           what burns, catching alight, spreading downwind, burning down (server; drawn by vfx.gd)
@@ -381,7 +382,17 @@ FL_DEBUG_FLARES=1 (env)                               print each illumination fl
 FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
                                                       the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
+--scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
+                                                      down, a volley, the Angara's rear and roof and an empty tray get through,
+                                                      and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
+                                                      truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
+--scenario=fastrope                                   helicopters fast-rope their sections: a Ghost Hawk into a walled yard, an Orca
+                                                      sent by the Rebel commander short of a hut, a Hummingbird shot down mid-rope
+                                                      (fast_rope_start, fast_roped, fast_rope_fell, ai_fast_rope)
+FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario: where the helicopters are, their phase, who is aboard and on the ropes
+                                                      (and on a client, each time a helicopter's ropes go out or come in)
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
@@ -399,6 +410,11 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
 --scenario=fire                                       a wood, a hedgerow, crates, cars, a watchtower and a house, some of it alight
                                                       from the start, a fighter cell dug in among it (fire spread, burns, fleeing)
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
+--scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
+                                                      is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
+                                                      para_lost); FL_DEBUG_PARA=1 prints each hit on a transport and each landing
+--scenario=airdef                                     air defence: a Rhea and two Igla teams under a Blackfoot and an AC-130, a Defender and an AA team under a Kajman and a Xi'an, an AA team alone under an Orca
+FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
@@ -435,6 +451,8 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
+                                                      the loading screen's stages): where a slow load spends its time
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece
@@ -582,7 +600,7 @@ test, runs alongside everything else).
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `height` over the ground and whether he's under a parachute, `chute`); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
@@ -835,6 +853,12 @@ python -m http.server 8000 --directory build/web
 then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
+The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
+`.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
+textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
+by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+See "Battle viewer" in [web/README.md](../web/README.md).
+
 What's different in a browser (`OS.has_feature("web")`):
 
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
@@ -865,6 +889,13 @@ to what that renderer can do:
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
   where the alpha matters.
+- **16 textures a shader**, the engine's own among them (the sky's radiance, two reflection probes, the light's
+  shadow map): a scene shader that reads more than `ShaderBudget.BUDGET` (12) of its own, global ones included,
+  fails to link and draws nothing, with only "texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)" in the
+  log. Leave what a shader can do without there behind `#if CURRENT_RENDERER != RENDERER_COMPATIBILITY` (the
+  ground, the roads and the surface shader do). `tests/unit/shader_budget.gd` counts the big shaders as the game
+  builds them; `--sampler-audit` (with `--shot-at`) counts everything drawn in a rendered run and fails it if any is
+  over.
 - **A MultiMesh's vertex colours read black** there unless it has instance colours (`use_colors`): `COLOR` comes
   out multiplied by an instance colour that isn't there. Per-vertex data a shader needs goes in `UV2` instead
   (`wildlife.gd`); `INSTANCE_CUSTOM` arrives fine.

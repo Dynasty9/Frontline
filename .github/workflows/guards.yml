@@ -39,5 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check square benches against supply-dump stays
         run: python3 -m unittest discover -s tools -p 'test_town_bench_clearance.py' -v
+      - name: The browser viewer's manifest and pack loader
+        run: python3 -m unittest discover -s .github/scripts -p 'test_viewer_manifest.py' -v
       - name: Vehicle parts catalog
         run: python3 tests/vehicle-parts-catalog.test.py
