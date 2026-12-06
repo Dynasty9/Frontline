@@ -1536,6 +1536,16 @@ void fragment() {
 	float seak = salt * mix(0.6, 1.4, smoothstep(0.3, 0.75, gust)) * (0.4 + 0.8 * sea.y) * (1.0 - 0.6 * aer) * swell_k;
 	vec2 gs = g;
 	g += (c1 * 0.6 * (1.0 - far * 0.7) + c2 * 0.4 * (1.0 - smoothstep(25.0, 150.0, dist))) * chop * 1.5 * rippled + wind_sea * seak * 1.7;
+#if BAKED_SEA && WQ >= 1
+	// (fresh water close to: the wind's own small ripples on the current's slow swirls)
+	float near_fresh = (1.0 - salt) * (1.0 - smoothstep(30.0, 120.0, dist));
+	if (near_fresh > 0.01) {
+		g *= 1.0 - 0.45 * near_fresh;
+		// (not carried on the current: across a stream it runs at every speed, and
+		// would shear them out of all shape; they run before the wind as they do)
+		g += (sea_patch(p, SEA_DIR_1, SEA_SIZE_2 * 1.7, 0.43).xy + sea_patch(p, SEA_DIR_2, SEA_SIZE_2 * 0.6, 0.11).xy * 0.7) * chop * 2.2 * near_fresh;
+	}
+#endif
 #if WQ >= 1
 	if (rain > 0.0) {
 		// rain: every drop a ring spreading out and dying away
@@ -1607,7 +1617,7 @@ void fragment() {
 		// (sunlight added to the bed's own, in the sun's colour: the sand keeps
 		// its colour, warmer and brighter along the lines)
 		vec3 tint = sun_col / max(max(sun_col.r, sun_col.g), max(sun_col.b, 0.001));
-		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * 0.45 * caustic_k * reach;
+		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * mix(0.3, 0.45, salt) * caustic_k * reach;
 	}
 	// (and sand under water is wet sand: darker than the dry beach beside it)
 	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.12, rthick));
@@ -1653,6 +1663,8 @@ void fragment() {
 	vec2 wf = vec2(dot(p, WIND), dot(p, vec2(-WIND.y, WIND.x)));
 	float torn = texture(foam_tex, vec2(wf.x * 0.045 - water_time * 0.02, wf.y * 0.19)).r;
 	float caps = smoothstep(cap_at, cap_at + 0.55, white) * swell_k * mix(0.3, 0.78, smoothstep(0.3, 0.7, torn));
+	// (the open sea's: in the shallows off a beach the waves break as surf instead)
+	caps *= smoothstep(3.0, 16.0, into);
 #if !BAKED_SEA
 	// (without the baked sea: flecks the wind tears off the tops of the swell, more in the gusts)
 	caps = smoothstep(0.3, 0.58, bunch) * mix(0.45, 1.0, smoothstep(0.4, 0.8, gust)) * smoothstep(0.5, 0.75, texture(foam_tex, p / 9.0 + WIND * water_time * 0.08).r);
@@ -1662,7 +1674,8 @@ void fragment() {
 #if WQ >= 2
 	// in a blow, streaks of foam laid out down the wind
 	float streak = smoothstep(0.6, 0.85, texture(foam_tex, vec2(wf.x * 0.012 - water_time * 0.01, wf.y * 0.35)).r);
-	caps += streak * smoothstep(0.75, 1.15, sea.y) * swell_k * 0.55;
+	// (out where the wind has room to lay them: not in the lee of the beach's own surf)
+	caps += streak * smoothstep(0.75, 1.15, sea.y) * swell_k * 0.55 * smoothstep(10.0, 35.0, into);
 #endif
 	float amt = clamp(contact + surf + caps, 0.0, 1.0);
 	// (seen from afar the lace blurs to grey: thresholding that would break the
@@ -1698,6 +1711,8 @@ void fragment() {
 	float graze = 1.0 - smoothstep(0.08, 0.6, rc.y);
 	vec2 cuv = rc.xz / (rc.y + 0.18) * 0.09 + vec2(water_time * 0.0015, water_time * 0.0007);
 	float cl = smoothstep(1.0 - clouds - 0.15 - 0.15 * graze, 1.0 - clouds + 0.35 + 0.15 * graze, textureLod(detail_tex, cuv, mix(1.5, 3.5, graze)).r) * smoothstep(0.0, 0.2, rc.y);
+	// (a sky that's all cloud has no gaps to mirror)
+	cl = max(cl, smoothstep(0.8, 1.0, clouds) * smoothstep(0.0, 0.2, rc.y));
 	sky = mix(sky, mix(horizon * 0.95, cloud_color, 0.55), cl * 0.6);
 	if (terrain_reflections) { sky = vec3(0.0); }
 #if WQ >= 2

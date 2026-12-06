@@ -54,6 +54,8 @@ caption = "The same pond before"
 
 - **Colour:** the sea is a dark blue-green that takes most of its colour from the sky it mirrors, paler and
   greener only over shallow sand. Rivers and ponds are dark, greenish water, no longer teal.
+- **Ripples:** seen along it, the sea shows its short waves and ripples, each with its own piece of sky. Rivers
+  and ponds have the wind's small ripples on them close to, in place of slow oily swirls.
 - **Foam:** thick foam (right astern of a boat, in a splash, where a wave breaks) is a sheet of white; as it
   thins it opens into lace with fine bubbles in it, and the last of it fades without greying the sea around it.
 - **Sunlight:** the sun glitters off the sea in a scatter of small points, as it does off real ripples.
