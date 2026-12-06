@@ -965,7 +965,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   runs out low along the ground and drifts off downwind, with the rumble of it, rather than flashing like a shell
   (`Fx.COLLAPSE`, `Vfx.collapse_dust`). Every house wall blown down leaves its heap. A wall knocked out brings down
   the storey over it with its roof; a single storey's roof rides out one or two walls gone and falls in once a third
-  of the walls under it are down (`Structure._walls_gone`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
+  of the walls under it are down (`Structure._walls_gone`). A rocket or shell that bursts against a house wall and
+  doesn't bring it down holes it where it struck, as big as the blast was heavy: a torn black hole through both
+  faces, broken brick round it, the face spalled and sooted further out; another hit beside it tears it wider, and a
+  round through a window or a hand grenade leaves none (`Structure._hole_at`, replicated as `holes`, drawn as decals
+  that mark only that wall; counter `wall_holed`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,

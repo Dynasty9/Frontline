@@ -1125,6 +1125,10 @@ func scenario(sname: String) -> void:
 			for st in world.structures:
 				if st.skind == "roof" and Defs.flat(st.position - Vector3(-6, 0, -40)).length() < 4.0:
 					world.fires.ignite(st, 0.8)
+			# (and two rockets burst on its face either side, holing it)
+			cue.call(2.5, func():
+				for at: Vector3 in [Vector3(26.6, 1.5, -35.6), Vector3(19.4, 1.8, -32.6)]:
+					world.combat.explode(at, {"dmg": 110.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.0, "team": -1}))
 			cue.call(4.0, func():
 				for st in world.structures:
 					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:

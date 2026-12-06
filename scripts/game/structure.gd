@@ -259,6 +259,10 @@ func apply_props(d: Dictionary) -> void:
 		dark = d.dark
 		if dark and not was_dark and model and _lit_glass:
 			_rebuild_model()  # the same walls with the lamps out
+	if d.has("holes"):
+		holes = d.holes
+		if model:
+			_draw_holes()
 	if light:
 		_probes_changed()  # (and where it is, as it is now)
 
@@ -275,6 +279,8 @@ func get_props() -> Dictionary:
 		"variant": variant, "built": built, "progress": progress, "hp": hp, "max_hp": max_hp, "sname": sname,
 		"supply": supply, "queue": queue_items, "seen": seen_mask, "vk": vk, "tilt": tilt, "toss": toss, "door": door_shut,
 		"burnt": burnt, "dark": dark}
+	if not holes.is_empty():
+		d["holes"] = holes
 	if skind == "town":
 		d["zc"] = zone_c
 		d["zr"] = zone_r
@@ -358,6 +364,7 @@ func set_view_active(value: bool) -> void:
 		_streamed = true
 		_build_model()
 		_streamed = false
+		_draw_holes()
 		_update_visual()
 		_apply_tilt()
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
@@ -964,6 +971,8 @@ func exit_pos() -> Vector3:
 # --- damage ----------------------------------------------------------------------
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
+var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var holes := PackedVector3Array()  # (a house wall) its shell holes: along it, up it, radius
 
 
 ## Excavation survives bombardment; collapsed earth reduces the usable depth.
@@ -1006,6 +1015,10 @@ func take_damage(amount: float, _source = null) -> void:
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
 	hp -= amount
+	if skind == "house_wall" and hole_from != Vector3.INF:
+		if hp > 0.0 and amount >= HOLE_DMG:
+			_hole_at(hole_from, amount)
+		hole_from = Vector3.INF
 	if skind == "trench":
 		hp = maxf(1.0, hp)  # a shell can bury a section, never erase the excavation
 		_trench_changed(old_depth)
@@ -1027,6 +1040,95 @@ func take_damage(amount: float, _source = null) -> void:
 		# wood and whatever's inside catch (stone and concrete only smoke)
 		if world.fires.ignite(self, 0.3):
 			world.stat("building_hit_fire")
+
+
+# --- shell holes -------------------------------------------------------------------
+#
+# A rocket, a shell or a heavy grenade that bursts on a house wall without
+# bringing it down punches a hole through it, as big as the blast was heavy:
+# brick and block hole cleanly where the charge struck, the render round it
+# spalls off, and the face is scarred and sooted further out. The holes stay
+# as the fight goes on, so a house that's been fought over shows it, and a
+# wall holed again near an old hole has it torn wider. (Just looks: what
+# the wall stops is its strength, as before; a man can't climb through.)
+
+const HOLE_DMG := 80.0  # (of damage in one blast)
+const MAX_HOLES := 4
+
+
+## (server) A blast at `p` that did `amount` holes this wall.
+func _hole_at(p: Vector3, amount: float) -> void:
+	var l := Basis(Vector3.UP, -yaw) * (p - position)
+	if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
+		return  # (it burst off its end, or against the wall at right angles to it)
+	var r := clampf(0.12 + amount / 450.0, 0.22, 0.7)
+	var half := size.x * 0.5 - r - 0.1
+	if half <= 0.0:
+		return
+	var at := Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
+	# (a round through the window or the door leaves no hole: it went in)
+	for g: Rect2 in _openings():
+		if g.grow(r * 0.5).has_point(at):
+			return
+	# torn wider where it's holed already
+	var near := -1
+	for i in holes.size():
+		var h := holes[i]
+		if Vector2(h.x, h.y).distance_to(at) < (h.z + r) * 0.8:
+			near = i
+			break
+	if near < 0 and holes.size() >= MAX_HOLES:
+		return
+	if near >= 0:
+		var h := holes[near]
+		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 0.95))
+	else:
+		holes.append(Vector3(at.x, at.y, r))
+	net_dirty = true
+	world.push_props(self, {"holes": holes})
+	world.stat("wall_holed")
+	if world.has_view and model:
+		_draw_holes()
+
+
+## (view) Its shell holes, as decals through both its faces (Vfx.hole_texture).
+## They mark only this wall: its meshes carry Res.WALL_MARK_LAYER, which the
+## decals keep to. A ruin's broken top has none above its break.
+func _draw_holes() -> void:
+	if model == null:
+		return
+	var old := model.get_node_or_null("Holes")
+	if old:
+		model.remove_child(old)
+		old.queue_free()
+	if holes.is_empty() or not world or not world.fx or not world.fx.vfx:
+		return
+	var tex: ImageTexture = world.fx.vfx.hole_texture()
+	var node := Node3D.new()
+	node.name = "Holes"
+	for h in holes:
+		if _ruined and h.y + h.z * 0.5 > RUIN_CUT:
+			continue
+		var d := Decal.new()
+		d.texture_albedo = tex
+		d.cull_mask = Res.WALL_MARK_LAYER
+		# (projected along the wall's thickness: its -Y turned to face it)
+		d.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, h.x * 7.0)
+		d.position = Vector3(h.x, h.y, 0.0)
+		var w := h.z * 2.0 / 0.5  # (the hole is half the texture across, the scar the rest)
+		d.size = Vector3(w, 1.4, w)
+		d.upper_fade = 0.0
+		d.lower_fade = 0.0
+		node.add_child(d)
+	model.add_child(node)
+	_mark_layer(model)
+
+
+static func _mark_layer(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers |= Res.WALL_MARK_LAYER
+	for ch in n.get_children():
+		_mark_layer(ch)
 
 
 func smash(_by) -> void:
@@ -1085,6 +1187,19 @@ func _main_color() -> Color:
 ## head, a step and the doors hanging open, now and then a hood over them
 ## (BuildingOpenings). Everything but the door leaves goes into the bake, and
 ## the frames and shutters are shared meshes, so a wall stays a few parts.
+## A house wall's window or door, in its face (x along it, y up from its foot).
+func _openings() -> Array:
+	match variant:
+		1:
+			return [Rect2(-0.65, 1.0, 1.3, 1.0)]
+		2:
+			return [Rect2(-0.95, 0.0, 1.9, 2.2)]
+		3:
+			var sw := shop_window_w(size.x)
+			return [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
+	return []
+
+
 func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	var L := size.x
 	var ci := int(size.y)
@@ -1095,14 +1210,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		_church_wall_detail(rng, L, ci, wall)
 		return
 	var k := _kit(rng).at_point(Vector3(0, 0, 0.2))
-	var gaps: Array = []
-	if variant == 1:
-		gaps = [Rect2(-0.65, 1.0, 1.3, 1.0)]
-	elif variant == 2:
-		gaps = [Rect2(-0.95, 0.0, 1.9, 2.2)]
-	elif variant == 3:
-		var sw := shop_window_w(L)
-		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
+	var gaps := _openings()
 	# (a ruin's broken top, worked out first: what's drawn on the face keeps
 	# under it)
 	var crown: Array = []
@@ -5609,6 +5717,7 @@ func _rebuild_model() -> void:
 	_lit_glass = false
 	_build_model()
 	_apply_tilt()
+	_draw_holes()
 	model.visible = view_active
 	_char = 0.0  # (built charred black already)
 	_char_set = -1.0

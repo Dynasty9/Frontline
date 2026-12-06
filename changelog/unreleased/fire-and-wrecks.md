@@ -35,3 +35,5 @@ caption = "A blown-out brick wall comes down in a cloud of its own dust"
 - **Collapse:** a wall, a storey or a building coming down throws a rolling cloud of its own dust (reddish from brick,
   pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell. Blow out a third of a
   cottage's walls and its roof comes down on what's left.
+- **Shell holes:** a rocket or shell that bursts on a house wall without bringing it down leaves a torn, sooted hole
+  through it, and the holes stay as the fight goes on. A hand grenade only scars the wall.

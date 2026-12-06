@@ -1511,6 +1511,61 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		get_tree().create_timer(life).timeout.connect(ps.queue_free)
 
 
+var _hole_tex: ImageTexture
+
+
+## A shell hole through masonry, as a decal (Structure._draw_holes), made the
+## first time one's wanted: the ragged black of the room behind it, a rim of
+## broken brick round that (render and plaster spall off a wider ring than the
+## brick under them breaks), then the scar of the blast, the face chipped
+## pale and smudged with soot, fading out.
+func hole_texture() -> ImageTexture:
+	if _hole_tex != null:
+		return _hole_tex
+	var ss := 128
+	var img := Image.create(ss, ss, false, Image.FORMAT_RGBA8)
+	var n := FastNoiseLite.new()
+	n.frequency = 0.05
+	n.fractal_octaves = 3
+	n.seed = 11
+	var brick := Color(0.42, 0.26, 0.2)
+	var mortar := Color(0.55, 0.52, 0.47)
+	for y in ss:
+		for x in ss:
+			var p := Vector2(x - ss * 0.5, y - ss * 0.5) / (ss * 0.5)
+			var r := p.length()
+			var ang := atan2(p.y, p.x)
+			# (torn, not drilled: a few big lobes where courses gave way, and
+			# small bites out of the edge)
+			var a := Vector2(cos(ang), sin(ang))
+			var lobes := n.get_noise_2d(a.x * 60.0, a.y * 60.0) * 0.16
+			var jag := lobes + n.get_noise_2d(a.x * 260.0 + 90.0, a.y * 260.0) * 0.035 + n.get_noise_2d(x * 2.0, y * 2.0) * 0.04
+			var hole := 0.3 + jag
+			var rim := hole + 0.14 + n.get_noise_2d(x * 1.3 + 50.0, y * 1.3) * 0.1
+			var grain := n.get_noise_2d(x * 6.0, y * 6.0) * 0.5 + 0.5
+			var col: Color
+			var al := 1.0
+			if r < hole:
+				# the dark of the room behind, a little light on its far side
+				var v := 0.025 + 0.03 * clampf((p.y + 0.3) * 0.5, 0.0, 1.0)
+				col = Color(v, v * 0.95, v * 0.9)
+			elif r < rim:
+				# the broken edge: brick ends and mortar, darker inward where
+				# it's in the hole's shadow
+				var t := (r - hole) / maxf(rim - hole, 0.01)
+				col = brick.lerp(mortar, 0.25 + 0.5 * grain * grain).darkened(0.45 * (1.0 - t))
+			else:
+				# the blast's scar: spalled pale near, sooty in streaks, fading
+				var t := clampf((r - rim) / maxf(1.0 - rim, 0.01), 0.0, 1.0)
+				var streak := 0.5 + 0.5 * sin(ang * 11.0 + n.get_noise_2d(x * 0.6, y * 0.6) * 5.0)
+				col = mortar.lerp(Color(0.05, 0.045, 0.04), clampf(0.35 + 0.5 * streak + 0.3 * t, 0.0, 1.0))
+				al = (1.0 - smoothstep(0.0, 1.0, t)) * (0.55 + 0.35 * grain) * (0.6 + 0.4 * streak)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, al))
+	img.generate_mipmaps()
+	_hole_tex = ImageTexture.create_from_image(img)
+	return _hole_tex
+
+
 var _brands_flying: Array = []  # [holder, from, to, t, secs, lift, wobble seed]
 
 
