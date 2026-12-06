@@ -4,12 +4,13 @@ summary = "In the browser, and on computers that fall back to the compatibility 
 kind = "fixed"
 
 [[screenshots]]
-file = "after.jpg"
-caption = "In the browser now: the town square, its houses and the mountains beyond"
+file = "fire.jpg"
+caption = "A town on fire in the browser build: the grass, the watchtower, the burning house and the car all drawn"
 
-[[screenshots]]
-file = "before.jpg"
-caption = "Before, the same view: white ground, and the houses missing"
+[[comparisons]]
+before = "before.jpg"
+after = "after.jpg"
+caption = "The same view in the browser build: the town square's houses and the ground are drawn again."
 +++
 
 - The ground, roads, paving, buildings and vehicles asked the graphics card for more textures at once than a browser
