@@ -46,17 +46,40 @@ class BatchJob:
 	var structs := {}  # eid -> the piece
 	var models := {}  # eid -> the model its triangles were taken from
 	var dirty := false  # a member changed after its triangles were taken
-	# then its meshes, one a step, under a holder kept hidden till the last
+	# then its meshes, made on a worker, under a holder kept hidden till they're in
 	var holder: Node3D
 	var keys: Array = []
-	var built := 0
 	var surfaces := {}
 	var casters: Array = []
 	var proxied := false
 	var spill := {}  # a material's key -> how many meshes it has spilled into
 	var shadows: Array = []  # the shadow proxies to make, each a list of caster keys
-	var shadows_made := 0
+	var shadow_starts: Array = []  # for each of those: caster key -> where its triangles start in it
 	var shadow_at := {}  # caster key -> [its proxy's mesh, where its triangles start]
+	var making: BatchMeshes
+
+
+## A block's meshes being made: the ones it draws with, then its shadow
+## proxies. Packing a mesh of MESH_CAP corners for the graphics card is some
+## ten milliseconds, and a block has several: a town coming into view is a
+## second of it, which on the frame's own thread was a second of the loading
+## screen (or, in play, a run of long frames). A worker does it instead, from
+## arrays nothing else writes to, each mesh into a slot of its own (see
+## AGENTS.md on workers); the frame only hangs the finished meshes up.
+class BatchMeshes:
+	var arrays: Array[Array] = []  # a mesh's surface each
+	var made: Array[ArrayMesh] = []
+	var task := -1
+
+	func run() -> void:
+		for i in arrays.size():
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[i], [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+			made[i] = mesh
+
+
+## Meshes begun for blocks since given up: their workers are still seen out.
+var _stale_meshes: Array[BatchMeshes] = []
 ## Draw cell -> how many of its structures still wait for their models: a
 ## block is merged once none do (one merged late would stay out of it).
 var _pending_cells := {}
@@ -101,6 +124,13 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# (nothing may be left running on a worker: a block's meshes being made
+	# are waited for)
+	for job: BatchJob in _batch_jobs.values():
+		if job.making != null and job.making.task >= 0:
+			_stale_meshes.append(job.making)
+	_batch_jobs.clear()
+	_see_out_meshes(true)
 	# (a distant mesh still being worked out on a worker is waited for)
 	for job: Array in _vehicle_jobs:
 		(job[1] as VehicleModels.Build).abandon()
@@ -505,6 +535,8 @@ func _process(_dt: float) -> void:
 	# its own, several draws a wall in each of the four shadow cascades.
 	if not _hiding.is_empty():
 		_hide_some()
+	if not _stale_meshes.is_empty():
+		_see_out_meshes()
 	merge_ready_blocks()
 	world.vp("scenery construction", started)
 	_build_vehicles()
@@ -573,8 +605,8 @@ func _begin_batch(cell: Vector2i) -> BatchJob:
 
 
 ## The block's next pieces, while the frame's time lasts (`started` < 0: all
-## of it at once); with all of them in, its meshes, one a step (the biggest
-## alone is some tens of milliseconds), and then it is drawn.
+## of it at once); with all of them in, its meshes are made on a worker
+## (BatchMeshes), and when they're done it is drawn.
 func _step_batch(job: BatchJob, started: int) -> void:
 	while job.holder == null and job.next < job.candidates.size():
 		var st = job.candidates[job.next]
@@ -599,16 +631,15 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.keys = job.groups.keys()
 		if job.proxied:
 			_plan_shadows(job)
-	while job.built < job.keys.size():
-		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
+	if job.making == null:
+		job.making = _begin_meshes(job, started < 0)
+	var making := job.making
+	if making.task >= 0:
+		if started >= 0 and not WorkerThreadPool.is_task_completed(making.task):
 			return
-		_make_batch_mesh(job, job.keys[job.built])
-		job.built += 1
-	while job.shadows_made < job.shadows.size():
-		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
-			return
-		_make_batch_shadow(job, job.shadows[job.shadows_made])
-		job.shadows_made += 1
+		WorkerThreadPool.wait_for_task_completion(making.task)
+		making.task = -1
+	_hang_meshes(job)
 	_batch_jobs.erase(job.cell)
 	_finish_batch(job)
 
@@ -629,6 +660,8 @@ func _batch_current(job: BatchJob) -> bool:
 ## it was being made) its pieces back on the waiting list to try again.
 func _drop_batch(job: BatchJob, retry: bool) -> void:
 	_batch_jobs.erase(job.cell)
+	if job.making != null and job.making.task >= 0:
+		_stale_meshes.append(job.making)
 	if is_instance_valid(job.holder):
 		job.holder.queue_free()
 	if retry:
@@ -637,26 +670,76 @@ func _drop_batch(job: BatchJob, retry: bool) -> void:
 				_queue_draw_batch(st)
 
 
-## One of the block's merged meshes, under its (hidden) holder.
-func _make_batch_mesh(job: BatchJob, key) -> void:
-	var group: Dictionary = job.groups[key]
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = group.v
-	arrays[Mesh.ARRAY_NORMAL] = group.n
-	arrays[Mesh.ARRAY_COLOR] = group.c
-	if not group.uv.is_empty():
-		arrays[Mesh.ARRAY_TEX_UV] = group.uv
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
-	instance.cast_shadow = group.shadow
-	if job.proxied and key in job.casters:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	job.holder.add_child(instance)
-	job.surfaces[key] = mesh
+## The block's meshes begun: each one's surface listed (the meshes it draws
+## with in the order of its keys, then its shadow proxies) and handed to a
+## worker, or made here and now (`now`, and where there are no threads).
+func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
+	var making := BatchMeshes.new()
+	for key in job.keys:
+		var group: Dictionary = job.groups[key]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = group.v
+		arrays[Mesh.ARRAY_NORMAL] = group.n
+		arrays[Mesh.ARRAY_COLOR] = group.c
+		if not group.uv.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV] = group.uv
+		making.arrays.append(arrays)
+	# (a shadow proxy: its casters' triangles one after another, with their
+	# normals; where each caster's start noted, so a member leaving the block
+	# can be blanked out of it as out of the meshes it draws with)
+	for keys: Array in job.shadows:
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var starts := {}
+		for key in keys:
+			starts[key] = v.size()
+			v.append_array(job.groups[key].v)
+			n.append_array(job.groups[key].n)
+		job.shadow_starts.append(starts)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = n
+		making.arrays.append(arrays)
+	making.made.resize(making.arrays.size())
+	if now or OS.has_feature("nothreads"):
+		making.run()
+	else:
+		making.task = WorkerThreadPool.add_task(making.run, false, "Scenery: a block's meshes")
+	return making
+
+
+## The block's finished meshes hung under its (hidden) holder.
+func _hang_meshes(job: BatchJob) -> void:
+	var made := job.making.made
+	for i in job.keys.size():
+		var key = job.keys[i]
+		var group: Dictionary = job.groups[key]
+		var instance := MeshInstance3D.new()
+		instance.mesh = made[i]
+		instance.material_override = group.mat if group.mat.get_shader_parameter("use_vcolor") == true else Mats.vc_variant(group.mat)
+		instance.cast_shadow = group.shadow
+		if job.proxied and key in job.casters:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		job.holder.add_child(instance)
+		job.surfaces[key] = made[i]
+	for k in job.shadows.size():
+		var mesh := made[job.keys.size() + k]
+		job.holder.add_child(Mats.shadow_proxy_of(mesh))
+		var starts: Dictionary = job.shadow_starts[k]
+		for key in starts:
+			job.shadow_at[key] = [mesh, starts[key]]
+	job.making = null
+
+
+## The workers of blocks given up, seen out once they're done (`wait`: now).
+func _see_out_meshes(wait := false) -> void:
+	for i in range(_stale_meshes.size() - 1, -1, -1):
+		var task := _stale_meshes[i].task
+		if wait or WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_stale_meshes.remove_at(i)
 
 
 ## One piece's triangles onto the block's merged meshes, if it's still one
@@ -720,23 +803,6 @@ func _plan_shadows(job: BatchJob) -> void:
 		corners += count
 	if not chunk.is_empty():
 		job.shadows.append(chunk)
-
-
-## One of the block's shadow proxies, under its (hidden) holder: where each
-## caster's triangles start in it noted, so a member leaving the block can be
-## blanked out of it as out of the meshes it draws with.
-func _make_batch_shadow(job: BatchJob, keys: Array) -> void:
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var starts := {}
-	for key in keys:
-		starts[key] = v.size()
-		v.append_array(job.groups[key].v)
-		n.append_array(job.groups[key].n)
-	var proxy := Mats.shadow_proxy_node(v, n, true)
-	job.holder.add_child(proxy)
-	for key in keys:
-		job.shadow_at[key] = [proxy.mesh, starts[key]]
 
 
 ## The block finished: its meshes shown and its pieces' own hidden.

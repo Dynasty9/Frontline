@@ -1159,7 +1159,9 @@ Standard battles add bedrock fractures and denser woods.
 
 Terrain beyond 170 m uses a 4 m grid matching the immutable geology samples; nearby
 terrain retains the fine deformation grid. Woodland bark and foliage can join the existing
-64 m scenery batches, with destruction and fire restoring only the affected tree.
+64 m scenery batches, with destruction and fire restoring only the affected tree. A block's merged meshes
+and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
+a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
 
 
 ### Alpine surface variation

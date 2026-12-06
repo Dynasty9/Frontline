@@ -10,6 +10,10 @@ kind = "improved"
 - **The ground's light on every core.** The light and shade baked into the ground (which hollows are dark, which
   slopes the sun reaches, where water runs) took about a second and a half on one core. Shared out over four it
   takes about one, and comes out the same picture.
+- **Joined-up scenery is packed in the background.** Each block of buildings and trees is joined into a few
+  large meshes so it draws quickly. Packing those for the graphics card (about five milliseconds apiece, several
+  to a block) now happens on another core, behind the loading screen and in play alike, so a town scrolling
+  into view takes that much less out of each frame.
 - **The far mountains don't hold anything up.** The country beyond the map is worked out in the background while
   the rest of your view is put together.
 - **The menu gets your view ready.** While you're in the menu, the game now reads the ground's textures and the
