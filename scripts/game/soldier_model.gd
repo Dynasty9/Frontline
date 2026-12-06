@@ -1108,7 +1108,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			Soldier.Act.CRAWL, Soldier.Act.CLIMB, Soldier.Act.DIVE, Soldier.Act.FLINCH, Soldier.Act.PICKUP, Soldier.Act.LIMP,
 			Soldier.Act.VAULT, Soldier.Act.DAZED, Soldier.Act.MELEE, Soldier.Act.HANDSUP, Soldier.Act.LAUNCH,
 			Soldier.Act.IDLE_CHAT, Soldier.Act.IDLE_LAUGH, Soldier.Act.IDLE_SMOKE, Soldier.Act.IDLE_SIT, Soldier.Act.IDLE_STRETCH, Soldier.Act.IDLE_LOOK,
-			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE]:
+			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE, Soldier.Act.ROPE]:
 		ik_l = false
 		ik_r = false
 	if act == Soldier.Act.IDLE_CHECK:
@@ -1273,6 +1273,24 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				t_shr = Vector3(-0.5, 0, 0)
 				t_torso = Vector3(-0.08, 0, swing)
 				t_head = Vector3(0.3, 0, 0)
+			Soldier.Act.ROPE:
+				# down the fast rope: no harness, just his gloves and his boots. Hands
+				# one over the other on the rope in front of his face, elbows in,
+				# knees up and feet clamped round it as the brake, the rifle slung
+				# across his back, looking down for the ground
+				var jig := sin(act_time * 7.0 + seedf) * 0.03
+				_sling()
+				t_arl = Vector3(2.05, 0, -0.38)
+				t_arr = Vector3(1.75, 0, 0.38)
+				t_fal = Vector3(1.15, 0, 0)
+				t_far = Vector3(1.35, 0, 0)
+				t_thl = Vector3(0.95 + jig, 0, 0.1)
+				t_thr = Vector3(0.8 - jig, 0, -0.1)
+				t_shl = Vector3(-1.25, 0, 0)
+				t_shr = Vector3(-1.05, 0, 0)
+				t_torso = Vector3(-0.14, 0, jig * 0.5)
+				t_head = Vector3(0.35, 0, 0)
+				k = 14.0
 			Soldier.Act.WINDED:
 				# blown: bent over, hands on his knees, his back heaving; the rifle
 				# hangs from its sling

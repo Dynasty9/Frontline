@@ -11,7 +11,10 @@ caption = "A Ghost Hawk holds the hover over a walled yard while its rifle squad
 - **How:** select a transport helicopter with men aboard, press **Shift+U** (or **Fast-rope** on the command
   card) and click the spot. She flies there, hovers about 12 m up, and two ropes drop from the cabin doors.
 - The men slide down a pair at a time and form up underneath as their squad. A full squad is down in several
-  seconds; then the ropes are hauled in and the helicopter is free again.
+  seconds; then the ropes are cast off, fall where they hung and the helicopter is free again.
+- The ropes are thick plaited fast ropes: they run out of the doors under their own weight, hang bowed and
+  stirring in the rotor wash with their tails coiled on the ground, and pull straight under the men on them.
+  The men come down as they really do, with no harness: gloves on the rope, boots clamped round it, rifle slung.
 - **No landing ground needed.** Only somewhere to stand at the bottom. Click on a roof or in water and they come
   down on the nearest ground beside it.
 - **The risk is the hover.** She hangs still until the last man is off. Shot down mid-rope, the men on the ropes

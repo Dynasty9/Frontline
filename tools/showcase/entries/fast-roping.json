@@ -2,13 +2,13 @@
   "entry": "changelog/unreleased/fast-roping.md",
   "summary": "A troop helicopter can hover over a spot too tight to land in and send its squad down two ropes.",
   "medium": "still",
-  "stage": "--scenario=fastrope --seed=1 --map-size=512 --timescale=4; shot profile, Low, Compatibility renderer, 1280x720 enlarged to 1600x900",
-  "rationale": "What is new is a sight the game did not have: a helicopter holding a hover with two ropes down and men on them. One still of the Ghost Hawk over the walled yard shows the ropes, the men mid-slide and those already formed up below; the order and its rules are in the text.",
+  "stage": "--scenario=fastrope --seed=1 --map-size=512; shot profile, Low, Compatibility renderer, 1280x720 enlarged to 1600x900",
+  "rationale": "What is new is a sight the game did not have: a helicopter holding a hover with two ropes down and men on them. One still of the Ghost Hawk over the walled yard shows the plaited ropes bowed in the downwash with their tails on the ground and the men mid-slide, hands and boots on the rope; the order and its rules are in the text.",
   "source_ref": "e0418a4",
   "sources": [
     {
       "file": "changelog/unreleased/fast-roping/fast-rope.jpg",
-      "sha256": "6ce76da812d30629d47727a35c7e4c372ce8ca2185c179d43d86e996735e832e"
+      "sha256": "078c16020f156ab3b8894eac433d38268295c9f32fbe6c702bfb97d08110526a"
     }
   ],
   "output": null
