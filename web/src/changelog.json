@@ -1,6 +1,382 @@
 {
   "releases": [
     {
+      "version": "2.3.0",
+      "tag": "v2.3.0",
+      "name": "Air defence in depth: missile trucks, shoulder-fired teams and flares",
+      "date": "2026-12-06",
+      "summary": "Both sides get a long-range missile truck and a two-man anti-aircraft team. Gunships answer with flares that can draw a heat-seeker off, and the jets and gunships flying fire support can now be hit, driven off and shot down.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.3.0",
+      "pull_requests": [
+        273,
+        277,
+        373,
+        379,
+        381,
+        382,
+        383
+      ],
+      "entries": [
+        {
+          "slug": "air-defence",
+          "title": "Air defence in depth: missile trucks, shoulder-fired teams and flares",
+          "kind": "new",
+          "summary": "Both sides get a long-range missile truck and a two-man anti-aircraft team. Gunships answer with flares that can draw a heat-seeker off, and the jets and gunships flying fire support can now be hit, driven off and shot down.",
+          "body": "- **Missile trucks:** the Coalition's MIM-145 Defender and CSAT's S-750 Rhea (Factory, after the new doctrine step\n  Area Air Defence). Four radar-guided missiles that reach 300 m, far beyond any gun, and a radar that shows your\n  side every helicopter and drone within 320 m that the ground doesn't hide. The truck must stand still for five\n  seconds before it can fire, can't hit anything closer than 60 m, reloads slowly, has no armour and can do\n  nothing about troops or tanks. Keep it back, and keep an ammunition truck near it.\n- **Launches after the real thing:** every anti-aircraft missile is the size of the round it's modelled on and leaves\n  the way that round does. The Defender's comes out of its raised canister on a small flame that builds to the full\n  plume, and flies straight before it turns for its target. The Rhea's is thrown out of its tube unlit and lights its\n  motor in the air above the truck. A shoulder-fired missile is kicked clear of the tube before its motor lights.\n- **Anti-aircraft teams:** an AA team (Coalition) or an Igla team (Rebels) from the Barracks. The gunner carries\n  three heat-seeking missiles good to 120 m: one shot, then a long reload. He fires only at aircraft.\n- **Flares:** attack helicopters, the A-10s and the big gunships pop flares when a missile is launched at them.\n  Flares fool about half the heat-seekers, which fly at the flares and burst there, and they run out; an\n  ammunition truck replaces a helicopter's. They do nothing against a missile truck's radar-guided missiles.\n  Transport and light helicopters carry none.\n- **Fire support can be fought:** jets, gun runs, gunships and drones overhead are now targets for missiles and\n  anti-aircraft guns. Hit hard, a pilot breaks off and goes home with the job half done; hit harder, the aircraft\n  is shot down. One launcher rarely stops a strike outright, so air defence where the enemy likes to strike blunts\n  his air support rather than switching it off.\n- **The AI commander** buys anti-aircraft teams and missile trucks when you use the air against it, and keeps its\n  helicopters away from ground it knows your air defence covers.\n- The Field Manual lists the new units, the missile ranges and which aircraft carry flares.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/rhea.jpg",
+              "caption": "An S-750 Rhea's missile, thrown out of its tube unlit, lights its motor above the truck"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/defender.jpg",
+              "caption": "The Coalition's MIM-145 Defender fires from its raised canisters"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/flares.jpg",
+              "caption": "A Blackfoot throws out flares as a shoulder-fired missile comes up at it"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "deer-coyotes-and-bears",
+          "title": "Deer, coyotes and bears in the woods",
+          "kind": "new",
+          "summary": "Deer graze at the edge of the woods, coyotes roam the country and, once in a while, a black bear turns up deep in the trees. All of them run from the fighting.",
+          "body": "- **Deer** graze in small herds at the edge of the woods, a few steps at a time, heads coming up to look round.\n  When men or vehicles come into view they stop and stare. If anything comes closer, or a shot goes off, they\n  bound away into the trees with their white tails up.\n- **Coyotes**, on their own or in pairs, trot about the country, stop to sniff and pounce on mice in the grass.\n  Frightened, a coyote lopes off and then stops to look back.\n- **Black bears** are rare and keep to the thickest woods, foraging with their noses down. Now and then a mother\n  has a cub at her heels. A bear that sees you coming stands up on its hind legs for a look before it makes off.\n  Bears sleep through snowy weather.\n- They walk, trot and gallop with proper leg movement and lower their heads to graze. Like the other wildlife they\n  only appear on your own screen, never in or near the town, and they can be hit by stray fire. Settings >\n  Graphics > Wildlife turns them off with the rest.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/deer-coyotes-and-bears/woods.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/deer-coyotes-and-bears/woods.jpg",
+              "caption": "Left: a herd of deer grazing by the trees, heads down, then bounding off with their white tails up when a shot goes off. Right: a black bear sees someone coming, stands up on its hind legs to look, then drops and runs."
+            }
+          ]
+        },
+        {
+          "slug": "fast-roping",
+          "title": "Fast-roping from helicopters",
+          "kind": "new",
+          "summary": "Troop helicopters can now hover and put their men down ropes instead of landing: into a yard, a street or a wood where there is no room to set down.",
+          "body": "- **How:** select a transport helicopter with men aboard, press **Shift+U** (or **Fast-rope** on the command\n  card) and click the spot. She flies there, hovers about 12 m up, and two ropes drop from the cabin doors.\n- The men slide down a pair at a time and form up underneath as their squad. A full squad is down in several\n  seconds; then the ropes are hauled in and the helicopter is free again.\n- **No landing ground needed.** Only somewhere to stand at the bottom. Click on a roof or in water and they come\n  down on the nearest ground beside it.\n- **The risk is the hover.** She hangs still until the last man is off. Shot down mid-rope, the men on the ropes\n  fall and are hurt, and those still aboard go down with her.\n- Order her away part-way through and nobody else leaves the cabin: the men already on the ropes are let down\n  first, the rest stay aboard.\n- The AI commander ropes its helicopter sections in short of an objective it is attacking, rather than landing\n  beside it.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/fast-roping/fast-rope.jpg",
+              "caption": "A Ghost Hawk holds the hover over a walled yard while its rifle squad slides down the ropes"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "missile-defence",
+          "title": "Missile defence: active protection and gun trucks",
+          "kind": "new",
+          "summary": "The heaviest tanks now shoot down rockets and missiles a few metres from the hull, and a new gun truck on each side knocks mortar bombs, shells and rockets out of the sky over a position, until a big salvo swamps it.",
+          "body": "- **Active protection.** The M2A4 Slammer UP and the T-140 Angara (and Angara K) carry launchers that fire a charge\n  at an incoming rocket, recoilless round or guided missile and break it up just short of the hull. You'll see the\n  burst and hear the crack, and you are told when a tank has fired its last charge.\n  - The Slammer UP has four charges, covers all round and can meet a missile diving on its roof, but needs a\n    second and a half between shots.\n  - The Angara has six and reloads faster, but its tubes point where the turret points: nothing covers its rear,\n    and a diving missile comes in over them.\n  - Nothing stops a tank gun's shot. Two rockets close together beat it (the second arrives while it reloads), and\n    so does an empty tray: count the bursts, then fire.\n  - The burst throws fragments outwards. Keep your infantry a few metres off a tank that's being shot at.\n- **Gun trucks.** The Coalition's HEMTT Praetorian (Fire Support) and the Rebels' Tempest Kashtan (Expeditionary\n  Corps) watch the sky 60 m round them. Halted, they fire a burst at each mortar bomb, shell, rocket or missile\n  about to land inside that circle, whoever fired it, called-in barrages included, and most bursts are a kill.\n  - They can only take on one round at a time. A mortar section is well within their means; a rocket ripple isn't,\n    and most of it lands.\n  - A heavy bombardment empties the magazine. Bring an ammo truck alongside.\n  - A truck on the move can't engage. Its gun also fires at aircraft and at men in the open.\n- Charges and bursts left show on the vehicle's order bar, and an ammo truck refills both.\n- The AI commander buys a gun truck once your shells start landing on it, and trains more missile teams when your\n  tanks carry active protection.\n- The Field Manual has a page for each (Active protection, Shooting shells down).",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/missile-defence/praetorian.jpg",
+              "caption": "A HEMTT Praetorian: a radar-laid 20 mm rotary gun on a flatbed, guarding the ground round it"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "paratroopers",
+          "title": "Paratroopers: drop a squad from a transport",
+          "kind": "new",
+          "summary": "A new support for each side flies a transport along the line you draw and a squad jumps from it: six men coming down under canopies on the wind, yours to command once they land. Anti-aircraft guns can shoot the transport down, and whoever hasn't jumped goes with it.",
+          "body": "- **Two new supports, from minute five, every 210 seconds:** the Coalition's **V-44X Blackfish Airborne Drop**\n  (260 supply) carries an Airborne Section of three riflemen, a machine gunner, an AT man and a medic; the Rebels'\n  **Y-32 Xi'an Desant Drop** (230 supply) carries a Desant Cell of three fighters, a PKM, an RPG and a medic.\n- **Calling it:** pick it from the support panel, press on the spot and drag to set the run-in. The strip the stick\n  will come down on is drawn on the ground. The transport runs in along your line at 75 m and lets the men go a\n  little short of the spot and upwind of it, so they land on it.\n- **Coming down:** each man falls for a second, his canopy opens, and he comes down at about 5 m/s, a quarter of a\n  minute in the air, drifting on the wind and steering for open ground. He can be shot as he hangs and can't shoot\n  back. A man who comes down in the trees or on a roof may be hurt; one over deep water is put ashore.\n- **On the ground** he gets out of his harness, the canopy spills and lies there a few seconds, and the squad forms\n  up on the spot. It's yours from the moment the first man jumps: an order given while they're in the air is\n  carried out as each one lands.\n- **The transport can be shot down.** The Cheetah, the Tigris and the AA technical fire on it as they do on\n  helicopters, with guns and missiles. If it goes down before the drop, the men still aboard are lost. Don't run\n  it in over anti-aircraft guns.\n- **On the map** the transport shows like any aircraft, and each man in the air has a small canopy over his dot.\n- **The AI uses it too:** a regular or veteran commander drops its paratroopers on a town or village that's too far\n  forward to walk to, where it can see few defenders, no vehicles and no anti-aircraft guns on the way in.\n- The Field Manual lists both drops under Fire support and both squads under Squads.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/paratroopers/stick.jpg",
+              "caption": "An Airborne Section coming down over the field it was dropped on, six canopies in the order the men left the door"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/paratroopers/landing.jpg",
+              "caption": "The first four are down, their canopies spilling over them; the last two are still coming in beside the farmhouse"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "a-sea-of-real-waves",
+          "title": "A sea of real waves",
+          "kind": "improved",
+          "summary": "The open sea is now a wind-blown sea simulated from a wave spectrum: no two waves alike, whitecaps where the crests break, and a far sea that reflects the sky softly instead of in blotches.",
+          "body": "- **The wind's waves are simulated.** The sea's chop used to be one rippled pattern sliding over the swell.\n  It is now a patch of open sea worked out from the spectrum of waves a steady wind raises, each wavelength\n  running at its own speed, laid down at several sizes from ripples to a long uneven heave. No two waves are\n  alike and the pattern doesn't visibly repeat.\n- **Whitecaps break where the crests do.** Foam appears where a crest has bunched up enough to topple, trails\n  behind it for a couple of seconds and is torn into ribbons by the wind: none in a light air, more as the\n  weather gets up.\n- **The far sea.** Looked along, the water reflects the sky as a ruffled surface does, softly and from higher\n  up, so clouds no longer show in it as hard blotches and the horizon is an even band.\n- **No more sand in the reflections.** A steep wave face turned towards the camera could mirror the sea bed\n  as a tan smudge on the surface; it now shows the sky.\n- Rivers and ponds keep their own ripples. Low water quality draws the wind's waves alone, Medium adds the\n  short ones, High and Ultra the ripples close to and the long heave.\n- The browser build keeps the sea's earlier ripples (its renderer has no room for another texture in the\n  water), with the softer far sea.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/horizon-after.jpg",
+              "caption": "Looking out to sea: uneven waves all the way to the horizon, the sky lying softly in them"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/horizon-before.jpg",
+              "caption": "The same view before: the reflected clouds broke into hard-edged blotches"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/offshore-after.jpg",
+              "caption": "Off the beach from the usual height: the wind's waves, the short ones riding them, the sun's glitter on their faces"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/offshore-before.jpg",
+              "caption": "The same view before"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/squall-after.jpg",
+              "caption": "The same sea in a squall: steeper, greyer, the crests breaking and leaving foam behind them"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/squall-before.jpg",
+              "caption": "The same squall before"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "bows-throw-spray",
+          "title": "Bows throw spray",
+          "kind": "improved",
+          "summary": "A boat driving her bow into a wave now throws a sheet of spray out either side and leaves the water white round her stem.",
+          "body": "- When the sea comes up under a boat's bow faster than she can lift to it, she throws a sheet of spray out to\n  port and starboard and leaves a patch of foam where she struck. A light boat slaps into every wave, a ship\n  only into the big ones, and none of them while dawdling; the rougher the weather, the more often and the\n  harder.\n- Every boat does it, including the ships that had no bow spray before. The steady spray a light boat trails\n  when going hard is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/bows-throw-spray/slam-after.jpg",
+              "caption": "A patrol boat's bow coming down into a wave: spray flung out from both shoulders, white water round the stem"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/bows-throw-spray/slam-before.jpg",
+              "caption": "The same moment before"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "playground",
+          "title": "A town playground built like the real thing",
+          "kind": "improved",
+          "summary": "The town playground is a council's, ten years on: heavy frames gone chalky in the sun, a roofed tower slide, a climbing dome, a roundabout, a seesaw on its tyres, a sandpit and spring riders, on a poured rubber floor faded by the sun and worn grey under the swings.",
+          "body": "- **Nothing is new.** Frames are the council's moss green, red or blue, or bare galvanised, chalky where the sun\n  gets at them, with dirt and a little rust at their feet; the moulded panels, the roof and the spring riders are\n  faded.\n- **The floor** is poured rubber inside a concrete edging, a sun-bleached sage or terracotta laid in bays with\n  their joints showing, the ground under the swings, the slide and the roundabout picked out in a second colour\n  with a clean, rounded edge, its granules speckling it close to. Feet have worn it grey and down to the dark base\n  under the swing seats and round the roundabout, and the dirt they bring in greys the ways from the gate to each\n  piece. Sand is kicked out round the sandpit.\n- **Swings** hang from a heavy top beam on A-frames of thick round tube, on galvanised chain: a curved rubber\n  seat in steel clamps, and a toddler's cradle seat.\n- **The slide** is a tower of thick posts with a deck, moulded side panels with portholes cut through them and a\n  moulded roof with ribs and a rolled lip, a ladder with hand loops at the top, and a polished steel chute in\n  coloured sides.\n- **The climbing dome** is a geodesic frame with a few of its triangles filled with panels.\n- **The roundabout** has a blue-painted steel deck chipped back to the zinc, grab rails bent down from its hub and a\n  handrail ring.\n- **The seesaw** stands on a concrete footing, has moulded seats with a back to them, and has an old tyre half\n  sunk under each seat.\n- **The sandpit** has seats across its corners, scuffed sand with a hole dug and a heap beside it, castles turned\n  out of the bucket and a spade stuck in the sand.\n- **Spring riders**, a horse or a duck cut from two-colour board either side of a seat, the horse with a long face,\n  pricked ears and a tufted mane, its saddle and the duck's wing and beak let in in other colours, with handles and footrests, each on one painted coil\n  spring, stand behind the seesaw and by the slide, and the council's notice stands by the gate.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/playground/comparison.jpg",
+              "caption": "The town's playground before and after, close up and as the battle camera sees it"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/playground/equipment.jpg",
+              "caption": "The kit and its floor from the camera's nearest, in the town: swings, the tower slide, the spring riders and seesaw, the roundabout and dome"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "research-post",
+          "title": "The research post carries its kit",
+          "kind": "improved",
+          "summary": "The research post is a precast concrete block on its apron, with a felted, drained roof, a satellite terminal on a ballast frame, glazing set back with its blinds drawn, cables in a ladder tray, tall T-walls before its door and its generator on a pad.",
+          "body": "- **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated\n  sheet), grimed under the slab and muddied at its foot, on a concrete apron, its number stencilled front and back\n  in round-bowled figures.\n- **The windows** stand a hand back in the wall over a cast sill, a mullion at every panel joint, their grey frames\n  proud of glass that holds the sky's reflection over a dark line of trees, venetian blinds let down part way behind\n  all but one pane or so a side.\n- **On the roof:** a parapet under a weathered coping, a dull, mottled felt membrane lapped every metre and turned\n  up the parapet, with the broad silt rings of dried ponds, patches and moss; scuppers to hoppers and downpipes; a\n  hatch on its curb with ribs, hinges and a handle, the cables' hooded entry, vents, an air conditioner with its\n  coil, lightning protection along the coping and down a corner, and a faded flag hanging limp from the mast.\n- **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed grey back, its\n  flared feed horn and finned transmitter held on four tubular struts, set by a jack on its pole, on a ballast frame\n  weighed down with concrete blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites.\n- **The cables** from the big dish and the mast run in a galvanised ladder tray on stands to where they go down\n  through the roof.\n- **At the door:** two twelve-foot precast T-walls on a slab, with steel lifting loops, rust run down from them, mud\n  splashed up their foot and their top corners chipped pale where the crane's chains caught them; a hood and a lamp\n  over the door, its hinges, lever, kick plate and closer, a precast step, and a plate stencilled RESTRICTED / NO\n  ENTRY.\n- **The generator** stands on a concrete pad in its canopy: doors with their seams and handles, louvres, the\n  radiator's grille, a roof with rolled edges and a drip lip, lifting rails and eyes, a fuel cap, its data plate and\n  its rating stencilled on a door, and an exhaust stack under a flap rain cap, its faded roof blackened round it.\n  Its cable runs to a switch on the wall and on in a conduit.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/details.jpg",
+              "caption": "Details: by daylight in a battle, its door side with the T-walls and its stencilled number; the roof's tray and terminal; the generator, sooted round its stack, and its switch; the long side's glazing and blinds from a man's height"
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/battle-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/battle-after.jpg",
+              "caption": "In a battle, from its commander's camera: a precast block under a felt roof, its dish a grey bowl on its struts, instead of a corrugated shed with a white plate on a stick."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/door-side-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/door-side-after.jpg",
+              "caption": "From its door side: the glazing set back with its blinds, the stencilled number, twelve-foot T-walls before the door on their slab, the second dish on the parapet."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/front-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/front-after.jpg",
+              "caption": "Close up from the front: precast panels, the parapet and felt, the satellite terminal on its ballast frame, the cable tray, the generator on its pad."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/back-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/back-after.jpg",
+              "caption": "From the back: the dish's feed on its four struts, scuppers and downpipes at the corners, the smaller dish clamped to the parapet."
+            }
+          ]
+        },
+        {
+          "slug": "shade-lies-in-the-water",
+          "title": "Shade lies in the water",
+          "kind": "improved",
+          "summary": "A boat, a pier or a bank now shades the water under the surface rather than painting a hard shadow on top of it.",
+          "body": "- The sea's colour comes from sunlight scattered back out of the water below the surface, so that is where a\n  shadow shows. The shade of a hull, a pier or a bank is now taken some way down into the water along your line\n  of sight: soft at the edges, uneven as the ripples move, and it shifts a little as the camera does.\n- Foam floats, so it still takes a shadow at the surface.\n- The browser build is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/golden-after.jpg",
+              "caption": "A patrol boat in the evening sun: her shade is a soft, uneven darkening down in the water"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/golden-before.jpg",
+              "caption": "The same moment before: a crisp shadow lay on the surface as if the sea were solid, her gun and mast drawn on it"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/dusk-after.jpg",
+              "caption": "At dusk, with the sun nearly level"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/dusk-before.jpg",
+              "caption": "The same moment before"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "street-furniture-sooner",
+          "title": "The town's street furniture is laid out sooner",
+          "kind": "improved",
+          "summary": "Joining a battle, the kerbs, pavements and road markings of the town are made from a few hundred shapes kept as they're first made, instead of each of a thousand being fetched back from the graphics card: about half a second off the loading screen in a town battle, with the same town.",
+          "body": "- **What was slow:** every kerb, pavement slab and painted road marking starts as a simple box cut into strips,\n  and its shape was read back from the graphics card before being fitted to the ground: most of a millisecond\n  each, for over a thousand of them in a town, in one go while the loading screen waited.\n- **Now:** the boxes come in a few hundred sizes, and each size is fetched once and kept. The town is laid out\n  exactly as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "wakes-move-the-water",
+          "title": "Wakes and splashes move the water",
+          "kind": "improved",
+          "summary": "A boat's wake, a shell's splash and a sinking hull now disturb the sea itself: waves run out from them, their foam is the water's own, and churned water lies pale and smooth astern.",
+          "body": "- **Wakes are waves now.** A boat under way throws a crest off each bow that runs out in a V, with the waves\n  that follow her standing across her track astern. They bend the sky, the sun's glitter and the bed seen\n  through the water, as the sea's own waves do.\n- **Churned water.** The water a screw has beaten full of air lies pale and milky behind the boat and\n  smooth, the wind's ripples kept off it, long after the white has gone.\n- **Splashes send out ripples.** A shell landing in the water, a hull going down and a fish jumping each\n  send rings out over the surface, and their foam breaks up into lace like the rest of the sea's.\n- In a browser the foam and the churned water are drawn this way too; the wake's waves need the desktop\n  renderer. Oil from a wreck lies on the water as before.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/patrol-after.jpg",
+              "caption": "A patrol boat turning: the bow wave runs out as a crest with a trough either side, and the water she has churned lies pale astern"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/patrol-before.jpg",
+              "caption": "The same moment before: the wake was white strips laid over the water"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/boats-after.jpg",
+              "caption": "Two boats off the beach, their wakes crossing"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/boats-before.jpg",
+              "caption": "The same view before"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/low-after.jpg",
+              "caption": "Seen low across the water, the wake's waves bend the sky's reflection"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/low-before.jpg",
+              "caption": "The same view before"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "wet-sand-behind-the-surf",
+          "title": "Wet sand behind the surf",
+          "kind": "improved",
+          "summary": "Each breaker that runs up the beach leaves the sand dark and shining where it ran back, drying before the next one comes.",
+          "body": "- On the sea's beaches the sand now knows where the surf has been: as far up as each breaker's run-up\n  reached, it is left darker, smooth and glossy as the water runs back, and dulls again in a few seconds as it\n  drains, in step with the breakers you see.\n- At every graphics preset.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wet-sand-behind-the-surf/swash-after.jpg",
+              "caption": "A breaker has just run back down the beach: the sand it covered lies darker and wet above the water's edge"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wet-sand-behind-the-surf/swash-before.jpg",
+              "caption": "The same moment before: the sand was the same whether the water had just been over it or not"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "wildlife-looks",
+          "title": "Better-looking wildlife",
+          "kind": "improved",
+          "summary": "Deer, coyotes, bears, hares, rats, birds and fish have truer shapes and coats: dark backs shading to pale bellies, a grain of fur and feathers, antlers on bucks, birds that stand on their legs, and striped perch and mackerel.",
+          "body": "- Every animal is countershaded the way real ones are, darker along the back and paler underneath, and coats have a\n  fine grain of fur or feathers that catches the light at the edges. Fish are silvery and dolphins look wet.\n- **Deer** have a deeper chest, a slimmer waist and round haunches, a longer head with a dark nose and white muzzle\n  band, eyes and broad ears. Some are bucks with antlers.\n- **Coyotes** have a deep chest and tucked-up belly, a thick ruff, eyes, dark-backed ears and a black tip to the tail.\n- **Black bears** have a shoulder hump, a big round head, small round ears and a tan muzzle, and are no longer flat black.\n- **Birds** feeding on the ground stand up on their legs, heads up, instead of lying half sunk in the grass. Their legs\n  tuck away in flight, and folded wings lie along their sides instead of sticking out.\n- **Fish** are no longer plain silver lozenges. River fish are perch: olive-green with dark bars down the flanks,\n  orange fins below and grey-green spiny fins on the back. Sea fish are mackerel: blue-green backs with wavy black\n  stripes over silver bellies. Both have eyes, a mouth, the gill cover's edge, a line along each side, fins with\n  rays, and a deep-forked tail. Their fins are no longer drawn black from one side.\n- **Mallard drakes** have the white collar under the green head, a chestnut breast, a curl of black over the tail\n  and a blue patch on each wing. **Dolphins** have eyes, a darker cape along the back, and fins no longer drawn\n  black. Every bird has eyes.\n- **Rats** stand on little pink feet, with a pointed head, eyes and ears. **Hares** have long flat ears with black\n  tips, and their heads sit properly on their bodies.\n- Legs and necks are round instead of square, and a leg carries the coat's colour down from the body, darkening\n  toward the foot, instead of looking stuck on. Paws and hooves sit forward under the ankle.\n- None of this costs extra frame time.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/big.jpg",
+              "caption": "Deer, a coyote and black bears, before (top) and after (bottom)."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/small.jpg",
+              "caption": "A hare, a rat, small birds, a crow, a mallard and a fish, before (top) and after (bottom)."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/deer.jpg",
+              "caption": "Close up: a buck and a grazing doe, before (top) and after (bottom)."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/birds.jpg",
+              "caption": "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/fish.jpg",
+              "caption": "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/duck-dolphin-coyote.jpg",
+              "caption": "A mallard drake, a dolphin and a coyote, before (top) and after (bottom)."
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "burst-origins",
+          "title": "Bursts stand up from where they went off",
+          "kind": "fixed",
+          "summary": "From the height you command from, a shell's smoke lay flat on the ground beside the burst. It now rises out of the burst itself at every zoom, with a fireball at its heart, and the light and drifting smoke start there too.",
+          "body": "- **Smoke rises from the burst.** Seen from above, the fire and smoke of a burst tipped right back to face the\n  camera, so their foot landed short of the burst and half of them sank into the ground: a flat patch. They now\n  stand on the burst and rise up the screen, with the sun on their tops and their undersides in shade.\n- **One cloud, one place.** The dark smoke and the dust round it lean the same way instead of each going its own.\n- **Light from the fire.** A burst's flash lit the ground and its own smoke from a point well above it. The light\n  now sits in the fireball.\n- **A fireball, not a white cut-out.** The instant of the burst painted the whole cloud one flat cream. It is now\n  a ball of fire round where the charge went off: white-hot at its heart, orange at its rim, going out from the\n  outside in and reddening as it does.\n- **The smoke left behind stays with the burst.** The thin smoke drifting after a burst used to appear at its full\n  length straight away, its thickest part ten metres downwind, then ran off at twice the speed of the burst's own\n  smoke, leaving a dark shadow on the grass with nothing over it. It now comes out of the burst, leaves with the\n  smoke it belongs to, and throws only as much shade as it has smoke. The last puffs are the colour of that smoke\n  instead of white.\n- **Fire that looks like fire.** The fireball was a smooth orange dome that blinked out. It now has the folds of\n  the flame in it, bright where it rolls towards you and darker between, and burns out from its edges inwards.\n  Embers are thrown up out of it and cool from yellow to dull red as they fall, instead of white streaks.\n- **Dark smoke and pale dust are one cloud.** The charge's smoke sat on the dust as a flat dark patch on a pale\n  one. It now starts out the colour of the dust it comes up through and darkens as it billows, its folds picked\n  out by the sky, and the smoke that lingers afterwards is the same colour instead of a dark smudge.\n- **Pulled right out.** From the furthest zoom the smoke stood too upright for so steep a camera and was seen\n  edge on, a dark sliver, and the dust sat metres to one side of it. Both now sit on the burst at every zoom.\n- **Grenades.** A grenade's smoke was small and dense enough to look like a grey stone on the grass. It is a thin\n  puff that billows up.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/shell.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/shell-poster.jpg",
+              "caption": "A shell landing, seen from the game camera."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/bomb.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/bomb-poster.jpg",
+              "caption": "A bomb from high up: the column stands on the burst, and the smoke it leaves hangs over it and drifts off slowly."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/grenades.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/grenades-poster.jpg",
+              "caption": "Grenades: a flash and a thin grey puff that billows up and is gone."
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/flat-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/standing-after.jpg",
+              "caption": "The same shell from the same camera: a flat stain beside the burst before, a billowing cloud standing on it now."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.2.2",
       "tag": "v2.2.2",
       "name": "Grenades, shells and their bursts look the part",
