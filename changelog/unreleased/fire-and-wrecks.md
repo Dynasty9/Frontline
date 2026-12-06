@@ -2,6 +2,18 @@
 title = "Fire that jumps, wrecks that cook off, walls that fall in dust"
 summary = "Big fires throw burning embers downwind and start new fires beyond their heat, knocked-out armour cooks off its ammunition as it burns, badly hit vehicles can catch fire, and masonry comes down in a cloud of its own dust."
 kind = "improved"
+
+[[screenshots]]
+file = "cook-off.jpg"
+caption = "A knocked-out tank cooking off, a jet of flame out of its turret, beside the truck its heat set alight"
+
+[[screenshots]]
+file = "firebrands.jpg"
+caption = "Embers from one burning roof have set the next house downwind alight"
+
+[[screenshots]]
+file = "collapse-dust.jpg"
+caption = "A blown-out brick wall comes down in a cloud of its own dust"
 +++
 
 - **Firebrands:** a fire at full blaze lofts burning embers that the wind carries off and drops well downwind. A
