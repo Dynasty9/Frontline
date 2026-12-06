@@ -116,9 +116,9 @@ func test_graphs_handed_their_points_whole_are_those_built_call_by_call() -> voi
 	danger[5] = 2.0
 	danger[6] = 1.0
 	# the same graph three ways. Marked: one side's danger known before it's
-	# built, so that side's copy is weighed as it's filled. Calm: built with
-	# none (each side's copy the plain graph over again), the danger marked
-	# after. By call: Godot's own graphs, which are filled a call at a time.
+	# built, so that side's copy is weighed as it's filled. Calm: no danger
+	# known when it's built (each side's copy the plain graph over again), the
+	# danger marked after. By call: Godot's own graphs, filled a call at a time.
 	var marked := HNav.new(w.nav.inf, false)
 	var calm := HNav.new(w.nav.inf, false)
 	var by_call := HNav.new(w.nav.inf, false)
