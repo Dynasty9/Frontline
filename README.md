@@ -75,6 +75,7 @@ Press **F1** at any time for help, and **F4** for the Field Manual. Hold **Tab**
 
 Want something shorter, with a story? **Missions** on the main menu has five-minute operations you can play alone or with friends:
 
+- **First Command**: the tutorial. A rifle squad's first fight, one order at a time; offered on your first launch, single player, and it can't be lost.
 - **Bridgehead**: clear a village, silence the mortar observers or brave their fire, then hold the bridge until Lancer's tanks reach you.
 - **Beachhead**: land from the sea, knock out the anti-aircraft guns to bring in air support, then take the harbour and repel the inland counterattack.
 - **Sky Hook**: carry a tank destroyer to a cut-off outpost under a helicopter, then stop the armour coming for it.
