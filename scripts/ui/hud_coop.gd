@@ -556,6 +556,14 @@ func _intent(cam: Camera3D, p: CoCommand.Presence) -> void:
 					_ground_poly(cam, [a2 + side * 3.0, b2 + side * 3.0, b2 - side * 3.0, a2 - side * 3.0], col, 1.0, 0.14)
 					_run_in(cam, gp - dir * 34.0, gp - dir * 22.0, col)
 					tag_at = _gp(cam, b2 + side * 3.0)
+				"line" when sd.has("drop"):
+					# a drop: the strip his paratroopers will come down on (no danger sign: it's men, not bombs)
+					var half := Paradrop.exit_along(Paradrop.stick_of(String(sd.drop)) - 1, Paradrop.stick_of(String(sd.drop))) * 0.6 + float(Defs.PARA.scatter)
+					var wd := float(Defs.PARA.scatter)
+					var a3 := gp - dir * half
+					var b3 := gp + dir * half
+					_ground_poly(cam, [a3 + side * wd, b3 + side * wd, b3 - side * wd, a3 - side * wd], col, 1.0, 0.14)
+					_run_in(cam, gp - dir * (half + 22.0), gp - dir * (half + 6.0), col)
 				"line":
 					for i in 4:
 						var t2 := _ring(cam, gp + dir * (-15.0 + i * 10.0), 4.0, col, 0.9, false, 24)

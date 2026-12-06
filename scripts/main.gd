@@ -680,6 +680,41 @@ func _shot_demo() -> void:
 			fx.play([fx.LAUNCH, c + Vector3(6, 1.5, 3), Vector3(-0.3, 0.05, -1).normalized()])
 
 
+var _td_next := 2.0
+var _td_i := 0
+
+
+## Visual test: real grenades, rockets and shells thrown across the camera's
+## focus, one every --throw-every seconds (2.5): --throw-demo=frag, smoke,
+## rocket, recoilless, atgm, mortar, arty, grad, or several with commas, in turn.
+func _throw_demo() -> void:
+	if world.time < _td_next or world.cam == null or not world.srv:
+		return
+	_td_next = world.time + float(args.get("throw-every", 2.5))
+	var kinds := String(args["throw-demo"]).split(",")
+	if kinds[0] == "1":
+		kinds = PackedStringArray(["frag"])
+	var kind := kinds[_td_i % kinds.size()]
+	_td_i += 1
+	var c: Vector3 = world.cam.focus_pos
+	c.y = world.ground_y(c)
+	var to: Vector3 = c + Vector3(world.rng.randf_range(-3.0, -1.0), 0.0, world.rng.randf_range(-3.0, -2.0))
+	match kind:
+		"frag", "smoke":
+			var from: Vector3 = c + Vector3(-10.0, 1.7, -4.0)
+			from.y = world.ground_y(from) + 1.7
+			world.spawn("projectile", {"ptype": kind, "team": 1, "pos": from, "vel": world.combat.ballistic_vel(from, to), "thrower": -1, "fuse": float(args.get("throw-fuse", 3.4)) if kind == "frag" else 1.0})
+		"rocket", "recoilless", "atgm":
+			var from: Vector3 = c + Vector3(-34.0, 1.5, 6.0)
+			from.y = world.ground_y(from) + 1.5
+			var dir: Vector3 = (to + Vector3(0, 0.4, 0) - from).normalized()
+			world.spawn("projectile", {"ptype": kind, "team": 1, "pos": from, "vel": dir * (90.0 if kind == "recoilless" else (20.0 if kind == "atgm" else 60.0)), "thrower": 0, "target": to})
+			world.fx_event([world.fx.LAUNCH, from, dir])
+		_:
+			var from: Vector3 = c + Vector3(-70.0, 0.5, 20.0)
+			world.spawn("projectile", {"ptype": kind, "team": 1, "pos": from, "origin": from, "target": to, "T": float(args.get("throw-t", 3.0)), "thrower": 0})
+
+
 ## Visual test: fires explosions of every size near the camera focus (no damage).
 func _fx_demo() -> void:
 	if world.time < _fx_next:
@@ -688,7 +723,13 @@ func _fx_demo() -> void:
 	var sz: float = float(args["fx-demo"]) if String(args["fx-demo"]) != "1" else sizes[_fx_i % sizes.size()]
 	var c: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
 	var off := Vector3(-6 + (_fx_i % 3) * 6.0, 0.0, -3 + (_fx_i % 2) * 5.0)
-	world.fx.play([world.fx.EXPLODE, c + off, sz])
+	if args.has("fx-off"):
+		# (every burst on one spot: --fx-off=X,Z from the camera's focus)
+		var fo := String(args["fx-off"]).split(",")
+		off = Vector3(float(fo[0]), 0.0, float(fo[1]) if fo.size() > 1 else 0.0)
+	var at: Vector3 = c + off
+	at.y = world.ground_y(at) + float(args.get("fx-up", 0.1))
+	world.fx.play([world.fx.EXPLODE, at, sz, String(args.get("fx-kind", "he"))])
 	_fx_i += 1
 	_fx_next = world.time + float(args.get("fx-every", 2.5))
 
@@ -1222,6 +1263,8 @@ func _process(_dt: float) -> void:
 				TestRun.quit(get_tree())
 	if args.has("fx-demo"):
 		_fx_demo()
+	if args.has("throw-demo"):
+		_throw_demo()
 	if args.has("shot-demo"):
 		_shot_demo()
 	if args.has("open-settings") and world.hud and world.time > 1.0 and not world.hud.settings_panel.visible and not has_meta("opened"):

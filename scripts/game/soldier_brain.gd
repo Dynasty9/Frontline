@@ -62,7 +62,7 @@ static func think(s: Soldier) -> void:
 		return
 	if can_breach(s):
 		breach(s)
-	elif not s._try_mortar() and not s._try_rocket() and not s._try_drone() and not s._try_grenade():
+	elif not s._try_mortar() and not s._try_manpads() and not s._try_rocket() and not s._try_drone() and not s._try_grenade():
 		hold(s)
 	sector(s)
 	s.bt_path = "watch his sector"

@@ -80,6 +80,7 @@ def read_entry(path: Path) -> dict:
         "release_name": str(meta.get("release_name", "")).strip(),
         "screenshots": [],
         "videos": [],
+        "comparisons": [],
         "body": m.group(2).strip(),
         "layout_comparison": None,
         "path": path,
@@ -123,6 +124,32 @@ def read_entry(path: Path) -> dict:
         if not media["caption"]:
             problems.append("videos need a caption describing what the clip shows")
         entry["videos"].append(media)
+    comparisons = meta.get("comparisons", [])
+    if not isinstance(comparisons, list) or any(not isinstance(c, dict) for c in comparisons):
+        problems.append("comparisons must use [[comparisons]] tables")
+        comparisons = []
+    for c in comparisons:
+        pair = {}
+        for key in ["before", "after"]:
+            name = c.get(key, "")
+            if not isinstance(name, str) or not name or any(ch in name for ch in "/\\:"):
+                problems.append(f"comparison {key} must be a file in {rel(path.parent / slug)}/")
+                name = ""
+            else:
+                image = path.parent / slug / name
+                if not image.is_file():
+                    problems.append(f"comparison {key} {name!r} isn't in {rel(path.parent / slug)}/")
+                elif image.suffix.lower() not in IMAGE_EXT:
+                    problems.append(f"{name}: comparison pictures are .jpg, .png or .webp")
+                elif image.stat().st_size > MAX_IMAGE:
+                    problems.append(f"{name}: keep comparison pictures under {MAX_IMAGE // 1000} KB")
+            pair[key] = name
+        if pair["before"] and pair["before"] == pair["after"]:
+            problems.append("a comparison needs two different pictures")
+        pair["caption"] = str(c.get("caption", "")).strip()
+        if not pair["caption"]:
+            problems.append("comparisons need a caption saying what changed between the two pictures")
+        entry["comparisons"].append(pair)
     layout = meta.get("layout_comparison")
     if layout is not None:
         if not isinstance(layout, dict):
@@ -210,6 +237,13 @@ def video_links(r: dict, e: dict, video: dict) -> str:
             f"([Direct {format_name}]({image_url(r, e, video)}))")
 
 
+def comparison_table(c: dict, url) -> list[str]:
+    """A before and after pair where there's no slider to drag: side by side under the same two headings."""
+    return ["| Before | After |", "| --- | --- |",
+            f"| ![Before: {c['caption']}]({url(c['before'])}) | ![After: {c['caption']}]({url(c['after'])}) |", "",
+            f"*{c['caption']}*", ""]
+
+
 def release_url(r: dict) -> str:
     return f"https://github.com/{REPO}/releases/tag/{r['tag']}"
 
@@ -247,6 +281,11 @@ def build() -> None:
                         "screenshots": [{"url": image_url(r, e, s), "caption": s["caption"]} for s in e["screenshots"]],
                         "videos": [{"url": image_url(r, e, v), "poster": image_url(r, e, {"file": v["poster"]}),
                                     "caption": v["caption"]} for v in e["videos"]],
+                        # only where an entry has them, so the releases before them read as they always did
+                        **({"comparisons": [{"before": image_url(r, e, {"file": c["before"]}),
+                                             "after": image_url(r, e, {"file": c["after"]}),
+                                             "caption": c["caption"]} for c in e["comparisons"]]}
+                           if e["comparisons"] else {}),
                     }
                     for e in r["entries"]
                 ],
@@ -281,6 +320,8 @@ def build() -> None:
                 for video in e["videos"][:1]:
                     md += [video_links(r, e, video), ""]
                 extra_shots = e["screenshots"] if e["videos"] else e["screenshots"][1:]
+                for c in e["comparisons"]:
+                    md += comparison_table(c, lambda name: f"changelog/{r['tag']}/{e['slug']}/{name}")
                 if e["body"] or extra_shots or len(e["videos"]) > 1:
                     md += ["<details>", "<summary>Explore this change</summary>", "", e["body"], ""]
                     for shot in extra_shots:
@@ -315,6 +356,8 @@ def notes(version: str) -> str:
             for video in e["videos"][:1]:
                 out += [video_links(r, e, video), ""]
             extra_shots = e["screenshots"] if e["videos"] else e["screenshots"][1:]
+            for c in e["comparisons"]:
+                out += comparison_table(c, lambda name: image_url(r, e, {"file": name}))
             if e["body"] or extra_shots or len(e["videos"]) > 1:
                 out += ["<details>", "<summary>Explore this change</summary>", "", e["body"], ""]
                 for shot in extra_shots:

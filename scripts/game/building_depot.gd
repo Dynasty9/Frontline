@@ -244,6 +244,93 @@ static func jersey(k: BuildingKit, length: float, col := Color(0.6, 0.59, 0.55))
 		k.plate(Vector3(0.62, 0.08, 0.3), Vector3(0, 0.06, sz), "plain_dark", Color(0.08, 0.08, 0.08))
 
 
+## A precast T-wall section (a "Texas" barrier) `length` along x and `h`
+## tall, its feet at y = 0: the stem tapering as it rises off a foot whose top
+## falls away to its toes, the stem's top chamfered; two lifting loops of bent
+## bar cast into its top, the holes the form ties left in rows down its faces
+## and the line along them where the form's panels met; and what a season
+## outdoors does (from `wear`): rust run down from the loops, mud splashed up
+## the stem's outer (+z) face and over the foot, an arris chipped where the
+## crane's chains knocked it. A crane sets them side by side and the caller
+## sets each a little out of line.
+static func t_wall(k: BuildingKit, length: float, h: float, col: Color, wear: RandomNumberGenerator) -> void:
+	var key := "twall|%.2f|%.2f" % [length, h]
+	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	# (a tall wall, an "Alaska" of twelve feet, stands on a wider foot)
+	var toe := 0.42 if h < 2.5 else 0.62
+	var foot := PackedVector2Array([Vector2(-toe, 0.0), Vector2(toe, 0.0), Vector2(toe, 0.11), Vector2(0.15, 0.3),
+		Vector2(-0.15, 0.3), Vector2(-toe, 0.11)])
+	var stem := PackedVector2Array([Vector2(-0.15, 0.29), Vector2(0.15, 0.29), Vector2(0.11, h - 0.035), Vector2(0.075, h),
+		Vector2(-0.075, h), Vector2(-0.11, h - 0.035)])
+	# (the foot a shade dirtier than the stem: the mud lies on it)
+	k.part(BuildingKit.extrusion(key + "|foot", foot, length), "precast", turn, col.darkened(0.1).lerp(Color(0.4, 0.36, 0.3), 0.15))
+	k.part(BuildingKit.extrusion(key + "|stem", stem, length - 0.012), "precast", turn, col)
+	# the form ties' holes, two rows a face (on the stem's slope), and the
+	# line along each face where two panels of the form met
+	var lean := atan2(0.04, h - 0.325)
+	k.part(BuildingKit.shape(key + "|ties", func() -> Array:
+		var out: Array = []
+		for y: float in [0.7, h - 0.55]:
+			var half := lerpf(0.15, 0.11, (y - 0.29) / (h - 0.325)) + 0.001
+			for x: float in [-length * 0.3, length * 0.3]:
+				for s: float in [-1.0, 1.0]:
+					out.append(BuildingKit.piece(Vector3(0.032, 0.032, 0.004), Vector3(x, y, s * half), Vector3(-s * lean, 0, 0)))
+		return out), "plain_dark", Transform3D.IDENTITY, Color(0.09, 0.09, 0.085), false)
+	var mid := 0.29 + (h - 0.325) * 0.55
+	for s: float in [-1.0, 1.0]:
+		k.plate(Vector3(length - 0.03, 0.012, 0.003), Vector3(0, mid, s * (lerpf(0.15, 0.11, 0.55) + 0.001)), "precast", col.darkened(0.14), Vector3(-s * lean, 0, 0))
+	var tint := Mats.tint_for("precast", col)
+	var tone := func(_p: Vector2) -> Color: return tint
+	var slope := (h - 0.325) / cos(lean)
+	for s: float in [-1.0, 1.0]:
+		var fk := k.at_point(Vector3(0, 0.29, s * 0.15), Vector3(-lean, 0.0 if s > 0.0 else PI, 0))
+		# the mud splashed up the stem's foot on its outer face (+z), fading
+		# as it climbs
+		if s > 0.0:
+			var splash := wear.randf_range(0.5, 0.8)
+			BuildingWeathering.stain(fk, Rect2(-length * 0.5 + 0.01, 0.0, length - 0.02, 0.45), "precast", tone, Color(0.6, 0.53, 0.44), func(_u: float, v: float) -> float:
+				return pow(1.0 - v, 1.4) * splash, 4, 3, 11, 0.002)
+		# the rust the rain has carried down from each loop (stopping above
+		# the mud, whose stain it would otherwise cut across): a brown run,
+		# broad and dark under the loop, wandering and thinning as it goes
+		# down and fading out unevenly
+		for lx: float in [-length * 0.3, length * 0.3]:
+			var run := wear.randf_range(0.4, 1.0) * (slope - 0.6)
+			var strength := wear.randf_range(0.75, 1.0)
+			var ph := wear.randf() * TAU
+			var lean2 := wear.randf_range(-0.25, 0.25)
+			BuildingWeathering.stain(fk, Rect2(lx * s - 0.1, slope - 0.03 - run, 0.2, run), "precast", tone, Color(0.56, 0.37, 0.22), func(u: float, v: float) -> float:
+				var width := 0.25 + 0.55 * v
+				var centre := 0.5 + (1.0 - v) * lean2 + 0.08 * sin(v * 11.0 + ph)
+				var across := clampf(1.0 - absf(u - centre) / (width * 0.5), 0.0, 1.0)
+				var patchy := 0.7 + 0.3 * sin(v * 23.0 + ph * 2.0)
+				return across * pow(v, 1.3) * patchy * strength, 5, 8, 7, 0.004)
+	# the loops: bent bar standing out of the top (one cached shape, a
+	# twelfth of a turned ring's triangles)
+	var loop := BuildingKit.shape("twall_loop", func() -> Array:
+		return [BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(-0.045, 0.035, 0)), BuildingKit.piece(Vector3(0.016, 0.07, 0.016), Vector3(0.045, 0.035, 0)),
+			BuildingKit.piece(Vector3(0.106, 0.016, 0.016), Vector3(0, 0.07, 0))])
+	for lx: float in [-length * 0.3, length * 0.3]:
+		k.part(loop, "steel", Transform3D(Basis.IDENTITY, Vector3(lx, h - 0.01, 0)), Color(0.46, 0.43, 0.39), false)
+	# chips knocked off the top arrises where the crane's chains caught
+	# them: the paler concrete inside, broken across the chamfer and a
+	# little way down the face below it, and off the ends
+	for i in 3:
+		var side := 1.0 if wear.randf() < 0.5 else -1.0
+		var run := wear.randf_range(0.12, 0.22)
+		# (two at the top corners, where a chain bears hardest)
+		var x := (length * 0.5 - run * 0.5 - 0.008) * (1.0 if i == 0 else -1.0) if i < 2 else wear.randf_range(-0.5, 0.5) * (length - run - 0.1)
+		var fall := wear.randf_range(0.04, 0.08)
+		var pale := col.lightened(wear.randf_range(0.28, 0.36))
+		k.plate(Vector3(run, 0.05, 0.003), Vector3(x, h - 0.016, side * 0.094), "precast", pale, Vector3(-side * PI * 0.25, 0, 0))
+		k.plate(Vector3(run * wear.randf_range(0.5, 0.8), fall, 0.003), Vector3(x + wear.randf_range(-0.02, 0.02), h - 0.035 - fall * 0.5, side * 0.112), "precast", pale.darkened(0.06))
+	for i in 2:
+		var e := 1.0 if wear.randf() < 0.5 else -1.0
+		var side := 1.0 if wear.randf() < 0.5 else -1.0
+		var chip := Vector2(wear.randf_range(0.07, 0.14), wear.randf_range(0.05, 0.08))
+		k.plate(Vector3(0.003, chip.x, chip.y), Vector3(e * (length * 0.5 - 0.0045), h - 0.04 - chip.x * 0.5 - wear.randf() * 0.25, side * (0.1 - chip.y * 0.5)), "precast", col.lightened(0.22))
+
+
 ## A diesel generator on skids, in its olive canopy: louvres down its sides,
 ## the exhaust stack with its rain cap, the cable off it to a drum (`drum`).
 static func generator(k: BuildingKit, col := OLIVE, drum := true) -> void:
