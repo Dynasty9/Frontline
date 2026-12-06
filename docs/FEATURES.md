@@ -2132,23 +2132,25 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     differs at every height, so the Perlin-Worley shape draws each cloud's edge and no cloud is its outline stood on
     end; the Worley detail then bites the whole surface into small billows and frays the base into wisps (it only
     takes cloud away, so no scraps stand off the surface). Cumulus are flat-bottomed and domed, thin at the base
-    and dense towards the top. The ray strides through clear air and takes short steps (28 m near, longer far off)
-    from just before a cloud until it has been clear of one a while (Schneider's cheap and full samples). Each
-    sample is lit by a march towards the sun (Beer-Lambert, its nearest sample in full detail so billows shade one
-    another), a dual-lobe Henyey-Greenstein phase for the silver lining round the sun, a few octaves of multiple
+    and dense towards the top. The ray strides through clear air and takes short steps (18 m near, longer far off)
+    from just before a cloud until it has been clear of one a while (Schneider's cheap and full samples). A cloud's
+    surface is as hard as the step there can resolve (crisp billows overhead, softer far off, where the finest
+    detail is left out too): anything finer than a step would be sampled as grain. Each
+    sample is lit by a march towards the sun (Beer-Lambert, its nearest two samples in full detail so billows
+    shade one another), a dual-lobe Henyey-Greenstein phase for the silver lining round the sun, a few octaves of multiple
     scattering (Wrenninge 2013), Schneider's 2017 in-scatter term (light gathers in a cloud's body and leaks from
     its edges and creases, so billows stand out bright with dark folds between), a darker base and the sky's light
     from above and below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into
     the sky's haze. The sun's colour lights them, so golden hour and dusk paint them gold and orange against shaded
     sides the colour of the sky. The view's clouds are marched at half the resolution (the sky shader's half-res
     pass), and where that answer is neither clear sky nor solid cloud (an edge, the thin stuff trailing from one)
-    the ray is marched again for the very pixel with a shorter march to the sun, so silhouettes are sharp at full
-    resolution: about 1.7 ms together at 1080p on a fast card with the sky filling the view. The engine fogs the
+    the ray is marched again for the very pixel, for how much cloud it meets and no lighting (the cloud's colour
+    there stays the half-res pass's, which varies slowly), so silhouettes are sharp at full
+    resolution: about 1.9 ms together at 1080p on a fast card with the sky filling the view. The engine fogs the
     half-res pass's output as it does the finished sky, which would fog the clouds twice; a quarter-res pass drawn
-    black holds just that fog, and it is taken off. Each ray's start is dithered by
-    quarter-steps shared out over each 2 x 2 block of pixels (traded round frame by frame) and interleaved gradient
-    noise within the quarter, so the filter up, and FSR 2 or TAA after it, see the same average everywhere and no
-    weave shows; the sky's lighting map takes a coarse march of its own. A broad second reading of the pattern
+    black holds just that fog, and it is taken off. Each ray's start is dithered by a
+    baked 64 x 64 tile of blue noise (void-and-cluster; moved on every frame under FSR 2 or TAA), whose error has
+    no rows or clumps in it, so what grain is left is fine and even and no weave or streaks show; the sky's lighting map takes a coarse march of its own. A broad second reading of the pattern
     leaves stretches of sky sparse and heaps the cumulus up in others. A deck's base hangs lower where it is
     thick and lifts where it thins, so overcast and snow skies show swags and brighter gaps. Over fair-weather cumulus two fifths of the
     flat layer stays as streaks of cirrus far above, and the soft cloud banks round the mountains are hidden while

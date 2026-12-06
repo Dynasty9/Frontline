@@ -66,6 +66,7 @@ const DETAIL_SPAN := 360.0
 
 static var _shape: Texture3D
 static var _detail: Texture3D
+static var _dither: Texture2D
 static var _shaders := {}  # a sky's own Shader -> its copy with the clouds
 static var _cover_of: Image  # the pattern the cover below was made from
 static var _cover: ImageTexture
@@ -155,6 +156,9 @@ static func apply(m: ShaderMaterial, atmo: Atmosphere, on: bool) -> void:
 	var n := noise()
 	m.set_shader_parameter("vc_shape", n[0])
 	m.set_shader_parameter("vc_detail", n[1])
+	if _dither == null:
+		_dither = load("res://assets/sky/cloud_dither.png")
+	m.set_shader_parameter("vc_dither", _dither)
 	m.set_shader_parameter("vc_pattern", cover(atmo.biome_img))
 	var layer := Vector4.ZERO
 	var density := 0.0
@@ -227,6 +231,7 @@ const SHADER := """
 uniform sampler3D vc_shape : filter_linear, repeat_enable;
 uniform sampler3D vc_detail : filter_linear, repeat_enable;
 uniform sampler2D vc_pattern : filter_linear, repeat_enable;  // the cloud shadows' pattern, softened (cover())
+uniform sampler2D vc_dither : filter_nearest, repeat_enable;  // blue noise, 64 x 64
 uniform float vc_on = 0.0;
 uniform vec4 vc_layer = vec4(1400.0, 1500.0, 0.0, 1.0);  // base, thickness (m), fill, cumulus
 uniform float vc_density = 0.04;
@@ -286,8 +291,10 @@ float vc_cover(vec2 xz) {
 // shape volume under a height profile, cut back by the cover, its edges eaten
 // by the detail volume.
 // (`mode` 0: the shape alone, for the light's way in; 1: in full; 2: the shape
-// with room to spare, for the strides that look for cloud)
-float vc_density_at(vec3 p, vec3 drift, int mode) {
+// with room to spare, for the strides that look for cloud; `step_m`: the
+// march's step out here, since what is finer than a step has to be left out of
+// the cloud, or it is sampled as grain)
+float vc_density_at(vec3 p, vec3 drift, int mode, float step_m) {
 	float h = (p.y - vc_layer.x) / vc_layer.y;
 	if (h <= 0.0 || h >= 1.0) {
 		return 0.0;
@@ -331,13 +338,14 @@ float vc_density_at(vec3 p, vec3 drift, int mode) {
 	// ever takes cloud away, so no scraps are left standing off the surface.
 	vec3 dq = (q + vec3(warp.x, 0.0, warp.y) * 0.3) * vc_spans.y;
 	float dn = textureLod(vc_detail, dq, 0.0).r * 0.75 + textureLod(vc_detail, dq * 2.3 + 0.37, 0.0).r * 0.25;
+	dn = mix(dn, 0.5, clamp((step_m - 45.0) / 115.0, 0.0, 1.0));
 	float dm = mix(1.0 - dn, dn, clamp(h * 5.0, 0.0, 1.0));
 	float base = vc_remap((s - (1.0 - dm) * vc_shape_k.w) * grad, need - vc_shape_k.w * 0.38, 1.0);
 	// (out where the shape alone would be clear air, only the peaks of the
 	// detail are left: they fade, or they stand round the cloud as specks)
-	float fringe = smoothstep(0.0, 0.14, s * grad - need + vc_shape_k.w * 0.38);
+	float fringe = smoothstep(0.1, 0.3, s * grad - need + vc_shape_k.w * 0.38);
 	// (a growing top has a hard edge; the base trails off)
-	return clamp(base * mix(1.4, 4.0, clamp(h / max(top, 0.05), 0.0, 1.0)), 0.0, 1.0) * rise * fringe;
+	return clamp(base * mix(2.0, clamp(210.0 / step_m, 2.2, 10.0), clamp(h / max(top, 0.05), 0.0, 1.0)), 0.0, 1.0) * rise * fringe;
 }
 
 float vc_hg(float c, float g) {
@@ -347,8 +355,8 @@ float vc_hg(float c, float g) {
 
 // The clouds along direction d: what they scatter towards the eye (rgb) and
 // how much of the sky behind still shows (a).
-// (`lean`: the full-res march of a cloud's edge, where little cloud lies
-// between a sample and the sun, so the light's way in is taken in fewer steps)
+// (`lean`: the full-res march of a cloud's edge, which wants only the outline:
+// how much shows through, and no light worked out at all)
 vec4 vol_clouds(vec3 d, vec2 frag, bool cheap, bool lean) {
 	if (vc_on <= 0.0 || d.y < -0.012) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
@@ -373,17 +381,13 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap, bool lean) {
 	// (Schneider 2015). The short step grows with distance, as the detail shrinks.
 	int n = cheap ? 14 : 128;
 	float t_end = min(t1, t0 + 22000.0);
-	float fine_step = cheap ? (t_end - t0) / 14.0 : clamp(t0 * 0.012, 28.0, 220.0);
+	float fine_step = cheap ? (t_end - t0) / 14.0 : clamp(t0 * 0.009, 18.0, 160.0) * (lean ? 1.5 : 1.0);
 	float stride = cheap ? fine_step : fine_step * 3.0;
-	// Where along its step each ray starts: every 2 x 2 block of pixels takes the
-	// four quarters of a step between them (and trades them round frame by
-	// frame), so the filter up from half resolution, and FSR 2 or TAA after it,
-	// see the same average everywhere; interleaved gradient noise (Jimenez 2014)
-	// places each within its quarter, which keeps the steps from showing as rings.
-	vec2 cell = mod(floor(frag), 2.0);
-	float quarter = mod(cell.x * 2.0 + cell.y * 3.0 + vc_eye.w * vc_temporal, 4.0);
-	float ign = fract(52.9829189 * fract(dot(floor(frag), vec2(0.06711056, 0.00583715))));
-	float dither = (quarter + ign) * 0.25;
+	// Where along its step each ray starts: blue noise, so neighbouring rays
+	// start as far apart as can be and the grain left in the picture is fine and
+	// even, with no rows or weave in it; moved on every frame when FSR 2 or TAA
+	// will average the frames.
+	float dither = fract(textureLod(vc_dither, (floor(frag) + 0.5) / 64.0, 0.0).r + vc_eye.w * 0.61803399 * vc_temporal);
 	vec3 ro = vec3(vc_eye.x, e, vc_eye.z);
 	vec2 off = cloud_shadow.w > 0.0 ? cloud_shadow.yz / cloud_shadow.w : vec2(0.0);
 	vec3 drift = vec3(off.x, 0.0, off.y);
@@ -410,7 +414,7 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap, bool lean) {
 		vec3 p = ro + d * t;
 		p.y = e + t * mu + t * t * curve;
 		if (!inside) {
-			if (vc_density_at(p, drift, cheap ? 0 : 2) > 0.0) {
+			if (vc_density_at(p, drift, cheap ? 0 : 2, fine_step) > 0.0) {
 				inside = true;
 				clear = 0;
 				t -= stride - fine_step;
@@ -421,7 +425,7 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap, bool lean) {
 		}
 		float dt = fine_step;
 		t += dt;
-		float den = vc_density_at(p, drift, cheap ? 0 : 1);
+		float den = vc_density_at(p, drift, cheap ? 0 : 1, fine_step);
 		if (den <= 0.002) {
 			clear++;
 			if (clear > 5 && !cheap) {
@@ -432,16 +436,24 @@ vec4 vol_clouds(vec3 d, vec2 frag, bool cheap, bool lean) {
 		clear = 0;
 		float h = (p.y - base) / thick;
 		float sigma = den * vc_density * vc_lit_k.w;
+		if (lean) {
+			T *= exp(-sigma * dt);
+			if (T < 0.01) {
+				T = 0.0;
+				break;
+			}
+			continue;
+		}
 		// the sunlight left after its way in through the cloud towards p
 		float od = 0.0;
 		float ls = light_step;
 		float lt = 0.0;
-		int nl = cheap || lean ? 3 : 6;
+		int nl = cheap ? 3 : 5;
 		for (int j = 0; j < nl; j++) {
 			lt += ls;
 			// (the nearest in full: the billows shade one another)
-			od += vc_density_at(p + L * (lt - ls * 0.5), drift, j == 0 && !cheap ? 1 : 0) * ls;
-			ls *= lean ? 3.0 : 1.6;
+			od += vc_density_at(p + L * (lt - ls * 0.5), drift, j < 2 && !cheap ? 1 : 0, fine_step) * ls;
+			ls *= cheap ? 1.6 : 1.9;
 		}
 		od *= vc_density * vc_lit_k.w;
 		// single scattering and the octaves of light scattered over and over
@@ -513,11 +525,14 @@ const COMPOSITE := """if (vc_on > 0.0) {
 			vcf.rgb = max(vcf.rgb - QUARTER_RES_COLOR.rgb, vec3(0.0)) / max(1.0 - vc_fog, 0.05);
 			// a cloud's edge, and the thin stuff trailing from it, is where half
 			// resolution shows (a soft, stepped outline): there the ray is marched
-			// again for this very pixel. Clear sky and the solid body of a cloud,
-			// most of the picture, keep the half-res answer.
+			// again for this very pixel, for how much cloud it meets. The cloud's
+			// colour there stays the half-res pass's, which varies slowly; only the
+			// outline is sharp. Clear sky and the solid body of a cloud, most of the
+			// picture, keep the half-res answer.
 			float edge = min(clamp(vcf.a * (1.0 - vcf.a) * 40.0 - 1.0, 0.0, 1.0) * vc_refine + max(vc_refine - 1.0, 0.0), 1.0);
 			if (edge > 0.0) {
-				vcf = mix(vcf, vol_clouds(normalize(EYEDIR), FRAGCOORD.xy, false, true), edge);
+				float through = vol_clouds(normalize(EYEDIR), FRAGCOORD.xy, false, true).a;
+				vcf = mix(vcf, vec4(vcf.rgb / max(1.0 - vcf.a, 0.02) * (1.0 - through), through), edge);
 			}
 		}
 		col = col * vcf.a + vcf.rgb;

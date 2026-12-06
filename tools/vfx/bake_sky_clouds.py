@@ -12,6 +12,11 @@ After Schneider, "The Real-time Volumetric Cloudscapes of Horizon Zero Dawn"
 by inverted Worley) eroded by three octaves of Worley, folded into one value
 here rather than four channels; the detail is three octaves of Worley, which
 the shader uses to wisp the edges.
+
+Also assets/sky/cloud_dither.png, 64 x 64 of blue noise (Ulichney's
+void-and-cluster, 1993): where along its first step each pixel's ray starts.
+Its error has no rows, columns or clumps in it, so it reads as a fine even
+grain and not as a pattern.
 """
 
 import os
@@ -83,6 +88,39 @@ def atlas(vol: np.ndarray, across: int) -> Image.Image:
 	return Image.fromarray(img, mode="L")
 
 
+def blue_noise(n: int, rng: np.random.Generator) -> np.ndarray:
+	"""Ranks 0..1 over an n x n tile, every threshold of them evenly spread."""
+	f = np.fft.fftfreq(n)
+	fx, fy = np.meshgrid(f, f, indexing="ij")
+	kernel = np.exp(-2.0 * (np.pi * 1.9) ** 2 * (fx * fx + fy * fy))  # (a gaussian, sigma 1.9, in frequency)
+
+	def energy(b: np.ndarray) -> np.ndarray:
+		return np.real(np.fft.ifft2(np.fft.fft2(b) * kernel))
+
+	ones = n * n // 10
+	b = np.zeros(n * n)
+	b[rng.choice(n * n, ones, replace=False)] = 1.0
+	b = b.reshape(n, n)
+	while True:  # even the start out: the tightest cluster's point to the largest void
+		tight = np.argmax(np.where(b > 0, energy(b), -np.inf))
+		b.flat[tight] = 0.0
+		void = np.argmin(np.where(b > 0, np.inf, energy(b)))
+		b.flat[void] = 1.0
+		if void == tight:
+			break
+	rank = np.zeros(n * n)
+	c = b.copy()
+	for r in range(ones - 1, -1, -1):
+		tight = np.argmax(np.where(c > 0, energy(c), -np.inf))
+		c.flat[tight] = 0.0
+		rank[tight] = r
+	for r in range(ones, n * n):
+		void = np.argmin(np.where(b > 0, np.inf, energy(b)))
+		b.flat[void] = 1.0
+		rank[void] = r
+	return rank.reshape(n, n) / (n * n - 1)
+
+
 def main() -> int:
 	rng = np.random.default_rng(2015)
 	n = 64
@@ -101,6 +139,8 @@ def main() -> int:
 	detail = worley_fbm(m, 2, rng) * 0.625 + worley_fbm(m, 4, rng) * 0.25 + worley_fbm(m, 8, rng) * 0.125
 	detail = (detail - detail.min()) / (detail.max() - detail.min())
 	atlas(detail, 8).save(os.path.join(ROOT, "assets/sky/cloud_detail.png"), optimize=True)
+	blue = blue_noise(64, np.random.default_rng(1993))
+	Image.fromarray(np.round(blue * 255.0).astype(np.uint8), mode="L").save(os.path.join(ROOT, "assets/sky/cloud_dither.png"), optimize=True)
 	print("cloud volumes baked: shape %d^3 (mean %.2f), detail %d^3 (mean %.2f)" % (n, shape.mean(), m, detail.mean()))
 	return 0
 
