@@ -817,8 +817,9 @@ waiting in `changelog/unreleased/` under `changelog/vX.Y.Z/` (`changelog.py rele
 which nobody else can
 see, and opens a pull request from the branch that says what the release is: its version, what it was built from, its
 downloads and checksums, and the notes as they'll be published. Merge it: that runs Publish release (`.github/workflows/publish.yml`), which
-checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, while
-Railway redeploys the website and the matchmaker, which is where the game hears about updates. Running Release again
+checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, then moves
+the `production` branch to that commit. Railway deploys the website and the matchmaker (which is where the game hears
+about updates) from `production` only, so merges to `main` reach them with the next release, never before. Running Release again
 before merging rebuilds the release and updates its pull request (or replaces it, if the version changed). If Publish
 release fails, the release has merged but isn't out: re-run it, or run it by hand on `main`. Opening the pull request
 needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"; without it, the run
