@@ -28,7 +28,11 @@ semantic authorship detector.
 Gameplay remains GDScript. A Rust GDExtension accelerates nearest-enemy candidate
 selection using numeric snapshots and contracts degree-two navigation search states.
 Individual visibility and combat stay in Godot. Native graph assembly runs on the
-main thread; local-grid costing still uses workers.
+main thread. Costing a new map's clusters (what walking between each pair of a cluster's entrances
+costs: a few hundred thousand small searches) is native too, `ClusterCosts` in `native/src/cluster_costs.rs`: Godot's
+`AStarGrid2D` search written out, on threads of its own, giving the same costs to the bit as the scripts' own search
+on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_COSTS=1` forces it), in half the time.
+`tests/unit/cluster_costs.gd` holds the two together, as a cluster costed again in play is costed by the scripts.
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
