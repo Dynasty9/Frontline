@@ -2596,6 +2596,22 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   the sight: a director's cross with lead marks for 10, 20 and 30 knots (the angle is the target's speed over the
   round's), the mounting's bearing true and red or green off the bow, elevation, and the range along the gun's
   line to the water. From the hatch and outside: course, knots, rudder and engines.
+- **Helicopter instruments** (`hud_heli.gd`), modelled on an attack helicopter's helmet display, in phosphor
+  green. From the seat: a horizon and 5-degree pitch ladder (dashed below the horizon) that roll and pitch with
+  the airframe's `flight_pitch` and `flight_roll`, a bank scale, a heading tape read in tens, airspeed in knots,
+  radar altitude in feet with a 0-200 ft bar and a ±1000 ft/min climb caret, and the hover symbols: a velocity
+  vector of her drift over the ground (6 kt full scale in the hover, 60 kt moving) with an acceleration cue from
+  the disc's tilt ahead of it. Torque is reckoned from the hover's power, less translational lift with speed,
+  plus the climb and any sling load; rotor speed is the rotor's spool. Cautions flash for low altitude, low
+  rotor speed and hull damage. Gunships add their stores; through the sight the gunner gets a line-of-sight
+  reticle with the range to the ground, the gun cross, the rocket pipper (where the nose would put a salvo) with
+  a steering cue, the missile constraint box (solid when one is ready), the lock and the field of view.
+  Outside: speed, height, climb, heading, hover hold and weapons.
+- **Drone instruments** (`hud_uav.gd`): every inside view is the ground station's camera feed, in white:
+  platform, sensor mode and field of view; mission clock, link strength (falling with distance from where she
+  was taken over, better higher up) and a north arrow turned to the sensor's bearing; heading, height, ground
+  speed and her grid; the sensor's bearing and elevation, slant range and the grid and height of the ground
+  it's on. A reticle with an open centre; armed drones show their missiles and lock.
 - **Multiplayer.** The host still moves the vehicle. The pilot's computer sends his controls thirty times a
   second, each tick numbered (and each sent three times against loss), and flies the same ticks itself at once
   so the vehicle answers without waiting for the line. The host flies each tick exactly once (catching up after a
