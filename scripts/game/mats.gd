@@ -326,7 +326,7 @@ static func shader() -> Shader:
 
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
-	var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
+	var surface: String = _with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
 	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
@@ -484,12 +484,22 @@ static func _round(v: Variant) -> Variant:
 	return v
 
 
+## Set while a soldier is built (SoldierModel.build): get_mat hands out the
+## men's copies of its materials, which are lifted from afar (MAN_LIFT_GLSL).
+static var for_man := false
+## (FL_DEBUG_UNIT_VIEW=0: men at their own colours, for before/after pictures)
+static var _man_lift := 0.0 if OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0" else 1.0
+
+
 ## kind: a preset name (see _preset). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
-	if _cache.has(kind):
-		return _cache[kind]
+	var key := kind + "#man" if for_man else kind
+	if _cache.has(key):
+		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.resource_name = kind
+	if for_man:
+		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
@@ -505,8 +515,15 @@ static func get_mat(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 		m.set_shader_parameter("crater_half", MapDims.HALF)
 		m.set_shader_parameter("terrain_bound", true)
-	_cache[kind] = m
+	_cache[key] = m
 	return m
+
+
+## Whether a material (or the one it was copied from) is a man's (for_man).
+static func is_man(m: Material) -> bool:
+	var b := base_of(m) as ShaderMaterial
+	var v: Variant = b.get_shader_parameter(&"man_lift") if b else null
+	return v != null and float(v) > 0.0
 
 
 ## Paving - sidewalks, kerbs, the square, crossings, car parks: the material
@@ -1081,10 +1098,37 @@ static func _distant_dirt(group: Dictionary, material: ShaderMaterial) -> Array:
 ## What distant meshes are drawn with. At this distance cloth weave and metal
 ## wear are subpixel: the uniform, skin, equipment and vehicle paint colours
 ## keep to one surface.
+static var _distant_man: ShaderMaterial
+
+
+## The distant material for the men's baked poses (SoldierViewBatch), lifted
+## from afar as their own models are (MAN_LIFT_GLSL).
+static func distant_man_material() -> ShaderMaterial:
+	if _distant_man == null:
+		_distant_man = distant_material().duplicate() as ShaderMaterial
+		_distant_man.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+	return _distant_man
+
+
+## `src` with the men's lift (MAN_LIFT_GLSL) at its markers, or for a shader
+## drawn only on men (the skinned riflemen's skin and camouflage, the
+## procedural men's flat colours: `own`), with it on by default, its uniform
+## with the cloud shadow's and its term ahead of the cloud's.
+static func _with_man_lift(src: String, own: bool) -> String:
+	if not own:
+		return src.replace("// MAN_LIFT_UNIFORMS", MAN_LIFT_UNIFORMS).replace("\t// MAN_LIFT\n", MAN_LIFT_GLSL)
+	var uniforms := MAN_LIFT_UNIFORMS.replace("man_lift = 0.0", "man_lift = %.3f" % maxf(_man_lift, 0.001))
+	return src.replace("// CLOUD_SHADOW", uniforms + "// CLOUD_SHADOW").replace("	// CLOUD_FRAGMENT", MAN_LIFT_GLSL + "	// CLOUD_FRAGMENT")
+
+
+static func man_shader(src: String) -> String:
+	return _with_man_lift(src, true)
+
+
 static func distant_material() -> ShaderMaterial:
 	if _distant_material == null:
 		_distant_material = ShaderMaterial.new()
-		_distant_material.shader = CloudShadow.make(DISTANT_SHADER)
+		_distant_material.shader = CloudShadow.make(_with_man_lift(DISTANT_SHADER, false))
 	return _distant_material
 
 
@@ -1980,10 +2024,33 @@ static func _preset(kind: String) -> Dictionary:
 	return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.85}
 
 
+## A man's kit is dull and dark on purpose, and from the command height he is
+## a dozen pixels of it on grass, as dark as the shrubs round him. RTS games
+## draw their men a shade lighter than life from afar so they read; so does
+## this, his colours lifted toward the middle tones as the camera draws away
+## (from 25 to 75 m, as Soldier.view_grow draws him larger), so a close look, the Field
+## Manual or a photo shows him as he is. He is lifted only where he is drawn:
+## fog of war and concealment hide the whole man, so it gives nobody away.
+const MAN_LIFT_UNIFORMS := """
+uniform float man_lift = 0.0;  // a man's material (Mats.for_man)
+"""
+const MAN_LIFT_GLSL := """
+	if (man_lift > 0.0) {
+		// (a stronger lift for the darkest cloth, so black kit becomes a dark
+		// grey and an olive or a tan only a little lighter: his own colours,
+		// lighter, never a glow)
+		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift;
+		vec3 m_up = ALBEDO * 1.7 + vec3(0.012);
+		ALBEDO = mix(ALBEDO, min(m_up, max(ALBEDO, vec3(0.35))), m_far);
+	}
+"""
+
+
 ## Far off, a soldier is his colours (see _bake_groups).
 const DISTANT_SHADER := """
 shader_type spatial;
 // CLOUD_SHADOW
+// MAN_LIFT_UNIFORMS
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1991,6 +2058,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
@@ -2172,6 +2240,7 @@ instance uniform vec3 pofs = vec3(0.0);
 // hull's frame). A burning structure's carry falls as its fire melts the snow
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
+// MAN_LIFT_UNIFORMS
 // CLOUD_SHADOW
 
 varying vec3 tp;
@@ -4131,6 +4200,7 @@ void fragment() {
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
 	}
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
