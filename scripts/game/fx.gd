@@ -466,7 +466,10 @@ func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel
 		world.atmo.heat.pulse(from + dir * 1.6, 0.8, dir, 1.8, 1.0, 0.4, 2.0, 0.35)
-	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, 7.0), 14.0, 0.12, CANNON_TRACER_SPEED)
+	# (its tracer: a long streak at night; by day, against the bright ground,
+	# a short orange dash, as the small arms' are - see GunFx.round_flight)
+	var dk := gunfx.darkness()
+	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
 	if world.cam and Settings.get_v("shake"):
 		var d := world.cam.focus_pos.distance_to(from)
 		if d < 40.0:

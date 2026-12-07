@@ -1633,9 +1633,11 @@ func _burning(dt: float) -> bool:
 
 
 ## (view) The motor catching: a spurt of flame and a little smoke at the
-## nozzle, and a flash, a few metres out from where it was fired.
+## nozzle, and a flash, a few metres out from where it was fired; and the
+## roar of it, after the bang of the launch.
 func _light_up(g: GunFx) -> void:
 	var p := _flame.global_position
+	Sfx.play("launch", p, -7.0, 1.2)
 	var d := vel.normalized() if vel.length() > 0.1 else Vector3.FORWARD
 	g.flash(p, 0.35 * _motor_sz, 0.05, GunFx.HOT)
 	g.flame(p, -d * 0.6, 0.18 * _motor_sz, 0.06, GunFx.HOT)

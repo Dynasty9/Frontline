@@ -6,7 +6,7 @@
   "summary": "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, Grad rockets climb on a burning motor, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc.",
   "medium": "motion",
   "stage": "Game scenario off-screen: --scenario=convoy at night and by day, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=grad, bomb, arty, apfsds, rocket, atgm; FL_DEBUG_ROCKETS_AT=4) firing each round across or into the camera's focus; before renders from a9a7e3ff with this branch's world.gd (the switch alone), after from this branch. The RPG and missile befores are from 35fe1c34 (where those rounds still drew as on main).",
-  "rationale": "A Grad ripple at night is a moving light and a trail that builds, so a short clip leads; matched before/after stills show the Grad, the bomb and the shell's arc each at a moment where the difference is plain, and a close-up still shows the sabot petals, which are new. Two more matched pairs show the RPG close up by day and night and the anti-tank missile at night, where the new shapes, the RPG's jet and the missile's side jets and flare are plain.",
+  "rationale": "A Grad ripple at night is a moving light and a trail that builds, so a short clip leads; matched before/after stills show the Grad, the bomb and the shell's arc each at a moment where the difference is plain, and a close-up still shows the sabot petals, which are new. Two more matched pairs show the RPG close up by day and night and the anti-tank missile at night, where the new shapes, the RPG's jet and the missile's side jets and flare are plain. A night clip of RPGs shows what stills can't: each leaving dark, its motor lighting and then going out.",
   "source_ref": "dines/projectiles-in-flight (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg (JPEG frames on a pipe).",
   "sources": [
     {
@@ -18,6 +18,16 @@
       "file": "changelog/unreleased/projectiles-in-flight/grad-ripple-night.jpg",
       "sha256": "17e2725abb48864679414e79a7a22c96bc2d3757d1204a1b5011509713f23b20",
       "caption": "Frame 60 of the clip (6.0 s), full 1600x900."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/rpg-night.webm",
+      "sha256": "a358e40cedbdd0d94263bd0ddac286a30621d2ed0a5870b1388091c2f20b5662",
+      "caption": "Seconds 4.0-9.0 at 30 fps, scaled to 1280x720: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=14 --pitch=-12, FL_DEBUG_ROCKETS_KIND=rocket FL_DEBUG_ROCKETS=1.3 FL_DEBUG_ROCKETS_AT=4 (an RPG round from 25 m off every 1.3 s)."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/rpg-night.jpg",
+      "sha256": "669ca5f30788c8e4eb7e408947c845d38e995f9fa114c2e7cec92a0a19e9ea34",
+      "caption": "Frame 55 of the clip (5.83 s), full 1600x900."
     },
     {
       "file": "changelog/unreleased/projectiles-in-flight/rpg-before-after.jpg",

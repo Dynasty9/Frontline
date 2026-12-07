@@ -8,6 +8,11 @@ file = "grad-ripple-night.webm"
 poster = "grad-ripple-night.jpg"
 caption = "A ripple of Grad rockets at night: each climbs on its flame and lights its own smoke, then burns out and coasts on."
 
+[[videos]]
+file = "rpg-night.webm"
+poster = "rpg-night.jpg"
+caption = "RPGs at night: each leaves the tube dark, lights its motor a dozen metres out, and burns for a second, lighting its smoke and the ground under it."
+
 [[screenshots]]
 file = "rpg-before-after.jpg"
 caption = "An RPG round close up, by day and at night: a dark rod in a string of glowing puffs before, the warhead, motor and finned tail with its jet streaming back over them now"
@@ -48,6 +53,6 @@ caption = "A tank's shot leaving the muzzle, its sabot petals tumbling away"
 - **Bombs** dropped by a jet are proper 500 lb bombs. Behind each one, an air bag fills on its tether as it leaves
   the rack. The bag shakes in the airflow and stands the bomb on its nose, which is why it comes down so steeply.
 - **Tank shot** fired at a vehicle sheds its sabot. Three alloy petals peel off just out of the muzzle and tumble
-  away short of the target.
+  away short of the target. A tank round's tracer is a short orange dash by day and a long streak only at night.
 - **Mortar bombs and shells** leave one fine grey thread you can follow down their arc, instead of a few
   scattered puffs.
