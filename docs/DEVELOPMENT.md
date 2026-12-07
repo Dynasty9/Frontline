@@ -455,6 +455,9 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
                                                       cooks off, a technical spills burning fuel, a burning roof throws brands at the
                                                       house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
                                                       fuel_spill_fire, collapse_dust)
+--scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
+                                                      mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
+                                                      coming down, a technical brewing up and a smoke grenade's screen
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
 --scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
                                                       is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
