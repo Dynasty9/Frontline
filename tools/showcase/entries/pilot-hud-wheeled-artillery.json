@@ -1,0 +1,31 @@
+{
+  "entry": "changelog/unreleased/pilot-hud-wheeled-artillery.md",
+  "summary": "At the controls of a car, a truck, a self-propelled gun or a rocket launcher you now get that vehicle's own instruments: a dial cluster in the seat, the weapon's real sight, and a gun-laying panel that shows where the round will fall.",
+  "medium": "still",
+  "stage": "wheeled and artillery fixtures, --pilot-take, seat and sight views; shot profile, Low, off-screen at 1280x720",
+  "rationale": "Dial clusters, weapon-station screens and gun-laying panels are layouts, read as stills.",
+  "source_ref": "e3d8ab28",
+  "sources": [
+    {
+      "file": "changelog/unreleased/pilot-hud-wheeled-artillery/dial-cluster.jpg",
+      "sha256": "cb25e0f06219d6ba1e3108a9e48fde653ce470c76b1d872e2d9cf4590c7da5af"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-wheeled-artillery/gun-laying.jpg",
+      "sha256": "5be4da41d3372b2602624e00b20f700c7a4f916bc2a2dbe94a35d6758fb7db9f"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-wheeled-artillery/panoramic-telescope.jpg",
+      "sha256": "5fc1ab068925f48056eae0dd606bb89934d2389328398fb0a3dbf4dc24f61709"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-wheeled-artillery/rocket-launcher.jpg",
+      "sha256": "85d05b580dae57e480ed7a133be81746433c3309f8494c90922db1e93052700a"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-wheeled-artillery/weapon-station.jpg",
+      "sha256": "665aebd71941840b9b78ffc4d8aa707338455f78ca8f8980bebefd87c572e62c"
+    }
+  ],
+  "output": null
+}
