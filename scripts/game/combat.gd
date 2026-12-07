@@ -492,6 +492,9 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			if st.skind in ["wire", "mines"]:
 				mult = 6.0
 			st.hit_from = pos
+			# (a round made to breach - a rocket, a shell - can hole masonry;
+			# a hand grenade only scars it)
+			st.hole_from = pos if float(d.get("struct_mult", 1.0)) >= 1.5 else Vector3.INF
 			st.take_damage(dmg * f2 * mult * float(d.get("struct_mult", 1.0)), src)
 	for dr in world.drones.duplicate():
 		if dr.position.distance_to(pos) < r and not dr.dead:

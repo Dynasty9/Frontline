@@ -4435,7 +4435,12 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	if view_lod:
 		if model:
 			model.visible = false
-		_last_view_pos = _body_pos if _body_pos.is_finite() else position
+		# The distant figure strides when he actually moves (firing on the move
+		# included) and stands when he stops, whatever he is doing meanwhile.
+		var lod_pos := _body_pos if _body_pos.is_finite() else position
+		if dt > 0.0:
+			_view_speed = lerpf(_view_speed, Defs.flat(lod_pos - _last_view_pos).length() / dt, 1.0 - exp(-dt * 8.0))
+		_last_view_pos = lod_pos
 		return
 	if model == null:
 		model = SoldierModel.new()

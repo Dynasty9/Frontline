@@ -1,0 +1,43 @@
+{
+  "entry": "changelog/unreleased/fire-and-wrecks.md",
+  "summary": "Big fires throw embers downwind and start new fires, knocked-out armour cooks off its ammunition, vehicles catch fire from hits and from fires round them, and masonry comes down in a cloud of its own dust.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py shot) of the burn scenario, seed 1, which sets each of these going on cue",
+  "rationale": "A before-and-after pair of one burning roof shows the change players asked about: tiles sooted and burnt through in a vent, instead of a blotched brown. Two more stills from the same seeded run show a wreck cooking off with the truck beside it burning, and a wall's collapse dust. The motion (embers flying, the jet, the dust rolling out) is better seen in the game; no clip was recorded.",
+  "source_ref": "this branch's working tree at the commit that adds the stills; Godot 4.7.2 Forward+, Low preset (software Vulkan: High was too slow to render here)",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Low preset, 1600x900, --fixed-fps 30",
+    "cook-off": "--scenario=burn --seed=1 --nohud --focus=-5,-10 --zoom=20 --pitch=-22 --shot-at=1.5 --shots=16 --shot-every=0.6 (frame 9, 6.9 s)",
+    "collapse-dust": "--scenario=burn --seed=1 --nohud --focus=20,-34 --zoom=22 --pitch=-30 --shot-at=5.5",
+    "roof": "--scenario=burn --seed=1 --nohud --focus=-6,-40 --zoom=14 --pitch=-28 --shot-at=24; before at the parent commit, after with this change"
+  },
+  "validation": [
+    "Unit tests fire_spotting, wreck_cook_off, vehicle_fire, house_collapse pass",
+    "scenarios-ground burn and fire rows pass (counters firebrand, wreck_cook_off, vehicle_fire, collapse_dust)",
+    "Host and client run of the burn scenario: no script errors",
+    "Unit tests wall_holes pass; burn scenario rendered under Forward+ and the browser's Compatibility renderer"
+  ],
+  "limitations": [
+    "Stills only: the embers' flight, the cook-off's bursts and the dust rolling out are motion not shown.",
+    "Rendered at the Low preset."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/fire-and-wrecks/collapse-dust.jpg",
+      "sha256": "b85021e03df00c5f6ac0d809a55d809c11519adf90df4fae9650161c94e8c224"
+    },
+    {
+      "file": "changelog/unreleased/fire-and-wrecks/cook-off.jpg",
+      "sha256": "dcaed5f040232d5f216d226c3ca1cdd78cc79d5e6a2584cdb1f97da7e81ee703"
+    },
+    {
+      "file": "changelog/unreleased/fire-and-wrecks/roof-after.jpg",
+      "sha256": "35df0f0a257b2d868674f0ae1ff90346c833cc0b1e72fa10a909c58a53df9376"
+    },
+    {
+      "file": "changelog/unreleased/fire-and-wrecks/roof-before.jpg",
+      "sha256": "f72e7d8a186f0781bc6cced9a241eca12396dca7a411ab10e0421261b350dbbc"
+    }
+  ],
+  "output": null
+}

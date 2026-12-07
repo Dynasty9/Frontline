@@ -180,6 +180,8 @@ func generate() -> void:
 	_spawn_late()
 	# (the junctions' and crossings' markings last: TownGen.crossings)
 	tg.crossings()
+	# (and after them the square's posts between its first bollards)
+	tg.square_posts()
 	world.set_decor(tg.decor, tg.rect)
 
 	world.terrain.release_nav()
@@ -1149,6 +1151,45 @@ func scenario(sname: String) -> void:
 					world.fires.ignite(st, 0.4)
 			world.fires.ignite(cr, 0.8)
 			world.fires.start_patch(Vector3(2, 0, -24), 2.5, 22.0, 0)
+		"burn":
+			# what fire and destruction do, set going on cue: a tank knocked out
+			# with its magazine whole (it burns and cooks off), a technical
+			# brewing up on the grass (its fuel runs out burning), a house's
+			# roof alight with another house downwind of it (firebrands), and a
+			# third house that loses a wall (it comes down in its dust), and a
+			# truck parked downwind of the tank (the heat off the wreck sets it going)
+			var tank: Vehicle = world.spawn("vehicle", {"vkind": "old_tank", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10), "yaw": 0.4})
+			tank.brew_up_next = -1
+			world.spawn("vehicle", {"vkind": "fia_truck", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10) + Fires.WIND * 7.0, "yaw": 0.4})
+			var tech: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(12, 0, -12), "yaw": -0.3})
+			_house(Vector3(-6, 0, -40), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			_house(Vector3(-6, 0, -40) + Fires.WIND * 15.0, 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			_house(Vector3(22, 0, -36), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30), Vector3(0, 0, 0))
+			var cue := func(secs: float, f: Callable) -> void:
+				world.get_tree().create_timer(secs, true, false, true).timeout.connect(func():
+					if is_instance_valid(world) and world.winner < 0:
+						f.call())
+			cue.call(1.0, func():
+				if is_instance_valid(tank) and not tank.gone:
+					tank.take_damage(tank.max_hp * 1.2, null)
+				if is_instance_valid(tech) and not tech.gone:
+					tech.take_damage(tech.max_hp * 1.2, null))
+			for st in world.structures:
+				if st.skind == "roof" and Defs.flat(st.position - Vector3(-6, 0, -40)).length() < 4.0:
+					world.fires.ignite(st, 0.8)
+			# (and two rockets burst on its face either side, holing it)
+			cue.call(2.5, func():
+				for at: Vector3 in [Vector3(26.6, 1.5, -35.6), Vector3(19.4, 1.8, -32.6)]:
+					world.combat.explode(at, {"dmg": 110.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.0, "team": -1})
+				# (and a mortar bomb comes down through the roof of the house downwind)
+				var inside: Vector3 = Vector3(-6, 0, -40) + Fires.WIND * 15.0 + Vector3(1.2, 0.3, 1.0)
+				world.combat.explode(inside, {"dmg": 150.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.3, "team": -1}))
+			cue.call(4.0, func():
+				for st in world.structures:
+					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
+						st.take_damage(st.hp + 1.0, null)
+						break)
 		"breach":
 			# a fighter cell holed up in a house (doors shut); a rifle squad sent to clear it
 			doors_shut = 1
@@ -1663,7 +1704,7 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 	var flat := false
 	var roof_id := 0
 	if not ruined:
-		flat = rng.randf() < 0.4
+		flat = rng.randf() < 0.4 and not plan.get("pitched", false)
 		var eaves := BuildingStoreys.GROUND + (BuildingStoreys.STOREY * (int(plan.get("storeys", 1)) - 1) if not barn else 0.0)
 		var roof := {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d), "variant": color * 2 + (1 if flat and not barn else 0)}
 		if party > 0:

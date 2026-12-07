@@ -25,6 +25,10 @@ const SINK := 18  # a boat founders: [SINK, eid, pos]
 const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
 const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
+const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBRAND, from, where it lands] (Fires._brands)
+const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, strength 0..1, seconds of flame jet (0 none)] (Fires.cook)
+const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
+const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -191,6 +195,11 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			Sfx.play("thud", ev[2], -6.0, 1.7)
 		DECOYS:
 			_decoys(ev[2], ev[3])
+		WP:
+			var cd := _cam_d(ev[1])
+			Sfx.play("thud", ev[1], 0.0, 0.8)
+			if cd < 380.0:
+				gunfx.wp_burst(ev[1], cd)
 		MORTAR:
 			Sfx.play("mortar", ev[1], -2.0)
 			gunfx.mortar_blast(ev[1], _cam_d(ev[1]))
@@ -205,6 +214,13 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			Sfx.play_far(String(ev[1]), float(ev[2]), 1.0, dist)
 		FIRE:
 			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]))
+		COOK_OFF:
+			_cook_off(ev[1], float(ev[2]), float(ev[3]))
+		FIREBRAND:
+			if _visible_at(ev[2]):
+				vfx.firebrand(ev[1], ev[2])
+		COLLAPSE:
+			_collapse(ev[1], ev[2], float(ev[3]), ev[4])
 		BURNT_OUT:
 			Sfx.play("thud", ev[1], -2.0, 0.7)
 			if _visible_at(ev[1]):
@@ -415,6 +431,33 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			world.cam.shake(size * 0.5 * (1.0 - d / 50.0))
 
 
+## A wall, a storey or a building coming down: the rumble of it, the ground
+## shaking under the camera if it's close, and its dust (Vfx.collapse_dust),
+## which also drifts off into the battle's air as a blast's does.
+func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
+	var k := Vfx.collapse_size(ext)
+	Sfx.play("collapse", p, -4.0 + 3.0 * k, 1.15 - 0.1 * k)
+	if world.atmo and world.atmo.air:
+		world.atmo.air.grid.blast(p, 0.6 * k, false, 0.0)
+	if _visible_at(p):
+		vfx.collapse_dust(p, ext, yaw, col)
+	if world.cam:
+		var d := world.cam.focus_pos.distance_to(p)
+		if d < 35.0 and Settings.get_v("shake"):
+			world.cam.shake(0.12 * k * (1.0 - d / 35.0))
+
+
+## A round cooking off in a burning hull: the crack and a flash, and close
+## to, the sparks and the flame (Vfx.cook_off).
+func _cook_off(p: Vector3, k: float, jet: float) -> void:
+	Sfx.play("cook_off", p, -4.0 + 6.0 * k, randf_range(0.85, 1.15))
+	if jet > 0.0:
+		Sfx.play("launch", p, 2.0, 0.55)
+	_light(p, 2.0 + 3.0 * k, 6.0 + 6.0 * k, 0.3)
+	if _visible_at(p):
+		vfx.cook_off(p, k, jet)
+
+
 ## A blast against a boat's hull (it burns, it doesn't splash).
 func _on_boat(p: Vector3) -> bool:
 	for v in world.vehicles:
@@ -498,19 +541,16 @@ func _launch(from: Vector3, dir: Vector3, src) -> void:
 		world.atmo.heat.pulse(from - dir * 1.8, 0.7, -dir, 1.8, 0.9, 0.45, 2.0, 0.35)  # (the back-blast's)
 
 
-## An aircraft's decoy flares: burning pellets thrown out below and behind
-## it in two fans, each trailing smoke as it falls away, far brighter (and
-## hotter, which is the point) than the engines they're there to hide.
+## An aircraft's decoy flares: two sticks of burning pellets kicked out below
+## it, far brighter (and hotter, which is the point) than the engines they're
+## there to hide, each leaving a drooping trail of white smoke that hangs in
+## the sky (GunFx.decoys).
 func _decoys(at: Vector3, vel: Vector3) -> void:
 	var cd := _cam_d(at)
-	if cd > 420.0:
+	if cd > 700.0:
 		return
 	Sfx.play("thud", at, -8.0, 2.2)
-	var back := -Defs.flat(vel).normalized() if Defs.flat(vel).length() > 1.0 else Vector3.ZERO
-	var side := back.cross(Vector3.UP) if back != Vector3.ZERO else Vector3.RIGHT
-	for s: float in [-1.0, 1.0]:
-		vfx.puff("decoy", at + Vector3(0, -0.5, 0), (Vector3.DOWN + back * 0.5 + side * s * 0.75).normalized())
-	_puff("smoke", at + Vector3(0, -1.5, 0))
+	gunfx.decoys(at, vel, cd)
 	gunfx.light(at + Vector3(0, -2.5, 0), 3.0, 16.0)
 
 

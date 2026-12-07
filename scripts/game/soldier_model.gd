@@ -1523,11 +1523,14 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
 			if revived: skinned.revive()
-			var captured_walk := not over_wall and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			# Firing over a wall is a pose for a man standing at it: once he moves off
+			# along it or away, he walks as anyone does.
+			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"
-				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_stumble_idle"
+				# Dazed, he reels where he stands and stumbles along when he moves.
+				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_stumble_idle"
 				elif act == Soldier.Act.IDLE_CHAT: activity = "mixamo_activities__Talking"
 				elif act == Soldier.Act.IDLE_LAUGH: activity = "mixamo_activities__Laughing"
 				elif act == Soldier.Act.IDLE_STRETCH: activity = "mixamo_activities__Arm_Stretching"
@@ -1540,7 +1543,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				activity = "mixamo_activities__Crouch_Throw_Grenade"
 			if trench_step != 0:
 				activity = MixamoClips.STEP_UP if trench_step > 0 else MixamoClips.STEP_DOWN
-			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
+			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
 			# A man throwing himself flat goes down through the captured crouch-to-prone, so
 			# he lands in the prone pose he keeps rather than in a frozen dive that then
 			# kneels up and lies down a second time.
