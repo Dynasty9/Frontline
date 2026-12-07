@@ -1,6 +1,6 @@
 +++
 title = "Rockets, missiles, bombs and sabots in flight"
-summary = "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, Grad rockets climb on a burning motor, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc."
+summary = "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, 40 mm grenades lob visibly to their bursts, Grad rockets climb on a burning motor, bombs fall under their air bag, tank shot sheds its sabot, and shells draw a fine thread."
 kind = "improved"
 
 [[videos]]
@@ -41,7 +41,8 @@ caption = "A tank's shot leaving the muzzle, its sabot petals tumbling away"
 - **RPGs** are drawn as RPG rounds: the long pointed warhead, the motor and the finned tail. Each leaves the
   tube dark, kicked out by its booster, and lights its motor a dozen metres out with a spurt of flame, so the firer
   isn't in the blast. It burns for about a second, leaving a thin smoke trail that swells behind it, then flies the
-  rest of the way dark. A recoilless gun's round does the same about twenty metres out and carries a tracer.
+  rest of the way dark. Its folded fins spring out on their hinges as it leaves the tube, and it spins on them.
+  A recoilless gun's round does the same about twenty metres out and carries a tracer.
   A helicopter's rockets leave their pods already burning. A shoulder-fired anti-aircraft missile's motor is spent
   after a couple of seconds as well, so a long shot coasts the last of the way at the end of its trail.
 - **Anti-tank missiles** have their wings, a stand-off probe on the nose and the two side jets of the flight motor,
@@ -54,5 +55,8 @@ caption = "A tank's shot leaving the muzzle, its sabot petals tumbling away"
   the rack. The bag shakes in the airflow and stands the bomb on its nose, which is why it comes down so steeply.
 - **Tank shot** fired at a vehicle sheds its sabot. Three alloy petals peel off just out of the muzzle and tumble
   away short of the target. A tank round's tracer is a short orange dash by day and a long streak only at night.
+- **40 mm grenades** from a grenade machine gun can be seen now: a dark blur lobbing out to the target. Each burst
+  comes when its grenade gets there, not the moment it's fired, and a cannon's high explosive bursts when its
+  tracer arrives.
 - **Mortar bombs and shells** leave one fine grey thread you can follow down their arc, instead of a few
   scattered puffs.

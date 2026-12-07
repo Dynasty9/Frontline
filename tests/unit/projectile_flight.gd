@@ -125,3 +125,32 @@ func test_a_shoulder_fired_missile_burns_out_and_coasts_on() -> void:
 	big._build_rocket()
 	check(_burn(big, 8.0)[2] < 0.0, "a big radar missile burns the whole way")
 	big.free()
+
+
+func test_an_rpgs_fins_spring_out_as_it_leaves_the_tube() -> void:
+	for kind: String in ["rocket", "recoilless"]:
+		var p := _round(kind, 1)
+		p._build_rocket()
+		check(p._fins.size() == 4, "%s: four fins" % kind)
+		var square := PI * 0.25
+		check(absf(p._fins[0].rotation.z - square) > 1.0, "%s: folded round the boom in the tube" % kind)
+		var past := false
+		for i in 6:
+			p._air_t += 1.0 / 60.0
+			p._fin_view(1.0 / 60.0)
+			past = past or p._fins[0].rotation.z < square
+		check(past, "%s: they flick a touch past square" % kind)
+		p._air_t = 0.2
+		var r0 := p._body.rotation.z
+		p._fin_view(0.1)
+		for i in 4:
+			near(p._fins[i].rotation.z, PI * 0.25 + PI * 0.5 * i, 0.01, "%s: and stand out square a few metres on" % kind)
+		check(absf(p._body.rotation.z - r0) > 0.5, "%s: then it spins on its canted fins" % kind)
+		p.free()
+
+
+func test_a_grenade_machine_guns_burst_waits_for_its_grenade() -> void:
+	var w: Dictionary = Defs.WEAPONS.gmg
+	near(GunFx.flight_time("gmg", float(w.range)), 0.4, 0.05, "at full range its grenade is in the air four tenths of a second")
+	check(GunFx.flight_time("gmg", 20.0) < 0.1, "a close one bursts almost as it's fired")
+	check(GunFx.flight_time("ac", 100.0) < 0.12, "a cannon shell is there in a tenth of a second")

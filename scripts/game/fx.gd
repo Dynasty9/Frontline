@@ -103,14 +103,19 @@ func _visible_at(p: Vector3) -> bool:
 	return world.cam == null or world.cam.cam.global_position.distance_to(p) < 230.0
 
 
-## The tank vents above the running gear. The optional last field of EXPLODE
-## keeps that point on the hull when it is close to the ground.
+## The tank vents above the running gear. The optional fifth field of EXPLODE
+## keeps that point on the hull when it is close to the ground (the sixth is
+## the hull's normal, the seventh how long after the event the burst is shown).
 static func tank_knockout(at: Vector3) -> Array:
 	return [EXPLODE, at, 1.35, "fuel", true]
 
 
 func play(ev: Array, blast_bus := &"Effects") -> void:
 	if not world.has_view:
+		return
+	if int(ev[0]) == EXPLODE and ev.size() > 6 and float(ev[6]) > 0.0:
+		# a round the eye is still following out to it: the burst when it lands
+		_later.append([_clock + float(ev[6]), ev.slice(0, 4), blast_bus])
 		return
 	if world.director:
 		match int(ev[0]):
@@ -145,7 +150,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		SHOT:
 			_shot(_muzzle_of(ev, 5, ev[1], false), ev[2], int(ev[3]), String(ev[4]), world.entity(int(ev[5])) if ev.size() > 5 else null)
 		EXPLODE:
-			if ev.size() > 5:
+			if ev.size() > 5 and bool(ev[4]):
 				hull_strike(ev[1], ev[5], blast_bus)
 			_explode(ev[1], float(ev[2]), String(ev[3]) if ev.size() > 3 else "he", blast_bus, ev.size() > 4 and bool(ev[4]))
 		SAY:
@@ -302,8 +307,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 		return
 	gunfx.impact(impact, to, -dir, float(CAL.get(snd, 1.0)), cd_to, t)
 	# now and then a round skips off: off steel or stone, or off the ground
-	# when it came in low
-	var rk := 0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.1 if impact == HIT_DIRT and dir.y > -0.3 else 0.0)
+	# when it came in low (not a grenade, which bursts where it strikes)
+	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.1 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
 	if rk > 0.0 and randf() < rk:
 		var n := Vector3.UP if impact == HIT_DIRT else Defs.flat(-dir).normalized()
 		var r := (dir.bounce(n) + GunFx._jit(0.35) + Vector3(0, 0.25, 0)).normalized()
@@ -629,6 +634,10 @@ func _tree_fall(p: Vector3, yaw: float, id: int, v: int) -> void:
 	_movers.append([n, Vector3.ZERO, Vector3(-1.2, 0, 0), 0.0, 12.0, false, "tree"])
 
 
+var _clock := 0.0  # (view) seconds of effects played
+var _later: Array = []  # [when, event, bus]: bursts still waiting for their round to arrive
+
+
 func _process(dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(dt)
@@ -639,6 +648,12 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	if not world.has_view:
 		return
+	_clock += dt
+	for i in range(_later.size() - 1, -1, -1):
+		var l: Array = _later[i]
+		if _clock >= float(l[0]):
+			_later.remove_at(i)
+			play(l[1], l[2])
 	for l in _lights:
 		if l.light_energy > 0.0:
 			l.light_energy = maxf(0.0, l.light_energy * exp(-dt * 7.0) - dt * 2.0)

@@ -2563,7 +2563,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   its tracer; a helicopter's rocket off its pod (`_build_rail_rocket`); a wire-guided missile with its stand-off
   probe, its wings and its two side nozzles, its tracking flare burning at the tail (`_build_atgm`). An RPG grenade
   is kicked out of the tube dark by its booster, lights its sustainer a dozen metres out with a spurt of flame, burns
-  for about a second and flies on dark (`_ignite_after`, `_burn_for`); a recoilless round's assist lights about
+  for about a second and flies on dark (`_ignite_after`, `_burn_for`), its folded fins springing out on their hinges in
+  the first couple of metres and spinning it (`_fin_view`); a recoilless round's assist lights about
   twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
   (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
   and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
@@ -2576,9 +2577,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   band of a live filling and its tail can, and behind it on its tether the air bag the tail lets out, which fills
   in a moment and shakes in the airflow (`_build_bomb`, `_ballute_view`): it's what brakes the bomb and stands it on
   its nose. A tank round fired at a vehicle is shot, and its three alloy sabot petals peel off a few metres out of
-  the muzzle and tumble away short (`Fx._sabot`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  the muzzle and tumble away short (`Fx._sabot`). A grenade machine gun's 40 mm grenade, which has no tracer, is
+  a dark blur lobbing out to the target (`GunFx._grenade_round`), and the burst of any gun's high-explosive round
+  is shown when the round the eye follows gets there (Combat's `seen_after`, the EXPLODE event's seventh field,
+  held back in `Fx._later`); the damage is done when it's fired, as before. `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
   S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
-  `grad`, `arty`, `bomb`, `ac105` or a helicopter's `pod` rocket; `FL_DEBUG_ROCKETS_AT` delays the first). The smoke is shaded as a volume
+  `grad`, `arty`, `bomb`, `ac105`, a helicopter's `pod` rocket or a `gmg` grenade; `FL_DEBUG_ROCKETS_AT` delays the
+  first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.

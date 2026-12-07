@@ -885,6 +885,8 @@ func _view_process(dt: float) -> void:
 				model.position = vel * ((world.simulation_fraction() - 1.0) * World.SIMULATION_STEP * Engine.time_scale)
 			if ptype == "atgm":
 				_atgm_view(dt)
+			if not _fins.is_empty():
+				_fin_view(dt)
 			if _burning(dt):
 				_motor_view()
 		if _beacon:
@@ -1240,6 +1242,7 @@ var _body: Node3D  # (view) the round itself, inside `model`: an anti-tank missi
 var _beacon: MeshInstance3D  # (view) a missile's tracking flare, a recoilless round's tracer
 var _beacon_r := 0.0  # (view) its size, flickering about this
 var _flame_len := 1.0  # (view) its flame drawn this much longer: an RPG's streams back over its tail
+var _fins: Array[Node3D] = []  # (view) an RPG's folding fins, on their hinges
 var _rail := false  # (view) a helicopter's rocket: lit on the rail, not kicked out of a tube
 
 
@@ -1326,9 +1329,18 @@ func _build_at_grenade() -> float:
 	Res.mi(_body, Res.cyl(mr, mr, motor, 10), steel, Vector3(0, 0, z + motor * 0.5), down, false)
 	z += motor
 	Res.mi(_body, Res.cyl(mr * 0.55, mr * 0.55, boom, 8), steel, Vector3(0, 0, z + boom * 0.5), down, false)
+	# its four fins, folded round the boom in the tube, spring out on their
+	# hinges as it leaves
 	var chord := boom * 0.45
-	for a: float in [PI * 0.25, PI * 0.75]:
-		Res.mi(_body, Res.box(Vector3(wr * 2.6, 0.005 * k, chord)), steel, Vector3(0, 0, z + boom - chord * 0.5), Vector3(0, 0, a), false)
+	var span := wr * 1.3 - mr * 0.55
+	for i in 4:
+		var hinge := Node3D.new()
+		_body.add_child(hinge)
+		var a := PI * 0.25 + PI * 0.5 * i
+		hinge.position = Vector3(cos(a) * mr * 0.55, sin(a) * mr * 0.55, z + boom - chord * 0.5)
+		hinge.rotation.z = a + FIN_FOLD
+		Res.mi(hinge, Res.box(Vector3(span, 0.005 * k, chord)), steel, Vector3(span * 0.5, 0, 0), Vector3.ZERO, false)
+		_fins.append(hinge)
 	if rr:
 		# (the tracer in its base, alight from the muzzle on)
 		_beacon = Res.mi(_body, Res.sphere(1.0, 8), _flame_mat(1), Vector3(0, 0, length * 0.5 + 0.01), Vector3.ZERO, false)
@@ -1645,6 +1657,19 @@ func _light_up(g: GunFx) -> void:
 	if world.fx._cam_d(p) < 160.0:
 		for i in 3:
 			g.puff(p, -d * randf_range(2.0, 5.0) + GunFx._jit(1.2), 0.15, randf_range(0.5, 0.8), randf_range(1.0, 1.6), Color(0.66, 0.64, 0.6, 0.35), 3.0, 0.2)
+
+
+## (view) An RPG's fins, held folded by the tube, flick out on their springs
+## in the first couple of metres, a touch past square before they settle; with
+## them out it starts its slow spin (they're canted).
+const FIN_FOLD := 1.4
+func _fin_view(dt: float) -> void:
+	var u := clampf((_air_t - 0.015) / 0.06, 0.0, 1.0)
+	var fold := FIN_FOLD * (1.0 - u) * (1.0 - u) - (0.12 * sin(u * PI) if u < 1.0 else 0.0)
+	for i in _fins.size():
+		_fins[i].rotation.z = PI * 0.25 + PI * 0.5 * i + fold
+	if u >= 1.0:
+		_body.rotate_object_local(Vector3.BACK, dt * 9.0)
 
 
 ## (view) An anti-tank missile rolls slowly as it flies (its wings are canted

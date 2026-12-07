@@ -635,8 +635,9 @@ func gone_entity(eid: int) -> Entity:
 ## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
 ## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
 ## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
-## rocket, fired a little from above).
-## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default).
+## rocket, fired a little from above); gmg (a 40 mm grenade from 30 m off).
+## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default);
+## FL_DEBUG_ROCKETS_OFF=M: fired from M m off to the side (25), 2 to watch it leave.
 var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
 var _debug_rocket_at := OS.get_environment("FL_DEBUG_ROCKETS_AT").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_AT") else 1.0
 
@@ -650,7 +651,7 @@ func _debug_rocket_pass() -> void:
 	var across := Vector3.RIGHT
 	if cam and cam.cam:
 		across = Defs.flat(cam.cam.global_basis.x).normalized()
-	var from := at - across * 25.0
+	var from := at - across * (OS.get_environment("FL_DEBUG_ROCKETS_OFF").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_OFF") else 25.0)
 	from.y = ground_y(from) + 1.6
 	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
 	match kind:
@@ -686,6 +687,13 @@ func _debug_rocket_pass() -> void:
 		"ac105", "ac40", "ac25":
 			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
+		"gmg":
+			# a grenade machine gun's round from 30 m off, across the focus to burst 20 m past it
+			var o := at - across * 30.0 + Vector3(0, 2.6, 0)
+			var tgt := at + across * 20.0 + Vector3(0, 0.05, 0)
+			tgt.y = ground_y(tgt) + 0.05
+			fx_event([Fx.EXPLODE, tgt, 0.38, "he", false, Vector3.ZERO, GunFx.flight_time("gmg", o.distance_to(tgt))])
+			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "gmg", 0])
 		"pod":
 			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
 			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
