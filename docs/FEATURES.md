@@ -54,6 +54,7 @@ changes any of them:
 | Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
 | At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter W / S / A / D are the stick, Q / E the pedals, Shift / Ctrl the collective, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), F or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification |
+| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot: W / S / A / D walk, Shift runs, Ctrl crouches, the mouse looks, left button fires, F reloads, G throws a grenade, V changes the view. **M** beside a vehicle of yours climbs in and takes its controls; M again steps out. **B** or Esc returns to the map |
 | Photo mode | **F9** opens and closes it (Esc closes it too). WASD fly the way the lens looks (Shift faster, Ctrl slower), E / Q up and down, Z / C roll (Backspace levels it), hold a mouse button and drag to look, the wheel zooms, Space takes the picture, F2 hides the panel |
 | Command view | Tab tactical map (**hold Tab**: battle statistics), O order of battle (click a unit to select it and look at it, double-click to zoom in), the buttons beside the minimap turn map layers on and off (unit symbols, orders and attack plans, intelligence, fog of war, weapon ranges, soldier labels) |
 | Other | Home cycles FOBs, Space jumps to the last alert or ping (both glide there), Enter chats (Shift+Enter: team), L message history, F1 help, F3 performance overlay, **F4 field manual**, **` (or ~) the console**, Esc menu |
@@ -2627,6 +2628,45 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   there and flies again the ticks not yet answered. The two agree exactly on open ground. Clients keep no map of
   obstacles, so running into a wall, a wreck or the bank is the host's word, eased in rather than snapped.
   Shooting is the host's alone.
+
+### The commander
+
+Each player has one soldier who is himself: his commander (`scripts/game/commander_body.gd`, `commander_view.gd`,
+`canopy.gd`; `scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle).
+
+- **The drop.** From the map, Shift+M drops him by parachute over the ground under the cursor: anywhere on land,
+  the enemy's ground included, but not off the map or into deep water. He opens 110 m up and comes down at 6 m/s,
+  so he is some 18 seconds in the air, where anyone who sees him can shoot him. The movement keys slip the canopy
+  up to 5 m/s the way the player looks, and a ring on the ground marks where he lands if he holds his line. He
+  lands on the nearest ground a man can stand on, never in deep water, and takes a moment to find his feet.
+- **On foot.** The player's keys are his hands: forward, back and sidesteps relative to where he looks, Shift to
+  run, Ctrl to crouch, the left button to fire, F to reload (he reloads by himself when the magazine is empty), G
+  to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
+  over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
+  doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the
+  line he looks along, with a little help toward an enemy within half a metre of that line. He has 130 health
+  against a rifleman's 100 and two grenades.
+- **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, M climbs in and takes its
+  controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
+  the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
+  bank in reach she isn't handed back; out of a helicopter more than 15 m up he comes down under his canopy. If
+  the vehicle is destroyed he is thrown out of the wreck with its crew, hurt, and is the player's again if he
+  lives.
+- **Leaving him and losing him.** B or Esc goes back to the map. He stays where he stands as a lone soldier
+  under his own wits, takes no orders, and Shift+M puts the player back in him. Killed or downed, the player is
+  back at the map camera over where he fell and can drop again 60 seconds later; there is no other penalty. One
+  living commander to a player.
+- **Views.** Over his right shoulder (the camera comes in from a bank behind him) and through his eyes; V changes
+  between them. Under the canopy the camera sits behind and above it, looking down the descent.
+- **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, his
+  health as steps, rounds in the magazine and in his pouches, his grenades, and the keys along the foot. Under
+  the canopy the console reads height, rate of descent, seconds to the ground and drift.
+- **The AI** has no commander and treats a player's as any other soldier.
+- **Multiplayer and its limits.** The host moves him, from the same thirty numbered inputs a second a vehicle is
+  driven with. Unlike a vehicle, the player's computer doesn't move him ahead of the host: he answers one round
+  trip late, which is nothing in solo play and noticeable on a slow line. How high he looks isn't sent to other
+  players, who see his rifle level. His health, ammunition and grenades reach only his own player, three
+  times a second.
 
 ## Battle recordings and browser spectators
 

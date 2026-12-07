@@ -139,6 +139,9 @@ var UNITS := {
 	"crewman": {"name": "Crewman", "team": 0, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "crew": true},
 	"r_crewman": {"name": "Crewman", "team": 1, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 0, "build": 1.0, "heal": 1.0, "crew": true},
 	"bearer": {"name": "Stretcher Bearer", "team": -1, "weapon": "", "hp": 100.0, "frags": 0, "smokes": 0, "build": 0.0, "heal": 1.5, "bearer": true},
+	# the player himself on the field (Pilot): one a player, dropped by parachute; in no squad, and never recruited
+	"commander": {"name": "Commander", "team": 0, "weapon": "rifle", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
+	"r_commander": {"name": "Commander", "team": 1, "weapon": "ak", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
 }
 
 var SQUADS := {

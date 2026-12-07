@@ -97,6 +97,7 @@ var flight: HelicopterFlight
 # own judgement stands down until he lets go
 var piloted := false  # (replicated)
 var pilot_peer := 0  # who (host; replicated as a property)
+var rider = null  # (host) his commander, aboard at her controls (untyped: may be freed)
 var pilot_in := PilotInput.new()  # what his hands are doing this tick
 var pilot_queue: Array[PilotInput] = []  # (host) his ticks as they arrive, not yet flown
 var pilot_local := false  # (the pilot's own computer) moved here ahead of the host's word
@@ -668,6 +669,21 @@ func seats_free() -> int:
 		if is_instance_valid(s) and not s.gone:
 			n += 1
 	return seats() - n
+
+
+## How far `p` is from her hull, along the ground (0 alongside or on her).
+func hull_gap(p: Vector3) -> float:
+	var size := _hull_size()
+	var local := Basis(Vector3.UP, -rotation.y) * Defs.flat(p - position)
+	return Vector2(maxf(absf(local.x) - size.x * 0.5, 0.0), maxf(absf(local.z) - size.z * 0.5, 0.0)).length()
+
+
+## Everyone inside her: the men in the back, and a player's commander at her
+## controls (who takes no seat of theirs).
+func _aboard() -> Array:
+	if rider != null and is_instance_valid(rider) and not rider in passengers:
+		return passengers + [rider]
+	return passengers
 
 
 ## A soldier climbs in (he's hidden inside until it dismounts him).
@@ -2388,12 +2404,13 @@ func _destroyed() -> void:
 func _wreck_out(hard := 0.0) -> void:
 	var heli := is_heli()
 	var was: Array = world.battle.blame_hit(hit_by) if world.battle else []
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(position + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5)))
 			s.take_damage(world.rng.randf_range(30.0, 150.0) * ((0.5 + hard) if heli else 1.0), null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	var ground := Vector3(position.x, world.ground_y(position), position.z)
 	if heli and hard > 0.0 and world.combat:
 		# she comes down on whatever's under her, and her fuel goes up
@@ -2551,12 +2568,13 @@ func _crash_tick(dt: float) -> void:
 func _ditch(hard: float) -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
 			s.take_damage(world.rng.randf_range(30.0, 110.0) * (0.5 + hard) if near else 999.0, null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	var sea := Vector3(position.x, 0.0, position.z)
 	world.fx_event([Fx.EXPLODE, sea + Vector3(0, 1.2, 0), 1.4, "fuel"])  # (above the water: fire, not spray)
 	world.fx_event([Fx.DEBRIS, sea + Vector3(0, 0.8, 0), Color(0.3, 0.3, 0.3), 14])
@@ -2570,12 +2588,13 @@ func _ditch(hard: float) -> void:
 func _sink() -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
 			s.take_damage(world.rng.randf_range(30.0, 110.0) if near else 999.0, null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.4, 0), 1.6 if weight() >= 2 else 1.1, "fuel"])  # (above the water: fire, not spray)
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), Color(0.3, 0.3, 0.3), 12])
 	world.fx_event([Fx.SINK, eid, position])  # (she goes down on every screen that can see her)

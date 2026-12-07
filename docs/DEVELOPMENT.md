@@ -147,6 +147,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/commander_body.gd  a player's commander: the drop, the canopy's descent, his feet and rifle from his player's inputs (commander_view.gd his camera and keys, canopy.gd the parachute, ui/commander_hud.gd his glass)
 game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
@@ -339,6 +340,12 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-view=Outside|Seat|Sight|Hatch                 the view from it
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
+--drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
+                                                      run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
+                                                      --pilot-view=Shoulder|Eyes and --pilot-hold work for him too: throttle, strafe, lift (1 runs,
+                                                      -1 crouches), aim (the bearing he looks along, radians to the left of up the map), pitch,
+                                                      fire, missile (reload), smoke (a grenade)
+--drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -392,6 +399,7 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
 FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
                                                       how often the host put it somewhere else and the furthest (0 on open ground)
+                                                      (for a commander on foot: where he is, his height, his canopy, his hands; on the host, each drop asked for)
 FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
                                                       side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
 FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view shows that sight whatever she carries (to look at the
@@ -592,8 +600,9 @@ test, runs alongside everything else).
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `yaw`, `height` over the ground, `mag`, `reserve` and `frags`, whether he's under a `chute`, and `ctl`, the peer whose hands he's in); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
+| `hurt` | `entity` (a soldier's or a vehicle's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
 | `errors` | | `count` and the `recent` script errors |

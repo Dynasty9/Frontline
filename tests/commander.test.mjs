@@ -1,0 +1,278 @@
+// A player's commander (Pilot, CommanderBody): one soldier a player, dropped
+// by parachute where the player points ("drop"), steered down, walked and
+// fought by the player's own hands, and able to climb into a vehicle of his
+// side and take its controls ("pilot" / "unpilot"). Here a side's AI peer is
+// the player: its hands are held with "pilot_input", as a vehicle's are.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sharedGame, v3 } from "./lib/game.mjs";
+
+const game = sharedGame({ arena: 512 });
+
+const commanders = async (team) => (await game.query("soldiers", { team, kind: team === 0 ? "commander" : "r_commander" })).soldiers;
+const commander = async (team = 0) => (await commanders(team))[0];
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const DROP = [60, 80];
+// (110 m at 6 m/s is 18.3 s under the canopy)
+const DESCENT = 20;
+
+test("he comes down where he's dropped, and where he's steered", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  let he = await commander();
+  assert.ok(he, "a commander is in the air");
+  assert.equal(he.chute, true, "under his canopy");
+  assert.equal(he.ctl, -1, "in the hands of the player who dropped him");
+  assert.ok(he.height > 100, `high over the spot (${he.height} m)`);
+  assert.ok(far(he.pos, DROP) < 0.1, `(${he.pos})`);
+
+  await game.step(6);
+  he = await commander();
+  assert.ok(Math.abs(he.height - (110 - 36)) < 2, `six seconds down at 6 m/s (${he.height} m)`);
+
+  await game.step(DESCENT - 6);
+  he = await commander();
+  assert.equal(he.chute, false, "down, the canopy off him");
+  assert.ok(he.height < 0.2, `on the ground (${he.height} m)`);
+  assert.ok(far(he.pos, DROP) < 3, `unsteered, within a few metres of the spot (${he.pos})`);
+  assert.equal(he.life, "ALIVE");
+  let { counters } = await game.stats();
+  assert.equal(counters.commander_drop, 1);
+  assert.equal(counters.commander_landed, 1);
+
+  // again, slipping the canopy to the west (he looks west and pushes forward) all the way down
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: Math.PI / 2 });
+  await game.step(DESCENT);
+  he = await commander();
+  assert.equal(he.chute, false, "down");
+  assert.ok(he.pos[0] < DROP[0] - 60, `well west of where he'd have fallen (${he.pos})`);
+  assert.ok(Math.abs(he.pos[1] - DROP[1]) < 3, "and no further north or south");
+});
+
+test("on foot he walks, runs, crouches and fires as his player has him", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.step(DESCENT);
+  const landed = await commander();
+
+  // hands off, he stands where he is
+  await game.step(2);
+  let he = await commander();
+  assert.ok(far(he.pos, landed.pos) < 0.05, `he hasn't moved (${he.pos})`);
+
+  // forward, looking up the field (-z)
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: 0 });
+  await game.step(3);
+  he = await commander();
+  const walked = landed.pos[1] - he.pos[1];
+  assert.ok(walked > 8 && walked < 11, `three seconds at a walk (${walked.toFixed(1)} m)`);
+  assert.ok(Math.abs(he.pos[0] - landed.pos[0]) < 0.5, "straight");
+  assert.ok(Math.abs(he.yaw) < 0.01, "facing the way he looks");
+
+  // sideways at a run, still looking up the field
+  await game.order(0, "pilot_input", { strafe: 1, lift: 1, aim_yaw: 0 });
+  await game.step(2);
+  let now = await commander();
+  const ran = now.pos[0] - he.pos[0];
+  assert.ok(ran > 9, `two seconds at a run, to his right (${ran.toFixed(1)} m)`);
+
+  // bent double he's slower, and low
+  he = now;
+  await game.order(0, "pilot_input", { throttle: 1, lift: -1, aim_yaw: 0 });
+  await game.step(2);
+  now = await commander();
+  assert.equal(now.posture, "CROUCH");
+  const crept = he.pos[1] - now.pos[1];
+  assert.ok(crept > 2.5 && crept < 5, `crouched, slower (${crept.toFixed(1)} m)`);
+
+  // the trigger, held: his rifle at its own rate until the magazine's empty, then he reloads
+  await game.order(0, "pilot_input", { fire: true, aim_yaw: 0 });
+  await game.step(2);
+  now = await commander();
+  const { counters } = await game.stats();
+  assert.ok(counters.commander_shot >= 8, `he fired (${counters.commander_shot} rounds)`);
+  assert.ok(counters.commander_shot <= 30, `no faster than the rifle fires (${counters.commander_shot} rounds in 2 s)`);
+  assert.equal(now.mag + now.reserve, landed.mag + landed.reserve - counters.commander_shot, "each round out of his own magazine");
+
+  // his player's hands off him, he's a soldier holding his ground, and can be given back
+  await game.order(0, "unpilot");
+  assert.equal((await commander()).ctl, 0, "left to himself");
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: 0 });
+  await game.step(3);
+  he = await commander();
+  assert.ok(far(he.pos, now.pos) < 2, `he holds where he was left (${he.pos})`);
+  await game.order(0, "drop", { pos: v3(0, 100) });
+  he = await commander();
+  assert.equal((await commanders(0)).length, 1, "the drop order with him alive doesn't drop another");
+  assert.equal(he.ctl, -1, "it puts his player back in him");
+  assert.equal(he.chute, false);
+});
+
+test("one a player, and only his own", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.order(0, "drop", { pos: v3(-60, 80) });
+  assert.equal((await commanders(0)).length, 1, "he can't be dropped twice");
+
+  // the enemy's order drops the enemy's own, and his hands move only his own
+  await game.order(1, "drop", { pos: v3(-60, 80) });
+  assert.equal((await commanders(0)).length, 1, "an enemy's order drops none of yours");
+  const theirs = await commander(1);
+  assert.ok(theirs, "it drops theirs");
+  assert.equal(theirs.team, 1);
+  assert.equal(theirs.ctl, -2);
+  await game.order(1, "pilot_input", { throttle: 1, aim_yaw: Math.PI / 2 });
+  await game.step(DESCENT);
+  const ours = await commander(0);
+  assert.ok(far(ours.pos, DROP) < 3, `ours came straight down (${ours.pos})`);
+  assert.ok((await commander(1)).pos[0] < -100, "theirs went where their hands took him");
+
+  // nowhere a man can't land
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(400, 0) });
+  assert.equal((await commanders(0)).length, 0, "not off the map");
+  await game.load({ scenario: "naval", seed: 1, static: true, map_size: 0 });
+  const rhib = (await game.query("vehicles", { kind: "rhib" })).vehicles[0];
+  await game.order(0, "drop", { pos: v3(rhib.pos[0] + 40, rhib.pos[1]) });
+  assert.equal((await commanders(0)).length, 0, "not into deep water");
+});
+
+test("he climbs into a vehicle, drives it, and gets out beside it", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  const vehicle = async () => (await game.query("vehicles", { kind: "tank" })).vehicles[0];
+  let tank = await vehicle();
+  await game.order(0, "stop", { vehicles: [tank.id] });
+  await game.order(0, "drop", { pos: v3(tank.pos[0] + 25, tank.pos[1] + 10) });
+  await game.order(0, "pilot", { vehicle: tank.id });
+  assert.equal((await vehicle()).piloted, 0, "not from under his canopy");
+  await game.step(DESCENT);
+
+  tank = await vehicle();
+  let he = await commander();
+  const off = far(he.pos, tank.pos);
+  assert.ok(off > 15, `he's down well away from it (${off.toFixed(1)} m)`);
+  await game.order(0, "pilot", { vehicle: tank.id });
+  assert.equal((await vehicle()).piloted, 0, "nor from that far off");
+
+  // he walks up to it and climbs in
+  const bearing = Math.atan2(he.pos[0] - tank.pos[0], he.pos[1] - tank.pos[1]);
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: bearing });
+  await game.step((off - 4.5) / 3.4);
+  await game.order(0, "pilot_input", {});
+  he = await commander();
+  await game.order(0, "pilot", { vehicle: tank.id });
+  let now = await vehicle();
+  assert.equal(now.piloted, -1, `beside it he takes its controls (he was at ${he.pos}, it at ${now.pos})`);
+  he = await commander();
+  assert.equal(he.life, "HIDDEN", "inside it");
+  assert.equal(he.riding, tank.id);
+  assert.equal(now.passengers, 0, "in none of its passengers' seats");
+  tank = now;
+
+  // (it starts facing up the field with a wall ahead: back away)
+  await game.order(0, "pilot_input", { throttle: -1 });
+  await game.step(5);
+  now = await vehicle();
+  assert.ok(now.pos[1] > tank.pos[1] + 2, `it drives as his hands have it (${now.pos})`);
+  he = await commander();
+  assert.ok(far(he.pos, now.pos) < 0.5, "and he goes with it");
+
+  await game.order(0, "pilot_input", { brake: true });
+  await game.step(3);
+  await game.order(0, "unpilot");
+  now = await vehicle();
+  he = await commander();
+  assert.equal(now.piloted, 0, "handed back to its crew");
+  assert.equal(he.life, "ALIVE", "and he's out");
+  assert.equal(he.riding, 0);
+  assert.equal(he.ctl, -1, "still in his player's hands");
+  const gap = far(he.pos, now.pos);
+  assert.ok(gap > 1.5 && gap < 6, `on the ground beside it (${gap.toFixed(1)} m off)`);
+
+  // and walks off on his own feet, away from it
+  const away = Math.atan2(now.pos[0] - he.pos[0], now.pos[1] - he.pos[1]);
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: away });
+  await game.step(2);
+  assert.ok(far((await commander()).pos, he.pos) > 5, "on foot again");
+
+  // back in, and it's knocked out under him: he's thrown out of the wreck, hurt, with whoever lives
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: away + Math.PI });
+  await game.step(2);
+  await game.order(0, "pilot", { vehicle: tank.id });
+  assert.equal((await commander()).riding, tank.id, "aboard again");
+  await game.hurt(tank.id);
+  await game.step(0.5);
+  he = (await game.query("soldiers", { kind: "commander" })).soldiers[0];
+  assert.equal(he.riding, 0, "out of the wreck");
+  assert.notEqual(he.life, "HIDDEN");
+  assert.ok(he.hp < 130, `not unhurt (${he.hp} hp, ${he.life})`);
+  if (he.life === "ALIVE") assert.equal(he.ctl, -1, "alive, he's still his player's");
+  else assert.equal(he.ctl, 0, "down or dead, he's lost to him");
+});
+
+test("out of a helicopter in the air he comes down under his canopy", async () => {
+  await game.load({ scenario: "sling", seed: 3, static: true });
+  const vehicle = async () => (await game.query("vehicles", { kind: "mohawk" })).vehicles[0];
+  let heli = await vehicle();
+  await game.order(0, "stop", { vehicles: [heli.id] });
+  await game.order(0, "drop", { pos: v3(heli.pos[0] + 12, heli.pos[1]) });
+  await game.step(DESCENT);
+  heli = await vehicle();
+  let he = await commander();
+  assert.ok(heli.height < 1, `she's still on the ground for him (${heli.height} m up)`);
+  const bearing = Math.atan2(he.pos[0] - heli.pos[0], he.pos[1] - heli.pos[1]);
+  await game.order(0, "pilot_input", { throttle: 1, aim_yaw: bearing });
+  await game.step(Math.max(0, far(he.pos, heli.pos) - 5) / 3.4);
+  await game.order(0, "pilot_input", {});
+  await game.order(0, "pilot", { vehicle: heli.id });
+  assert.equal((await vehicle()).piloted, -1, "he has her controls");
+
+  await game.order(0, "pilot_input", { lift: 1, hover: true });
+  await game.step(20);
+  heli = await vehicle();
+  assert.ok(heli.height > 20, `up she goes (${heli.height} m)`);
+  await game.order(0, "unpilot");
+  he = await commander();
+  assert.equal((await vehicle()).piloted, 0, "handed back to her crew");
+  assert.equal(he.life, "ALIVE", "out of her");
+  assert.equal(he.chute, true, "under his canopy");
+  assert.equal(he.ctl, -1, "still his player's");
+  assert.ok(he.height > 15, `where he left her (${he.height} m)`);
+
+  await game.step(heli.height / 6 + 2);
+  he = await commander();
+  assert.equal(he.chute, false, "down");
+  assert.ok(he.height < 0.2 && he.life === "ALIVE", `on his feet (${he.height} m, ${he.life})`);
+  const { counters } = await game.stats();
+  assert.equal(counters.commander_bailed, 1);
+  assert.equal(counters.vehicle_destroyed ?? 0, 0, "and she flies on");
+});
+
+test("killed, he can be dropped again after the wait", async () => {
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.step(DESCENT);
+  const first = await commander();
+  await game.hurt(first.id);
+  await game.step(0.2);
+  const fallen = (await game.query("soldiers", { ids: [first.id] })).soldiers[0];
+  assert.notEqual(fallen.life, "ALIVE");
+  assert.equal(fallen.ctl, 0, "out of his player's hands");
+  assert.equal((await game.stats()).counters.commander_lost, 1);
+
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  await game.step(30);
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  let alive = (await commanders(0)).filter((s) => s.id !== first.id);
+  assert.equal(alive.length, 0, "not within the minute");
+
+  await game.step(31);
+  await game.order(0, "drop", { pos: v3(...DROP) });
+  alive = (await commanders(0)).filter((s) => s.id !== first.id);
+  assert.equal(alive.length, 1, "after it, another comes down");
+  assert.equal(alive[0].chute, true);
+  assert.equal(alive[0].ctl, -1);
+});

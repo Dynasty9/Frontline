@@ -2357,7 +2357,19 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				if not seat.is_auto():
 					take_command(peer, [], [seat])
 		"unpilot":
-			pilot.leave(peer)
+			# hand a vehicle back; with none, the hands come off his commander
+			if pilot.seats.has(peer):
+				if pilot.can_leave(peer):
+					pilot.leave(peer)
+				else:
+					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
+			else:
+				pilot.free_body(peer)
+		"drop":
+			# his commander, by parachute over that spot (or, with one on the
+			# field already, back into him): see Pilot.drop
+			if d.get("pos") is Vector3:
+				pilot.drop(peer, d.pos)
 		"pilot_input":
 			# the controls held as given until told otherwise: how a side's AI
 			# (and a test) flies what it has taken. A player's own hands come
@@ -2715,7 +2727,7 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
-	pilot.leave(id)
+	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
 	if LocalServer.child:

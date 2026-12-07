@@ -156,6 +156,14 @@ var _pose_skip := 0
 var view_lod := false
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
+# A player's commander (Pilot, CommanderBody): the one man on the field a
+# player moves with his own hands, not his brain.
+var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a property)
+var ctl_in: PilotInput = null  # (host) what those hands are doing
+var chute := false  # coming down under his canopy (replicated as a property)
+var hide_model := false  # (view) the player is looking through his eyes
+var _ctl_starve := 0.0
+var _canopy: Canopy = null
 var detached := false  # under a direct order of his own until the squad is given one
 # The player's standing orders for him (given to him or to his whole squad).
 # Stance: AUTO is his own judgement; otherwise he lies down, keeps low or stays
@@ -491,11 +499,23 @@ func apply_props(d: Dictionary) -> void:
 		stance = d.stance
 	if d.has("roe"):
 		roe = d.roe
+	if d.has("chute"):
+		chute = bool(d.chute)
+	if d.has("ctl"):
+		ctl_peer = int(d.ctl)
+		if world and world.pilot:
+			# (once he's on the field: a new man's properties come before he does)
+			world.pilot.body_changed.call_deferred(self)
 
 
 func get_props() -> Dictionary:
-	return {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
+	var d := {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe}
+	if ctl_peer != 0:
+		d["ctl"] = ctl_peer
+	if chute:
+		d["chute"] = true
+	return d
 
 
 func _ready() -> void:
@@ -839,6 +859,8 @@ func sim(dt: float) -> void:
 		hit_dirt_t -= dt
 	if flinging:
 		_fling_tick(dt)
+	elif chute:
+		CommanderBody.descend(self, dt)
 	else:
 		match life:
 			Life.ALIVE:
@@ -1056,6 +1078,11 @@ func _alive(dt: float) -> void:
 		if flinch_t > 0.0:
 			return
 		act = Act.IDLE
+	if ctl_peer != 0:
+		# a player's hands, not his own head: he sees, shoots and moves as
+		# the player has him (but is knocked about and hurt as any man is, above)
+		CommanderBody.tick(self, dt)
+		return
 	think_t -= dt
 	if think_t <= 0.0:
 		think_t = 0.24 + world.rng.randf() * 0.1
@@ -2606,8 +2633,8 @@ func _return_to_hold() -> void:
 # --- orders (from Squad) ----------------------------------------------------------------
 
 func can_take_orders() -> bool:
-	if life != Life.ALIVE:
-		return false
+	if life != Life.ALIVE or ctl_peer != 0:
+		return false  # (a commander in his player's hands takes them from nobody else)
 	if task in ["stretcher", "captor", "limp", "tunnel"]:
 		return false
 	if task == "rescue" and task_phase >= 1:
@@ -3090,7 +3117,7 @@ func revive(full := false) -> void:
 
 
 func fling_from(c: Vector3, power: float) -> void:
-	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging:
+	if life == Life.HIDDEN or power <= 0.8 or not carried_by.is_empty() or flinging or chute:
 		return
 	var d := Defs.flat(position - c)
 	var dir := d.normalized() if d.length() > 0.05 else Defs.dir_of(world.rng.randf() * TAU)
@@ -4264,6 +4291,13 @@ func _process(dt: float) -> void:
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
+	# his canopy over him while he's under it; down, it collapses and goes
+	if chute != (is_instance_valid(_canopy) and not _canopy.furling):
+		if chute:
+			_canopy = Canopy.new()
+			add_child(_canopy)
+		else:
+			_canopy.furl()
 	# a body that has come to rest only needs a look now and then
 	if model and life == Life.DEAD and model._baked and is_static():
 		_corpse_t -= dt
@@ -4308,7 +4342,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		model = SoldierModel.new()
 		add_child(model)
 		model.build(utype, team, eid * 31 + 7)
-	model.visible = true
+	model.visible = not hide_model
 	# off-screen men are posed a few times a second, distant ones every other
 	# or third frame, close ones every frame
 	_pose_dt += dt

@@ -438,6 +438,9 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
+		# (a vehicle with a player at its controls; a player's commander, in his hands, under his canopy)
+		prop_types.vehicle["pilot"] = 0
+		prop_types.soldier.merge({"ctl": 0, "chute": false})
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
 		# Empty prototypes omit these properties; destroyed vehicles emit them.
