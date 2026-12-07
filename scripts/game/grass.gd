@@ -18,9 +18,11 @@ const WASH_WIND := Vector2(0.924, 0.382)
 
 var atmo: Atmosphere
 var mat: ShaderMaterial
+var reed_mat: ShaderMaterial
 var bush_mat: ShaderMaterial
 var stone_mat: ShaderMaterial
 var clump: ArrayMesh
+var reed: ArrayMesh
 var scar_img: Image
 var scar_tex: ImageTexture
 var _scar_dirty := false
@@ -44,6 +46,7 @@ const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan mar
 func _ready() -> void:
 	process_priority = 20  # The camera and director have chosen this frame's view.
 	clump = _make_clump()
+	reed = _make_reed()
 	bush = _make_bush()
 	stone = _make_stone()
 	woodland = Woodland.new()
@@ -55,6 +58,16 @@ func _ready() -> void:
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
 	mat.shader = CloudShadow.make(MapDims.shader(GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
 	mat.set_shader_parameter("scar", scar_tex)
+	# (reeds: the grass's shader in a rush's own dark, bluish green, its tips
+	# browning rather than curing to straw)
+	reed_mat = ShaderMaterial.new()
+	reed_mat.shader = mat.shader
+	reed_mat.set_shader_parameter("scar", scar_tex)
+	reed_mat.set_shader_parameter("base_col", Color(0.1, 0.16, 0.07))
+	reed_mat.set_shader_parameter("mid_col", Color(0.19, 0.3, 0.13))
+	reed_mat.set_shader_parameter("tip_col", Color(0.33, 0.4, 0.2))
+	reed_mat.set_shader_parameter("dry_col", Color(0.42, 0.36, 0.2))
+	reed_mat.set_shader_parameter("wind", 0.2)
 	bush_mat = ShaderMaterial.new()
 	bush_mat.shader = CloudShadow.make(MapDims.shader(BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
 	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
@@ -69,6 +82,7 @@ func _ready() -> void:
 
 func set_deform(t: Texture2DArray) -> void:
 	mat.set_shader_parameter("deform_tex", t)
+	reed_mat.set_shader_parameter("deform_tex", t)
 	bush_mat.set_shader_parameter("deform_tex", t)
 	if woodland:
 		for material in woodland.materials:
@@ -78,10 +92,12 @@ func set_deform(t: Texture2DArray) -> void:
 ## Snow drifted against walls and hedges (SnowDrift): the grass in a drift is buried.
 func set_drift(t: Texture2D) -> void:
 	mat.set_shader_parameter("drift_tex", t)
+	reed_mat.set_shader_parameter("drift_tex", t)
 
 
 func set_trench_mask(t: Texture2D) -> void:
 	mat.set_shader_parameter("trench_mask", t)
+	reed_mat.set_shader_parameter("trench_mask", t)
 	bush_mat.set_shader_parameter("trench_mask", t)
 	if woodland:
 		for material in woodland.materials:
@@ -512,9 +528,11 @@ class BlockedJob:
 					if absf(d.dot(a0)) <= h.x and absf(d.dot(a1)) <= h.y:
 						_mark(x, z)
 		if water.size() == MapDims.N * MapDims.N * 4:
-			for i in MapDims.N * MapDims.N:
-				if water[i * 4 + 3] > 0 or water[i * 4 + 1] > 110:
-					blocked[i] = 1
+			var i := -1
+			for z in MapDims.N:
+				for x in MapDims.N:
+					i += 1
+					_shore(i, x, z)
 		for poly in roads:
 			var pts: PackedVector3Array = poly
 			for i in range(pts.size() - 1):
@@ -547,6 +565,29 @@ class BlockedJob:
 				field = Grass.wash_field(field, pads, biome.get_width())
 			biome = Grass.pack_biome(biome, Image.create_from_data(n, n, false, Image.FORMAT_R8, canopy), field)
 
+	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
+	func _shore(i: int, x: int, z: int) -> void:
+		var shore := water[i * 4 + 1]
+		if shore <= 110 and water[i * 4 + 3] == 0:
+			return
+		if water[i * 4 + 2] > 0:
+			if water[i * 4 + 3] > 0 or shore > 110:
+				blocked[i] = 1  # the sea and its sand
+			return
+		# A river's or a pond's bank is no bare strip a set width wide: in
+		# stretches the meadow comes down to within a stride of the water,
+		# and reeds stand along the edge and out into the shallows.
+		if water[i * 4 + 3] > 0:
+			# (in the shallows under the bank: not out across a ford)
+			var by_bank := x >= 2 and z >= 2 and x < MapDims.N - 2 and z < MapDims.N - 2 and (water[i * 4 - 5] == 0 or water[i * 4 + 11] == 0
+				or water[(i - 2 * MapDims.N) * 4 + 3] == 0 or water[(i + 2 * MapDims.N) * 4 + 3] == 0)
+			blocked[i] = REEDY if by_bank and water[i * 4] < 40 else 1
+		elif shore > 205:
+			blocked[i] = REEDY
+		elif shore > 110 and sin(x * 0.071 + z * 0.023) + sin(z * 0.093 - x * 0.037) + 0.6 * sin((x + z) * 0.31) < -0.35:
+			blocked[i] = 1
+
+
 	func _mark(x: int, z: int) -> void:
 		var ix := x + MapDims.N / 2
 		var iz := z + MapDims.N / 2
@@ -577,7 +618,19 @@ static func blocked_in(blocked: PackedByteArray, p: Vector3) -> bool:
 	var iz := floori(p.z) + (MapDims.N >> 1)
 	if ix < 0 or iz < 0 or ix >= MapDims.N or iz >= MapDims.N:
 		return false
-	return blocked[iz * MapDims.N + ix] == 1
+	return blocked[iz * MapDims.N + ix] != 0
+
+
+## (blocked's mark) The edge of fresh water: no grass, but reeds may stand there.
+const REEDY := 2
+
+
+static func reedy_in(blocked: PackedByteArray, p: Vector3) -> bool:
+	var ix := floori(p.x) + (MapDims.N >> 1)
+	var iz := floori(p.z) + (MapDims.N >> 1)
+	if ix < 0 or iz < 0 or ix >= MapDims.N or iz >= MapDims.N:
+		return false
+	return blocked[iz * MapDims.N + ix] == REEDY
 
 
 ## How near each texel of a size-by-size map grid is to the middle of a road,
@@ -683,6 +736,8 @@ class ChunkJob:
 	var stone_xf: Array = []  # (standing on y 0: Grass._finish puts them on the ground)
 	var wood_xf: Array = []
 	var wood_cd: Array = []
+	var reed_xf: Array = []
+	var reed_cd: Array = []
 
 	func is_blocked(p: Vector3) -> bool:
 		return Grass.blocked_in(blocked, p)
@@ -741,6 +796,20 @@ class ChunkJob:
 					bushes.append(p)
 			elif rng.randf() < 0.003:
 				stones.append(p)
+		# Reeds along fresh water, in beds: a stretch of bank thick with them, the
+		# next one open. (Their own draws, so the meadow grows as it did.)
+		var reed_rng := RandomNumberGenerator.new()
+		reed_rng.seed = hash(cell) + seed + 7717
+		for i in int(count * 5.0):
+			var p := origin + Vector3(reed_rng.randf() * CHUNK, 0, reed_rng.randf() * CHUNK)
+			if not Grass.reedy_in(blocked, p):
+				continue
+			var bed := noise.get_noise_2d(p.x * 0.6 + 310.0, p.z * 0.6 - 120.0)
+			if bed < -0.12 or reed_rng.randf() > smoothstep(-0.12, 0.15, bed):
+				continue
+			var sr := reed_rng.randf_range(0.75, 1.3)
+			reed_xf.append(Transform3D(Basis(Vector3.UP, reed_rng.randf() * TAU).scaled(Vector3(sr, sr * reed_rng.randf_range(0.8, 1.45), sr)), p))
+			reed_cd.append(Color(1.0, reed_rng.randf(), reed_rng.randf_range(0.6, 1.0), 0.0))
 		for p in bushes:
 			var s2 := rng.randf_range(0.7, 1.6)
 			bush_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2, s2 * rng.randf_range(0.7, 1.0), s2)), p))
@@ -780,6 +849,8 @@ func _nodes_for(job: ChunkJob) -> Array:
 	var nodes := []
 	if not job.xf.is_empty():
 		nodes.append(_mm(clump, mat, job.xf, job.cd, 105.0 if level == 2 else 75.0))
+	if not job.reed_xf.is_empty():
+		nodes.append(_mm(reed, reed_mat, job.reed_xf, job.reed_cd, 150.0))
 	if not job.bush_xf.is_empty():
 		var bn := _mm(bush, bush_mat, job.bush_xf, job.bush_cd, 170.0)
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -862,6 +933,33 @@ func _make_clump() -> ArrayMesh:
 		var height := rng.randf_range(0.18, 0.55)
 		var middle := base + lean * 0.25 + Vector3(0, height * 0.5, 0)
 		var points := [base - side, base + side, middle - side * 0.65, middle + side * 0.65, base + lean + Vector3(0, height, 0)]
+		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
+		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5, heights[index]))
+			st.add_vertex(points[index])
+	return st.commit()
+
+
+## A stand of reeds: stiff stems as tall as a man's chest, each with a leaf or
+## two bent over, drawn with the grass's shader (broader than life, as its
+## blades are, to show from a commander's height).
+func _make_reed() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9917
+	for blade in 26:
+		var angle := rng.randf() * TAU
+		var radius := sqrt(rng.randf()) * 0.4
+		var base := Vector3(cos(angle) * radius, -0.25, sin(angle) * radius)
+		var yaw := rng.randf() * TAU
+		var side := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.018, 0.034)
+		var bent := blade % 3 == 0  # a leaf arching over, among the upright stems
+		var lean := Vector3(cos(angle), 0, sin(angle)) * (rng.randf_range(0.3, 0.55) if bent else rng.randf_range(0.03, 0.16))
+		var height := rng.randf_range(0.55, 0.9) if bent else rng.randf_range(0.9, 1.55)
+		var middle := base + lean * 0.2 + Vector3(0, (height + 0.25) * 0.55, 0)
+		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, base + lean + Vector3(0, height + 0.25, 0)]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
 		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)

@@ -1612,12 +1612,15 @@ void fragment() {
 	vec3 bedw = (INV_VIEW_MATRIX * vec4(rp.xyz, 1.0)).xyz;
 	float below = max(__LEVEL__ - bedw.y, 0.0);
 	vec2 cp = bedw.xz - sun_dir.xz / max(sun_dir.y, 0.25) * below * 0.75;
-	float reach = smoothstep(0.03, 0.22, below) * (1.0 - smoothstep(1.2, 3.2, below)) * (1.0 - smoothstep(12.0, 70.0, dist));
+	float reach = smoothstep(0.03, 0.22, below) * (1.0 - smoothstep(1.2, 3.2, below)) * (1.0 - smoothstep(8.0, 45.0, dist));
+	// (never an even net: the light comes together where the ripples above are
+	// steep and regular, and is smeared to nothing between, in drifting patches)
+	reach *= mix(0.25, 1.0, smoothstep(0.35, 0.7, texture(detail_tex, cp / 13.0 + vec2(water_time * 0.011, -water_time * 0.007)).r));
 	if (reach > 0.0 && caustic_k > 0.0) {
 		// (sunlight added to the bed's own, in the sun's colour: the sand keeps
 		// its colour, warmer and brighter along the lines)
 		vec3 tint = sun_col / max(max(sun_col.r, sun_col.g), max(sun_col.b, 0.001));
-		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * mix(0.3, 0.45, salt) * caustic_k * reach;
+		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * mix(0.2, 0.3, salt) * caustic_k * reach;
 	}
 	// (and sand under water is wet sand: darker than the dry beach beside it)
 	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.12, rthick));
@@ -1744,7 +1747,7 @@ void fragment() {
 	ALBEDO = mix(scatter * (1.0 - fres), froth, foam);
 	EMISSION = ((bed * tr * tdown + scatter * amb) * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
 	// (soft where it laps the bank)
-	ALPHA = clamp(smoothstep(0.0, mix(0.16, 0.22, salt), thick) + foam, 0.0, 1.0);
+	ALPHA = clamp(smoothstep(0.0, mix(0.3, 0.22, salt), thick) + foam, 0.0, 1.0);
 #else
 	// (laid over the bed: the deeper, the less of it shows through)
 	// (with no bed to show through, the shallows' own colour stands in for it)
