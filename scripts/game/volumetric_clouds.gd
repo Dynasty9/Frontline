@@ -29,50 +29,63 @@ extends RefCounted
 ## The march is what clouds cost, and it is not done for the view: it is done
 ## for a map of the whole sky (CloudDome), a strip of it a frame, and the sky
 ## shader only reads that map, turned for where the eye and the wind have got
-## to since it was drawn (SKY). About 0.4 ms a frame with the sky in view,
+## to since it was drawn (SKY). About half a millisecond a frame with the sky in view,
 ## under 0.1 with none, at any screen size. Within the march: long strides
 ## through clear air and short steps in cloud, and a dithered start along each
 ## ray hiding the steps. The sky's reading goes into the painted and the
 ## physical sky alike (inject); nothing is drawn in the browser (supported()).
 
-## The slab of low cloud by mood: [base (m), thickness (m), fill (how much of
-## the sky is cloud whatever the pattern says: a deck), cumulus (1: heaped,
-## tallest where thickest; 0: a flat-topped sheet), density (per metre at full),
-## variety (how far the kind of cloud changes across the sky, from sheets of
-## stratocumulus in one quarter to heaped cumulus in another), towers (how far
-## the odd cumulus stands over its neighbours, which then fill only the lower
-## part of the slab)].
+## The slab of low cloud by mood: [base (m: the level the rising air condenses
+## at, low in the damp of dawn and rain, highest late in a dry afternoon),
+## thickness (m), fill (how much of the sky is cloud whatever the pattern says:
+## a deck), cumulus (1: heaped, tallest where thickest; 0: sheets. The sun's
+## heat makes cumulus, so they peak in the afternoon, flatten into
+## stratocumulus towards dusk and are gone by night), density (per metre at
+## full), variety (how far the kind of cloud changes across the sky, from
+## sheets of stratocumulus in one quarter to heaped cumulus in another), towers
+## (how far the odd cumulus breaks through the lid the rest stop under, and so
+## how low that lid lies in the slab), streets (how far the cumulus line up
+## along the wind)].
 const LAYERS := {
-	"day": [1300.0, 1250.0, 0.0, 0.85, 0.07, 0.5, 0.85],
-	"golden": [1400.0, 1000.0, 0.0, 0.8, 0.07, 0.55, 0.6],
-	"dawn": [1300.0, 700.0, 0.0, 0.55, 0.06, 0.7, 0.15],
-	"dusk": [1500.0, 750.0, 0.0, 0.6, 0.06, 0.7, 0.3],
-	"hazy": [1700.0, 600.0, 0.05, 0.6, 0.03, 0.3, 0.0],
-	"night": [1400.0, 1000.0, 0.0, 0.75, 0.04, 0.5, 0.3],
-	"overcast": [1000.0, 1300.0, 0.52, 0.3, 0.03, 0.3, 0.0],
-	"rain": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0],
-	"rain_dusk": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0],
-	"rain_night": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0],
-	"snow": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0],
+	"day": [1300.0, 1250.0, 0.0, 0.85, 0.07, 0.5, 0.85, 0.7],
+	"golden": [1500.0, 1000.0, 0.0, 0.72, 0.07, 0.6, 0.5, 0.5],
+	"dawn": [900.0, 650.0, 0.0, 0.15, 0.06, 0.2, 0.0, 0.0],
+	"dusk": [1600.0, 750.0, 0.0, 0.42, 0.06, 0.7, 0.2, 0.2],
+	"hazy": [1700.0, 600.0, 0.05, 0.6, 0.03, 0.3, 0.0, 0.3],
+	"night": [1400.0, 800.0, 0.0, 0.2, 0.04, 0.45, 0.0, 0.0],
+	"overcast": [1000.0, 1300.0, 0.52, 0.3, 0.03, 0.3, 0.0, 0.0],
+	"rain": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0, 0.0],
+	"rain_dusk": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0, 0.0],
+	"rain_night": [800.0, 1500.0, 0.45, 0.35, 0.035, 0.3, 0.0, 0.0],
+	"snow": [900.0, 1400.0, 0.56, 0.25, 0.03, 0.3, 0.0, 0.0],
 }
-## The flat layers far above them by mood: [cirrus (how much of the sky has
-## its streaks of ice, at 9 km), middle cloud (how much has altocumulus, at
-## 4.5 km), sheet (0: the middle cloud is a field of small puffs, a mackerel
-## sky; 1: one grey sheet, altostratus, as over a deck of rain cloud), veil
-## (a thin even haze of cirrostratus under the streaks)].
+## The flat layers far above them by mood: [cirrus (how much of the sky its
+## streaks of ice take, at 9 km, once well into the coming weather), middle
+## cloud (the same for altocumulus, at 4.5 km), sheet (0: the middle cloud is a
+## field of small puffs, a mackerel sky; 1: one grey sheet, altostratus, as
+## over a deck of rain cloud), veil (a thin even haze of cirrostratus under the
+## streaks), front (how far into the coming weather the battle is, vc_system:
+## a fine day has it far off, upwind and low in the sky; rain is under it)].
 const HIGH := {
-	"day": [0.45, 0.1, 0.0, 0.0],
-	"golden": [0.5, 0.22, 0.1, 0.0],
-	"dawn": [0.5, 0.25, 0.2, 0.1],
-	"dusk": [0.6, 0.3, 0.15, 0.0],
-	"hazy": [0.45, 0.1, 0.5, 0.5],
-	"night": [0.3, 0.22, 0.2, 0.0],
-	"overcast": [0.0, 0.85, 1.0, 0.0],
-	"rain": [0.0, 0.95, 1.0, 0.0],
-	"rain_dusk": [0.0, 0.95, 1.0, 0.0],
-	"rain_night": [0.0, 0.95, 1.0, 0.0],
-	"snow": [0.0, 0.9, 1.0, 0.0],
+	"day": [0.55, 0.5, 0.0, 0.0, 0.2],
+	"golden": [0.6, 0.6, 0.1, 0.0, 0.25],
+	"dawn": [0.55, 0.6, 0.2, 0.05, 0.3],
+	"dusk": [0.65, 0.7, 0.15, 0.0, 0.35],
+	"hazy": [0.5, 0.4, 0.5, 0.3, 0.6],
+	"night": [0.35, 0.5, 0.2, 0.0, 0.25],
+	"overcast": [0.0, 0.85, 1.0, 0.0, 2.0],
+	"rain": [0.0, 0.95, 1.0, 0.0, 2.0],
+	"rain_dusk": [0.0, 0.95, 1.0, 0.0, 2.0],
+	"rain_night": [0.0, 0.95, 1.0, 0.0, 2.0],
+	"snow": [0.0, 0.9, 1.0, 0.0, 2.0],
 }
+## Over how many metres upwind the coming weather runs its whole order, from
+## clear air to the grey sheet (vc_system).
+const FRONT_SPAN := 30000.0
+## How far apart the streets of cumulus stand (m), and how far a cloud's top
+## is carried downwind of its base (m, over the whole slab).
+const STREETS := 3200.0
+const LEAN := 260.0
 ## The heights of the two (m), and how wide a tile of each's pattern is spread
 ## (m: made to divide the low cloud's tile, so the drift wraps with no seam).
 const CIRRUS_AT := 9000.0
@@ -201,6 +214,8 @@ static func apply(m: ShaderMaterial, atmo: Atmosphere, dome: CloudDome) -> void:
 	for i in 4:
 		high[i] = _by_mood(atmo, i, HIGH)
 	m.set_shader_parameter("vc_high_k", high)
+	m.set_shader_parameter("vc_front", _by_mood(atmo, 4, HIGH))
+	m.set_shader_parameter("vc_wind", Vector2(Fires.WIND.x, Fires.WIND.z).normalized())
 	var tile := float(MapDims.BIOME) * CloudShadow.STRETCH * SPREAD
 	m.set_shader_parameter("vc_high_spans", Vector2(maxf(roundf(tile / CIRRUS_SPAN), 1.0), maxf(roundf(tile / ALTO_SPAN), 1.0)) / tile)
 	var to_sun := _to_sun(atmo)
@@ -233,6 +248,8 @@ static func params(atmo: Atmosphere) -> Dictionary:
 	p.vc_layer = layer
 	p.vc_density = _by_mood(atmo, 4)
 	p.vc_kind = Vector2(_by_mood(atmo, 5), _by_mood(atmo, 6))
+	p.vc_air = Vector4(_by_mood(atmo, 7), LEAN, _by_mood(atmo, 4, HIGH), 0.0)
+	p.vc_wind = Vector2(Fires.WIND.x, Fires.WIND.z).normalized()
 	var tile := float(MapDims.BIOME) * CloudShadow.STRETCH * SPREAD
 	p.vc_spans = Vector2(maxf(roundf(tile / SHAPE_SPAN), 1.0), maxf(roundf(tile / DETAIL_SPAN), 1.0)) / tile
 	var to_sun := _to_sun(atmo)
@@ -270,7 +287,25 @@ static func _to_sun(atmo: Atmosphere) -> Vector3:
 	return (atmo.sun.global_transform.basis if atmo.sun.is_inside_tree() else atmo.sun.basis).z.normalized()
 
 
+## FL_DEBUG_VC_ONLY=cumulus|sheet|cirrus|veil|alto|altostratus draws one
+## kind of cloud alone over the whole sky, whatever the mood: [LAYERS entries,
+## HIGH entries] to put in the mood's place, by index.
+const ONLY := {
+	"cumulus": [{2: 0.0, 3: 1.0, 5: 0.0, 6: 0.85}, {0: 0.0, 1: 0.0, 3: 0.0, 4: 0.0}],
+	"sheet": [{2: 0.0, 3: 0.0, 5: 0.0, 6: 0.5, 7: 0.0}, {0: 0.0, 1: 0.0, 3: 0.0, 4: 0.0}],
+	"cirrus": [{2: -1.0}, {0: 0.6, 1: 0.0, 3: 0.0, 4: 0.4}],
+	"veil": [{2: -1.0}, {0: 0.6, 1: 0.0, 3: 0.3, 4: 1.0}],
+	"alto": [{2: -1.0}, {0: 0.0, 1: 0.7, 2: 0.0, 4: 0.75}],
+	"altostratus": [{2: -1.0}, {0: 0.0, 1: 0.9, 2: 1.0, 4: 2.0}],
+}
+
+
 static func _by_mood(atmo: Atmosphere, i: int, table: Dictionary = LAYERS) -> float:
+	if OS.has_environment("FL_DEBUG_VC_ONLY"):
+		var only: Array = ONLY.get(OS.get_environment("FL_DEBUG_VC_ONLY"), [{}, {}])
+		var put: Dictionary = only[1 if table == HIGH else 0]
+		if put.has(i):
+			return float(put[i])
 	var v := 0.0
 	var w := atmo.weights if not atmo.weights.is_empty() else {atmo.mood: 1.0}
 	for k in w:
@@ -301,7 +336,22 @@ float vc_shell(float e, float mu, float h) {
 	float s = sqrt(max(b * b + c, 0.0));
 	return c / max(b + s, 1e-3);  // (-b + s, without the cancellation)
 }
-""" % CloudDome.SIZE
+
+// Weather comes as a system, not as a scatter of layers: warm air riding up a
+// shallow wedge of cold, so its cloud arrives in order, highest first. Streaks
+// of cirrus far ahead, then a veil of cirrostratus whitening the sky, then
+// altocumulus and the grey sheet of altostratus, each lower and thicker than
+// the last, and the rain cloud behind them all. This is how far into that
+// order the sky over a point is (0: clear air ahead of it; 1: under the grey
+// sheet): `front` over the battle, and further in upwind, where it comes from.
+// (The real wedge takes hundreds of kilometres over it; this one a few tens,
+// so that one sky shows the order.)
+const float VC_FRONT = %.1f;
+const float VC_STREETS = %.1f;
+float vc_system(vec2 xz, vec2 wind, float front) {
+	return front - dot(xz, wind) / VC_FRONT;
+}
+""" % [CloudDome.SIZE, FRONT_SPAN, STREETS]
 
 const SHADER := """
 // --- volumetric clouds (VolumetricClouds) ---
@@ -312,6 +362,8 @@ uniform sampler2D vc_dither : filter_nearest, repeat_enable;  // blue noise, 64 
 uniform vec4 vc_layer = vec4(1400.0, 1500.0, 0.0, 1.0);  // base, thickness (m), fill, cumulus
 uniform float vc_density = 0.04;
 uniform vec2 vc_kind = vec2(0.0);  // variety, towers
+uniform vec4 vc_air = vec4(0.0);  // streets; how far a cloud's top leans downwind (m); how far into the coming weather (vc_system)
+uniform vec2 vc_wind = vec2(1.0, 0.0);  // the way the wind blows
 uniform vec3 vc_light_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 vc_light = vec3(2.0);
 uniform vec3 vc_amb_top = vec3(0.4);
@@ -347,20 +399,39 @@ vec3 vc_weather(vec2 xz) {
 	}
 	// the same pattern read broadly: stretches of sky with little in them, and
 	// others where the cumulus crowd and heap up
-	c += (textureLod(vc_pattern, q.yx * cloud_shadow.w * 0.19 + vec2(0.13, 0.57), 0.0).r - 0.5) * 0.22;
+	float broad = textureLod(vc_pattern, q.yx * cloud_shadow.w * 0.19 + vec2(0.13, 0.57), 0.0).r;
+	c += (broad - 0.5) * 0.22;
 	// One sky holds more than one kind of cloud. Read broader still, the
 	// pattern says which: some quarters of the sky are sheets of stratocumulus,
 	// flat and spread wide, others heaped cumulus standing apart.
 	float kn = smoothstep(0.38, 0.62, textureLod(vc_pattern, q * cloud_shadow.w * 0.083 + vec2(0.71, 0.29), 0.0).r);
-	float kind = clamp(vc_layer.w + (kn - 0.5) * 2.0 * vc_kind.x, 0.0, 1.0);
+	// Cumulus is the sun's work: thermals off warm ground. Towards the weather
+	// coming on, under its thickening shield of high cloud, the ground is in
+	// shade: fewer of them there, and flatter.
+	float shade = smoothstep(0.55, 1.0, vc_system(xz, vc_wind, vc_air.z)) * (1.0 - smoothstep(0.0, 0.3, vc_layer.z));
+	float kind = clamp(vc_layer.w + (kn - 0.5) * 2.0 * vc_kind.x - 0.4 * shade, 0.0, 1.0);
+	// In a wind the thermals line up in rolls along it, and the cumulus stand in
+	// streets over the rising side of each, some three kilometres apart (twice
+	// or more the depth of the air they stir), with clear lanes between. (They
+	// lie along the wind, so the drift carries each street down its own length.)
+	c += sin(dot(q, vec2(-vc_wind.y, vc_wind.x)) * (6.2832 / VC_STREETS) + broad * 5.0) * 0.09 * vc_air.x * kind - 0.15 * shade;
 	// and among the cumulus the odd one towers (congestus), the rest keeping
 	// to the lower part of the slab
 	float tower = smoothstep(0.54, 0.7, textureLod(vc_pattern, q.yx * cloud_shadow.w * 0.23 + vec2(0.37, 0.11), 0.0).r) * kind;
 	float stand = 1.0 - 0.45 * vc_kind.y * (1.0 - tower);
-	c += (1.0 - kind) * vc_kind.x * 0.14 + tower * vc_kind.y * 0.08;
+	// (a sheet is cloud that has spread out under the lid: it takes most of its
+	// stretch of sky, with gaps, where cumulus take a quarter of theirs)
+	c += (1.0 - smoothstep(0.47, 0.53, kind)) * 0.3 + tower * vc_kind.y * 0.08;
+	// (a sheet ends in clear air: there is a lane of sky between it and the
+	// cumulus beyond, not one kind of cloud turning into the other)
+	c -= 0.5 * (1.0 - smoothstep(0.03, 0.13, abs(kind - 0.5)));
 	// (eased in: a faint patch of the pattern makes no cloud, not a scrap of one)
 	float a = clamp(vc_remap(c, vc_shape_k.x, vc_shape_k.y), 0.0, 1.0);
-	return vec3(clamp(a * a * (3.0 - 2.0 * a) + vc_layer.z, 0.0, 1.0), kind, stand);
+	a = a * a * (3.0 - 2.0 * a);
+	// (and a cumulus too small to hold together against the dry air round it is
+	// gone in a minute: the sky between the clouds is clean, not full of crumbs)
+	a = max(a - 0.1 * kind, 0.0) / (1.0 - 0.1 * kind);
+	return vec3(clamp(a + vc_layer.z, 0.0, 1.0), kind, stand);
 }
 
 // cloud density at p (0..1): `drift` the wind's carry. Schneider's recipe: the
@@ -380,27 +451,49 @@ float vc_density_at(vec3 p, vec3 drift, int mode, float step_m) {
 	// different way at every height, so no cloud is its outline stood on end
 	vec2 warp = (vec2(textureLod(vc_shape, q.zxy * vc_spans.x * 0.31 + 0.31, 0.0).r, textureLod(vc_shape, q.yzx * vc_spans.x * 0.27 + 0.67, 0.0).r) - 0.5)
 		* 2.0 * vc_shape_k.z;
-	vec3 wx = vc_weather(p.xz + warp);
+	// (and the wind is stronger aloft: a cloud's top is carried on ahead of its base)
+	vec3 wx = vc_weather(p.xz + warp - vc_wind * (h * vc_air.y));
 	float a = wx.x;
 	if (a <= 0.01) {
 		return 0.0;
 	}
-	// cumulus: a flat base and a dome above it, steep at the cloud's edge and
-	// level over its middle; a sheet: flat
-	float top = mix(0.8, 0.12 + 0.88 * sqrt(a * (2.0 - a)), wx.y) * wx.z;
-	// (a sheet's base hangs lower where it is thick and lifts where it thins:
-	// the swags and brighter gaps of a stratocumulus sky seen from below)
-	float lift = (1.0 - wx.y) * (1.0 - a) * 0.45 * wx.z;
-	float grad = smoothstep(lift, lift + 0.06, h) * (1.0 - smoothstep(top * 0.6, top, h));
+	// Every cumulus starts at the one level where the rising air cools to its dew
+	// point: flat bases all at the slab's floor, and a dome above, steep at the
+	// cloud's edge and level over its middle. Most stop at the lid of warmer air
+	// over the day's stirred layer (wx.z); a tower is one that broke through.
+	float top_cu = (0.12 + 0.88 * sqrt(a * (2.0 - a))) * wx.z;
+	float g_cu = smoothstep(0.0, 0.06, h) * (1.0 - smoothstep(top_cu * 0.6, top_cu, h)) * smoothstep(0.47, 0.53, wx.y);
+	// Stratocumulus is what gathers under that lid: a sheet a few hundred metres
+	// thick with its top at the lid, well above the cumulus bases. (Its base hangs lower where it is
+	// thick and lifts where it thins: the swags and brighter gaps seen from
+	// below.) A deck of rain cloud has no such lid and fills the slab.
+	float deck = smoothstep(0.0, 0.3, vc_layer.z);
+	// (the lid is one level over the whole sky, whatever towers break through it)
+	float lid = 1.0 - 0.45 * vc_kind.y;
+	float sc_top = mix(0.95, 0.8, deck) * lid;
+	float sc_base = mix(0.5 + 0.2 * (1.0 - a), (1.0 - a) * 0.45, deck) * lid;
+	float g_sc = smoothstep(sc_base, sc_base + mix(0.14, 0.06, deck), h) * (1.0 - smoothstep(mix(sc_base, sc_top, 0.5), sc_top, h)) * (1.0 - smoothstep(0.47, 0.53, wx.y));
+	float grad = max(g_cu, g_sc);
 	if (grad <= 0.0) {
 		return 0.0;
 	}
+	// (which of the two this is a part of: its own floor and top)
+	float lo = g_cu >= g_sc ? 0.0 : sc_base;
+	float top = g_cu >= g_sc ? top_cu : sc_top;
+	float up = clamp((h - lo) / max(top - lo, 0.05), 0.0, 1.0);
 	float s = textureLod(vc_shape, q * vc_spans.x, 0.0).r;
 	// thin and soft at the base, dense and crisp towards the top
-	float rise = mix(0.45, 1.0, clamp(h / max(top, 0.05), 0.0, 1.0));
+	float rise = mix(0.45, 1.0, up);
 	// (even in the thick of the cover the shape volume has its say, so a
 	// cloud's surface is its billows and not the smooth swell of the pattern)
 	float need = 1.0 - a * mix(0.95, 0.85, wx.y);
+	// (a sheet is never one slab: the air under the lid turns over in cells a
+	// kilometre or so across, cloud where it rises and a crack of light where it
+	// sinks, so however much cloud the pattern asks for the shape volume still
+	// parts it into rounded masses)
+	if (g_sc > g_cu) {
+		need = max(need, 0.4);
+	}
 	if (mode == 2) {
 		return s * grad > need - vc_shape_k.w * 0.38 - 0.06 ? 1.0 : 0.0;
 	}
@@ -416,13 +509,13 @@ float vc_density_at(vec3 p, vec3 drift, int mode, float step_m) {
 	vec3 dq = (q + vec3(warp.x, 0.0, warp.y) * 0.3) * vc_spans.y;
 	float dn = textureLod(vc_detail, dq, 0.0).r * 0.75 + textureLod(vc_detail, dq * 2.3 + 0.37, 0.0).r * 0.25;
 	dn = mix(dn, 0.5, clamp((step_m - 45.0) / 115.0, 0.0, 1.0));
-	float dm = mix(1.0 - dn, dn, clamp(h * 5.0, 0.0, 1.0));
+	float dm = mix(1.0 - dn, dn, clamp((h - lo) * 5.0, 0.0, 1.0));
 	float base = vc_remap((s - (1.0 - dm) * vc_shape_k.w) * grad, need - vc_shape_k.w * 0.38, 1.0);
 	// (out where the shape alone would be clear air, only the peaks of the
 	// detail are left: they fade, or they stand round the cloud as specks)
 	float fringe = smoothstep(0.1, 0.3, s * grad - need + vc_shape_k.w * 0.38);
 	// (a growing top has a hard edge; the base trails off)
-	return clamp(base * mix(2.0, clamp(210.0 / step_m, 2.2, 10.0), clamp(h / max(top, 0.05), 0.0, 1.0)), 0.0, 1.0) * rise * fringe;
+	return clamp(base * mix(2.0, clamp(210.0 / step_m, 2.2, 10.0), up), 0.0, 1.0) * rise * fringe;
 }
 
 float vc_hg(float c, float g) {
@@ -587,6 +680,8 @@ uniform vec2 vc_ref = vec2(1600.0, 1400.0);  // the level the clouds are taken t
 uniform sampler2D vc_high : filter_linear_mipmap, repeat_enable;  // r: cirrus; g: altocumulus; b: where either lies
 uniform vec4 vc_high_k = vec4(0.0);  // how much cirrus, how much middle cloud, how far that is one sheet, the veil
 uniform vec2 vc_high_spans = vec2(0.0000625, 0.000125);  // their patterns a metre
+uniform float vc_front = 0.0;  // how far into the coming weather the battle is (vc_system)
+uniform vec2 vc_wind = vec2(1.0, 0.0);  // the way the wind blows
 uniform vec3 vc_sun = vec3(0.0, 1.0, 0.0);
 uniform vec3 vc_high_sun = vec3(2.0);
 uniform vec3 vc_high_amb = vec3(0.4);
@@ -621,11 +716,15 @@ vec4 vc_clouds(vec3 d) {
 
 // The layers far above the low cloud, laid on the sky `col` along direction d:
 // thin and flat at the distance they are seen from, so each is one reading of
-// a pattern where the ray meets its level, lit as a thin cloud is. Cirrus, ice
-// at 9 km: bright streaks, brightest round the sun, and the last cloud lit at
-// dusk. Under it altocumulus at 4.5 km, seen from below: each puff's thin rim
-// lets the sun through and its middle is grey; or, over a deck of rain cloud,
-// altostratus, one grey sheet behind the breaks.
+// a pattern where the ray meets its level, lit as a thin cloud is. They are
+// the van of the weather coming on (vc_system) and lie in its order: upwind
+// the sky fills, downwind it is clear. Cirrus, ice at 9 km: bright streaks all
+// drawn out one way by the wind up there (it veers from the wind on the
+// ground), brightest round the sun, the last cloud lit at dusk, and thickening
+// upwind into a white veil. Under it and further in, altocumulus at 4.5 km,
+// seen from below: each puff's thin rim lets the sun through and its middle
+// is grey; further in still they close into altostratus, one grey sheet, the
+// same that shows behind the breaks in a deck of rain cloud.
 vec3 vc_high_clouds(vec3 col, vec3 d) {
 	if (d.y <= 0.004) {
 		return col;
@@ -633,27 +732,63 @@ vec3 vc_high_clouds(vec3 col, vec3 d) {
 	vec2 drift = cloud_shadow.w > 0.0 ? cloud_shadow.yz / cloud_shadow.w : vec2(0.0);
 	float cosl = dot(d, normalize(vc_sun));
 	float glow = pow(max(cosl, 0.0), 6.0);
-	if (vc_high_k.x + vc_high_k.w > 0.0) {
+	if (vc_high_k.x > 0.0) {
 		float t = vc_shell(vc_eye.y, d.y, %.1f);
-		vec2 x = (vc_eye.xz + d.xz * t + drift) * vc_high_spans.x;
-		float lie = smoothstep(1.0 - vc_high_k.x - 0.1, 1.0 - vc_high_k.x + 0.35, texture(vc_high, x * 0.29 + 0.67).b);
-		float den = (texture(vc_high, x).r * 0.75 + texture(vc_high, x.yx * 2.3 + 0.19).r * 0.25) * (0.25 + 0.75 * lie) * step(0.001, vc_high_k.x);
-		den = den * 0.85 + vc_high_k.w * (0.2 + 0.25 * lie);
+		vec2 at = vc_eye.xz + d.xz * t;
+		float sys = vc_system(at, vc_wind, vc_front);
+		// (whole multiples of the pattern, so the drift wraps with no jump)
+		vec2 x = ((at + drift) * vc_high_spans.x).yx;
+		float amount = vc_high_k.x * (0.12 + 0.88 * smoothstep(0.1, 0.6, sys));
+		float lie = smoothstep(1.0 - amount - 0.1, 1.0 - amount + 0.35, texture(vc_high, x + 0.67).b);
+		// (ice falling from each cloud's head is drawn out by the wind into
+		// fibres far longer than they are wide: the same streaks read much
+		// finer across than along, so a streak is a sheaf of threads)
+		float body = texture(vc_high, x).r;
+		float fib = texture(vc_high, x * vec2(5.0, 1.0) + 0.37).r * 0.6 + texture(vc_high, x * vec2(11.0, 2.0) + 0.71).r * 0.4;
+		float den = lie * (body * 0.4 + fib * (0.25 + 1.6 * body));
+		float veil = vc_high_k.w + 0.45 * smoothstep(0.45, 0.95, sys);
+		den = den * 0.85 + veil * (0.22 + 0.2 * lie + 0.2 * fib);
 		float fade = exp(-t / 90000.0) * smoothstep(0.004, 0.09, d.y);
 		vec3 lit = vc_high_sun * (0.5 + 1.0 * glow) + vc_high_amb * 0.7;
 		col = mix(col, lit, clamp(den, 0.0, 0.9) * fade);
 	}
 	if (vc_high_k.y > 0.0) {
 		float t = vc_shell(vc_eye.y, d.y, %.1f);
-		vec2 x = (vc_eye.xz + d.xz * t + drift) * vc_high_spans.y;
-		float lie = smoothstep(1.0 - vc_high_k.y - 0.14, 1.0 - vc_high_k.y + 0.22, texture(vc_high, x * 0.23 + 0.31).b);
+		vec2 at = vc_eye.xz + d.xz * t;
+		float sys = vc_system(at, vc_wind, vc_front);
+		vec2 x = (at + drift) * vc_high_spans.y;
+		float amount = vc_high_k.y * smoothstep(0.35, 0.8, sys);
+		float sheet = max(vc_high_k.z, smoothstep(0.8, 1.15, sys));
 		float puff = texture(vc_high, x).g;
-		float den = lie * mix(puff * (0.35 + 0.65 * lie), 0.7 + 0.3 * puff, vc_high_k.z);
+		// (some stretches of the field are of finer cells than others: none is
+		// wider than a few fingers held at arm's length, which is what tells
+		// altocumulus from the stratocumulus below it)
+		float fine = texture(vc_high, x * 2.0 + 0.53).g;
+		float broad = texture(vc_high, x * 0.5 + 0.31).b;
+		puff = mix(puff, fine, smoothstep(0.35, 0.65, texture(vc_high, x.yx * 0.5 + 0.77).b) * 0.55);
+		// (the layer is rippled by the wind shearing over it: the cells stand in ranks)
+		puff += 0.1 * sin(6.2832 * (x.x * 9.0 + broad * 1.5)) * (1.0 - sheet);
+		// (the field ends where its cells do, not along a smooth line)
+		float lie = smoothstep(1.0 - amount - 0.14, 1.0 - amount + 0.22, broad + (puff - 0.5) * 0.22 * (1.0 - sheet)) * smoothstep(0.0, 0.08, amount);
+		// (a sheet has no holes: it only thins)
+		lie = mix(lie, 1.0, sheet * 0.75) * smoothstep(0.0, 0.08, amount);
+		// (altostratus has no puffs: an even sheet, faintly streaked, thick enough to be grey)
+		// (a sheet is thicker in some stretches than others, and so darker there)
+		float even = 0.4 + 0.95 * broad + 0.3 * texture(vc_high, x.yx * 0.5 + 0.11).r;
+		// (between the cells is clear sky, even where they crowd; each is thin and
+		// soft at its edge and thick in its middle)
+		float edge = 0.42 - 0.14 * lie;
+		float cell = smoothstep(edge, edge + 0.3, puff);
+		float den = lie * mix(cell * (0.18 + 1.9 * max(puff - edge - 0.08, 0.0)), even, sheet);
 		// (the side of a puff towards the sun is the brighter)
 		float side = puff - texture(vc_high, x + normalize(vc_sun.xz + vec2(1e-4)) * 0.012).g;
 		float fade = exp(-t / 50000.0) * smoothstep(0.004, 0.07, d.y);
-		vec3 lit = vc_high_sun * (0.3 + 0.7 * exp(-den * 2.4)) * (0.8 + 0.5 * side + 0.5 * glow) + vc_high_amb * 0.75;
-		col = mix(col, lit, (1.0 - exp(-den * 3.2)) * fade);
+		// (seen from below a cell is lit through its thin rim and grey in its thick
+		// middle; a sheet is grey all over, with the sun a bright blur in it)
+		float through = exp(-den * mix(3.2, 1.6, sheet));
+		float sun_blur = pow(max(cosl, 0.0), 48.0) * 2.5 * sheet * through;
+		vec3 lit = vc_high_sun * (0.16 + 0.84 * through) * (0.8 + 0.6 * side * (1.0 - sheet) + 0.5 * glow + sun_blur) * mix(1.0, 0.75, sheet) + vc_high_amb * mix(0.6, 0.55, sheet);
+		col = mix(col, lit, (1.0 - exp(-den * mix(4.5, 3.6, sheet))) * fade);
 	}
 	return col;
 }

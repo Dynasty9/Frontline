@@ -2150,17 +2150,27 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     at the wind's drift of then, so the clouds slide past a moving camera and drift every frame between drawings.
     The map is kept twice, one half read while the other is drawn, each from one place and moment so no seam shows
     between strips; a change of weather is drawn all at once. With no sky in view (the command camera's usual look
-    down) a strip is drawn only every fourth frame. It costs about 0.4 ms a frame with the sky in view and under
+    down) a strip is drawn only every fourth frame. It costs about half a millisecond a frame with the sky in view and under
     0.1 ms without, whatever the screen's size (it was 1.9 ms at 1080p marched for the view), and the sky's lighting
     map reads the same dome. Each ray's start is dithered by a baked 64 x 64 tile of blue noise (void-and-cluster),
     whose error has no rows or clumps in it, so what grain is left is fine and even. One sky holds several kinds of
-    cloud. Read broader still, the pattern says which kind the low cloud is in each quarter of the sky, from sheets
-    of stratocumulus (flat, spread wide) to heaped cumulus, and which cumulus tower over the rest (congestus), each
-    mood its own variety and towers. Far above them two flat layers are drawn in the sky shader itself from a baked
-    pattern (`cloud_high.png`; each mood its share, `VolumetricClouds.HIGH`): cirrus at 9 km, long curving streaks
-    of ice, brightest round the sun and the last cloud lit at dusk, and altocumulus at 4.5 km, a mackerel field of
-    small puffs with bright rims and grey middles, which over a deck of rain cloud is altostratus, one grey sheet
-    behind the breaks; hazy weather adds a thin veil of cirrostratus. A broad second reading of the pattern
+    cloud, arranged the way the weather arranges them. Every cumulus has its flat base at the one level where
+    rising air condenses (low in the damp of dawn and rain, highest late in a dry afternoon) and most stop under
+    the lid of warmer air over the day's stirred layer; the odd one breaks through and towers (congestus). Read
+    broader still, the pattern says which stretches of sky are stratocumulus instead: a sheet a few hundred metres
+    thick lying under that lid, parted into rounded cells with cracks of sky between, and a lane of clear air
+    round it. In a wind the cumulus stand in streets along it, some three kilometres apart, and their tops lean
+    downwind. The sun's heat makes cumulus, so each mood has its place in the daily round (`LAYERS`): sheets at
+    dawn, heaped cumulus through the day, flattening towards dusk and gone by night. Far above them two flat layers
+    are drawn in the sky shader itself from a baked pattern (`cloud_high.png`, `VolumetricClouds.HIGH`): cirrus at
+    9 km, sheaves of fine fibres of ice all drawn out one way, brightest round the sun and the last cloud lit at
+    dusk, and altocumulus at 4.5 km, a field of small soft cells in ranks with clear sky between them, bright
+    rims and grey middles. They are the van of the weather coming on and lie in its order (`vc_system`): upwind
+    the cirrus thickens into a white veil of cirrostratus, the altocumulus comes in under it and closes into
+    altostratus, one grey sheet (the same that shows behind the breaks in a deck of rain cloud), and the cumulus
+    beneath that shade thin out; downwind the sky is clear. A fine day has the weather far off and low in the
+    upwind sky, dusk has it nearer, rain is under it. (The real order takes hundreds of kilometres; here some
+    thirty, so one sky shows it.) `FL_DEBUG_VC_ONLY=cumulus|sheet|cirrus|veil|alto|altostratus` draws one kind alone. A broad second reading of the pattern
     leaves stretches of sky sparse and heaps the cumulus up in others. A deck's base hangs lower where it is
     thick and lifts where it thins, so overcast and snow skies show swags and brighter gaps. The sky's own flat cloud layer and the soft cloud banks round the mountains are hidden while
     these clouds are drawn. Midday trades its photograph for the scattered or

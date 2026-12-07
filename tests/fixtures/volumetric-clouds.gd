@@ -54,8 +54,14 @@ func _check_settings() -> void:
 	for m in Atmosphere.MOODS:
 		_check("%s has its slab of cloud" % m, VolumetricClouds.LAYERS.has(m))
 		var l: Array = VolumetricClouds.LAYERS.get(m, [])
-		_check("%s: a cloud base over the hills and a slab of some thickness" % m, l.size() == 7 and float(l[0]) >= 600.0 and float(l[1]) >= 400.0)
-		_check("%s has its high cloud" % m, (VolumetricClouds.HIGH.get(m, []) as Array).size() == 4)
+		_check("%s: a cloud base over the hills and a slab of some thickness" % m, l.size() == 8 and float(l[0]) >= 600.0 and float(l[1]) >= 400.0)
+		_check("%s has its high cloud" % m, (VolumetricClouds.HIGH.get(m, []) as Array).size() == 5)
+	# the daily round: the cloud base climbs from the damp of dawn through the afternoon, and the sun's heat that heaps
+	# cumulus up is gone by dusk; rain is under the weather a fine day only has on its horizon
+	var lay := VolumetricClouds.LAYERS
+	_check("the cloud base climbs through the day", float(lay.dawn[0]) < float(lay.day[0]) and float(lay.day[0]) < float(lay.golden[0]))
+	_check("cumulus heap up by day and flatten by dusk and night", float(lay.day[3]) > float(lay.dusk[3]) and float(lay.dusk[3]) > float(lay.night[3]))
+	_check("rain is under the weather a fine day sees coming", float(VolumetricClouds.HIGH.rain[4]) >= 1.0 and float(VolumetricClouds.HIGH.day[4]) < 0.3)
 
 
 ## The injected sky keeps its own drawing whole, with the clouds laid over it
@@ -71,6 +77,7 @@ func _check_inject() -> void:
 	var march := VolumetricClouds.dome_shader().code
 	_check("the dome's shader has the march", march.contains("vol_clouds(") and march.begins_with("shader_type canvas_item;"))
 	_check("the dome's braces balance", march.count("{") == march.count("}"))
+	_check("the low cloud and the high lie in the one order of weather", march.contains("vc_system(xz") and VolumetricClouds.inject(PhysicalSky.base_shader().code).contains("vc_system(at"))
 
 
 ## The pattern the clouds read is the shadows' own, softened and a quarter the size.
