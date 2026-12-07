@@ -64,6 +64,7 @@ var cam: RtsCamera
 var input: PlayerInput
 var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
+var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
 var next_sid := 1
 var commanders: Array = []
@@ -183,6 +184,10 @@ func _ready() -> void:
 	add_child(coop)
 	if settings.get("replay", false):
 		coop.set_process(false)
+	pilot = Pilot.new()
+	pilot.name = "Pilot"
+	pilot.world = self
+	add_child(pilot)
 	if has_view:
 		phys = PhysicsFx.new(self)
 		phys.name = "Phys"
@@ -1132,6 +1137,8 @@ func _simulate(dt: float) -> void:
 			net_in_bps = _net_in / _net_in_t
 			_net_in = 0.0
 			_net_in_t = 0.0
+		if pilot:
+			pilot.local_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1151,6 +1158,9 @@ func _simulate(dt: float) -> void:
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
+	if pilot:
+		pilot.host_tick()
+		pilot.local_tick(dt)
 	for e in soldiers.duplicate():
 		if not e.gone:
 			e.sim(dt)
@@ -2629,7 +2639,37 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	# smoke are only how they fight, and leave them with him
 	if delegation and peer > 0 and not t in ["delegate", "take_back", "stance", "roe", "prio", "pop_smoke"]:
 		delegation.release(sqs, vehs, "back under your command")
+	if t != "dismount" and t != "pop_smoke":
+		# a vehicle with a player at its controls is his: orders pass it by
+		vehs = vehs.filter(func(v: Vehicle) -> bool: return not v.piloted)
 	match t:
+		"pilot":
+			# take a vehicle's controls (see Pilot): any of your side's, the
+			# ones that run themselves included
+			var seat = entities.get(int(d.get("vehicle", 0)))
+			if seat is Vehicle and can_command_unit(peer, seat.team, seat.owner_peer) and pilot.take(peer, seat):
+				if not seat.is_auto():
+					take_command(peer, [], [seat])
+		"unpilot":
+			# hand a vehicle back; with none, the hands come off his commander
+			if pilot.seats.has(peer):
+				if pilot.can_leave(peer):
+					pilot.leave(peer)
+				else:
+					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
+			else:
+				pilot.free_body(peer)
+		"drop":
+			# his commander, by parachute over that spot (or, with one on the
+			# field already, back into him): see Pilot.drop
+			if d.get("pos") is Vector3:
+				pilot.drop(peer, d.pos)
+		"pilot_input":
+			# the controls held as given until told otherwise: how a side's AI
+			# (and a test) flies what it has taken. A player's own hands come
+			# tick by tick instead (Pilot._rpc_input).
+			if peer < 0:
+				pilot.hold(peer, d)
 		"delegate":
 			# hand them to the XO with an intent: hold a sector, take an
 			# objective, screen, wait in reserve, ambush (see Delegation)
@@ -2992,6 +3032,7 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
+	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
 	if LocalServer.child:
