@@ -1,0 +1,37 @@
+// The unit tests (tests/unit/*.gd, scripts/test/unit_runner.gd) as node
+// tests: one Godot runs a set of the files, and each test it reports shows
+// up here as a test of its own, with the errors that failed it.
+//
+// They're split between two Godots, unit.test.mjs and unit-slow.test.mjs, so
+// the slow few (building every vehicle's materials, crewing every gun) run
+// beside the rest rather than after them. A file that grows slow joins SLOW.
+
+import assert from "node:assert/strict";
+import { run } from "./scene.mjs";
+
+export const SLOW = ["vehicle_materials", "gun_crews"];
+
+/** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`. */
+export async function unitTests(t, args) {
+  if (process.env.FL_UNIT_GREP) args.push(`--grep=${process.env.FL_UNIT_GREP}`);
+  const { code, output } = await run("res://scripts/test/unit_runner.tscn", { args, timeout: 590_000 });
+  const results = [];
+  let running = null;
+  for (const line of output.split("\n")) {
+    const m = line.match(/^UNIT (run |ok  |FAIL|!   ) (.*)$/);
+    if (!m) continue;
+    if (m[1] === "run ") running = m[2];
+    else if (m[1] === "!   ") results.at(-1)?.errors.push(m[2]);
+    else {
+      const [, name, ms] = m[2].match(/^(\S+) (\d+) ms$/) ?? [, m[2], 0];
+      results.push({ name, ok: m[1] === "ok  ", ms: Number(ms), errors: [] });
+      running = null;
+    }
+  }
+  for (const r of results) {
+    await t.test(r.name, () => assert.ok(r.ok, r.errors.join("\n") || "failed"));
+  }
+  assert.equal(running, null, `${running} never finished (exit code ${code})\n${output.slice(-4000)}`);
+  assert.match(output, /^UNIT DONE/m, output.slice(-4000));
+  assert.equal(code, 0, `exit code ${code}`);
+}

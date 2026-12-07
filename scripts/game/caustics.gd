@@ -159,7 +159,7 @@ void fragment() {
 	if (dot(n, CAMERA_POSITION_WORLD - wp) < 0.0) {
 		n = -n;
 	}
-	float facing = clamp(0.8 - 0.65 * n.y, 0.0, 1.0);
+	float facing = clamp(0.8 - 0.9 * n.y, 0.0, 1.0);
 	// the same net the bed shows (WaterView.CAUSTICS_GLSL), from the water just
 	// in front of the surface, so the two move as one; the higher up, the
 	// farther the light has fanned out off the curved ripples: broader and dimmer

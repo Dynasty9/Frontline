@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/battlefield-handed-over-sooner.md",
+  "summary": "A joining client asks for the battlefield before building its view and flushes the request; while it loads it polls the network inside its load step (staying on the line when it has nothing else to do), and a local server runs its idle loop fast while its player's join stream is in flight.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. Wall-clock marks in both processes of a rendered --local-server --prewarm=ready run on seed 3 (software renderer, four cores): the server had sent all 307 kB 0.1 s after being asked, but the client's map handler ran 2.2 s later and the stream ended 3.1 s later, since each side serviced the network once a frame; the client also asked only after 1.6 s of building its view. After: asked 0.85 s after its terrain was ready, the map in hand 2.2 s into the load where it was 4.1 s, client ready at 9.9 s where it was 11.5 s. tests/trench-peer, wreck-peer and local-server tests (real joins) pass.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

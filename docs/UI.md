@@ -185,7 +185,9 @@ Detail is one hover away, not on the screen all the time.
 ## Marks on the battlefield
 
 Names over bases and towns are capitals with the world-text outline and a small square in the owner's colour, no
-box; a selected vehicle wears accent corner ticks; hover cards are ink with ticks and counted health and ammunition (a squad's: callsign and type,
+box; on the ground a selected man stands in a thin accent ring and a selected vehicle inside four accent corner ticks,
+the unit under the hand in the same marks in the text colour (an enemy's in his side's colour), flickered on, never
+thinner than two pixels (`UnitMarks`); on the map a selected vehicle wears accent corner ticks; hover cards are ink with ticks and counted health and ammunition (a squad's: callsign and type,
 pips, nerve, ammunition, its order code and the man under the cursor; placed beside the ORBAT when the hand is on
 a row there);
 order tags, grid letters and how long ago an enemy was seen are mono; a cursor hint says what the click will do in

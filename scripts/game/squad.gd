@@ -214,7 +214,7 @@ func in_combat() -> bool:
 ## enemies about lately. Men at a halt take a knee and watch their sectors
 ## instead of standing about.
 func tactical() -> bool:
-	return plan != null or order in ["assault", "attack", "defend"] or world.time - alert_t < 60.0
+	return plan != null or order in _ORDERS_ALERT or world.time - alert_t < 60.0
 
 
 ## Nearby men watch the same avenues of approach. A separated man assesses
@@ -1129,14 +1129,20 @@ func morale_state() -> int:
 	return SquadBrain.state(morale if morale >= 0.0 else 75.0, drill == "rout")
 
 
+## How well a squad in that state shoots, and how much fire pins one of its
+## men (every man asks every tick, so these are built once).
+const ACC_BY_MORALE: Array[float] = [1.0, 0.85, 0.7, 0.45]
+const PIN_BY_MORALE: Array[float] = [60.0, 52.0, 44.0, 30.0]
+
+
 ## How well a squad in that state shoots.
 func acc_mult() -> float:
-	return [1.0, 0.85, 0.7, 0.45][morale_state()]
+	return ACC_BY_MORALE[morale_state()]
 
 
 ## How much fire it takes to pin a man of it.
 func pin_at() -> float:
-	return [60.0, 52.0, 44.0, 30.0][morale_state()]
+	return PIN_BY_MORALE[morale_state()]
 
 
 func _pick(arr: Array) -> String:
@@ -1277,3 +1283,7 @@ func _engineer_logic() -> void:
 					break
 		if best:
 			m.start_build(best)
+
+
+# Sets the hot paths test against, built once rather than on every test.
+const _ORDERS_ALERT := ["assault", "attack", "defend"]

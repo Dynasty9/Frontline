@@ -205,6 +205,37 @@ The town square's monuments are `BuildingSquare`'s:
 - **The market's stalls** (`stall`, Decor `stall`): a timber frame under a pitched canopy of striped canvas,
   scalloped along its eaves, over a trestle of crates heaped with produce, a set of scales and a crate or two
   under it. The canopies are `AWNINGS`.
+- **The bollards** (`BuildingFittings.bollard`, Decor `bollard`), 1.6 m apart along the two sides that meet the
+  streets (`TownGen._square` stands every other one; `square_posts` puts in the ones between last of all, where
+  nothing stands, so every older piece of the town keeps its place and its look), each with its carriageway side
+  (+z) to the street: one turned casting of the old pattern (`BOLLARD_BODY`, revolved on twelve sides and cached
+  as one shape: a plinth with a rounded arris, a cove, a shaft tapering a little, a square bead between fillet
+  steps, a recessed neck, a second bead; then `BOLLARD_DOME`, a cornice that oversails it and a closed dome,
+  turned on twenty-four sides because their rims are what the eye runs round from above, its first ring drawn in
+  to the twelve faces below so the two meet edge to edge; then a ball on a short neck, `BOLLARD_KNOB` (eight
+  sides), its foot hidden in the dome; every turn sharper than `BOLLARD_CREASE` an arris, the cove and the dome smooth), 0.95 m over
+  the paving and 0.18 m across the shaft. It goes through the slabs (its anchor is under them, `BOLLARD_PAVING`)
+  through a round hole drilled in the slabs, the gap filled flush with mortar, each post's its own (`_mortar`,
+  `BOLLARD_MORTAR_SIDES`): a flat ring a couple of centimetres wide round the plinth, round but for a few
+  millimetres' wander and a nick here and there, coarse and dark with the street's dirt (`mortar_bed`). Gloss black all over, plinth and ball too (`iron_black`: no metal, smooth, the sky in the dome),
+  with a faint film of the road's dried splash round its foot (the surface shader's `road_film`: dust thinning
+  out in blotches; grime's darkening alone doesn't show on black), a band of reflective sheeting round the neck
+  (`reflective`, with a sheen), a film a millimetre off the neck's faces (`BOLLARD_BAND_R`), grimed a shade at a
+  time down to its lower edge, with its overlap. It wears where a real one does, from its own
+  generator: at bumper height on the carriageway side, chips through the paint, each a ragged polygon bitten into
+  here and there and flat on its face of the casting (grey iron with rust at the heart of some, or rusted right
+  over, inside a narrow, uneven ring of the primer, mostly grey, now and then red oxide gone brown, two to four
+  clustered where the bumpers come, rust running down, tapering and wandering, from the odd big one), and a bumper's cluster of scratches, bunched and
+  spaced at random, long and short, grey (through to the undercoat; one now and then to the iron), now and then
+  with a smear of the other car's paint; now and then a plinth kicked to the iron, a post a degree out of plumb,
+  and on one post in four the band half torn away along a ragged edge, leaving a strip of glue (`bollard_band`,
+  the first thing a post's generator is asked for, so the views can find one: `bollard-peeled`). The fixture
+  checks the wear lies on the faces, a millimetre or so proud. Its shadow comes from eight sides hidden inside it
+  (`BOLLARD_SHADOW`), not the casting: about 3,000 vertices a post with the shadow. The fixture checks it stands
+  0.9-1 m over the paving, set into it and not under it, its band a millimetre off the neck and the shadow caster
+  inside the casting. Render a row with `--building-kinds=bollards`; the town views include them (`bollards`,
+  `bollards-near`, `bollard-eye` across the row, `bollard-close` and `bollard-foot` from the post's carriageway
+  side, where its wear is, `bollard-peeled`) and a parked car (`parked`, `parked-eye`, `parked-eye-far`).
 
 Bronze is a surface of its own (`bronze`): verdigris, worn through in patches to the darker metal, with runs of dirt
 down it. Render them with
@@ -1012,6 +1043,7 @@ parts in its bake. Render them with `--building-kinds=crates:-1:0,crates:-1:1`.
 | `BuildingFittings` plant | Flat roofs, barracks and research post (air conditioners, water tanks, dishes on poles, walls and ballast frames) |
 | `BuildingFittings.mast`, `whip`, `flagpole`, `lamp` | FOB, research post and HQ command post masts; FOB, bunker and HQ signals aerials; town dump, barracks, HQ, Coalition dock flagpoles; bridge and quay lamps |
 | `BuildingFittings.drum`, `crate`, `pallet` | FOB, HQ yard, town dumps, barracks, barricades, ammunition caches, the dock |
+| `BuildingFittings.bollard` | The cast-iron bollards where the town square meets its streets (Decor `bollard`) |
 | `BuildingDepot.t_wall` | The research post's blast wall |
 | `BuildingUtility.pole` | The overhead line's poles and pole transformers (Decor) |
 | `BuildingFactory.walls`, `chimney` | The factory (vehicle works) |

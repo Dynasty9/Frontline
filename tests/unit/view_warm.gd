@@ -15,6 +15,10 @@ func test_the_files_a_view_reads_are_all_there() -> void:
 			check(path in paths, "The ground's material must be read ahead: %s" % path)
 	if not InfantryAssets.gameplay_model.is_empty():
 		check(InfantryAssets.gameplay_model in paths, "The infantry's character must be read ahead")
+		var clips := SoldierModel.clip_files()
+		check(clips.size() > 5, "A rifleman's clips are listed (%d)" % clips.size())
+		for path: String in clips:
+			check(path in paths, "A rifleman's clip must be read ahead: %s" % path)
 
 
 func test_the_menu_gets_a_battles_view_ready() -> void:
@@ -45,3 +49,41 @@ func test_the_menu_gets_a_battles_view_ready() -> void:
 	GameScripts.warm_view(20000)
 	check(GameScripts._held.is_empty(), "The files are read ahead once, not before every battle")
 	VehicleModels.clear_spares()
+
+
+## The trees' shapes are made while the menu is up, a few a frame, and kept:
+## a tree planted afterwards is a copy of one of them, the tree it would have
+## been had its shape been made when it was first wanted.
+func test_the_menu_makes_the_trees_shapes_and_a_battle_copies_them() -> void:
+	Structure.clear_tree_shapes()
+	var plain := Node3D.new()
+	Structure.tree_model(plain, 4107, 0)
+	var made_for_it := Structure._tree_shapes.size()
+	eq(made_for_it, 1, "a tree's shape is made when it's first wanted")
+	Structure.clear_tree_shapes()
+	check(not Structure.warm_tree_shapes(0), "one shape a call at least, not all at once")
+	eq(Structure._tree_shapes.size(), 1, "shapes after a call with no time to spare")
+	var calls := 1
+	while not Structure.warm_tree_shapes(2000) and calls < 1000:
+		calls += 1
+	var all := Structure.TREE_KINDS.size() * Structure.TREE_SHAPES
+	eq(Structure._tree_shapes.size(), all, "every living shape made")
+	for id in [4107, 12, 977, 30001]:
+		for kind in 3:
+			var tree := Node3D.new()
+			Structure.tree_model(tree, id, kind)
+			check(tree.get_child_count() > 0, "a tree has its parts (id %d, kind %d)" % [id, kind])
+			tree.free()
+	eq(Structure._tree_shapes.size(), all, "trees planted after it are copies: no shape made again")
+	var warmed := Node3D.new()
+	Structure.tree_model(warmed, 4107, 0)
+	eq(warmed.get_child_count(), plain.get_child_count(), "the same tree's parts")
+	for i in mini(warmed.get_child_count(), plain.get_child_count()):
+		var a := warmed.get_child(i) as MeshInstance3D
+		var b := plain.get_child(i) as MeshInstance3D
+		check(a.transform == b.transform, "part %d stands as it did" % i)
+		check(a.mesh.get_aabb() == b.mesh.get_aabb(), "part %d is the shape it was" % i)
+	plain.free()
+	warmed.free()
+	print("VIEW_WARM tree shapes=%d calls=%d" % [all, calls])
+	Structure.clear_tree_shapes()
