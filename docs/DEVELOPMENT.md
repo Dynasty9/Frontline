@@ -451,6 +451,10 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
                                                       town_truck_delivered in the counters; --debug-trucks lists each town)
 --scenario=fire                                       a wood, a hedgerow, crates, cars, a watchtower and a house, some of it alight
                                                       from the start, a fighter cell dug in among it (fire spread, burns, fleeing)
+--scenario=burn                                       fire and destruction on cue (dusk): a tank knocked out with its magazine whole
+                                                      cooks off, a technical spills burning fuel, a burning roof throws brands at the
+                                                      house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
+                                                      fuel_spill_fire, collapse_dust)
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
 --scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
                                                       is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,

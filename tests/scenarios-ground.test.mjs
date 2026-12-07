@@ -64,7 +64,23 @@ scenarioTests([
       f.atLeast("fire_tree", 4, "the fire went through the wood (two trees were lit)");
       f.atLeast("fire_hedge", 3, "and along the hedgerow (one section was lit)");
       f.atLeast("burnt_down", 2, "things burnt down");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
       // Damage and escape are forced in the fixture below: troops can avoid this fire.
+    },
+  },
+  {
+    scenario: "burn",
+    seed: 1,
+    secs: 60,
+    does: "a knocked-out tank cooks off and sets the truck beside it alight, a technical spills burning fuel, a burning roof throws brands, a house wall comes down in its dust and rockets hole the walls beside it",
+    check: async (f) => {
+      f.atLeast("vehicle_destroyed", 3, "both vehicles were knocked out, and the truck burnt out");
+      f.atLeast("vehicle_fire", 1, "the truck parked by the tank caught fire");
+      f.atLeast("wreck_cook_off", 4, "the tank's rounds cooked off as it burned");
+      f.atLeast("fire_roof", 1, "the roof caught");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
+      f.atLeast("collapse_dust", 1, "the wall came down in a cloud of dust");
+      f.atLeast("wall_holed", 2, "the rockets holed the house's walls");
     },
   },
   {
