@@ -113,7 +113,12 @@ library update staging. Run the full local suite with `python tools/check_scalin
 ## Settings and the performance overlay
 
 **Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra / Cinematic, which is
-Ultra with all of the cinematic lighting on top) and every option on its own, laid out like a PC game's options screen:
+Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
+computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
+options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
+`FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
+the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
+prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 -> -1 (medium)`):
 - **Graphics:** shadow quality, adaptive shadows (cascades fitted to the view), shadows from fire and flares,
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
@@ -578,8 +583,11 @@ Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executa
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
 then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
-file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways
-(`node --test --test-shard=1/4` is one quarter).
+file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
+`tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split).
+When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
+machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
 #### Unit tests
 
@@ -602,11 +610,13 @@ tree, so a test may add children and await frames. A test fails on any error whi
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own:
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
+slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
 
 ```
-cd tests && node --test unit.test.mjs                   # all of them, about a minute and a half
-FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named
+cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
 ```

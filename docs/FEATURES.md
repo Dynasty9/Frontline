@@ -364,6 +364,22 @@ Ctrl+0 resets it. Scrollback is bounded to 600 paragraphs and command history to
   and the middle frame of each measure is taken, so the stutter of a setting rebuilding (water, grass) doesn't
   count against it. It also tries the battle paused (how much of each frame is the battle itself) and the
   interface hidden, and puts everything back at the end. Dynamic resolution is held off while it runs.
+- **Graphics picked for the computer** (GraphicsTuner): a first launch starts on the preset its hardware suggests
+  rather than everyone on High: a separate graphics card on High, a chip built into the processor (an Apple M1 or
+  M2, Intel's, AMD's) on Medium, or on Low when it also has a dense screen to fill (a Retina Mac draws four or five
+  million pixels a frame), an Apple Pro chip on Medium and a Max or Ultra on High, the software renderer on Low.
+  Then the first battles check it: once a battle has run twelve seconds, the frames are timed (480 of them, or 15
+  seconds' worth), and if the drawing side (the graphics card's own time, or the renderer's and the view scripts'
+  CPU time) can't hold 45 FPS, the preset steps down one and the battle says so; it times again until the frame rate
+  holds or it reaches Low. A guess with room to spare (the card and the CPU's drawing each under 7.5 ms) steps up
+  once, never past High, and never after a step down. If it's the battle's simulation holding the frame up, fewer
+  pixels wouldn't help, so the graphics are left as they are and the battle says that instead. A setup from before
+  this may only be lowered, a custom one isn't touched, and choosing a preset or a graphics setting yourself turns
+  it off. **Detect**, beside the presets in Settings, starts it again from the guess.
+  With the check off or done it still watches: if a battle's drawing falls under 30 FPS (lower than the check's 45,
+  since the player chose), a card under the log offers **Optimize** once that battle: a step down, then the check
+  again from there, downward only. A custom setup goes to Medium (Low where Low is the guess). **Not now** leaves
+  the settings alone for the rest of the battle; nothing changes until the player says.
 - **Dynamic resolution** (Settings > Graphics, on in the Low preset): while the graphics card's own time for a frame
   passes 85% of what the frame rate allows (60 FPS, or the frame limit), the 3D scene is drawn at a lower render
   scale, 5% every half second down to 50%, and upscaled as Render scale is; under 60% it climbs back to Render scale.
