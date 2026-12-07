@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/routes-plotted-faster.md",
+  "summary": "The costs between each pair of a map cluster's entrances are searched in the native extension (Godot's grid search written out, on its own threads, look-alike clusters costed once) rather than by the scripts on the worker pool, with bit-identical results.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. Headless AI battles on seeds 3, 11 and 27, four cores: 'Plotting the routes' took 1494, 1658 and 2080 ms with the native search against 1955, 2231 and 2644 ms with the scripts' (FL_GD_COSTS=1). Every cluster's costs on full maps of seeds 3 and 11 were compared and none differed; tests/unit/cluster_costs.gd holds the two searches to that.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

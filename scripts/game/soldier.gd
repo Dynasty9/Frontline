@@ -317,7 +317,6 @@ var prison_dest: Structure = null
 
 # view
 var model: SoldierModel
-var ring: MeshInstance3D
 var _last_view_pos := Vector3.ZERO
 var _view_speed := 0.0
 var _vis := true
@@ -547,8 +546,6 @@ func on_spawned() -> void:
 	net_yaw = rotation.y
 	net_init = true
 	if world.has_view:
-		ring = Res.mi(self, Res.plane(1.25), Res.ring_mat(Defs.TEAM_COLORS[team] if team >= 0 else Color.WHITE), Vector3(0, 0.06, 0), Vector3.ZERO, false)
-		ring.visible = false
 		_last_view_pos = position
 
 
@@ -4407,7 +4404,6 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	if view_lod:
 		if model:
 			model.visible = false
-		ring.visible = selected
 		_last_view_pos = _body_pos if _body_pos.is_finite() else position
 		return
 	if model == null:
@@ -4517,4 +4513,3 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
 	if world.soldier_view != null:
 		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
-	ring.visible = selected

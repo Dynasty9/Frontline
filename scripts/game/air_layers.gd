@@ -35,6 +35,9 @@ const MOOD := {
 	"overcast": [4.0, 0.0003, 0.5, 0.3, 0.0],
 	"night": [3.5, 0.0004, 0.35, 0.6, 0.0045],
 	"rain": [4.0, 0.0006, 0.4, 0.3, 0.0],
+	# (the wet air after dark glows round the lamps and beams, as the night's does)
+	"rain_dusk": [4.0, 0.0005, 0.4, 0.35, 0.003],
+	"rain_night": [4.0, 0.0004, 0.35, 0.35, 0.003],
 	"hazy": [3.5, 0.0012, 1.4, 0.6, 0.002],
 	# (the falling snow thickens the air, and the sun behind the cloud barely
 	# lights it: a flat grey-white murk, the same all round)
@@ -55,7 +58,8 @@ const RAIN_D := 0.003
 const SMOKE_COL := Color(0.66, 0.67, 0.7)
 const DUST_COL := Color(0.78, 0.73, 0.64)
 ## How heavy the far showers are, by mood.
-const RAIN_CURTAINS := {"rain": 1.0}
+## (After dark they're lit by nothing: faint, or they'd hang in the sky as dark smudges.)
+const RAIN_CURTAINS := {"rain": 1.0, "rain_dusk": 0.3, "rain_night": 0.2}
 ## The volume reaches this far past the map's edge, thinning out to nothing.
 const EDGE := 60.0
 ## How far the volumetric fog reaches from the camera (m): a little beyond
@@ -69,6 +73,7 @@ var plumes: SmokePlumes  # the smoke hanging close up (volumetric fog only)
 var trails: DustTrails  # the dust vehicles raise close up (volumetric fog only)
 var curtains: RainCurtains  # under rain, the showers further off (both renderers)
 var headlights: Headlights  # after dark, the beams of the vehicles driving near the camera (not in the browser)
+var wet_lights: WetLights  # the lights reflected down wet roads and puddles (not in the browser)
 var lights: AirLights  # the battle's lights in the smoke and the fog (both renderers)
 var shadow: SmokeShadow  # the shade the smoke and dust throw (not in the browser)
 var volume: FogVolume
@@ -132,6 +137,9 @@ func setup(a: Atmosphere) -> void:
 		headlights = Headlights.new()
 		add_child(headlights)
 		headlights.setup(world)
+		wet_lights = WetLights.new()
+		add_child(wet_lights)
+		wet_lights.setup(world)
 	if SmokeShadow.supported():
 		shadow = SmokeShadow.new()
 		add_child(shadow)
@@ -231,7 +239,7 @@ func apply_mood(m: String) -> void:
 	# (sRGB colours, as the moods' are: the mist near white, cooler at night;
 	# the haze the colour of the mood's air; smoke a sooty grey, dust the
 	# colour of dry earth)
-	var night := m == "night"
+	var night := Atmosphere.is_night(m)
 	mat.set_shader_parameter("mist_col", Color(0.42, 0.48, 0.6) if night else fog.lerp(Color(0.95, 0.96, 0.98), 0.6))
 	# (at night the damp air is pale: the moon barely lights it, so it shows only
 	# round the lamps and beams, and they light it near white)
@@ -272,6 +280,8 @@ func _process(dt: float) -> void:
 			trails.feed(grid.vehicle_dust)
 		trails.tick(dt, volume != null and volume.visible)
 	lights.tick(dt, world.fx.gunfx.now if world.fx and world.fx.gunfx else 0.0)
+	if wet_lights:
+		wet_lights.tick(lights, headlights)
 	if shadow:
 		shadow.tick(dt)
 	curtains.level = atmo.by_mood(RAIN_CURTAINS, 0.0)
