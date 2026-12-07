@@ -1547,7 +1547,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     fires (it starts to rise two seconds before the truck is ready), and the missile leaves from its mouth.
   - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
     Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
-    pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker
+    pellets falling away behind (`Fx.DECOYS`): white-hot, stopped by the air within a second or two and sinking as they
+    burn, each laying a rope of dense white smoke along its path that hangs and drifts for a quarter of a minute
+    (`GunFx.decoys`, smoke puffs born along the spark's own path, `GunFx.drag_at`). A salvo burns for two and a half seconds and each heat-seeker
     launched meanwhile has a chance to go for it instead (six in ten for a shoulder-fired missile, five in ten for
     a gun vehicle's), flying at the flares and bursting there. A radar-guided missile takes no notice. The
     transports, the light helicopters, the jets and the Xi'an carry none; a helicopter's load is replaced when
@@ -2684,9 +2686,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the muzzle and tumble away short (`Fx._sabot`). A grenade machine gun's 40 mm grenade, which has no tracer, is
   a dark blur lobbing out to the target (`GunFx._grenade_round`), and the burst of any gun's high-explosive round
   is shown when the round the eye follows gets there (Combat's `seen_after`, the EXPLODE event's seventh field,
-  held back in `Fx._later`); the damage is done when it's fired, as before. `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  held back in `Fx._later`); the damage is done when it's fired, as before. A mortar's smoke round is white
+  phosphorus: where it lands it bursts into a dozen burning lumps that arc up and out and fall back, white-hot,
+  each trailing a thick rope of white smoke (the "octopus"), and go on burning where they come down, while the
+  smoke screen builds up in the middle (`Fx.WP`, `GunFx.wp_burst`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
   S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
-  `grad`, `arty`, `bomb`, `ac105`, a helicopter's `pod` rocket or a `gmg` grenade; `FL_DEBUG_ROCKETS_AT` delays the
+  `grad`, `arty`, `mortar_smoke`, `bomb`, `ac105`, a helicopter's `pod` rocket, a `gmg` grenade, an aircraft's
+  `decoys` (`FL_DEBUG_ROCKETS_UP` m up) or an `a10` gun run; `FL_DEBUG_ROCKETS_AT` delays the
   first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw

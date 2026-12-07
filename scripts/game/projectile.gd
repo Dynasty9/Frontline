@@ -529,6 +529,8 @@ func _shell() -> void:
 	if ptype == "mortar":
 		world.combat.explode(target, {"dmg": 130.0, "radius": 6.5, "fling": 9.0, "at": 80.0, "top": true, "src": src, "team": team, "by": by, "size": 1.2, "struct_mult": 2.0})
 	else:
+		# (a white phosphorus round: its burst, then the smoke it leaves)
+		world.fx_event([Fx.WP, target])
 		world.spawn("projectile", {"ptype": "smoke", "team": team, "pos": target + Vector3(0, 0.2, 0), "vel": Vector3.ZERO, "thrower": thrower_id, "fuse": 0.0, "by": by})
 	world.despawn(self)
 
