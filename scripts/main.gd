@@ -33,6 +33,7 @@ var probe: PerfProbe
 var console: Console
 var args := {}
 var _quit_at := -1.0
+var _rematch := {}  # --rematch: the battle's options, until it has been started again
 ## How much longer than --quit-after a test client waits for the host's world
 ## before it gives up and quits anyway (its summary then says waited=-1).
 const CLIENT_WAIT := 300.0
@@ -52,6 +53,10 @@ var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
+## While the menu is up, what any battle's view needs is got ready behind it
+## (GameScripts.warm_view), this much of a frame at a time.
+var _warm_view := false
+const WARM_VIEW_US := 2000
 var _curtain_layer: CanvasLayer
 var _model_callback: JavaScriptObject
 
@@ -135,6 +140,8 @@ func _ready() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if args.has("managed-server"):
 		Net.game_start.connect(_on_game_start)
+		LocalServer.ahead_wanted.connect(_lay_out_ahead)
+		LocalServer.recycled.connect(_stand_by_again)
 		if args.has("standby"):
 			LocalServer.wait_child(String(args["managed-server"]))
 		else:
@@ -216,6 +223,7 @@ func _ready() -> void:
 		GameScripts.compile_in_background()
 		if args.is_empty() or args.has("prewarm"):
 			LocalServer.want_standby()
+			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
 	if args.has("menu-cursor"):
 		var mc := String(args["menu-cursor"]).split(",")
@@ -285,11 +293,6 @@ func _ready() -> void:
 	elif args.has("replay"):
 		open_replay(String(args.replay))
 	elif args.has("local-server"):
-		if args.has("prewarm"):
-			# --prewarm=S: the battle started S seconds after the menu, as a
-			# player would, its simulation started in the meantime
-			LocalServer.want_standby()
-			await get_tree().create_timer(float(args.prewarm)).timeout
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
@@ -307,6 +310,26 @@ func _ready() -> void:
 		if args.has("mission"):
 			options["mission"] = String(args.mission)
 			options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
+		if args.has("prewarm"):
+			# --prewarm=S: the battle started S seconds after the menu, as a
+			# player would, its simulation started in the meantime (and, as
+			# the menu has it, its battlefield laid out)
+			# (--prewarm=ready: as soon as that's laid out, however long this
+			# computer takes, or after two minutes)
+			LocalServer.hint(options)
+			LocalServer.want_standby()
+			if String(args.prewarm) == "ready":
+				var until := Time.get_ticks_msec() + 120000
+				while not LocalServer.standby_laid_out() and Time.get_ticks_msec() < until:
+					await get_tree().create_timer(0.2).timeout
+			else:
+				await get_tree().create_timer(float(args.prewarm)).timeout
+		if args.has("rematch"):
+			# --rematch=S: S seconds into the battle the player leaves it and
+			# starts the same one again, as from the menu (its simulation is
+			# the first battle's, kept: LocalServer.release)
+			_rematch = options
+			LocalServer.want_standby()
 		var err := LocalServer.launch(options, int(args.get("team", -1)))
 		if err != OK:
 			push_error("Local server launch failed: %d" % err)
@@ -546,10 +569,22 @@ func _on_game_start(s: Dictionary) -> void:
 			world.recording.finish()
 		world.name = "OldWorld"
 		world.queue_free()
-	world = GameScripts.load_script(GameScripts.WORLD).new()
-	world.name = "World"
-	world.settings = s
-	add_child(world)
+	# (a standby simulation) the battlefield it laid out ahead, if this is the
+	# battle it was laid out for
+	var given := false
+	if is_instance_valid(_ahead):
+		if bool(_ahead.get("waiting")) and LocalServer.fits(_ahead.get("settings"), s):
+			world = _ahead
+			given = true
+		else:
+			_ahead.name = "OldWorld"
+			_ahead.queue_free()
+		_ahead = null
+	if not given:
+		world = GameScripts.load_script(GameScripts.WORLD).new()
+		world.name = "World"
+		world.settings = s
+		add_child(world)
 	if cur:
 		world.build_stage.connect(func(text: String, frac: float):
 			if is_instance_valid(cur):
@@ -557,7 +592,13 @@ func _on_game_start(s: Dictionary) -> void:
 	if OS.has_feature("web"):
 		world.visible = false
 	# (with a window, a frame of the loading screen between its stages: World._breathe)
-	await world.build()
+	if given:
+		world.give_battle(s)
+		if world.building:
+			await world.built
+	else:
+		await world.build()
+	GameScripts.view_built()
 	if not is_instance_valid(world):
 		return
 	if OS.has_feature("web"):
@@ -865,6 +906,12 @@ func _reveal_next_frame(w: Node3D) -> void:
 		w.visible = true
 
 
+const WARM_UP_FRAMES := 24
+## (the frames are what compile the shaders; the time is for a computer that
+## draws them faster than the pipelines made in the background are ready)
+const WARM_UP_MS := 600
+
+
 ## After the build: hold the loading screen while the first frames render
 ## (and compile their shaders) behind it, then fade into the battlefield. A
 ## client's battle is still on its way from the host then: the screen stays up
@@ -882,15 +929,53 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + 24 or Time.get_ticks_msec() - t0 < 1100):
+	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
 		if not is_instance_valid(cur):
 			return
-		var k := clampf(float(Engine.get_frames_drawn() - f0) / 24.0, 0.0, 1.0)
+		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
 		cur.set_stage("Final checks" if k > 0.6 else "Deploying forces", 0.72 + 0.28 * k)
 		await get_tree().process_frame
 	if is_instance_valid(cur):
 		cur.set_stage("Ready", 1.0)
 		cur.finish(2.2)
+
+
+## (a battle's simulation, kept for the next battle: LocalServer.release) The
+## battle it fought goes, and its lobby with it, as when a host leaves one.
+func _stand_by_again() -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if world:
+		if world.recording:
+			world.recording.finish()
+		world.name = "OldWorld"
+		world.queue_free()
+		world = null
+	Net.leave()
+
+
+var _ahead: Node = null  # (a standby simulation) the world laid out ahead of its battle
+
+
+## (a standby simulation) Lays a battlefield out before its battle is
+## started: the world waits, built but for its forces (World.ahead), for
+## _on_game_start to give it the battle. One laid out for other settings goes
+## (and with no settings, none is laid out in its place).
+func _lay_out_ahead(s: Dictionary) -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if s.is_empty():
+		return
+	_ahead = GameScripts.load_script(GameScripts.WORLD).new()
+	_ahead.name = "World"
+	_ahead.set("settings", s)
+	_ahead.set("ahead", true)
+	add_child(_ahead)
+	_ahead.call("build")
 
 
 func _on_net_error(msg: String) -> void:
@@ -926,7 +1011,8 @@ func return_to_menu(msg: String) -> void:
 	if args.has("perf-json"):
 		push_error("Benchmark interrupted: " + msg)
 		get_tree().quit(1)
-	LocalServer.stop()
+	# (its simulation, loaded and running, is kept for the next battle)
+	LocalServer.release(world != null and bool(world.get("loaded")))
 	if args.is_empty() or args.has("prewarm"):
 		LocalServer.want_standby()  # (the next battle's)
 	if _curtains:
@@ -994,6 +1080,8 @@ func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:
+		if _warm_view:
+			GameScripts.warm_view(WARM_VIEW_US)
 		# --manual=category[,entry[,side]]: open the field manual on a page
 		if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
 			set_meta("manual_open", true)
@@ -1671,6 +1759,16 @@ func _process(_dt: float) -> void:
 	var run_t: float = world.time
 	if not world.srv:
 		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
+		var options := _rematch
+		_rematch = {}
+		print("REMATCH at t=%.1f" % world.time)
+		return_to_menu("")
+		var err := LocalServer.launch(options, int(args.get("team", -1)))
+		if err != OK:
+			push_error("Local server launch failed: %d" % err)
+			get_tree().quit(1)
+		return
 	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
 		set_meta("dropped", true)
 		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
