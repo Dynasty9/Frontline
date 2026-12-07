@@ -84,39 +84,6 @@ static func plane(s: float) -> PlaneMesh:
 	return m
 
 
-static var _ring_shader: Shader
-
-
-## Flat, anti-aliased selection ring drawn on the ground: a thin team-coloured line.
-static func ring_mat(c: Color) -> ShaderMaterial:
-	var key := "ring|" + c.to_html()
-	if _mats.has(key):
-		return _mats[key]
-	if _ring_shader == null:
-		_ring_shader = Shader.new()
-		_ring_shader.code = """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec4 col : source_color = vec4(0.4, 0.7, 1.0, 1.0);
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float w = fwidth(r) * 1.2;
-	// a crisp thin ring with a soft dark edge so it reads on any ground
-	float ring = smoothstep(0.84 - w, 0.84 + w, r) * (1.0 - smoothstep(0.92 - w, 0.92 + w, r));
-	float shade = smoothstep(0.78, 0.84, r) * (1.0 - smoothstep(0.92, 0.98, r));
-	ALBEDO = mix(vec3(0.0), col.rgb, ring);
-	ALPHA = clamp(ring * 0.95 + shade * 0.35, 0.0, 1.0) * col.a;
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = _ring_shader
-	m.set_shader_parameter("col", c)
-	m.render_priority = 2
-	_mats[key] = m
-	return m
-
-
 ## A box. Anything thicker than a sheet gets chamfered edges (BevelMesh), so
 ## every edge catches a highlight; very thin plates stay plain boxes.
 static func box(s: Vector3) -> Mesh:

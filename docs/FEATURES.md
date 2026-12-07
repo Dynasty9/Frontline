@@ -1099,6 +1099,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   radio, then banter, the nearest the middle first). The left column (the order of battle and the fire missions)
   steps back while the cursor is out on the battlefield and comes up as it goes to it (Settings > Interface >
   Quiet side panels). Finished mission objectives fold into one line (3 DONE) after a few seconds.
+- **Selection and hover marks** (`unit_marks.gd`): a selected man has a thin accent ring at his feet and a
+  selected vehicle four accent corner ticks round its hull, lying on the ground and tilted to its slope. Their lines
+  never get thinner than two pixels, so a selection reads from the command height as well as beside the men. The
+  squad or vehicle under the hand (on the ground, its symbol on the map or its row in the order of battle) gets the
+  same marks, lighter and in the text colour, or in the enemy's colour for an enemy in sight; they flicker on as the
+  hand arrives. Nothing the fog of war hides is marked. Where a building, a tree or a hull stands in front of a mark,
+  a faint copy shows through it, so a squad behind a house is still found. Two draws for any selection, view only.
 - **Hover cards** (`hud_pointer_overlay.gd`): the hand over a squad shows its card by the cursor: callsign and
   type, a pip per man and how many are fit to fight, its nerve, its ammunition, whether the XO has it, what it was
   told to do and what it's doing about it, and the man under the cursor (name, role, health, what he's doing).

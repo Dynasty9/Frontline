@@ -573,6 +573,27 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(16.0, true, true).timeout.connect(func():
 					if is_instance_valid(world) and world.winner < 0:
 						world.execute_cmd(b, {"t": "assault", "squads": [cell.sid], "pos": Vector3(-30, 0, -40), "face": Vector3(0, 0, 1)}))
+		"marks":
+			# the stage for the selection and hover marks (UnitMarks): two rifle
+			# squads and an MG team out in the open, an IFV and a tank beside
+			# them, a third squad behind a house, and a Rebel cell in sight
+			# across the field. Everyone holds his fire and stays put, so a
+			# picture taken with --select-all or --hover keeps.
+			_house(Vector3(26, 0, -6), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			var held: Array[Squad] = []
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 4)))
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(4, 0, 6)))
+			held.append(r.spawn_squad("mg_team", 0, a, Vector3(-4, 0, 14)))
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(26, 0, -16)))
+			held.append(r.spawn_squad("fighter_cell", 1, b, Vector3(-2, 0, -40)))
+			for sq in held:
+				for m: Soldier in sq.members:
+					m.roe = Soldier.Roe.HOLD
+				sq.order_stop()
+			for vk in [["ifv", Vector3(-16, 0, -10)], ["tank", Vector3(14, 0, -2)]]:
+				var mv: Vehicle = world.spawn("vehicle", {"vkind": vk[0], "team": 0, "owner": a, "pos": vk[1], "yaw": 0.3})
+				mv.roe = Soldier.Roe.HOLD
+				mv.order_stop()
 		"showroom":
 			var kinds := ["tank", "old_tank", "technical", "truck"]
 			for i in kinds.size():
