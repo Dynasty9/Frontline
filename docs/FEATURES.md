@@ -2806,7 +2806,13 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
 - **Guns.** The mouse lays the sight and the turret follows at its own traverse rate, so the gun can lag the
   sight. Weapons keep their rates of fire and reloads. The main gun and machine guns fire along the gun's line;
   self-propelled guns drop a round at a range set by how high the sight is laid; missiles need a vehicle, aircraft
-  or bunker near the sight line; a gunship's rockets go where the nose points.
+  or bunker near the sight line; a gunship's rockets go where the nose points. Soldiers are no bodies a ray
+  strikes, so the sight also looks for an enemy standing in its line (`Combat.man_on_line`, a little more room the
+  further out he is) and the guns fire at him rather than past him.
+- **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
+  `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
+  line as far as it reaches (400 m for a cannon, missile or gun; a machine gun's range and a half), as a chain of
+  circles along the line widening with distance. Unarmed vehicles see only the wider ring.
 - **Views.** Outside (behind the vehicle), Seat (the driver's, pilot's or coxswain's head), Sight (down the gun,
   three magnifications) and Hatch (the commander's head out of the top). From Seat, in anything that flies and in
   unarmed vehicles the view turns with the hull; otherwise the sight holds its bearing while the hull turns under it.

@@ -23,6 +23,8 @@ caption = "Flying an attack helicopter by hand, with speed, height, climb, torqu
 - **Guns:** the mouse lays the sight and the turret follows at its own speed. Left button fires the main
   armament, right the coaxial machine gun (or a gunship's rockets), F a missile at the vehicle, aircraft or
   bunker nearest the sight, G the smoke dischargers. Guns reload as fast as they always did.
+- **Seeing:** with you in charge the crew watch three times as far all round, and the gunner's sight shows
+  everything down the gun's line out to its range, so you can fight at the distance the gun reaches.
 - **Views:** V cycles outside, the driver's or pilot's seat, the gunner's sight (Z or the wheel changes its
   magnification) and the commander's hatch.
 - **Instruments:** speed, a heading tape with the sight's bearing, height and rate of climb in the air, engines
