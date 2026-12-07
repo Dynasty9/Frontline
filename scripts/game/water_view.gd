@@ -649,7 +649,7 @@ func apply_light(d: Dictionary, weights: Dictionary) -> void:
 	_pack()
 	for m in [mat, patch_mat]:
 		Mats.set_shared(m, "sea", sea)
-	mat.set_shader_parameter("shoal_tint", Color(0.055, 0.2, 0.18).lerp(Color(0.07, 0.125, 0.115), dull))
+	mat.set_shader_parameter("shoal_tint", Color(0.05, 0.155, 0.135).lerp(Color(0.07, 0.125, 0.115), dull))
 
 
 func _process(dt: float) -> void:
@@ -1434,7 +1434,7 @@ void fragment() {
 	vec2 g = gn.xz * mix(2.6, 1.5, far) + ripples(gp, water_time) * swell_k * 1.5;
 	if (coast.z > 0.5 && salt > 0.5) {
 		// the faces of the breakers coming in
-		g.x += (surf_hump(p + vec2(0.4, 0.0), into + 0.4) - surf_hump(p - vec2(0.4, 0.0), into - 0.4)) * 1.25 * SURF_H * sea.x * 1.5;
+		g.x += (surf_hump(p + vec2(0.4, 0.0), into + 0.4) - surf_hump(p - vec2(0.4, 0.0), into - 0.4)) * 1.25 * SURF_H * sea.x * 3.2;
 	}
 	// the current: a river runs down its bed (fastest in mid-stream, slack
 	// under the banks), the sea's chop runs before the wind, a pond's barely drifts
@@ -1471,7 +1471,7 @@ void fragment() {
 	}
 	float aer = clamp(dfm.b, 0.0, 1.0);
 	// (where a turning boat's wake lies over itself it must not stand up into a wall)
-	g += clamp(dslope, vec2(-0.8), vec2(0.8)) * 2.4;
+	g += clamp(dslope, vec2(-0.8), vec2(0.8)) * 1.6;
 	// fresh water: the wind's ripples, carried on the current
 	vec2 c1 = vec2(0.0);
 	vec2 c2 = vec2(0.0);
@@ -1533,7 +1533,7 @@ void fragment() {
 	// (churned water lies smooth: the wind's ripples can't get up on it)
 	chop *= 1.0 - 0.6 * aer;
 	// (how hard the wind sea runs: with the weather, more in the gusts, laid flat where the water's churned)
-	float seak = salt * mix(0.6, 1.4, smoothstep(0.3, 0.75, gust)) * (0.4 + 0.8 * sea.y) * (1.0 - 0.6 * aer) * swell_k;
+	float seak = salt * mix(0.45, 1.55, smoothstep(0.25, 0.75, gust)) * (0.4 + 0.8 * sea.y) * (1.0 - 0.6 * aer) * swell_k;
 	vec2 gs = g;
 	g += (c1 * 0.6 * (1.0 - far * 0.7) + c2 * 0.4 * (1.0 - smoothstep(25.0, 150.0, dist))) * chop * 1.5 * rippled + wind_sea * seak * 1.7;
 #if BAKED_SEA && WQ >= 1
@@ -1595,7 +1595,10 @@ void fragment() {
 #endif
 	// (the open sea runs deeper than the few metres carved into the map:
 	// darker the farther out)
-	float depth = rthick + salt * clamp(into - 20.0, 0.0, 90.0) * 0.2;
+	// (and a beach's shelf, a stride deep for metres and then dropping away,
+	// would show as two flat bands with a line between: the sea darkens
+	// evenly from the waterline out, as over a bed that just keeps sloping)
+	float depth = rthick + salt * (1.4 * smoothstep(3.0, 28.0, into) + 0.03 * pow(clamp(into - 12.0, 0.0, 90.0), 1.5));
 	vec3 tr = exp(-mix(fresh_absorb, sea_absorb, salt) * depth);
 	// (and the sunlight lighting the bed came down through the water first: a
 	// river's channel goes dark while its shallows stay bright)
@@ -1634,12 +1637,14 @@ void fragment() {
 		zone = smoothstep(17.0, 9.0, into) * smoothstep(-10.0, -1.0, into);
 		// each breaker spills unevenly along its length, here white, there hardly at all
 		float wob = texture(detail_tex, vec2(p.y / 45.0, floor(run) * 0.31)).r;
-		float strength = mix(0.6, 1.0, smoothstep(0.2, 0.8, wob)) * mix(0.7, 1.15, smoothstep(0.4, 1.2, sea.x));
-		surf = (smoothstep(0.0, 0.03, s) * exp(-s * 4.5) * 0.62 + exp(-s * 2.6) * 0.14) * strength * zone;
+		float strength = mix(0.4, 1.0, smoothstep(0.15, 0.85, wob)) * mix(0.7, 1.15, smoothstep(0.4, 1.2, sea.x));
+		// (the roller itself solid white a stride deep, a sheet of foam left
+		// sliding behind it that opens into lace before the next comes)
+		surf = (smoothstep(0.0, 0.02, s) * (exp(-s * 9.0) * 0.6 + exp(-s * 3.2) * 0.4) + exp(-s * 2.2) * 0.12) * strength * zone;
 		surf *= mix(0.65, 1.0, smoothstep(-4.0, 1.0, into));  // (thinning as it runs up the sand)
 	}
 	vec3 tint = mix(fresh_tint, mix(shoal_tint, sea_tint, smoothstep(1.0, 7.0, depth)), salt);
-	tint = mix(tint, surf_tint, zone * 0.4);
+	tint = mix(tint, surf_tint, zone * 0.25);
 	// water a screw or a shell has churned full of air: pale and milky, the
 	// bed lost under it
 	tint = mix(tint, mix(tint, shoal_tint, 0.6) * 1.15 + vec3(0.012), aer * 0.55);
@@ -1869,8 +1874,9 @@ void fragment() {
 		float x = abs(lat + fray * wash * 0.5 * min(a * 0.5, 1.0)) / (wash * (1.0 + fray * 0.5 * min(a * 0.4, 1.0))) + (l - 0.5) * 0.3 * min(a, 1.0);
 		float core = 1.0 - smoothstep(0.38 + (l - 0.5) * 0.45, 1.0, x);
 		float streak = texture(foam_tex, vec2(lat / wash * 0.45 + hb * 0.1, age * 0.05)).r;
-		amt = sqrt(spd) * (0.95 * exp(-age / 1.5) + 0.36 * exp(-age / 4.0) * streak) * core;
-		aer = sqrt(spd) * 0.7 * exp(-age / 3.2) * (1.0 - smoothstep(0.3, 0.95, x)) * smoothstep(0.0, 0.4, a) * mix(0.55, 1.0, l);
+		// (what's left of it lies in long streaks down her track, clear water between)
+		amt = sqrt(spd) * (0.95 * exp(-age / 1.3) + 0.55 * exp(-age / 3.2) * smoothstep(0.42, 0.75, streak)) * core;
+		aer = sqrt(spd) * 0.5 * exp(-age / 3.2) * (1.0 - smoothstep(0.1, 1.0, x)) * smoothstep(0.0, 0.4, a) * mix(0.55, 1.0, l);
 		// the waves that follow her: their crests square across her track (bent
 		// back toward the arms), as far apart as a wave must be to keep her
 		// speed - 2 pi v^2 / g - so they stand still beside her as she goes

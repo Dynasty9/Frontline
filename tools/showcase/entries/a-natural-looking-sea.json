@@ -1,11 +1,11 @@
 {
   "entry": "changelog/unreleased/a-natural-looking-sea.md",
-  "summary": "Water has a real sea's and a real river's colours, its foam thins to lace, the sun's glitter is a scatter of points and wakes fray as they fade.",
+  "summary": "Water has a real sea's and a real river's colours, its foam thins to lace, the sun's glitter is a scatter of points, wakes fray as they fade, and river banks carry reeds, turf and silt.",
   "medium": "still",
   "stage": "Off-screen game renders (tools/launch.py look): the naval scenario, seed 3, for the sea; a standard battle map, seed 3, for the river and the pond; fixed cameras, matched before/after",
   "rationale": "What changed is colour, foam and glitter at one moment: matched stills from the same seeded moment show the turquoise sea, the netted foam and the wave-wide glints against the new look.",
   "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
-  "before_ref": "main at 8d89ef92 (before the change) rendered with the same commands.",
+  "before_ref": "main at 8d89ef92 (before the change) rendered with the same commands; the ford and surf befores are this branch at a44408bf, before its shore pass.",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
     "wake": "--scenario=naval --seed=3 --nohud --focus=403,-66 --zoom=18 --cam-yaw=0 --shot-at=17",
@@ -13,11 +13,14 @@
     "offshore": "--scenario=naval --seed=3 --nohud --focus=470,-20 --zoom=80 --pitch=-35 --cam-yaw=0 --shot-at=8",
     "horizon": "--scenario=naval --seed=3 --nohud --focus=430,-20 --zoom=30 --pitch=-9 --cam-yaw=1.5708 --shot-at=8",
     "river": "--aivai --seed=3 --nohud --focus=-258,-40 --zoom=45 --pitch=-40 --cam-yaw=0 --shot-at=6",
-    "pond": "--aivai --seed=3 --nohud --focus=126,-273 --zoom=30 --pitch=-35 --cam-yaw=0 --shot-at=6"
+    "pond": "--aivai --seed=3 --nohud --focus=126,-273 --zoom=30 --pitch=-35 --cam-yaw=0 --shot-at=6",
+    "ford": "--aivai --seed=3 --nohud --focus=-277,-246 --zoom=22 --pitch=-45 --cam-yaw=0 --shot-at=6",
+    "surf": "--scenario=naval --seed=3 --nohud --focus=372,-45 --zoom=14 --pitch=-22 --cam-yaw=0.6 --shot-at=12",
+    "bank": "--aivai --seed=3 --nohud --focus=112,-262 --zoom=12 --pitch=-25 --cam-yaw=0.4 --shot-at=6 (after only)"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Unit tests water_sea (colours, spray) and water_deform pass; the world scene tests pass; a headless naval run exits clean",
+    "Unit tests water_sea (colours, spray, reeds, banks), water_deform and grass_stream pass; the world scene tests pass; a headless naval run exits clean",
     "GPU passes with the view held still (--gpu-profile, 1600x900, High, RTX 3090): open sea 7.4-7.6 ms before, 6.8-7.2 after; the beach 7.1-7.2 before, 6.8-7.0 after (a third open-sea run, disturbed by other work on the machine, read 9.8 and is left out)",
     "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the water drawn, no shader errors beyond those main has there"
   ],
@@ -29,7 +32,7 @@
   "sources": [
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-after.jpg",
-      "sha256": "08af79aadc3cd9cf4820490ada49fadacb24d9d1081e15a1e311f3f1ed73be04"
+      "sha256": "39d389afd493c375d4715598e10f1e19a56a2fab93c97b30271d28b187d41e44"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/wake-before.jpg",
@@ -37,7 +40,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-after.jpg",
-      "sha256": "3c8d3721ece25a5dd06ff5d36b86d97e81d7ad6aa7cd367106c471e43ad34a35"
+      "sha256": "0b3e1673ff82445273ceb1476c3ab54ddd4c2606273eff1217a42c9b7cf3bbc8"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/coast-before.jpg",
@@ -45,7 +48,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-after.jpg",
-      "sha256": "4a28acd853bc505ca2c7fc3b4bb972c225d40879488a873bfcfa2411b8757422"
+      "sha256": "6b2f185565417d25e9e5d58b73e51deaa5015ea81c24db46f8a99c6ccc94f03a"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/offshore-before.jpg",
@@ -53,7 +56,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-after.jpg",
-      "sha256": "1e1e93c4d36fb6ad0d469a24506eab78fe8638715400133997af7ca050217969"
+      "sha256": "1c55ea08b48722da5168c829e81118486179937519b8f83f8544295692774e2d"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/horizon-before.jpg",
@@ -61,7 +64,7 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-after.jpg",
-      "sha256": "4d03917cead7eccbd8ce949f86ea45b2d9db0f5a78489991a57b329e65c50947"
+      "sha256": "19abac9b22330869c6b8d9566e9a08458791c551aa10ad2f01494e547ccb26b5"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/river-before.jpg",
@@ -69,11 +72,31 @@
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-after.jpg",
-      "sha256": "0e602929141e9d736f5075264b950baa3e61799080c28e089d3dd8371a8d0a5f"
+      "sha256": "d446d55486b794a005250b5e5f696f0b92edf5f5a54cb143a52b5383ef704402"
     },
     {
       "file": "changelog/unreleased/a-natural-looking-sea/pond-before.jpg",
       "sha256": "b3068d3cdc8a8fe8f86cdd167731f88967862c67c2cccd363d15dcb28e63727a"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/ford-after.jpg",
+      "sha256": "771ae131871b7a265af2157d3b02e9e38bfa178aa1d70123a0f457dbf1cd6d39"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/ford-before.jpg",
+      "sha256": "06cbd4871bd669914063d35a79edd09948d94824e871f0f77182a8b516fd572e"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/surf-after.jpg",
+      "sha256": "ad41f0b1639250e90cd81ae02970a3f2b651b5d24ea9ff995bdf6dff155a84bd"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/surf-before.jpg",
+      "sha256": "95638fb1185081afce0ef10a35ffbc041ab83fff34e62999b53615ddd9b72029"
+    },
+    {
+      "file": "changelog/unreleased/a-natural-looking-sea/bank-after.jpg",
+      "sha256": "7fe0e343bf553837fce1c4d9ed6efa4854dc19ef5566fff24acc97d8a4eac285"
     }
   ],
   "output": null
