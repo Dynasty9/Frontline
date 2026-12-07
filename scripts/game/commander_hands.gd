@@ -63,7 +63,8 @@ func _build(team: int, weapon: String) -> void:
 	var fore := -0.3
 	if weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12), steel)
-		sight_y = 0.062  # the notch of the rear sight and the front post
+		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
+		_iron_sights(dark)
 		optic = false
 		muzzle = Vector3(0.0, 0.0, -0.565)
 		fore = -0.25
@@ -102,6 +103,32 @@ func _build(team: int, weapon: String) -> void:
 	light.shadow_enabled = false
 	light.position = Vector3(0.05, -0.05, -0.3)
 	add_child(light)
+
+
+## An AK's open sights as the eye behind them sees them: the rear leaf with
+## its notch, and the front post between its protecting ears, the post's tip
+## in the notch on the line of the eye. (The soldier's model has a solid block
+## for the rear sight, right from across a field and a wall across the glass
+## this close: it's hidden here.)
+func _iron_sights(dark: Color) -> void:
+	for m: Node in gun.get_children():
+		var mi := m as MeshInstance3D
+		if mi != null and absf(mi.position.z + 0.16) < 0.005 and mi.position.y > 0.04:
+			mi.visible = false
+	var steel := Res.mat(dark)
+	var top := sight_y
+	# the leaf, solid to a few millimetres under the line, and two cheeks
+	# either side of the notch above it (the notch a little wider than the
+	# post looks from here, so light shows either side of it)
+	var floor_y := top - 0.0028  # (deep enough to frame the tip, too shallow to show the handguard under it)
+	Res.mi(gun, Res.box(Vector3(0.032, floor_y - 0.035, 0.006)), steel, Vector3(0.0, (floor_y + 0.035) * 0.5, -0.16), Vector3.ZERO, false)
+	for side: float in [-1.0, 1.0]:
+		Res.mi(gun, Res.box(Vector3(0.0145, 0.0068, 0.006)), steel, Vector3(side * 0.00875, top + 0.0006, -0.16), Vector3.ZERO, false)
+	# the front post, its tip on the line, and the ears round it
+	Res.mi(gun, Res.box(Vector3(0.0042, top - 0.045, 0.004)), steel, Vector3(0.0, (top + 0.045) * 0.5, -0.48), Vector3.ZERO, false)
+	for side: float in [-1.0, 1.0]:
+		Res.mi(gun, Res.box(Vector3(0.003, top + 0.006 - 0.045, 0.012)), steel,
+			Vector3(side * 0.011, (top + 0.006 + 0.045) * 0.5, -0.48), Vector3.ZERO, false)
 
 
 ## A gloved hand at `at` on the gun, and the forearm back to `elbow`.
