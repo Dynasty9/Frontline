@@ -1,0 +1,34 @@
+{
+  "entry": "changelog/unreleased/grass-parts-round-men.md",
+  "title": "Grass parts round men and vehicles",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Men wading through a meadow push the grass aside and leave a lane of bent stems behind them, lying down they flatten it, and vehicles press it flat. It stands up again over some seconds.",
+  "medium": "still",
+  "stage": "Scenario off-screen (tools/launch.py look, --fixed-fps 30, Forward+): --scenario=attack --seed=3 --preset=high --perf=0 --nohud --shots=2 --shot-every=0.1. Close-up: --focus=-2,6 --zoom=14 --shot-at=10. Command height: --follow=0 --zoom=55 --shot-at=25 by day, --mood=dusk, --mood=night, and at dusk with --rendering-method gl_compatibility (--sampler-audit: 39 shaders, 0 over).",
+  "rationale": "The change is how the grass looks round men in a still frame. Both halves of each pair come from one run: FL_DEBUG_TRAMPLE_AFTER holds the effect back until the first screenshot is saved, and the second is taken 0.1 s later, so the map, seed, camera and men match (runs on their own were not repeatable enough). The close-up shows the parting plainly; the command-height sheet shows honestly that at 55 m in a short meadow the difference is small.",
+  "source_ref": "dines/grass-parts-round-men (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/grass-parts-round-men/close-before.jpg",
+      "sha256": "8c13c1e62bb6e866b197be2c23a2b6b6ba102274af897462ec3f9b34c7f9915e",
+      "caption": "Close-up, zoom 14, the effect held back (first shot)."
+    },
+    {
+      "file": "changelog/unreleased/grass-parts-round-men/close-after.jpg",
+      "sha256": "fdcedfab6904de0c5582f55d536fd081f24dec1cf32662e73cb8c95ad2bbcf71",
+      "caption": "The same moment 0.1 s later with the effect shown."
+    },
+    {
+      "file": "changelog/unreleased/grass-parts-round-men/command-height.jpg",
+      "sha256": "f7c4a7700dd6188aef85d732870b8f57f63c59efd71a508770b471b983bced0c",
+      "caption": "Rows day, dusk, night, dusk in the browser renderer: crop x700-1260, y140-420 of the 1600x900 frame at zoom 55; before | after."
+    }
+  ],
+  "output": null,
+  "validation": [
+    "Unit tests tests/unit/grass_trample.gd (5) pass; the full unit suite passes.",
+    "Frame cost (FL_DEBUG_TRAMPLE=1) in the attack scenario: 0.12-0.33 ms of script a frame with 18 units pressing; a stress case of 36 men moving inside the window among 200 averaged 0.25 ms.",
+    "No script or shader errors in Forward+ or Compatibility renders."
+  ]
+}

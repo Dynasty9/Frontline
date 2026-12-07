@@ -27,6 +27,7 @@ var _scar_dirty := false
 var bush: ArrayMesh
 var stone: ArrayMesh
 var woodland: Woodland
+var trample: GrassTrample  # where men and vehicles are pushing it down (the view's own)
 var canopy_img: Image
 var _shrub_noise := FastNoiseLite.new()
 var level := -1
@@ -60,6 +61,9 @@ func _ready() -> void:
 	bush_mat.set_shader_parameter("leaf_texture", preload("res://assets/foliage/broadleaf.png"))
 	bush_mat.set_shader_parameter("scar", scar_tex)
 	# (a shader, not a StandardMaterial3D, so that the stones go into cloud shade too)
+	trample = GrassTrample.new()
+	for m: ShaderMaterial in [mat, bush_mat]:
+		m.set_shader_parameter("trample_tex", trample.texture)
 	stone_mat = ShaderMaterial.new()
 	stone_mat.shader = CloudShadow.make(STONE_SHADER)
 	stone_mat.set_shader_parameter("stone_color", preload("res://assets/foliage/woodland/rock_moss_set_01-color.png"))
@@ -150,6 +154,7 @@ func _view_process(dt: float) -> void:
 	if not camera:
 		return
 	_stream(camera.global_position)
+	_trample(camera, dt)
 	if _chunk_task >= 0 and WorkerThreadPool.is_task_completed(_chunk_task):
 		WorkerThreadPool.wait_for_task_completion(_chunk_task)
 		_chunk_task = -1
@@ -161,6 +166,30 @@ func _view_process(dt: float) -> void:
 		_finish(_placed.pop_front())
 	if _chunk_task < 0 and not _queue.is_empty():
 		_dispatch(camera)
+
+
+## The grass round the camera pushed aside by what the player is shown of the
+## men and vehicles in it (GrassTrample).
+## (FL_DEBUG_TRAMPLE=0 leaves it standing; 1 prints what it costs a frame.
+## FL_DEBUG_TRAMPLE_AFTER=PATH paints it but shows it only once that file is
+## there: with --shots=2, the first screenshot before and the next one after,
+## of the same moment.)
+func _trample(camera: Camera3D, dt: float) -> void:
+	if _trample_off:
+		return
+	trample.update(atmo.world, GrassTrample.centre_for(camera), dt)
+	var at := trample.rect()
+	if not _trample_after.is_empty() and not FileAccess.file_exists(_trample_after):
+		at.w = 0.0
+	if at != _trample_at:
+		_trample_at = at
+		mat.set_shader_parameter("trample_at", at)
+		bush_mat.set_shader_parameter("trample_at", at)
+
+
+var _trample_at := Vector4.ZERO
+var _trample_off := OS.get_environment("FL_DEBUG_TRAMPLE") == "0"
+var _trample_after := OS.get_environment("FL_DEBUG_TRAMPLE_AFTER")
 
 
 func _exit_tree() -> void:
@@ -917,6 +946,8 @@ uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
+uniform sampler2D trample_tex : hint_default_black, filter_linear, repeat_disable;  // (GrassTrample)
+uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 once it's painted (GrassTrample.rect)
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 global uniform float rain_wet;  // how soaked everything out in the weather is (Atmosphere)
 // TERRAIN_TEXTURE_HELPER
@@ -930,9 +961,32 @@ varying float beaten;  // round a helipad, how hard its downwash has dried and f
 varying float burnt;
 varying float drifted;  // (snow) lying deep 1, thin where the wind or the sun has thinned it 0 (SnowLie)
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
+varying float pressed;  // pushed down by a man or a vehicle (GrassTrample)
 #ifdef CLOUD_PATTERN
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
+
+// How hard men and vehicles push the grass at `o` down, 0..1, and which way
+// it's pushed: down the slope of the trample map, away from what's pressing
+// it (GrassTrample). (0 off the map: the shader does nothing more there.)
+float trample(vec3 o, out vec2 away) {
+	away = vec2(0.0);
+	if (trample_at.w <= 0.0) {
+		return 0.0;
+	}
+	vec2 tuv = (o.xz - trample_at.xy) * trample_at.z;
+	if (any(lessThan(tuv, vec2(0.0))) || any(greaterThan(tuv, vec2(1.0)))) {
+		return 0.0;
+	}
+	float c = textureLod(trample_tex, tuv, 0.0).r;
+	if (c < 0.03) {
+		return 0.0;
+	}
+	float d = trample_at.z * 0.5;  // (half a metre either side)
+	away = vec2(textureLod(trample_tex, tuv - vec2(d, 0.0), 0.0).r - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r,
+		textureLod(trample_tex, tuv - vec2(0.0, d), 0.0).r - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	return smoothstep(0.04, 0.85, c);
+}
 
 void vertex() {
 	h = UV.y;
@@ -954,6 +1008,25 @@ void vertex() {
 	}
 	VERTEX.y *= 1.0 - burnt * 0.85;
 	VERTEX.xz *= 1.0 + burnt * 0.4;
+	// A man wading through it parts it round his legs, and it lies bent in a
+	// lane behind him; a vehicle presses it flat (GrassTrample). Each blade
+	// swings over about its root, away from him, or (in the middle of a lane,
+	// where nothing says which way) over its own lean, and the harder it's
+	// pressed the flatter it lies.
+	vec2 away;
+	pressed = trample(o, away);
+	if (pressed > 0.0) {
+		float xz_scale = length(MODEL_MATRIX[0].xyz);
+		// (the push into the clump's own turned and scaled frame)
+		vec2 push = (vec3(away.x, 0.0, away.y) * mat3(MODEL_MATRIX)).xz / max(0.01, xz_scale);
+		vec2 own = VERTEX.xz / max(0.01, length(VERTEX.xz));
+		vec2 dir = push * 4.0 + own * 0.35;
+		dir /= max(0.001, length(dir));
+		float bend = pressed * (1.05 + 0.35 * rnd);
+		float up = VERTEX.y;
+		VERTEX.y = up * cos(bend);
+		VERTEX.xz += dir * up * sin(bend) * length(MODEL_MATRIX[1].xyz) / max(0.01, xz_scale);
+	}
 	vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float here = terrain_height(deform_tex, at);
 	// snow buries the blades and weighs the rest down: all but buried where
@@ -976,7 +1049,7 @@ void vertex() {
 	VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
 	float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
-	float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
+	float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h * (1.0 - 0.8 * pressed);
 	VERTEX.x += sway;
 	VERTEX.z += sway * 0.5;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
@@ -997,6 +1070,9 @@ void fragment() {
 	// as it's beaten flat, not just its tips.
 	col = mix(col, dry_col * (1.0 + 0.2 * rnd), smoothstep(0.02, 0.3, beaten) * 0.85 * smoothstep(0.0, 0.4, h));
 	col *= mix(1.0, 0.86, wet) * (0.85 + 0.3 * rnd);
+	// (laid over, a blade shows its paler, sky-lit face: a trodden lane in a
+	// meadow reads lighter than the grass stood round it)
+	col *= 1.0 + 0.2 * pressed;
 	// scorched brown at the edge of a scar, burnt to black stubble where it burnt through
 	vec3 scorched = mix(vec3(0.09, 0.075, 0.05), vec3(0.026, 0.024, 0.021), smoothstep(0.55, 1.0, burnt));
 	col = mix(col, scorched, burnt * 0.9);
@@ -1040,6 +1116,30 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D trample_tex : hint_default_black, filter_linear, repeat_disable;  // (GrassTrample)
+uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 once it's painted (GrassTrample.rect)
+
+// How hard men and vehicles push the grass at `o` down, 0..1, and which way
+// it's pushed: down the slope of the trample map, away from what's pressing
+// it (GrassTrample). (0 off the map: the shader does nothing more there.)
+float trample(vec3 o, out vec2 away) {
+	away = vec2(0.0);
+	if (trample_at.w <= 0.0) {
+		return 0.0;
+	}
+	vec2 tuv = (o.xz - trample_at.xy) * trample_at.z;
+	if (any(lessThan(tuv, vec2(0.0))) || any(greaterThan(tuv, vec2(1.0)))) {
+		return 0.0;
+	}
+	float c = textureLod(trample_tex, tuv, 0.0).r;
+	if (c < 0.03) {
+		return 0.0;
+	}
+	float d = trample_at.z * 0.5;  // (half a metre either side)
+	away = vec2(textureLod(trample_tex, tuv - vec2(d, 0.0), 0.0).r - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r,
+		textureLod(trample_tex, tuv - vec2(0.0, d), 0.0).r - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	return smoothstep(0.04, 0.85, c);
+}
 global uniform float snow_cover;
 // (snow) where it lies on this bush: not where a fire or an engine has thawed
 // it (SnowMelt) or a blast has burnt the ground (the scar map, as the grass)
@@ -1066,6 +1166,15 @@ void vertex() {
 		VERTEX *= 0.0;  // blown away
 	}
 	float plant_y = VERTEX.y;
+	// a man pushing through it bends it aside; a vehicle rides it down (GrassTrample)
+	vec2 away;
+	float pushed = trample(MODEL_MATRIX[3].xyz, away);
+	if (pushed > 0.0) {
+		vec2 push = (vec3(away.x, 0.0, away.y) * mat3(MODEL_MATRIX)).xz;
+		push /= max(0.001, length(push));
+		VERTEX.xz += push * max(0.0, plant_y) * 0.45 * pushed;
+		VERTEX.y -= max(0.0, plant_y) * 0.45 * pushed;
+	}
 	VERTEX.y += gd / max(0.05, length(MODEL_MATRIX[1].xyz));
 	rnd = INSTANCE_CUSTOM.r;
 	vec3 o = MODEL_MATRIX[3].xyz;

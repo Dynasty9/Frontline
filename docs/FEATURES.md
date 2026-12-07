@@ -690,6 +690,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and greener on the same damp ground. Hill shoulders pass through stony grass before bare rock, pale talus
   collects where the ground eases off below a crag, rock within ~150 m of the camera gains a finer pass of
   the same scan, and the mud that slows men down shows as dark rutted soil.
+- Grass and meadow shrubs give way to what moves through them (`GrassTrample`): a man parts the clumps round
+  his legs and leaves a lane of bent, paler stems behind him; lying down he flattens a man's length of it; a
+  vehicle presses its footprint flat. The bent grass stands up again over some seconds. The view paints a
+  128 m map round the camera at half a metre a texel (Image blits on the main thread: a soft brush per unit, a
+  decay over the tiles that have been pressed), and the grass and bush shaders bend each blade away from what
+  presses it, down the map's slope, and lay it flatter the harder it's pressed. Only men and vehicles the local
+  player is shown press it, and the grass where one is lost from view stands up at once, so it never marks a
+  hidden man. Nothing is replicated and gameplay doesn't read it. It costs about 0.1-0.3 ms of a frame's
+  script with a few dozen men moving in view; `FL_DEBUG_TRAMPLE=0` turns it off, `=1` prints its cost.
 - Cloud shadows are a few hundred metres across and drift with the wind over the ground, grass and bushes.
 - Steep rock faces carry rain-cut gullies from an offline erosion bake (an original texture layer). Its channels run
   down the texture's v axis, which the ground shader's side projections map to world up, so they run downhill and
