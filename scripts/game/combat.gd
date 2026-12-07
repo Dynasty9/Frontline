@@ -257,7 +257,9 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		if w.get("airburst", false) and tgt is Soldier and world.terrain.in_trench(tgt.position) and Defs.flat(end - tgt.position).length() < 3.0:
 			# programmed airburst: the round bursts right over the trench
 			hep = Vector3(tgt.position.x, world.terrain.landform.height(tgt.position) + 1.4, tgt.position.z) + Vector3(world.rng.randf_range(-0.8, 0.8), 0, world.rng.randf_range(-0.8, 0.8))
-		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1})
+		# (the burst is seen when the grenade the eye follows out gets there)
+		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
+		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen})
 	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
@@ -406,7 +408,8 @@ func land_cannon_rounds() -> void:
 
 
 ## d keys: dmg, radius, fling, at (anti-armour), src, team, size, track, dir, top,
-## by (who called it in, when no src fired it: fire support, a mine)
+## by (who called it in, when no src fired it: fire support, a mine), seen_after
+## (seconds before the burst is shown: a round still in flight to the eye)
 func explode(pos: Vector3, d: Dictionary) -> void:
 	var was: Array = world.battle.blame(int(d.get("by", 0)), int(d.get("team", -1))) if d.get("src") == null else []
 	_explode(pos, d)
@@ -478,7 +481,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	# the flash and the burning fragments may set what's close alight
 	world.fires.blast(pos, bsize, r)
 	if not d.has("hull_normal"):
-		world.fx_event([Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he"))])
+		var later: float = d.get("seen_after", 0.0)
+		world.fx_event([Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he"))] if later <= 0.0 else [Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he")), false, Vector3.ZERO, later])
 		world.terrain.add_crater(pos, bsize)
 
 
