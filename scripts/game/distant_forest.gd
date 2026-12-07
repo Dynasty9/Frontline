@@ -272,6 +272,8 @@ varying float shade;
 varying float haze;
 varying vec3 frames;
 varying vec2 lighting;
+varying float flip;
+varying float tone;
 // CLOUD_SHADOW
 #ifdef CLOUD_ON
 varying float cloud_v;  // the sunlight the clouds let through at the tree
@@ -294,8 +296,14 @@ void vertex() {
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	// The image is captured around the physical crown centre at every elevation.
-	center.y += 7.2 * size;
-	vec3 point = center + right * VERTEX.x * size + up * VERTEX.y * size;
+	// (one bake of a handful of firs, made a whole forest: each tree drawn
+	// mirrored or not, a little taller or squatter, a shade of green its own)
+	float draw2 = fract(INSTANCE_CUSTOM.g * 7.13 + INSTANCE_CUSTOM.a * 3.71);
+	flip = step(0.5, draw2);
+	float stretch = 0.86 + 0.3 * fract(draw2 * 5.3);
+	tone = fract(draw2 * 11.7);
+	center.y += 7.2 * size * stretch;
+	vec3 point = center + right * VERTEX.x * size + up * VERTEX.y * size * stretch;
 	vec3 toward_camera = normalize(INV_VIEW_MATRIX[3].xyz - center);
 	float elevation = clamp(atan(toward_camera.y, length(toward_camera.xz)) / (PI * 0.125), 0.0, 4.0);
 	MODELVIEW_MATRIX = VIEW_MATRIX;
@@ -311,8 +319,9 @@ void vertex() {
 	haze *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, max(abs(center.x), abs(center.z))), air_inside);
 }
 void fragment() {
-	vec4 low = texture(atlas, vec3(UV, frames.x));
-	vec4 high = texture(atlas, vec3(UV, frames.y));
+	vec2 uv = vec2(mix(UV.x, 1.0 - UV.x, flip), UV.y);
+	vec4 low = texture(atlas, vec3(uv, frames.x));
+	vec4 high = texture(atlas, vec3(uv, frames.y));
 	if (OUTPUT_IS_SRGB) {
 		low.rgb = mix(low.rgb / 12.92, pow((low.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), low.rgb));
 		high.rgb = mix(high.rgb / 12.92, pow((high.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), high.rgb));
@@ -325,6 +334,7 @@ void fragment() {
 		float snowed = snow_cover * smoothstep(0.02, 0.09, lit + (0.6 - UV.y) * 0.05) * mix(0.35, 0.75, smoothstep(0.7, 0.2, UV.y));
 		leaf.rgb = mix(leaf.rgb, vec3(0.75, 0.78, 0.84) / (shade * 0.65), snowed * 0.7);
 	}
+	leaf.rgb *= mix(vec3(0.9, 0.98, 1.04), vec3(1.1, 1.04, 0.84), tone);
 	ALBEDO = leaf.rgb * shade * 0.65 * (1.0 - haze);
 	EMISSION = air_color * haze * 0.65;
 	if (OUTPUT_IS_SRGB) {

@@ -882,6 +882,7 @@ class ChunkJob:
 	var bush_xf: Array = []
 	var bush_cd: Array = []
 	var stone_xf: Array = []  # (standing on y 0: Grass._finish puts them on the ground)
+	var stone_cd: Array = []
 	var wood_xf: Array = []
 	var wood_cd: Array = []
 	var clutter_xf: Array = []  # [per GroundClutter mesh] (above the ground: the shader puts them on it)
@@ -1009,12 +1010,18 @@ class ChunkJob:
 			reed_xf.append(Transform3D(Basis(Vector3.UP, reed_rng.randf() * TAU).scaled(Vector3(sr, sr * reed_rng.randf_range(0.8, 1.45), sr)), p))
 			reed_cd.append(Color(1.0, reed_rng.randf(), reed_rng.randf_range(0.6, 1.0), 0.0))
 		for p in bushes:
+			# stretched one way more than the other, and leaning a little
 			var s2 := rng.randf_range(0.7, 1.6)
-			bush_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2, s2 * rng.randf_range(0.7, 1.0), s2)), p))
+			var tilt := Basis(Vector3(rng.randf_range(-1.0, 1.0), 0, rng.randf_range(-1.0, 1.0)).normalized(), rng.randf_range(0.0, 0.16))
+			bush_xf.append(Transform3D(tilt * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s2 * rng.randf_range(0.75, 1.25), s2 * rng.randf_range(0.65, 1.05), s2 * rng.randf_range(0.75, 1.25))), p))
 			bush_cd.append(Color(rng.randf(), rng.randf(), 0, 0))
 		for p in stones:
-			var s3 := rng.randf_range(0.15, 0.4)
-			stone_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s3, s3 * 0.6, s3)), Vector3(p.x, s3 * 0.15, p.z)))
+			# each stone of its own size, proportions and set in the ground at
+			# its own angle (one scanned stone, turned over and over)
+			var s3 := rng.randf_range(0.13, 0.45)
+			var lie := Basis(Vector3(rng.randf_range(-1.0, 1.0), 0, rng.randf_range(-1.0, 1.0)).normalized(), rng.randf_range(0.0, 0.5))
+			stone_xf.append(Transform3D(lie * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s3 * rng.randf_range(0.8, 1.25), s3 * rng.randf_range(0.45, 0.8), s3 * rng.randf_range(0.8, 1.25))), Vector3(p.x, s3 * 0.15, p.z)))
+			stone_cd.append(Color(rng.randf(), rng.randf(), 0, 0))
 		if not wood_aabbs.is_empty():
 			Woodland.place(self, wood_aabbs)
 		GroundClutter.place(self)
@@ -1060,7 +1067,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 		for pose: Transform3D in job.stone_xf:
 			pose.origin.y += atmo.world.ground_y(Vector3(pose.origin.x, 0, pose.origin.z))
 			sx.append(pose)
-			sc.append(Color(0, 0, 0, 0))
+			sc.append(job.stone_cd[sx.size() - 1])
 		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
 		sn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		nodes.append(sn)
@@ -1177,13 +1184,26 @@ func _make_bush() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 55127
-	for i in 80:
+	# A real shrub is a few clumps of shoots, not a ball: lobes of leaves of
+	# their own sizes round an off-centre heart, so the one mesh, turned and
+	# stretched bush by bush, never shows the same outline twice.
+	var lobes: Array[Vector4] = [Vector4(0, 0.6, 0, 0.55)]
+	for i in 4:
+		var la := rng.randf() * TAU
+		var lr := rng.randf_range(0.3, 0.48)
+		lobes.append(Vector4(cos(la) * rng.randf_range(0.3, 0.55), rng.randf_range(0.35, 0.9), sin(la) * rng.randf_range(0.3, 0.55), lr))
+	for i in 130:
+		var lobe: Vector4 = lobes[0] if i < 46 else lobes[1 + (i % 4)]
 		var angle := rng.randf() * TAU
-		var up := rng.randf_range(0.12, 1.15)
-		var radius := sqrt(rng.randf()) * 0.62 * sqrt(maxf(0.1, 1.0 - pow((up - 0.65) / 0.75, 2.0)))
-		var center := Vector3(cos(angle) * radius, up - 0.65, sin(angle) * radius)
-		var along := Vector3(cos(angle) * 0.6, rng.randf_range(0.4, 0.9), sin(angle) * 0.6).normalized()
-		var side := Vector3(-sin(angle), 0, cos(angle)).rotated(along, rng.randf_range(-0.7, 0.7))
+		var dir := Vector3(cos(angle), rng.randf_range(-0.7, 1.0), sin(angle)).normalized()
+		var center := Vector3(lobe.x, lobe.y - 0.65, lobe.z) + dir * lobe.w * sqrt(rng.randf())
+		center.y = maxf(center.y, -0.6)
+		var away := Vector3(center.x, 0, center.z)
+		if away.length() < 0.05:
+			away = Vector3(cos(angle), 0, sin(angle))
+		away = away.normalized()
+		var along := Vector3(away.x * 0.6, rng.randf_range(0.4, 0.9), away.z * 0.6).normalized()
+		var side := Vector3(-away.z, 0, away.x).rotated(along, rng.randf_range(-0.7, 0.7))
 		var width := rng.randf_range(0.08, 0.15)
 		var length := rng.randf_range(0.15, 0.25)
 		var normal := side.cross(along).normalized()
@@ -1273,6 +1293,10 @@ void vertex() {
 	}
 	// stand on the ground as it is now (shell holes, rims)
 	VERTEX.y += here / max(0.05, length(MODEL_MATRIX[1].xyz));
+	// each tuft laid over its own way and as far as it was (trodden, rained
+	// on, grown towards the light), so the one clump never stands twice alike
+	float lay = rnd * 43.7;
+	VERTEX.xz += vec2(cos(lay), sin(lay)) * fract(rnd * 7.31) * 0.35 * h * h;
 	float t = TIME * 1.7 + o.x * 0.21 + o.z * 0.13;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.35 + o.x * 0.02 + o.z * 0.015);
 	float sway = (sin(t) + 0.45 * sin(t * 2.7 + 1.3)) * wind * gust * h * h;
@@ -1335,6 +1359,7 @@ uniform float wind = 0.03;
 render_mode specular_disabled, cull_disabled;
 varying float plant_height;
 varying float rnd;
+varying float stand;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
@@ -1368,6 +1393,7 @@ void vertex() {
 	VERTEX.y += gd / max(0.05, length(MODEL_MATRIX[1].xyz));
 	rnd = INSTANCE_CUSTOM.r;
 	vec3 o = MODEL_MATRIX[3].xyz;
+	stand = clamp(0.5 + 0.9 * (sin(o.x * 0.031 + sin(o.z * 0.023) * 2.0) * 0.5 + sin(o.z * 0.043 - o.x * 0.017) * 0.5), 0.0, 1.0);
 	float t = TIME * 1.3 + o.x * 0.3;
 	VERTEX.x += sin(t) * wind * plant_y;
 	plant_height = plant_y;
@@ -1381,6 +1407,9 @@ void fragment() {
 	}
 	float up = smoothstep(0.0, 1.1, plant_height);
 	vec3 col = photograph.rgb * mix(vec3(0.7, 0.85, 0.7), vec3(1.0, 0.9, 0.65), rnd) * mix(0.65, 1.0, up);
+	// (and the bushes of one patch of ground a shade of their own: a
+	// hawthorn thicket darker, broom on a dry bank yellower)
+	col *= mix(vec3(0.82, 0.92, 0.86), vec3(1.15, 1.05, 0.75), stand) * (0.85 + 0.3 * fract(rnd * 3.1));
 	// snow caps the top of a bush in lumps on the leaves that face the sky,
 	// one bush more than the next; beside a fire it melts off, leaving the
 	// twigs dark and wet
@@ -1417,13 +1446,29 @@ uniform sampler2D stone_color : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone_surface : hint_normal, filter_linear_mipmap_anisotropic;
 // CLOUD_SHADOW
 varying vec3 wpos;
+varying vec3 wup;  // the stone's own up, to know its top from its foot
+varying vec2 pick;  // (INSTANCE_CUSTOM) this stone's own draws
+varying float foot;  // how near the ground this corner is (0 at the soil)
 void vertex() {
 	VERTEX.y -= 0.25; // The established scatter origin sits slightly above the soil.
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	foot = wpos.y - MODEL_MATRIX[3].y;
+	wup = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	pick = INSTANCE_CUSTOM.rg;
 }
 void fragment() {
 	vec4 photograph = texture(stone_color, UV);
-	ALBEDO = photograph.rgb;
+	// One scan, many stones: each of its own grey or buff, the top weathered
+	// paler or grown green with moss, the foot stained with the earth it sits in.
+	vec3 rock = photograph.rgb;
+	float grey = dot(rock, vec3(0.3, 0.55, 0.15));
+	rock = mix(rock, vec3(grey) * mix(vec3(1.06, 1.0, 0.9), vec3(0.95, 0.98, 1.03), pick.x), 0.55);
+	rock *= 0.75 + 0.5 * pick.y;
+	float top = clamp(normalize(wup).y, 0.0, 1.0);
+	float moss = smoothstep(0.55, 0.95, top) * smoothstep(0.35, 0.8, fract(pick.x * 5.3));
+	rock = mix(rock, vec3(0.06, 0.08, 0.025) * (0.8 + 0.5 * grey * 4.0), moss * 0.6);
+	rock = mix(rock, vec3(0.085, 0.065, 0.045), (1.0 - smoothstep(-0.2, 0.06, foot)) * 0.6);
+	ALBEDO = rock;
 	vec4 detail = texture(stone_surface, UV);
 	NORMAL_MAP = vec3(detail.rg, 1.0);
 	NORMAL_MAP_DEPTH = 0.8;
