@@ -1205,6 +1205,28 @@ func scenario(sname: String) -> void:
 			world.get_tree().create_timer(3.0, true, true).timeout.connect(func():
 				if is_instance_valid(world):
 					world.combat.explode(Vector3(-4.2, 0.6, -34.6), {"dmg": 500.0, "radius": 1.6, "struct_mult": 3.0, "size": 1.2, "team": -1}))
+		"hidden":
+			# men out of the camera's sight (UnitSilhouette): a rifle squad and a
+			# tank waiting behind two houses, an MG team under the trees of a
+			# wood, and a Rebel cell behind a third house, seen from the side by
+			# an AT team out on the flank. Everyone holds his fire, so the
+			# picture keeps.
+			_house(Vector3(-14, 0, -20), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_house(Vector3(-30, 0, -18), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_house(Vector3(24, 0, -53), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_woods(Vector3(14, 0, -22), 30)
+			var held: Array[Squad] = []
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, -26.5)))
+			held.append(r.spawn_squad("mg_team", 0, a, Vector3(14, 0, -22)))
+			held.append(r.spawn_squad("at_team", 0, a, Vector3(54, 0, -60)))
+			held.append(r.spawn_squad("fighter_cell", 1, b, Vector3(24, 0, -61)))
+			for sq in held:
+				for m: Soldier in sq.members:
+					m.roe = Soldier.Roe.HOLD
+				sq.order_stop()
+			var held_tank: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(-30, 0, -25), "yaw": 0.0})
+			held_tank.roe = Soldier.Roe.HOLD
+			held_tank.order_stop()
 		"gdrill":
 			# grenade drill: frags with all sorts of fuses land among a squad
 			# crowded round a wounded man (the reflexes, over and over)

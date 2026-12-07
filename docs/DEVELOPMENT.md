@@ -441,6 +441,8 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
 --scenario=church                                     the parish church held by a fighter cell; two squads clear it by its west door and south porch
+--scenario=hidden                                     men and a tank behind houses and in a wood, a Rebel cell in sight past a
+                                                      third house, all holding fire: the stage for the hidden-unit shapes
 --scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall
                                                       and the floor above comes down with its roof (storey_fell)
 --scenario=gdrill                                     grenade drill: frags with all sorts of fuses land among a squad round its wounded

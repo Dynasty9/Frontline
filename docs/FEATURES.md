@@ -1814,6 +1814,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Men and vehicles seen through what hides them** (`unit_silhouette.gd`): in a town or a wood a commander lost
+  track of his men the moment a roof or the trees came between them and the camera. Where a building, a wall, a roof
+  or a canopy hides one of the player's own or allied men or vehicles, or an enemy he can see right now, a faint wash
+  of its side's colour (`Defs.TEAM_COLORS`, a little stronger at the edges) is drawn over what hides it, as RTS games
+  draw their occluded units. An enemy hidden by fog of war or concealment isn't drawn at all, so the shape gives
+  nobody away. The shape tests the depth it's drawn over: what stands less than 0.6 m in front of a man (3.5 m of a
+  vehicle) is his own body or her own turret, and what lies less than 1.3 m above the ground (from the landform's
+  4 m grid, as a small texture) is the ground's: a fold of it, a trench's lip, long grass or a low wall a man lies
+  behind outlines nobody. Only a man or vehicle that trees, a building's walls or the heavy cover along them may hide
+  (in the cover map's cells towards the camera, 24 m out, looked at twice a second) gets a shape at all: most stand
+  in the open. Men are drawn from the distant men's baked poses (close men too), one MultiMesh a pose and 64 m cell,
+  so a platoon behind a row of houses is a few draws; a vehicle from the coarse meshes it shows from afar (some 28
+  surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
+  them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
+  dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
+  `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
+  stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
