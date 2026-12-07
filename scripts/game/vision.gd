@@ -98,7 +98,7 @@ static func observers(w: World, team: int, marks: Array = [], structures = null,
 
 ## What a vehicle with a player at its controls sees. Left to itself a crew
 ## watches the ground round it (its `sight`); a player uses what the vehicle
-## was built with. Head out of the hatch with binoculars the commander sees
+## carries. Head out of the hatch with binoculars the commander sees
 ## PILOT_ROUND times as far all round, and the gunner's sight sees down the
 ## gun's line as far as it can lay a round (`piloted_reach`): a narrow field,
 ## made here of a few overlapping rounds of ground along that line.

@@ -98,24 +98,26 @@ test("a boat steered by hand", async () => {
   assert.ok(Math.abs(now.yaw - rhib.yaw) > 0.2, "and answers her helm");
 });
 
-test("a mounted machine gun laid on men in the open hits them", async () => {
+test("a machine gun laid on men in the open hits them", async () => {
   // (soldiers are no bodies the physics rays strike: the sight has to find
   // the man standing in its line, or every round flies on past him)
-  await game.load({ scenario: "roster", seed: 3, static: true });
-  const car = await one({ kind: "hunter_hmg" });
+  await game.load({ scenario: "tank", seed: 3, static: true });
+  const tank = await one({ kind: "tank" });
   const men = (await game.query("soldiers", { team: 1 })).soldiers;
-  const man = men.reduce((a, b) =>
-    Math.hypot(a.pos[0] - car.pos[0], a.pos[1] - car.pos[1]) < Math.hypot(b.pos[0] - car.pos[0], b.pos[1] - car.pos[1]) ? a : b,
-  );
-  await game.order(0, "pilot", { vehicle: car.id });
-  // the yaw that looks at him (forward is -z at yaw 0), laid level
-  const dx = man.pos[0] - car.pos[0];
-  const dz = man.pos[1] - car.pos[1];
-  const yaw = Math.atan2(-dx, -dz);
-  await game.order(0, "pilot_input", { aim_yaw: yaw, aim_pitch: -0.01, brake: true });
-  await game.step(4);
-  await game.order(0, "pilot_input", { aim_yaw: yaw, aim_pitch: -0.01, brake: true, fire: true });
-  await game.step(6);
+  await game.order(0, "pilot", { vehicle: tank.id });
+  // a gunner follows his man: every half second the sight laid afresh on the
+  // nearest enemy standing in the open (not inside a vehicle), the coaxial
+  // gun's trigger held once the turret has had time to come round
+  for (let i = 0; i < 24; i++) {
+    const open = (await game.query("soldiers", { team: 1 })).soldiers.filter((s) => s.life === "ALIVE" && !s.riding);
+    if (open.length === 0) break;
+    const d = (s) => Math.hypot(s.pos[0] - tank.pos[0], s.pos[1] - tank.pos[1]);
+    const man = open.reduce((a, b) => (d(a) < d(b) ? a : b));
+    const yaw = Math.atan2(-(man.pos[0] - tank.pos[0]), -(man.pos[1] - tank.pos[1]));
+    const pitch = Math.atan2(man.height + 1.2 - 2.3, d(man));
+    await game.order(0, "pilot_input", { aim_yaw: yaw, aim_pitch: pitch, brake: true, fire2: i >= 8 });
+    await game.step(0.5);
+  }
   const { counters } = await game.stats();
   assert.ok(counters.pilot_mg >= 5, `the gun fired (${counters.pilot_mg} rounds)`);
   assert.ok(counters.pilot_mg_on_man >= 1, `laid on a man, the sight is on him (${counters.pilot_mg_on_man ?? 0} rounds at him)`);
