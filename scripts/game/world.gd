@@ -200,17 +200,25 @@ static func view_assets() -> PackedStringArray:
 	if not InfantryAssets.gameplay_model.is_empty():
 		paths.append(InfantryAssets.gameplay_model)
 		paths.append(InfantryAssets.Rifle.SCENE)
+		# (and the clips the first man drawn in full has read and fitted to his
+		# rig, a hundred files and more, most of a second of the first battle)
+		for path: String in SoldierModel.clip_files():
+			if path not in paths:
+				paths.append(path)
 	return paths
 
 
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
-## battle's loading screen. True once they're all there.
+## battle's loading screen. Then the shapes the trees come in
+## (Structure.warm_tree_shapes). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
 	VehicleModels.step_spares(budget_us)
-	return VehicleModels.spares_ready()
+	if not VehicleModels.spares_ready():
+		return false
+	return Structure.warm_tree_shapes(budget_us)
 
 
 ## The squads each side starts a battle with (see MapGen.generate).
@@ -418,11 +426,14 @@ func build() -> void:
 			# The first soldier drawn in full loads the infantry character, its
 			# rifle and its clips, a second and more: here, behind the loading
 			# screen, not when the first man walks up to the camera.
+			var warm_started := Time.get_ticks_usec()
 			var warm := SoldierModel.new()
 			warm.host_world = self
 			add_child(warm)
 			warm.build("rifleman", 0, 1)
 			warm.queue_free()
+			if OS.has_environment("FL_DEBUG_LOAD"):
+				print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -762,7 +773,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
-	Structure.clear_tree_shapes()
+	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)

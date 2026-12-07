@@ -25,6 +25,13 @@ var _warmup: Array = []
 ## battle: a run of slow frames each time reinforcements of a new kind arrived.
 var _baking: Array = []
 const BAKING_MAX := 4
+## Under the loading screen there is no frame to keep smooth, and the screen
+## waits for the last pose: taking one a frame, the ninety poses of a battle's
+## opening squads (a few milliseconds each to pose and gather) took ninety
+## frames, most of them after everything else had arrived. So a frame there
+## poses as many as fit this long, and the workers take them as they come.
+var loading_pose_us := 12000
+const LOADING_BAKING_MAX := 32
 ## Team -> a pose that is ready (another kind's standing still) for men whose
 ## own aren't yet: a few pixels tall at that range, for a few frames.
 var _stand_in := {}
@@ -202,11 +209,15 @@ func _bake_poses() -> void:
 			if _baking[i][3] and not _stand_in.has(team):
 				_stand_in[team] = key
 			_baking.remove_at(i)
-	if _warmup.is_empty() or _baking.size() >= BAKING_MAX:
-		return
-	var pose: Array = _warmup.pop_front()
-	var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
-	_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+	var loading := world != null and world.has_view and not world.loaded
+	var most := LOADING_BAKING_MAX if loading else BAKING_MAX
+	var started := Time.get_ticks_usec()
+	while not _warmup.is_empty() and _baking.size() < most:
+		var pose: Array = _warmup.pop_front()
+		var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
+		_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+		if not loading or Time.get_ticks_usec() - started >= loading_pose_us:
+			break
 
 
 func _exit_tree() -> void:
