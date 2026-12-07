@@ -3897,6 +3897,7 @@ func _gunship_tick(dt: float) -> void:
 	_fly_to(want, dt, face)
 	_turret_tick(dt)
 	_fire_tick()
+	_ripple_tick()
 	if has_t and rocket_t <= 0.0 and _aim_err() < 0.35 and may_engage(target):
 		var dist := Defs.flat(target.position - position).length()
 		var worth := target is Vehicle or target is Structure
@@ -3911,16 +3912,32 @@ func _gunship_tick(dt: float) -> void:
 			_rocket_salvo()
 
 
+## A salvo of rockets ripples off the pods, left and right in turn a tenth of a
+## second or so apart, as the pilot holds the trigger: not all at once. Where
+## each goes is settled as the salvo starts (the same draws as ever), so a
+## target that dies part way through still gets the rest of it.
+const RIPPLE := 0.12
+var _ripple: Array = []  # [when, which pod side (+1/-1), aim point] rockets still to leave
+
+
 func _rocket_salvo() -> void:
-	var fwd := Defs.dir_of(rotation.y)
-	var side := fwd.cross(Vector3.UP)
 	for i in int(vdef.get("rockets", 4)):
-		var from := position + Vector3(0, 1.2, 0) + side * (1.0 if i % 2 == 0 else -1.0) * 1.1 + fwd * 1.0
 		var aim: Vector3 = target.center_point() + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5))
-		var v := (aim - from).normalized() * 75.0
+		_ripple.append([world.time + i * RIPPLE, 1.0 if i % 2 == 0 else -1.0, aim])
+	_ripple_tick()
+
+
+## (host) Fires the rockets of a salvo whose time has come.
+func _ripple_tick() -> void:
+	while not _ripple.is_empty() and world.time >= float(_ripple[0][0]) - 0.001:
+		var r: Array = _ripple.pop_front()
+		var fwd := Defs.dir_of(rotation.y)
+		var side := fwd.cross(Vector3.UP)
+		var from := position + Vector3(0, 1.2, 0) + side * float(r[1]) * 1.1 + fwd * 1.0
+		var v := ((r[2] as Vector3) - from).normalized() * 75.0
 		world.spawn("projectile", {"ptype": "rocket", "team": team, "pos": from, "vel": v, "thrower": eid})
 		world.fx_event([Fx.LAUNCH, from, v.normalized()])
-	last_fire_t = world.time
+		last_fire_t = world.time
 
 
 # --- helicopters ------------------------------------------------------------------------

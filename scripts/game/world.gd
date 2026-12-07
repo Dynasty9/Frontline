@@ -755,7 +755,7 @@ func gone_entity(eid: int) -> Entity:
 ## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
 ## or sam (a missile steers for a point 35 m past the focus, a little high);
 ## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
-## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
+## past the focus); grad (a rocket launched just short of it); frag, smoke (a thrown grenade); bomb (dropped from a pass
 ## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
 ## rocket, fired a little from above); gmg (a 40 mm grenade from 30 m off);
 ## decoys (an aircraft's flares, popped FL_DEBUG_ROCKETS_UP m (25) over the
@@ -804,9 +804,9 @@ func _debug_rocket_pass() -> void:
 			# (FL_DEBUG_ROCKETS_TEAM=1: the other side's, the smaller 122 mm rocket)
 			spawn("projectile", {"ptype": kind, "team": OS.get_environment("FL_DEBUG_ROCKETS_TEAM").to_int(), "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
 			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
-		"frag":
+		"frag", "smoke":
 			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
-			spawn("projectile", {"ptype": "frag", "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
 		"bomb":
 			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
 		"ac105", "ac40", "ac25":

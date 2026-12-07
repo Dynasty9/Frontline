@@ -1508,7 +1508,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   wreck paint, turret and skirt fields.
 - Coalition: battle tank, **IFV** (tracked, 25 mm with airburst rounds, carries a four-man fire team), **Humvee**
   (.50 cal), supply helicopter, **attack helicopter** (circles its target with a 30 mm chain gun firing explosive
-  rounds, plus rocket salvos).
+  rounds, plus rocket salvos that ripple off the pods left and right in turn, about an eighth of a second apart,
+  as the pilot holds the trigger: `Vehicle._rocket_salvo`, each rocket's aim settled as the salvo starts).
 - Rebels: old tank, **BTR** (eight-wheeled APC, 14.5 mm, carries a fighter cell), technical, **AA technical** (twin
   23 mm that tears helicopters and drones apart), FPV operators with kamikaze drones, RPG teams.
 - **Mechanised infantry**: IFVs and BTRs come off the line loaded. The troops ride inside and dismount when the
@@ -2691,7 +2692,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   each trailing a thick rope of white smoke (the "octopus"), and go on burning where they come down, while the
   smoke screen builds up in the middle (`Fx.WP`, `GunFx.wp_burst`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
   S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
-  `grad`, `arty`, `mortar_smoke`, `bomb`, `ac105`, a helicopter's `pod` rocket, a `gmg` grenade, an aircraft's
+  `grad`, `arty`, `mortar_smoke`, a thrown `frag` or `smoke` grenade, `bomb`, `ac105`, a helicopter's `pod` rocket, a `gmg` grenade, an aircraft's
   `decoys` (`FL_DEBUG_ROCKETS_UP` m up) or an `a10` gun run; `FL_DEBUG_ROCKETS_AT` delays the
   first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
