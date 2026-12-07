@@ -64,6 +64,7 @@ var cam: RtsCamera
 var input: PlayerInput
 var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
+var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
 var next_sid := 1
 var commanders: Array = []
@@ -184,6 +185,10 @@ func _ready() -> void:
 	add_child(coop)
 	if settings.get("replay", false):
 		coop.set_process(false)
+	pilot = Pilot.new()
+	pilot.name = "Pilot"
+	pilot.world = self
+	add_child(pilot)
 	if has_view:
 		phys = PhysicsFx.new(self)
 		phys.name = "Phys"
@@ -755,10 +760,19 @@ func gone_entity(eid: int) -> Entity:
 ## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
 ## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
 ## on the screen, so a render catches a rocket in flight where it looks (its
-## launch blast too). FL_DEBUG_ROCKETS_KIND=recoilless, atgm or sam for the
-## others (a missile steers for a point 35 m past the focus, a little high).
+## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
+## or sam (a missile steers for a point 35 m past the focus, a little high);
+## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
+## past the focus); grad (a rocket launched just short of it); frag, smoke (a thrown grenade); bomb (dropped from a pass
+## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
+## rocket, fired a little from above); gmg (a 40 mm grenade from 30 m off);
+## decoys (an aircraft's flares, popped FL_DEBUG_ROCKETS_UP m (25) over the
+## focus as it crosses at 110 m/s); a10 (a gun run on the focus, coming in
+## from the left of the screen).
+## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default);
+## FL_DEBUG_ROCKETS_OFF=M: fired from M m off to the side (25), 2 to watch it leave.
 var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
-var _debug_rocket_at := 1.0
+var _debug_rocket_at := OS.get_environment("FL_DEBUG_ROCKETS_AT").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_AT") else 1.0
 
 
 func _debug_rocket_pass() -> void:
@@ -766,15 +780,68 @@ func _debug_rocket_pass() -> void:
 		return
 	_debug_rocket_at = time + _debug_rockets
 	var at := cam.focus_pos if cam else Vector3.ZERO
+	at.y = ground_y(at)
 	var across := Vector3.RIGHT
 	if cam and cam.cam:
 		across = Defs.flat(cam.cam.global_basis.x).normalized()
-	var from := at - across * 25.0
+	var from := at - across * (OS.get_environment("FL_DEBUG_ROCKETS_OFF").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_OFF") else 25.0)
 	from.y = ground_y(from) + 1.6
 	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
-	var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
-	spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, ground_y(at) + 2.5, 0)})
-	fx_event([Fx.LAUNCH, from, across])
+	match kind:
+		"cannon", "apfsds":
+			# (apfsds: fired from just short of the focus, and shown shedding its
+			# sabot as a round fired at a vehicle does)
+			var to := at + across * 60.0 + Vector3(0, 1.0, 0)
+			if kind == "apfsds":
+				from = at - across * 4.0 + Vector3(0, 2.2, 0)
+				if fx:
+					fx._sabot(from, (to - from).normalized())
+			fx_event([Fx.CANNON, from, to, 0])
+		"mortar", "mortar_smoke", "mortar_illum", "arty":
+			# a long arc whose last stretch comes down through the frame
+			var o := at - across * 160.0
+			o.y = ground_y(o) + 3.0
+			var tgt := at + across * 18.0
+			var T := (4.5 if kind != "arty" else 6.0) + 178.0 / float({"arty": 110.0}.get(kind, 60.0))
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": T, "thrower": 0})
+		"grad":
+			# launched just off to one side, so its burn climbs through the frame
+			var o := at - across * 15.0
+			o.y = ground_y(o) + 1.5
+			var tgt := at + across * 300.0
+			# (FL_DEBUG_ROCKETS_TEAM=1: the other side's, the smaller 122 mm rocket)
+			spawn("projectile", {"ptype": kind, "team": OS.get_environment("FL_DEBUG_ROCKETS_TEAM").to_int(), "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
+			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
+		"frag", "smoke":
+			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
+		"bomb":
+			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
+		"ac105", "ac40", "ac25":
+			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
+		"gmg":
+			# a grenade machine gun's round from 30 m off, across the focus to burst 20 m past it
+			var o := at - across * 30.0 + Vector3(0, 2.6, 0)
+			var tgt := at + across * 20.0 + Vector3(0, 0.05, 0)
+			tgt.y = ground_y(tgt) + 0.05
+			fx_event([Fx.EXPLODE, tgt, 0.38, "he", false, Vector3.ZERO, GunFx.flight_time("gmg", o.distance_to(tgt))])
+			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "gmg", 0])
+		"decoys":
+			var up := OS.get_environment("FL_DEBUG_ROCKETS_UP").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_UP") else 25.0
+			fx_event([Fx.DECOYS, 0, at - across * 12.0 + Vector3(0, up, 0), across * 110.0])
+		"a10":
+			var st := at + across * Projectile.A10_START
+			st.y = maxf(terrain.landform.height(at), terrain.landform.height(st)) + Projectile.A10_ALT
+			spawn("projectile", {"ptype": "a10", "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
+		"pod":
+			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
+			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
+			spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
+		_:
+			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})
+			fx_event([Fx.LAUNCH, from, across])
 
 
 func _sweep_graveyard() -> void:
@@ -1075,6 +1142,8 @@ func _simulate(dt: float) -> void:
 			net_in_bps = _net_in / _net_in_t
 			_net_in = 0.0
 			_net_in_t = 0.0
+		if pilot:
+			pilot.local_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1094,6 +1163,9 @@ func _simulate(dt: float) -> void:
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
+	if pilot:
+		pilot.host_tick()
+		pilot.local_tick(dt)
 	for e in soldiers.duplicate():
 		if not e.gone:
 			e.sim(dt)
@@ -2577,7 +2649,37 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	# smoke are only how they fight, and leave them with him
 	if delegation and peer > 0 and not t in ["delegate", "take_back", "stance", "roe", "prio", "pop_smoke", "drill"]:
 		delegation.release(sqs, vehs, "back under your command")
+	if t != "dismount" and t != "pop_smoke":
+		# a vehicle with a player at its controls is his: orders pass it by
+		vehs = vehs.filter(func(v: Vehicle) -> bool: return not v.piloted)
 	match t:
+		"pilot":
+			# take a vehicle's controls (see Pilot): any of your side's, the
+			# ones that run themselves included
+			var seat = entities.get(int(d.get("vehicle", 0)))
+			if seat is Vehicle and can_command_unit(peer, seat.team, seat.owner_peer) and pilot.take(peer, seat):
+				if not seat.is_auto():
+					take_command(peer, [], [seat])
+		"unpilot":
+			# hand a vehicle back; with none, the hands come off his commander
+			if pilot.seats.has(peer):
+				if pilot.can_leave(peer):
+					pilot.leave(peer)
+				else:
+					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
+			else:
+				pilot.free_body(peer)
+		"drop":
+			# his commander, by parachute over that spot (or, with one on the
+			# field already, back into him): see Pilot.drop
+			if d.get("pos") is Vector3:
+				pilot.drop(peer, d.pos)
+		"pilot_input":
+			# the controls held as given until told otherwise: how a side's AI
+			# (and a test) flies what it has taken. A player's own hands come
+			# tick by tick instead (Pilot._rpc_input).
+			if peer < 0:
+				pilot.hold(peer, d)
 		"delegate":
 			# hand them to the XO with an intent: hold a sector, take an
 			# objective, screen, wait in reserve, ambush (see Delegation)
@@ -2948,6 +3050,7 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
+	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
 	if LocalServer.child:

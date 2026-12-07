@@ -145,6 +145,9 @@ var UNITS := {
 	"aa_soldier": {"name": "AA Specialist", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"igla": {"name": "Igla Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"bearer": {"name": "Stretcher Bearer", "team": -1, "weapon": "", "hp": 100.0, "frags": 0, "smokes": 0, "build": 0.0, "heal": 1.5, "bearer": true},
+	# the player himself on the field (Pilot): one a player, dropped by parachute; in no squad, and never recruited
+	"commander": {"name": "Commander", "team": 0, "weapon": "rifle", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
+	"r_commander": {"name": "Commander", "team": 1, "weapon": "ak", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
 }
 
 var SQUADS := {

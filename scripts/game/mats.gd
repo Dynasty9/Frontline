@@ -515,6 +515,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 static var _paving := {}
 static var _crater_tex: Texture2DArray = null
 static var _trench_tex: Texture2D = null
+static var _wear_tex: Texture2D = null
 
 
 static func paving(kind: String) -> ShaderMaterial:
@@ -543,6 +544,8 @@ static func paving(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 	if _trench_tex:
 		m.set_shader_parameter("trench_tex", _trench_tex)
+	if _wear_tex:
+		m.set_shader_parameter("ground_wear", _wear_tex)
 	_paving[kind] = m
 	return m
 
@@ -560,6 +563,19 @@ static func set_street_wet(value: float) -> void:
 ## The ground's deformation and trench masks (the atmosphere hands them over
 ## as they're made and remade); paving cuts holes and wall weathering follows
 ## the ground, including in merged meshes and Compatibility material copies.
+## The ground's wear map (Grass.BlockedJob.wear): the yards and pavements
+## draw the debris round the buildings from it as the ground does. null clears
+## it (a battle without one).
+static func set_ground_wear(wear: Texture2D) -> void:
+	_wear_tex = wear
+	var mats: Array = _paving.values()
+	for v in _vc_cache.values():
+		if v.get_shader_parameter("crater_cut") == true:
+			mats.append(v)
+	for m in mats:
+		set_shared(m, &"ground_wear", wear)
+
+
 static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 	if crater:
 		_crater_tex = crater
@@ -1761,6 +1777,20 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.52, 0.54), "col_b": Color(0.44, 0.46, 0.48), "rough": 0.62, "metal": 0.2, "bump": 0.25, "grime": 0.0, "rust": 0.0}
 		"metal_dark":
 			return {"pattern": PAINT, "col_a": Color(0.17, 0.17, 0.17), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.5, "metal": 0.6, "bump": 0.5, "grime": 0.3}
+		"iron_black":
+			# cast iron under coats of gloss black (a street bollard): the paint
+			# is what shines, not the iron, so it's no metal but smooth, the sky
+			# and the sun in it, a faint orange peel; where it's chipped is the
+			# bollard's own business (BuildingFittings.bollard), not a pattern's;
+			# the road's dust only a faint film round its foot, black paint
+			# showing through it
+			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3, "road_film": 0.3}
+		"reflective":
+			# retroreflective sheeting (a band round a bollard): beads of glass in
+			# a white film, so a silvery white with a sheen by day, grubby,
+			# scuffed through to the black paint under it (kept rougher than the
+			# gloss paint the bounce light leaves alone: see SsgiFx)
+			return {"pattern": PAINT, "col_a": Color(0.74, 0.75, 0.76), "col_b": Color(0.46, 0.46, 0.45), "rough": 0.28, "metal": 0.45, "bump": 0.1, "grime": 0.5, "rust": 0.0, "scale": 10.0}
 		"burnt":
 			# (the rust is a dull brown bloom, not flecks bright enough to read as embers)
 			return {"pattern": PAINT, "col_a": Color(0.085, 0.08, 0.075), "col_b": Color(0.2, 0.17, 0.15), "rough": 0.9, "metal": 0.25, "bump": 1.2, "grime": 0.2, "rust": 0.12, "scale": 1.6}
@@ -1906,6 +1936,11 @@ static func _preset(kind: String) -> Dictionary:
 			# precast and cast-in-place defence concrete: smooth formwork faces,
 			# weathered and rain-streaked, none of the pitting of old walls
 			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
+		"mortar_bed":
+			# sand-and-cement mortar filled flush round a bollard's foot where
+			# the slabs were cut for it: coarse, mottled where it dried
+			# unevenly, the street's dirt worked into it
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.345, 0.35), "col_b": Color(0.22, 0.22, 0.215), "rough": 0.95, "bump": 1.0, "grime": 0.25, "pitting": 0.0, "seams": 0.0, "scale": 12.0}
 		"shuttered":
 			# concrete cast in place against plank formwork (a pillbox): the
 			# boards' print on its walls, a warmer grey, weathered and dirtied
@@ -2044,6 +2079,7 @@ uniform float rough = 0.85;
 uniform float metal = 0.0;
 uniform float bump = 1.0;
 uniform float grime = 0.5;
+uniform float road_film = 0.0;  // scenery by a road (a bollard): the film of dried spray and dust thrown up its foot
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
@@ -2120,6 +2156,12 @@ uniform sampler2DArray crater_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D trench_tex : hint_default_black, filter_linear, repeat_disable;
 uniform float crater_half = 256.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// (paving: the grit and dust round the buildings, the ground's wear map's
+// green and blue: Mats.set_ground_wear. Not in the browser, where the
+// texture units are all spoken for.)
+uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;
+#endif
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform vec3 pofs = vec3(0.0);
@@ -3002,6 +3044,29 @@ void fragment() {
 			float mossy = smoothstep(0.5, 0.7, tfbm(wpos.xz * 0.35 + 7.0));
 			col = mix(col, mix(col * 0.55, vec3(0.06, 0.075, 0.035), mossy * 0.8), joint * 0.7);
 		}
+		#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		if (crater_cut) {
+			// The grit and plaster dust a house sheds, a fallen one's spill of
+			// broken brick (GroundClutter.paint), lies over its yard and the
+			// pavement in front as over the open ground beside them: ragged at
+			// its edge, gathered thickest where it fell, the colour of what it
+			// came from.
+			vec4 marks = texture(ground_wear, (wpos.xz + crater_half) / (crater_half * 2.0));
+			float strewn = smoothstep(0.05, 0.42, marks.g + (tfbm(wpos.xz * 0.53 + 3.1) - 0.5) * 0.55 + (tnoise(wpos.xz * 2.1) - 0.5) * 0.25);
+			if (strewn > 0.001) {
+				float what = marks.b;
+				vec3 db_brick = vec3(0.3, 0.13, 0.08);
+				vec3 db_plaster = vec3(0.44, 0.41, 0.35);
+				vec3 db_stone = vec3(0.3, 0.29, 0.27);
+				vec3 db_earth = vec3(0.17, 0.135, 0.095);
+				vec3 db = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, what)), smoothstep(0.33, 0.67, what));
+				// (chips and grains in it, lighter and darker, a few centimetres across)
+				float grain = tnoise(wpos.xz * 13.0 + 0.7) * 0.6 + tnoise(wpos.xz * 31.0 + 5.3) * 0.4;
+				db *= 0.62 + 0.75 * grain;
+				col = mix(col, db, strewn * (0.55 + 0.4 * smoothstep(0.3, 0.7, grain)));
+			}
+		}
+		#endif
 		h = 0.5;
 	} else if (pattern == 3) {
 		col = col_a * (0.86 + 0.22 * tfbm(uv * 2.1 + off));
@@ -3700,6 +3765,17 @@ void fragment() {
 		float gn = tnoise(uv * 2.0 + off);
 		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (road_film > 0.0) {
+			// Wheels throw the road's water up whatever stands by the kerb,
+			// and it dries to a dull film of dust up the lowest hand-spans,
+			// thick at the foot and thinning out in blotches and runs above.
+			// (Grime's darkening alone doesn't show on black paint.)
+			float blot = tnoise(vec2((tp.x + tp.z) * 14.0, tp.y * 3.0) + off);
+			float film = (1.0 - smoothstep(0.1, 0.4, weather_pos.y - ground_y + (blot - 0.5) * 0.16)) * road_film;
+			film *= 0.2 + 0.4 * tnoise(uv * 11.0 + off);
+			col = mix(col, vec3(0.22, 0.2, 0.17), film);
+			r = mix(r, 0.7, film);
+		}
 		if (masonry > 0.0 && an.y < 0.6) {
 			float crack = 0.0;
 			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);

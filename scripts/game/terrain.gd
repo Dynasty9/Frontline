@@ -619,6 +619,8 @@ var _fresh := true
 ## A structure appeared, finished building, or was destroyed: queue the cells
 ## around it for a cover recompute (a few thousand cells per frame).
 func structure_changed(st, added := true) -> void:
+	if _foot != null:
+		_foot.clear()
 	if st.skind == "tree":
 		_tree_woods(st.position, 1 if added else -1)
 		return
@@ -1373,7 +1375,21 @@ func occupied_count(p: Vector3, radius: float, taken: Array, search: Dictionary)
 func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -> bool:
 	# Wall anchors sit inside padded nav cells; approach from their outward side.
 	var approach := p - normal * 0.8
-	return Defs.flat(p - c).length_squared() <= radius * radius and world.nav.walkable(approach) and world.nav._line_free(c, approach, false)
+	var nav = foot_nav()
+	return Defs.flat(p - c).length_squared() <= radius * radius and nav.walkable(approach) and nav._line_free(c, approach, false)
+
+
+## Where a man can stand and step: the host's routes, or on a player's own copy
+## of the battle, which has none, the same ground worked out round the cursor
+## from what it does have (FootGrid). An order's preview is drawn there, and
+## must place the squad as the host will.
+var _foot: FootGrid
+func foot_nav():
+	if world.nav != null:
+		return world.nav
+	if _foot == null:
+		_foot = FootGrid.new(self)
+	return _foot
 
 
 ## Compact circular slots, shared by orders and their preview. Defence has a
@@ -1381,8 +1397,9 @@ func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -
 func slots(c: Vector3, face: Vector3, n: int, wide := false) -> Array:
 	if face.length() < 0.1:
 		face = Vector3.FORWARD
-	c = world.nav.nearest_walkable(c)
-	if world.nav.kind_at(c) != Nav.FREE:
+	var nav = foot_nav()
+	c = nav.nearest_walkable(c)
+	if nav.kind_at(c) != Nav.FREE:
 		# A click on a vaultable wall belongs beside it, on the sheltered side.
 		var best := INF
 		var clicked := c
@@ -1390,7 +1407,7 @@ func slots(c: Vector3, face: Vector3, n: int, wide := false) -> Array:
 			for x in range(-3, 4):
 				var q := clicked + Vector3(x, 0, z)
 				var score := q.distance_squared_to(clicked) + face.dot(q - clicked) * 0.1
-				if world.nav.kind_at(q) == Nav.FREE and score < best:
+				if nav.kind_at(q) == Nav.FREE and score < best:
 					best = score
 					c = q
 	var side := face.cross(Vector3.UP).normalized()

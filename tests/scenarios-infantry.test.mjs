@@ -173,4 +173,21 @@ scenarioTests([
       assert.equal(f.game.errors, 0, "the additional drills have no script errors");
     },
   },
+  {
+    scenario: "hidden",
+    seed: 3,
+    secs: 20,
+    does: "men and a tank hold their fire behind houses and in a wood, with a Rebel cell behind a far house in sight (the stage for UnitSilhouette)",
+    check: async (f) => {
+      f.never("t0_shots", "the Coalition held its fire");
+      f.never("t1_shots", "and so did the cell");
+      const own = await f.soldiers({ team: 0 });
+      const behind = own.filter((s) => s.pos[0] < -8 && s.pos[0] > -20 && s.pos[1] < -23);
+      assert.ok(behind.length >= 3, `the rifle squad waits behind the first house (${behind.length})`);
+      const inWood = own.filter((s) => dist(s.pos, [14, -22]) < 6);
+      assert.equal(inWood.length, 2, "the MG team is in the wood");
+      const cell = await f.soldiers({ team: 1 });
+      assert.ok(cell.some((s) => s.seen_by[0]), "the cell is in the Coalition's sight");
+    },
+  },
 ]);

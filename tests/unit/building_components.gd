@@ -1155,6 +1155,86 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(ruined_floor.get_child_count() > plain_floor.get_child_count(), "a ruin's floor has its fallen roof on it")
 	ruined_floor.free()
 	plain_floor.free()
+	# A street bollard stands 0.9 to 1 m over the square's paving (its anchor
+	# is under the slabs), set into them rather than on them: its foot and
+	# mortar start inside the paving, never under it, and it keeps to its
+	# mortar ring's round.
+	var bok := kit()
+	BuildingFittings.bollard(bok, Vector3.ZERO)
+	var bob := _bounds(bok.sink.root, Transform3D.IDENTITY)
+	var bopv := BuildingFittings.BOLLARD_PAVING
+	check(bob.position.y >= 0.0 and bob.position.y < bopv - 0.01, "a bollard is set into the paving, not stood on it or under it (%s)" % bob)
+	check(bob.end.y - bopv >= 0.9 and bob.end.y - bopv <= 1.0, "a bollard stands 0.9 to 1 m over the paving (%.3f)" % (bob.end.y - bopv))
+	check(bob.size.x <= 0.32 and bob.size.z <= 0.32, "a bollard keeps to its mortar ring (%s)" % bob)
+	# Its reflective band is a film faceted round the faceted neck, face on
+	# face (turned by whole faces): a millimetre or so off it all round,
+	# never into it, never a sleeve standing off it.
+	var bonk := 0.0
+	for bonp: Vector2 in BuildingFittings.BOLLARD_BODY:
+		if bonp.y > BuildingFittings.BOLLARD_BAND[0] - 0.04 and bonp.y < BuildingFittings.BOLLARD_BAND[3] + 0.01:
+			bonk = maxf(bonk, bonp.x)
+	var bocos := cos(PI / BuildingFittings.BOLLARD_SIDES)
+	var boband := 0
+	for bomi in bok.sink.root.get_children():
+		if bomi is MeshInstance3D:
+			var boab := (bomi as MeshInstance3D).mesh.get_aabb()
+			if absf(boab.position.y - BuildingFittings.BOLLARD_BAND[1]) < 0.001 and absf(boab.end.y - BuildingFittings.BOLLARD_BAND[2]) < 0.001:
+				boband += 1
+				check(boab.end.x > bonk + 0.0008 and boab.end.x < bonk + 0.002, "a bollard's band lies a millimetre off its neck (%.4f over %.4f)" % [boab.end.x, bonk])
+	check(boband == 1, "a bollard has its band (%d)" % boband)
+	# What throws its shadow (eight sides, cheaper than the casting) stays
+	# inside the casting all the way up: never seen.
+	var boat := func(boprof: Array, boyy: float) -> float:
+		for boi in boprof.size() - 1:
+			var boa: Vector2 = boprof[boi]
+			var bob2: Vector2 = boprof[boi + 1]
+			if boyy >= boa.y and boyy <= bob2.y and bob2.y > boa.y:
+				return lerpf(boa.x, bob2.x, (boyy - boa.y) / (bob2.y - boa.y))
+		return -1.0
+	var bocast := BuildingFittings.BOLLARD_FOOT + BuildingFittings.BOLLARD_BODY + BuildingFittings.BOLLARD_DOME + BuildingFittings.BOLLARD_KNOB
+	var boworst := INF
+	for boy in range(0, 93):
+		var bo_y := boy * 0.01
+		boworst = minf(boworst, float(boat.call(bocast, bo_y)) * bocos - float(boat.call(BuildingFittings.BOLLARD_SHADOW, bo_y)))
+	check(boworst > 0.0005, "a bollard's shadow caster stays inside its casting (%.4f m to spare)" % boworst)
+	# Its chips and scrapes lie on the casting's faces, a millimetre or so
+	# proud, never floating off a corner or sunk into it.
+	var bostep := TAU / BuildingFittings.BOLLARD_SIDES
+	var bolo := INF
+	var bohi := -INF
+	var bowear := 0
+	for bomi2 in bok.sink.root.get_children():
+		var bomat: Material = (bomi2 as MeshInstance3D).get_active_material(0) if bomi2 is MeshInstance3D else null
+		if bomat == null or not bomat.resource_name in ["steel", "plain", "rust_steel", "paint"]:
+			continue
+		# (the mortar ring and a torn band's glue are of these surfaces too)
+		var boab2 := (bomi2 as MeshInstance3D).mesh.get_aabb()
+		if boab2.size.x > 0.2 or boab2.position.y > 0.65:
+			continue
+		bowear += 1
+		for bov: Vector3 in ((bomi2 as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var bocorner := 0.112 if bov.y < 0.06 else BuildingFittings._shaft_r(bov.y)
+			var botheta := atan2(-bov.z, bov.x)
+			var borel := fposmod(botheta, bostep) - bostep * 0.5
+			var boface := bocorner * cos(bostep * 0.5) / cos(borel)
+			var bolift := Vector2(bov.x, bov.z).length() - boface
+			bolo = minf(bolo, bolift)
+			bohi = maxf(bohi, bolift)
+	check(bowear > 0 and bolo > 0.0002 and bohi < 0.002, "a bollard's wear lies on its faces (%d meshes, %.4f to %.4f m proud)" % [bowear, bolo, bohi])
+	# A torn band and the glue it left stay on the neck: clear of its faces,
+	# inside the band's own round.
+	var botrng := RandomNumberGenerator.new()
+	var botlo := INF
+	var bothi := -INF
+	for botseed in 4:
+		botrng.seed = 40 + botseed
+		for botmesh: ArrayMesh in BuildingFittings._torn_band(botrng):
+			for botv: Vector3 in (botmesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var botr := Vector2(botv.x, botv.z).length()
+				botlo = minf(botlo, botr)
+				bothi = maxf(bothi, botr)
+	check(botlo > 0.084 * cos(PI / BuildingFittings.BOLLARD_SIDES) and bothi <= BuildingFittings.BOLLARD_BAND_R + 0.0001, "a torn band stays on the neck (%.4f to %.4f m out)" % [botlo, bothi])
+	bok.sink.root.free()
 	# Utility poles: a pole (with or without its transformer) keeps to its
 	# crossarm's span and under its cap, and an insulator stands at every
 	# point the line's wires are strung to (Decor ties them at 7.66 m). What

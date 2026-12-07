@@ -13,6 +13,7 @@ const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wa
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
 var world
+var _tm: TerrainMap  # the world's ground, typed: the queries below run for every man every tick
 var coast := {}  # {"x": mean shoreline x (the sea is east of it), "s": seed}
 var rivers: Array = []  # [{"pts": PackedVector3Array, "w": width}]
 var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
@@ -25,6 +26,7 @@ var version := 0
 
 func _init(w) -> void:
 	world = w
+	_tm = w.terrain
 
 
 func is_empty() -> bool:
@@ -509,17 +511,17 @@ func carve() -> void:
 
 ## Water a man would have to swim (a boat's water).
 func deep_at(p: Vector3) -> bool:
-	return world.terrain.base[world.terrain.idx_of(p)] == TerrainMap.WATER
+	return _tm.base[_tm.idx_of(p)] == TerrainMap.WATER
 
 
 ## Any water here (deep or shallow).
 func wet_at(p: Vector3) -> bool:
-	var b: int = world.terrain.base[world.terrain.idx_of(p)]
+	var b: int = _tm.base[_tm.idx_of(p)]
 	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
 
 
 func on_deck(p: Vector3) -> bool:
-	return not deck.is_empty() and deck[world.terrain.idx_of(p)] == 1
+	return not deck.is_empty() and deck[_tm.idx_of(p)] == 1
 
 
 func on_deck_i(i: int) -> bool:
@@ -527,17 +529,25 @@ func on_deck_i(i: int) -> bool:
 
 
 ## A dry bank or bridge is safe even where the underlying river is deep.
+## (Every man asks this of the ground under him several times a tick, so the
+## cell is found once.)
 func depth_at(p: Vector3) -> float:
-	if not wet_at(p) or on_deck(p):
+	var i := _tm.idx_of(p)
+	var b: int = _tm.base[i]
+	if (b != TerrainMap.WATER and b != TerrainMap.SHALLOW) or on_deck_i(i):
 		return 0.0
-	return maxf(0.0, LEVEL - world.terrain.deform_at(p))
+	return maxf(0.0, LEVEL - _tm.deform_at(p))
 
 
 func too_deep(p: Vector3) -> bool:
-	if on_deck(p):
+	var i := _tm.idx_of(p)
+	if on_deck_i(i):
 		return false
 	# Deep-labelled cells also stay blocked while a water layout is being carved.
-	return deep_at(p) or depth_at(p) > MAX_WADE_DEPTH + 0.001
+	var b: int = _tm.base[i]
+	if b == TerrainMap.WATER:
+		return true
+	return b == TerrainMap.SHALLOW and LEVEL - _tm.deform_at(p) > MAX_WADE_DEPTH + 0.001
 
 
 ## The shallow cells cell_too_deep would call too deep, all of them at once:
