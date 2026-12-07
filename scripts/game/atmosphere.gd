@@ -3300,11 +3300,14 @@ float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 wa
 // into rows. Damp ground takes the survey's green with the leafy scan's light and
 // shade; thin dry turf shows through first where its own relief stands highest.
 vec3 survey_grass(vec2 uv) {
-	vec3 here = scan_linear(texture(material_colors, vec3(uv, 7.0)).rgb);
+	// (only its broad colour: read sharp, the stones' dark rims and the paler
+	// ones that pass the test below still drew rings like flagstones in the turf;
+	// the blades and the turf scan give the fine detail)
+	vec3 here = scan_linear(texture(material_colors, vec3(uv, 7.0), 4.0).rgb);
 	vec3 around = scan_linear(texture(material_colors, vec3(uv, 7.0), 6.0).rgb);
 	vec3 lum = vec3(0.2126, 0.7152, 0.0722);
 	float bright = dot(here, lum) / max(dot(around, lum), 0.0001);
-	return mix(here, around, smoothstep(1.2, 1.9, bright));
+	return mix(here, around, smoothstep(1.08, 1.5, bright));
 }
 
 vec3 meadow_color(vec2 p, float moisture, float blend) {
