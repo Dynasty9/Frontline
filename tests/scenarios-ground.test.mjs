@@ -84,6 +84,17 @@ scenarioTests([
     },
   },
   {
+    scenario: "smoke",
+    seed: 1,
+    secs: 12,
+    does: "every kind of smoke and dust on cue: shell bursts, a burning roof, a wall coming down, a technical brewing up and a smoke grenade",
+    check: async (f) => {
+      f.atLeast("fire_roof", 1, "the roof burned");
+      f.atLeast("collapse_dust", 1, "the end wall came down in its dust");
+      f.atLeast("vehicle_destroyed", 1, "the technical brewed up");
+    },
+  },
+  {
     scenario: "flares",
     seed: 1,
     secs: 45,

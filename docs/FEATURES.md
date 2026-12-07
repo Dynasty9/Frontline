@@ -1045,7 +1045,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
   swirling up on the heat, a smoke column leaning off downwind (charcoal off fuel and rubber, brown-grey off
-  wood, paler off green leaves) lit orange from below, and a flickering light that matters most at night.
+  wood, paler and thinner off grass and green leaves) lit orange from below, and a flickering light that matters most
+  at night. Every fire's smoke plays the baked fuel simulation (see the effects below): rolling billows that thin
+  into rags as they climb, not a stack of round puffs. A burning roof's flames lick up out of its vents and here and
+  there along the ridge, not in a row.
   The fire chars what it burns - black creeping over it with embers glowing in the cracks; leaves wither,
   blacken and burn away - and you hear it crackle close to. Burnt-out things smoulder for a while after.
   A tiled roof burns as one does (`Vfx.roof_char_material`, `Structure._vents_view`): its tiles soot over in streaks,
@@ -2712,7 +2715,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   out along the ground and hangs there. Hits close together feed the same plume, so a barrage leaves one great
   drifting cloud over the target. Smoke is shaded like a volume (sun, sky, self-shadowing) and fades
   softly where it meets the ground. Burning wrecks burn, then smoulder (see Fire). On high native effects settings, a smoke screen rises from a narrow source and spreads downwind. Lower settings
-  and the Compatibility renderer draw the screen with particles. Helicopter dust spreads in a shallow sheet over dry ground. All effect shaders are compiled during loading, so the first explosion doesn't hitch.
+  and the Compatibility renderer draw the screen with particles.
+  The particle smoke and dust (a fire's column, the screen's particles, a collapse's cloud, a vehicle's dust, a
+  shot's puff of earth) are drawn from the same two baked simulations as the explosions' clouds
+  (`Vfx.dust_smoke_mat` plays the dust bake, `flare_smoke_mat` the fuel bake, `flare_smoke.gdshader`): each puff
+  plays a stretch of one, lit from the bake's six directions, so it has the billows, light and shade of a real
+  cloud and thins into wisps as it ages. Each emitter picks its frames (`Vfx.baked`): a fuel fire the dense early
+  billows, a smoke screen and a grass fire the softer late ones. Helicopter dust spreads in a shallow sheet over dry ground. All effect shaders are compiled during loading, so the first explosion doesn't hitch.
 - A minimal HUD: the status line along the top, the order of battle and the ready fire missions down the left,
   the latest radio lines top right, a terrain minimap, and the selection and its orders along the bottom only when
   something is selected. Zoom in and every soldier shows what he's doing ("Bandaging Doyle",

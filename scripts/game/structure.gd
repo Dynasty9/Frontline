@@ -5845,9 +5845,16 @@ func _burn_view() -> void:
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
 			if _roof_burns():
 				var rf := _roof_form
-				var run := float(rf.L) * (0.18 if rf.hipped else 0.3)
+				var run := float(rf.L) * (0.14 if rf.hipped else 0.22)
 				var strip := Vector3(run, 0.2, 0.3) if absf(float(rf.ang)) < 0.1 else Vector3(0.3, 0.2, run)
-				Vfx.pm_set(_fire_fx.get_node("Fire"), &"emission_box_extents", strip)
+				var fl := _fire_fx.get_node("Fire") as GeometryInstance3D
+				Vfx.pm_set(fl, &"emission_box_extents", strip)
+				# (most of the flame comes out of the vents as the fire burns
+				# through: along the ridge only a few tongues lick up, here and
+				# there, not a row of them)
+				var n := maxi(6, int(fl.get(&"amount")) / 4)
+				fl.set(&"amount", n)
+				fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
 		world.fx.vfx.set_fire(_fire_fx, burn)
 		if skind == "roof":
