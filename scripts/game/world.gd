@@ -1952,7 +1952,8 @@ func _load_tick() -> void:
 ## for the ground being laid on a worker), so it stays on the line for a
 ## while, answering as each lot comes.
 func _take_stream(waiting: bool) -> void:
-	if not multiplayer.has_multiplayer_peer() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+	# (a world put together by hand, as a test's, is in no tree and on no line)
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		return
 	multiplayer.poll()
 	if not waiting:
