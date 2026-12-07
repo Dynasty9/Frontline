@@ -18,6 +18,7 @@ const HOVER := 32  # helicopters: hold her still when the stick is let go
 const FOLLOW := 64  # aircraft: the nose swings to where the sight looks (the pedals are the sight's)
 const AIM := 128  # on foot: the rifle up at his shoulder, looking down its sights
 const JUMP := 256  # on foot: up and over what's in front of him
+const MELEE := 512  # on foot: the rifle's butt at a man within arm's reach
 
 const BYTES := 12
 

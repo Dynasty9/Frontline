@@ -391,7 +391,7 @@ func hold(peer: int, d: Dictionary) -> void:
 	inp.aim_pitch = float(d.get("aim_pitch", 0.0))
 	for pair: Array in [["fire", PilotInput.FIRE], ["fire2", PilotInput.FIRE2], ["missile", PilotInput.MISSILE],
 			["smoke", PilotInput.SMOKE], ["brake", PilotInput.BRAKE], ["hover", PilotInput.HOVER],
-			["follow", PilotInput.FOLLOW], ["aim", PilotInput.AIM], ["jump", PilotInput.JUMP]]:
+			["follow", PilotInput.FOLLOW], ["aim", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 		if bool(d.get(String(pair[0]), false)):
 			inp.buttons |= int(pair[1])
 	inp.snap()

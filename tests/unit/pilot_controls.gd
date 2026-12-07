@@ -68,7 +68,7 @@ func test_controls_cross_the_wire_as_they_were_snapped() -> void:
 	p.lift = -0.21
 	p.aim_yaw = 2.71828
 	p.aim_pitch = -0.4
-	p.buttons = PilotInput.FIRE | PilotInput.HOVER | PilotInput.JUMP
+	p.buttons = PilotInput.FIRE | PilotInput.HOVER | PilotInput.JUMP | PilotInput.MELEE
 	p.snap()
 	var b := StreamPeerBuffer.new()
 	p.write(b)

@@ -133,7 +133,7 @@ func controls() -> Array:
 			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
-			["foot_grenade", "grenade"]]],
+			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
 		["the rest", [["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
 			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]

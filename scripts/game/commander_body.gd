@@ -34,6 +34,9 @@ const STEADY_KNEEL := 1.1
 const STEADY_PRONE := 1.25
 const THROW_NEAR := 8.0  # a grenade goes no nearer than this, and no further than THROW_FAR
 const THROW_FAR := 26.0
+const MELEE_REACH := 2.0  # how near a man must be for the butt of his rifle to reach him (m)
+const MELEE_CONE := 0.5  # and how square in front of him (the cosine off his look)
+const MELEE_CD := 0.8  # between strokes (s)
 const SIGHT_ASSIST := 0.55  # a man this near the sight line is what the sight is on (m)
 
 
@@ -174,6 +177,16 @@ static func tick(s: Soldier, dt: float) -> void:
 		return
 	if inp.has(PilotInput.MISSILE) and s.reload_t <= 0.0 and s.mag < int(w.mag):
 		s._start_reload()
+	if inp.has(PilotInput.MELEE) and world.time >= s.melee_cd and s.reload_t <= 0.0:
+		# the butt of his rifle at the man in front of him (a swing at the air
+		# if there's no one): Combat.melee_hit lands it as the stroke ends
+		var mark := melee_mark(s.position, inp.aim_yaw, s.team, world.soldiers_near(s.position, MELEE_REACH + 0.5))
+		s.melee_cd = world.time + MELEE_CD
+		s._begin_action("melee", 0.45, {"target": mark})
+		world.stat("commander_melee")
+		if mark != null:
+			s.ctl_hits += 1
+		return
 	if inp.has(PilotInput.SMOKE) and s.frags > 0 and world.time >= s.grenade_cd:
 		_throw(s, inp)
 		return
@@ -192,6 +205,25 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.burst_left = 0
 		s.fire_t = float(w.interval)
 		world.stat("commander_shot")
+
+
+## Who of `near` the butt of a rifle swung from `pos`, looking along `yaw`,
+## would strike: the nearest living enemy of `team` within arm's reach and in
+## front of him.
+static func melee_mark(pos: Vector3, yaw: float, team: int, near: Array) -> Soldier:
+	var ahead := Defs.dir_of(yaw)
+	var best: Soldier = null
+	var best_d := MELEE_REACH
+	for e: Soldier in near:
+		if e == null or e.team == team or e.team < 0 or e.life != Soldier.Life.ALIVE:
+			continue
+		var off := Defs.flat(e.position - pos)
+		var d := off.length()
+		if d > best_d or (d > 0.3 and off.normalized().dot(ahead) < MELEE_CONE):
+			continue
+		best = e
+		best_d = d
+	return best
 
 
 ## One tick's walking. True if he went anywhere.

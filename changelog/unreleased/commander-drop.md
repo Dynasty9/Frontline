@@ -22,7 +22,7 @@ caption = "Aimed through the M4's ACOG"
   ground is where he lands if you hold your line.
 - **On foot, in first person:** you see through his eyes with his rifle in your hands. W / S / A / D move, Shift
   sprints, C crouches (or hold Ctrl; in a sprint, a slide), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
-  throws a grenade.
+  throws a grenade, Q strikes with the rifle's butt.
 - **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
   your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone
   he holds steadier still.

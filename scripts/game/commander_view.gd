@@ -69,6 +69,7 @@ var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _was_reload := false
 var _was_slide := false
 var _was_throw := false
+var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
@@ -208,7 +209,7 @@ func _read() -> void:
 			c.aim_yaw = float(test_hold.aim)
 		c.aim_pitch = float(test_hold.get("pitch", c.aim_pitch))
 		for pair: Array in [["fire", PilotInput.FIRE], ["missile", PilotInput.MISSILE], ["smoke", PilotInput.SMOKE],
-				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP]]:
+				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
 		return
@@ -226,7 +227,7 @@ func _read() -> void:
 	if want_sprint and stance != Soldier.Post.STAND:
 		stance = Soldier.Post.STAND  # (up and running: the sprint key gets him off the ground)
 	for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_aim", PilotInput.AIM], ["foot_reload", PilotInput.MISSILE],
-			["foot_grenade", PilotInput.SMOKE], ["foot_jump", PilotInput.JUMP]]:
+			["foot_grenade", PilotInput.SMOKE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
@@ -401,6 +402,13 @@ func _feel(dt: float) -> void:
 		# a grenade in his hand: the rifle dropped out of the way till it's gone
 		var throwing := s.act == Soldier.Act.THROW
 		hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (7.0 if throwing else 4.0))
+		# a stroke with the butt: out hard, back slower
+		if s.act == Soldier.Act.MELEE:
+			_jab_t += dt
+		else:
+			_jab_t = 0.0
+		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
+		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
 		hands.pose(dt, ads, sprint, reload, step, stride, _turn)
 
 

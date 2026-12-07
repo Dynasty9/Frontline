@@ -2974,7 +2974,8 @@ paratroopers', `paradrop.gd`).
   sprint (not while aiming or firing), C or Ctrl to crouch (out of a sprint, a slide: off at 1.15 times his running
   speed, slowing to a crouched walk over 0.9 s, the way he was running), Z prone (a crawl at 0.28 of a walk; a man who would
   walk while prone is stood back up, so he crawls), Space to jump (3.6 m/s up, over low walls), the left button
-  to fire, the right to aim (0.6 of the pace), R to reload (he reloads by himself when the magazine is empty), G
+  to fire, the right to aim (0.6 of the pace), Q to strike with the rifle's butt (the nearest enemy within 2 m
+  and in front of him, `CommanderBody.melee_mark`, as a soldier's own melee lands), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
   doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the

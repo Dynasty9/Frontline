@@ -248,3 +248,31 @@ static func _mouse_ev(button: MouseButton, down: bool) -> void:
 	e.button_mask = (1 << (button - 1)) if down else 0
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
+
+
+## The butt of his rifle reaches the nearest enemy in arm's reach in front of
+## him: not a friend, not a man behind him or out of reach, not the dead.
+func test_the_rifle_butt_finds_the_man_in_front_of_him() -> void:
+	var made: Array[Soldier] = []
+	var man := func(at: Vector3, team: int) -> Soldier:
+		var e := Soldier.new()
+		e.position = at
+		e.team = team
+		made.append(e)
+		return e
+	# looking north (-z)
+	var ahead: Soldier = man.call(Vector3(0, 0, -1.6), 1)
+	var nearer_friend: Soldier = man.call(Vector3(0, 0, -0.9), 0)
+	var behind: Soldier = man.call(Vector3(0, 0, 1.0), 1)
+	var too_far: Soldier = man.call(Vector3(0, 0, -2.6), 1)
+	var all := [ahead, nearer_friend, behind, too_far]
+	check(CommanderBody.melee_mark(Vector3.ZERO, 0.0, 0, all) == ahead, "the enemy in front, in reach")
+	var nearer: Soldier = man.call(Vector3(0.3, 0, -1.0), 1)
+	all.append(nearer)
+	check(CommanderBody.melee_mark(Vector3.ZERO, 0.0, 0, all) == nearer, "the nearest of two")
+	nearer.life = Soldier.Life.DEAD
+	check(CommanderBody.melee_mark(Vector3.ZERO, 0.0, 0, all) == ahead, "not a dead one")
+	check(CommanderBody.melee_mark(Vector3.ZERO, PI, 0, all) == behind, "turned round, the one that was behind")
+	check(CommanderBody.melee_mark(Vector3.ZERO, PI * 0.5, 0, [ahead, too_far]) == null, "looking away: nobody")
+	for e in made:
+		e.free()
