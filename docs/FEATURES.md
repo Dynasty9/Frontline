@@ -2554,6 +2554,22 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
+- **Armour's instruments** (`hud_armour.gd`: tanks, APCs and IFVs). Through the sight, the gunner's primary sight:
+  a round picture with the graticule on it, the laser's range (to the ground or the first vehicle in view on the
+  gun's line, read five times a second), the loaded lamp, and beside the eyepiece the field in use (3x, 8x, 20x),
+  each weapon's state, smoke, and the turret drawn over the hull. Team 0's vehicles carry the NATO pattern (open
+  centre, mil lines, stepped stadia); team 1's the Soviet one (chevrons, a range scale down the side with a
+  pointer, the rangefinder's curve). Mil marks and stadia are true at every magnification: a 2.5 m target between
+  the base line and a step is at that step's range. A diamond shows where the sight is asking a turret still
+  traversing to go. From the seat, the driver's panel: speedometer, rev counter and gear (worked out from speed
+  and throttle), heading, and warning lamps lit by the hull's state. From the hatch and outside, only the sight
+  and gun marks, the heading tape, weapons and the turret-over-hull drawing.
+- **Anti-aircraft instruments** (`hud_aa.gd`, built on armour's). Vehicles with missiles carry a search radar:
+  a scope with the sight line up it, the sweep going round every three seconds, and a blip for each aircraft
+  within one and a half missile ranges that the side can see (hostile ones as red squares), fading until the
+  sweep comes round. The optical sight has lead rings and spokes. The seeker rings the hostile aircraft nearest
+  the sight line that a missile would take ("tone", by the host's own rule in `Vehicle._pilot_missile`) and boxes
+  the one a missile is flying at; the panel gives that target's range, height and speed, and a pip per missile.
 - **Multiplayer.** The host still moves the vehicle. The pilot's computer sends his controls thirty times a
   second, each tick numbered (and each sent three times against loss), and flies the same ticks itself at once
   so the vehicle answers without waiting for the line. The host flies each tick exactly once (catching up after a
