@@ -1998,6 +1998,8 @@ func _load_done() -> void:
 		return
 	if _decor_node != null and _decor_node.warming():
 		return
+	if atmo != null and atmo.warming():
+		return
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
