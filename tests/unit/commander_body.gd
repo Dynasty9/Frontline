@@ -178,3 +178,59 @@ func test_a_hit_knocks_his_head_away_from_it() -> void:
 	check(from_left._punch.y < 0.0, "from the left, turned right (%.3f)" % from_left._punch.y)
 	cv.free()
 	from_left.free()
+
+
+## The keys as a player presses them, through Keys' bindings, become his hands:
+## W forward, Shift with it a sprint, Ctrl held a crouch, the buttons fire, aim
+## and jump. (The scenario tests hold his hands directly; this is the keyboard.)
+func test_the_keyboard_is_his_hands() -> void:
+	var cv := CommanderView.new()
+	cv.pilot = Pilot.new()
+	add_child(cv)
+	var c := cv.pilot.controls
+	_key_ev(KEY_W, true)
+	cv._read()
+	near(c.throttle, 1.0, 0.001, "W: forward")
+	near(c.lift, 0.0, 0.001, "W: on his feet, walking")
+	_key_ev(KEY_SHIFT, true)
+	cv._read()
+	check(c.lift > 0.5 and CommanderBody.sprinting(c), "Shift with W: a sprint (lift %.2f)" % c.lift)
+	_mouse_ev(MOUSE_BUTTON_RIGHT, true)
+	cv._read()
+	check(c.has(PilotInput.AIM) and not CommanderBody.sprinting(c), "aiming stops the sprint")
+	_mouse_ev(MOUSE_BUTTON_RIGHT, false)
+	_key_ev(KEY_SHIFT, false)
+	_mouse_ev(MOUSE_BUTTON_LEFT, true)
+	_key_ev(KEY_SPACE, true)
+	cv._read()
+	check(c.has(PilotInput.FIRE), "left button: fire")
+	check(c.has(PilotInput.JUMP), "Space: jump")
+	_mouse_ev(MOUSE_BUTTON_LEFT, false)
+	_key_ev(KEY_SPACE, false)
+	_key_ev(KEY_CTRL, true)
+	cv._read()
+	near(c.lift, -0.5, 0.001, "Ctrl held: crouched")
+	check(CommanderBody.stance(c) == Soldier.Post.CROUCH, "crouched, as the host reads it")
+	_key_ev(KEY_CTRL, false)
+	_key_ev(KEY_W, false)
+	cv._read()
+	near(c.throttle, 0.0, 0.001, "let go: still")
+	cv.free()
+
+
+static func _key_ev(code: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+static func _mouse_ev(button: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = down
+	e.button_mask = (1 << (button - 1)) if down else 0
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()

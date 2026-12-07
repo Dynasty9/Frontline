@@ -246,3 +246,66 @@ func test_the_pilots_own_computer_ends_where_the_host_does() -> void:
 		near((mine.position + mine._pred_off).distance_to(before), 0.0, 0.001, "%s: and she's drawn across to it, not snapped" % kind)
 		pilot.free()
 	_done()
+
+
+## The keys as a player presses them become the vehicle's controls, by the
+## kind of vehicle: in a helicopter W flies her forward, Space climbs and Ctrl
+## comes down, the nose following his look unless he holds Alt; in a tank W
+## drives, D steers right and Space brakes; and in both the buttons fire.
+func test_the_keyboard_flies_and_drives_her() -> void:
+	_field()
+	var pv := PilotView.new()
+	pv.pilot = Pilot.new()
+	pv.world = field
+	add_child(pv)
+	var c := pv.pilot.controls
+	pv.v = _vehicle("hummingbird", Vector3(0, 20.0, 0))
+	_key_ev(KEY_W, true)
+	_key_ev(KEY_SPACE, true)
+	pv._read()
+	near(c.throttle, 1.0, 0.001, "helicopter, W: forward")
+	near(c.lift, 1.0, 0.001, "helicopter, Space: climb")
+	check(c.has(PilotInput.FOLLOW), "the nose follows his look")
+	_key_ev(KEY_SPACE, false)
+	_key_ev(KEY_CTRL, true)
+	_key_ev(KEY_ALT, true)
+	pv._read()
+	near(c.lift, -1.0, 0.001, "helicopter, Ctrl: descend")
+	check(not c.has(PilotInput.FOLLOW), "Alt held: free look, the nose left alone")
+	_key_ev(KEY_CTRL, false)
+	_key_ev(KEY_ALT, false)
+	pv.v = _vehicle("slammer")
+	_key_ev(KEY_D, true)
+	_key_ev(KEY_SPACE, true)
+	_mouse_ev(MOUSE_BUTTON_LEFT, true)
+	_key_ev(KEY_R, true)
+	pv._read()
+	near(c.throttle, 1.0, 0.001, "tank, W: drive")
+	near(c.steer, 1.0, 0.001, "tank, D: steer right")
+	check(c.has(PilotInput.BRAKE), "tank, Space: brake")
+	check(c.has(PilotInput.FIRE), "left button: the main armament")
+	check(c.has(PilotInput.MISSILE), "R: a missile")
+	check(not c.has(PilotInput.FOLLOW), "a tank has no nose to follow")
+	for k: int in [KEY_W, KEY_D, KEY_SPACE, KEY_R]:
+		_key_ev(k, false)
+	_mouse_ev(MOUSE_BUTTON_LEFT, false)
+	pv.free()
+	_done()
+
+
+static func _key_ev(code: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+static func _mouse_ev(button: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = down
+	e.button_mask = (1 << (button - 1)) if down else 0
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()

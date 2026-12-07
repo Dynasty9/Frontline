@@ -153,7 +153,7 @@ func leave() -> void:
 
 
 func _typing() -> bool:
-	return (world.hud != null and world.hud.typing) or Keys.capturing or Keys.console_open
+	return (world != null and world.hud != null and world.hud.typing) or Keys.capturing or Keys.console_open
 
 
 func _process(dt: float) -> void:
