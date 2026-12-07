@@ -65,9 +65,13 @@ func check_shadow_proxies(w: World, view: StructureView) -> void:
 	view.merge_ready_blocks()
 	assert(not view._draw_batches.has(cell), "A block with pieces still to build waits for them")
 	view._take(late.eid)
-	# (a few pieces a frame: a frame's time may run out before the last)
-	for frame in 10:
+	# (a few pieces a frame: a frame's time may run out before the last; then
+	# its meshes are made on a worker, and hung up in a frame after they're done)
+	for frame in 240:
 		view.merge_ready_blocks()
+		if view._draw_batches.has(cell):
+			break
+		await get_tree().process_frame
 	assert(view._draw_batches.has(cell), "A wholly built block merges within a few frames")
 	var block: Node3D = view._draw_batches[cell].node
 	assert(proxies(block).size() == 1, "A merged block casts one shadow")
@@ -228,3 +232,44 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	Sfx._ensure()
 	while Music._task >= 0:
 		await get_tree().process_frame
+
+
+## A block's meshes are made on a worker. If a piece changes meanwhile the
+## block is given up and merged again from the start: the worker is seen out
+## (none may be left running), and what it made is never shown.
+func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	for st in [a, b]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	view._step_batch(job, Time.get_ticks_usec())
+	# (a worker that had finished before the step looked would have the block
+	# merged already: then there's nothing to give up)
+	if view._batch_jobs.has(Vector2i.ZERO):
+		check(job.making != null and job.making.task >= 0, "the block's meshes are on a worker, not made in the frame")
+		check(not view._draw_batches.has(Vector2i.ZERO), "the block isn't drawn before its meshes are made")
+		view.unbatch(a)  # (a piece changes: Structure tells the view so)
+		view._step_batch(job, Time.get_ticks_usec())
+		check(not view._batch_jobs.has(Vector2i.ZERO), "the block is given up")
+		check((view._draw_waiting.get(Vector2i.ZERO, {}) as Dictionary).size() == 2, "its pieces wait to be merged again")
+		check(a.model.get_child(0).visible and b.model.get_child(0).visible, "and draw themselves meanwhile")
+		view._see_out_meshes(true)
+		check(view._stale_meshes.is_empty(), "the worker is seen out")
+	view._build_draw_batch(Vector2i.ZERO)
+	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "the block merges")
+	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
+	# a view going while a block's meshes are being made waits for the worker
+	var c := wall(w, 3, Vector3(70, 0, 3))
+	var d := wall(w, 4, Vector3(74, 0, 3))
+	for st in [c, d]:
+		view._queue_draw_batch(st)
+	view._step_batch(view._begin_batch(Vector2i(1, 0)), Time.get_ticks_usec())
+	view._exit_tree()
+	check(view._batch_jobs.is_empty() and view._stale_meshes.is_empty(), "nothing is left on a worker when the view goes")
+	w.free()

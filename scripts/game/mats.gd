@@ -38,14 +38,21 @@ const MILL := 28
 const LANDING_MAT := 29
 const PAD_CONCRETE := 30
 const PHOTO_MEAN := preload("res://assets/town/material_means.tres")
+## The paving the rain soaks (set_street_wet): the road's, and the stone
+## people walk on beside it.
+const STREET_WET: Array[String] = ["asphalt", "road_paint", "oil", "pavement", "square_paving", "curbstone", "tactile"]
 ## The common brick a wall is built of behind its render, its plaster or its
 ## face: what shows where the plaster has come off, and a ruin's room-side
 ## leaf (Structure._ruin_crown).
 const COMMON_BRICK := Color(0.45, 0.29, 0.235)
 
 # One world-space surface keeps junction overlays continuous with street ribbons.
+## (On Compatibility the street's aggregate photograph gives way to the aerial
+## scan it is given, keeping the building shader to its 16 textures: ShaderBudget.)
 const ASPHALT_SHADER := """
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D street_detail : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 mat3 ground_surface_basis(vec3 position) {
 	vec3 up = cross(dFdx(position), dFdy(position));
 	up = length(up) > 0.00000001 ? normalize(up) : vec3(0.0, 1.0, 0.0);
@@ -91,7 +98,11 @@ vec2 street_wetness(float wet_amount, float field) {
 // tar: how much of this point is tar (sealed cracks, the seams round patches),
 // which is darker and smoother than the worn aggregate round it.
 vec3 street_surface(sampler2D tex, sampler2D noise, vec2 p, out float tar) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 aggregate = texture(tex, p / 2.2).rgb;
+#else
 	vec3 aggregate = texture(street_detail, p / 2.2).rgb;
+#endif
 	if (OUTPUT_IS_SRGB) {
 		aggregate = mix(aggregate / 12.92, pow((aggregate + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), aggregate));
 	}
@@ -155,17 +166,20 @@ float rain_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yz
 // runs out at a capillary wave's pace, a packet of crests 6 cm apart, dying
 // away as it spreads: 10 to 21 cm and as strong as the drop was big.
 vec2 rain_ring_layer(vec2 p, float t, float salt) {
-	vec2 q = p / 0.55;
+	// (a drop's ring runs out a few centimetres and is gone in a fraction of
+	// a second, the next one somewhere else: small, quick and many, never a
+	// pattern of the same circles)
+	vec2 q = p / 0.36;
 	vec2 cell = floor(q);
 	float phase = rain_hash(cell + salt);
 	float cycle = floor(t + phase);
 	float age = t + phase - cycle;
 	vec2 at = vec2(rain_hash(cell + cycle * 0.37 + salt), rain_hash(cell.yx + cycle * 0.61 + 7.7));
-	vec2 d = (q - cell - 0.33 - 0.34 * at) * 0.55;
+	vec2 d = (q - cell - 0.3 - 0.4 * at) * 0.36;
 	float r = length(d);
-	float big = mix(0.6, 1.25, rain_hash(cell.yx * 1.3 + cycle * 0.83 + salt));
-	float x = r - age * 0.17 * big;
-	float fade = pow(1.0 - age, 1.5) * big * step(0.3, rain_hash(cell * 1.7 + cycle + salt));
+	float big = mix(0.45, 1.2, pow(rain_hash(cell.yx * 1.3 + cycle * 0.83 + salt), 1.6));
+	float x = r - age * 0.11 * big;
+	float fade = pow(1.0 - age, 3.0) * big * step(0.35, rain_hash(cell * 1.7 + cycle + salt));
 	float env = exp(-x * x * 494.0) * fade;  // (a Gaussian packet 4.5 cm wide)
 	float slope = 0.0045 * env * (104.7 * cos(104.7 * x) - 988.0 * x * sin(104.7 * x));
 	return d / max(r, 0.0001) * slope;
@@ -176,7 +190,7 @@ vec2 rain_ring_layer(vec2 p, float t, float salt) {
 vec2 rain_rings(vec2 p, float footprint, float amount) {
 	float keep = amount * rain_fx.x * (1.0 - smoothstep(0.012, 0.03, footprint));
 	if (keep <= 0.0) { return vec2(0.0); }
-	float t = rain_fx.w * 1.35;
+	float t = rain_fx.w * 2.1;
 	// further layers are turned against the first, so no grid lines up
 	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	vec2 s = rain_ring_layer(p, t, 0.0);
@@ -301,11 +315,19 @@ static var _shader: Shader
 static var _cache := {}
 
 
+const SURFACE_FLAGS := CloudShadow.CLEARCOAT | CloudShadow.PROBES
+
+
 static func shader() -> Shader:
 	if _shader == null:
-		var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
-		_shader = CloudShadow.make(code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER))), CloudShadow.CLEARCOAT | CloudShadow.PROBES)
+		_shader = CloudShadow.make(surface_source(), SURFACE_FLAGS)
 	return _shader
+
+
+## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
+static func surface_source() -> String:
+	var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
+	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
 # --- per-object values ------------------------------------------------------------------
@@ -526,9 +548,10 @@ static func paving(kind: String) -> ShaderMaterial:
 
 
 ## Rain on the streets: the paving laid over the road ribbons (junctions,
-## markings, car parks) darkens and holds puddles just as the ribbons do.
+## markings, car parks) darkens and holds puddles just as the ribbons do, and
+## so do the pavements, kerbs and the square, so a town reads wet from above.
 static func set_street_wet(value: float) -> void:
-	for kind in ["asphalt", "road_paint", "oil"]:
+	for kind in STREET_WET:
 		for m in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
@@ -805,6 +828,11 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	arrays[Mesh.ARRAY_NORMAL] = n
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	return shadow_proxy_of(am)
+
+
+## A shadows-only instance of a mesh made for it (see shadow_proxy_node).
+static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
@@ -1996,7 +2024,15 @@ uniform float top_dust = 0.0;  // weathered photo: a ruin's broken brick (Struct
 uniform int bed_axis = 0;  // (which way the wall runs in the world: 0 along x, 1 along z)
 uniform float matte = 0.0;  // weathered photo: no rougher than this (charcoal has no sheen to speak of)
 uniform sampler2D photo_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// Compatibility (the browser) gives a shader 16 textures, the engine's own
+// among them (ShaderBudget), and this one would want 19. There it goes without
+// the photographs' relief and roughness, the vehicles' detail normals, the
+// armour's baked wear (the noise stands in for its patina) and the streets'
+// aggregate photograph (ASPHALT_SHADER); a browser lights per vertex, so a
+// pixel's normal does little there anyway.
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D photo_surface : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 uniform vec3 photo_mean : source_color = vec3(0.5);
 uniform sampler2D stone_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 col_a : source_color = vec3(0.6);
@@ -2016,9 +2052,11 @@ uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a 
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
 uniform bool worn_armour = false;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D armour_field : filter_linear, repeat_disable;
-instance uniform float armour_section = -1.0;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
+instance uniform float armour_section = -1.0;
 uniform float rust = 0.0;
 uniform float kit_weather = 0.0;  // outdoor kit left out for years: sun-bleached tops, splashed feet, rust (see below)
 uniform float kit_rust = 1.0;  // how much of that is rust and chipped paint (none on plastic)
@@ -2044,7 +2082,9 @@ uniform float surface_roughness = 0.22;
 uniform float surface_corrosion = 0.0;
 uniform float surface_coat = 0.0;
 uniform float surface_specular = 0.4;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D surface_normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 uniform float surface_normal_strength = 0.0;
 uniform int surface_finish = 0; // coating, rubber, cloth, metal, grip, timber, char, moulded, glass
 uniform float surface_weather = 0.0;
@@ -2216,8 +2256,30 @@ float pad_mark(vec2 p, float aa, float number, float with_number) {
 
 // The atlas contains the hull and the rotating turret in their own local frames.
 vec3 armour_slice(vec2 xy, float z) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return vec3(0.0);
+#else
 	vec2 tile = vec2(mod(z,16.0),floor(z/16.0)+armour_section*16.0);
 	return texture(armour_field,(tile*vec2(128.0,64.0)+xy*vec2(127.0,63.0)+0.5)/2048.0).rgb;
+#endif
+}
+
+// Worn armour's patina (Compatibility: the shared noise; see the uniforms).
+float armour_wear(vec2 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return texture(noise_tex, uv).r;
+#else
+	return texture(wear_tex, uv).r;
+#endif
+}
+
+// A photograph's relief: normal (rgb) and roughness (a); flat on Compatibility.
+vec4 photo_relief(vec2 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return vec4(0.5, 0.5, 1.0, 0.85);
+#else
+	return texture(photo_surface, uv);
+#endif
 }
 
 void vertex() {
@@ -3021,8 +3083,8 @@ void fragment() {
 		if (worn_armour) {
 			// Keep the patina attached to the moving panel. The same worn
 			// patches interrupt the paint sheen and collect dirt below.
-			float wear = smoothstep(0.19, 0.42, texture(wear_tex, uv * 0.46 + off).r);
-			float runoff = smoothstep(0.26, 0.35, texture(wear_tex, uv * vec2(4.1,0.42) + off).r);
+			float wear = smoothstep(0.19, 0.42, armour_wear(uv * 0.46 + off));
+			float runoff = smoothstep(0.26, 0.35, armour_wear(uv * vec2(4.1,0.42) + off));
 			col *= mix(1.0, mix(0.91, 1.02, runoff), 1.0-abs(tn.y));
 			float recess = 1.0 - smoothstep(0.18, 0.48, wear);
 			float dust = smoothstep(0.28, 0.70, wear) * (1.0 - smoothstep(0.2, 1.6, above));
@@ -3038,7 +3100,7 @@ void fragment() {
 				float slice = uvw.z*255.0;
 				vec3 field = mix(armour_slice(uvw.xy,floor(slice)),armour_slice(uvw.xy,min(255.0,floor(slice)+1.0)),fract(slice));
 				// Dust catches on upward-facing plate and collects against raised fittings.
-				float shelf = smoothstep(0.22, 0.85, tn.y) * smoothstep(0.22, 0.36, texture(wear_tex, uv * 0.69).r);
+				float shelf = smoothstep(0.22, 0.85, tn.y) * smoothstep(0.22, 0.36, armour_wear(uv * 0.69));
 				col = mix(col, vec3(0.34, 0.26, 0.15), shelf * (0.21 + 0.19 * field.r));
 				r = mix(r, 0.94, shelf);
 				AO = 1.0 - field.r * 0.73;
@@ -3290,6 +3352,7 @@ void fragment() {
 			vec4 detail = texture(surface_map, q.yz) * weights.x
 				+ texture(surface_map, q.xz) * weights.y
 				+ texture(surface_map, q.xy) * weights.z;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 			if (surface_normal_strength > 0.0) {
 				vec3 nx = texture(surface_normal_map, q.yz).rgb * 2.0 - 1.0;
 				vec3 ny = texture(surface_normal_map, q.xz).rgb * 2.0 - 1.0;
@@ -3302,6 +3365,7 @@ void fragment() {
 				slope -= base * dot(slope, base);
 				NORMAL = normalize(vehicle_normal_basis * normalize(base + slope * surface_normal_strength));
 			}
+#endif
 			h = (pattern == 13 || pattern == 5) ? h + (detail.r - 0.5) * 0.15 : detail.r;
 			r = clamp(rough + (detail.g - 0.5) * surface_roughness, 0.06, 1.0);
 			col *= 1.0 + (detail.a - 0.5) * surface_tone;
@@ -3658,7 +3722,7 @@ void fragment() {
 	if ((pattern >= 18 && pattern <= 20 || pattern == 22 || pattern == 26) && an.y > 0.5) {
 		vec2 puv = wpos.xz / 2.2;
 		if (pattern == 19 || pattern == 20) { puv = uv; }
-		vec4 surface = texture(photo_surface, puv);
+		vec4 surface = photo_relief(puv);
 		vec3 normal = surface.rgb * 2.0 - 1.0;
 		normal.xy *= pattern == 22 ? mix(0.12, 0.18, paint_worn) : 0.18;
 		NORMAL = normalize((VIEW_MATRIX * vec4(ground_surface_basis(wpos) * normal, 0.0)).xyz);
@@ -3670,7 +3734,7 @@ void fragment() {
 		if (pattern == 26) { ROUGHNESS = mix(ROUGHNESS, rough, smoothstep(0.3, 0.9, film)); }
 	}
 	if (pattern == 21 || pattern == 2) {
-		vec4 photo = texture(photo_surface, pattern == 2 ? uv * 0.5 : surf_uv);
+		vec4 photo = photo_relief(pattern == 2 ? uv * 0.5 : surf_uv);
 		vec3 n = photo.rgb * 2.0 - 1.0;
 		n.xy *= 0.45;
 		vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
@@ -3685,24 +3749,31 @@ void fragment() {
 	}
 	METALLIC = vehicle_surface ? m * (1.0 - dirt) : m;
 	SPECULAR = vehicle_surface ? surface_specular : 0.4;
-	if ((pattern == 18 || pattern == 22 || pattern == 26) && wet > 0.0) {
+	if (wet > 0.0) {
 		// as the road ribbons do it: darkened by the rain, puddles in the dips
+		// (only the paving Mats.set_street_wet names is ever wet; concrete
+		// flags drain better than the road and hold fewer, shallower puddles)
+		bool flags = !(pattern == 18 || pattern == 22 || pattern == 26);
 		vec3 soaked = ALBEDO;
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked / 12.92, pow((soaked + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), soaked)); }
 		vec2 rain = street_wetness(wet, street_puddle(noise_tex, wpos.xz));
-		float pud = rain.y;
-		soaked *= 1.0 - rain.x * 0.45;
+		float pud = flags ? rain.y * 0.6 : rain.y;
+		soaked *= 1.0 - rain.x * (flags ? 0.55 : 0.62);
 		soaked = mix(soaked, soaked * 0.5, pud);
 		if (OUTPUT_IS_SRGB) { soaked = mix(soaked * 12.92, 1.055 * pow(max(soaked, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), soaked)); }
 		ALBEDO = soaked;
-		ROUGHNESS = mix(mix(ROUGHNESS, 0.3, rain.x), 0.03, pud);
+		// (the film of water smooth over the grain, as on the road ribbons:
+		// the engine's screen-space reflections then mirror the street in it)
+		ROUGHNESS = mix(mix(ROUGHNESS, 0.12 + 0.1 * texture(noise_tex, wpos.xz * 0.7).r, rain.x), 0.03, pud);
 		SPECULAR = mix(0.4, 0.5, pud);
-		// standing water lies flat over the stone
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_surface_basis(wpos)[2], 0.0)).xyz, pud));
-		// the rain rings the puddles and, faintly, the wet film on the stone
-		vec2 ring = rain_rings(wpos.xz, length(fwidth(wpos.xz)), max(pud, wet * 0.25));
+		// standing water lies flat over the stone, and the film half flattens it
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_surface_basis(wpos)[2], 0.0)).xyz, max(pud, rain.x * 0.6)));
+		// the rain rings the puddles (the film only shivers: the road ribbons')
+		vec2 ring = rain_rings(wpos.xz, length(fwidth(wpos.xz)), pud);
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(length(fwidth(wpos.xz))) * pud);
+		// and the lights smeared down it toward the eye (WetLights)
+		EMISSION += wet_light_streaks(wpos, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), CAMERA_POSITION_WORLD, ROUGHNESS, wet * 0.55 + pud * 0.45);
 	}
 	CLEARCOAT = vehicle_surface ? surface_coat * (1.0 - dirt) : 0.0;
 	CLEARCOAT_ROUGHNESS = vehicle_surface ? surface_coat_roughness : 0.22;

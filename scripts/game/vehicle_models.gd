@@ -201,6 +201,11 @@ static func step_spares(budget_us: int) -> void:
 	(_spares[job[0]] as Array).append(build.k)
 
 
+## Whether every spare asked for is built.
+static func spares_ready() -> bool:
+	return _spare_jobs.is_empty()
+
+
 ## Every spare asked for, built now (while a battle loads).
 static func finish_spares() -> void:
 	while not _spare_jobs.is_empty():

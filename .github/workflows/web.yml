@@ -5,7 +5,8 @@ name: Website
 # Chromium (its play function, and an accessibility check) in another, which
 # also builds the Storybook and keeps it as an artifact to browse.
 #
-# Railway uses this same image after CI succeeds. The embedded Godot viewer
+# Railway builds this same image from the `production` branch when a release
+# is published (publish.yml). The embedded Godot viewer
 # depends on game sources, so validate it on every main push and pull request.
 
 on:
