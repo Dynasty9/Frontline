@@ -263,7 +263,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 			elif terrain.base[index] == TerrainMap.MUD:
 				tint = Color(0.34, 0.29, 0.23)
 				density *= 0.65
-		if vfx.world.atmo and vfx.world.atmo.mood == "rain":
+		if vfx.world.atmo and Atmosphere.is_rain(vfx.world.atmo.mood):
 			tint = tint.darkened(0.18)
 			density *= 0.65
 	b.tint = tint

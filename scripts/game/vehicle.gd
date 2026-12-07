@@ -208,10 +208,11 @@ var burner: Node3D
 var dust: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var bent_skirts := 0
 var _burn_state := -1
-var _ring_centre := Vector3.INF
-var _ring_terrain_version := -1
-var ring: MeshInstance3D
 var _vis := true
+## The shape laid over her model where buildings and trees hide her from the
+## camera (UnitSilhouette), null while there's none.
+var _shape: ShaderMaterial = null
+var _shape_t := 0.0
 # the crew's behaviour tree (see VehicleBrain)
 var bt_path := ""
 var bt_cd := {}
@@ -3976,6 +3977,7 @@ func _view_process(dt: float) -> void:
 	if v != _vis:
 		visible = v
 		_vis = v
+	_dress_shape()
 	if turret:
 		var facing := turret.rotation
 		facing.y = turret_yaw
@@ -4136,10 +4138,6 @@ func _view_process(dt: float) -> void:
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 	_sling_view()
 	_rope_view(dt)
-	if ring:
-		ring.visible = selected and (not world.cam or world.cam.mount_subject != self)
-		if ring.visible and is_heli():
-			_update_landing_ring()
 
 
 ## (view) The snow it carries, in the snow weather (Mats' snow_k). A fresh fall
@@ -4222,32 +4220,6 @@ static func snow_carry(was: float, cover: float, speed: float, swing: float, dt:
 		var shake := minf(speed / 5.0, 2.0) + minf(swing, 0.5)
 		return maxf(minf(was, SNOW_KEPT), was - dt * shake / SNOW_SHED)
 	return minf(1.0, was + dt * cover / Atmosphere.SNOW_IN)
-
-
-## The far side of a helicopter's footprint can be on a different contour from
-## the landing gear. Lay the selection stripe on the ground around its rim.
-func _update_landing_ring() -> void:
-	var centre := Vector3(position.x, 0, position.z)
-	if centre.distance_squared_to(_ring_centre) < 0.04 and _ring_terrain_version == world.terrain.version:
-		return
-	_ring_centre = centre
-	_ring_terrain_version = world.terrain.version
-	ring.global_position = centre
-	var surface := ring.mesh as ImmediateMesh
-	surface.clear_surfaces()
-	surface.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var hs := _hull_size()
-	var radius := maxf(hs.x, hs.z) * 0.61
-	for i in 49:
-		var a := TAU * (i % 48) / 48.0
-		var radial := Vector2(cos(a), sin(a))
-		for edge: float in [0.75, 1.0]:
-			var offset := Vector3(radial.x, 0, radial.y) * radius * edge
-			# Clear the concrete pad, its painted markings and low ground cover.
-			offset.y = world.ground_y(centre + offset) + 0.36
-			surface.surface_set_uv(Vector2(0.5, 0.5) + radial * edge * 0.5)
-			surface.surface_add_vertex(offset)
-	surface.surface_end()
 
 
 ## (view) A helicopter's attitude, as the host flies it, and what a pilot
@@ -4683,6 +4655,25 @@ func _boat_view(dt: float) -> void:
 				print("SLAM %d t=%.2f dig=%.2f k=%.2f hit=%.2f at %s" % [eid, world.time, dig, k, hit, position])
 
 
+## (view) The shape she shows through what hides her (UnitSilhouette): her
+## side's, as the player sees her, while a building or the trees may come
+## between her and the camera (looked at a couple of times a second). Not on
+## boats (water hides nothing's shape) nor ships (too long: their own decks
+## stand further off than a building would), nor in photo mode.
+func _dress_shape() -> void:
+	if world.time < _shape_t:
+		return
+	_shape_t = world.time + 0.4 + 0.1 * float(eid % 4)
+	var want: ShaderMaterial = null
+	if UnitSilhouette.enabled and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH 			and not (world.photo != null and world.photo.active) and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
+		want = UnitSilhouette.material(team, world.view_team, true)
+	if want == _shape:
+		return
+	# (none yet while her coarse meshes are still being made: tried again)
+	if UnitSilhouette.dress(model, want) or want == null:
+		_shape = want
+
+
 ## (view) She's going down: her model (and her fire) go to the effects to
 ## sink (see Vfx.sink), and the vehicle itself is left to be cleared away.
 func sink_view() -> void:
@@ -4693,6 +4684,9 @@ func sink_view() -> void:
 	if helm:
 		helm.queue_free()
 	_camera_mounts.clear()
+	if _shape != null:
+		UnitSilhouette.dress(m, null)
+		_shape = null
 	model = null
 	remove_child(m)
 	var b := burner
@@ -4783,7 +4777,6 @@ func _track_audio(dt: float, audible: bool, belt_speed: float, grade: float) -> 
 
 
 func _build_model() -> void:
-	var tc: Color = Defs.TEAM_COLORS[team] if team >= 0 else Color.WHITE
 	# (a spare built ahead if there is one: see VehicleModels.take_spare)
 	var k: VehicleModels = VehicleModels.take_spare(vkind, team) if team >= 0 and world.structure_view != null else null
 	if k == null:
@@ -4862,10 +4855,3 @@ func _build_model() -> void:
 			engine_exhaust.position = k.engine_vent
 			add_child(engine_exhaust)
 		add_child(burner)
-	var hs := _hull_size()
-	ring = Res.mi(self, Res.plane(maxf(hs.x, hs.z) * 1.22), Res.ring_mat(tc), Vector3(0, 0.06, 0), Vector3.ZERO, false)
-	if is_heli():
-		ring.top_level = true
-		ring.global_transform = Transform3D.IDENTITY
-		ring.mesh = ImmediateMesh.new()
-	ring.visible = false

@@ -36,3 +36,57 @@ static func load_script(path: String) -> Script:
 	if ResourceLoader.load_threaded_get_status(WORLD) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_get(WORLD)
 	return load(path)
+
+
+## Whether they're compiled (and so whether asking for one waits).
+static func compiled() -> bool:
+	return ResourceLoader.has_cached(WORLD) or ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_LOADED
+
+
+## The files the first battle's view will read, held once read (a loaded
+## resource stays in memory only while something holds it).
+static var _assets := PackedStringArray()
+static var _asked := 0
+static var _held := {}
+static var _assets_done := false
+const ASSETS_AT_ONCE := 4
+
+
+## While the menu is up and the game's classes are compiled: gets ready what
+## every battle's view needs and none of it hangs on the battle, so a battle
+## started later doesn't wait for it behind the loading screen. The files a
+## view reads the first time (World.view_assets) are read on the loader's
+## threads, a few at a time; the opening convoys' models (World.warm_models)
+## are built a piece a frame, for `budget_us` of it. Called every frame; it
+## does nothing until the compile is done, and nothing once all is ready.
+static func warm_view(budget_us: int) -> void:
+	if OS.has_feature("web") or not compiled():
+		return
+	var world_script := load_script(WORLD)
+	if not _assets_done:
+		if _assets.is_empty():
+			_assets = world_script.call("view_assets")
+		var loading := 0
+		for i in _asked:
+			var path := _assets[i]
+			if _held.has(path):
+				continue
+			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				loading += 1
+			else:
+				_held[path] = ResourceLoader.load_threaded_get(path)
+		while _asked < _assets.size() and loading < ASSETS_AT_ONCE:
+			ResourceLoader.load_threaded_request(_assets[_asked])
+			_asked += 1
+			loading += 1
+		_assets_done = _asked == _assets.size() and loading == 0
+	world_script.call("warm_models", budget_us)
+
+
+## A battle's view is built: it holds what it read of these itself.
+static func view_built() -> void:
+	for i in _asked:
+		if not _held.has(_assets[i]):
+			ResourceLoader.load_threaded_get(_assets[i])  # (asked for and not yet taken: the loader lets go of it)
+	_held.clear()
+	_assets_done = _assets_done or _asked > 0

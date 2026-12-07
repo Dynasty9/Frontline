@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/menu-readies-trees-and-drill.md",
+  "summary": "The menu's warm-up also builds the tree shape templates (kept across battles instead of freed with each world) and reads a rifleman's animation clip scenes on the loader threads.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. In rendered --local-server runs on seed 3 (software renderer, four cores): a battle's load built 82 tree shapes in 156 ms, which the menu now builds; with the clips read ahead the first soldier's model took 359 ms where it took 541 ms. tests/unit/view_warm.gd checks a tree planted after the warm-up is a copy of a shape made ahead, part for part.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
