@@ -188,12 +188,77 @@ func _ready() -> void:
 		add_child(phys)
 
 
+## What a battle's view reads from disk the first time one is built, and
+## keeps: the ground's material photographs, the infantry's character and
+## rifle. Two seconds and more of the first battle's loading screen, none of
+## it the battle's own, so the menu has them read in the background while
+## it's up (GameScripts.warm_view), and the battle finds them in memory.
+static func view_assets() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for suffix: String in Atmosphere.MATERIAL_SETS:
+		paths.append_array(Atmosphere.material_paths(suffix))
+	if not InfantryAssets.gameplay_model.is_empty():
+		paths.append(InfantryAssets.gameplay_model)
+		paths.append(InfantryAssets.Rifle.SCENE)
+	return paths
+
+
+## The models the opening convoys take (see build), a piece of one at a time
+## while the menu is up: six trucks were a second and a half of every
+## battle's loading screen. True once they're all there.
+static func warm_models(budget_us: int) -> bool:
+	for side in 2:
+		VehicleModels.want_spare("truck", side)
+	VehicleModels.step_spares(budget_us)
+	return VehicleModels.spares_ready()
+
+
 ## The squads each side starts a battle with (see MapGen.generate).
 const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_team"]
 
 
 ## True while build() is under way.
 var building := false
+signal built
+
+## A simulation started ahead of its battle (LocalServer's standby: the menu
+## is still up) lays the battlefield out before it knows who will fight on
+## it: the ground, the town and the routes hang on the seed and the map's
+## size alone. It then waits, nothing ticking, for the battle's settings
+## (give_battle), and musters the sides' forces: seconds of the loading
+## screen spent while the player was still choosing. The squads mustered
+## last are the squads mustered first (they draw on nothing the routes
+## change, nor the routes on them), so a seed gives the battle it always did.
+var ahead := false  # (set before it enters the tree)
+var waiting := false  # laid out, and held for its battle
+var abandoned := false  # no longer wanted, part laid out: the build stops at its next stage
+signal battle_given
+var _given := false
+
+
+## (a world laid out ahead) Laid out as far as it can be without its battle,
+## it waits for it, nothing ticking (give_battle).
+func _hold_for_battle() -> void:
+	if _debug_load:
+		_stage_took("(held for its battle)")
+	waiting = true
+	LocalServer.ahead_laid_out()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	await battle_given
+	process_mode = Node.PROCESS_MODE_INHERIT
+	waiting = false
+	if _debug_load:
+		_stage_took("Mustering the forces")
+
+
+## (a world laid out ahead) Its battle: the settings the players start it with.
+func give_battle(s: Dictionary) -> void:
+	_given = true
+	settings = s
+	var pl: Dictionary = settings.get("players", {})
+	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
+	view_team = local_team
+	battle_given.emit()
 
 
 ## (a local server, building) What to do while a stage of the build waits on
@@ -260,11 +325,26 @@ func build() -> void:
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
 			await mgen.generate()
+			if ahead:
+				# (a mission's forces and works go onto its ground before the
+				# routes are worked out round them: it's held with the ground
+				# laid out, and the rest follows its battle)
+				if abandoned:
+					return
+				await _hold_for_battle()
 			mission = MissionDirector.new(self, String(settings.mission), mgen)
 			mission.setup()
 			set_mission_info(mission.info())
 		else:
-			await MapGen.new(self).generate()
+			var gen := MapGen.new(self)
+			await gen.generate()
+			if ahead:
+				if not abandoned:
+					await _ground_and_routes()
+				if abandoned:
+					return  # (main.gd frees it: see _lay_out_ahead)
+				await _hold_for_battle()
+				gen.muster()
 		_load_mark("map generated")
 		if not _staged and LocalServer.child:
 			# A local server's player is sent the battlefield now, as it was laid
@@ -284,20 +364,13 @@ func build() -> void:
 			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
 				multiplayer.poll()
 				OS.delay_msec(1)
-		await _breathe("Settling the ground", 0.56)
-		terrain.tick(1 << 30)
-		await _breathe("Charting the water", 0.6)
-		_water_view()
-		await _breathe("Plotting the routes", 0.62)
-		var tn := Time.get_ticks_msec()
-		nav.finalize()
+		if not _routed:
+			await _ground_and_routes()
 		_pump = Callable()
 		for p in _join_held:
 			if p in ready_peers:
 				_join_finish(p)
 		_join_held.clear()
-		_load_mark("navigation ready")
-		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
 			nav.benchmark(rng)
 		for t in settings.get("ai_teams", []):
@@ -380,11 +453,34 @@ func build() -> void:
 	building = false
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		_stage_took("")
+	built.emit()
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
 	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
 		recording.world = self
 		add_child(recording)
+
+
+var _routed := false  # the cover and the routes are worked out (_ground_and_routes)
+
+
+## (a stage of build) The cover every wall and hedge gives, and the routes
+## across the finished ground.
+func _ground_and_routes() -> void:
+	await _breathe("Settling the ground", 0.56)
+	if abandoned:
+		return
+	terrain.tick(1 << 30)
+	await _breathe("Charting the water", 0.6)
+	_water_view()
+	await _breathe("Plotting the routes", 0.62)
+	if abandoned:
+		return
+	var tn := Time.get_ticks_msec()
+	nav.finalize()
+	_routed = true
+	_load_mark("navigation ready")
+	print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 
 
 var _staged := false  # build() is waiting a frame between its stages
@@ -437,6 +533,9 @@ func _answer_window() -> void:
 func _breathe(text: String, frac: float) -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		_stage_took(text)
+	if ahead and not waiting and not abandoned and building and not _given and LocalServer.ahead_stale():
+		abandoned = true
+		return
 	if _pump.is_valid():
 		_pump.call()
 	if LocalServer.child:

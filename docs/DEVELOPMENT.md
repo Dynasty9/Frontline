@@ -28,7 +28,11 @@ semantic authorship detector.
 Gameplay remains GDScript. A Rust GDExtension accelerates nearest-enemy candidate
 selection using numeric snapshots and contracts degree-two navigation search states.
 Individual visibility and combat stay in Godot. Native graph assembly runs on the
-main thread; local-grid costing still uses workers.
+main thread. Costing a new map's clusters (what walking between each pair of a cluster's entrances
+costs: a few hundred thousand small searches) is native too, `ClusterCosts` in `native/src/cluster_costs.rs`: Godot's
+`AStarGrid2D` search written out, on threads of its own, giving the same costs to the bit as the scripts' own search
+on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_COSTS=1` forces it), in half the time.
+`tests/unit/cluster_costs.gd` holds the two together, as a cluster costed again in play is costed by the scripts.
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
@@ -43,6 +47,35 @@ The menu keeps the next battle's child started in standby (`--managed-server=PAT
 compile; test runs don't, unless given `--prewarm` (with `--local-server`,
 `--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
 stops writing its heartbeat quits after a minute.
+
+Once it has compiled, the standby lays out the battlefield the menu would start
+(`LocalServer.hint`: the options `launch` would be given, written to `PATH.hint`), on a
+seed of its own, and holds it built but for the sides' forces (`World.ahead`). A battle
+started with those settings takes it over and musters its forces; any setting that
+differs but who plays and how the AI commands (`LocalServer.AHEAD_FREE`) has the
+battle laid out as before, and one that arrives part way through stops the laying out
+at its next stage. The battle is the one its seed gives either way
+(`tests/local-server.test.mjs`). A mission's ground is laid out the same way while its
+briefing is open (the menu hints at it), and held without its forces or routes: the
+mission's own forces and works go onto it, and the routes round them, once it's started.
+A held battlefield is about a gigabyte of memory, so
+the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
+starts the battle as soon as the battlefield is laid out.
+
+A battle's simulation isn't stopped when the battle is left: it lets its world go and
+becomes the next battle's standby (`LocalServer.release`, `.recycle`), so only the first
+battle of a session waits for a simulation to compile. It is the battle a fresh
+simulation gives (`tests/local-server.test.mjs`, with `--rematch=S`: S seconds in, the
+battle is left and started again). A process is kept for six battles, then replaced; a
+battle left before it had loaded, a benchmark's, or one whose simulation has stopped
+answering is stopped as before.
+
+The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
+launch or `--prewarm`): once the game's classes are compiled it has the files any
+battle's view reads the first time (`World.view_assets`: the ground's material
+photographs, the infantry's character and rifle) read on the loader's threads, and
+builds the opening convoys' truck models a piece a frame (`World.warm_models`), so a
+battle's loading screen waits for neither.
 
 Run a measured 500-unit case with:
 
@@ -454,7 +487,8 @@ FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs 
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
                                                       the loading screen's stages): where a slow load spends its time. In a
                                                       player's own game (`LOAD view:`), what each step of building the battle
-                                                      it was sent cost, over how many frames, and when it was all built
+                                                      it was sent cost, over how many frames, when it was all built, and
+                                                      how long the ground's light took to bake
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece
@@ -1125,7 +1159,9 @@ Standard battles add bedrock fractures and denser woods.
 
 Terrain beyond 170 m uses a 4 m grid matching the immutable geology samples; nearby
 terrain retains the fine deformation grid. Woodland bark and foliage can join the existing
-64 m scenery batches, with destruction and fire restoring only the affected tree.
+64 m scenery batches, with destruction and fire restoring only the affected tree. A block's merged meshes
+and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
+a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
 
 
 ### Alpine surface variation

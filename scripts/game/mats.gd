@@ -828,6 +828,11 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	arrays[Mesh.ARRAY_NORMAL] = n
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	return shadow_proxy_of(am)
+
+
+## A shadows-only instance of a mesh made for it (see shadow_proxy_node).
+static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
