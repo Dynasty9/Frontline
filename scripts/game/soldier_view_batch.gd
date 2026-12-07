@@ -162,7 +162,9 @@ func _process(dt: float) -> void:
 			posture = Soldier.Post.PRONE
 		if posture > Soldier.Post.PRONE:
 			posture = Soldier.Post.STAND
-		var walking := s.act in [Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.LIMP, Soldier.Act.CRAWL]
+		# By how he moves, not what he's doing: a man firing or reloading on the move
+		# still strides, and one marked WALK while held at a door stands.
+		var walking := s.life == Soldier.Life.ALIVE and s._view_speed > 0.25
 		var frame := posmod(int(world.time * 8.0) + s.eid, 4) + 1 if walking else 0
 		if not _types.has(s.utype) or not (_types[s.utype] as Dictionary).has(s.team):
 			prepare(s.utype, s.team)
