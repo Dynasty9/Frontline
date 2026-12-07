@@ -1346,7 +1346,10 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
 	pm_set(fl, &"scale_min", 0.45)
 	pm_set(fl, &"scale_max", 0.85)
-	fl.set(&"amount", clampi(int(r * 12.0), 14, 48))
+	# (enough flames for the whole front once it has spread out: while it is
+	# still small only part of them burn, see _process, so the edge stays a
+	# line of fire at every size rather than thinning into separate tongues)
+	fl.set(&"amount", clampi(int(r * 26.0), 24, 96))
 	fl.set_meta(&"amount", fl.get(&"amount"))
 	fl.set(&"lifetime", 0.7)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
@@ -2344,6 +2347,9 @@ func _view_process(dt: float) -> void:
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
 			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(_rig_clock, float(i) * 0.37)
 		pm_set(gfl, &"emission_ring_radius", ring)
+		# the same flames to the metre of front as it lengthens
+		var heat := 1.0 if int(gf[4]) == 0 else 0.4
+		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * Settings.fx_mult() * ring / r, 0.05, 1.0))
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
