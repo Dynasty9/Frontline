@@ -2554,6 +2554,18 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
+- **Afloat** (`scripts/ui/pilot/hud_naval.gd`). From the seat an open boat (under 9 m: the RHIB, the motorboat)
+  has an outboard's console: tachometer, knots, compass, running trim, helm, engine and the depth under her.
+  Anything bigger has a bridge: gyro repeater (the card turns, the lubber line stays), speed log, rudder angle
+  indicator (the pointer is `_rudder`, the marker the helm ordered) over a rate-of-turn bar, engines (levers, or
+  an engine order telegraph on a displacement hull), revolutions, an echo sounder (`WaterMap.depth_at` less her
+  draft, amber under 0.8 m and red under 0.3 m) and a head-up navigation radar. Port is red and left, starboard
+  green and right, everywhere. The radar keeps its echoes by bearing off the bow and by range (90 by 28) and
+  sounds the water map along each bearing only as the trace sweeps it, so the shore costs a few dozen lookups a
+  frame; boats her side can see are plotted four times a second, and the bearing line follows the sight. Through
+  the sight: a director's cross with lead marks for 10, 20 and 30 knots (the angle is the target's speed over the
+  round's), the mounting's bearing true and red or green off the bow, elevation, and the range along the gun's
+  line to the water. From the hatch and outside: course, knots, rudder and engines.
 - **Multiplayer.** The host still moves the vehicle. The pilot's computer sends his controls thirty times a
   second, each tick numbered (and each sent three times against loss), and flies the same ticks itself at once
   so the vehicle answers without waiting for the line. The host flies each tick exactly once (catching up after a
