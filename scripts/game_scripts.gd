@@ -38,6 +38,15 @@ static func load_script(path: String) -> Script:
 	return load(path)
 
 
+## The game is closing: lets a compile still going behind the title finish
+## first. Quitting cuts the loader's threads off mid-compile, and every class
+## it was part-way through then fails on its preloads (a hundred script errors,
+## and a failed run, for a quit in the first seconds after the launch).
+static func finish_compile() -> void:
+	if ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get(WORLD)
+
+
 ## Whether they're compiled (and so whether asking for one waits).
 static func compiled() -> bool:
 	return ResourceLoader.has_cached(WORLD) or ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_LOADED
