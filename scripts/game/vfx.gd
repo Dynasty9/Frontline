@@ -1395,9 +1395,12 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 	pm.damping_max = 2.5
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.3)])
 	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.16, 0.15, 0.14, 0.0), Color(0.16, 0.15, 0.14, 0.8), Color(0.32, 0.31, 0.3, 0.0)])
-	var ash := _sys(int(14 * k) + 4, 4.5, pm, smoke_mat)
-	Mats.set_inst(ash, &"heat", 0.8)
-	Mats.set_inst(ash, &"heat_fade", 0.2)
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var ash := _sys(int(14 * k) + 4, 4.5, pm, flare_smoke_mat)
+	# (the fire it fell into lights its first billows from inside)
+	baked(ash, 19.0, 56.0)
+	Mats.set_inst(ash, &"local_light", FIRE_SMOKE_GLOW * 1.6)
 	for ps: GeometryInstance3D in [part(sp), part(ash)]:
 		add_child(ps)
 		ps.global_position = p
@@ -1522,9 +1525,12 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
 	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.1, 0.09, 0.08, 0.0), Color(0.1, 0.09, 0.08, 0.75), Color(0.3, 0.29, 0.28, 0.0)])
-	var sm := _sys(int(4 + 6 * k), 2.6, pm, smoke_mat)
-	Mats.set_inst(sm, &"heat", 0.7)
-	Mats.set_inst(sm, &"heat_fade", 0.15)
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
+	# (a burst of burning propellant: its smoke lit from inside a moment)
+	baked(sm, 16.0, 50.0)
+	Mats.set_inst(sm, &"local_light", FIRE_SMOKE_GLOW * 2.0)
 	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
 	var life := 4.0
 	if jet > 0.0:
