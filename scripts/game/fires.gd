@@ -22,6 +22,9 @@ extends RefCounted
 
 ## The way the wind blows (smoke leans the same way, see Vfx).
 const WIND := Vector3(0.92, 0.0, 0.38)
+## How hard it blows, 0 a calm to 1 a gale: a light breeze (a windsock
+## half filled, BuildingAirfield.windsock).
+const BREEZE := 0.4
 
 ## What burns: [how readily it catches (0..1), seconds it burns at full blaze,
 ## what's left: "snag" (a charred tree), "shell" (a burnt-out car), "ash"
@@ -63,7 +66,7 @@ func _init(w) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
-	wet = Atmosphere.pick_mood(w.settings) == "rain"
+	wet = Atmosphere.is_rain(Atmosphere.pick_mood(w.settings))
 
 
 ## Sets st alight, if it will burn and isn't burning already. heat: how hard

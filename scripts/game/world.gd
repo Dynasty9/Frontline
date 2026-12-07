@@ -151,7 +151,7 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
-	dark = Atmosphere.pick_mood(settings) == "night"
+	dark = Atmosphere.is_night(Atmosphere.pick_mood(settings))
 	flares = Flares.new(self)
 	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
@@ -161,8 +161,12 @@ func _ready() -> void:
 	loaded = srv
 	set_process(not srv)
 	visible = srv
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("The ground")
 	terrain = TerrainMap.new(self)
 	_load_mark("terrain ready")
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("Setting up")
 	water = WaterMap.new(self)
 	if has_view:
 		_build_environment()
@@ -184,12 +188,85 @@ func _ready() -> void:
 		add_child(phys)
 
 
+## What a battle's view reads from disk the first time one is built, and
+## keeps: the ground's material photographs, the infantry's character and
+## rifle. Two seconds and more of the first battle's loading screen, none of
+## it the battle's own, so the menu has them read in the background while
+## it's up (GameScripts.warm_view), and the battle finds them in memory.
+static func view_assets() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for suffix: String in Atmosphere.MATERIAL_SETS:
+		paths.append_array(Atmosphere.material_paths(suffix))
+	if not InfantryAssets.gameplay_model.is_empty():
+		paths.append(InfantryAssets.gameplay_model)
+		paths.append(InfantryAssets.Rifle.SCENE)
+		# (and the clips the first man drawn in full has read and fitted to his
+		# rig, a hundred files and more, most of a second of the first battle)
+		for path: String in SoldierModel.clip_files():
+			if path not in paths:
+				paths.append(path)
+	return paths
+
+
+## The models the opening convoys take (see build), a piece of one at a time
+## while the menu is up: six trucks were a second and a half of every
+## battle's loading screen. Then the shapes the trees come in
+## (Structure.warm_tree_shapes). True once they're all there.
+static func warm_models(budget_us: int) -> bool:
+	for side in 2:
+		VehicleModels.want_spare("truck", side)
+	VehicleModels.step_spares(budget_us)
+	if not VehicleModels.spares_ready():
+		return false
+	return Structure.warm_tree_shapes(budget_us)
+
+
 ## The squads each side starts a battle with (see MapGen.generate).
 const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_team"]
 
 
 ## True while build() is under way.
 var building := false
+signal built
+
+## A simulation started ahead of its battle (LocalServer's standby: the menu
+## is still up) lays the battlefield out before it knows who will fight on
+## it: the ground, the town and the routes hang on the seed and the map's
+## size alone. It then waits, nothing ticking, for the battle's settings
+## (give_battle), and musters the sides' forces: seconds of the loading
+## screen spent while the player was still choosing. The squads mustered
+## last are the squads mustered first (they draw on nothing the routes
+## change, nor the routes on them), so a seed gives the battle it always did.
+var ahead := false  # (set before it enters the tree)
+var waiting := false  # laid out, and held for its battle
+var abandoned := false  # no longer wanted, part laid out: the build stops at its next stage
+signal battle_given
+var _given := false
+
+
+## (a world laid out ahead) Laid out as far as it can be without its battle,
+## it waits for it, nothing ticking (give_battle).
+func _hold_for_battle() -> void:
+	if _debug_load:
+		_stage_took("(held for its battle)")
+	waiting = true
+	LocalServer.ahead_laid_out()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	await battle_given
+	process_mode = Node.PROCESS_MODE_INHERIT
+	waiting = false
+	if _debug_load:
+		_stage_took("Mustering the forces")
+
+
+## (a world laid out ahead) Its battle: the settings the players start it with.
+func give_battle(s: Dictionary) -> void:
+	_given = true
+	settings = s
+	var pl: Dictionary = settings.get("players", {})
+	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
+	view_team = local_team
+	battle_given.emit()
 
 
 ## (a local server, building) What to do while a stage of the build waits on
@@ -256,11 +333,26 @@ func build() -> void:
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
 			await mgen.generate()
+			if ahead:
+				# (a mission's forces and works go onto its ground before the
+				# routes are worked out round them: it's held with the ground
+				# laid out, and the rest follows its battle)
+				if abandoned:
+					return
+				await _hold_for_battle()
 			mission = MissionDirector.new(self, String(settings.mission), mgen)
 			mission.setup()
 			set_mission_info(mission.info())
 		else:
-			await MapGen.new(self).generate()
+			var gen := MapGen.new(self)
+			await gen.generate()
+			if ahead:
+				if not abandoned:
+					await _ground_and_routes()
+				if abandoned:
+					return  # (main.gd frees it: see _lay_out_ahead)
+				await _hold_for_battle()
+				gen.muster()
 		_load_mark("map generated")
 		if not _staged and LocalServer.child:
 			# A local server's player is sent the battlefield now, as it was laid
@@ -280,20 +372,13 @@ func build() -> void:
 			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
 				multiplayer.poll()
 				OS.delay_msec(1)
-		await _breathe("Settling the ground", 0.56)
-		terrain.tick(1 << 30)
-		await _breathe("Charting the water", 0.6)
-		_water_view()
-		await _breathe("Plotting the routes", 0.62)
-		var tn := Time.get_ticks_msec()
-		nav.finalize()
+		if not _routed:
+			await _ground_and_routes()
 		_pump = Callable()
 		for p in _join_held:
 			if p in ready_peers:
 				_join_finish(p)
 		_join_held.clear()
-		_load_mark("navigation ready")
-		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
 		if OS.has_environment("FL_DEBUG_HPA"):
 			nav.benchmark(rng)
 		for t in settings.get("ai_teams", []):
@@ -341,11 +426,14 @@ func build() -> void:
 			# The first soldier drawn in full loads the infantry character, its
 			# rifle and its clips, a second and more: here, behind the loading
 			# screen, not when the first man walks up to the camera.
+			var warm_started := Time.get_ticks_usec()
 			var warm := SoldierModel.new()
 			warm.host_world = self
 			add_child(warm)
 			warm.build("rifleman", 0, 1)
 			warm.queue_free()
+			if OS.has_environment("FL_DEBUG_LOAD"):
+				print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -374,6 +462,9 @@ func build() -> void:
 		_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("")
+	built.emit()
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
 	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
@@ -381,8 +472,52 @@ func build() -> void:
 		add_child(recording)
 
 
+var _routed := false  # the cover and the routes are worked out (_ground_and_routes)
+
+
+## (a stage of build) The cover every wall and hedge gives, and the routes
+## across the finished ground.
+func _ground_and_routes() -> void:
+	await _breathe("Settling the ground", 0.56)
+	if abandoned:
+		return
+	terrain.tick(1 << 30)
+	await _breathe("Charting the water", 0.6)
+	_water_view()
+	await _breathe("Plotting the routes", 0.62)
+	if abandoned:
+		return
+	var tn := Time.get_ticks_msec()
+	nav.finalize()
+	_routed = true
+	_load_mark("navigation ready")
+	print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
+
+
 var _staged := false  # build() is waiting a frame between its stages
 var _answer_ms := 0
+var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
+var _stage_us := 0
+var _debug_load := OS.has_environment("FL_DEBUG_LOAD")
+## (FL_DEBUG_LOAD, a client) What each step of _load_tick has cost: the time
+## spent in it, and the frames it was the step for (a step that waits, on the
+## host or on the buildings in view, takes many frames and little time).
+const LOAD_STEPS := ["Waiting for the map", "Street furniture", "Shaping the ground", "Moving in", "Taking cover"]
+var _step_us := PackedInt64Array([0, 0, 0, 0, 0])
+var _step_frames := PackedInt32Array([0, 0, 0, 0, 0])
+
+
+## (FL_DEBUG_LOAD=1) Prints how long the stage just ended took, as the next
+## one is named: where a slow load spends its time. (The loading screen's
+## stages, so one name can come up more than once.)
+func _stage_took(next: String) -> void:
+	if not srv:
+		return  # (a client lays nothing out: its own steps are _load_tick's)
+	var now := Time.get_ticks_usec()
+	if _stage_us > 0:
+		print("LOAD %-32s %6d ms" % [_stage_was, (now - _stage_us) / 1000])
+	_stage_was = next
+	_stage_us = now
 
 
 ## (a stage of a staged build, on the desktop) Has the window answer the
@@ -407,6 +542,11 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took(text)
+	if ahead and not waiting and not abandoned and building and not _given and LocalServer.ahead_stale():
+		abandoned = true
+		return
 	if _pump.is_valid():
 		_pump.call()
 	if LocalServer.child:
@@ -512,8 +652,9 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
-		# New earth banks bury plants that are already streamed into the view.
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		# New earth banks bury plants that are already streamed into the view,
+		# and a new helipad's downwash strips them off its pad and bed.
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -554,7 +695,7 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -632,7 +773,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
-	Structure.clear_tree_shapes()
+	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -803,7 +944,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
-	for st in structures_near(pos, 16.0):
+	var clear := Defs.clear_of(kind)
+	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
 		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
@@ -813,6 +955,12 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
+		# a helipad keeps a ring round its pad clear, whichever goes up first:
+		# nothing is built inside it, nor the pad laid where its ring takes in
+		# something already standing (each footprint grown by its own ring)
+		var st_clear := Defs.clear_of(st.skind)
+		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
+			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
@@ -1480,7 +1628,9 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_decor_node.queue_free()
 	_decor_node = Decor.new()
 	add_child(_decor_node)
-	_decor_node.build(self, decor)
+	# (a joining player's is built as it comes into view: Decor.build. A
+	# measured run's all at once, so none of it is built in the frames measured.)
+	_decor_node.build(self, decor, not srv and not settings.has("perf_at"))
 	if _road_meshes[2]:
 		# (the town's main streets are drawn as wide as the decor says they
 		# are: Atmosphere.make_road_mesh)
@@ -1678,7 +1828,14 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if not srv and not loaded:
+		if not _debug_load:
+			_load_tick()
+			return
+		var step := _load_step
+		var began := Time.get_ticks_usec()
 		_load_tick()
+		_step_us[step] += Time.get_ticks_usec() - began
+		_step_frames[step] += 1
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -1839,6 +1996,8 @@ func _load_done() -> void:
 		return
 	if structure_view != null and structure_view.warming():
 		return
+	if _decor_node != null and _decor_node.warming():
+		return
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -1855,6 +2014,10 @@ func _load_done() -> void:
 		hud.refresh_minimap()
 	_try_focus()
 	_load_stage("Ready", 1.0)
+	if _debug_load:
+		for i in LOAD_STEPS.size():
+			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
+		print("LOAD view: %d entities built %d ms after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])
 

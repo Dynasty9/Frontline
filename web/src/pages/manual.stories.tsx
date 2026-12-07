@@ -225,7 +225,23 @@ export const FireSupport: Story = {
   },
 }
 
-/** The viewer is the whole game: it says how big it is and waits to be asked for. */
+/** The game with its pictures beside it is a small download: a model loads without being asked for. */
+export const LoadsUnasked: Story = {
+  beforeEach: [
+    mockMatchmaker({ health, viewer: true, manual: true, packs: true }),
+    () => {
+      localStorage.removeItem("frontline:3d-models")
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const frame = await within(canvasElement).findByTitle(/3D model of/)
+    // the stage's one pack, not the battlefield's
+    await expect(frame.getAttribute("src")).toMatch(/[?&]packs=vfx$/)
+    await expect(localStorage.getItem("frontline:3d-models")).toBeNull()
+  },
+}
+
+/** A viewer that is the whole game says how big it is and waits to be asked for. */
 export const AsksBeforeDownloading: Story = {
   beforeEach: [
     mockMatchmaker({ health, viewer: true, manual: true }),

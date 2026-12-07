@@ -44,6 +44,9 @@ class FakeAtmo:
 	func grass_amount(_p: Vector3) -> float:
 		return 1.0
 
+	func by_mood(_table: Dictionary, other: float) -> float:
+		return other
+
 
 class FakeVehicle:
 	extends Node3D

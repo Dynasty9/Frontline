@@ -28,7 +28,11 @@ semantic authorship detector.
 Gameplay remains GDScript. A Rust GDExtension accelerates nearest-enemy candidate
 selection using numeric snapshots and contracts degree-two navigation search states.
 Individual visibility and combat stay in Godot. Native graph assembly runs on the
-main thread; local-grid costing still uses workers.
+main thread. Costing a new map's clusters (what walking between each pair of a cluster's entrances
+costs: a few hundred thousand small searches) is native too, `ClusterCosts` in `native/src/cluster_costs.rs`: Godot's
+`AStarGrid2D` search written out, on threads of its own, giving the same costs to the bit as the scripts' own search
+on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_COSTS=1` forces it), in half the time.
+`tests/unit/cluster_costs.gd` holds the two together, as a cluster costed again in play is costed by the scripts.
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
@@ -43,6 +47,37 @@ The menu keeps the next battle's child started in standby (`--managed-server=PAT
 compile; test runs don't, unless given `--prewarm` (with `--local-server`,
 `--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
 stops writing its heartbeat quits after a minute.
+
+Once it has compiled, the standby lays out the battlefield the menu would start
+(`LocalServer.hint`: the options `launch` would be given, written to `PATH.hint`), on a
+seed of its own, and holds it built but for the sides' forces (`World.ahead`). A battle
+started with those settings takes it over and musters its forces; any setting that
+differs but who plays and how the AI commands (`LocalServer.AHEAD_FREE`) has the
+battle laid out as before, and one that arrives part way through stops the laying out
+at its next stage. The battle is the one its seed gives either way
+(`tests/local-server.test.mjs`). A mission's ground is laid out the same way while its
+briefing is open (the menu hints at it), and held without its forces or routes: the
+mission's own forces and works go onto it, and the routes round them, once it's started.
+A held battlefield is about a gigabyte of memory, so
+the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
+starts the battle as soon as the battlefield is laid out.
+
+A battle's simulation isn't stopped when the battle is left: it lets its world go and
+becomes the next battle's standby (`LocalServer.release`, `.recycle`), so only the first
+battle of a session waits for a simulation to compile. It is the battle a fresh
+simulation gives (`tests/local-server.test.mjs`, with `--rematch=S`: S seconds in, the
+battle is left and started again). A process is kept for six battles, then replaced; a
+battle left before it had loaded, a benchmark's, or one whose simulation has stopped
+answering is stopped as before.
+
+The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
+launch or `--prewarm`): once the game's classes are compiled it has the files any
+battle's view reads the first time (`World.view_assets`: the ground's material
+photographs, the infantry's character and rifle, and the animation clips a soldier's
+full model fits to his rig, `SoldierModel.clip_files`) read on the loader's threads, and
+builds the opening convoys' truck models a piece a frame and then the shapes the trees
+come in (`World.warm_models`, `Structure.warm_tree_shapes`; the shapes are kept from one
+battle to the next), so a battle's loading screen waits for none of them.
 
 Run a measured 500-unit case with:
 
@@ -246,7 +281,7 @@ the average of the off blocks either side of it, which cancels load that rises o
 is the median of those differences and its spread their middle half; render scale (100% against 50%) is the control
 and the run says whether it stood clear of the noise. It prints a table (`GPUBENCH` lines), writes the report as
 JSON, puts every setting back and never saves them. Start it on the settings to price (`--preset=cinematic` enables
-them all) with `--gpu-bench-only=key,key` for a few, e.g.
+them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads). For example
 `godot --path . --resolution 1920x1080 -- --offscreen --nohud --perf=0 --scenario=roster --seed=3 --mood=golden
 --preset=cinematic --focus=-84,24 --zoom=34 --gpu-bench=costs.json --gpu-bench-at=10`. Other programs drawing on
 the same card widen the spread (several game windows rendering at once made it several milliseconds); keep the
@@ -456,6 +491,11 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
+                                                      the loading screen's stages): where a slow load spends its time. In a
+                                                      player's own game (`LOAD view:`), what each step of building the battle
+                                                      it was sent cost, over how many frames, when it was all built, and
+                                                      how long the ground's light took to bake
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
 FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
                                                       one with its look, or queued to build piecewise) and each frame's piece
@@ -820,8 +860,9 @@ waiting in `changelog/unreleased/` under `changelog/vX.Y.Z/` (`changelog.py rele
 which nobody else can
 see, and opens a pull request from the branch that says what the release is: its version, what it was built from, its
 downloads and checksums, and the notes as they'll be published. Merge it: that runs Publish release (`.github/workflows/publish.yml`), which
-checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, while
-Railway redeploys the website and the matchmaker, which is where the game hears about updates. Running Release again
+checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, then moves
+the `production` branch to that commit. Railway deploys the website and the matchmaker (which is where the game hears
+about updates) from `production` only, so merges to `main` reach them with the next release, never before. Running Release again
 before merging rebuilds the release and updates its pull request (or replaces it, if the version changed). If Publish
 release fails, the release has merged but isn't out: re-run it, or run it by hand on `main`. Opening the pull request
 needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"; without it, the run
@@ -856,6 +897,12 @@ python -m http.server 8000 --directory build/web
 then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
+The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
+`.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
+textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
+by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+See "Battle viewer" in [web/README.md](../web/README.md).
+
 What's different in a browser (`OS.has_feature("web")`):
 
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
@@ -886,6 +933,13 @@ to what that renderer can do:
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
   where the alpha matters.
+- **16 textures a shader**, the engine's own among them (the sky's radiance, two reflection probes, the light's
+  shadow map): a scene shader that reads more than `ShaderBudget.BUDGET` (12) of its own, global ones included,
+  fails to link and draws nothing, with only "texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)" in the
+  log. Leave what a shader can do without there behind `#if CURRENT_RENDERER != RENDERER_COMPATIBILITY` (the
+  ground, the roads and the surface shader do). `tests/unit/shader_budget.gd` counts the big shaders as the game
+  builds them; `--sampler-audit` (with `--shot-at`) counts everything drawn in a rendered run and fails it if any is
+  over.
 - **A MultiMesh's vertex colours read black** there unless it has instance colours (`use_colors`): `COLOR` comes
   out multiplied by an instance colour that isn't there. Per-vertex data a shader needs goes in `UV2` instead
   (`wildlife.gd`); `INSTANCE_CUSTOM` arrives fine.
@@ -1112,7 +1166,9 @@ Standard battles add bedrock fractures and denser woods.
 
 Terrain beyond 170 m uses a 4 m grid matching the immutable geology samples; nearby
 terrain retains the fine deformation grid. Woodland bark and foliage can join the existing
-64 m scenery batches, with destruction and fire restoring only the affected tree.
+64 m scenery batches, with destruction and fire restoring only the affected tree. A block's merged meshes
+and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
+a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
 
 
 ### Alpine surface variation

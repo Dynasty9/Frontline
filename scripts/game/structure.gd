@@ -2440,21 +2440,7 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var kind := v & 15
 	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
-	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
-	var template: Node3D = _tree_shapes.get(key)
-	if template == null:
-		template = Node3D.new()
-		_snag = snag
-		var rng := RandomNumberGenerator.new()
-		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
-		var bake := Mats.Bake.new()
-		if conifer:
-			_conifer(bake, rng)
-		else:
-			_broadleaf(bake, rng, kind == 1)
-		_snag = false
-		bake.commit(template)
-		_tree_shapes[key] = template
+	var template := _tree_shape(kind, conifer, snag, shape)
 	# its own turn about the trunk, and a tenth bigger or smaller
 	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
 	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
@@ -2471,8 +2457,55 @@ const TREE_SHAPES := 24
 static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
 
 
-## The battle is over: the shapes go with it (they were never in the tree).
+## One of the shapes the trees of a kind come in, made the first time it's
+## wanted: every tree of that shape is a copy of it, turned and sized.
+static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Node3D:
+	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
+	var template: Node3D = _tree_shapes.get(key)
+	if template == null:
+		template = Node3D.new()
+		_snag = snag
+		var rng := RandomNumberGenerator.new()
+		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
+		var bake := Mats.Bake.new()
+		if conifer:
+			_conifer(bake, rng)
+		else:
+			_broadleaf(bake, rng, kind == 1)
+		_snag = false
+		bake.commit(template)
+		_tree_shapes[key] = template
+	return template
+
+
+## The kinds of living tree a map plants (tree_model: a kind, and whether it
+## came out a conifer), each in TREE_SHAPES shapes.
+const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true]]
+static var _trees_warmed := 0
+
+
+## The trees' shapes made ahead, for up to `budget_us` a call (and at least
+## one), while the menu is up: a battle's opening view has a few hundred trees
+## in some eighty of the shapes, each a couple of milliseconds to make the
+## first time, a sixth of a second of every loading screen. They're kept from
+## one battle to the next. True once they're all made.
+static func warm_tree_shapes(budget_us: int) -> bool:
+	var started := Time.get_ticks_usec()
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true  # (as a view's trees are built: their triangles kept for the blocks they're merged into)
+	while _trees_warmed < TREE_KINDS.size() * TREE_SHAPES:
+		var kind: Array = TREE_KINDS[_trees_warmed / TREE_SHAPES]
+		_tree_shape(kind[0], kind[1], false, _trees_warmed % TREE_SHAPES)
+		_trees_warmed += 1
+		if Time.get_ticks_usec() - started >= budget_us:
+			break
+	Mats.keep_flat = kept
+	return _trees_warmed >= TREE_KINDS.size() * TREE_SHAPES
+
+
+## The shapes let go (they were never in the tree): the tests, and the game's end.
 static func clear_tree_shapes() -> void:
+	_trees_warmed = 0
 	for template: Node3D in _tree_shapes.values():
 		template.free()
 	_tree_shapes.clear()
@@ -6588,17 +6621,21 @@ func _build_model() -> void:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
 		"helipad":
-			var white := Color(0.9, 0.9, 0.85)
-			_box(Vector3(0, 0.06, 0), Vector3(size.x, 0.12, size.z), Color(0.4, 0.4, 0.38), 0.0, false)
-			_box(Vector3(-1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(0, 0.13, 0), Vector3(2.4, 0.02, 0.5), white, 0.0, false)
-			for x in [-4.6, 4.6]:
-				for z in [-4.6, 4.6]:
-					Res.mi(model, Res.sphere(0.12, 6), Res.mat(Color(1, 0.6, 0.2), 0.5, 3.0, true), Vector3(x, 0.2, z), Vector3.ZERO, false)
-			Res.mi(model, Res.cyl(0.04, 0.04, 3.0, 4), Res.mat(Color(0.7, 0.7, 0.7)), Vector3(4.8, 1.5, -4.8))
-			_box(Vector3(5.3, 2.85, -4.8), Vector3(1.0, 0.35, 0.3), Color(1.0, 0.5, 0.1))
-			_flag = _box(Vector3(-4.8, 0.5, 4.8), Vector3(0.6, 0.6, 0.6), tc)
+			# a forward helipad (BuildingAirfield): the pad laid to the ground
+			# under it, its markings and edge lights, the windsock, the fuel
+			# and the fire point
+			var ground := Callable()
+			if world != null and not world.terrain.landform.heights.is_empty():
+				var site := Transform3D(Basis(Vector3.UP, yaw), position)
+				var land: Landform = world.terrain.landform
+				var foot_y := position.y
+				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
+			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
+			# its flag hangs from the halyard as cloth, out with the wind as the
+			# windsock flies (the halyard runs 6 cm off the pole)
+			var downwind := Vector3(wind.x, 0, wind.z).normalized()
+			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 		"tunnel":
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
@@ -6684,10 +6721,9 @@ static var _bag_mesh: ArrayMesh
 
 ## A filled sandbag in a unit box (its length along x): a pillow pressed flat
 ## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under.
-static func _pillow() -> ArrayMesh:
-	var segs := 16
-	var rings := 9
+## neck at +x narrower, lower and folded under (`segs` facets round it and
+## `rings` along it: fewer for a bag that's one of many in a merged model).
+static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 	var k := 0.4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

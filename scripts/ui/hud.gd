@@ -90,11 +90,21 @@ var orders := {}
 var focus_sid := 0
 var focus_veh := 0
 const ACK_SECS := 2.5  # how long a new order stays drawn after it is given
-## The left column (the order of battle, the fire missions) steps back while
-## the commander's attention is on the battlefield and comes up as his hand
-## goes to it, so the picture is the battle rather than the lists.
-var calm := 0.0
+## What a commander needs at a glance stays up all the time: the minimap, the
+## status line (side, supply, units, the clock) and a mission's objectives.
+## The long lists are out of sight while his attention is on the battlefield,
+## and come up as his hand goes to their edge (docs/UI.md, Quiet by default):
+## the order of battle and fire missions (left), the log and the co-commanders
+## (right). The picture is the battle, not the lists. Urgent news still gets
+## through: a warning in the log, a squad newly pinned or broken (HudAlarms).
+## With "Hide side lists" off, the left column only steps back to half
+## strength ("Quiet side panels"), or stays up.
+var calm := 0.0  # how far the left column has stepped back (1 - reveal.left)
 const CALM_ALPHA := 0.5
+const REVEAL_HOLD := 6.0  # seconds everything stays up as a battle opens, to see what is there
+var reveal := {"left": 1.0, "right": 1.0}  # 1 up, 0 out of sight
+var _reveal_t := 0.0
+var alarms: HudAlarms
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
@@ -325,6 +335,11 @@ func _ready() -> void:
 	orbat.position = Vector2(14, 100)
 	orbat.size = Vector2(HudOrbat.W, 300)
 	root.add_child(orbat)
+	# ...and while it's out of sight, the squads that just came to need you
+	alarms = HudAlarms.new()
+	alarms.hud = self
+	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
+	root.add_child(alarms)
 
 	# off-map support: one button per power, stacked above the minimap
 	support_box = VBoxContainer.new()
@@ -943,16 +958,48 @@ func _track_orders() -> void:
 
 
 func _update_calm(rdt: float) -> void:
+	_reveal_t += rdt
 	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
-	var reach := orbat.global_position.x + HudOrbat.W + 60.0
-	var awake := mp.x < reach and mp.y < minimap_panel.global_position.y - 4.0
-	awake = awake or (_fires_open and support_box.get_child_count() > 0) or not Settings.get_v("hud_calm")
-	var want := 0.0 if awake else 1.0
-	if calm != want:
-		calm = move_toward(calm, want, rdt * (6.0 if awake else 2.0))
-		var a := lerpf(1.0, CALM_ALPHA, calm)
-		orbat.modulate.a = a
-		support_box.modulate.a = a
+	var vs := root.size
+	var hide := bool(Settings.get_v("hud_hide"))
+	# everything up: as the battle opens, on the tactical map, behind a dialog
+	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
+		or help_panel.visible or settings_panel.visible or over_panel.visible or stats_panel.visible or manual.visible
+	var mm_top := minimap_panel.global_position.y
+	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
+	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
+	var awake := {
+		"left": (mp.x < orbat.global_position.x + HudOrbat.W + 60.0 and mp.y < mm_top - 4.0) 			or (_fires_open and support_box.get_child_count() > 0),
+		"right": mp.x > vs.x - 480.0 and mp.y > obj_bottom - 40.0 and mp.y < card_top,
+	}
+	var changed := false
+	for k: String in reveal:
+		var want := 1.0
+		if not (all_up or bool(awake[k])):
+			if hide:
+				want = 0.0
+			elif k == "left" and Settings.get_v("hud_calm"):
+				want = CALM_ALPHA
+		var r: float = reveal[k]
+		if r != want:
+			# up at once as the hand arrives, away gently
+			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
+			changed = true
+	alarms.position = orbat.position
+	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.tick(rdt)
+	toasts.reveal = float(reveal["right"])
+	if not changed:
+		return
+	calm = 1.0 - float(reveal["left"])
+	var up_left: float = reveal["left"]
+	var up_right: float = reveal["right"]
+	orbat.modulate.a = up_left
+	support_box.modulate.a = up_left
+	coop_roster.modulate.a = up_right
+	# the edge's ink stays under what is always up (the minimap, objectives)
+	(_scrims["right"] as UiScrim).modulate.a = maxf(up_right, 1.0 if objectives.need_h > 0.0 else 0.0)
+	toasts.queue_redraw()
 
 
 ## How a squad answers an order on the net.

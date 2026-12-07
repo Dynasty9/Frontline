@@ -21,6 +21,16 @@ const MOODS := {
 		"horizon": Color(0.045, 0.06, 0.1), "fog": Color(0.05, 0.065, 0.1), "fog_d": 0.0022, "ambient": 0.2, "soft": 0.5, "clouds": 0.12, "exposure": 1.6},
 	"rain": {"elev": 58.0, "azim": 15.0, "sun": Color(0.74, 0.78, 0.84), "energy": 0.75, "zenith": Color(0.27, 0.3, 0.34),
 		"horizon": Color(0.46, 0.49, 0.52), "fog": Color(0.42, 0.45, 0.48), "fog_d": 0.0038, "ambient": 0.8, "soft": 6.0, "clouds": 0.0, "exposure": 1.2},
+	# rain at dusk: a heavy, low grey-blue lid, the sun gone behind it low in
+	# the west with only a faint warm band left along that horizon, the hills
+	# lost in the rain, soft light with no shadows in it, and the street lamps
+	# on, their light and the headlights' smeared down the wet roads
+	"rain_dusk": {"elev": 6.0, "azim": -95.0, "sun": Color(0.72, 0.63, 0.57), "energy": 0.4, "zenith": Color(0.11, 0.13, 0.17),
+		"horizon": Color(0.29, 0.3, 0.33), "fog": Color(0.24, 0.26, 0.3), "fog_d": 0.0052, "ambient": 0.55, "soft": 9.0, "clouds": 0.0, "exposure": 1.55},
+	# rain at night: no moon or stars through the cloud, only the lamps, the
+	# windows, the headlights and the fires, and every wet road doubling them
+	"rain_night": {"elev": 72.0, "azim": 125.0, "sun": Color(0.56, 0.6, 0.7), "energy": 0.14, "zenith": Color(0.03, 0.036, 0.05),
+		"horizon": Color(0.072, 0.084, 0.108), "fog": Color(0.068, 0.08, 0.104), "fog_d": 0.0042, "ambient": 0.26, "soft": 9.0, "clouds": 0.0, "exposure": 1.6},
 	"hazy": {"elev": 38.0, "azim": 25.0, "sun": Color(1.0, 0.9, 0.76), "energy": 1.7, "zenith": Color(0.42, 0.52, 0.66),
 		"horizon": Color(0.82, 0.8, 0.74), "fog": Color(0.8, 0.77, 0.7), "fog_d": 0.0042, "ambient": 0.65, "soft": 1.5, "clouds": 0.25, "exposure": 1.05},
 	# a winter's day under a lid of snow cloud: no shadows to speak of, the light
@@ -38,6 +48,20 @@ const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
 const SNOW_CHANCE := 0.06
+## How often a random battle at dusk or by night is a wet one (see pick_mood).
+const DARK_RAIN_CHANCE := 0.3
+## The rainy moods after dark, and the time of day each is the wet one of.
+const RAINY := {"rain_dusk": "dusk", "rain_night": "night"}
+
+
+## Whether it rains in the mood: by day, at dusk or by night.
+static func is_rain(m: String) -> bool:
+	return m == "rain" or RAINY.has(m)
+
+
+## Whether the mood is a night's, dry or wet.
+static func is_night(m: String) -> bool:
+	return m == "night" or m == "rain_night"
 
 var world: World
 var mood := "golden"
@@ -58,6 +82,10 @@ static func pick_mood(settings: Dictionary) -> String:
 		# damps the fires, Fires.wet, and snow changes no rules).
 		if pick != "rain" and r.randf() < SNOW_CHANCE:
 			pick = "snow"
+		# And some dusks and nights it rains: a further draw, for those only, so
+		# the rest keep theirs too.
+		elif pick in ["dusk", "night"] and r.randf() < DARK_RAIN_CHANCE:
+			pick = "rain_" + pick
 		if not MOODS.has(pick):
 			pick = MOODS.keys()[0]
 	return pick
@@ -175,7 +203,35 @@ func _make_noise() -> void:
 	detail_tex = ImageTexture.create_from_image(di)
 	# (a scenario's level field: the land round it is lowland, not mountains)
 	var lowland := String(world.settings.get("scenario", "")) != ""
-	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
+	# The country beyond the map is most of a second to work out, and nothing
+	# is drawn of it under the loading screen: a worker makes it while the rest
+	# of the view is put together, and the texture everything already holds
+	# takes it once it's there (_take_backdrop).
+	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
+	var country_seed := n.seed
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	if OS.has_feature("nothreads"):
+		job.call()
+		_take_backdrop(true)
+	else:
+		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+
+
+var _backdrop_task := -1
+var _backdrop_img: Image
+
+
+## The country beyond the map, once its worker has made it (`wait`: now,
+## since what comes next is drawn or baked from it).
+func _take_backdrop(wait: bool) -> void:
+	if _backdrop_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		_backdrop_task = -1
+	if _backdrop_img != null:
+		backdrop_tex.set_image(_backdrop_img)
+		_backdrop_img = null
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -523,7 +579,9 @@ func _build_env() -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
@@ -551,7 +609,7 @@ func _build_env() -> void:
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _d.fog
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.12
+	env.fog_sun_scatter = FOG_SCATTER_K
 	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH
 	env.fog_sky_affect = 0.35
 	env.ssao_radius = 1.4
@@ -655,22 +713,14 @@ static var _material_arrays: Array[Texture2DArray] = []
 static func terrain_materials() -> Array[Texture2DArray]:
 	if _material_arrays.is_empty():
 		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix in ["color_height", "surface"]:
+		for suffix: String in MATERIAL_SETS:
 			var images: Array[Image] = []
-			for name in TERRAIN_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png"
-			var gravel: Texture2D = load(gravel_path)
-			var grains := gravel.get_image()
-			grains.convert(Image.FORMAT_RGBA8)
-			images.append(grains)
-			for name in MEADOW_MATERIALS + DETAIL_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			for name in TRACK_MATERIALS:
-				var texture: Texture2D = load("res://assets/town/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
+			for path: String in material_paths(suffix):
+				var texture: Texture2D = load(path)
+				var image := texture.get_image()
+				if image.get_format() != Image.FORMAT_RGBA8:
+					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+				images.append(image)
 			var array := Texture2DArray.new()
 			var error := array.create_from_images(images)
 			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
@@ -678,12 +728,44 @@ static func terrain_materials() -> Array[Texture2DArray]:
 	return _material_arrays
 
 
+const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
+
+
+## The files one of terrain_materials' two sets is read from, a layer each in
+## the shader's order. (Twenty-six files between them, most of a second and a
+## half of the first battle's loading: World.view_assets has them read while
+## the menu is up.)
+static func material_paths(suffix: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for name: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
+	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for name: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	return paths
+
+
+const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
+
+
+## The ground's and the roads' shaders as CloudShadow.make is given them (and
+## ShaderBudget's test).
+static func ground_source() -> String:
+	return MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+
+
+static func road_source() -> String:
+	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
+
+
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground = MeshInstance3D.new()
 	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS)), CloudShadow.OWN_LIGHT | CloudShadow.PROBES)
+	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -694,7 +776,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
+	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	ground.material_override = ground_mat
 	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
@@ -735,7 +817,7 @@ func _build_ground() -> void:
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS))), CloudShadow.PROBES)
+	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
@@ -746,8 +828,8 @@ func _build_ground() -> void:
 	road_mat.render_priority = -1
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
-	road_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	Mats.set_street_wet(1.0 if soaked() else 0.0)
 
 
 func _build_post() -> void:
@@ -776,7 +858,7 @@ var _flashing := false
 
 
 func _setup_rain() -> void:
-	var want := mood == "rain" and world.has_view
+	var want := is_rain(mood) and world.has_view
 	if not want:
 		if _rain:
 			_rain.queue_free()
@@ -915,7 +997,13 @@ func _flash_light(k: float) -> void:
 
 const RAIN_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+// By day the falling rain is lit by the whole grey sky alike: a constant pale
+// grey. After dark there's no sky to light it, and a drop shows only where a
+// lamp, a headlight or a fire is behind or beside it: the glass bead throws
+// the light on forward, so the rain sparkles in the beams and round the
+// lamps and is invisible in between (window_glow: how dark it is).
+global uniform float window_glow;
 varying float thin;
 void vertex() {
 	// never narrower than a pixel and a half: a thinner streak falls between
@@ -932,33 +1020,59 @@ void fragment() {
 	// A drop falling right past the lens would fill a column of the screen for a
 	// frame: the eye never catches those, so streaks fade out within a few metres.
 	a *= smoothstep(2.0, 6.0, -VERTEX.z) * thin;
-	ALBEDO = vec3(0.7, 0.75, 0.82) * a * 0.9;
-	ALPHA = a * 0.18;
+	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	EMISSION = vec3(0.7, 0.75, 0.82) * 0.9 * day;
+	ALPHA = a * mix(0.3, 0.18, day);
+}
+void light() {
+	// (the drop as a lens: a little light all round, far more thrown on
+	// toward an eye that looks into the light through it; kept as the
+	// surface's own glint, so the sky's ambient doesn't grey it)
+	float behind = max(dot(LIGHT, -VIEW), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.04 + 1.6 * pow(behind, 6.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
 }
 """
 
 
 const SPLASH_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform float water_level = -0.45;
+global uniform float window_glow;  // (how dark it is: as the falling rain's, the splashes show only where lit)
 // TERRAIN_TEXTURE_HELPER
 varying float visibility;
 void vertex() {
 	vec3 center = MODEL_MATRIX[3].xyz;
 	float height = terrain_height(deform_tex, (center.xz + __MAP_HALF__) / __MAP_SIZE__);
 	center.y += max(water_level, height) + 0.05;
-	visibility = (1.0 - smoothstep(40.0, 120.0, distance(CAMERA_POSITION_WORLD, center)))
+	// (and none right at the lens, where a splash would be a blot)
+	visibility = (1.0 - smoothstep(40.0, 120.0, distance(CAMERA_POSITION_WORLD, center))) * smoothstep(2.0, 5.0, distance(CAMERA_POSITION_WORLD, center))
 		* (1.0 - step(__MAP_HALF__, max(abs(center.x), abs(center.z))));
 	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
 	VERTEX *= scale;
 }
 void fragment() {
-	float radius = length(UV * 2.0 - 1.0);
-	ALBEDO = vec3(0.65, 0.72, 0.78);
-	ALPHA = (1.0 - smoothstep(0.1, 1.0, radius)) * 0.26 * visibility;
+	// a crown of spray: a low, wide fan thrown up off the surface, thinning
+	// toward its top, not a round blob
+	vec2 c = UV * 2.0 - 1.0;
+	float fan = (1.0 - smoothstep(0.0, 1.0, abs(c.x) / max(0.15, 1.0 - c.y * 0.4))) * smoothstep(-1.0, -0.2, -c.y) * (1.0 - smoothstep(0.2, 1.0, -c.y));
+	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	// (by day's grey light a splash shows pale against the ground; once the
+	// lamps are on it's dark enough that only the lit ones show at all)
+	EMISSION = vec3(0.65, 0.72, 0.78) * day * (1.0 - smoothstep(0.25, 0.6, window_glow));
+	ALPHA = fan * mix(0.35, 0.26, day) * visibility;
+}
+void light() {
+	float behind = max(dot(LIGHT, -VIEW), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.05 + 1.2 * pow(behind, 4.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
 }
 """
 
@@ -1181,24 +1295,37 @@ static func _flare_canopy() -> ArrayMesh:
 ## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
 ## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
 ## flared the lens across the frame. (The sunlight itself still lights.)
-const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "snow": 0.0, "hazy": 0.5}
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5}
+## How much of the glow round the sun (or the moon) shows in the sky. Under
+## the rain's lid by night none: the moon is lost behind it, and the cloud is
+## one even dark grey-blue all round, not bright on the moon's side and black
+## on the other (and the wet roads, mirroring the sky, showed the split as a
+## bright film beside black puddles). At dusk a little of the sunset's side
+## still shows through.
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
 ## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
 ## it was still a white-hot spot on wet glass (the engine hardly widens a
 ## highlight for a broad light, and a near-mirror's peak runs to thousands);
 ## what a wet windscreen shows under cloud is the cloud, from the sky's reflection.
 const DISC_SPECULAR := 0.0
-const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
+## (Rain after dark lights them as the dry dusk and night do, a little sooner
+## at dusk: the cloud has taken the last of the daylight.)
+const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
 ## The painted sky's cloud, the volumetric haze's density, the colour
 ## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "snow": 1.0, "day": 0.3}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "day": 0.3}
 const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
-const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92}
 ## How far the painted sky's horizon away from the sun cools into the earth's
 ## shadow: the warm glow all round used to light dusk's shade the same brown
 ## as its sunlight, and the whole field went one muddy colour.
 const EARTH_SHADOW := {"dusk": 1.0}
 const STARS := {"night": 1.0}
+## How dark the cloud is, lit from below by nothing but the town: a night's,
+## and the rain after dark's, with no stars to say so (the painted sky's
+## cloud otherwise goes toward white).
+const DARK_CLOUD := {"night": 1.0, "rain_night": 1.0, "rain_dusk": 0.6}
 
 
 static func lamplight(m: String) -> float:
@@ -1233,13 +1360,14 @@ func apply_mood(m: String) -> void:
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_shared(road_mat, &"wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	# (the ground wets and dries at its own pace: _wet_tick)
+	_set_wet(maxf(rain_wet, 0.0))
 	_setup_rain()
 	_setup_snow()
 	env.tonemap_exposure = base_exposure()
@@ -1297,7 +1425,7 @@ func apply_settings() -> void:
 		mountain_clouds.apply_settings(self)
 	_update_terrain_probe()
 	env.ssao_enabled = s.get_v("ssao")
-	env.ssr_enabled = s.get_v("ssr")
+	env.ssr_enabled = s.get_v("ssr") and not OS.has_environment("FL_DEBUG_SSR_OFF")  # (off: to tell its reflections from the roads' own in a render)
 	env.ssr_max_steps = 48 if int(s.get_v("ao_q")) >= 2 else 24
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
@@ -1528,7 +1656,9 @@ func _set_painted(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
 	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
@@ -1655,6 +1785,9 @@ const TONES := {
 	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
 	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
 	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
+	"rain_dusk": [Vector3(0.96, 0.99, 1.07), Vector3(1.02, 1.0, 0.97)],
+	"rain_night": [Vector3(0.94, 0.99, 1.1), Vector3(0.99, 1.0, 1.02)],
 }
 
 
@@ -1671,6 +1804,7 @@ func _tone(i: int) -> Vector3:
 
 
 func _exit_tree() -> void:
+	_take_backdrop(true)  # (its worker writes to this, here or not)
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
@@ -1689,8 +1823,17 @@ const DRY_OUT := 180.0
 var rain_wet := -1.0
 
 
+## Whether the ground is soaked: in the rain (FL_DEBUG_WET=1 soaks it in any
+## light, for renders of wet streets at night).
+func soaked() -> bool:
+	return is_rain(mood) or _debug_wet
+
+
+var _debug_wet := OS.has_environment("FL_DEBUG_WET")
+
+
 func _wet_tick(dt: float) -> void:
-	var want := 1.0 if mood == "rain" else 0.0
+	var want := 1.0 if soaked() else 0.0
 	var was := rain_wet
 	if rain_wet < 0.0:
 		rain_wet = want
@@ -1700,6 +1843,26 @@ func _wet_tick(dt: float) -> void:
 		rain_wet = maxf(want, rain_wet - dt / DRY_OUT)
 	if rain_wet != was:
 		RenderingServer.global_shader_parameter_set(&"rain_wet", rain_wet)
+		# the ground, the roads and the streets with it: puddles fill as the
+		# rain sets in and shrink, the film dulling, as it dries (a step at a
+		# time: each is a handful of materials)
+		if absf(rain_wet - _wet_set) >= 0.02 or rain_wet == want:
+			_set_wet(rain_wet)
+
+
+var _wet_set := -1.0
+
+
+## How wet the ground, the town's road ribbons and the street paving are drawn.
+func _set_wet(v: float) -> void:
+	if v == _wet_set:
+		return
+	_wet_set = v
+	if ground_mat:
+		ground_mat.set_shader_parameter("wet", v)
+	if road_mat:
+		Mats.set_shared(road_mat, &"wet", v)
+	Mats.set_street_wet(v)
 
 
 ## How deep the snow lies on everything (the `snow_cover` global the ground,
@@ -1763,7 +1926,7 @@ func _rain_fx_tick(dt: float) -> void:
 	elif _cover:
 		_cover.clear()
 		_cover = null
-	var want := 1.0 if mood == "rain" and world.has_view else 0.0
+	var want := 1.0 if is_rain(mood) and world.has_view else 0.0
 	var was := _fall
 	_fall = want if _fall < 0.0 else move_toward(_fall, want, dt / 2.0)
 	if _fall <= 0.0:
@@ -1788,7 +1951,7 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 ## this with, put it near 0.3 to 0.4: grass and walls that should read as
 ## mid-tones sat in the shadows. Night keeps its own (it is meant to be
 ## dark), and snow, which is bright already, opens up less.
-const EXPOSURE_LIFT := {"night": 1.0, "snow": 1.05, "dusk": 1.2}
+const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1}
 const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
 
 
@@ -2149,9 +2312,9 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = [
 
 
 ## How far the eye has gone over to its rods (night vision), by mood.
-const NIGHT_VISION := {"night": 0.8, "dusk": 0.18, "dawn": 0.12, "rain": 0.06}
+const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "snow": 0.05, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "night": 0.3}
 
 
 ## Photo mode's own camera-and-lens choices, over the player's settings while
@@ -2504,6 +2667,31 @@ func air_tint() -> Color:
 	return (_d.fog as Color).lerp(_d.horizon as Color, AIR_SKY)
 
 
+## How much thicker the air over the far scenery is in the rain after dark:
+## the hills a kilometre off are lost in it (scenery only: the battlefield's
+## own haze keeps HAZE_STRENGTH).
+const RAIN_VEIL := {"rain_dusk": 3.5, "rain_night": 3.0}
+## ... and how much of the far hills it may hide (elsewhere never more than
+## half, so the ranges keep their shape).
+const RAIN_VEIL_MAX := {"rain_dusk": 0.97, "rain_night": 0.95}
+## ... and whether it lies over the map's own far ground as well as the
+## scenery round it (only past 500 m from the eye: never over the fight).
+const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
+## ... and how brightly it's lit (otherwise 0.65): as brightly as the fog the
+## sky is lost in (FOG_SKY), so a far hill fades into the cloud behind it
+## rather than standing dark against it.
+const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
+## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
+## volume's 0.15).
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0}
+## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
+## The engine does it for every directional light, the cool rim light as well,
+## so under the rain's lid by night, with neither sun nor moon to see, it
+## lit one side of the murk a cold blue and left the other black.
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04}
+const FOG_SCATTER_K := 0.12
+
+
 func _apply_haze(distance: float) -> void:
 	var k := haze_distance_factor(distance)
 	var volume_k := k
@@ -2517,14 +2705,27 @@ func _apply_haze(distance: float) -> void:
 		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
 		# (light enough that the far crags, snow and woods keep their detail)
 		env.fog_aerial_perspective = 0.26 * (1.0 - downward)
-		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0)
+		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0) * by_mood(RAIN_VEIL, 1.0)
 		env.fog_height = 18.0
 		env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
 	if ground_mat:
 		ground_mat.set_shader_parameter("terrain_air", terrain_air)
+		var air_max := by_mood(RAIN_VEIL_MAX, 0.48)
+		ground_mat.set_shader_parameter("air_max", air_max)
+		var inside := by_mood(RAIN_VEIL_INSIDE, 0.0)
+		ground_mat.set_shader_parameter("air_inside", inside)
+		ground_mat.set_shader_parameter("air_glow", by_mood(RAIN_VEIL_GLOW, 0.65))
+		if forest and forest.material:
+			forest.material.set_shader_parameter("air_max", air_max)
+			forest.material.set_shader_parameter("air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
 	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH * k
+	# (in the rain after dark the far sky is the same murk as the far hills:
+	# with the sky clear of the fog they stood out against it, lit paler)
+	env.fog_sky_affect = by_mood(FOG_SKY, 0.35)
+	env.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
+	env.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
 		air.apply_env(env)
@@ -2699,6 +2900,9 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	# (before anything is baked from it, or drawn: a client's world is out of
+	# sight until it has loaded, by when its ground has been baked)
+	_take_backdrop(world.visible or not tm.landform.heights.is_empty() or String(world.settings.get("scenario", "")) != "")
 	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
 		# A scenario's flat field has no geology to bake, but the lowland round it
 		# still wants its light and shade, and its woods.
@@ -2712,7 +2916,10 @@ func _update_deform(dt: float) -> void:
 		for child in get_children():
 			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -2905,7 +3112,9 @@ uniform vec3 sun_col : source_color;
 uniform vec3 night_cloud : source_color;
 uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
+uniform float dark_cloud = 0.0;  // how far the cloud goes to the night's (Atmosphere.DARK_CLOUD)
 uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
+uniform float sun_glow = 1.0;  // and of its glow in the sky round it (Atmosphere.SUN_GLOW)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
 uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
@@ -2927,7 +3136,9 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		col = mix(hz * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12);
+	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + (pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12) * sun_glow);
+	// (under a thick lid the cloud is lit evenly, not brighter toward the light)
+	sd *= sun_glow;
 	if (h > 0.0 && stars > 0.0) {
 		vec3 sd3 = normalize(d) * 420.0;
 		vec3 cell = floor(sd3);
@@ -2944,7 +3155,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
 		c = fbm(uv * 1.6);
 		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
-		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
+		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, max(stars, dark_cloud)), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
 	}
@@ -3124,16 +3335,27 @@ uniform bool vertex_lit = false;
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 air_color : source_color = vec3(0.5, 0.6, 0.7);
 uniform float terrain_air = 0.0;
+uniform float air_max = 0.48;  // (the most of it there can be: RAIN_VEIL_MAX)
+uniform float air_inside = 0.0;  // (1: the map's own far ground too, past 500 m: the rain after dark)
+uniform float air_glow = 0.65;  // (how bright the veil is lit: RAIN_VEIL_GLOW)
 uniform bool terrain_detail = true;
 uniform sampler2D surface_bake : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform sampler2D scenery_bake : hint_default_white, filter_linear, repeat_disable;
 uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D biome_tex : filter_linear, repeat_enable;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+// Compatibility (the browser) gives a shader 16 textures, the engine's own
+// among them (ShaderBudget), and the ground would want 17. There it goes
+// without the scans' relief and roughness (a browser lights the ground per
+// vertex, so a pixel's normal does little there anyway), the leafy grass
+// photograph (the pasture survey stands in) and, beyond the map, the forest
+// cover.
 uniform sampler2D backdrop_tex : filter_linear_mipmap, repeat_disable;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D forest_cover : hint_default_black, filter_linear, repeat_disable;
+#endif
 uniform bool woodland_ready = false;
 uniform vec3 grass_a : source_color = vec3(0.24, 0.29, 0.19);
 uniform vec3 grass_b : source_color = vec3(0.32, 0.36, 0.24);
@@ -3203,11 +3425,21 @@ vec4 surface_color(float layer, vec3 p, vec3 weights) {
 	return x * weights.x + y * weights.y + z * weights.z;
 }
 
+// A scan's relief: normal XY, baked crevice visibility and roughness, in one
+// linear-data texture (on Compatibility a flat, rough stand-in: see above).
+vec4 surface_scan(vec3 uv) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return vec4(0.5, 0.5, 0.8, 0.9);
+#else
+	return texture(material_surfaces, uv);
+#endif
+}
+
 // Normal XY, baked crevice visibility and roughness share one linear-data texture.
 vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-	vec4 x = texture(material_surfaces, vec3(p.zy, layer));
-	vec4 y = texture(material_surfaces, vec3(p.xz, layer));
-	vec4 z = texture(material_surfaces, vec3(p.xy, layer));
+	vec4 x = surface_scan(vec3(p.zy, layer));
+	vec4 y = surface_scan(vec3(p.xz, layer));
+	vec4 z = surface_scan(vec3(p.xy, layer));
 	vec2 nx = x.rg * 2.0 - 1.0;
 	vec2 ny = y.rg * 2.0 - 1.0;
 	vec2 nz = z.rg * 2.0 - 1.0;
@@ -3266,8 +3498,14 @@ float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 wa
 // shade; thin dry turf shows through first where its own relief stands highest.
 vec3 meadow_color(vec2 p, float moisture, float blend) {
 	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// (the survey scaled to the leafy scan's mean light, for its light and shade)
+	vec3 blades_a = scan_linear(texture(material_colors, vec3(p * 0.5, 7.0)).rgb) * (0.2445 / 0.0747);
+	vec3 blades_b = scan_linear(texture(material_colors, vec3(turned * 0.43 + 0.37, 7.0)).rgb) * (0.2445 / 0.0747);
+#else
 	vec3 blades_a = scan_linear(texture(meadow_grass, p * 0.5).rgb);
 	vec3 blades_b = scan_linear(texture(meadow_grass, turned * 0.43 + 0.37).rgb);
+#endif
 	float light_a = dot(blades_a, vec3(0.2126, 0.7152, 0.0722));
 	float light_b = dot(blades_b, vec3(0.2126, 0.7152, 0.0722));
 	float blades = mix(light_a, light_b, height_blend(light_a * 2.5, light_b * 2.5, blend));
@@ -3508,8 +3746,8 @@ void fragment() {
 		float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
 		vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
 		vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
-		vec4 across_x = texture(material_surfaces, vec3(gully_p.zy, 9.0));
-		vec4 across_z = texture(material_surfaces, vec3(gully_p.xy, 9.0));
+		vec4 across_x = surface_scan(vec3(gully_p.zy, 9.0));
+		vec4 across_z = surface_scan(vec3(gully_p.xy, 9.0));
 		// (the side projections as surface_data builds them, with the channel walls steepened)
 		vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
 		vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
@@ -3552,8 +3790,12 @@ void fragment() {
 	if (terrain_detail) {
 		float woodland;
 		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+			woodland = 0.0;
+#else
 			woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
 			woodland *= forest_habitat(p, geology, slope);
+#endif
 		} else {
 			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
 			woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
@@ -3620,6 +3862,9 @@ void fragment() {
 		if (near_road > 0.01) {
 			float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
 			float gravelled = smoothstep(0.3, 0.7, road_map.a);
+			// (round a helipad, its alpha a little above a track's: the ground
+			// the downwash has scoured, Grass.wash_field)
+			float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
 			// across the road, outward: down the nearness field
 			vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
 				texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
@@ -3639,7 +3884,8 @@ void fragment() {
 			float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
 			// (in tufts with the earth between them, not a lawn)
 			float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
-			float coverage = smoothstep(mix(-0.25, -0.55, gravelled), 0.9, worn) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+			// (the scoured ground feathers out into the turf over metres, not at a line)
+			float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
 			float track = height_blend(moss_sample.a, trail.a, coverage);
 			// the trail's grain, in the dust of this country (its mean linear colour
 			// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
@@ -3711,6 +3957,12 @@ void fragment() {
 			vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
 			// (a gravel road's spill thins out over a metre of soil and stones)
 			dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
+			// Round a helipad the downwash has stripped the meadow to its own bare
+			// soil (not a track's pale dust), and past that beaten the grass flat
+			// and dried it to straw, the more the nearer the pad.
+			dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
+			float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
+			moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
 			dust *= 1.0 - wet * 0.3;
 			// what grass there is down the crown is trampled and dusty
 			moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);
@@ -3743,7 +3995,7 @@ void fragment() {
 	float shore_roughness = 0.9;
 	if (shore_stone > 0.001) {
 		col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
-		vec4 grain = texture(material_surfaces, vec3(p * 0.65, 5.0));
+		vec4 grain = surface_scan(vec3(p * 0.65, 5.0));
 		vec3 grain_n = grain.rgb * 2.0 - 1.0;
 		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
 		shore_roughness = clamp(grain.a, 0.65, 1.0);
@@ -3893,10 +4145,14 @@ void fragment() {
 
 	// Thin low-altitude air separates ranges without whitening their sunlit faces.
 	float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
-	float aerial = min(0.48, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0)));
-	aerial *= smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge);
+	// (thinning with height, as clear air does; in the rain after dark the
+	// cloud sits down on the hills, and the peaks go into it the most of all)
+	float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
+	aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
 	ALBEDO = col * (1.0 - aerial);
-	EMISSION = air_color * aerial * 0.65;
+	// (in the rain after dark the murk is lit as the fog over the sky is,
+	// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
+	EMISSION = air_color * aerial * air_glow;
 	// Surface blends above are linear; Compatibility expects sRGB material output.
 	if (OUTPUT_IS_SRGB) {
 		ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
@@ -3947,6 +4203,13 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// the lamps, headlights and fires smeared toward the eye down the wet
+	// ground (WetLights): in the puddles, and fainter in the film of water on
+	// the tracks and the bare soil; the grass's blades glint for it (Grass)
+	float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
+	if (wet_k > 0.001) {
+		EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
+	}
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 	// (in snow the crowns are laden and the floor white, so the light under a
 	// wood is grey, not the green the probes' leaves give it in summer)
@@ -4158,7 +4421,9 @@ void fragment() {
 		// on across junction paving, which has neither)
 		vec2 rain = street_wetness(wet, street_puddle(street_noise, wpos.xz) + wheel * 0.06 + gutter * 0.1);
 		pud2 = rain.y * (1.0 - metal_part);
-		asph *= 1.0 - rain.x * 0.45;
+		// (soaked asphalt goes near black: the water fills the grain that
+		// scattered the light back, so what's left is the mirror on top)
+		asph *= 1.0 - rain.x * 0.62;
 		// in snow the street has been ploughed: the snow thrown to the kerbs in
 		// a low, rough bank, the wheel paths slush, black and wet, and a thin
 		// grey film scraped flat between them and down the crown
@@ -4171,12 +4436,14 @@ void fragment() {
 		ALBEDO = mix(asph, asph * 0.4, pud2);
 		vec4 surface = texture(paving_surface, wpos.xz / 2.2);
 		vec3 normal = surface.rgb * 2.0 - 1.0;
-		normal.xy *= 0.18 * (1.0 - metal_part) * (1.0 - dash * 0.5) * (1.0 - pud2);
+		normal.xy *= 0.18 * (1.0 - metal_part) * (1.0 - dash * 0.5) * (1.0 - pud2) * (1.0 - rain.x * 0.6);
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_basis * normal, 0.0)).xyz, paved));
 		float asphalt_rough = clamp(surface.a, 0.65, 1.0) - wheel * 0.1 - tar * 0.3 + gutter * 0.05 + leaves * 0.15;
 		asphalt_rough = mix(asphalt_rough, 0.58, dash);
 		asphalt_rough = mix(asphalt_rough, mix(0.5, 0.8, slot), metal_part);
-		float street_rough = mix(asphalt_rough, 0.3, rain.x);
+		// the film of water is smooth where it lies (a little rougher on the
+		// crown, where it runs thin, and broken by the coarse aggregate)
+		float street_rough = mix(asphalt_rough, 0.1 + 0.12 * n3 + 0.06 * (1.0 - wheel), rain.x);
 		street_rough = mix(street_rough, 0.32, lying * wheel);
 		street_rough = mix(street_rough, 0.85, max(lane_snow, heap));
 		ROUGHNESS = mix(ROUGHNESS, mix(street_rough, 0.03, pud2), paved);
@@ -4190,13 +4457,41 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
 		ALBEDO = mix(ALBEDO, vec3(0.8, 0.82, 0.86), smoothstep(0.05, 0.12, bank) * (1.0 - paved) * 0.6);
 	}
-	// the rain rings the puddles, and faintly the wet film on the road
-	float ring_on = mix(max(pud, wet * 0.2), max(pud2, wet * 0.25), paved);
-	if (rain_fx.x > 0.0 && ring_on > 0.001) {
+	// the rain rings the puddles (and the wet ground off the asphalt,
+	// faintly); on the asphalt's thin film the drops only shiver it, a fine
+	// flicker that never holds still
+	float ring_on = mix(max(pud, wet * 0.2), pud2, paved);
+	if (rain_fx.x > 0.0 && (ring_on > 0.001 || wet * paved > 0.001)) {
 		float footprint = length(fwidth(wpos.xz));
 		vec2 ring = rain_rings(wpos.xz, footprint, ring_on);
+		float shiver = wet * paved * (1.0 - pud2) * rain_fx.x * (1.0 - smoothstep(0.01, 0.05, footprint));
+		if (shiver > 0.001) {
+			float k = rain_fx.w;
+			float a1 = texture(street_noise, wpos.xz * 2.7 + vec2(k * 0.83, -k * 0.61)).r;
+			float a2 = texture(street_noise, wpos.xz * 3.3 + vec2(-k * 0.71, k * 0.94) + 0.37).r;
+			ring += (vec2(a1, a2) - 0.5) * 0.06 * shiver;
+		}
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(footprint) * mix(pud, pud2, paved));
+	}
+	// the lamps, headlights and fires smeared toward the eye down the wet
+	// asphalt, sharper in the puddles (WetLights)
+	if (wet > 0.0) {
+		float film = (wet * 0.55 + pud2 * 0.45) * paved;
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		EMISSION += wet_light_streaks(wpos, wn, CAMERA_POSITION_WORLD, ROUGHNESS, film);
+		// and the street round it mirrored in the water (WetLights.MIRROR_GLSL):
+		// the lit windows, the shopfronts, the lamps' heads, upside down and
+		// broken by the rain; where it finds nothing the sky's reflection stays
+		vec4 mir = wet_mirror(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, ROUGHNESS, film);
+		if (mir.a > 0.0) {
+			float ndv = clamp(dot(NORMAL, -normalize(VERTEX)), 0.0, 1.0);
+			float cover = mir.a * min(film * 1.6, 1.0);
+			float fr = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+			EMISSION += mir.rgb * fr * cover;
+			SPECULAR *= 1.0 - cover * 0.85;
+			ALBEDO *= 1.0 - fr * cover;
+		}
 	}
 	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
 	// CLOUD_FRAGMENT cloud_sun(wpos)

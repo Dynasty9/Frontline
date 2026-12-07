@@ -689,6 +689,95 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		var bb := _bounds(bk.sink.root, Transform3D.IDENTITY)
 		check(bb.size.x <= 2.9 and bb.size.z <= 1.5 and bb.end.y <= 3.15 and bb.position.y >= -0.01, "a farm's bales keep to their footprint (%s)" % bb)
 		bk.sink.root.free()
+	# A helipad's pad and its fittings keep about its footprint (the windsock
+	# and the flag stand a pace or two off its edges, the fuel pit off its
+	# side toward a corner; only the sock itself flies further, with the
+	# wind), for either side: inside the ring nothing else may be built in
+	# (Defs.PAD_CLEAR, World.placement_error).
+	for side in 2:
+		var hp := Structure.preview_model("helipad", side)
+		var hpb := _bounds(hp, Transform3D.IDENTITY)
+		check(hp.get_child_count() > 0 and hpb.size.x <= 20.0 and hpb.size.z <= 20.0 and hpb.position.y >= -0.5 and hpb.end.y < 5.5, "a helipad keeps to its pad (%d: %s)" % [side, hpb])
+		hp.free()
+		var hpk := kit()
+		BuildingAirfield.helipad(hpk, Vector3(10, 3, 10), side, hpk.rng, Fires.WIND)
+		var hp_fit := AABB()
+		for hp_child in hpk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi != null and hp_mi.mesh != null and not hp_mi.mesh.has_meta(&"windsock"):
+				var hp_box := hp_mi.transform * hp_mi.mesh.get_aabb()
+				hp_fit = hp_box if hp_fit.size == Vector3.ZERO else hp_fit.merge(hp_box)
+		check(hp_fit.position.x >= -9.8 and hp_fit.end.x <= 7.2 and hp_fit.position.z >= -7.2 and hp_fit.end.z <= 7.2 and hp_fit.end.y < 5.3, "a helipad's fittings stand about its edge (%d: %s)" % [side, hp_fit])
+		hpk.sink.root.free()
+	# On sloping, uneven ground the pad is laid to the ground's fall: no corner
+	# sinks into it or stands far off it, its bed runs between the pad's edge
+	# and the ground (never above or below both), and the fuel pit sits on it.
+	var hp_ground := func(p: Vector3) -> float: return 0.03 * p.x - 0.022 * p.z + 0.06 * sin(p.x * 0.45 + 0.3) * cos(p.z * 0.38)
+	for side in 2:
+		var gk := kit()
+		BuildingAirfield.helipad(gk, Vector3(10, 3, 10), side, gk.rng, Fires.WIND, hp_ground)
+		var hp_pads := 0
+		var hp_pits := 0
+		for hp_child in gk.sink.root.get_children():
+			var hp_mi := hp_child as MeshInstance3D
+			if hp_mi == null or hp_mi.mesh == null or hp_mi.material_override == null:
+				continue
+			var hp_kind := hp_mi.material_override.resource_name
+			if hp_kind in ["landing_mat", "pad_concrete"] and hp_mi.mesh.get_aabb().size.x > 9.0:
+				hp_pads += 1
+				var hp_box := hp_mi.mesh.get_aabb()
+				for hp_corner: Vector3 in [Vector3(-4.9, 0, -4.9), Vector3(4.9, 0, -4.9), Vector3(-4.9, 0, 4.9), Vector3(4.9, 0, 4.9)]:
+					var hp_top := hp_mi.transform * Vector3(hp_corner.x, hp_box.end.y, hp_corner.z)
+					var hp_over := hp_top.y - float(hp_ground.call(hp_top))
+					check(hp_over > 0.0 and hp_over < 0.32, "a helipad lies on its ground at its corners (%d: %.3f at %s)" % [side, hp_over, hp_top])
+			elif hp_kind in ["gravel", "earth"] and hp_mi.mesh is ArrayMesh:
+				var hp_verts: PackedVector3Array = hp_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				var hp_stray := 0
+				for hp_v in hp_verts:
+					var hp_g := float(hp_ground.call(hp_v))
+					if hp_v.y > hp_g + 0.34 or hp_v.y < hp_g - 0.35:
+						hp_stray += 1
+				check(hp_stray == 0, "a helipad's bed runs from the pad down to the ground (%d: %d stray)" % [side, hp_stray])
+			elif hp_mi.material_override is ShaderMaterial and (hp_mi.material_override as ShaderMaterial).shader == TrenchNet.bank_material(false).shader:
+				# (level, at its highest corner's height: never sunk into the ground)
+				hp_pits += 1
+				var hp_at := hp_mi.transform.origin
+				var hp_rise := hp_at.y - float(hp_ground.call(hp_at))
+				check(hp_rise > -0.01 and hp_rise < 0.25, "the fuel pit stands on the ground (%.3f)" % hp_rise)
+		check(hp_pads == 1 and hp_pits == (1 if side == 0 else 0), "a helipad has one pad, the Coalition's a fuel pit (%d, %d)" % [hp_pads, hp_pits])
+		gk.sink.root.free()
+	# Turning either pad must not turn its windsock away from the shared wind.
+	for side in 2:
+		for pad_yaw: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+			var sock_kit := kit()
+			BuildingAirfield.helipad(sock_kit, Vector3(10, 3, 10), side, sock_kit.rng, Basis(Vector3.UP, -pad_yaw) * Fires.WIND)
+			var sock_bands := {}
+			for child in sock_kit.sink.root.get_children():
+				var sock_mesh := child as MeshInstance3D
+				if sock_mesh != null and sock_mesh.mesh != null and sock_mesh.mesh.has_meta(&"windsock"):
+					sock_bands[int(sock_mesh.mesh.get_meta(&"windsock"))] = sock_mesh.transform * sock_mesh.mesh.get_aabb().get_center()
+			check(sock_bands.size() == 5, "the windsock has five striped bands")
+			if sock_bands.size() == 5:
+				var pad_downwind: Vector3 = Basis(Vector3.UP, pad_yaw) * ((sock_bands[4] as Vector3) - (sock_bands[0] as Vector3))
+				pad_downwind.y = 0.0
+				# (its tail swings a few degrees off the wind's line as the air
+				# spills from it, never more)
+				check(pad_downwind.normalized().dot(Fires.WIND.normalized()) > 0.99, "the windsock stays downwind (%d, %.2f)" % [side, pad_yaw])
+			sock_kit.sink.root.free()
+	# Round a helipad the ground is scoured: hardest at the pad's edge, nothing
+	# a few dozen metres out, and further downwind than up (Grass.wash_at).
+	var hw_pads := PackedFloat32Array([0.0, 0.0, 0.3, 5.0, 5.0, 0.0, 0.0])
+	var hw_wind := Vector3(Fires.WIND.x, 0, Fires.WIND.z).normalized()
+	check(is_equal_approx(Grass.wash_at(hw_pads, Vector3(0.0, 0.0, 1.0)), 1.0) and Grass.wash_at(hw_pads, Vector3(45.0, 0.0, 0.0)) == 0.0, "a helipad's downwash scours its edge and dies away")
+	var hw_reach := [0.0, 0.0]
+	for hw_side in 2:
+		for hw_i in 24:
+			var hw_dir := Basis(Vector3.UP, (hw_i - 11.5) / 11.5 * PI * 0.25) * (hw_wind if hw_side == 0 else -hw_wind)
+			for hw_r in range(1, 50):
+				if Grass.wash_at(hw_pads, hw_dir * float(hw_r)) <= 0.0:
+					hw_reach[hw_side] += float(hw_r) / 24.0
+					break
+	check(hw_reach[0] > hw_reach[1] + 2.0, "a helipad's downwash reaches further downwind (%.1f m, %.1f m)" % hw_reach)
 	# A ruin's wall (dark, with no world: as a ruined house's) breaks off along
 	# its top, no higher than the wall stood nor out past its ends, in render,
 	# brick, stone or boards, plain or round an opening; what lies fallen at

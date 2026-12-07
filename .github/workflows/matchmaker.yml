@@ -6,7 +6,8 @@ name: Matchmaker
 # The database's migrations get a job of their own: their tests need PGlite (a
 # dev dependency), and they're applied on Supabase's own Postgres.
 #
-# Only runs when the matchmaker changes. Railway deploys it on its own, and the
+# Only runs when the matchmaker changes. Railway deploys it when a release is
+# published (from the `production` branch; see publish.yml), and the
 # Database workflow (database.yml) applies new migrations to the live database.
 
 on:
