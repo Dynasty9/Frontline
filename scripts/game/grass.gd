@@ -1139,6 +1139,9 @@ func _make_clump() -> ArrayMesh:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
+	# (each blade's corners shared by its triangles: 150 vertices for the
+	# graphics card to place, not 270, a clump a square metre for 100 m round)
+	st.index()
 	return st.commit()
 
 
@@ -1166,6 +1169,7 @@ func _make_reed() -> ArrayMesh:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
+	st.index()  # (as the grass clump)
 	return st.commit()
 
 
@@ -1194,6 +1198,7 @@ func _make_bush() -> ArrayMesh:
 			st.set_normal(normal)
 			st.set_uv(uv[j])
 			st.add_vertex(points[j])
+	st.index()  # (as the grass clump: four corners a leaf, not six)
 	return st.commit()
 
 
