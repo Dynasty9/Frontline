@@ -550,8 +550,11 @@ Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executa
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
 then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
-file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways
-(`node --test --test-shard=1/4` is one quarter).
+file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
+`tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split).
+When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
+machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
 #### Unit tests
 
