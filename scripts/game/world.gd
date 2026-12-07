@@ -72,6 +72,11 @@ var delegation: Delegation = null  # (server) units handed to the XO with an int
 var battle: BattleStats = null  # (server) the record the after-action report is made from
 var report: Dictionary = {}  # the latest after-action report this peer may see (BattleStats.report)
 var mission: MissionDirector = null  # (server) the mission being played, if it is one
+## (server) A side whose men can't be killed just now, or -1: a hit takes one
+## of them no lower than spare_floor. The tutorial spares its player's section
+## while he's learning what the buttons do.
+var spare_team := -1
+var spare_floor := 15.0
 var mission_info: Dictionary = {}  # the mission's state as the HUD shows it (every peer)
 var mission_rx_t := 0.0  # world time mission_info arrived (its clocks run on from there)
 var team_info: Array = [{}, {}]
@@ -130,7 +135,10 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
+	# a mission with a small map of its own (the tutorial) is that size whatever
+	# the lobby says: every peer reads it from the mission it's sent
+	var arena := MissionList.arena(String(settings.get("mission", "")))
+	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -338,7 +346,10 @@ func build() -> void:
 				MapGen.new(self).scenario(String(settings.scenario))
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
-			await mgen.generate()
+			if MissionList.arena(String(settings.mission)) > 0:
+				Missions.ground(String(settings.mission), mgen)
+			else:
+				await mgen.generate()
 			if ahead:
 				# (a mission's forces and works go onto its ground before the
 				# routes are worked out round them: it's held with the ground
@@ -2621,6 +2632,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
 		return
+	if mission:
+		mission.on_cmd(peer, d)
 	var t: String = d.get("t", "")
 	var sqs := _command_squads(peer, d.get("squads", []))
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))

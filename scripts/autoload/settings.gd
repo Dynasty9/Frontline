@@ -93,9 +93,16 @@ var v := {
 	"volume": 0.8, "vol_music": 0.6, "vol_effects": 1.0, "vol_ambience": 0.8, "vol_ui": 0.8, "battle_music": true, "mute_bg": false,
 	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false,
 	"light_probes": 2,
+	"tutorial": TUTORIAL_NEW,
 	# GraphicsTuner's state: whether the first battles still check the preset fits
 	"auto_graphics": 2,
 }
+## Whether the tutorial (the mission First Command) has been offered: never
+## yet, on a fresh install; answered, by starting it or skipping it; played to
+## the end. The menu offers it once (offer_tutorial).
+const TUTORIAL_NEW := 0
+const TUTORIAL_SEEN := 1
+const TUTORIAL_DONE := 2
 ## Volume sliders -> the mixer bus each one sets.
 const VOLUME_BUS := {"volume": "Master", "vol_music": "Music", "vol_effects": "Effects", "vol_ambience": "Ambience", "vol_ui": "Interface"}
 
@@ -379,6 +386,18 @@ func _apply_window() -> void:
 				DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
 
 
+## Whether the menu should offer the tutorial now: only to someone who has
+## never been asked, on an ordinary launch with a screen to show it on.
+static func offer_tutorial(state: int, test_launch: bool, headless: bool) -> bool:
+	return state == TUTORIAL_NEW and not test_launch and not headless
+
+
+func tutorial_due() -> bool:
+	if OS.has_environment("FL_DEBUG_TUTORIAL_OFFER"):
+		return true  # (to look at the offer without a fresh install)
+	return offer_tutorial(int(v.tutorial), _test_launch(), DisplayServer.get_name() == "headless")
+
+
 ## Started for a test (main.gd reads any `--` switch after `--` as one; a
 ## frontline:// link from the website isn't). Checked here because this runs
 ## before main.gd has looked at the command line.
@@ -410,6 +429,10 @@ func _load(path := PATH) -> void:
 	preset = String(cf.get_value("main", "preset", preset))
 	for k in v:
 		v[k] = cf.get_value("main", k, v[k])
+	# settings from before there was a tutorial belong to someone who has
+	# been playing: he isn't stopped at the menu to be offered one
+	if not cf.has_section_key("main", "tutorial"):
+		v.tutorial = TUTORIAL_SEEN
 	# Existing low-end setups keep their budget when a new scenery option arrives.
 	if not cf.has_section_key("main", "mountain_clouds"):
 		v.mountain_clouds = mini(int(v.mountain_clouds), int(PRESETS[preset].mountain_clouds) if PRESETS.has(preset) else 1)

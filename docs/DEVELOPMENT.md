@@ -491,6 +491,10 @@ FL_DEBUG_AA=1 (env)                                   every anti-aircraft missil
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
+                                                      waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
+                                                      reports what a player's screen would
+FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutorial as on a first launch (renders: --menu-shot)
 --mission=KEY --play [--autoplay]                     command the mission's force yourself (--autoplay: the autopilot still gives orders)
 --mission=KEY --seed=N                                the mission on another map (checks it still places itself sensibly)
 --host --mission=KEY --players=2                      a co-op mission lobby that starts when the second player joins

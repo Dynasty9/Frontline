@@ -15,6 +15,8 @@ var manual: Control  # the Field Manual (FieldManual), built the first time it's
 var backdrop: TopoBackdrop
 var op_panel: PanelContainer
 var ms_panel: PanelContainer  # the missions
+var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
+var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
 var _ms_cards := {}
 var _ms_detail: VBoxContainer
@@ -254,6 +256,10 @@ func _ready() -> void:
 	_refresh_rejoin()
 	# a Join or Find Match link from the website: the one we were started with,
 	# and any a second copy hands on while we run
+	# a first launch: the tutorial is offered, once (not over a link from the
+	# website, which is already on its way somewhere)
+	if Settings.tutorial_due() and Links.pending == "":
+		_offer_tutorial.call_deferred()
 	Links.link_opened.connect(open_link)
 	if Links.pending != "":
 		open_link.call_deferred(Links.pending)
@@ -563,6 +569,10 @@ func _close_panels() -> void:
 	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel]:
 		if p:
 			p.visible = false
+	# going somewhere else in the menu is an answer to the tutorial's offer too
+	if offer_panel and offer_panel.visible:
+		offer_panel.visible = false
+		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
 
 
 func _open_op(side: int) -> void:
@@ -632,6 +642,46 @@ func _unhandled_input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# --- the tutorial, offered on a first launch ------------------------------------------------
+
+## First Command, offered where the menu's panels open: begin it, or skip it.
+## Either answer is remembered, so it's asked once; the mission stays first
+## under Missions for whoever wants it later.
+func _offer_tutorial() -> void:
+	if offer_panel == null:
+		offer_panel = _side_panel(1140, -120, 120)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		offer_panel.add_child(v)
+		var m := MissionList.find("tutorial")
+		v.add_child(UiKit.caps("New to Frontline?", 12, UiKit.ACCENT))
+		v.add_child(_gap(14))
+		v.add_child(UiKit.caps(String(m.title), 30, UiKit.TEXT, 600, 3))
+		v.add_child(_gap(10))
+		var say := UiKit.label("Take a rifle squad through its first fight, one order at a time. About ten minutes, and nothing in it can be lost.", 15, UiKit.DIM)
+		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		say.custom_minimum_size = Vector2(420, 0)
+		v.add_child(say)
+		v.add_child(_gap(22))
+		var skip := UiKit.button("Skip, I know the drill", "quiet")
+		skip.pressed.connect(func(): Sfx.ui("click"); _answer_tutorial(false))
+		var go := UiKit.primary_button("Begin", 180, 40, 15)
+		go.pressed.connect(func(): Sfx.ui("click"); _answer_tutorial(true))
+		v.add_child(_actions(skip, [go]))
+	_close_panels()
+	offer_panel.visible = true
+	_settle(offer_panel)
+	UiMotion.arrive(offer_panel, Vector2(1, 0))
+
+
+func _answer_tutorial(begin: bool) -> void:
+	Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+	offer_panel.visible = false
+	if begin:
+		_ms_key = "tutorial"
+		_mission_solo()
+
+
 # --- missions ------------------------------------------------------------------------------
 
 ## The missions: a row for each, the chosen one's briefing, and play it
@@ -676,6 +726,7 @@ func _build_mission_panel() -> void:
 	var rest := []
 	if not OS.has_feature("web"):
 		var co := UiKit.button("Host co-op", "secondary", 150, 40)
+		_ms_coop = co
 		co.pressed.connect(func(): Sfx.ui("click"); _mission_coop())
 		co.tooltip_text = "Host this mission for friends: it's listed in the server browser, and they share your force."
 		rest.append(co)
@@ -703,6 +754,8 @@ func _pick_mission(key: String) -> void:
 	for c in _ms_detail.get_children():
 		c.queue_free()
 	var m := MissionList.find(key)
+	if _ms_coop:
+		_ms_coop.visible = not bool(m.get("solo", false))  # (the tutorial is for one)
 	var bl := UiKit.label(String(m.blurb), 15, UiKit.TEXT, 500)
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ms_detail.add_child(bl)
