@@ -240,7 +240,8 @@ func build() -> void:
 ## and each graph's clusters go to the workers as tasks of their own rather
 ## than numbered across both graphs and divided back out.
 static func build_all(navs: Array) -> void:
-	# The extension bindings belong to the main thread; local-grid costing stays parallel.
+	# The extension bindings belong to the main thread; the scripts' work on
+	# each cluster's own cells is shared out among the workers.
 	# (Where each border's entrances go is read off the cells on the workers;
 	# the entrances themselves are made here, in order.)
 	var tasks := PackedInt64Array()
@@ -253,6 +254,67 @@ static func build_all(navs: Array) -> void:
 	for h: HNav in navs:
 		h._prepare()
 		World.pump_now()
+	# The native search, where the game has it, costs a whole graph in one
+	# call, and remembers the clusters it has costed for the graphs after it.
+	var searched := ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS")
+	if searched:
+		var search: RefCounted = ClassDB.instantiate("ClusterCosts")
+		for h: HNav in navs:
+			if not h._cost_all(search):
+				searched = false
+				break
+			World.pump_now()
+	if not searched:
+		_cost_by_script(navs)
+	for h: HNav in navs:
+		h._keys = []
+	for h: HNav in navs:
+		h._link_all()
+		World.pump_now()
+
+
+## Every cluster's costs from the native search (ClusterCosts): Godot's own
+## search over a cluster's cells, written out there with no grid object to
+## make for each cluster nor a call and an array for each pair of entrances,
+## shared out among threads of its own, with clusters alike costed once as
+## _cost_by_script does. The same costs to the bit as _pair_costs gives
+## (tests/unit/cluster_costs.gd holds the two together), so a cluster costed
+## again in play (_relink, by the scripts) fits those costed here. Half the
+## time the scripts take over a battle's map. False if it couldn't: the
+## scripts cost the map themselves.
+func _cost_all(search: RefCounted) -> bool:
+	var counts := PackedInt32Array()
+	counts.resize(NCC)
+	var corners := PackedInt32Array()
+	corners.resize(NCC * 2)
+	var cells := PackedInt32Array()
+	var total := 0
+	for ci in NCC:
+		var nodes: Array = cl_nodes[ci]
+		basis[ci] = nodes.duplicate()
+		counts[ci] = nodes.size()
+		total += nodes.size() * nodes.size()
+		corners[ci * 2] = _corner[ci].x
+		corners[ci * 2 + 1] = _corner[ci].y
+		for id: int in nodes:
+			var c: Vector2i = node_cell[id]
+			cells.append(c.x)
+			cells.append(c.y)
+	var all: PackedFloat64Array = search.call("pair_costs", _solid, _weight, MapDims.N, C, corners, counts, cells)
+	if all.size() != total:
+		return false
+	var at := 0
+	for ci in NCC:
+		var n := counts[ci] * counts[ci]
+		costs[ci] = all.slice(at, at + n)
+		at += n
+	return true
+
+
+## Every cluster's costs by the scripts' own search, on the worker threads:
+## where the game has no native search (a Mac, a browser).
+static func _cost_by_script(navs: Array) -> void:
+	var tasks := PackedInt64Array()
 	for h: HNav in navs:
 		tasks.append(WorkerThreadPool.add_group_task(h._cluster_key, NCC, -1, true, "Nav: cluster keys"))
 	for g in tasks:
@@ -288,11 +350,6 @@ static func build_all(navs: Array) -> void:
 		var d := alike[q]
 		var r := alike[q + 1]
 		(navs[d / NCC] as HNav).costs[d % NCC] = (navs[r / NCC] as HNav).costs[r % NCC]
-	for h: HNav in navs:
-		h._keys = []
-	for h: HNav in navs:
-		h._link_all()
-		World.pump_now()
 
 
 ## (On a worker thread.) Where the entrances go on cluster ci's right and

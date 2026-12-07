@@ -203,7 +203,35 @@ func _make_noise() -> void:
 	detail_tex = ImageTexture.create_from_image(di)
 	# (a scenario's level field: the land round it is lowland, not mountains)
 	var lowland := String(world.settings.get("scenario", "")) != ""
-	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
+	# The country beyond the map is most of a second to work out, and nothing
+	# is drawn of it under the loading screen: a worker makes it while the rest
+	# of the view is put together, and the texture everything already holds
+	# takes it once it's there (_take_backdrop).
+	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
+	var country_seed := n.seed
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	if OS.has_feature("nothreads"):
+		job.call()
+		_take_backdrop(true)
+	else:
+		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+
+
+var _backdrop_task := -1
+var _backdrop_img: Image
+
+
+## The country beyond the map, once its worker has made it (`wait`: now,
+## since what comes next is drawn or baked from it).
+func _take_backdrop(wait: bool) -> void:
+	if _backdrop_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		_backdrop_task = -1
+	if _backdrop_img != null:
+		backdrop_tex.set_image(_backdrop_img)
+		_backdrop_img = null
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -685,27 +713,38 @@ static var _material_arrays: Array[Texture2DArray] = []
 static func terrain_materials() -> Array[Texture2DArray]:
 	if _material_arrays.is_empty():
 		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix in ["color_height", "surface"]:
+		for suffix: String in MATERIAL_SETS:
 			var images: Array[Image] = []
-			for name in TERRAIN_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png"
-			var gravel: Texture2D = load(gravel_path)
-			var grains := gravel.get_image()
-			grains.convert(Image.FORMAT_RGBA8)
-			images.append(grains)
-			for name in MEADOW_MATERIALS + DETAIL_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			for name in TRACK_MATERIALS:
-				var texture: Texture2D = load("res://assets/town/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
+			for path: String in material_paths(suffix):
+				var texture: Texture2D = load(path)
+				var image := texture.get_image()
+				if image.get_format() != Image.FORMAT_RGBA8:
+					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+				images.append(image)
 			var array := Texture2DArray.new()
 			var error := array.create_from_images(images)
 			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
 			_material_arrays.append(array)
 	return _material_arrays
+
+
+const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
+
+
+## The files one of terrain_materials' two sets is read from, a layer each in
+## the shader's order. (Twenty-six files between them, most of a second and a
+## half of the first battle's loading: World.view_assets has them read while
+## the menu is up.)
+static func material_paths(suffix: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for name: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
+	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for name: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	return paths
 
 
 const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
@@ -1765,6 +1804,10 @@ func _tone(i: int) -> Vector3:
 
 
 func _exit_tree() -> void:
+	_take_backdrop(true)  # (its worker writes to this, here or not)
+	if _forest_planting != null:
+		_forest_planting.finish()  # (nothing is left running on a worker)
+		_forest_planting = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
@@ -2860,6 +2903,9 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	# (before anything is baked from it, or drawn: a client's world is out of
+	# sight until it has loaded, by when its ground has been baked)
+	_take_backdrop(world.visible or not tm.landform.heights.is_empty() or String(world.settings.get("scenario", "")) != "")
 	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
 		# A scenario's flat field has no geology to bake, but the lowland round it
 		# still wants its light and shade, and its woods.
@@ -2873,7 +2919,10 @@ func _update_deform(dt: float) -> void:
 		for child in get_children():
 			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -2887,11 +2936,17 @@ func _update_deform(dt: float) -> void:
 		if grass:
 			grass.request_rebuild(0.2)  # the clumps take their moisture from this bake
 		_bake_scenery(sun.basis.z)
-		if forest == null:
+		if forest == null and not world.loaded and world.has_view:
+			# (a battle still loading: the woods beyond the map are planted on a
+			# worker while the rest comes in, see _forest_tick)
+			if _forest_planting == null:
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)
 			forest.setup(self)
-		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
+		if forest:
+			forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 		_update_terrain_probe(true)
 		if air:
 			air.survey()
@@ -2911,6 +2966,33 @@ func _update_deform(dt: float) -> void:
 				light_probes.terrain_changed(rect)
 		tm.deform_dirty.clear()
 	_deform_tiles.flush()
+	if _forest_planting != null and _forest_planting.done():
+		_forest_tick()
+
+
+## The woods beyond the map, being planted on a worker while a battle loads
+## (DistantForest.plant_later): working out where a million places' worth of
+## trees stand was most of a second in one frame, behind the loading screen.
+var _forest_planting: DistantForest.Planting
+
+
+## Whether something the first view needs is still being made (the loading
+## screen stays up for it: the far woods never pop in over the hills).
+func warming() -> bool:
+	return _forest_planting != null
+
+
+## The planting, done, becomes the forest: lit and hazed as the ground is now.
+func _forest_tick() -> void:
+	var planted := _forest_planting
+	_forest_planting = null
+	if forest != null:
+		return
+	forest = DistantForest.new()
+	add_child(forest)
+	forest.setup(self, planted)
+	if _scenery_bake:
+		forest.set_lighting(_scenery_bake.get_texture(), _baked_light)
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:

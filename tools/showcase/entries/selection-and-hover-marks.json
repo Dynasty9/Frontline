@@ -1,0 +1,58 @@
+{
+  "entry": "changelog/unreleased/selection-and-hover-marks.md",
+  "summary": "Selected men stand in an accent ring and selected vehicles inside four accent corner ticks, readable from the command camera; the squad or vehicle under the cursor is marked lighter, in white, or in the enemy side's colour for an enemy in sight.",
+  "medium": "still",
+  "stage": "python tools/launch.py look (High, 1600x900, hidden desktop) and web (Compatibility, per-vertex) on --scenario=marks --static --play --team=0 --seed=3: a static stage of three rifle squads (one behind a house), an MG team, an IFV, a tank and a Rebel cell in sight, all holding fire.",
+  "rationale": "The change is how the selection and the hover read in a still frame, at the command height and close up, so matched before/after stills from the same stage, seed and camera show it; extra stills cover an enemy under the cursor, a squad behind a house, a vehicle under the cursor, night and the browser renderer.",
+  "source_ref": "dines/unit-select-hover-41a9e9 (Godot 4.7.2, Windows). Before: origin/main 0acff0d8 with only this branch's stage scenario and shot switches applied (scripts/main.gd, scripts/game/mapgen.gd).",
+  "capture": {
+    "common": "--scenario=marks --static --play --team=0 --seed=3 --select-near=-14,4;26,-16;-16,-10 --hover=squad --hover-near=4,6 --shot-at=6 --quit-after=7",
+    "command": "--focus=0,-4 --zoom=55 --pitch=-52 (look; night adds --mood=night; browser: web profile)",
+    "close": "--focus=-6,8 --zoom=20 --pitch=-34",
+    "behind": "--focus=26,-10 --zoom=26 --pitch=-22",
+    "enemy": "--select-near=-14,4 --hover=enemy --focus=-2,-24 --zoom=40 --pitch=-45",
+    "tank": "--select-near=-16,-10 --hover=vehicle --hover-near=14,-2 --focus=0,-6 --zoom=30 --pitch=-38",
+    "cpu_cost": "tests/unit/unit_marks.gd prints UNIT_MARKS (UnitMarks._process alone, 47 moving men and a vehicle marked)"
+  },
+  "limitations": [
+    "The hover's flicker (a few frames as the cursor arrives) is motion and shows in no still; the unit test checks it.",
+    "CPU timed in a debug headless run on a machine shared with other sessions: 180-300 us a frame for 47 marked men and a vehicle (noisy); release builds run GDScript faster. GPU: two transparent instanced draws plus their see-through passes, not separately measurable above the noise here.",
+    "The stage map is flat; the marks' tilt to the slope is exercised in battles, not in these stills."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/command-before.jpg",
+      "sha256": "1387987919444dd7b45f1fa49561f8a6bcd96093bff287af9fcfe1eff9f7fbd1"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/command-after.jpg",
+      "sha256": "93d2c52fbad9b0b240b207644f72dc837bc6de44fd6581595b616cbfb67314e9"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/close-before.jpg",
+      "sha256": "ff1f1c5f8b5227bd43f070510c6cbdecebe66ee1aa642c62e1fca76349af8af3"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/close-after.jpg",
+      "sha256": "42951c95a0e7275947d6c8da78c4edd1b59b7f981b775786b2c10ca05499e13a"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/enemy.jpg",
+      "sha256": "a1dfa7e16f085fad73721806e704ed22f0e29970f3c38d52964ed873ed4ebc82"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/behind-a-house.jpg",
+      "sha256": "ebbda2d5c562d00e76aee7b01175d3f93f0cd87b944b82c2cecbca123fa7127d"
+    },
+    {
+      "file": "changelog/unreleased/selection-and-hover-marks/more-views.jpg",
+      "sha256": "f44040d31b036fd49180cdeb56f12f91ff48f8a9a1487cd58ebc5376b45df4c8"
+    }
+  ],
+  "output": null,
+  "measured": {
+    "cpu_us_per_frame": {
+      "47 men + 1 vehicle marked, debug headless": "179-302 (shared machine)"
+    }
+  }
+}

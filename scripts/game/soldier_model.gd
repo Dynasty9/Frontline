@@ -125,6 +125,24 @@ const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.
 ## a strong silhouette - the Coalition as FOXHOUND operators in slate sneaking
 ## suits, the Rebels as Genome and Gurlukovich soldiers in balaclavas, berets
 ## and mismatched field jackets.
+## The clip files a rifleman's full model reads the first time one is built
+## (the source rig's own, MocapCharacter.build, and the packs', MixamoClips.install):
+## their libraries are kept, so only the first build reads them.
+static func clip_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if InfantryAssets.gameplay_model.is_empty():
+		return out
+	var swat: bool = InfantryAssets.gameplay_model == InfantryAssets.SWAT
+	var base: String = MocapCharacter.MIXAMO_BASE if swat else MocapCharacter.BASE
+	var clips: Dictionary = MocapCharacter.MIXAMO_CLIPS if swat else MocapCharacter.CLIPS
+	for file: String in clips.values():
+		out.append(base + file)
+	if swat:
+		for path: String in MixamoClips._paths_for(true).values():
+			out.append(path)
+	return out
+
+
 func build(utype: String, team: int, seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
