@@ -255,7 +255,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## goes to the earlier). Placing a building puts its own keys in front.
 const KEY_ACTIONS := ["chat_team", "chat", "support", "grenade", "smoke", "attack_move", "defend", "take_back", "delegate",
 	"intent_hold", "intent_take", "intent_screen", "intent_reserve", "intent_ambush", "cam_follow", "cam_mount",
-	"stance", "fire_discipline", "target_priority", "fast_rope", "dismount",
+	"stance", "fire_discipline", "target_priority", "fast_rope", "dismount", "pilot_enter", "commander_drop",
 	"fire_mission", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
 	"view_go_3", "view_go_4", "retreat", "hold", "tactical", "cycle_fob", "next_idle", "orbat", "doctrine", "jump_alert", "log", "hide_hud",
 	"help", "manual", "photo_mode", "director", "pause", "slower", "faster", "view_side", "ping", "coop_next",
@@ -349,6 +349,20 @@ func _key(ev: InputEvent) -> void:
 			if selection_can_rope():
 				cancel_modes()
 				order_mode = "rope"
+		"pilot_enter":
+			# into the seat of the one vehicle picked out (see Pilot)
+			var seat = world.entities.get(int(sel_vehicles[0])) if sel_vehicles.size() == 1 and sel_squads.is_empty() else null
+			if seat is Vehicle and can_command() and seat.team == world.local_team:
+				world.pilot.request(seat)
+				Sfx.ui("click")
+			elif world.hud:
+				world.hud.flash("Select one of your vehicles to take its controls")
+		"commander_drop":
+			# his commander, by parachute onto the ground under the cursor, or
+			# back into the one he has on the field (see Pilot.drop)
+			if can_command():
+				world.send_cmd({"t": "drop", "pos": world.cam.ground_point(_mouse())})
+				Sfx.ui("click")
 		"attack_move":
 			if has_units():
 				cancel_modes()

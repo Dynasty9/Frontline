@@ -162,6 +162,20 @@ var _pose_skip := 0
 var view_lod := false
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
+# A player's commander (Pilot, CommanderBody): the one man on the field a
+# player moves with his own hands, not his brain.
+var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a property)
+var ctl_in: PilotInput = null  # (host) what those hands are doing
+var hide_model := false  # (view) the player is looking through his eyes
+var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
+var _ctl_starve := 0.0
+var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
+var ctl_kills := 0  # and the men they've put down
+var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
+var hop_v := 0.0  # and how fast he's going up (m/s)
+var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it has left (s)
+var ctl_slide_dir := Vector3.ZERO  # and the way it carries him
+var ctl_ran := false  # (host) he was sprinting last tick (a crouch now is a slide)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
 var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)
@@ -513,11 +527,19 @@ func apply_props(d: Dictionary) -> void:
 		roe = d.roe
 	if d.has("chute"):
 		chute = 0.0  # (server) spawned in the air, out of an aircraft's door
+	if d.has("ctl"):
+		ctl_peer = int(d.ctl)
+		if world and world.pilot:
+			# (once he's on the field: a new man's properties come before he does)
+			world.pilot.body_changed.call_deferred(self)
 
 
 func get_props() -> Dictionary:
-	return {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
+	var d := {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe}
+	if ctl_peer != 0:
+		d["ctl"] = ctl_peer
+	return d
 
 
 func _ready() -> void:
@@ -1081,6 +1103,11 @@ func _alive(dt: float) -> void:
 		if flinch_t > 0.0:
 			return
 		act = Act.IDLE
+	if ctl_peer != 0:
+		# a player's hands, not his own head: he sees, shoots and moves as
+		# the player has him (but is knocked about and hurt as any man is, above)
+		CommanderBody.tick(self, dt)
+		return
 	think_t -= dt
 	if think_t <= 0.0:
 		think_t = 0.24 + world.rng.randf() * 0.1
@@ -2129,7 +2156,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	_shoot(aim_pt, aim_ent, moving, cf)
 
 
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) -> void:
+## `steady`: how much surer the shot is than a rifleman's on the move or at
+## rest (a player's commander: his rifle up at his shoulder, or fired from the
+## hip; standing, kneeling or lying down).
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -2165,6 +2195,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) ->
 		if squad.ambush_t > world.time:
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
+	accm *= steady
 	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds
@@ -2657,8 +2688,8 @@ func _return_to_hold() -> void:
 # --- orders (from Squad) ----------------------------------------------------------------
 
 func can_take_orders() -> bool:
-	if life != Life.ALIVE:
-		return false
+	if life != Life.ALIVE or ctl_peer != 0:
+		return false  # (a commander in his player's hands takes them from nobody else)
 	if task in _TASKS_NO_ORDERS:
 		return false
 	if task == "rescue" and task_phase >= 1:
@@ -4313,6 +4344,9 @@ func muzzle_world() -> Vector3:
 	var cm := crew_mount()
 	if cm != null:
 		return cm.crew_muzzle_world()
+	if hide_model and is_instance_valid(view_muzzle):
+		# seen through his own eyes: his rounds leave the rifle in front of them
+		return view_muzzle.global_position
 	if model == null or not is_visible_in_tree():
 		return Vector3.INF
 	return model.muzzle_world()
@@ -4422,7 +4456,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		model = SoldierModel.new()
 		add_child(model)
 		model.build(utype, team, eid * 31 + 7)
-	model.visible = true
+	model.visible = not hide_model
 	# off-screen men are posed a few times a second, distant ones every other
 	# or third frame, close ones every frame
 	_pose_dt += dt

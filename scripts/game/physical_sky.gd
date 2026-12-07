@@ -2,8 +2,10 @@ class_name PhysicalSky
 extends RefCounted
 ## A sky worked out from how sunlight scatters in the air (Settings > Graphics
 ## > Physical sky), for the clear moods: golden hour, dawn, dusk and haze.
-## Midday keeps its photographed sky, and overcast, rain and night their
-## painted ones (cloud and moonlight are not what this models).
+## Midday keeps its photographed sky (unless the volumetric clouds are on,
+## which a photograph's own clouds would clash with: then midday is scattered
+## too), and overcast, rain and night their painted ones (cloud and moonlight
+## are not what this models).
 ##
 ## Each view ray is marched through a spherical atmosphere: air molecules
 ## scatter blue light most (Rayleigh), haze and dust scatter all colours
@@ -51,12 +53,17 @@ static var _shader: Shader
 
 static func make(mood: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
+	m.shader = base_shader()
+	apply(m, mood)
+	return m
+
+
+## The physical sky's shader (without the volumetric clouds: VolumetricClouds.shader_for).
+static func base_shader() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = Atmosphere.with_photo(with_night(SHADER))
-	m.shader = _shader
-	apply(m, mood)
-	return m
+	return _shader
 
 
 ## The sun as the sky sees it: passed in, not read from the light, because a
@@ -112,7 +119,7 @@ static func _params(mood: String) -> Array:
 
 
 static func apply(m: ShaderMaterial, mood: String) -> void:
-	var p: Array = MOODS.get(mood, MOODS.golden)
+	var p: Array = _params(mood)
 	m.set_shader_parameter("turbidity", float(p[0]))
 	m.set_shader_parameter("sky_energy", float(p[1]))
 	m.set_shader_parameter("cloudiness", float(p[2]))
@@ -256,7 +263,7 @@ void sky() {
 			col += seen * limb * energy * 60.0 * sun_disk * (AT_CUBEMAP_PASS ? 0.25 : 1.0) * smoothstep(1.0, 0.85, r);
 		}
 	}
-	if (d.y > 0.0 && cloudiness > 0.0) {
+	if (d.y > 0.0 && cloudiness * flat_clouds > 0.0) {
 		// a thin layer of fair-weather cloud, lit by the sun as it reaches cloud height
 		vec2 uv = d.xz / (d.y + 0.18) * 1.2;
 		float c = fbm(uv * 1.6);

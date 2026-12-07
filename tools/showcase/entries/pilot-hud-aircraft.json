@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/pilot-hud-aircraft.md",
+  "summary": "Flying a helicopter yourself, you get a helmet display like an attack helicopter's: horizon, pitch ladder, airspeed, radar altitude and hover symbols. Drones show their camera's feed with its telemetry.",
+  "medium": "still",
+  "stage": "helicopter and drone fixtures, --pilot=KIND, seat and sight views; shot profile, Low, off-screen at 1280x720",
+  "rationale": "Instrument layouts are read as stills: the helmet display, the gunner's sight and the drone's feed.",
+  "source_ref": "e3d8ab28",
+  "sources": [
+    {
+      "file": "changelog/unreleased/pilot-hud-aircraft/drone-feed.jpg",
+      "sha256": "8acb56253ec09c4f589b862cb2313936a390a5802ed61d1e7b0a0802528c1228"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-aircraft/helicopter-seat.jpg",
+      "sha256": "652824ade575de6b2faffe2af9fe00b1939891541bac9c33dd53483f47b06cc1"
+    },
+    {
+      "file": "changelog/unreleased/pilot-hud-aircraft/helicopter-sight.jpg",
+      "sha256": "aa7fd5e879910b1fbec655de82e567eca15056bfa80b12be472f86b9a46b0df0"
+    }
+  ],
+  "output": null
+}
