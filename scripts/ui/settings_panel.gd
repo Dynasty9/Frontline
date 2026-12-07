@@ -119,6 +119,7 @@ func _ready() -> void:
 		["option", "ssgi", "Bounce light", Settings.LABELS.ssgi, "Sunlight thrown back off walls, roofs and roads lights what faces them in their colours: a sunlit brick wall warms the street, a white house brightens the alley beside it, light through a breach fills the room. High casts more rays, for less grain."],
 		["check", "gi", "Global illumination", null, "SDFGI: full bounced lighting. Expensive."],
 		["check", "phys_sky", "Physical sky", null, "At golden hour, dawn, dusk and in haze the sky is worked out from how sunlight scatters in the air: deep blue overhead, a reddened sun, the earth's shadow rising at dusk. The sky lights the battlefield too, so shade turns sky-blue while the sunlit side glows."],
+		["check", "vol_clouds", "Volumetric clouds", null, "Clouds with depth instead of a painted layer: cumulus heaped up a kilometre and more over the battle, bright on their sunlit tops, dark underneath and rimmed with silver against the sun, coloured by a low sun at golden hour and dusk, a dark ragged deck in the rain. Their shadows cross the field under them. Drawn at a quarter of the resolution: a fraction of a millisecond, and only while the sky is in view."],
 		["check", "terrain_reflections", "Mountain reflections", null, "Cached distant terrain reflected in water. Does not reflect moving units; approximate near shorelines."],
 		["check", "alpine_haze", "Distance haze", null, "Stronger atmospheric depth toward the horizon, in the sky's colour."],
 		["check", "cloud_shadows", "Cloud shadows on everything", null, "The drifting shade of the clouds falls on soldiers, vehicles, buildings, trees and roads as well as the ground, taking their sunlight but not the sky's, so nothing stays sunlit in it. Off, only the ground, grass and bushes darken."],
@@ -218,7 +219,7 @@ func _ready() -> void:
 ## would cost a browser too much; and the page decides the game's size and
 ## when it draws.
 const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "dyn_res", "sharpen", "dof", "resolution", "vsync",
-	"light_shadows", "contact_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
+	"light_shadows", "contact_shadows", "phys_sky", "vol_clouds", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
 ## Settings only a Mac has a use for: elsewhere a trackpad scrolls like a wheel.
 const ONLY_ON_MAC := ["scroll_mode"]
 
