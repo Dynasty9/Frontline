@@ -165,6 +165,7 @@ var riding = null  # the vehicle he's sitting in (untyped: may be freed)
 var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a property)
 var ctl_in: PilotInput = null  # (host) what those hands are doing
 var hide_model := false  # (view) the player is looking through his eyes
+var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
 var _ctl_starve := 0.0
 var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
 var ctl_kills := 0  # and the men they've put down
@@ -4333,6 +4334,9 @@ func muzzle_world() -> Vector3:
 	var cm := crew_mount()
 	if cm != null:
 		return cm.crew_muzzle_world()
+	if hide_model and is_instance_valid(view_muzzle):
+		# seen through his own eyes: his rounds leave the rifle in front of them
+		return view_muzzle.global_position
 	if model == null or not is_visible_in_tree():
 		return Vector3.INF
 	return model.muzzle_world()

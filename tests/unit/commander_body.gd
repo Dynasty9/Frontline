@@ -161,3 +161,20 @@ func test_the_rifle_comes_up_to_his_eye() -> void:
 		check(h.flash.visible, "%s fired: the flash" % weapon)
 		check(h.gun.transform.origin.z > hip.z, "%s fired: kicked back" % weapon)
 		h.queue_free()
+
+
+## Shot from his right, his head is knocked to the left (turned and tilted
+## away from it), and it springs back.
+func test_a_hit_knocks_his_head_away_from_it() -> void:
+	var cv := CommanderView.new()
+	cv.pilot = Pilot.new()
+	cv.pilot.controls.aim_yaw = 0.0  # looking north (-z): his right is +x
+	cv.flinch(Vector3(1.0, 0.0, 0.0))
+	check(cv._punch.y > 0.0, "turned left, away from the shot (%.3f)" % cv._punch.y)
+	check(cv._punch.z > 0.0, "tilted left (%.3f)" % cv._punch.z)
+	var from_left := CommanderView.new()
+	from_left.pilot = cv.pilot
+	from_left.flinch(Vector3(-1.0, 0.0, 0.0))
+	check(from_left._punch.y < 0.0, "from the left, turned right (%.3f)" % from_left._punch.y)
+	cv.free()
+	from_left.free()

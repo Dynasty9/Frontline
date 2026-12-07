@@ -63,6 +63,11 @@ var _turn := Vector2.ZERO  # how fast his head is turning (rad/s)
 var _turned := Vector2.ZERO  # how far it turned since the last frame
 var _last_at := Vector3.INF
 var _crouch_held := false
+var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
+var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
+var _was_reload := false
+var _dry := false  # the trigger held on an empty magazine
+var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
 
 func _ready() -> void:
@@ -105,6 +110,7 @@ func enter(soldier: Soldier) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")))
 	cam.add_child(hands)
+	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()
 	hud.cv = self
 	add_child(hud)
@@ -140,6 +146,7 @@ func leave() -> void:
 	world.cam.suspend(false)
 	if is_instance_valid(was):
 		was.hide_model = false
+		was.view_muzzle = null
 		if not was.gone:
 			# the map again, over where he is (or fell)
 			world.cam.focus(was.position)
@@ -336,12 +343,16 @@ func _feel(dt: float) -> void:
 	# the stride, from how far he's gone since the last frame
 	var at := drawn()
 	var moved := 0.0
+	var dropped := 0.0
 	if _last_at != Vector3.INF and dt > 0.0:
 		moved = Defs.flat(at - _last_at).length()
+		dropped = _last_at.y - at.y
 	_last_at = at
 	var speed := moved / maxf(dt, 0.0001)
 	stride = lerpf(stride, clampf(speed / Soldier.SPEEDS[0], 0.0, 1.6) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 8.0))
 	step = fmod(step + moved * 3.6, TAU * 2.0)
+	_hear(dt, post, dropped)
+	_punch = _punch.lerp(Vector3.ZERO, 1.0 - exp(-dt * 11.0))
 	_turn = _turned / maxf(dt, 0.0001)
 	_turned = Vector2.ZERO
 	# his rifle, as this computer reckons it fires with the trigger held (the
@@ -356,6 +367,11 @@ func _feel(dt: float) -> void:
 	else:
 		_shot_t = 0.0
 		_burst = 0
+	# the trigger pulled on an empty chamber: the hammer falls on nothing
+	var dry := c.has(PilotInput.FIRE) and float(t.mag) <= 0.0 and not CommanderBody.in_air(s)
+	if dry and not _dry:
+		Sfx.play("click", s.global_position + Vector3.UP * 1.3, -4.0, 0.8)
+	_dry = dry
 	# how wide the rounds may go: wide moving, from the hip and in a burst,
 	# close aimed and still and low
 	var want := 0.35 + stride * 0.45 + sprint * 0.6
@@ -373,6 +389,47 @@ func _feel(dt: float) -> void:
 
 ## A round goes (as this computer reckons it): the rifle kicks, the muzzle
 ## climbs, and a little to one side and the other as a burst goes on.
+## What he hears of himself: a footfall each time a foot comes down (soft
+## crouched, louder at a run, a slosh in the water, a rustle crawling), the
+## thump of landing from a jump or a drop, and his hands on the magazine as he
+## changes it. Through his own ears only: what others hear of him is the
+## world's.
+func _hear(dt: float, post: int, dropped: float) -> void:
+	if dt <= 0.0:
+		return
+	var feet := s.global_position
+	var aloft := CommanderBody.in_air(s)
+	# landing: he was coming down fast and has stopped
+	var vy := dropped / dt
+	if vy > 2.2 and not aloft:
+		_fall = maxf(_fall, vy)
+	elif _fall > 0.0 and vy < 0.5:
+		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
+		_fall = 0.0
+		_foot = int(step / PI)
+	# a footfall each half of the stride's turn (one foot, then the other)
+	var foot := int(step / PI)
+	if foot != _foot:
+		_foot = foot
+		if not aloft and stride > 0.15:
+			var wading: bool = world.water != null and world.water.depth_at(feet) > 0.15
+			var vol := -15.0 + sprint * 4.0 + clampf(stride - 1.0, 0.0, 0.6) * 4.0
+			if post == Soldier.Post.CROUCH:
+				vol -= 5.0
+			elif post == Soldier.Post.PRONE:
+				vol -= 9.0
+			if wading:
+				Sfx.play("splash", feet, vol - 4.0, 1.4)
+			else:
+				Sfx.play("step" if foot & 1 == 0 else "step2", feet, vol, 0.95 if post == Soldier.Post.PRONE else 1.0)
+	# his hands on the magazine: out as the change begins, home as it ends
+	var t := kit()
+	var reloading := float(t.reload) >= 0.0 and float(t.reload) < 1.0
+	if reloading != _was_reload:
+		Sfx.play("mag_in" if _was_reload else "mag_out", feet + Vector3.UP * 1.2, -8.0)
+	_was_reload = reloading
+
+
 func _fired(aiming: bool) -> void:
 	shots += 1
 	_burst += 1
@@ -386,6 +443,19 @@ func _fired(aiming: bool) -> void:
 	c.aim_yaw = wrapf(c.aim_yaw + sin(float(_burst) * 2.3) * kick * 0.35, -PI, PI)
 	if hands:
 		hands.fired()
+	# the jolt of the butt in his shoulder, on top of the climb: gone in a moment
+	_punch += Vector3(kick * 0.6, 0.0, sin(float(_burst) * 1.7) * 0.004)
+
+
+## He's been hit, from `from` (a direction on the ground, toward whoever
+## hurt him): his head is knocked away from it (the HUD calls this as it sees
+## his health drop).
+func flinch(from: Vector3) -> void:
+	if view_name() != EYES:
+		return
+	var aim := Defs.flat(aim_dir()).normalized()
+	var side := aim.cross(Vector3.UP).dot(from.normalized()) if from.length() > 0.01 else 0.0
+	_punch += Vector3(0.025, side * 0.02, side * 0.05)  # (a turn and a tilt to the left, for a hit from the right)
 
 
 func _place(_dt: float) -> void:
@@ -420,7 +490,7 @@ func _place(_dt: float) -> void:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads))
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch)
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1

@@ -9,7 +9,11 @@ caption = "Coming down: height, rate of descent and seconds to the ground along 
 
 [[screenshots]]
 file = "on-foot.jpg"
-caption = "On foot beside a transport helicopter, close enough to climb in with M"
+caption = "On foot in first person, firing on the move: the crosshair opens as he walks and fires"
+
+[[screenshots]]
+file = "aimed.jpg"
+caption = "Aimed through the M4's ACOG"
 +++
 
 - **The drop:** from the map, **Shift+M** drops your commander over the ground under the cursor, anywhere on
@@ -24,8 +28,10 @@ caption = "On foot beside a transport helicopter, close enough to climb in with 
   he holds steadier still.
 - **The feel of it:** the rifle kicks with every round, the crosshair opens as you move and fire and closes as
   you settle, a marker shows your hits (and kills), the edge of the screen and a red arc show which way you're
-  being hit from, and the magazine count, reserve and grenades sit bottom right. V switches to the view over his
-  shoulder.
+  being hit from (and his head is knocked away from it), and the magazine count, reserve and grenades sit bottom
+  right. You hear your own footsteps (softer crouched, a slosh in water), the thump of landing, the magazine
+  coming out and going home, a tick for each hit and a click on an empty magazine. V switches to the view over
+  his shoulder.
 - **Into a vehicle:** stand beside any vehicle of yours and press **F** (or M) to climb in and take its controls.
   F again steps out beside it. If it's destroyed under him he is thrown clear, hurt.
 - **Back to the map:** **B** or Esc. He holds where he is and looks after himself; Shift+M puts you back in him.

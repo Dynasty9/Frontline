@@ -81,6 +81,7 @@ func _build(team: int, weapon: String) -> void:
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.billboard_keep_scale = true  # (a billboard drops its parent's scale otherwise: four times too big at the rig's quarter size)
 	fm.albedo_color = Color(1.0, 0.72, 0.38)
 	fm.albedo_texture = _star()
 	flash.material_override = fm

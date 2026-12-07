@@ -170,6 +170,12 @@ func _recipes() -> Array:
 		["grenade_bounce", _grenade_bounce],
 		["spoon", _spoon],
 		["smoke_pop", _smoke_pop],
+		# the commander's own body, heard through his ears (commander_view.gd)
+		["step", _step.bind(0.0)],
+		["step2", _step.bind(0.0)],
+		["land", _step.bind(1.0)],
+		["mag_out", _mag.bind(false)],
+		["mag_in", _mag.bind(true)],
 	]
 
 
@@ -790,6 +796,54 @@ func _smoke_pop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		var hiss := (white - low) * 0.34 * minf(t * 14.0, 1.0) * exp(-t * 1.5) * (0.85 + 0.15 * sin(TAU * 9.0 * t))
 		s[i] = pop + hiss
 	return _wav(s)
+
+
+## A boot coming down on earth: the dull weight of the heel, the grit and
+## grass crushed under the sole, and (`heavy` 1, landing from a jump) the
+## whole man's weight and the rattle of his kit with it.
+func _step(rng: RandomNumberGenerator, heavy: float) -> AudioStreamWAV:
+	var n := int((0.16 + heavy * 0.2) * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	var f0 := rng.randf_range(70.0, 95.0) * (1.0 - heavy * 0.25)
+	for i in n:
+		var t := float(i) / RATE
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.22
+		var heel := sin(TAU * f0 * t) * exp(-t * (38.0 - heavy * 18.0)) * (0.7 + heavy * 0.3)
+		# the crunch a few milliseconds after the heel, as the sole rolls
+		var crunch := (white - low) * 0.42 * exp(-maxf(t - 0.012, 0.0) * 45.0) * minf(t * 400.0, 1.0)
+		crunch *= 0.6 + 0.4 * absf(sin(TAU * 31.0 * t))
+		var kit := 0.0
+		if heavy > 0.0:
+			kit = (sin(TAU * 2310.0 * t) * 0.08 + sin(TAU * 3470.0 * t) * 0.05) * exp(-maxf(t - 0.03, 0.0) * 30.0) * minf(maxf(t - 0.03, 0.0) * 800.0, 1.0)
+		s[i] = (heel + crunch + kit) * minf(t * 2500.0, 1.0)
+	return _wav(_normalize(s, -16.0 + heavy * 4.0))
+
+
+## A rifle's magazine: pressed out of the well (a click and the slide of it
+## coming free) or seated (a hard clack, then the bolt let go home).
+func _mag(rng: RandomNumberGenerator, seat: bool) -> AudioStreamWAV:
+	var n := int((0.32 if seat else 0.18) * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var hits := PackedFloat32Array([0.0, 0.09] if seat else [0.0])
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in hits.size():
+			var h: float = hits[k]
+			if t < h:
+				continue
+			var u := t - h
+			var hard := 1.0 if k == 0 else 1.4
+			v += (sin(TAU * 1850.0 * hard * u) * 0.35 + sin(TAU * 620.0 * u) * 0.3 + rng.randf_range(-0.3, 0.3)) * exp(-u * 85.0)
+		if not seat:
+			# the magazine sliding out against the well
+			v += rng.randf_range(-1.0, 1.0) * 0.08 * clampf((t - 0.02) * 20.0, 0.0, 1.0) * exp(-maxf(t - 0.04, 0.0) * 24.0)
+		s[i] = v
+	return _wav(_normalize(s, -18.0))
 
 
 func _click(rng: RandomNumberGenerator) -> AudioStreamWAV:

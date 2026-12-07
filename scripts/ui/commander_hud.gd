@@ -52,13 +52,19 @@ func _news(dt: float) -> void:
 	var t := cv.pilot.body_telemetry()
 	if float(t.hp) < 0.0:
 		return
-	if _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
-		_hit_t = 0.22
+	# a hit heard as well as seen (a tick, and a heavier one for a kill), as
+	# a shooter's own game tells him
 	if _kills_seen >= 0.0 and float(t.kills) > _kills_seen:
 		_kill_t = 0.6
+		Sfx.ui("ui_tick", -4.0, 0.7)
+	elif _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
+		Sfx.ui("ui_tick", -9.0, 1.5)
+	if _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
+		_hit_t = 0.22
 	if _hp_seen >= 0.0 and float(t.hp) < _hp_seen - 0.004:
 		_hurt_t = 1.4
 		_hurt_from = -Vector3(float(t.hurt_x), 0.0, float(t.hurt_z))
+		cv.flinch(_hurt_from)
 	_hits_seen = float(t.hits)
 	_kills_seen = float(t.kills)
 	_hp_seen = float(t.hp)
