@@ -93,6 +93,7 @@ var structure_view: StructureView
 var soldier_view: SoldierViewBatch
 var fog: FogView  # the fog of war drawn over the ground and the minimap (clients and a host with a view)
 var atmo: Atmosphere
+var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
 var soldiers: Array = []
@@ -417,6 +418,9 @@ func build() -> void:
 			for side in 2:
 				VehicleModels.want_spare("truck", side)
 			VehicleModels.finish_spares()
+		unit_marks = UnitMarks.new()
+		unit_marks.world = self
+		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()

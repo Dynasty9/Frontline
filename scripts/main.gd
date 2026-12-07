@@ -40,6 +40,7 @@ const CLIENT_WAIT := 300.0
 var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
+var _selected_near := false  # (--select-near done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -1392,15 +1393,21 @@ func _process(_dt: float) -> void:
 		_bot_cmds()
 	if args.has("bot-defense"):
 		_bot_defense()
-	# --hover=squad|vehicle: the cursor rests on the nearest of the player's
-	# own men (or vehicles) to the middle of the view (the hover cards)
+	# --hover=squad|vehicle|enemy: the cursor rests on the nearest of the
+	# player's own men (or vehicles, or the enemy's men in sight) to the middle
+	# of the view (the hover cards), or with --hover-near=X,Z to that spot on
+	# the ground (the selection and hover marks)
 	if args.has("hover") and world.input and world.cam and world.time > 1.0:
 		var hv := String(args.hover)
 		var vsz2 := get_viewport().get_visible_rect().size
+		var near := Vector3.INF
+		if args.has("hover-near"):
+			var hn := String(args["hover-near"]).split(",")
+			near = Vector3(float(hn[0]), 0, float(hn[1]))
 		var best_d := INF
 		var best_p := Vector2(-1, -1)
 		for e in (world.vehicles if hv == "vehicle" else world.soldiers):
-			if e.team != world.local_team or not e.visible or e.gone:
+			if (e.team == world.local_team) == (hv == "enemy") or not e.visible or e.gone:
 				continue
 			if hv != "vehicle" and (e.sid == 0 or e.life != 0):
 				continue
@@ -1408,7 +1415,7 @@ func _process(_dt: float) -> void:
 			if world.cam.cam.is_position_behind(hp3):
 				continue
 			var sp: Vector2 = world.cam.cam.unproject_position(hp3)
-			var d := sp.distance_to(vsz2 * Vector2(0.5, 0.45))
+			var d := sp.distance_to(vsz2 * Vector2(0.5, 0.45)) if near == Vector3.INF else Vector2(e.position.x - near.x, e.position.z - near.z).length()
 			if d < best_d:
 				best_d = d
 				best_p = sp
@@ -1706,6 +1713,21 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
+	# (one of each kind within 6 m of it), once, a second in
+	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:
+		_selected_near = true
+		for spot in String(args["select-near"]).split(";"):
+			var sc := String(spot).split(",")
+			var at := Vector2(float(sc[0]), float(sc[1]))
+			for s in world.soldiers:
+				if s.owner_peer == world.local_peer and s.sid != 0 and Vector2(s.position.x, s.position.z).distance_to(at) < 6.0 and not s.sid in world.input.sel_squads:
+					world.input.sel_squads.append(s.sid)
+					break
+			for v in world.vehicles:
+				if v.owner_peer == world.local_peer and Vector2(v.position.x, v.position.z).distance_to(at) < 6.0 and not v.eid in world.input.sel_vehicles:
+					world.input.sel_vehicles.append(v.eid)
+					break
 	# --delegate=KIND,X,Z[,FX,FZ] or KIND,here (at --delegate-at=SECONDS, 2 by default): hand
 	# all your squads and vehicles to the XO with that intent, the way the
 	# Delegate page does (command-by-intent shots); --card-page=intent opens

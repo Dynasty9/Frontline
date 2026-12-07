@@ -124,6 +124,26 @@ scenarioTests([
     },
   },
   {
+    scenario: "marks",
+    seed: 3,
+    secs: 15,
+    does: "the selection marks' stage keeps its picture: everyone holds his fire and stays put, the Rebel cell in sight",
+    begin: async (f) => {
+      f.placed = await f.soldiers({ team: 0 });
+    },
+    check: async (f) => {
+      f.never("t0_shots", "the Coalition held its fire");
+      f.never("t1_shots", "and so did the cell");
+      const now = new Map((await f.soldiers({ team: 0 })).map((s) => [s.id, s]));
+      for (const s of f.placed) {
+        assert.ok(now.has(s.id) && dist(now.get(s.id).pos, s.pos) < 2, `man ${s.id} stayed put`);
+      }
+      assert.equal((await f.vehicles({ team: 0 })).length, 2, "the IFV and the tank are there");
+      const cell = await f.soldiers({ team: 1 });
+      assert.ok(cell.some((s) => s.seen_by[0]), "the cell is in the Coalition's sight");
+    },
+  },
+  {
     scenario: "showroom",
     seed: 1,
     secs: 10,

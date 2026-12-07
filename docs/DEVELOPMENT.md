@@ -363,6 +363,10 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       gun and a rocket launch
   [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
+--select-near=X,Z;X,Z --hover=squad|vehicle|enemy     select your squad or vehicle nearest each spot / rest the cursor on your
+  [--hover-near=X,Z]                                  nearest squad (vehicle, or an enemy in sight) to the view's middle or that spot
+--scenario=marks --static --play                      the stage for the selection and hover marks (UnitMarks): three rifle squads
+                                                      (one behind a house), an MG team, an IFV and a tank, a Rebel cell in sight
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
 --scenario=... --play                                 command the Coalition side of a scenario instead of watching
 --delegate=KIND,X,Z[,FX,FZ] | KIND,here               hand all your units to the XO with an intent (at --delegate-at=S, 2 by default)
