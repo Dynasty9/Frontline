@@ -381,6 +381,9 @@ func set_view_active(value: bool) -> void:
 	for wf in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
+	for v in _vents:
+		if is_instance_valid(v[0]):
+			v[0].visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
 	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null))
@@ -427,6 +430,7 @@ func on_despawn() -> void:
 	for wf in _window_fires:
 		world.fx.vfx.smoulder(wf, 20.0, false)
 	_window_fires.clear()
+	_vents_out()
 
 
 # --- parts ---------------------------------------------------------------------
@@ -5758,6 +5762,14 @@ func _fire_box() -> Array:
 		"watchtower":
 			return [Vector3(0, 3.6, 0), Vector3(1.4, 3.0, 1.4)]
 		"roof":
+			if _roof_form.has("pitch") and not _roof_form.has("flat"):
+				# (the fire that's through the roof shows along the ridge, where
+				# the hot gas under it finds its way out first; the slopes burn
+				# through in vents of their own: _vents_view)
+				# (sized as the roof, for its smoke and light; _burn_view keeps its
+				# flames to the ridge)
+				var ridge := float(_roof_form.h) + tan(deg_to_rad(float(_roof_form.pitch))) * float(_roof_form.W) * 0.5
+				return [Vector3(0, ridge - 0.3, 0), Vector3(size.x * 0.4, 0.3, size.z * 0.4)]
 			return [Vector3(0, size.y + 1.0, 0), Vector3(size.x * 0.4, 0.9, size.z * 0.4)]
 		"car":
 			return [Vector3(0, 0.9, 0.3), Vector3(0.75, 0.45, 1.5)]
@@ -5798,10 +5810,17 @@ func _burn_view() -> void:
 			world.fx.vfx.add_child(_fire_fx)
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
+			if _roof_burns():
+				var rf := _roof_form
+				var run := float(rf.L) * (0.18 if rf.hipped else 0.3)
+				var strip := Vector3(run, 0.2, 0.3) if absf(float(rf.ang)) < 0.1 else Vector3(0.3, 0.2, run)
+				Vfx.pm_set(_fire_fx.get_node("Fire"), &"emission_box_extents", strip)
+				_draw_over_roof(_fire_fx)
 		world.fx.vfx.set_fire(_fire_fx, burn)
 		if skind == "roof":
 			_window_fires_view()
 	elif _fire_fx and was > 0:
+		_vents_out()
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == "wreck" else (45.0 if skind in ["rubble", "car"] else 30.0))
 		_fire_fx = null
@@ -5817,7 +5836,86 @@ func _burn_view() -> void:
 ## they.
 var _window_fires: Array = []
 var _windows_lit := false
+## (view, a burning pitched roof) Where the fire burns through the roof: one
+## vent and then another opening in the slopes as the fire under them takes
+## the battens and the tiles fall in, each a ragged black hole with its
+## charred edges glowing, flames and smoke pouring out of it, the tiles above
+## it sooted. [fire, opens at (of _char), centre (local), widest radius]
+var _vents: Array = []
 const WINDOW_FIRES := 5
+
+
+func _vents_view() -> void:
+	if _vents.is_empty():
+		var rf := _roof_form
+		if not rf.has("pitch") or rf.has("flat"):
+			return
+		var L := float(rf.L)
+		var W := float(rf.W)
+		var slope := tan(deg_to_rad(float(rf.pitch)))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = eid * 2654435761 + 17
+		var n := clampi(int(L * W / 18.0), 2, 4)
+		for i in n:
+			# spread along the roof, on either slope, between eaves and ridge
+			var along := (float(i) + 0.5) / float(n) * L * 0.8 - L * 0.4 + rng.randf_range(-0.4, 0.4)
+			var across := (1.0 if (i + int(eid)) % 2 == 0 else -1.0) * W * 0.5 * rng.randf_range(0.25, 0.6)
+			var y := float(rf.h) + slope * (W * 0.5 - absf(across))
+			if rf.hipped:
+				y = minf(y, float(rf.h) + slope * (L * 0.5 - absf(along)))
+			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
+			at.y = y
+			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open <= 0.0:
+			continue
+		if v[0] == null:
+			var r: float = v[3]
+			var vf: Node3D = world.fx.vfx.make_fire(Vector3(r * 0.8, 0.45, r * 0.8), Vfx.SMOKE_WOOD)
+			vf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(vf)
+			vf.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(v[2] + Vector3(0, 0.25, 0)))
+			vf.visible = view_active
+			_draw_over_roof(vf)
+			v[0] = vf
+		if is_instance_valid(v[0]):
+			world.fx.vfx.set_fire(v[0], clampf(burn * (0.3 + 0.9 * open), 0.0, 1.0))
+
+
+## (view) Where the roof has burnt through, in the world, for the char:
+## [centre, radius now] for each vent open.
+func _vent_holes() -> Array:
+	var out: Array = []
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open > 0.0:
+			var g := to_global(v[2])
+			out.append(Vector4(g.x, g.y, g.z, float(v[3]) * (0.35 + 0.65 * open)))
+	return out
+
+
+## (view) A fire on the roof is drawn after the roof's char: both are
+## see-through and write no depth, so sorted by their middles the char, nearer
+## the eye, would paint over the flames leaping out in front of it.
+static func _draw_over_roof(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).sorting_offset = 12.0
+	for ch in n.get_children():
+		_draw_over_roof(ch)
+
+
+## (view) A pitched roof: it chars as a roof does (soot through its tiles,
+## burnt through in vents), not as a timber hut does.
+func _roof_burns() -> bool:
+	return skind == "roof" and _roof_form.has("pitch") and not _roof_form.has("flat")
+
+
+func _vents_out() -> void:
+	for v in _vents:
+		if v[0] != null and is_instance_valid(v[0]):
+			world.fx.vfx.smoulder(v[0], 25.0, false)
+	_vents.clear()
 
 
 func _window_fires_view() -> void:
@@ -5863,6 +5961,8 @@ func melt_snow(melted: float) -> void:
 
 ## (view) While it burns it chars, and the char glows with embers.
 func _fire_view(dt: float) -> void:
+	if skind == "roof" and burn > 0.0 and _fire_fx != null:
+		_vents_view()
 	if burn > 0.0:
 		# A wreck (or a car the fire has already gutted) was built burnt out:
 		# rust and ash with soot along its flanks. The fire on it only
@@ -5980,9 +6080,15 @@ func _apply_char(glow: float) -> void:
 				mi.material_override = own
 				_char_mats.append([own, true])
 			else:
-				var ov := world.fx.vfx.char_material()
+				var ov := world.fx.vfx.roof_char_material() if _roof_burns() else world.fx.vfx.char_material()
 				mi.material_overlay = ov
 				_char_mats.append([ov, false])
+	var holes := PackedVector4Array()
+	if _roof_burns():
+		holes.resize(4)
+		var open := _vent_holes()
+		for i in mini(open.size(), 4):
+			holes[i] = open[i]
 	for cm in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
@@ -5990,7 +6096,12 @@ func _apply_char(glow: float) -> void:
 			m.set_shader_parameter("embers", glow)
 		else:
 			m.set_shader_parameter("amount", _char)
-			m.set_shader_parameter("glow", glow * _char)
+			m.set_shader_parameter("glow", glow * _char if holes.is_empty() else glow)
+			if not holes.is_empty():
+				var rf := _roof_form
+				m.set_shader_parameter("vents", holes)
+				m.set_shader_parameter("eaves", global_position.y + float(rf.h))
+				m.set_shader_parameter("ridge", global_position.y + float(rf.h) + tan(deg_to_rad(float(rf.pitch))) * float(rf.W) * 0.5)
 
 
 func _update_visual() -> void:

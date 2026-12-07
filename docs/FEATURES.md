@@ -1046,6 +1046,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   wood, paler off green leaves) lit orange from below, and a flickering light that matters most at night.
   The fire chars what it burns - black creeping over it with embers glowing in the cracks; leaves wither,
   blacken and burn away - and you hear it crackle close to. Burnt-out things smoulder for a while after.
+  A tiled roof burns as one does (`Vfx.roof_char_material`, `Structure._vents_view`): its tiles soot over in streaks,
+  heaviest towards the ridge, the courses still showing, and the fire burns through in two to four vents opening one
+  after another as it goes on, each a ragged black hole with charred edges glowing dull red, flames and smoke pouring
+  out of it and the tiles above it blackened. The roof's own flames come from its ridge. (The roof's fires are drawn
+  after its char, which would otherwise paint over the flames in front of it.)
 
 **Wounded, medics and prisoners** (`squad.gd`, `rules.gd`)
 - Badly hit soldiers go down screaming for a medic and start bleeding out. If they're strong enough they crawl to cover and keep firing a pistol, including while being dragged.

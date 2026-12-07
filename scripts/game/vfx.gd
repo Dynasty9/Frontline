@@ -1099,7 +1099,10 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	# Fuel smoke begins wide enough for successive puffs to join above
 	# a small engine fire. Reuse the same particle budget as it rises.
 	var width := maxf(1.0, k) * 1.36 if fuel else k
-	pm = _pm(Vector3.UP, 14.0, 0.8, 2.0, Vector3(WIND.x * 1.15, 0.38, WIND.z * 1.15), 1.5 * width, 2.6 * width)
+	# (a small fire's smoke rises slower: its puffs crowd into a plume
+	# instead of rising one by one like balls of wool)
+	var slow := clampf(k, 0.5, 1.0)
+	pm = _pm(Vector3.UP, 14.0, 0.8 * slow, 2.0 * slow, Vector3(WIND.x * 1.15, 0.38, WIND.z * 1.15), 1.5 * width, 2.6 * width)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	if fuel:
 		# A steady updraft keeps the youngest smoke moving together.
@@ -1126,7 +1129,7 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0.r, c0.g, c0.b, 0.0), Color(c0.r, c0.g, c0.b, 0.88), Color(c0.lerp(c1, 0.6).r, c0.lerp(c1, 0.6).g, c0.lerp(c1, 0.6).b, 0.5), Color(c1.r, c1.g, c1.b, 0.0)])
 	pm.color_initial_ramp = _ramp([0.0, 1.0], [Color(0.85, 0.85, 0.85), Color(1.12, 1.1, 1.08)])
 	# (burning fuel and rubber put up a far thicker column than wood)
-	var smk := _sys(int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0)), 4.2 if fuel else 8.5, pm, flare_smoke_mat if fuel else smoke_mat)
+	var smk := _sys(int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) / slow), 4.2 if fuel else 8.5, pm, flare_smoke_mat if fuel else smoke_mat)
 	smk.one_shot = false
 	smk.explosiveness = 0.0
 	smk.randomness = 0.12 if fuel else 0.5
@@ -1241,6 +1244,27 @@ func char_material() -> ShaderMaterial:
 	m.shader = _char_shader
 	m.set_shader_parameter("noise_tex", noise_tex)
 	return m
+
+
+## The char for a burning tiled roof (Structure._apply_char): tiles don't
+## blacken in blotches as wood does. The smoke forced up under them and out
+## between them soots them in streaks, heaviest up towards the ridge, the
+## courses still showing through; where the fire has burnt through (`vents`:
+## world centre and radius now, four at most, radius 0 none) there's a ragged
+## black hole into the loft with embers glowing in it and its charred edges
+## glowing, and the tiles over it are blackened up the slope by what pours
+## out of it.
+func roof_char_material() -> ShaderMaterial:
+	if _roof_char_shader == null:
+		_roof_char_shader = Shader.new()
+		_roof_char_shader.code = ROOF_CHAR_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _roof_char_shader
+	m.set_shader_parameter("noise_tex", noise_tex)
+	return m
+
+
+var _roof_char_shader: Shader
 
 
 ## A single draw call for the last few lengths of track, shared by all nearby vehicles.
@@ -2566,6 +2590,67 @@ void fragment() {
 	float flick = 0.55 + 0.45 * sin(TIME * 3.7 + wp.x * 2.3 + wp.z * 1.7 + a.g * 9.0);
 	EMISSION = vec3(1.0, 0.3, 0.04) * glow * (crack * 3.0 + 0.05) * flick * cover;
 	ALPHA = cover;
+}
+"""
+
+
+const ROOF_CHAR_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float amount = 0.0;
+uniform float glow = 0.0;
+uniform float eaves = 0.0;
+uniform float ridge = 1.0;
+uniform vec4 vents[4];
+varying vec3 wp;
+varying vec3 wn;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 big = texture(noise_tex, wp.xz * 0.21).rgb;
+	vec3 fine = texture(noise_tex, wp.xz * 1.7 + 0.37).rgb;
+	float up = clamp((wp.y - eaves) / max(ridge - eaves, 0.2), 0.0, 1.0);
+	// (the slopes only: gables, chimneys and the walls under it keep the ordinary soot)
+	float slope = smoothstep(0.2, 0.45, wn.y);
+	// soot through the tiles, in streaks up the slope (stretched along the fall line)
+	float streak = texture(noise_tex, vec2(wp.x * 1.3 + wp.z * 0.2, wp.y * 0.35 + wp.z * 1.3) * 0.5).g;
+	float soot = amount * (0.25 + 0.75 * up) * (0.45 + 0.55 * big.r) * (0.7 + 0.6 * streak);
+	float hole = 0.0;
+	float rim = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec4 v = vents[i];
+		if (v.w < 0.01) {
+			continue;
+		}
+		vec2 d = wp.xz - v.xz;
+		// (torn, not round: a few lobes where the battens gave way)
+		float a = atan(d.y, d.x);
+		float lobes = texture(noise_tex, vec2(cos(a), sin(a)) * 0.22 + v.xz * 0.05).r;
+		float r = length(d) / v.w * (0.7 + 0.6 * lobes) + (fine.g - 0.5) * 0.25;
+		hole = max(hole, 1.0 - smoothstep(0.9, 1.0, r));
+		rim = max(rim, smoothstep(0.82, 0.97, r) * (1.0 - smoothstep(1.0, 1.18, r)));
+		// blackened above it, up the slope, by the flames and smoke pouring out of it
+		float above = clamp((wp.y - v.y) * 1.2 + 0.4, 0.0, 1.0);
+		soot = max(soot, (1.0 - smoothstep(1.0, 1.8 + 1.6 * above, r)) * (0.75 + 0.2 * fine.r));
+	}
+	hole *= slope;
+	rim *= slope;
+	soot *= mix(0.45, 1.0, slope);
+	vec3 c = vec3(0.022, 0.02, 0.018) * (0.8 + 0.4 * fine.b);
+	ALBEDO = mix(c, vec3(0.006, 0.005, 0.004), hole);
+	ROUGHNESS = 0.96;
+	SPECULAR = 0.06;
+	float flick = 0.55 + 0.45 * sin(TIME * 3.9 + wp.x * 2.9 + wp.z * 2.1 + fine.r * 7.0);
+	// (in the hole: the dark of the loft, the odd coal of a fallen rafter;
+	// round it the charred batten ends, a dull red)
+	float coals = smoothstep(0.62, 0.85, texture(noise_tex, wp.xz * 0.6 + 0.81).r) * (0.5 + 0.5 * flick);
+	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * coals * 0.7 + rim * (0.25 + 0.3 * flick));
+	ALPHA = clamp(max(max(soot * 0.85, hole), rim), 0.0, 1.0);
 }
 """
 
