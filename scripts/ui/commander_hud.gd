@@ -13,15 +13,19 @@ extends PilotHud
 
 var cv: CommanderView
 var _fall := 0.0  # how fast he's coming down, as it's drawn (m/s)
-var _last_y := INF
+var _drift := Vector3.ZERO  # and how he's going across the ground: the wind's carry and his slip together
+var _last := Vector3.INF
 
 
 func _process(dt: float) -> void:
 	if cv != null and cv.s != null and is_instance_valid(cv.s) and dt > 0.0:
-		var y := cv.s.position.y
-		if _last_y != INF:
-			_fall = lerpf(_fall, (_last_y - y) / dt, 1.0 - exp(-dt * 4.0))
-		_last_y = y
+		# (read off how he moves: what flies him is the host's, as it is every paratrooper's)
+		var at := cv.s.position
+		if _last != Vector3.INF:
+			var e := 1.0 - exp(-dt * 4.0)
+			_fall = lerpf(_fall, (_last.y - at.y) / dt, e)
+			_drift = _drift.lerp(Defs.flat(at - _last) / dt, e)
+		_last = at
 	super(dt)
 
 
@@ -65,13 +69,14 @@ func kit() -> Dictionary:
 
 func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 	var s := cv.s
-	if s.chute:
+	var aloft := CommanderBody.in_air(s)
+	if aloft:
 		_draw_landing(ci, size)
 	else:
 		_draw_cross(ci, size)
 		_draw_board(ci, size)
 	part_heading(ci, size)
-	if s.chute:
+	if aloft:
 		_draw_descent(ci, part_console(ci, size))
 	else:
 		part_scrim(ci, size, CONSOLE_H * k * 1.1)
@@ -89,7 +94,7 @@ func _draw_ident(ci: CanvasItem, size: Vector2) -> void:
 	var x := MARGIN * k
 	var y := size.y - FOOT * k - 14.0 * k - 2.0 * 20.0 * k - 58.0 * k
 	UiKit.caps_at(ci, Vector2(x, y), s.sname, fs(15), UiKit.TEXT)
-	var state := "under canopy" if s.chute else ("crouched" if s.posture == Soldier.Post.CROUCH else "on foot")
+	var state := "under canopy" if CommanderBody.in_air(s) else ("crouched" if s.posture == Soldier.Post.CROUCH else "on foot")
 	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + state, fs(11), UiKit.FAINT)
 	var hp := float(t.hp)
 	UiKit.caps_at(ci, Vector2(x, y + 44.0 * k), "health", fs(10), UiKit.FAINT)
@@ -110,10 +115,12 @@ func _draw_descent(ci: CanvasItem, room: Rect2) -> void:
 	var y := room.position.y + 26.0 * k
 	x += part_readout(ci, Vector2(x, y), "height", "%3d" % int(round(h)), "m") + 44.0 * k
 	x += part_readout(ci, Vector2(x, y), "descent", "%.1f" % maxf(_fall, 0.0), "m/s") + 44.0 * k
-	x += part_readout(ci, Vector2(x, y), "to ground", "%2d" % int(ceil(h / CommanderBody.DESCENT)), "s") + 44.0 * k
-	var drift := CommanderBody.wish(cv.pilot.controls).length() * CommanderBody.GLIDE
-	part_readout(ci, Vector2(x, y), "drift", "%.1f" % drift, "m/s")
-	part_lamp(ci, Vector2(room.position.x + 24.0 * k, y + 74.0 * k), "canopy", true, UiKit.GOOD)
+	# (still falling free, the canopy has yet to fill: the whole of a jump from here)
+	var open := _fall < float(Defs.PARA.fall) * 1.5
+	var left := h / float(Defs.PARA.fall) if open else Paradrop.fall_time(h)
+	x += part_readout(ci, Vector2(x, y), "to ground", "%2d" % int(ceil(left)), "s") + 44.0 * k
+	part_readout(ci, Vector2(x, y), "drift", "%.1f" % _drift.length(), "m/s")
+	part_lamp(ci, Vector2(room.position.x + 24.0 * k, y + 74.0 * k), "canopy", open, UiKit.GOOD)
 
 
 ## Where he comes down if he holds his line: a ring on the ground, ticked at
@@ -121,7 +128,7 @@ func _draw_descent(ci: CanvasItem, room: Rect2) -> void:
 ## the glass: then it sits at the edge it lies beyond, with an arrow to it.
 func _draw_landing(ci: CanvasItem, size: Vector2) -> void:
 	var s := cv.s
-	var at := CommanderBody.landing(s.position, cv.pilot.controls, agl())
+	var at := CommanderBody.landing(s.position, _drift, _fall, agl())
 	at.y = cv.world.ground_y(at)
 	var r := 13.0 * k
 	var room := Rect2(MARGIN * k + r, 84.0 * k, size.x - 2.0 * (MARGIN * k + r), size.y - CONSOLE_H * k - 84.0 * k - r - 44.0 * k)
@@ -175,7 +182,7 @@ func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 ## The keys he's most likely to want, across the foot of the glass.
 func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
 	var keys := [["pilot_view", "view"], ["commander_leave", "map"]]
-	if cv.s.chute:
+	if CommanderBody.in_air(cv.s):
 		keys.push_front(["pilot_fwd", "steer (with the movement keys)"])
 	else:
 		keys = [["pilot_up", "run"], ["pilot_down", "crouch"], ["pilot_missile", "reload"], ["pilot_smoke", "grenade"]] + keys

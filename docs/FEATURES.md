@@ -780,7 +780,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
-  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, slide, climbing frame, sandbox, seesaw, roundabout), a small
+  their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, a tower slide, a climbing dome, sandpit, seesaw, roundabout and spring riders, all of it years old and faded, on a wet-pour rubber floor worn through under the swings and round the roundabout), a small
   park, allotments, a car park, a bombed-out lot and a water tower on the edge of town.
 - Fences are built as the real ones are (`BuildingFences`), one bay between two posts, climbing with the ground.
   A house keeps one look: white or painted pickets, chestnut paling, or iron railings with spear heads on a dwarf
@@ -847,24 +847,44 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   golden hour, moderate by day, choppy under cloud, a storm sea in the rain with whitecaps breaking off the
   crests and streaks of foam laid down the wind. Breakers rise as they shoal, spill unevenly along the beach and
   surge up the sand, leaving it dark and wet. The bed shows through the water, bent by the ripples and dimmed
-  with depth (red light dies first, so sand under the sea turns turquoise and the open sea goes deep blue; fresh
-  water is peaty green-brown), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
+  with depth (red light dies first, so sand under the sea turns green and the open sea a dark blue-green that takes most of its colour from the sky; fresh
+  water is dark and greenish; sand under water is wet sand, darker than the beach), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
   down through the water, crisp in the first metre and broadening deeper down; from High a net of wandering cells
   worked out per pixel, thin lines brightest at the nodes where they meet and tinted by the sun, so it re-forms
-  rather than slides; the same net is thrown back up onto hulls, piles and banks, moving with the bed's,
+  rather than slides; the same net is thrown back up onto hulls, piles and steep banks (not onto level ground), moving with the bed's,
   `caustics.gd`, faint, since that light is a small share of the sun's; both fade out as the camera pulls back, where
   the lines would be finer than the eye picks out and only brighten the shore), and the sky and
   its clouds are reflected, more the flatter you look across it. Where something stands above the water on screen
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
   steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
-  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. The sun
+  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
   the sunlight came down through as well as the water looked through, so a river's channel goes dark. The sun glitters off every ripple (a moon path
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
   gathers wherever the water meets a bank, a hull or a pile. Impacts throw up narrow sheets of spray that fall
   back into the spreading foam. Boats ride the same waves the player sees (the
-  CPU samples the waves the shader draws). **Water quality** (Settings > Graphics) trades this against speed:
+  CPU samples the waves the shader draws). The sea's wind waves ride that swell: a 40 m patch of open sea
+  simulated offline from the spectrum a steady wind raises (`tools/vfx/bake_sea_waves.py`: slopes, height and
+  the foam left where crests fold over, 64 looping moments in a texture array), laid down at four sizes, each
+  played slower the bigger it is, as deep-water waves of that size run (one on Low, two on Medium, all from
+  High); whitecaps show where the patch's crests break, sooner the harder it blows, torn into ribbons down the
+  wind. Seen along, the surface reflects as a ruffled one does (the mean over its waves' slopes, not a
+  mirror's), so the far sea takes the sky softly. (The browser's renderer has sixteen textures to a shader and none to spare:
+  there the sea keeps the rivers' rippled pattern.) On the beach the ground shader follows the same breakers
+  (`WaterView.SWASH_GLSL`): the sand each run-up covered is dark and glossy as it runs back and dull again before
+  the next. Shade lies in the water, not on it: the surface looks the
+  sun's shadow up some way down the bent line of sight (`LIGHT_VERTEX`; part of the way to the bed, a depth
+  varied by the ripples), so a hull's or a pier's shade is a soft darkening of the water's own colour, and
+  foam, which floats, is shaded at the surface. What disturbs the water is drawn each frame into one map laid over
+  the water the camera looks at (the deformation layer: how far the surface is lifted, the foam on it, the air
+  churned under it; a 2D canvas of a few strips and squares, so it costs next to nothing, and it isn't drawn at
+  all while the water lies undisturbed), and the surface reads it: a boat's bow wave runs out in a V as a crest
+  with a trough either side, the waves that follow her stand across her track as far apart as her speed sets
+  them, a shell's splash sends rings out, and all of them bend the reflections and the bed as the sea's own
+  waves do; the foam they leave is the surface's own, and water churned full of air lies pale and smooth. The
+  layer follows the camera in whole texels, a hand's width of water each close in and a metre pulled right
+  back. (In a browser it carries the foam and the churned water only.) **Water quality** (Settings > Graphics) trades this against speed:
   Low draws no see-through water (copying the screen for it is the costly part, most of all in a browser) and
   fewer waves on a coarser grid; Medium is the full surface; High adds the reflections, the light on the bed
   and the wind's streaks; Ultra a finer grid for the swell and longer reflections.
@@ -929,9 +949,20 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   third of the windows, in the barracks and the research post, under the factory's north lights and in the door
   lanterns (a gleam at night, a glimmer on a dark day); a ruin's lamps are out, and so are a house's once it's
   shelled, loses a wall or its roof catches fire. Weeds grow at the foot of walls and ivy up some of
-  them (most often on old stone), and a ruin's floor carries its fallen roof: soot, charred rafters, broken
-  tiles, plaster and glass; where a wall has come down, a heap of broken masonry with brick lumps, plaster slabs,
-  a charred joist and bent rods sticking out. A ruined or shelled house has debris spilled at the foot of its walls, and glass lies
+  them (most often on old stone), and a ruin's floor carries its fallen roof: drifts of ash, charred rafters burned
+  through into lengths, broken tiles, the ceiling's plaster and glass; a burned house's windows have lost their
+  glass and curtains, its shutters hang scorched or are gone, its frames, doors and fittings are smoked and its
+  pictures gone, and its rooms' plaster is smoke-blackened and broken off most under the break, round the windows
+  and in the corners. A ruin's walls are broken off raggedly along their tops in their own brick or stone,
+  the face and the room's side each at its own height with the broken core between them, a stone house's top course
+  its own loose stones, the brick stepping back a course and a half brick at a time on its own joints, the render broken back off the brick
+  under it in rounded bites with hairline cracks running down from them (and the room's plaster flaking off the same brick), a weatherboarded house's burned down to its charred
+  frame, hollow between its skins, its boards burned back raggedly, scorched black to
+  blistered for a metre and more below the burn, standing highest at the corners and lowest over the
+  windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
+  rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
+  charred boards), a charred joist and bent rods
+  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
@@ -1070,6 +1101,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   radio, then banter, the nearest the middle first). The left column (the order of battle and the fire missions)
   steps back while the cursor is out on the battlefield and comes up as it goes to it (Settings > Interface >
   Quiet side panels). Finished mission objectives fold into one line (3 DONE) after a few seconds.
+- **Selection and hover marks** (`unit_marks.gd`): a selected man has a thin accent ring at his feet and a
+  selected vehicle four accent corner ticks round its hull, lying on the ground and tilted to its slope. Their lines
+  never get thinner than two pixels, so a selection reads from the command height as well as beside the men. The
+  squad or vehicle under the hand (on the ground, its symbol on the map or its row in the order of battle) gets the
+  same marks, lighter and in the text colour, or in the enemy's colour for an enemy in sight; they flicker on as the
+  hand arrives. Nothing the fog of war hides is marked. Where a building, a tree or a hull stands in front of a mark,
+  a faint copy shows through it, so a squad behind a house is still found. Two draws for any selection, view only.
 - **Hover cards** (`hud_pointer_overlay.gd`): the hand over a squad shows its card by the cursor: callsign and
   type, a pip per man and how many are fit to fight, its nerve, its ammunition, whether the XO has it, what it was
   told to do and what it's doing about it, and the man under the cursor (name, role, health, what he's doing).
@@ -1203,7 +1241,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Trawler** (a converted steel fishing boat with a ZU-23-2 on the foredeck). Boats find their way on their own
   grid of open water (shallows only to nose in to a beach; the low bridge stops them), sit in the water at
   their draft, pitch and roll over the swell, lift their bows as they get on the plane, heel into turns and
-  throw spray off the bow going hard. Each leaves a wake on the water: white water churned up astern in streaks
+  throw spray off the bow going hard, and any boat whose bow meets a wave faster than she can lift to it (`Vfx.bow_slam`: the sea standing above where she holds her bow, by her weight and speed) throws a sheet out either side and leaves foam round her stem. Each leaves a wake on the water: white water churned up astern in streaks
   that spread and fade into a smooth streak, and the bow wave running out in a V at the Kelvin angle (a wake
   hides with a boat hidden in the fog of war).
   Each boat has a tuned cruise cap, thrust, engine/helm response and turning profile;
@@ -1284,12 +1322,44 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   AI tank on an attack that sees rocket teams ahead with none of its own infantry about halts and shoots
   from where it is until they catch up (or pushes on after a while). *Pull back for repairs*: badly damaged,
   the crew takes it back to the nearest FOB to be patched up; a player can send it straight back in.
+- **Missile defence** (`missile_defence.gd`). Two things shoot down what's fired at the ground, both run by the
+  host from one list of the rounds in flight that either could stop, so a battle with neither costs nothing.
+  - **Active protection** is a property of the heaviest tanks (`"aps"` on their roster rows) rather than a step of
+    its own on the doctrine tree: the tree already sells protection as the up-armoured variant of a tank, the real
+    Merkava IV and Armata are the tanks that carry such systems, and a charge count is one more line of ammunition
+    on a vehicle the player already knows. A radar on the turret sees a rocket, recoilless round or guided missile
+    about to hit and fires a charge that breaks it up a few metres from the hull (nine times in ten). The Slammer
+    UP's Trophy has four charges, covers all round and reaches up to meet a diving missile, and takes a second and
+    a half to bring the next charge up. The Angara's Afghanit has six in tubes under the turret and reloads faster,
+    but they point where the turret points: nothing covers the rear third, and a missile diving on the roof comes
+    in over them. Neither can do anything about a tank gun's shot, which is too fast and too heavy; a second
+    rocket close behind the first arrives while the launcher reloads; and an empty tray stops nothing until an
+    ammo truck refills it. The burst throws its fragments outwards, so men standing within five metres on that
+    side are hit: infantry keep clear of a tank that's being shot at. The charges show on the vehicle's order bar
+    like its other ammunition.
+  - **Gun trucks** (the HEMTT Praetorian and the Tempest Kashtan, `"cram"` on their rows) watch the sky over a
+    60 m dome, about a platoon position or a FOB. Halted, each tracks the mortar bombs, shells, Grad rockets and
+    missiles that are going to land inside it, whoever fired them and whether they came from a tube on the map or
+    a called-in barrage, takes the one that will land soonest and fires a burst at it: a kill bursts the round in
+    the air, harmlessly (seven bursts in ten for the Praetorian, eight for the Kashtan, less against a fast
+    direct-fire rocket). One burst every 0.7 s (0.85 for the Kashtan) is plenty for a mortar section and not
+    nearly enough for a rocket ripple, most of which lands; thirty bursts (twenty-six) empty the magazine in one
+    heavy bombardment, and an ammo truck refills it. A truck on the move can't engage. The same gun fires at
+    aircraft and at men and light vehicles in the open, as any anti-aircraft cannon does.
+  - The AI commander buys a gun truck once the enemy's shells have been landing on its side (more readily the
+    more have), keeps it with the trucks at the forward FOB, and sends an empty one to park by an ammo truck. It
+    counts the enemy's protected tanks and trains that many more missile teams, since one launcher no longer
+    kills one tank.
+  - Counters: `aps_shot`, `aps_intercept`, `aps_miss`, `aps_leak_reload` / `_empty` / `_arc` / `_top` / `_close`,
+    `aps_frag_hit`, `aps_rearmed`; `cram_burst`, `cram_intercept`, `cram_miss`, `cram_leak`, `cram_rearmed`,
+    `ai_cram_rearm`. `FL_DEBUG_APS=1` prints each round a protected tank sees and what it made of it.
 - **The Arma 3 garage.** Alongside the original vehicles, both sides field Arma 3's (`vehicle_roster.gd`), each
   modelled on the real vehicle Arma's is based on:
   - Coalition, NATO: Hunter (M-ATV, unarmed / HMG / GMG), Prowler (DAGOR, unarmed / HMG / AT), AMV-7 Marshall
     (Patria AMV, 40 mm), Rhino MGS and MGS UP (Rooikat, 120 mm), M2A1 Slammer and M2A4 Slammer UP (Merkava IV,
     carries a fire team), IFV-6c Panther (Namer), CRV-6e Bobcat (repair), IFV-6a Cheetah (twin 35 mm + missiles),
-    M4 Scorcher (155 mm), M5 Sandstorm (rockets), HEMTT transport / ammo / repair / medical, UGV Stomper, and the
+    M4 Scorcher (155 mm), M5 Sandstorm (rockets), MIM-145 Defender (missile truck), HEMTT transport / ammo / repair / medical, HEMTT Praetorian
+    (Centurion C-RAM: a 20 mm rotary gun and its radar on the flatbed), UGV Stomper, and the
     AH-9 Pawnee, MH-9 Hummingbird, UH-80 Ghost Hawk (and stub wings), CH-67 Huron, AH-99 Blackfoot, MQ-12 Falcon and
     AR-2 Darter at the Helipad.
   - Coalition, AAF (the allied army): Strider (Fennek), AFV-4 Gorgon (Pandur II), FV-720 Mora (Warrior), MBT-52
@@ -1299,17 +1369,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     transport and ambulance, Zamak transport / repair / MRL, and a stolen M900.
   - Rebels, CSAT-supplied: Ifrit (Karatel, unarmed / HMG / GMG), Qilin (LSV, unarmed / minigun / AT), MSE-3 Marid,
     BTR-K Kamysh, T-100 Varsuk, T-100X Futura (railgun), T-140 Angara and T-140K, ZSU-39 Tigris, 2S9 Sochor,
-    Tempest transport / ammo / medical / repair, Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
+    Tempest transport / ammo / medical / repair, Tempest Kashtan (Pantsir's twin 30 mm), S-750 Rhea (missile truck), Mi-48 Kajman, PO-30 Orca (and armed), Mi-290 Taru, AR-2 Tayran,
     KH-3A Fenghuang.
 - **The doctrine tree** (`Defs.UPGRADES`, the Research Post, Y). Light vehicles, trucks, transport helicopters,
   small drones and light boats are there from the start; everything else is unlocked by one step of the side's
   tree, and every vehicle the Factory, the Helipad and the Dock can build is on it (the economy test checks).
   - Land. Coalition: Mechanised Infantry (IFVs and carriers: IFV, Marshall, Gorgon, Mora, Panther, Nyx
     autocannon and recon, Prowler AT, Bobcat), then Armoured Warfare (the tanks and tank destroyers) and Air
-    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm), Urban Armour Packages (Slammer UP,
-    Rhino UP) and Unmanned Ground Vehicles (Stomper). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
+    Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
+    Packages (Slammer UP with its active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea).
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
@@ -1360,6 +1430,28 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   rotor is usually gone, and broken blade and torn panels lie strewn round her. Over deep water she ditches and sinks. The kill, its stats and the messages count at the moment she's hit.
 - **Boarding:** select infantry and right-click your truck, APC, Slammer or a landed helicopter: they climb in
   (as many as fit) and ride until they dismount or it arrives.
+- **Fast-roping.** A troop helicopter with men aboard needn't land to let them out. Select her, press Shift+U (or
+  Fast-rope on the command card) and click a spot: she flies there, comes to a hover 12 m up, and two ropes are
+  kicked out, one from each cabin door. The men slide down a pair at a time, the next pair following about a
+  second behind so two at most share a rope, and a squad is on the ground within several seconds. The first of
+  them down hold the foot of the ropes for the rest; then the ropes are cast off and she flies home (or stays
+  where the player sends her). No clear ground is needed, only somewhere to stand at the bottom, so it puts men
+  into a walled yard, a street or a wood where she could never set down; a click on a roof or in water brings
+  them down on the nearest ground beside it (men go down to the ground only, not onto rooftops). The price is
+  the hover: she hangs still over the spot the whole time. Ordered away or told to stop mid-rope, nobody else
+  leaves the cabin, the pilot holds until the men already on the ropes are down, and the rest stay aboard. Shot
+  down mid-rope, the men on the ropes fall from wherever they'd got to (a couple of metres is a hard landing,
+  from the top it puts a man down) and those still aboard go in with her. A man hit on the rope lets go. The
+  AI commander's troop helicopters rope their sections in 60 m short of the objective when they join an attack,
+  rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
+  before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
+  from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
+  `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
+  with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
+  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
+  it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
+  lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
@@ -1388,6 +1480,50 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   or until the vehicle is moved on and stops again; badly hit, everyone bails out regardless.
 - Armour classes: soft-skinned pickups and trucks bleed from rifle fire; light armour (Humvee, helicopters) shrugs
   it off and needs .50 cals, cannons, AA or rockets; tanks only fear anti-tank weapons.
+- **Air defence** (`air_defence.gd`). Three layers, each with its own missile, and what the aircraft do about them:
+  - *Gun vehicles* (Cheetah, Tigris, Nyx AA, the ZU-23 truck): cannon to about 110 m, and on the first three a
+    heat-seeking missile to 160 m.
+  - *Shoulder-fired teams* (`aa_team`: an AA Specialist with three Titan AA missiles and a rifleman; `igla_team`:
+    an Igla Gunner and a fighter; from the Barracks, 90 and 80 supplies): a heat-seeker good for 18 to 120 m, a
+    second and a half to shoulder and lock, thirteen to reload. The gunner looks for aircraft and nothing else
+    (`Soldier._try_manpads`): he never fires it at the ground, fights with his rifle the rest of the time, and
+    draws more missiles from an ammunition truck or a FOB.
+  - *Missile trucks* (the Coalition's **MIM-145 Defender** on a HEMTT, CSAT's **S-750 Rhea** on a Tempest; Factory,
+    tier 3, the doctrine step Area Air Defence after Air Defence): four radar-guided missiles reaching from 60 to
+    300 m, fourteen seconds apart, rearmed by an ammunition truck. The truck has no armour and no other weapon,
+    and can't fire on the move: it must have stood still for five seconds, when the launcher comes up off the deck.
+    Its radar reaches 320 m and shows its side every helicopter and drone inside that the ground doesn't hide
+    (aircraft only: `Vehicle.radar_mask`), so it engages without anyone having eyes on the target. A quadcopter is
+    too small for any missile; the guns deal with those.
+  - *How a missile leaves* (`AirDefence.MISSILES`: "len", "dia", "eject", "ignite", "ramp"; `Vehicle.pack_mouth`,
+    `Projectile._sam`, `_build_missile`, `_burning`). Each is drawn at the size of the round it's modelled on and
+    launched the way that round is. The Defender's (an AIM-120 out of a NASAMS canister, 3.66 m by 178 mm) is a
+    hot launch: the motor lights in the canister and blows out of its back onto the blast plate, the missile comes
+    out of the mouth slowly on a small flame that grows to the full plume over a third of a second, and it flies
+    straight until it has the speed for its fins to bite, then comes round onto the target. The Rhea's (the Tor's
+    9M331, 2.9 m by 235 mm) is a cold launch: a gas charge throws it out of its tube dark and silent, it coasts for
+    half a second, and the motor lights with a flash a dozen metres up. A shoulder-fired missile (Stinger, Igla:
+    1.5 m by 70 mm) is kicked out of the tube by its launch motor and lights its flight motor a few metres clear of
+    the gunner. Until its motor is alight a missile neither steers nor climbs; the truck's pack is up before it
+    fires (it starts to rise two seconds before the truck is ready), and the missile leaves from its mouth.
+  - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
+    Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
+    pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker
+    launched meanwhile has a chance to go for it instead (six in ten for a shoulder-fired missile, five in ten for
+    a gun vehicle's), flying at the flares and bursting there. A radar-guided missile takes no notice. The
+    transports, the light helicopters, the jets and the Xi'an carry none; a helicopter's load is replaced when
+    an ammunition truck rearms it.
+  - *Support aircraft can be shot at.* The jets, gun runs, orbiting gunships and drones that fly support are
+    targets for missiles and anti-aircraft guns while they're over the battlefield (`Projectile.mark_air_target`,
+    what each can take in `AirDefence.SORTIES`). One missile rarely brings one down, but hit below a share of
+    its strength the pilot breaks off: a jet jettisons what it hasn't dropped, a gun run pulls up, a gunship leaves
+    its orbit early. Enough hits and it comes apart in the air. Drones press on until they're shot down. So
+    air defence near the target contains a strike; it doesn't make the sky safe.
+  - *Launchers don't waste missiles*: one in the air for a target (two for a big one) and the rest hold theirs.
+  - *The AI commander* buys shoulder-fired teams and, with the doctrine, a missile truck or two in proportion to
+    the helicopters it has seen and the sorties flown against it (`AirDefence.air_threat`); the truck stands back
+    with the artillery behind the forward base. It holds its helicopters out of an attack on ground it knows an
+    enemy gun or missile vehicle covers (`AirDefence.covered`).
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
@@ -1401,6 +1537,25 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
+  - **Airborne drops** (`Paradrop`): the Coalition's **V-44X Blackfish Airborne Drop** (260 supply, an Airborne
+    Section: three riflemen, a machine gunner, an AT man and a medic) and the Rebels' **Y-32 Xi'an Desant Drop**
+    (230, a Desant Cell: three fighters, a PKM, an RPG and a medic), every 210 s. Drag the line: the transport
+    runs in along it at 75 m and 52 m/s, through a release point short of the spot by the men's forward throw and
+    upwind of it by what the wind will carry them, and the stick goes out of the door 9 m apart. Each paratrooper
+    is a soldier from the moment he jumps: a second of free fall, then the canopy fills and he comes down at about
+    5 m/s (some fifteen seconds in the air), carried on the wind (`Fires.WIND`, as the flares and the smoke are)
+    and slipping up to 3 m/s toward a clear place to land near the spot, each man a few metres off the line (from
+    the battle's seed). Under the canopy he can be shot and cannot shoot, take cover or be given a move; a man
+    killed there falls, one wounded comes down where the wind takes him. On the ground he spends a moment getting
+    out of his harness, the canopy spills and lies a few seconds, and he goes to his place in the squad, which is
+    its commander's from the first man out (orders given while they hang are carried out as each lands). A man
+    steers clear of deep water, roofs and woods if there is open ground in reach; one who comes down in the trees
+    or on a roof or a wall anyway may be hurt (30% and 50%; 4% in the open), and one in deep water is put ashore.
+    **The transport can be shot down**: anything that engages helicopters engages it the same way (the Cheetah,
+    Tigris and AA technical's guns, surface-to-air missiles; other heavy guns barely mark it). It takes 400
+    damage, a missile doing 300, and when it goes down the men who haven't jumped are lost with it. No other
+    off-map aircraft can be hit. The map shows the transport as any aircraft and a small canopy over each man
+    still in the air. `FL_DEBUG_PARA=1` prints every hit on a transport and every landing.
   - Mortar and artillery shells are drawn a little larger than life with a smoke trail, so you can follow the arcs.
   - **The aircraft fly as aeroplanes** (`FlightModel`, flown by `Projectile._fly`). The flight model is a pilot's
     stick and throttle: the roll axis rolls it about its nose, the pitch axis asks the wing for g (neutral holds
@@ -1421,7 +1576,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     fly off climbing. The nose rides above the flight path by the angle of attack the wing's load needs.
     Clients work out velocity and bank from the snapshots.
   - The AI calls them on dense groups of spotted enemies, never danger-close to its own troops, running gun runs
-    in from its own lines.
+    in from its own lines. It drops its paratroopers (regular and veteran commanders, with supply to spare) onto a
+    town or village that isn't its own, too far forward to walk a squad to and well clear of the enemy's base,
+    where it can see no more than a couple of his men, none of his vehicles or gun positions, and no
+    anti-aircraft vehicle within reach of the drop or of the run-in; the squad that lands then holds the town.
 
 **Base building and supply** (`structure.gd`, `rules.gd`)
 - Placed buildings are just construction sites. Soldiers walk over and build them by hand, even mid-fight (engineers are 2x faster).
@@ -1460,7 +1618,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   flag face the rear, where the traffic comes from and the side's commander first looks from. A regular army's
   containers are olive, tan or grey; a militia's are rusty, faded commercial ones.
 - Buildings: FOB, barracks, factory, medic tent, research post, helipad (supply helicopters fly over cut
-  roads), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
+  roads; nothing may be built within 5 m of its pad), sandbags, HESCO walls and T-walls (Coalition), barricades (Rebels), barbed wire, minefields, tank traps,
   camouflage nets, ammo caches, watchtowers (see 85 m, 115 m with a lookout up; shoot over walls), and Rebel
   tunnel entrances (move squads through the network or bring them back out with "Exit here"): a shaft dug down,
   shored with timber round its mouth with a ladder into it, sandbagged, a sheet of corrugated iron propped over its
@@ -1562,11 +1720,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
-- Nine lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **snow**)
+- Eleven lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **rain at dusk**, **rain at night**, **snow**)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  sky and lightning flashes are followed by thunder. Rain at dusk and rain at night (`rain_dusk`, `rain_night`; a random battle that falls at dusk or by night is a wet one three times in ten, `Atmosphere.DARK_RAIN_CHANCE`) bring the rain after dark: the street lamps, window lights and headlights on as at dusk and night, no moon or stars through the cloud, the fires damped as in any rain (`Atmosphere.is_rain`), the night as dark as a dry one (`is_night`), and every wet road and puddle smearing the lights down it (`WetLights`). Like rain, they are weather: Time passes holds them. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
   holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
   what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
   brown.
@@ -1658,6 +1816,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Men and vehicles seen through what hides them** (`unit_silhouette.gd`): in a town or a wood a commander lost
+  track of his men the moment a roof or the trees came between them and the camera. Where a building, a wall, a roof
+  or a canopy hides one of the player's own or allied men or vehicles, or an enemy he can see right now, a faint wash
+  of its side's colour (`Defs.TEAM_COLORS`, a little stronger at the edges) is drawn over what hides it, as RTS games
+  draw their occluded units. An enemy hidden by fog of war or concealment isn't drawn at all, so the shape gives
+  nobody away. The shape tests the depth it's drawn over: what stands less than 0.6 m in front of a man (3.5 m of a
+  vehicle) is his own body or her own turret, and what lies less than 1.3 m above the ground (from the landform's
+  4 m grid, as a small texture) is the ground's: a fold of it, a trench's lip, long grass or a low wall a man lies
+  behind outlines nobody. Only a man or vehicle that trees, a building's walls or the heavy cover along them may hide
+  (in the cover map's cells towards the camera, 24 m out, looked at twice a second) gets a shape at all: most stand
+  in the open. Men are drawn from the distant men's baked poses (close men too), one MultiMesh a pose and 64 m cell,
+  so a platoon behind a row of houses is a few draws; a vehicle from the coarse meshes it shows from afar (some 28
+  surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
+  them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
+  dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
+  `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
+  stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
@@ -1745,6 +1920,42 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
   (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
+  On wet ground the lights are seen in it too (`wet_lights.gd`): a street lamp, a pair of headlights, a vehicle's
+  red tail lights, a lit window, a burning wreck or a shell's flash smeared down the wet road toward the eye, the
+  long streak a film of a city at night in the rain shows. Each frame the twelve such lights that matter most to the
+  camera (the steady ones AirLights finds, the bigger flashes, the Headlights' lamps and the WindowLights' panes,
+  scored by brightness, size and distance, those behind the camera dropped) go into a small texture the ground, the
+  town's road ribbons and the street paving (the pavements, kerbs and the square with the road: a town reads wet from
+  the command camera too) read, and each adds a microfacet reflection of every one (anisotropic GGX, a narrow hot core in a softer lobe, with
+  water's Fresnel and the light's own inverse-square falloff, not the engine light's range): far wider along the view
+  direction on the ground than across it, the more so the lower the eye and the rougher the water (the rain-stippled
+  film over the stone, which the shader takes as smoother than the stone itself), widened by the source's size
+  (Karis), and a headlamp or a window seen only from in front. Looked down on (the command camera) the streak shortens
+  to a soft, rounder glint, with no hot core and a steeper fall-off, rather than a comet. The water decides it: a puddle shows a short sharp
+  stripe, wet asphalt a long soft one, a gravel track's ruts the light broken into pools, soaked grass only a faint glint. It fades
+  as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
+  puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
+  when they're big (light energy times range of 20 or more: a shell, not a rifle). Tracers stay out: a light on the
+  ground under one was judged wrong, and their reflection would be a hair-thin line. It shows best in the rain at
+  dusk and at night, with the lamps and headlights on; by day's rain it shows the fires, flashes and windows. `FL_DEBUG_WET=1` soaks the ground under any light for renders
+  of wet streets at night or dusk, `FL_DEBUG_WET_LIGHTS_OFF=1` leaves the reflections off for "before" renders, and
+  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second. The wet road is a dark mirror besides: soaked
+  asphalt darkens by about 60% and its film is smooth (roughness 0.1 to 0.2, the puddles 0.03), so the street
+  paving takes the engine's screen-space reflections; the road ribbons, drawn after the solid scene (their edges
+  blend into the ground), march the reflected ray through the frame already drawn themselves (`WetLights.MIRROR_GLSL`:
+  28 steps each a fifth longer, a thickness as long as the step just taken so no edge is stepped over, and a short
+  refinement; near road only, gathered from five taps smeared up and down the screen and blurred as the water
+  roughens, so the reflection is soft rather than a stair-stepped copy, faded at the screen's edge, where the sky is
+  all it has; `FL_DEBUG_WET_MIRROR_OFF=1` leaves it off, and `FL_DEBUG_SSR_OFF=1` the engine's, to tell them apart in a render). Rain rings only in standing water, small and quick; the film on the asphalt
+  just shivers. In the rain after dark the rain itself is lit, not glowing: drops and splashes take the lamps'
+  and headlights' light (brightest looking into it) and all but vanish in the dark between; street lamps carry a
+  halo in the wet air (`Decor.HALO`); the far hills and the mountain go into the murk, which thickens rather than
+  thins with height there and is lit as the sky behind is (`Atmosphere.RAIN_VEIL`, `RAIN_VEIL_GLOW`, `FOG_SKY`, and no
+  cloud banks on the peak); under the night's lid the cloud is one even grey-blue all round, with no glow round the
+  hidden moon in the sky (`Atmosphere.SUN_GLOW`) or in the fog (`FOG_SCATTER`: the engine's sun scatter lit the murk
+  on the cool rim light's side), the far showers the murk's own colour (`RainCurtains.SHADE`), and a weak, soft light
+  from the cloud overhead keeping the fields just visible; grass darkens as it soaks, its beaded blades glinting dimly round a lamp or headlight
+  that faces the eye (`WetLights.wet_light_sheen`). Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches the streaks, the mirror and the grass's glint off and on in place), is 0.25 ms a frame at 1080p on High with a wet road filling the view, and 0.08 ms on a town street (within its noise).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -2053,7 +2264,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Wildlife** (`wildlife.gd`), drawn only on each player's own screen and never simulated or sent by the server,
   so it can't change a battle or its seed. Flocks of sparrows and starlings (pigeons about the town) feed on bare
   ground - tracks, yards, pavements, mud, shell holes, where the grass doesn't hide them - hopping and pecking,
-  and move on now and then; hares graze in the open; rats run along the walls in town and keep to their own
+  and move on now and then; hares graze in the open; deer graze at the edge of the woods, a coyote or a pair goes
+  about the country and, rarely, a black bear (now and then with a cub) forages deep in the trees; rats run along the walls in town and keep to their own
   stretch of it; crows and buzzards turn circles overhead (gulls along the coast), throwing shadows; fish swim
   under the surface of the rivers and ponds and sometimes jump; mallards paddle and upend to feed; dolphins
   cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. At night the
@@ -2062,6 +2274,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   falling trees, low helicopters, a death among them and at the men and vehicles the local player can see coming
   near - never at a hidden enemy - and a flock goes up with a rush of wings (the flocks nearby going up after
   it), a rat runs for a hole in the nearest wall, a hare zigzags off, fish dart away, crows and gulls make off.
+  Deer, coyotes and bears notice from further off: at the edge of that distance they stop and stare (a bear rears
+  up on its hind legs for a look), and nearer, or at a shot, they run - deer bounding with their white tails up,
+  for the most wooded ground nearby, a coyote straight away until it stops to look back. At peace a herd keeps to
+  its ground: deer graze, step on and look up, a coyote trots its round, sniffs and pounces on mice in the grass,
+  a bear ambles nose down; and a herd drifting out of the trees turns back for them. They walk, trot and gallop on
+  legs the shader swings (each gait with its own footfall order), lower their heads to graze and lean with the
+  slope. They're seldom seen - each kind only gets a chance to turn up now and then (a bear least often, and not
+  in the snow) - and never in or by the town.
   They can be killed, only for the eye: every shot's path is tested against the animals round it (group first,
   then each), and a round through one, or a blast close by, kills it in a puff of blood and feathers - the round
   flies on as it would have. Birds tumble out of the air, the dead lie on their sides where they fell (up to 30,
@@ -2069,7 +2289,22 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   squeak, the splash of a fish or a dolphin. Only the camera's surroundings are alive: whatever falls behind is
   moved on ahead out of sight (birds fly in), so the cost doesn't grow with the map. Each kind is one MultiMesh
   written in one go a frame, with wings, tails and flukes moved in the shader; groups off the screen aren't
-  drawn. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  drawn. How they look comes from the shader too, at no cost to the frame: each is countershaded (dark above,
+  shading to a pale belly round the flanks, as nearly every animal is), with a grain of fur or feathers from a
+  little noise, a sheen where fur catches the light at the edge, wet-skinned dolphins, and fish painted by species in the shader (a perch in the rivers, olive with dark
+  bars and orange lower fins; a mackerel at sea, wavy black stripes over its back) on silver scales, with eyes, a
+  mouth, a gill line, a line down each side and rayed fins. Bucks
+  carry antlers (the same deer mesh: a doe's fold away inside the head); a bird on the ground stands on its
+  legs, head up, wings folded along its flanks (in the air the shader draws the legs up into it); a leg carries
+  the coat's colour down from the body. Settings > Graphics > Wildlife: Plenty, Some or Off (Off on the Low preset).
+  Levels of detail: every kind is built three times, at falling cost, and each animal is drawn from the level its
+  distance calls for, measured against its size (a sparrow drops its detail far sooner than a bear). Near, everything:
+  eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's paired fins, round legs and the full grain of fur
+  and feathers in the shader. Middle distance: the eyes, toes and small fins go, bodies and legs are lofted from fewer
+  sides, the grain stops and only the coat's colouring and markings remain. Far: the plainest silhouette, with
+  markings gone too and fish just silver. Each level is a batch of its own, so the choice costs a distance check per
+  animal and at most two more draws per kind; the far level carries a quarter to a half of the near one's triangles. The
+  ranges follow Settings > Graphics > View distance / detail (Near 0.6x, Medium 1x, Far 1.5x).
   How they move and keep together: a flock in the air has no leader. Each bird steers for its own place in a loose
   cloud (thicker in the middle), matches the others' speed and keeps a wingspan off its neighbours, each a moment
   late, so the flock stretches, bunches and ripples through a turn, the birds banking into it; sparrows dip and rise
@@ -2385,8 +2620,32 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
   the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
   dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
-  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
-  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
+  the browser build). Each is drawn at its own shape (a little over life size): an RPG grenade's long ogive warhead,
+  its motor and finned tail boom (`_build_at_grenade`), and a recoilless gun's slimmer rocket-assisted round with
+  its tracer; a helicopter's rocket off its pod (`_build_rail_rocket`); a wire-guided missile with its stand-off
+  probe, its wings and its two side nozzles, its tracking flare burning at the tail (`_build_atgm`). An RPG grenade
+  is kicked out of the tube dark by its booster, lights its sustainer a dozen metres out with a spurt of flame, burns
+  for about a second and flies on dark (`_ignite_after`, `_burn_for`), its folded fins springing out on their hinges in
+  the first couple of metres and spinning it (`_fin_view`); a recoilless round's assist lights about
+  twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
+  (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
+  and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
+  (`_atgm_view`). Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
+  while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
+  is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along
+  the way they came each frame (`_trail_along`, shared with the rockets' particle trail), a continuous line to
+  follow the arc by rather than a string of pale puffs. A bomb from a jet is a drab 500 lb bomb with the yellow
+  band of a live filling and its tail can, and behind it on its tether the air bag the tail lets out, which fills
+  in a moment and shakes in the airflow (`_build_bomb`, `_ballute_view`): it's what brakes the bomb and stands it on
+  its nose. A tank round fired at a vehicle is shot, and its three alloy sabot petals peel off a few metres out of
+  the muzzle and tumble away short (`Fx._sabot`). A grenade machine gun's 40 mm grenade, which has no tracer, is
+  a dark blur lobbing out to the target (`GunFx._grenade_round`), and the burst of any gun's high-explosive round
+  is shown when the round the eye follows gets there (Combat's `seen_after`, the EXPLODE event's seventh field,
+  held back in `Fx._later`); the damage is done when it's fired, as before. `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
+  `grad`, `arty`, `bomb`, `ac105`, a helicopter's `pod` rocket or a `gmg` grenade; `FL_DEBUG_ROCKETS_AT` delays the
+  first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.
@@ -2465,7 +2724,7 @@ level is a skill between recruit (0) and veteran (2):
 | Answers a threat to a FOB | every 45 s, one squad | every 20 s, two | every 12 s, three |
 | Attack waves | a squad smaller, at least 70 s apart, goes with what it has after 320 s | 3 squads (4 after ten minutes), 25 s, 200 s | a squad bigger, 20 s, 160 s |
 | Attacks | head-on (no base of fire, no flanking) | fix and flank (AttackPlan) | fix and flank |
-| Ambushes, recon flights, answering a call for help | never | yes | yes, ambushes and recon more often |
+| Ambushes, recon flights, airborne drops, answering a call for help | never | yes | yes, ambushes and recon more often |
 | Fire support | only on a big target (9+), every 90 s at most | on 4+ | on 3+ |
 | Battered squads pulled out | never | under a third left | under half left |
 | Towns and outposts | looked at every 15 s / 40 s | 6 s / 15 s | 6 s / 15 s |
@@ -2632,13 +2891,19 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
 ### The commander
 
 Each player has one soldier who is himself: his commander (`scripts/game/commander_body.gd`, `commander_view.gd`,
-`canopy.gd`; `scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle).
+`scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
+paratroopers', `paradrop.gd`).
 
 - **The drop.** From the map, Shift+M drops him by parachute over the ground under the cursor: anywhere on land,
-  the enemy's ground included, but not off the map or into deep water. He opens 110 m up and comes down at 6 m/s,
-  so he is some 18 seconds in the air, where anyone who sees him can shoot him. The movement keys slip the canopy
-  up to 5 m/s the way the player looks, and a ring on the ground marks where he lands if he holds his line. He
-  lands on the nearest ground a man can stand on, never in deep water, and takes a moment to find his feet.
+  the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
+  (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s
+  on the wind, some 14 seconds in the air, where anyone who sees him can shoot him and he cannot shoot back. With
+  no aircraft to throw him he jumps straight out, upwind of the spot by what the wind will carry him, so that left
+  alone he lands on it. The movement keys slip the canopy the way the player looks, as hard as any paratrooper
+  slips his (3 m/s, on top of the wind); with the keys let go he makes for his spot again. A ring on the ground
+  marks where he lands if he holds his line. He lands as they do: moved to the nearest clear ground if he comes
+  down on a roof or in deep water, with their small chance of a hard landing, and a moment getting out of his
+  harness before he can move.
 - **On foot.** The player's keys are his hands: forward, back and sidesteps relative to where he looks, Shift to
   run, Ctrl to crouch, the left button to fire, F to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
@@ -2649,7 +2914,7 @@ Each player has one soldier who is himself: his commander (`scripts/game/command
 - **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, M climbs in and takes its
   controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
   the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
-  bank in reach she isn't handed back; out of a helicopter more than 15 m up he comes down under his canopy. If
+  bank in reach she isn't handed back; out of a helicopter more than 15 m up he jumps as a paratrooper does and comes down under his canopy. If
   the vehicle is destroyed he is thrown out of the wreck with its crew, hurt, and is the player's again if he
   lives.
 - **Leaving him and losing him.** B or Esc goes back to the map. He stays where he stands as a lone soldier
@@ -2657,10 +2922,12 @@ Each player has one soldier who is himself: his commander (`scripts/game/command
   back at the map camera over where he fell and can drop again 60 seconds later; there is no other penalty. One
   living commander to a player.
 - **Views.** Over his right shoulder (the camera comes in from a bank behind him) and through his eyes; V changes
-  between them. Under the canopy the camera sits behind and above it, looking down the descent.
+  between them. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
+  glass, looking down the descent.
 - **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, his
   health as steps, rounds in the magazine and in his pouches, his grenades, and the keys along the foot. Under
-  the canopy the console reads height, rate of descent, seconds to the ground and drift.
+  the canopy the console reads height, rate of descent, seconds to the ground and drift (how he is going
+  across the ground, wind and slip together, read off how he moves).
 - **The AI** has no commander and treats a player's as any other soldier.
 - **Multiplayer and its limits.** The host moves him, from the same thirty numbered inputs a second a vehicle is
   driven with. Unlike a vehicle, the player's computer doesn't move him ahead of the host: he answers one round

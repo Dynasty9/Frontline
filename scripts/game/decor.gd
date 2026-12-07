@@ -33,6 +33,7 @@ const BREAKABLE := {
 	"swing": [Vector3(3.5, 2.5, 1.6), 150.0], "slide": [Vector3(3.2, 1.9, 0.8), 120.0],
 	"climber": [Vector3(2.0, 1.9, 2.0), 120.0], "seesaw": [Vector3(3.4, 0.7, 0.4), 60.0],
 	"roundabout": [Vector3(2.2, 1.0, 2.2), 150.0], "statue": [Vector3(1.8, 4.5, 1.8), 2000.0],
+	"spring_rider": [Vector3(1.1, 1.1, 0.35), 40.0],
 	"traffic_light": [Vector3(0.5, 3.4, 0.5), 120.0], "phone_box": [Vector3(1.0, 2.6, 1.0), 300.0],
 	"post_box": [Vector3(0.55, 1.4, 0.55), 200.0], "ad_column": [Vector3(1.4, 2.9, 1.4), 600.0],
 	"hoarding": [Vector3(5.0, 3.8, 0.6), 150.0], "street_name": [Vector3(0.9, 2.6, 0.9), 20.0],
@@ -61,7 +62,11 @@ var _vpos := {}  # vehicle -> where it was at the last check
 var rng := RandomNumberGenerator.new()
 
 
-func build(w, entries: Array) -> void:
+## lazy: a joining player's (whose loading screen waits on it): only what the
+## camera sees is built before the battle is shown, the rest of the map's over
+## the frames after it (see _build_some). A host builds it all at once, as
+## part of laying out its map.
+func build(w, entries: Array, lazy := false) -> void:
 	world = w
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.albedo_color = Color(1.0, 0.92, 0.75)
@@ -83,14 +88,19 @@ func build(w, entries: Array) -> void:
 		if not _chunk_items.has(key):
 			_chunk_items[key] = []
 		_chunk_items[key].append(i)
+		_chunk_lo[key] = (_chunk_lo[key] as Vector3).min(pos) if _chunk_lo.has(key) else pos
+		_chunk_hi[key] = (_chunk_hi[key] as Vector3).max(pos) if _chunk_hi.has(key) else pos
 		if BREAKABLE.has(kind):
 			var hk := Vector2i(floori(pos.x / 8.0), floori(pos.z / 8.0))
 			if not _hash.has(hk):
 				_hash[hk] = []
 			_hash[hk].append(i)
 	var t0 := Time.get_ticks_usec()
-	for key in _chunk_items:
-		_build_chunk(key)
+	for key: Vector2i in _chunk_items:
+		if lazy:
+			_todo[key] = true
+		else:
+			_build_chunk(key)
 	if OS.has_environment("FL_DEBUG_DECOR"):
 		print("DECOR built in %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	_build_wires()
@@ -129,6 +139,28 @@ func build(w, entries: Array) -> void:
 
 ## (Re)builds one chunk: every piece still standing, merged per material.
 func _build_chunk(key: Vector2i) -> void:
+	_finish_open()
+	_chunk_begin(key)
+	_chunk_run(-1)
+
+
+## The chunk part built, if there is one, finished here and now: the next
+## thing made (another chunk, a fallen piece) uses the same tools.
+func _finish_open() -> void:
+	if _cur_open:
+		_chunk_run(-1)
+		_todo.erase(_cur_key)
+		_apply_mood_chunk(_cur_key)
+
+
+var _cur_open := false  # a chunk is part built (_chunk_begin .. _chunk_run)
+var _cur_key := Vector2i.ZERO
+var _cur_node: Node3D
+var _cur_i := 0  # the next of its pieces to make
+var _cur_wires := PackedVector3Array()  # the wires between the poles, kept aside meanwhile
+
+
+func _chunk_begin(key: Vector2i) -> void:
 	if _chunks.has(key):
 		(_chunks[key] as Node3D).queue_free()
 	var n := Node3D.new()
@@ -138,11 +170,30 @@ func _build_chunk(key: Vector2i) -> void:
 	_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_glow_n = 0
 	_lights = []
-	var keep := _wires
+	_cur_wires = _wires
 	_wires = PackedVector3Array()  # clotheslines belong to the chunk
 	_bake = Mats.Bake.new()
 	_fine_bake = Mats.Bake.new()
-	for i in _chunk_items[key]:
+	_cur_open = true
+	_cur_key = key
+	_cur_node = n
+	_cur_i = 0
+
+
+## Gets on with the chunk begun, piece by piece, till the clock (in
+## microseconds, Time.get_ticks_usec) reads `until` (-1: to the end). True
+## once it's whole (or none was under way).
+func _chunk_run(until: int) -> bool:
+	if not _cur_open:
+		return true
+	var key := _cur_key
+	var n := _cur_node
+	var items: Array = _chunk_items[key]
+	while _cur_i < items.size():
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return false
+		var i: int = items[_cur_i]
+		_cur_i += 1
 		var e: Array = _entries[i]
 		if e[5]:
 			continue
@@ -153,6 +204,8 @@ func _build_chunk(key: Vector2i) -> void:
 		_at = Transform3D.IDENTITY * h.transform
 		rng.seed = 90210 + i * 7919  # the same look every rebuild
 		_make(h, e[0], e[3])
+	_cur_open = false
+	_cur_node = null
 	_bake.commit(n)
 	var fine := Node3D.new()
 	fine.name = "FineStones"
@@ -167,7 +220,8 @@ func _build_chunk(key: Vector2i) -> void:
 	_bake = null
 	if not _wires.is_empty():
 		n.add_child(_lines_mi(_wires))
-	_wires = keep
+	_wires = _cur_wires
+	_cur_wires = PackedVector3Array()
 	if _glow_n > 0:
 		var gm := MeshInstance3D.new()
 		gm.mesh = _glow.commit()
@@ -175,6 +229,108 @@ func _build_chunk(key: Vector2i) -> void:
 		gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(gm)
 	_chunk_lights[key] = _lights
+	return true
+
+
+# --- what a joining player builds as it comes into view -----------------------------------
+
+## A joining player's chunks still to be built. Building the whole map's held
+## the loading screen still for seconds (a town, its farms and every road's
+## verges: five hundred chunks), most of it nowhere near the first view. So
+## the loading screen waits only for the chunks the camera sees (warming),
+## and the rest follow over the battle's first half minute, the nearest
+## first and a little each frame, a chunk going on from where the last
+## frame left it; whatever comes into view meanwhile goes to the front.
+var _todo := {}  # chunk key -> true
+var _order: Array[Vector2i] = []  # those, the next to build last
+var _view_n := 0  # how many at the end of _order the camera sees
+var _order_xf := Transform3D()  # the camera they were put in order for
+var _order_frame := -100
+var _order_stale := true
+var _asked := false  # the world has asked whether the view is built: the camera is where it will be
+var _chunk_lo := {}  # chunk key -> the least and the greatest of its pieces' positions
+var _chunk_hi := {}
+const LOADING_BUDGET_US := 12000  # a frame's building behind the loading screen (StructureView's)
+const VISIBLE_BUDGET_US := 6000  # of chunks in view
+const IDLE_BUDGET_US := 2000  # of the rest
+
+
+## (loading) Whether chunks the camera sees are still to be built.
+func warming() -> bool:
+	if _todo.is_empty():
+		return false
+	_asked = true
+	_put_in_order(true)
+	return _view_n > 0
+
+
+## The chunks to build, those in view after the rest and the nearest the
+## camera's focus last in each (the next is taken off the end): each one's
+## place packed into a whole number with its distance and sorted natively.
+## Done again when the camera has moved, not more often than every tenth
+## frame unless `now`.
+func _put_in_order(now := false) -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var xf := camera.global_transform if camera else Transform3D.IDENTITY
+	if not _order_stale and xf == _order_xf:
+		return
+	var frame := Engine.get_process_frames()
+	if not now and not _order_stale and frame < _order_frame + 10:
+		return
+	_order_xf = xf
+	_order_frame = frame
+	_order_stale = false
+	var focus: Vector3 = world.cam.focus_pos if world.cam else xf.origin
+	var planes: Array[Plane] = []
+	if camera:
+		planes = camera.get_frustum()
+	var keys: Array[Vector2i] = []
+	var packed := PackedInt64Array()
+	_view_n = 0
+	for key: Vector2i in _todo:
+		if _cur_open and key == _cur_key:
+			continue  # (under way: it's finished before any other is begun)
+		# (the pieces stand inside the chunk; a lamp or a pole rises ten metres
+		# over it, and a fence bay or a hoarding reaches a few past its edge)
+		var lo: Vector3 = _chunk_lo[key] - Vector3(6, 2, 6)
+		var hi: Vector3 = _chunk_hi[key] + Vector3(6, 12, 6)
+		var seen := camera != null and StructureView.intersects_view((lo + hi) * 0.5, (hi - lo) * 0.5, planes)
+		if seen:
+			_view_n += 1
+		var mid := Vector3((key.x + 0.5) * CHUNK, focus.y, (key.y + 0.5) * CHUNK)
+		var far := 0x3fffffff - mini(int(mid.distance_squared_to(focus)), 0x3fffffff)
+		packed.append(((1 if seen else 0) << 54) | (far << 24) | keys.size())
+		keys.append(key)
+	packed.sort()
+	_order.clear()
+	for k in packed:
+		_order.append(keys[k & 0xffffff])
+
+
+## A frame's worth of the chunks still to be built.
+func _build_some() -> void:
+	var loading: bool = not world.srv and not world.loaded
+	if loading and not world.focused and not _asked:
+		return  # (the camera isn't yet where the battle opens)
+	var t0 := Time.get_ticks_usec()
+	_put_in_order()
+	while true:
+		var seen := _view_n > 0
+		if loading and not seen and not _cur_open:
+			return  # (the rest once the battle is on)
+		var until := t0 + (LOADING_BUDGET_US if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
+		if not _cur_open:
+			if _order.is_empty() or Time.get_ticks_usec() >= until:
+				return
+			var key: Vector2i = _order.pop_back()
+			_view_n = maxi(0, _view_n - 1)
+			if not _todo.has(key):
+				continue
+			_chunk_begin(key)
+		if not _chunk_run(until):
+			return
+		_todo.erase(_cur_key)
+		_apply_mood_chunk(_cur_key)
 
 
 func _lens(h: Node3D, size: Vector3, p: Vector3) -> void:
@@ -218,8 +374,10 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	var e: Array = _entries[i]
 	if e[5]:
 		return
+	_finish_open()
 	e[5] = true
-	_dirty[e[4]] = true
+	if not _todo.has(e[4]):
+		_dirty[e[4]] = true  # (one still to be built is built without it)
 	var kind: String = e[0]
 	world.stat("decor_down")
 	# the piece itself falls under physics
@@ -272,6 +430,8 @@ func _process(dt: float) -> void:
 		if world and world.atmo and world.atmo.light_rev != _rev:
 			_rev = world.atmo.light_rev
 			_apply_mood()
+	if not _todo.is_empty():
+		_build_some()
 	# rebuild a couple of damaged chunks a frame
 	var n := 0
 	for key in _dirty.keys():
@@ -427,6 +587,29 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 	return mesh
 
 
+## A subdivided box's arrays, kept by its size and subdivisions: a primitive
+## mesh's arrays are read back from the graphics card, most of a millisecond
+## each, and a town's thousand-odd kerbs, walks and paint marks come in a few
+## hundred sizes. A copy of every array in it, not just of the Array: with
+## the packed arrays shared, the kept ones were changed by the meshes made
+## from them (the town came out different), so each caller gets its own.
+static var _grids := {}
+
+
+static func _grid_arrays(grid: BoxMesh) -> Array:
+	var key := Vector4(grid.size.x, grid.size.y, grid.size.z, grid.subdivide_width * 4096 + grid.subdivide_depth)
+	var kept: Array = _grids.get(key, [])
+	if kept.is_empty():
+		if _grids.size() >= 4096:
+			_grids.clear()  # (a long run's worth: start again)
+		kept = grid.get_mesh_arrays()
+		_grids[key] = kept
+	var out := []
+	for a in kept:
+		out.append(a.duplicate() if a != null else null)
+	return out
+
+
 func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows := 2.0) -> ArrayMesh:
 	var grid := BoxMesh.new()
 	grid.size = Res.box_size(box)
@@ -434,7 +617,7 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows :=
 	if lowered.is_finite():
 		grid.subdivide_width = 2
 	grid.subdivide_depth = maxi(0, ceili(grid.size.z / rows) - 1)
-	var arrays := grid.get_mesh_arrays()
+	var arrays := _grid_arrays(grid)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var xf := _at * local
@@ -872,63 +1055,38 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# a farm's or a cottage's mailbox on its post (BuildingKerbside)
 			BuildingKerbside.mailbox(BuildingKit.baked(_bake, rng, _at), [Color(0.2, 0.35, 0.25), Color(0.6, 0.15, 0.12), Color(0.15, 0.25, 0.45), Color(0.12, 0.12, 0.12)][rng.randi() % 4], rng.randf() < 0.3)
 		"soft":
+			# a playground's poured rubber floor and its edging (BuildingPlay),
+			# worn where its equipment stands (the lot, a metre wider and
+			# deeper, laid out as TownGen lays it; y says which way into the lot
+			# runs here)
 			var s2: Vector3 = ex
-			# poured rubber crumb, in the colours councils buy it in (chosen
-			# from the lot's size, so the rest of the street's look is untouched)
-			var pour: Color = [Color(0.4, 0.19, 0.14), Color(0.4, 0.19, 0.14), Color(0.19, 0.27, 0.18), Color(0.17, 0.23, 0.3)][absi(roundi(s2.x * 10.0 + s2.z * 7.0)) & 3]
-			_m(Res.box(Vector3(s2.x, 0.04, s2.z)), "rubber_crumb", Vector3(0, 0.02, 0), pour, Vector3.ZERO, false)
+			var lot := Vector2(s2.x + 1.0, s2.z + 1.0)
+			BuildingPlay.surfacing(BuildingKit.baked(_bake, rng, _at), lot.x, lot.y, TownGen.playground_layout(lot.x, lot.y), -1.0 if s2.y < 0.0 else 1.0, rng)
 		"swing":
-			var c1: Color = PAINT[rng.randi() % PAINT.size()]
-			for x in [-1.7, 1.7]:
-				for z in [-0.75, 0.75]:
-					_beam(Vector3(x, 0, z), Vector3(x, 2.5, 0), 0.08, "paint", c1)
-			_beam(Vector3(-1.75, 2.5, 0), Vector3(1.75, 2.5, 0), 0.09, "paint", c1)
-			for x in [-0.75, 0.75]:
-				for dx in [-0.22, 0.22]:
-					_beam(Vector3(x + dx, 2.48, 0), Vector3(x + dx, 0.58, 0), 0.02, "metal_dark", null, false)
-				_m(Res.box(Vector3(0.5, 0.05, 0.22)), "rubber", Vector3(x, 0.56, 0))
+			# (BuildingPlay)
+			BuildingPlay.swings(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()], rng.randf() < 0.6)
 		"slide":
-			var c2: Color = PAINT[rng.randi() % PAINT.size()]
-			for z in [-0.28, 0.28]:
-				_beam(Vector3(-1.6, 0, z), Vector3(-1.3, 1.9, z), 0.06, "metal_dark", Color(0.6, 0.6, 0.6))
-			for i in 5:
-				var y := 0.3 + i * 0.32
-				_m(Res.box(Vector3(0.05, 0.04, 0.56)), "metal_dark", Vector3(-1.6 + y * 0.16, y, 0), Color(0.6, 0.6, 0.6), Vector3.ZERO, false)
-			_m(Res.box(Vector3(0.8, 0.07, 0.8)), "paint", Vector3(-1.0, 1.55, 0), c2)
-			for z in [-0.4, 0.4]:
-				_m(Res.box(Vector3(0.8, 0.4, 0.04)), "paint", Vector3(-1.0, 1.8, z), c2)
-			_m(Res.box(Vector3(2.85, 0.05, 0.62)), "paint", Vector3(0.65, 0.9, 0), Color(0.85, 0.25, 0.15), Vector3(0, 0, -0.48))
-			for z in [-0.31, 0.31]:
-				_m(Res.box(Vector3(2.85, 0.14, 0.04)), "paint", Vector3(0.65, 0.97, z), Color(0.85, 0.25, 0.15), Vector3(0, 0, -0.48))
-			for z in [-0.3, 0.3]:
-				_beam(Vector3(-0.6, 0, z), Vector3(-0.6, 1.55, z), 0.06, "metal_dark", Color(0.6, 0.6, 0.6))
+			# (BuildingPlay)
+			# (its panels never the frame's colour)
+			var frame := rng.randi() % PAINT.size()
+			BuildingPlay.slide(BuildingKit.baked(_bake, rng, _at), PAINT[frame], PAINT[(frame + 1 + rng.randi() % (PAINT.size() - 1)) % PAINT.size()])
 		"climber":
-			var c3: Color = PAINT[rng.randi() % PAINT.size()]
-			for i in 3:
-				for j in 3:
-					_beam(Vector3(-1.0 + i, 0, -1.0 + j), Vector3(-1.0 + i, 1.9, -1.0 + j), 0.05, "paint", c3)
-			for y in [0.65, 1.3, 1.9]:
-				for j in 3:
-					_beam(Vector3(-1.0, y, -1.0 + j), Vector3(1.0, y, -1.0 + j), 0.05, "paint", c3)
-					_beam(Vector3(-1.0 + j, y, -1.0), Vector3(-1.0 + j, y, 1.0), 0.05, "paint", c3)
+			# (BuildingPlay)
+			BuildingPlay.climber(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()])
 		"seesaw":
-			_m(Res.box(Vector3(0.25, 0.45, 0.35)), "metal_dark", Vector3(0, 0.22, 0))
-			_m(Res.box(Vector3(3.4, 0.07, 0.32)), "paint", Vector3(0, 0.52, 0), PAINT[2], Vector3(0, 0, 0.14))
-			for x in [-1.3, 1.3]:
-				_beam(Vector3(x, 0.52 + x * 0.14, -0.14), Vector3(x, 0.82 + x * 0.14, -0.14), 0.04, "metal_dark", null, false)
+			# (BuildingPlay)
+			BuildingPlay.seesaw(BuildingKit.baked(_bake, rng, _at), PAINT[rng.randi() % PAINT.size()])
 		"sandbox":
-			for z in [-1.32, 1.32]:
-				_m(Res.box(Vector3(2.8, 0.28, 0.16)), "wood", Vector3(0, 0.14, z))
-				_m(Res.box(Vector3(0.16, 0.28, 2.5)), "wood", Vector3(z, 0.14, 0))
-			_m(Res.box(Vector3(2.5, 0.06, 2.5)), "earth", Vector3(0, 0.05, 0), Color(0.82, 0.74, 0.55), Vector3.ZERO, false)
-			_m(Res.cyl(0.12, 0.09, 0.16, 8), "paint", Vector3(0.6, 0.16, 0.4), PAINT[1], Vector3.ZERO, false)
+			# (BuildingPlay)
+			BuildingPlay.sandpit(BuildingKit.baked(_bake, rng, _at), rng)
 		"roundabout":
-			_m(Res.cyl(0.15, 0.2, 0.3, 8), "metal_dark", Vector3(0, 0.15, 0))
-			_m(Res.cyl(1.1, 1.1, 0.08, 18), "paint", Vector3(0, 0.34, 0), PAINT[0])
-			_m(Res.cyl(0.05, 0.05, 0.9, 6), "metal_dark", Vector3(0, 0.8, 0))
-			for i in 4:
-				var a2 := TAU * i / 4.0
-				_beam(Vector3(cos(a2) * 0.9, 0.38, sin(a2) * 0.9), Vector3(cos(a2) * 0.2, 1.0, sin(a2) * 0.2), 0.04, "metal_dark", Color(0.6, 0.6, 0.6), false)
+			# (BuildingPlay)
+			# (its deck in two of the colours, a different pair from town to town)
+			var deck := rng.randi() % PAINT.size()
+			BuildingPlay.roundabout(BuildingKit.baked(_bake, rng, _at), [PAINT[deck], PAINT[(deck + 1 + rng.randi() % (PAINT.size() - 1)) % PAINT.size()]])
+		"spring_rider":
+			# (BuildingPlay)
+			BuildingPlay.spring_rider(BuildingKit.baked(_bake, rng, _at), int(ex) if ex != null else 0, rng)
 		"water_tower":
 			# the town's water tower (BuildingLandmarks)
 			BuildingLandmarks.water_tower(BuildingKit.baked(_bake, rng, _at), rng)
@@ -1053,11 +1211,40 @@ var _lit := 0.0  # how bright the street lights burn now (0: off)
 var _mood_t := 0.0
 ## How brightly the lamp lenses glow, and the street lights burn (none in
 ## daylight), by mood: blended while time passes, so they come on at dusk.
-const LENS_GLOW := {"night": 6.0, "dusk": 3.0, "dawn": 3.0}
-const STREET_LIGHT := {"night": 5.0, "dusk": 2.2, "dawn": 2.2}
+const LENS_GLOW := {"night": 6.0, "rain_night": 6.0, "dusk": 3.0, "rain_dusk": 4.0, "dawn": 3.0}
+const STREET_LIGHT := {"night": 5.0, "rain_night": 5.0, "dusk": 2.2, "rain_dusk": 2.8, "dawn": 2.2}
 ## The street lights go off and on at this strength, as one mood blends into
 ## the next while time passes: well into the dusk, not with the sun still high.
 const LIGHTS_ON := 1.8
+## How strongly a lamp glows in a halo of the wet air round it, by mood: the
+## rain after dark, when every drop near the bulb scatters its light (the dry
+## night's air is too clear for more than the volumetric fog's faint glow).
+const HALO := {"rain_dusk": 0.35, "rain_night": 0.5}
+const HALO_SIZE := 4.5  # (metres across)
+const HALO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float k = 0.0;
+uniform vec3 col : source_color = vec3(1.0, 0.8, 0.55);
+void vertex() {
+	// (always turned to the eye)
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	// a bright core falling off fast, then a wide faint skirt: the light the
+	// drops nearest the bulb scatter, and the rest further out
+	float r = length(UV * 2.0 - 1.0);
+	float g = (exp(-r * r * 30.0) * 0.5 + exp(-r * 5.0) * 0.12) * (1.0 - smoothstep(0.7, 1.0, r));
+	// (none right at the lens, where it would fog the whole view)
+	g *= smoothstep(1.5, 5.0, -VERTEX.z);
+	vec3 c = col * g * k;
+	if (OUTPUT_IS_SRGB) { c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+	ALBEDO = c;
+}
+"""
+var _halo_mat: ShaderMaterial
+var _halo_mesh: QuadMesh
+var _halo := 0.0
 
 
 func _apply_mood() -> void:
@@ -1067,8 +1254,12 @@ func _apply_mood() -> void:
 	if lit < LIGHTS_ON:
 		lit = 0.0
 	var was_on := _lit > 0.0
+	var had_halo := _halo > 0.0
 	_lit = lit
-	if was_on == (lit > 0.0):
+	_halo = (atmo.by_mood(HALO, 0.0) if atmo else 0.0) * lit / 5.0
+	if _halo_mat:
+		_halo_mat.set_shader_parameter("k", _halo)
+	if was_on == (lit > 0.0) and had_halo == (_halo > 0.0):
 		# (on still, or off still: only brighter or dimmer)
 		for key in _light_nodes:
 			for l: OmniLight3D in _light_nodes[key]:
@@ -1076,6 +1267,24 @@ func _apply_mood() -> void:
 		return
 	for key in _chunk_lights:
 		_apply_mood_chunk(key)
+
+
+## A halo for a lamp in the wet air (one shared mesh and material).
+func _halo_quad() -> MeshInstance3D:
+	if _halo_mat == null:
+		_halo_mat = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = HALO_SHADER
+		_halo_mat.shader = sh
+		_halo_mesh = QuadMesh.new()
+		_halo_mesh.size = Vector2(HALO_SIZE, HALO_SIZE)
+	_halo_mat.set_shader_parameter("k", _halo)
+	var q := MeshInstance3D.new()
+	q.mesh = _halo_mesh
+	q.material_override = _halo_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.extra_cull_margin = HALO_SIZE
+	return q
 
 
 func _apply_mood_chunk(key: Vector2i) -> void:
@@ -1097,3 +1306,5 @@ func _apply_mood_chunk(key: Vector2i) -> void:
 		l.add_to_group(&"probe_light")  # (its glow lights the probes round it: LightProbes)
 		add_child(l)
 		_light_nodes[key].append(l)
+		if _halo > 0.0 and world.get("has_view") == true:
+			l.add_child(_halo_quad())

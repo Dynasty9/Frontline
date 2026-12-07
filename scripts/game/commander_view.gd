@@ -45,10 +45,7 @@ func enter(soldier: Soldier) -> void:
 	s = soldier
 	view_i = 0
 	test_hold = {}
-	_was_chute = s.chute
-	if s.chute:
-		# under the canopy: looking down the way he's going
-		pilot.controls.aim_pitch = -0.6
+	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
 	_saved = {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
 		"hud": world.hud.root.visible if world.hud else false,
@@ -112,10 +109,14 @@ func _process(_dt: float) -> void:
 		# the battle's over: out of him, for the end of it to be seen
 		pilot.body_lost()
 		return
-	if _was_chute and not s.chute:
+	var aloft := CommanderBody.in_air(s)
+	if aloft and not _was_chute:
+		# under the canopy: looking down the way he's going
+		pilot.controls.aim_pitch = -0.6
+	elif _was_chute and not aloft:
 		# his feet are down: eyes up from the ground to the fight
 		pilot.controls.aim_pitch = 0.0
-	_was_chute = s.chute
+	_was_chute = aloft
 	_read()
 	_place()
 
@@ -205,7 +206,7 @@ func aim_dir() -> Vector3:
 ## The vehicle of his side he's near enough to climb into, if any (the
 ## nearest): what the host will let him take.
 func boardable() -> Vehicle:
-	if s == null or s.chute or s.life != Soldier.Life.ALIVE:
+	if s == null or CommanderBody.in_air(s) or s.life != Soldier.Life.ALIVE:
 		return null
 	var best: Vehicle = null
 	var best_gap := CommanderBody.REACH
@@ -238,9 +239,10 @@ func _place() -> void:
 	var head := at + Vector3.UP * (eye_height() + 0.12)
 	var eye := head
 	var inside := view_name() == EYES
-	if s.chute and not inside:
-		# behind and above him and his canopy's skirt, looking down the descent
-		eye = at + Vector3.UP * 3.5 - aim * 13.0
+	if CommanderBody.in_air(s) and not inside:
+		# behind and above him, far enough back to have the whole canopy over
+		# him on the glass (Paradrop.Canopy), looking down the descent
+		eye = at + Vector3.UP * (Paradrop.LINE * 0.55) - aim * (Paradrop.LINE + Paradrop.CANOPY_R * 2.0)
 	elif not inside:
 		# over his right shoulder
 		var right := aim.cross(Vector3.UP).normalized()

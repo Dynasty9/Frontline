@@ -14,7 +14,7 @@ const RIG_LIFE := 2.6
 ## Lingering plumes: [scale, column particles, column life, haze particles, haze life, seconds of emission]
 const PLUMES := {"M": [1.0, 30, 13.0, 6, 16.0, 7.0], "L": [1.7, 52, 20.0, 10, 24.0, 16.0]}
 const MAX_PLUMES := {"M": 8, "L": 6}
-const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt"]
+const SMALL_KINDS := ["dust", "smoke", "fire", "spark", "dirt_spurt", "brass", "water_spurt", "decoy"]
 
 ## FL_DEBUG_SMOKE_HIDE: smoke screens not drawn (their shadows still are), for measuring.
 static var _hide_screens := OS.has_environment("FL_DEBUG_SMOKE_HIDE")
@@ -25,6 +25,7 @@ var world: World
 var noise_tex: ImageTexture
 var scorch_tex: ImageTexture
 var smoke_mat: ShaderMaterial
+var spray_mat: ShaderMaterial  # water thrown into the air: the smoke's puff broken into drops
 var screen_volume_mat: ShaderMaterial
 var flare_smoke_mat: ShaderMaterial
 var blast_flame_mat: ShaderMaterial
@@ -319,6 +320,8 @@ func _make_materials() -> void:
 	flare_smoke_mat.set_shader_parameter("motion_map", load("res://assets/vfx/fuel_motion.png"))
 	flare_smoke_mat.set_shader_parameter("bounds_map", load("res://assets/vfx/fuel_bounds.png"))
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
+	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
+	spray_mat.set_shader_parameter("noise_tex", noise_tex)
 	flash_mat = _shader_mat(FLASH_SHADER)
 	spark_mat = _shader_mat(SPARK_SHADER)
 	tracer_mat = _shader_mat(TRACER_SHADER)
@@ -347,9 +350,9 @@ func _shader_mat(code: String) -> ShaderMaterial:
 ## a cloud reads a little darker than the moonlit field (as by day), never a
 ## black hole in it. (The night's sky colours the smoke's ambient comes from
 ## are far darker than the light the ground gets, hence more of both.)
-const SMOKE_SUN := {"night": 1.2}
-const SMOKE_SKY := {"night": 1.8}
-const FIRE_LIGHT := {"night": 2.6, "dusk": 1.5, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
+const SMOKE_SUN := {"night": 1.2, "rain_night": 1.2}
+const SMOKE_SKY := {"night": 1.8, "rain_night": 1.8}
+const FIRE_LIGHT := {"night": 2.6, "rain_night": 2.6, "dusk": 1.5, "rain_dusk": 1.8, "dawn": 1.5, "rain": 1.5, "overcast": 1.5, "snow": 1.5}
 
 
 ## Copies the scene's sun / sky light into the smoke shader.
@@ -367,7 +370,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, flare_smoke_mat, screen_volume_mat]:
+	for material in [smoke_mat, spray_mat, flare_smoke_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -691,7 +694,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		# can finish between simulation steps before its first visible particle.
 		var k := sqrt(maxf(size, 0.1))
 		var radius := (0.6 if kind == "frag" else (1.4 if kind == "he" else 0.92)) * k
-		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.65)) * k
+		var at := p + Vector3.UP * (0.35 if kind == "frag" else (0.14 if kind == "fuel" else 0.8)) * k
 		world.fx.gunfx.flash(at, radius, flash_life + 0.03, GunFx.HOT)
 		if kind != "fuel":
 			# the glare round it: for a couple of frames the burst is too bright
@@ -706,7 +709,7 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 		cloud.material.set_shader_parameter("duration", cloud.life)
 	elif kind != "fuel" and detail > 0.3:
 		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground)
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
 	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
 	if world and world.fx and world.fx.gunfx:
 		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
@@ -820,6 +823,23 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			bmat.roughness = 0.3
 			p = _sys(3, 1.6, pm, bmat, bm)
 			p.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+		"decoy":
+			# an aircraft's decoy flares: magnesium pellets kicked out of the
+			# dispenser in a fan, slowing in the air and sinking, white-hot and
+			# then orange as they burn out a couple of seconds on
+			pm = _pm(Vector3.UP, 28.0, 10.0, 19.0, Vector3(0, -5.5, 0), 0.8, 1.25)
+			pm.damping_min = 1.2
+			pm.damping_max = 2.0
+			pm.angle_min = 0.0
+			pm.angle_max = 0.0
+			pm.particle_flag_align_y = true
+			pm.scale_curve = _curve([Vector2(0, 0.7), Vector2(0.15, 1.0), Vector2(1, 0.45)])
+			pm.color_ramp = _ramp([0.0, 0.6, 1.0], [Color(1, 1, 1, 1), Color(1, 0.8, 0.5, 0.9), Color(1, 0.45, 0.15, 0)])
+			var fm := QuadMesh.new()
+			fm.size = Vector2(0.6, 1.3)
+			p = _sys(8, 2.4, pm, spark_mat, fm)
+			p.explosiveness = 0.8
+			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 		_:  # spark
 			pm = _pm(Vector3.UP, 55.0, 4.0, 11.0, Vector3(0, -9.8, 0), 0.4, 0.9)
 			pm.angle_min = 0.0
@@ -832,6 +852,8 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			p = _sys(10, 0.35, pm, spark_mat, spm)
 			p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	p.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(16, 14, 16))
+	if kind == "decoy":
+		p.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))  # (they fall a long way)
 	var n := part(p)
 	add_child(n)
 	return n
@@ -842,7 +864,7 @@ func puff(kind: String, pos: Vector3, dir := Vector3.UP) -> void:
 	if entry.is_empty():
 		return
 	var arr: Array = entry[0]
-	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12
+	var cap := 24 if kind in ["dust", "spark", "dirt_spurt", "brass", "water_spurt"] else 12  # (decoy: 12, six salvoes at once)
 	var p: GeometryInstance3D
 	if arr.size() < cap:
 		p = _build_small(kind)
@@ -1314,14 +1336,27 @@ func burn_for(h: Node3D, fire_s: float, smoke_s: float) -> void:
 	set_burning(h, 1.0, 1.0)
 
 
-## Thin grey wisps behind a mortar or artillery shell so its arc can be followed.
+## The thin grey thread a mortar bomb or a shell draws behind it, so its arc
+## can be followed: a shell's base bleeding a little smoke, not a rocket's
+## plume. Its emitter is a box down its local Z, which its owner stretches
+## each frame over the way it came (Projectile._trail_along), so it lies as
+## one fine line however far a frame carries the shell, and not as a string
+## of pale discs.
 func make_shell_trail(heavy := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 30.0, 0.1, 0.4, Vector3(0.2, 0.25, 0.1), 0.35 if not heavy else 0.6, 0.6 if not heavy else 1.0)
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
-	pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.75, 0.74, 0.72, 0.0), Color(0.72, 0.71, 0.7, 0.42), Color(0.8, 0.8, 0.8, 0.0)])
-	var p := _sys(60 if heavy else 40, 1.3 if heavy else 0.9, pm, smoke_mat)
+	var pm := _pm(Vector3.UP, 180.0, 0.02, 0.12, WIND * 0.3 + Vector3(0, 0.15, 0), 0.55 if not heavy else 0.75, 0.7 if not heavy else 0.95)
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.02, 0.02, 0.02)
+	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.2)])
+	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.8, 0.8, 0.79, 0.0), Color(0.78, 0.78, 0.77, 0.2 if heavy else 0.16), Color(0.82, 0.82, 0.82, 0.0)])
+	var life := 1.4 if heavy else 1.0
+	var rate := (100.0 if gl else 560.0) * maxf(0.5, Settings.fx_mult())
+	var p := _sys(int(rate * life), life, pm, smoke_mat)
 	p.one_shot = false
 	p.explosiveness = 0.0
+	p.randomness = 0.1
+	p.fixed_fps = 0  # (emitted as the frames come, not in clumps)
 	p.emitting = true
 	Mats.set_inst(p, &"density", 0.9)
 	p.visibility_aabb = AABB(Vector3(-200, -60, -200), Vector3(400, 260, 400))
@@ -1463,24 +1498,24 @@ func splash(p: Vector3, size: float) -> void:
 	var k := clampf(size, 0.4, 2.6)
 	var lift := sqrt(k)
 	# Slow spray fills the base while faster sheets rise, narrow and fall into the foam.
-	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.65 * k, 1.35 * k)
+	var col := _pm(Vector3.UP, 12.0, 2.0 * lift, 17.0 * lift, Vector3(0, -25, 0), 0.5 * k, 1.1 * k)
 	col.angle_min = -24.0
 	col.angle_max = 24.0
 	col.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	col.emission_sphere_radius = 0.65 * k
 	col.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.4, 1.0), Vector2(1, 0.45)])
 	col.color_ramp = _ramp([0.0, 0.06, 0.6, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.96, 0.98, 0.99, 1.0), Color(0.88, 0.91, 0.93, 0.55), Color(0.85, 0.88, 0.9, 0.0)])
-	var c := _sys(int(40 * k), 1.9 + 0.20 * k, col, smoke_mat, Res.quad(Vector2(0.85, 2.2)))
+	var c := _sys(int(56 * k), 1.9 + 0.20 * k, col, spray_mat, Res.quad(Vector2(0.85, 2.2)))
 	c.explosiveness = 0.80
 	Mats.set_inst(c, &"density", 0.85)
-	var sp := _pm(Vector3.UP, 65.0, 3.0 * lift, 8.5 * lift, Vector3(0, -8.0, 0), 0.5 * k, 1.1 * k)
+	var sp := _pm(Vector3.UP, 65.0, 3.0 * lift, 8.5 * lift, Vector3(0, -8.0, 0), 0.4 * k, 0.9 * k)
 	sp.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.92, 0.95, 0.96, 0.0), Color(0.92, 0.95, 0.96, 0.8), Color(0.9, 0.93, 0.94, 0.0)])
-	var s := _sys(int(30 * k), 1.3, sp, smoke_mat)
+	var s := _sys(int(44 * k), 1.3, sp, spray_mat)
 	var ring := _pm(Vector3.UP, 88.0, 2.5 * k, 5.0 * k, Vector3.ZERO, 1.0 * k, 2.2 * k)
 	ring.damping_min = 2.0
 	ring.damping_max = 3.0
 	ring.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.9, 0.93, 0.92, 0.0), Color(0.9, 0.93, 0.92, 0.55), Color(0.88, 0.9, 0.9, 0.0)])
-	var r := _sys(int(16 * k), 2.6, ring, smoke_mat)
+	var r := _sys(int(16 * k), 2.6, ring, spray_mat)
 	for ps: GeometryInstance3D in [part(c), part(s), part(r)]:
 		add_child(ps)
 		ps.global_position = p + Vector3(0, 0.1, 0)
@@ -1503,13 +1538,41 @@ func make_spray(size: float) -> GeometryInstance3D:
 	pm.emission_box_extents = Vector3(0.9 * size, 0.05, 0.6)
 	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 1.3)])
 	pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.93, 0.95, 0.96, 0.0), Color(0.93, 0.95, 0.96, 0.6), Color(0.9, 0.92, 0.93, 0.0)])
-	var d := _sys(int(26 * size), 0.9, pm, smoke_mat)
+	var d := _sys(int(26 * size), 0.9, pm, spray_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0
 	d.emitting = false
 	d.local_coords = false
 	d.visibility_aabb = AABB(Vector3(-12, -2, -12), Vector3(24, 8, 24))
 	return part(d)
+
+
+## How hard a bow drives into the water coming at it (0 to 1): `dig` is how
+## far (m) the sea stands above where she's holding her bow, `k` her speed as
+## a share of her best. A light boat slaps into every wave; a ship shoulders
+## most aside and plunges only into the big ones; none of them when dawdling.
+static func bow_slam(dig: float, k: float, weight: int) -> float:
+	var need := 0.03 if weight <= 0 else (0.045 if weight == 1 else 0.08)
+	return clampf((dig - need) / need, 0.0, 1.0) * smoothstep(0.15, 0.45, k)
+
+
+## The sheets of spray a bow throws out as it drives into a wave: two
+## emitters, port and starboard, to hang at her stem (she faces -Z) and
+## restart at each slam (see Vehicle._boat_view).
+func make_bow_sheets(size: float) -> Array:
+	var out: Array = []
+	var lift := sqrt(size)
+	for s: float in [-1.0, 1.0]:
+		var pm := _pm(Vector3(s * 0.9, 0.8, -0.25).normalized(), 24.0, 3.5 * lift, 8.5 * lift, Vector3(0, -14.0, 0), 0.5 * size, 1.3 * size)
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(0.15 * size, 0.1, 1.2 * size)
+		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.5, 1.0), Vector2(1, 1.5)])
+		pm.color_ramp = _ramp([0.0, 0.08, 0.55, 1.0], [Color(0.95, 0.97, 0.98, 0.0), Color(0.95, 0.97, 0.98, 0.85), Color(0.9, 0.93, 0.94, 0.45), Color(0.88, 0.91, 0.92, 0.0)])
+		var d := _sys(int(30 * size), 1.1, pm, spray_mat)
+		d.explosiveness = 0.86
+		d.visibility_aabb = AABB(Vector3(-14, -3, -14), Vector3(28, 12, 28))
+		out.append(part(d))
+	return out
 
 
 # --- a boat going down ---------------------------------------------------------------
@@ -1928,6 +1991,13 @@ func _view_process(dt: float) -> void:
 
 # --- shaders --------------------------------------------------------------------
 
+## Spray is drops, not vapour: where smoke is a soft billow, thrown water is
+## a ragged cloud of specks with the air showing between them, thinning as it
+## flies apart (put into SMOKE_SHADER for spray_mat).
+const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age * 0.25, -age * 0.4)).r;
+	float drops_b = texture(noise_tex, nuv * 19.0 + vec2(0.61, age * 0.3)).g;
+	a = min(a * smoothstep(0.4 + age * 0.12, 0.6 + age * 0.12, drops_a * 0.55 + drops_b * 0.45) * 1.7, 1.0);"""
+
 const SMOKE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -2001,6 +2071,7 @@ void fragment() {
 	float shape = 1.0 - smoothstep(0.34, 0.99, edge);
 	shape *= mix(1.0, smoothstep(0.15, 0.6, billow), clamp(age * 0.8, 0.0, 0.6));
 	float a = shape * COLOR.a * density;
+	// __SPRAY__
 	float dz = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
 	float scene_z = -vp.z / vp.w;

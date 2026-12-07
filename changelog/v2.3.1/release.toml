@@ -1,0 +1,4 @@
+version = "2.3.1"
+name = "Battles load faster"
+date = "2026-12-06"
+pull_requests = [245, 276, 280, 385, 386, 388, 389, 390]

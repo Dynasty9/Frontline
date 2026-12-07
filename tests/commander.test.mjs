@@ -1,5 +1,6 @@
 // A player's commander (Pilot, CommanderBody): one soldier a player, dropped
-// by parachute where the player points ("drop"), steered down, walked and
+// by parachute where the player points ("drop": he comes down as the
+// paratroopers do, Paradrop), steered down, walked and
 // fought by the player's own hands, and able to climb into a vehicle of his
 // side and take its controls ("pilot" / "unpilot"). Here a side's AI peer is
 // the player: its hands are held with "pilot_input", as a vehicle's are.
@@ -14,8 +15,9 @@ const commanders = async (team) => (await game.query("soldiers", { team, kind: t
 const commander = async (team = 0) => (await commanders(team))[0];
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const DROP = [60, 80];
-// (110 m at 6 m/s is 18.3 s under the canopy)
-const DESCENT = 20;
+// (from the paratroopers' 75 m: a second's free fall, 13.5 s under the canopy
+// at 5.2 m/s, then 1.6 s on the ground getting out of his harness)
+const DESCENT = 17;
 
 test("he comes down where he's dropped, and where he's steered", async () => {
   await game.load({ scenario: "tank", seed: 3, static: true });
@@ -24,18 +26,20 @@ test("he comes down where he's dropped, and where he's steered", async () => {
   assert.ok(he, "a commander is in the air");
   assert.equal(he.chute, true, "under his canopy");
   assert.equal(he.ctl, -1, "in the hands of the player who dropped him");
-  assert.ok(he.height > 100, `high over the spot (${he.height} m)`);
-  assert.ok(far(he.pos, DROP) < 0.1, `(${he.pos})`);
+  assert.ok(he.height > 70, `high in the air (${he.height} m)`);
+  // (he jumps upwind of the spot, by what the wind will carry him on the way down, so as to land on it)
+  const upwind = far(he.pos, DROP);
+  assert.ok(upwind > 10 && upwind < 25 && he.pos[0] < DROP[0], `upwind of the spot (${he.pos})`);
 
   await game.step(6);
   he = await commander();
-  assert.ok(Math.abs(he.height - (110 - 36)) < 2, `six seconds down at 6 m/s (${he.height} m)`);
+  assert.ok(Math.abs(he.height - 42.5) < 3, `a second's free fall and five under the canopy at 5.2 m/s (${he.height} m)`);
 
   await game.step(DESCENT - 6);
   he = await commander();
   assert.equal(he.chute, false, "down, the canopy off him");
   assert.ok(he.height < 0.2, `on the ground (${he.height} m)`);
-  assert.ok(far(he.pos, DROP) < 3, `unsteered, within a few metres of the spot (${he.pos})`);
+  assert.ok(far(he.pos, DROP) < 3, `unsteered, the wind sets him down within a few metres of the spot (${he.pos})`);
   assert.equal(he.life, "ALIVE");
   let { counters } = await game.stats();
   assert.equal(counters.commander_drop, 1);
@@ -48,7 +52,7 @@ test("he comes down where he's dropped, and where he's steered", async () => {
   await game.step(DESCENT);
   he = await commander();
   assert.equal(he.chute, false, "down");
-  assert.ok(he.pos[0] < DROP[0] - 60, `well west of where he'd have fallen (${he.pos})`);
+  assert.ok(he.pos[0] < DROP[0] - 30, `well west of where he'd have fallen (${he.pos})`);
   assert.ok(Math.abs(he.pos[1] - DROP[1]) < 3, "and no further north or south");
 });
 
@@ -128,7 +132,7 @@ test("one a player, and only his own", async () => {
   await game.step(DESCENT);
   const ours = await commander(0);
   assert.ok(far(ours.pos, DROP) < 3, `ours came straight down (${ours.pos})`);
-  assert.ok((await commander(1)).pos[0] < -100, "theirs went where their hands took him");
+  assert.ok((await commander(1)).pos[0] < -90, "theirs went where their hands took him");
 
   // nowhere a man can't land
   await game.load({ scenario: "tank", seed: 3, static: true });
@@ -242,7 +246,7 @@ test("out of a helicopter in the air he comes down under his canopy", async () =
   assert.equal(he.ctl, -1, "still his player's");
   assert.ok(he.height > 15, `where he left her (${he.height} m)`);
 
-  await game.step(heli.height / 6 + 2);
+  await game.step(heli.height / 5 + 3);
   he = await commander();
   assert.equal(he.chute, false, "down");
   assert.ok(he.height < 0.2 && he.life === "ALIVE", `on his feet (${he.height} m, ${he.life})`);

@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/browser-ground-and-town.md",
+  "summary": "In the browser build the ground and the town's buildings are drawn again instead of a flat white ground with the houses missing.",
+  "medium": "still",
+  "stage": "--aivai --seed=3 --nohud --focus=10,-10 --zoom=14 --pitch=5 --shot-at=8 (web profile: Compatibility renderer, per-vertex lighting, 1280x720); fire.jpg: --scenario=fire --seed=3 --nohud --focus=5,-25 --zoom=20 --pitch=8 --cam-yaw=0 --shot-at=10 (web profile, 1280x720)",
+  "rationale": "Appearance fix seen in one view: a matched before/after pair of the same AI battle frame in the browser's renderer. Before is main (5e4e98dd), where the ground, road and surface shaders failed to link; after is this branch. Forward+ is unchanged (renders pixel-identical), so it needs no picture. fire.jpg is a second view in the browser's renderer (the fire scenario, where main drew white ground with no tower, house or car).",
+  "source_ref": "bff5de9ac8",
+  "before_ref": "5e4e98dd",
+  "sources": [
+    {
+      "file": "changelog/unreleased/browser-ground-and-town/fire.jpg",
+      "sha256": "5ba0407531774351719da5c7c6592c150bd4b4ef24ebb623637494ab56bb067d"
+    },
+    {
+      "file": "changelog/unreleased/browser-ground-and-town/before.jpg",
+      "sha256": "f3b6ec3e574517451144f52e1deb5a4ae41d206bb29b16a15ca20acd043ff43c"
+    },
+    {
+      "file": "changelog/unreleased/browser-ground-and-town/after.jpg",
+      "sha256": "83ff6ba8975553b44ac7b42bfa2e4bd1d80665eb8c79bc47a177822b146deea9"
+    }
+  ],
+  "output": null
+}

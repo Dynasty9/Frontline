@@ -1,0 +1,53 @@
+{
+  "entry": "changelog/unreleased/wakes-move-the-water.md",
+  "summary": "A boat's wake, a shell's splash and a sinking hull disturb the sea itself: waves run out from them, their foam is the water's own, and churned water lies pale astern.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look), the naval scenario, seed 3, from fixed camera positions, matched before/after",
+  "rationale": "The change is in how a wake sits in the water at one moment: matched stills from the same seeded moment show the wave crests, the pale churned water and the reflections bending, where the old wake was strips laid over the surface.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "Clean copy of a56a0530 (main) rendered with the same commands; the boats' positions at 17 s are identical in both (headless --stats).",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30, shot at 17 s",
+    "patrol": "--scenario=naval --seed=3 --nohud --focus=403,-66 --zoom=34 --cam-yaw=0 --shot-at=17",
+    "boats": "--scenario=naval --seed=3 --nohud --focus=402,-45 --zoom=62 --cam-yaw=0 --shot-at=17",
+    "low": "--scenario=naval --seed=3 --nohud --focus=398,-30 --zoom=30 --pitch=-20 --cam-yaw=0 --shot-at=17"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Headless --scenario=naval seed 3: exit 0, no script errors; boat positions unchanged from main",
+    "Unit tests water_deform, scenery_water, air_layers, scenery_lighting pass",
+    "Off-screen renders at High (look), Low (shot) and the browser's renderer (web): wakes and splashes drawn, no new shader errors",
+    "GPU passes with the view held still (--gpu-profile, 1600x900, High, RTX 3090, two interleaved runs each against a56a0530): open sea 7.4-7.9 ms before, 7.4-7.6 after; the beach 6.7-6.8 before, 7.1-7.2 after. Short runs: differences under about 0.3 ms are noise."
+  ],
+  "limitations": [
+    "Stills only: the wake's motion is not shown.",
+    "The browser's renderer draws the foam and the churned water but not the wake's waves."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/patrol-after.jpg",
+      "sha256": "6c466d14fef20f3e4514fbd09b0e544961fa6195623a4433c1b55194c88c1618"
+    },
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/patrol-before.jpg",
+      "sha256": "755aec89c92532a8a628fad95b5133f027bfdc13ae98075d3784ff48a4bf2125"
+    },
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/boats-after.jpg",
+      "sha256": "eb6ad083c90856a4da5db4803e480e5f12ebdf5164c3eae509ec474b2cbeb1f4"
+    },
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/boats-before.jpg",
+      "sha256": "933070fbd7959cdd319534bea5937b3afe920f329d405a038cb0c125344faebb"
+    },
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/low-after.jpg",
+      "sha256": "c49e5e1031e87e0b4d54b577890a073fb7732708e8dec377c6247b3407e2c6e9"
+    },
+    {
+      "file": "changelog/unreleased/wakes-move-the-water/low-before.jpg",
+      "sha256": "9fc85e4f83669c97c4550942bff2fad1a7771e68fc858ecfd57273385162cb50"
+    }
+  ],
+  "output": null
+}

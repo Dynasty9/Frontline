@@ -22,7 +22,7 @@ var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
 var _map_size := 1024
 var _side_cards := {}  # side -> its row in the choice
-var _mood_seg: UiSeg  # the time of day and weather
+var _mood_segs: Array[UiSeg] = []  # the time of day, and the weather
 var _ai_seg: UiSeg  # how good the AI commander is (Defs.AI_LEVELS)
 var _ai_note: Label  # what that level means, supply handicap and all
 var _col: VBoxContainer
@@ -92,7 +92,10 @@ const SIDES := [
 	[1, "REBELS", "An insurgent militia. Technicals, BTRs, RPGs, FPV drones and tunnels under the town. Cheap, many and hard to pin down.", "MILITIA \u00b7 TECHNICALS \u00b7 RPGS \u00b7 DRONES \u00b7 TUNNELS"],
 	[-1, "OBSERVE", "Two AI commanders fight it out. The director camera finds the action; take the camera any time.", "AI VS AI \u00b7 DIRECTOR CAMERA"],
 ]
-const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["snow", "Snow"], ["night", "Night"]]
+## The times of day and the weathers, a row of each (MOOD_ROW to a row).
+const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"],
+	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
+const MOOD_ROW := 6
 const ITEM_W := 520.0  # the column's entries (and the rules beside its section names)
 ## Ranks as codes (SSG III), from the names Insignia gives them in full.
 const RANK_CODES := {"Recruit": "RCT", "Private": "PVT", "Corporal": "CPL", "Sergeant": "SGT", "Staff Sergeant": "SSG",
@@ -104,6 +107,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
 	visibility_changed.connect(_on_visibility)
+	_hint_battle()
 	# the living map behind it all, darkened down the left so the menu reads
 	backdrop = TopoBackdrop.new()
 	backdrop.shade = 1.0
@@ -418,16 +422,21 @@ func _build_op_panel() -> void:
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Time and weather"))
 	v.add_child(_gap(12))
-	var names := []
-	for m in MOODS:
-		names.append(m[1])
-	_mood_seg = UiSeg.make(names, 0, 11)
-	_mood_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for i in MOODS.size():
-		var mk: String = MOODS[i][0]
-		(_mood_seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
-	_mood_seg.changed.connect(func(i: int): _pick_mood(String(MOODS[i][0])))
-	v.add_child(_mood_seg)
+	# (two rows, one choice: picking in one row clears the other)
+	for r in range(0, MOODS.size(), MOOD_ROW):
+		var names := []
+		for m in MOODS.slice(r, r + MOOD_ROW):
+			names.append(m[1])
+		var seg := UiSeg.make(names, 0 if r == 0 else -1, 11)
+		seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		for i in names.size():
+			var mk: String = MOODS[r + i][0]
+			(seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
+		seg.changed.connect(func(i: int): _pick_mood(String(MOODS[r + i][0])))
+		if r > 0:
+			v.add_child(_gap(4))
+		v.add_child(seg)
+		_mood_segs.append(seg)
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Opponent"))
 	v.add_child(_gap(12))
@@ -451,7 +460,9 @@ func _build_op_panel() -> void:
 		var dimensions := OptionButton.new()
 		for metres in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
-		dimensions.item_selected.connect(func(index: int): _map_size = dimensions.get_item_id(index))
+		dimensions.item_selected.connect(func(index: int):
+			_map_size = dimensions.get_item_id(index)
+			_hint_battle())
 		v.add_child(dimensions)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -580,7 +591,8 @@ func _pick_mood(m: String) -> void:
 		m = "random"
 		i = 0
 	Settings.set_v("mood", m)
-	_mood_seg.select(i)
+	for r in _mood_segs.size():
+		_mood_segs[r].select(i - r * MOOD_ROW if i >= r * MOOD_ROW and i < (r + 1) * MOOD_ROW else -1)
 
 
 ## The AI commander's level, kept for next time (an observer watches two of them).
@@ -626,6 +638,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 ## alone or host it for friends.
 func _build_mission_panel() -> void:
 	ms_panel = _side_panel(1260, -320, 330)
+	# (the simulation in standby lays out the mission whose briefing is open,
+	# and the menu's battle again once it's closed)
+	ms_panel.visibility_changed.connect(_hint_battle)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ms_panel.add_child(v)
@@ -682,6 +697,7 @@ func _open_missions() -> void:
 
 func _pick_mission(key: String) -> void:
 	_ms_key = key
+	_hint_battle()
 	for k in _ms_cards:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
@@ -713,7 +729,7 @@ func _mission_solo() -> void:
 	var m := MissionList.find(_ms_key)
 	ms_panel.visible = false
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"mission": _ms_key, "ai_fill": true}, int(m.side))
+		var local_err := LocalServer.launch(_mission_options(), int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -828,9 +844,33 @@ func _on_lobby_updated() -> void:
 		_show_lobby()
 
 
+## The options a battle against the AI is started with, as the menu stands.
+func _battle_options() -> Dictionary:
+	return {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+
+
+## Tells the simulation waiting in standby which battle the menu would
+## start, so it lays that battlefield out while the player is still here.
+## (The AI's level changes nothing of the ground: left out, so picking another
+## doesn't have it laid out again.)
+func _hint_battle() -> void:
+	if ms_panel != null and ms_panel.visible and _ms_key != "":
+		# (with a mission's briefing open, that mission's ground)
+		LocalServer.hint(_mission_options())
+		return
+	var options := _battle_options()
+	options.erase("ai_difficulty")
+	LocalServer.hint(options)
+
+
+## The options the chosen mission is started with.
+func _mission_options() -> Dictionary:
+	return {"mission": _ms_key, "ai_fill": true}
+
+
 func _single_player(side := 0) -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, side)
+		var local_err := LocalServer.launch(_battle_options(), side)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start a local game (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -849,7 +889,7 @@ func _single_player(side := 0) -> void:
 
 func _observe() -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, -1)
+		var local_err := LocalServer.launch(_battle_options(), -1)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT

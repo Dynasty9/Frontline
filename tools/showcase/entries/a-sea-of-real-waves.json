@@ -1,0 +1,53 @@
+{
+  "entry": "changelog/unreleased/a-sea-of-real-waves.md",
+  "summary": "The open sea is a wind sea simulated from a wave spectrum, with whitecaps where the crests break and a far sea that reflects the sky softly.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look), the naval scenario, seed 3, from fixed camera positions over open water, matched before/after",
+  "rationale": "What changed is the shape of the surface and what it reflects at one moment: matched stills from the same seeded moment show the blotched cloud reflections and the repeating chop against the simulated waves.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "Clean copy of a56a0530 (main) rendered with the same commands.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30, shot at 8 s",
+    "horizon": "--scenario=naval --seed=3 --nohud --focus=430,-20 --zoom=30 --pitch=-9 --cam-yaw=-1.5708 --shot-at=8",
+    "offshore": "--scenario=naval --seed=3 --nohud --focus=470,-20 --zoom=80 --pitch=-35 --cam-yaw=0 --shot-at=8",
+    "squall": "the offshore view with --mood=rain"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests water_sea, water_deform, scenery_water, air_layers pass",
+    "Off-screen renders at High (look) and Low (shot): the sea drawn, no shader errors. On the browser's renderer (web) the water keeps its earlier ripples: with the baked waves its shader passed the renderer's 16-texture limit in some lighting variants (10 link failures against main's 6 at the same view; 6 with the fallback)",
+    "GPU passes with the view held still (--gpu-profile, 1600x900, High, RTX 3090, two interleaved runs each against a56a0530): open sea 7.4-7.9 ms before, 7.4-7.6 after; the beach 6.7-6.8 before, 7.1-7.2 after. Short runs: differences under about 0.3 ms are noise."
+  ],
+  "limitations": [
+    "Stills only: the waves' motion and the loop are not shown.",
+    "The wave patch is baked for one wind; heavier weather scales its slopes rather than re-simulating it.",
+    "Not in the browser build, whose renderer has no texture unit to spare for the wave patch."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/horizon-after.jpg",
+      "sha256": "1bc04d06714c36e2ea87ab8ca6aaefb1a900ae74d3dd6a26d7801a13c6bb9b2d"
+    },
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/horizon-before.jpg",
+      "sha256": "35196e27cb142cf2e1076ec48d7bab89ddd3cfc7f9342a94748d2d15ff92add2"
+    },
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/offshore-after.jpg",
+      "sha256": "dda39aa237b50d466e74aa72c6201965b4be63e7801f64b48dca27bf8d2a1157"
+    },
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/offshore-before.jpg",
+      "sha256": "795e4469b969ed66c4ab1ab62e82677e5c4b42a7b6e7c9bf3eae3431f472b45e"
+    },
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/squall-after.jpg",
+      "sha256": "0659009b885eec6e0eb4a2a5ce25ed1fc87b7b0e04979d86ae9476c8beccdd3e"
+    },
+    {
+      "file": "changelog/unreleased/a-sea-of-real-waves/squall-before.jpg",
+      "sha256": "967354e04dd09e1535b100db91c8e394158061532658c56f31c95fda0d56712e"
+    }
+  ],
+  "output": null
+}

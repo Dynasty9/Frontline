@@ -119,6 +119,9 @@ var WEAPONS := {
 	"twin35": {"name": "Twin 35 mm", "dmg": 20.0, "range": 130.0, "interval": 0.06, "burst": Vector2i(8, 14), "acc": 0.5, "mag": 300, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.2, "aa": true},
 	"minigun": {"name": "Minigun", "dmg": 19.0, "range": 85.0, "interval": 0.035, "burst": Vector2i(14, 26), "acc": 0.3, "mag": 2000, "ammo": 99999, "reload": 3.0, "supp": 30.0, "snd": "minigun"},
 	"m197": {"name": "20 mm chin gun", "dmg": 26.0, "range": 110.0, "interval": 0.1, "burst": Vector2i(5, 9), "acc": 0.52, "mag": 400, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.3},
+	# the counter-rocket, artillery and mortar guns (MissileDefence): what they fire at aircraft and at the ground between rounds
+	"cram20": {"name": "20 mm rotary cannon", "dmg": 20.0, "range": 120.0, "interval": 0.04, "burst": Vector2i(14, 22), "acc": 0.45, "mag": 1500, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "minigun", "ap": true, "he": 1.0, "aa": true},
+	"cram30": {"name": "Twin 30 mm rotary cannon", "dmg": 22.0, "range": 125.0, "interval": 0.05, "burst": Vector2i(10, 16), "acc": 0.48, "mag": 1000, "ammo": 99999, "reload": 4.0, "supp": 42.0, "snd": "ac", "ap": true, "he": 1.3, "aa": true},
 }
 
 # hp, weapon and kit per soldier type
@@ -138,6 +141,9 @@ var UNITS := {
 	"r_mortar": {"name": "Mortarman", "team": 1, "weapon": "ak", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
 	"crewman": {"name": "Crewman", "team": 0, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "crew": true},
 	"r_crewman": {"name": "Crewman", "team": 1, "weapon": "smg", "hp": 90.0, "frags": 0, "smokes": 0, "build": 1.0, "heal": 1.0, "crew": true},
+	# the anti-aircraft missile gunners (manpads: missiles carried; see AirDefence)
+	"aa_soldier": {"name": "AA Specialist", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
+	"igla": {"name": "Igla Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"bearer": {"name": "Stretcher Bearer", "team": -1, "weapon": "", "hp": 100.0, "frags": 0, "smokes": 0, "build": 0.0, "heal": 1.5, "bearer": true},
 	# the player himself on the field (Pilot): one a player, dropped by parachute; in no squad, and never recruited
 	"commander": {"name": "Commander", "team": 0, "weapon": "rifle", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
@@ -155,11 +161,16 @@ var SQUADS := {
 	"pkm_team": {"name": "PKM Team", "team": 1, "cost": 70, "time": 9.0, "members": ["pkm", "fighter"], "desc": "Machine gun that pins enemies down."},
 	"rpg_team": {"name": "RPG Team", "team": 1, "cost": 80, "time": 10.0, "members": ["rpg", "rpg"], "desc": "RPGs against vehicles."},
 	"r_mortar_team": {"name": "Mortar Team", "team": 1, "cost": 90, "time": 11.0, "members": ["r_mortar", "fighter"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
+	"aa_team": {"name": "AA Team", "team": 0, "cost": 90, "time": 11.0, "members": ["aa_soldier", "rifleman"], "desc": "A Titan AA launcher and three heat-seeking missiles: brings down helicopters and drones within 120 m. Flares can fool it."},
+	"igla_team": {"name": "Igla Team", "team": 1, "cost": 80, "time": 10.0, "members": ["igla", "fighter"], "desc": "A shoulder-fired Igla and three heat-seeking missiles: brings down helicopters and drones within 120 m. Flares can fool it."},
 	"mech_team": {"name": "Mech Infantry", "team": 0, "cost": 0, "time": 0.0, "members": ["rifleman", "rifleman", "mg_gunner", "at_soldier"], "desc": "Rides in an IFV."},
 	"mech_cell": {"name": "Mech Cell", "team": 1, "cost": 0, "time": 0.0, "members": ["fighter", "fighter", "pkm", "rpg"], "desc": "Rides in a BTR."},
 	"crew": {"name": "Tank Crew", "team": 0, "cost": 0, "time": 0.0, "members": ["crewman", "crewman", "crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
 	"r_crew": {"name": "Tank Crew", "team": 1, "cost": 0, "time": 0.0, "members": ["r_crewman", "r_crewman", "r_crewman"], "desc": "Bailed out of a knocked-out vehicle: they make for the nearest FOB, to crew another."},
 	"fpv_team": {"name": "FPV Team", "team": 1, "cost": 100, "time": 12.0, "members": ["fpv_op", "fighter"], "desc": "Flies kamikaze drones into soldiers and tanks."},
+	# airborne: they come by parachute (the paradrop supports), not from the Barracks
+	"para_section": {"name": "Airborne Section", "team": 0, "cost": 0, "time": 0.0, "members": ["rifleman", "rifleman", "rifleman", "mg_gunner", "at_soldier", "medic"], "desc": "Paratroopers: three riflemen, a machine gunner, an AT man and a medic. Dropped by the V-44X Blackfish."},
+	"para_cell": {"name": "Desant Cell", "team": 1, "cost": 0, "time": 0.0, "members": ["fighter", "fighter", "fighter", "pkm", "rpg", "r_medic"], "desc": "CSAT-trained parachutists: three fighters, a PKM, an RPG and a medic. Dropped by the Y-32 Xi'an."},
 }
 
 ## Every vehicle says what it is as well as what it's called. base: how it
@@ -181,7 +192,7 @@ var VEHICLES := {
 		"base": "afv", "size": Vector3(2.3, 2.6, 6.0), "weight": 1, "gun_h": 2.2, "desc": "Eight-wheeled APC with a 14.5 mm gun. Carries a fighter cell."},
 	"humvee": {"name": "Humvee", "team": 0, "cost": 120, "time": 15.0, "hp": 460.0, "armor": 1, "speed": 12.0, "turn": 1.9, "cannon": false, "mg": "m2", "cap": 2,
 		"base": "car", "size": Vector3(2.2, 2.0, 4.8), "weight": 0, "gun_h": 2.0, "desc": "Fast armoured car with a roof .50 cal. Scouts, hunts technicals, shreds soft targets."},
-	"gunship": {"name": "Attack Helicopter", "tier": 2, "team": 0, "cost": 380, "time": 35.0, "hp": 1100.0, "armor": 1, "speed": 22.0, "turn": 2.2, "cannon": false, "mg": "chaingun", "cap": 4, "air": true,
+	"gunship": {"name": "Attack Helicopter", "tier": 2, "team": 0, "cost": 380, "time": 35.0, "hp": 1100.0, "armor": 1, "speed": 22.0, "turn": 2.2, "cannon": false, "mg": "chaingun", "cap": 4, "air": true, "flares": 2,
 		"base": "attack_heli", "size": Vector3(2.0, 2.2, 6.5), "weight": 0, "gun_h": 0.8, "desc": "Circles its target firing a 30 mm chain gun and rocket salvos. Dreads .50 cals and AA technicals."},
 	"aa_tech": {"name": "AA Technical", "tier": 1, "team": 1, "cost": 150, "time": 18.0, "hp": 380.0, "armor": 0, "speed": 10.5, "turn": 1.8, "cannon": false, "mg": "zu23", "cap": 2, "aa": true,
 		"base": "spaa", "size": Vector3(2.0, 1.9, 4.6), "weight": 0, "gun_h": 2.0, "desc": "Twin 23 mm cannon on a pickup. Tears helicopters, drones and anything soft apart."},
@@ -262,7 +273,24 @@ var SUPPORT := {
 		"fly": "watch", "model": "fenghuang", "stay": 55.0,
 		"pattern": "KH-3A Fenghuang (CASC CH-3A Rainbow), its missiles left off for fuel",
 		"desc": "CSAT lends a Fenghuang: it circles the spot for most of a minute and shows your side everything within 80 m of it."},
+	# airborne drops (drop: the squad that jumps; see Paradrop)
+	"blackfish_drop": {"name": "V-44X Blackfish Airborne Drop", "team": 0, "cost": 260, "cooldown": 210.0, "shape": "line", "r": 30.0, "fly": "drop", "model": "blackfish", "drop": "para_section",
+		"pattern": "V-44X Blackfish (enlarged V-22 / V-280 tiltrotor), a stick of six paratroopers on static lines",
+		"desc": "A Blackfish runs in along the line at 75 m and an Airborne Section goes out of the door one after another: six men under canopies, a quarter of a minute coming down, drifting on the wind. They can be shot as they hang and can't shoot back; on the ground they shed their harness and form up on the spot. Anti-aircraft guns and missiles can bring the aircraft down, and whoever hasn't jumped goes with it. Drag to set the run-in."},
+	"xian_drop": {"name": "Y-32 Xi'an Desant Drop", "team": 1, "cost": 230, "cooldown": 210.0, "shape": "line", "r": 30.0, "fly": "drop", "model": "xian", "drop": "para_cell",
+		"pattern": "Y-32 Xi'an VTOL, a stick of six parachutists",
+		"desc": "A Xi'an crosses the line at 75 m and a Desant Cell jumps: six parachutists coming down for a quarter of a minute, helpless in the air, a squad behind the enemy once they land. Keep it away from anti-aircraft guns: a transport shot down takes the men still aboard with it. Drag to set the run-in."},
 }
+## A parachute drop (Paradrop). The transport runs in at `alt` metres over the
+## spot at `speed` m/s and takes `hp` damage before it goes down; the men leave
+## the door `gap` metres apart, fall free for `open` seconds, then come down
+## at `fall` m/s under the canopy, carried downwind at `drift` times the wind
+## (Fires.WIND) and steering up to `steer` m/s for a clear place to land,
+## scattered up to `scatter` metres from the line. `harness`: seconds on the
+## ground getting out of it. The chances of a man hurting himself coming down
+## in the trees (`woods`), on a roof or a wall (`hard`) or in the open (`open_ground`).
+const PARA := {"alt": 75.0, "speed": 52.0, "hp": 400.0, "gap": 9.0, "open": 1.0, "fall": 5.2, "drift": 1.2, "steer": 3.0, "scatter": 7.0, "harness": 1.6,
+	"woods": 0.3, "hard": 0.5, "open_ground": 0.04}
 ## An illumination flare (Flares): bursts this high over its target (m), falls
 ## at this rate under its chute (m/s), burns [min, max] seconds, drifts on the
 ## wind at this multiple of it, hangs its charge this far below the chute (m),
@@ -306,11 +334,22 @@ func supports_for(team: int) -> Array:
 	return out
 
 
+## How far round a helipad's pad nothing else may stand (a building's "clear":
+## World.placement_error keeps it whichever goes up first). Its windsock, flag
+## and fuel pit stand up to some 4.5 m off the pad's edges, and a landing
+## site's edge is kept free of anything a rotor's sweep or its downwash could
+## catch. The widest ring any building keeps.
+const PAD_CLEAR := 5.0
+
+
+## The ring a kind of building keeps clear round its footprint (0 for most).
+func clear_of(kind: String) -> float:
+	return float(BUILDINGS[kind].get("clear", 0.0)) if BUILDINGS.has(kind) else 0.0
 var BUILDINGS := {
 	"fob": {"name": "FOB", "cost": 250, "time": 70.0, "hp": 2500.0, "size": Vector2(14, 14), "teams": [0, 1], "desc": "Forward base: +20 unit cap, ammo, lays a supply road."},
-	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "fpv_team", "r_mortar_team"]]},
+	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "aa_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "igla_team", "fpv_team", "r_mortar_team"]]},
 	"factory": {"name": "Factory", "cost": 250, "time": 45.0, "hp": 2200.0, "size": Vector2(11, 10), "teams": [0, 1], "desc": "Builds vehicles.", "produces": [["tank", "ifv", "humvee"], ["technical", "btr", "old_tank", "aa_tech"]]},
-	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
+	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "clear": PAD_CLEAR, "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
 	"dock": {"name": "Boat Dock", "cost": 170, "time": 32.0, "hp": 1300.0, "size": Vector2(14, 12), "teams": [0, 1], "desc": "Builds boats. On the shore of the sea or the river, facing open water, on your own half of the map.", "produces": [[], []]},
 	"medic_tent": {"name": "Medic Tent", "cost": 120, "time": 25.0, "hp": 900.0, "size": Vector2(7, 5), "teams": [0, 1], "desc": "Stretcher bearers bring back the wounded and the dead."},
 	"research": {"name": "Research Post", "cost": 200, "time": 40.0, "hp": 1200.0, "size": Vector2(7, 7), "teams": [0, 1], "desc": "Unlocks upgrades."},
@@ -366,12 +405,15 @@ var UPGRADES := {
 	"c_air_defence": {"name": "Air Defence", "cost": 150, "time": 35.0, "teams": [0], "branch": "land", "col": 1, "tier": 2, "requires": "c_mech",
 		"unlocks": ["cheetah", "nyx_aa"],
 		"desc": "Radar-laid guns and missiles on tracks: an umbrella over the armour against helicopters and drones."},
+	"c_area_defence": {"name": "Area Air Defence", "cost": 200, "time": 45.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_air_defence",
+		"unlocks": ["hemtt_sam"],
+		"desc": "A radar-guided missile battery on a truck: it reaches three times as far as the guns, and no flare fools it. Jets and gunships overhead are in its envelope too."},
 	"c_fires": {"name": "Fire Support", "cost": 240, "time": 55.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_armour",
-		"unlocks": ["scorcher", "sandstorm"],
-		"desc": "Self-propelled howitzers and rocket launchers of your own, firing on anything your side has spotted."},
+		"unlocks": ["scorcher", "sandstorm", "hemtt_cram"],
+		"desc": "Self-propelled howitzers and rocket launchers of your own, firing on anything your side has spotted - and the Praetorian gun truck, which shoots the enemy's shells and rockets out of the air."},
 	"c_urban": {"name": "Urban Armour Packages", "cost": 180, "time": 45.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_armour",
 		"unlocks": ["slammer_up", "rhino_up"],
-		"desc": "Reactive armour, slat cages and remote guns for fighting tanks in towns, where every window can hide an RPG."},
+		"desc": "Reactive armour, slat cages and remote guns for fighting tanks in towns, where every window can hide an RPG - and on the Slammer, an active protection system that shoots the RPG down."},
 	"c_robotics": {"name": "Unmanned Ground Vehicles", "cost": 140, "time": 40.0, "teams": [0], "branch": "land", "col": 2, "tier": 3, "requires": "c_air_defence",
 		"unlocks": ["stomper"],
 		"desc": "Robot gun carriers: slow and tough, and nobody inside to lose."},
@@ -405,9 +447,12 @@ var UPGRADES := {
 	"r_air_defence": {"name": "Air Defence", "cost": 150, "time": 35.0, "teams": [1], "branch": "land", "col": 1, "tier": 2, "requires": "r_advisers",
 		"unlocks": ["tigris"],
 		"desc": "A CSAT twin 35 mm gun and missile carrier under its own radar."},
+	"r_area_defence": {"name": "Area Air Defence", "cost": 200, "time": 45.0, "teams": [1], "branch": "land", "col": 2, "tier": 3, "requires": "r_air_defence",
+		"unlocks": ["tempest_sam"],
+		"desc": "CSAT lends a radar-guided missile launcher on a truck: it reaches three times as far as the guns, and no flare fools it. Jets and gunships overhead are in its envelope too."},
 	"r_corps": {"name": "Expeditionary Corps", "cost": 300, "time": 65.0, "teams": [1], "branch": "land", "col": 2, "tier": 3, "requires": "r_armour",
-		"unlocks": ["angara", "angara_k", "futura", "sochor"],
-		"desc": "A CSAT expeditionary corps: the T-140, the railgun Futura and self-propelled artillery."},
+		"unlocks": ["angara", "angara_k", "futura", "sochor", "tempest_cram"],
+		"desc": "A CSAT expeditionary corps: the T-140 with its active protection, the railgun Futura, self-propelled artillery and the Kashtan gun truck that shoots shells and rockets out of the air."},
 	# ---------------------------------------------------------------- Rebels: air
 	"r_aviation": {"name": "Armed Helicopters", "cost": 160, "time": 40.0, "teams": [1], "branch": "air", "col": 0, "tier": 2,
 		"unlocks": ["orca_armed"],

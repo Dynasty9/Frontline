@@ -341,7 +341,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 						"hp": snappedf(s.hp, 0.1), "pos": _xz(s.position), "posture": Soldier.Post.keys()[s.posture], "task": s.task,
 						"riding": s.riding.eid if is_instance_valid(s.riding) else 0, "stance": s.stance, "roe": s.roe,
 						"yaw": snappedf(wrapf(s.rotation.y, -PI, PI), 0.001), "height": snappedf(s.position.y - w.ground_y(s.position), 0.01),
-						"chute": s.chute, "ctl": s.ctl_peer, "mag": s.mag, "reserve": s.reserve, "frags": s.frags,
+						"chute": s.chute >= 0.0, "ctl": s.ctl_peer, "mag": s.mag, "reserve": s.reserve, "frags": s.frags,
 						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)]})
 		"vehicles":
 			for v in w.vehicles:
@@ -349,7 +349,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"id": v.eid, "kind": v.vkind, "team": v.team, "owner": v.owner_peer, "hp": snappedf(v.hp, 0.1),
 						"max_hp": v.max_hp, "pos": _xz(v.position), "yaw": snappedf(wrapf(v.rotation.y, -PI, PI), 0.001),
 						"speed": snappedf(v.speed, 0.01), "vel": _xz(v.velocity), "passengers": v.passengers.size(),
-						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0,
+						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "aps": v.aps_left, "cram": v.cram_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0,
 						"piloted": v.pilot_peer if v.piloted else 0, "height": snappedf(v.position.y - w.ground_y(v.position), 0.01),
 						"turret": snappedf(wrapf(v.rotation.y + v.turret_yaw, -PI, PI), 0.001)})
 		"structures":

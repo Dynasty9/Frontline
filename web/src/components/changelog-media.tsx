@@ -25,14 +25,22 @@ export function Thumb({ src, className }: { src: string; className?: string }) {
   )
 }
 
-/** How a clip or picture is being shown: under its change, filling the screen, or as one clip of the reel. */
-export type Showing = "inline" | "theatre" | "reel"
+/**
+ * How a clip or picture is being shown: under its change, filling the screen, as one clip of the reel, or as one
+ * change of a release's preview (a frame of its own shape, no controls: the preview turns to the next by itself).
+ */
+export type Showing = "inline" | "theatre" | "reel" | "preview"
+
+/** The longest the preview stays on one clip before moving on to the next change. */
+const PREVIEW_SECONDS = 8
 
 // in line a picture keeps to a comfortable height; on the full screen it takes what the header and caption leave
 const FRAME: Record<Showing, string> = {
   inline: "max-h-[460px]",
   theatre: "max-h-[calc(100svh-11rem)]",
   reel: "max-h-[calc(100svh-11rem)]",
+  // every change in the same frame; a sheet of another shape is shown whole inside it rather than cropped
+  preview: "aspect-video bg-black/40",
 }
 
 const isGif = (url: string) => /\.gif(?:[?#]|$)/i.test(url)
@@ -52,7 +60,7 @@ function Gif({ video, showing, onEnded, paused }: { video: Extract<Media, { kind
   const [ref, inView] = useInView<HTMLElement>({ threshold: 0.2 })
   const reduced = useReducedMotion()
   const [playing, setPlaying] = useState<boolean | null>(null)
-  const reel = showing === "reel"
+  const reel = showing === "reel" || showing === "preview"
   const active = reel ? !paused : inView && (playing ?? (!reduced && !saveData()))
 
   useEffect(() => {
@@ -93,7 +101,9 @@ function Gif({ video, showing, onEnded, paused }: { video: Extract<Media, { kind
 function Video({ video, showing, onEnded, paused }: { video: Extract<Media, { kind: "video" }> } & Playback) {
   const [ref, inView] = useInView<HTMLVideoElement>({ threshold: 0.2 })
   const reduced = useReducedMotion()
-  const reel = showing === "reel"
+  // the reel and the preview play each clip once and move on
+  const reel = showing === "reel" || showing === "preview"
+  const preview = showing === "preview"
 
   useEffect(() => {
     const el = ref.current
@@ -111,19 +121,25 @@ function Video({ video, showing, onEnded, paused }: { video: Extract<Media, { ki
         data-frame
         loop={!reel}
         onEnded={onEnded}
+        onTimeUpdate={
+          preview ? (event) => event.currentTarget.currentTime >= PREVIEW_SECONDS && onEnded?.() : undefined
+        }
         src={video.url}
         poster={video.poster}
-        controls
+        controls={!preview}
         playsInline
         muted
         preload="none"
-        aria-label={video.caption}
+        // the preview names the change beside the clip; there the clip is only its picture
+        aria-label={preview ? undefined : video.caption}
+        aria-hidden={preview || undefined}
+        tabIndex={preview ? -1 : undefined}
         className={cn(
           "aspect-video w-full object-contain ring-1 ring-white/10",
           showing !== "inline" && FRAME[showing]
         )}
       >
-        <a href={video.url}>Watch: {video.caption}</a>
+        {!preview && <a href={video.url}>Watch: {video.caption}</a>}
       </video>
       {showing === "inline" && (
         <figcaption className="mt-1.5 text-xs text-muted-foreground">{video.caption}</figcaption>
@@ -226,7 +242,7 @@ export function MediaView({ item, onOpen, ...playback }: { item: Media; onOpen?:
     <img
       data-frame
       src={item.url}
-      alt={item.caption}
+      alt={showing === "preview" ? "" : item.caption}
       loading="lazy"
       className={cn("mx-auto w-full object-contain", FRAME[showing])}
     />
@@ -279,6 +295,7 @@ export function Stage({
   onOpen,
   keys,
   className,
+  children,
   ...playback
 }: {
   item: Media
@@ -291,8 +308,10 @@ export function Stage({
   /** in line: open this one on the full screen */
   onOpen?: () => void
   /** "page": the keys browse from anywhere on the page outside a dialog. "dialog": from inside this one. */
-  keys: "page" | "dialog"
+  keys: "page" | "dialog" | "none"
   className?: string
+  /** laid over the picture, inside the stage, so a finger that lands on it can still turn the page */
+  children?: ReactNode
 } & Playback): ReactNode {
   const stage = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
@@ -304,6 +323,7 @@ export function Stage({
   const reduced = useReducedMotion()
 
   useEffect(() => {
+    if (keys === "none") return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -363,8 +383,10 @@ export function Stage({
         const t = event.touches[0]
         const on = event.target instanceof Element ? event.target : null
         // a player's own controls along its bottom edge, and a comparison's divider, are dragged sideways too
-        const video = on instanceof HTMLVideoElement ? on.getBoundingClientRect() : null
-        const taken = (video && t.clientY > video.bottom - 56) || on?.closest("[data-compare-handle]")
+        const video = on instanceof HTMLVideoElement ? on : null
+        const taken =
+          (video?.controls && t.clientY > video.getBoundingClientRect().bottom - 56) ||
+          on?.closest("[data-compare-handle]")
         touch.current = event.touches.length === 1 && !taken ? { x: t.clientX, y: t.clientY, sideways: null } : null
       }}
       onTouchMove={(event) => {
@@ -411,7 +433,12 @@ export function Stage({
       }}
     >
       <div ref={track} className="relative will-change-transform">
-        <MediaView key={item.url} item={item} onOpen={item.kind === "image" ? onOpen : undefined} {...playback} />
+        <MediaView
+          key={item.url}
+          item={item}
+          onOpen={item.kind === "image" && playback.showing === "inline" ? onOpen : undefined}
+          {...playback}
+        />
         {/* Its neighbours wait just out of sight either side: there when a finger drags them in, and already
             fetched when an arrow turns to them. A visitor saving data fetches only what they ask to see. */}
         {height > 0 && !saveData() && (
@@ -437,6 +464,7 @@ export function Stage({
           </>
         )}
       </div>
+      {children}
       <button
         type="button"
         style={middle}

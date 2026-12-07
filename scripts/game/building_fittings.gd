@@ -222,6 +222,10 @@ static func ac_unit(k: BuildingKit, base: Vector3, yaw := 0.0, col := Color(0.78
 	for x: float in [-0.3, 0.3]:
 		a.plate(Vector3(0.06, 0.06, 0.52), Vector3(x, 0.03, 0), "metal_dark", Color(0.3, 0.3, 0.29), Vector3.ZERO, true)
 	a.box(Vector3(0.8, 0.55, 0.32), Vector3(0, 0.335, 0), "paint", col)
+	# the coil it draws its air through, across its back and down its left
+	# end behind a wire guard: a dark finned panel
+	a.plate(Vector3(0.72, 0.46, 0.006), Vector3(0, 0.335, -0.162), "metal_dark", Color(0.2, 0.21, 0.2))
+	a.plate(Vector3(0.006, 0.46, 0.26), Vector3(-0.402, 0.335, 0), "metal_dark", Color(0.2, 0.21, 0.2))
 	a.cyl(0.19, 0.19, 0.02, Vector3(-0.1, 0.335, 0.162), "plain_dark", Color(0.06, 0.06, 0.06), Vector3(PI * 0.5, 0, 0), 14, false)
 	a.part(BuildingKit.ring(0.17, 0.2), "metal_dark", Mats.place(Vector3(-0.1, 0.335, 0.168), Vector3(PI * 0.5, 0, 0)), Color(0.35, 0.35, 0.34), false)
 	a.plate(Vector3(0.38, 0.016, 0.01), Vector3(-0.1, 0.335, 0.172), "metal_dark", Color(0.35, 0.35, 0.34))
@@ -286,13 +290,13 @@ static func wall_unit(k: BuildingKit, p: Vector3, col := Color(0.8, 0.8, 0.77)) 
 ## A satellite dish on an arm off the wall at `p` (on the face), aimed by
 ## `aim` (pitch out from the wall, yaw): the wall plate, the arm, the dish,
 ## and its cable clipped down the wall to where it goes in.
-static func wall_dish(k: BuildingKit, p: Vector3, aim := Vector3(0.9, 0.0, 0), col := Color(0.82, 0.82, 0.8)) -> void:
+static func wall_dish(k: BuildingKit, p: Vector3, aim := Vector3(0.9, 0.0, 0), col := DISH) -> void:
 	var steel := Color(0.45, 0.45, 0.44)
 	k.plate(Vector3(0.16, 0.24, 0.012), p + Vector3(0, 0, 0.006), "steel", steel)
-	k.bar(p + Vector3(0, 0, 0.012), p + Vector3(0, 0, 0.34), 0.04, 0.04, "steel", steel, false)
-	dish(k, p + Vector3(0, -0.02, 0.34), 0.3, aim, col, 0.14)
+	k.bar(p + Vector3(0, 0, 0.012), p + Vector3(0, 0, 0.32), 0.04, 0.04, "steel", steel, false)
+	dish(k, p + Vector3(0, -0.02, 0.32), 0.3, aim, col, 0.14)
 	var black := Color(0.08, 0.08, 0.08)
-	k.rod(p + Vector3(0.03, -0.02, 0.33), p + Vector3(0.1, -0.14, 0.012), 0.005, "rubber", black, 4, false)
+	k.rod(p + Vector3(0.03, -0.02, 0.31), p + Vector3(0.1, -0.14, 0.012), 0.005, "rubber", black, 4, false)
 	k.rod(p + Vector3(0.1, -0.14, 0.012), Vector3(p.x + 0.1, maxf(0.9, p.y - 1.2), 0.012), 0.005, "rubber", black, 4, false)
 
 
@@ -337,6 +341,162 @@ static func house_number(k: BuildingKit, p: Vector3, n: int, plate: Color, figur
 			k.plate(Vector3(hi.x - lo.x, hi.y - lo.y, 0.002), p + Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, 0.016), "paint", figure, Vector3.ZERO, false)
 
 
+## `text` stencilled in paint on a face, `h` tall and centred on the face
+## kit's origin, laid just proud of it, in the army's stencil type: strokes a
+## seventh of the height, round bowls on the figures and capitals, broken by
+## the bridges that held the stencil card's islands in (see _stencil_glyph).
+## With `halo` (the colour of what it's sprayed on) the overspray round it: a
+## fringe of the paint thinned into that colour. One cached flat mesh a text.
+static func stencil(k: BuildingKit, text: String, h: float, col: Color, halo: Variant = null) -> void:
+	if halo is Color:
+		# (two fringes, the outer fainter: the mist of paint round each stroke)
+		for f: Array in [[0.26, 0.22], [0.2, 0.48]]:
+			k.part(_stencil_mesh(text, h, float(f[0])), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0055 + float(f[1]) * 0.002)), (halo as Color).lerp(col, float(f[1])), false)
+	# (clear of the grime laid over a face at 2 to 4 mm)
+	k.part(_stencil_mesh(text, h, 0.14), "paint", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), col, false)
+
+
+static var _stencils := {}
+
+
+## (`text`'s flat mesh in strokes `width` of the height wide, `h` tall and
+## centred on the origin, cached a text: each character's triangles, cached a
+## character, scaled and laid side by side, so a building's own number costs
+## no stroking)
+static func _stencil_mesh(text: String, h: float, width: float) -> ArrayMesh:
+	var key := "stencil|%s|%.3f|%.2f" % [text, h, width]
+	var m: ArrayMesh = _stencils.get(key)
+	if m != null:
+		return m
+	var total := -0.22
+	for i in text.length():
+		total += float(_glyph(text[i], width)[0]) + 0.22
+	var x := -total * 0.5
+	var v := PackedVector3Array()
+	for i in text.length():
+		var g := _glyph(text[i], width)
+		v.append_array(Transform3D(Basis.from_scale(Vector3(h, h, 1.0)), Vector3(x * h, -0.5 * h, 0)) * (g[1] as PackedVector3Array))
+		x += float(g[0]) + 0.22
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.BACK)
+	m = BuildingKit._commit(v, n)
+	_stencils[key] = m
+	return m
+
+
+## A character's [width, triangles] in strokes `width` of its height wide,
+## a unit tall from its baseline at its cell's left (cached).
+static func _glyph(ch: String, width: float) -> Array:
+	var key := "%s|%.2f" % [ch, width]
+	var g: Array = _glyphs.get(key, [])
+	if not g.is_empty():
+		return g
+	var shape := _stencil_glyph(ch)
+	var strokes: Array = []
+	for line: PackedVector2Array in shape[1]:
+		for j in line.size() - 1:
+			strokes.append([line[j], line[j + 1]])
+	var tris := VehicleMarkings.stroke_triangles(strokes, width, width * 0.5)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in range(0, tris.size(), 3):
+		BuildingKit._tri(v, n, Vector3(tris[i].x, tris[i].y, 0), Vector3(tris[i + 1].x, tris[i + 1].y, 0), Vector3(tris[i + 2].x, tris[i + 2].y, 0), Vector3.BACK)
+	g = [float(shape[0]), v]
+	_glyphs[key] = g
+	return g
+
+
+static var _glyphs := {}
+
+
+## A character of the stencil type as [width, polylines], in units of its
+## height from its baseline: the stroke's centre line, a stroke's half-width
+## in from the cell's edges. Bowls are arcs; where a stroke would close an
+## island (an 0, a 6, an 8, an R, a D) it stops short and leaves the bridge.
+static func _stencil_glyph(ch: String) -> Array:
+	match ch:
+		"0", "O":
+			var w := 0.6 if ch == "0" else 0.7
+			var cx := w * 0.5
+			return [w, [_arc(cx, 0.5, cx - 0.07, 0.43, 104.0, 256.0), _arc(cx, 0.5, cx - 0.07, 0.43, -76.0, 76.0)]]
+		"1":
+			return [0.34, [PackedVector2Array([Vector2(0.27, 0.07), Vector2(0.27, 0.93), Vector2(0.07, 0.78)])]]
+		"2":
+			var two := _arc(0.3, 0.7, 0.23, 0.23, 160.0, -30.0)
+			two.append_array(PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.53, 0.07)]))
+			return [0.6, [two]]
+		"3":
+			var three := _arc(0.3, 0.72, 0.22, 0.21, 155.0, -90.0)
+			three.append_array(_arc(0.3, 0.29, 0.23, 0.22, 90.0, -155.0))
+			return [0.6, [three]]
+		"4":
+			return [0.6, [PackedVector2Array([Vector2(0.42, 0.07), Vector2(0.42, 0.93)]), PackedVector2Array([Vector2(0.34, 0.86), Vector2(0.07, 0.32), Vector2(0.56, 0.32)])]]
+		"5":
+			return [0.6, [PackedVector2Array([Vector2(0.53, 0.93), Vector2(0.1, 0.93), Vector2(0.08, 0.55)]), _arc(0.29, 0.32, 0.24, 0.25, 150.0, -150.0)]]
+		"6", "9":
+			var lines := [_arc(0.33, 0.5, 0.26, 0.43, 55.0, 200.0), _arc(0.3, 0.28, 0.23, 0.21, -175.0, 105.0)]
+			if ch == "9":
+				for i in lines.size():
+					var turned := PackedVector2Array()
+					for p: Vector2 in lines[i]:
+						turned.append(Vector2(0.6 - p.x, 1.0 - p.y))
+					lines[i] = turned
+			return [0.6, lines]
+		"7":
+			return [0.6, [PackedVector2Array([Vector2(0.06, 0.93), Vector2(0.54, 0.93), Vector2(0.2, 0.07)])]]
+		"8":
+			return [0.6, [_arc(0.3, 0.73, 0.2, 0.2, 104.0, 256.0), _arc(0.3, 0.73, 0.2, 0.2, -76.0, 76.0),
+				_arc(0.3, 0.28, 0.23, 0.21, 104.0, 256.0), _arc(0.3, 0.28, 0.23, 0.21, -76.0, 76.0)]]
+		"R":
+			var bowl := PackedVector2Array([Vector2(0.16, 0.93)])
+			bowl.append_array(_arc(0.29, 0.72, 0.24, 0.21, 90.0, -90.0))
+			bowl.append(Vector2(0.16, 0.51))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), bowl, PackedVector2Array([Vector2(0.3, 0.51), Vector2(0.54, 0.07)])]]
+		"D":
+			var d := PackedVector2Array([Vector2(0.16, 0.93)])
+			d.append_array(_arc(0.26, 0.5, 0.27, 0.43, 90.0, -90.0))
+			d.append(Vector2(0.16, 0.07))
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), d]]
+		"C":
+			return [0.6, [_arc(0.33, 0.5, 0.26, 0.43, 50.0, 310.0)]]
+		"S":
+			var ess := _arc(0.3, 0.72, 0.22, 0.21, 15.0, 270.0)
+			ess.append_array(_arc(0.3, 0.29, 0.23, 0.22, 90.0, -165.0))
+			return [0.6, [ess]]
+		"E":
+			return [0.58, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.16, 0.93), Vector2(0.53, 0.93)]),
+				PackedVector2Array([Vector2(0.16, 0.5), Vector2(0.43, 0.5)]), PackedVector2Array([Vector2(0.16, 0.07), Vector2(0.53, 0.07)])]]
+		"T":
+			return [0.6, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.57, 0.93)]), PackedVector2Array([Vector2(0.3, 0.84), Vector2(0.3, 0.07)])]]
+		"I":
+			return [0.14, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)])]]
+		"N":
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.12, 0.84), Vector2(0.48, 0.16)]),
+				PackedVector2Array([Vector2(0.53, 0.07), Vector2(0.53, 0.93)])]]
+		"Y":
+			return [0.6, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.3, 0.5), Vector2(0.57, 0.93)]), PackedVector2Array([Vector2(0.3, 0.5), Vector2(0.3, 0.07)])]]
+		"K":
+			return [0.6, [PackedVector2Array([Vector2(0.07, 0.07), Vector2(0.07, 0.93)]), PackedVector2Array([Vector2(0.53, 0.93), Vector2(0.17, 0.46)]),
+				PackedVector2Array([Vector2(0.27, 0.58), Vector2(0.54, 0.07)])]]
+		"W":
+			return [0.74, [PackedVector2Array([Vector2(0.03, 0.93), Vector2(0.2, 0.07), Vector2(0.37, 0.62), Vector2(0.54, 0.07), Vector2(0.71, 0.93)])]]
+		"-":
+			return [0.46, [PackedVector2Array([Vector2(0.07, 0.48), Vector2(0.39, 0.48)])]]
+	return [0.18, []]
+
+
+## Points round an ellipse centred on (`cx`, `cy`), `rx` by `ry`, from `a0`
+## to `a1` degrees (90 the top), a step every fifteen degrees or so.
+static func _arc(cx: float, cy: float, rx: float, ry: float, a0: float, a1: float) -> PackedVector2Array:
+	var steps := maxi(2, ceili(absf(a1 - a0) / 15.0))
+	var out := PackedVector2Array()
+	for i in steps + 1:
+		var a := deg_to_rad(lerpf(a0, a1, float(i) / steps))
+		out.append(Vector2(cx + rx * cos(a), cy + ry * sin(a)))
+	return out
+
+
 ## A letterbox on the wall at `p` (its middle, on the face): the box, its
 ## lid sloped over the slot to shed the rain, the name card.
 static func letterbox(k: BuildingKit, p: Vector3, col: Color) -> void:
@@ -368,16 +528,156 @@ static func water_tank(k: BuildingKit, base: Vector3, r := 0.45, h := 1.0, col :
 	k.rod(base + Vector3(r * 0.95, lift + 0.12, 0), base + Vector3(r * 1.2, 0.02, 0), 0.025, "metal_dark", Color(0.3, 0.3, 0.3), 6, false)
 
 
-## A satellite dish at `base` aimed by `aim` (pitch, yaw): a post, the
-## bracket, the dish with its rim, the feed arm and the receiver at its focus.
-static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 0.6, 0), col := Color(0.82, 0.82, 0.8), post := 0.45) -> void:
-	var pr := 0.03 if post < 0.6 else 0.08
-	k.cyl(pr, pr * 1.15, post, base + Vector3(0, post * 0.5, 0), "steel", Color(0.45, 0.45, 0.44), Vector3.ZERO, 6)
-	var d := k.at_point(base + Vector3(0, post + 0.05, 0), aim)
-	d.cyl(r, r * 0.14, r * 0.3, Vector3(0, 0, 0), "paint", col, Vector3.ZERO, 14)
-	d.part(BuildingKit.ring(r - 0.015, r + 0.01), "paint", Mats.place(Vector3(0, r * 0.15, 0)), col.darkened(0.08), false)
-	d.rod(Vector3(0, r * 0.15, -r * 0.96), Vector3(0, r * 0.7, -r * 0.04), 0.012, "steel", Color(0.4, 0.4, 0.4), 4, false)
-	d.plate(Vector3(0.06, 0.1, 0.06), Vector3(0, r * 0.75, 0), "plain_dark", Color(0.15, 0.15, 0.15), Vector3.ZERO, true)
+## A dish reflector's matte light grey (a white dish would focus the sun on its
+## feed, so they're painted flat and pale, and the years grey them).
+const DISH := Color(0.5, 0.51, 0.49)
+
+
+## A satellite dish at `base` aimed by `aim` (pitch, yaw, roll of its
+## boresight from straight up): its pole, the mount head clamped on top, the
+## reflector on its hub, and the feed. A small dish (a house's, `r` under half
+## a metre) is an offset dish, its LNB on an arm up from its lower rim; a big
+## one is a terminal's prime-focus dish, deeper, its feed horn and the boxes
+## behind it (LNB, transmitter) held at the focus on four struts from the rim,
+## its elevation set by a screw jack from the pole to its back. `frame`: it
+## stands on a flat roof as such things do, on a ballast frame (steel sections
+## on rubber pads weighed down with concrete blocks) rather than through the
+## membrane. The rolled rim and the back are a shade darker: what the rain
+## leaves on them.
+static func dish(k: BuildingKit, base: Vector3, r := 0.38, aim := Vector3(-0.9, 0.6, 0), col := DISH, post := 0.45, frame := false) -> void:
+	var big := r > 0.5
+	var galv := Color(0.46, 0.47, 0.45)
+	var pr := 0.03 if not big else 0.05
+	if frame:
+		post -= 0.12
+		base = _ballast_frame(k, base, maxf(0.9, r * 1.4))
+	k.cyl(pr, pr, post, base + Vector3(0, post * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
+	var head := base + Vector3(0, post, 0)
+	k.cyl(pr + 0.014, pr + 0.014, 0.06 + r * 0.12, head - Vector3(0, 0.03 + r * 0.06, 0), "galvanised", galv.darkened(0.12), Vector3.ZERO, 8)
+	var deep := 0.3 if big else 0.2
+	var t := maxf(0.005, r * 0.01)
+	var hub := maxf(0.04, r * 0.1)
+	var place := Mats.place(head + Basis.from_euler(aim) * Vector3(0, hub + t + 0.01, 0), aim)
+	var d := k.moved(place)
+	d.part(reflector(r, deep), "plain", Transform3D.IDENTITY, col)
+	# (its rim and back a shade lighter than its face: the same paint, in
+	# the shade of a tilted dish, would otherwise read near black)
+	d.part(reflector(r, deep, true), "plain", Transform3D.IDENTITY, col.lightened(0.3))
+	# the hub the reflector is bolted to, and the bracket back to the head
+	d.cyl(hub * 0.9, hub, hub, Vector3(0, -t - hub * 0.5, 0), "galvanised", galv, Vector3.ZERO, 8)
+	k.bar(head, place * Vector3(0, -t - hub, 0), pr * 1.4, pr * 1.4, "galvanised", galv)
+	var depth := r * deep
+	if big:
+		# the back frame the reflector's petals are bolted to: four ribs out
+		# from the hub, each in two lengths that follow the bowl's curve a
+		# hand behind it
+		for i in 4:
+			var a := PI * 0.25 + i * PI * 0.5
+			var pts: Array[Vector3] = []
+			for u: float in [0.1, 0.45, 0.8]:
+				pts.append(Vector3(cos(a) * r * u, depth * u * u - t - 0.035, sin(a) * r * u))
+			for j in 2:
+				d.bar(pts[j], pts[j + 1], 0.035, 0.05, "galvanised", galv)
+	var grey := Color(0.24, 0.25, 0.25)
+	if big:
+		var f := r * r / (4.0 * depth)
+		for i in 4:
+			var a := PI * 0.25 + i * PI * 0.5
+			# (25 mm tubes: thinner ones break up into dots at any distance)
+			d.rod(Vector3(cos(a) * r * 0.93, depth * 0.865 + 0.01, sin(a) * r * 0.93), Vector3(cos(a) * 0.05, f + 0.12, sin(a) * 0.05), 0.0125, "plain", col.darkened(0.06), 6)
+		# the feed horn looking down into the dish, the LNB and the
+		# transmitter (BUC) behind it, the cable down a strut
+		# (the horn a flared cone, its mouth a dark round opening with a
+		# flange round it, read from the dish's side; the LNB a short round
+		# can behind it, the BUC a finned block)
+		d.cyl(0.04, 0.11, 0.2, Vector3(0, f + 0.1, 0), "plain", col.darkened(0.1), Vector3.ZERO, 12)
+		d.cyl(0.125, 0.125, 0.015, Vector3(0, f + 0.0075, 0), "plain", col.darkened(0.2), Vector3.ZERO, 12, false)
+		d.cyl(0.1, 0.1, 0.004, Vector3(0, f - 0.002, 0), "plain_dark", Color(0.05, 0.05, 0.05), Vector3.ZERO, 12, false)
+		d.cyl(0.045, 0.045, 0.12, Vector3(0, f + 0.26, 0), "plain_dark", grey, Vector3.ZERO, 8)
+		d.box(Vector3(0.2, 0.12, 0.14), Vector3(0.0, f + 0.38, 0.04), "plain", col.darkened(0.15))
+		for fx: float in [-0.06, -0.02, 0.02, 0.06]:
+			d.plate(Vector3(0.008, 0.1, 0.04), Vector3(fx, f + 0.38, 0.13), "plain", col.darkened(0.22))
+		d.rod(Vector3(0.03, f + 0.35, 0.1), Vector3(cos(PI * 0.75) * r * 0.9, depth * 0.81 + 0.03, sin(PI * 0.75) * r * 0.9), 0.008, "rubber", Color(0.06, 0.06, 0.06), 4, false)
+		# the elevation jack: from a clamp low on the pole to the back of
+		# the dish's lower half
+		var low := head - Vector3(0, minf(post * 0.7, r * 0.5), 0)
+		k.cyl(pr + 0.012, pr + 0.012, 0.08, low, "galvanised", galv.darkened(0.12), Vector3.ZERO, 8)
+		k.rod(low, place * Vector3(0, depth * 0.36 - t - 0.02, r * 0.6), 0.022, "galvanised", galv, 6)
+		return
+	# an offset dish: the arm up from its lower rim to the LNB at its focus
+	var lnb := Vector3(0, r * 0.95, r * 0.42)
+	d.bar(Vector3(0, depth * 0.85, r * 0.9), lnb + Vector3(0, -0.04, 0.02), 0.022, 0.016, "galvanised", galv)
+	d.cyl(0.022, 0.03, 0.05, lnb + Vector3(0, -0.02, 0), "plain", col.darkened(0.05), Vector3(-0.35, 0, 0), 6, false)
+	d.box(Vector3(0.05, 0.1, 0.06), lnb + Vector3(0, 0.05, 0.01), "plain_dark", grey, Vector3(-0.35, 0, 0))
+
+
+## A dish's reflector of radius `r` (one cached mesh a size): a bowl pressed
+## `deep` (its depth over its radius); or with `rim` the rest of it, the rim
+## rolled into a bead round its edge to stiffen it and the back a skin's
+## thickness under the face (two meshes, so the rim can be tinted apart).
+static func reflector(r: float, deep: float, rim := false) -> ArrayMesh:
+	var big := r > 0.5
+	var depth := r * deep
+	var t := maxf(0.005, r * 0.01)
+	var b := maxf(0.008, r * 0.022)
+	var segs := 40 if big else 24
+	var p := PackedVector2Array()
+	if not rim:
+		var rings := 5 if big else 3
+		for i in rings + 1:
+			var u := float(i) / rings
+			p.append(Vector2(r * u, depth * u * u))
+		return BuildingKit.lathe("dish|%.3f|%.2f" % [r, deep], p, segs)
+	# (round the bead clockwise from its top, so its outside stays on the left)
+	for deg: float in ([90.0, 20.0, -50.0, -120.0] if big else [90.0, 0.0, -90.0]):
+		p.append(Vector2(r, depth - b) + Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * b)
+	var back := 2
+	for i in range(back, -1, -1):
+		var u := float(i) / back * (r - b) / r
+		p.append(Vector2(r * u, depth * u * u - t))
+	var key := "dish_back|%.3f|%.2f" % [r, deep]
+	if _backs.has(key):
+		return _backs[key]
+	# (the back of a tilted dish faces the roof under it, and lit only from
+	# there it went near black; out in the open a light grey shell takes the
+	# sky round it as well, so its normals lean out toward the rim, as a
+	# rounder shell's would, and it shades from the sky above to the roof)
+	var m := BuildingKit.lathe("dish_rim|%.3f|%.2f" % [r, deep], p, segs)
+	var arrays := m.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in norms.size():
+		var out := Vector3(verts[i].x, 0.0, verts[i].z)
+		# (the back's faces only: not the bead's underside, turned in)
+		if norms[i].y < -0.3 and out.length() > 1e-4 and norms[i].dot(out) >= 0.0:
+			norms[i] = (norms[i] + out.normalized() * 2.4 * sqrt(minf(1.0, out.length() / r))).normalized()
+	m = BuildingKit._commit(verts, norms)
+	_backs[key] = m
+	return m
+
+
+static var _backs := {}
+
+
+## The ballast frame a mast or dish stands on on a flat roof, at `base`
+## (the roof's top), `span` across: two steel channels on rubber pads, two
+## cross members with the foot plate the pole is bolted to, concrete blocks
+## laid along them. Returns where the pole stands.
+static func _ballast_frame(k: BuildingKit, base: Vector3, span: float) -> Vector3:
+	var galv := Color(0.44, 0.45, 0.43)
+	var h := 0.12
+	for sx: float in [-1.0, 1.0]:
+		var x := sx * span * 0.4
+		for sz: float in [-1.0, 1.0]:
+			k.plate(Vector3(0.14, 0.012, 0.14), base + Vector3(x, 0.006, sz * span * 0.42), "rubber", Color(0.07, 0.07, 0.07), Vector3.ZERO, true)
+		k.block(Vector3(0.08, 0.06, span), base + Vector3(x, 0.042, 0), "galvanised", galv)
+		k.block(Vector3(span * 0.8 + 0.08, 0.05, 0.08), base + Vector3(0, 0.097, sx * span * 0.22), "galvanised", galv)
+		# the blocks, three a side, laid along each channel's outer flange
+		for i in 3:
+			var z := (i - 1) * span * 0.3 + (0.04 if sx > 0.0 else -0.04)
+			k.block(Vector3(0.22, 0.1, 0.42), base + Vector3(x + sx * 0.16, 0.05, z), "precast", Color(0.5, 0.49, 0.46).darkened(0.05 * ((i + int(sx) + 3) % 3)))
+	k.plate(Vector3(0.36, 0.016, span * 0.44 + 0.08), base + Vector3(0, h + 0.008, 0), "galvanised", galv.darkened(0.08), Vector3.ZERO, true)
+	return base + Vector3(0, h + 0.016, 0)
 
 
 ## A pipe run from `a` to `b` held off a wall, `wall` the offset from its

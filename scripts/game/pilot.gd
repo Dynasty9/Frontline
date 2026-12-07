@@ -19,7 +19,8 @@ extends Node
 ## Shooting is the host's alone: the triggers are sent, and the host fires.
 ##
 ## A player's commander is in his hands the same way (the "drop" order: one
-## soldier a player, come down by parachute: `CommanderBody`). His hands
+## soldier a player, come down by parachute as the paratroopers do:
+## `CommanderBody`, `Paradrop`). His hands
 ## reach the host over the same channel, as the same `PilotInput`, and the
 ## host walks and fights him with the latest it has heard. His own computer
 ## does not run ahead for him as it does for a vehicle: the player's look is
@@ -54,6 +55,7 @@ var _tele := PackedFloat32Array()
 var _clock := 0.0  # (pilot's computer) battle time not yet made into ticks
 var _clock_at := 0.0
 var _lost_at := {}  # (host) peer -> when his last commander was lost
+var _aloft := {}  # (host) peer -> his commander is in the air or still in his harness
 var _body_tele := PackedFloat32Array()
 var _tele_tick := 0
 
@@ -82,7 +84,7 @@ func take(peer: int, v: Vehicle) -> bool:
 	# with his commander in hand it's the commander who takes them: on his
 	# feet, near enough to climb in
 	var s := in_hand(peer)
-	if s != null and (s.chute or s.life != Soldier.Life.ALIVE or s.flinging or v.hull_gap(s.position) > CommanderBody.REACH):
+	if s != null and (s.chute >= 0.0 or s.chute_cut > 0.0 or s.life != Soldier.Life.ALIVE or s.flinging or v.hull_gap(s.position) > CommanderBody.REACH):
 		return false
 	leave(peer)
 	seats[peer] = v
@@ -157,9 +159,12 @@ func _step_out(peer: int, v: Vehicle) -> void:
 	s.ctl_in = null
 	s._ctl_starve = 0.0
 	if v.is_air() and height > CommanderBody.BAIL_HEIGHT:
+		# out of her door as a paratrooper leaves his aircraft's (Paradrop.fall
+		# flies him from here): going as she was, to come down under where he jumped
 		s.position = v.position - Vector3(0.0, 1.5, 0.0)
-		s.chute = true
-		world.push_props(s, {"chute": true})
+		s.chute = 0.0
+		s.chute_v = v.velocity
+		s.chute_land = Paradrop.clear_spot(world, s.position, false)
 		world.stat("commander_bailed")
 	world.stat("commander_alighted")
 
@@ -225,9 +230,21 @@ func drop(peer: int, pos: Vector3) -> bool:
 		return false
 	var pl = Net.players.get(peer)
 	var who := String(pl.get("name", "")) if pl is Dictionary else ""
+	# He jumps as the paratroopers do, from their height (Paradrop.fall flies
+	# him down), with no aircraft to throw him forward: straight out over the
+	# point upwind of the spot from which the wind alone sets him down on it,
+	# as a jumpmaster picks his release point.
+	var alt := float(Defs.PARA.alt)
+	var land := Paradrop.clear_spot(world, pos, false)
+	var out := land - Paradrop.wind_carry(alt)
+	out.x = clampf(out.x, -edge, edge)
+	out.z = clampf(out.z, -edge, edge)
+	out.y = maxf(world.ground_y(out), world.ground_y(land)) + alt
 	var s: Soldier = world.spawn("soldier", {"utype": "commander" if team == 0 else "r_commander", "team": team, "owner": peer,
-		"pos": Vector3(pos.x, world.ground_y(pos) + CommanderBody.DROP_HEIGHT, pos.z), "yaw": 0.0 if team == 0 else PI,
+		"pos": out, "yaw": 0.0 if team == 0 else PI,
 		"name": who if not who in ["", "Commander"] else world.rules.random_name(team), "chute": true})
+	s.chute_v = Vector3.ZERO
+	s.chute_land = land
 	bodies[peer] = s
 	_take_body(peer, s)
 	world.stat("commander_drop")
@@ -257,6 +274,7 @@ func free_body(peer: int) -> void:
 		return
 	_held.erase(peer)
 	s.ctl_peer = 0
+	s.stop_moving()
 	s.hold_pos = s.position
 	s.hold_face = Defs.dir_of(s.rotation.y)
 	s.think_t = 0.0
@@ -271,6 +289,7 @@ func peer_left(peer: int) -> void:
 	leave(peer)
 	free_body(peer)
 	bodies.erase(peer)
+	_aloft.erase(peer)
 
 
 ## Each tick: a commander killed, down or taken is lost to his player (who
@@ -284,6 +303,7 @@ func _bodies_tick() -> void:
 			bodies.erase(peer)
 			_lost_at[peer] = world.time
 			_held.erase(peer)
+			_aloft.erase(peer)
 			world.stat("commander_lost")
 			if is_instance_valid(s) and not s.gone:
 				s.ctl_peer = 0
@@ -291,6 +311,15 @@ func _bodies_tick() -> void:
 				body_changed(s)
 			world.send_msg_to(peer, "alert", "Your commander is down. Another can drop in %d s." % int(CommanderBody.COOLDOWN))
 			continue
+		if s.chute >= 0.0 or s.chute_cut > 0.0:
+			# out of his harness he stays where he came down (a paratrooper
+			# goes to his place in his squad then: he has none)
+			s.hold_pos = Vector3(s.position.x, world.ground_y(s.position), s.position.z)
+			s.hold_face = Defs.dir_of(s.rotation.y)
+			_aloft[peer] = true
+		elif _aloft.erase(peer):
+			s.stop_moving()
+			world.stat("commander_landed")
 		if s.ctl_peer != peer:
 			continue
 		if _held.has(peer) and not seats.has(peer):
@@ -518,7 +547,7 @@ func _body_tick(dt: float) -> void:
 	inp.seq = _seq
 	inp.snap()
 	if OS.has_environment("FL_DEBUG_PILOT") and _seq % 60 == 0:
-		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), body.chute, body.life, inp.throttle, inp.strafe])
+		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), CommanderBody.in_air(body), body.life, inp.throttle, inp.strafe])
 	if world.srv:
 		body.ctl_in = inp
 		body._ctl_starve = 0.0

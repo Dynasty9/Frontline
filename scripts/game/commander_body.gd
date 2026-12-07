@@ -1,8 +1,9 @@
 class_name CommanderBody
 extends RefCounted
 ## A player's commander: the one soldier on the field a player moves with his
-## own hands. He comes down by parachute where the player points, is walked,
-## aimed and fired by the player's keys and mouse (the same `PilotInput` a
+## own hands. He comes down by parachute where the player points (as the
+## paratroopers do: `Paradrop` flies him, and lets the player slip his canopy),
+## is walked, aimed and fired by the player's keys and mouse (the same `PilotInput` a
 ## vehicle's controls cross the wire as), and can climb into any vehicle of
 ## his side and take its controls (`Pilot`).
 ##
@@ -11,9 +12,6 @@ extends RefCounted
 ## pin, wound and kill him, a blast throws him, and with the player's hands
 ## off him he holds his ground under his own head like any lone man.
 
-const DROP_HEIGHT := 110.0  # how far above the ground his canopy opens (m)
-const DESCENT := 6.0  # a round canopy's rate of fall (m/s)
-const GLIDE := 5.0  # as fast as he can slip it across the ground (m/s)
 const COOLDOWN := 60.0  # after one is lost, before the next can drop (s)
 const REACH := 4.0  # how near a vehicle's hull he must stand to climb in (m)
 const BAIL_HEIGHT := 15.0  # leaving a helicopter above this, he jumps with a canopy
@@ -35,15 +33,18 @@ static func aim_dir(inp: PilotInput) -> Vector3:
 	return Basis(Vector3.UP, inp.aim_yaw) * Vector3(0.0, sin(inp.aim_pitch), -cos(inp.aim_pitch))
 
 
-## Where one tick under the canopy takes him: down at its rate of fall, and
-## across the ground as he slips it.
-static func chute_step(pos: Vector3, inp: PilotInput, dt: float) -> Vector3:
-	return pos + wish(inp) * GLIDE * dt + Vector3.DOWN * DESCENT * dt
+## Is he in the air under his canopy? The host knows it of itself; any other
+## computer by what it is sent of him, as it knows to draw the canopy over him.
+static func in_air(s: Soldier) -> bool:
+	return s.chute >= 0.0 if s.srv else s.act == Soldier.Act.CHUTE
 
 
-## Where he comes down if he holds his line from `pos`, `height` above the ground.
-static func landing(pos: Vector3, inp: PilotInput, height: float) -> Vector3:
-	return pos + wish(inp) * GLIDE * (maxf(height, 0.0) / DESCENT)
+## Where he comes down if he holds his line: from `pos`, `height` above the
+## ground, going across it at `drift` and down at `fall` (m/s, as he is seen
+## to move: no slower than half a canopy's rate, so the mark doesn't fly off
+## while the reading settles).
+static func landing(pos: Vector3, drift: Vector3, fall: float, height: float) -> Vector3:
+	return pos + Defs.flat(drift) * (maxf(height, 0.0) / maxf(fall, float(Defs.PARA.fall) * 0.5))
 
 
 ## How fast his feet carry him as his hands have it: a walk, a sprint with
@@ -81,44 +82,6 @@ static func hands(s: Soldier) -> PilotInput:
 	still.aim_yaw = s.ctl_in.aim_yaw
 	still.aim_pitch = s.ctl_in.aim_pitch
 	return still
-
-
-## (host) A tick under the canopy. Wounded he still comes down under it,
-## unsteered; killed, it spills and he falls.
-static func descend(s: Soldier, dt: float) -> void:
-	var world := s.world
-	if s.life == Soldier.Life.DEAD:
-		s.chute = false
-		world.push_props(s, {"chute": false})
-		return
-	s._ctl_starve += dt
-	var inp := hands(s)
-	var to := chute_step(s.position, inp, dt)
-	var edge := MapDims.HALF - 3.0
-	to.x = clampf(to.x, -edge, edge)
-	to.z = clampf(to.z, -edge, edge)
-	if s.life == Soldier.Life.ALIVE:
-		s.rotation.y = inp.aim_yaw
-		s.posture = Soldier.Post.STAND
-		s.act = Soldier.Act.IDLE
-	var ground := world.ground_y(to)
-	if to.y > ground:
-		s.position = to
-		return
-	# down: on the nearest ground a man can stand on (not a roof, not the river)
-	to = world.nav.nearest_walkable(to)
-	to.y = world.ground_y(to)
-	s.position = to
-	s._gy_t = -1.0
-	s.chute = false
-	s.hold_pos = to
-	s.hold_face = Defs.dir_of(s.rotation.y)
-	world.push_props(s, {"chute": false})
-	world.stat("commander_landed")
-	if s.life == Soldier.Life.ALIVE:
-		# knees bent, a moment finding his feet
-		s.posture = Soldier.Post.CROUCH
-		s.flinch_t = 0.7
 
 
 ## (host) A tick on his feet in the player's hands: he looks where the sight

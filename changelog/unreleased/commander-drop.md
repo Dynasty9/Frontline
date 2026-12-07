@@ -9,12 +9,13 @@ caption = "Coming down: height, rate of descent and seconds to the ground along 
 
 [[screenshots]]
 file = "on-foot.jpg"
-caption = "On foot beside a battle tank, close enough to climb in with M"
+caption = "On foot beside a transport helicopter, close enough to climb in with M"
 +++
 
 - **The drop:** from the map, **Shift+M** drops your commander over the ground under the cursor, anywhere on
-  land, the enemy's ground included. He is about 18 seconds in the air, and can be shot on the way down. The
-  movement keys steer the canopy; the ring on the ground is where he lands if you hold your line.
+  land, the enemy's ground included. He comes down as the paratroopers do, about 14 seconds in the air, and can be shot
+  on the way down. Left alone he lands on the spot; the movement keys steer the canopy, and the ring on the
+  ground is where he lands if you hold your line.
 - **On foot:** W / S / A / D walk, Shift runs, Ctrl crouches, the mouse looks, the left button fires his rifle, F
   reloads, G throws a grenade. V changes between the view over his shoulder and through his eyes.
 - **Into a vehicle:** stand beside any vehicle of yours and press **M** to climb in and take its controls. M again

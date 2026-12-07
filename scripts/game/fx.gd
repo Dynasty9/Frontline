@@ -24,6 +24,7 @@ const BURNT_OUT := 17  # something burnt through falls in: [BURNT_OUT, pos, half
 const SINK := 18  # a boat founders: [SINK, eid, pos]
 const UNIT_HIT := 19  # [UNIT_HIT, eid, world direction, normalized strength]
 const FLARE := 20  # an illumination flare bursts: [FLARE, id, burst point, burst time, burn, swing phase, team] (Flares)
+const DECOYS := 27  # an aircraft fires a salvo of decoy flares: [DECOYS, eid, where it is, its velocity] (AirDefence)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -102,14 +103,19 @@ func _visible_at(p: Vector3) -> bool:
 	return world.cam == null or world.cam.cam.global_position.distance_to(p) < 230.0
 
 
-## The tank vents above the running gear. The optional last field of EXPLODE
-## keeps that point on the hull when it is close to the ground.
+## The tank vents above the running gear. The optional fifth field of EXPLODE
+## keeps that point on the hull when it is close to the ground (the sixth is
+## the hull's normal, the seventh how long after the event the burst is shown).
 static func tank_knockout(at: Vector3) -> Array:
 	return [EXPLODE, at, 1.35, "fuel", true]
 
 
 func play(ev: Array, blast_bus := &"Effects") -> void:
 	if not world.has_view:
+		return
+	if int(ev[0]) == EXPLODE and ev.size() > 6 and float(ev[6]) > 0.0:
+		# a round the eye is still following out to it: the burst when it lands
+		_later.append([_clock + float(ev[6]), ev.slice(0, 4), blast_bus])
 		return
 	if world.director:
 		match int(ev[0]):
@@ -144,7 +150,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		SHOT:
 			_shot(_muzzle_of(ev, 5, ev[1], false), ev[2], int(ev[3]), String(ev[4]), world.entity(int(ev[5])) if ev.size() > 5 else null)
 		EXPLODE:
-			if ev.size() > 5:
+			if ev.size() > 5 and bool(ev[4]):
 				hull_strike(ev[1], ev[5], blast_bus)
 			_explode(ev[1], float(ev[2]), String(ev[3]) if ev.size() > 3 else "he", blast_bus, ev.size() > 4 and bool(ev[4]))
 		SAY:
@@ -183,6 +189,8 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			world.flares.add(int(ev[1]), ev[2], float(ev[3]), float(ev[4]), float(ev[5]), int(ev[6]))
 			# the burst charge's dull crack high up, the canister thrown out
 			Sfx.play("thud", ev[2], -6.0, 1.7)
+		DECOYS:
+			_decoys(ev[2], ev[3])
 		MORTAR:
 			Sfx.play("mortar", ev[1], -2.0)
 			gunfx.mortar_blast(ev[1], _cam_d(ev[1]))
@@ -299,8 +307,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 		return
 	gunfx.impact(impact, to, -dir, float(CAL.get(snd, 1.0)), cd_to, t)
 	# now and then a round skips off: off steel or stone, or off the ground
-	# when it came in low
-	var rk := 0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.1 if impact == HIT_DIRT and dir.y > -0.3 else 0.0)
+	# when it came in low (not a grenade, which bursts where it strikes)
+	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.1 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
 	if rk > 0.0 and randf() < rk:
 		var n := Vector3.UP if impact == HIT_DIRT else Defs.flat(-dir).normalized()
 		var r := (dir.bounce(n) + GunFx._jit(0.35) + Vector3(0, 0.25, 0)).normalized()
@@ -337,16 +345,19 @@ func _flash(p: Vector3, life: float, size: float) -> void:
 	gunfx.flash(p, size * 0.45 * randf_range(0.8, 1.2), life, GunFx.HOT)
 
 
-func _light(p: Vector3, energy: float, rng_m: float) -> void:
+## `up`: how far over p the light is. It comes from the fire itself, which
+## for a burst on the ground is a ball sitting on it: its smoke is lit from
+## below and inside, and what stands near it throws its shadow outward.
+func _light(p: Vector3, energy: float, rng_m: float, up := 1.5) -> void:
 	# (the smoke and the air round it light up with it, in the browser too)
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
-		air.flash(p + Vector3(0, 1.5, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
+		air.flash(p + Vector3(0, up, 0), Color(1.0, 0.8, 0.55), energy, rng_m, 9.0)
 	if _lights.is_empty():
 		return
 	var l: OmniLight3D = _lights[_light_i]
 	_light_i = (_light_i + 1) % _lights.size()
-	l.global_position = p + Vector3(0, 1.5, 0)
+	l.global_position = p + Vector3(0, up, 0)
 	l.light_energy = energy
 	l.omni_range = rng_m
 	# (its bloom in the air: by day a burst's flash is a blink the daylight
@@ -369,7 +380,7 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			vfx.splash(Vector3(p.x, WaterMap.LEVEL, p.z), size)
 		return
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
-	_light(p, 4.5 * size, 12.0 + 9.0 * size)
+	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
 	if _visible_at(p):
@@ -409,6 +420,33 @@ func _on_boat(p: Vector3) -> bool:
 
 ## A tank or gun firing its main armament: the hull rocks back and the
 ## turret jolts, the muzzle blast, and the round's tracer.
+## (view) Is there a vehicle where a gun's round ends: then it was fired with
+## armour-piercing shot, a dart in a sabot (against anything else, high
+## explosive, which has none).
+func _armour_at(p: Vector3) -> bool:
+	for x in world.vehicles:
+		if is_instance_valid(x) and x.position.distance_squared_to(p) < 36.0:
+			return true
+	return false
+
+
+## (view) An armour-piercing round sheds its sabot: the three alloy petals
+## that held the dart in the bore are torn off by the air a few metres out
+## of the muzzle, and go tumbling away in a cone, slowing fast and falling
+## short while the dart flies on.
+func _sabot(from: Vector3, dir: Vector3) -> void:
+	var side := dir.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+	var up := side.cross(dir).normalized()
+	var a0 := randf() * TAU
+	var gy := world.ground_y(from)
+	for i in 3:
+		var a := a0 + TAU * float(i) / 3.0
+		var out := side * cos(a) + up * sin(a)
+		var v := dir * randf_range(80.0, 130.0) + out * randf_range(16.0, 28.0)
+		gunfx.chunk(from + dir * 3.0 + out * 0.05, v, Vector3(0.06, 0.025, 0.4), randf_range(5.0, 8.0), Color(0.58, 0.59, 0.6), gy, randf_range(25.0, 40.0), 2.4, 0.0, true)
+
+
 func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 	var dir := (to - from).normalized()
 	var v: Vehicle = src if src is Vehicle else null
@@ -428,10 +466,15 @@ func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 		Sfx.play(sound, from, 3.0, 1.0, report_bus)
 	if cd < 260.0:
 		gunfx.cannon_blast(from, dir, cd)
+	if cd < 160.0 and _armour_at(to):
+		_sabot(from, dir)
 	if world.atmo:
 		# the muzzle blast's hot gas, for a moment out in front of the barrel
 		world.atmo.heat.pulse(from + dir * 1.6, 0.8, dir, 1.8, 1.0, 0.4, 2.0, 0.35)
-	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, 7.0), 14.0, 0.12, CANNON_TRACER_SPEED)
+	# (its tracer: a long streak at night; by day, against the bright ground,
+	# a short orange dash, as the small arms' are - see GunFx.round_flight)
+	var dk := gunfx.darkness()
+	gunfx.tracer(from, to, Color(1.0, 0.5, 0.18, lerpf(3.2, 7.0, dk)), lerpf(8.0, 14.0, dk), lerpf(0.09, 0.12, dk), CANNON_TRACER_SPEED)
 	if world.cam and Settings.get_v("shake"):
 		var d := world.cam.focus_pos.distance_to(from)
 		if d < 40.0:
@@ -448,6 +491,22 @@ func _launch(from: Vector3, dir: Vector3, src) -> void:
 		gunfx.launch_blast(from, dir, cd)
 	if world.atmo:
 		world.atmo.heat.pulse(from - dir * 1.8, 0.7, -dir, 1.8, 0.9, 0.45, 2.0, 0.35)  # (the back-blast's)
+
+
+## An aircraft's decoy flares: burning pellets thrown out below and behind
+## it in two fans, each trailing smoke as it falls away, far brighter (and
+## hotter, which is the point) than the engines they're there to hide.
+func _decoys(at: Vector3, vel: Vector3) -> void:
+	var cd := _cam_d(at)
+	if cd > 420.0:
+		return
+	Sfx.play("thud", at, -8.0, 2.2)
+	var back := -Defs.flat(vel).normalized() if Defs.flat(vel).length() > 1.0 else Vector3.ZERO
+	var side := back.cross(Vector3.UP) if back != Vector3.ZERO else Vector3.RIGHT
+	for s: float in [-1.0, 1.0]:
+		vfx.puff("decoy", at + Vector3(0, -0.5, 0), (Vector3.DOWN + back * 0.5 + side * s * 0.75).normalized())
+	_puff("smoke", at + Vector3(0, -1.5, 0))
+	gunfx.light(at + Vector3(0, -2.5, 0), 3.0, 16.0)
 
 
 func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:
@@ -575,6 +634,10 @@ func _tree_fall(p: Vector3, yaw: float, id: int, v: int) -> void:
 	_movers.append([n, Vector3.ZERO, Vector3(-1.2, 0, 0), 0.0, 12.0, false, "tree"])
 
 
+var _clock := 0.0  # (view) seconds of effects played
+var _later: Array = []  # [when, event, bus]: bursts still waiting for their round to arrive
+
+
 func _process(dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(dt)
@@ -585,6 +648,12 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	if not world.has_view:
 		return
+	_clock += dt
+	for i in range(_later.size() - 1, -1, -1):
+		var l: Array = _later[i]
+		if _clock >= float(l[0]):
+			_later.remove_at(i)
+			play(l[1], l[2])
 	for l in _lights:
 		if l.light_energy > 0.0:
 			l.light_energy = maxf(0.0, l.light_energy * exp(-dt * 7.0) - dt * 2.0)

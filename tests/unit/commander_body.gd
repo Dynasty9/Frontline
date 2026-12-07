@@ -1,6 +1,7 @@
 extends UnitTest
-## A player's commander: how he falls under his canopy and where that lands
-## him, how his feet take him over ground that lets him and along what
+## A player's commander: which way his hands push him and where the mark
+## says his canopy lands him (Paradrop flies him down: tests/commander.test.mjs),
+## how his feet take him over ground that lets him and along what
 ## doesn't, that his hands cross the wire as a vehicle's controls do, and
 ## that his keys step on nobody else's.
 
@@ -15,21 +16,12 @@ func _hands(throttle := 0.0, strafe := 0.0, lift := 0.0, yaw := 0.0) -> PilotInp
 	return p
 
 
-func test_under_the_canopy_he_falls_at_its_rate_and_slips_it_where_he_pushes() -> void:
-	var dt := 1.0 / 30.0
-	var p := Vector3(10.0, 110.0, -20.0)
-	for i in 30:
-		p = CommanderBody.chute_step(p, _hands(), dt)
-	near(p.y, 110.0 - CommanderBody.DESCENT, 0.001, "a second's fall")
-	near(Vector2(p.x - 10.0, p.z + 20.0).length(), 0.0, 0.001, "hands off, straight down")
+func test_his_hands_push_him_the_way_he_looks() -> void:
+	near(CommanderBody.wish(_hands()).length(), 0.0, 0.0001, "hands off, nowhere")
 	# pushing forward while he looks west (a quarter turn to the left of up the map)
-	var west := _hands(1.0, 0.0, 0.0, PI * 0.5)
-	var q := Vector3(10.0, 110.0, -20.0)
-	for i in 30:
-		q = CommanderBody.chute_step(q, west, dt)
-	near(q.x, 10.0 - CommanderBody.GLIDE, 0.01, "a second's slip to the west")
-	near(q.z, -20.0, 0.01, "and none north or south")
-	near(q.y, p.y, 0.001, "falling no faster for it")
+	var west := CommanderBody.wish(_hands(1.0, 0.0, 0.0, PI * 0.5))
+	near(west.x, -1.0, 0.001, "forward is west")
+	near(west.z, 0.0, 0.001, "and none north or south")
 	# forward and sideways together is no faster than either
 	var both := CommanderBody.wish(_hands(1.0, 1.0))
 	near(both.length(), 1.0, 0.001, "a diagonal is no quicker")
@@ -37,15 +29,20 @@ func test_under_the_canopy_he_falls_at_its_rate_and_slips_it_where_he_pushes() -
 
 
 func test_the_landing_mark_is_where_the_fall_ends() -> void:
+	# under an open canopy, going across the ground with the wind and his slip
 	var dt := 1.0 / 30.0
-	var hands := _hands(0.6, -1.0, 0.0, 1.1)
+	var drift := Fires.WIND * float(Defs.PARA.drift) + Vector3(-float(Defs.PARA.steer), 0.0, 0.0)
 	var from := Vector3(-40.0, 73.0, 15.0)
-	var mark := CommanderBody.landing(from, hands, from.y)
+	var fall := float(Defs.PARA.fall)
+	var mark := CommanderBody.landing(from, drift, fall, from.y)
 	var p := from
 	while p.y > 0.0:
-		p = CommanderBody.chute_step(p, hands, dt)
+		p += (drift + Vector3.DOWN * fall) * dt
 	check(Defs.flat(p - mark).length() < 0.3, "he comes down on the mark (%.2f m off)" % Defs.flat(p - mark).length())
-	near(CommanderBody.landing(from, _hands(), from.y).x, from.x, 0.0001, "unsteered, right under him")
+	near(mark.y, from.y, 0.0001, "(the mark is a place on the map: its height is the ground's)")
+	near(CommanderBody.landing(from, Vector3.ZERO, fall, from.y).x, from.x, 0.0001, "in still air and unsteered, right under him")
+	# (a host running slow shows him moving slower every way: the mark is the same place)
+	check(CommanderBody.landing(from, drift * 0.6, fall * 0.6, from.y).is_equal_approx(mark), "the same at any pace of the battle")
 
 
 func test_on_foot_he_walks_runs_and_creeps() -> void:
@@ -101,16 +98,8 @@ func test_his_hands_cross_the_wire_as_a_vehicles_controls_do() -> void:
 
 
 func test_his_keys_clash_with_nobodys() -> void:
-	for id: String in ["commander_drop", "commander_leave"]:
+	for id: String in ["commander_drop", "commander_leave", "pilot_enter", "fast_rope"]:
 		check(Keys.get_bind(id, 0) != Keys.NONE, "%s is bound to begin with" % id)
 		check(Keys.clashes(id, Keys.get_bind(id, 0)).is_empty(), "%s clashes with nothing (%s)" % [id, str(Keys.clashes(id, Keys.get_bind(id, 0)))])
-	check("commander_drop" in PlayerInput.KEY_ACTIONS, "the drop key reaches the battle")
-
-
-func test_the_canopy_is_one_mesh_of_cloth_and_lines() -> void:
-	var m := Canopy.mesh()
-	eq(m.get_surface_count(), 2, "the cloth and the lines")
-	check(m == Canopy.mesh(), "shared by every man under one")
-	var box := m.get_aabb()
-	check(box.size.x > Canopy.RADIUS * 1.8 and box.size.x < Canopy.RADIUS * 2.1, "as wide as a personnel canopy (%.1f m)" % box.size.x)
-	check(box.position.y > -0.01, "all of it above the risers")
+	for id: String in ["commander_drop", "pilot_enter", "fast_rope"]:
+		check(id in PlayerInput.KEY_ACTIONS, "the %s key reaches the battle" % id)

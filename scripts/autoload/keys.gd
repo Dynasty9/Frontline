@@ -85,6 +85,7 @@ const ACTIONS := [
 	["fire_discipline", "Fire discipline: free, return, hold", "Orders", "cmd", KEY_J, NONE, "Each press moves the selection on to the next: fire at will, return fire only, hold fire (unless overrun)."],
 	["target_priority", "Target priority: auto, armour, infantry", "Orders", "cmd", KEY_N, NONE, "Vehicles: what the crew shoots at first."],
 	["dismount", "Dismount", "Orders", "cmd", KEY_U, NONE, "Everyone out of the selected vehicles (the command card can drop only some)."],
+	["fast_rope", "Fast-rope from a helicopter", "Orders", "cmd", KEY_U | KEY_MASK_SHIFT, NONE, "Transport helicopters with men aboard: then click the spot. She hovers over it and they slide down ropes - no landing ground needed."],
 	["pilot_enter", "Take a vehicle's controls", "Orders", "cmd", KEY_M, NONE, "Select one vehicle of yours: you drive, fly or steer it and lay its guns yourself until you hand it back."],
 	["commander_drop", "Drop your commander at the cursor", "Orders", "cmd", KEY_M | KEY_MASK_SHIFT, NONE, "He comes down by parachute where the cursor is, and you steer, walk and fight him yourself with the vehicle keys. With him on the field already, the key puts you back in him."],
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],

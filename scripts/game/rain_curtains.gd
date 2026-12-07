@@ -24,6 +24,13 @@ const FAR := 2600.0
 const SPEED := 6.5
 ## The cloud base above the ground (m), where the curtains hang from.
 const BASE := 380.0
+## How much darker than the air a shower is, by mood (otherwise 0.3): by day
+## a shower is a grey curtain darker than the bright cloud behind it, but
+## after dark there's no daylight in the cloud for it to stand against, and
+## the far rain is the same dull grey-blue as the murk round it (drawn dark,
+## it blacked out half the night sky and left the other half, clear of
+## showers, glowing by comparison).
+const SHADE := {"rain_dusk": 0.12, "rain_night": 0.0}
 
 var world
 var atmo
@@ -89,7 +96,7 @@ func tick(dt: float) -> void:
 	# wind blows across the view)
 	_mat.set_shader_parameter("slant", clampf(Vector2(right.x, right.z).dot(wind), -1.0, 1.0) * 0.28)
 	var fog: Color = atmo._d.fog
-	_mat.set_shader_parameter("col", fog.darkened(0.3))
+	_mat.set_shader_parameter("col", fog.darkened(atmo.by_mood(SHADE, 0.3)))
 	for i in COUNT:
 		var s := _seed[i]
 		var mi := _q[i]

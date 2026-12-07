@@ -142,7 +142,7 @@ func _process(dt: float) -> void:
 		if on and world.atmo:
 			_light_rev = world.atmo.light_rev
 			# at night the whole field is dark already: out of sight is only a little darker
-			var night := world.atmo.by_mood({"night": 1.0}, 0.0)
+			var night := world.atmo.by_mood({"night": 1.0, "rain_night": 1.0}, 0.0)
 			_mat.set_shader_parameter("shade", Color(0.6, 0.62, 0.68).lerp(Color(0.74, 0.76, 0.82), night) if night < 1.0 else Color(0.74, 0.76, 0.82))
 	if not on:
 		return

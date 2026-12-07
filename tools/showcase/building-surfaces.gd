@@ -28,6 +28,8 @@ var components := false
 var view_direction := Vector3(1.0, 0.7, -1.35)
 var night := false  # --building-night: the lamps on, the sun down
 var motion := false
+var review := false
+var appearance_seed := 0
 var stop_review := false
 var orbit_review := false
 var motion_cells := []
@@ -56,6 +58,10 @@ func _ready() -> void:
 			motion = true
 		elif arg == "--building-motion":
 			motion = true
+		elif arg == "--building-review":
+			review = true
+		elif arg.begins_with("--building-seed="):
+			appearance_seed = int(arg.trim_prefix("--building-seed="))
 		elif arg == "--building-single":
 			single = true
 		elif arg == "--building-rear":
@@ -92,7 +98,9 @@ func _ready() -> void:
 		var name := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
 		get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
 		print("BUILDING_CAPTURE " + name)
-		if motion:
+		if review:
+			await _review(name)
+		elif motion:
 			await _motion(name)
 		motion_cells.clear()
 		grid.free()
@@ -213,9 +221,9 @@ func _cell(grid: GridContainer, kind: String, size: Vector2i) -> void:
 		# rails and clamps throw their shadows on the sheet)
 		sun.rotation_degrees = Vector3(-38, 25, 0) if kind == "stop_sign_back" else Vector3(-35, 160, 0)
 	cameras[kind] = [center.x, center.y, center.z, camera.size, camera.position.distance_to(center)]
-	motion_cells.append({"camera": camera, "sun": sun, "center": center, "size": camera.size})
+	motion_cells.append({"camera": camera, "sun": sun, "environment": env, "center": center, "size": camera.size})
 	var label := Label.new()
-	label.text = kind.replace("_", " ").to_upper()
+	label.text = "RESEARCH POST - NATIVE FIXTURE" if review else kind.replace("_", " ").to_upper()
 	label.position = Vector2(14, 12)
 	label.add_theme_font_size_override("font_size", 24 if single else 16)
 	cell.add_child(label)
@@ -334,6 +342,56 @@ func _subject(kind: String) -> Node3D:
 				street.call("belongings", k.at_point(Vector3(-4.6, 0, -1.4)), rng)
 				street.call("belongings", k.at_point(Vector3(-1.2, 0, -1.6)), rng)
 			return kit_root
+		"playground":
+			# a playground's equipment on its soft surfacing (BuildingPlay, where it exists)
+			var play := Node3D.new()
+			if ResourceLoader.exists("res://scripts/game/building_play.gd"):
+				var bp: GDScript = load("res://scripts/game/building_play.gd")
+				var pr := RandomNumberGenerator.new()
+				pr.seed = 2
+				var pk := BuildingKit.nodes(play, pr)
+				var cols := [Color(0.78, 0.2, 0.14), Color(0.2, 0.42, 0.75), Color(0.92, 0.72, 0.18), Color(0.25, 0.6, 0.3), Color(0.85, 0.42, 0.12)]
+				if bp.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "surfacing"):
+					# laid out on a lot as a town lays one out (TownGen.playground_layout),
+					# on its rubber floor, the street and its gate towards -z
+					var lot := Vector2(15.0, 14.5)
+					var plan: Array = TownGen.playground_layout(lot.x, lot.y)
+					bp.call("surfacing", pk, lot.x, lot.y, plan, 1.0, pr)
+					var yaws := {"d": 0.0, "n": -PI * 0.5, "n_back": PI * 0.5, "": 0.0}
+					var rider := 0
+					for piece: Array in plan:
+						var at: Vector2 = piece[1]
+						var pp := pk.at_point(Vector3(at.x, 0, at.y), Vector3(0, yaws[piece[2]], 0))
+						match String(piece[0]):
+							"swing":
+								bp.call("swings", pp, cols[3], true)
+							"slide":
+								bp.call("slide", pp, cols[0], cols[1])
+							"climber":
+								bp.call("climber", pp, cols[4])
+							"sandbox":
+								bp.call("sandpit", pp, pr)
+							"seesaw":
+								bp.call("seesaw", pp, cols[1])
+							"roundabout":
+								bp.call("roundabout", pp, [cols[0], cols[2]])
+							"spring_rider":
+								bp.call("spring_rider", pp, rider, pr)
+								rider += 1
+					return play
+				pk.box(Vector3(14.0, 0.04, 10.0), Vector3(0, -0.02, 0), "rubber", Color(0.32, 0.36, 0.3))
+				bp.call("swings", pk.at_point(Vector3(-4.0, 0, 2.8)), cols[1], true)
+				bp.call("slide", pk.at_point(Vector3(3.2, 0, 2.6), Vector3(0, PI, 0)), cols[0], cols[2])
+				bp.call("climber", pk.at_point(Vector3(3.6, 0, -2.4)), cols[3])
+				bp.call("sandpit", pk.at_point(Vector3(-3.8, 0, -2.4)), pr)
+				bp.call("seesaw", pk.at_point(Vector3(0, 0, 0.2), Vector3(0, PI * 0.5, 0)), cols[2])
+				bp.call("roundabout", pk.at_point(Vector3(0.2, 0, -3.4)), cols)
+				if bp.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "spring_rider"):
+					# (and its spring riders, where it has them)
+					bp.call("spring_rider", pk.at_point(Vector3(-1.3, 0, 3.6), Vector3(0, PI * 0.5, 0)), 0, pr)
+					bp.call("spring_rider", pk.at_point(Vector3(-0.1, 0, 3.3), Vector3(0, PI * 0.5, 0)), 1, pr)
+					bp.call("spring_rider", pk.at_point(Vector3(5.8, 0, -0.4), Vector3(0, PI * 0.5, 0)), 2, pr)
+			return play
 		"poles":
 			# the overhead line along a verge: a plain pole, one carrying the
 			# street's transformer, another plain, the wires strung between
@@ -498,6 +556,16 @@ func _subject(kind: String) -> Node3D:
 		"house_ruin":
 			# a house that burned and fell in: no roof, the odd wall down
 			return _house(9.0, 7.6, 4, false, false, true)
+		"house_ruin_plaster":
+			# (the same, rendered: its broken tops the brick under the render;
+			# each ruin's floor its own, as every floor on a map is)
+			return _house(9.0, 7.6, 3, false, false, true, 0, {}, {}, -1, 17)
+		"house_ruin_brick":
+			return _house(9.0, 7.6, 2, false, false, true, 0, {}, {}, -1, 27)
+		"house_ruin_timber":
+			# (a weatherboarded house: its frame burned through, the boards
+			# hanging off it)
+			return _house(9.0, 7.6, 6, false, false, true, 0, {}, {}, -1, 37)
 		"house_stone":
 			return _house(8.6, 7.4, 4, true)
 		"house_window":
@@ -509,7 +577,7 @@ func _subject(kind: String) -> Node3D:
 		"factory":
 			return Structure.preview_model("factory", 0)
 		"research":
-			return Structure.preview_model("research", 0)
+			return Structure.preview_model("research", 0, 0, Vector3.ZERO, false, appearance_seed)
 		"medic_tent":
 			return Structure.preview_model("medic_tent", 0)
 		"bunker":
@@ -535,7 +603,7 @@ func _subject(kind: String) -> Node3D:
 	if ":" in kind:
 		# any structure kind, for a side: "barricade:1", "ammo_cache:0"
 		var spec := kind.split(":")
-		return Structure.preview_model(spec[0], int(spec[1]), int(spec[2]) if spec.size() > 2 else 0)
+		return Structure.preview_model(spec[0], int(spec[1]), int(spec[2]) if spec.size() > 2 else 0, Vector3.ZERO, false, appearance_seed)
 	var holder := Node3D.new()
 	var builder := "res://tools/showcase/building-components.gd"
 	if components and ResourceLoader.exists(builder):
@@ -556,9 +624,13 @@ func _rotated(n: Node3D) -> Node3D:
 ## A house wall's preview, its lamps out (`dark`: a ruin's) and fitted out
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
-func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0) -> Node3D:
+func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0, at := Transform3D.IDENTITY) -> Node3D:
 	var script: Script = load("res://scripts/game/structure.gd")
 	for m: Dictionary in script.get_script_method_list():
+		# (and where it will stand, where a build takes that: a ruin lays its
+		# broken brick on the wall photograph's joints in the world)
+		if m.name == "preview_model" and (m.args as Array).size() >= 10:
+			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends, at])
 		if m.name == "preview_model" and (m.args as Array).size() >= 9:
 			return script.callv("preview_model", ["house_wall", -1, v, sz, shut, id, dark, shop, ends])
 		if m.name == "preview_model" and (m.args as Array).size() >= 8:
@@ -591,7 +663,9 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 				variant = 1
 			variant = variants.get(si * 10 + k, variant)
 			if ruined and (si * 3 + k) % 4 == 1:
-				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, 0, 1.2), false, 300 + si * 10 + k)
+				# (of what the house was built of, as the map's heaps are: its
+				# colour index one up in size.y)
+				var heap := Structure.preview_model("rubble", -1, 0, Vector3(seg_len * 0.9, float(color) + 1.0, 1.2), false, 300 + si * 10 + k)
 				heap.position = lp
 				heap.rotation.y = yaw
 				root.add_child(heap)
@@ -603,7 +677,8 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 					ends |= 1 if si == 1 else 2
 				if k == segs - 1:
 					ends |= 2 if si == 1 else 1
-			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends)
+			var wall := _wall(variant, Vector3(seg_len, float(color), 0.4), variant == 2, wall_ids.get(si * 10 + k, 100 + si * 10 + k), ruined, fv == 3, ends,
+				Transform3D(Basis(Vector3.UP, yaw), lp))
 			wall.position = lp
 			wall.rotation.y = yaw
 			root.add_child(wall)
@@ -815,6 +890,54 @@ func _motion(kind: String) -> void:
 		await RenderingServer.frame_post_draw
 		assert(get_viewport().get_texture().get_image().save_png(folder.path_join("%04d.png" % frame)) == OK)
 
+
+## Fixed research-post inspection cameras, independent of changing model bounds.
+## Native preview geometry only: no simulation, site layout or equipment behavior.
+func _review(kind: String) -> void:
+	assert(single and motion_cells.size() == 1 and kind.get_slice(":", 0) == "research", "Review requires one research post")
+	var cell: Dictionary = motion_cells[0]
+	var camera: Camera3D = cell.camera
+	var sun: DirectionalLight3D = cell.sun
+	var env: Environment = cell.environment
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 35.0
+	var views := [
+		["Command-distance silhouette", Vector3(0, 3.2, 0), 50.0, Vector3(1, 0.9, -1.35), Vector3(-32, -38, 0)],
+		["Front close: surface joins", Vector3(0.5, 3.4, 0), 23.0, Vector3(1, 0.8, -1.35), Vector3(-32, -38, 0)],
+		["Rear close: materials and contact", Vector3(0.8, 2.8, 0.4), 21.0, Vector3(1.15, 0.85, 1.35), Vector3(-22, 135, 0)],
+	]
+	var records := []
+	for index in views.size():
+		var spec: Array = views[index]
+		var center: Vector3 = spec[1]
+		var distance := float(spec[2])
+		camera.position = center + (spec[3] as Vector3).normalized() * distance
+		camera.look_at(center)
+		sun.rotation_degrees = spec[4]
+		for warmup in 12: await get_tree().process_frame
+		var folder := output.path_join("view-%d" % index)
+		assert(DirAccess.make_dir_recursive_absolute(folder) == OK)
+		var frames := []
+		for frame in 36:
+			var orbit := sin(TAU * float(frame) / 35.0) * 0.065
+			camera.position = center + (spec[3] as Vector3).rotated(Vector3.UP, orbit).normalized() * distance
+			camera.look_at(center)
+			if index == 2: sun.rotation_degrees.y = 135.0 + sin(TAU * float(frame) / 35.0) * 12.0
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var shot := get_viewport().get_texture().get_image()
+			assert(shot.save_png(folder.path_join("%04d.png" % frame)) == OK)
+			if frame == 0: assert(shot.save_png(folder.path_join("checkpoint.png")) == OK)
+			frames.append({"camera": str(camera.global_transform), "distance": distance, "fov": camera.fov, "sun": str(sun.global_transform)})
+		records.append({"label": spec[0], "frames": frames})
+		FileAccess.open(output.path_join("review-views.json"), FileAccess.WRITE).store_string(JSON.stringify(records, "\t"))
+		print("BUILDING_REVIEW view=", index)
+	var manifest := {"source_ref": OS.get_environment("FL_CAPTURE_REF"), "subject": kind, "appearance_entity_id": appearance_seed,
+		"renderer": RenderingServer.get_current_rendering_method(), "resolution": str(get_viewport().size), "fps": 12,
+		"exposure": env.tonemap_exposure, "tonemap": env.tonemap_mode, "msaa": "4x", "views": records,
+		"stage": "Native perspective research-post fixture; fixed command-distance and close inspection, no gameplay simulation",
+		"arguments": OS.get_cmdline_user_args()}
+	FileAccess.open(output.path_join("review-capture.json"), FileAccess.WRITE).store_string(JSON.stringify(manifest, "\t"))
 
 ## Matched native stop-sign pullback. No simulation or model modifications.
 func _stop_motion(kind: String) -> void:

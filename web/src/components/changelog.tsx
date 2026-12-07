@@ -31,6 +31,9 @@ import {
   releases,
   screenshotsOf,
 } from "@/lib/changelog"
+import { useInView } from "@/hooks/use-in-view"
+import { useReducedMotion } from "@/hooks/use-reduced-motion"
+import { saveData } from "@/lib/media"
 import { cn } from "@/lib/utils"
 
 const KIND_STYLE: Record<Kind, string> = {
@@ -135,7 +138,8 @@ function EntryGallery({
   }, [item])
 
   const onStep = useCallback((direction: -1 | 1) => browse(at + direction), [browse, at])
-  if (!slide) return null
+  // a change with nothing to show has no gallery: the slide at its place in the release belongs to the next change
+  if (count === 0 || !slide) return null
   return (
     <div aria-label="Change gallery" className="min-w-0">
       <Stage
@@ -295,6 +299,107 @@ function Theatre({
   )
 }
 
+/** How long the preview stays on a change that has a picture rather than a clip. */
+const STILL_SECONDS = 5
+
+/** A before and after pair is previewed as its "after". */
+const previewed = (s: Slide): Media => (s.kind === "compare" ? { kind: "image", url: s.url, caption: s.caption } : s)
+
+/**
+ * The release at a glance: one clip or picture from each change that has any, cut together and named as it
+ * plays. It turns to the next change by itself (unless the visitor has asked for less motion or data, or pauses
+ * it); the arrows or a swipe turn it by hand, and the change on screen is one tap from its details.
+ */
+function Preview({
+  leads,
+  onView,
+  onOpen,
+}: {
+  /** one slide for each change with anything to show: its first clip, or else its first picture */
+  leads: Slide[]
+  /** go to the change on screen and open its details */
+  onView: (slide: Slide) => void
+  onOpen: (slide: Slide) => void
+}) {
+  const [ref, inView] = useInView<HTMLElement>({ threshold: 0.4 })
+  const reduced = useReducedMotion()
+  const [turned, setTurned] = useState(0)
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const playing = chosen ?? (!reduced && !saveData())
+  const paused = !(playing && inView)
+  const count = leads.length
+  const index = Math.min(turned, count - 1)
+  const slide = leads[index]
+  // round again from the first change after the last
+  const onEnded = useCallback(() => setTurned((index + 1) % count), [index, count])
+  const still = slide?.kind !== "video"
+
+  useEffect(() => {
+    if (paused || !still) return
+    const timer = setTimeout(onEnded, STILL_SECONDS * 1000)
+    return () => clearTimeout(timer)
+  }, [paused, still, onEnded])
+
+  if (!slide) return null
+  return (
+    <section ref={ref} aria-label="Preview of this release" className="mb-8">
+      <Stage
+        showing="preview"
+        keys="none"
+        item={previewed(slide)}
+        prev={leads[index - 1] && previewed(leads[index - 1])}
+        next={leads[index + 1] && previewed(leads[index + 1])}
+        prevLabel="Preview the previous change"
+        nextLabel="Preview the next change"
+        onStep={(direction) => setTurned(index + direction)}
+        onOpen={() => onOpen(slide)}
+        onEnded={onEnded}
+        paused={paused}
+      >
+        {/* how far through the release's changes: a mark each while they fit, one bar when there are too many */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex gap-1 p-2 pr-14">
+          {count <= 24 ? (
+            leads.map((lead, i) => (
+              <span key={lead.url} className={cn("h-0.5 flex-1", i <= index ? "bg-primary" : "bg-white/25")} />
+            ))
+          ) : (
+            <span className="h-0.5 flex-1 bg-white/25">
+              <span className="block h-full bg-primary" style={{ width: `${((index + 1) / count) * 100}%` }} />
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => onView(slide)}
+          className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background via-background/90 to-transparent px-3 pt-12 pb-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:px-5 sm:pt-20 sm:pb-5"
+        >
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <KindBadge kind={slide.entry.kind} />
+            <span className="font-mono text-xs text-muted-foreground">
+              {index + 1} / {count}
+            </span>
+          </span>
+          <span className="mt-1.5 line-clamp-2 block font-display text-xl leading-tight font-semibold sm:text-3xl">
+            {slide.entry.title}
+          </span>
+        </button>
+      </Stage>
+      <p className="mt-3 line-clamp-3 min-h-[3lh] max-w-2xl text-sm leading-relaxed text-muted-foreground sm:line-clamp-2 sm:min-h-[2lh]">
+        {slide.entry.summary}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => onView(slide)} className="border-primary/40 text-primary">
+          View this change <ArrowRightIcon />
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setChosen(!playing)}>
+          {playing ? <PauseIcon /> : <PlayIcon />}
+          {playing ? "Pause preview" : "Play preview"}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 function EntryBlock({
   entry,
   releaseTag,
@@ -423,6 +528,15 @@ export function ReleaseCard({ release, latest = false }: { release: Release; lat
     return { slides: list, starts: first }
   }, [entries])
   const clips = useMemo(() => slides.filter((s) => s.kind === "video"), [slides])
+  // the preview's cut: from each change with anything to show, its first clip, or else its first picture
+  const leads = useMemo(
+    () =>
+      starts.flatMap((start, i) => {
+        const own = slides.slice(start, starts[i + 1] ?? slides.length)
+        return own.length > 0 ? [own.find((s) => s.kind === "video") ?? own[0]] : []
+      }),
+    [slides, starts]
+  )
 
   // The clip or picture being looked at, by its change. A link can name one (#v2.1.0-fire-and-smoke/3).
   const [at, setAt] = useState<{ slug: string; item: number } | null>(() => {
@@ -486,6 +600,13 @@ export function ReleaseCard({ release, latest = false }: { release: Release; lat
           )}
         </CardHeader>
         <CardContent className="px-0">
+          {leads.length > 1 && (
+            <Preview
+              leads={leads}
+              onView={(slide) => browse(slide.flat, -1)}
+              onOpen={(slide) => setTheatre({ index: slide.flat, reel: false, from: -1 })}
+            />
+          )}
           <div
             className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-muted-foreground"
             aria-label="Changes in this release"
