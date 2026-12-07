@@ -154,3 +154,17 @@ func test_a_grenade_machine_guns_burst_waits_for_its_grenade() -> void:
 	near(GunFx.flight_time("gmg", float(w.range)), 0.4, 0.05, "at full range its grenade is in the air four tenths of a second")
 	check(GunFx.flight_time("gmg", 20.0) < 0.1, "a close one bursts almost as it's fired")
 	check(GunFx.flight_time("ac", 100.0) < 0.12, "a cannon shell is there in a tenth of a second")
+
+
+func test_a_decoy_flare_is_stopped_by_the_air_and_sinks_as_it_burns() -> void:
+	# kicked out down and to the side of a jet at 110 m/s
+	var v0 := Vector3(110, 0, 0) + Vector3(0, -0.8, 0.6).normalized() * 32.0
+	var o := Vector3(0, 60, 0)
+	var v := GunFx.drag_vel(v0, GunFx.DECOY_DRAG, 1.5)
+	check(Vector2(v.x, v.z).length() < 12.0, "the air has all but stopped it in a second and a half (%.1f m/s)" % Vector2(v.x, v.z).length())
+	var end := GunFx.drag_at(o, v0, GunFx.DECOY_DRAG, 3.5)
+	check(end.x < 70.0, "it falls behind the jet, not far along its path (%.0f m on)" % end.x)
+	check(o.y - end.y > 15.0, "and sinks as it burns (%.0f m down)" % (o.y - end.y))
+	check(GunFx.drag_at(o, v0, GunFx.DECOY_DRAG, 0.0).is_equal_approx(o), "the smoke starts where the pellet leaves")
+	v = GunFx.drag_vel(v0, GunFx.DECOY_DRAG, 3.5)
+	check(absf(v.y + 9.8 / GunFx.DECOY_DRAG) < 0.5 and Vector2(v.x, v.z).length() < 0.2, "falling at its own slow pace by the time it burns out")
