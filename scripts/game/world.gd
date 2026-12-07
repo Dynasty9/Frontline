@@ -91,9 +91,9 @@ var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
 var structure_view: StructureView
 var soldier_view: SoldierViewBatch
-var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var fog: FogView  # the fog of war drawn over the ground and the minimap (clients and a host with a view)
 var atmo: Atmosphere
+var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
 var soldiers: Array = []
@@ -400,15 +400,15 @@ func build() -> void:
 			for side in 2:
 				VehicleModels.want_spare("truck", side)
 			VehicleModels.finish_spares()
+		unit_marks = UnitMarks.new()
+		unit_marks.world = self
+		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
 		soldier_view.prime_kinds()
-		unit_marks = UnitMarks.new()
-		unit_marks.world = self
-		add_child(unit_marks)
 		if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
 			# A battle opens with the same squads on each side (MapGen.generate):
 			# their men's distant poses are made now, on the workers, while the
