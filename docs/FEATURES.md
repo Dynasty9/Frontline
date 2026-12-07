@@ -1982,7 +1982,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   by brightness, reach and distance, the nearest 24 steady lights looked at) go into a small texture every smoke
   shader reads. The puffs are lit per vertex from the side the light is on, so a shell bursting among the smoke of
   the last ones lights it from inside, a burning wreck lights the smoke drifting past it, and a muzzle flash lights
-  the gun's own smoke. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
+  the gun's own smoke. A flare's light falls off with the square of the distance, as real light does, and the smoke's
+  own falloff is far gentler, so its energy is matched to what it really gives a quarter of its reach out
+  (`AirLights.steady_energy`): the dust of a convoy under it is lit like the ground, not blazing white. A star
+  shell's smoke hangs over it for thirteen seconds, a long column thickening as it goes. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
   layers and the plumes) add the eight brightest tracers' streaks themselves, as thick as the air they fly through:
   faint in the night's haze, brighter through mist and smoke. The browser, with no volumetric fog and no flash lights,
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900

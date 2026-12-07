@@ -6,7 +6,7 @@
   "summary": "An aircraft's decoy flares now burn white-hot as they sink, each leaving a long rope of white smoke that hangs in the sky. Mortar smoke rounds burst as white phosphorus: burning lumps arc out on trails of thick white smoke before the screen builds.",
   "medium": "motion",
   "stage": "Game scenario off-screen: --scenario=convoy by day and at night, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=mortar_smoke, a smoke round landing 18 m past the focus; FL_DEBUG_ROCKETS_KIND=decoys with FL_DEBUG_ROCKETS_UP=13, a salvo popped 13 m over the focus by an aircraft crossing at 110 m/s). Before renders from b9442f9e with this branch's world.gd (the switch alone), after from this branch.",
-  "rationale": "The phosphorus burst is motion: lumps flying out and their trails growing behind them, so a short clip leads. The decoys' change is what's left in the sky afterwards, which a matched before/after pair shows at one and at three seconds; night stills show the pellets still burning at the ends of their trails and the phosphorus burning on the ground.",
+  "rationale": "The phosphorus burst is motion: lumps flying out and their trails growing behind them, so a short clip leads. The decoys' change is what's left in the sky afterwards, which a matched before/after pair shows at one and at three seconds; night stills show the pellets still burning at the ends of their trails and the phosphorus burning on the ground. The flare fix is a matched before/after still of a convoy's dust under the flare's light, where the change is plain; the longer smoke column over a flare is text only (unlit smoke far from the flare is near invisible in a still).",
   "source_ref": "dines/projectiles-round4 (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg (JPEG frames on a pipe).",
   "sources": [
     {
@@ -28,6 +28,11 @@
       "file": "changelog/unreleased/decoy-flares-and-phosphorus/decoys-night.jpg",
       "sha256": "e6b65182336ddb16de982305bf2b7c6067336537b41aa4892e76ac6d3970d417",
       "caption": "After only: the frame at 4.9 s, full 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=90 --pitch=-4, FL_DEBUG_ROCKETS_KIND=decoys FL_DEBUG_ROCKETS_UP=13 FL_DEBUG_ROCKETS_AT=4."
+    },
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/flare-dust-before-after.jpg",
+      "sha256": "a576e9ed35898f6a6f2a6171bc3a8f4ded5c2d8a7c14b36f41b7fe87ce2e1f6c",
+      "caption": "Before | after, crops x850-1600 y260-800 of the frame at 4.4 s, each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=90 --pitch=-4, FL_DEBUG_FLARE_AT=-12,30,3 (a star shell bursting 70 m over a point 30 m past the focus at 3 s; the flare itself is above the frame). Before from this branch at b6ef9be4's rebase (decoys and phosphorus, no AirLights change), after with AirLights.steady_energy."
     },
     {
       "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-night.jpg",

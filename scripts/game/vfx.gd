@@ -570,11 +570,13 @@ func make_flare_trail() -> Node3D:
 	var pm := _pm(Vector3.UP, 20.0, 0.3, 0.8, WIND * 0.4 + Vector3(0, 0.3, 0), 0.55, 0.90)
 	pm.damping_min = 0.8
 	pm.damping_max = 1.2
-	pm.scale_curve = _curve([Vector2(0, 0.9), Vector2(0.4, 1.4), Vector2(1, 2.2)])
-	pm.color_ramp = _ramp([0.0, 0.12, 0.65, 1.0], [Color(0.65, 0.63, 0.58, 0), Color(0.65, 0.63, 0.58, 0.28), Color(0.65, 0.63, 0.58, 0.14), Color(0.65, 0.63, 0.58, 0)])
+	pm.scale_curve = _curve([Vector2(0, 0.9), Vector2(0.15, 1.8), Vector2(1, 6.0)])
+	pm.color_ramp = _ramp([0.0, 0.04, 0.3, 1.0], [Color(0.65, 0.63, 0.58, 0), Color(0.65, 0.63, 0.58, 0.28), Color(0.65, 0.63, 0.58, 0.14), Color(0.65, 0.63, 0.58, 0)])
 	# Close spacing connects the fresh smoke as the charge descends; lower
 	# opacity avoids turning the overlapping wisps into opaque white beads.
-	var smoke := _sys(maxi(16, int(96 * q)), 4.0, pm, flare_smoke_mat)
+	# The smoke hangs a good while: a star shell leaves a long, thickening
+	# column standing over where it came down, leaning with the wind.
+	var smoke := _sys(maxi(40, int(288 * q)), 13.0, pm, flare_smoke_mat)
 	smoke.one_shot = false
 	smoke.explosiveness = 0.0
 	smoke.emitting = true
