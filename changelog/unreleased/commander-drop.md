@@ -36,5 +36,6 @@ caption = "Aimed through the M4's ACOG"
   F again steps out beside it. If it's destroyed under him he is thrown clear, hurt.
 - **Back to the map:** **B** or Esc. He holds where he is and looks after himself; Shift+M puts you back in him.
 - **If he's killed** you're back at the map, and can drop again a minute later. Nothing else is lost.
+- **Settings > Interface** has the first-person field of view, mouse look sensitivity and invert look.
 - **F1** shows every key for where he is: on foot, under the canopy or in a vehicle.
 - The keys are in Settings > Controls, under "Orders" and "On foot".

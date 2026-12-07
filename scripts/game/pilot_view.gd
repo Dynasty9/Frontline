@@ -23,6 +23,13 @@ const SIGHT := &"Sight"
 const HATCH := &"Hatch"
 const SIGHT_FOV := [38.0, 14.0, 6.0]
 const MOUSE_RAD := 0.0022  # radians a pixel of mouse at a 60 degree field of view
+
+
+## Radians a pixel of mouse turns the look across and up, at a field of view
+## of `fov` degrees, as the player has set it (Settings: sensitivity, invert).
+static func look_per_pixel(fov: float) -> Vector2:
+	var k := MOUSE_RAD * float(Settings.get_v("look_sens")) * fov / 60.0
+	return Vector2(k, -k if bool(Settings.get_v("look_invert")) else k)
 const PITCH_MOST := 1.3
 const TURN_RATE := 1.6  # how fast the turn keys swing the view in the air (rad/s)
 const CENTRE_AFTER := 1.2  # the mouse let alone this long, a moving car's camera comes back behind her (s)
@@ -227,7 +234,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	var cam := world.cam.cam
 	if ev is InputEventMouseMotion:
-		var rel := (ev as InputEventMouseMotion).relative * (MOUSE_RAD * cam.fov / 60.0)
+		var rel := (ev as InputEventMouseMotion).relative * look_per_pixel(cam.fov)
 		look(-rel.x, -rel.y)
 		if rel.length_squared() > 0.0:
 			_still_t = 0.0

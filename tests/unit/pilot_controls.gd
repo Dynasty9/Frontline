@@ -309,3 +309,22 @@ static func _mouse_ev(button: MouseButton, down: bool) -> void:
 	e.button_mask = (1 << (button - 1)) if down else 0
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
+
+
+## The mouse turns the look as the player has set it: twice the sensitivity
+## twice as far, inverted up for down, and less through a narrower lens.
+func test_the_mouse_look_follows_the_settings() -> void:
+	var saved := [Settings.get_v("look_sens"), Settings.get_v("look_invert")]
+	Settings.v["look_sens"] = 1.0
+	Settings.v["look_invert"] = false
+	var base := PilotView.look_per_pixel(60.0)
+	near(base.x, PilotView.MOUSE_RAD, 0.000001, "at the start, the usual rate")
+	check(base.y > 0.0, "not inverted")
+	near(PilotView.look_per_pixel(15.0).x, base.x * 0.25, 0.000001, "a quarter the lens, a quarter the turn")
+	Settings.v["look_sens"] = 2.0
+	Settings.v["look_invert"] = true
+	var set := PilotView.look_per_pixel(60.0)
+	near(set.x, base.x * 2.0, 0.000001, "twice the sensitivity, twice the turn")
+	near(set.y, -base.y * 2.0, 0.000001, "inverted")
+	Settings.v["look_sens"] = saved[0]
+	Settings.v["look_invert"] = saved[1]
