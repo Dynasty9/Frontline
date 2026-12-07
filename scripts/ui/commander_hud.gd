@@ -290,13 +290,10 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	var r := size.y * 0.42
 	# the eyepiece: everything outside the circle dark, the edge soft
-	var ring := PackedVector2Array()
-	for i in 65:
-		ring.append(c + Vector2.from_angle(TAU * i / 64.0) * r)
-	var out := PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y), Vector2(0, 0)])
-	for i in range(64, -1, -1):
-		out.append(ring[i])
-	ci.draw_colored_polygon(out, EYEPIECE)
+	# (one arc as wide as from the ring to the far corners: a polygon with the
+	# circle cut out of it is one the triangulator quietly gives up on)
+	var wide := c.length() - r + 4.0
+	ci.draw_arc(c, r + wide * 0.5, 0.0, TAU, 96, EYEPIECE, wide + 2.0)
 	ci.draw_arc(c, r, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.85), 22.0 * k)
 	ci.draw_arc(c, r - 11.0 * k, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.4), 10.0 * k)
 	# the wire across, broken round the middle
