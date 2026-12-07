@@ -2123,7 +2123,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - **Volumetric clouds** (`volumetric_clouds.gd`, on in Cinematic and a toggle in photo mode; not in the browser):
     the painted or physical sky's flat cloud layer gives way to clouds with depth, after Schneider ("The Real-time
     Volumetric Cloudscapes of Horizon Zero Dawn", SIGGRAPH 2015). A slab of air over the battle (each mood its own
-    base, thickness, deck fill, cumulus-or-stratus and density: `VolumetricClouds.LAYERS`) is marched along each view
+    base, thickness, deck fill, cumulus-or-stratus, density, variety and towers: `VolumetricClouds.LAYERS`) is marched along each view
     ray over a round earth. Where the cloud is and how thick comes from the cloud shadows' own pattern and drift,
     softened, read where the sun's ray through the slab meets the ground, so each patch of shade on the field lies
     under the cloud that casts it (the shadows spread 3.5 times wider while the clouds are on, to their size); far
@@ -2142,21 +2142,31 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     its edges and creases, so billows stand out bright with dark folds between), a darker base and the sky's light
     from above and below, integrated over each step the energy-conserving way (Hillaire 2016); far clouds sink into
     the sky's haze. The sun's colour lights them, so golden hour and dusk paint them gold and orange against shaded
-    sides the colour of the sky. The view's clouds are marched at half the resolution (the sky shader's half-res
-    pass), and where that answer is neither clear sky nor solid cloud (an edge, the thin stuff trailing from one)
-    the ray is marched again for the very pixel, for how much cloud it meets and no lighting (the cloud's colour
-    there stays the half-res pass's, which varies slowly), so silhouettes are sharp at full
-    resolution: about 1.9 ms together at 1080p on a fast card with the sky filling the view. The engine fogs the
-    half-res pass's output as it does the finished sky, which would fog the clouds twice; a quarter-res pass drawn
-    black holds just that fog, and it is taken off. Each ray's start is dithered by a
-    baked 64 x 64 tile of blue noise (void-and-cluster; moved on every frame under FSR 2 or TAA), whose error has
-    no rows or clumps in it, so what grain is left is fine and even and no weave or streaks show; the sky's lighting map takes a coarse march of its own. A broad second reading of the pattern
+    sides the colour of the sky. Marching every ray of the view every frame is what clouds cost, and clouds change slowly: so
+    the march is done for a map of the whole sky instead (`cloud_dome.gd`: the sky above the eye unfolded onto a
+    2048 x 2048 square, half an octahedron, 14 to 20 texels a degree), a strip of it a frame, a whole drawing in
+    about a second. The sky shader only reads the map: each view ray is followed to the level the clouds lie on,
+    and the map is read in the direction that spot lay in when the map was drawn, from where the eye then was and
+    at the wind's drift of then, so the clouds slide past a moving camera and drift every frame between drawings.
+    The map is kept twice, one half read while the other is drawn, each from one place and moment so no seam shows
+    between strips; a change of weather is drawn all at once. With no sky in view (the command camera's usual look
+    down) a strip is drawn only every fourth frame. It costs about 0.4 ms a frame with the sky in view and under
+    0.1 ms without, whatever the screen's size (it was 1.9 ms at 1080p marched for the view), and the sky's lighting
+    map reads the same dome. Each ray's start is dithered by a baked 64 x 64 tile of blue noise (void-and-cluster),
+    whose error has no rows or clumps in it, so what grain is left is fine and even. One sky holds several kinds of
+    cloud. Read broader still, the pattern says which kind the low cloud is in each quarter of the sky, from sheets
+    of stratocumulus (flat, spread wide) to heaped cumulus, and which cumulus tower over the rest (congestus), each
+    mood its own variety and towers. Far above them two flat layers are drawn in the sky shader itself from a baked
+    pattern (`cloud_high.png`; each mood its share, `VolumetricClouds.HIGH`): cirrus at 9 km, long curving streaks
+    of ice, brightest round the sun and the last cloud lit at dusk, and altocumulus at 4.5 km, a mackerel field of
+    small puffs with bright rims and grey middles, which over a deck of rain cloud is altostratus, one grey sheet
+    behind the breaks; hazy weather adds a thin veil of cirrostratus. A broad second reading of the pattern
     leaves stretches of sky sparse and heaps the cumulus up in others. A deck's base hangs lower where it is
-    thick and lifts where it thins, so overcast and snow skies show swags and brighter gaps. Over fair-weather cumulus two fifths of the
-    flat layer stays as streaks of cirrus far above, and the soft cloud banks round the mountains are hidden while
+    thick and lifts where it thins, so overcast and snow skies show swags and brighter gaps. The sky's own flat cloud layer and the soft cloud banks round the mountains are hidden while
     these clouds are drawn. Midday trades its photograph for the scattered or
-    painted sky, whose clouds would clash. The camera reaches the shader through a global (`vc_eye`), so moving it
-    never re-renders the sky's lighting.
+    painted sky, whose clouds would clash. The camera and the dome's own eye reach the sky shader through globals
+    (`vc_eye`, `vc_dome_from`, `vc_dome_wind`), so neither moving the camera nor a new drawing re-renders the sky's
+    lighting.
   - **Time passes** (`time_of_day.gd`, on in Cinematic): the battle's light moves on as it goes. The battle opens at
     its mood's hour (dawn 07:00, midday 13:00, golden hour 16:30, dusk 18:30, night 01:00) and the clock runs six
     times as fast as life, so golden hour reaches full night in about forty minutes and a night battle sees the sky

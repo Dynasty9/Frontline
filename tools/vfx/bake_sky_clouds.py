@@ -17,6 +17,9 @@ Also assets/sky/cloud_dither.png, 64 x 64 of blue noise (Ulichney's
 void-and-cluster, 1993): where along its first step each pixel's ray starts.
 Its error has no rows, columns or clumps in it, so it reads as a fine even
 grain and not as a pattern.
+
+And assets/sky/cloud_high.png, 512 x 512 and tiling: the flat layers of cloud
+far above the cumulus (high_clouds), cirrus, altocumulus and where they lie.
 """
 
 import os
@@ -121,6 +124,79 @@ def blue_noise(n: int, rng: np.random.Generator) -> np.ndarray:
 	return rank.reshape(n, n) / (n * n - 1)
 
 
+def spectral(n: int, rng: np.random.Generator, beta: float, ax: float = 1.0, ay: float = 1.0, lo: float = 1.0) -> np.ndarray:
+	"""Tiling noise of a 1/f^beta spectrum, about 0..1 (mean 0.5, a fifth of it a deviation):
+	`ax` over `ay` stretches its features along x; nothing coarser than `lo` waves a tile."""
+	f = np.fft.fftfreq(n) * n
+	fx, fy = np.meshgrid(f, f, indexing="ij")
+	r = np.sqrt((fx * ax) ** 2 + (fy * ay) ** 2)
+	amp = np.where(np.sqrt(fx * fx + fy * fy) >= lo, 1.0 / np.maximum(r, 1e-6) ** beta, 0.0)
+	v = np.real(np.fft.ifft2(amp * np.exp(2j * np.pi * rng.random((n, n)))))
+	return 0.5 + 0.2 * (v - v.mean()) / v.std()
+
+
+def warped(v: np.ndarray, dx: np.ndarray, dy: np.ndarray) -> np.ndarray:
+	"""v read (dx, dy) texels aside, wrapping, between texels."""
+	n = v.shape[0]
+	i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+	x, y = i + dx, j + dy
+	x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+	fx, fy = x - x0, y - y0
+	return (v[x0 % n, y0 % n] * (1 - fx) * (1 - fy) + v[(x0 + 1) % n, y0 % n] * fx * (1 - fy)
+		+ v[x0 % n, (y0 + 1) % n] * (1 - fx) * fy + v[(x0 + 1) % n, (y0 + 1) % n] * fx * fy)
+
+
+def worley2(n: int, cells: int, rng: np.random.Generator) -> np.ndarray:
+	"""1 - the distance to the nearest of one random point a cell, tiling at n, in the flat."""
+	pts = rng.random((cells, cells, 2))
+	g = (np.arange(n) + 0.5) / n * cells
+	x, y = np.meshgrid(g, g, indexing="ij")
+	cx, cy = np.floor(x).astype(int), np.floor(y).astype(int)
+	best = np.full(x.shape, 9.0)
+	for dx in (-1, 0, 1):
+		for dy in (-1, 0, 1):
+			ix, iy = cx + dx, cy + dy
+			p = pts[ix % cells, iy % cells]
+			best = np.minimum(best, (ix + p[..., 0] - x) ** 2 + (iy + p[..., 1] - y) ** 2)
+	return 1.0 - np.clip(np.sqrt(best), 0.0, 1.0)
+
+
+def smoothstep(lo: float, hi: float, v: np.ndarray) -> np.ndarray:
+	t = np.clip((v - lo) / (hi - lo), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+def high_clouds(n: int, rng: np.random.Generator) -> np.ndarray:
+	"""The flat layers far above the cumulus, a channel each: r, cirrus (ice
+	drawn out by the wind into long curving fibres, in tufts with trails); g,
+	altocumulus (a field of small rounded puffs, ranked in rows: a mackerel
+	sky); b, a broad even pattern that says where either is (ranked, so a
+	threshold of it covers that share of the sky)."""
+	# fibres: noise far longer than wide, fine across and smooth along, bent by a
+	# slow swirl; thick in the tufts they trail from and thinning along the trail
+	fib = spectral(n, rng, 1.1, 9.0, 1.0, 3.0) * 0.6 + spectral(n, rng, 0.9, 16.0, 1.0, 16.0) * 0.4
+	sway = (spectral(n, rng, 3.2, 1.0, 1.0, 1.0) - 0.5) * n * 0.16
+	fib = warped(fib, sway * 0.3, sway)
+	tuft = spectral(n, rng, 2.2, 3.0, 1.0, 2.0) * 0.7 + spectral(n, rng, 2.0, 1.0, 1.0, 3.0) * 0.3
+	tuft = warped(tuft, sway * 0.3, sway)
+	cirrus = smoothstep(0.38, 0.85, fib) * smoothstep(0.46, 0.72, tuft) + 0.35 * smoothstep(0.55, 0.8, tuft) ** 2
+	# puffs: cells, large and small, their edges crumbled a little, the rows a
+	# ripple across them
+	bend = (spectral(n, rng, 3.0, 1.0, 1.0, 1.0) - 0.5) * 9.0
+	g = (np.arange(n) + 0.5) / n
+	gx, gy = np.meshgrid(g, g, indexing="ij")
+	rows = 0.5 + 0.5 * np.sin(2.0 * np.pi * (gx * 9.0 + gy * 4.0) + bend)
+	puff = worley2(n, 18, rng) * 0.7 + worley2(n, 37, rng) * 0.3
+	puff = warped(puff, (spectral(n, rng, 2.0, 1.0, 1.0, 4.0) - 0.5) * 9.0, (spectral(n, rng, 2.0, 1.0, 1.0, 4.0) - 0.5) * 9.0)
+	puff += (spectral(n, rng, 1.3, 1.0, 1.0, 10.0) - 0.5) * 0.25
+	alto = smoothstep(0.36, 0.8, puff * (0.78 + 0.22 * rows))
+	broad = spectral(n, rng, 2.2, 1.0, 1.0, 1.0)
+	rank = np.empty(n * n)
+	rank[np.argsort(broad, axis=None)] = np.arange(n * n) / (n * n - 1.0)
+	out = np.stack([cirrus / cirrus.max(), alto, rank.reshape(n, n)], axis=-1)
+	return np.clip(np.round(out * 255.0), 0, 255).astype(np.uint8)
+
+
 def main() -> int:
 	rng = np.random.default_rng(2015)
 	n = 64
@@ -141,6 +217,7 @@ def main() -> int:
 	atlas(detail, 8).save(os.path.join(ROOT, "assets/sky/cloud_detail.png"), optimize=True)
 	blue = blue_noise(64, np.random.default_rng(1993))
 	Image.fromarray(np.round(blue * 255.0).astype(np.uint8), mode="L").save(os.path.join(ROOT, "assets/sky/cloud_dither.png"), optimize=True)
+	Image.fromarray(high_clouds(512, np.random.default_rng(1802)), mode="RGB").save(os.path.join(ROOT, "assets/sky/cloud_high.png"), optimize=True)
 	print("cloud volumes baked: shape %d^3 (mean %.2f), detail %d^3 (mean %.2f)" % (n, shape.mean(), m, detail.mean()))
 	return 0
 

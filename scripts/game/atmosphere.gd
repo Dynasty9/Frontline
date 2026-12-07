@@ -1625,6 +1625,7 @@ func _vclouds_wanted() -> bool:
 
 
 var _vc_on := false  # whether the sky is drawing them now
+var _dome: CloudDome  # their picture of the whole sky, while it is
 var _sky_shader: Shader  # the painted sky's own shader (sky_mat's without the clouds)
 
 
@@ -1634,6 +1635,14 @@ func _apply_vclouds() -> void:
 	var on := _vclouds_wanted()
 	_vc_on = on
 	CloudShadow.set_spread(VolumetricClouds.SPREAD if on else 1.0)
+	if on and _dome == null:
+		_dome = CloudDome.new()
+		add_child(_dome)
+	elif not on and _dome:
+		_dome.queue_free()
+		_dome = null
+	if _dome:
+		_dome.set_params(VolumetricClouds.params(self))
 	for m: ShaderMaterial in [sky_mat, _phys_sky]:
 		if m == null:
 			continue
@@ -1643,11 +1652,26 @@ func _apply_vclouds() -> void:
 		var want: Shader = VolumetricClouds.shader_for(base) if on else base
 		if m.shader != want:
 			m.shader = want
-		VolumetricClouds.apply(m, self, on)
+		VolumetricClouds.apply(m, self, _dome)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)  # (the banks give way to them)
-	if on and world and world.cam and world.cam.cam:
-		VolumetricClouds.set_eye(world.cam.cam.global_position, Engine.get_frames_drawn())
+	if on:
+		_vclouds_step(0.0)
+
+
+## A frame of the volumetric clouds: where the eye is, and the next strip of
+## their picture of the sky.
+func _vclouds_step(dt: float) -> void:
+	var cam: Camera3D = world.cam.cam if world and world.cam else null
+	if cam == null or not cam.is_inside_tree():
+		_dome.step(Vector3(0.0, 60.0, 0.0), true, dt)
+		return
+	var eye := cam.global_position
+	VolumetricClouds.set_eye(eye)
+	# is any sky in view: the highest corner of the picture looks over the horizon
+	var view := cam.get_viewport().get_visible_rect().size
+	var up := maxf(cam.project_ray_normal(Vector2.ZERO).y, cam.project_ray_normal(Vector2(view.x, 0.0)).y)
+	_dome.step(eye, up > -0.03, dt)
 
 
 ## The painted sky's colours for the light now (on the painted sky, or the
@@ -1967,8 +1991,8 @@ func base_exposure() -> float:
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
-	if _vc_on and world and world.cam and world.cam.cam:
-		VolumetricClouds.set_eye(world.cam.cam.global_position, Engine.get_frames_drawn())
+	if _vc_on:
+		_vclouds_step(_dt)
 	if world:
 		world.vp("atmosphere", _t0)
 

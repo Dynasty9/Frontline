@@ -2,10 +2,12 @@ extends Node
 ## Volumetric clouds (VolumetricClouds) go in and out of the real Atmosphere's
 ## skies cleanly: switched on, the painted and the physical sky take the copy
 ## of their shader with the clouds (and keep every colour they had), the flat
-## cloud layer goes, each mood lights its own slab, midday trades its
+## cloud layer goes, the dome the clouds are drawn into (CloudDome) is made and
+## drawn strip by strip, each mood lights its own slab, midday trades its
 ## photograph for a sky the clouds can stand in, and the cloud shadows spread
 ## to the clouds' size; switched off, every sky has its own shader back, the
-## flat layer returns and the shadows shrink to what they were. Photo mode's
+## flat layer returns, the dome is gone and the shadows shrink to what they
+## were. Photo mode's
 ## own choice works over the setting. The injected shader keeps its sky drawing
 ## whole. Windowed (not --headless) it also draws a few frames of each, so a
 ## shader that doesn't compile shows as a SHADER ERROR.
@@ -52,19 +54,23 @@ func _check_settings() -> void:
 	for m in Atmosphere.MOODS:
 		_check("%s has its slab of cloud" % m, VolumetricClouds.LAYERS.has(m))
 		var l: Array = VolumetricClouds.LAYERS.get(m, [])
-		_check("%s: a cloud base over the hills and a slab of some thickness" % m, l.size() == 5 and float(l[0]) >= 600.0 and float(l[1]) >= 400.0)
+		_check("%s: a cloud base over the hills and a slab of some thickness" % m, l.size() == 7 and float(l[0]) >= 600.0 and float(l[1]) >= 400.0)
+		_check("%s has its high cloud" % m, (VolumetricClouds.HIGH.get(m, []) as Array).size() == 4)
 
 
-## The injected sky keeps its own drawing whole, in the full-res pass, with the
-## clouds laid over it last.
+## The injected sky keeps its own drawing whole, with the clouds laid over it
+## last: read from the dome, never marched in the sky itself.
 func _check_inject() -> void:
 	for code: String in [Atmosphere.with_photo(Atmosphere.SKY_SHADER), PhysicalSky.base_shader().code]:
 		var out := VolumetricClouds.inject(code)
-		_check("a half-res pass", out.contains("use_half_res_pass") and out.contains("if (AT_HALF_RES_PASS)"))
+		_check("the sky reads the dome, and marches nothing", out.contains("vc_dome") and not out.contains("vol_clouds(") and not out.contains("use_half_res_pass"))
 		_check("braces balance", out.count("{") == out.count("}"), "%d / %d" % [out.count("{"), out.count("}")])
 		_check("the clouds go over the finished sky", out.find("col = col * vcf.a + vcf.rgb;") < out.rfind("COLOR = col;"))
 		_check("the sky's own drawing is all there", out.contains(code.substr(code.find("{", code.find("void sky()")) + 1, 200)))
-		_check("one render_mode", out.count("render_mode") == 1)
+		_check("no render_mode added", out.count("render_mode") == code.count("render_mode"))
+	var march := VolumetricClouds.dome_shader().code
+	_check("the dome's shader has the march", march.contains("vol_clouds(") and march.begins_with("shader_type canvas_item;"))
+	_check("the dome's braces balance", march.count("{") == march.count("}"))
 
 
 ## The pattern the clouds read is the shadows' own, softened and a quarter the size.
@@ -124,18 +130,23 @@ func _check_toggle() -> void:
 			await _frames(2)
 			Settings.v.vol_clouds = true
 			a._apply_cinematic()
-			await _frames(3)
+			for i in 3:
+				if a._dome:
+					a._dome.step(Vector3(0.0, 60.0, 0.0), true, 0.016)
+				await _frames(1)
 			var on: ShaderMaterial = a.env.sky.sky_material
 			var what := "%s (Physical sky %s)" % [mood, phys]
 			if not supported:
 				_check("%s: nothing changes where they can't be drawn" % what, on == sky0 and on.shader == shader0 and not a._vc_on)
 			else:
 				_check("%s: on" % what, a._vc_on and float(on.get_shader_parameter("vc_on")) == 1.0)
-				_check("%s: the sky's shader with the clouds" % what, on.shader.code.contains("vol_clouds("))
-				_check("%s: of the flat layer only cirrus, and none under a deck" % what, is_equal_approx(float(on.get_shader_parameter("flat_clouds")),
-						VolumetricClouds.CIRRUS * clampf(1.0 - float(VolumetricClouds.LAYERS[mood][2]) * 3.0, 0.0, 1.0)))
+				_check("%s: the sky's shader with the clouds" % what, on.shader.code.contains("vc_clouds("))
+				_check("%s: the flat layer gone" % what, float(on.get_shader_parameter("flat_clouds")) == 0.0)
+				_check("%s: the dome is there, and the sky reads it" % what, a._dome != null and on.get_shader_parameter("vc_dome") == a._dome.get_texture())
+				_check("%s: its own high cloud" % what, on.get_shader_parameter("vc_high_k") == Vector4(VolumetricClouds.HIGH[mood][0], VolumetricClouds.HIGH[mood][1],
+					VolumetricClouds.HIGH[mood][2], VolumetricClouds.HIGH[mood][3]))
 				_check("%s: no photograph to stand them in" % what, on != a._photo_sky)
-				_check("%s: its own slab" % what, on.get_shader_parameter("vc_layer") == Vector4(VolumetricClouds.LAYERS[mood][0], VolumetricClouds.LAYERS[mood][1],
+				_check("%s: its own slab" % what, a._dome.params.vc_layer == Vector4(VolumetricClouds.LAYERS[mood][0], VolumetricClouds.LAYERS[mood][1],
 					VolumetricClouds.LAYERS[mood][2], VolumetricClouds.LAYERS[mood][3]))
 				_check("%s: the painted sky keeps its colours" % what, a.sky_mat.get_shader_parameter("zenith") == zenith)
 				_check("%s: the shadows spread to the clouds' size" % what, is_equal_approx(CloudShadow._spread, VolumetricClouds.SPREAD))
@@ -146,6 +157,7 @@ func _check_toggle() -> void:
 			_check("%s: off again, the same sky as before" % what, off == sky0 and off.shader == shader0, "%s %s" % [off, off.shader])
 			_check("%s: off again, the flat layer back" % what, off.get_shader_parameter("flat_clouds") == null or float(off.get_shader_parameter("flat_clouds")) == 1.0)
 			_check("%s: off again, the shadows as they were" % what, is_equal_approx(CloudShadow._spread, 1.0) and not a._vc_on)
+			_check("%s: off again, no dome" % what, a._dome == null)
 			# photo mode's own choice, over the setting
 			a.look_override = {"vol_clouds": true}
 			a._apply_cinematic()

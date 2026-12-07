@@ -1,6 +1,6 @@
 +++
 title = "Clouds with depth"
-summary = "On Cinematic, and in photo mode, the flat painted clouds give way to real cumulus: bright sunlit tops, grey bases, a silver lining against the sun, coloured by golden hour and dusk, and their shadows crossing the field beneath them."
+summary = "On Cinematic, and in photo mode, the flat painted clouds give way to real ones: cumulus with bright sunlit tops and grey bases, a silver lining against the sun, sheets, mackerel skies and cirrus above them, coloured by golden hour and dusk, and their shadows crossing the field beneath them."
 kind = "new"
 
 [[comparisons]]
@@ -32,9 +32,12 @@ caption = "From the command camera tilted low, golden hour's cumulus fill the sk
   a Clouds switch of its own on any preset.
 - Every time of day has its own sky: fair-weather cumulus at midday, golden-lit heaps in the evening, pink and orange
   undersides at dusk, faint moonlit cloud at night, and a low, dark deck in rain, overcast and snow.
-- Thin cirrus streaks the sky far above them in fair weather.
+- One sky holds several kinds of cloud: heaped cumulus with the odd one towering over the rest, flat sheets of
+  stratocumulus in another quarter of the sky, a mackerel field of small altocumulus puffs higher up, and streaks of
+  cirrus above them all, the last cloud still lit at dusk. Behind the breaks in a rain deck is a grey sheet, not blue.
 - The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.
 - With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash
   with them.
-- They cost under two milliseconds a frame at 1080p on a fast graphics card with the sky filling the view, and nothing
-  while the camera looks down at the ground. The browser version keeps the painted clouds.
+- They are drawn into a map of the whole sky a strip at a time, about once a second, and slide and drift between
+  drawings, so they cost about 0.4 milliseconds a frame on a fast graphics card with the sky in view, under 0.1 while
+  the camera looks down at the ground, at any screen size. The browser version keeps the painted clouds.
