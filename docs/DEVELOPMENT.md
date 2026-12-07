@@ -73,9 +73,11 @@ answering is stopped as before.
 The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
 launch or `--prewarm`): once the game's classes are compiled it has the files any
 battle's view reads the first time (`World.view_assets`: the ground's material
-photographs, the infantry's character and rifle) read on the loader's threads, and
-builds the opening convoys' truck models a piece a frame (`World.warm_models`), so a
-battle's loading screen waits for neither.
+photographs, the infantry's character and rifle, and the animation clips a soldier's
+full model fits to his rig, `SoldierModel.clip_files`) read on the loader's threads, and
+builds the opening convoys' truck models a piece a frame and then the shapes the trees
+come in (`World.warm_models`, `Structure.warm_tree_shapes`; the shapes are kept from one
+battle to the next), so a battle's loading screen waits for none of them.
 
 Run a measured 500-unit case with:
 

@@ -2440,21 +2440,7 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var kind := v & 15
 	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
-	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
-	var template: Node3D = _tree_shapes.get(key)
-	if template == null:
-		template = Node3D.new()
-		_snag = snag
-		var rng := RandomNumberGenerator.new()
-		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
-		var bake := Mats.Bake.new()
-		if conifer:
-			_conifer(bake, rng)
-		else:
-			_broadleaf(bake, rng, kind == 1)
-		_snag = false
-		bake.commit(template)
-		_tree_shapes[key] = template
+	var template := _tree_shape(kind, conifer, snag, shape)
 	# its own turn about the trunk, and a tenth bigger or smaller
 	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
 	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
@@ -2471,8 +2457,55 @@ const TREE_SHAPES := 24
 static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
 
 
-## The battle is over: the shapes go with it (they were never in the tree).
+## One of the shapes the trees of a kind come in, made the first time it's
+## wanted: every tree of that shape is a copy of it, turned and sized.
+static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Node3D:
+	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
+	var template: Node3D = _tree_shapes.get(key)
+	if template == null:
+		template = Node3D.new()
+		_snag = snag
+		var rng := RandomNumberGenerator.new()
+		rng.seed = (shape + 1) * 7919 + kind + (100 if conifer else 0)
+		var bake := Mats.Bake.new()
+		if conifer:
+			_conifer(bake, rng)
+		else:
+			_broadleaf(bake, rng, kind == 1)
+		_snag = false
+		bake.commit(template)
+		_tree_shapes[key] = template
+	return template
+
+
+## The kinds of living tree a map plants (tree_model: a kind, and whether it
+## came out a conifer), each in TREE_SHAPES shapes.
+const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true]]
+static var _trees_warmed := 0
+
+
+## The trees' shapes made ahead, for up to `budget_us` a call (and at least
+## one), while the menu is up: a battle's opening view has a few hundred trees
+## in some eighty of the shapes, each a couple of milliseconds to make the
+## first time, a sixth of a second of every loading screen. They're kept from
+## one battle to the next. True once they're all made.
+static func warm_tree_shapes(budget_us: int) -> bool:
+	var started := Time.get_ticks_usec()
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true  # (as a view's trees are built: their triangles kept for the blocks they're merged into)
+	while _trees_warmed < TREE_KINDS.size() * TREE_SHAPES:
+		var kind: Array = TREE_KINDS[_trees_warmed / TREE_SHAPES]
+		_tree_shape(kind[0], kind[1], false, _trees_warmed % TREE_SHAPES)
+		_trees_warmed += 1
+		if Time.get_ticks_usec() - started >= budget_us:
+			break
+	Mats.keep_flat = kept
+	return _trees_warmed >= TREE_KINDS.size() * TREE_SHAPES
+
+
+## The shapes let go (they were never in the tree): the tests, and the game's end.
 static func clear_tree_shapes() -> void:
+	_trees_warmed = 0
 	for template: Node3D in _tree_shapes.values():
 		template.free()
 	_tree_shapes.clear()
