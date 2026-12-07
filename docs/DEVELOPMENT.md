@@ -577,11 +577,13 @@ tree, so a test may add children and await frames. A test fails on any error whi
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own:
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
+slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
 
 ```
-cd tests && node --test unit.test.mjs                   # all of them, about a minute and a half
-FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named
+cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
 ```

@@ -6,6 +6,7 @@
 //
 //   node run.mjs --shard=2/4     this shard's files (CI runs one per job)
 //   node run.mjs                 every file
+//   node run.mjs a.test.mjs ...  those files
 //   node run.mjs --plan=4        print how 4 shards would split, run nothing
 //   node run.mjs --write-times   also record each file's time in timings.json
 //
@@ -25,8 +26,12 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TIMES = path.join(here, "timings.json");
 
+const named = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const opt = Object.fromEntries(
-  process.argv.slice(2).map((a) => {
+  process.argv
+    .slice(2)
+    .filter((a) => a.startsWith("--"))
+    .map((a) => {
     const [k, v] = a.replace(/^--/, "").split("=");
     return [k, v ?? true];
   }),
@@ -80,7 +85,7 @@ function runFile(file) {
 
 async function main() {
   const times = readTimes();
-  const files = testFiles();
+  const files = named.length ? named.map((f) => path.basename(f)) : testFiles();
   if (opt.plan) {
     for (const [i, s] of plan(files, times, Number(opt.plan)).entries()) {
       console.log(`shard ${i + 1}: ~${Math.round(s.total)} s of files`);
@@ -114,7 +119,7 @@ async function main() {
     for (const r of results) times[r.file] = Math.round(r.secs);
     const sorted = Object.fromEntries(
       Object.keys(times)
-        .filter((f) => files.includes(f))
+        .filter((f) => testFiles().includes(f))
         .sort()
         .map((f) => [f, times[f]]),
     );
