@@ -1807,6 +1807,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Shade under men and vehicles** (`unit_shade.gd`; every renderer, the browser included): the sky's light shut
+  out round a man's boots and under a vehicle's hull (ambient occlusion), soft, so from the command camera a man
+  stands on the field rather than on a photograph of it, and a tank sits on the ground. The ground draws it itself
+  (the ground's, the roads' and the town paving's shaders), so nothing covers it or flickers against it. Each frame
+  the men and vehicles the view shows near where the camera looks go to those shaders as uniform arrays (no
+  texture: the browser has none spare for the ground), each a capsule (round for a man, drawn out when he lies down;
+  a vehicle's hull), sorted into a 16 by 16 grid of 16 m cells so a pixel tests only the few in its own cell. It
+  darkens a little more and spreads a little wider further off, and is faint close up, where a man's own shadow
+  does the work. Only what the view draws casts one, so the fog of war hides a man's shade with him; men on a
+  floor, a roof or a bridge, in a vehicle or in the air cast none on the ground below. Looks only.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's

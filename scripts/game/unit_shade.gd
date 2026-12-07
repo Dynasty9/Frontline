@@ -1,0 +1,361 @@
+class_name UnitShade
+extends Node
+## The soft shade on the ground round a man's boots and under a vehicle's
+## hull: the sky's light shut out where something stands close over the
+## ground (ambient occlusion, which the sun's shadow map is far too coarse to
+## give and the contact shadows don't: they take only the sun's light). From
+## the command camera, fifty metres up, it is what stands a man on the field
+## rather than on a photograph of it: the eye finds the dark under him before
+## the figure, as it does in an aerial photograph.
+##
+## The ground draws it itself, so nothing can cover it or flicker against it
+## (a dark disc laid at a man's feet was covered by the ground's own relief a
+## few centimetres up, and drew differently on each renderer). Each frame the
+## men and vehicles the view shows near the camera go to the shaders that
+## draw the ground (Atmosphere.GROUND_SHADER), the roads (ROAD_SHADER) and the
+## town's paving (Mats' surface shader, on its street materials only) as
+## uniform arrays: no texture, as the browser's renderer has none spare for
+## the ground (ShaderBudget). Each is a capsule: a round one for a man (drawn
+## out along him when he lies down), a long one for a vehicle's hull. They are
+## sorted into a grid of cells round where the camera looks, so a pixel of
+## ground tests only the few that stand in its own cell.
+##
+## Only what this view draws (Soldier/Vehicle._view_process decide that from
+## the fog of war), so a hidden man's shade never gives him away. Looks only:
+## nothing here reaches the simulation.
+
+## Cells along each side of the grid, and how wide each is (m). The shaders
+## know GRID (UnitShade.GLSL); the grid stands round where the camera looks,
+## AHEAD beyond it (_looking_at).
+const GRID := 16
+const CELL := 16.0
+const AHEAD := 20.0
+## Capsules the shaders can take (counting each once per cell it reaches),
+## and the most in any one cell (a pixel's worst case).
+const MAX := 128
+const PER_CELL := 24
+## How dark the shade is at its darkest, at the command camera's distance
+## (the shaders take some off close up, where a man's own shadow is plenty).
+const STRENGTH := 0.8
+## How often the list of men and vehicles near the camera is gathered again
+## (s); their positions are read every frame.
+const GATHER_EVERY := 0.25
+## A man or vehicle this far above the ground (m) is on a floor, a roof, a
+## bridge or in the air: the ground under him isn't where he stands.
+const ABOVE := 1.2
+
+## A man: the capsule's radius, how far past it the shade reaches (m) and how
+## dark it is under him (0..1); lying down, he is a capsule HALF_PRONE either
+## way along his body.
+const MAN := Vector3(0.25, 0.8, 0.9)
+const MAN_LOW := Vector3(0.32, 0.8, 0.9)
+const HALF_PRONE := 0.6
+## A vehicle: past its hull, and how dark at the hull's edge.
+const HULL_REACH := 1.1
+const HULL_DARK := 0.9
+
+## FL_DEBUG_UNIT_SHADE=0 turns it off (before/after renders), =N scales it.
+static var debug_scale := float(OS.get_environment("FL_DEBUG_UNIT_SHADE")) if OS.has_environment("FL_DEBUG_UNIT_SHADE") else 1.0
+
+var world: World
+## Off, the shaders are told there is nothing (the GPU bench's probe).
+var on := true
+## Men and vehicles near the camera, nearest first: what each frame reads;
+## and each one's hull (a vehicle's width, height, length; zero for a man).
+var _near: Array = []
+var _hull := PackedVector3Array()
+var _gather_t := 0.0
+var _mats: Array[ShaderMaterial] = []
+var _mats_t := 0.0
+## Whether the grid reaches the town's paved streets: only then do the street
+## materials need this frame's shade (each is a few more arrays to send).
+var _streets := false
+var _street_mats: Array[ShaderMaterial] = []
+## The shaders' arrays: per cell its first capsule * 256 + how many (four
+## cells a vec4), and per capsule where (x, z, half its length as a vector)
+## and its size (radius, reach, darkness).
+var _cells := PackedVector4Array()
+var _at := PackedVector4Array()
+var _size := PackedVector4Array()
+var _was_empty := false
+## Scratch (sized once): every capsule found this frame, and the cells it reaches.
+var _u_at := PackedVector4Array()
+var _u_size := PackedVector4Array()
+var _u_box := PackedInt32Array()
+var _count := PackedInt32Array()
+var _fill := PackedInt32Array()
+## How many capsules the shaders were given last frame (tests read it).
+var shown := 0
+## FL_DEBUG_UNIT_SHADE_COST=1: what it costs a frame, every 300 frames.
+static var _debug_cost := OS.has_environment("FL_DEBUG_UNIT_SHADE_COST")
+var _cost_us := 0
+var _cost_n := 0
+
+
+func _init() -> void:
+	name = "UnitShade"
+	# after the men and vehicles have moved and decided whether they're seen
+	process_priority = 100
+	_cells.resize(GRID * GRID / 4)
+	_at.resize(MAX)
+	_size.resize(MAX)
+	_u_at.resize(MAX)
+	_u_size.resize(MAX)
+	_u_box.resize(MAX * 4)
+	_count.resize(GRID * GRID)
+	_fill.resize(GRID * GRID)
+
+
+## The materials that draw shade: the ground's, the roads', and (while the
+## grid reaches the town) the street materials of Mats' surface shader with
+## every copy made of them, gathered again now and then as the town's chunks
+## are built.
+func _materials(streets: bool) -> void:
+	_mats.clear()
+	if world.atmo:
+		for m in [world.atmo.ground_mat, world.atmo.road_mat]:
+			if m:
+				_mats.append(m)
+	if not streets:
+		# (leaving the town: its paving keeps no shade behind)
+		for m in _street_mats:
+			m.set_shader_parameter(&"unit_shade_grid", Vector4.ZERO)
+		_street_mats.clear()
+		return
+	_street_mats = Mats.street_mats()
+	for m in _street_mats:
+		_mats.append(m)
+		m.set_shader_parameter(&"unit_shade_on", true)
+
+
+func _process(dt: float) -> void:
+	if world == null or not world.has_view or world.cam == null:
+		return
+	var t0 := Time.get_ticks_usec()
+	_view_tick(dt)
+	world.vp("unit_shade", t0)
+	if _debug_cost:
+		_cost_us += Time.get_ticks_usec() - t0
+		_cost_n += 1
+		if _cost_n == 300:
+			print("UNIT_SHADE %.1f us a frame, %d capsules" % [_cost_us / 300.0, shown])
+			_cost_us = 0
+			_cost_n = 0
+
+
+
+func _view_tick(dt: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var centre := _looking_at(camera)
+	var half := GRID * CELL * 0.5
+	var origin := Vector2(centre.x - half, centre.z - half)
+	var streets := world.town_rect.has_area() and world.town_rect.grow(8.0).intersects(Rect2(origin, Vector2(GRID * CELL, GRID * CELL)))
+	_mats_t -= dt
+	if _mats_t <= 0.0 or streets != _streets:
+		_mats_t = 3.0
+		_streets = streets
+		_materials(streets)
+	_gather_t -= dt
+	if _gather_t <= 0.0:
+		_gather_t = GATHER_EVERY
+		_gather(origin, camera.global_position)
+	var n := _capsules(origin) if on else 0
+	shown = n
+	if n == 0 and _was_empty:
+		return
+	_was_empty = n == 0
+	var grid := Vector4(origin.x, origin.y, 1.0 / CELL, STRENGTH * debug_scale if n > 0 else 0.0)
+	for m in _mats:
+		m.set_shader_parameter(&"unit_shade_grid", grid)
+		if n > 0:
+			m.set_shader_parameter(&"unit_shade_cells", _cells)
+			m.set_shader_parameter(&"unit_shade_at", _at)
+			m.set_shader_parameter(&"unit_shade_size", _size)
+
+
+## Where the camera looks on the ground, and AHEAD beyond it (the far half
+## of the picture holds more of the field than the near half). The camera's
+## own ray, as the battle's director and photo mode move it as they like.
+func _looking_at(camera: Camera3D) -> Vector3:
+	var eye := camera.global_position
+	var fwd := -camera.global_basis.z
+	var flat := Vector3(fwd.x, 0.0, fwd.z)
+	flat = flat.normalized() if flat.length_squared() > 0.0001 else Vector3.ZERO
+	var height := eye.y - world.ground_y(eye)
+	var reach := 120.0
+	if fwd.y < -0.05:
+		reach = minf(height / -fwd.y, 300.0)
+	var at := eye + fwd * reach
+	return Vector3(at.x, 0.0, at.z) + flat * AHEAD
+
+
+## The men and vehicles that could stand in the grid, those within NEAR of
+## the camera first (so when there are more than the shaders hold, it's the
+## far ones that go without: a sort by distance cost more than all the rest).
+const NEAR := 110.0
+
+
+func _gather(origin: Vector2, eye: Vector3) -> void:
+	_near.clear()
+	_hull.clear()
+	var lo := origin - Vector2(8.0, 8.0)
+	var hi := origin + Vector2(GRID * CELL + 8.0, GRID * CELL + 8.0)
+	var later: Array = []
+	var later_hull := PackedVector3Array()
+	var near2 := NEAR * NEAR
+	for e in world.soldiers:
+		if not is_instance_valid(e):
+			continue
+		var s: Soldier = e
+		if s.gone or s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN or s.riding != null:
+			continue
+		var p := s.position
+		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
+			continue
+		if p.y - _ground(p) > ABOVE:
+			continue
+		if eye.distance_squared_to(p) < near2:
+			_near.append(s)
+			_hull.append(Vector3.ZERO)
+		else:
+			later.append(s)
+			later_hull.append(Vector3.ZERO)
+	for e in world.vehicles:
+		if not is_instance_valid(e):
+			continue
+		var v: Vehicle = e
+		if v.gone or v.model == null or v.is_boat() or v.is_air():
+			continue
+		var p := v.position
+		if p.x < lo.x or p.z < lo.y or p.x > hi.x or p.z > hi.y:
+			continue
+		if p.y - _ground(p) > ABOVE + 1.0:
+			continue
+		if eye.distance_squared_to(p) < near2:
+			_near.append(v)
+			_hull.append(v._hull_size())
+		else:
+			later.append(v)
+			later_hull.append(v._hull_size())
+	_near.append_array(later)
+	_hull.append_array(later_hull)
+
+
+## The ground under p as the terrain has it, dug and cratered (World.ground_y
+## less its trench floors and bridge decks: a man in a trench is still on the
+## ground here, a man on a bridge above it).
+func _ground(p: Vector3) -> float:
+	return world.terrain.deform_at(p) if world.terrain else 0.0
+
+
+## This frame's capsules, sorted into the grid's cells. Returns how many the
+## shaders hold (a capsule in two cells counting twice).
+func _capsules(origin: Vector2) -> int:
+	var n := 0
+	for k in _near.size():
+		if n >= MAX:
+			break
+		var o: Variant = _near[k]
+		if not is_instance_valid(o):
+			continue
+		var e: Node3D = o
+		if not e.visible:
+			continue
+		var p := e.position
+		var yaw := e.rotation.y
+		var half := Vector2.ZERO
+		var size := MAN
+		var hull := _hull[k]
+		if hull.x > 0.0:
+			var r := hull.x * 0.5
+			half = Vector2(sin(yaw), cos(yaw)) * maxf(0.0, hull.z * 0.5 - r)
+			size = Vector3(r, HULL_REACH, HULL_DARK)
+		else:
+			var s: Soldier = e
+			if s.posture == Soldier.Post.PRONE or s.life == Soldier.Life.DOWNED:
+				half = Vector2(sin(yaw), cos(yaw)) * HALF_PRONE
+				size = MAN_LOW
+			elif s.posture == Soldier.Post.CROUCH:
+				size = MAN_LOW
+		# the cells its shade can reach, grown as far off as the shaders grow it
+		var reach := half.length() + size.x + size.y * 1.8
+		var x0 := clampi(floori((p.x - reach - origin.x) / CELL), 0, GRID - 1)
+		var x1 := clampi(floori((p.x + reach - origin.x) / CELL), 0, GRID - 1)
+		var z0 := clampi(floori((p.z - reach - origin.y) / CELL), 0, GRID - 1)
+		var z1 := clampi(floori((p.z + reach - origin.y) / CELL), 0, GRID - 1)
+		if p.x + reach < origin.x or p.z + reach < origin.y or p.x - reach > origin.x + GRID * CELL or p.z - reach > origin.y + GRID * CELL:
+			continue
+		_u_at[n] = Vector4(p.x, p.z, half.x, half.y)
+		_u_size[n] = Vector4(size.x, size.y, size.z, 0.0)
+		_u_box[n * 4] = x0
+		_u_box[n * 4 + 1] = x1
+		_u_box[n * 4 + 2] = z0
+		_u_box[n * 4 + 3] = z1
+		n += 1
+	# count each cell's capsules, then lay them out cell by cell
+	_count.fill(0)
+	for i in n:
+		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
+			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
+				_count[z * GRID + x] += 1
+	var total := 0
+	for c in GRID * GRID:
+		var k := mini(_count[c], PER_CELL)
+		k = mini(k, MAX - total)
+		_count[c] = k
+		_fill[c] = total
+		total += k
+	for c in GRID * GRID / 4:
+		var q := c * 4
+		_cells[c] = Vector4(_fill[q] * 256 + _count[q], _fill[q + 1] * 256 + _count[q + 1], _fill[q + 2] * 256 + _count[q + 2], _fill[q + 3] * 256 + _count[q + 3])
+	# _fill now walks forward as each cell is filled; _count is what's left of its room
+	for i in n:
+		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
+			for x in range(_u_box[i * 4], _u_box[i * 4 + 1] + 1):
+				var c := z * GRID + x
+				if _count[c] <= 0:
+					continue
+				_at[_fill[c]] = _u_at[i]
+				_size[_fill[c]] = _u_size[i]
+				_fill[c] += 1
+				_count[c] -= 1
+	return total
+
+
+## The shaders' side: the arrays, and how much of the sky's light the men and
+## vehicles here take off the ground at p, seen from dist metres (0..1). The
+## shade spreads a little and darkens further off, so a man still stands on
+## the ground at the command camera's distance; close up it is faint, his own
+## shadow and the contact shadows doing the rest. Locals start us_, as a
+## uniform may not share a name with any local in the shaders it's pasted into.
+const GLSL := """
+uniform vec4 unit_shade_grid = vec4(0.0, 0.0, 0.0625, 0.0);  // the grid's corner (x, z), 1 / its cell size, how dark (0: none) (UnitShade)
+uniform vec4 unit_shade_cells[64];  // per cell its first capsule * 256 + how many, four cells a vec4
+uniform vec4 unit_shade_at[128];  // per capsule: x, z, half its length (a vector)
+uniform vec4 unit_shade_size[128];  // per capsule: radius, reach past it, how dark
+float unit_shade(vec3 us_p, float us_dist) {
+	if (unit_shade_grid.w <= 0.0) { return 0.0; }
+	vec2 us_c = (us_p.xz - unit_shade_grid.xy) * unit_shade_grid.z;
+	if (min(us_c.x, us_c.y) < 0.0 || max(us_c.x, us_c.y) >= 16.0) { return 0.0; }
+	int us_i = int(us_c.y) * 16 + int(us_c.x);
+	vec4 us_q = unit_shade_cells[us_i >> 2];
+	int us_k = us_i & 3;
+	int us_v = int(us_k == 0 ? us_q.x : (us_k == 1 ? us_q.y : (us_k == 2 ? us_q.z : us_q.w)) + 0.5);
+	int us_first = us_v >> 8;
+	int us_n = us_v & 255;
+	float us_grow = mix(1.0, 1.8, smoothstep(25.0, 90.0, us_dist));
+	float us_lit = 1.0;
+	for (int us_j = 0; us_j < us_n; us_j++) {
+		vec4 us_a = unit_shade_at[us_first + us_j];
+		vec4 us_s = unit_shade_size[us_first + us_j];
+		vec2 us_d = us_p.xz - us_a.xy;
+		float us_t = clamp(dot(us_d, us_a.zw) / max(dot(us_a.zw, us_a.zw), 0.0001), -1.0, 1.0);
+		float us_r = length(us_d - us_a.zw * us_t) - us_s.x;
+		float us_o = clamp(1.0 - us_r / (us_s.y * us_grow), 0.0, 1.0);
+		us_lit *= 1.0 - us_o * us_o * us_s.z;
+	}
+	return (1.0 - us_lit) * unit_shade_grid.w * mix(0.5, 1.0, smoothstep(20.0, 70.0, us_dist)) * (1.0 - smoothstep(200.0, 260.0, us_dist));
+}
+"""

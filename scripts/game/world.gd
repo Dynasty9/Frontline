@@ -91,6 +91,7 @@ var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
 var structure_view: StructureView
 var soldier_view: SoldierViewBatch
+var unit_shade: UnitShade  # the soft shade on the ground round the men and vehicles shown (view only)
 var fog: FogView  # the fog of war drawn over the ground and the minimap (clients and a host with a view)
 var atmo: Atmosphere
 var view_team := -1  # whose fog of war we render (spectators can switch)
@@ -332,6 +333,9 @@ func build() -> void:
 		soldier_view.world = self
 		add_child(soldier_view)
 		soldier_view.prime_kinds()
+		unit_shade = UnitShade.new()
+		unit_shade.world = self
+		add_child(unit_shade)
 		if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
 			# A battle opens with the same squads on each side (MapGen.generate):
 			# their men's distant poses are made now, on the workers, while the
