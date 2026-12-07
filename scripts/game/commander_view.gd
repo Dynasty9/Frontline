@@ -475,7 +475,8 @@ func _place(_dt: float) -> void:
 	elif not inside:
 		# over his right shoulder, in closer as he aims
 		var right := aim.cross(Vector3.UP).normalized()
-		eye = head + right * lerpf(0.6, 0.45, ads) + Vector3.UP * 0.3 - aim * lerpf(3.3, 1.5, ads)
+		# (far enough to the side that he stands left of the middle, out of the line of fire)
+		eye = head + right * lerpf(0.9, 0.55, ads) + Vector3.UP * 0.22 - aim * lerpf(3.0, 1.4, ads)
 		# (a bank behind him: the camera comes in to his side of it)
 		var hit: Dictionary = world.terrain.ray_ground(head, eye) if world.terrain != null else {}
 		if not hit.is_empty():
