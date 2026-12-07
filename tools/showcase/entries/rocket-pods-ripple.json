@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/rocket-pods-ripple.md",
+  "title": "Helicopter rockets ripple off the pods",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "A helicopter's rocket salvo no longer leaves all at once: the rockets ripple off the pods, left and right in turn, an eighth of a second apart, and stream down on the target one behind another.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=air --seed=1 by day, the attack helicopter's first salvo (6.0 s) at the AA truck; the battle is the same up to it on both sides. Before from 0acdca05 (main), after from this branch.",
+  "rationale": "The change is how the salvo is spaced out in the air, which a matched before/after pair shows at two moments: the rockets side by side in pairs before, one after another now. A clip would show the same at more cost.",
+  "source_ref": "dines/projectiles-round6 (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rocket-pods-ripple/ripple-before-after.jpg",
+      "sha256": "882945ffcc49fe3be6f39df316ef2b976acd810003397599105906ce7f8ddc05",
+      "caption": "Before | after, two rows: crops x500-1500 y0-560 of the frames at 6.32 s and 6.68 s, each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=air --seed=1 --mood=day --nohud --focus=-8,-20 --zoom=50 --pitch=-10."
+    }
+  ],
+  "output": null
+}
