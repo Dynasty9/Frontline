@@ -2,7 +2,7 @@
   "entry": "changelog/unreleased/pilot-hud-naval.md",
   "summary": "Take the wheel of a boat and you get the instruments its coxswain has: an outboard's dials in an RHIB, and on anything bigger a bridge with a gyro compass, rudder indicator, engines, echo sounder and navigation radar.",
   "medium": "still",
-  "stage": "--scenario=naval fixtures, --pilot-take, seat and sight views; shot profile, Low, off-screen at 1280x720",
+  "stage": "--scenario=naval fixtures, --pilot=KIND, seat and sight views; shot profile, Low, off-screen at 1280x720",
   "rationale": "Consoles, bridge and director are layouts, read as stills.",
   "source_ref": "e3d8ab28",
   "sources": [

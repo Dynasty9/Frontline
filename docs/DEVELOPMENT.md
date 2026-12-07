@@ -386,7 +386,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
-                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, missile (reload), smoke (a grenade)
+                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)

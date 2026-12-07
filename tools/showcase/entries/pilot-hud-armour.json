@@ -2,7 +2,7 @@
   "entry": "changelog/unreleased/pilot-hud-armour.md",
   "summary": "At the controls of a tank, an APC or an anti-aircraft vehicle you now look through its own instruments: a NATO or Soviet-pattern gunner's sight, a driver's panel, and a radar scope with a missile seeker.",
   "medium": "still",
-  "stage": "--scenario=tank and --scenario=airdef fixtures, --pilot-take, sight and seat views; shot profile, Low, off-screen at 1280x720",
+  "stage": "--scenario=tank and --scenario=airdef fixtures, --pilot=KIND, sight and seat views; shot profile, Low, off-screen at 1280x720",
   "rationale": "Sights and panels are layouts: a still of each sight pattern, the driver's panel and the air-defence radar shows them.",
   "source_ref": "e3d8ab28",
   "sources": [

@@ -2,7 +2,7 @@
   "entry": "changelog/unreleased/pilot-hud-wheeled-artillery.md",
   "summary": "At the controls of a car, a truck, a self-propelled gun or a rocket launcher you now get that vehicle's own instruments: a dial cluster in the seat, the weapon's real sight, and a gun-laying panel that shows where the round will fall.",
   "medium": "still",
-  "stage": "wheeled and artillery fixtures, --pilot-take, seat and sight views; shot profile, Low, off-screen at 1280x720",
+  "stage": "wheeled and artillery fixtures, --pilot=KIND, seat and sight views; shot profile, Low, off-screen at 1280x720",
   "rationale": "Dial clusters, weapon-station screens and gun-laying panels are layouts, read as stills.",
   "source_ref": "e3d8ab28",
   "sources": [
