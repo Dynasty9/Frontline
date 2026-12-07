@@ -4,12 +4,13 @@ summary = "With a squad selected, the dots that show where each man will go, and
 kind = "fixed"
 
 [[screenshots]]
-file = "after.jpg"
-caption = "A rifle squad's places by the cursor, in a mission played solo"
+file = "places.jpg"
+caption = "Five places for five men, and what cover the ground gives"
 
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: nothing by the cursor"
+[[comparisons]]
+before = "before.jpg"
+after = "after.jpg"
+caption = "A rifle squad selected in a mission played solo: the men's places and the cover there show by the cursor again."
 +++
 
 - Playing solo (a mission, or a battle against the AI) or in a battle you joined, pointing at the ground with a squad selected showed
