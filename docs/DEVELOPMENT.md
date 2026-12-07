@@ -292,6 +292,7 @@ for that work; this report does not establish its cost.
 
 Run `godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=structure_index` for building-index
 lifecycle checks and a same-process FOB lookup comparison with 1,000 scenery objects.
+See [the performance strategy](PERFORMANCE_STRATEGY.md) for where the time goes now and what to work on next.
 See [simulation scaling](SIMULATION_SCALING.md) for the performance investigation and
 the proposed route to larger maps and a separate simulation process.
 
