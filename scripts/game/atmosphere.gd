@@ -1805,6 +1805,9 @@ func _tone(i: int) -> Vector3:
 
 func _exit_tree() -> void:
 	_take_backdrop(true)  # (its worker writes to this, here or not)
+	if _forest_planting != null:
+		_forest_planting.finish()  # (nothing is left running on a worker)
+		_forest_planting = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
@@ -2933,11 +2936,17 @@ func _update_deform(dt: float) -> void:
 		if grass:
 			grass.request_rebuild(0.2)  # the clumps take their moisture from this bake
 		_bake_scenery(sun.basis.z)
-		if forest == null:
+		if forest == null and not world.loaded and world.has_view:
+			# (a battle still loading: the woods beyond the map are planted on a
+			# worker while the rest comes in, see _forest_tick)
+			if _forest_planting == null:
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)
 			forest.setup(self)
-		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
+		if forest:
+			forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 		_update_terrain_probe(true)
 		if air:
 			air.survey()
@@ -2957,6 +2966,33 @@ func _update_deform(dt: float) -> void:
 				light_probes.terrain_changed(rect)
 		tm.deform_dirty.clear()
 	_deform_tiles.flush()
+	if _forest_planting != null and _forest_planting.done():
+		_forest_tick()
+
+
+## The woods beyond the map, being planted on a worker while a battle loads
+## (DistantForest.plant_later): working out where a million places' worth of
+## trees stand was most of a second in one frame, behind the loading screen.
+var _forest_planting: DistantForest.Planting
+
+
+## Whether something the first view needs is still being made (the loading
+## screen stays up for it: the far woods never pop in over the hills).
+func warming() -> bool:
+	return _forest_planting != null
+
+
+## The planting, done, becomes the forest: lit and hazed as the ground is now.
+func _forest_tick() -> void:
+	var planted := _forest_planting
+	_forest_planting = null
+	if forest != null:
+		return
+	forest = DistantForest.new()
+	add_child(forest)
+	forest.setup(self, planted)
+	if _scenery_bake:
+		forest.set_lighting(_scenery_bake.get_texture(), _baked_light)
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
