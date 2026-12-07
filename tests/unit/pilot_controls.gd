@@ -68,7 +68,7 @@ func test_controls_cross_the_wire_as_they_were_snapped() -> void:
 	p.lift = -0.21
 	p.aim_yaw = 2.71828
 	p.aim_pitch = -0.4
-	p.buttons = PilotInput.FIRE | PilotInput.HOVER
+	p.buttons = PilotInput.FIRE | PilotInput.HOVER | PilotInput.JUMP
 	p.snap()
 	var b := StreamPeerBuffer.new()
 	p.write(b)
@@ -155,6 +155,43 @@ func test_a_helicopter_answers_stick_collective_and_pedals() -> void:
 	_fly(heli, _hands(0.0, 0.0, 0.0, -1.0, PilotInput.HOVER), 30.0)
 	near(heli.position.y, 0.15, 0.01, "collective down puts her back on the ground")
 	_done()
+
+
+func test_flown_by_where_he_looks_the_nose_follows_the_sight() -> void:
+	_field()
+	var heli := _vehicle("hummingbird", Vector3(0, 20.0, 0))
+	heli.velocity = Vector3.ZERO
+	# a quarter turn to the right of where she faces, the nose comes round and settles there
+	var look := wrapf(heli.rotation.y - PI * 0.5, -PI, PI)
+	var follow := _hands(0.0, 0.0, 0.0, 0.0, PilotInput.HOVER | PilotInput.FOLLOW)
+	follow.aim_yaw = look
+	follow.snap()
+	_fly(heli, follow, 1.0)
+	var off := absf(wrapf(heli.rotation.y - follow.aim_yaw, -PI, PI))
+	check(off < PI * 0.5 - 0.3, "she's coming round to the sight (%.2f rad off)" % off)
+	var most := 0.0
+	for i in 150:
+		_fly(heli, follow, 1.0 / 30.0)
+		most = maxf(most, absf(wrapf(heli.rotation.y - follow.aim_yaw, -PI, PI)))
+	near(wrapf(heli.rotation.y - follow.aim_yaw, -PI, PI), 0.0, 0.03, "and settles on it")
+	# forward is forward of the nose, wherever the sight has taken it
+	_fly(heli, _with_aim(_hands(1.0, 0.0, 0.0, 0.0, PilotInput.HOVER | PilotInput.FOLLOW), look), 4.0)
+	check(Defs.flat(heli.velocity).dot(Defs.dir_of(look)) > 4.0, "W flies her the way he looks (%.1f m/s)" % heli.speed)
+	# a bank at speed no longer carries the nose off the sight
+	_fly(heli, _with_aim(_hands(1.0, 0.0, 1.0, 0.0, PilotInput.FOLLOW), look), 3.0)
+	near(wrapf(heli.rotation.y - look, -PI, PI), 0.0, 0.08, "sliding right at speed she still looks where he does")
+	# a drone the same
+	var drone := _vehicle("darter", Vector3(30.0, 20.0, 0))
+	var east := wrapf(drone.rotation.y - 1.0, -PI, PI)
+	_fly(drone, _with_aim(_hands(0.0, 0.0, 0.0, 0.0, PilotInput.FOLLOW), east), 4.0)
+	near(wrapf(drone.rotation.y - east, -PI, PI), 0.0, 0.05, "a drone turns to the sight too")
+	_done()
+
+
+func _with_aim(p: PilotInput, yaw: float) -> PilotInput:
+	p.aim_yaw = yaw
+	p.snap()
+	return p
 
 
 func test_a_boat_answers_engines_and_helm() -> void:

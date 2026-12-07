@@ -53,8 +53,8 @@ changes any of them:
 | Defenses | Emplacements are crewed by any idle soldier standing next to them. Right-click a bunker with a squad to garrison it. Select a mortar pit for HE / smoke fire missions |
 | Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
-| At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter W / S / A / D are the stick, Q / E the pedals, Shift / Ctrl the collective, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), F or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification |
-| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot: W / S / A / D walk, Shift runs, Ctrl crouches, the mouse looks, left button fires, F reloads, G throws a grenade, V changes the view. **M** beside a vehicle of yours climbs in and takes its controls; M again steps out. **B** or Esc returns to the map |
+| At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (F, M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter or drone the nose follows the mouse: W / S fly forward and back, A / D slide, Space / Ctrl climb and descend, Q / E turn, hold Alt to look round freely, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), R or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification, **F1** shows the vehicle's controls |
+| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, V first / third person, F1 the controls. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
 | Photo mode | **F9** opens and closes it (Esc closes it too). WASD fly the way the lens looks (Shift faster, Ctrl slower), E / Q up and down, Z / C roll (Backspace levels it), hold a mouse button and drag to look, the wheel zooms, Space takes the picture, F2 hides the panel |
 | Command view | Tab tactical map (**hold Tab**: battle statistics), O order of battle (click a unit to select it and look at it, double-click to zoom in), the buttons beside the minimap turn map layers on and off (unit symbols, orders and attack plans, intelligence, fog of war, weapon ranges, soldier labels) |
 | Other | Home cycles FOBs, Space jumps to the last alert or ping (both glide there), Enter chats (Shift+Enter: team), L message history, F1 help, F3 performance overlay, **F4 field manual**, **` (or ~) the console**, Esc menu |
@@ -2796,13 +2796,23 @@ Any vehicle on your side can be driven, flown or steered by hand, the supply hau
 included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
 
 - **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
-  by, and nothing fires unless you fire it. M or Esc hands it back where it stands (or flies) and the crew carry
+  by, and nothing fires unless you fire it. F, M or Esc hands it back where it stands (or flies) and the crew carry
   on. One player to a vehicle; a vehicle that is destroyed, shot down or slung under a helicopter is let go.
 - **The same machine.** A piloted vehicle keeps its engine, brakes, grip, turning circle, hull and rotor
   (`PilotDrive`). Cars steer no tighter than full lock or than their tyres hold at speed; tracked hulls pivot on
   the spot; boats answer an engine order and a helm order as slowly as they do for their coxswain; helicopters fly
   by tilting the disc (`HelicopterFlight.step_manual`): cyclic, collective and pedals, a bank that carries the nose
   round at speed, and a hover hold that stops her when the stick is let go.
+- **Controls as games have them.** Driving, flying and the weapons each have their own keys (`Keys` contexts
+  `drive`, `fly`, `pilot`), so the same W means the throttle in a tank and the stick in a helicopter. Aircraft fly
+  the way a game's helicopters do: the `FOLLOW` button has the pedals swing the nose toward where the player looks
+  (`PilotDrive.follow_rate`, a rate proportional to the angle off, as hard as the airframe turns), so the mouse
+  steers and W / A / S / D fly her relative to her nose; Space and Ctrl are the collective and holding neither
+  holds the height. Q / E turn the look, and with it the nose, without the mouse; holding Alt looks round with the
+  nose left alone. Armed wheeled vehicles and boats seen from outside swing the sight back to the hull's line after a second
+  of a still mouse while moving (`PilotView._centring`), as a driving game's camera does; never in the other
+  views. F1 draws the controls card (`PilotHud.controls`): every key that
+  vehicle answers to as the player has them bound.
 - **Guns.** The mouse lays the sight and the turret follows at its own traverse rate, so the gun can lag the
   sight. Weapons keep their rates of fire and reloads. The main gun and machine guns fire along the gun's line;
   self-propelled guns drop a round at a range set by how high the sight is laid; missiles need a vehicle, aircraft
@@ -2911,13 +2921,16 @@ paratroopers', `paradrop.gd`).
   down on a roof or in deep water, with their small chance of a hard landing, and a moment getting out of his
   harness before he can move.
 - **On foot.** The player's keys are his hands: forward, back and sidesteps relative to where he looks, Shift to
-  run, Ctrl to crouch, the left button to fire, F to reload (he reloads by himself when the magazine is empty), G
+  sprint (not while aiming or firing), C or Ctrl to crouch, Z prone (a crawl at 0.28 of a walk; a man who would
+  walk while prone is stood back up, so he crawls), Space to jump (3.6 m/s up, over low walls), the left button
+  to fire, the right to aim (0.6 of the pace), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace
   over a soldier's ground: slowed by what slows them, stopped by walls and deep water, over low walls, through
   doors. His rifle is a soldier's rifle (`Soldier._shoot`: its spread, its rate of fire, its magazine), laid on the
-  line he looks along, with a little help toward an enemy within half a metre of that line. He has 130 health
-  against a rifleman's 100 and two grenades.
-- **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, M climbs in and takes its
+  line he looks along, with a little help toward an enemy within half a metre of that line. How steady he holds it
+  scales his spread (`CommanderBody.steady`): aimed 1.3, from the hip 0.8, kneeling 1.1, prone 1.25. He has 130
+  health against a rifleman's 100 and two grenades.
+- **Into a vehicle.** Within 4 m of a vehicle of his side that nobody else is driving, F (or M) climbs in and takes its
   controls (the same piloting as above; he takes no passenger's seat). M hands the vehicle back and puts him on
   the ground beside it, still in the player's hands; from a boat he steps onto the bank within reach, and with no
   bank in reach she isn't handed back; out of a helicopter more than 15 m up he jumps as a paratrooper does and comes down under his canopy. If
@@ -2927,11 +2940,21 @@ paratroopers', `paradrop.gd`).
   under his own wits, takes no orders, and Shift+M puts the player back in him. Killed or downed, the player is
   back at the map camera over where he fell and can drop again 60 seconds later; there is no other penalty. One
   living commander to a player.
-- **Views.** Over his right shoulder (the camera comes in from a bank behind him) and through his eyes; V changes
-  between them. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
+- **Views.** Through his eyes by default, as a first-person game has it (`CommanderView`): his rifle and gloved
+  hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
+  through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
+  the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
+  with a flash. Aimed through the M4's ACOG the view becomes the scope's eyepiece at 0.27 of the field; the AK
+  aims over its iron sights. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
+  bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
+  crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);
+  aiming brings it in close. Under the canopy the camera sits behind and above him, far enough back to have the whole canopy on the
   glass, looking down the descent.
-- **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, his
-  health as steps, rounds in the magazine and in his pouches, his grenades, and the keys along the foot. Under
+- **Instruments.** `CommanderHud` is a `PilotHud`, built from the same parts: the heading tape, his name, stance
+  and health as steps bottom left, the magazine large bottom right with his reserve, a reload bar and grenade
+  pips, a crosshair that opens with his spread and fades as he aims, a hit marker (bigger for a kill, from
+  `hits` and `kills` in his telemetry), the edge reddening when he is hurt with an arc toward where it came
+  from, the prompt to climb into a vehicle in reach, and the keys along the foot. Under
   the canopy the console reads height, rate of descent, seconds to the ground and drift (how he is going
   across the ground, wind and slip together, read off how he moves).
 - **The AI** has no commander and treats a player's as any other soldier.

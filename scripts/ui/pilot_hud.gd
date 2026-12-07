@@ -61,6 +61,9 @@ func _on_draw() -> void:
 		return
 	k = face.size.y / 900.0
 	draw_hud(face, face.size)
+	draw_notices(face, face.size)
+	if view.card:
+		part_card(face, face.size, v.display_name(), controls())
 
 
 # --- what the instruments read ------------------------------------------------------------
@@ -410,6 +413,111 @@ func part_fields(ci: CanvasItem, at: Vector2, names: Array) -> void:
 		x += w + 4.0 * k
 
 
+# --- the controls card --------------------------------------------------------------------
+
+## Every key she answers to, for the controls card: [[group, [[action, what it
+## does], ...]], ...]. An action starting "@" is not a key but what is
+## written in its place ("@mouse").
+func controls() -> Array:
+	var d := v.vdef
+	var out := []
+	if v.is_air():
+		out.append(["flying", [["@mouse", "look: the nose follows"], ["fly_fwd", "forward"], ["fly_back", "back"],
+			["fly_left", "slide left"], ["fly_right", "slide right"], ["fly_up", "climb"], ["fly_down", "descend"],
+			["fly_turn_left", "turn left"], ["fly_turn_right", "turn right"], ["fly_free_look", "free look"],
+			["fly_hover", "hover hold"]]])
+	else:
+		var boat := v.is_boat()
+		out.append(["driving", [["drive_fwd", "engines ahead" if boat else "accelerate"],
+			["drive_back", "astern" if boat else "brake, reverse"], ["drive_left", "helm to port" if boat else "steer left"],
+			["drive_right", "helm to starboard" if boat else "steer right"], ["drive_brake", "brake" if boat else "handbrake"]]])
+	var arms := []
+	if PilotView.armed(v):
+		arms.append(["@mouse", "lay the sight"])
+		var main := "fire"
+		if d.has("art"):
+			main = "fire for effect"
+		elif bool(d.get("cannon", false)):
+			main = "main gun"
+		elif String(d.get("mg", "")) != "":
+			main = "machine gun"
+		if main != "fire" or d.has("art"):
+			arms.append(["pilot_fire", main])
+		if base() == "attack_heli" and int(d.get("rockets", 0)) > 0:
+			arms.append(["pilot_fire2", "rockets"])
+		elif bool(d.get("cannon", false)) and String(d.get("mg", "")) != "":
+			arms.append(["pilot_fire2", "coaxial gun"])
+		if d.has("atgm") or d.has("sam"):
+			arms.append(["pilot_missile", "missile"])
+		arms.append(["pilot_zoom", "sight zoom"])
+	if int(d.get("armor", 0)) >= 1 and not v.is_air():
+		arms.append(["pilot_smoke", "smoke"])
+	if not arms.is_empty():
+		out.append(["weapons", arms])
+	out.append(["view and seat", [["pilot_view", "next view"], ["@wheel", "zoom, or camera distance"],
+		["pilot_exit", "get out" if view.pilot.body != null else "hand back"], ["help", "this card"]]])
+	return out
+
+
+func base() -> String:
+	return v.base()
+
+
+## The card itself: a panel over the middle of the glass, a column for each
+## group of keys, in Signal's manner (corner ticks, caps, keys as caps).
+func part_card(ci: CanvasItem, size: Vector2, title: String, groups: Array) -> void:
+	var row_h := 24.0 * k
+	var col_w := 270.0 * k
+	var pad := 26.0 * k
+	var rows := 0
+	for g: Array in groups:
+		rows = maxi(rows, (g[1] as Array).size())
+	var w := col_w * groups.size() + pad * 2.0
+	var h := 86.0 * k + rows * row_h + pad
+	var box := Rect2(((size - Vector2(w, h)) * 0.5).round(), Vector2(w, h).round())
+	ci.draw_rect(Rect2(Vector2.ZERO, size), UiKit.panel_shade(0.0, 0.35))
+	ci.draw_rect(box, UiKit.panel_shade(0.0, 0.92))
+	UiKit.ticks(ci, box, UiKit.ACCENT, 12.0 * k)
+	UiKit.caps_at(ci, box.position + Vector2(pad, pad + 6.0 * k), "controls", fs(11), UiKit.FAINT)
+	UiKit.caps_at(ci, box.position + Vector2(pad, pad + 26.0 * k), title, fs(17), UiKit.TEXT)
+	var close := Keys.label("help")
+	var cw := UiKit.mono_w(close, 10) + 8.0 + 6.0 + UiKit.caps_w("close", 10)
+	var cx := box.end.x - pad - cw
+	cx += UiKit.key(ci, Vector2(cx, box.position.y + pad - 5.0 * k), close) + 6.0
+	UiKit.caps_at(ci, Vector2(cx, box.position.y + pad + 6.0 * k), "close", 10, UiKit.DIM)
+	var top := box.position.y + 76.0 * k
+	UiKit.rule(ci, Vector2(box.position.x + pad, top - 10.0 * k), Vector2(box.end.x - pad, top - 10.0 * k), UiKit.RULE2)
+	for i in groups.size():
+		var g: Array = groups[i]
+		var x := box.position.x + pad + i * col_w
+		UiKit.caps_at(ci, Vector2(x, top + 6.0 * k), String(g[0]), fs(10), UiKit.ACCENT)
+		# (the keys in a column as wide as the widest of them, what they do after)
+		var caps: Array[String] = []
+		var widest := 0.0
+		for row: Array in g[1]:
+			var id := String(row[0])
+			var cap := id.substr(1).to_upper() if id.begins_with("@") else Keys.label(id)
+			caps.append(cap if cap != "" else "-")
+			widest = maxf(widest, UiKit.mono_w(caps[-1], 10) + 8.0)
+		var y := top + 14.0 * k
+		for j in caps.size():
+			y += row_h
+			UiKit.key(ci, Vector2(x, y - 13.0 * k), caps[j])
+			UiKit.caps_at(ci, Vector2(x + widest + 12.0 * k, y), String(g[1][j][1]), fs(11), UiKit.TEXT)
+
+
+## What the glass says over everything else when it matters: the rotor still
+## coming up to speed (she won't lift till it's there).
+func draw_notices(ci: CanvasItem, size: Vector2) -> void:
+	if v.is_heli() and v.rotor_rpm < 0.999:
+		var at := Vector2(size.x * 0.5, size.y * 0.5 - 96.0 * k)
+		caps_c(ci, at, "rotor spooling up", fs(14), UiKit.WARN)
+		var bar := Rect2(at.x - 80.0 * k, at.y + 10.0 * k, 160.0 * k, 4.0 * k)
+		ci.draw_rect(bar, UiKit.RULE2, false, 1.0)
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(v.rotor_rpm, 0.0, 1.0), bar.size.y)), UiKit.WARN)
+		mono_c(ci, at + Vector2(0.0, 30.0 * k), "%d%%" % int(v.rotor_rpm * 100.0), fs(11), UiKit.DIM)
+
+
 # --- the plain set ------------------------------------------------------------------------
 
 ## Everything on the glass. A family's HUD overrides this.
@@ -519,11 +627,11 @@ func draw_weapons(ci: CanvasItem, at: Vector2) -> void:
 
 ## The keys he's most likely to want, across the foot of the glass.
 func draw_keys(ci: CanvasItem, at: Vector2) -> void:
-	var keys := [["pilot_view", "view"], ["pilot_exit", "hand back"]]
+	var keys := [["pilot_view", "view"], ["pilot_exit", "get out" if view.pilot.body != null else "hand back"], ["help", "controls"]]
 	if view.view_name() == PilotView.SIGHT:
 		keys.push_front(["pilot_zoom", "zoom"])
 	if v.is_heli():
-		keys.push_front(["pilot_hover", "hover hold"])
+		keys.push_front(["fly_hover", "hover hold"])
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0

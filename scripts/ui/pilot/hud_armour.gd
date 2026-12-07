@@ -258,7 +258,11 @@ func _field_readout(ci: CanvasItem, at: Vector2) -> void:
 	UiKit.mono_at(ci, Vector2(at.x - w * 0.5, at.y), text, fs(18), UiKit.TEXT)
 	var up := loaded()
 	var col := UiKit.GOOD if up else UiKit.WARN
-	ci.draw_rect(Rect2(at.x - w * 0.5 - 22.0 * k, at.y - 13.0 * k, 12.0 * k, 12.0 * k), col, up, 1.5)
+	var lamp := Rect2(at.x - w * 0.5 - 22.0 * k, at.y - 13.0 * k, 12.0 * k, 12.0 * k)
+	if up:
+		ci.draw_rect(lamp, col)
+	else:
+		ci.draw_rect(lamp, col, false, 1.5)
 	UiKit.caps_at(ci, Vector2(at.x + w * 0.5 + 10.0 * k, at.y), round_name(), fs(12), col)
 
 

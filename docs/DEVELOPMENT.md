@@ -381,11 +381,12 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --pilot-view=Outside|Seat|Sight|Hatch                 the view from it
 --pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
                                                       off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
+--pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
 --drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
                                                       run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
-                                                      --pilot-view=Shoulder|Eyes and --pilot-hold work for him too: throttle, strafe, lift (1 runs,
-                                                      -1 crouches), aim (the bearing he looks along, radians to the left of up the map), pitch,
-                                                      fire, missile (reload), smoke (a grenade)
+                                                      --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
+                                                      sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
+                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, missile (reload), smoke (a grenade)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)

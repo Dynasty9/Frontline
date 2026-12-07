@@ -76,21 +76,56 @@ test("on foot he walks, runs, crouches and fires as his player has him", async (
   assert.ok(Math.abs(he.pos[0] - landed.pos[0]) < 0.5, "straight");
   assert.ok(Math.abs(he.yaw) < 0.01, "facing the way he looks");
 
-  // sideways at a run, still looking up the field
-  await game.order(0, "pilot_input", { strafe: 1, lift: 1, aim_yaw: 0 });
+  // sideways he walks, still looking up the field
+  await game.order(0, "pilot_input", { strafe: 1, aim_yaw: 0 });
   await game.step(2);
   let now = await commander();
-  const ran = now.pos[0] - he.pos[0];
-  assert.ok(ran > 9, `two seconds at a run, to his right (${ran.toFixed(1)} m)`);
+  const stepped = now.pos[0] - he.pos[0];
+  assert.ok(stepped > 5 && stepped < 8, `two seconds' walk, to his right (${stepped.toFixed(1)} m)`);
+
+  // forward, the sprint key held: a run
+  he = now;
+  await game.order(0, "pilot_input", { throttle: 1, lift: 1, aim_yaw: 0 });
+  await game.step(2);
+  now = await commander();
+  const ran = he.pos[1] - now.pos[1];
+  assert.ok(ran > 9, `two seconds at a sprint (${ran.toFixed(1)} m)`);
+
+  // with his rifle up he can't sprint: a walk, slower than his usual
+  he = now;
+  await game.order(0, "pilot_input", { throttle: 1, lift: 1, aim: true, aim_yaw: 0 });
+  await game.step(2);
+  now = await commander();
+  const aimed = he.pos[1] - now.pos[1];
+  assert.ok(aimed > 2.5 && aimed < 5.5, `aiming, he walks (${aimed.toFixed(1)} m)`);
 
   // bent double he's slower, and low
   he = now;
-  await game.order(0, "pilot_input", { throttle: 1, lift: -1, aim_yaw: 0 });
+  await game.order(0, "pilot_input", { throttle: 1, lift: -0.5, aim_yaw: 0 });
   await game.step(2);
   now = await commander();
   assert.equal(now.posture, "CROUCH");
   const crept = he.pos[1] - now.pos[1];
   assert.ok(crept > 2.5 && crept < 5, `crouched, slower (${crept.toFixed(1)} m)`);
+
+  // flat on the ground, a crawl
+  he = now;
+  await game.order(0, "pilot_input", { throttle: 1, lift: -1, aim_yaw: 0 });
+  await game.step(2);
+  now = await commander();
+  assert.equal(now.posture, "PRONE");
+  const crawled = he.pos[1] - now.pos[1];
+  assert.ok(crawled > 0.8 && crawled < 2.5, `prone, a crawl (${crawled.toFixed(1)} m)`);
+
+  // a jump: up off the ground and down again
+  await game.order(0, "pilot_input", { jump: true, aim_yaw: 0 });
+  await game.step(0.3);
+  const up = await commander();
+  assert.ok(up.height > 0.25, `in the air (${up.height} m)`);
+  await game.order(0, "pilot_input", { aim_yaw: 0 });
+  await game.step(1.5);
+  assert.ok((await commander()).height < 0.1, "and down again");
+  now = await commander();
 
   // the trigger, held: his rifle at its own rate until the magazine's empty, then he reloads
   await game.order(0, "pilot_input", { fire: true, aim_yaw: 0 });

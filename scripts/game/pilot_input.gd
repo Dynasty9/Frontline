@@ -15,8 +15,11 @@ const MISSILE := 4  # a guided missile at whatever the sight is on
 const SMOKE := 8  # the smoke dischargers
 const BRAKE := 16
 const HOVER := 32  # helicopters: hold her still when the stick is let go
+const FOLLOW := 64  # aircraft: the nose swings to where the sight looks (the pedals are the sight's)
+const AIM := 128  # on foot: the rifle up at his shoulder, looking down its sights
+const JUMP := 256  # on foot: up and over what's in front of him
 
-const BYTES := 11
+const BYTES := 12
 
 var seq := 0  # which tick's this is (16 bits, wrapping)
 var throttle := 0.0  # -1..1: drive / engines / cyclic fore and aft
@@ -64,7 +67,7 @@ func write(b: StreamPeerBuffer) -> void:
 	b.put_8(roundi(clampf(lift, -1.0, 1.0) * 127.0))
 	b.put_16(roundi(wrapf(aim_yaw, -PI, PI) / PI * 32767.0))
 	b.put_16(roundi(clampf(aim_pitch, -PI * 0.5, PI * 0.5) / PI * 32767.0))
-	b.put_u8(buttons & 0xFF)
+	b.put_u16(buttons & 0xFFFF)
 
 
 static func read(b: StreamPeerBuffer) -> PilotInput:
@@ -76,7 +79,7 @@ static func read(b: StreamPeerBuffer) -> PilotInput:
 	p.lift = b.get_8() / 127.0
 	p.aim_yaw = b.get_16() / 32767.0 * PI
 	p.aim_pitch = b.get_16() / 32767.0 * PI
-	p.buttons = b.get_u8()
+	p.buttons = b.get_u16()
 	return p
 
 

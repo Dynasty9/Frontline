@@ -169,3 +169,26 @@ func test_the_panel_reads_the_lay() -> void:
 	near(float(hud.call("mils", float(hud.call("laid")))), 1500.0, 0.5, "an eastern gun reads 1500")
 	eq(String(hud.call("mil_text", 1500.0)), "15-00", "written 15-00")
 	_done()
+
+
+func test_the_controls_card_lists_what_each_vehicle_answers_to() -> void:
+	# one of each family: the help key's card draws over every view, and every
+	# key on it is a real key
+	for kind: String in ["hunter_hmg", "tank", "scorcher", "cheetah", "mohawk", "darter", "rhib"]:
+		var v := _seat(kind)
+		v.rotor_rpm = 0.4  # (a helicopter's rotor still coming up: the notice draws as well)
+		_tele({"mg": 1.0, "cannon": 1.0, "hp": 1.0})
+		view.card = true
+		var groups: Array = hud.controls()
+		var ids: Array[String] = []
+		for g: Array in groups:
+			for row: Array in g[1]:
+				var id := String(row[0])
+				ids.append(id)
+				check(id.begins_with("@") or Keys.has(id), "%s's card: %s is a key" % [kind, id])
+		check(("fly_up" in ids) == v.is_air(), "%s's card: climb only for what flies" % kind)
+		check(("drive_brake" in ids) == not v.is_air(), "%s's card: a brake only for what drives" % kind)
+		check(("pilot_fire" in ids) == PilotView.armed(v) or kind == "hunter_hmg", "%s's card: a trigger if she's armed" % kind)
+		check("help" in ids and "pilot_exit" in ids, "%s's card: how to close it and how to get out" % kind)
+		await _draw_every_view(kind + " with the card up")
+		_done()

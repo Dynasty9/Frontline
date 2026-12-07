@@ -76,7 +76,10 @@ static func _fly(v: Vehicle, inp: PilotInput, dt: float) -> void:
 static func _uav(v: Vehicle, inp: PilotInput, dt: float) -> void:
 	var p: Dictionary = v.motion_profile()
 	var spd := float(v.vdef.speed)
-	v.yaw_rate = move_toward(v.yaw_rate, -inp.steer * float(p.hull_turn), float(p.hull_accel) * dt)
+	var turn := -inp.steer * float(p.hull_turn)
+	if inp.has(PilotInput.FOLLOW):
+		turn = follow_rate(v, inp, float(p.hull_turn))
+	v.yaw_rate = move_toward(v.yaw_rate, turn, float(p.hull_accel) * dt)
 	v.rotation.y = wrapf(v.rotation.y + v.yaw_rate * dt, -PI, PI)
 	var fwd := Defs.dir_of(v.rotation.y)
 	var want := (fwd * inp.throttle + fwd.cross(Vector3.UP) * inp.strafe * 0.6) * spd
@@ -88,6 +91,18 @@ static func _uav(v: Vehicle, inp: PilotInput, dt: float) -> void:
 	var ground := v.world.ground_y(np)
 	np.y = clampf(v.position.y + inp.lift * 4.0 * dt, ground + 4.0, ground + 80.0)
 	v.position = np
+
+
+## With `PilotInput.FOLLOW` (an aircraft flown by where her pilot looks) the
+## nose is swung toward the sight's bearing: hard while it's well off, easing
+## in as it comes round, so it settles on it rather than swinging past. Any
+## pedal he's putting in as well goes on top. The turn asked for (rad/s, left
+## positive), no faster than `most`.
+const FOLLOW_GAIN := 2.4
+
+static func follow_rate(v: Vehicle, inp: PilotInput, most: float) -> float:
+	var off := wrapf(inp.aim_yaw - v.rotation.y, -PI, PI)
+	return clampf(off * FOLLOW_GAIN - inp.steer * most, -most, most)
 
 
 ## The gun follows the sight as fast as the turret traverses, and no faster.

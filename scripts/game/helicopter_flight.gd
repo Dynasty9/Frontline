@@ -248,9 +248,15 @@ func _integrate_manual(v: Vehicle, inp: PilotInput, dt: float) -> void:
 	# --- pedals, and the bank that turns her at speed
 	var want_rate := 0.0
 	if not on_gear:
-		want_rate = -inp.steer * float(s.yaw) * (0.75 if loaded else 1.0)
-		if spd > 1.0:
-			want_rate += fast * G * tan(roll) / spd
+		var yaw_most := float(s.yaw) * (0.75 if loaded else 1.0)
+		if inp.has(PilotInput.FOLLOW):
+			# flown by where he looks: the pedals bring the nose round to the
+			# sight (PilotDrive.follow_rate), and a bank no longer turns her
+			want_rate = PilotDrive.follow_rate(v, inp, yaw_most)
+		else:
+			want_rate = -inp.steer * yaw_most
+			if spd > 1.0:
+				want_rate += fast * G * tan(roll) / spd
 	yaw_rate = move_toward(yaw_rate, want_rate, float(s.yaw_accel) * dt)
 	v.rotation.y = wrapf(v.rotation.y + yaw_rate * dt, -PI, PI)
 	var fwd := Defs.dir_of(v.rotation.y)

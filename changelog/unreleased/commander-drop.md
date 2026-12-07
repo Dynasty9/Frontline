@@ -1,6 +1,6 @@
 +++
 title = "Drop in as your commander"
-summary = "Press Shift+M and your own soldier parachutes in over the cursor. Steer the canopy down, fight on foot, and climb into any of your vehicles to drive it yourself."
+summary = "Press Shift+M and your own soldier parachutes in over the cursor. Steer the canopy down, fight on foot in first person, and climb into any of your vehicles to drive it yourself."
 kind = "new"
 
 [[screenshots]]
@@ -16,10 +16,19 @@ caption = "On foot beside a transport helicopter, close enough to climb in with 
   land, the enemy's ground included. He comes down as the paratroopers do, about 14 seconds in the air, and can be shot
   on the way down. Left alone he lands on the spot; the movement keys steer the canopy, and the ring on the
   ground is where he lands if you hold your line.
-- **On foot:** W / S / A / D walk, Shift runs, Ctrl crouches, the mouse looks, the left button fires his rifle, F
-  reloads, G throws a grenade. V changes between the view over his shoulder and through his eyes.
-- **Into a vehicle:** stand beside any vehicle of yours and press **M** to climb in and take its controls. M again
-  steps out beside it. If it's destroyed under him he is thrown clear, hurt.
+- **On foot, in first person:** you see through his eyes with his rifle in your hands. W / S / A / D move, Shift
+  sprints, C crouches (or hold Ctrl), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
+  throws a grenade.
+- **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
+  your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone
+  he holds steadier still.
+- **The feel of it:** the rifle kicks with every round, the crosshair opens as you move and fire and closes as
+  you settle, a marker shows your hits (and kills), the edge of the screen and a red arc show which way you're
+  being hit from, and the magazine count, reserve and grenades sit bottom right. V switches to the view over his
+  shoulder.
+- **Into a vehicle:** stand beside any vehicle of yours and press **F** (or M) to climb in and take its controls.
+  F again steps out beside it. If it's destroyed under him he is thrown clear, hurt.
 - **Back to the map:** **B** or Esc. He holds where he is and looks after himself; Shift+M puts you back in him.
 - **If he's killed** you're back at the map, and can drop again a minute later. Nothing else is lost.
-- The keys are in Settings > Controls, under "Orders" and "Vehicle controls".
+- **F1** shows every key for where he is: on foot, under the canopy or in a vehicle.
+- The keys are in Settings > Controls, under "Orders" and "On foot".

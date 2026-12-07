@@ -1528,6 +1528,7 @@ func _process(_dt: float) -> void:
 	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
 	# controls so (aim: the sight's bearing off the hull's, radians to the left).
+	# --pilot-card puts the controls card up (the help key's).
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
@@ -1548,13 +1549,15 @@ func _process(_dt: float) -> void:
 			var kv := part.split(":")
 			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.view.test_hold = held
+		world.pilot.view.card = args.has("pilot-card")
 	# --drop=X,Z: the player's commander comes down by parachute over that spot
 	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
 	# --pilot-hold holds his hands as it holds a
-	# vehicle's controls (throttle, strafe, lift: 1 runs, -1 crouches; aim: the
-	# bearing he looks along, radians to the left of up the map; pitch; fire;
-	# missile: reload; smoke: a grenade) and --pilot-view=Shoulder|Eyes picks
-	# the view.
+	# vehicle's controls (throttle, strafe, lift: 1 sprints, -0.5 crouches, -1
+	# goes prone; aim: the bearing he looks along, radians to the left of up the
+	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
+	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
+	# --pilot-card puts the controls card up.
 	if args.has("drop") and world.pilot and world.time > float(args.get("drop-after", 1.5)) and not world.has_meta("drop_asked"):
 		world.set_meta("drop_asked", true)
 		var spot := String(args["drop"]).split(",")
@@ -1568,6 +1571,7 @@ func _process(_dt: float) -> void:
 			var kv := part.split(":")
 			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.cview.test_hold = hands
+		world.pilot.cview.card = args.has("pilot-card")
 	# --drop-board=S: at that time he climbs into the vehicle beside him, as
 	# the key does; --drop-leave=S: the player hands back what he has then (the
 	# vehicle, or with none his commander, for the map)

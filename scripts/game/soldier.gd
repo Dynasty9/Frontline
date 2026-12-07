@@ -166,6 +166,10 @@ var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a proper
 var ctl_in: PilotInput = null  # (host) what those hands are doing
 var hide_model := false  # (view) the player is looking through his eyes
 var _ctl_starve := 0.0
+var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
+var ctl_kills := 0  # and the men they've put down
+var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
+var hop_v := 0.0  # and how fast he's going up (m/s)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
 var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)
@@ -2141,7 +2145,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	_shoot(aim_pt, aim_ent, moving, cf)
 
 
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) -> void:
+## `steady`: how much surer the shot is than a rifleman's on the move or at
+## rest (a player's commander: his rifle up at his shoulder, or fired from the
+## hip; standing, kneeling or lying down).
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -2177,6 +2184,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) ->
 		if squad.ambush_t > world.time:
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
+	accm *= steady
 	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds

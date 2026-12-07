@@ -53,8 +53,30 @@ func test_on_foot_he_walks_runs_and_creeps() -> void:
 	for i in 30:
 		p = CommanderBody.foot_step(p, walk, CommanderBody.foot_speed(walk), dt, open)
 	near(p.z, -Soldier.SPEEDS[0], 0.01, "a second's walk, the way he looks")
-	check(CommanderBody.foot_speed(_hands(1.0, 0.0, 1.0)) > CommanderBody.foot_speed(walk), "the climb key runs")
-	check(CommanderBody.foot_speed(_hands(1.0, 0.0, -1.0)) < CommanderBody.foot_speed(walk), "the descend key creeps")
+	var sprint := _hands(1.0, 0.0, 1.0)
+	var crouch := _hands(1.0, 0.0, -0.5)
+	var prone := _hands(1.0, 0.0, -1.0)
+	check(CommanderBody.foot_speed(sprint) > CommanderBody.foot_speed(walk), "the sprint key runs")
+	check(CommanderBody.foot_speed(crouch) < CommanderBody.foot_speed(walk), "crouched he creeps")
+	check(CommanderBody.foot_speed(prone) < CommanderBody.foot_speed(crouch), "and slower still flat on the ground")
+	eq(CommanderBody.stance(walk), Soldier.Post.STAND, "standing")
+	eq(CommanderBody.stance(crouch), Soldier.Post.CROUCH, "a half down is crouched")
+	eq(CommanderBody.stance(prone), Soldier.Post.PRONE, "right down is flat")
+	# a sprint is forward, with the rifle down
+	check(not CommanderBody.sprinting(_hands(0.0, 1.0, 1.0)), "no sprinting sideways")
+	check(not CommanderBody.sprinting(_hands(-1.0, 0.0, 1.0)), "or backwards")
+	var aimed := _hands(1.0, 0.0, 1.0)
+	aimed.buttons = PilotInput.AIM
+	check(not CommanderBody.sprinting(aimed), "or with the rifle at his eye")
+	check(CommanderBody.foot_speed(aimed) < CommanderBody.foot_speed(walk), "aiming, he walks slower")
+	aimed.buttons = PilotInput.FIRE
+	check(not CommanderBody.sprinting(aimed), "or firing")
+	# aimed and low, his rounds go surer than from the hip on his feet
+	var up := _hands()
+	up.buttons = PilotInput.AIM
+	check(CommanderBody.steady(up, Soldier.Post.STAND) > CommanderBody.steady(_hands(), Soldier.Post.STAND), "aimed beats the hip")
+	check(CommanderBody.steady(up, Soldier.Post.PRONE) > CommanderBody.steady(up, Soldier.Post.CROUCH), "flat beats kneeling")
+	check(CommanderBody.steady(up, Soldier.Post.CROUCH) > CommanderBody.steady(up, Soldier.Post.STAND), "kneeling beats standing")
 	eq(CommanderBody.foot_step(p, _hands(), 3.4, dt, open), p, "hands off, he stands")
 
 
@@ -81,7 +103,7 @@ func test_a_blocked_cell_stops_him_or_turns_him_along_it() -> void:
 
 
 func test_his_hands_cross_the_wire_as_a_vehicles_controls_do() -> void:
-	eq(PilotInput.BYTES, 11, "the same eleven bytes a tick")
+	eq(PilotInput.BYTES, 12, "the same twelve bytes a tick")
 	var p := _hands(1.0, -1.0, -1.0, 2.2)
 	p.seq = 4242
 	p.aim_pitch = -0.31
@@ -98,8 +120,44 @@ func test_his_hands_cross_the_wire_as_a_vehicles_controls_do() -> void:
 
 
 func test_his_keys_clash_with_nobodys() -> void:
-	for id: String in ["commander_drop", "commander_leave", "pilot_enter", "fast_rope"]:
+	for id: String in ["commander_drop", "foot_map", "pilot_enter", "fast_rope"]:
 		check(Keys.get_bind(id, 0) != Keys.NONE, "%s is bound to begin with" % id)
 		check(Keys.clashes(id, Keys.get_bind(id, 0)).is_empty(), "%s clashes with nothing (%s)" % [id, str(Keys.clashes(id, Keys.get_bind(id, 0)))])
 	for id: String in ["commander_drop", "pilot_enter", "fast_rope"]:
 		check(id in PlayerInput.KEY_ACTIONS, "the %s key reaches the battle" % id)
+
+
+func test_every_hand_has_its_own_keys() -> void:
+	# a vehicle's driving or flying keys are live with its weapons', never
+	# with each other's, and a man on foot has a set of his own: so the same
+	# key can do the natural thing in each
+	for id: String in ["drive_fwd", "drive_brake", "fly_fwd", "fly_up", "fly_down", "fly_turn_left", "fly_free_look", "fly_hover",
+			"pilot_fire", "pilot_missile", "pilot_exit", "foot_fwd", "foot_sprint", "foot_crouch", "foot_prone", "foot_jump",
+			"foot_fire", "foot_aim", "foot_reload", "foot_grenade", "foot_use", "foot_view", "foot_map"]:
+		check(Keys.has(id), "%s is a key" % id)
+		check(Keys.get_bind(id, 0) != Keys.NONE, "%s is bound to begin with" % id)
+		check(Keys.clashes(id, Keys.get_bind(id, 0)).is_empty(), "%s clashes with nothing (%s)" % [id, str(Keys.clashes(id, Keys.get_bind(id, 0)))])
+	eq(Keys.get_bind("foot_use", 0), Keys.get_bind("pilot_exit", 0), "the same key gets in and out")
+	eq(Keys.get_bind("drive_brake", 0), Keys.get_bind("fly_up", 0), "Space brakes a car and lifts a helicopter")
+	eq(Keys.get_bind("foot_reload", 0), Keys.get_bind("pilot_missile", 0), "the reload key is a vehicle's missile key")
+	check(Keys.clashes("fly_fwd", Keys.get_bind("drive_fwd", 0)).is_empty(), "driving and flying share W")
+	check(not Keys.clashes("pilot_fire", Keys.get_bind("drive_fwd", 0)).is_empty(), "but a weapon key can't take a driving one's")
+
+
+func test_the_rifle_comes_up_to_his_eye() -> void:
+	for weapon: String in ["rifle", "ak"]:
+		var h := CommanderHands.make(0, weapon)
+		add_child(h)
+		h.pose(1.0, 1.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var sight := h.gun.transform * Vector3(0.0, h.sight_y, 0.0)
+		near(sight.x, 0.0, 0.002, "%s aimed: the sight is on the middle of the lens" % weapon)
+		near(sight.y, 0.0, 0.002, "%s aimed: on the line of the eye" % weapon)
+		check(sight.z < -0.05, "%s aimed: just in front of it (%.2f)" % [weapon, sight.z])
+		h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		var hip := h.gun.transform.origin
+		check(hip.x > 0.08 and hip.y < -0.12, "%s at the hip: low and to the right (%s)" % [weapon, hip])
+		h.fired()
+		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(h.flash.visible, "%s fired: the flash" % weapon)
+		check(h.gun.transform.origin.z > hip.z, "%s fired: kicked back" % weapon)
+		h.queue_free()

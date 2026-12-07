@@ -10,6 +10,12 @@ extends Node
 ## The mouse lays the sight. The gun follows it at its own pace, so in the
 ## outside and hatch views the two can be apart (the HUD marks where the gun
 ## really points); through the gunner's sight he sees what the gun sees.
+##
+## In anything that flies the mouse is where he looks and the nose follows it
+## (`PilotInput.FOLLOW`: the pedals are the sight's), with the keys flying her
+## relative to the nose, as most games on a keyboard and mouse fly a
+## helicopter. A car's or a boat's camera drifts back in behind her when the
+## mouse is let alone and she's under way, as a driver looks where he's going.
 
 const OUTSIDE := &"Outside"
 const SEAT := &"Seat"
@@ -18,6 +24,9 @@ const HATCH := &"Hatch"
 const SIGHT_FOV := [38.0, 14.0, 6.0]
 const MOUSE_RAD := 0.0022  # radians a pixel of mouse at a 60 degree field of view
 const PITCH_MOST := 1.3
+const TURN_RATE := 1.6  # how fast the turn keys swing the view in the air (rad/s)
+const CENTRE_AFTER := 1.2  # the mouse let alone this long, a moving car's camera comes back behind her (s)
+const CENTRE_RATE := 1.8  # and how fast it swings in (rad/s, at most)
 
 var pilot: Pilot
 var world: World
@@ -34,6 +43,9 @@ var hud: PilotHud
 var test_hold := {}
 var _saved := {}
 var _hull_yaw := 0.0
+var _still_t := 0.0  # since the mouse last moved (s)
+## The controls card (the help key): every key this vehicle answers to.
+var card := false
 
 
 func _ready() -> void:
@@ -64,6 +76,8 @@ func enter(vehicle: Vehicle) -> void:
 	zoom_i = 0
 	chase = 1.0
 	hover = true
+	card = false
+	_still_t = 0.0
 	test_hold = {}
 	_hull_yaw = v.rotation.y
 	var cam := world.cam.cam
@@ -136,12 +150,20 @@ static func _axis(plus: String, minus: String) -> float:
 	return (1.0 if Keys.held(plus) else 0.0) - (1.0 if Keys.held(minus) else 0.0)
 
 
-## Whether the sight turns with the hull: from the seat, where his head
-## turns with the vehicle he's sitting in; in anything that flies, flown by
-## where the nose points; and in a vehicle with nothing to lay. Otherwise the
-## sight stays on its bearing while the hull turns under it, as a gunner's does.
+## Whether the sight turns with the hull: from a driver's seat, where his
+## head turns with the vehicle he's sitting in, and in a vehicle with nothing
+## to lay. Otherwise the sight stays on its bearing while the hull turns under
+## it, as a gunner's does. (In the air it's the other way about: the nose
+## turns to the sight.)
 func sight_rides_hull() -> bool:
-	return view_name() == SEAT or v.is_air() or not armed(v)
+	return not v.is_air() and (view_name() == SEAT or not armed(v))
+
+
+## Whether the camera of a car or boat she's driving should come round behind
+## her: an armed one under way, seen from outside, the mouse let alone a while.
+func _centring() -> bool:
+	return view_name() == OUTSIDE and not v.is_air() and not v.is_tracked() and armed(v) \
+			and _still_t > CENTRE_AFTER and absf(v.speed) > 2.0
 
 
 ## His hands, from the keys held now.
@@ -172,18 +194,32 @@ func _read() -> void:
 		return
 	if _typing():
 		return
-	c.throttle = _axis("pilot_fwd", "pilot_back")
-	if v.is_air():
-		# a stick, a collective and pedals
-		c.strafe = _axis("pilot_right", "pilot_left")
-		c.steer = _axis("pilot_yaw_right", "pilot_yaw_left")
-		c.lift = _axis("pilot_up", "pilot_down")
-	else:
-		c.steer = _axis("pilot_right", "pilot_left")
+	var dt := get_process_delta_time()
+	_still_t += dt
 	for pair: Array in [["pilot_fire", PilotInput.FIRE], ["pilot_fire2", PilotInput.FIRE2], ["pilot_missile", PilotInput.MISSILE],
-			["pilot_smoke", PilotInput.SMOKE], ["pilot_brake", PilotInput.BRAKE]]:
+			["pilot_smoke", PilotInput.SMOKE]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
+	if v.is_air():
+		# the keys fly her relative to her nose, and the nose follows the
+		# sight unless he's holding it to look about
+		c.throttle = _axis("fly_fwd", "fly_back")
+		c.strafe = _axis("fly_right", "fly_left")
+		c.lift = _axis("fly_up", "fly_down")
+		var turn := _axis("fly_turn_left", "fly_turn_right")
+		if turn != 0.0:
+			look(turn * TURN_RATE * dt, 0.0)
+		if not Keys.held("fly_free_look"):
+			c.buttons |= PilotInput.FOLLOW
+	else:
+		c.throttle = _axis("drive_fwd", "drive_back")
+		c.steer = _axis("drive_right", "drive_left")
+		if Keys.held("drive_brake"):
+			c.buttons |= PilotInput.BRAKE
+		if _centring() and not c.has(PilotInput.FIRE):
+			var off := wrapf(v.rotation.y + (PI if v.speed < 0.0 else 0.0) - c.aim_yaw, -PI, PI)
+			var ease := clampf((_still_t - CENTRE_AFTER) * 2.0, 0.0, 1.0)
+			c.aim_yaw = wrapf(c.aim_yaw + clampf(off, -CENTRE_RATE * dt, CENTRE_RATE * dt) * ease, -PI, PI)
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -193,6 +229,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		var rel := (ev as InputEventMouseMotion).relative * (MOUSE_RAD * cam.fov / 60.0)
 		look(-rel.x, -rel.y)
+		if rel.length_squared() > 0.0:
+			_still_t = 0.0
 		return
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
 		var b := (ev as InputEventMouseButton).button_index
@@ -206,15 +244,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "pilot_hover"]):
+	match Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "fly_hover", "help"]):
 		"pilot_exit":
 			pilot.release()
+		"help":
+			card = not card
 		"pilot_view":
 			next_view()
 		"pilot_zoom":
 			zoom_i = (zoom_i + 1) % SIGHT_FOV.size()
-		"pilot_hover":
-			hover = not hover
+		"fly_hover":
+			if v.is_air():
+				hover = not hover
 		_:
 			return
 	get_viewport().set_input_as_handled()

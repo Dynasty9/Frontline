@@ -17,6 +17,16 @@ const REACH := 4.0  # how near a vehicle's hull he must stand to climb in (m)
 const BAIL_HEIGHT := 15.0  # leaving a helicopter above this, he jumps with a canopy
 const STARVE := 0.5  # nothing heard from the player for this long: his hands are off
 const CROUCH_SPEED := 0.55  # bent double, of a walk
+const PRONE_SPEED := 0.28  # crawling, of a walk
+const AIM_SPEED := 0.6  # rifle up at his shoulder, of a walk
+const HOP := 3.6  # a jump's speed off the ground (m/s): up over a fence or a low wall, not much more
+const GRAVITY := 9.8
+## How much surer his shots are (`Soldier._shoot`'s `steady`): looking down
+## the sights, or from the hip; and the steadier the lower he is.
+const STEADY_AIMED := 1.3
+const STEADY_HIP := 0.8
+const STEADY_KNEEL := 1.1
+const STEADY_PRONE := 1.25
 const THROW_NEAR := 8.0  # a grenade goes no nearer than this, and no further than THROW_FAR
 const THROW_FAR := 26.0
 const SIGHT_ASSIST := 0.55  # a man this near the sight line is what the sight is on (m)
@@ -47,12 +57,42 @@ static func landing(pos: Vector3, drift: Vector3, fall: float, height: float) ->
 	return pos + Defs.flat(drift) * (maxf(height, 0.0) / maxf(fall, float(Defs.PARA.fall) * 0.5))
 
 
-## How fast his feet carry him as his hands have it: a walk, a sprint with
-## the lift key held, bent double with it pushed down.
+## How he holds himself as his hands have it (`PilotInput.lift`): standing
+## (a sprint above half), crouched (below minus a quarter), flat on the
+## ground (minus three quarters and lower).
+static func stance(inp: PilotInput) -> int:
+	if inp.lift <= -0.75:
+		return Soldier.Post.PRONE
+	return Soldier.Post.CROUCH if inp.lift < -0.25 else Soldier.Post.STAND
+
+
+## Is he sprinting: the key held, going forward, and neither aiming nor
+## firing (a man runs with his rifle across him, not at his shoulder).
+static func sprinting(inp: PilotInput) -> bool:
+	return inp.lift > 0.5 and inp.throttle > 0.0 and not inp.has(PilotInput.AIM) and not inp.has(PilotInput.FIRE)
+
+
+## How fast his feet carry him as his hands have it: a walk, a sprint,
+## slower with his rifle up, bent double or crawling.
 static func foot_speed(inp: PilotInput) -> float:
-	if inp.lift < -0.5:
-		return Soldier.SPEEDS[0] * CROUCH_SPEED
-	return Soldier.SPEEDS[2] if inp.lift > 0.5 else Soldier.SPEEDS[0]
+	match stance(inp):
+		Soldier.Post.PRONE:
+			return Soldier.SPEEDS[0] * PRONE_SPEED
+		Soldier.Post.CROUCH:
+			return Soldier.SPEEDS[0] * CROUCH_SPEED * (0.8 if inp.has(PilotInput.AIM) else 1.0)
+	if sprinting(inp):
+		return Soldier.SPEEDS[2]
+	return Soldier.SPEEDS[0] * (AIM_SPEED if inp.has(PilotInput.AIM) else 1.0)
+
+
+## How sure a shot of his is as he's standing and holding the rifle now.
+static func steady(inp: PilotInput, posture: int) -> float:
+	var k := STEADY_AIMED if inp.has(PilotInput.AIM) else STEADY_HIP
+	if posture == Soldier.Post.PRONE:
+		k *= STEADY_PRONE
+	elif posture == Soldier.Post.CROUCH:
+		k *= STEADY_KNEEL
+	return k
 
 
 ## Where one tick on foot takes him at `speed`. `can_step(from, to)` says
@@ -99,13 +139,16 @@ static func tick(s: Soldier, dt: float) -> void:
 	s.peek_up = false
 	s.blind = false
 	var wading: bool = world.water != null and world.water.depth_at(s.position) > 0.15
-	s.posture = Soldier.Post.CROUCH if inp.lift < -0.5 and not wading else Soldier.Post.STAND
+	s.posture = Soldier.Post.STAND if wading or s.hop_h > 0.0 else stance(inp)
 	var moved := _walk(s, inp, dt)
 	s.act = Soldier.Act.IDLE
-	if s.vaulting:
+	if s.vaulting or s.hop_h > 0.0:
 		s.act = Soldier.Act.VAULT
+	elif moved and s.posture == Soldier.Post.PRONE:
+		# flat on his belly he crawls (a man walking prone is stood back up)
+		s.act = Soldier.Act.CRAWL
 	elif moved:
-		s.act = Soldier.Act.RUN if inp.lift > 0.5 else Soldier.Act.WALK
+		s.act = Soldier.Act.RUN if sprinting(inp) else Soldier.Act.WALK
 	elif s.reload_t > 0.0:
 		s.act = Soldier.Act.RELOAD
 	var w := s.cur_weapon()
@@ -118,7 +161,14 @@ static func tick(s: Soldier, dt: float) -> void:
 		return
 	if inp.has(PilotInput.FIRE) and s.fire_t <= 0.0 and s.reload_t <= 0.0:
 		var seen := sight(s, inp, float(w.range))
-		s._shoot(seen[0], seen[1], moved, false)
+		var mark: Soldier = seen[1] as Soldier
+		var was := mark.hp if mark != null else 0.0
+		s._shoot(seen[0], seen[1], moved, false, steady(inp, s.posture))
+		if mark != null and (mark.hp < was or mark.life != Soldier.Life.ALIVE):
+			s.ctl_hits += 1
+			world.stat("commander_hit")
+			if mark.life != Soldier.Life.ALIVE:
+				s.ctl_kills += 1
 		# (his finger, not a rifleman's habit of bursts and pauses: the
 		# weapon's own rate for as long as the trigger is held)
 		s.burst_left = 0
@@ -137,7 +187,7 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 		var mul: float = world.terrain.speed_mul(s.position, false)
 		if kind == Nav.SLOW:
 			mul *= 0.3
-		elif kind == Nav.LOW and s._barrier_ahead(dir.normalized()):
+		elif kind == Nav.LOW and s.hop_h <= 0.0 and s._barrier_ahead(dir.normalized()):
 			s.vaulting = true
 			mul *= 0.7
 		# a shut door in his way he opens as he comes to it
@@ -150,9 +200,23 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
 		s.position = foot_step(s.position, inp, foot_speed(inp) * mul, dt, ok)
 		s._last_dir = dir.normalized()
+	# a jump: up off his feet, over what's low in front of him, and down again
+	if inp.has(PilotInput.JUMP) and s.hop_h <= 0.0 and s.posture == Soldier.Post.STAND and s.life == Soldier.Life.ALIVE:
+		s.hop_v = HOP
+		s.hop_h = 0.001
+		world.stat("commander_jump")
+	if s.hop_h > 0.0:
+		s.hop_v -= GRAVITY * dt
+		s.hop_h += s.hop_v * dt
+		if s.hop_h <= 0.0:
+			s.hop_h = 0.0
+			s.hop_v = 0.0
 	var floor_y := s.base_y + (0.5 if s.vaulting else 0.0) + s._ground()
 	var settled := s.position
-	settled.y = lerpf(settled.y, floor_y, 1.0 - exp(-dt * 12.0))
+	if s.hop_h > 0.0:
+		settled.y = floor_y + s.hop_h
+	else:
+		settled.y = lerpf(settled.y, floor_y, 1.0 - exp(-dt * 12.0))
 	s.position = settled
 	return Defs.flat(s.position - before).length_squared() > 0.000001
 
