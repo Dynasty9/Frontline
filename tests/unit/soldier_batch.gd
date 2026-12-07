@@ -73,3 +73,34 @@ func test_soldier_batches_draw_distant_poses_cheaply_with_mesh_detail() -> void:
 	world.free()
 	while Music._task >= 0:
 		await get_tree().process_frame
+
+
+## Under the loading screen the distant poses are begun as many a frame as fit
+## the time (the screen waits for the last of them); in play, one a frame.
+func test_a_loading_battle_poses_its_distant_men_many_a_frame() -> void:
+	var world := World.new()
+	var view := SoldierViewBatch.new()
+	view.world = world
+	add_child(view)
+	view.set_process(false)
+	view.prepare("rifleman", 0)
+	view._prototype("rifleman", 0)
+	world.loaded = true
+	view._bake_poses()
+	check(view._warmup.size() == 14 and view._baking.size() == 1, "in play a frame begins one pose: began %d" % view._baking.size())
+	world.loaded = false
+	view.loading_pose_us = 60000000
+	view._bake_poses()
+	check(view._warmup.is_empty(), "a loading frame with time to spare begins every pose waiting: %d left" % view._warmup.size())
+	view.loading_pose_us = 0
+	view.prepare("rifleman", 1)
+	view._prototype("rifleman", 1)
+	var before := view._warmup.size()
+	view._bake_poses()
+	check(view._warmup.size() == before - 1, "a loading frame out of time still begins one")
+	while view.warming():
+		await get_tree().process_frame
+		view._bake_poses()
+	check(view.poses.size() == 30 and view._stand_in.size() == 2, "every pose begun comes in: %d" % view.poses.size())
+	view.free()
+	world.free()

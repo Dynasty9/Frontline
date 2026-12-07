@@ -845,18 +845,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   golden hour, moderate by day, choppy under cloud, a storm sea in the rain with whitecaps breaking off the
   crests and streaks of foam laid down the wind. Breakers rise as they shoal, spill unevenly along the beach and
   surge up the sand, leaving it dark and wet. The bed shows through the water, bent by the ripples and dimmed
-  with depth (red light dies first, so sand under the sea turns turquoise and the open sea goes deep blue; fresh
-  water is peaty green-brown), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
+  with depth (red light dies first, so sand under the sea turns green and the open sea a dark blue-green that takes most of its colour from the sky; fresh
+  water is dark and greenish; sand under water is wet sand, darker than the beach), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
   down through the water, crisp in the first metre and broadening deeper down; from High a net of wandering cells
   worked out per pixel, thin lines brightest at the nodes where they meet and tinted by the sun, so it re-forms
-  rather than slides; the same net is thrown back up onto hulls, piles and banks, moving with the bed's,
+  rather than slides; the same net is thrown back up onto hulls, piles and steep banks (not onto level ground), moving with the bed's,
   `caustics.gd`, faint, since that light is a small share of the sun's; both fade out as the camera pulls back, where
   the lines would be finer than the eye picks out and only brighten the shore), and the sky and
   its clouds are reflected, more the flatter you look across it. Where something stands above the water on screen
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
   steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
-  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. The sun
+  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
   the sunlight came down through as well as the water looked through, so a river's channel goes dark. The sun glitters off every ripple (a moon path
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
@@ -1099,6 +1099,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   radio, then banter, the nearest the middle first). The left column (the order of battle and the fire missions)
   steps back while the cursor is out on the battlefield and comes up as it goes to it (Settings > Interface >
   Quiet side panels). Finished mission objectives fold into one line (3 DONE) after a few seconds.
+- **Selection and hover marks** (`unit_marks.gd`): a selected man has a thin accent ring at his feet and a
+  selected vehicle four accent corner ticks round its hull, lying on the ground and tilted to its slope. Their lines
+  never get thinner than two pixels, so a selection reads from the command height as well as beside the men. The
+  squad or vehicle under the hand (on the ground, its symbol on the map or its row in the order of battle) gets the
+  same marks, lighter and in the text colour, or in the enemy's colour for an enemy in sight; they flicker on as the
+  hand arrives. Nothing the fog of war hides is marked. Where a building, a tree or a hull stands in front of a mark,
+  a faint copy shows through it, so a squad behind a house is still found. Two draws for any selection, view only.
 - **Hover cards** (`hud_pointer_overlay.gd`): the hand over a squad shows its card by the cursor: callsign and
   type, a pip per man and how many are fit to fight, its nerve, its ammunition, whether the XO has it, what it was
   told to do and what it's doing about it, and the man under the cursor (name, role, health, what he's doing).
@@ -1711,11 +1718,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
-- Nine lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **snow**)
+- Eleven lighting moods (midday, golden hour, dawn, dusk, overcast, hazy, **night**, **rain & thunder**, **rain at dusk**, **rain at night**, **snow**)
   with a procedural sky, AgX tonemapping, cloud shadows drifting over the ground, volumetric haze and a subtle film
   look. At night the sky fills with stars, and the illumination flares the mortars put up (see "Night and
   illumination flares") drift down on parachutes over the fighting, throwing moving shadows. In the rain, streaks fall around the camera, splashes hit the ground, puddles reflect the
-  sky and lightning flashes are followed by thunder. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
+  sky and lightning flashes are followed by thunder. Rain at dusk and rain at night (`rain_dusk`, `rain_night`; a random battle that falls at dusk or by night is a wet one three times in ten, `Atmosphere.DARK_RAIN_CHANCE`) bring the rain after dark: the street lamps, window lights and headlights on as at dusk and night, no moon or stars through the cloud, the fires damped as in any rain (`Atmosphere.is_rain`), the night as dark as a dry one (`is_night`), and every wet road and puddle smearing the lights down it (`WetLights`). Like rain, they are weather: Time passes holds them. At dusk the painted sky keeps its fire only on the sun's side: the far horizon
   holds the earth's shadow, a cold blue-violet band (`Atmosphere.EARTH_SHADOW`), and since that half of the sky is
   what lights the shade, the shade goes blue against the orange of the low sun instead of the whole field going one
   brown.
@@ -1807,6 +1814,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Men and vehicles seen through what hides them** (`unit_silhouette.gd`): in a town or a wood a commander lost
+  track of his men the moment a roof or the trees came between them and the camera. Where a building, a wall, a roof
+  or a canopy hides one of the player's own or allied men or vehicles, or an enemy he can see right now, a faint wash
+  of its side's colour (`Defs.TEAM_COLORS`, a little stronger at the edges) is drawn over what hides it, as RTS games
+  draw their occluded units. An enemy hidden by fog of war or concealment isn't drawn at all, so the shape gives
+  nobody away. The shape tests the depth it's drawn over: what stands less than 0.6 m in front of a man (3.5 m of a
+  vehicle) is his own body or her own turret, and what lies less than 1.3 m above the ground (from the landform's
+  4 m grid, as a small texture) is the ground's: a fold of it, a trench's lip, long grass or a low wall a man lies
+  behind outlines nobody. Only a man or vehicle that trees, a building's walls or the heavy cover along them may hide
+  (in the cover map's cells towards the camera, 24 m out, looked at twice a second) gets a shape at all: most stand
+  in the open. Men are drawn from the distant men's baked poses (close men too), one MultiMesh a pose and 64 m cell,
+  so a platoon behind a row of houses is a few draws; a vehicle from the coarse meshes it shows from afar (some 28
+  surfaces for a tank where its model is 150). Placing 500 men's shapes is about 1 ms of view time a frame (all of
+  them shaped, the worst case); while any is on screen the renderer copies the depth buffer once a frame. Not on the
+  dead, men riding, boats or ships, nor in photo mode. Both renderers (the browser's copies the depth texture too);
+  `FL_DEBUG_SILHOUETTE=0` turns it off and `=all` shapes everyone, for comparisons, and `--scenario=hidden` is its
+  stage.
 - **Light from lit windows** (`window_lights.gd`): a house with a lamp on behind a window (Mats `window_lit`) lights
   the street outside it by dusk and night, as the lamplight curve (`Atmosphere.LAMPLIGHT`) has the glass glow. The
   builders record each lit window as they put it in (`BuildingKit.lamp`, kept as `Structure.lamps` in the model's
@@ -1894,6 +1918,42 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   fire in the street doesn't count) makes it glow orange with flames climbing it (`air_fire_behind`, the glass
   materials' `fire_glass`), so a burning house's glazed windows read as on fire with the rest
   (`FL_DEBUG_TRACERS=S` fires a tracer burst across the camera's focus every S seconds).
+  On wet ground the lights are seen in it too (`wet_lights.gd`): a street lamp, a pair of headlights, a vehicle's
+  red tail lights, a lit window, a burning wreck or a shell's flash smeared down the wet road toward the eye, the
+  long streak a film of a city at night in the rain shows. Each frame the twelve such lights that matter most to the
+  camera (the steady ones AirLights finds, the bigger flashes, the Headlights' lamps and the WindowLights' panes,
+  scored by brightness, size and distance, those behind the camera dropped) go into a small texture the ground, the
+  town's road ribbons and the street paving (the pavements, kerbs and the square with the road: a town reads wet from
+  the command camera too) read, and each adds a microfacet reflection of every one (anisotropic GGX, a narrow hot core in a softer lobe, with
+  water's Fresnel and the light's own inverse-square falloff, not the engine light's range): far wider along the view
+  direction on the ground than across it, the more so the lower the eye and the rougher the water (the rain-stippled
+  film over the stone, which the shader takes as smoother than the stone itself), widened by the source's size
+  (Karis), and a headlamp or a window seen only from in front. Looked down on (the command camera) the streak shortens
+  to a soft, rounder glint, with no hot core and a steeper fall-off, rather than a comet. The water decides it: a puddle shows a short sharp
+  stripe, wet asphalt a long soft one, a gravel track's ruts the light broken into pools, soaked grass only a faint glint. It fades
+  as the ground dries: the ground's, the road ribbons' and the street paving's wetness follow `rain_wet` (the
+  puddles filling over half a minute as rain sets in and shrinking over three once it stops), and it is none on dry ground, on Low, or in the browser. Brief flashes count only
+  when they're big (light energy times range of 20 or more: a shell, not a rifle). Tracers stay out: a light on the
+  ground under one was judged wrong, and their reflection would be a hair-thin line. It shows best in the rain at
+  dusk and at night, with the lamps and headlights on; by day's rain it shows the fires, flashes and windows. `FL_DEBUG_WET=1` soaks the ground under any light for renders
+  of wet streets at night or dusk, `FL_DEBUG_WET_LIGHTS_OFF=1` leaves the reflections off for "before" renders, and
+  `FL_DEBUG_WET_LIGHTS=1` prints what's reflected once a second. The wet road is a dark mirror besides: soaked
+  asphalt darkens by about 60% and its film is smooth (roughness 0.1 to 0.2, the puddles 0.03), so the street
+  paving takes the engine's screen-space reflections; the road ribbons, drawn after the solid scene (their edges
+  blend into the ground), march the reflected ray through the frame already drawn themselves (`WetLights.MIRROR_GLSL`:
+  28 steps each a fifth longer, a thickness as long as the step just taken so no edge is stepped over, and a short
+  refinement; near road only, gathered from five taps smeared up and down the screen and blurred as the water
+  roughens, so the reflection is soft rather than a stair-stepped copy, faded at the screen's edge, where the sky is
+  all it has; `FL_DEBUG_WET_MIRROR_OFF=1` leaves it off, and `FL_DEBUG_SSR_OFF=1` the engine's, to tell them apart in a render). Rain rings only in standing water, small and quick; the film on the asphalt
+  just shivers. In the rain after dark the rain itself is lit, not glowing: drops and splashes take the lamps'
+  and headlights' light (brightest looking into it) and all but vanish in the dark between; street lamps carry a
+  halo in the wet air (`Decor.HALO`); the far hills and the mountain go into the murk, which thickens rather than
+  thins with height there and is lit as the sky behind is (`Atmosphere.RAIN_VEIL`, `RAIN_VEIL_GLOW`, `FOG_SKY`, and no
+  cloud banks on the peak); under the night's lid the cloud is one even grey-blue all round, with no glow round the
+  hidden moon in the sky (`Atmosphere.SUN_GLOW`) or in the fog (`FOG_SCATTER`: the engine's sun scatter lit the murk
+  on the cool rim light's side), the far showers the murk's own colour (`RainCurtains.SHADE`), and a weak, soft light
+  from the cloud overhead keeping the fields just visible; grass darkens as it soaks, its beaded blades glinting dimly round a lamp or headlight
+  that faces the eye (`WetLights.wet_light_sheen`). Its cost, priced by `--gpu-bench-only=wet_lights` (the bench switches the streaks, the mirror and the grass's glint off and on in place), is 0.25 ms a frame at 1080p on High with a wet road filling the view, and 0.08 ms on a town street (within its noise).
 - **Light probes** (`light_probes.gd`): a grid of probes over the whole battlefield, one every 2 m at eight heights
   2 m apart following the ground, records how much sky each point sees, from which way, and the mean light off
   whatever hides the rest. Streets, courtyards, trench floors and the foot of walls take less skylight than open
@@ -2558,8 +2618,32 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
   the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
   dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
-  the browser build). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every S seconds for renders
-  (`FL_DEBUG_ROCKETS_KIND` for the others). The smoke is shaded as a volume
+  the browser build). Each is drawn at its own shape (a little over life size): an RPG grenade's long ogive warhead,
+  its motor and finned tail boom (`_build_at_grenade`), and a recoilless gun's slimmer rocket-assisted round with
+  its tracer; a helicopter's rocket off its pod (`_build_rail_rocket`); a wire-guided missile with its stand-off
+  probe, its wings and its two side nozzles, its tracking flare burning at the tail (`_build_atgm`). An RPG grenade
+  is kicked out of the tube dark by its booster, lights its sustainer a dozen metres out with a spurt of flame, burns
+  for about a second and flies on dark (`_ignite_after`, `_burn_for`), its folded fins springing out on their hinges in
+  the first couple of metres and spinning it (`_fin_view`); a recoilless round's assist lights about
+  twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
+  (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
+  and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
+  (`_atgm_view`). Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
+  while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
+  is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along
+  the way they came each frame (`_trail_along`, shared with the rockets' particle trail), a continuous line to
+  follow the arc by rather than a string of pale puffs. A bomb from a jet is a drab 500 lb bomb with the yellow
+  band of a live filling and its tail can, and behind it on its tether the air bag the tail lets out, which fills
+  in a moment and shakes in the airflow (`_build_bomb`, `_ballute_view`): it's what brakes the bomb and stands it on
+  its nose. A tank round fired at a vehicle is shot, and its three alloy sabot petals peel off a few metres out of
+  the muzzle and tumble away short (`Fx._sabot`). A grenade machine gun's 40 mm grenade, which has no tracer, is
+  a dark blur lobbing out to the target (`GunFx._grenade_round`), and the burst of any gun's high-explosive round
+  is shown when the round the eye follows gets there (Combat's `seen_after`, the EXPLODE event's seventh field,
+  held back in `Fx._later`); the damage is done when it's fired, as before. `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
+  `grad`, `arty`, `bomb`, `ac105`, a helicopter's `pod` rocket or a `gmg` grenade; `FL_DEBUG_ROCKETS_AT` delays the
+  first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.

@@ -578,13 +578,35 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, _cam_d: f
 	var speed: float = m[9]
 	var dist := from.distance_to(to)
 	last_tracer = randf() < float(m[8])
-	if last_tracer:
+	if kind == "gmg":
+		_grenade_round(from, to, flight_time(kind, dist))
+	elif last_tracer:
 		var col: Color = TRACER_COLS[team] if team >= 0 and team < TRACER_COLS.size() else TRACER_HOT
 		var dark := darkness()
 		col.a *= lerpf(0.4, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		tracer(from, to, col, speed * 0.011 * lerpf(0.65, 1.0, dark) * randf_range(0.85, 1.15), float(m[10]), speed, 0.0, 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0)
-	return minf(dist / speed, 0.45)
+	return flight_time(kind, dist)
+
+
+## How long a round of this gun's look takes to go `dist` metres (what the eye
+## is shown: its burst waits for it, see Combat).
+static func flight_time(kind: String, dist: float) -> float:
+	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
+	return minf(dist / float(m[9]), 0.45)
+
+
+## A 40 mm grenade from a grenade machine gun has no tracer, but it's slow and
+## fat enough to be seen: a dark blur lobbing out to where it bursts, a little
+## above the straight line (it drops a hand's breadth or two over its range).
+const GRENADE_ROUND := Color(0.025, 0.027, 0.02, 1.0)  # (linear: near black against the sky or the ground)
+func _grenade_round(from: Vector3, to: Vector3, t: float) -> void:
+	if t < 0.02:
+		return
+	# (the throw that comes down on `to` after t under gravity; the shader's
+	# drag, at its least, takes a hair off the speed)
+	var v := (to - from) / t + Vector3(0, 9.8 * t * 0.5, 0)
+	grit(from, v * 1.004, t + _dt, GRENADE_ROUND, 0.045, 0.004, 0.05)
 
 
 ## What a round does to what it hit (Fx.HIT_*), at p, `back` pointing back

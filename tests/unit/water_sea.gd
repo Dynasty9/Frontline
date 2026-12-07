@@ -94,3 +94,91 @@ func test_sand_follows_the_same_breakers() -> void:
 	for part: String in ["22.0 * sin(p.y * 0.0105 + ", "9.0 * sin(p.y * 0.031 + ", "4.0 * sin(p.y * 0.077 + ", "1.8 * sin(p.y * 0.043 + ", "0.7 * sin(p.y * 0.13 + "]:
 		assert(g.contains(part) and WaterView.WATER_SHADER.contains(part), part)
 	assert(Atmosphere.GROUND_SHADER.contains("swash_film(p, wpos.y, surf_coast, water_time)"), "The ground asks it")
+
+
+func _shader_colour(src: String, name: String) -> Color:
+	var re := RegEx.new()
+	re.compile(name + "[^=;]*= vec3[(]([0-9.]+), ([0-9.]+), ([0-9.]+)[)]")
+	var m := re.search(src)
+	assert(m != null, "The water's shader gives %s a colour" % name)
+	return Color(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3)))
+
+
+func test_water_scatters_little_light_and_that_blue_green() -> void:
+	# (a sea that throws back a fifth of the sunlight, most of it green, is paint)
+	var sea := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 sea_tint")
+	var shoal := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 shoal_tint")
+	var fresh := _shader_colour(WaterView.WATER_SHADER, "uniform vec3 fresh_tint")
+	assert(maxf(sea.r, maxf(sea.g, sea.b)) < 0.12, "The deep sea is dark: its colour is the sky's")
+	assert(sea.b > sea.g and sea.g > sea.r * 3.0, "and what it does scatter is blue-green")
+	assert(shoal.g > sea.g * 2.0 and shoal.g < 0.25, "Over sand it's paler and greener, not turquoise")
+	assert(maxf(fresh.r, maxf(fresh.g, fresh.b)) < 0.12 and fresh.g > fresh.b, "Fresh water is dark and greenish")
+
+
+func test_spray_is_the_smoke_broken_into_drops() -> void:
+	assert(Vfx.SMOKE_SHADER.count("// __SPRAY__") == 1, "The smoke's shader has one place for the drops")
+	var at := Vfx.SMOKE_SHADER.find("// __SPRAY__")
+	for word in ["nuv", "age", "float a ="]:
+		var found := Vfx.SMOKE_SHADER.find(word)
+		assert(found >= 0 and found < at, "The drops use the puff's own %s" % word)
+	assert(Vfx.SPRAY_GRAIN.contains("a = min(a *"), "and only thin it, never add to it")
+
+
+
+func test_reeds_keep_to_the_edge_of_fresh_water() -> void:
+	# a river running east-west: its bank, eleven rows of shallow water (a ford,
+	# say), the far bank; and a strip of sea with its sand
+	var n := MapDims.N
+	var c := n >> 1
+	var mask := PackedByteArray()
+	mask.resize(n * n * 4)
+	for x in range(c - 20, c + 20):
+		for row: Array in [[c - 4, 150, 0, 0, 0], [c - 1, 255, 0, 0, 0], [c + 11, 255, 0, 0, 0], [c + 39, 200, 255, 0, 0]]:
+			var j: int = (int(row[0]) * n + x) * 4
+			mask[j + 1] = row[1]
+			mask[j + 2] = row[2]
+		for z in range(c, c + 11):
+			var k := (z * n + x) * 4
+			mask[k] = 20
+			mask[k + 1] = 255
+			mask[k + 3] = 255
+		var s := ((c + 40) * n + x) * 4
+		mask[s] = 20
+		mask[s + 1] = 255
+		mask[s + 2] = 255
+		mask[s + 3] = 255
+	var job := Grass.BlockedJob.new()
+	job.water = mask
+	job.run()
+	var at := func(z: int) -> int: return job.blocked[z * n + c]
+	assert(at.call(c - 1) == Grass.REEDY and at.call(c) == Grass.REEDY and at.call(c + 10) == Grass.REEDY, "Reeds along the bank and in the shallows under it")
+	assert(at.call(c + 5) == 1, "None out across a ford")
+	assert(at.call(c + 39) == 1 and at.call(c + 40) == 1, "None on the sea's sand or in the sea")
+	assert(at.call(c - 30) == 0, "The meadow beyond is the meadow")
+	var p := Vector3(0.5, 0, -0.5)
+	assert(Grass.reedy_in(job.blocked, p) and Grass.blocked_in(job.blocked, p), "Where reeds stand no meadow grass grows")
+	# (and in stretches the meadow comes down the bank: not one bare strip)
+	var grown := 0
+	var bare := 0
+	var far := PackedByteArray()
+	far.resize(n * n * 4)
+	for x in n:
+		far[((c - 4) * n + x) * 4 + 1] = 150
+	job = Grass.BlockedJob.new()
+	job.water = far
+	job.run()
+	for x in n:
+		if job.blocked[(c - 4) * n + x] == 0:
+			grown += 1
+		else:
+			bare += 1
+	assert(grown > n / 4 and bare > n / 8, "Turf on some stretches of the bank, bare mud on others")
+
+
+func test_a_rivers_bank_is_not_a_kerb() -> void:
+	var g := Atmosphere.GROUND_SHADER
+	assert(g.contains("float ragged = wm.g + fresh"), "The bank's width wanders")
+	assert(g.contains("bank = mix(silt, bank, damp"), "Its mud is dark only where it's wet")
+	assert(g.contains("vec3 river_bed"), "The bed is silt and weed, to show through the shallows")
+	assert(g.contains("float weedy = wm.b * wm.a"), "And the sea's bed has weed on it")
+	assert(WaterView.WATER_SHADER.contains("1.4 * smoothstep(3.0, 28.0, into)"), "The sea darkens evenly out from the beach")

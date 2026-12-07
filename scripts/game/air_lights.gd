@@ -186,6 +186,17 @@ func _find_steady(cam: Vector3) -> void:
 		_steady.append(e[1])
 
 
+## The steady lights near the camera (fires, flares, lamps), as last looked
+## up, and the flashes burning now ([pos, colour (linear), energy, range, ...]):
+## WetLights reflects them in wet ground.
+func steady_lights() -> Array[Light3D]:
+	return _steady
+
+
+func flashes() -> Array:
+	return _flashes
+
+
 ## The MAX candidates scoring highest, fog-lit ones first.
 func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 	_nc = 0
