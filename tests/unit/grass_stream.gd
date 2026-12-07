@@ -15,8 +15,17 @@ class CaptureGrass extends Grass:
 func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> void:
 	var grass := CaptureGrass.new()
 	var blades := grass._make_clump().surface_get_arrays(0)
-	var vertices: PackedVector3Array = blades[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = blades[Mesh.ARRAY_TEX_UV]
+	var shared: PackedVector3Array = blades[Mesh.ARRAY_VERTEX]
+	var shared_uv: PackedVector2Array = blades[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = blades[Mesh.ARRAY_INDEX]
+	# Each blade's corners are shared by its triangles: five a blade, not nine.
+	check(shared.size() == 150, "Grass clumps share each blade's corners between its triangles")
+	# (the triangles as drawn, nine corners a blade: base, base, middle, ... tip)
+	var vertices := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in index:
+		vertices.append(shared[i])
+		uv.append(shared_uv[i])
 	check(vertices.size() == 270, "Fine grass retains the 90-triangle clump budget")
 	for i in range(0, vertices.size(), 9):
 		check(vertices[i].y == 0.0 and vertices[i + 1].y == 0.0 and uv[i].y == 0.0, "Grass roots stay on the terrain with zero wind weight")
