@@ -2852,8 +2852,8 @@ func build_water(w: WaterMap) -> void:
 	water_view.build(w, detail_tex)
 	ground_mat.set_shader_parameter("river_tips", water_view.river_tips)
 	if world.terrain.landform.peak > 1.0:
-		water_view.mat.set_shader_parameter("fresh_tint", Color(0.1, 0.32, 0.30))
-		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.85, 0.32, 0.28))
+		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
+		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
 	if air:
 		air.survey()
@@ -3607,18 +3607,42 @@ void fragment() {
 	}
 	// (linear colours, like the rest: pale sand, dark wet mud)
 	vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
-	vec3 bank = mix(vec3(0.032, 0.025, 0.016), vec3(0.06, 0.047, 0.03), d3) * (0.9 + 0.2 * d2);
+	vec3 bank = mix(vec3(0.04, 0.032, 0.021), vec3(0.068, 0.054, 0.035), d3) * (0.9 + 0.2 * d2);
+	// a river's bank is no kerb of mud a set width wide: here the turf comes
+	// down to the water, there the bank is bare for metres. And the mud is dark
+	// only where it's wet, a hand's breadth above the water: higher up it dries
+	// pale, silt with gravel washed out of it lying in drifts
+	float fresh = 1.0 - wm.b;
+	float over = wpos.y - (-0.450);
+	float ragged = wm.g + fresh * smoothstep(0.0, 0.3, wm.g) * (1.0 - wm.a) * ((d1 - 0.5) * 1.1 + (d2 - 0.5) * 0.5);
+	float damp = 1.0 - smoothstep(0.02, 0.14, over + (d2 - 0.5) * 0.1 + (d3 - 0.5) * 0.06);
+	vec3 silt = vec3(0.09, 0.073, 0.048) * (0.85 + 0.3 * d3);
+	float pebbles = smoothstep(0.6, 0.72, texture(detail_tex, p / 0.55 + 0.23).r) * smoothstep(0.4, 0.65, texture(detail_tex, p / 9.0 + 0.61).r);
+	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
+	bank = mix(silt, bank, damp * 0.7);
 	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, smoothstep(0.0, 0.7, wm.g));
+	col = mix(col, shore_col, mix(smoothstep(0.0, 0.7, wm.g), smoothstep(0.42, 0.85, ragged), fresh));
 	// the sand the surf runs over stays dark and wet
-	float wet_sand = smoothstep(0.5, 0.92, wm.g) * wm.b * (1.0 - wm.a);
+	// (as far up the beach as the last big wave reached: a line that follows the
+	// sand's own height, uneven where the sand is, not the map's squares)
+	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
-	float film = wm.b * (1.0 - wm.a) * swash_film(p, wpos.y, surf_coast, water_time);
+	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a);
+	// (the sea's by how deep the sand lies under it, so the change follows the
+	// waterline and not the map's squares)
+	// (a river's bed is silt and gravel with weed on it in dark patches: pale
+	// enough to show through the shallows along the bank, WaterView)
+	vec3 river_bed = mix(silt * 0.75, vec3(0.03, 0.045, 0.018), smoothstep(0.42, 0.85, d2 * 0.45 + d1 * 0.35 + d3 * 0.2) * 0.55);
+	col = mix(col, mix(river_bed, shore_col * 0.85, wm.b), wm.a * mix(smoothstep(-0.02, 0.1, -over), smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
+	// (and the sea's bed is not one sheet of sand: weed and stones lie on it in
+	// dark patches, from a stride's depth down)
+	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
+	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
 	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }

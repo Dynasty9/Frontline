@@ -845,18 +845,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   golden hour, moderate by day, choppy under cloud, a storm sea in the rain with whitecaps breaking off the
   crests and streaks of foam laid down the wind. Breakers rise as they shoal, spill unevenly along the beach and
   surge up the sand, leaving it dark and wet. The bed shows through the water, bent by the ripples and dimmed
-  with depth (red light dies first, so sand under the sea turns turquoise and the open sea goes deep blue; fresh
-  water is peaty green-brown), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
+  with depth (red light dies first, so sand under the sea turns green and the open sea a dark blue-green that takes most of its colour from the sky; fresh
+  water is dark and greenish; sand under water is wet sand, darker than the beach), with the light the ripples focus dancing on it in the shallows (laid on the bed along the sun's way
   down through the water, crisp in the first metre and broadening deeper down; from High a net of wandering cells
   worked out per pixel, thin lines brightest at the nodes where they meet and tinted by the sun, so it re-forms
-  rather than slides; the same net is thrown back up onto hulls, piles and banks, moving with the bed's,
+  rather than slides; the same net is thrown back up onto hulls, piles and steep banks (not onto level ground), moving with the bed's,
   `caustics.gd`, faint, since that light is a small share of the sun's; both fade out as the camera pulls back, where
   the lines would be finer than the eye picks out and only brighten the shore), and the sky and
   its clouds are reflected, more the flatter you look across it. Where something stands above the water on screen
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
   steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
-  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. The sun
+  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
   the sunlight came down through as well as the water looked through, so a river's channel goes dark. The sun glitters off every ripple (a moon path
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
