@@ -1344,8 +1344,8 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(fl, &"emission_ring_height", 0.1)
 	pm_set(fl, &"emission_ring_radius", r * 0.4)
 	pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
-	pm_set(fl, &"scale_min", 0.45)
-	pm_set(fl, &"scale_max", 0.85)
+	pm_set(fl, &"scale_min", 0.6)
+	pm_set(fl, &"scale_max", 1.0)
 	# (enough flames for the whole front once it has spread out: while it is
 	# still small only part of them burn, see _process, so the edge stays a
 	# line of fire at every size rather than thinning into separate tongues)
@@ -2349,7 +2349,7 @@ func _view_process(dt: float) -> void:
 		pm_set(gfl, &"emission_ring_radius", ring)
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
-		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * Settings.fx_mult() * ring / r, 0.05, 1.0))
+		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
