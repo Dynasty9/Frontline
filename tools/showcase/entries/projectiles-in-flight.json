@@ -1,12 +1,12 @@
 {
   "entry": "changelog/unreleased/projectiles-in-flight.md",
-  "title": "Rocket ripples, retarded bombs and sabots in flight",
+  "title": "Rockets, missiles, bombs and sabots in flight",
   "version": "unreleased",
   "kind": "improved",
-  "summary": "Grad rockets climb on a burning motor and a thick trail, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc.",
+  "summary": "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, Grad rockets climb on a burning motor, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc.",
   "medium": "motion",
-  "stage": "Game scenario off-screen: --scenario=convoy at night and by day, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=grad, bomb, arty, apfsds; FL_DEBUG_ROCKETS_AT=4) firing each round across or into the camera's focus; before renders from a9a7e3ff with this branch's world.gd (the switch alone), after from this branch.",
-  "rationale": "A Grad ripple at night is a moving light and a trail that builds, so a short clip leads; matched before/after stills show the Grad, the bomb and the shell's arc each at a moment where the difference is plain, and a close-up still shows the sabot petals, which are new.",
+  "stage": "Game scenario off-screen: --scenario=convoy at night and by day, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=grad, bomb, arty, apfsds, rocket, atgm; FL_DEBUG_ROCKETS_AT=4) firing each round across or into the camera's focus; before renders from a9a7e3ff with this branch's world.gd (the switch alone), after from this branch. The RPG and missile befores are from 35fe1c34 (where those rounds still drew as on main).",
+  "rationale": "A Grad ripple at night is a moving light and a trail that builds, so a short clip leads; matched before/after stills show the Grad, the bomb and the shell's arc each at a moment where the difference is plain, and a close-up still shows the sabot petals, which are new. Two more matched pairs show the RPG close up by day and night and the anti-tank missile at night, where the new shapes, the RPG's jet and the missile's side jets and flare are plain.",
   "source_ref": "dines/projectiles-in-flight (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg (JPEG frames on a pipe).",
   "sources": [
     {
@@ -18,6 +18,16 @@
       "file": "changelog/unreleased/projectiles-in-flight/grad-ripple-night.jpg",
       "sha256": "17e2725abb48864679414e79a7a22c96bc2d3757d1204a1b5011509713f23b20",
       "caption": "Frame 60 of the clip (6.0 s), full 1600x900."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/rpg-before-after.jpg",
+      "sha256": "7ffc09eeb543e89b1fcacbc635e387f27873f18dc8227d66778787970ea74c88",
+      "caption": "Before | after, three rows: crops x250-1150 y770-880 of the frame at 4.42 s (day) and x850-1600 y770-880 at 4.50 s (night, day), each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --zoom=6 --pitch=-20, FL_DEBUG_ROCKETS_KIND=rocket FL_DEBUG_ROCKETS_AT=4 (an RPG round from 25 m off, across the focus)."
+    },
+    {
+      "file": "changelog/unreleased/projectiles-in-flight/atgm-before-after.jpg",
+      "sha256": "1c2b938b7e71cb32996eb10b23de6e8f4deef8e47ee436c877c97a15fd833ff4",
+      "caption": "Before | after, crops x900-1600 y150-500 of the frame at 4.84 s scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=8 --pitch=-14, FL_DEBUG_ROCKETS_KIND=atgm FL_DEBUG_ROCKETS_AT=4 (a missile from 25 m off steering for a point past the focus)."
     },
     {
       "file": "changelog/unreleased/projectiles-in-flight/grad-before-after.jpg",

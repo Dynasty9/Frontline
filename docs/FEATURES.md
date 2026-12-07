@@ -2558,7 +2558,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   first couple of metres glow with the motor's heat, and the flame lights the smoke round it (AirLights' motors,
   the browser too), so at night the trail is orange near the rocket and greys off into the dark behind it. After
   dark a small, harsh light moves with the flame and reaches the ground only within a few metres of it (none in
-  the browser build). A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  the browser build). Each is drawn at its own shape (a little over life size): an RPG grenade's long ogive warhead,
+  its motor and finned tail boom (`_build_at_grenade`), and a recoilless gun's slimmer rocket-assisted round with
+  its tracer; a helicopter's rocket off its pod (`_build_rail_rocket`); a wire-guided missile with its stand-off
+  probe, its wings and its two side nozzles, its tracking flare burning at the tail (`_build_atgm`). An RPG grenade
+  is kicked out of the tube dark by its booster, lights its sustainer a dozen metres out with a spurt of flame, burns
+  for about a second and flies on dark (`_ignite_after`, `_burn_for`); a recoilless round's assist lights about
+  twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
+  (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
+  and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
+  (`_atgm_view`). Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
   227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
   while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
   is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along
@@ -2569,7 +2578,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   its nose. A tank round fired at a vehicle is shot, and its three alloy sabot petals peel off a few metres out of
   the muzzle and tumble away short (`Fx._sabot`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
   S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
-  `grad`, `arty`, `bomb` or `ac105`; `FL_DEBUG_ROCKETS_AT` delays the first). The smoke is shaded as a volume
+  `grad`, `arty`, `bomb`, `ac105` or a helicopter's `pod` rocket; `FL_DEBUG_ROCKETS_AT` delays the first). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
   call, with nothing moved from script once it's spawned, so a heavy firefight costs about what a light one did.

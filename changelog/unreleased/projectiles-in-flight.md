@@ -1,12 +1,20 @@
 +++
-title = "Rocket ripples, retarded bombs and sabots in flight"
-summary = "Grad rockets climb on a burning motor and a thick trail, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc."
+title = "Rockets, missiles, bombs and sabots in flight"
+summary = "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, Grad rockets climb on a burning motor, bombs fall under the air bag that brakes them, tank shot sheds its sabot, and shells draw a fine thread along their arc."
 kind = "improved"
 
 [[videos]]
 file = "grad-ripple-night.webm"
 poster = "grad-ripple-night.jpg"
 caption = "A ripple of Grad rockets at night: each climbs on its flame and lights its own smoke, then burns out and coasts on."
+
+[[screenshots]]
+file = "rpg-before-after.jpg"
+caption = "An RPG round close up, by day and at night: a dark rod in a string of glowing puffs before, the warhead, motor and finned tail with its jet streaming back over them now"
+
+[[screenshots]]
+file = "atgm-before-after.jpg"
+caption = "An anti-tank missile at night: a thin rod in a ball of flame before, the missile with its wings, two side jets and the tracking flare at its tail now"
 
 [[screenshots]]
 file = "grad-before-after.jpg"
@@ -25,6 +33,15 @@ file = "sabot.jpg"
 caption = "A tank's shot leaving the muzzle, its sabot petals tumbling away"
 +++
 
+- **RPGs** are drawn as RPG rounds: the long pointed warhead, the motor and the finned tail. Each leaves the
+  tube dark, kicked out by its booster, and lights its motor a dozen metres out with a spurt of flame, so the firer
+  isn't in the blast. It burns for about a second, leaving a thin smoke trail that swells behind it, then flies the
+  rest of the way dark. A recoilless gun's round does the same about twenty metres out and carries a tracer.
+  A helicopter's rockets leave their pods already burning. A shoulder-fired anti-aircraft missile's motor is spent
+  after a couple of seconds as well, so a long shot coasts the last of the way at the end of its trail.
+- **Anti-tank missiles** have their wings, a stand-off probe on the nose and the two side jets of the flight motor,
+  and the tracking flare at the tail that the launcher's sight follows. They roll slowly as they fly and weave
+  a little about their line as the guidance corrects them.
 - **Grad rockets** are drawn as rockets now, nearly four metres long from the Coalition's launchers and three from
   everyone else's. Each climbs on a white-hot flame and a thick white trail that its flame lights orange at night,
   then burns out and coasts the rest of the way. A ripple fired at night is a column of fire going up.

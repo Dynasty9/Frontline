@@ -634,7 +634,8 @@ func gone_entity(eid: int) -> Entity:
 ## or sam (a missile steers for a point 35 m past the focus, a little high);
 ## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
 ## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
-## overhead); ac105, ac40, ac25 (gunship rounds from above).
+## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
+## rocket, fired a little from above).
 ## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default).
 var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
 var _debug_rocket_at := OS.get_environment("FL_DEBUG_ROCKETS_AT").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_AT") else 1.0
@@ -685,6 +686,10 @@ func _debug_rocket_pass() -> void:
 		"ac105", "ac40", "ac25":
 			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
+		"pod":
+			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
+			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
+			spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
 		_:
 			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})

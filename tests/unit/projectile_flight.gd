@@ -59,3 +59,69 @@ func test_a_bombs_air_bag_fills_in_a_moment_and_then_holds() -> void:
 		check(p._ballute.scale.x > 0.9 and p._ballute.scale.x < 1.1, "and only shakes after that")
 		check(absf(p._ballute.rotation.x) < 0.1 and absf(p._ballute.rotation.y) < 0.1, "a few degrees either way")
 	p.free()
+
+
+## Its flame, frame by frame for `secs` seconds: [shown at first, lit at, out at].
+func _burn(p: Projectile, secs: float) -> Array:
+	var lit := -1.0
+	var out := -1.0
+	var first := false
+	var t := 0.0
+	var i := 0
+	while t < secs:
+		var on := p._burning(1.0 / 30.0)
+		t += 1.0 / 30.0
+		if i == 0:
+			first = on
+		if on and lit < 0.0:
+			lit = t
+		if not on and lit >= 0.0 and out < 0.0:
+			out = t
+		i += 1
+	return [first, lit, out]
+
+
+func test_an_rpg_lights_its_motor_clear_of_the_firer_and_coasts_dark() -> void:
+	for kind: String in ["rocket", "recoilless"]:
+		var p := _round(kind, 1)
+		p._build_rocket()
+		p._unlit = p._ignite_after() > 0.0
+		var b := _burn(p, 3.0)
+		check(not b[0], "%s: kicked out of the tube dark" % kind)
+		# (at 60 and 90 m/s: lit a dozen and twenty metres out)
+		check(b[1] > 0.15 and b[1] < 0.3, "%s: its motor lights a few metres out (%.2f s)" % [kind, b[1]])
+		check(b[2] > b[1] + 0.6 and b[2] < b[1] + 1.2, "%s: burns a second or so, then flies on dark (out at %.2f s)" % [kind, b[2]])
+		check(not p._flame.visible, "%s: its flame is out" % kind)
+		p.free()
+
+
+func test_an_anti_tank_missile_burns_all_the_way_and_rolls() -> void:
+	var p := _round("atgm", 0)
+	p._build_rocket()
+	p._unlit = p._ignite_after() > 0.0
+	check(p._beacon != null, "it carries its tracking flare")
+	var b := _burn(p, 6.0)
+	check(not b[0] and b[1] > 0.2, "its flight motor lights once it's clear of the tube")
+	check(b[2] < 0.0, "and burns until it's there")
+	var r0 := p._body.rotation.z
+	p._atgm_view(0.1)
+	check(absf(p._body.rotation.z - r0) > 0.3, "it rolls as it flies")
+	check(p._body.position.length() < 0.25, "weaving only a little off its line (%.2f m)" % p._body.position.length())
+	p.free()
+
+
+func test_a_shoulder_fired_missile_burns_out_and_coasts_on() -> void:
+	var p := _round("sam", 0)
+	p.mk = "ir"
+	p._build_rocket()
+	p._unlit = p._ignite_after() > 0.0
+	var md := AirDefence.missile("ir")
+	var b := _burn(p, float(md.life))
+	near(b[1], float(md.ignite), 0.05, "its flight motor lights clear of the gunner")
+	check(b[2] > 0.0 and b[2] < float(md.life) - 1.0, "and is spent with a long way still to coast (out at %.2f s)" % b[2])
+	p.free()
+	var big := _round("sam", 0)
+	big.mk = "radar"
+	big._build_rocket()
+	check(_burn(big, 8.0)[2] < 0.0, "a big radar missile burns the whole way")
+	big.free()
