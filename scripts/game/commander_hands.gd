@@ -22,6 +22,8 @@ const HIP := [Vector3(0.2, -0.235, -0.56), Vector3(0.0, 0.06, 0.0)]
 const SPRINT := [Vector3(0.08, -0.25, -0.34), Vector3(-0.42, 0.8, 0.3)]
 const AIM_Z := -0.13  # the grip this far ahead of the eye when aimed: the stock in his shoulder
 const RELOAD_DIP := [Vector3(-0.02, -0.08, 0.04), Vector3(0.45, -0.25, 0.55)]
+## Out of the way, dropped to his side, while his hand is busy with a grenade.
+const LOWERED := [Vector3(0.12, -0.3, 0.12), Vector3(-0.7, 0.5, 0.4)]
 
 var sight_y := 0.115  # the sight line above the grip (m): the ACOG's
 ## A magnified optic (the M4's ACOG): looking through it the view is the
@@ -35,6 +37,7 @@ var light: OmniLight3D
 var _kick := 0.0  # 1 as a round goes, dying away
 var _flash_t := 0.0
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
+var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 
 
 ## The hands for a commander of `team` carrying `weapon` (a unit's weapon key:
@@ -155,6 +158,8 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 		var dip := sin(clampf(reload, 0.0, 1.0) * PI)
 		at += RELOAD_DIP[0] * dip
 		rot += RELOAD_DIP[1] * dip
+	at = at.lerp(LOWERED[0], lowered)
+	rot = rot.lerp(LOWERED[1], lowered)
 	# the stride: a figure of eight at the hip, almost nothing at the eye
 	var bob := stride * (1.0 - aim * 0.85)
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob

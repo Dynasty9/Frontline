@@ -68,6 +68,7 @@ var _foot := 0  # which footfall of the stride he's on (a step sounds as it chan
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _was_reload := false
 var _was_slide := false
+var _was_throw := false
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
@@ -337,7 +338,8 @@ func scoped() -> bool:
 ## sprinting, not changing the magazine.
 func can_aim() -> bool:
 	var t := kit()
-	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not CommanderBody.sprinting(pilot.controls)
+	return not CommanderBody.in_air(s) and float(t.reload) >= 1.0 and not CommanderBody.sprinting(pilot.controls) \
+			and s.act != Soldier.Act.THROW
 
 
 ## The feel of it, this frame: the rifle coming up or going down, his stride,
@@ -396,6 +398,9 @@ func _feel(dt: float) -> void:
 	if hands:
 		var reload := -1.0 if float(t.reload) >= 1.0 or float(t.reload) < 0.0 else float(t.reload)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
+		# a grenade in his hand: the rifle dropped out of the way till it's gone
+		var throwing := s.act == Soldier.Act.THROW
+		hands.lowered = move_toward(hands.lowered, 1.0 if throwing else 0.0, dt * (7.0 if throwing else 4.0))
 		hands.pose(dt, ads, sprint, reload, step, stride, _turn)
 
 
@@ -439,6 +444,11 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 				Sfx.play("splash", feet, vol - 4.0, 1.4)
 			else:
 				Sfx.play("step" if foot & 1 == 0 else "step2", feet, vol, 0.95 if post == Soldier.Post.PRONE else 1.0)
+	# the grenade's lever springing off as it leaves his hand
+	var throwing := s.act == Soldier.Act.THROW
+	if throwing and not _was_throw:
+		Sfx.play("spoon", feet + Vector3.UP * 1.4, -6.0)
+	_was_throw = throwing
 	# his hands on the magazine: out as the change begins, home as it ends
 	var t := kit()
 	var reloading := float(t.reload) >= 0.0 and float(t.reload) < 1.0

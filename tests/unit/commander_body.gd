@@ -160,6 +160,9 @@ func test_the_rifle_comes_up_to_his_eye() -> void:
 		h.pose(1.0 / 60.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 		check(h.flash.visible, "%s fired: the flash" % weapon)
 		check(h.gun.transform.origin.z > hip.z, "%s fired: kicked back" % weapon)
+		h.lowered = 1.0
+		h.pose(1.0, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+		check(h.gun.transform.origin.y < hip.y - 0.05, "%s lowered for a grenade: down out of the way" % weapon)
 		h.queue_free()
 
 
