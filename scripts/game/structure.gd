@@ -93,6 +93,8 @@ var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
 var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
+var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
+var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
 var _wreck_soot: ShaderMaterial
 var _loose_turret: Node3D
 var _turret_seat := Transform3D.IDENTITY
@@ -257,6 +259,10 @@ func apply_props(d: Dictionary) -> void:
 		dark = d.dark
 		if dark and not was_dark and model and _lit_glass:
 			_rebuild_model()  # the same walls with the lamps out
+	if d.has("holes"):
+		holes = d.holes
+		if model:
+			_draw_holes()
 	if light:
 		_probes_changed()  # (and where it is, as it is now)
 
@@ -273,6 +279,8 @@ func get_props() -> Dictionary:
 		"variant": variant, "built": built, "progress": progress, "hp": hp, "max_hp": max_hp, "sname": sname,
 		"supply": supply, "queue": queue_items, "seen": seen_mask, "vk": vk, "tilt": tilt, "toss": toss, "door": door_shut,
 		"burnt": burnt, "dark": dark}
+	if not holes.is_empty():
+		d["holes"] = holes
 	if skind == "town":
 		d["zc"] = zone_c
 		d["zr"] = zone_r
@@ -356,6 +364,7 @@ func set_view_active(value: bool) -> void:
 		_streamed = true
 		_build_model()
 		_streamed = false
+		_draw_holes()
 		_update_visual()
 		_apply_tilt()
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
@@ -369,6 +378,12 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			wf.visible = value
+	for v in _vents:
+		if is_instance_valid(v[0]):
+			v[0].visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
 	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null))
@@ -412,6 +427,10 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
+	for wf in _window_fires:
+		world.fx.vfx.smoulder(wf, 20.0, false)
+	_window_fires.clear()
+	_vents_out()
 
 
 # --- parts ---------------------------------------------------------------------
@@ -956,6 +975,8 @@ func exit_pos() -> Vector3:
 # --- damage ----------------------------------------------------------------------
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
+var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
 ## Excavation survives bombardment; collapsed earth reduces the usable depth.
@@ -998,6 +1019,10 @@ func take_damage(amount: float, _source = null) -> void:
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
 	hp -= amount
+	if (skind == "house_wall" or skind == "roof") and hole_from != Vector3.INF:
+		if hp > 0.0 and amount >= HOLE_DMG:
+			_hole_at(hole_from, amount)
+		hole_from = Vector3.INF
 	if skind == "trench":
 		hp = maxf(1.0, hp)  # a shell can bury a section, never erase the excavation
 		_trench_changed(old_depth)
@@ -1014,6 +1039,121 @@ func take_damage(amount: float, _source = null) -> void:
 		_destroyed()
 	elif skind == "car" and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
 		world.fires.ignite(self, 0.3)  # holed and leaking: the fuel goes up
+	elif skind in SMOKE_KINDS and amount >= 20.0 and burn <= 0.0 and hp < max_hp * 0.3 and world.fires and world.rng.randf() < 0.3:
+		# a timber hut, a tent or a log bunker shot to pieces: the splintered
+		# wood and whatever's inside catch (stone and concrete only smoke)
+		if world.fires.ignite(self, 0.3):
+			world.stat("building_hit_fire")
+
+
+# --- shell holes -------------------------------------------------------------------
+#
+# A rocket, a shell or a heavy grenade that bursts on a house wall without
+# bringing it down punches a hole through it, as big as the blast was heavy:
+# brick and block hole cleanly where the charge struck, the render round it
+# spalls off, and the face is scarred and sooted further out. A mortar bomb
+# or a shell that comes down through a roof and bursts in the house blows
+# the tiles and battens out round where it came through. The holes stay as
+# the fight goes on, so a house that's been fought over shows it, and one
+# holed again near an old hole has it torn wider. (Just looks: what the wall
+# stops is its strength, as before; a man can't climb through.)
+
+const HOLE_DMG := 80.0  # (of damage in one blast)
+const MAX_HOLES := 4
+
+
+## (server) A blast at `p` that did `amount` holes this wall or roof.
+func _hole_at(p: Vector3, amount: float) -> void:
+	var l := Basis(Vector3.UP, -yaw) * (p - position)
+	var r: float
+	var at: Vector2
+	if skind == "roof":
+		# (a burst inside the house: the round came down through the roof
+		# over it; a church's slate on its great trusses takes more than that)
+		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
+			return
+		r = clampf(0.25 + amount / 400.0, 0.4, 1.1)
+		at = Vector2(clampf(l.x, -size.x * 0.5 + r, size.x * 0.5 - r), clampf(l.z, -size.z * 0.5 + r, size.z * 0.5 - r))
+	else:
+		if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
+			return  # (it burst off its end, or against the wall at right angles to it)
+		r = clampf(0.12 + amount / 450.0, 0.22, 0.7)
+		var half := size.x * 0.5 - r - 0.1
+		if half <= 0.0:
+			return
+		at = Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
+		# (a round through the window or the door leaves no hole: it went in)
+		for g: Rect2 in _openings():
+			if g.grow(r * 0.5).has_point(at):
+				return
+	# torn wider where it's holed already
+	var near := -1
+	for i in holes.size():
+		var h := holes[i]
+		if Vector2(h.x, h.y).distance_to(at) < (h.z + r) * 0.8:
+			near = i
+			break
+	if near < 0 and holes.size() >= MAX_HOLES:
+		return
+	if near >= 0:
+		var h := holes[near]
+		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == "roof" else 0.95))
+	else:
+		holes.append(Vector3(at.x, at.y, r))
+	net_dirty = true
+	world.push_props(self, {"holes": holes})
+	world.stat("wall_holed")
+	if world.has_view and model:
+		_draw_holes()
+
+
+## (view) Its shell holes, as decals (Vfx.hole_texture): through both a
+## wall's faces, or down onto a roof's slopes (eaves to ridge; not the
+## gables and chimneys, which face aside). They mark only this wall or roof:
+## its meshes carry Res.WALL_MARK_LAYER, which the decals keep to. A ruin's
+## broken top has none above its break.
+func _draw_holes() -> void:
+	if model == null:
+		return
+	var old := model.get_node_or_null("Holes")
+	if old:
+		model.remove_child(old)
+		old.queue_free()
+	if holes.is_empty() or not world or not world.fx or not world.fx.vfx:
+		return
+	var tex: ImageTexture = world.fx.vfx.hole_texture()
+	var node := Node3D.new()
+	node.name = "Holes"
+	var rise := 0.75 * minf(size.x, size.z) * 0.5 + 0.8  # (to over the steepest ridge)
+	for h in holes:
+		if _ruined and h.y + h.z * 0.5 > RUIN_CUT:
+			continue
+		var d := Decal.new()
+		d.texture_albedo = tex
+		d.cull_mask = Res.WALL_MARK_LAYER
+		var w := h.z * 2.0 / 0.5  # (the hole is half the texture across, the scar the rest)
+		if skind == "roof":
+			d.basis = Basis(Vector3.UP, h.x * 7.0 + h.y)
+			d.position = Vector3(h.x, size.y + rise * 0.5 - 0.3, h.y)
+			d.size = Vector3(w, rise + 0.6, w)
+			d.normal_fade = 0.2
+		else:
+			# (projected along the wall's thickness: its -Y turned to face it)
+			d.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, h.x * 7.0)
+			d.position = Vector3(h.x, h.y, 0.0)
+			d.size = Vector3(w, 1.4, w)
+		d.upper_fade = 0.0
+		d.lower_fade = 0.0
+		node.add_child(d)
+	model.add_child(node)
+	_mark_layer(model)
+
+
+static func _mark_layer(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers |= Res.WALL_MARK_LAYER
+	for ch in n.get_children():
+		_mark_layer(ch)
 
 
 func smash(_by) -> void:
@@ -1072,6 +1212,19 @@ func _main_color() -> Color:
 ## head, a step and the doors hanging open, now and then a hood over them
 ## (BuildingOpenings). Everything but the door leaves goes into the bake, and
 ## the frames and shutters are shared meshes, so a wall stays a few parts.
+## A house wall's window or door, in its face (x along it, y up from its foot).
+func _openings() -> Array:
+	match variant:
+		1:
+			return [Rect2(-0.65, 1.0, 1.3, 1.0)]
+		2:
+			return [Rect2(-0.95, 0.0, 1.9, 2.2)]
+		3:
+			var sw := shop_window_w(size.x)
+			return [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
+	return []
+
+
 func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	var L := size.x
 	var ci := int(size.y)
@@ -1082,14 +1235,7 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		_church_wall_detail(rng, L, ci, wall)
 		return
 	var k := _kit(rng).at_point(Vector3(0, 0, 0.2))
-	var gaps: Array = []
-	if variant == 1:
-		gaps = [Rect2(-0.65, 1.0, 1.3, 1.0)]
-	elif variant == 2:
-		gaps = [Rect2(-0.95, 0.0, 1.9, 2.2)]
-	elif variant == 3:
-		var sw := shop_window_w(L)
-		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
+	var gaps := _openings()
 	# (a ruin's broken top, worked out first: what's drawn on the face keeps
 	# under it)
 	var crown: Array = []
@@ -3302,8 +3448,14 @@ func _destroyed(quiet := false) -> void:
 		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
 	if not quiet:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
-	if not quiet and size.x > 3.0 and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 0.5, 0), 0.6])
+	# (a house's walls are built in lengths of under 3 m, each one a wall that
+	# comes down in its own heap; anything else that small isn't worth one)
+	if not quiet and (size.x > 3.0 or (skind == "house_wall" and size.x > 1.5)) and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
+		if skind != "medic_tent":
+			# (masonry doesn't go up in a flash when it falls: it comes down in
+			# a cloud of its own dust)
+			# (a house wall's size.y names its colours: it's a storey high)
+			_collapse_dust(Vector3(size.x, 3.0 if skind == "house_wall" else _vis_height(), size.z) * 0.5)
 		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
@@ -3317,11 +3469,28 @@ func _destroyed(quiet := false) -> void:
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
 	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != "roof" or (not rammed and st.size.y <= BuildingStoreys.GROUND + 0.5):
+		if st.gone or st.skind != "roof":
 			continue
 		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
-		if Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+			continue
+		if rammed or st.size.y > BuildingStoreys.GROUND + 0.5 or st._walls_gone(half):
 			st.call_deferred("_fall_in", rammed)
+
+
+## (server, a single storey's roof) Another of the walls under it is down:
+## with a third of them gone it has too little left to stand on, and falls in.
+var _walls_lost := 0
+var _walls_had := 0
+
+
+func _walls_gone(half: Vector2) -> bool:
+	if _walls_had == 0:
+		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if w.skind == "house_wall" and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
+				_walls_had += 1
+	_walls_lost += 1
+	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
 
 
 ## A roof (and the storey under it) falling in: the debris, and it's gone.
@@ -3332,9 +3501,17 @@ func _fall_in(rammed := false) -> void:
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, size.y * 0.5, 0), _main_color(), 18])
 	if rammed:
 		world.fx_event([Fx.SOUND, "thud", position])
-	else:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 0.8])
+	# the floors and the roof crash down inside the walls, and the dust of it
+	# all boils up out of the shell
+	_collapse_dust(Vector3(size.x * 0.5, size.y * 0.5, size.z * 0.5))
 	world.despawn(self)
+
+
+## The dust of it coming down (Fx.COLLAPSE), from the middle of the box
+## `half` (half extents) it filled.
+func _collapse_dust(half: Vector3) -> void:
+	world.stat("collapse_dust")
+	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y, 0), half, yaw, _main_color()])
 
 
 ## The storeys under the roof of a house that has them (its eaves above the
@@ -3900,7 +4077,9 @@ var _damage_fx: Node3D
 var _dmg_state := 0
 
 
-## Damaged buildings smoke; badly damaged or wrecked ones burn.
+## Damaged buildings smoke, badly damaged or wrecked ones thickly. (Flames
+## are the fire's own: one that's actually alight burns through Fires, and
+## shows it in _burn_view.)
 func _damage_view() -> void:
 	var f := hp / maxf(1.0, max_hp)
 	var st := 0 if f > 0.55 else (1 if f > 0.3 else 2)
@@ -3914,7 +4093,7 @@ func _damage_view() -> void:
 		_damage_fx.position = Vector3(foot.x * 0.3, minf(_vis_height() * 0.8, 4.5), -foot.y * 0.2)
 		add_child(_damage_fx)
 	if _damage_fx:
-		world.fx.vfx.set_burning(_damage_fx, [0.0, 0.0, 0.7][st], [0.0, 0.45, 1.0][st])
+		world.fx.vfx.set_burning(_damage_fx, 0.0, [0.0, 0.45, 1.0][st])
 
 
 # --- fire --------------------------------------------------------------------------
@@ -5596,6 +5775,7 @@ func _rebuild_model() -> void:
 	_lit_glass = false
 	_build_model()
 	_apply_tilt()
+	_draw_holes()
 	model.visible = view_active
 	_char = 0.0  # (built charred black already)
 	_char_set = -1.0
@@ -5615,6 +5795,14 @@ func _fire_box() -> Array:
 		"watchtower":
 			return [Vector3(0, 3.6, 0), Vector3(1.4, 3.0, 1.4)]
 		"roof":
+			if _roof_form.has("pitch") and not _roof_form.has("flat"):
+				# (the fire that's through the roof shows along the ridge, where
+				# the hot gas under it finds its way out first; the slopes burn
+				# through in vents of their own: _vents_view)
+				# (sized as the roof, for its smoke and light; _burn_view keeps its
+				# flames to the ridge)
+				var ridge := float(_roof_form.h) + tan(deg_to_rad(float(_roof_form.pitch))) * float(_roof_form.W) * 0.5
+				return [Vector3(0, ridge - 0.3, 0), Vector3(size.x * 0.4, 0.3, size.z * 0.4)]
 			return [Vector3(0, size.y + 1.0, 0), Vector3(size.x * 0.4, 0.9, size.z * 0.4)]
 		"car":
 			return [Vector3(0, 0.9, 0.3), Vector3(0.75, 0.45, 1.5)]
@@ -5655,11 +5843,142 @@ func _burn_view() -> void:
 			world.fx.vfx.add_child(_fire_fx)
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
+			if _roof_burns():
+				var rf := _roof_form
+				var run := float(rf.L) * (0.14 if rf.hipped else 0.22)
+				var strip := Vector3(run, 0.2, 0.3) if absf(float(rf.ang)) < 0.1 else Vector3(0.3, 0.2, run)
+				var fl := _fire_fx.get_node("Fire") as GeometryInstance3D
+				Vfx.pm_set(fl, &"emission_box_extents", strip)
+				# (most of the flame comes out of the vents as the fire burns
+				# through: along the ridge only a few tongues lick up, here and
+				# there, not a row of them)
+				var n := maxi(6, int(fl.get(&"amount")) / 4)
+				fl.set(&"amount", n)
+				fl.set_meta(&"amount", n)
+				_draw_over_roof(_fire_fx)
 		world.fx.vfx.set_fire(_fire_fx, burn)
+		if skind == "roof":
+			_window_fires_view()
 	elif _fire_fx and was > 0:
+		_vents_out()
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == "wreck" else (45.0 if skind in ["rubble", "car"] else 30.0))
 		_fire_fx = null
+		for wf in _window_fires:
+			world.fx.vfx.smoulder(wf, 25.0, false)
+		_window_fires.clear()
+
+
+## (view, a roof) The house under a burning roof is burning too: once it's
+## well alight, flames lick out of the tops of its windows and doorways and
+## smoke rolls up the wall over them, the way a house fire vents (the roof's
+## own flames carry the light; these add none). As the roof dies down so do
+## they.
+var _window_fires: Array = []
+var _windows_lit := false
+## (view, a burning pitched roof) Where the fire burns through the roof: one
+## vent and then another opening in the slopes as the fire under them takes
+## the battens and the tiles fall in, each a ragged black hole with its
+## charred edges glowing, flames and smoke pouring out of it, the tiles above
+## it sooted. [fire, opens at (of _char), centre (local), widest radius]
+var _vents: Array = []
+const WINDOW_FIRES := 5
+
+
+func _vents_view() -> void:
+	if _vents.is_empty():
+		var rf := _roof_form
+		if not rf.has("pitch") or rf.has("flat"):
+			return
+		var L := float(rf.L)
+		var W := float(rf.W)
+		var slope := tan(deg_to_rad(float(rf.pitch)))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = eid * 2654435761 + 17
+		var n := clampi(int(L * W / 18.0), 2, 4)
+		for i in n:
+			# spread along the roof, on either slope, between eaves and ridge
+			var along := (float(i) + 0.5) / float(n) * L * 0.8 - L * 0.4 + rng.randf_range(-0.4, 0.4)
+			var across := (1.0 if (i + int(eid)) % 2 == 0 else -1.0) * W * 0.5 * rng.randf_range(0.25, 0.6)
+			var y := float(rf.h) + slope * (W * 0.5 - absf(across))
+			if rf.hipped:
+				y = minf(y, float(rf.h) + slope * (L * 0.5 - absf(along)))
+			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
+			at.y = y
+			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open <= 0.0:
+			continue
+		if v[0] == null:
+			var r: float = v[3]
+			var vf: Node3D = world.fx.vfx.make_fire(Vector3(r * 0.8, 0.45, r * 0.8), Vfx.SMOKE_WOOD)
+			vf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(vf)
+			vf.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(v[2] + Vector3(0, 0.25, 0)))
+			vf.visible = view_active
+			_draw_over_roof(vf)
+			v[0] = vf
+		if is_instance_valid(v[0]):
+			world.fx.vfx.set_fire(v[0], clampf(burn * (0.3 + 0.9 * open), 0.0, 1.0))
+
+
+## (view) Where the roof has burnt through, in the world, for the char:
+## [centre, radius now] for each vent open.
+func _vent_holes() -> Array:
+	var out: Array = []
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open > 0.0:
+			var g := to_global(v[2])
+			out.append(Vector4(g.x, g.y, g.z, float(v[3]) * (0.35 + 0.65 * open)))
+	return out
+
+
+## (view) A fire on the roof is drawn after the roof's char: both are
+## see-through and write no depth, so sorted by their middles the char, nearer
+## the eye, would paint over the flames leaping out in front of it.
+static func _draw_over_roof(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).sorting_offset = 12.0
+	for ch in n.get_children():
+		_draw_over_roof(ch)
+
+
+## (view) A pitched roof: it chars as a roof does (soot through its tiles,
+## burnt through in vents), not as a timber hut does.
+func _roof_burns() -> bool:
+	return skind == "roof" and _roof_form.has("pitch") and not _roof_form.has("flat")
+
+
+func _vents_out() -> void:
+	for v in _vents:
+		if v[0] != null and is_instance_valid(v[0]):
+			world.fx.vfx.smoulder(v[0], 25.0, false)
+	_vents.clear()
+
+
+func _window_fires_view() -> void:
+	if not _windows_lit and burn > 0.45:
+		_windows_lit = true
+		var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
+		var found: Array = []
+		for st: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if st.skind == "house_wall" and not st.gone and st.variant in [1, 2, 3] \
+					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
+				found.append(st)
+		# (a few of them: the fire breaks out of one window here and another there)
+		found.sort_custom(func(a, b): return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
+		for st: Structure in found.slice(0, WINDOW_FIRES):
+			var head := 1.75 if st.variant == 2 else 1.85
+			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			wf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(wf)
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
+			_window_fires.append(wf)
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it
@@ -5682,6 +6001,8 @@ func melt_snow(melted: float) -> void:
 
 ## (view) While it burns it chars, and the char glows with embers.
 func _fire_view(dt: float) -> void:
+	if skind == "roof" and burn > 0.0 and _fire_fx != null:
+		_vents_view()
 	if burn > 0.0:
 		# A wreck (or a car the fire has already gutted) was built burnt out:
 		# rust and ash with soot along its flanks. The fire on it only
@@ -5799,9 +6120,15 @@ func _apply_char(glow: float) -> void:
 				mi.material_override = own
 				_char_mats.append([own, true])
 			else:
-				var ov := world.fx.vfx.char_material()
+				var ov := world.fx.vfx.roof_char_material() if _roof_burns() else world.fx.vfx.char_material()
 				mi.material_overlay = ov
 				_char_mats.append([ov, false])
+	var holes := PackedVector4Array()
+	if _roof_burns():
+		holes.resize(4)
+		var open := _vent_holes()
+		for i in mini(open.size(), 4):
+			holes[i] = open[i]
 	for cm in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
@@ -5809,7 +6136,12 @@ func _apply_char(glow: float) -> void:
 			m.set_shader_parameter("embers", glow)
 		else:
 			m.set_shader_parameter("amount", _char)
-			m.set_shader_parameter("glow", glow * _char)
+			m.set_shader_parameter("glow", glow * _char if holes.is_empty() else glow)
+			if not holes.is_empty():
+				var rf := _roof_form
+				m.set_shader_parameter("vents", holes)
+				m.set_shader_parameter("eaves", global_position.y + float(rf.h))
+				m.set_shader_parameter("ridge", global_position.y + float(rf.h) + tan(deg_to_rad(float(rf.pitch))) * float(rf.W) * 0.5)
 
 
 func _update_visual() -> void:

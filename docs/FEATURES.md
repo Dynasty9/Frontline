@@ -744,6 +744,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Standard-battle woods are denser and share spatial bark and foliage batches; changed trees recover their individual models.
   Campaign missions retain their previous geology and woodland layout to preserve authored routes and cover.
 - Tree canopies build a continuous leaf-and-moss soil layer, with less meadow grass in shade. The grass stream places scanned ferns, bracken, nettles, shrubs, young pines, fallen trunks, stumps and mossy stones, plus loose leaves, small brown fungi and occasional daylight butterflies. A separate seeded generator leaves gameplay randomness untouched; weather and Wildlife settings preserve plant and debris placement. Moisture limits ferns and fungi; roads, floors, water and barren slopes exclude the details. Terrain displacement, trench masks and blast scars keep them attached to changing ground. These are cosmetic, streamed with grass quality and culled at 65 m (95 m for larger wood, rocks and saplings), with no added cover or collision. The soil remains when grass is disabled; butterflies also respect Wildlife being off. Scanned understory meshes retain distance LODs and mipmapped colour, normal, occlusion and roughness maps; mature trees retain the existing spatial batching path.
+- The ground carries the litter of a fought-over countryside (`ground_clutter.gd`), placed on every client from what it already has, from the map's seed, and never touching movement, cover or sight. Chips of brick, plaster, slate and timber and lumps of wall lie round the foot of every house, heaped where a house has fallen in; stones lie at the foot of the stone field walls, split boards and spoil round the military's posts, torn panels round the wrecks, and clods and pebbles over bare and churned soil, in drifts and nests, mostly grit with the odd fist-sized stone; each piece's corners are pushed in or out by its own hash, so no two are alike. They are instanced per grass chunk (one MultiMesh per shape), follow shell holes and trenches like the grass, take the rain's wet and the snow, and stream and thin with the Grass setting. Under them the ground shader draws each building's apron of grit and dust in what it was built of. A town lot's yard and pavement are meshes laid over the ground, so the paving material reads the same wear map (`Mats.set_ground_wear`) and draws the apron on them too. The same wear map (`Grass.BlockedJob.wear`, a texel a metre) gives every line of field wall or hedge out in the country a tractor's headland track a few metres inside it: two wheel lines pressed into the turf with the grass standing between them, each wandering and changing width on its own, nearly grassed over in some stretches and churned to mud with a lip of thrown-up soil in others, square at the ends and holding the rain first. The track keeps to the field side of its wall, and a wall along a road gets none. The landform's shallow hollows on the flat are trodden to dark mud and fill with puddles in rain. The grass clumps keep off the ruts, the rubble and the hollows. Field tracks follow the walls of one line only where they follow on with no more than a gateway between them, and never through the town. The meadow's drone survey has its stones painted out as grass (`survey_grass`), so no pale blots repeat across the fields. (The Compatibility renderer leaves the tracks and aprons out: its ground shader has no texture unit to spare.)
   Infantry and vehicles follow the ground, slow on slopes, and route around faces too steep to cross.
   Infantry, wheels and tracks have separate traversal limits (about 40, 26 and 33 degrees). Vehicle slopes
   use an eight-metre envelope so a flat centre cannot conceal a cliff under the hull. Routes favour roads;
@@ -775,7 +776,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   pavements: no poles. The playground, park, car park, allotments and bombed-out lot are among the houses further
   out, where the lots and gardens of the suburbs begin.
 - A town square on one corner of the crossroads (fountain or war memorial, benches, planters, a flagpole, market
-  stalls, bollards; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
+  stalls, a row of cast-iron bollards 1.6 m apart along each street side, gloss black with a band of reflective
+  sheeting, chipped and scored at bumper height, the road's dust splashed up their feet, set into the paving in mortar; the fountain a stone basin with two bowls, the planters concrete troughs of bedding flowers
   round a clipped box ball): the memorial a bronze soldier resting on his arms reversed, head bowed, on a granite
   pedestal with plaques of names, poppy wreaths laid at its foot, and the stalls under striped canopies over crates of produce; glazed bus shelters with
   their timetable and flag, slatted litter bins, a yellow name board where each road comes into town, a fenced playground (swings, a tower slide, a climbing dome, sandpit, seesaw, roundabout and spring riders, all of it years old and faded, on a wet-pour rubber floor worn through under the swings and round the roundabout), a small
@@ -960,7 +962,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   windows, with charred joist stubs where they still reach the eaves and broken bricks at their foot; where a wall has come down, a heap of what it was built of (a brick or
   rendered house's bricks and mortar, with slabs of its render; a stone house's stones; a weatherboarded one's
   charred boards), a charred joist and bent rods
-  sticking out. A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
+  sticking out. Masonry coming down - a wall blown in, a storey or a roof falling, a building destroyed - throws a
+  rolling cloud of its own dust (brick dust reddish, render and plaster pale, concrete grey) that boils up off it,
+  runs out low along the ground and drifts off downwind, with the rumble of it, rather than flashing like a shell
+  (`Fx.COLLAPSE`, `Vfx.collapse_dust`). Every house wall blown down leaves its heap. A wall knocked out brings down
+  the storey over it with its roof; a single storey's roof rides out one or two walls gone and falls in once a third
+  of the walls under it are down (`Structure._walls_gone`). A rocket or shell that bursts against a house wall and
+  doesn't bring it down holes it where it struck, as big as the blast was heavy: a torn black hole through both
+  faces, broken brick round it, the face spalled and sooted further out; another hit beside it tears it wider, and a
+  round through a window or a hand grenade leaves none. A mortar bomb or shell that comes down through a roof and
+  bursts in the house blows a hole in the tiles over where it burst (`Structure._hole_at`, replicated as `holes`, drawn as decals
+  that mark only that wall; counter `wall_holed`). A ruined or shelled house has debris of its own brick or stone spilled at the foot of its walls, and glass lies
   under shot-out windows. The war shows on the walls: bullet strikes, the odd shell hit blown through the render
   to the brick, soot over a window or door where a fire was, rain streaks under the sills, and windows taped,
   boarded across or sandbagged along the sill. Round the houses are what the people in them keep: wheelie bins at a front corner,
@@ -999,10 +1011,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the closer, the likelier (a grenade rarely, a shell or a bomb often) - and a car that's been shot to pieces
   may go up. A vehicle that brews up burns where it died.
 - A fire takes a few seconds to get hold, roars, then dies down as its fuel runs out. While it roars it
-  throws heat and sparks at whatever will burn nearby, far more readily downwind than up, so a hedgerow or a
-  wood can go up one tree after another. A heavy round on grass or in the woods' undergrowth can start a
+  throws heat and sparks at whatever will burn nearby, far more readily downwind than up, and uphill than down
+  (its flames lean into the slope above it: about half again up a one-in-five slope, `Fires.slope_factor`), so a
+  hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out. Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  a while before it burns itself out. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
+  embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
+  street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
+  may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
+  them. Big fires show the flecks drifting off downwind over their columns, and each brand that comes down is
+  drawn floating to where it lands (counters `firebrand`, `fire_spot`, `fire_spot_grass`). A burning roof, tower or
+  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
   marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
@@ -1010,6 +1029,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - What burns is charred and weakened, and in the end burns away: a hedge, a crate stack, a watchtower or a
   roof falls in as ash (a house is left a roofless shell), a tree is left a bare black snag, a car a
   burnt-out shell. Rain damps everything down: fires catch less, spread less and burn lower.
+- A burning wreck cooks off (`Fires.cook`): a tank or IFV knocked out with its magazine intact has its rounds
+  going off one at a time while it burns, about one every three seconds - a sharp crack and a spray of sparks and
+  fragments out of the hatches, now and then a whole round going up, and the first may vent as a jet of flame
+  roaring out of the turret for a couple of seconds. An ammunition truck is worse; a technical's or a Humvee's
+  belts only crackle; a tank whose turret was blown off has nothing left to cook. The fragments hurt men within a
+  few metres (counters `wreck_cook_off`, `wreck_cook_off_big`). A vehicle brewing up spills burning fuel that runs
+  off downhill and sets the grass round it alight (`Fires.fuel_spill`, `fuel_spill_fire`).
 - Men caught too close get burnt and get back out of the heat ("Fire! Get back!"); nobody takes cover behind
   something that's burning or in a patch of burning grass, and a man whose cover catches fire moves. Routes
   go round fires (men well round, drivers if it's not far out of their way). A roof fire burns whoever's in
@@ -1019,9 +1045,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
   swirling up on the heat, a smoke column leaning off downwind (charcoal off fuel and rubber, brown-grey off
-  wood, paler off green leaves) lit orange from below, and a flickering light that matters most at night.
+  wood, paler and thinner off grass and green leaves) lit orange from below, and a flickering light that matters most
+  at night. Every fire's smoke plays the baked fuel simulation (see the effects below): rolling billows that thin
+  into rags as they climb, not a stack of round puffs. A burning roof's flames lick up out of its vents and here and
+  there along the ridge, not in a row.
   The fire chars what it burns - black creeping over it with embers glowing in the cracks; leaves wither,
   blacken and burn away - and you hear it crackle close to. Burnt-out things smoulder for a while after.
+  A tiled roof burns as one does (`Vfx.roof_char_material`, `Structure._vents_view`): its tiles soot over in streaks,
+  heaviest towards the ridge, the courses still showing, and the fire burns through in two to four vents opening one
+  after another as it goes on, each a ragged black hole with charred edges glowing dull red, flames and smoke pouring
+  out of it and the tiles above it blackened. The roof's own flames come from its ridge. (The roof's fires are drawn
+  after its char, which would otherwise paint over the flames in front of it.)
 
 **Wounded, medics and prisoners** (`squad.gd`, `rules.gd`)
 - Badly hit soldiers go down screaming for a medic and start bleeding out. If they're strong enough they crawl to cover and keep firing a pistol, including while being dragged.
@@ -1452,6 +1486,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
+  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`Vehicle._maybe_catch_fire`):
+  likelier the harder the hit and the thinner the armour (a truck or technical readily, a tank seldom). Men riding in
+  the back pile out at once, and the fire eats the hull - about a quarter of its strength in half a minute - until it
+  brews up or is put out: the crew fights it with hand extinguishers (sometimes in time), a modern IFV's or tank's
+  automatic system floods the engine bay a second after it starts and most often has it out (one charge), and
+  engineers or a repair truck put it out before mending anything. Only a hull that's burning shows flames; one badly
+  hurt but not alight pours smoke (counters `vehicle_fire`, `vehicle_fire_out_*`, `vehicle_burnt_out`).
+  A vehicle standing in a fire's heat (`Vehicle.scorch`, from `Fires`: burning grass round it, a burning house or a
+  wreck brewing up beside it) can catch too: a soft skin readily, its paint and tyres burning meanwhile; light armour
+  seldom; a tank drives through a grass fire unharmed (counter `vehicle_fire_caught`).
   A destroyed vehicle burns out: over the best part of a minute the fire spreads across the hull from where it took
   hold (the engine deck, a helicopter's engines), leaving charred black steel, the paint burnt to a pale grey film
   where it burnt hottest, rust running down the sides, soot streaks and ash on the tops, with a few islands of
@@ -1467,7 +1511,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   wreck paint, turret and skirt fields.
 - Coalition: battle tank, **IFV** (tracked, 25 mm with airburst rounds, carries a four-man fire team), **Humvee**
   (.50 cal), supply helicopter, **attack helicopter** (circles its target with a 30 mm chain gun firing explosive
-  rounds, plus rocket salvos).
+  rounds, plus rocket salvos that ripple off the pods left and right in turn, about an eighth of a second apart,
+  as the pilot holds the trigger: `Vehicle._rocket_salvo`, each rocket's aim settled as the salvo starts).
 - Rebels: old tank, **BTR** (eight-wheeled APC, 14.5 mm, carries a fighter cell), technical, **AA technical** (twin
   23 mm that tears helicopters and drones apart), FPV operators with kamikaze drones, RPG teams.
 - **Mechanised infantry**: IFVs and BTRs come off the line loaded. The troops ride inside and dismount when the
@@ -1506,7 +1551,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     fires (it starts to rise two seconds before the truck is ready), and the missile leaves from its mouth.
   - *Flares.* Aircraft with dispensers (the Blackfoot and the Kajman carry three salvoes, the Attack Helicopter two; the A-10 and
     Wipeout three; the AC-130 and Blackfish four) pop a salvo when a missile is launched at them: a fan of burning
-    pellets falling away behind (`Fx.DECOYS`). A salvo burns for two and a half seconds and each heat-seeker
+    pellets falling away behind (`Fx.DECOYS`): white-hot, stopped by the air within a second or two and sinking as they
+    burn, each laying a rope of dense white smoke along its path that hangs and drifts for a quarter of a minute
+    (`GunFx.decoys`, smoke puffs born along the spark's own path, `GunFx.drag_at`). A salvo burns for two and a half seconds and each heat-seeker
     launched meanwhile has a chance to go for it instead (six in ten for a shoulder-fired missile, five in ten for
     a gun vehicle's), flying at the flares and bursting there. A radar-guided missile takes no notice. The
     transports, the light helicopters, the jets and the Xi'an carry none; a helicopter's load is replaced when
@@ -2043,7 +2090,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   room's colour is held to at least a quarter's reflectance in its own hue: contact shadows lift instead of staying
   black. Not level ground's, or a man's or a vehicle's: a cast shadow there is lit by the shade's light alone, so the
   estimate is right, and held up to a quarter the dark grass and near-black gear of a squad took several times their
-  own share and lifted grey. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
+  own share and lifted grey. Nor gloss black paint's (roughness 0.165-0.235, the bollards'; glass, smoother, and
+  parked cars' paint and rain-wet walls, rougher, keep the floor): a dark glossy thing is dark because it is, and the
+  square's black bollards came out tan. There the bounce is laid on at half its colour too, since it is pushed
+  towards its source's colour past what that shows. On level ground the bounce may raise a pixel by 15% at most, so a cast shadow keeps its
   depth against the sunlit ground beside it (its rays run into the next blades of grass, and overstate what reaches
   it); walls and what stands in their shade keep the full light. A pixel brighter than the sky light alone could make it is taken to be in the sun and its colour is
   read against sky and sun together, so sunlit surfaces aren't veiled. The bounce is laid on at twice physical
@@ -2640,9 +2690,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the muzzle and tumble away short (`Fx._sabot`). A grenade machine gun's 40 mm grenade, which has no tracer, is
   a dark blur lobbing out to the target (`GunFx._grenade_round`), and the burst of any gun's high-explosive round
   is shown when the round the eye follows gets there (Combat's `seen_after`, the EXPLODE event's seventh field,
-  held back in `Fx._later`); the damage is done when it's fired, as before. `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
+  held back in `Fx._later`); the damage is done when it's fired, as before. A mortar's smoke round is white
+  phosphorus: where it lands it bursts into a dozen burning lumps that arc up and out and fall back, white-hot,
+  each trailing a thick rope of white smoke (the "octopus"), and go on burning where they come down, while the
+  smoke screen builds up in the middle (`Fx.WP`, `GunFx.wp_burst`). `FL_DEBUG_ROCKETS=S` fires one across the camera's focus every
   S seconds for renders (`FL_DEBUG_ROCKETS_KIND` for the others: any round from a tank's `cannon` or `apfsds` to a
-  `grad`, `arty`, `bomb`, `ac105`, a helicopter's `pod` rocket or a `gmg` grenade; `FL_DEBUG_ROCKETS_AT` delays the
+  `grad`, `arty`, `mortar_smoke`, a thrown `frag` or `smoke` grenade, `bomb`, `ac105`, a helicopter's `pod` rocket, a `gmg` grenade, an aircraft's
+  `decoys` (`FL_DEBUG_ROCKETS_UP` m up) or an `a10` gun run; `FL_DEBUG_ROCKETS_AT` delays the
   first, `FL_DEBUG_ROCKETS_OFF` sets how far off it's fired). The smoke is shaded as a volume
   from a warped density field - lit on the sun's side, in its own shadow on the far one, its thin edges glowing
   against the sun - so no two puffs come out round. All of it is drawn on the GPU, each kind in a single draw
@@ -2662,7 +2716,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   out along the ground and hangs there. Hits close together feed the same plume, so a barrage leaves one great
   drifting cloud over the target. Smoke is shaded like a volume (sun, sky, self-shadowing) and fades
   softly where it meets the ground. Burning wrecks burn, then smoulder (see Fire). On high native effects settings, a smoke screen rises from a narrow source and spreads downwind. Lower settings
-  and the Compatibility renderer draw the screen with particles. Helicopter dust spreads in a shallow sheet over dry ground. All effect shaders are compiled during loading, so the first explosion doesn't hitch.
+  and the Compatibility renderer draw the screen with particles.
+  The particle smoke and dust (a fire's column, the screen's particles, a collapse's cloud, a vehicle's dust, a
+  shot's puff of earth) are drawn from the same two baked simulations as the explosions' clouds
+  (`Vfx.dust_smoke_mat` plays the dust bake, `flare_smoke_mat` the fuel bake, `flare_smoke.gdshader`): each puff
+  plays a stretch of one, lit from the bake's six directions, so it has the billows, light and shade of a real
+  cloud and thins into wisps as it ages. Each emitter picks its frames (`Vfx.baked`): a fuel fire the dense early
+  billows, a smoke screen and a grass fire the softer late ones. Helicopter dust spreads in a shallow sheet over dry ground. All effect shaders are compiled during loading, so the first explosion doesn't hitch.
 - A minimal HUD: the status line along the top (with the men and vehicles each side has killed and lost), the
   order of battle and the ready fire missions down the left (three at most; the rest fold into one line), the
   latest radio lines top right, a terrain minimap, and the selection and its orders along the bottom only when

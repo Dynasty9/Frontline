@@ -4,6 +4,9 @@ extends RefCounted
 
 ## Ground decals must not project onto walls, vehicles or transparent effects.
 const GROUND_DECAL_LAYER := 1 << 3
+## A holed house wall's own meshes carry this too, so its shell holes mark
+## only it, not the man in cover against it or the wall round the corner.
+const WALL_MARK_LAYER := 1 << 4
 
 static var _mats := {}
 static var _meshes := {}

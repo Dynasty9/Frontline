@@ -449,6 +449,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
 		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
 		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
+		prop_types.structure["holes"] = PackedVector3Array()  # (a house wall's shell holes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
 		if key == "toss":
@@ -470,6 +471,13 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 			return false
 		if not finish.get("seed") is int or not finish.get("since") is float or not is_finite(finish.since) or finish.since < 0.0:
 			return false
+	if values.has("holes"):
+		var holes: PackedVector3Array = values.holes
+		if holes.size() > Structure.MAX_HOLES:
+			return false
+		for h in holes:
+			if not h.is_finite() or h.length() > 100.0:
+				return false
 	if values.has("queue"):
 		for item in values.queue:
 			if not item is String or item.length() > 100:
@@ -497,7 +505,10 @@ func _valid_fx(event: Variant) -> bool:
 		11: [TYPE_VECTOR3, TYPE_INT, TYPE_INT], 12: [TYPE_VECTOR3], 13: [TYPE_VECTOR3, TYPE_FLOAT],
 		14: [TYPE_STRING, TYPE_FLOAT], 15: [TYPE_INT, TYPE_VECTOR3, TYPE_INT],
 		16: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT], 17: [TYPE_VECTOR3, TYPE_VECTOR3], 18: [TYPE_INT, TYPE_VECTOR3],
-		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]}
+		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT],
+		20: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT], 27: [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+		28: [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_COLOR], 29: [TYPE_VECTOR3, TYPE_VECTOR3],
+		30: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]}
 	if not event is Array or event.is_empty() or not event[0] is int or not FIELDS.has(event[0]):
 		return false
 	var fields: Array = FIELDS[event[0]]

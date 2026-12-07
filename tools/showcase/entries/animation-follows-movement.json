@@ -1,0 +1,30 @@
+{
+  "entry": "changelog/unreleased/animation-follows-movement.md",
+  "summary": "Soldiers' animation follows their actual movement: leaving a wall, dazed, and distant figures.",
+  "medium": "still",
+  "stage": "--scenario=poses --static gallery with two temporary dazed entries (walking and still), before and after",
+  "rationale": "The dazed stagger is the visible change at close range; one matched before/after still shows it. The wall and distant-figure fixes were confirmed by logging animation paths in four scenarios and are described in text.",
+  "source_ref": "dines/animation-pass-2 working tree on d25623e6 (after) vs d25623e6 (before)",
+  "before_ref": "git archive of origin/main d25623e6 into a scratch copy with the same temporary gallery patch, run side by side",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Windows, off-screen window, 1600x900, --fixed-fps 30, --perf=0 --nohud",
+    "command": "godot --fixed-fps 30 --path . -- --offscreen --scenario=poses --static --perf=0 --nohud --focus=3,4 --zoom=7 --pitch=-35 --shot-at=5 --shots=4 --shot-every=0.25 --quit-after=8",
+    "gallery_patch": "Row 3 columns 4 and 5 temporarily set to [STAND, DAZED, 0, 1.2] and [STAND, DAZED, 0, 0.0]; not committed",
+    "comparison": "Frame 1 of each run, before above, after below, scaled to 1200 wide"
+  },
+  "validation": [
+    "Instrumented 100 s runs of attack, trenches, breach and tactics (seed 5): no close-up soldier walking or running off a wall falls back to the procedural walk",
+    "Unit tests soldier_batch and soldier_batches pass",
+    "poses scenario expectation passes; off-screen attack and breach runs have no script errors"
+  ],
+  "limitations": [
+    "The distant-figure change is shown in text only: at that range the stride is a few pixels."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/animation-follows-movement/dazed-before-after.jpg",
+      "sha256": "6d9ba123f03661683d5506f46ea4aec8b265dcb660042e540facd09cfcaa4698"
+    }
+  ],
+  "output": null
+}

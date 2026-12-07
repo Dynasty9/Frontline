@@ -26,7 +26,7 @@ const BREAKABLE := {
 	"bins": [Vector3(1.3, 1.0, 0.75), 25.0], "pots": [Vector3(1.2, 0.5, 0.45), 15.0],
 	"bike": [Vector3(0.5, 1.0, 1.7), 15.0], "garden_set": [Vector3(1.7, 1.0, 1.7), 30.0], "kennel": [Vector3(0.75, 0.85, 0.95), 40.0],
 	"wares": [Vector3(1.6, 1.0, 1.0), 30.0], "graves": [Vector3(3.6, 1.1, 0.5), 120.0], "shed": [Vector3(2.4, 2.3, 1.9), 120.0], "trampoline": [Vector3(3.3, 0.9, 3.3), 40.0],
-	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.2, 0.85, 0.2), 60.0],
+	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.22, 1.05, 0.22), 60.0],
 	"stall": [Vector3(2.6, 2.3, 1.5), 80.0], "fence": [Vector3(2.0, 1.1, 0.15), 40.0],
 	"clothesline": [Vector3(4.0, 1.9, 0.9), 20.0], "flagpole": [Vector3(0.2, 8.0, 0.2), 60.0],
 	"transformer": [Vector3(1.2, 1.45, 0.7), 400.0], "hay": [Vector3(2.7, 1.3, 1.3), 200.0],
@@ -60,6 +60,13 @@ var _chunk_lights := {}  # key -> [positions]
 var _veh_t := 0.0
 var _vpos := {}  # vehicle -> where it was at the last check
 var rng := RandomNumberGenerator.new()
+
+
+## The seed of the `i`th piece's look (its generator is reseeded with it before
+## the piece is built, every time it is), so a piece looks the same every
+## rebuild, and a view can tell what a piece will look like.
+static func piece_seed(i: int) -> int:
+	return 90210 + i * 7919
 
 
 ## lazy: a joining player's (whose loading screen waits on it): only what the
@@ -202,7 +209,7 @@ func _chunk_run(until: int) -> bool:
 		h.rotation.y = e[2]
 		n.add_child(h)
 		_at = Transform3D.IDENTITY * h.transform
-		rng.seed = 90210 + i * 7919  # the same look every rebuild
+		rng.seed = piece_seed(i)  # the same look every rebuild
 		_make(h, e[0], e[3])
 	_cur_open = false
 	_cur_node = null
@@ -384,7 +391,7 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	if world.phys:
 		var h := Node3D.new()
 		add_child(h)
-		rng.seed = 90210 + i * 7919
+		rng.seed = piece_seed(i)
 		_glow = SurfaceTool.new()  # a fallen lamp is dark
 		_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_lights = []
@@ -939,7 +946,8 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# (BuildingStreet)
 			BuildingStreet.planter(BuildingKit.baked(_bake, rng, _at), rng)
 		"bollard":
-			_m(Res.cyl(0.08, 0.1, 0.85, 8), "metal_dark", Vector3(0, 0.42, 0), Color(0.2, 0.2, 0.2), Vector3.ZERO, false)
+			# a cast-iron bollard where the square meets the streets (BuildingFittings)
+			BuildingFittings.bollard(BuildingKit.baked(_bake, rng, _at), Vector3.ZERO)
 		"fountain":
 			# the square's fountain (BuildingStreet), its water drawn on its own
 			BuildingStreet.fountain(BuildingKit.baked(_bake, rng, _at))
