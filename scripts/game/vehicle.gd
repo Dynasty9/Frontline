@@ -4056,14 +4056,26 @@ func _pilot_move(inp: PilotInput, dt: float) -> void:
 				_smash()
 
 
-## What the sight is on: the first thing along the gun's line, out to `reach`.
-## [where, what (an Entity or null)]
+## What the sight is on: the first thing along the gun's line, out to
+## `reach` - a wall, a hull, the ground, or an enemy soldier standing in it
+## (men are no bodies a ray can strike: `Combat.man_on_line`). The gunner's
+## sight is magnified, so a man far down the line is as easy to lay on as a
+## near one. [where, what (an Entity or null)]
+const PILOT_ASSIST := 0.6
+const PILOT_SPREAD := 0.004
+
 func _pilot_sight(from: Vector3, dir: Vector3, reach: float) -> Array:
 	var end := from + dir * reach
+	var what: Entity = null
 	var r := world.combat.ray(from, end, get_exclude())
-	if r.is_empty():
-		return [end, null]
-	return [r.position, world.combat.ent_of(r.get("collider"))]
+	if not r.is_empty():
+		end = r.position
+		what = world.combat.ent_of(r.get("collider"))
+	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(end), team, PILOT_ASSIST, PILOT_SPREAD)
+	if not man.is_empty():
+		what = man[1]
+		end = what.center_point()
+	return [end, what]
 
 
 ## The triggers. The guns keep their own rates of fire and reloads; what a
@@ -4083,7 +4095,9 @@ func _pilot_fire(inp: PilotInput) -> void:
 		elif has_cannon:
 			if cannon_t <= 0.0:
 				var from := barrel_tip()
-				_cannon_round(from, from + dir * 900.0)
+				# (the round bursts on what the sight is on, a man in the open
+				# included, rather than flying on through him)
+				_cannon_round(from, _pilot_sight(from, dir, 900.0)[0])
 				cannon_t = cannon_interval()
 				world.stat("pilot_cannon")
 		elif mg != "":
@@ -4113,6 +4127,8 @@ func _pilot_mg(mg: String, dir: Vector3) -> void:
 	var hit: Entity = seen[1]
 	if hit != null and (hit.gone or not hit.is_hostile_to(team)):
 		hit = null
+	if hit is Soldier:
+		world.stat("pilot_mg_on_man")
 	world.combat.fire_bullet(self, muzzle, seen[0], hit, w, 1.0)
 	last_fire_t = world.time
 	mg_t = float(w.interval)

@@ -172,19 +172,10 @@ static func sight(s: Soldier, inp: PilotInput, reach: float) -> Array:
 		what = world.combat.ent_of(r.get("collider"))
 		if what != null and (what.gone or not what.is_hostile_to(s.team)):
 			what = null
-	var far := from.distance_to(end)
-	var best := far
-	for o: Soldier in world.soldiers_near(from + dir * (far * 0.5), far * 0.5 + 1.0):
-		if o == s or o.gone or not o.is_hostile_to(s.team) or o.life == Soldier.Life.DEAD or o.life == Soldier.Life.HIDDEN:
-			continue
-		var c := o.center_point()
-		var along := (c - from).dot(dir)
-		if along < 0.5 or along >= best:
-			continue
-		if (from + dir * along).distance_to(c) <= SIGHT_ASSIST + (0.35 if o.posture == Soldier.Post.STAND else 0.0):
-			best = along
-			what = o
-			end = c
+	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(end), s.team, SIGHT_ASSIST, 0.0, s)
+	if not man.is_empty():
+		what = man[1]
+		end = what.center_point()
 	return [end, what]
 
 
