@@ -344,6 +344,12 @@ func _make_materials() -> void:
 	flame_mat.set_shader_parameter("noise_tex", noise_tex)
 	blast_flame_mat = flame_mat.duplicate()
 	blast_flame_mat.set_shader_parameter("intensity", 1.0)
+	# Burning grass is a thin ragged band of low flame, not tongues standing
+	# up out of a heap: squat, partly see-through, and less fierce.
+	grass_flame_mat = flame_mat.duplicate()
+	grass_flame_mat.set_shader_parameter("stretch", 0.95)
+	grass_flame_mat.set_shader_parameter("opacity", 0.78)
+	grass_flame_mat.set_shader_parameter("intensity", 1.9)
 	apply_lighting()
 
 
@@ -939,6 +945,7 @@ const SMOKE_COLS := [
 ]
 const WIND := Fires.WIND
 var flame_mat: ShaderMaterial
+var grass_flame_mat: ShaderMaterial
 var fire_light := 1.0  # how much a fire lights its surroundings (far more at night)
 var _char_shader: Shader
 var _smoulders: Array = []  # [holder, t, secs]
@@ -1344,14 +1351,20 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(fl, &"emission_ring_height", 0.1)
 	pm_set(fl, &"emission_ring_radius", r * 0.4)
 	pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
-	pm_set(fl, &"scale_min", 0.6)
-	pm_set(fl, &"scale_max", 1.0)
+	# many small short-lived tongues, low and bent over by the wind, rather
+	# than a few tall ones climbing on their own heat
+	Mats.set_material(fl, grass_flame_mat)
+	pm_set(fl, &"scale_min", 0.4)
+	pm_set(fl, &"scale_max", 0.75)
+	pm_set(fl, &"initial_velocity_min", 0.1)
+	pm_set(fl, &"initial_velocity_max", 0.5)
+	pm_set(fl, &"gravity", Vector3(0, 0.9, 0) + WIND * 1.1)
 	# (enough flames for the whole front once it has spread out: while it is
 	# still small only part of them burn, see _process, so the edge stays a
 	# line of fire at every size rather than thinning into separate tongues)
-	fl.set(&"amount", clampi(int(r * 26.0), 24, 96))
+	fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
 	fl.set_meta(&"amount", fl.get(&"amount"))
-	fl.set(&"lifetime", 0.7)
+	fl.set(&"lifetime", 0.5)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	pm_set(sm, &"emission_sphere_radius", r * 0.6)
@@ -2578,6 +2591,8 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 #define NDC_Z(d) (d)
 #endif
 uniform float intensity = 2.4;
+uniform float stretch = 1.4;  // how much taller than wide a tongue stands
+uniform float opacity = 1.0;
 instance uniform float seed = 0.0;
 varying float age;
 varying float rnd;
@@ -2587,7 +2602,7 @@ void vertex() {
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
 	float bs = length(MODEL_MATRIX[0].xyz);
 	soft_depth = clamp(bs * 0.28, 0.025, 0.6);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs * 1.4, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, bs * 0.3, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs * stretch, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, bs * 0.3, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	age = INSTANCE_CUSTOM.y;
 	rnd = fract(sin(float(INSTANCE_ID) * 12.9898 + seed * 78.233) * 43758.5453);
@@ -2621,7 +2636,7 @@ void fragment() {
 	// still occludes fragments behind it through the normal depth test.
 	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
 	ALBEDO = col * intensity;
-	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);
+	ALPHA = clamp(a * COLOR.a * opacity, 0.0, 1.0);
 }
 """
 
