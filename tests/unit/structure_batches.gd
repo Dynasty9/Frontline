@@ -198,6 +198,18 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	assert(forest.coverage.get_pixel(128, 128).r == 0.0, "Scenery understory must not paint the playable map")
 	assert(forest.coverage.get_data() != DistantForest.coverage_image(7919 * 2, MapDims.HALF + 1400.0).get_data(), "Different seeds grow different stands")
 	assert(forest.tree_count > 10000 and forest.get_child_count() < 300, "Dense forests share bounded spatial draw batches")
+	# A loading battle plants them on a worker: the same woods, tree for tree.
+	var planted := DistantForest.plant_later(int(w.settings.get("seed", 1)), false)
+	while not planted.done():
+		await get_tree().process_frame
+	var later := DistantForest.new()
+	later.setup(atmosphere, planted)
+	assert(later.tree_count == forest.tree_count and later.get_child_count() == forest.get_child_count(), "Woods planted on a worker are the woods planted on the spot")
+	for i in forest.get_child_count():
+		var here := forest.get_child(i) as MultiMeshInstance3D
+		var there := later.get_child(i) as MultiMeshInstance3D
+		assert(here.position == there.position and here.multimesh.buffer == there.multimesh.buffer, "Every stand has the same trees in the same places")
+	later.free()
 	# Round a flat field, the woods stand back from the boundary behind a ragged edge.
 	var reach := MapDims.HALF + 1400.0
 	var lowland := DistantForest.coverage_image(7919, reach, true)

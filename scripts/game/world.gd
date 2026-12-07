@@ -390,6 +390,16 @@ func build() -> void:
 		Net.player_joined.connect(_on_player_joined)
 		Net.player_rejoined.connect(_on_player_rejoined)
 		await _breathe("Deploying forces", 0.7)
+	if not srv and not settings.get("replay", false):
+		# The battlefield is asked for now, before the view is built, and the
+		# word sent at once (it would wait for the next frame's poll): the host
+		# packs it and its first pieces are on their way while this copy builds
+		# its sky, its camera and its interface, a second and more that the
+		# asking used to wait out.
+		_client_ready.rpc_id(1)
+		var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if line != null and line.host != null:
+			line.host.flush()
 	if has_view:
 		cam = RtsCamera.new()
 		cam.name = "Cam"
@@ -455,8 +465,6 @@ func build() -> void:
 		photo.world = self
 		add_child(photo)
 		_try_focus()
-	if not srv and not settings.get("replay", false):
-		_client_ready.rpc_id(1)
 	if _staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
@@ -1438,6 +1446,7 @@ func _client_ready() -> void:
 	if p in ready_peers:
 		# (again: it has all of the battlefield it was sent, see _tell_had)
 		_join_had[p] = true
+		_stay_on_the_line(false)
 		return
 	# only players the lobby let in (not a peer that never said who it was)
 	if not Net.players.has(p):
@@ -1468,6 +1477,8 @@ func _client_ready() -> void:
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
 	ready_peers.append(p)
+	if LocalServer.child and not _pump.is_valid():
+		_stay_on_the_line(true)
 	if _pump.is_valid():
 		# (answered while the build goes on: the word that that's all waits
 		# for the end of it, so the player can't finish loading, and give an
@@ -1475,6 +1486,25 @@ func _client_ready() -> void:
 		_join_held.append(p)
 	else:
 		_join_finish(p)
+
+
+## (a local server) While its player is being sent the battlefield it comes
+## round every couple of milliseconds, not thirty times a second: the pieces
+## go out a lot at a time, the next when the player's copy says the last
+## arrived, and each of those words waited a thirtieth of a second for this
+## end to hear it. Back to its idle pace once the copy has it all (or, the
+## copy gone quiet, after a few seconds).
+func _stay_on_the_line(on: bool) -> void:
+	if not LocalServer.child:
+		return
+	if on:
+		Engine.max_fps = 500
+		get_tree().create_timer(LINE_HELD_S, true, false, true).timeout.connect(_stay_on_the_line.bind(false))
+	elif Engine.max_fps == 500:
+		Engine.max_fps = Engine.physics_ticks_per_second
+
+
+const LINE_HELD_S := 6.0
 
 
 ## The end of a peer's join: word that that's all there is, and the mission
@@ -1844,6 +1874,8 @@ func _load_tick() -> void:
 	var t0 := Time.get_ticks_usec()
 	if _load_t0 == 0:
 		_load_t0 = t0
+	if not _join_end:
+		_take_stream(_load_step == 0 and not _join_ground or _load_step == 2)
 	match _load_step:
 		0:
 			if not _join_ground:
@@ -1910,6 +1942,33 @@ func _load_tick() -> void:
 			_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
 			if terrain._queue.is_empty():
 				_load_done()
+
+
+## (client) What has come of the battlefield is taken in now, not at the next
+## frame's poll. It comes as a few hundred pieces, and the host sends the next
+## lot only on word that the last arrived: answering once a frame, a copy
+## waited eight or ten frames for a map its host had sent in a tenth of a
+## second. `waiting`: this frame has nothing to do but wait (for the map, or
+## for the ground being laid on a worker), so it stays on the line for a
+## while, answering as each lot comes.
+func _take_stream(waiting: bool) -> void:
+	# (a world put together by hand, as a test's, is in no tree and on no line)
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return
+	multiplayer.poll()
+	if not waiting:
+		return
+	var until := Time.get_ticks_usec() + STREAM_WAIT_US
+	while Time.get_ticks_usec() < until and not _join_end:
+		if _load_step == 0 and _join_ground:
+			break  # (the map is here: on with the ground)
+		if _load_step == 2 and (_ground_task < 0 or WorkerThreadPool.is_task_completed(_ground_task)):
+			break
+		OS.delay_msec(1)
+		multiplayer.poll()
+
+
+const STREAM_WAIT_US := 30000
 
 
 func _load_stage(text: String, frac: float) -> void:
@@ -1997,6 +2056,8 @@ func _load_done() -> void:
 	if structure_view != null and structure_view.warming():
 		return
 	if _decor_node != null and _decor_node.warming():
+		return
+	if atmo != null and atmo.warming():
 		return
 	loaded = true
 	_load_mark("client ready")
