@@ -78,10 +78,13 @@ Every living soldier currently runs `_alive` at 30 Hz. `_think` runs every 0.24 
 in a firefight at any given moment, yet each pays per-tick costs: movement,
 separation, ground settling, the weapon tick, and choosing an animation.
 
-1. **Measure the quiet soldier first.** Add a stress mode whose sides start out
-   of sight of each other, and record the soldiers' ms per tick. Today's `idle`
-   mode is not quiet: the sides see each other and fight. This test tells us how
-   much track A can save.
+1. **Measure the quiet soldier first.** Done, with `--stress-mode=idle` (the
+   flag is `--stress-mode`, not `--mode`; the first measurements above passed
+   `--mode` and so were all combat). The sides hold their ground and nobody is
+   hit, yet soldiers still cost 22.8 ms a tick against 28.5 in combat: **a quiet
+   soldier costs about 80% of a fighting one.** Inside it, `_fight_tick` was
+   12.6 ms (`_weapon_tick` 4.9 of it, with nothing to shoot), `_think` 3.9,
+   `_update_flags` 1.3, ground settling 1.1. That is the work track A can cut.
 2. **Tiered tick rate.** Three tiers:
    - *engaged*: has a visible target, is suppressed, or was shot at in the last
      few seconds. Full rate.
@@ -151,6 +154,27 @@ Microbenchmark on the same VM (a throwaway `SceneTree` script, 2 million iterati
 
 Each of these is a pure refactor and needs a paired measurement. Don't merge
 one that shows no gain.
+
+**Done (first pass).** The `in [..]` tests in `soldier.gd`, `soldier_brain.gd`,
+`squad.gd` and `squad_brain.gd` are now named `const` sets. `Squad.pin_at` and
+`acc_mult` (asked by every man every tick) and the fatigue drain index `const`
+arrays. `WaterMap` reads the ground through a typed `TerrainMap` instead of an
+untyped `world`, and `depth_at` / `too_deep` find the cell once rather than up to
+four times; a man asks those three times a tick. Paired idle runs, alternating
+with `main` on the same seed:
+
+| Pair | Tick p50, main → change | Soldiers, ms/tick, main → change |
+| --- | --- | --- |
+| 1 | 23.20 → 20.68 | 19.21 → not recorded |
+| 2 | 20.50 → 20.29 | 17.72 → 16.99 |
+| 3 | 20.75 → 19.21 | 17.77 → 16.14 |
+
+That is about a 5–8% cut in soldier cost. `attack`, `tactics`, `naval` and a
+90-second AI battle end identically on both builds; the unit tests,
+`determinism.test.mjs` and every scenario expectation pass.
+
+Still to do in this track: `vehicle.gd`'s 17 literal sets, and the weapon
+dictionary reads.
 
 ### D. Loading: measure the player's load, then cut the largest stage
 

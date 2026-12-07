@@ -130,7 +130,7 @@ const STATE_NAMES := ["Steady", "Shaken", "Breaking", "Routed"]
 
 static func _armour_threat(q: Squad, alive: Array) -> bool:
 	for m in alive:
-		if m.rockets > 0 or m.utype in ["at_soldier", "rpg"]:
+		if m.rockets > 0 or m.utype in _AT_TYPES:
 			return false  # something to fight it with
 	var c := q.centroid()
 	for v in q.world.vehicles_near(c, 70.0):
@@ -248,7 +248,7 @@ static func rout_tick(q: Squad) -> int:
 # --- react to indirect fire ----------------------------------------------------------------
 
 static func shells_on_us(q: Squad) -> bool:
-	if q.drill in ["rout", "withdraw", "displace"] or q.world.time < q.displace_cd:
+	if q.drill in _DRILLS_FALLING_BACK or q.world.time < q.displace_cd:
 		return false
 	if q.plan != null and String(q.plan.phase) == "assault":
 		return false  # going in: push through it
@@ -282,7 +282,7 @@ const DUGOUT_REACH := 20.0
 ## shells are what the dugout was dug for. Not while the enemy is already
 ## close (that is when the parapet must be manned), and not on the move.
 static func can_shelter(q: Squad) -> bool:
-	if q.drill != "" or q.world.time < q.dugout_cd or not q.order in ["defend", "hold", "move"]:
+	if q.drill != "" or q.world.time < q.dugout_cd or not q.order in _ORDERS_DIG_IN:
 		return false
 	if q.plan != null and String(q.plan.phase) == "assault":
 		return false
@@ -463,7 +463,7 @@ static func displace_tick(q: Squad) -> int:
 # --- break contact ---------------------------------------------------------------------
 
 static func should_break(q: Squad) -> bool:
-	if q.drill in ["rout", "withdraw"] or q.shown_order == "retreat" or not q.in_combat():
+	if q.drill in _DRILLS_ROUT or q.shown_order == "retreat" or not q.in_combat():
 		return false
 	var alive := q.alive_members()
 	if alive.is_empty():
@@ -715,3 +715,10 @@ static func share_ammo(q: Squad) -> void:
 			if m.mag <= 0:
 				m._start_reload()
 			break
+
+
+# Sets the hot paths test against, built once rather than on every test.
+const _AT_TYPES := ["at_soldier", "rpg"]
+const _DRILLS_FALLING_BACK := ["rout", "withdraw", "displace"]
+const _ORDERS_DIG_IN := ["defend", "hold", "move"]
+const _DRILLS_ROUT := ["rout", "withdraw"]
