@@ -17,6 +17,10 @@ file = "decoys-night.jpg"
 caption = "Decoy flares at night, still burning at the ends of their trails"
 
 [[screenshots]]
+file = "flare-dust-before-after.jpg"
+caption = "A convoy under an illumination flare: its dust blazed pure white before (left), lit like the ground round it now (right)"
+
+[[screenshots]]
 file = "phosphorus-night.jpg"
 caption = "White phosphorus at night: the lumps burn on where they've come down"
 +++
@@ -28,3 +32,5 @@ caption = "White phosphorus at night: the lumps burn on where they've come down"
 - **White phosphorus:** a mortar smoke round now bursts where it lands. A dozen burning lumps arc up and out,
   each trailing a thick rope of white smoke, and fall back and go on burning in the grass while the smoke
   screen builds up in the middle.
+- **Illumination flares:** dust and smoke under a star shell no longer blaze pure white; they're lit like the
+  ground round them. The flare's own smoke hangs longer, a column standing over where it's come down.
