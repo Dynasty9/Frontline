@@ -171,6 +171,9 @@ var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit m
 var ctl_kills := 0  # and the men they've put down
 var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
 var hop_v := 0.0  # and how fast he's going up (m/s)
+var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it has left (s)
+var ctl_slide_dir := Vector3.ZERO  # and the way it carries him
+var ctl_ran := false  # (host) he was sprinting last tick (a crouch now is a slide)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
 var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)

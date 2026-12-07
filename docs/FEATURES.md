@@ -2971,7 +2971,8 @@ paratroopers', `paradrop.gd`).
   down on a roof or in deep water, with their small chance of a hard landing, and a moment getting out of his
   harness before he can move.
 - **On foot.** The player's keys are his hands: forward, back and sidesteps relative to where he looks, Shift to
-  sprint (not while aiming or firing), C or Ctrl to crouch, Z prone (a crawl at 0.28 of a walk; a man who would
+  sprint (not while aiming or firing), C or Ctrl to crouch (out of a sprint, a slide: off at 1.15 times his running
+  speed, slowing to a crouched walk over 0.9 s, the way he was running), Z prone (a crawl at 0.28 of a walk; a man who would
   walk while prone is stood back up, so he crawls), Space to jump (3.6 m/s up, over low walls), the left button
   to fire, the right to aim (0.6 of the pace), R to reload (he reloads by himself when the magazine is empty), G
   to throw a fragmentation grenade at the ground he looks at (no nearer than 8 m, no farther than 26). He walks at a soldier's pace

@@ -130,7 +130,7 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 func controls() -> Array:
 	return [
 		["moving", [["@mouse", "look"], ["foot_fwd", "forward"], ["foot_back", "back"], ["foot_left", "left"],
-			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch"],
+			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
 			["foot_grenade", "grenade"]]],

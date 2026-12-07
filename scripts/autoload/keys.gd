@@ -146,7 +146,7 @@ const ACTIONS := [
 	["foot_left", "Move left", "On foot", "foot", KEY_A, KEY_LEFT, ""],
 	["foot_right", "Move right", "On foot", "foot", KEY_D, KEY_RIGHT, ""],
 	["foot_sprint", "Sprint (hold)", "On foot", "foot", KEY_SHIFT, NONE, "Not while aiming. Under a canopy, nothing."],
-	["foot_crouch", "Crouch (toggle)", "On foot", "foot", KEY_C, NONE, ""],
+	["foot_crouch", "Crouch (toggle)", "On foot", "foot", KEY_C, NONE, "In a sprint: down onto his hip into a slide."],
 	["foot_crouch_hold", "Crouch (hold)", "On foot", "foot", KEY_CTRL, NONE, ""],
 	["foot_prone", "Go prone (toggle)", "On foot", "foot", KEY_Z, NONE, "Flat on the ground: hardest to hit, slowest to move."],
 	["foot_jump", "Jump / vault", "On foot", "foot", KEY_SPACE, NONE, "Over a low wall, a fence or a ditch in front of you."],

@@ -125,6 +125,20 @@ test("on foot he walks, runs, crouches and fires as his player has him", async (
   await game.order(0, "pilot_input", { aim_yaw: 0 });
   await game.step(1.5);
   assert.ok((await commander()).height < 0.1, "and down again");
+
+  // crouching out of a sprint he slides, a good way further than a crouched walk
+  await game.order(0, "pilot_input", { throttle: 1, lift: 1, aim_yaw: 0 });
+  await game.step(1.5);
+  he = await commander();
+  await game.order(0, "pilot_input", { throttle: 1, lift: -0.5, aim_yaw: 0 });
+  await game.step(0.5);
+  now = await commander();
+  assert.equal(now.posture, "CROUCH");
+  const slid = he.pos[1] - now.pos[1];
+  assert.ok(slid > 2.0, `a slide, not a crouched walk (${slid.toFixed(1)} m in half a second)`);
+  assert.equal((await game.stats()).counters.commander_slide, 1, "one slide");
+  await game.order(0, "pilot_input", { aim_yaw: 0 });
+  await game.step(1);
   now = await commander();
 
   // the trigger, held: his rifle at its own rate until the magazine's empty, then he reloads

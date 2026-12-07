@@ -21,7 +21,7 @@ caption = "Aimed through the M4's ACOG"
   on the way down. Left alone he lands on the spot; the movement keys steer the canopy, and the ring on the
   ground is where he lands if you hold your line.
 - **On foot, in first person:** you see through his eyes with his rifle in your hands. W / S / A / D move, Shift
-  sprints, C crouches (or hold Ctrl), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
+  sprints, C crouches (or hold Ctrl; in a sprint, a slide), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
   throws a grenade.
 - **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
   your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone

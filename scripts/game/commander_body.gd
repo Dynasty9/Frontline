@@ -21,6 +21,11 @@ const PRONE_SPEED := 0.28  # crawling, of a walk
 const AIM_SPEED := 0.6  # rifle up at his shoulder, of a walk
 const HOP := 3.6  # a jump's speed off the ground (m/s): up over a fence or a low wall, not much more
 const GRAVITY := 9.8
+## Crouching out of a sprint he drops onto his hip and slides: off at a little
+## over his running speed, slowing to a crouched walk over SLIDE_TIME, the way
+## he was running whatever his keys say.
+const SLIDE_TIME := 0.9
+const SLIDE_START := 1.15  # of a sprint
 ## How much surer his shots are (`Soldier._shoot`'s `steady`): looking down
 ## the sights, or from the hip; and the steadier the lower he is.
 const STEADY_AIMED := 1.3
@@ -99,7 +104,11 @@ static func steady(inp: PilotInput, posture: int) -> float:
 ## whether the ground lets him: where it doesn't, he slides along whatever is
 ## in his way rather than stopping dead against it.
 static func foot_step(pos: Vector3, inp: PilotInput, speed: float, dt: float, can_step: Callable) -> Vector3:
-	var step := wish(inp) * speed * dt
+	return step_along(pos, wish(inp) * speed * dt, can_step)
+
+
+## `pos` moved by `step` where the ground allows, sliding along what's in the way.
+static func step_along(pos: Vector3, step: Vector3, can_step: Callable) -> Vector3:
 	if step.length_squared() < 0.0000001:
 		return pos
 	if can_step.call(pos, pos + step):
@@ -140,9 +149,18 @@ static func tick(s: Soldier, dt: float) -> void:
 	s.blind = false
 	var wading: bool = world.water != null and world.water.depth_at(s.position) > 0.15
 	s.posture = Soldier.Post.STAND if wading or s.hop_h > 0.0 else stance(inp)
+	if s.posture == Soldier.Post.CROUCH and s.ctl_ran and s.ctl_slide_t <= 0.0 and s.life == Soldier.Life.ALIVE:
+		s.ctl_slide_t = SLIDE_TIME
+		s.ctl_slide_dir = s._last_dir
+		world.stat("commander_slide")
+	elif s.posture != Soldier.Post.CROUCH:
+		s.ctl_slide_t = 0.0  # (up, or flat: the slide's over)
 	var moved := _walk(s, inp, dt)
+	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
 	s.act = Soldier.Act.IDLE
-	if s.vaulting or s.hop_h > 0.0:
+	if s.ctl_slide_t > 0.0:
+		s.act = Soldier.Act.SLIDE
+	elif s.vaulting or s.hop_h > 0.0:
 		s.act = Soldier.Act.VAULT
 	elif moved and s.posture == Soldier.Post.PRONE:
 		# flat on his belly he crawls (a man walking prone is stood back up)
@@ -182,7 +200,15 @@ static func _walk(s: Soldier, inp: PilotInput, dt: float) -> bool:
 	var dir := wish(inp)
 	var before := s.position
 	s.vaulting = false
-	if dir.length_squared() > 0.0001:
+	if s.ctl_slide_t > 0.0:
+		# on his hip, carried the way he was running, slowing
+		s.ctl_slide_t -= dt
+		var k := clampf(s.ctl_slide_t / SLIDE_TIME, 0.0, 1.0)
+		var speed := lerpf(Soldier.SPEEDS[0] * CROUCH_SPEED, Soldier.SPEEDS[2] * SLIDE_START, k)
+		var can := func(a: Vector3, b: Vector3) -> bool:
+			return world.nav.can_step(a, b) and (world.water == null or not world.water.too_deep(b))
+		s.position = step_along(s.position, s.ctl_slide_dir * speed * dt * world.terrain.speed_mul(s.position, false), can)
+	elif dir.length_squared() > 0.0001:
 		var kind: int = world.nav.kind_at(s.position)
 		var mul: float = world.terrain.speed_mul(s.position, false)
 		if kind == Nav.SLOW:

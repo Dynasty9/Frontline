@@ -63,9 +63,11 @@ var _turn := Vector2.ZERO  # how fast his head is turning (rad/s)
 var _turned := Vector2.ZERO  # how far it turned since the last frame
 var _last_at := Vector3.INF
 var _crouch_held := false
+var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints again once it's let go and pressed
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _was_reload := false
+var _was_slide := false
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
@@ -214,7 +216,12 @@ func _read() -> void:
 	c.throttle = _axis("foot_fwd", "foot_back")
 	c.strafe = _axis("foot_right", "foot_left")
 	_crouch_held = Keys.held("foot_crouch_hold")
-	var want_sprint := Keys.held("foot_sprint") and c.throttle > 0.0
+	var shift := Keys.held("foot_sprint")
+	if not shift:
+		_no_sprint = false
+	elif _crouch_held:
+		_no_sprint = true  # (Ctrl in a sprint: down into a slide)
+	var want_sprint := shift and c.throttle > 0.0 and not _no_sprint
 	if want_sprint and stance != Soldier.Post.STAND:
 		stance = Soldier.Post.STAND  # (up and running: the sprint key gets him off the ground)
 	for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_aim", PilotInput.AIM], ["foot_reload", PilotInput.MISSILE],
@@ -248,7 +255,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 		"foot_view":
 			next_view()
 		"foot_crouch":
-			stance = Soldier.Post.STAND if stance == Soldier.Post.CROUCH else Soldier.Post.CROUCH
+			if Keys.held("foot_sprint") and not _no_sprint:
+				# C in a sprint: down into a slide, and crouched after it
+				_no_sprint = true
+				stance = Soldier.Post.CROUCH
+			else:
+				stance = Soldier.Post.STAND if stance == Soldier.Post.CROUCH else Soldier.Post.CROUCH
 		"foot_prone":
 			stance = Soldier.Post.STAND if stance == Soldier.Post.PRONE else Soldier.Post.PRONE
 		"help":
@@ -407,11 +419,16 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
 		_fall = 0.0
 		_foot = int(step / PI)
+	# dropping onto his hip into a slide: the scuff of it
+	var sliding := s.act == Soldier.Act.SLIDE
+	if sliding and not _was_slide:
+		Sfx.play("land", feet, -12.0, 1.15)
+	_was_slide = sliding
 	# a footfall each half of the stride's turn (one foot, then the other)
 	var foot := int(step / PI)
 	if foot != _foot:
 		_foot = foot
-		if not aloft and stride > 0.15:
+		if not aloft and stride > 0.15 and not sliding:
 			var wading: bool = world.water != null and world.water.depth_at(feet) > 0.15
 			var vol := -15.0 + sprint * 4.0 + clampf(stride - 1.0, 0.0, 0.6) * 4.0
 			if post == Soldier.Post.CROUCH:
