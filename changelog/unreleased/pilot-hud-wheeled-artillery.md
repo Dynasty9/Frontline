@@ -9,7 +9,7 @@ caption = "Laying a Scorcher: bearing and elevation in mils, range, time of flig
 
 [[screenshots]]
 file = "dial-cluster.jpg"
-caption = "A Hunter's seat: tachometer, speedometer, fuel, temperature, volts, the gear and the lamps"
+caption = "A Humvee's seat: tachometer, speedometer, fuel, temperature, volts, the gear and the lamps"
 
 [[screenshots]]
 file = "weapon-station.jpg"

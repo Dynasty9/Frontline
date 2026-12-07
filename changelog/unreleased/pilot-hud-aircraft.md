@@ -5,7 +5,7 @@ kind = "new"
 
 [[screenshots]]
 file = "helicopter-seat.jpg"
-caption = "A Blackfoot banking right: the horizon tilts with her, airspeed on the left, radar altitude on the right"
+caption = "An attack helicopter banking: the horizon tilts with her, airspeed on the left, radar altitude on the right"
 
 [[screenshots]]
 file = "helicopter-sight.jpg"

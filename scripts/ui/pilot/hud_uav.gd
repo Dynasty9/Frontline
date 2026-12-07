@@ -1,23 +1,24 @@
 extends PilotHud
 ## A drone flown from the ground: what its operator sees is the camera's feed
 ## on a ground-station screen, with the telemetry burnt into its corners. Top
-## left the platform and the sensor's mode and field of view; top right the
+## left where she is (heading, height, ground speed, her grid); top right the
 ## mission clock, the data link's strength and a north arrow turned to the
-## sensor's bearing; bottom left where she is (heading, height, ground speed);
-## bottom right where the camera looks (its bearing and elevation, the slant
-## range to the ground there and that point's grid). A reticle with an open
-## centre marks the line of sight; an armed drone adds her missiles and lock.
+## sensor's bearing; bottom right the sensor and where it looks (its mode and
+## field of view, its bearing and elevation, the slant range to the ground
+## there and that point's grid). Bottom left is what every vehicle has there:
+## her name, her hull and her weapons. A reticle with an open centre marks the
+## line of sight; an armed drone adds her missiles and lock.
 ##
-## Outside there's no feed, only a light overlay of the same figures.
+## The feed's text is the base's GLASS_WHITE, the way ground-station video
+## burns it in. Outside there's no feed, only the plain console with the same
+## figures.
 
-## Feed overlays are drawn white, the way ground-station video burns them in.
-const FEED := Color(0.94, 0.95, 0.92)
-const FEED_FAINT := Color(0.94, 0.95, 0.92, 0.55)
-const SHADOW := Color(0.0, 0.0, 0.0, 0.55)
 const KT := 1.0 / 1.852
 const FT := 3.28084
+const FPM := 196.85  # m/s to feet a minute
 const FOV_NAMES := ["WIDE", "MED", "NAR"]
 const LINK_RANGE := 1400.0  # m: past this from where she was taken over, the link fades
+const LINK_POOR := 0.3
 
 ## Where the operator took her over: the link is reckoned from there, as a
 ## ground station's dish stays where it was set up.
@@ -31,7 +32,7 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 		_draw_outside(ci, size)
 	else:
 		_draw_feed(ci, size)
-	draw_keys(ci, Vector2(size.x * 0.5, size.y - 22.0))
+	part_keys(ci, size)
 
 
 func _has_cam() -> bool:
@@ -92,131 +93,124 @@ func _link() -> float:
 	return clampf(1.0 - d / (LINK_RANGE + agl() * 10.0), 0.05, 1.0)
 
 
-func _text(ci: CanvasItem, p: Vector2, t: String, size := 13, col := FEED) -> float:
-	return UiKit.mono_at(ci, p, t, size, col)
+func _knots() -> float:
+	return Defs.flat(v.velocity).length() * 3.6 * KT
 
 
-func _text_r(ci: CanvasItem, p: Vector2, t: String, size := 13, col := FEED) -> void:
-	UiKit.mono_at(ci, Vector2(p.x - UiKit.mono_w(t, size), p.y), t, size, col)
+## The feed's fainter text: what's there to be found, not read at a glance.
+func _dim() -> Color:
+	return UiKit.fa(GLASS_WHITE, 0.6)
 
 
-func _line(ci: CanvasItem, a: Vector2, b: Vector2, col := FEED, w := 1.5) -> void:
-	ci.draw_line(a, b, SHADOW, w + 2.0)
-	ci.draw_line(a, b, col, w)
+func _text(ci: CanvasItem, p: Vector2, t: String, size := 13.0, col := GLASS_WHITE) -> float:
+	return UiKit.mono_at(ci, p, t, fs(size), col)
+
+
+## The same, ending at `p`.
+func _text_r(ci: CanvasItem, p: Vector2, t: String, size := 13.0, col := GLASS_WHITE) -> void:
+	UiKit.mono_at(ci, Vector2(p.x - UiKit.mono_w(t, fs(size)), p.y), t, fs(size), col)
 
 
 # --- the feed -------------------------------------------------------------------------------
 
 func _draw_feed(ci: CanvasItem, size: Vector2) -> void:
-	var s := size.y / 900.0
 	var c := size * 0.5
-	var m := Vector2(48.0, 44.0) * s
-	var r := Rect2(m, size - m * 2.0 - Vector2(0, 30.0 * s))
-	# the feed's frame: corner brackets, not a box over the picture
-	var a := 46.0 * s
-	for corner: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
-		var sx := 1.0 if corner.x < c.x else -1.0
-		var sy := 1.0 if corner.y < c.y else -1.0
-		_line(ci, corner, corner + Vector2(a * sx, 0), FEED, 2.0)
-		_line(ci, corner, corner + Vector2(0, a * sy), FEED, 2.0)
-	_draw_reticle(ci, c, s)
+	var sight := view.view_name() == PilotView.SIGHT
+	part_screen(ci, size)
+	# the picture's corners, ticked: a frame, not a box over the picture
+	# (outside the margin the identity block and the text keep to)
+	var m := Vector2(14.0, 14.0) * k
+	var r := Rect2(m, size - m * 2.0)
+	UiKit.ticks(ci, r, GLASS_WHITE, 30.0 * k, 0.0, 2.0)
+	_draw_reticle(ci, c)
 	var look := _look()
 	var eye := _eye()
 	var hit := _ground_hit(eye, look, 4000.0)
-	var pad := Vector2(16.0, 26.0) * s
-	var lh := 20.0 * s
-	# top left: the platform and the sensor
+	var pad := Vector2(30.0, 34.0) * k
+	var lh := 20.0 * k
+	# top left: where she is
 	var tl := r.position + pad
-	var fov := _fov()
-	var aspect := size.x / maxf(size.y, 1.0)
-	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * aspect))
-	var sight := view.view_name() == PilotView.SIGHT
-	var zoom := String(FOV_NAMES[view.zoom_i]) if sight else "WIDE"
-	var mag := tan(deg_to_rad(70.0) * 0.5) / tan(deg_to_rad(fov) * 0.5)
-	_text(ci, tl, v.display_name().to_upper(), 14)
-	_text(ci, tl + Vector2(0, lh), "EO DAY   %s   HFOV %.1f°" % [zoom, hfov], 12)
-	_text(ci, tl + Vector2(0, lh * 2.0), "ZOOM x%.1f   %s" % [mag, "SENSOR SLAVED" if not sight else "SENSOR ON GIMBAL"], 12, FEED_FAINT)
+	_text(ci, tl, "HDG %03d" % (int(round(heading())) % 360))
+	_text(ci, tl + Vector2(0, lh), "ALT %4d FT AGL" % int(round(agl() * FT)))
+	_text(ci, tl + Vector2(0, lh * 2.0), "GS  %3d KT   VS %+d FPM" % [int(round(_knots())), int(round(climb() * FPM / 10.0) * 10.0)])
+	_text(ci, tl + Vector2(0, lh * 3.0), "POS %s" % _grid(v.position), 13.0, _dim())
 	# top right: clock, link, north
 	var tr := Vector2(r.end.x, r.position.y) + Vector2(-pad.x, pad.y)
 	var secs := v.world.time
-	_text_r(ci, tr, "T+%02d:%02d:%02d" % [int(secs / 3600.0), int(fmod(secs / 60.0, 60.0)), int(fmod(secs, 60.0))], 13)
+	_text_r(ci, tr, "T+%02d:%02d:%02d" % [int(secs / 3600.0), int(fmod(secs / 60.0, 60.0)), int(fmod(secs, 60.0))])
 	var link := _link()
 	var lt := "LINK %3d%%" % int(round(link * 100.0))
-	_text_r(ci, tr + Vector2(0, lh * 1.2), lt, 12, FEED if link > 0.3 else UiKit.BAD)
-	_draw_link(ci, tr + Vector2(-UiKit.mono_w(lt, 12) - 44.0 * s, lh * 1.2), s, link)
-	_draw_north(ci, tr + Vector2(-26.0 * s, lh * 3.2), s)
-	# bottom left: where she is
-	var bl := Vector2(r.position.x, r.end.y) + Vector2(pad.x, -pad.y * 0.6)
-	var gs := Defs.flat(v.velocity).length() * 3.6 * KT
-	_text(ci, bl - Vector2(0, lh * 3.0), "HDG %03d" % (int(round(heading())) % 360), 13)
-	_text(ci, bl - Vector2(0, lh * 2.0), "ALT %4d FT AGL" % int(round(agl() * FT)), 13)
-	_text(ci, bl - Vector2(0, lh), "GS  %3d KT   VS %+d FPM" % [int(round(gs)), int(round(climb() * 196.85 / 10.0) * 10.0)], 13)
-	_text(ci, bl, "POS %s" % _grid(v.position), 13, FEED_FAINT)
-	# bottom right: where the sensor looks
-	var br := r.end + Vector2(-pad.x, -pad.y * 0.6)
+	_text_r(ci, tr + Vector2(0, lh * 1.2), lt, 12.0, GLASS_WHITE if link > LINK_POOR else UiKit.BAD)
+	_draw_link(ci, tr + Vector2(-UiKit.mono_w(lt, fs(12)) - 44.0 * k, lh * 1.2), link)
+	_draw_north(ci, tr + Vector2(-26.0 * k, lh * 3.4))
+	# bottom right: the sensor, and where it looks
+	var br := Vector2(r.end.x - pad.x, size.y - (FOOT + 16.0) * k)
+	var fov := _fov()
+	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * size.x / maxf(size.y, 1.0)))
+	var mag := tan(deg_to_rad(70.0) * 0.5) / tan(deg_to_rad(fov) * 0.5)
 	var el := rad_to_deg(asin(clampf(look.y, -1.0, 1.0)))
 	var az := fposmod(-rad_to_deg(atan2(-look.x, -look.z)), 360.0)
-	_text_r(ci, br - Vector2(0, lh * 3.0), "SNSR AZ %03d  EL %+03d" % [int(round(az)) % 360, int(round(el))], 13)
 	if hit.is_finite():
-		_text_r(ci, br - Vector2(0, lh * 2.0), "SLR %5d M" % int(round(eye.distance_to(hit))), 13)
-		_text_r(ci, br - Vector2(0, lh), "TGT %s" % _grid(hit), 13)
-		_text_r(ci, br, "TGT ELEV %d FT" % int(round(hit.y * FT)), 13, FEED_FAINT)
+		_text_r(ci, br, "TGT ELEV %d FT" % int(round(hit.y * FT)), 13.0, _dim())
+		_text_r(ci, br - Vector2(0, lh), "TGT %s" % _grid(hit))
+		_text_r(ci, br - Vector2(0, lh * 2.0), "SLR %5d M" % int(round(eye.distance_to(hit))))
 	else:
-		_text_r(ci, br - Vector2(0, lh * 2.0), "SLR ----- M", 13, FEED_FAINT)
-		_text_r(ci, br - Vector2(0, lh), "TGT ---- ----", 13, FEED_FAINT)
+		_text_r(ci, br - Vector2(0, lh), "TGT ---- ----", 13.0, _dim())
+		_text_r(ci, br - Vector2(0, lh * 2.0), "SLR ----- M", 13.0, _dim())
+	_text_r(ci, br - Vector2(0, lh * 3.0), "SNSR AZ %03d  EL %+03d" % [int(round(az)) % 360, int(round(el))])
+	_text_r(ci, br - Vector2(0, lh * 4.2), "ZOOM x%.1f   %s" % [mag, "SENSOR ON GIMBAL" if sight else "SENSOR SLAVED"], 12.0, _dim())
+	var mode := "EO DAY   HFOV %.1f°" % hfov
+	_text_r(ci, br - Vector2(0, lh * 5.2), mode if sight else "EO DAY   WIDE   HFOV %.1f°" % hfov, 12.0)
+	if sight:
+		# the gimbal's three fields, the one in use lit
+		var w := 10.0 * k
+		for n: String in FOV_NAMES:
+			w += UiKit.mono_w(n, fs(10)) + 14.0 * k
+		part_fields(ci, Vector2(br.x - UiKit.mono_w(mode, fs(12)) - w, br.y - lh * 5.2), FOV_NAMES)
 	if PilotView.armed(v):
-		_draw_weapon(ci, c, s, r)
-	var hp := float(tele().hp) if float(tele().hp) > 0.0 else v.health_frac()
-	if hp <= 0.5:
-		var on := fmod(v.world.time, 0.8) < 0.5
-		if on:
-			var t := "AIRFRAME DAMAGE" if hp > 0.25 else "AIRFRAME CRITICAL"
-			UiKit.mono_at(ci, Vector2(c.x - UiKit.mono_w(t, 15) * 0.5, r.position.y + 70.0 * s), t, 15, UiKit.BAD)
-	if link < 0.3:
-		var t2 := "LINK DEGRADED"
-		UiKit.mono_at(ci, Vector2(c.x - UiKit.mono_w(t2, 15) * 0.5, r.position.y + 92.0 * s), t2, 15, UiKit.WARN)
+		_draw_weapon(ci, c)
+	var hp := hull_frac()
+	if hp <= 0.5 and fmod(v.world.time, 0.8) < 0.5:
+		mono_c(ci, Vector2(c.x, r.position.y + 96.0 * k), "AIRFRAME DAMAGE" if hp > 0.25 else "AIRFRAME CRITICAL", fs(15), UiKit.WARN if hp > 0.25 else UiKit.BAD)
+	if link < LINK_POOR:
+		mono_c(ci, Vector2(c.x, r.position.y + 118.0 * k), "LINK DEGRADED", fs(15), UiKit.WARN)
+	part_ident(ci, size, "sensor on gimbal" if sight else "ground station")
 
 
 ## The line of sight: four bars with the middle left open, so the reticle
 ## never hides what it's laid on, and a small dot at the centre.
-func _draw_reticle(ci: CanvasItem, c: Vector2, s: float) -> void:
-	var gap := 18.0 * s
-	var arm := 60.0 * s
+func _draw_reticle(ci: CanvasItem, c: Vector2) -> void:
+	var gap := 18.0 * k
+	var arm := 60.0 * k
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		_line(ci, c + d * gap, c + d * arm, FEED, 1.5)
-	ci.draw_circle(c, 2.5 * s, SHADOW)
-	ci.draw_circle(c, 1.5 * s, FEED)
+		ln(ci, c + d * gap, c + d * arm, GLASS_WHITE)
+	ci.draw_circle(c, 2.5 * k, SHADE)
+	ci.draw_circle(c, 1.5 * k, GLASS_WHITE)
 	# the corner marks of the centre box
-	UiKit.ticks(ci, Rect2(c - Vector2(gap, gap) * 0.6, Vector2(gap, gap) * 1.2), FEED_FAINT, 5.0 * s, 0.0, 1.0)
+	UiKit.ticks(ci, Rect2(c - Vector2(gap, gap) * 0.6, Vector2(gap, gap) * 1.2), _dim(), 5.0 * k, 0.0, 1.0)
 
 
-## Five bars, filled as the link is strong.
-func _draw_link(ci: CanvasItem, at: Vector2, s: float, link: float) -> void:
-	for i in 5:
-		var h := (4.0 + float(i) * 3.0) * s
-		var rr := Rect2(at.x + float(i) * 7.0 * s, at.y - h, 5.0 * s, h)
-		var on := link >= (float(i) + 0.5) / 5.0
-		ci.draw_rect(rr, FEED if on else FEED_FAINT, on)
+## The link as square steps, lit as it is strong (left of `at`'s figure).
+func _draw_link(ci: CanvasItem, at: Vector2, link: float) -> void:
+	UiKit.steps(ci, Vector2(at.x, at.y - 9.0 * k), link * 5.0, 5, GLASS_WHITE if link > LINK_POOR else UiKit.BAD, 5.0 * k, 9.0 * k)
 
 
 ## An arrow turned to north as the sensor sees it: straight up when the
 ## camera looks north.
-func _draw_north(ci: CanvasItem, at: Vector2, s: float) -> void:
+func _draw_north(ci: CanvasItem, at: Vector2) -> void:
 	var look := _look()
 	var bearing := fposmod(-rad_to_deg(atan2(-look.x, -look.z)), 360.0)
-	var a := deg_to_rad(-bearing) - PI * 0.5
-	var d := Vector2(cos(a), sin(a))
+	var d := on_ring(Vector2.ZERO, 1.0, -bearing - 90.0)
 	var n := Vector2(-d.y, d.x)
-	var r := 16.0 * s
-	ci.draw_arc(at, r, 0.0, TAU, 24, FEED_FAINT, 1.0)
-	var tip := at + d * r
-	ci.draw_colored_polygon(PackedVector2Array([tip, at - d * r * 0.4 + n * r * 0.45, at, at - d * r * 0.4 - n * r * 0.45]), FEED)
-	UiKit.mono_at(ci, at + d * (r + 10.0 * s) - Vector2(4.0, -4.0), "N", 11, FEED)
+	var r := 16.0 * k
+	ci.draw_arc(at, r, 0.0, TAU, 24, _dim(), 1.0, true)
+	ci.draw_colored_polygon(PackedVector2Array([at + d * r, at - d * r * 0.4 + n * r * 0.45, at, at - d * r * 0.4 - n * r * 0.45]), GLASS_WHITE)
+	mono_c(ci, at + d * (r + 10.0 * k) + Vector2(0.0, 4.0 * k), "N", fs(11), GLASS_WHITE)
 
 
-## The missiles: count and readiness under the reticle, and the lock boxed
-## with its range when the seeker has one.
-func _draw_weapon(ci: CanvasItem, c: Vector2, s: float, r: Rect2) -> void:
+## The missiles: count and readiness under the reticle, and the lock boxed in
+## red with its range when the seeker has one.
+func _draw_weapon(ci: CanvasItem, c: Vector2) -> void:
 	var t := tele()
 	var parts: PackedStringArray = []
 	if v.vdef.has("atgm"):
@@ -231,32 +225,30 @@ func _draw_weapon(ci: CanvasItem, c: Vector2, s: float, r: Rect2) -> void:
 		if _has_cam():
 			var p := project(lock.center_point())
 			if p.is_finite():
-				UiKit.ticks(ci, Rect2(p - Vector2(16, 16) * s, Vector2(32, 32) * s), UiKit.BAD, 9.0 * s, 0.0, 2.0)
-				UiKit.mono_at(ci, p + Vector2(22.0, -20.0) * s, "%dm" % int(round(v.position.distance_to(lock.center_point()))), 11, UiKit.BAD)
-	var text := "   ".join(parts)
-	UiKit.mono_at(ci, Vector2(c.x - UiKit.mono_w(text, 13) * 0.5, c.y + 96.0 * s), text, 13, UiKit.BAD if locked else FEED)
-	draw_weapons(ci, Vector2(r.end.x - 230.0 * s, r.end.y - 170.0 * s))
+				UiKit.ticks(ci, Rect2(p - Vector2(16, 16) * k, Vector2(32, 32) * k), UiKit.BAD, 9.0 * k, 0.0, 2.0)
+				UiKit.mono_at(ci, p + Vector2(22.0, -20.0) * k, "%dm" % int(round(v.position.distance_to(lock.center_point()))), fs(11), UiKit.BAD)
+	mono_c(ci, c + Vector2(0.0, 96.0 * k), "   ".join(parts), fs(13), UiKit.BAD if locked else GLASS_WHITE)
 
 
 # --- outside --------------------------------------------------------------------------------
 
+## From outside there's no feed, only the console every vehicle has: the
+## compass at the top, and along the bottom how fast, how high and how good
+## the link is.
 func _draw_outside(ci: CanvasItem, size: Vector2) -> void:
 	if PilotView.armed(v) and _has_cam():
 		draw_sight(ci, size)
-	draw_heading_tape(ci, Vector2(size.x * 0.5, 34.0), 360.0)
-	var at := Vector2(28.0, size.y - 118.0)
-	UiKit.caps_at(ci, at, v.display_name(), 15, UiKit.TEXT)
-	UiKit.caps_at(ci, at + Vector2(0, 16), String(view.view_name()), 11, UiKit.FAINT)
-	var y := at.y + 44.0
-	var gs := Defs.flat(v.velocity).length() * 3.6 * KT
-	var w := UiKit.mono_at(ci, Vector2(at.x, y), "%3d" % int(round(gs)), 26, UiKit.TEXT)
-	UiKit.caps_at(ci, Vector2(at.x + w + 6.0, y), "kt", 11, UiKit.FAINT)
-	var aw := UiKit.mono_at(ci, Vector2(at.x + 120.0, y), "%4d" % int(round(agl() * FT)), 26, UiKit.TEXT)
-	UiKit.caps_at(ci, Vector2(at.x + 120.0 + aw + 6.0, y), "ft agl", 11, UiKit.FAINT)
+	part_heading(ci, size)
+	var room := part_console(ci, size)
+	var step := minf(150.0 * k, room.size.x / 5.0)
+	var at := room.position + Vector2(18.0 * k, room.size.y - 62.0 * k)
+	part_readout(ci, at, "speed", "%d" % int(round(_knots())), "kt")
+	part_readout(ci, at + Vector2(step, 0.0), "height", "%d" % int(round(agl() * FT)), "ft agl")
+	part_readout(ci, at + Vector2(step * 2.0, 0.0), "climb", "%+d" % int(round(climb() * FPM / 10.0) * 10.0), "fpm")
 	var link := _link()
-	UiKit.caps_at(ci, Vector2(at.x, y + 18.0), "link %d%%" % int(round(link * 100.0)), 11, UiKit.DIM if link > 0.3 else UiKit.BAD)
-	var hp := float(tele().hp) if float(tele().hp) > 0.0 else v.health_frac()
-	UiKit.caps_at(ci, Vector2(at.x, y + 40.0), "hull", 10, UiKit.FAINT)
-	UiKit.steps(ci, Vector2(at.x + 36.0, y + 31.0), hp * 12.0, 12, UiKit.GOOD if hp > 0.5 else (UiKit.WARN if hp > 0.25 else UiKit.BAD), 7.0, 10.0)
-	if PilotView.armed(v):
-		draw_weapons(ci, Vector2(size.x - 220.0, size.y - 118.0))
+	var poor := link <= LINK_POOR
+	var lx := at.x + step * 3.0
+	part_readout(ci, Vector2(lx, at.y), "link", "%d" % int(round(link * 100.0)), "%", 22.0, UiKit.BAD if poor else UiKit.TEXT)
+	UiKit.steps(ci, Vector2(lx, at.y + 40.0 * k), link * 8.0, 8, UiKit.BAD if poor else UiKit.GOOD, 7.0 * k, 8.0 * k)
+	part_lamp(ci, at + Vector2(0.0, 52.0 * k), "link degraded", poor, UiKit.WARN)
+	part_ident(ci, size, "outside")

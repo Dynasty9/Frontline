@@ -226,7 +226,7 @@ func part_scrim(ci: CanvasItem, size: Vector2, h: float, most := 0.86) -> void:
 ## runs along the top of that room, ticked at its ends.
 func part_console(ci: CanvasItem, size: Vector2, with_scope := false) -> Rect2:
 	var h := CONSOLE_H * k
-	part_scrim(ci, size, h * 1.35)
+	part_scrim(ci, size, h * (1.75 if with_scope else 1.35))
 	var x0 := SIDE_W * k
 	var x1 := size.x - (SIDE_W if with_scope else MARGIN) * k
 	var top := size.y - h + 18.0 * k
@@ -241,15 +241,20 @@ func part_console(ci: CanvasItem, size: Vector2, with_scope := false) -> Rect2:
 ## and a row for each weapon (`part_weapons`), the lot standing on the foot.
 func part_ident(ci: CanvasItem, size: Vector2, place: String, with_weapons := true) -> void:
 	var rows: Array = weapons() if with_weapons else []
-	var row := 20.0 * k
 	var x := MARGIN * k
-	var y := size.y - FOOT * k - 14.0 * k - rows.size() * row - 58.0 * k
+	var y := ident_top(size, with_weapons)
 	UiKit.caps_at(ci, Vector2(x, y), v.display_name(), fs(15), UiKit.TEXT)
 	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), place, fs(11), UiKit.FAINT)
 	var hp := hull_frac()
 	UiKit.caps_at(ci, Vector2(x, y + 44.0 * k), "hull", fs(10), UiKit.FAINT)
 	UiKit.steps(ci, Vector2(x + 40.0 * k, y + 35.0 * k), hp * 12.0, 12, hull_col(hp), 7.0 * k, 10.0 * k)
 	part_weapons(ci, Vector2(x, y + 58.0 * k), rows)
+
+
+## Where the identity block starts: what a family stands on it goes above this.
+func ident_top(size: Vector2, with_weapons := true) -> float:
+	var rows := weapons().size() if with_weapons else 0
+	return size.y - FOOT * k - 14.0 * k - rows * 20.0 * k - 58.0 * k
 
 
 ## A row for each weapon: its name, how many are left where they're counted,
@@ -313,8 +318,13 @@ func part_needle(ci: CanvasItem, c: Vector2, length: float, deg: float, col := U
 ## row of them can be laid end to end.
 func part_lamp(ci: CanvasItem, at: Vector2, legend: String, lit: bool, col := UiKit.WARN) -> float:
 	var s := 8.0 * k
-	ci.draw_rect(Rect2(at.x, at.y - s, s, s), col if lit else UiKit.RULE2, lit, 1.0)
+	ci.draw_rect(Rect2(at.x, at.y - s, s, s), col if lit else UiKit.RULE2, lit)
 	return s + 5.0 * k + UiKit.caps_at(ci, Vector2(at.x + s + 5.0 * k, at.y), legend, fs(10), col if lit else UiKit.FAINT) + 14.0 * k
+
+
+## How wide `part_lamp` draws that legend (to centre a row of them).
+func lamp_w(legend: String) -> float:
+	return 27.0 * k + UiKit.caps_w(legend, fs(10))
 
 
 ## A meter either side of its middle (helm, rudder, trim): hairline frame, the
@@ -395,7 +405,7 @@ func part_fields(ci: CanvasItem, at: Vector2, names: Array) -> void:
 		var w := UiKit.mono_w(t, fs(10)) + 10.0 * k
 		var r := Rect2(x, at.y - 12.0 * k, w, 16.0 * k)
 		var on := i == view.zoom_i
-		ci.draw_rect(r, UiKit.ACCENT if on else UiKit.RULE2, on, 1.0)
+		ci.draw_rect(r, UiKit.ACCENT if on else UiKit.RULE2, on)
 		UiKit.mono_at(ci, Vector2(x + 5.0 * k, at.y), t, fs(10), UiKit.ON_ACCENT if on else UiKit.DIM, not on)
 		x += w + 4.0 * k
 
@@ -416,7 +426,7 @@ func draw_sight(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
 	var col := UiKit.TEXT
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		ci.draw_line(c + d * 4.0, c + d * 14.0, Color(0, 0, 0, 0.55), 3.0)
+		ci.draw_line(c + d * 4.0, c + d * 14.0, SHADE, 3.0)
 		ci.draw_line(c + d * 5.0, c + d * 13.0, col, 1.5)
 	if PilotView.armed(v):
 		var g := gun_point()
@@ -443,18 +453,18 @@ func draw_heading_tape(ci: CanvasItem, at: Vector2, width: float) -> void:
 		if absf(x - at.x) > width * 0.5:
 			continue
 		var major := posmod(deg, 15) == 0
-		ci.draw_line(Vector2(x, at.y), Vector2(x, at.y - (8.0 if major else 4.0)), UiKit.DIM, 1.0)
+		ci.draw_line(Vector2(x, at.y), Vector2(x, at.y - (8.0 if major else 4.0) * k), UiKit.DIM, 1.0)
 		if major:
 			var d := posmod(deg, 360)
 			var label: String = {0: "N", 90: "E", 180: "S", 270: "W"}.get(d, "%03d" % d)
-			UiKit.mono_at(ci, Vector2(x - UiKit.mono_w(label, 10) * 0.5, at.y - 12.0), label, 10, UiKit.DIM)
-	ci.draw_line(at + Vector2(0, 2), at + Vector2(0, 10), UiKit.TEXT, 1.0)
+			mono_c(ci, Vector2(x, at.y - 12.0 * k), label, fs(10), UiKit.DIM)
+	ci.draw_line(at + Vector2(0, 2), at + Vector2(0, 10.0 * k), UiKit.TEXT, 1.0)
 	var text := "%03d" % int(round(hdg)) if int(round(hdg)) < 360 else "000"
-	UiKit.mono_at(ci, at + Vector2(-UiKit.mono_w(text, 13) * 0.5, 26.0), text, 13, UiKit.TEXT)
+	mono_c(ci, at + Vector2(0.0, 26.0 * k), text, fs(13), UiKit.TEXT)
 	var off := wrapf(sight_bearing() - hdg, -180.0, 180.0)
 	if absf(off) <= 45.0:
 		var sx := at.x + off * px
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(sx, at.y + 2), Vector2(sx - 4, at.y + 9), Vector2(sx + 4, at.y + 9)]), UiKit.ACCENT)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(sx, at.y + 2), Vector2(sx - 4.0 * k, at.y + 9.0 * k), Vector2(sx + 4.0 * k, at.y + 9.0 * k)]), UiKit.ACCENT)
 
 
 ## Her name, the view, how fast, which way, how high, and the state she's in.
@@ -515,9 +525,9 @@ func draw_keys(ci: CanvasItem, at: Vector2) -> void:
 	if v.is_heli():
 		keys.push_front(["pilot_hover", "hover hold"])
 	var total := 0.0
-	for k: Array in keys:
-		total += UiKit.mono_w(Keys.label(String(k[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(k[1]), 10) + 18.0
+	for key: Array in keys:
+		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0
 	var x := at.x - total * 0.5
-	for k: Array in keys:
-		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(k[0]))) + 6.0
-		x += UiKit.caps_at(ci, Vector2(x, at.y), String(k[1]), 10, UiKit.FAINT) + 18.0
+	for key: Array in keys:
+		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
+		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0

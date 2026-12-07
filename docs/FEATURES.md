@@ -2554,6 +2554,14 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   engines and helm for boats, the hull's state, and each weapon's readiness and count. A vehicle family's own
   instruments are a script at `scripts/ui/pilot/hud_<family>.gd` extending it (`PilotHud.family`: armour, aa,
   arty, heli, uav, naval, wheeled), picked up by name.
+- **One glass for every vehicle.** The families build from shared parts in `pilot_hud.gd` (`part_dial`, `part_lamp`,
+  `part_readout`, `part_scope`, `part_eyepiece`, `part_console`, `part_ident`...) and one layout, in Signal's tokens:
+  the heading tape top centre; her name, where the player sits, the hull's state and a row per weapon bottom left;
+  the console's dials and readouts along the bottom on the edge's scrim; a scope, where she carries one, bottom
+  right; the keys on one line along the foot. Sizes scale with the glass's height. The only colours outside the
+  tokens are what real instruments glow or are etched in (a radar's phosphor, a graticule's red or amber, a
+  telescope's white, a ship's port and starboard), named once in the base and kept to sights, scopes and symbology.
+  The paragraphs below say what each family shows; where a panel or list is described, it is drawn with these parts.
 - **Armour's instruments** (`hud_armour.gd`: tanks, APCs and IFVs). Through the sight, the gunner's primary sight:
   a round picture with the graticule on it, the laser's range (to the ground or the first vehicle in view on the
   gun's line, read five times a second), the loaded lamp, and beside the eyepiece the field in use (3x, 8x, 20x),
