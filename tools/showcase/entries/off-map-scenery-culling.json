@@ -1,0 +1,17 @@
+{
+  "entry": "changelog/unreleased/off-map-scenery-culling.md",
+  "summary": "In the attack scenario the renderer submitted fewer primitives after off-map terrain was divided into patches.",
+  "medium": "measurement",
+  "stage": "Rendered attack scenario with the in-game performance probe",
+  "rationale": "The primitive count measures how much geometry reached the renderer. Matched renders of the scenery grid also checked coverage and shading from two camera angles.",
+  "source_ref": "perf/battle-rendering-followup",
+  "capture": {
+    "machine": "Godot 4.7.2, Mesa llvmpipe, OpenGL Compatibility, 800x450",
+    "command": "godot --rendering-method gl_compatibility --audio-driver Dummy --resolution 800x450 --path . -- --offscreen --scenario=attack --play --seed=3 --mood=golden --zoom=80 --preset=low --novsync --perf-at=6 --perf-duration=18 --perf-details --perf-json=report.json",
+    "baseline": "4624485991b65ca1bc334dc53144a0e20f057fdd",
+    "primitives_before": 969848,
+    "primitives_after": 811320
+  },
+  "sources": [],
+  "output": null
+}
