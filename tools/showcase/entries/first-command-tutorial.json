@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/first-command-tutorial.md",
+  "summary": "A first launch offers First Command, a ten-minute mission that teaches the game one order at a time.",
+  "medium": "still",
+  "stage": "--mission=tutorial --play (look profile, High, 1600x900); the menu with FL_DEBUG_TUTORIAL_OFFER=1",
+  "rationale": "A new interface layer: the prompt card, its pointer and the first-launch offer are layout, so three stills show them (step 1 at --shot-at=9 with nobody playing; step 6 at --shot-at=110 with --autoplay giving the orders; the menu at --menu-shot --shot-at=20). The mission is paced by the player, so a clip would show the autopilot rather than the experience.",
+  "source_ref": "d8778e093e75529eaa092c93a23122aa0f06982f",
+  "sources": [
+    {
+      "file": "changelog/unreleased/first-command-tutorial/look-around.jpg",
+      "sha256": "15a1926036647da3afdf43562d586790cadc7c910e4bcd5b4e370c7d01b625e4"
+    },
+    {
+      "file": "changelog/unreleased/first-command-tutorial/fire-support.jpg",
+      "sha256": "25c7c840df5801bb8d9be6bdb038dc32fd07a5d248d558f90b3277163a6d6618"
+    },
+    {
+      "file": "changelog/unreleased/first-command-tutorial/offer.jpg",
+      "sha256": "4b6002418c9a70630211f8c2a28cc1d1510476e6d21a570bc570c21c77d4f153"
+    }
+  ],
+  "output": null
+}

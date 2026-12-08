@@ -64,6 +64,7 @@ var cam: RtsCamera
 var input: PlayerInput
 var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
+var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
 var next_sid := 1
 var commanders: Array = []
@@ -71,6 +72,11 @@ var delegation: Delegation = null  # (server) units handed to the XO with an int
 var battle: BattleStats = null  # (server) the record the after-action report is made from
 var report: Dictionary = {}  # the latest after-action report this peer may see (BattleStats.report)
 var mission: MissionDirector = null  # (server) the mission being played, if it is one
+## (server) A side whose men can't be killed just now, or -1: a hit takes one
+## of them no lower than spare_floor. The tutorial spares its player's section
+## while he's learning what the buttons do.
+var spare_team := -1
+var spare_floor := 15.0
 var mission_info: Dictionary = {}  # the mission's state as the HUD shows it (every peer)
 var mission_rx_t := 0.0  # world time mission_info arrived (its clocks run on from there)
 var team_info: Array = [{}, {}]
@@ -129,7 +135,10 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)), String(settings.get("scenario", "")) != "")
+	# a mission with a small map of its own (the tutorial) is that size whatever
+	# the lobby says: every peer reads it from the mission it's sent
+	var arena := MissionList.arena(String(settings.get("mission", "")))
+	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -183,6 +192,10 @@ func _ready() -> void:
 	add_child(coop)
 	if settings.get("replay", false):
 		coop.set_process(false)
+	pilot = Pilot.new()
+	pilot.name = "Pilot"
+	pilot.world = self
+	add_child(pilot)
 	if has_view:
 		phys = PhysicsFx.new(self)
 		phys.name = "Phys"
@@ -333,7 +346,10 @@ func build() -> void:
 				MapGen.new(self).scenario(String(settings.scenario))
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
-			await mgen.generate()
+			if MissionList.arena(String(settings.mission)) > 0:
+				Missions.ground(String(settings.mission), mgen)
+			else:
+				await mgen.generate()
 			if ahead:
 				# (a mission's forces and works go onto its ground before the
 				# routes are worked out round them: it's held with the ground
@@ -755,7 +771,7 @@ func gone_entity(eid: int) -> Entity:
 ## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
 ## or sam (a missile steers for a point 35 m past the focus, a little high);
 ## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
-## past the focus); grad (a rocket launched just short of it); frag (a thrown grenade); bomb (dropped from a pass
+## past the focus); grad (a rocket launched just short of it); frag, smoke (a thrown grenade); bomb (dropped from a pass
 ## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
 ## rocket, fired a little from above); gmg (a 40 mm grenade from 30 m off);
 ## decoys (an aircraft's flares, popped FL_DEBUG_ROCKETS_UP m (25) over the
@@ -804,9 +820,9 @@ func _debug_rocket_pass() -> void:
 			# (FL_DEBUG_ROCKETS_TEAM=1: the other side's, the smaller 122 mm rocket)
 			spawn("projectile", {"ptype": kind, "team": OS.get_environment("FL_DEBUG_ROCKETS_TEAM").to_int(), "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
 			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
-		"frag":
+		"frag", "smoke":
 			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
-			spawn("projectile", {"ptype": "frag", "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
 		"bomb":
 			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
 		"ac105", "ac40", "ac25":
@@ -1132,6 +1148,8 @@ func _simulate(dt: float) -> void:
 			net_in_bps = _net_in / _net_in_t
 			_net_in = 0.0
 			_net_in_t = 0.0
+		if pilot:
+			pilot.local_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -1151,6 +1169,9 @@ func _simulate(dt: float) -> void:
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
+	if pilot:
+		pilot.host_tick()
+		pilot.local_tick(dt)
 	for e in soldiers.duplicate():
 		if not e.gone:
 			e.sim(dt)
@@ -2611,6 +2632,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
 		return
+	if mission:
+		mission.on_cmd(peer, d)
 	var t: String = d.get("t", "")
 	var sqs := _command_squads(peer, d.get("squads", []))
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
@@ -2629,7 +2652,37 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	# smoke are only how they fight, and leave them with him
 	if delegation and peer > 0 and not t in ["delegate", "take_back", "stance", "roe", "prio", "pop_smoke"]:
 		delegation.release(sqs, vehs, "back under your command")
+	if t != "dismount" and t != "pop_smoke":
+		# a vehicle with a player at its controls is his: orders pass it by
+		vehs = vehs.filter(func(v: Vehicle) -> bool: return not v.piloted)
 	match t:
+		"pilot":
+			# take a vehicle's controls (see Pilot): any of your side's, the
+			# ones that run themselves included
+			var seat = entities.get(int(d.get("vehicle", 0)))
+			if seat is Vehicle and can_command_unit(peer, seat.team, seat.owner_peer) and pilot.take(peer, seat):
+				if not seat.is_auto():
+					take_command(peer, [], [seat])
+		"unpilot":
+			# hand a vehicle back; with none, the hands come off his commander
+			if pilot.seats.has(peer):
+				if pilot.can_leave(peer):
+					pilot.leave(peer)
+				else:
+					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
+			else:
+				pilot.free_body(peer)
+		"drop":
+			# his commander, by parachute over that spot (or, with one on the
+			# field already, back into him): see Pilot.drop
+			if d.get("pos") is Vector3:
+				pilot.drop(peer, d.pos)
+		"pilot_input":
+			# the controls held as given until told otherwise: how a side's AI
+			# (and a test) flies what it has taken. A player's own hands come
+			# tick by tick instead (Pilot._rpc_input).
+			if peer < 0:
+				pilot.hold(peer, d)
 		"delegate":
 			# hand them to the XO with an intent: hold a sector, take an
 			# objective, screen, wait in reserve, ambush (see Delegation)
@@ -2992,6 +3045,7 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
+	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
 	if LocalServer.child:

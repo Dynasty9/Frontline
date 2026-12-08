@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/take-the-controls.md",
+  "summary": "Select one of your vehicles and press M: you drive, fly or steer it yourself and lay and fire its guns, from outside, the seat, the gunner's sight or the commander's hatch.",
+  "medium": "still",
+  "stage": "--scenario=tank / heli fixtures --seed=3 with --pilot=KIND and --pilot-hold; shot profile, Low, off-screen at 1280x720",
+  "rationale": "A new way to play: a still of a tank driven from outside and a helicopter from the seat shows what the player sees and the instruments. The controls themselves are a list, in the text. How she flies and drives is motion: a clip is owed.",
+  "source_ref": "e3d8ab28",
+  "sources": [
+    {
+      "file": "changelog/unreleased/take-the-controls/helicopter.jpg",
+      "sha256": "84eb39558d50bf96518d4d9297ba8a7cc4d076e314d55bb299bebfddc94187eb"
+    },
+    {
+      "file": "changelog/unreleased/take-the-controls/tank-outside.jpg",
+      "sha256": "d9c58fac0269b86d329eddf380e16efeec667aadc8a9af716e9c545e983c57e4"
+    }
+  ],
+  "output": null
+}

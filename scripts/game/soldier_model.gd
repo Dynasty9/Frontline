@@ -144,6 +144,9 @@ static func clip_files() -> PackedStringArray:
 
 
 func build(utype: String, team: int, seed: int) -> void:
+	# (his parts take the men's copies of their materials, lifted from afar)
+	var was_man := Mats.for_man
+	Mats.for_man = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -202,11 +205,11 @@ func build(utype: String, team: int, seed: int) -> void:
 		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
-			_m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false)
+			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
 		"ak":
-			_akm(gun, dark, wood, steel)
+			akm(gun, dark, wood, steel)
 		"smg":
-			_m4(gun, dark, dark, steel, true)
+			m4(gun, dark, dark, steel, true, fore_z)
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -361,7 +364,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
-
+	Mats.for_man = was_man
 
 
 ## Preserve the kit's authored position as the animated bone takes over.
@@ -958,7 +961,8 @@ func _soft_cap(c: Color, cross: bool) -> void:
 ## dot on the short one), quad-rail handguard with a vertical grip, A-frame
 ## front sight, barrel and flash hider, buffer tube and collapsible stock.
 ## Gun space: forward -z, the bore 2 cm above the receiver's centreline.
-func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void:
+## (static: the first-person view builds the commander's rifle with it too)
+static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z := -0.3) -> void:
 	var hg := 0.16 if short else 0.22  # handguard length
 	var bz := -0.4 if short else -0.52  # muzzle
 	Res.mi(g, Res.box(Vector3(0.032, 0.07, 0.2)), Res.mat(poly), Vector3(0, -0.02, -0.03), Vector3.ZERO, false)
@@ -999,7 +1003,7 @@ func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void
 ## An AKM: stamped receiver with its ribbed dust cover and rear sight block,
 ## wooden handguards round the barrel and gas tube, front sight block and
 ## slant brake, a curved 30-round steel magazine, wooden grip and stock.
-func _akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
+static func akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
 	Res.mi(g, Res.box(Vector3(0.04, 0.075, 0.25)), Res.mat(steel_dark), Vector3(0, 0.0, -0.02), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.042, 0.022, 0.23)), Res.mat(steel_dark), Vector3(0, 0.045, -0.01), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.03, 0.025, 0.05)), Res.mat(steel_dark), Vector3(0, 0.048, -0.16), Vector3.ZERO, false)

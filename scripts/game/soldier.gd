@@ -158,8 +158,35 @@ var _stuck_t := 0.0
 var _pose_dt := 0.0
 var _pose_skip := 0
 var view_lod := false
+## Seen from the command height a man is a dozen pixels tall, as dark as the
+## shrubs round him, and a squad crossing a field reads as tufts of grass. RTS
+## games draw their men larger the further off the camera is, and so does this
+## view: full size at arm's length, growing to VIEW_GROW by the usual command
+## height. That stays under a storey's ceiling (a 1.8 m man becomes 2.4 m), so
+## no head comes through a roof. Only the picture grows: sight, cover and fire
+## are the simulation's, and the man is the same size to them.
+const VIEW_GROW := 1.35
+const VIEW_GROW_NEAR := 25.0
+const VIEW_GROW_FAR := 75.0
+var view_scale := 1.0
+## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
+static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
+# A player's commander (Pilot, CommanderBody): the one man on the field a
+# player moves with his own hands, not his brain.
+var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a property)
+var ctl_in: PilotInput = null  # (host) what those hands are doing
+var hide_model := false  # (view) the player is looking through his eyes
+var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
+var _ctl_starve := 0.0
+var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
+var ctl_kills := 0  # and the men they've put down
+var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
+var hop_v := 0.0  # and how fast he's going up (m/s)
+var ctl_slide_t := 0.0  # (host) a slide on his hip out of a sprint: how long it has left (s)
+var ctl_slide_dir := Vector3.ZERO  # and the way it carries him
+var ctl_ran := false  # (host) he was sprinting last tick (a crouch now is a slide)
 var detached := false  # under a direct order of his own until the squad is given one
 # Coming down by parachute (Paradrop.fall flies him; clients know it by Act.CHUTE).
 var chute := -1.0  # (server) seconds since he left the aircraft (-1: not in the air)
@@ -381,7 +408,7 @@ func _update_doing_work() -> void:
 					d = 46
 				"breach":
 					d = 48 if task_phase <= 1 else 47
-			if d in [9, 10, 16]:
+			if d in _DOINGS_AT_ENTITY:
 				doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
 			elif d == 13:
 				doing_ent = mounted.eid if mounted else (task_ent.eid if task_ent and not task_ent.gone else 0)
@@ -390,7 +417,7 @@ func _update_doing_work() -> void:
 					Act.SHOOT:
 						if d == 13:
 							pass
-						elif posture in [Post.LEAN_L, Post.LEAN_R]:
+						elif posture in _LEANS:
 							d = 33
 						elif blind:
 							d = 43
@@ -506,11 +533,19 @@ func apply_props(d: Dictionary) -> void:
 		roe = d.roe
 	if d.has("chute"):
 		chute = 0.0  # (server) spawned in the air, out of an aircraft's door
+	if d.has("ctl"):
+		ctl_peer = int(d.ctl)
+		if world and world.pilot:
+			# (once he's on the field: a new man's properties come before he does)
+			world.pilot.body_changed.call_deferred(self)
 
 
 func get_props() -> Dictionary:
-	return {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
+	var d := {"utype": utype, "team": team, "owner": owner_peer, "pos": position, "yaw": rotation.y, "name": sname,
 		"squad": sid, "max_hp": max_hp, "life": life, "posture": posture, "stance": stance, "roe": roe}
+	if ctl_peer != 0:
+		d["ctl"] = ctl_peer
+	return d
 
 
 func _ready() -> void:
@@ -583,13 +618,13 @@ func _pick(arr: Array) -> String:
 # --- geometry helpers ------------------------------------------------------------
 
 func eye_pos() -> Vector3:
-	if posture == Post.STAND and mounted and mounted.variant == 1 and mounted.skind in ["mg_nest", "hmg_nest"]:
+	if posture == Post.STAND and mounted and mounted.variant == 1 and mounted.skind in _MG_NESTS:
 		return position + Vector3(0, 1.62, 0)  # on the fire step, sighting along the gun
 	if _over() and peek_up and not blind:
 		return position + cover_n * 0.12 + Vector3(0, cover_h + 0.13, 0)  # just over the top
 	match posture:
 		Post.CROUCH:
-			return position + Vector3(0, 1.25 if (mounted and mounted.skind in ["mg_nest", "hmg_nest"]) else 0.95, 0)
+			return position + Vector3(0, 1.25 if (mounted and mounted.skind in _MG_NESTS) else 0.95, 0)
 		Post.PRONE:
 			return position + Vector3(0, 0.32, 0)
 		Post.LEAN_L, Post.LEAN_R:
@@ -626,7 +661,7 @@ func exposed_points() -> Array:
 			return [position + Vector3(0, cover_h - 0.34, 0), position + Vector3(0, cover_h - 0.16, 0)]
 	match posture:
 		Post.CROUCH:
-			if mounted and mounted.skind in ["mg_nest", "hmg_nest"]:
+			if mounted and mounted.skind in _MG_NESTS:
 				return [position + Vector3(0, 1.15, 0), position + Vector3(0, 1.35, 0)]
 			return [position + Vector3(0, 0.8, 0), position + Vector3(0, 1.05, 0)]
 		Post.PRONE:
@@ -651,7 +686,7 @@ func hit_factor() -> float:
 	var f := 1.0
 	match posture:
 		Post.CROUCH:
-			f = 0.5 if (mounted and mounted.skind in ["mg_nest", "hmg_nest"]) else 0.75
+			f = 0.5 if (mounted and mounted.skind in _MG_NESTS) else 0.75
 		Post.PRONE:
 			f = 0.45
 		Post.LEAN_L, Post.LEAN_R:
@@ -793,7 +828,7 @@ func _shift_along() -> bool:
 func _face(dir: Vector3, dt: float, rate := 9.0) -> void:
 	if dir.length_squared() < 0.0001:
 		return
-	if mounted != null and not mounted.gone and mounted.skind in ["mg_nest", "hmg_nest", "mortar_pit", "at_post"] and Defs.flat(position - mounted.mount_pos()).length() < 0.8:
+	if mounted != null and not mounted.gone and mounted.skind in _CREWED_POSTS and Defs.flat(position - mounted.mount_pos()).length() < 0.8:
 		var limit := deg_to_rad(float({"mg_nest": 55.0, "hmg_nest": 35.0, "mortar_pit": 12.0, "at_post": 20.0}[mounted.skind]))
 		rotation.y += clampf(wrapf(Defs.yaw_of(dir) - rotation.y, -PI, PI), -limit * dt, limit * dt)
 	else:
@@ -887,13 +922,13 @@ func _posture_sanity(dt: float) -> void:
 	if posture == Post.CROUCH and act == Act.CRAWL:
 		act = Act.WALK if sp > 0.01 else Act.IDLE
 	_sim_prev = position
-	if sp < 0.3 or act in [Act.CRAWL, Act.DIVE, Act.FLUNG, Act.SLIDE, Act.DRAGGED, Act.CARRIED, Act.VAULT, Act.SMOTHER]:
+	if sp < 0.3 or act in _ACTS_LOW_WHILE_MOVING:
 		return
 	var fixed := ""
 	if posture == Post.PRONE:
 		posture = Post.CROUCH if sp < 3.2 else Post.STAND
 		fixed = "prone"
-	if act in [Act.IDLE, Act.IDLE_CHAT, Act.IDLE_LOOK, Act.IDLE_CHECK, Act.FLINCH]:
+	if act in _ACTS_STANDING_STILL:
 		act = Act.RUN if sp > 3.2 else Act.WALK
 		fixed += "idle"
 	if fixed != "" and OS.has_environment("FL_DEBUG_PRONE"):
@@ -1023,12 +1058,12 @@ func _update_flags_work() -> void:
 func _fatigue_tick(dt: float) -> void:
 	var drain := 0.0
 	if is_moving() or dive_t > 0.0:
-		drain = [0.0, 0.022, 0.045][clampi(move_mode, 0, 2)]
+		drain = _DRAIN_BY_MOVE_MODE[clampi(move_mode, 0, 2)]
 		if act == Act.CRAWL:
 			drain = 0.012
-		if task in ["rescue", "stretcher", "smother"]:
+		if task in _TASKS_HEAVY_WORK:
 			drain += 0.025
-	elif task == "stretcher" or act in [Act.DRAG, Act.CARRY]:
+	elif task == "stretcher" or act in _ACTS_HAULING:
 		drain = 0.025
 	if drain > 0.0:
 		stamina = maxf(0.0, stamina - drain * dt)
@@ -1074,6 +1109,11 @@ func _alive(dt: float) -> void:
 		if flinch_t > 0.0:
 			return
 		act = Act.IDLE
+	if ctl_peer != 0:
+		# a player's hands, not his own head: he sees, shoots and moves as
+		# the player has him (but is knocked about and hurt as any man is, above)
+		CommanderBody.tick(self, dt)
+		return
 	think_t -= dt
 	if think_t <= 0.0:
 		think_t = 0.24 + world.rng.randf() * 0.1
@@ -1203,13 +1243,13 @@ func _scan_work() -> void:
 			if squad:
 				squad.report(e)
 			# A gunner still reports flanking contacts, but aims within the mount's arc.
-			if task == "man" and task_phase == 2 and mounted and mounted.skind in ["mg_nest", "hmg_nest"] and not mounted.mg_covers(e.position - position):
+			if task == "man" and task_phase == 2 and mounted and mounted.skind in _MG_NESTS and not mounted.mg_covers(e.position - position):
 				continue
 			var s := -sqrt(it[0])
 			if e is Soldier:
 				if e.life == Life.DOWNED:
 					s -= 35.0
-				if e.utype in ["mg_gunner", "pkm"]:
+				if e.utype in _MG_TYPES:
 					s += 5.0
 			elif e is Vehicle:
 				if rockets > 0:
@@ -1256,7 +1296,7 @@ func scan_candidates() -> Array:
 		for id in ids:
 			var e := world.entity(id)
 			if e and not e.gone:
-				if e is Soldier and (e.life not in [Life.ALIVE, Life.DOWNED] or (e.life == Life.DOWNED and world.time - e.last_shot_t > 2.0)):
+				if e is Soldier and (e.life not in _LIVES_IN_FIGHT or (e.life == Life.DOWNED and world.time - e.last_shot_t > 2.0)):
 					continue
 				var diff := e.position - p
 				var dd := diff.x * diff.x + diff.z * diff.z
@@ -1520,7 +1560,7 @@ func _speed() -> float:
 	if _crawling():
 		return 0.95
 	var s: float = SPEEDS[clampi(move_mode, 0, 2)]
-	if utype in ["mg_gunner", "pkm"]:
+	if utype in _MG_TYPES:
 		s *= 0.9
 	if move_mode == 0 and posture == Post.CROUCH:
 		s *= 0.8
@@ -1684,7 +1724,7 @@ func _compute_sep() -> void:
 
 func _compute_sep_work() -> void:
 	_sep = Vector3.ZERO
-	if life != Life.ALIVE or dragged_by or task in ["stretcher", "captor"]:
+	if life != Life.ALIVE or dragged_by or task in _TASKS_HANDS_FULL:
 		return
 	for o in world.soldiers_near(position, 0.85):
 		if o == self or o.life == Life.HIDDEN or o.life == Life.DEAD:
@@ -2055,7 +2095,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 			want = Post.PRONE if suppression > 35.0 else Post.CROUCH
 		elif _sector != Vector3.ZERO:
 			# out in the open at a halt: take a knee; the gun goes down on its bipod
-			want = Post.PRONE if utype in ["mg_gunner", "pkm"] else Post.CROUCH
+			want = Post.PRONE if utype in _MG_TYPES else Post.CROUCH
 		else:
 			want = Post.STAND
 		# pinned flat in the open he mostly hugs the ground: now and then he
@@ -2099,7 +2139,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 		return  # holding his fire: no covering fire, no shots at where they were
 	elif cf and Defs.flat(cfp - position).length() < float(w.range) * 1.1:
 		aim_pt = cfp + Vector3(world.rng.randf_range(-2.5, 2.5), world.rng.randf_range(0.6, 1.4), world.rng.randf_range(-2.5, 2.5))
-	elif squad and (utype in ["mg_gunner", "pkm"] or not gun_override.is_empty()):
+	elif squad and (utype in _MG_TYPES or not gun_override.is_empty()):
 		var lk: Dictionary = squad.last_known_near(position, float(w.range), 5.0)
 		if not lk.is_empty():
 			aim_pt = lk.pos + Vector3(world.rng.randf_range(-1.5, 1.5), 1.0, world.rng.randf_range(-1.5, 1.5))
@@ -2122,7 +2162,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	_shoot(aim_pt, aim_ent, moving, cf)
 
 
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) -> void:
+## `steady`: how much surer the shot is than a rifleman's on the move or at
+## rest (a player's commander: his rifle up at his shoulder, or fired from the
+## hip; standing, kneeling or lying down).
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -2158,6 +2201,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool) ->
 		if squad.ambush_t > world.time:
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
+	accm *= steady
 	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds
@@ -2468,7 +2512,7 @@ var _fire_flee_t := 0.0
 ## Too close to a fire: he gets back out of the heat, shouting about it, and
 ## finds somewhere else to fight from.
 func flee_fire(from: Vector3) -> void:
-	if life != Life.ALIVE or mounted != null or riding != null or task in ["smother", "stretcher", "tunnel"] or act == Act.DIVE:
+	if life != Life.ALIVE or mounted != null or riding != null or task in _TASKS_CANT_FLEE or act == Act.DIVE:
 		return
 	if world.time < _fire_flee_t:
 		return
@@ -2650,9 +2694,9 @@ func _return_to_hold() -> void:
 # --- orders (from Squad) ----------------------------------------------------------------
 
 func can_take_orders() -> bool:
-	if life != Life.ALIVE:
-		return false
-	if task in ["stretcher", "captor", "limp", "tunnel"]:
+	if life != Life.ALIVE or ctl_peer != 0:
+		return false  # (a commander in his player's hands takes them from nobody else)
+	if task in _TASKS_NO_ORDERS:
 		return false
 	if task == "rescue" and task_phase >= 1:
 		return false
@@ -2724,7 +2768,7 @@ func cmd_attack(t: Entity, slot: Vector3) -> void:
 
 
 func cmd_retreat(p: Vector3) -> void:
-	if life != Life.ALIVE or task in ["stretcher", "captor", "limp", "tunnel"]:
+	if life != Life.ALIVE or task in _TASKS_NO_ORDERS:
 		return
 	_clear_task()
 	task = "retreat"
@@ -2961,7 +3005,7 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 		world.battle.soldier_hit(self, amount, src)
 	_hit_dir = _dir
 	_hit_kind = kind
-	if life == Life.ALIVE and amount > 0.0 and kind in ["bullet", "melee", "explosion"]:
+	if life == Life.ALIVE and amount > 0.0 and kind in _HITS_THAT_HURT:
 		world.fx_event([Fx.UNIT_HIT, eid, _dir, clampf(amount / 70.0, 0.12, 1.0)])
 		world.stat("soldier_hit_reaction")
 	if life == Life.DOWNED:
@@ -2970,6 +3014,10 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 			_die()
 		return
 	hp -= amount
+	# a side being spared (the tutorial's, while its player learns) is hurt and
+	# pinned like anyone, but nobody on it goes down
+	if team == world.spare_team:
+		hp = maxf(hp, minf(world.spare_floor, hp + amount))
 	suppression = minf(100.0, suppression + 22.0)
 	if src is Entity and src.team != team and src.team >= 0:
 		_fired_on()
@@ -3072,7 +3120,7 @@ func _death_fx() -> void:
 	elif _hit_kind == "explosion":
 		kind = 1
 		imp = d * 4.0 + Vector3.UP * 2.5
-	elif _hit_kind in ["bullet", "melee"]:
+	elif _hit_kind in _HITS_CLOSE:
 		kind = 0
 		imp = d * 0.8
 	# fling_v already contains the ballistic velocity; don't add running twice.
@@ -4275,7 +4323,7 @@ var body_offset := Transform3D.IDENTITY
 ## stride time to settle while keeping it within one boot length of the unit.
 func _update_body(dt: float) -> void:
 	body_offset = ip_offset() if srv else Transform3D.IDENTITY
-	if life != Life.ALIVE or not debug_pose.is_empty() or act in [Act.DIVE, Act.FLUNG, Act.VAULT, Act.CLIMB, Act.ROPE]:
+	if life != Life.ALIVE or not debug_pose.is_empty() or act in _ACTS_NO_GROUND_SETTLE:
 		_body_pos = Vector3.INF
 		return
 	var sample := transform * body_offset
@@ -4306,6 +4354,9 @@ func muzzle_world() -> Vector3:
 	var cm := crew_mount()
 	if cm != null:
 		return cm.crew_muzzle_world()
+	if hide_model and is_instance_valid(view_muzzle):
+		# seen through his own eyes: his rounds leave the rifle in front of them
+		return view_muzzle.global_position
 	if model == null or not is_visible_in_tree():
 		return Vector3.INF
 	return model.muzzle_world()
@@ -4316,7 +4367,7 @@ func muzzle_world() -> Vector3:
 func crew_mount(include_mortar_pit := false) -> Structure:
 	var st = mounted if srv else world.entity(doing_ent)
 	if st is Structure and not st.gone:
-		var manned: bool = st.skind in ["mg_nest", "hmg_nest"] or (include_mortar_pit and st.skind == "mortar_pit")
+		var manned: bool = st.skind in _MG_NESTS or (include_mortar_pit and st.skind == "mortar_pit")
 		if manned and Defs.flat(position - st.mount_pos()).length() < 0.8:
 			return st
 	return null
@@ -4362,6 +4413,13 @@ func _process(dt: float) -> void:
 		world.vp("soldiers", _t0)
 
 
+## How much larger a man is drawn this far from the camera (VIEW_GROW).
+static func view_grow(distance: float) -> float:
+	if view_plain:
+		return 1.0
+	return 1.0 + (VIEW_GROW - 1.0) * smoothstep(VIEW_GROW_NEAR, VIEW_GROW_FAR, distance)
+
+
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
@@ -4396,11 +4454,15 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	var view_camera := get_viewport().get_camera_3d()
 	if view_camera != null and world.soldier_view and debug_pose.is_empty():
 		var distance := view_camera.global_position.distance_to(position)
+		view_scale = view_grow(distance)
 		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
 		if not view_lod and model == null and not world.soldier_view.acquire_detail_slot():
 			view_lod = true  # keep the shared model visible while detail warms up
 	else:
 		view_lod = false
+		view_scale = 1.0
+	if view_scale != 1.0:
+		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
 	if view_lod:
 		if model:
 			model.visible = false
@@ -4415,7 +4477,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		model = SoldierModel.new()
 		add_child(model)
 		model.build(utype, team, eid * 31 + 7)
-	model.visible = true
+	model.visible = not hide_model
 	# off-screen men are posed a few times a second, distant ones every other
 	# or third frame, close ones every frame
 	_pose_dt += dt
@@ -4444,7 +4506,10 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	_pose_skip = 0
 	var pdt := _pose_dt
 	_pose_dt = 0.0
-	var frame_offset := body_offset
+	# He is posed at his own size (his feet planted, his hands on his rifle:
+	# the rigs work in the world's metres, and can't take a scale), and drawn
+	# at view_scale once posed.
+	var frame_offset := body_offset.orthonormalized()
 	var view_position := (transform * frame_offset).origin
 	var mv := Defs.flat(view_position - _last_view_pos)
 	_last_view_pos = view_position
@@ -4489,7 +4554,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		_body_yaw = model.global_rotation.y
 	var view_act := Act.IDLE if at_pit and act == Act.LAUNCH else act
 	if model.skinned != null:
-		var step_eligible := life == Life.ALIVE and not model.crew and act in [Act.WALK, Act.RUN, Act.VAULT] and posture != Post.PRONE
+		var step_eligible := life == Life.ALIVE and not model.crew and act in _ACTS_STEPPING and posture != Post.PRONE
 		_trench_step_hold = maxf(0.0, _trench_step_hold - pdt) if step_eligible else 0.0
 		if step_eligible and sp > 0.15:
 			var stride := mv.normalized() * 0.5
@@ -4507,7 +4572,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		# (A client has no navigation grid to see the wall in: there the vault ends with the
 		# act. Reading it unguarded was a script error every frame a man walked on from a
 		# vault in a solo battle, which stopped his posing.)
-		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in [Act.WALK, Act.RUN] and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
+		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in _ACTS_WALKING and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
 		var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
 		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
 		model.position.y += _view_vault_lift
@@ -4516,5 +4581,29 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if view_scale != 1.0 and not model.crew:
+		model.transform = model.transform.scaled_local(Vector3.ONE * view_scale)
 	if world.soldier_view != null:
 		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
+
+
+# Sets the hot paths test against, built once rather than on every test.
+const _DOINGS_AT_ENTITY := [9, 10, 16]
+const _LEANS := [Post.LEAN_L, Post.LEAN_R]
+const _MG_NESTS := ["mg_nest", "hmg_nest"]
+const _CREWED_POSTS := ["mg_nest", "hmg_nest", "mortar_pit", "at_post"]
+const _ACTS_LOW_WHILE_MOVING := [Act.CRAWL, Act.DIVE, Act.FLUNG, Act.SLIDE, Act.DRAGGED, Act.CARRIED, Act.VAULT, Act.SMOTHER]
+const _ACTS_STANDING_STILL := [Act.IDLE, Act.IDLE_CHAT, Act.IDLE_LOOK, Act.IDLE_CHECK, Act.FLINCH]
+const _TASKS_HEAVY_WORK := ["rescue", "stretcher", "smother"]
+const _ACTS_HAULING := [Act.DRAG, Act.CARRY]
+const _MG_TYPES := ["mg_gunner", "pkm"]
+const _LIVES_IN_FIGHT := [Life.ALIVE, Life.DOWNED]
+const _TASKS_HANDS_FULL := ["stretcher", "captor"]
+const _TASKS_CANT_FLEE := ["smother", "stretcher", "tunnel"]
+const _TASKS_NO_ORDERS := ["stretcher", "captor", "limp", "tunnel"]
+const _HITS_THAT_HURT := ["bullet", "melee", "explosion"]
+const _HITS_CLOSE := ["bullet", "melee"]
+const _ACTS_NO_GROUND_SETTLE := [Act.DIVE, Act.FLUNG, Act.VAULT, Act.CLIMB, Act.ROPE]
+const _ACTS_STEPPING := [Act.WALK, Act.RUN, Act.VAULT]
+const _ACTS_WALKING := [Act.WALK, Act.RUN]
+const _DRAIN_BY_MOVE_MODE: Array[float] = [0.0, 0.022, 0.045]

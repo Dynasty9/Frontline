@@ -70,6 +70,30 @@ func clear_line(a: Vector3, b: Vector3, ex: Array = []) -> bool:
 	return not smoke_blocks(a, b)
 
 
+## The nearest hostile man standing in a sight line, nearer than `far`: a
+## soldier is no body the physics rays can strike, so a player's sight (his
+## rifle's, a vehicle's gun) asks this as well as `ray`. A man is "in" the line
+## when he is within `assist` of it, plus `spread` for every metre out (a
+## gunner's sight is magnified; a man far off is as easy to lay on as a near
+## one). [along the line (m), the soldier] or [] for nobody.
+func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: float, spread := 0.0, skip: Entity = null) -> Array:
+	var best := far
+	var what: Soldier = null
+	for o: Soldier in world.soldiers_near(from + dir * (far * 0.5), far * 0.5 + assist + spread * far + 1.0):
+		if o == skip or o.gone or not o.is_hostile_to(team) or o.life == Soldier.Life.DEAD or o.life == Soldier.Life.HIDDEN:
+			continue
+		if is_instance_valid(o.riding):
+			continue  # (a man aboard is behind his vehicle's plates: the hull is what's hit)
+		var c := o.center_point()
+		var along := (c - from).dot(dir)
+		if along < 0.5 or along >= best:
+			continue
+		if (from + dir * along).distance_to(c) <= assist + spread * along + (0.35 if o.posture == Soldier.Post.STAND else 0.0):
+			best = along
+			what = o
+	return [] if what == null else [best, what]
+
+
 func can_see(s: Soldier, e: Entity) -> bool:
 	return can_see_from(s.scan_eye(), e, s.get_exclude(), s._path_pending or not s.is_moving())
 
