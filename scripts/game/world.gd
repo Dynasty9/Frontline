@@ -3008,6 +3008,14 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)
+		"demolish":
+			# engineers to blow a bridge, anybody's (Squad.order_demolish)
+			var br: Entity = entities.get(int(d.get("target", 0)))
+			if br is Structure and br.can_demolish():
+				var eng := sqs.filter(func(sq: Squad) -> bool: return sq.has_engineer())
+				take_command(peer, eng, [])
+				for sq: Squad in eng:
+					sq.order_demolish(br)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
 			if st is Structure and st.team == team:

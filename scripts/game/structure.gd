@@ -23,7 +23,7 @@ const CACHE_STOCK := 160.0
 ## Kinds with work in sim(). Include unfinished and neutral buildings in the
 ## world's index: completion and capture change their eligibility in place.
 const SIM_KINDS := ["fob", "town", "barracks", "factory", "research", "helipad", "dock",
-	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache"]
+	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache", "bridge"]
 
 var skind := ""
 var size := Vector3.ONE
@@ -3945,6 +3945,79 @@ func _bridge_down() -> void:
 	_bridge_check()
 
 
+## (server) Engineers blowing the bridge: how far their charges are laid (0 to
+## 1), whose they are, and the seconds left on the fuse once they're all set
+## (-1: not lit).
+var charge := 0.0
+var charge_team := -1
+var fuse_t := -1.0
+## The fuse: long enough for the men who lit it to get off the spans.
+const FUSE := 10.0
+
+
+## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
+func can_demolish() -> bool:
+	return skind == "bridge" and built and not wrecked and not gone and variant != BridgeModels.QUAY
+
+
+## (server) An engineer's work laying charges on the bridge. Another side's
+## half-laid charges are pulled off first (they're found, and cut away).
+## When they're all set the fuse is lit. True while there's more to lay.
+func add_charge(amount: float, by_team: int) -> bool:
+	if not can_demolish() or fuse_t >= 0.0:
+		return false
+	if by_team != charge_team:
+		charge = 0.0
+		charge_team = by_team
+	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
+	if charge < 1.0:
+		return true
+	fuse_t = FUSE
+	world.stat("bridge_charged")
+	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
+	return false
+
+
+## (server) The fuse burning down, and the charges going off.
+func _fuse_tick(dt: float) -> void:
+	if fuse_t < 0.0:
+		return
+	if not can_demolish():
+		fuse_t = -1.0  # (brought down some other way first)
+		charge = 0.0
+		return
+	fuse_t -= dt
+	if fuse_t > 0.0:
+		return
+	fuse_t = -1.0
+	charge = 0.0
+	world.stat("bridge_demolished")
+	_bridge_down()
+	# the charges on the piers under the middle spans: their blast and their
+	# splinters, for whoever was still out there
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	for k in [-0.5, 0.5]:
+		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
+
+
+## Where an engineer lays his charges: on the deck over the middle spans, on
+## the side he comes from.
+func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	var gap := size.z * BridgeModels.GAP
+	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+
+
+## Where the men who set the charges wait for them to go: up the road from the
+## end they came from, well clear of the spans.
+func charge_cover(from: Vector3) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
+
+
 ## (server) Mended: the spans are back across.
 func _bridge_up() -> void:
 	wrecked = false
@@ -3970,6 +4043,9 @@ func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
+	if skind == "bridge":
+		_fuse_tick(dt)
+		return
 	if (team < 0 and skind != "town") or not built:
 		return
 	_tick_t -= dt

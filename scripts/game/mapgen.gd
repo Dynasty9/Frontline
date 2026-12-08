@@ -456,6 +456,30 @@ const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "
 
 ## Every bridge the water has, put up (as WaterMap.bridges has it: each end,
 ## half its width, its kind).
+## (scenarios bridge_down, bridge_blow) The river down x = -40 with a gentle
+## bend, 20 m wide and no ford, and one road bridge over it at z = 0: where
+## the bridge's middle is (x).
+func _bridge_river() -> float:
+	var w: WaterMap = world.water
+	var pts := PackedVector3Array()
+	var rz := -MapDims.HALF - 24.0
+	while rz <= MapDims.HALF + 24.0:
+		pts.append(Vector3(_bridge_river_x(rz), 0, rz))
+		rz += 10.0
+	w.rivers = [{"pts": pts, "w": 20.0}]
+	var cx := _bridge_river_x(0.0)
+	w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
+	w.paint_kinds()
+	w.carve()
+	world.nav.build_boat_grid(w)
+	_spawn_bridges()
+	return cx
+
+
+static func _bridge_river_x(z: float) -> float:
+	return -40.0 + 4.0 * sin(z * 0.02)
+
+
 func _spawn_bridges() -> void:
 	for br in world.water.bridges:
 		var a: Vector3 = br[0]
@@ -1130,20 +1154,8 @@ func scenario(sname: String) -> void:
 			# engineers mend it and the squad crosses. Up the river, a second
 			# engineer team throws a field bridge across, and a humvee drives
 			# over it.
-			var w: WaterMap = world.water
-			var bend := func(z: float) -> float: return -40.0 + 4.0 * sin(z * 0.02)
-			var pts := PackedVector3Array()
-			var rz := -MapDims.HALF - 24.0
-			while rz <= MapDims.HALF + 24.0:
-				pts.append(Vector3(bend.call(rz), 0, rz))
-				rz += 10.0
-			w.rivers = [{"pts": pts, "w": 20.0}]
-			var cx: float = bend.call(0.0)
-			w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
-			w.paint_kinds()
-			w.carve()
-			world.nav.build_boat_grid(w)
-			_spawn_bridges()
+			var bend := func(z: float) -> float: return _bridge_river_x(z)
+			var cx := _bridge_river()
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12), Vector3(-30, 0, 6))
 			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
 			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
@@ -1167,6 +1179,23 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(45.0, true, true).timeout.connect(func():
 					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
 					hv.order_move(Vector3(-80, 0, 76)))
+		"bridge_blow":
+			# the same river and road bridge: Coalition engineers go out onto it,
+			# lay charges under its middle, pull back up the road with the rifle
+			# squad covering them, and blow it
+			var cx := _bridge_river()
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-16, 0, 8), Vector3(-1, 0, 0))
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					eng.order_demolish(span))
+			if OS.has_environment("FL_DEBUG_BRIDGE"):
+				print("BRIDGEBLOW bridge at x=%.1f" % cx)
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

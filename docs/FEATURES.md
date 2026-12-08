@@ -949,6 +949,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
   down. Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
+  Engineers can blow a standing bridge too, anybody's (`Blow bridge` on their command card, or the key, then click the
+  bridge: `Squad.order_demolish`). They go out onto the middle spans and lay charges under them, the work taking
+  longer the more the bridge takes to knock down (`BridgeModels.charge_time`: for a team of three, ten seconds on a
+  rope bridge, half a minute on a girder bridge, forty on stone), while the rest of the squad waits up the road. Once
+  the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
+  with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
+  the same bridge, the charges already laid are lost and the work starts again.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers

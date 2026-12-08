@@ -227,6 +227,33 @@ scenarioTests([
     },
   },
   {
+    scenario: "bridge_blow",
+    seed: 1,
+    secs: 60,
+    every: 1,
+    does: "engineers go out onto a bridge, lay charges under its middle, pull back up the road and blow it, all of them clear when it goes",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.ok(bridge.built && !bridge.wrecked, "the road bridge stands");
+      f.bridge = bridge.id;
+      f.onDeck = false;
+    },
+    during: async (f) => {
+      // (the river runs down x = -40, the bridge's deck from bank to bank over x -55 to -25)
+      for (const s of await f.soldiers({ team: 0 })) if (s.type === "engineer" && s.task === "demolish" && s.pos[0] < -30) f.onDeck = true;
+    },
+    check: async (f) => {
+      f.atLeast("bridge_charged", 1, "the charges were set");
+      f.atLeast("bridge_demolished", 1, "and fired");
+      assert.ok(f.onDeck, "the engineers went out over the river to lay them");
+      const [down] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(down.wrecked, "the bridge is down");
+      const men = await f.soldiers({ team: 0 });
+      assert.equal(men.length, 8, "everyone's still there");
+      for (const s of men) assert.ok(s.life === "ALIVE" && s.pos[0] > -26, `${s.id} got clear (${s.life} at ${s.pos})`);
+    },
+  },
+  {
     scenario: "marks",
     seed: 3,
     secs: 15,

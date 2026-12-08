@@ -29,6 +29,10 @@ func _draw() -> void:
 				lbl = "Mortar HE"
 			"arty_he":
 				lbl = "Artillery salvo"
+			"blow_bridge":
+				var br: Structure = inp.bridge_at(w.cam.ground_point(mp))
+				_hint(mp, "Blow bridge", br.display_name() if br else "CLICK A BRIDGE", UiKit.BAD if br else UiKit.WARN)
+				return
 			"mortar_smoke", "pit_smoke":
 				lbl = "Mortar smoke"
 			"mortar_illum", "pit_illum":
