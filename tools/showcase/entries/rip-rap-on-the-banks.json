@@ -1,0 +1,56 @@
+{
+  "entry": "changelog/unreleased/rip-rap-on-the-banks.md",
+  "summary": "River bends, bridge ends, fords and the harbour shore are armoured with loose quarry stone: rough going, and light cover for a man lying among it.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py shot --res 1600x900, Low preset, Vulkan through lavapipe): a standard battle map, seed 3, fixed cameras, matched before/after",
+  "rationale": "What changed is how the banks look at three kinds of place: a matched still pair for each shows the bare bank against the armoured one.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+",
+  "before_ref": "main at ae3d623 (before the change) rendered with the same commands",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ (lavapipe), Low preset, 1600x900, --fixed-fps 30",
+    "bend": "--aivai --seed=3 --nohud --focus=-204,-117 --zoom=30 --pitch=-35 --cam-yaw=1.2 --shot-at=6",
+    "bridge": "--aivai --seed=3 --nohud --focus=-252,-12 --zoom=40 --pitch=-40 --cam-yaw=0 --shot-at=6",
+    "harbour": "--aivai --seed=3 --nohud --focus=327,-20 --zoom=50 --pitch=-40 --cam-yaw=0 --shot-at=6",
+    "browser": "tools/launch.py web (Compatibility renderer), the bend's camera"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "npm test in tests/: every file passes (unit tests incl. the new riprap file, determinism, scenario expectations)",
+    "Host and client lay out the same rip rap (59 patches, 1968 cells on seed 3) with no script errors",
+    "The bend also rendered with the browser's renderer (tools/launch.py web): drawn correctly"
+  ],
+  "limitations": [
+    "Rendered on a software GPU at the Low preset: the High preset ran past the launcher's time limit there."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/bend-after.jpg",
+      "sha256": "a7a35ce5dffc2e110d8ae323f04de41c276960970f679e9f230e29492e8cc4aa"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/bend-before.jpg",
+      "sha256": "e94b071562866ba15cf8074efa979e55864a20db55f6d19332f145d6afb129a2"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/bridge-after.jpg",
+      "sha256": "35b2bf528bca6eb30a0301f464b14962a8367f538c460e68667cb7f452f458b5"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/bridge-before.jpg",
+      "sha256": "8f54c64c12099554f28acc0d2205ccf93ccd2f4997872ed8dd6377d103362063"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/harbour-after.jpg",
+      "sha256": "d3eef10dd3bfab83cebfdda66960f4a5f3b5dd25bf8475c595e8c361eb09ccdd"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/harbour-before.jpg",
+      "sha256": "0b279be7b4a2345a8bbf4bcd82cfde4475746208978ee9823e57dd22d12cf62a"
+    },
+    {
+      "file": "changelog/unreleased/rip-rap-on-the-banks/bend-browser.jpg",
+      "sha256": "1a0125573afe32fc04d70c6a684481841688a2afd93cdb2aa450fa6c97d3aa4b"
+    }
+  ],
+  "output": null
+}

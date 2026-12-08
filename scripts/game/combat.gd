@@ -225,7 +225,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		if world.rules.has_upgrade(shooter.team, "optics"):
 			p *= 1.15
 		if tgt is Soldier:
-			p *= world.terrain.hit_mul(tgt.position, muzzle)
+			p *= world.terrain.hit_mul(tgt.position, muzzle, (tgt as Soldier).posture == Soldier.Post.PRONE)
 			# a man in a trench is only really exposed to fire from along his bay
 			# (enfilade); from the front the parapet takes most of it
 			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
@@ -316,7 +316,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			hep = Vector3(tgt.position.x, world.terrain.landform.height(tgt.position) + 1.4, tgt.position.z) + Vector3(world.rng.randf_range(-0.8, 0.8), 0, world.rng.randf_range(-0.8, 0.8))
 		# (the burst is seen when the grenade the eye follows out gets there)
 		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
-		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen})
+		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen, "vfx": "ac"})
 	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
@@ -518,7 +518,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	for st in world.structures_near(pos, r + 1.0):
 		if st.gone:
 			continue
-		var sd: float = Defs.flat(st.position - pos).length() - st.radius * 0.5
+		# (a bridge is long and narrow: how far the burst was from it, not its middle)
+		var sd: float = st.box_dist(pos) if st.skind == "bridge" else Defs.flat(st.position - pos).length() - st.radius * 0.5
 		if sd < r:
 			var f2 := clampf(1.0 - sd / r, 0.2, 1.0)
 			var mult := 1.0
@@ -583,7 +584,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				var i := z * TerrainMap.N + x
 				if tm.cov[i] < 2 or tm.solid[i] > 0 or tm.trench[i] > 0:
 					continue
-				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0:
+				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0 and tm.riprap[i] == 0:
 					continue  # cells beside walls: the wall's own positions are better
 				var p2 := tm.center(i)
 				var d3 := Defs.flat(p2 - anchor).length_squared()
@@ -617,8 +618,9 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		else:
 			var p2: Vector3 = c[2]
 			var ti := tm.idx_of(p2)
-			# a crater's lip, a heap of rubble or the trees: lie or kneel in it
-			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else 0.0)
+			# a crater's lip, a heap of rubble, the boulders of a bank or the
+			# trees: lie or kneel in it
+			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else (0.4 if tm.riprap[ti] > 0 else 0.0))
 			var tdir := Defs.flat(threats[0] - p2).normalized()
 			ev = {"type": Soldier.Cov.LOW, "prot": 0.45 if gh == 0.0 else 0.7, "fire": true, "lean": Vector3.ZERO,
 				"tdir": tdir, "pos": p2, "n": tdir if gh > 0.0 else Vector3.ZERO,

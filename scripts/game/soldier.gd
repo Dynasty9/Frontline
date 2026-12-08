@@ -3781,6 +3781,8 @@ func _work_spot(st: Entity) -> Vector3:
 					best = p
 					best_dist = distance
 		return best
+	if st is Structure and st.skind == "bridge":
+		return st.bridge_work_spot(position, world.rng)
 	if st is Structure and not st.cover_pts.is_empty():
 		var arr := []
 		for p in st.cover_pts:

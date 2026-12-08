@@ -27,6 +27,9 @@ void vertex() {
 }
 
 float density(vec3 p) {
+	// Sunward samples often land beyond the bank, where the edge mask is zero.
+	float extent = max(abs(p.x), max(abs(p.y), abs(p.z)));
+	if (extent >= 0.5) { return 0.0; }
 	vec3 q = p * vec3(1.2, 0.9, 1.0) + offset;
 	q += wind_direction * (still ? 0.0 : TIME * 1.5);
 	float n = textureLod(noise_tex, q, 0.0).r;
@@ -34,7 +37,7 @@ float density(vec3 p) {
 		n += (textureLod(noise_tex, q * 3.1, 0.0).r - 0.5) * 0.12;
 	}
 	float body = 1.0 - length(p * vec3(2.0, 2.15, 2.0));
-	float edge = 1.0 - smoothstep(0.43, 0.5, max(abs(p.x), max(abs(p.y), abs(p.z))));
+	float edge = 1.0 - smoothstep(0.43, 0.5, extent);
 	float base = smoothstep(-0.45, -0.22, p.y);
 	float billows = smoothstep(0.0, 0.16, body * 0.65 + n * 0.65 - coverage) * base;
 	// A thin, broken condensation shelf trails below the main bank along the ridge.
@@ -63,9 +66,10 @@ void fragment() {
 	vec3 accumulated = vec3(0.0);
 	float opacity = 0.0;
 	for (int i = 0; i < 32; i++) {
-		if (i >= steps || opacity > 0.98) { break; }
+		if (i >= steps || opacity > 0.98 || length_inside <= 0.0) { break; }
 		vec3 p = local_position + ray * (float(i) + 0.5) * stride;
 		float d = density(p);
+		if (d <= 0.0) { continue; }
 		float a = 1.0 - exp(-d * stride * 12.0);
 		float shelter = density(p + light_direction * 0.12);
 		if (detail) { shelter += density(p + light_direction * 0.28) * 0.5; }

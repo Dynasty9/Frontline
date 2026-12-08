@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/mountain-cloud-lighting-cost.md",
+  "summary": "Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The measured cost of rendering the same cloud bank shows the effect.",
+  "source_ref": "b3618f6a (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "setup": "Godot 4.7.2, 640×360, Mesa llvmpipe software rendering, six threads. One mountain cloud bank at Ultra quality with still air, a 32-step ray and both sunward samples enabled.",
+    "scene": "Unit box at the origin, scaled to (1600, 530, 900), yaw 0.32 radians. Camera at (0, 0, 1200) facing the bank. Sun direction (0.6, 0.7, 0.2) normalized, coverage 0.57 and the bundled cloud_noise.res.",
+    "timing": "Two ABBA rounds on each renderer. Median of four block medians per shader using viewport GPU time. Each block discarded eight warm-up frames and measured twelve. Median render time went from 43.64 ms to 36.72 ms on Forward+ and 25.11 ms to 17.11 ms on Compatibility. Both images matched pixel for pixel."
+  }
+}
