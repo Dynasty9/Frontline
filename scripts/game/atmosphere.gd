@@ -1731,11 +1731,15 @@ func _sun_specular() -> float:
 
 
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
+## Only Ultra widens it: a sun with a disc makes the engine search the shadow
+## map round every pixel for how far it is from its caster (PCSS), about 0.8 ms
+## a frame at 1080p on High, where the soft filter's blur alone already
+## softens the edges.
 func _sun_soft() -> float:
 	var sh := int(Settings.get_v("shadows"))
-	if sh <= 1:
+	if sh <= 2:
 		return 0.0
-	return minf(float(_d.soft), 1.0) if sh == 2 else float(_d.soft)
+	return float(_d.soft)
 
 
 ## The hills' long shadows follow the sun. When the light has moved REBAKE_DEG
