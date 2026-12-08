@@ -2539,6 +2539,19 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
+- Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
+  is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
+  muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
+  reach and out by two kilometres. A rifle or machine-gun round passing within 6 m of the player, zoomed in closer
+  than the usual view or through someone's eyes, cracks overhead before its shot is heard (`Fx._near_miss`,
+  `snap_*`: a supersonic N-wave and a tearing hiss). The film's buses keep their own microphone timing.
+  `FL_DEBUG_SOUND=1` prints each battle sound, how far off it's heard and how long it takes to arrive.
+- Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
+  sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
+  away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
+  than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
