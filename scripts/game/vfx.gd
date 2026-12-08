@@ -2412,7 +2412,9 @@ func _view_process(dt: float) -> void:
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
 		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
-		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.82)
+		# (the band the ragged front wanders through, BURN_SHADER)
+		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
+		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
 			gf[4] = 1
@@ -2709,28 +2711,33 @@ void vertex() {
 
 void fragment() {
 	float d = length(lp);
-	float ang = atan(lp.y, lp.x);
-	// (ragged: further on where the grass carried it better)
-	float rag = texture(noise_tex, vec2(ang * 0.32 + seed, seed * 0.7)).r - 0.5;
-	float rag2 = texture(noise_tex, vec2(ang * 1.3 + seed * 1.7, 0.37)).g - 0.5;
-	float f = front * (1.0 + rag * 0.14) + rag2 * 0.18;
+	// direction round the fire, sampled without a seam
+	vec2 dir = lp / max(d, 1e-3);
+	// (ragged: further on where the grass carried it better, held back where
+	// it was thin; bulges and bays, not a ring)
+	float rag = texture(noise_tex, dir * 0.45 + vec2(seed, seed * 0.7)).r - 0.5;
+	float rag2 = texture(noise_tex, dir * 1.6 + vec2(seed * 1.7, 0.37)).g - 0.5;
+	float f = front * (1.0 + rag * 0.55 + rag2 * 0.18);
 	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
 	float n = texture(noise_tex, wp * 0.21).r;
 	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
-	// burnt: black, browner and patchy towards its edge
-	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d + (n - 0.5) * 0.5);
-	vec3 col = mix(vec3(0.012, 0.011, 0.01), vec3(0.05, 0.04, 0.03), smoothstep(f - 1.2, f, d) * 0.7 + n * 0.3);
-	// the fire line: a narrow glowing band just inside the front, flickering
-	float line = smoothstep(f - 0.55, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.06, d));
-	float flick = 0.55 + 0.45 * sin(TIME * 7.0 + ang * 9.0 + g * 8.0);
-	// embers behind it: specks dying out the further the front has gone on
-	float speck = smoothstep(0.62, 0.8, g) * (1.0 - smoothstep(0.4, 2.2, f - d));
-	vec3 glow = vec3(1.0, 0.3, 0.05) * (line * (2.2 + 1.6 * flick) + speck * 1.4 * (0.6 + 0.4 * flick)) * heat;
+	float ash = texture(noise_tex, wp * 0.55).g;
+	// burnt: black, grey ash where it burnt out, browner scorched grass at the edge
+	float burnt = 1.0 - smoothstep(f - 0.25, f + 0.1, d + (n - 0.5) * 0.6);
+	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
+	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
+	// the fire line: a dull broken glow at the foot of the flames, not a tube
+	float line = smoothstep(f - 0.45, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.05, d));
+	float broken = smoothstep(0.35, 0.65, texture(noise_tex, dir * 2.4 + vec2(TIME * 0.02, seed)).b);
+	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(dir, vec2(9.0, 5.0)) + g * 8.0);
+	// embers behind it: a few specks dying out the further the front has gone on
+	float speck = smoothstep(0.74, 0.86, g) * (1.0 - smoothstep(0.3, 1.6, f - d));
+	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * 0.75 * flick + speck * 0.45 * flick) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
 	EMISSION = glow * step(0.001, front);
-	ALPHA = burnt * 0.92 * step(0.001, front);
+	ALPHA = burnt * 0.95 * step(0.001, front);
 }
 """
 
