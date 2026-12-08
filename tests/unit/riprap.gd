@@ -102,3 +102,72 @@ func test_rough_going_and_a_little_cover() -> void:
 	check(tm.kind_at(stone) == TerrainMap.ROAD, "A road over it is a road")
 	world.water.paint_kinds()
 	check(tm.riprap[tm.idx_of(stone)] == 0, "And none is laid on it")
+
+
+## (view) The beds carve cuts are shown in the heights' texture: every pixel's
+## first half the ground's height there now, its second the geology as the
+## landform left it. A carve on a worker (a joining player's ground) leaves
+## the texture to the main thread, which then shows the same.
+func test_the_heights_texture_shows_what_was_carved() -> void:
+	var tm := world.terrain
+	tm.deform_img = Image.create(TerrainMap.DN, TerrainMap.DN, false, Image.FORMAT_RGF)
+	tm.deform_img.fill(Color(0.0, 7.0, 0.0))
+	world.water.carve()
+	check(world.water._carved.is_empty(), "A carve on the main thread shows its work at once")
+	var shown := tm.deform_img.get_data().to_float32_array()
+	var lowered := 0
+	var wrong := 0
+	for i in tm.dh.size():
+		if tm.dh[i] != 0.0:
+			lowered += 1
+		if shown[i + i] != tm.dh[i] or shown[i + i + 1] != 7.0:
+			wrong += 1
+	check(lowered > 1000, "The river and the sea are carved (%d heights)" % lowered)
+	eq(wrong, 0, "pixels that differ from the heights, or lost their geology")
+	check(not tm.deform_dirty.is_empty(), "The view is told the texture changed")
+	# again, on a worker: nothing shown until the main thread takes it over
+	tm.dh.fill(0.0)
+	tm.deform_img.fill(Color(0.0, 7.0, 0.0))
+	var task := WorkerThreadPool.add_task(world.water.carve)
+	WorkerThreadPool.wait_for_task_completion(task)
+	check(not world.water._carved.is_empty(), "A worker's carve leaves the texture alone")
+	check(tm.deform_img.get_data().to_float32_array() != shown, "Nothing is shown before the main thread shows it")
+	world.water.show_carved()
+	check(tm.deform_img.get_data().to_float32_array() == shown, "Then the texture is the one a main-thread carve makes")
+
+
+## (view) A battle still loading has its stones laid out on a worker, from the
+## ground as it was when the laying began, and raised when that's done: the
+## same stones, each where laying them at once puts it.
+func test_stones_laid_on_a_worker_are_the_stones_laid_at_once() -> void:
+	var tm := world.terrain
+	world.water.carve()
+	var at_once := RipRapView.new()
+	add_child(at_once)
+	at_once.build(world, world.water.riprap, null)
+	check(at_once.stones > 500, "The banks' stones are laid (%d)" % at_once.stones)
+	check(not at_once.warming(), "Laid at once, there's nothing to wait for")
+	var later := RipRapView.new()
+	add_child(later)
+	later.build(world, world.water.riprap, null, true)
+	check(later.warming() and later.stones == 0, "Laid on a worker, the view says it's still at it")
+	# (a house goes up on the bank meanwhile: the laying keeps the ground it began with)
+	tm.solid.fill(1)
+	var frames := 0
+	while later.warming() and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	tm.solid.fill(0)
+	eq(later.stones, at_once.stones, "stones raised once the worker has laid them out")
+	eq(later.get_child_count(), at_once.get_child_count(), "squares of each shape")
+	for i in mini(later.get_child_count(), at_once.get_child_count()):
+		var a := (at_once.get_child(i) as MultiMeshInstance3D).multimesh
+		var b := (later.get_child(i) as MultiMeshInstance3D).multimesh
+		check(a.buffer == b.buffer, "Square %d holds the same stones" % i)
+	# laid again before the worker is done: the first laying is let go
+	later.build(world, world.water.riprap, null, true)
+	later.build(world, world.water.riprap, null)
+	check(not later.warming(), "A laying at once waits out the one before it")
+	eq(later.stones, at_once.stones, "stones, laid again")
+	at_once.free()
+	later.free()

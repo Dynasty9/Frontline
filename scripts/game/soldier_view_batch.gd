@@ -261,11 +261,52 @@ func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> 
 ## loading screen: building one is 10 to 30 ms, and it came on the frame that
 ## kind first came into sight (the first mortarman, the first drone operator).
 func prime_kinds() -> void:
+	for key: String in _kinds():
+		_prototype(key.get_slice("/", 0), int(key.get_slice("/", 1)))
+
+
+## Every kind of man on the side he fights for, as "unit/team".
+static func _kinds() -> PackedStringArray:
+	var kinds := PackedStringArray()
 	for unit: String in Defs.UNITS:
 		var side := int((Defs.UNITS[unit] as Dictionary).get("team", -1))
 		for team in 2:
 			if side < 0 or side == team:
-				_prototype(unit, team)
+				kinds.append("%s/%d" % [unit, team])
+	return kinds
+
+
+## Prototypes made ahead of a battle, out of the tree, while the menu is up
+## (warm_prototypes): the next battle's view takes them as its own.
+static var _spares := {}
+
+
+## The kinds' prototypes built while the menu is up, one a call: a man's
+## model is a dozen milliseconds and there are twenty kinds, a quarter of a
+## second of every battle's loading screen. They hang on nothing of the
+## battle. True once there's one of each.
+static func warm_prototypes() -> bool:
+	for key: String in _kinds():
+		if not _spares.has(key):
+			_spares[key] = _build_prototype(null, key.get_slice("/", 0), int(key.get_slice("/", 1)))
+			return false
+	return true
+
+
+## A kind's prototype, built under `parent` (or out of the tree, with none).
+static func _build_prototype(parent: Node, unit: String, team: int) -> SoldierModel:
+	var prototype := SoldierModel.new()
+	if parent != null:
+		parent.add_child(prototype)
+	# Its parts keep their triangles as they're merged (Mats.keep_flat), so
+	# gathering them for each pose never reads them back from the graphics
+	# card: another dozen milliseconds, those were.
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true
+	prototype.build(unit, team, 71)
+	Mats.keep_flat = kept
+	prototype.visible = false
+	return prototype
 
 
 ## The hidden model a kind of man's distant poses are taken from.
@@ -273,16 +314,12 @@ func _prototype(unit: String, team: int) -> SoldierModel:
 	var key := "%s/%d" % [unit, team]
 	var prototype: SoldierModel = prototypes.get(key)
 	if prototype == null:
-		prototype = SoldierModel.new()
-		add_child(prototype)
-		# Its parts keep their triangles as they're merged (Mats.keep_flat), so
-		# gathering them for each pose never reads them back from the graphics
-		# card: another dozen milliseconds, those were.
-		var kept := Mats.keep_flat
-		Mats.keep_flat = true
-		prototype.build(unit, team, 71)
-		Mats.keep_flat = kept
-		prototype.visible = false
+		prototype = _spares.get(key)
+		if prototype != null:
+			_spares.erase(key)
+			add_child(prototype)
+		else:
+			prototype = _build_prototype(self, unit, team)
 		prototypes[key] = prototype
 	return prototype
 

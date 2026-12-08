@@ -596,6 +596,24 @@ static func set_street_wet(value: float) -> void:
 			set_shared(vc_variant(m), &"wet", value)
 
 
+static var _street_warmed := 0
+
+
+## The street's materials made while the menu is up, a kind a call: the
+## paving's shaders are the surface shader over again with a line changed,
+## and compiling them was a sixth of a second of the first battle's loading
+## screen. They take the battle's ground maps and its rain when it comes, as
+## the ones a last battle left do (set_ground_maps, set_street_wet). True
+## once they're all made.
+static func warm_street() -> bool:
+	if _street_warmed < STREET_WET.size():
+		var kind := STREET_WET[_street_warmed]
+		for m: ShaderMaterial in [paving(kind), get_mat(kind)]:
+			vc_variant(m)
+		_street_warmed += 1
+	return _street_warmed == STREET_WET.size()
+
+
 ## The street materials (STREET_WET's: the paving over the road ribbons, the
 ## pavements, kerbs and the square) with every copy drawn of them (the merged
 ## meshes' vertex-colour variants and, on Compatibility, the per-object
