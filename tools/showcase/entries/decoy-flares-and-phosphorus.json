@@ -1,0 +1,39 @@
+{
+  "entry": "changelog/unreleased/decoy-flares-and-phosphorus.md",
+  "title": "Decoy flares that hang in the sky, and white phosphorus",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "An aircraft's decoy flares now burn white-hot as they sink, each leaving a long rope of white smoke that hangs in the sky. Mortar smoke rounds burst as white phosphorus: burning lumps arc out on trails of thick white smoke before the screen builds.",
+  "medium": "motion",
+  "stage": "Game scenario off-screen: --scenario=convoy by day and at night, with the host-only FL_DEBUG_ROCKETS switch (FL_DEBUG_ROCKETS_KIND=mortar_smoke, a smoke round landing 18 m past the focus; FL_DEBUG_ROCKETS_KIND=decoys with FL_DEBUG_ROCKETS_UP=13, a salvo popped 13 m over the focus by an aircraft crossing at 110 m/s). Before renders from b9442f9e with this branch's world.gd (the switch alone), after from this branch.",
+  "rationale": "The phosphorus burst is motion: lumps flying out and their trails growing behind them, so a short clip leads. The decoys' change is what's left in the sky afterwards, which a matched before/after pair shows at one and at three seconds; night stills show the pellets still burning at the ends of their trails and the phosphorus burning on the ground.",
+  "source_ref": "dines/projectiles-round4 (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg (JPEG frames on a pipe).",
+  "sources": [
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-burst.webm",
+      "sha256": "fa60e384f7f3aa57c77718919462143ed1bc80963fafaac65df10464f7a0bb5d",
+      "caption": "Seconds 9.3-14.3 at 30 fps, scaled to 1280x720: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=45 --pitch=-12, FL_DEBUG_ROCKETS_KIND=mortar_smoke FL_DEBUG_ROCKETS_AT=2 (a smoke round from 160 m off, landing at about 9.5 s)."
+    },
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-burst.jpg",
+      "sha256": "ea4069dba4c17e555441b86ad74c90e86dde50ed20ef3e480d3d487ec9fe7c75",
+      "caption": "Frame 60 of the clip (11.3 s), full 1600x900."
+    },
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/decoys-before-after.jpg",
+      "sha256": "303fc44a9fa53c31457c59f35af8fc8829c29d68a4fb303f1181cd8462aae7ca",
+      "caption": "Before | after, two rows: crops x450-1600 y40-620 of the frames at 5.25 s and 8.25 s, each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=55 --pitch=-6, FL_DEBUG_ROCKETS_KIND=decoys FL_DEBUG_ROCKETS_UP=13 FL_DEBUG_ROCKETS_AT=4 (the salvo at 4 s)."
+    },
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/decoys-night.jpg",
+      "sha256": "e6b65182336ddb16de982305bf2b7c6067336537b41aa4892e76ac6d3970d417",
+      "caption": "After only: the frame at 4.9 s, full 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=90 --pitch=-4, FL_DEBUG_ROCKETS_KIND=decoys FL_DEBUG_ROCKETS_UP=13 FL_DEBUG_ROCKETS_AT=4."
+    },
+    {
+      "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-night.jpg",
+      "sha256": "4c84d7cb0f9be8273efa077d5f3a84e8131f76081d2fdd95db5a1076547b0c6c",
+      "caption": "After only: the frame at 12.2 s, full 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=45 --pitch=-12, FL_DEBUG_ROCKETS_KIND=mortar_smoke FL_DEBUG_ROCKETS_AT=2."
+    }
+  ],
+  "output": null
+}

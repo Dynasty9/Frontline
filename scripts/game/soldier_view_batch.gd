@@ -25,6 +25,13 @@ var _warmup: Array = []
 ## battle: a run of slow frames each time reinforcements of a new kind arrived.
 var _baking: Array = []
 const BAKING_MAX := 4
+## Under the loading screen there is no frame to keep smooth, and the screen
+## waits for the last pose: taking one a frame, the ninety poses of a battle's
+## opening squads (a few milliseconds each to pose and gather) took ninety
+## frames, most of them after everything else had arrived. So a frame there
+## poses as many as fit this long, and the workers take them as they come.
+var loading_pose_us := 12000
+const LOADING_BAKING_MAX := 32
 ## Team -> a pose that is ready (another kind's standing still) for men whose
 ## own aren't yet: a few pixels tall at that range, for a few frames.
 var _stand_in := {}
@@ -32,6 +39,14 @@ var _detail_frame := -1
 var _detail_count := 0
 const DETAIL_BUILDS := 1
 var _active: Array[DrawGroup] = []
+## The shapes of men out of the camera's sight behind buildings and trees
+## (UnitSilhouette), drawn from the same poses, close men's too.
+var shape_groups := {}
+## eid -> [when to look again, whether something may stand between him and
+## the camera]: a man in the open needs no shape, and most men are.
+var _hideable := {}
+const HIDEABLE_EVERY := 0.4
+var _shapes_active: Array[DrawGroup] = []
 var _expires_at := 0.0
 ## How long a frame may spend posing men past arm's length (Soldier._view_process),
 ## the time spent this frame, and where the men left waiting begin, so they go
@@ -119,8 +134,22 @@ func _process(dt: float) -> void:
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	var visible_cells := {}
+	var previous_shapes := _shapes_active
+	_shapes_active = []
+	for group: DrawGroup in previous_shapes:
+		group.count = 0
+	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var eye := Vector3.INF
+	if shapes:
+		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
+		if world.cam:
+			eye = world.cam.cam.global_position
 	for s: Soldier in world.soldiers:
-		if not s.view_lod or not s.visible or s.gone:
+		if not s.visible or s.gone:
+			continue
+		# (a man riding is drawn sitting in his vehicle, and the dead lie as they fell)
+		var shape := shapes and s.life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		if not s.view_lod and not shape:
 			continue
 		var cell := Vector2i(floori(s.position.x / CELL), floori(s.position.z / CELL))
 		if not planes.is_empty() and absf(s.position.y) < 60.0:
@@ -133,7 +162,9 @@ func _process(dt: float) -> void:
 			posture = Soldier.Post.PRONE
 		if posture > Soldier.Post.PRONE:
 			posture = Soldier.Post.STAND
-		var walking := s.act in [Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.LIMP, Soldier.Act.CRAWL]
+		# By how he moves, not what he's doing: a man firing or reloading on the move
+		# still strides, and one marked WALK while held at a door stands.
+		var walking := s.life == Soldier.Life.ALIVE and s._view_speed > 0.25
 		var frame := posmod(int(world.time * 8.0) + s.eid, 4) + 1 if walking else 0
 		if not _types.has(s.utype) or not (_types[s.utype] as Dictionary).has(s.team):
 			prepare(s.utype, s.team)
@@ -145,38 +176,39 @@ func _process(dt: float) -> void:
 				key = _stand_in.get(s.team, -1)
 				if key < 0:
 					continue
-		var group := _group_for(key, cell)
-		var mm: MultiMesh = group.mm
-		var slot: int = group.count
-		if slot == 0:
-			_active.append(group)
-		if slot >= mm.instance_count:
-			# Resizing clears transforms; copy only when this cell first grows.
-			var previous := mm.buffer
-			mm.instance_count = maxi(16, mm.instance_count * 2)
-			var expanded := mm.buffer
-			for i in previous.size():
-				expanded[i] = previous[i]
-			if not previous.is_empty():
-				mm.buffer = expanded
 		var transform := s.transform * s.body_offset
-		transform.origin -= group.origin
-		mm.set_instance_transform(slot, transform)
-		group.count = slot + 1
-		group.last_used = world.time
+		if s.view_lod:
+			var group := _group_for(key, cell)
+			if group.count == 0:
+				_active.append(group)
+			_place(group, transform)
+		if shape:
+			var outline := _shape_for(key, cell, s.team)
+			if outline.count == 0:
+				_shapes_active.append(outline)
+			_place(outline, transform)
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
 	for group: DrawGroup in _active:
 		group.mm.visible_instance_count = group.count
+	for group: DrawGroup in previous_shapes:
+		if group.count == 0:
+			group.mm.visible_instance_count = 0
+	for group: DrawGroup in _shapes_active:
+		group.mm.visible_instance_count = group.count
 	# Old walking poses stay cached briefly, but need no per-frame visits.
 	if world.time >= _expires_at:
 		_expires_at = world.time + 1.0
-		for key in groups.keys():
-			var group: DrawGroup = groups[key]
-			if group.count == 0 and world.time - group.last_used > 5.0:
-				group.node.queue_free()
-				groups.erase(key)
+		for eid: int in _hideable.keys():
+			if world.time - float(_hideable[eid][0]) > 5.0:
+				_hideable.erase(eid)
+		for drawn: Dictionary in [groups, shape_groups]:
+			for key: Variant in drawn.keys():
+				var group: DrawGroup = drawn[key]
+				if group.count == 0 and world.time - group.last_used > 5.0:
+					group.node.queue_free()
+					drawn.erase(key)
 	world.vp("distant soldiers", started)
 
 
@@ -202,11 +234,15 @@ func _bake_poses() -> void:
 			if _baking[i][3] and not _stand_in.has(team):
 				_stand_in[team] = key
 			_baking.remove_at(i)
-	if _warmup.is_empty() or _baking.size() >= BAKING_MAX:
-		return
-	var pose: Array = _warmup.pop_front()
-	var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
-	_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+	var loading := world != null and world.has_view and not world.loaded
+	var most := LOADING_BAKING_MAX if loading else BAKING_MAX
+	var started := Time.get_ticks_usec()
+	while not _warmup.is_empty() and _baking.size() < most:
+		var pose: Array = _warmup.pop_front()
+		var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
+		_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+		if not loading or Time.get_ticks_usec() - started >= loading_pose_us:
+			break
 
 
 func _exit_tree() -> void:
@@ -266,9 +302,9 @@ func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -
 	return groups
 
 
-func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
+func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	var key := Vector3i(cell.x, cell.y, pose)
-	if groups.has(key):
+	if shared and groups.has(key):
 		return groups[key]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -280,6 +316,8 @@ func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	# (the poses are men: lifted from afar as their own models are)
+	node.material_override = Mats.distant_man_material()
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()
@@ -287,5 +325,52 @@ func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
 	group.node = node
 	group.origin = node.position
 	group.last_used = world.time
-	groups[key] = group
+	if shared:
+		groups[key] = group
 	return group
+
+
+## A man (his transform as drawn) added to a group's MultiMesh this frame.
+func _place(group: DrawGroup, transform: Transform3D) -> void:
+	var mm: MultiMesh = group.mm
+	var slot: int = group.count
+	if slot >= mm.instance_count:
+		# Resizing clears transforms; copy only when this cell first grows.
+		var previous := mm.buffer
+		mm.instance_count = maxi(16, mm.instance_count * 2)
+		var expanded := mm.buffer
+		for i in previous.size():
+			expanded[i] = previous[i]
+		if not previous.is_empty():
+			mm.buffer = expanded
+	transform.origin -= group.origin
+	mm.set_instance_transform(slot, transform)
+	group.count = slot + 1
+	group.last_used = world.time
+
+
+## The shapes of one side's men in one pose in one cell, washed in their
+## side's colour where something hides them (UnitSilhouette).
+func _shape_for(pose: int, cell: Vector2i, team: int) -> DrawGroup:
+	var key := Vector4i(cell.x, cell.y, pose, world.view_team)
+	if shape_groups.has(key):
+		return shape_groups[key]
+	var group := _group_for(pose, cell, false)
+	group.node.material_override = UnitSilhouette.material(team, world.view_team, false)
+	group.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	group.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	shape_groups[key] = group
+	return group
+
+
+## Whether a building or the trees may stand between a man and the camera
+## (UnitSilhouette.may_be_hidden), looked at a couple of times a second rather
+## than every frame.
+func _may_be_hidden(s: Soldier, eye: Vector3) -> bool:
+	var seen: Array = _hideable.get(s.eid, [])
+	if not seen.is_empty() and world.time < float(seen[0]):
+		return bool(seen[1])
+	var hideable := UnitSilhouette.may_be_hidden(world.terrain, s.position, eye)
+	# (spread out over the frames: not every man at once)
+	_hideable[s.eid] = [world.time + HIDEABLE_EVERY * (0.75 + 0.5 * float(s.eid % 8) / 8.0), hideable]
+	return hideable

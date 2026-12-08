@@ -10,7 +10,7 @@ const PATH := "user://settings.cfg"
 ## and time passing: time_of_day.gd).
 ## Only the Cinematic preset turns it all on; Medium, High and Ultra keep just
 ## the shadow fit, which costs next to nothing and sharpens close-up shadows.
-const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "time_passes"]
+const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur", "time_passes", "vol_clouds"]
 
 # Ultra and Cinematic anti-alias with FSR 2 at full resolution (aa 0, upscaler
 # 2): it resolves over several frames, so wires, fences, poles and roof edges
@@ -19,21 +19,21 @@ const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "sha
 const PRESETS := {
 	"low": {"shadows": 1, "ssao": false, "ao_q": 0, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 1, "scale": 0.77,
 		"upscaler": 1, "dyn_res": true, "grass": 0, "wildlife": 0, "effects": 0, "decals": false, "ragdolls": false, "post": false, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 0, "aniso": 1, "water": 0, "mountain_clouds": 1, "cloud_shadows": false, "contact_shadows": false,
-		"shadow_fit": false, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
+		"shadow_fit": false, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"medium": {"shadows": 2, "ssao": true, "ao_q": 1, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 2, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 1, "wildlife": 1, "effects": 1, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 1, "aniso": 2, "water": 1, "mountain_clouds": 2, "cloud_shadows": false, "contact_shadows": false,
-		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
+		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
-		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
+		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
-		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false},
+		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	# everything Ultra has, and all of the cinematic lighting on top: for a
 	# fast graphics card, screenshots and replays
 	"cinematic": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": true, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
-		"shadow_fit": true, "light_shadows": 2, "phys_sky": true, "lens": true, "shafts": true, "local_exp": true, "eye_adapt": true, "film": true, "heat_haze": true, "motion_blur": 1, "time_passes": true},
+		"shadow_fit": true, "light_shadows": 2, "phys_sky": true, "lens": true, "shafts": true, "local_exp": true, "eye_adapt": true, "film": true, "heat_haze": true, "motion_blur": 1, "time_passes": true, "vol_clouds": true},
 }
 ## Light probes (LightProbes) by preset, kept apart from PRESETS: Off on Low,
 ## the cheap sky-only Low from Medium, the full grid from High.
@@ -86,13 +86,23 @@ var v := {
 	"vsync": true, "fps_cap": 0, "perf": 1, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
 	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
+	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
 	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0,
 	"zoom_cursor": true, "mmb_mode": 0, "scroll_mode": 0, "minimap_size": 1, "minimap_rotate": false,
 	"coop_show": true, "ui_theme": "brass", "error_reports": true, "reduce_motion": false,
 	"volume": 0.8, "vol_music": 0.6, "vol_effects": 1.0, "vol_ambience": 0.8, "vol_ui": 0.8, "battle_music": true, "mute_bg": false,
-	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false,
+	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false,
 	"light_probes": 2,
+	"tutorial": TUTORIAL_NEW,
+	# GraphicsTuner's state: whether the first battles still check the preset fits
+	"auto_graphics": 2,
 }
+## Whether the tutorial (the mission First Command) has been offered: never
+## yet, on a fresh install; answered, by starting it or skipping it; played to
+## the end. The menu offers it once (offer_tutorial).
+const TUTORIAL_NEW := 0
+const TUTORIAL_SEEN := 1
+const TUTORIAL_DONE := 2
 ## Volume sliders -> the mixer bus each one sets.
 const VOLUME_BUS := {"volume": "Master", "vol_music": "Music", "vol_effects": "Effects", "vol_ambience": "Ambience", "vol_ui": "Interface"}
 
@@ -103,7 +113,15 @@ func _ready() -> void:
 		v.water = 1  # (a browser starts on Medium water, until the player picks)
 		v.wildlife = 1  # (and on Some wildlife: the game's scripts run slower there)
 		v.light_probes = 1  # (and the light probes' cheap version: per-vertex lighting, a slower GPU)
+	var fresh := not FileAccess.file_exists(PATH)
 	_load()
+	# A first launch starts on the preset this computer's hardware suggests
+	# (not everyone on High), and its first battles check that it fits. A
+	# browser keeps its own defaults (above): it can't say what it's drawing on.
+	if fresh and not _test_launch() and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		apply_preset(GraphicsTuner.guess_here())
+		v.auto_graphics = GraphicsTuner.TUNE
+		save()
 	apply_global()
 	# the interface follows the window: resizing it or going fullscreen rescales it
 	get_tree().root.size_changed.connect(apply_ui_scale)
@@ -368,6 +386,18 @@ func _apply_window() -> void:
 				DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
 
 
+## Whether the menu should offer the tutorial now: only to someone who has
+## never been asked, on an ordinary launch with a screen to show it on.
+static func offer_tutorial(state: int, test_launch: bool, headless: bool) -> bool:
+	return state == TUTORIAL_NEW and not test_launch and not headless
+
+
+func tutorial_due() -> bool:
+	if OS.has_environment("FL_DEBUG_TUTORIAL_OFFER"):
+		return true  # (to look at the offer without a fresh install)
+	return offer_tutorial(int(v.tutorial), _test_launch(), DisplayServer.get_name() == "headless")
+
+
 ## Started for a test (main.gd reads any `--` switch after `--` as one; a
 ## frontline:// link from the website isn't). Checked here because this runs
 ## before main.gd has looked at the command line.
@@ -399,6 +429,10 @@ func _load(path := PATH) -> void:
 	preset = String(cf.get_value("main", "preset", preset))
 	for k in v:
 		v[k] = cf.get_value("main", k, v[k])
+	# settings from before there was a tutorial belong to someone who has
+	# been playing: he isn't stopped at the menu to be offered one
+	if not cf.has_section_key("main", "tutorial"):
+		v.tutorial = TUTORIAL_SEEN
 	# Existing low-end setups keep their budget when a new scenery option arrives.
 	if not cf.has_section_key("main", "mountain_clouds"):
 		v.mountain_clouds = mini(int(v.mountain_clouds), int(PRESETS[preset].mountain_clouds) if PRESETS.has(preset) else 1)
@@ -426,6 +460,10 @@ func _load(path := PATH) -> void:
 	# it (it costs the graphics card a little more than the indirect light)
 	if not cf.has_section_key("main", "ssgi"):
 		v.ssgi = int(PRESETS[preset].ssgi) if PRESETS.has(preset) else 0
+	# the graphics check came later: a preset from before it may only be
+	# lowered (it may have been picked), and a custom setup was the player's own
+	if not cf.has_section_key("main", "auto_graphics"):
+		v.auto_graphics = GraphicsTuner.LOWER if PRESETS.has(preset) else GraphicsTuner.OFF
 	# v2: temporal AA (and FSR 2 at native scale) smeared the procedural
 	# surfaces whenever the camera moved; move saved setups to MSAA + SMAA
 	if int(cf.get_value("main", "cfg_version", 1)) < 2:

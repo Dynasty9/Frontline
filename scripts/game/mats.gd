@@ -326,7 +326,7 @@ static func shader() -> Shader:
 
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
-	var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
+	var surface: String = _with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
 	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
@@ -484,12 +484,22 @@ static func _round(v: Variant) -> Variant:
 	return v
 
 
+## Set while a soldier is built (SoldierModel.build): get_mat hands out the
+## men's copies of its materials, which are lifted from afar (MAN_LIFT_GLSL).
+static var for_man := false
+## (FL_DEBUG_UNIT_VIEW=0: men at their own colours, for before/after pictures)
+static var _man_lift := 0.0 if OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0" else 1.0
+
+
 ## kind: a preset name (see _preset). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
-	if _cache.has(kind):
-		return _cache[kind]
+	var key := kind + "#man" if for_man else kind
+	if _cache.has(key):
+		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.resource_name = kind
+	if for_man:
+		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
@@ -505,8 +515,15 @@ static func get_mat(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 		m.set_shader_parameter("crater_half", MapDims.HALF)
 		m.set_shader_parameter("terrain_bound", true)
-	_cache[kind] = m
+	_cache[key] = m
 	return m
+
+
+## Whether a material (or the one it was copied from) is a man's (for_man).
+static func is_man(m: Material) -> bool:
+	var b := base_of(m) as ShaderMaterial
+	var v: Variant = b.get_shader_parameter(&"man_lift") if b else null
+	return v != null and float(v) > 0.0
 
 
 ## Paving - sidewalks, kerbs, the square, crossings, car parks: the material
@@ -515,6 +532,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 static var _paving := {}
 static var _crater_tex: Texture2DArray = null
 static var _trench_tex: Texture2D = null
+static var _wear_tex: Texture2D = null
 
 
 static func paving(kind: String) -> ShaderMaterial:
@@ -543,6 +561,8 @@ static func paving(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 	if _trench_tex:
 		m.set_shader_parameter("trench_tex", _trench_tex)
+	if _wear_tex:
+		m.set_shader_parameter("ground_wear", _wear_tex)
 	_paving[kind] = m
 	return m
 
@@ -560,6 +580,19 @@ static func set_street_wet(value: float) -> void:
 ## The ground's deformation and trench masks (the atmosphere hands them over
 ## as they're made and remade); paving cuts holes and wall weathering follows
 ## the ground, including in merged meshes and Compatibility material copies.
+## The ground's wear map (Grass.BlockedJob.wear): the yards and pavements
+## draw the debris round the buildings from it as the ground does. null clears
+## it (a battle without one).
+static func set_ground_wear(wear: Texture2D) -> void:
+	_wear_tex = wear
+	var mats: Array = _paving.values()
+	for v in _vc_cache.values():
+		if v.get_shader_parameter("crater_cut") == true:
+			mats.append(v)
+	for m in mats:
+		set_shared(m, &"ground_wear", wear)
+
+
 static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 	if crater:
 		_crater_tex = crater
@@ -828,6 +861,11 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	arrays[Mesh.ARRAY_NORMAL] = n
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	return shadow_proxy_of(am)
+
+
+## A shadows-only instance of a mesh made for it (see shadow_proxy_node).
+static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
@@ -1060,10 +1098,37 @@ static func _distant_dirt(group: Dictionary, material: ShaderMaterial) -> Array:
 ## What distant meshes are drawn with. At this distance cloth weave and metal
 ## wear are subpixel: the uniform, skin, equipment and vehicle paint colours
 ## keep to one surface.
+static var _distant_man: ShaderMaterial
+
+
+## The distant material for the men's baked poses (SoldierViewBatch), lifted
+## from afar as their own models are (MAN_LIFT_GLSL).
+static func distant_man_material() -> ShaderMaterial:
+	if _distant_man == null:
+		_distant_man = distant_material().duplicate() as ShaderMaterial
+		_distant_man.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+	return _distant_man
+
+
+## `src` with the men's lift (MAN_LIFT_GLSL) at its markers, or for a shader
+## drawn only on men (the skinned riflemen's skin and camouflage, the
+## procedural men's flat colours: `own`), with it on by default, its uniform
+## with the cloud shadow's and its term ahead of the cloud's.
+static func _with_man_lift(src: String, own: bool) -> String:
+	if not own:
+		return src.replace("// MAN_LIFT_UNIFORMS", MAN_LIFT_UNIFORMS).replace("\t// MAN_LIFT\n", MAN_LIFT_GLSL)
+	var uniforms := MAN_LIFT_UNIFORMS.replace("man_lift = 0.0", "man_lift = %.3f" % maxf(_man_lift, 0.001))
+	return src.replace("// CLOUD_SHADOW", uniforms + "// CLOUD_SHADOW").replace("	// CLOUD_FRAGMENT", MAN_LIFT_GLSL + "	// CLOUD_FRAGMENT")
+
+
+static func man_shader(src: String) -> String:
+	return _with_man_lift(src, true)
+
+
 static func distant_material() -> ShaderMaterial:
 	if _distant_material == null:
 		_distant_material = ShaderMaterial.new()
-		_distant_material.shader = CloudShadow.make(DISTANT_SHADER)
+		_distant_material.shader = CloudShadow.make(_with_man_lift(DISTANT_SHADER, false))
 	return _distant_material
 
 
@@ -1756,6 +1821,20 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PAINT, "col_a": Color(0.5, 0.52, 0.54), "col_b": Color(0.44, 0.46, 0.48), "rough": 0.62, "metal": 0.2, "bump": 0.25, "grime": 0.0, "rust": 0.0}
 		"metal_dark":
 			return {"pattern": PAINT, "col_a": Color(0.17, 0.17, 0.17), "col_b": Color(0.35, 0.33, 0.3), "rough": 0.5, "metal": 0.6, "bump": 0.5, "grime": 0.3}
+		"iron_black":
+			# cast iron under coats of gloss black (a street bollard): the paint
+			# is what shines, not the iron, so it's no metal but smooth, the sky
+			# and the sun in it, a faint orange peel; where it's chipped is the
+			# bollard's own business (BuildingFittings.bollard), not a pattern's;
+			# the road's dust only a faint film round its foot, black paint
+			# showing through it
+			return {"pattern": PLAIN, "col_a": Color(0.12, 0.12, 0.125), "rough": 0.2, "metal": 0.0, "bump": 0.15, "grime": 0.3, "road_film": 0.3}
+		"reflective":
+			# retroreflective sheeting (a band round a bollard): beads of glass in
+			# a white film, so a silvery white with a sheen by day, grubby,
+			# scuffed through to the black paint under it (kept rougher than the
+			# gloss paint the bounce light leaves alone: see SsgiFx)
+			return {"pattern": PAINT, "col_a": Color(0.74, 0.75, 0.76), "col_b": Color(0.46, 0.46, 0.45), "rough": 0.28, "metal": 0.45, "bump": 0.1, "grime": 0.5, "rust": 0.0, "scale": 10.0}
 		"burnt":
 			# (the rust is a dull brown bloom, not flecks bright enough to read as embers)
 			return {"pattern": PAINT, "col_a": Color(0.085, 0.08, 0.075), "col_b": Color(0.2, 0.17, 0.15), "rough": 0.9, "metal": 0.25, "bump": 1.2, "grime": 0.2, "rust": 0.12, "scale": 1.6}
@@ -1901,6 +1980,11 @@ static func _preset(kind: String) -> Dictionary:
 			# precast and cast-in-place defence concrete: smooth formwork faces,
 			# weathered and rain-streaked, none of the pitting of old walls
 			return {"pattern": CONCRETE, "col_a": Color(0.56, 0.55, 0.52), "col_b": Color(0.38, 0.37, 0.34), "rough": 0.88, "bump": 0.7, "grime": 0.85, "pitting": 0.15, "seams": 0.0}
+		"mortar_bed":
+			# sand-and-cement mortar filled flush round a bollard's foot where
+			# the slabs were cut for it: coarse, mottled where it dried
+			# unevenly, the street's dirt worked into it
+			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.345, 0.35), "col_b": Color(0.22, 0.22, 0.215), "rough": 0.95, "bump": 1.0, "grime": 0.25, "pitting": 0.0, "seams": 0.0, "scale": 12.0}
 		"shuttered":
 			# concrete cast in place against plank formwork (a pillbox): the
 			# boards' print on its walls, a warmer grey, weathered and dirtied
@@ -1940,10 +2024,33 @@ static func _preset(kind: String) -> Dictionary:
 	return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.85}
 
 
+## A man's kit is dull and dark on purpose, and from the command height he is
+## a dozen pixels of it on grass, as dark as the shrubs round him. RTS games
+## draw their men a shade lighter than life from afar so they read; so does
+## this, his colours lifted toward the middle tones as the camera draws away
+## (from 25 to 75 m, as Soldier.view_grow draws him larger), so a close look, the Field
+## Manual or a photo shows him as he is. He is lifted only where he is drawn:
+## fog of war and concealment hide the whole man, so it gives nobody away.
+const MAN_LIFT_UNIFORMS := """
+uniform float man_lift = 0.0;  // a man's material (Mats.for_man)
+"""
+const MAN_LIFT_GLSL := """
+	if (man_lift > 0.0) {
+		// (a stronger lift for the darkest cloth, so black kit becomes a dark
+		// grey and an olive or a tan only a little lighter: his own colours,
+		// lighter, never a glow)
+		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift;
+		vec3 m_up = ALBEDO * 1.7 + vec3(0.012);
+		ALBEDO = mix(ALBEDO, min(m_up, max(ALBEDO, vec3(0.35))), m_far);
+	}
+"""
+
+
 ## Far off, a soldier is his colours (see _bake_groups).
 const DISTANT_SHADER := """
 shader_type spatial;
 // CLOUD_SHADOW
+// MAN_LIFT_UNIFORMS
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1951,6 +2058,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
@@ -2039,6 +2147,7 @@ uniform float rough = 0.85;
 uniform float metal = 0.0;
 uniform float bump = 1.0;
 uniform float grime = 0.5;
+uniform float road_film = 0.0;  // scenery by a road (a bollard): the film of dried spray and dust thrown up its foot
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
@@ -2115,6 +2224,12 @@ uniform sampler2DArray crater_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D trench_tex : hint_default_black, filter_linear, repeat_disable;
 uniform float crater_half = 256.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// (paving: the grit and dust round the buildings, the ground's wear map's
+// green and blue: Mats.set_ground_wear. Not in the browser, where the
+// texture units are all spoken for.)
+uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;
+#endif
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform vec3 pofs = vec3(0.0);
@@ -2125,6 +2240,7 @@ instance uniform vec3 pofs = vec3(0.0);
 // hull's frame). A burning structure's carry falls as its fire melts the snow
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
+// MAN_LIFT_UNIFORMS
 // CLOUD_SHADOW
 
 varying vec3 tp;
@@ -2997,6 +3113,29 @@ void fragment() {
 			float mossy = smoothstep(0.5, 0.7, tfbm(wpos.xz * 0.35 + 7.0));
 			col = mix(col, mix(col * 0.55, vec3(0.06, 0.075, 0.035), mossy * 0.8), joint * 0.7);
 		}
+		#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		if (crater_cut) {
+			// The grit and plaster dust a house sheds, a fallen one's spill of
+			// broken brick (GroundClutter.paint), lies over its yard and the
+			// pavement in front as over the open ground beside them: ragged at
+			// its edge, gathered thickest where it fell, the colour of what it
+			// came from.
+			vec4 marks = texture(ground_wear, (wpos.xz + crater_half) / (crater_half * 2.0));
+			float strewn = smoothstep(0.05, 0.42, marks.g + (tfbm(wpos.xz * 0.53 + 3.1) - 0.5) * 0.55 + (tnoise(wpos.xz * 2.1) - 0.5) * 0.25);
+			if (strewn > 0.001) {
+				float what = marks.b;
+				vec3 db_brick = vec3(0.3, 0.13, 0.08);
+				vec3 db_plaster = vec3(0.44, 0.41, 0.35);
+				vec3 db_stone = vec3(0.3, 0.29, 0.27);
+				vec3 db_earth = vec3(0.17, 0.135, 0.095);
+				vec3 db = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, what)), smoothstep(0.33, 0.67, what));
+				// (chips and grains in it, lighter and darker, a few centimetres across)
+				float grain = tnoise(wpos.xz * 13.0 + 0.7) * 0.6 + tnoise(wpos.xz * 31.0 + 5.3) * 0.4;
+				db *= 0.62 + 0.75 * grain;
+				col = mix(col, db, strewn * (0.55 + 0.4 * smoothstep(0.3, 0.7, grain)));
+			}
+		}
+		#endif
 		h = 0.5;
 	} else if (pattern == 3) {
 		col = col_a * (0.86 + 0.22 * tfbm(uv * 2.1 + off));
@@ -3036,6 +3175,12 @@ void fragment() {
 		float bulge = mix(0.6, clamp(1.0 - d * d * 2.4, 0.0, 1.0), keep(bs.y, px));
 		float weave = ((sin(uv.x * 420.0) * sin(uv.y * 420.0)) * 0.5 + 0.5 - 0.5) * keep(0.015, px) + 0.5;
 		col = mix(col_b, col_a, bulge * 0.7 + 0.3) * (0.88 + 0.18 * tnoise(uv * 13.0 + off) + weave * 0.04);
+		// no two bags alike: filled from different stacks, some new, some a
+		// season old and grey-green with weather and dirt (a wall of one
+		// clean colour reads as stacked bricks)
+		vec2 bag = vec2(floor(q.x), row) + off;
+		float age = mix(0.5, h12(bag * 1.31 + 7.7), keep(bs.y, px));
+		col *= mix(vec3(0.72, 0.72, 0.66), vec3(1.0, 0.97, 0.92), age) * mix(1.0, 0.86 + 0.2 * h12(bag + 3.3), keep(bs.y, px));
 		h = bulge;
 		r = 0.97;
 	} else if (pattern == 5) {
@@ -3695,6 +3840,17 @@ void fragment() {
 		float gn = tnoise(uv * 2.0 + off);
 		dirt = low * grime * (0.6 + 0.4 * gn) * (1.0 - masonry * 0.45);
 		col = mix(col, col * 0.62 + vec3(0.05, 0.04, 0.02), dirt);
+		if (road_film > 0.0) {
+			// Wheels throw the road's water up whatever stands by the kerb,
+			// and it dries to a dull film of dust up the lowest hand-spans,
+			// thick at the foot and thinning out in blotches and runs above.
+			// (Grime's darkening alone doesn't show on black paint.)
+			float blot = tnoise(vec2((tp.x + tp.z) * 14.0, tp.y * 3.0) + off);
+			float film = (1.0 - smoothstep(0.1, 0.4, weather_pos.y - ground_y + (blot - 0.5) * 0.16)) * road_film;
+			film *= 0.2 + 0.4 * tnoise(uv * 11.0 + off);
+			col = mix(col, vec3(0.22, 0.2, 0.17), film);
+			r = mix(r, 0.7, film);
+		}
 		if (masonry > 0.0 && an.y < 0.6) {
 			float crack = 0.0;
 			vec4 wear = wall_wear(wpos, an, wpos.y - ground_y, wear_lw, wear_px, crack);
@@ -4050,6 +4206,7 @@ void fragment() {
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
 	}
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
@@ -4075,6 +4232,7 @@ global uniform float snow_cover;  // (see SURFACE_SHADER)
 
 varying vec3 lpos;
 varying float shade;
+varying vec2 tone;  // (leaf cards) this crown's and this stand's own shade of green
 
 float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) {
@@ -4095,6 +4253,11 @@ void vertex() {
 	VERTEX.z += sway * 0.6;
 	lpos = wp;
 	shade = clamp(NORMAL.y * 0.35 + 0.65, 0.0, 1.0);
+	// No two trees in a wood are one green, and a stand on wet ground is a
+	// deeper green than one on a dry bank: a tree-sized and a stand-sized
+	// blot of colour, worked out per corner (cheaper than per pixel).
+	tone = vec2(0.5);
+	if (leaf_cards) { tone = vec2(n3(wp * 0.16 + 3.7), n3(wp * 0.017 + 17.0)); }
 	// Leaf cards keep soft canopy lighting when the browser skips fragment normals.
 	if (leaf_cards && vertex_lit) {
 		vec3 canopy_normal = MODEL_NORMAL_MATRIX * NORMAL;
@@ -4135,6 +4298,9 @@ void fragment() {
 		if (photo.a < 0.22) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
+		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);
+		c *= mix(vec3(1.0), warm > 0.0 ? vec3(1.22, 1.08, 0.7) : vec3(0.78, 0.9, 0.92), abs(warm));
+		c *= 0.72 + 0.56 * tone.x;
 	}
 	c = mix(c, c * vec3(1.15, 1.1, 0.7), smoothstep(0.55, 0.8, gaps) * 0.5);
 	if (scorch > 0.0) {

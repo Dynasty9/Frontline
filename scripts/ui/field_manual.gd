@@ -1437,7 +1437,9 @@ func _build_entries() -> Array:
 		if int(u.get("drones", 0)) > 0:
 			kit.append("%d FPV drones" % int(u.drones))
 		var role := "rifleman"
-		if u.get("crew", false):
+		if u.get("commander", false):
+			role = "the player himself"
+		elif u.get("crew", false):
 			role = "vehicle crew"
 		elif u.get("medic", false):
 			role = "medic"
@@ -1697,6 +1699,8 @@ static func _squad_fire(s: Dictionary) -> float:
 
 
 func _unit_desc(k: String, u: Dictionary) -> String:
+	if u.get("commander", false):
+		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):
 		return "Patches up the wounded under fire, drags them to cover and calls the stretcher bearers."
 	if u.get("engineer", false):

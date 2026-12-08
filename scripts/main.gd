@@ -33,12 +33,14 @@ var probe: PerfProbe
 var console: Console
 var args := {}
 var _quit_at := -1.0
+var _rematch := {}  # --rematch: the battle's options, until it has been started again
 ## How much longer than --quit-after a test client waits for the host's world
 ## before it gives up and quits anyway (its summary then says waited=-1).
 const CLIENT_WAIT := 300.0
 var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
+var _selected_near := false  # (--select-near done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -52,6 +54,10 @@ var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
+## While the menu is up, what any battle's view needs is got ready behind it
+## (GameScripts.warm_view), this much of a frame at a time.
+var _warm_view := false
+const WARM_VIEW_US := 2000
 var _curtain_layer: CanvasLayer
 var _model_callback: JavaScriptObject
 
@@ -135,6 +141,8 @@ func _ready() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if args.has("managed-server"):
 		Net.game_start.connect(_on_game_start)
+		LocalServer.ahead_wanted.connect(_lay_out_ahead)
+		LocalServer.recycled.connect(_stand_by_again)
 		if args.has("standby"):
 			LocalServer.wait_child(String(args["managed-server"]))
 		else:
@@ -191,6 +199,11 @@ func _ready() -> void:
 	probe.name = "PerfProbe"
 	probe.main = self
 	add_child(probe)
+	var tuner := GraphicsTuner.new()
+	tuner.name = "GraphicsTuner"
+	tuner.probe = probe
+	tuner.main = self
+	add_child(tuner)
 	var overlay: CanvasLayer = preload("res://scripts/ui/perf_overlay.gd").new()
 	overlay.name = "PerfOverlay"  # (photo mode puts it away while it's on)
 	overlay.probe = probe
@@ -216,6 +229,7 @@ func _ready() -> void:
 		GameScripts.compile_in_background()
 		if args.is_empty() or args.has("prewarm"):
 			LocalServer.want_standby()
+			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
 	if args.has("menu-cursor"):
 		var mc := String(args["menu-cursor"]).split(",")
@@ -285,11 +299,6 @@ func _ready() -> void:
 	elif args.has("replay"):
 		open_replay(String(args.replay))
 	elif args.has("local-server"):
-		if args.has("prewarm"):
-			# --prewarm=S: the battle started S seconds after the menu, as a
-			# player would, its simulation started in the meantime
-			LocalServer.want_standby()
-			await get_tree().create_timer(float(args.prewarm)).timeout
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
@@ -307,6 +316,26 @@ func _ready() -> void:
 		if args.has("mission"):
 			options["mission"] = String(args.mission)
 			options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
+		if args.has("prewarm"):
+			# --prewarm=S: the battle started S seconds after the menu, as a
+			# player would, its simulation started in the meantime (and, as
+			# the menu has it, its battlefield laid out)
+			# (--prewarm=ready: as soon as that's laid out, however long this
+			# computer takes, or after two minutes)
+			LocalServer.hint(options)
+			LocalServer.want_standby()
+			if String(args.prewarm) == "ready":
+				var until := Time.get_ticks_msec() + 120000
+				while not LocalServer.standby_laid_out() and Time.get_ticks_msec() < until:
+					await get_tree().create_timer(0.2).timeout
+			else:
+				await get_tree().create_timer(float(args.prewarm)).timeout
+		if args.has("rematch"):
+			# --rematch=S: S seconds into the battle the player leaves it and
+			# starts the same one again, as from the menu (its simulation is
+			# the first battle's, kept: LocalServer.release)
+			_rematch = options
+			LocalServer.want_standby()
 		var err := LocalServer.launch(options, int(args.get("team", -1)))
 		if err != OK:
 			push_error("Local server launch failed: %d" % err)
@@ -358,7 +387,7 @@ func _ready() -> void:
 ## Scenarios that show something only one time of day shows (unless --mood says otherwise).
 ## The fire scenario shows how fire spreads, not how men fight in the dark: at
 ## night (its seed's own draw) the fight, and with it the spread, goes otherwise.
-const SCENARIO_MOODS := {"flares": "night", "fire": "dusk"}
+const SCENARIO_MOODS := {"flares": "night", "fire": "dusk", "burn": "dusk"}
 
 
 ## A game on this machine alone, as tests run one: a --scenario, an AI-vs-AI
@@ -546,10 +575,22 @@ func _on_game_start(s: Dictionary) -> void:
 			world.recording.finish()
 		world.name = "OldWorld"
 		world.queue_free()
-	world = GameScripts.load_script(GameScripts.WORLD).new()
-	world.name = "World"
-	world.settings = s
-	add_child(world)
+	# (a standby simulation) the battlefield it laid out ahead, if this is the
+	# battle it was laid out for
+	var given := false
+	if is_instance_valid(_ahead):
+		if bool(_ahead.get("waiting")) and LocalServer.fits(_ahead.get("settings"), s):
+			world = _ahead
+			given = true
+		else:
+			_ahead.name = "OldWorld"
+			_ahead.queue_free()
+		_ahead = null
+	if not given:
+		world = GameScripts.load_script(GameScripts.WORLD).new()
+		world.name = "World"
+		world.settings = s
+		add_child(world)
 	if cur:
 		world.build_stage.connect(func(text: String, frac: float):
 			if is_instance_valid(cur):
@@ -557,7 +598,13 @@ func _on_game_start(s: Dictionary) -> void:
 	if OS.has_feature("web"):
 		world.visible = false
 	# (with a window, a frame of the loading screen between its stages: World._breathe)
-	await world.build()
+	if given:
+		world.give_battle(s)
+		if world.building:
+			await world.built
+	else:
+		await world.build()
+	GameScripts.view_built()
 	if not is_instance_valid(world):
 		return
 	if OS.has_feature("web"):
@@ -865,6 +912,12 @@ func _reveal_next_frame(w: Node3D) -> void:
 		w.visible = true
 
 
+const WARM_UP_FRAMES := 24
+## (the frames are what compile the shaders; the time is for a computer that
+## draws them faster than the pipelines made in the background are ready)
+const WARM_UP_MS := 600
+
+
 ## After the build: hold the loading screen while the first frames render
 ## (and compile their shaders) behind it, then fade into the battlefield. A
 ## client's battle is still on its way from the host then: the screen stays up
@@ -882,15 +935,53 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + 24 or Time.get_ticks_msec() - t0 < 1100):
+	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
 		if not is_instance_valid(cur):
 			return
-		var k := clampf(float(Engine.get_frames_drawn() - f0) / 24.0, 0.0, 1.0)
+		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
 		cur.set_stage("Final checks" if k > 0.6 else "Deploying forces", 0.72 + 0.28 * k)
 		await get_tree().process_frame
 	if is_instance_valid(cur):
 		cur.set_stage("Ready", 1.0)
 		cur.finish(2.2)
+
+
+## (a battle's simulation, kept for the next battle: LocalServer.release) The
+## battle it fought goes, and its lobby with it, as when a host leaves one.
+func _stand_by_again() -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if world:
+		if world.recording:
+			world.recording.finish()
+		world.name = "OldWorld"
+		world.queue_free()
+		world = null
+	Net.leave()
+
+
+var _ahead: Node = null  # (a standby simulation) the world laid out ahead of its battle
+
+
+## (a standby simulation) Lays a battlefield out before its battle is
+## started: the world waits, built but for its forces (World.ahead), for
+## _on_game_start to give it the battle. One laid out for other settings goes
+## (and with no settings, none is laid out in its place).
+func _lay_out_ahead(s: Dictionary) -> void:
+	if is_instance_valid(_ahead):
+		_ahead.name = "OldWorld"
+		_ahead.queue_free()
+	_ahead = null
+	if s.is_empty():
+		return
+	_ahead = GameScripts.load_script(GameScripts.WORLD).new()
+	_ahead.name = "World"
+	_ahead.set("settings", s)
+	_ahead.set("ahead", true)
+	add_child(_ahead)
+	_ahead.call("build")
 
 
 func _on_net_error(msg: String) -> void:
@@ -926,7 +1017,8 @@ func return_to_menu(msg: String) -> void:
 	if args.has("perf-json"):
 		push_error("Benchmark interrupted: " + msg)
 		get_tree().quit(1)
-	LocalServer.stop()
+	# (its simulation, loaded and running, is kept for the next battle)
+	LocalServer.release(world != null and bool(world.get("loaded")))
 	if args.is_empty() or args.has("prewarm"):
 		LocalServer.want_standby()  # (the next battle's)
 	if _curtains:
@@ -990,10 +1082,19 @@ func _model_sheet_tick() -> void:
 	_ms_t = Time.get_ticks_msec() / 1000.0 + 1.4
 
 
+func _exit_tree() -> void:
+	# quitting while the game's classes still compile behind the title (the
+	# Quit button, a closed window, a menu screenshot): wait for them, rather
+	# than leave the compile cut off half-way through
+	GameScripts.finish_compile()
+
+
 func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:
+		if _warm_view:
+			GameScripts.warm_view(WARM_VIEW_US)
 		# --manual=category[,entry[,side]]: open the field manual on a page
 		if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
 			set_meta("manual_open", true)
@@ -1001,7 +1102,7 @@ func _process(_dt: float) -> void:
 			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
 		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
 			_model_sheet_tick()
-		if args.has("menu-op") and menu and menu.op_panel and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
 			set_meta("op_open", true)
 			menu._open_op(int(args["menu-op"]))
 		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
@@ -1047,7 +1148,7 @@ func _process(_dt: float) -> void:
 			set_meta("battle_open", true)
 			(menu.rec_list.get_child(0) as Button).pressed.emit()
 		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and menu.ms_panel and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 			set_meta("ms_open", true)
 			if String(args["menu-missions"]) != "1":
 				menu._ms_key = String(args["menu-missions"])
@@ -1304,15 +1405,21 @@ func _process(_dt: float) -> void:
 		_bot_cmds()
 	if args.has("bot-defense"):
 		_bot_defense()
-	# --hover=squad|vehicle: the cursor rests on the nearest of the player's
-	# own men (or vehicles) to the middle of the view (the hover cards)
+	# --hover=squad|vehicle|enemy: the cursor rests on the nearest of the
+	# player's own men (or vehicles, or the enemy's men in sight) to the middle
+	# of the view (the hover cards), or with --hover-near=X,Z to that spot on
+	# the ground (the selection and hover marks)
 	if args.has("hover") and world.input and world.cam and world.time > 1.0:
 		var hv := String(args.hover)
 		var vsz2 := get_viewport().get_visible_rect().size
+		var near := Vector3.INF
+		if args.has("hover-near"):
+			var hn := String(args["hover-near"]).split(",")
+			near = Vector3(float(hn[0]), 0, float(hn[1]))
 		var best_d := INF
 		var best_p := Vector2(-1, -1)
 		for e in (world.vehicles if hv == "vehicle" else world.soldiers):
-			if e.team != world.local_team or not e.visible or e.gone:
+			if (e.team == world.local_team) == (hv == "enemy") or not e.visible or e.gone:
 				continue
 			if hv != "vehicle" and (e.sid == 0 or e.life != 0):
 				continue
@@ -1320,7 +1427,7 @@ func _process(_dt: float) -> void:
 			if world.cam.cam.is_position_behind(hp3):
 				continue
 			var sp: Vector2 = world.cam.cam.unproject_position(hp3)
-			var d := sp.distance_to(vsz2 * Vector2(0.5, 0.45))
+			var d := sp.distance_to(vsz2 * Vector2(0.5, 0.45)) if near == Vector3.INF else Vector2(e.position.x - near.x, e.position.z - near.z).length()
 			if d < best_d:
 				best_d = d
 				best_p = sp
@@ -1429,6 +1536,65 @@ func _process(_dt: float) -> void:
 						push_error("Unknown camera mount for %s: %s" % [v.vkind, view])
 				world.set_meta("veh_focused", true)
 				break
+	# --pilot=kind[,n]: the player takes that vehicle's controls (--pilot-at=S,
+	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
+	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
+	# controls so (aim: the sight's bearing off the hull's, radians to the left).
+	# --pilot-card puts the controls card up (the help key's).
+	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
+		var seat := String(args["pilot"]).split(",")
+		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
+		for v in world.vehicles:
+			if v.vkind == seat[0] and v.team == world.local_team:
+				if skip > 0:
+					skip -= 1
+					continue
+				world.pilot.request(v)
+				world.set_meta("pilot_asked", true)
+				break
+	if world.has_meta("pilot_asked") and not world.has_meta("pilot_set") and world.pilot.vehicle != null and world.pilot.view != null:
+		world.set_meta("pilot_set", true)
+		if args.has("pilot-view"):
+			world.pilot.view.next_view(StringName(args["pilot-view"]))
+		var held := {}
+		for part in String(args.get("pilot-hold", "")).split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		world.pilot.view.test_hold = held
+		world.pilot.view.card = args.has("pilot-card")
+	# --drop=X,Z: the player's commander comes down by parachute over that spot
+	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
+	# --pilot-hold holds his hands as it holds a
+	# vehicle's controls (throttle, strafe, lift: 1 sprints, -0.5 crouches, -1
+	# goes prone; aim: the bearing he looks along, radians to the left of up the
+	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
+	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
+	# --pilot-card puts the controls card up.
+	if args.has("drop") and world.pilot and world.time > float(args.get("drop-after", 1.5)) and not world.has_meta("drop_asked"):
+		world.set_meta("drop_asked", true)
+		var spot := String(args["drop"]).split(",")
+		world.send_cmd({"t": "drop", "pos": Vector3(float(spot[0]), 0.0, float(spot[1]) if spot.size() > 1 else 0.0)})
+	if world.has_meta("drop_asked") and not world.has_meta("drop_set") and world.pilot.cview != null and world.pilot.cview.s != null:
+		world.set_meta("drop_set", true)
+		if args.has("pilot-view"):
+			world.pilot.cview.next_view(StringName(args["pilot-view"]))
+		var hands := {}
+		for part in String(args.get("pilot-hold", "")).split(",", false):
+			var kv := part.split(":")
+			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		world.pilot.cview.test_hold = hands
+		world.pilot.cview.card = args.has("pilot-card")
+	# --drop-board=S: at that time he climbs into the vehicle beside him, as
+	# the key does; --drop-leave=S: the player hands back what he has then (the
+	# vehicle, or with none his commander, for the map)
+	if args.has("drop-board") and world.has_meta("drop_set") and not world.has_meta("drop_boarded") and world.time > float(args["drop-board"]) and world.pilot.cview.s != null:
+		var beside = world.pilot.cview.boardable()
+		if beside != null:
+			world.set_meta("drop_boarded", true)
+			world.pilot.request(beside)
+	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
+		world.set_meta("drop_left", true)
+		world.pilot.release()
 	# --focus-decor=kind[,n]: the camera on the nth piece of street furniture of a kind
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")
@@ -1575,6 +1741,9 @@ func _process(_dt: float) -> void:
 				world.photo.pos.z, rad_to_deg(world.photo.yaw), rad_to_deg(world.photo.pitch)])
 		else:
 			print("PHOTO couldn't open photo mode")
+	# --photo-nopanel: the screen without photo mode's panel (a clean frame, as F2 gives)
+	if has_meta("photo_on") and args.has("photo-nopanel") and world.photo.panel and world.photo.panel.visible:
+		world.photo.panel.visible = false
 	if has_meta("photo_on") and not has_meta("photo_done") and Time.get_ticks_msec() - int(get_meta("photo_on")) >= float(args.get("photo-wait", 3.0)) * 1000.0:
 		set_meta("photo_done", true)
 		print("PHOTO t=%.2f time_scale=%.2f" % [world.time, Engine.time_scale])
@@ -1618,6 +1787,21 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
+	# (one of each kind within 6 m of it), once, a second in
+	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:
+		_selected_near = true
+		for spot in String(args["select-near"]).split(";"):
+			var sc := String(spot).split(",")
+			var at := Vector2(float(sc[0]), float(sc[1]))
+			for s in world.soldiers:
+				if s.owner_peer == world.local_peer and s.sid != 0 and Vector2(s.position.x, s.position.z).distance_to(at) < 6.0 and not s.sid in world.input.sel_squads:
+					world.input.sel_squads.append(s.sid)
+					break
+			for v in world.vehicles:
+				if v.owner_peer == world.local_peer and Vector2(v.position.x, v.position.z).distance_to(at) < 6.0 and not v.eid in world.input.sel_vehicles:
+					world.input.sel_vehicles.append(v.eid)
+					break
 	# --delegate=KIND,X,Z[,FX,FZ] or KIND,here (at --delegate-at=SECONDS, 2 by default): hand
 	# all your squads and vehicles to the XO with that intent, the way the
 	# Delegate page does (command-by-intent shots); --card-page=intent opens
@@ -1668,6 +1852,16 @@ func _process(_dt: float) -> void:
 	var run_t: float = world.time
 	if not world.srv:
 		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
+		var options := _rematch
+		_rematch = {}
+		print("REMATCH at t=%.1f" % world.time)
+		return_to_menu("")
+		var err := LocalServer.launch(options, int(args.get("team", -1)))
+		if err != OK:
+			push_error("Local server launch failed: %d" % err)
+			get_tree().quit(1)
+		return
 	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
 		set_meta("dropped", true)
 		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
