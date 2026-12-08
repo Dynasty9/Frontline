@@ -1,0 +1,30 @@
+{
+  "entry": "changelog/unreleased/order-preview-solo.md",
+  "summary": "The order preview (each man's place and its cover, by the cursor) was missing in solo battles and missions; it shows again.",
+  "medium": "still",
+  "stage": "python tools/launch.py shot (Low, hidden desktop, 1280x720): the Bridgehead mission on the solo path with the first squad selected and a faked cursor.",
+  "rationale": "The fix is a part of the interface that was absent and is now there, so one matched pair of the same frame, without and with it, shows the whole change.",
+  "source_ref": "before: main d25623e6 (terrain.gd unpatched); after: dines/order-preview-solo f0889177 (Godot 4.7.2, Windows).",
+  "capture": {
+    "both": "--mission=bridgehead --play --local-server --team=0 --select-first --cursor=0.56,0.5 --zoom=38 --shot-at=30 --quit-after=32",
+    "places": "the after frame, cropped to the cursor and enlarged twice"
+  },
+  "limitations": [
+    "Stills only, on open ground in the morning mist: the pips snapping to walls and cover as the cursor moves isn't shown (the unit test compares those places with the host's)."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/order-preview-solo/before.jpg",
+      "sha256": "3a3ab918e1d5e9db9500b11073683c24440f56e94f58e612adc0f04607e99813"
+    },
+    {
+      "file": "changelog/unreleased/order-preview-solo/after.jpg",
+      "sha256": "ef10373261ffe17a7af1ef62f351228816ad3c230d8c438f423612843e0fd4b5"
+    },
+    {
+      "file": "changelog/unreleased/order-preview-solo/places.jpg",
+      "sha256": "453f290c3b0302292a135691c259ebefdb385eb60574aff9e8d72c625fc53c01"
+    }
+  ],
+  "output": null
+}

@@ -5,7 +5,7 @@ extends Node
 ##   godot --headless --path . res://scripts/test/unit_runner.tscn
 ##   godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=hnav,flight --grep=corridor
 ##
-## --only runs the files named (without .gd), --grep the tests whose
+## --only runs the files named (without .gd), --skip all but those, --grep the tests whose
 ## "file.test" name contains the text. Each test gets a fresh instance of its
 ## file in the tree, before_each, the test (awaited, so it may wait on frames),
 ## after_each, and is freed. It fails on any error while it ran (TestRun counts
@@ -30,10 +30,13 @@ var _statics: Array = []
 func _ready() -> void:
 	TestRun.watch()
 	var only := PackedStringArray()
+	var skip := PackedStringArray()
 	var grep := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",", false)
+		elif a.begins_with("--skip="):
+			skip = a.trim_prefix("--skip=").split(",", false)
 		elif a.begins_with("--grep="):
 			grep = a.trim_prefix("--grep=")
 	_snapshot()
@@ -43,7 +46,7 @@ func _ready() -> void:
 	files.sort()
 	for f: String in files:
 		var file := f.get_basename()
-		if not only.is_empty() and not file in only:
+		if (not only.is_empty() and not file in only) or file in skip:
 			continue
 		var script: GDScript = load(DIR + f)
 		if script == null or not script.can_instantiate():

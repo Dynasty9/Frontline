@@ -148,6 +148,7 @@ static func _bank(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vecto
 			if (wet and job.mask(p, 0) > 30.0) or (not wet and job.mask(p, 1) < 215.0):
 				continue
 			job.stone_xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s * flat, s)), Vector3(p.x, s * 0.08, p.z)))
+			job.stone_cd.append(Color(yaw / TAU, (flat - 0.55) * 4.0, 0, 0))
 	# a snag: a trunk or a bough the last flood left along the water's edge,
 	# half in and half out, lying the way the bank runs
 	for i in int(3.0 * thin + 0.5):

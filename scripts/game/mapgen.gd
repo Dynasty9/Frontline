@@ -1196,6 +1196,38 @@ func scenario(sname: String) -> void:
 					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
 						st.take_damage(st.hp + 1.0, null)
 						break)
+		"smoke":
+			# every kind of smoke and dust side by side, set off on cue, to look
+			# at: from the left a hand grenade's burst, a mortar bomb's and a
+			# heavy shell's on open ground, a house whose roof is alight and
+			# whose end wall comes down, a technical brewing up, and a smoke
+			# grenade's screen. A rifle squad stands well back.
+			var tech: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(16, 0, -20), "yaw": -0.3})
+			_house(Vector3(2, 0, -24), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 40), Vector3(0, 0, 0))
+			for st in world.structures:
+				if st.skind == "roof":
+					world.fires.ignite(st, 0.8)
+			var cue := func(secs: float, f: Callable) -> void:
+				world.get_tree().create_timer(secs, true, false, true).timeout.connect(func():
+					if is_instance_valid(world) and world.winner < 0:
+						f.call())
+			var burst := func(at: Vector3, dmg: float, size: float) -> void:
+				world.combat.explode(at, {"dmg": dmg, "radius": 2.0 + size * 2.5, "size": size, "team": -1})
+			cue.call(1.0, func():
+				if is_instance_valid(tech) and not tech.gone:
+					tech.take_damage(tech.max_hp * 1.2, null)
+				world.spawn("projectile", {"ptype": "smoke", "team": 0, "pos": Vector3(30, 0.2, -18), "vel": Vector3.ZERO, "fuse": 0.0}))
+			cue.call(2.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))
+			cue.call(3.0, burst.bind(Vector3(-24, 0, -22), 300.0, 2.5))
+			cue.call(4.0, burst.bind(Vector3(-32, 0, -16), 60.0, 0.5))
+			cue.call(3.5, func():
+				# the house's east end wall comes down
+				for st in world.structures:
+					if st.skind == "house_wall" and not st.gone and absf(st.position.x - 6.0) < 0.5:
+						st.take_damage(st.hp + 1.0, null)
+						break)
+			cue.call(9.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))
 		"breach":
 			# a fighter cell holed up in a house (doors shut); a rifle squad sent to clear it
 			doors_shut = 1

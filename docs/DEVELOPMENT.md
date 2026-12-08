@@ -113,7 +113,12 @@ library update staging. Run the full local suite with `python tools/check_scalin
 ## Settings and the performance overlay
 
 **Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra / Cinematic, which is
-Ultra with all of the cinematic lighting on top) and every option on its own, laid out like a PC game's options screen:
+Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
+computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
+options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
+`FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
+the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
+prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 -> -1 (medium)`):
 - **Graphics:** shadow quality, adaptive shadows (cascades fitted to the view), shadows from fire and flares,
   texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
@@ -183,6 +188,7 @@ game/fires.gd           what burns, catching alight, spreading downwind, burning
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/commander_body.gd  a player's commander: his feet and rifle from his player's inputs (commander_view.gd his camera and keys, ui/commander_hud.gd his glass; pilot.gd drops him, and paradrop.gd flies him down as it does the paratroopers, slipping his canopy as his player pushes)
 game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
@@ -376,6 +382,17 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --focus-town[=dx,dz] / --focus-decor=kind[,n]         camera on the town, or on a piece of street furniture
 --focus-vehicle=kind[,n]                              camera on the nth vehicle of a kind (zero-based, first by default)
 --focus-vehicle-at=SECONDS                            switch to that vehicle at this simulation time (default 1 second)
+--pilot=kind[,n]                                      the player takes that vehicle's controls (needs --play; --pilot-at=SECONDS, default 1.5)
+--pilot-view=Outside|Seat|Sight|Hatch                 the view from it
+--pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
+                                                      off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
+--pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
+                                                      run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
+                                                      --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
+                                                      sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
+                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -437,6 +454,13 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
+FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
+                                                      how often the host put it somewhere else and the furthest (0 on open ground)
+                                                      (for a commander on foot: where he is, his height, his canopy, his hands; on the host, each drop asked for)
+FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
+                                                      side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
+FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view shows that sight whatever she carries (to look at the
+                                                      rebels' sights from a Coalition vehicle: --play is always the Coalition)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
@@ -455,6 +479,9 @@ FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under
                                                       cooks off, a technical spills burning fuel, a burning roof throws brands at the
                                                       house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
                                                       fuel_spill_fire, collapse_dust)
+--scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
+                                                      mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
+                                                      coming down, a technical brewing up and a smoke grenade's screen
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
 --scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
                                                       is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
@@ -464,6 +491,10 @@ FL_DEBUG_AA=1 (env)                                   every anti-aircraft missil
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
+                                                      waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
+                                                      reports what a player's screen would
+FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutorial as on a first launch (renders: --menu-shot)
 --mission=KEY --play [--autoplay]                     command the mission's force yourself (--autoplay: the autopilot still gives orders)
 --mission=KEY --seed=N                                the mission on another map (checks it still places itself sensibly)
 --host --mission=KEY --players=2                      a co-op mission lobby that starts when the second player joins
@@ -556,8 +587,13 @@ Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executa
 the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
 then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
-file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways
-(`node --test --test-shard=1/4` is one quarter).
+file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
+`tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
+that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
+its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
+When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
+machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
 #### Unit tests
 
@@ -580,11 +616,13 @@ tree, so a test may add children and await frames. A test fails on any error whi
 `near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
 a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
-`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own:
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
+slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
 
 ```
-cd tests && node --test unit.test.mjs                   # all of them, about a minute and a half
-FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named
+cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
 ```
@@ -649,8 +687,9 @@ test, runs alongside everything else).
 | `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `height` over the ground and whether he's under a parachute, `chute`); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `yaw`, `height` over the ground, `mag`, `reserve` and `frags`, whether he's in the air under a parachute, `chute`, and `ctl`, the peer whose hands he's in); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
+| `hurt` | `entity` (a soldier's or a vehicle's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
 | `errors` | | `count` and the `recent` script errors |

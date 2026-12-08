@@ -28,6 +28,13 @@ var smoke_mat: ShaderMaterial
 var spray_mat: ShaderMaterial  # water thrown into the air: the smoke's puff broken into drops
 var screen_volume_mat: ShaderMaterial
 var flare_smoke_mat: ShaderMaterial
+## Smoke and dust drawn from the baked simulations (flare_smoke.gdshader): a
+## billowing cloud with real light and shade through it, rather than a round
+## puff with noise on its edge. flare_smoke_mat plays the fuel bake (smoke of
+## every kind: a fire's, a flare's, a smoke grenade's), dust_smoke_mat the
+## dust bake (what a shot, a fall or a vehicle throws up off the ground). Each
+## emitter tints it with its own colour ramp and picks its frames (baked()).
+var dust_smoke_mat: ShaderMaterial
 var blast_flame_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
@@ -319,6 +326,10 @@ func _make_materials() -> void:
 	flare_smoke_mat.set_shader_parameter("negative_map", load("res://assets/vfx/fuel_negative.png"))
 	flare_smoke_mat.set_shader_parameter("motion_map", load("res://assets/vfx/fuel_motion.png"))
 	flare_smoke_mat.set_shader_parameter("bounds_map", load("res://assets/vfx/fuel_bounds.png"))
+	dust_smoke_mat = flare_smoke_mat.duplicate()
+	for suffix in ["positive", "negative", "motion", "bounds"]:
+		dust_smoke_mat.set_shader_parameter(suffix + "_map", load("res://assets/vfx/dust_%s.png" % suffix))
+	dust_smoke_mat.set_shader_parameter("albedo_gain", DUST_GAIN)
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
 	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
@@ -370,7 +381,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, spray_mat, flare_smoke_mat, screen_volume_mat]:
+	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -512,6 +523,26 @@ static func pm_get(p: GeometryInstance3D, prop: StringName) -> Variant:
 		&"scale_max":
 			prop = &"scale_amount_max"
 	return p.get(prop)
+
+
+## An emitter's puffs drawn from a baked simulation (dust_smoke_mat or
+## flare_smoke_mat), playing frames f0 to f1 of it over their lives.
+static func baked(p: GeometryInstance3D, f0: float, f1: float, density := 1.0) -> void:
+	Mats.set_inst(p, &"frame_start", f0)
+	Mats.set_inst(p, &"frame_end", f1)
+	Mats.set_inst(p, &"smoke_density", density)
+
+
+## The baked clouds fill less of their square than a round puff does of its
+## own: so much bigger a puff makes as big a cloud.
+const FUEL_GROW := 1.5
+const DUST_GROW := 1.1
+## Frames of the dust bake from a full cloud to the wisps it thins into.
+const DUST_F0 := 18.0
+const DUST_F1 := 52.0
+## How much light the dust bake sends back of what a smoke puff's colour says
+## (its light runs through the whole cloud: at full, brick dust came out white).
+const DUST_GAIN := 0.6
 
 
 func _pm(dir: Vector3, spread: float, v0: float, v1: float, grav: Vector3, s0: float, s1: float) -> ParticleProcessMaterial:
@@ -774,8 +805,11 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			pm.damping_min = 2.0
 			pm.damping_max = 3.0
 			pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.0)])
-			pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.5, 0.45, 0.37, 0.0), Color(0.5, 0.45, 0.37, 0.6), Color(0.55, 0.5, 0.43, 0.0)])
-			p = _sys(5, 1.1, pm, smoke_mat)
+			pm.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.5, 0.45, 0.37, 0.0), Color(0.5, 0.45, 0.37, 0.7), Color(0.55, 0.5, 0.43, 0.0)])
+			pm.scale_min *= DUST_GROW
+			pm.scale_max *= DUST_GROW
+			p = _sys(5, 1.4, pm, dust_smoke_mat)
+			baked(p, DUST_F0, DUST_F1)
 		"dirt_spurt":
 			pm = _pm(Vector3.UP, 20.0, 3.0, 6.0, Vector3(0, -12.0, 0), 0.2, 0.45)
 			pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(1, 1.0)])
@@ -796,8 +830,11 @@ func _build_small(kind: String) -> GeometryInstance3D:
 			pm.damping_min = 1.5
 			pm.damping_max = 2.5
 			pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(1, 1.0)])
-			pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.55, 0.53, 0.5, 0.0), Color(0.55, 0.53, 0.5, 0.6), Color(0.6, 0.58, 0.55, 0.0)])
-			p = _sys(9, 3.2, pm, smoke_mat)
+			pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.55, 0.53, 0.5, 0.0), Color(0.55, 0.53, 0.5, 0.7), Color(0.6, 0.58, 0.55, 0.0)])
+			pm.scale_min *= FUEL_GROW
+			pm.scale_max *= FUEL_GROW
+			p = _sys(9, 3.2, pm, flare_smoke_mat)
+			baked(p, 19.0, 56.0)
 		"fire":
 			pm = _pm(Vector3.UP, 40.0, 1.0, 3.5, Vector3(0, 3.0, 0), 0.7, 1.3)
 			pm.damping_min = 3.0
@@ -1113,7 +1150,11 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0.r, c0.g, c0.b, 0.0), Color(c0.r, c0.g, c0.b, 0.88), Color(c0.lerp(c1, 0.6).r, c0.lerp(c1, 0.6).g, c0.lerp(c1, 0.6).b, 0.5), Color(c1.r, c1.g, c1.b, 0.0)])
 	pm.color_initial_ramp = _ramp([0.0, 1.0], [Color(0.85, 0.85, 0.85), Color(1.12, 1.1, 1.08)])
 	# (burning fuel and rubber put up a far thicker column than wood)
-	var smk := _sys(int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) / slow), 4.2 if fuel else 8.5, pm, flare_smoke_mat if fuel else smoke_mat)
+	if not fuel:
+		# (the baked billows fill less of their square than a round puff did)
+		pm.scale_min *= FUEL_GROW
+		pm.scale_max *= FUEL_GROW
+	var smk := _sys(int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) / slow), 4.2 if fuel else 8.5, pm, flare_smoke_mat)
 	smk.one_shot = false
 	smk.explosiveness = 0.0
 	smk.randomness = 0.12 if fuel else 0.5
@@ -1127,10 +1168,13 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 		smk.set_meta(&"fuel_smoke", true)
 		Mats.set_inst(smk, &"local_light", Vector3(0.95, 0.28, 0.06))
 	else:
-		Mats.set_inst(smk, &"density", 1.15 if smoke_kind != SMOKE_LEAVES else 1.0)
-		Mats.set_inst(smk, &"heat", 0.55)
-		Mats.set_inst(smk, &"heat_fade", 0.1)
-		Mats.set_inst(smk, &"erode", 1.2)
+		# (wood smoke plays on through the bake as it thins, where a fuel
+		# fire's quick dense column stops at its billows)
+		# (and the thin pale smoke of grass and leaves softer still)
+		if smoke_kind == SMOKE_LEAVES:
+			baked(smk, 28.0, 60.0, 0.75)
+		else:
+			baked(smk, 19.0, 56.0, 0.9)
 	h.add_child(part(smk))
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.52, 0.18)
@@ -1308,10 +1352,10 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	pm_set(sm, &"emission_sphere_radius", r * 0.6)
-	pm_set(sm, &"scale_min", 1.8)
-	pm_set(sm, &"scale_max", 3.0)
+	pm_set(sm, &"scale_min", 1.8 * FUEL_GROW)
+	pm_set(sm, &"scale_max", 3.0 * FUEL_GROW)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
-	Mats.set_inst(sm, &"density", 0.6)
+	Mats.set_inst(sm, &"smoke_density", 0.5)
 	# (its light from the height of the flames, not from the ground they burn
 	# on, where it only grazed the grass round it: a burning field lights the
 	# ground well out round it)
@@ -1405,11 +1449,12 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	# way to its heap of rubble)
 	pm.scale_curve = _curve([Vector2(0, 0.75), Vector2(0.25, 1.0), Vector2(1, 1.7)])
 	pm.color_ramp = _ramp([0.0, 0.02, 0.45, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.95), Color(thin.r, thin.g, thin.b, 0.6), Color(thin.r, thin.g, thin.b, 0.0)])
-	var curtain := _sys(int((24 + 16 * k) * q) + 8, 10.0, pm, smoke_mat)
+	pm.scale_min *= DUST_GROW
+	pm.scale_max *= DUST_GROW
+	var curtain := _sys(int((24 + 16 * k) * q) + 8, 10.0, pm, dust_smoke_mat)
 	curtain.explosiveness = 0.8
 	curtain.basis = rot
-	Mats.set_inst(curtain, &"density", 1.3)
-	out.append([part(curtain), -box.y * 0.3])
+	out.append([part(curtain), -box.y * 0.3, 1.2])
 	# the rolling front: the air the falling mass shoves aside carries the
 	# dust out low and fast along the ground, out of the faces most, slowing
 	# as it spreads
@@ -1421,10 +1466,12 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	pm.damping_max = 3.2
 	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.6)])
 	pm.color_ramp = _ramp([0.0, 0.03, 0.6, 1.0], [Color(dust.r, dust.g, dust.b, 0.0), Color(dust.r, dust.g, dust.b, 0.9), Color(thin.r, thin.g, thin.b, 0.4), Color(thin.r, thin.g, thin.b, 0.0)])
-	var front := _sys(int((30 + 16 * k) * q) + 12, 7.0, pm, smoke_mat)
+	pm.scale_min *= DUST_GROW
+	pm.scale_max *= DUST_GROW
+	var front := _sys(int((30 + 16 * k) * q) + 12, 7.0, pm, dust_smoke_mat)
 	front.explosiveness = 0.95
 	front.basis = rot
-	out.append([part(front), -box.y + 0.5])
+	out.append([part(front), -box.y + 0.5, 1.0])
 	# grit and fragments raining out of it
 	pm = _pm(Vector3.UP, 50.0, 1.5, 4.5, Vector3(0, -9.8, 0), 0.6, 1.4)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -1439,11 +1486,13 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var grit := _sys(int((20 + 14 * k) * q) + 6, 1.6, pm, smoke_mat, gq)
 	grit.basis = rot
 	Mats.set_inst(grit, &"density", 2.0)
-	out.append([part(grit), 0.0])
+	Mats.set_inst(grit, &"heat", 0.0)
+	out.append([part(grit), 0.0, 0.0])
 	for o in out:
 		var ps: GeometryInstance3D = o[0]
 		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
-		Mats.set_inst(ps, &"heat", 0.0)
+		if float(o[2]) > 0.0:
+			baked(ps, DUST_F0, DUST_F1, float(o[2]))
 		add_child(ps)
 		ps.global_position = p + Vector3(0, float(o[1]), 0)
 		set_emitting(ps, true)
@@ -1733,7 +1782,7 @@ func _smoke_glow(h: Node3D, fire: float) -> void:
 		return
 	# (a fuel fire's smoke is lit from its vent alone; a burning house or wood
 	# puts a whole roof of flame under its darker smoke)
-	var k := 1.0 if s.has_meta(&"fuel_smoke") else 2.6 * clampf(fire * 1.2, 0.0, 1.0)
+	var k := 1.0 if s.has_meta(&"fuel_smoke") else 1.3 * clampf(fire * 1.2, 0.0, 1.0)
 	Mats.set_inst(s, &"local_light", FIRE_SMOKE_GLOW * k * fire_glow_k)
 
 
@@ -2002,11 +2051,13 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	var tint := Color(0.48, 0.42, 0.32, 0.19) if track else Color(0.52, 0.47, 0.38, 0.45)
 	pm.scale_curve = _curve([Vector2(0, spread.x), Vector2(1, spread.y)])
 	pm.color_ramp = _ramp([0.0, 0.15, 1.0], [Color(0.52, 0.47, 0.38, 0.0), tint, Color(0.56, 0.52, 0.45, 0.0)])
-	var d := _sys(int(20 * size) if track else int(26 * size), 1.55 if track else 2.6, pm, smoke_mat)
+	pm.scale_min *= DUST_GROW
+	pm.scale_max *= DUST_GROW
+	var d := _sys(int(20 * size) if track else int(26 * size), 1.55 if track else 2.6, pm, dust_smoke_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0
 	d.emitting = false
-	Mats.set_inst(d, &"density", 0.8)
+	baked(d, DUST_F0, DUST_F1, 0.8)
 	d.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
 	return part(d)
 
@@ -2088,7 +2139,9 @@ func make_smoke_screen() -> Node3D:
 		volume.visible = false
 		h.add_child(volume)
 		return h
-	var pm := _pm(Vector3.UP, 60.0, 0.35, 1.15, Fires.WIND * 0.68 + Vector3.UP * 0.22, 2.3, 4.1)
+	# (it hugs the ground as it rolls off downwind: the cloud is as heavy as the
+	# air round it, nothing like a fire's hot smoke)
+	var pm := _pm(Vector3.UP, 60.0, 0.35, 1.15, Fires.WIND * 0.68 + Vector3.UP * 0.08, 2.3, 4.1)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	pm.emission_sphere_radius = 1.0
 	pm.damping_min = 0.5
@@ -2101,16 +2154,18 @@ func make_smoke_screen() -> Node3D:
 	pm.turbulence_influence_min = 0.01
 	pm.turbulence_influence_max = 0.04
 	pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.3, 0.9), Vector2(1, 1.0)])
-	pm.color_ramp = _ramp([0.0, 0.1, 0.7, 1.0], [Color(0.85, 0.85, 0.83, 0.0), Color(0.65, 0.65, 0.62, 0.70), Color(0.74, 0.74, 0.71, 0.32), Color(0.8, 0.8, 0.78, 0.0)])
-	var s := _sys(60, 6.0, pm, smoke_mat)
+	pm.color_ramp = _ramp([0.0, 0.1, 0.7, 1.0], [Color(0.62, 0.62, 0.6, 0.0), Color(0.5, 0.5, 0.48, 0.75), Color(0.56, 0.56, 0.54, 0.35), Color(0.6, 0.6, 0.58, 0.0)])
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var s := _sys(60, 6.0, pm, flare_smoke_mat)
 	s.one_shot = false
 	s.explosiveness = 0.0
+	s.randomness = 0.2
 	s.name = "Smoke"
-	# Each screen gets its own billow pattern. Let older wisps break up around the dense core.
-	Mats.set_inst(s, &"seed", randf() * 100.0)
-	Mats.set_inst(s, &"erode", 1.6)
+	# (from the bake's later frames: soft billows rolling over into the rags
+	# they thin to, not the hard cauliflower of a blast's first seconds)
+	baked(s, 30.0, 60.0)
 	s.visibility_aabb = AABB(Vector3(-15, -2, -15), Vector3(30, 20, 30))
-	Mats.set_inst(s, &"density", 1.0)
 	s.emitting = false
 	h.add_child(part(s))
 	if gl:
@@ -2144,7 +2199,9 @@ func set_smoke_screen(h: Node3D, r: float) -> void:
 	set_emitting(s, r > 0.3)
 	if is_emitting(s):
 		pm_set(s, &"emission_sphere_radius", maxf(0.6, r * 0.7))
-		set_ratio(s, clampf(Settings.fx_mult() * 1.2, 0.3, 1.0))
+		# (a screen is what hides men from the enemy: it must read as one
+		# bank on any setting, not puffs with gaps the eye sees through)
+		set_ratio(s, clampf(Settings.fx_mult() * 1.2, 0.7, 1.0))
 	if fv == null:
 		return
 	var vol: bool = Settings.get_v("vol_fog")

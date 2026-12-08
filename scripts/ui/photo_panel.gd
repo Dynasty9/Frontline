@@ -37,6 +37,7 @@ const LENS := [
 	["eye_adapt", "Eye", "The eye's adaptation: dimmed by a flash, and colours draining towards grey in the dark."],
 	["film", "Film", "Highlights bleed red into the film (halation), and fine detail is sharpened."],
 	["heat_haze", "Haze", "Heat haze: the air shimmers over fires, wrecks, engines and exhausts, and round a blast."],
+	["vol_clouds", "Clouds", "Volumetric clouds: cumulus with sunlit tops, dark bases and a silver lining, in place of the painted layer."],
 ]
 
 

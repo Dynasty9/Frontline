@@ -28,13 +28,15 @@ var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
-	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 17
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
 	# record the same entities (15 only added the flare effect and the rules of
 	# night; 16 new kinds of unit, vehicle and support, and the decoy effect;
-	# 17 a burst shown late, when its grenade gets there), so an older
+	# 17 a burst shown late, when its grenade gets there; 18 players at
+	# vehicles' controls and a commander in a player's own hands: properties
+	# and messages of their own, entities recorded the same way), so an older
 	# recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 17 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16)))
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 18 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17)))
 
 func _ready() -> void:
 	layer = 30
@@ -438,6 +440,9 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
+		# (a vehicle with a player at its controls; a player's commander, in his hands)
+		prop_types.vehicle["pilot"] = 0
+		prop_types.soldier["ctl"] = 0
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
 		# Empty prototypes omit these properties; destroyed vehicles emit them.
