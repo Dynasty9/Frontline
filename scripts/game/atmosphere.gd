@@ -3828,6 +3828,17 @@ void fragment() {
 	// water on it that sinks away before the next comes
 	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
+	// (and the froth along the wave's edge as it runs up and draws back,
+	// broken, never a ruled line)
+	// (a hand's breadth wide across the sand whatever its slope: where the
+	// beach lies dead flat a rim drawn by height alone floods whole squares
+	// of the height grid white. And the sand's grain moves it in and out.)
+	vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
+	float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
+	float sw_off = sw_edge.x / max(sw_fall, 0.008);
+	float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
+	float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
+	col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
 	// (the sea's by how deep the sand lies under it, so the change follows the
 	// waterline and not the map's squares)

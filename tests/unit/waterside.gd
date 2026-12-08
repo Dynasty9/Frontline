@@ -90,7 +90,7 @@ func test_stones_keep_to_a_rivers_edge() -> void:
 func test_dry_land_has_nothing() -> void:
 	var job := _job(Vector2i(4, 4), func(_x: int, _z: int) -> Array: return [0, 0, 0, 0])
 	Waterside.place(job)
-	assert((job.shore_xf[0] as Array).is_empty() and (job.shore_xf[1] as Array).is_empty() and (job.shore_xf[2] as Array).is_empty() and job.stone_xf.is_empty() and (job.lily_xf[0] as Array).is_empty())
+	assert((job.shore_xf[0] as Array).is_empty() and (job.shore_xf[1] as Array).is_empty() and (job.shore_xf[2] as Array).is_empty() and (job.shore_xf[3] as Array).is_empty() and job.stone_xf.is_empty() and (job.lily_xf[0] as Array).is_empty())
 
 
 func test_the_tide_leaves_its_line_on_a_beach() -> void:
@@ -98,8 +98,10 @@ func test_the_tide_leaves_its_line_on_a_beach() -> void:
 	var job := _job(cell, _sea)
 	Waterside.place(job)
 	var weed := 0
-	var lumps: Array = job.shore_xf[GroundClutter.LUMP]
-	var colours: Array = job.shore_cd[GroundClutter.LUMP]
+	# (the weed's tangles, and the shells and pebbles among them)
+	var lumps: Array = (job.shore_xf[GroundClutter.LUMP] as Array) + (job.shore_xf[Waterside.TANGLE] as Array)
+	var colours: Array = (job.shore_cd[GroundClutter.LUMP] as Array) + (job.shore_cd[Waterside.TANGLE] as Array)
+	var tangles := (job.shore_xf[GroundClutter.LUMP] as Array).size()
 	for i in lumps.size():
 		var xf: Transform3D = lumps[i]
 		var col: Color = colours[i]
@@ -110,10 +112,18 @@ func test_the_tide_leaves_its_line_on_a_beach() -> void:
 		if xf.origin.x < SEA_X and above > Waterside.WRACK + wander - 0.035:
 			var off := minf(absf(above - Waterside.WRACK - wander), absf(above - Waterside.STORM - wander * 0.6))
 			assert(off < 0.035, "Along the tide's line or the storm's, as they wander (%.3f off)" % off)
-			if col.r < 0.12 and xf.basis.get_scale().y < 0.1:
+			if i >= tangles:
+				assert(col.r < 0.14, "Weed is dark, wet or dry")
 				weed += 1
 	assert(weed > 8, "A line of it (%d pieces)" % weed)
 	assert(not (job.shore_xf[Waterside.LOG] as Array).is_empty(), "With driftwood in it now and then")
+	# (a tangle is straps lying on the sand, not a lump: wide, low, and all of it seen from above)
+	var mesh := Waterside._tangle()
+	var box := mesh.get_aabb()
+	assert(box.size.x > 0.6 and box.size.z > 0.6 and box.size.y < 0.7, "A tangle spreads over the sand (%s)" % box.size)
+	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for t in range(0, verts.size(), 3):
+		assert((verts[t + 1] - verts[t]).cross(verts[t + 2] - verts[t]).y <= 0.0, "Every strap faces up")
 	assert(job.stone_xf.is_empty(), "No mossy boulders on the sand")
 	assert((job.lily_xf[0] as Array).is_empty(), "No lilies in the sea")
 
@@ -191,4 +201,10 @@ func test_crabs_have_their_place_among_the_wildlife() -> void:
 	check(box.size.x > box.size.z * 1.5, "A crab is wider than it's long (legs out to the sides): %s" % box.size)
 	check(box.position.y > -0.001 and box.size.y < 0.06, "It stands on the sand, low to it")
 	check(Wildlife.CRITTER_SHADER.contains("PAL[36]") and Wildlife.CRITTER_SHADER.contains("WAVE[6]"), "The critter shader has a crab's colours and gait")
+
+
+func test_sanderlings_have_their_feathers() -> void:
+	var kinds := Wildlife.SANDERLING + 1
+	check(Wildlife.FEATHER.size() == kinds, "Every small bird sheds feathers of its own colour when it's hit")
+	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.SANDERLING), "And has its row in the bird shader's palette")
 
