@@ -347,7 +347,7 @@ func _make_materials() -> void:
 	# Burning grass is a thin ragged band of low flame, not tongues standing
 	# up out of a heap: squat, partly see-through, and less fierce.
 	grass_flame_mat = flame_mat.duplicate()
-	grass_flame_mat.set_shader_parameter("stretch", 0.95)
+	grass_flame_mat.set_shader_parameter("stretch", 1.15)
 	grass_flame_mat.set_shader_parameter("opacity", 0.78)
 	grass_flame_mat.set_shader_parameter("intensity", 1.9)
 	apply_lighting()
