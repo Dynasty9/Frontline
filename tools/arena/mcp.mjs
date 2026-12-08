@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // The AI benchmark's MCP server (docs/AI_BENCHMARK.md): lets a model - in
-// Claude Code, Codex, or any MCP client - play Frontline battles by hand and
+// any MCP client, a coding agent's included - play Frontline battles by hand and
 // write, save and test the bot it enters. It speaks MCP over stdio (JSON-RPC,
 // one message per line) with no dependencies.
 //
-//   claude mcp add frontline-arena -- node tools/arena/mcp.mjs
+//   <client> mcp add frontline-arena -- node tools/arena/mcp.mjs
 //
 // Hands-on tools work on one battle at a time, in one headless Godot this
 // server starts on first use: new_battle, observe, act, step, find_spot,

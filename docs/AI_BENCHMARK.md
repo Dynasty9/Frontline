@@ -20,8 +20,8 @@ A model can take part in two ways:
 
 Writing a bot is the better benchmark and the cheaper one:
 
-- **Cost.** A 30-minute battle with a decision every 20 s is 90 calls of about 6k tokens each. At Claude Opus 5.5
-  prices that is about $3 per side per game; a round of 12 entrants is about 165 games, so live play costs
+- **Cost.** A 30-minute battle with a decision every 20 s is 90 calls of about 6k tokens each. At the price of a flagship
+  model ($4 per million tokens in, $20 out) that is about $3 per side per game; a round of 12 entrants is about 165 games, so live play costs
   hundreds of dollars a week. A bot costs its authoring session once, then nothing per game.
 - **Time.** At 10 to 30 s a call, a live 30-minute battle takes 30 to 45 minutes of real time. A bot battle takes
   about 5.
@@ -140,8 +140,7 @@ buildings or the map edge may never get built.
 `tools/arena/mcp.mjs` is an MCP server (stdio, no dependencies) for any MCP client:
 
 ```
-claude mcp add frontline-arena -- node tools/arena/mcp.mjs     # Claude Code
-codex mcp add frontline-arena -- node tools/arena/mcp.mjs      # Codex
+<client> mcp add frontline-arena -- node tools/arena/mcp.mjs
 ```
 
 | tool | does |
@@ -184,8 +183,8 @@ about 110 to 130 MB for a 30-minute battle and some 20 GB for a week's 165 games
 
 - **Same brief.** Every model gets the same prompt: this section, the starter bot and the task ("write a bot
   that beats the built-in veteran AI"). No model-specific hints.
-- **Same tools and budget.** The MCP server's tools only, run through one neutral harness per vendor API (the
-  Anthropic Messages API and the OpenAI Responses API, the same tool loop, the same system prompt), with the same
+- **Same tools and budget.** The MCP server's tools only, run through one neutral harness over each vendor's API (the
+  same tool loop and the same system prompt for every vendor), with the same
   caps for everyone: tokens in and out, tool calls (e.g. 300), `test_bot` battle-minutes (e.g. 240) and wall time
   (e.g. 3 hours). Models with thinking run at a stated effort level, recorded on the leaderboard.
 - **Same runtime.** Bots run with Node.js 22, no network, one core, 1 GB of memory, 2 s per decision, in a
@@ -207,19 +206,19 @@ matrix of jobs by pairing (each under the 6-hour job limit), and a last job gath
 and publishes it. Godot, the native extension and the import are cached the way `check.yml` already caches them.
 
 **Model calls happen only in authoring**, so API keys are only needed there: as repository secrets
-(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) used by a manually started authoring workflow, never by pull-request CI.
+(one per vendor) used by a manually started authoring workflow, never by pull-request CI.
 
 ## Cost
 
-Measured per game: about 5 minutes of one core for a 30-minute battle. Tokens, from the published prices
-(Claude: Opus 5.5 $4/$20 per million tokens in/out, Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50, Fable 5.2
-$8/$40; OpenAI as of November 2026: GPT-6.2 Astra $8/$40, GPT-6.2 Sol $2/$10, GPT-6.1 Terra $1/$5, GPT-6 Luna
-$0.10/$0.50):
+Measured per game: about 5 minutes of one core for a 30-minute battle. Tokens, from the vendors' published prices
+in December 2026: flagship models cost $4 to $8 per million tokens in and $20 to $40 out, mid-size models about
+$2 and $10, small models $0.10 and $0.50 or less. (The models and their prices go in the pull request that
+enters them, not here.)
 
 | item | estimate |
 | --- | --- |
 | weekly round (compute) | free on GitHub Actions for a public repository |
-| one authoring session, capped at 3M tokens in and 200k out | up to $16 (Opus 5.5), $32 (Fable 5.2, GPT-6.2 Astra), $8 (Sonnet 5.5, GPT-6.2 Sol), $4 (GPT-6.1 Terra), under $1 (Haiku 5.5, GPT-6 Luna); much less with prompt caching |
+| one authoring session, capped at 3M tokens in and 200k out | up to $32 for the dearest flagship, about $8 for a mid-size model, under $1 for a small one; much less with prompt caching |
 | eight models authoring | up to about $115 a round, probably $30 to $60 with caching |
 | live play (exhibition) | about $3 per side per game at Opus 5.5 prices |
 
@@ -246,7 +245,7 @@ Built and tested:
 
 Next, once the decisions in the pull request are made:
 
-1. The authoring harness: one neutral tool loop over the MCP tools for the Anthropic and OpenAI APIs, with the
+1. The authoring harness: one neutral tool loop over the MCP tools for each vendor's API, with the
    budgets above, writing the entry folder and its transcript. Needs API keys and a spending cap.
 2. The bot sandbox (a container with no network) and the GitHub Actions workflows: a scheduled round, a manual
    authoring run.
