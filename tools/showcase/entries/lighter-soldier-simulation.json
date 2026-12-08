@@ -1,0 +1,17 @@
+{
+  "entry": "changelog/unreleased/lighter-soldier-simulation.md",
+  "summary": "Soldiers' share of a big battle's simulation tick is about a tenth smaller, and the worst hitches are shorter.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The change is invisible on screen and gameplay is unchanged in kind, so paired tick timings with their conditions are the evidence.",
+  "source_ref": "5562661 (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "command": "godot --headless --fixed-fps 30 --path . -- --scenario=stress --units=480 --vehicles=20 --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40 --stress-mode=combat",
+    "conditions": "Godot 4.7.2, native extension built, 4-core Linux cloud VM. Four pairs, before and after run side by side, so absolute values are higher than a lone run. The stress run is not repeatable even with fixed steps, so values are means of the four pairs.",
+    "soldiers_ms_per_tick": "30.0, 30.0, 30.9, 30.0 before; 26.9, 26.4, 26.8, 27.3 after",
+    "tick_p50_ms": "39.8, 40.3, 41.4, 39.9 before; 36.2, 34.1, 37.0, 38.5 after",
+    "worst_tick_ms": "140, 146, 157, 114 before; 114, 120, 116, 108 after"
+  }
+}
