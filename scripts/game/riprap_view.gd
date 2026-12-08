@@ -16,6 +16,10 @@ extends Node3D
 const CHUNK := 64.0
 const STEP := 0.4  # (m between stones: they lie touching, a layer two deep in places)
 const VIS := 460.0  # past this the bank's own colour carries it
+## How high a bridge deck's underside lies at most (its top is WaterMap.deck_y,
+## a slab half a metre and more thick under it): under a deck stones are laid
+## only where they fit beneath this.
+const UNDER_DECK := -0.6
 
 ## Stone as the shader draws it (linear): grey granite, ochre and buff
 ## limestone, a dark basalt, and now and then broken concrete off a site.
@@ -68,12 +72,21 @@ func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
 				if t == INF:
 					continue
 				var p := Vector3(x, 0.0, z)
-				if not Defs.in_map(p, 1.0) or water._in_bridge(x, z, 0.9):
+				if not Defs.in_map(p, 1.0):
 					continue
+				# Under a bridge the armour carries on: the abutment's slope is
+				# stoned right under the deck, where the river squeezed past it
+				# scours hardest. Here, as much as fits beneath the slab.
+				var room := INF
+				var under := water._in_bridge(x, z, 0.15)
+				if under:
+					room = UNDER_DECK - tm.deform_at(p)
+					if room < 0.2:
+						continue
 				var i := tm.idx_of(p)
-				if tm.base[i] == TerrainMap.ROAD or tm.solid[i] > 0:
+				if (tm.base[i] == TerrainMap.ROAD and not under) or tm.solid[i] > 0:
 					continue
-				_stone(chunks, rng, p, t, heavy, meshes.size())
+				_stone(chunks, rng, p, t, heavy, meshes.size(), room)
 	for ck: Vector2i in chunks:
 		var parts: Array = chunks[ck]
 		for m in meshes.size():
@@ -89,9 +102,11 @@ func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
 ## One stone at `p`, `t` metres in from the waterline: the big ones at the
 ## toe, in and under the water, smaller up the bank where they were tipped
 ## and rolled down; some lie a second layer over the gaps.
-func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t: float, heavy: float, kinds: int) -> void:
+## (`room`: how far above the ground it may reach: under a bridge's deck.)
+func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t: float, heavy: float, kinds: int, room := INF) -> void:
 	var toe := smoothstep(-2.5, 0.8, t)
-	var s := lerpf(0.45, 0.85, toe) * rng.randf_range(0.75, 1.25) * heavy
+	# (a stone's top stands some two thirds of its size above the ground)
+	var s := minf(lerpf(0.45, 0.85, toe) * rng.randf_range(0.75, 1.25) * heavy, room / 0.7)
 	var size := Vector3(s * rng.randf_range(0.85, 1.25), s * rng.randf_range(0.55, 0.8), s * rng.randf_range(0.75, 1.05)) * 0.5
 	var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3))
 	# (bedded in: a third of it under the stones and the silt round it; the
