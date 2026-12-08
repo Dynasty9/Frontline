@@ -185,6 +185,20 @@ var _drag := false
 var _idle_t := 0.0
 
 
+## The full-screen manual shared by the title menu and the battle HUD.
+static func create_overlay(parent: Node) -> FieldManual:
+	var panel := FieldManual.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 40
+	panel.offset_right = -40
+	panel.offset_top = 36
+	panel.offset_bottom = -36
+	panel.hide()
+	panel.closed.connect(panel.hide)
+	parent.add_child(panel)
+	return panel
+
+
 func _ready() -> void:
 	theme = UiKit.theme()
 	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 14.0, 0.0, UiKit.TICK_ARM, 0.97))
@@ -326,8 +340,10 @@ func _ready() -> void:
 
 
 ## Opens on a page: a category, optionally an entry, optionally one side.
-func open(cat: String, key := "", side := -1) -> void:
+func open(cat := "", key := "", side := -1) -> void:
 	visible = true
+	if cat == "":
+		return
 	if embedded:
 		for e in _entries:
 			if e.key == key:

@@ -1115,7 +1115,7 @@ func _process(_dt: float) -> void:
 		# --menu-panel=browse|host|account|record|rename|settings|insignia|op: the server browser,
 		# the host setup, the sign-in panel, the service record (signed in; rename: the account
 		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
-		if args.has("menu-panel") and menu and menu.browser and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
 			set_meta("panel_open", true)
 			match String(args["menu-panel"]):
 				"account":
@@ -1610,10 +1610,10 @@ func _process(_dt: float) -> void:
 				want -= 1
 		world.set_meta("decor_focused", true)
 	# --manual=category[,entry[,side]] in a battle: the field manual open on that page
-	if args.has("manual") and world.hud and world.hud.manual and world.time > 1.0 and not has_meta("manual_open_battle"):
+	if args.has("manual") and world.hud and world.time > 1.0 and not has_meta("manual_open_battle"):
 		set_meta("manual_open_battle", true)
 		var mq := String(args["manual"]).split(",")
-		world.hud.manual.open(mq[0], mq[1] if mq.size() > 1 else "", int(mq[2]) if mq.size() > 2 else -1)
+		world.hud.open_manual(mq[0], mq[1] if mq.size() > 1 else "", int(mq[2]) if mq.size() > 2 else -1)
 	# --test-fire: every armed man (and every gunner on a gun) fires straight
 	# ahead a few times a second through the real firing path (muzzle tests);
 	# --test-fire=ground puts the rounds into the ground 25 m out (impacts);

@@ -179,7 +179,7 @@ func _ready() -> void:
 	else:
 		main_box.add_child(_big("Server Browser", "Every battle being hosted, online and on your network", _open_browser))
 		main_box.add_child(_big("Host a Battle", "Co-op against the AI, versus, or a mission with friends", func(): _open_host({}),
-			func() -> bool: return host_panel.visible))
+			func() -> bool: return host_panel != null and host_panel.visible))
 		main_box.add_child(_big("Find Match", "Straight into the best open battle, or host one to be found", _find_match))
 	if not OS.has_feature("web"):
 		main_box.add_child(_big("Replays", "Watch a battle saved on this computer", _open_replay))
@@ -279,20 +279,9 @@ func open_settings() -> void:
 ## compiled (which this waits for, in the first seconds after the launch).
 func open_manual(cat := "", key := "", side := -1) -> void:
 	if manual == null:
-		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).new()
-		manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		manual.offset_left = 40
-		manual.offset_right = -40
-		manual.offset_top = 36
-		manual.offset_bottom = -36
-		manual.visible = false
-		manual.closed.connect(func(): manual.visible = false)
-		add_child(manual)
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
 		_cover_menu(manual)
-	if cat != "":
-		manual.open(cat, key, side)
-	else:
-		manual.visible = true
+	manual.open(cat, key, side)
 
 
 ## The Field Manual and Settings cover the menu while they're open, account
@@ -841,9 +830,10 @@ func _over_menu(p: Control) -> void:
 ## (`msg` says why, in the dialog where it can't be missed).
 func show_menu(msg: String) -> void:
 	visible = true
-	var was_lobby := lobby.visible
-	lobby.visible = false
-	main_box.visible = not browser.visible
+	var was_lobby := _in_lobby()
+	if lobby:
+		lobby.hide()
+	main_box.visible = (browser == null or not browser.visible)
 	if _mm_busy and msg != "":
 		# that battle wouldn't take us: Find Match tries the next
 		_mm_next.call_deferred()
@@ -863,15 +853,27 @@ func _say(msg: String, bad := false) -> void:
 	status.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.DIM)
 
 
+func _in_lobby() -> bool:
+	return lobby != null and lobby.visible
+
+
 func _show_lobby() -> void:
 	_mm_busy = false
 	_attempt += 1
 	_join_target = {}
 	dialog.close()
 	_close_panels()
-	browser.visible = false
+	if browser:
+		browser.hide()
 	main_box.visible = false
 	status.text = ""
+	if lobby == null:
+		lobby = LobbyScreen.new()
+		lobby.visible = false
+		_add_multiplayer_screen(lobby)
+		lobby.leave_requested.connect(func():
+			await Net.close_lobby()
+			show_menu(""))
 	lobby.visible = true
 	UiMotion.arrive(lobby, Vector2(0, 1))
 	lobby.reset()
@@ -880,7 +882,7 @@ func _show_lobby() -> void:
 ## The host told us who's in the lobby: that's when a join has worked (and
 ## not before - a host that wants a password, or is full, turns us away first).
 func _on_lobby_updated() -> void:
-	if LocalServer.starting or Net.in_game or not visible or lobby.visible or multiplayer.is_server():
+	if LocalServer.starting or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
 		return
 	if Net.players.has(multiplayer.get_unique_id()) and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if _join_target.is_empty():
@@ -955,25 +957,6 @@ func _observe() -> void:
 # --- multiplayer -----------------------------------------------------------------------
 
 func _build_multiplayer() -> void:
-	browser = ServerBrowser.new()
-	browser.visible = false
-	add_child(browser)
-	_screen(browser)
-	browser.closed.connect(_close_browser)
-	browser.join_requested.connect(_join_entry)
-	browser.direct_requested.connect(_join_direct)
-	browser.host_requested.connect(func(): _open_host({}))
-	lobby = LobbyScreen.new()
-	lobby.visible = false
-	add_child(lobby)
-	_screen(lobby)
-	lobby.leave_requested.connect(func():
-		await Net.close_lobby()
-		show_menu(""))
-	host_panel = HostSetup.new()
-	_attach_side_panel(host_panel, 1260, -305, 315)
-	host_panel.closed.connect(func(): host_panel.visible = false)
-	host_panel.host_requested.connect(_host_with)
 	dialog = JoinDialog.new()
 	add_child(dialog)
 	dialog.cancelled.connect(_on_dialog_cancel)
@@ -987,7 +970,8 @@ func _build_multiplayer() -> void:
 		_mm_busy = false
 		_attempt += 1
 		dialog.close()
-		browser.visible = false
+		if browser:
+			browser.hide()
 		_join_target = {})
 	multiplayer.connected_to_server.connect(func(): dialog.step("Connected: joining the lobby"))
 	Online.join_progress.connect(func(st: String): dialog.step(st))
@@ -995,6 +979,12 @@ func _build_multiplayer() -> void:
 
 ## A screen that takes the menu's place under the title: the server browser,
 ## the lobby.
+func _add_multiplayer_screen(c: Control) -> void:
+	add_child(c)
+	move_child(c, acct_card.get_index())
+	_screen(c)
+
+
 func _screen(c: Control) -> void:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var layout := func():
@@ -1010,17 +1000,31 @@ func _screen(c: Control) -> void:
 	layout.call()
 
 
+func _ensure_browser() -> void:
+	if browser:
+		return
+	browser = ServerBrowser.new()
+	browser.visible = false
+	_add_multiplayer_screen(browser)
+	browser.closed.connect(_close_browser)
+	browser.join_requested.connect(_join_entry)
+	browser.direct_requested.connect(_join_direct)
+	browser.host_requested.connect(func(): _open_host({}))
+
+
 func _open_browser() -> void:
 	_close_panels()
 	main_box.visible = false
 	status.text = ""
+	_ensure_browser()
 	browser.visible = true
 	UiMotion.arrive(browser, Vector2(0, 1))
 
 
 func _close_browser() -> void:
-	browser.visible = false
-	main_box.visible = not lobby.visible
+	if browser:
+		browser.hide()
+	main_box.visible = not _in_lobby()
 
 
 ## The host setup, on the right of the menu (`preset`: a mode or mission to
@@ -1028,6 +1032,11 @@ func _close_browser() -> void:
 func _open_host(preset: Dictionary) -> void:
 	_close_panels()
 	_close_browser()
+	if host_panel == null:
+		host_panel = HostSetup.new()
+		_attach_side_panel(host_panel, 1260, -305, 315)
+		host_panel.closed.connect(host_panel.hide)
+		host_panel.host_requested.connect(_host_with)
 	host_panel.open(preset)
 	_show_setup_panel(host_panel)
 
@@ -1036,7 +1045,8 @@ func _open_host(preset: Dictionary) -> void:
 ## versus battle, as Find Match hosts when there's nothing to join). The
 ## router is checked first, then the lobby opens and the battle is listed.
 func _host_with(opts: Dictionary) -> void:
-	host_panel.visible = false
+	if host_panel:
+		host_panel.hide()
 	_attempt += 1
 	var attempt := _attempt
 	if dialog.mode != JoinDialog.Mode.PROGRESS:
@@ -1144,7 +1154,7 @@ func _on_dialog_cancel() -> void:
 	_join_target = {}
 	_mm_busy = false
 	var mp := multiplayer.multiplayer_peer
-	if mp is ENetMultiplayerPeer and not lobby.visible and not Net.in_game:
+	if mp is ENetMultiplayerPeer and not _in_lobby() and not Net.in_game:
 		Net.leave()
 
 
@@ -1271,7 +1281,7 @@ func _mm_next() -> void:
 ## match, move on to the next battle).
 func _watch_connect(attempt: int, host_name: String) -> void:
 	await get_tree().create_timer(12.0, true, false, true).timeout
-	if attempt != _attempt or lobby.visible or Net.in_game:
+	if attempt != _attempt or _in_lobby() or Net.in_game:
 		return
 	var mp := multiplayer.multiplayer_peer
 	if mp is ENetMultiplayerPeer and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
@@ -1405,7 +1415,7 @@ func open_link(url: String) -> void:
 	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
 		return  # already joining (or hosting) something
 	var mp := multiplayer.multiplayer_peer
-	if lobby.visible or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
+	if _in_lobby() or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
 		dialog.fail("Already in a lobby", "Leave this lobby first to join another battle.")
 		return
 	match String(what[0]):
@@ -1456,11 +1466,14 @@ func _attach_side_panel(p: Control, right: float, top: float, bottom: float) -> 
 	p.offset_bottom = bottom
 	p.set_meta("place", [top, bottom])
 	p.visible = false
-	add_child(p)
-	if dialog:
-		move_child(p, dialog.get_index())
+	_add_under_dialog(p)
 	p.visibility_changed.connect(_side_panels_changed)
 	p.visibility_changed.connect(_mark_items)
+
+
+func _add_under_dialog(p: Control) -> void:
+	add_child(p)
+	move_child(p, dialog.get_index())
 
 
 func _show_setup_panel(p: Control) -> void:
@@ -1560,10 +1573,6 @@ func _build_account() -> void:
 	acct_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(acct_line)
 
-	account_panel = AccountPanel.new()
-	add_child(account_panel)
-	UiKit.fit_center(account_panel, AccountPanel.SIZE)
-	account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
 
 
 func _card_in() -> void:
@@ -1587,6 +1596,11 @@ func _side_panels_changed() -> void:
 
 func _open_account(create := false) -> void:
 	_close_panels()
+	if account_panel == null:
+		account_panel = AccountPanel.new()
+		_add_under_dialog(account_panel)
+		UiKit.fit_center(account_panel, AccountPanel.SIZE)
+		account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
 	account_panel.open(create, name_edit.text)
 
 
