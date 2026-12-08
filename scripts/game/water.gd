@@ -558,13 +558,16 @@ func depth_at(p: Vector3) -> float:
 
 func too_deep(p: Vector3) -> bool:
 	var i := _tm.idx_of(p)
+	# Deep-labelled cells also stay blocked while a water layout is being carved.
+	# (Dry ground, nearly every cell asked about, is answered first.)
+	var b: int = _tm.base[i]
+	if b != TerrainMap.WATER and b != TerrainMap.SHALLOW:
+		return false
 	if on_deck_i(i):
 		return false
-	# Deep-labelled cells also stay blocked while a water layout is being carved.
-	var b: int = _tm.base[i]
 	if b == TerrainMap.WATER:
 		return true
-	return b == TerrainMap.SHALLOW and LEVEL - _tm.deform_at(p) > MAX_WADE_DEPTH + 0.001
+	return LEVEL - _tm.deform_at(p) > MAX_WADE_DEPTH + 0.001
 
 
 ## The shallow cells cell_too_deep would call too deep, all of them at once:

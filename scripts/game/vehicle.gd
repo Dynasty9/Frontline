@@ -1150,6 +1150,12 @@ func _traffic_limit(fwd: Vector3, vmax: float) -> float:
 
 
 var _avoid_cap := INF
+## (scratch for _scan, kept to spare an allocation each look round)
+var _scan_cands: Array[Entity] = []
+## What _scan found hidden, and until when it passes them over: eid -> time.
+var _scan_blocked := {}
+const SCAN_RAYS := 8
+const SCAN_BLOCKED_HOLD := 1.0
 
 
 ## The turn plan for a route (see _plan): which way round it sets off.
@@ -1701,10 +1707,27 @@ func _scan() -> void:
 	var bs := -1e9
 	var eye := turret_pos()
 	var ex := get_exclude()
+	var sight := float(vdef.get("sight", 50.0))
 	var night := 1.0 if is_air() else Vision.night_share(world, team, true)
-	var night_r := float(vdef.get("sight", 50.0)) * night
-	for e in world.units_near(position, maxf(72.0, float(vdef.get("sight", 50.0)) + 20.0)):
-		if e.team == team or e.team < 0:
+	var night_r := sight * night
+	var shoots_air: bool = vdef.get("aa", false) or sam_left > 0
+	var heavy_mg: bool = Defs.WEAPONS.get(String(vdef.get("mg", "")), {}).get("ap", false)
+	var vs_vehicle := 110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)
+	# The crew score everything in sight range first, then look at them best
+	# first: the first one they can actually see is the one they'd have picked
+	# had they looked at every one in turn (the highest score, the earliest
+	# found on a tie), and the ones they'd never have chosen cost no sight
+	# line. A crew looks at a handful a time (SCAN_RAYS), as a soldier does;
+	# one that something was in the way of a moment ago they pass over until
+	# it's worth another look (SCAN_BLOCKED_HOLD), so the next look round
+	# gets to the ones further down. In a crowded fight most are hidden:
+	# they cost a ray each, at every look, every half second.
+	var found := world.units_near(position, maxf(72.0, sight + 20.0), team)
+	var cands: Array[Entity] = _scan_cands
+	var scores := PackedFloat64Array()
+	cands.clear()
+	for e: Entity in found:
+		if e.team < 0:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
 			continue
@@ -1713,14 +1736,14 @@ func _scan() -> void:
 			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
 		var sc := 0.0
 		if e is Vehicle and e.is_air():
-			if vdef.get("aa", false) or sam_left > 0:
+			if shoots_air:
 				sc = 160.0 - d
-			elif Defs.WEAPONS.get(String(vdef.mg), {}).get("ap", false):
+			elif heavy_mg:
 				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
 			else:
 				continue
 		elif e is Vehicle:
-			sc = (110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)) - d
+			sc = vs_vehicle - d
 			if prio == Prio.ARMOUR:
 				sc += 80.0
 			elif prio == Prio.INFANTRY:
@@ -1735,12 +1758,37 @@ func _scan() -> void:
 				sc -= 30.0
 		if e == target:
 			sc += 8.0
-		if sc <= bs:
-			continue
-		if not world.combat.can_see_from(eye, e, ex):
-			continue
-		bs = sc
-		best = e
+		cands.append(e)
+		scores.append(sc)
+	var left := cands.size()
+	var rays := 0
+	var now := world.time
+	if _scan_blocked.size() > 96:
+		for k: int in _scan_blocked.keys():
+			if float(_scan_blocked[k]) <= now:
+				_scan_blocked.erase(k)
+	while left > 0 and rays < SCAN_RAYS:
+		var top := -1
+		var top_sc := -INF
+		for i in cands.size():
+			if scores[i] > top_sc:
+				top_sc = scores[i]
+				top = i
+		if top < 0 or top_sc <= bs:
+			break
+		scores[top] = -INF
+		left -= 1
+		var e: Entity = cands[top]
+		if e != target and float(_scan_blocked.get(e.eid, -1.0)) > now:
+			continue  # (looked at a moment ago, and something was in the way)
+		rays += 1
+		if world.combat.can_see_from(eye, e, ex):
+			bs = top_sc
+			best = e
+			_scan_blocked.erase(e.eid)
+			break
+		_scan_blocked[e.eid] = now + SCAN_BLOCKED_HOLD
+	cands.clear()
 	if vdef.get("aa", false) or sam_left > 0:
 		# a transport on its drop run (Paradrop): slow, low and full of men
 		var plane := Paradrop.plane_for(self, eye, ex, float(vdef.get("sam_range", 160.0)) if sam_left > 0 else 105.0)
@@ -4409,7 +4457,13 @@ func _view_process(dt: float) -> void:
 		visible = v
 		_vis = v
 	_dress_shape()
-	if turret:
+	# Off the screen (or hidden in the fog), the gun's lay, the springs, the
+	# wheels and the aerials go unseen: they're left where they were and
+	# picked up again as she comes into view. A tank is a hundred-odd pieces
+	# to move each time. (Where she is, her engine's sound, her dust and her
+	# fire carry on regardless.)
+	var shown := _vis and _on_screen()
+	if turret and shown:
 		var facing := turret.rotation
 		facing.y = turret_yaw
 		if turret.rotation != facing:
@@ -4438,7 +4492,7 @@ func _view_process(dt: float) -> void:
 				if _turret_rest == Vector3.INF:
 					_turret_rest = turret.position
 				turret.position = _turret_rest + Basis(Vector3.UP, turret_yaw) * Vector3(0, 0, _gun_kick)
-	if _vm and not _vm.mg_mounts.is_empty() and _vis:
+	if _vm and not _vm.mg_mounts.is_empty() and shown:
 		_lay_guns(dt)
 	if _vm and _vm.elev:
 		# laid for indirect fire: the barrel (or the launcher) goes up
@@ -4507,7 +4561,7 @@ func _view_process(dt: float) -> void:
 			Vfx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		_boat_view(dt)
-	elif not rotor and not flight and model:
+	elif not rotor and not flight and model and shown:
 		_suspension(dt, on_ground)
 	if _vm and not _vm.belts.is_empty():
 		# Use the drawn hull: the host can render several frames per simulation tick.
@@ -4541,7 +4595,7 @@ func _view_process(dt: float) -> void:
 				Vfx.set_emitting(engine_exhaust, running)
 		_belt_yaw = yaw
 		_belt_origin = drawn.origin
-	elif on_ground and not wheels.is_empty():
+	elif on_ground and not wheels.is_empty() and shown:
 		var mv := position - _last_pos
 		var fwd := Defs.dir_of(rotation.y)
 		var spd := mv.dot(fwd)
@@ -4549,7 +4603,7 @@ func _view_process(dt: float) -> void:
 			for w in wheels:
 				w.rotation.x -= spd / 0.42
 		_steer_wheels(dt, spd)
-	if _vm and not _vm.antennas.is_empty() and dt > 0.0:
+	if _vm and not _vm.antennas.is_empty() and dt > 0.0 and shown:
 		var camera := get_viewport().get_camera_3d()
 		var near := v and camera != null and camera.global_position.distance_squared_to(global_position) < 10000.0
 		_vm.update_antennas((position - _last_pos) / dt, dt, near)
@@ -4571,6 +4625,30 @@ func _view_process(dt: float) -> void:
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 	_sling_view()
 	_rope_view(dt)
+
+
+## (view) The camera's view this frame, shared by every vehicle (its planes
+## face outwards), and how far outside it a hull still counts as in view (its
+## gun and its shadow reach past its middle).
+static var _view_planes: Array[Plane] = []
+static var _view_frame := -1
+const ON_SCREEN_MARGIN := 14.0
+
+
+## (view) Whether she's in the camera's view, near enough.
+func _on_screen() -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _view_frame:
+		_view_frame = frame
+		var camera := get_viewport().get_camera_3d()
+		_view_planes.clear()
+		if camera:
+			_view_planes.assign(camera.get_frustum())
+	var at := global_position
+	for plane in _view_planes:
+		if plane.distance_to(at) > ON_SCREEN_MARGIN:
+			return false
+	return true
 
 
 ## (view) The snow it carries, in the snow weather (Mats' snow_k). A fresh fall
