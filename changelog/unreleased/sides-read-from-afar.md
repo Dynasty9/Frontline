@@ -9,10 +9,9 @@ before = "men-before.jpg"
 after = "men-after.jpg"
 caption = "A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop)."
 
-[[comparisons]]
-before = "field-before.jpg"
-after = "field-after.jpg"
-caption = "The whole view at the default zoom."
+[[screenshots]]
+file = "field-after.jpg"
+caption = "The whole view at the default zoom: the Rebels behind their wall at the top, the Coalition squad at the bottom."
 +++
 
 - **What you'll notice:** zoomed out to the usual command height, Coalition men pick up a cool steel tone on their
