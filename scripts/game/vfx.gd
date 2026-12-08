@@ -2143,7 +2143,7 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.3, 1.0), Vector2(1, 2.3)])
 	pm.color_ramp = _ramp([0.0, 0.1, 0.5, 1.0], [Color(0.72, 0.61, 0.46, 0.0), Color(0.72, 0.61, 0.46, 0.36), Color(0.75, 0.65, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
 	# (many faint sprites overlapping into one band, not a few lumps)
-	var b := _sys(int(18 * size) if track else int(28 * size), 7.0, pm, dust_haze_mat)
+	var b := _sys(int(24 * size) if track else int(36 * size), 7.0, pm, dust_haze_mat)
 	b.one_shot = false
 	b.explosiveness = 0.0
 	b.randomness = 0.4
