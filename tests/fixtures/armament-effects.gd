@@ -149,6 +149,20 @@ func _ready() -> void:
 	var rigs: Array = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
 	field.fx._explode(p, 0.68, "gau8")
 	check(v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "A cannon strike in the ground raises no shell burst")
+	# an IFV's 25 mm HE: the black puff and its fragments from the pooled
+	# layers, earth only when it bursts on the ground
+	puff_index = field.fx.gunfx._pf.i
+	var spark_index: int = field.fx.gunfx._sp.i
+	field.fx.gunfx.autocannon_burst(p + Vector3.UP * 3.0, 60.0, true)
+	var air_puffs: int = posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count)
+	check(air_puffs > 0 and field.fx.gunfx._sp.i != spark_index, "An autocannon airburst is a pooled puff and fragments")
+	puff_index = field.fx.gunfx._pf.i
+	field.fx.gunfx.autocannon_burst(p, 60.0, false)
+	check(posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count) > air_puffs, "An autocannon round on the ground kicks up earth as well")
+	rigs = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	var small_rigs: Array = v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	field.fx._explode(p, 0.38, "ac")
+	check(v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == small_rigs and v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "An autocannon round raises no shell burst")
 	var panel := p + Vector3.UP * 0.8
 	field.fx.play(Fx.tank_knockout(panel))
 	var mounted: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]

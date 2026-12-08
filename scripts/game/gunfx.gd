@@ -863,6 +863,46 @@ func cannon_strike(p: Vector3, cam_d: float) -> void:
 		ricochet(base + up * 0.1, d, false)
 
 
+## One 25 or 30 mm high-explosive round from an IFV's cannon: a few dozen
+## grams of explosive, so not a little fireball but a crack - a hard yellow-white
+## flash gone in a frame, a tight ball of black smoke punched out of it that
+## greys as it opens and drifts, its fragments spraying out low and fast, and on
+## the ground a short fan of earth kicked up round it. Burst in the air (an
+## airburst over a trench, or on a man) it is the black puff and the fragments
+## alone: what the gunner sees through his sight as a round "on".
+func autocannon_burst(p: Vector3, cam_d: float, in_air: bool) -> void:
+	var q := clampf(1.3 - cam_d / 220.0, 0.35, 1.0) * Settings.fx_mult()
+	var gy := ground_y(p)
+	var up := Vector3.UP
+	var at := p if in_air else Vector3(p.x, gy + 0.12, p.z)
+	flash(at + up * 0.15, 0.75, 0.045, Color(1.0, 0.88, 0.62, 1.0))
+	flash(at + up * 0.15, 1.6, 0.08, Color(1.0, 0.72, 0.42, 0.25))
+	# the fragments: the shell's case breaking up, out fast and low, a few of
+	# them still glowing; in the air they go every way
+	for i in maxi(3, int(8.0 * q)):
+		var d := _jit(1.0)
+		if not in_air:
+			d.y = absf(d.y) * 0.35 + 0.05
+		spark(at + up * 0.1, d.normalized() * randf_range(14.0, 30.0), randf_range(0.05, 0.14), HOT, 0.008, 0.02, 2.5, 9.8, gy)
+	# the black ball: detonation smoke, sooty and dense at first, opening
+	# out and thinning to grey as the wind takes it
+	var soot := Color(0.09, 0.08, 0.07, 0.95)
+	for i in 3 + int(2.0 * q):
+		puff(at + up * 0.4 + _jit(0.2), _jit(2.2) + up * 1.2, 0.2, randf_range(1.2, 1.7), randf_range(1.8, 2.8), soot, 5.0, 0.4, 0.0, 0.8)
+	puff(at + up * 0.7, up * 0.6 + _jit(0.3), 0.4, randf_range(2.0, 2.6), randf_range(3.5, 5.0), Color(0.24, 0.23, 0.21, 0.55), 2.0, 0.3, 0.0, 1.0, 0.08)
+	if in_air:
+		return
+	# the earth it throws: a short fan, not the tall spike of a solid shot
+	var earth := SOIL.lerp(SOIL_GRIT, 0.5)
+	for i in maxi(2, int(5.0 * q + 0.5)):
+		var d := (up + _jit(0.75)).normalized()
+		puff(at, d * randf_range(7.0, 15.0), 0.2, randf_range(0.7, 1.05), randf_range(0.9, 1.4), Color(earth.r, earth.g, earth.b, 0.85), 4.5, 0.0, 3.0, 0.4)
+	for i in maxi(3, int(10.0 * q)):
+		grit(at, (up * randf_range(0.4, 1.0) + _jit(0.8)).normalized() * randf_range(4.0, 11.0), randf_range(0.5, 1.0), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.9), 0.014, 0.03, 1.2, gy)
+	# and the dust it leaves, settling round a blackened scrape
+	puff(at + up * 0.3, _jit(0.6) + up * 0.3, 0.5, randf_range(1.8, 2.6), randf_range(5.0, 8.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.35), 1.6, 0.1, 0.0, 1.0, 0.15)
+
+
 ## A shell or a rocket striking armour plate: for an instant the steel at
 ## the strike is white-hot, and what it throws off is burning metal - a
 ## shower of sparks fanning out from the plate, the heavier drops of it

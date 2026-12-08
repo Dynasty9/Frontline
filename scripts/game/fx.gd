@@ -405,6 +405,11 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			_cannon_strike(p, above_ground, sound_bus)
 			return
 		kind = "he"  # (on armour, the plate strike: hull_strike has had it)
+	if kind == "ac":
+		if not on_hull:
+			_autocannon_burst(p, above_ground, sound_bus)
+			return
+		kind = "he"
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
 	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
@@ -449,6 +454,24 @@ func _cannon_strike(p: Vector3, above_ground: float, sound_bus: StringName) -> v
 		gunfx.cannon_strike(p, _cam_d(p))
 	if above_ground < 1.6 and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 0.9, 0.35)
+
+
+## An IFV's 25 or 30 mm high-explosive round: a sharp crack, not a boom, a
+## flash too brief to light much, the black puff and its fragments
+## (GunFx.autocannon_burst), and on the ground a scorched scrape in the grass.
+func _autocannon_burst(p: Vector3, above_ground: float, sound_bus: StringName) -> void:
+	Sfx.play("small_boom", p, -4.0, randf_range(1.2, 1.45), sound_bus)
+	if randf() < 0.5:
+		_light(p, 2.2, 8.0, 0.5 if above_ground < 1.6 else 0.0)
+	var in_air := above_ground > 0.8
+	if _visible_at(p):
+		gunfx.autocannon_burst(p, _cam_d(p), in_air)
+	if not in_air and world.atmo and world.atmo.grass:
+		world.atmo.grass.scar(p, 1.1, 0.5)
+	if world.cam:
+		var d := world.cam.focus_pos.distance_to(p)
+		if d < 20.0 and Settings.get_v("shake"):
+			world.cam.shake(0.06 * (1.0 - d / 20.0))
 
 
 ## A wall, a storey or a building coming down: the rumble of it, the ground

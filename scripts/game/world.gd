@@ -841,6 +841,15 @@ func _debug_rocket_pass() -> void:
 			tgt.y = ground_y(tgt) + 0.05
 			fx_event([Fx.EXPLODE, tgt, 0.38, "he", false, Vector3.ZERO, GunFx.flight_time("gmg", o.distance_to(tgt))])
 			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "gmg", 0])
+		"autocannon":
+			# an IFV's 25 mm HE from 60 m off, walking across the focus a round at a
+			# time (FL_DEBUG_ROCKETS=0.3 for a burst); FL_DEBUG_AC_VFX picks the look
+			var o := at - across * 60.0 + Vector3(0, 2.6, 0)
+			var tgt := at + across * (fmod(time * 2.3, 1.0) * 10.0 - 5.0)
+			tgt.y = ground_y(tgt) + 0.05
+			var look := OS.get_environment("FL_DEBUG_AC_VFX") if OS.has_environment("FL_DEBUG_AC_VFX") else "ac"
+			fx_event([Fx.EXPLODE, tgt, 0.38, look, false, Vector3.ZERO, GunFx.flight_time("ac", o.distance_to(tgt))])
+			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "ac", 0])
 		"decoys":
 			var up := OS.get_environment("FL_DEBUG_ROCKETS_UP").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_UP") else 25.0
 			fx_event([Fx.DECOYS, 0, at - across * 12.0 + Vector3(0, up, 0), across * 110.0])
