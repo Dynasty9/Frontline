@@ -13,7 +13,9 @@ plays exactly as before, and determinism holds.
    highlighting, no shader-editor checks and no line numbers in errors, and they
    bloat the scripts around them. They move to `scripts/shaders/`, one file at a
    time, with the built shader text compared byte for byte before and after.
-   Started with atmosphere.gd (ground, roads, scenery bake, backdrop, post).
+   Done: atmosphere.gd (ground, roads, scenery bake, backdrop, post; #466),
+   water_view.gd (sea and river surface, wakes, splashes, slicks, caustics,
+   shoreline). mats.gd waits for the open pull requests that change it.
 2. **Split the grab-bag scripts by the sections they already have.**
    atmosphere.gd (sky, ground, rain, snow, flares, the clock, cinematic
    lighting, roads), wildlife.gd (each kind of animal), vfx.gd (explosions,
