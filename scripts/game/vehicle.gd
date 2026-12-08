@@ -4247,7 +4247,10 @@ func _no_progress(i: int, nxt: Vector3, dt: float) -> bool:
 		_prog_d = d
 		_prog_t = 0.0
 		return false
-	_prog_t += dt
+	# (only while it's under way: one waiting - for a gun to stow, a column
+	# to close up - is the other watchdogs' business)
+	if absf(speed) > 0.5:
+		_prog_t += dt
 	if _prog_t < CIRCLING_T:
 		return false
 	_prog_t = 0.0
