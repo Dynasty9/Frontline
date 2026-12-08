@@ -60,6 +60,51 @@ static func is_foot(variant: int) -> bool:
 	return variant == FOOT or variant == SUSPENSION
 
 
+## What each kind is called (the HUD's name for it).
+const TITLES := ["Road Bridge", "Quay", "Stone Bridge", "Truss Bridge", "Timber Bridge", "Bailey Bridge", "Pontoon Bridge", "Footbridge", "Rope Bridge"]
+
+
+static func title(variant: int) -> String:
+	return TITLES[clampi(variant, 0, TITLES.size() - 1)]
+
+
+## How much a bridge takes before its middle spans drop into the river (in
+## damage, as a blast does it to a building: a 155 mm shell does a few
+## hundred, a 500 lb bomb near a thousand). Masonry a yard thick soaks up
+## the most; a rope bridge goes to the first shell on it.
+const HP := [5000.0, 99999.0, 6000.0, 4000.0, 1800.0, 2800.0, 1500.0, 700.0, 400.0]
+
+
+static func hp_of(variant: int) -> float:
+	return HP[clampi(variant, 0, HP.size() - 1)]
+
+
+## How much of a bridge falls when it's brought down: its middle, this far
+## either side of the centre (as a share of its length). The stubs out from
+## the banks still stand.
+const GAP := 0.32
+
+
+## Engineer-seconds to mend a fallen bridge `length` long: the spans to
+## clear and the gap to close with what's to hand (a panel bridge or the
+## pontoons go back quicker than stone).
+static func repair_time(variant: int, length: float) -> float:
+	var k: float = [1.0, 1.0, 1.4, 1.1, 0.7, 0.6, 0.6, 0.45, 0.35][clampi(variant, 0, 8)]
+	return (40.0 + 2.0 * length) * k
+
+
+## The colour of what a fallen bridge throws up (its debris and its dust).
+static func color_of(variant: int) -> Color:
+	match variant:
+		ARCH:
+			return Color(0.56, 0.53, 0.48)
+		TIMBER, PONTOON, SUSPENSION:
+			return Color(0.42, 0.33, 0.22)
+		TRUSS, BAILEY, FOOT:
+			return Color(0.3, 0.31, 0.3)
+	return Color(0.58, 0.56, 0.52)
+
+
 static func half_width(kind: String) -> float:
 	return HALF_WIDTH[variant_of(kind)]
 

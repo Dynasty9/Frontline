@@ -827,8 +827,8 @@ static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
 
 ## A merged mesh remembers its surfaces' lod lists, so merging it again
 ## (into a block) keeps them even where its triangles have to be read back
-## from the renderer (a host builds its models before it has a view, without
-## keep_flat): its corners come back in the order they went in.
+## from the renderer (whatever was built without keep_flat): its corners come
+## back in the order they went in.
 static func _remember_lods(am: ArrayMesh, si: int, g: Dictionary) -> void:
 	var parts: Array = g.get("lod", [])
 	if parts.is_empty():
@@ -843,9 +843,10 @@ static func _remember_lods(am: ArrayMesh, si: int, g: Dictionary) -> void:
 ## blocks as the camera comes near (StructureView). Without them each one is
 ## read back from the graphics card, a millisecond and more apiece with the
 ## frame waiting. A mesh read back once kept them the same way, so this holds
-## nothing that merging didn't, only sooner. (Only while a view builds that
-## scenery: a host builds the whole map's models before it has a view, and
-## every one keeping its triangles would hold a gigabyte more.)
+## nothing that merging didn't, only sooner. (Only where there's a view to
+## merge for, a host's included: it builds the whole map's models before its
+## view exists, and keeps some 200 MB more for the ones it never merges, a
+## town's walls read back being the best part of a minute of merging.)
 static var keep_flat := false
 
 
@@ -942,8 +943,18 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.lod_bias = SHADOW_LOD_BIAS
 	mi.set_meta(&"shadow_proxy", true)
 	return mi
+
+
+## How much sooner a shadow proxy steps down its levels of detail than the
+## meshes it shadows for (GeometryInstance3D.lod_bias; 1 is the same). The sun
+## draws a block's proxy into each of its four shadow maps, three times the
+## triangles the view itself draws, and a shadow a few texels across shows
+## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
+## million triangles lighter and looked the same.
+const SHADOW_LOD_BIAS := 0.25
 
 
 ## The parts that went into the merged meshes let go of their meshes now, and
@@ -1244,7 +1255,11 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx = arr[Mesh.ARRAY_INDEX]
 	var lod = null
-	if idx != null and not (idx as PackedInt32Array).is_empty():
+	# (a mesh merged here with levels of its own is already flat: its index
+	# is only there for the levels, corner k drawn as corner k (lod_surface),
+	# so it needs no unpicking, a loop over every corner in script)
+	var identity: bool = idx != null and (mesh.get_meta(&"lod_parts", {}) as Dictionary).has(si) and (idx as PackedInt32Array).size() == v.size()
+	if idx != null and not (idx as PackedInt32Array).is_empty() and not identity:
 		var ii: PackedInt32Array = idx
 		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})
 		if chains.has(si) and not (chains[si] as Array).is_empty():

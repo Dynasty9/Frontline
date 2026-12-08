@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/high-shadows-no-pcss.md",
+  "summary": "The sun's light_angular_distance (PCSS) is 0 on shadow level 2 (Medium and High presets); only Ultra (level 3) widens it.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A shadow-edge trade: at play distance the change can't be told apart in a still (separate runs light the scene differently, which swamps it), so the entry states what changes and the measured saving: the sun's softness swapped in 50 alternating blocks of 10 frames in one running game, fastest tenth of each.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

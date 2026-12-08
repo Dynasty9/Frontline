@@ -892,12 +892,20 @@ func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool
 	var steps := maxi(1, ceili(distance * 2.0))
 	var previous := cell_of(a)
 	var previous_point := a
+	# (asked many times a tick for every vehicle's way ahead: the water and
+	# the grid are looked up once, not at every half metre)
+	# Only ground the map calls water can be too deep (the same 1 m cells).
+	var water: WaterMap = terrain.world.water if terrain else null
+	var ground := terrain.base if water else PackedByteArray()
+	var grid := (tkind if tracks else vkind) if vehicle else PackedByteArray()
 	for j in range(1, steps + 1):
 		var p := a.lerp(b, float(j) / steps)
-		var c := cell_of(p)
-		if terrain and terrain.world.water and terrain.world.water.too_deep(p):
-			return false
-		if (vkind_at(p, tracks) == SOLID) if vehicle else not _foot_clear(p):
+		var c := Vector2i(clampi(floori(p.x + H), 0, N - 1), clampi(floori(p.z + H), 0, N - 1))
+		if water:
+			var kind := ground[c.y * N + c.x]
+			if (kind == TerrainMap.WATER or kind == TerrainMap.SHALLOW) and water.too_deep(p):
+				return false
+		if (grid[c.y * N + c.x] == SOLID) if vehicle else not _foot_clear(p):
 			return false
 		if c.x != previous.x and c.y != previous.y:
 			# Into a diagonal neighbour: the line passes through one of the two
@@ -979,6 +987,7 @@ class NavRows:
 	var trench: PackedByteArray
 	var crater: PackedByteArray
 	var rubble: PackedByteArray
+	var riprap: PackedByteArray
 	var base: PackedByteArray
 	var woods: PackedByteArray
 	var hot: PackedByteArray
@@ -1006,6 +1015,7 @@ class NavRows:
 			trench = t.trench
 			crater = t.crater
 			rubble = t.rubble
+			riprap = t.riprap
 			base = t.base
 			woods = t.woods
 		hot = nav.heat
@@ -1057,6 +1067,9 @@ class NavRows:
 					elif rubble[idx] > 0:
 						sv = 2.2
 						si = 1.2
+					elif riprap[idx] > 0 and base[idx] != TerrainMap.ROAD:
+						sv = 3.2
+						si = 1.45
 					else:
 						var kind: int = base[idx]
 						if kind == TerrainMap.ROAD:

@@ -2,7 +2,8 @@ class_name TerrainMap
 extends RefCounted
 ## What the ground itself does for you, cell by cell (1 m, over the whole map):
 ## roads (fast, exposed), mud (slow, exposed), woods (concealment, light
-## cover), craters (dug-in light cover, slow for vehicles) and rubble. On top
+## cover), craters (dug-in light cover, slow for vehicles), rubble, and the rip
+## rap armouring the banks (RipRap: rough going, light cover). On top
 ## of that, a cover map: every cell next to something solid knows how good the
 ## cover is (heavy / light) and which way it protects. Built on every peer from
 ## the same data (map seed, roads, structures, explosions) and patched as
@@ -11,8 +12,10 @@ extends RefCounted
 static var N := 1024
 static var H := 512.0
 
-enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW}
-const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows"]
+# (RIPRAP is never a cell's base kind, which stays what it was under the
+# stones: kind_at reads it from its own layer, like trenches and craters)
+enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW, RIPRAP}
+const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows", "Rip rap"]
 
 # cover levels as stored (+1 so they fit a byte): 0 exposed, 1 none, 2 light, 3 heavy
 const EXPOSED := -1
@@ -34,6 +37,7 @@ var cdir := PackedByteArray()  # direction the cover faces (0..7) or OMNI
 var solid := PackedByteArray()  # inside a wall or building (nowhere to stand)
 var trench := PackedByteArray()  # inside a dug trench
 var netted := PackedByteArray()  # under a camouflage net
+var riprap := PackedByteArray()  # stone armouring a bank (RipRap.paint, from the water's shapes on every peer)
 var biome_img: Image
 var _dirs: Array[Vector2] = []
 var version := 0  # bumps whenever cover / kinds change (UI caches)
@@ -55,7 +59,7 @@ var landform_progress := 0.0
 func _init(w) -> void:
 	world = w
 	landform = Landform.new(N)
-	for a in [base, crater, rubble, woods, cdir, solid, trench, netted]:
+	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap]:
 		a.resize(N * N)
 	cov.resize(N * N)
 	cov.fill(1)
@@ -405,6 +409,8 @@ func kind_at(p: Vector3) -> int:
 		return CRATER
 	if rubble[i] > 0:
 		return RUBBLE
+	if riprap[i] > 0 and base[i] != ROAD:
+		return RIPRAP
 	if woods[i] > 0 and base[i] != ROAD:
 		return WOODS
 	return base[i]
@@ -432,13 +438,14 @@ func cover_vs(p: Vector3, from: Vector3) -> int:
 
 
 func _base_cover(i: int) -> int:
-	return ground_cover(crater[i], rubble[i], woods[i], base[i])
+	return ground_cover(crater[i], rubble[i], woods[i], base[i], riprap[i])
 
 
-## The cover the ground itself gives: a crater, rubble or trees (not on a
-## road) are light cover; a road or mud leaves you exposed.
-static func ground_cover(cr: int, ru: int, wo: int, ba: int) -> int:
-	if cr > 0 or ru > 0 or (wo > 0 and ba != ROAD):
+## The cover the ground itself gives: a crater, rubble, the boulders of a
+## bank's rip rap or trees (not on a road) are light cover; a road or mud
+## leaves you exposed.
+static func ground_cover(cr: int, ru: int, wo: int, ba: int, rr := 0) -> int:
+	if cr > 0 or ru > 0 or ((wo > 0 or rr > 0) and ba != ROAD):
 		return LIGHT
 	if ba == ROAD or ba == MUD:
 		return EXPOSED
@@ -464,6 +471,11 @@ func _surface_speed(p: Vector3, vehicle: bool, tracked: bool) -> float:
 			return 0.65 if vehicle else 0.85
 		RUBBLE:
 			return 0.8 if vehicle else 0.85
+		RIPRAP:
+			# boulders the size of a man's chest, loose underfoot and sloping
+			# to the water: picked over on foot, crawled over by tracks, and a
+			# wheel spins and slides on them
+			return (0.5 if tracked else 0.35) if vehicle else 0.68
 		SHALLOW:
 			return 0.45 if vehicle else 0.5  # wading: slow going for men and machines
 	return 1.0
@@ -472,9 +484,14 @@ func _surface_speed(p: Vector3, vehicle: bool, tracked: bool) -> float:
 ## Chance-to-hit multiplier from the ground the target stands on (physical cover
 ## like walls is handled by line of fire; this covers what bullets can't see:
 ## dips, undergrowth, rubble heaps, and being caught out on a road or in mud).
-func hit_mul(target: Vector3, shooter: Vector3) -> float:
+## `prone`: the man is lying down (among a bank's rip rap, only he is hidden).
+func hit_mul(target: Vector3, shooter: Vector3, prone := false) -> float:
 	var k := kind_at(target)
 	match k:
+		RIPRAP:
+			# lying among the boulders a man shows between them; standing,
+			# they come up to his knees and hide nothing
+			return 0.7 if prone else 0.95
 		CRATER:
 			return 0.6
 		WOODS:
@@ -530,6 +547,8 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 		return 2.8 if vehicle else 1.2
 	if rubble[idx] > 0:
 		return 2.2 if vehicle else 1.2
+	if riprap[idx] > 0 and base[idx] != ROAD:
+		return 3.2 if vehicle else 1.45  # (round by the bank's top if there's a way)
 	match base[idx]:
 		ROAD:
 			return 0.6 if vehicle else 0.85
@@ -676,7 +695,7 @@ func _tree_woods(p: Vector3, delta: int) -> void:
 				# (_refresh_cell, written out: a wood is two thousand trees, each
 				# shading forty-odd cells)
 				if cov[i] - 1 <= LIGHT and (cdir[i] == 255 or cdir[i] == OMNI):
-					var b := ground_cover(crater[i], rubble[i], woods[i], base[i])
+					var b := ground_cover(crater[i], rubble[i], woods[i], base[i], riprap[i])
 					cov[i] = b + 1
 					cdir[i] = OMNI if b == LIGHT else 255
 				if _nav_hold:
@@ -732,6 +751,7 @@ func tick(budget := 2500) -> void:
 		job.crater = crater
 		job.woods = woods
 		job.base = base
+		job.riprap = riprap
 		jobs.append(job)
 	if jobs.size() == 1:
 		(jobs[0] as CoverJob).run()
@@ -820,6 +840,7 @@ class CoverJob:
 	var crater := PackedByteArray()
 	var woods := PackedByteArray()
 	var base := PackedByteArray()
+	var riprap := PackedByteArray()
 	var out := PackedByteArray()
 
 	func run() -> void:
@@ -933,7 +954,7 @@ class CoverJob:
 			# what the ground itself gives (TerrainMap.ground_cover, with the rubble just found)
 			var ba := base[i]
 			var bc := NONE
-			if crater[i] > 0 or rub > 0 or (woods[i] > 0 and ba != ROAD):
+			if crater[i] > 0 or rub > 0 or ((woods[i] > 0 or riprap[i] > 0) and ba != ROAD):
 				bc = LIGHT
 			elif ba == ROAD or ba == MUD:
 				bc = EXPOSED
@@ -1114,7 +1135,7 @@ func refresh_cells(cells: PackedInt32Array) -> void:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
 		if lvl <= LIGHT and (d == 255 or d == OMNI):
-			var b := ground_cover(crater[i], rubble[i], woods[i], base[i])
+			var b := ground_cover(crater[i], rubble[i], woods[i], base[i], riprap[i])
 			cov[i] = b + 1
 			cdir[i] = OMNI if b == LIGHT else 255
 		if _nav_hold:

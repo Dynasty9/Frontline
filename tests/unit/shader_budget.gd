@@ -57,6 +57,7 @@ func test_every_scene_shader_keeps_to_compatibility_s_texture_units() -> void:
 		"grass": [MapDims.shader(Grass.GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX],
 		"bushes": [MapDims.shader(Grass.BUSH_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX],
 		"stones": [Grass.STONE_SHADER, 0],
+		"rip rap": [MapDims.shader(RipRapView.SHADER), 0],
 		"woodland": [MapDims.shader(Woodland.SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX],
 		"trench walls": [TrenchNet.WALL_SHADER, CloudShadow.PROBES],
 		"trench berms": [TrenchNet.BERM_SHADER, CloudShadow.PROBES],

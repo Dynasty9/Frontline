@@ -115,6 +115,8 @@ var drones: Array = []
 
 const HCELL := 12.0
 var _uhash := {}
+var _scan_teams: Dictionary[Vector2i, int] = {}
+var _scan_neighbours := {}
 var perception_cells: Array[Vector2i] = []
 var perception_min_d2 := PackedFloat32Array()
 var perception: RefCounted
@@ -231,14 +233,17 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (Structure.warm_tree_shapes). True once they're all there.
+## (Structure.warm_tree_shapes) and the sandbag runs of the Rebels'
+## headquarters (BuildingDepot.warm_bags). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
 	VehicleModels.step_spares(budget_us)
 	if not VehicleModels.spares_ready():
 		return false
-	return Structure.warm_tree_shapes(budget_us)
+	if not Structure.warm_tree_shapes(budget_us):
+		return false
+	return BuildingDepot.warm_bags()
 
 
 ## The squads each side starts a battle with (see MapGen.generate).
@@ -841,6 +846,15 @@ func _debug_rocket_pass() -> void:
 			tgt.y = ground_y(tgt) + 0.05
 			fx_event([Fx.EXPLODE, tgt, 0.38, "he", false, Vector3.ZERO, GunFx.flight_time("gmg", o.distance_to(tgt))])
 			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "gmg", 0])
+		"autocannon":
+			# an IFV's 25 mm HE from 60 m off, walking across the focus a round at a
+			# time (FL_DEBUG_ROCKETS=0.3 for a burst); FL_DEBUG_AC_VFX picks the look
+			var o := at - across * 60.0 + Vector3(0, 2.6, 0)
+			var tgt := at + across * (fmod(time * 2.3, 1.0) * 10.0 - 5.0)
+			tgt.y = ground_y(tgt) + 0.05
+			var look := OS.get_environment("FL_DEBUG_AC_VFX") if OS.has_environment("FL_DEBUG_AC_VFX") else "ac"
+			fx_event([Fx.EXPLODE, tgt, 0.38, look, false, Vector3.ZERO, GunFx.flight_time("ac", o.distance_to(tgt))])
+			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "ac", 0])
 		"decoys":
 			var up := OS.get_environment("FL_DEBUG_ROCKETS_UP").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_UP") else 25.0
 			fx_event([Fx.DECOYS, 0, at - across * 12.0 + Vector3(0, up, 0), across * 110.0])
@@ -1013,6 +1027,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 	if kind == "trench":
 		half.x += TrenchNet.HALF_W
 		half.y = maxf(half.y, 2.0)
+	if kind == "field_bridge":
+		return _field_bridge_error(team, pos, yaw)
 	if not terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
 	var c := Vector2(pos.x, pos.z)
@@ -1088,6 +1104,80 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 		if not ok:
 			return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
 	return ""
+
+
+## The longest field bridge engineers can throw across (m): a Bailey's
+## longest single span, a pontoon bridge as many boats as a company carries.
+const FIELD_BRIDGE_MAX := 60.0
+
+
+## Where a field bridge laid across the water at `pos` would run, `yaw` the way
+## across: [its middle, its length], from a couple of metres up one bank to a
+## couple up the other; [] if there's no bank within reach either way, or the
+## way across meets a bridge already there.
+func field_bridge_span(pos: Vector3, yaw: float) -> Array:
+	if water.is_empty() or not water.wet_at(pos):
+		return []
+	var f := Defs.dir_of(yaw)
+	var reach := PackedFloat32Array()
+	for sd: float in [-1.0, 1.0]:
+		var d := 0.0
+		var dry := -1.0
+		while d < FIELD_BRIDGE_MAX:
+			d += 0.5
+			var q := pos + f * (sd * d)
+			if water.on_deck(q):
+				return []
+			if not water.wet_at(q):
+				dry = d
+				break
+		if dry < 0.0:
+			return []
+		reach.append(dry + 2.0)
+	var length := reach[0] + reach[1]
+	if length > FIELD_BRIDGE_MAX:
+		return []
+	var mid := pos + f * ((reach[1] - reach[0]) * 0.5)
+	return [Vector3(mid.x, 0.0, mid.z), length]
+
+
+## The way across the water at `pos` a field bridge is shortest (square
+## across the stream), as a yaw; INF if there's no way across here.
+func field_bridge_yaw(pos: Vector3) -> float:
+	var best := INF
+	var best_len := INF
+	for i in 24:
+		var y := i * PI / 24.0
+		var sp := field_bridge_span(pos, y)
+		if not sp.is_empty() and float(sp[1]) < best_len - 0.01:
+			best_len = sp[1]
+			best = y
+	return best
+
+
+func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
+	if water.is_empty() or not water.wet_at(pos):
+		return "A field bridge goes across water: click on the river where it's to cross."
+	var sp := field_bridge_span(pos, yaw)
+	if sp.is_empty():
+		return "Too wide to bridge here (%d m at most), or there's a bridge in the way." % int(FIELD_BRIDGE_MAX)
+	var mid: Vector3 = sp[0]
+	var half := Vector2(3.5, float(sp[1]) * 0.5)
+	if not Defs.in_map(mid, 8.0 + half.y):
+		return "Too close to the map edge."
+	var c := Vector2(mid.x, mid.z)
+	for st in structures_near(mid, half.y + 16.0):
+		if st.skind == "floor":
+			continue
+		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
+			return "Blocked by %s." % st.display_name()
+	# (from a bank you hold: a working FOB near one end of it)
+	for st in structures:
+		if st.skind == "fob" and st.team == team and st.built and not st.wrecked:
+			for e: float in [-1.0, 1.0]:
+				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
+					return ""
+	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
 
 
 func push_props(e: Entity, d: Dictionary) -> void:
@@ -1965,6 +2055,19 @@ func _process(_dt: float) -> void:
 ## dressing), then the entities and the cover map a slice at a time.
 func _load_tick() -> void:
 	var t0 := Time.get_ticks_usec()
+	_load_tick_steps()
+	load_spare_us = maxi(0, LOAD_SLICE_US - (Time.get_ticks_usec() - t0))
+
+
+## (client, loading) What this frame's _load_tick left of its slice:
+## StructureView spends that as well on the scenery in view, so a frame of
+## the loading screen does as much once the entities are all in as it did
+## while they came.
+var load_spare_us := 0
+
+
+func _load_tick_steps() -> void:
+	var t0 := Time.get_ticks_usec()
 	if _load_t0 == 0:
 		_load_t0 = t0
 	if not _join_end:
@@ -2135,7 +2238,15 @@ func _ground_done() -> void:
 	if w and not w.is_empty():
 		water.deck = w.deck
 		water.mask = w.mask
+		water.riprap = w.riprap
+		if water.riprap:
+			water.riprap.water = water
 		water.version += w.version
+		# (the water was laid out with all the map's own bridges
+		# standing: the ones down since, and those thrown across, as they are)
+		for st: Structure in structures:
+			if st.skind == "bridge" and not st.gone:
+				st._sync_deck(true)
 	terrain.version += 1
 	_load_mark("ground")
 	_rebuild_roads()
@@ -2324,6 +2435,8 @@ func _rebuild_uhash() -> void:
 			var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
 			nearest = minf(nearest, gap.length_squared())
 			perception_min_d2[i] = nearest
+	var previous_teams := _scan_teams
+	_scan_teams = {}
 	_uhash.clear()
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
@@ -2357,6 +2470,8 @@ func _rebuild_uhash() -> void:
 			contact_values[contact_count + 1] = v.position.z
 			contact_values[contact_count + 2] = factor
 			contact_count += 3
+	if previous_teams != _scan_teams:
+		_scan_neighbours.clear()
 	if perception:
 		contact_meta.resize(contact_count)
 		contact_values.resize(contact_count)
@@ -2370,6 +2485,24 @@ func _hadd(e: Entity) -> void:
 		a = []
 		_uhash[k] = a
 	a.append(e)
+	if not perception and e.team >= 0:
+		_scan_teams[k] = _scan_teams.get(k, 0) | (1 << e.team)
+
+
+## Men in the same patch of ground search the same occupied cells, nearest
+## first. Their individual range, concealment and line of sight still decide
+## which contacts they see. Only cell membership is shared across ticks.
+func scan_neighbours(cell: Vector2i, team: int) -> PackedInt32Array:
+	var cache_key := Vector3i(cell.x, cell.y, team)
+	if _scan_neighbours.has(cache_key):
+		return _scan_neighbours[cache_key]
+	var found := PackedInt32Array()
+	var enemy_bits := ~(1 << team) if team >= 0 else -1
+	for i in perception_cells.size():
+		if int(_scan_teams.get(cell + perception_cells[i], 0)) & enemy_bits:
+			found.append(i)
+	_scan_neighbours[cache_key] = found
+	return found
 
 
 ## Soldiers (not hidden) and vehicles within r of p. Server only.
@@ -2870,7 +3003,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				sq.order_fire_mission(d.pos, kind)
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
-			if tgt and tgt.team == team:
+			# (a bridge is anybody's to mend or finish, whoever began it)
+			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == "bridge")):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)

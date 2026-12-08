@@ -150,6 +150,7 @@ const PATTERN := {
 	"wire": "triple-strand concertina on steel pickets (Rebels: wooden stakes)", "tank_trap": "Czech hedgehog: steel angle (Rebels: old rails)",
 	"mines": "M15 / TM-62 anti-tank and M14 / PMN anti-personnel mines, marked on the friendly side",
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
+	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
 }
 
 var _cat := ""

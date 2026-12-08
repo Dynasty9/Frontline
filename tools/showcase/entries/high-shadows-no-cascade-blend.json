@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/high-shadows-no-cascade-blend.md",
+  "summary": "directional_shadow_blend_splits is on only at shadow level 3 (Ultra and Cinematic presets).",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A shadow trade whose seam is hard to catch in a still at play distance, and separate runs light the scene differently, so the entry states what changes and the measured saving: cascade blending swapped in 50 alternating blocks of 10 frames in one running game, fastest tenth of each.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
