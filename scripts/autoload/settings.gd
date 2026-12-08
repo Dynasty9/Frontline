@@ -16,6 +16,9 @@ const CINEMATIC_KEYS := ["shadow_fit", "light_shadows", "phys_sky", "lens", "sha
 # 2): it resolves over several frames, so wires, fences, poles and roof edges
 # stop crawling as the camera moves, which MSAA + SMAA can't do, and it keeps
 # the procedural surfaces as sharp as MSAA does even in a fast pan.
+# High keeps models at full detail out to Medium distance (lod 1: a mesh LOD
+# threshold of 2 pixels): Far, as Ultra has it, costs about 3 ms a frame at
+# 1080p for detail too far off to tell apart.
 const PRESETS := {
 	"low": {"shadows": 1, "ssao": false, "ao_q": 0, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 1, "scale": 0.77,
 		"upscaler": 1, "dyn_res": true, "grass": 0, "wildlife": 0, "effects": 0, "decals": false, "ragdolls": false, "post": false, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 0, "aniso": 1, "water": 0, "mountain_clouds": 1, "cloud_shadows": false, "contact_shadows": false,
@@ -24,7 +27,7 @@ const PRESETS := {
 		"upscaler": 1, "dyn_res": false, "grass": 1, "wildlife": 1, "effects": 1, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 1, "aniso": 2, "water": 1, "mountain_clouds": 2, "cloud_shadows": false, "contact_shadows": false,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
-		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
+		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
 		"upscaler": 2, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": true, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 4, "water": 3, "mountain_clouds": 4, "cloud_shadows": true, "contact_shadows": true,
@@ -84,7 +87,7 @@ var v := {
 	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
 	"vsync": true, "fps_cap": 0, "perf": 1, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
-	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 2, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
+	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
 	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0,

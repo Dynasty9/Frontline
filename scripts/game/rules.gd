@@ -405,8 +405,28 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		notify(peer, team, "Not enough supply at a nearby FOB for %s (%d)." % [def.name, def.cost])
 		return null
 	world.battle.spent(peer, team, int(def.cost))
-	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
 	var props := {"skind": kind, "team": team, "owner": peer, "pos": pos, "yaw": yaw, "built": false, "progress": 0.0}
+	if kind == "field_bridge":
+		# a Bailey launched across (the Coalition's) or a pontoon bridge
+		# floated across (the Rebels'), from bank to bank
+		var sp := world.field_bridge_span(pos, yaw)
+		var v := BridgeModels.BAILEY if team == 0 else BridgeModels.PONTOON
+		pos = sp[0]
+		# (launched from the bank our side holds: its near end, -z, toward our FOBs)
+		var out := Defs.dir_of(yaw) * (float(sp[1]) * 0.5)
+		var near := INF
+		var far := INF
+		for f in fobs(team, false):
+			near = minf(near, Defs.flat(f.position - (pos + out)).length())
+			far = minf(far, Defs.flat(f.position - (pos - out)).length())
+		if far < near:
+			yaw = wrapf(yaw + PI, -PI, PI)
+			props["yaw"] = yaw
+		props["skind"] = "bridge"
+		props["variant"] = v
+		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
+	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
+	props["pos"] = pos
 	if size != Vector3.ZERO:
 		props["size"] = size
 	if kind == "fob":

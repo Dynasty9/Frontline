@@ -1123,6 +1123,50 @@ func scenario(sname: String) -> void:
 					sq.order_move(Vector3(-80, 0, 75), Vector3(-1, 0, 0))
 					hv.order_move(Vector3(-78, 0, 68))
 					tk.order_move(Vector3(-82, 0, 86)))
+		"bridge_down":
+			# one road bridge over a river with no ford: bombed at the start, it
+			# drops its middle into the water and the humvee parked on it goes in
+			# too, and the rifle squad sent over is stuck on the near bank;
+			# engineers mend it and the squad crosses. Up the river, a second
+			# engineer team throws a field bridge across, and a humvee drives
+			# over it.
+			var w: WaterMap = world.water
+			var bend := func(z: float) -> float: return -40.0 + 4.0 * sin(z * 0.02)
+			var pts := PackedVector3Array()
+			var rz := -MapDims.HALF - 24.0
+			while rz <= MapDims.HALF + 24.0:
+				pts.append(Vector3(bend.call(rz), 0, rz))
+				rz += 10.0
+			w.rivers = [{"pts": pts, "w": 20.0}]
+			var cx: float = bend.call(0.0)
+			w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
+			w.paint_kinds()
+			w.carve()
+			world.nav.build_boat_grid(w)
+			_spawn_bridges()
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12), Vector3(-30, 0, 6))
+			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
+			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
+			var lost = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx - 6.0, 0.06, 0.0), "yaw": -PI * 0.5})
+			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 80), "yaw": -PI * 0.5})
+			lost.order_stop()
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					# (a stick of heavy bombs across the eastern span)
+					for k in 9:
+						world.combat.explode(Vector3(cx + 3.0 + (k % 3 - 1) * 1.5, 0.5, (k / 3 - 1) * 1.5), {"dmg": 220.0, "radius": 3.0, "struct_mult": 3.0, "size": 2.0, "team": -1}))
+				world.get_tree().create_timer(2.5, true, true).timeout.connect(func():
+					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
+					r.try_place(a, 0, "field_bridge", Vector3(bend.call(75.0), 0, 75.0), PI * 0.5, [layers]))
+				world.get_tree().create_timer(14.0, true, true).timeout.connect(func():
+					fixers.order_work(span))
+				world.get_tree().create_timer(45.0, true, true).timeout.connect(func():
+					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
+					hv.order_move(Vector3(-80, 0, 76)))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

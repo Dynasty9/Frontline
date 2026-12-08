@@ -823,7 +823,8 @@ var _ray_q: PhysicsRayQueryParameters3D
 ## A building the cursor can pick: a side's own works, or a town (not the
 ## houses, walls and trees the map is made of).
 func _pickable(st: Structure) -> bool:
-	return st.visible and not st.gone and (st.team >= 0 or st.skind == "town")
+	# (and a bridge that's down or half built: a job for engineers, whoever's)
+	return st.visible and not st.gone and (st.team >= 0 or st.skind == "town" or (st.skind == "bridge" and st.needs_work()))
 
 
 ## Where a ray (from `rel`, relative to a building's base) enters and leaves
@@ -1016,6 +1017,11 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 			_marker(tgt.position, Color(1.0, 0.3, 0.25))
 			Sfx.ui("click")
 			return
+	if tgt is Structure and tgt.skind == "bridge" and tgt.needs_work() and not sel_squads.is_empty():
+		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
+		_marker(tgt.position, Color(1.0, 0.85, 0.3))
+		Sfx.ui("click")
+		return
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
 		if tgt.needs_work():
 			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
@@ -1242,6 +1248,7 @@ func start_place(kind: String) -> void:
 		return
 	cancel_modes()
 	place_kind = kind
+	_bridge_cell = Vector2i(1 << 30, 0)
 	var def: Dictionary = Defs.BUILDINGS[kind]
 	var s: Vector2 = def.size
 	var h := 3.0
@@ -1266,6 +1273,29 @@ func start_place(kind: String) -> void:
 	build_grid.material_override = gm
 	build_grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(build_grid)
+
+
+## (placing a field bridge) The bridge laid across the water under the cursor
+## the shortest way, square across the stream: the ghost stretched from bank
+## to bank, and where its middle is (what's sent). Worked out again only when
+## the cursor moves a metre.
+func _bridge_ghost(gp: Vector3) -> Vector3:
+	var cell := Vector2i(roundi(gp.x), roundi(gp.z))
+	if cell != _bridge_cell:
+		_bridge_cell = cell
+		var y := world.field_bridge_yaw(gp)
+		if y != INF:
+			place_yaw = y
+		_bridge_span = world.field_bridge_span(gp, place_yaw)
+	if _bridge_span.is_empty():
+		ghost.scale = Vector3.ONE
+		return gp
+	ghost.scale = Vector3(1.0, 1.0, float(_bridge_span[1]) / (Defs.BUILDINGS.field_bridge.size as Vector2).y)
+	return _bridge_span[0]
+
+
+var _bridge_cell := Vector2i(1 << 30, 0)
+var _bridge_span: Array = []
 
 
 func _confirm_place(keep: bool) -> void:
@@ -1394,6 +1424,8 @@ func _view_process(dt: float) -> void:
 	if place_kind != "" and ghost:
 		var gp := world.cam.ground_point(_mouse())
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
+		if place_kind == "field_bridge":
+			gp = _bridge_ghost(gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))

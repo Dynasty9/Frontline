@@ -1497,6 +1497,10 @@ func apply_settings() -> void:
 	env.glow_enabled = s.get_v("glow")
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
+	# Blending the cascades filters the shadow in two of them for every pixel in
+	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
+	# below Ultra that hand-over is a line instead of a fade.
+	sun.directional_shadow_blend_splits = sh >= 3
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1783,11 +1787,15 @@ func _sun_specular() -> float:
 
 
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
+## Only Ultra widens it: a sun with a disc makes the engine search the shadow
+## map round every pixel for how far it is from its caster (PCSS), about 0.8 ms
+## a frame at 1080p on High, where the soft filter's blur alone already
+## softens the edges.
 func _sun_soft() -> float:
 	var sh := int(Settings.get_v("shadows"))
-	if sh <= 1:
+	if sh <= 2:
 		return 0.0
-	return minf(float(_d.soft), 1.0) if sh == 2 else float(_d.soft)
+	return float(_d.soft)
 
 
 ## The hills' long shadows follow the sun. When the light has moved REBAKE_DEG
@@ -2978,6 +2986,7 @@ func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
 
 var water_view: WaterView
 var water_tex: ImageTexture
+var riprap_view: RipRapView  # the stone armouring the banks
 
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
@@ -3000,6 +3009,11 @@ func build_water(w: WaterMap) -> void:
 		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
 		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
+	if riprap_view == null:
+		riprap_view = RipRapView.new()
+		riprap_view.name = "RipRap"
+		add_child(riprap_view)
+	riprap_view.build(world, w.riprap, deform_tex)
 	if air:
 		air.survey()
 	if grass:
@@ -3828,6 +3842,17 @@ void fragment() {
 	// water on it that sinks away before the next comes
 	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
+	// (and the froth along the wave's edge as it runs up and draws back,
+	// broken, never a ruled line)
+	// (a hand's breadth wide across the sand whatever its slope: where the
+	// beach lies dead flat a rim drawn by height alone floods whole squares
+	// of the height grid white. And the sand's grain moves it in and out.)
+	vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
+	float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
+	float sw_off = sw_edge.x / max(sw_fall, 0.008);
+	float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
+	float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
+	col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
 	// (the sea's by how deep the sand lies under it, so the change follows the
 	// waterline and not the map's squares)

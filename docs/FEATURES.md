@@ -860,6 +860,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a living man stranded by a removed crossing is repositioned to the nearest safe bank. Road bridges and the harbour are key points the AI fights over. The water is laid
   out on the server as a few shapes and rasterized identically on every client. Erosion preserves the graded
   beach and both host and client carve the beds after the hills are in place.
+- **Rip rap** (`riprap.gd`; the look in `riprap_view.gd`). Where the water would scour a bank away it is armoured
+  with loose quarry stone: the outer bank of every tight bend in the river (where it curves tighter than about
+  a 105 m radius), round both ends of every bridge whatever its kind, both approaches of each ford, and the
+  shore for some 40 m either side of the harbour quay. The stone runs from a couple of metres out under the
+  water to four or five metres up the bank, thinning out at the ends of a stretch, its top edge ragged; by the
+  harbour the beach gives way to a revetment of heavier stone from the back of the sand out under the shallows. At
+  a bridge the stone runs right up to the deck's sides and carries on under it wherever it fits beneath the
+  slab, as an abutment's armour does (underfoot there it's the deck that counts). Nothing is sent over the network: every peer works the same patches
+  out of the water's shapes and the bridge list and marks the same ground cells (`TerrainMap.riprap`, a ground
+  kind of its own, "Rip rap"), never on a road, a bridge or under water. On the stones men move at about two
+  thirds of their pace and vehicles slower still (wheels worse than tracks), and routes go round them where
+  they can; a man lying among them is harder to hit (standing, they hide little), and the cover map counts
+  them as light cover, so men looking for somewhere to go to ground pick them. The stones are instanced (one
+  MultiMesh per 64 m square, three broken-block shapes, each stone its own size, tilt and shade of grey,
+  ochre or dark basalt, with the odd lump of broken concrete), the biggest at the toe, sitting on the ground
+  as it is now so a shell hole takes them down with it; the band the water laps is dark and wet with a green-
+  brown stain of weed, the dry tops paler with lichen. No grass grows up through them.
 - **How the water looks** (`water_view.gd`). The surface is drawn in tiles only where there's water. The sea
   runs two wave systems that cross: a swell from weather far out at sea, long and regular and coming in sets
   (its heading a little different on each map), and the wind's own shorter, steeper sea running offshore with
@@ -879,7 +896,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
   steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
-  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The water's edge is dressed (`waterside.gd`, laid out with the grass chunks on the workers, view only, the same on every peer; none at Grass Off): the reeds are sedge up the bank and taller stems in the shallows, some carrying seed heads, some beds dead and straw-coloured; cobbles lie in nests on the gravel bars with a boulder or a stranded branch here and there, dark and slick where the water laps them; lily pads raft on a pond's shallows with a few flowers among them, and a film of duckweed gathers on still water under the banks; over a ford the river breaks into short ripples flecked with white. A carved bank runs down through the waterline in one slope, so the water's edge wanders and never steps. A beach is sand from the sea to where the turf begins, with no grass on it: the tide leaves a line of weed, shells and driftwood along it and a fainter storm line above, both stained into the sand; shingle lies below; and each wave's run-up comes in lobes, with a soft lip of froth as it climbs. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
+  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The water's edge is dressed (`waterside.gd`, laid out with the grass chunks on the workers, view only, the same on every peer; none at Grass Off): the reeds are sedge up the bank and taller stems in the shallows, some carrying seed heads, some beds dead and straw-coloured; cobbles lie in nests on the gravel bars with a boulder or a stranded branch here and there, dark and slick where the water laps them; lily pads raft on a pond's shallows with a few flowers among them, and a film of duckweed gathers on still water under the banks; over a ford the river breaks into short ripples flecked with white. A carved bank runs down through the waterline in one slope, so the water's edge wanders and never steps. A beach is sand from the sea to where the turf begins, with no grass on it: the tide leaves a line of weed (tangles of straps, a mesh of Waterside's own), shells and driftwood along it and a fainter storm line above, both stained into the sand; shingle lies below; and each wave's run-up comes in lobes, with a thin line of froth along its edge, which the sand draws (`swash_edge`, in the ground shader) so that it follows the wave and not the water surface's facets. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
   the sunlight came down through as well as the water looked through, so a river's channel goes dark. The sun glitters off every ripple (a moon path
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
@@ -923,6 +940,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Stone parapets, concrete parapets, a truss's chords and a Bailey's panels give cover on the deck; timber and
   rope rails do not. The kind of each crossing draws on its own random stream, so it changes nothing else on
   the map. `--scenario=bridges` lays every kind side by side over one river.
+- **Bridges come down and go back up** (`structure.gd`, "bridges: brought down, mended, thrown across";
+  `WaterMap.set_deck`). Rifle fire and grenades only chip a bridge; enough shells or bombs (a rope bridge goes to
+  the first, a stone arch takes the most) drop its middle spans into the river, leaving a stub out from each
+  bank. Men on the spans that fell go into the water and swim for the bank; a vehicle on them goes to the bottom
+  with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
+  round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
+  mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
+  down. Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
+  later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
@@ -1794,6 +1820,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Camouflage net**: pitched over a gun pit, a mortar, an AT post or a parked vehicle (it goes up over anything,
   and anything can go in under one). Whatever is under it is spotted at half the range - by men, by vehicles and
   from the air - but it stops nothing, and it burns. The AI nets its mortar pits, AT posts and .50 cals.
+- **Field bridge**: thrown across a river or a lake from bank to bank, up to 60 m: click on the water and it
+  lies square across the stream, launched out from the bank nearer your FOBs (one end within 130 m of one). The
+  Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
+  across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
+  and it can be brought down and mended like any bridge.
 - **Ammo cache**: forward stores on pallets under a fly sheet, a red flag on a stake. Every man of its side within
   7 m tops up his magazines, grenades, rockets and mortar bombs from it until it runs dry; a man who's out of
   ammunition falls back to the nearest cache before the FOB. Hit hard enough to wreck it (or burnt), it cooks off:
@@ -2447,7 +2478,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   under the surface of the rivers and ponds and sometimes jump; mallards paddle and upend to feed; dolphins
   cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. Crabs sit about a beach's sand
   and go a few quick paces sideways; when a man comes within a few metres, or a round lands near, they run
-  sideways down the beach and are gone under the water. At night the
+  sideways down the beach and are gone under the water. Sanderlings, small pale waders, work along the
+  same beach in a flock at the very edge of the swash: they run down the sand after each wave as it draws
+  back, stab at what it uncovered, and run up again just ahead of the next (Wildlife asks WaterView how
+  high the swash stands, `swash_at`); a man coming near puts them up like any other flock. At night the
   small and soaring birds roost, bats come out and so do more rats; in the rain fewer birds fly. They take
   fright at gunfire, shells and rockets (Fx tells them), rounds cracking past or striking near, grass fires,
   falling trees, low helicopters, a death among them and at the men and vehicles the local player can see coming
@@ -2745,6 +2779,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   quick), then the dark smoke of burnt explosive climbing out of the cloud and thinning away; a glare round the
   flash, white-hot casing splinters, a ring of dust driven out along the ground by the blast wave, and the
   bigger pieces arcing clear with smoke trailing off them, all laid out at the burst and flown by the GPU.
+  An autocannon's high-explosive round (an IFV's 30 mm, the attack helicopter's chain gun, a gunboat's 25 mm,
+  the ZU-23) is too small for any of that: no shell burst, but a crack, a hard white flash, a tight black puff
+  that greys as it drifts, fragments spraying out low and a short fan of earth (`GunFx.autocannon_burst`); in
+  the air, on a man or over a trench, the puff and fragments alone.
 - **Grenades and shells in flight.** A thrown grenade is drawn a little over life size, turns over in the
   air, sheds its lever as it leaves the hand, leaves a thread of fuze smoke along its arc, and knocks up dust
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its

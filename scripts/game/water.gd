@@ -21,6 +21,7 @@ var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
 var fords: Array = []  # [Vector3]: shallow across the river here
 var bridges: Array = []  # [[a, b, half width]]: road decks over the water (nothing carved under them)
 var deck := PackedByteArray()  # (1 m cells) on a bridge deck
+var riprap: RipRap  # the stone armouring the banks (worked out of the shapes above with the ground kinds)
 var mask: Image  # (view) R depth, G shore, B sea (vs fresh water), A water
 var version := 0
 
@@ -486,12 +487,72 @@ func paint_kinds() -> void:
 	if world.has_view:
 		_mbytes.resize(n * n * 4)
 	var changed := _pass(1, false, _decks(1, 0.0), _decks(1, 0.6, true))
+	# the banks' rip rap, from the shapes as they stand now (the bridges too)
+	riprap = RipRap.plan(self)
+	changed.append_array(riprap.paint(tm, deck))
+	if OS.has_environment("FL_DEBUG_WATER"):
+		print("RIPRAP painted: %d patches, %d cells" % [riprap.centres.size(), tm.riprap.count(1)])
 	# the cells whose kind changed: their cover and routes, from what they are now
 	tm.refresh_cells(changed)
 	if world.has_view:
 		mask = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _mbytes)
 	_mbytes = PackedByteArray()
 	version += 1
+
+
+## A bridge's deck laid over the water (`on`: built, or mended) or taken off
+## it (dropped into the river): the cells of the box centred on `c`, `half`
+## its half width and half length, turned to `yaw` (a Structure's frame). The
+## water under a deck is still the river's, carved to its bed, so what a cell
+## is once the deck is off is read off how deep it is there: deep water, or a
+## shallow a man can wade. Every peer does this for itself (Structure's
+## _sync_deck), from the same ground, so it comes out the same everywhere.
+## Returns how many cells changed.
+func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
+	var tm := world.terrain as TerrainMap
+	if tm == null or deck.is_empty():
+		return 0
+	var n := MapDims.N
+	var h := MapDims.HALF
+	var cs := cos(yaw)
+	var sn := sin(yaw)
+	# (the deck runs a little past each end onto the banks: see _in_bridge)
+	var hl := half.y * 1.03 + 0.5
+	var r := Vector2(half.x, hl).length() + 1.0
+	var changed := PackedInt32Array()
+	for z in range(maxi(0, floori(c.z - r + h)), mini(n - 1, ceili(c.z + r + h)) + 1):
+		for x in range(maxi(0, floori(c.x - r + h)), mini(n - 1, ceili(c.x + r + h)) + 1):
+			var dx := x + 0.5 - h - c.x
+			var dz := z + 0.5 - h - c.z
+			# (into the bridge's frame: Basis(UP, -yaw))
+			if absf(dx * cs - dz * sn) > half.x or absf(dx * sn + dz * cs) > hl:
+				continue
+			var i := z * n + x
+			var was: int = tm.base[i]
+			if on:
+				if deck[i] == 1 or (was != TerrainMap.WATER and was != TerrainMap.SHALLOW):
+					continue
+				deck[i] = 1
+				tm.base[i] = TerrainMap.ROAD
+			else:
+				if deck[i] == 0:
+					continue
+				deck[i] = 0
+				var bed := tm.deform_at(tm.center(i))
+				if bed < WADE:
+					tm.base[i] = TerrainMap.WATER
+				elif bed < LEVEL:
+					tm.base[i] = TerrainMap.SHALLOW
+			changed.append(i)
+	if changed.is_empty():
+		return 0
+	tm.refresh_cells(changed)
+	version += 1
+	# (the host's boats: a fallen span opens the river under it to them, and a
+	# deck closes it)
+	if world.nav != null and world.nav.has_boats:
+		world.nav.build_boat_grid(self)
+	return changed.size()
 
 
 ## The riverbeds, the sea floor and the banks, carved into the ground heights.

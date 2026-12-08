@@ -186,6 +186,47 @@ scenarioTests([
     },
   },
   {
+    scenario: "bridge_down",
+    seed: 1,
+    secs: 75,
+    every: 1,
+    does: "a bombed bridge drops its middle into the river with the humvee on it, the squad can't cross till engineers mend it, and a field bridge thrown across carries a humvee",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.ok(bridge.built && !bridge.wrecked, "the road bridge stands");
+      f.bridge = bridge.id;
+      // (the humvee up the river, by where the field bridge goes across; the other's parked on the road bridge)
+      f.hv = (await f.vehicles({ team: 0 })).find((v) => v.pos[1] > 40).id;
+      f.stuck = [];
+      f.trail = [];
+    },
+    during: async (f, t) => {
+      // (while it's down, before the engineers are told to mend it)
+      if (t > 4 && t < 14) for (const s of await f.soldiers({ team: 0 })) f.stuck.push([s.id, s.pos]);
+      for (const v of await f.vehicles({ team: 0, ids: [f.hv] })) f.trail.push(v.pos);
+    },
+    check: async (f) => {
+      f.atLeast("bridge_down", 1, "the bombs brought the bridge down");
+      f.atLeast("bridge_vehicle_lost", 1, "the humvee on it went into the river");
+      f.atLeast("bridge_repaired", 1, "the engineers mended it");
+      f.atLeast("built_bridge", 1, "the other engineers got the field bridge across");
+      // (the river runs down x = -40, 20 m wide)
+      for (const [id, pos] of f.stuck) assert.ok(pos[0] > -31, `${id} stayed on the near bank while the bridge was down (at ${pos})`);
+      const [mended] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(mended.built && !mended.wrecked, "the road bridge is whole again");
+      const men = (await f.soldiers({ team: 0 })).filter((s) => s.life === "ALIVE" && s.type === "rifleman");
+      assert.ok(men.length >= 4, "the riflemen are alive");
+      for (const s of men) assert.ok(s.pos[0] < -60, `${s.id} crossed once it was mended (at ${s.pos})`);
+      const field = (await f.structures({ kind: "bridge" })).find((b) => b.id !== f.bridge);
+      assert.ok(field && field.built && field.team === 0, "the field bridge is up");
+      const [hv] = await f.vehicles({ team: 0, ids: [f.hv] });
+      assert.ok(hv.pos[0] < -60, `the humvee drove over (at ${hv.pos})`);
+      // (the field bridge's deck runs from bank to bank, x -55 to -25)
+      const over = f.trail.filter((p) => p[0] < -27 && p[0] > -53);
+      assert.ok(over.length > 0 && over.every((p) => Math.abs(p[1] - field.pos[1]) < 4), `by the field bridge (at z ${field.pos[1]}: ${over.map((p) => p.join(","))})`);
+    },
+  },
+  {
     scenario: "marks",
     seed: 3,
     secs: 15,

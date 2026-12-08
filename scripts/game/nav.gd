@@ -979,6 +979,7 @@ class NavRows:
 	var trench: PackedByteArray
 	var crater: PackedByteArray
 	var rubble: PackedByteArray
+	var riprap: PackedByteArray
 	var base: PackedByteArray
 	var woods: PackedByteArray
 	var hot: PackedByteArray
@@ -1006,6 +1007,7 @@ class NavRows:
 			trench = t.trench
 			crater = t.crater
 			rubble = t.rubble
+			riprap = t.riprap
 			base = t.base
 			woods = t.woods
 		hot = nav.heat
@@ -1057,6 +1059,9 @@ class NavRows:
 					elif rubble[idx] > 0:
 						sv = 2.2
 						si = 1.2
+					elif riprap[idx] > 0 and base[idx] != TerrainMap.ROAD:
+						sv = 3.2
+						si = 1.45
 					else:
 						var kind: int = base[idx]
 						if kind == TerrainMap.ROAD:
