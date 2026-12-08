@@ -231,14 +231,17 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (Structure.warm_tree_shapes). True once they're all there.
+## (Structure.warm_tree_shapes) and the sandbag runs of the Rebels'
+## headquarters (BuildingDepot.warm_bags). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
 		VehicleModels.want_spare("truck", side)
 	VehicleModels.step_spares(budget_us)
 	if not VehicleModels.spares_ready():
 		return false
-	return Structure.warm_tree_shapes(budget_us)
+	if not Structure.warm_tree_shapes(budget_us):
+		return false
+	return BuildingDepot.warm_bags()
 
 
 ## The squads each side starts a battle with (see MapGen.generate).
@@ -2049,6 +2052,19 @@ func _process(_dt: float) -> void:
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
 ## dressing), then the entities and the cover map a slice at a time.
 func _load_tick() -> void:
+	var t0 := Time.get_ticks_usec()
+	_load_tick_steps()
+	load_spare_us = maxi(0, LOAD_SLICE_US - (Time.get_ticks_usec() - t0))
+
+
+## (client, loading) What this frame's _load_tick left of its slice:
+## StructureView spends that as well on the scenery in view, so a frame of
+## the loading screen does as much once the entities are all in as it did
+## while they came.
+var load_spare_us := 0
+
+
+func _load_tick_steps() -> void:
 	var t0 := Time.get_ticks_usec()
 	if _load_t0 == 0:
 		_load_t0 = t0
