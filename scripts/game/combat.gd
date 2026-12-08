@@ -56,6 +56,11 @@ func ent_of(col) -> Entity:
 ## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
 ## in the same order) and a cloud nowhere near the line's box is passed over
 ## on a few comparisons.
+## The ground (a hill, a ridge, a trench's lip) stands between a and b.
+func ground_blocks(a: Vector3, b: Vector3) -> bool:
+	return world.terrain != null and not world.terrain.ray_ground(a, b).is_empty()
+
+
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
@@ -140,7 +145,9 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 			if smoke_blocks(eye, pt):
 				continue
 			_q.to = pt
-			if sight_space.intersect_ray(_q).is_empty():
+			# (the ground as well as what stands on it: a walking man can't
+			# see through a hill any more than a standing one, see ray)
+			if sight_space.intersect_ray(_q).is_empty() and not ground_blocks(eye, pt):
 				return true
 		return false
 	var key := [eye, e.get_instance_id()]
