@@ -65,23 +65,35 @@ static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team:
 
 
 ## Symbol and tag for a group of soldiers (one squad), from who's in it.
+## (The HUD asks this for every squad several times a second, so it walks the
+## men once with no allocation, and hands back shared read-only answers.)
 static func squad_symbol(mem: Array) -> Array:
-	var types := {}
+	var kinds := 0
 	for s in mem:
-		types[s.utype] = true
-	if types.has("mortar_gunner") or types.has("r_mortar"):
-		return ["inf", "MORT"]
-	if types.has("engineer") or types.has("digger"):
-		return ["inf", "ENG"]
-	if (types.has("at_soldier") or types.has("rpg")) and mem.size() <= 2:
-		return ["inf", "AT"]
-	if types.has("aa_soldier") or types.has("igla"):
-		return ["inf", "AA"]
-	if (types.has("mg_gunner") or types.has("pkm")) and mem.size() <= 2:
-		return ["inf", "MG"]
-	if types.has("fpv_op"):
-		return ["inf", "UAS"]
-	return ["inf", ""]
+		kinds |= int(_SQUAD_KIND_BITS.get(s.utype, 0))
+	if kinds & 1:
+		return _SYM_MORT
+	if kinds & 2:
+		return _SYM_ENG
+	if kinds & 4 and mem.size() <= 2:
+		return _SYM_AT
+	if kinds & 8:
+		return _SYM_AA
+	if kinds & 16 and mem.size() <= 2:
+		return _SYM_MG
+	if kinds & 32:
+		return _SYM_UAS
+	return _SYM_INF
+
+const _SQUAD_KIND_BITS := {"mortar_gunner": 1, "r_mortar": 1, "engineer": 2, "digger": 2, "at_soldier": 4, "rpg": 4,
+	"aa_soldier": 8, "igla": 8, "mg_gunner": 16, "pkm": 16, "fpv_op": 32}
+const _SYM_MORT := ["inf", "MORT"]
+const _SYM_ENG := ["inf", "ENG"]
+const _SYM_AT := ["inf", "AT"]
+const _SYM_AA := ["inf", "AA"]
+const _SYM_MG := ["inf", "MG"]
+const _SYM_UAS := ["inf", "UAS"]
+const _SYM_INF := ["inf", ""]
 
 
 static func vehicle_symbol(vk: String) -> Array:
