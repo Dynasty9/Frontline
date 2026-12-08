@@ -3827,884 +3827,890 @@ void fragment() {
 	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
 		discard;
 	}
-	float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
-	float d1 = texture(detail_tex, p / 41.0).r;
-	float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
-	float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
-	// (the edge of bare ground frays: the turf creeps out over it in tongues
-	// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
-	float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
-	float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
-	vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
-	vec3 col = mix(grass, dry, dry_m * 0.7);
-	vec3 soil = mix(dirt, mud, smoothstep(0.3, 0.8, d1) * 0.6);
-	soil *= 0.9 + 0.2 * d2;
-	col = mix(col, soil, dirt_m);
-	col *= 0.9 + 0.2 * d3;
-	float edge = max(abs(p.x), abs(p.y));
-	puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
-	col *= 1.0 - wet * 0.3;
-	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
-	// the shore: sand along the sea, a muddy bank along fresh water, the
-	// bed darker and wet under the water
-	vec4 wm = texture(water_mask, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (abs(p.x) >= __MAP_HALF__ || abs(p.y) >= __MAP_HALF__) {
-		wm = scenery_sea_mask(p, sea_x);
-		if (wm.a < 0.5 && wm.g <= 0.0) { wm = scenery_river_mask(p); }
-		// The broad coastal slope can stand well above the water mask below it.
-		wm *= 1.0 - smoothstep(0.0, 6.0, wpos.y);
-	}
-	// (linear colours, like the rest: pale sand, dark wet mud)
-	vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
-	vec3 bank = mix(vec3(0.04, 0.032, 0.021), vec3(0.068, 0.054, 0.035), d3) * (0.9 + 0.2 * d2);
-	// a river's bank is no kerb of mud a set width wide: here the turf comes
-	// down to the water, there the bank is bare for metres. And the mud is dark
-	// only where it's wet, a hand's breadth above the water: higher up it dries
-	// pale, silt with gravel washed out of it lying in drifts
-	float fresh = 1.0 - wm.b;
-	float over = wpos.y - (-0.450);
-	float ragged = wm.g + fresh * smoothstep(0.0, 0.3, wm.g) * (1.0 - wm.a) * ((d1 - 0.5) * 1.1 + (d2 - 0.5) * 0.5);
-	float damp = 1.0 - smoothstep(0.02, 0.14, over + (d2 - 0.5) * 0.1 + (d3 - 0.5) * 0.06);
-	vec3 silt = vec3(0.09, 0.073, 0.048) * (0.85 + 0.3 * d3);
-	float pebbles = smoothstep(0.6, 0.72, texture(detail_tex, p / 0.55 + 0.23).r) * smoothstep(0.4, 0.65, texture(detail_tex, p / 9.0 + 0.61).r);
-	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
-	bank = mix(silt, bank, damp * 0.7);
-	vec3 shore_col = mix(bank, sand, wm.b);
-	// (a beach is sand from the water to where the turf begins, and that edge frays)
-	float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
-	col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
-	// the sand the surf runs over stays dark and wet
-	// (as far up the beach as the last big wave reached: a line that follows the
-	// sand's own height, uneven where the sand is, not the map's squares)
-	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
-	// and paling, for a few strides above)
-	float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
-	float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
-	float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
-	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
-	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
-	// and where a breaker has just run back off it the sand shines, a film of
-	// water on it that sinks away before the next comes
-	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
-	col *= 1.0 - film * 0.22;
-	// (and the froth along the wave's edge as it runs up and draws back,
-	// broken, never a ruled line)
-	// (a hand's breadth wide across the sand whatever its slope: where the
-	// beach lies dead flat a rim drawn by height alone floods whole squares
-	// of the height grid white. And the sand's grain moves it in and out.)
-	vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
-	float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
-	float sw_off = sw_edge.x / max(sw_fall, 0.008);
-	float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
-	float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
-	col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
-	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	// (the sea's by how deep the sand lies under it, so the change follows the
-	// waterline and not the map's squares)
-	// (a river's bed is silt and gravel with weed on it in dark patches: pale
-	// enough to show through the shallows along the bank, WaterView)
-	vec3 river_bed = mix(silt * 0.75, vec3(0.03, 0.045, 0.018), smoothstep(0.42, 0.85, d2 * 0.45 + d1 * 0.35 + d3 * 0.2) * 0.55);
-	col = mix(col, mix(river_bed, shore_col * 0.85, wm.b), wm.a * mix(smoothstep(-0.02, 0.1, -over), smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
-	// (and the sea's bed is not one sheet of sand: weed and stones lie on it in
-	// dark patches, from a stride's depth down)
-	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
-	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
-	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
-	// The playable height and its undug geology share a texel. The scenery
-	// beyond the boundary is never dug, so both heights there are the same.
-	bool outside = edge >= __MAP_HALF__;
-	vec2 heights;
-	if (outside) {
-		heights = vec2(backdrop(p));
-	} else {
-		heights = terrain_heights(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	}
-	float here = heights.x;
-	float geology = heights.y;
-	float hd = here - geology;
-	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
-	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
-	// (linear colours: freshly turned earth is dark, the bottom blackened)
-	vec3 churn = mix(vec3(0.042, 0.032, 0.023), vec3(0.075, 0.056, 0.038), d3) * (0.85 + 0.3 * d2);
-	col = mix(col, churn, clamp(bowl * 1.1, 0.0, 1.0));
-	col = mix(col, vec3(0.018, 0.016, 0.014), smoothstep(-0.3, -0.75, hd) * 0.55 * (1.0 - wm.g));
-	col = mix(col, mix(dirt, vec3(0.085, 0.066, 0.047), 0.6) * (0.85 + 0.3 * d3), lip * 0.75);
-	// Sample distant slopes across their mesh spacing, not within one height texel.
-	float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
-	float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
-	float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
-	vec2 ground_gradient = vec2(rx, rz);
-	if (terrain_detail && outside) {
-		// Distant crags finer than the scenery mesh still catch the light, and break
-		// the snow and bare rock on steep faces into ribs and gullies.
-		float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
-		if (crag_steep > 0.0) {
-			float c0 = scenery_crags(p * 3.0);
-			rx += (scenery_crags((p + vec2(6.0, 0.0)) * 3.0) - c0) * 2.0 * crag_steep;
-			rz += (scenery_crags((p + vec2(0.0, 6.0)) * 3.0) - c0) * 2.0 * crag_steep;
+	// The sun's shadow map wants only where the ground is, and the trench cut
+	// above is all of that. Its colour work below (which the trench
+	// discard keeps from being dropped as unused) cost ~4 ms a frame on High
+	// drawn again into each shadow cascade.
+	if (!IN_SHADOW_PASS) {
+		float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
+		float d1 = texture(detail_tex, p / 41.0).r;
+		float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
+		float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
+		// (the edge of bare ground frays: the turf creeps out over it in tongues
+		// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
+		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
+		float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
+		vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
+		vec3 col = mix(grass, dry, dry_m * 0.7);
+		vec3 soil = mix(dirt, mud, smoothstep(0.3, 0.8, d1) * 0.6);
+		soil *= 0.9 + 0.2 * d2;
+		col = mix(col, soil, dirt_m);
+		col *= 0.9 + 0.2 * d3;
+		float edge = max(abs(p.x), abs(p.y));
+		puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
+		col *= 1.0 - wet * 0.3;
+		col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
+		// the shore: sand along the sea, a muddy bank along fresh water, the
+		// bed darker and wet under the water
+		vec4 wm = texture(water_mask, (p + __MAP_HALF__) / __MAP_SIZE__);
+		if (abs(p.x) >= __MAP_HALF__ || abs(p.y) >= __MAP_HALF__) {
+			wm = scenery_sea_mask(p, sea_x);
+			if (wm.a < 0.5 && wm.g <= 0.0) { wm = scenery_river_mask(p); }
+			// The broad coastal slope can stand well above the water mask below it.
+			wm *= 1.0 - smoothstep(0.0, 6.0, wpos.y);
 		}
-	}
-	float slope = length(vec2(rx, rz));
-	// Standing water cannot flatten the normals of a steep cliff.
-	puddle *= 1.0 - smoothstep(0.08, 0.25, slope);
-	vec3 geometric = normalize(vec3(-rx, 1.0, -rz));
-	vec3 weights = pow(abs(geometric), vec3(4.0));
-	weights /= weights.x + weights.y + weights.z;
-	// Metre-scale scree and broad bedrock share a palette, rather than fading into grey noise.
-	vec2 warp = vec2(texture(detail_tex, p / 5000.0).r, texture(detail_tex, p / 5000.0 + 0.43).r);
-	float region = smoothstep(0.25, 0.72, texture(detail_tex, p / 2300.0 + warp * 0.35).r);
-	float patch = smoothstep(0.30, 0.68, texture(detail_tex, p / 620.0 + warp * 0.18).r);
-	float seams = texture(detail_tex, vec2(p.x * 0.0005 + p.y * 0.00025, wpos.y * 0.0018) + warp * 0.12).r;
-	// Warp the projection in three dimensions so the same slab does not repeat up every face.
-	vec3 fracture_warp = vec3(
-		texture(detail_tex, wpos.zy / 900.0 + 0.17).r,
-		texture(detail_tex, wpos.xz / 1100.0 + 0.53).r,
-		texture(detail_tex, wpos.xy / 800.0 + 0.81).r) - vec3(0.5);
-	vec3 rock_uv = (wpos + fracture_warp * 22.0) / 48.0;
-	vec3 scree_uv = wpos / 16.0 + 0.37;
-	vec3 moss_uv = wpos / 18.0;
-	vec4 moss_sample = surface_color(2.0, moss_uv, weights);
-	float macro = texture(detail_tex, p / 190.0 + 0.19).r;
-	vec4 surface = texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__);
-	vec3 habitat_bake = surface.rgb;
-	float flow = surface.a;
-	vec3 scenery = texture(scenery_bake, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).rgb;
-	if (edge >= __MAP_HALF__) {
-		habitat_bake = scenery;
-		flow = texture(backdrop_tex, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).g;
-	}
-	float shelter = smoothstep(0.48, 0.68, habitat_bake.g);
-	// Loose debris persists below rock walls, especially in concave sheltered ground.
-	float talus = smoothstep(0.12, 0.45, slope) * (1.0 - smoothstep(0.85, 1.5, slope));
-	talus *= smoothstep(4.0, 22.0, geology) * (1.0 - smoothstep(snow_line * 0.65, snow_line, geology));
-	talus *= smoothstep(0.25, 0.72, shelter * 0.55 + patch * 0.25 + macro * 0.2);
-	float drainage = texture(detail_tex, p / 310.0 + vec2(warp.y, warp.x) * 0.7).r;
-	talus *= smoothstep(0.40, 0.66, drainage + (macro - 0.5) * 0.32);
-	float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
-	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
-	// Most of a lowland battlefield is turf with no rock showing through it: there
-	// the rock and scree scans (eight reads of the texture array, and three times
-	// that on a slope) would be read only to be mixed away. Where even the
-	// highest-standing rock could not reach the cover below (cover under 0.04:
-	// no bare rock, no stones on the shoulders), no talus lies, no old snow can
-	// lie and no fresh snow has fallen, they are left unread. Those bounds are
-	// the formulas below at their extremes, so the ground looks exactly the same;
-	// the gate follows the land, so whole tiles of pixels take one side of it.
-	bool rocky = snow_cover > 0.0 || talus > 0.04 || geology > local_snow_line - 90.0
-		|| slope + smoothstep(0.0, snow_line, geology) * 0.32 + (0.5 - alpine_soil) * 0.32 + (patch - 0.5) * 0.24 > 0.1;
-	vec4 rock_sample = vec4(0.5);
-	vec4 scree_sample = vec4(0.5);
-	vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
-	float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
-	// Up close a third, finer pass of the same rock brings back the cracks and grain
-	// a 48 m scan blurs away; it fades out before it could shimmer at distance.
-	float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
-	vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
-	// (the reads' screen derivatives, taken where every pixel runs: the secondary
-	// and fine passes are the rock's own coordinate scaled)
-	vec3 rock_dx = dFdx(rock_uv), rock_dy = dFdy(rock_uv);
-	vec3 scree_dx = dFdx(scree_uv), scree_dy = dFdy(scree_uv);
-	if (rocky) {
-		rock_sample = surface_color_grad(0.0, rock_uv, weights, rock_dx, rock_dy);
-		if (terrain_detail) {
-			rock_sample = mix(rock_sample, surface_color_grad(0.0, secondary_uv, weights, rock_dx * 2.31, rock_dy * 2.31), secondary_mix);
-		}
-		if (near_rock > 0.001) {
-			vec4 fine = surface_color_grad(0.0, fine_uv, weights, rock_dx * 6.5, rock_dy * 6.5);
-			float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
-			float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
-			rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
-			rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
-		}
-		scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
-	}
-	// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
-	float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
-	float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
-	float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
-	float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
-		+ shelter * patch * 0.35, 0.0, 1.0);
-	talus *= height_blend(rock_sample.a, scree_sample.a, 0.65);
-	scree = max(scree, talus);
-	float stone = dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	vec3 rock = mix(vec3(stone), rock_sample.rgb, 0.45) * vec3(1.04, 1.10, 1.18);
-	rock = mix(rock, scree_sample.rgb * vec3(1.04, 1.06, 1.07), scree * 0.7);
-	// (the same rock near and far: a broad cool-to-warm shift, not beige hills before grey ranges)
-	rock *= mix(vec3(0.56, 0.62, 0.7), vec3(0.84, 0.82, 0.8), region);
-	rock *= mix(1.12, 0.65, weathered);
-	rock = mix(rock, scree_sample.rgb * vec3(1.01, 1.04, 1.07), talus * 0.8);
-	rock = mix(rock, rock * vec3(1.45, 1.40, 1.29), mineral * 0.65);
-	rock *= mix(0.86, 1.14, smoothstep(0.25, 0.75, macro));
-	// Weathering follows the baked downhill catchments rather than arbitrary stripes.
-	float runoff = smoothstep(0.1, 0.65, flow);
-	runoff *= smoothstep(0.55, 1.2, slope) * mix(0.25, 0.85, patch);
-	rock *= mix(vec3(1.0), vec3(0.56, 0.61, 0.63), runoff);
-	rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
-	rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
-	rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
-	rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
-	float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
-	float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
-	vec3 moss = mix(vec3(0.05, 0.078, 0.025), vec3(0.115, 0.12, 0.06), alpine_dry) * (0.60 + grass_detail * 1.6);
-	// Broad soil pockets connect the meadow colours; fine noise only supplies texture.
-	float meadow = smoothstep(0.25, 0.72, region * 0.15 + patch * 0.2 + alpine_soil * 0.65);
-	float turf = (1.0 - smoothstep(0.35, 0.9, slope)) * (1.0 - smoothstep(0.65, 1.0, geology / max(snow_line, 1.0)));
-	vec3 dry_turf = vec3(0.135, 0.132, 0.065) * (0.65 + grass_detail * 1.3);
-	vec3 rich_turf = moss * vec3(0.88, 1.0, 0.91);
-	moss = mix(moss, mix(dry_turf, rich_turf, meadow), turf * 0.72);
-	moss *= mix(0.93, 1.07, patch);
-	float meadow_turf = turf * (1.0 - dirt_m);
-	if (meadow_turf > 0.001) {
-		float moisture = meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology);
-		float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
-		moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
-	}
-	// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
-	float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf;
-	// (close by it reads as a bog; from high above, as a darker patch of grass)
-	mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
-	if (mud_cover > 0.001) {
-		vec2 rut_uv = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0;
-		vec4 rutted = texture(material_colors, vec3(rut_uv, 8.0));
-		// The scan's light and shade over dark wet soil: its dried pale tracks would read as brick.
-		float rut_light = dot(scan_linear(rutted.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-		vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
-		moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
-	}
-	// Low ground holds the water: where the land dips a hand or more below the
-	// ground a few metres round (the landform's own hollows, not shell holes) the
-	// turf is trodden to dark, damp mud, and in rain it fills to a puddle.
-	// Grass.ChunkJob.hollow() keeps the grass clumps out of the same places.
-	float hollow = 0.0;
-	if (edge < __MAP_HALF__ - 8.0) {
-		vec2 sink_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		float sink_r = 6.0 / __MAP_SIZE__;
-		float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
-			+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
-		hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
-			* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
-	}
-	if (hollow > 0.001) {
-		vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
-		float sump_light = dot(scan_linear(sump.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-		vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
-		moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
-		puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
-	}
-	vec3 moss_n;
-	vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
-	vec3 rock_n = geometric;
-	vec2 rock_data = vec2(1.0, 0.9);
-	if (rocky) {
-		vec3 scree_n;
-		rock_data = surface_data_grad(0.0, rock_uv, weights, geometric, rock_dx, rock_dy, rock_n);
-		if (terrain_detail) {
-			vec3 secondary_n;
-			vec2 secondary_data = surface_data_grad(0.0, secondary_uv, weights, geometric, rock_dx * 2.31, rock_dy * 2.31, secondary_n);
-			rock_data = mix(rock_data, secondary_data, secondary_mix);
-			rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
-		}
-		if (near_rock > 0.001) {
-			vec3 fine_n;
-			surface_data_grad(0.0, fine_uv, weights, geometric, rock_dx * 6.5, rock_dy * 6.5, fine_n);
-			rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
-		}
-		vec2 scree_data = surface_data_grad(1.0, scree_uv, weights, geometric, scree_dx, scree_dy, scree_n);
-		rock_data = mix(rock_data, scree_data, scree * 0.7);
-		rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
-	}
-	// Steep faces carry rain-cut gullies: an offline erosion bake whose channels run
-	// down the texture's v axis, which the side projections map to world up, so on
-	// any face they run downhill and branch as they gather, near and far.
-	float gully_face = terrain_detail ? smoothstep(0.55, 1.15, slope) : 0.0;
-	if (gully_face > 0.001) {
-		// (channels some 15-30 m apart on the far ranges, a few metres on a near crag)
-		float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
-		vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
-		vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
-		vec4 across_x = surface_scan(vec3(gully_p.zy, 9.0));
-		vec4 across_z = surface_scan(vec3(gully_p.xy, 9.0));
-		// (the side projections as surface_data builds them, with the channel walls steepened)
-		vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
-		vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
-		vec3 gully_n = normalize(vec3(geometric.x, geometric.y + nx.y, geometric.z + nx.x) * side.x
-			+ vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z) * side.y);
-		rock_n = normalize(mix(rock_n, gully_n, 0.85 * gully_face));
-		// (the bake's shade runs 0.55 in the channels to 1.0 on the ribs between)
-		float rib = clamp((across_x.b * side.x + across_z.b * side.y - 0.55) / 0.45, 0.0, 1.0);
-		rock *= mix(1.0, 0.45 + 0.85 * rib, 0.8 * gully_face);
-	}
-	float elevation = smoothstep(0.0, snow_line, geology);
-	vec3 baked = habitat_bake;
-	terrain_sun = min(baked.b, scenery.b);
-	float cavity = (baked.g - 0.5) * 2.0;
-	float sky = baked.r;
-	float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
-		+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
-	cover = max(cover, talus * 0.95);
-	float exposed = height_blend(moss_sample.a, rock_height, cover);
-	// Turf thins into rock over a few metres rather than stopping at a line.
-	exposed = mix(exposed, smoothstep(0.15, 0.85, cover), 0.35);
-	// Shoulders and aprons below the crags: grazed grass broken by stones (the drone
-	// survey), so pasture turns to rock through stony ground rather than at a line.
-	// The slope over twenty metres: ledges and benches on a crag read as part of it.
-	// (the distant ranges' faces are read over forty, their mesh being coarser)
-	float wide_step = edge >= __MAP_HALF__ ? 40.0 : 10.0;
-	// (kept: the snow reads the lie of the land from them too, SnowLie)
-	vec4 around = vec4(dfm(p + vec2(wide_step, 0.0)), dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)), dfm(p - vec2(0.0, wide_step)));
-	float wide = length(vec2(around.x - around.y, around.z - around.w)) / (2.0 * wide_step);
-	// Ledges among the crags hold only thin turf between stones, not lush lawn.
-	float ledge = smoothstep(0.35, 0.75, wide) * smoothstep(8.0, 20.0, geology);
-	float stony = max(smoothstep(0.04, 0.35, cover), ledge) * (1.0 - exposed);
-	if (terrain_detail && stony > 0.001) {
-		vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
-		vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
-		moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
-	}
-	// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
-	float wood_floor = 0.0;
-	if (terrain_detail) {
-		float woodland;
-		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-			woodland = 0.0;
-#else
-			woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
-			woodland *= forest_habitat(p, geology, slope);
-#endif
+		// (linear colours, like the rest: pale sand, dark wet mud)
+		vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
+		vec3 bank = mix(vec3(0.04, 0.032, 0.021), vec3(0.068, 0.054, 0.035), d3) * (0.9 + 0.2 * d2);
+		// a river's bank is no kerb of mud a set width wide: here the turf comes
+		// down to the water, there the bank is bare for metres. And the mud is dark
+		// only where it's wet, a hand's breadth above the water: higher up it dries
+		// pale, silt with gravel washed out of it lying in drifts
+		float fresh = 1.0 - wm.b;
+		float over = wpos.y - (-0.450);
+		float ragged = wm.g + fresh * smoothstep(0.0, 0.3, wm.g) * (1.0 - wm.a) * ((d1 - 0.5) * 1.1 + (d2 - 0.5) * 0.5);
+		float damp = 1.0 - smoothstep(0.02, 0.14, over + (d2 - 0.5) * 0.1 + (d3 - 0.5) * 0.06);
+		vec3 silt = vec3(0.09, 0.073, 0.048) * (0.85 + 0.3 * d3);
+		float pebbles = smoothstep(0.6, 0.72, texture(detail_tex, p / 0.55 + 0.23).r) * smoothstep(0.4, 0.65, texture(detail_tex, p / 9.0 + 0.61).r);
+		silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
+		bank = mix(silt, bank, damp * 0.7);
+		vec3 shore_col = mix(bank, sand, wm.b);
+		// (a beach is sand from the water to where the turf begins, and that edge frays)
+		float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
+		col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
+		// the sand the surf runs over stays dark and wet
+		// (as far up the beach as the last big wave reached: a line that follows the
+		// sand's own height, uneven where the sand is, not the map's squares)
+		float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
+		// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
+		// and paling, for a few strides above)
+		float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
+		float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
+		float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
+		float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
+		col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
+		// and where a breaker has just run back off it the sand shines, a film of
+		// water on it that sinks away before the next comes
+		float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
+		col *= 1.0 - film * 0.22;
+		// (and the froth along the wave's edge as it runs up and draws back,
+		// broken, never a ruled line)
+		// (a hand's breadth wide across the sand whatever its slope: where the
+		// beach lies dead flat a rim drawn by height alone floods whole squares
+		// of the height grid white. And the sand's grain moves it in and out.)
+		vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
+		float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
+		float sw_off = sw_edge.x / max(sw_fall, 0.008);
+		float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
+		float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
+		col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
+		// (the water over it darkens the sea's sand as it deepens: see WaterView)
+		// (the sea's by how deep the sand lies under it, so the change follows the
+		// waterline and not the map's squares)
+		// (a river's bed is silt and gravel with weed on it in dark patches: pale
+		// enough to show through the shallows along the bank, WaterView)
+		vec3 river_bed = mix(silt * 0.75, vec3(0.03, 0.045, 0.018), smoothstep(0.42, 0.85, d2 * 0.45 + d1 * 0.35 + d3 * 0.2) * 0.55);
+		col = mix(col, mix(river_bed, shore_col * 0.85, wm.b), wm.a * mix(smoothstep(-0.02, 0.1, -over), smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
+		// (and the sea's bed is not one sheet of sand: weed and stones lie on it in
+		// dark patches, from a stride's depth down)
+		float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
+		col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
+		// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
+		// The playable height and its undug geology share a texel. The scenery
+		// beyond the boundary is never dug, so both heights there are the same.
+		bool outside = edge >= __MAP_HALF__;
+		vec2 heights;
+		if (outside) {
+			heights = vec2(backdrop(p));
 		} else {
-			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-			woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-			woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-			woodland *= 0.82 + (d2 - 0.5) * 0.32;
+			heights = terrain_heights(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 		}
-		if (woodland > 0.001) {
-			vec3 litter_uv = wpos / 3.0;
-			vec4 litter = surface_color(4.0, litter_uv, weights);
-			vec3 litter_n;
-			vec2 litter_data = surface_data(4.0, litter_uv, weights, geometric, litter_n);
-			float litter_blend = height_blend(moss_sample.a, litter.a, woodland * 0.9);
-			float litter_luma = dot(litter.rgb, vec3(0.2126, 0.7152, 0.0722));
-			vec3 floor_color = mix(vec3(litter_luma), litter.rgb, 0.6) * vec3(0.36, 0.36, 0.28);
-			floor_color = mix(floor_color, moss * 0.7, smoothstep(0.48, 0.72, d2) * 0.45);
-			moss = mix(moss, floor_color, litter_blend);
-			moss_data = mix(moss_data, litter_data, litter_blend);
-			moss_n = normalize(mix(moss_n, litter_n, litter_blend));
+		float here = heights.x;
+		float geology = heights.y;
+		float hd = here - geology;
+		float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
+		float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
+		// (linear colours: freshly turned earth is dark, the bottom blackened)
+		vec3 churn = mix(vec3(0.042, 0.032, 0.023), vec3(0.075, 0.056, 0.038), d3) * (0.85 + 0.3 * d2);
+		col = mix(col, churn, clamp(bowl * 1.1, 0.0, 1.0));
+		col = mix(col, vec3(0.018, 0.016, 0.014), smoothstep(-0.3, -0.75, hd) * 0.55 * (1.0 - wm.g));
+		col = mix(col, mix(dirt, vec3(0.085, 0.066, 0.047), 0.6) * (0.85 + 0.3 * d3), lip * 0.75);
+		// Sample distant slopes across their mesh spacing, not within one height texel.
+		float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
+		float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
+		float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
+		vec2 ground_gradient = vec2(rx, rz);
+		if (terrain_detail && outside) {
+			// Distant crags finer than the scenery mesh still catch the light, and break
+			// the snow and bare rock on steep faces into ribs and gullies.
+			float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
+			if (crag_steep > 0.0) {
+				float c0 = scenery_crags(p * 3.0);
+				rx += (scenery_crags((p + vec2(6.0, 0.0)) * 3.0) - c0) * 2.0 * crag_steep;
+				rz += (scenery_crags((p + vec2(0.0, 6.0)) * 3.0) - c0) * 2.0 * crag_steep;
+			}
 		}
-		exposed *= 1.0 - woodland * 0.85;
-		wood_floor = woodland;
-	} else if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
-		// Keep shaded woodland soil when the expensive terrain layers are disabled.
-		vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-		float woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-		woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-		moss = mix(moss, mix(vec3(0.055, 0.043, 0.025), moss * 0.55, d2), woodland * 0.85);
-		exposed *= 1.0 - woodland * 0.85;
-		wood_floor = woodland;
-	}
-	// Gullies drop their load where they reach gentler ground: pale fans of washed
-	// soil and gravel below the crags, as on any eroded hillside.
-	float fan = smoothstep(0.08, 0.42, flow) * smoothstep(7.0, 16.0, geology)
-		* smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.65, 0.95, slope));
-	// Below a crag, where the ground eases off under steeper rock and turns concave,
-	// fallen stone piles into pale talus aprons.
-	float foot = smoothstep(0.04, 0.25, wide - slope) * smoothstep(0.3, 0.7, wide) * smoothstep(0.0, 0.3, cavity) * smoothstep(5.0, 12.0, geology);
-	fan = max(fan, foot) * (1.0 - exposed);
-	if (terrain_detail && fan > 0.001) {
-		// (a fan can spread out below a crag onto turf the rock never reaches)
-		if (!rocky) {
+		float slope = length(vec2(rx, rz));
+		// Standing water cannot flatten the normals of a steep cliff.
+		puddle *= 1.0 - smoothstep(0.08, 0.25, slope);
+		vec3 geometric = normalize(vec3(-rx, 1.0, -rz));
+		vec3 weights = pow(abs(geometric), vec3(4.0));
+		weights /= weights.x + weights.y + weights.z;
+		// Metre-scale scree and broad bedrock share a palette, rather than fading into grey noise.
+		vec2 warp = vec2(texture(detail_tex, p / 5000.0).r, texture(detail_tex, p / 5000.0 + 0.43).r);
+		float region = smoothstep(0.25, 0.72, texture(detail_tex, p / 2300.0 + warp * 0.35).r);
+		float patch = smoothstep(0.30, 0.68, texture(detail_tex, p / 620.0 + warp * 0.18).r);
+		float seams = texture(detail_tex, vec2(p.x * 0.0005 + p.y * 0.00025, wpos.y * 0.0018) + warp * 0.12).r;
+		// Warp the projection in three dimensions so the same slab does not repeat up every face.
+		vec3 fracture_warp = vec3(
+			texture(detail_tex, wpos.zy / 900.0 + 0.17).r,
+			texture(detail_tex, wpos.xz / 1100.0 + 0.53).r,
+			texture(detail_tex, wpos.xy / 800.0 + 0.81).r) - vec3(0.5);
+		vec3 rock_uv = (wpos + fracture_warp * 22.0) / 48.0;
+		vec3 scree_uv = wpos / 16.0 + 0.37;
+		vec3 moss_uv = wpos / 18.0;
+		vec4 moss_sample = surface_color(2.0, moss_uv, weights);
+		float macro = texture(detail_tex, p / 190.0 + 0.19).r;
+		vec4 surface = texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__);
+		vec3 habitat_bake = surface.rgb;
+		float flow = surface.a;
+		vec3 scenery = texture(scenery_bake, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).rgb;
+		if (edge >= __MAP_HALF__) {
+			habitat_bake = scenery;
+			flow = texture(backdrop_tex, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).g;
+		}
+		float shelter = smoothstep(0.48, 0.68, habitat_bake.g);
+		// Loose debris persists below rock walls, especially in concave sheltered ground.
+		float talus = smoothstep(0.12, 0.45, slope) * (1.0 - smoothstep(0.85, 1.5, slope));
+		talus *= smoothstep(4.0, 22.0, geology) * (1.0 - smoothstep(snow_line * 0.65, snow_line, geology));
+		talus *= smoothstep(0.25, 0.72, shelter * 0.55 + patch * 0.25 + macro * 0.2);
+		float drainage = texture(detail_tex, p / 310.0 + vec2(warp.y, warp.x) * 0.7).r;
+		talus *= smoothstep(0.40, 0.66, drainage + (macro - 0.5) * 0.32);
+		float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
+		float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
+		// Most of a lowland battlefield is turf with no rock showing through it: there
+		// the rock and scree scans (eight reads of the texture array, and three times
+		// that on a slope) would be read only to be mixed away. Where even the
+		// highest-standing rock could not reach the cover below (cover under 0.04:
+		// no bare rock, no stones on the shoulders), no talus lies, no old snow can
+		// lie and no fresh snow has fallen, they are left unread. Those bounds are
+		// the formulas below at their extremes, so the ground looks exactly the same;
+		// the gate follows the land, so whole tiles of pixels take one side of it.
+		bool rocky = snow_cover > 0.0 || talus > 0.04 || geology > local_snow_line - 90.0
+			|| slope + smoothstep(0.0, snow_line, geology) * 0.32 + (0.5 - alpine_soil) * 0.32 + (patch - 0.5) * 0.24 > 0.1;
+		vec4 rock_sample = vec4(0.5);
+		vec4 scree_sample = vec4(0.5);
+		vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
+		float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
+		// Up close a third, finer pass of the same rock brings back the cracks and grain
+		// a 48 m scan blurs away; it fades out before it could shimmer at distance.
+		float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+		vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
+		// (the reads' screen derivatives, taken where every pixel runs: the secondary
+		// and fine passes are the rock's own coordinate scaled)
+		vec3 rock_dx = dFdx(rock_uv), rock_dy = dFdy(rock_uv);
+		vec3 scree_dx = dFdx(scree_uv), scree_dy = dFdy(scree_uv);
+		if (rocky) {
+			rock_sample = surface_color_grad(0.0, rock_uv, weights, rock_dx, rock_dy);
+			if (terrain_detail) {
+				rock_sample = mix(rock_sample, surface_color_grad(0.0, secondary_uv, weights, rock_dx * 2.31, rock_dy * 2.31), secondary_mix);
+			}
+			if (near_rock > 0.001) {
+				vec4 fine = surface_color_grad(0.0, fine_uv, weights, rock_dx * 6.5, rock_dy * 6.5);
+				float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+				float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
+				rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
+				rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
+			}
 			scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
 		}
-		vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
-		vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
-		moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
-	}
-	// Roads are the ground's own, not a strip laid over it: the road map (each
-	// texel's nearness to a road in the biome texture's blue, and in its alpha
-	// whether that road is gravelled, packed by the grass job) says where wheels
-	// have worn the turf away, and the scans' heights decide, stone by stone,
-	// where the meadow takes it back. The sides' supply routes are bare earth:
-	// two wheel ruts a few centimetres deep with a crown of grass between them.
-	// The country roads are gravel over packed fines: two lanes of wheel paths
-	// pressed smooth, loose stone banked on the crown and swept to the
-	// shoulders, and the shoulders roll off into the turf.
-	// (and for the snow: how much of the ground here is road, its wheel ruts,
-	// and the grass down a track's crown)
-	float road_track = 0.0;
-	float road_rut = 0.0;
-	float road_crown = 0.0;
-	float road_edge = -9.0;  // (metres in from where the wheels' wear gives out)
-	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
-		vec2 road_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		vec2 texel = 1.0 / vec2(textureSize(biome_tex, 0));
-		vec4 road_map = texture(biome_tex, road_uv);
-		float near_road = road_map.b;
-		if (near_road > 0.01) {
-			float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
-			float gravelled = smoothstep(0.3, 0.7, road_map.a);
-			// (round a helipad, its alpha a little above a track's: the ground
-			// the downwash has scoured, Grass.wash_field)
-			float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
-			// across the road, outward: down the nearness field
-			vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
-				texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
-			vec2 outward = length(down) > 0.00001 ? normalize(down) : vec2(0.0);
-			vec3 trail_uv = wpos / 2.0;
-			vec4 trail = surface_color(11.0, trail_uv, weights);
-			vec3 trail_n;
-			vec2 trail_data = surface_data(11.0, trail_uv, weights, geometric, trail_n);
-			// how far in from the ragged line where the turf has the ground back:
-			// metre-scale bays, then a fringe of tufts (a gravel road is wider,
-			// and its graded edge straighter)
-			float ragged = (texture(detail_tex, p / 9.0 + 0.13).r - 0.5) * mix(1.1, 0.7, gravelled) + (texture(detail_tex, p / 2.1 + 0.57).r - 0.5) * 0.6
-				+ (texture(detail_tex, p / 0.55 + 0.29).r - 0.5) * 0.35;
-			float worn = mix(2.55, 3.15, gravelled) - road_d + ragged;
-			// down the crown of a track, where no wheel runs, grass holds on in patches
-			// (a strip half a metre wide, broken where the bumpers scrape it)
-			float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
-			// (in tufts with the earth between them, not a lawn)
-			float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
-			// (the scoured ground feathers out into the turf over metres, not at a line)
-			float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
-			float track = height_blend(moss_sample.a, trail.a, coverage);
-			// the trail's grain, in the dust of this country (its mean linear colour
-			// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
-			float grain = dot(trail.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.166;
-			vec3 hue = clamp((trail.rgb / max(grain * 0.166, 0.002)) / vec3(1.488, 0.904, 0.518), vec3(0.6), vec3(1.6));
-			vec3 dust = vec3(0.118, 0.092, 0.062) * pow(clamp(grain, 0.2, 3.0), 0.85) * mix(vec3(1.0), hue, 0.3);
-			// the wheels' lines, 1.7 m apart on a track; on a gravel road two lanes
-			// of them. Each wanders a hand's width, widens and fades as it goes,
-			// and breaks up where drivers have pulled aside.
-			float rut_wobble = (texture(detail_tex, p / 3.3 + 0.41).r - 0.5) * 0.3;
-			float rut_w = mix(0.17, 0.32, texture(detail_tex, p / 5.7 + 0.83).r) * mix(1.0, 1.5, gravelled);
-			float rk = (road_d - 0.86 - rut_wobble) / rut_w;
-			// (on gravel most traffic keeps to the crown, pulling over only to
-			// pass: the outer wheel paths are faint)
-			float rk2 = (road_d - 2.0 + rut_wobble * 0.7) / rut_w;
-			float outer_lane = mix(0.0, 0.4, gravelled) * smoothstep(0.35, 0.65, d2);
-			float rk_near = abs(rk) < abs(rk2) || outer_lane < 0.01 ? rk : rk2;
-			// (graded gravel keeps its wheel paths unbroken; a track's come and go)
-			float rut = max(exp(-rk * rk), exp(-rk2 * rk2) * outer_lane) * smoothstep(mix(0.25, -0.2, gravelled), 0.65, d1 * 0.7 + texture(detail_tex, p / 1.3 + 0.17).r * 0.3);
-			dust *= mix(1.0, 0.7, rut * (1.0 - gravelled));
-			// the crown and the shoulders dry and dust paler where nothing wets them
-			dust *= 1.0 + (1.0 - rut) * 0.08 * smoothstep(0.3, 0.7, d2);
-			vec2 road_data = trail_data;
-			vec3 road_n = trail_n;
-			float road_height = trail.a;
-			if (gravelled > 0.001) {
-				// The gravel: a pale limestone aggregate (its scan's mean linear
-				// colour 0.425, 0.404, 0.349) dulled with the dust of the road, over
-				// fines the wheels have packed into a smooth, lighter crust.
-				vec4 stones = surface_color(12.0, trail_uv * 1.15, weights);
-				vec3 stones_n;
-				vec2 stones_data = surface_data(12.0, trail_uv * 1.15, weights, geometric, stones_n);
-				// (quarried locally, the stone takes the colour of the country: a
-				// buff limestone, stained by the soil it is spread on)
-				float stone_light = dot(stones.rgb, vec3(0.2126, 0.7152, 0.0722));
-				vec3 aggregate = mix(stones.rgb * vec3(0.33, 0.31, 0.28), stone_light * vec3(0.4, 0.33, 0.25), 0.55);
-				float fines_light = dot(dust, vec3(0.2126, 0.7152, 0.0722));
-				vec3 fines = mix(dust, vec3(fines_light), 0.4) * vec3(1.08, 1.0, 0.9) * 1.06;
-				// loose stone banks up where no wheel runs: along the crown, between
-				// the lanes and out at the shoulders, in drifts; the wheels push it
-				// aside and run on the fines beneath
-				float drift = texture(detail_tex, p / 2.6 + 0.91).r * 0.6 + d3 * 0.4;
-				float loose = clamp((1.0 - rut * 1.3) * 0.8 + (drift - 0.5) * 0.9 + smoothstep(2.2, 3.0, road_d) * 0.3 - 0.1, 0.0, 1.0);
-				float stony = height_blend(trail.a * 0.6, stones.a, loose);
-				vec3 gravel_col = mix(fines, aggregate, stony);
-				// over tens of metres the road was laid and patched from different
-				// loads, and the low spots hold the damp
-				gravel_col *= mix(0.84, 1.14, smoothstep(0.2, 0.8, d1)) * mix(0.92, 1.06, texture(detail_tex, p / 17.0 + 0.27).r);
-				// potholes, where water stood and traffic broke the crust: a dark
-				// bowl of wet fines a hand deep
-				// (they come in clusters, where the drainage is worst, and in the
-				// wheel paths)
-				float pothole_cluster = smoothstep(0.6, 0.72, texture(detail_tex, p / 29.0 + 0.11).r);
-				float pothole = smoothstep(0.7, 0.75, texture(detail_tex, p / 1.5 + 0.63).r) * pothole_cluster * smoothstep(0.35, 0.75, rut);
-				gravel_col = mix(gravel_col, fines * 0.55, pothole);
-				stony *= 1.0 - pothole;
-				puddle = max(puddle, wet * pothole * gravelled * track);
-				dust = mix(dust, gravel_col, gravelled);
-				road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
-				road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
-				road_height = mix(road_height, max(trail.a * 0.7, stones.a), gravelled);
-				// past the gravel's edge, its spill thins out into the grass
-				track = mix(track, height_blend(moss_sample.a, road_height, coverage), gravelled);
+		// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
+		float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
+		float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
+		float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
+		float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
+			+ shelter * patch * 0.35, 0.0, 1.0);
+		talus *= height_blend(rock_sample.a, scree_sample.a, 0.65);
+		scree = max(scree, talus);
+		float stone = dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
+		vec3 rock = mix(vec3(stone), rock_sample.rgb, 0.45) * vec3(1.04, 1.10, 1.18);
+		rock = mix(rock, scree_sample.rgb * vec3(1.04, 1.06, 1.07), scree * 0.7);
+		// (the same rock near and far: a broad cool-to-warm shift, not beige hills before grey ranges)
+		rock *= mix(vec3(0.56, 0.62, 0.7), vec3(0.84, 0.82, 0.8), region);
+		rock *= mix(1.12, 0.65, weathered);
+		rock = mix(rock, scree_sample.rgb * vec3(1.01, 1.04, 1.07), talus * 0.8);
+		rock = mix(rock, rock * vec3(1.45, 1.40, 1.29), mineral * 0.65);
+		rock *= mix(0.86, 1.14, smoothstep(0.25, 0.75, macro));
+		// Weathering follows the baked downhill catchments rather than arbitrary stripes.
+		float runoff = smoothstep(0.1, 0.65, flow);
+		runoff *= smoothstep(0.55, 1.2, slope) * mix(0.25, 0.85, patch);
+		rock *= mix(vec3(1.0), vec3(0.56, 0.61, 0.63), runoff);
+		rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
+		rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
+		rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
+		rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
+		float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
+		float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
+		float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
+		vec3 moss = mix(vec3(0.05, 0.078, 0.025), vec3(0.115, 0.12, 0.06), alpine_dry) * (0.60 + grass_detail * 1.6);
+		// Broad soil pockets connect the meadow colours; fine noise only supplies texture.
+		float meadow = smoothstep(0.25, 0.72, region * 0.15 + patch * 0.2 + alpine_soil * 0.65);
+		float turf = (1.0 - smoothstep(0.35, 0.9, slope)) * (1.0 - smoothstep(0.65, 1.0, geology / max(snow_line, 1.0)));
+		vec3 dry_turf = vec3(0.135, 0.132, 0.065) * (0.65 + grass_detail * 1.3);
+		vec3 rich_turf = moss * vec3(0.88, 1.0, 0.91);
+		moss = mix(moss, mix(dry_turf, rich_turf, meadow), turf * 0.72);
+		moss *= mix(0.93, 1.07, patch);
+		float meadow_turf = turf * (1.0 - dirt_m);
+		if (meadow_turf > 0.001) {
+			float moisture = meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology);
+			float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
+			moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
+		}
+		// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
+		float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf;
+		// (close by it reads as a bog; from high above, as a darker patch of grass)
+		mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
+		if (mud_cover > 0.001) {
+			vec2 rut_uv = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0;
+			vec4 rutted = texture(material_colors, vec3(rut_uv, 8.0));
+			// The scan's light and shade over dark wet soil: its dried pale tracks would read as brick.
+			float rut_light = dot(scan_linear(rutted.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+			vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
+			moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
+		}
+		// Low ground holds the water: where the land dips a hand or more below the
+		// ground a few metres round (the landform's own hollows, not shell holes) the
+		// turf is trodden to dark, damp mud, and in rain it fills to a puddle.
+		// Grass.ChunkJob.hollow() keeps the grass clumps out of the same places.
+		float hollow = 0.0;
+		if (edge < __MAP_HALF__ - 8.0) {
+			vec2 sink_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+			float sink_r = 6.0 / __MAP_SIZE__;
+			float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
+				+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
+			hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
+				* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
+		}
+		if (hollow > 0.001) {
+			vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
+			float sump_light = dot(scan_linear(sump.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+			vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
+			moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
+			puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
+		}
+		vec3 moss_n;
+		vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
+		vec3 rock_n = geometric;
+		vec2 rock_data = vec2(1.0, 0.9);
+		if (rocky) {
+			vec3 scree_n;
+			rock_data = surface_data_grad(0.0, rock_uv, weights, geometric, rock_dx, rock_dy, rock_n);
+			if (terrain_detail) {
+				vec3 secondary_n;
+				vec2 secondary_data = surface_data_grad(0.0, secondary_uv, weights, geometric, rock_dx * 2.31, rock_dy * 2.31, secondary_n);
+				rock_data = mix(rock_data, secondary_data, secondary_mix);
+				rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
 			}
-			// at the sides the grit gives way to the meadow's own bare soil (as the
-			// mud is drawn above, from the same rutted-soil scan)
-			vec4 rutted_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0, 8.0));
-			float soil_light = dot(scan_linear(rutted_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-			vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
-			// (a gravel road's spill thins out over a metre of soil and stones)
-			dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
-			// Round a helipad the downwash has stripped the meadow to its own bare
-			// soil (not a track's pale dust), and past that beaten the grass flat
-			// and dried it to straw, the more the nearer the pad.
-			dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
-			float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
-			moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
-			dust *= 1.0 - wet * 0.3;
-			// what grass there is down the crown is trampled and dusty
-			moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);
-			moss = mix(moss, dust, track);
-			moss_data = mix(moss_data, road_data, track);
-			moss_n = normalize(mix(moss_n, road_n, track * 0.8));
-			// the cross-section: ruts 5-8 cm deep on a track, a few millimetres on
-			// gravel; shoulders rolling 5 cm down
-			float rut_slope = mix(0.09, 0.02, gravelled) * rut * 2.0 * rk_near / rut_w;
-			float roll = smoothstep(mix(1.4, 2.0, gravelled), mix(2.6, 3.2, gravelled), road_d);
-			float roll_slope = -0.05 * roll * (1.0 - roll) * 4.0 / 1.2;
-			moss_n = track_normal(moss_n, outward, rut_slope + roll_slope, track);
-			exposed *= 1.0 - track;
-			// rain lies in the ruts first
-			puddle = max(puddle, wet * track * smoothstep(0.5, 0.7, rut * mix(0.45, 0.3, gravelled) + d1 * 0.55));
-			road_track = track;
-			road_rut = rut;
-			road_crown = crown_grass;
-			road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
+			if (near_rock > 0.001) {
+				vec3 fine_n;
+				surface_data_grad(0.0, fine_uv, weights, geometric, rock_dx * 6.5, rock_dy * 6.5, fine_n);
+				rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
+			}
+			vec2 scree_data = surface_data_grad(1.0, scree_uv, weights, geometric, scree_dx, scree_dy, scree_n);
+			rock_data = mix(rock_data, scree_data, scree * 0.7);
+			rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
 		}
-	}
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	// Round the fields the farm's tractor has driven its headland, a few metres
-	// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
-	// apart pressed into the turf, the grass standing between them, broken where
-	// the ground was firm and deepest where it was soft. Rain lies in them first.
-	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
-		vec2 lane_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		vec4 ground_marks = texture(ground_wear, lane_uv);
-		float lane_near = ground_marks.r;
-		if (lane_near > 0.6) {
-			float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
-			// Along the track its use comes and goes: stretches the grass has
-			// nearly taken back, stretches pressed in plain, and soft stretches
-			// churned to mud and puddled, the soil thrown up in a lip either
-			// side. Each wheel line wanders on its own, wider and narrower,
-			// ragged at its edge, with a fainter line beside it where the
-			// tractor once ran a little wider.
-			float lane_use = texture(detail_tex, p / 23.0 + 0.61).r * 0.7 + texture(detail_tex, p / 9.0 + 0.17).r * 0.3;
-			float lane_fine = texture(detail_tex, p / 3.7 + 0.31).r;
-			float lane_grain = texture(detail_tex, p / 1.1 + 0.77).r;
-			float churn = smoothstep(0.63, 0.8, lane_use + (lane_fine - 0.5) * 0.25);
-			float worn = mix(0.3, 1.0, smoothstep(0.26, 0.46, lane_use));
-			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.3 + (lane_fine - 0.5) * 0.16;
-			float lane_w = mix(0.22, 0.42, texture(detail_tex, p / 6.3 + 0.57).r) * mix(0.8, 1.25, lane_grain) * (1.0 + churn * 0.6);
-			float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
-			float lk2 = (lane_d - 1.28 - lane_wobble * 1.7) / (lane_w * 0.8);
-			float soft = max(smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45), churn);
-			float rut = exp(-lk * lk) + 0.4 * exp(-lk2 * lk2) * (1.0 - churn) * smoothstep(0.45, 0.6, lane_fine);
-			rut = clamp(rut * (1.0 + (lane_grain - 0.5) * 0.9), 0.0, 1.0);
-			// (on across a bare or muddy patch too, where the soil is softest)
-			float lane_ground = turf * max(meadow_turf, dirt_m);
-			soft = max(soft, dirt_m);
-			float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
-			// (the soil a deep wheel squeezed up either side of its rut)
-			float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
-			moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
-			if (wheel > 0.001) {
-				vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
-				float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-				// (pressed: darker and smoother than the soil of a track worn bare)
-				vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
-				// (churned: darker, wetter mud, the tread's marks in it)
-				pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
-				// the turf at its edges is flattened and bruised, not torn away
-				float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
-				moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
-				moss = mix(moss, pressed, bare);
-				moss_data = mix(moss_data, vec2(moss_data.x, 0.75), bare);
-				vec2 texel = 1.0 / vec2(textureSize(ground_wear, 0));
-				vec2 lane_down = vec2(texture(ground_wear, lane_uv - vec2(texel.x, 0.0)).r - texture(ground_wear, lane_uv + vec2(texel.x, 0.0)).r,
-					texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
-				vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
-				// (a rut a few centimetres deep)
-				moss_n = track_normal(moss_n, lane_out, mix(0.05, 0.12, max(churn, dirt_m)) * 2.0 * lk / lane_w * exp(-lk * lk), soft * worn * lane_ground);
-				exposed *= 1.0 - bare;
-				// (rain stands first where it's churned)
-				puddle = max(puddle, wet * smoothstep(mix(0.4, 0.2, churn), 0.75, wheel * soft) * mix(0.6, 1.0, churn));
+		// Steep faces carry rain-cut gullies: an offline erosion bake whose channels run
+		// down the texture's v axis, which the side projections map to world up, so on
+		// any face they run downhill and branch as they gather, near and far.
+		float gully_face = terrain_detail ? smoothstep(0.55, 1.15, slope) : 0.0;
+		if (gully_face > 0.001) {
+			// (channels some 15-30 m apart on the far ranges, a few metres on a near crag)
+			float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
+			vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
+			vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
+			vec4 across_x = surface_scan(vec3(gully_p.zy, 9.0));
+			vec4 across_z = surface_scan(vec3(gully_p.xy, 9.0));
+			// (the side projections as surface_data builds them, with the channel walls steepened)
+			vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
+			vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
+			vec3 gully_n = normalize(vec3(geometric.x, geometric.y + nx.y, geometric.z + nx.x) * side.x
+				+ vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z) * side.y);
+			rock_n = normalize(mix(rock_n, gully_n, 0.85 * gully_face));
+			// (the bake's shade runs 0.55 in the channels to 1.0 on the ribs between)
+			float rib = clamp((across_x.b * side.x + across_z.b * side.y - 0.55) / 0.45, 0.0, 1.0);
+			rock *= mix(1.0, 0.45 + 0.85 * rib, 0.8 * gully_face);
+		}
+		float elevation = smoothstep(0.0, snow_line, geology);
+		vec3 baked = habitat_bake;
+		terrain_sun = min(baked.b, scenery.b);
+		float cavity = (baked.g - 0.5) * 2.0;
+		float sky = baked.r;
+		float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
+			+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
+		cover = max(cover, talus * 0.95);
+		float exposed = height_blend(moss_sample.a, rock_height, cover);
+		// Turf thins into rock over a few metres rather than stopping at a line.
+		exposed = mix(exposed, smoothstep(0.15, 0.85, cover), 0.35);
+		// Shoulders and aprons below the crags: grazed grass broken by stones (the drone
+		// survey), so pasture turns to rock through stony ground rather than at a line.
+		// The slope over twenty metres: ledges and benches on a crag read as part of it.
+		// (the distant ranges' faces are read over forty, their mesh being coarser)
+		float wide_step = edge >= __MAP_HALF__ ? 40.0 : 10.0;
+		// (kept: the snow reads the lie of the land from them too, SnowLie)
+		vec4 around = vec4(dfm(p + vec2(wide_step, 0.0)), dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)), dfm(p - vec2(0.0, wide_step)));
+		float wide = length(vec2(around.x - around.y, around.z - around.w)) / (2.0 * wide_step);
+		// Ledges among the crags hold only thin turf between stones, not lush lawn.
+		float ledge = smoothstep(0.35, 0.75, wide) * smoothstep(8.0, 20.0, geology);
+		float stony = max(smoothstep(0.04, 0.35, cover), ledge) * (1.0 - exposed);
+		if (terrain_detail && stony > 0.001) {
+			vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
+			vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
+			moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
+		}
+		// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
+		float wood_floor = 0.0;
+		if (terrain_detail) {
+			float woodland;
+			if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+				woodland = 0.0;
+	#else
+				woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
+				woodland *= forest_habitat(p, geology, slope);
+	#endif
+			} else {
+				vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
+				woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
+				woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
+				woodland *= 0.82 + (d2 - 0.5) * 0.32;
+			}
+			if (woodland > 0.001) {
+				vec3 litter_uv = wpos / 3.0;
+				vec4 litter = surface_color(4.0, litter_uv, weights);
+				vec3 litter_n;
+				vec2 litter_data = surface_data(4.0, litter_uv, weights, geometric, litter_n);
+				float litter_blend = height_blend(moss_sample.a, litter.a, woodland * 0.9);
+				float litter_luma = dot(litter.rgb, vec3(0.2126, 0.7152, 0.0722));
+				vec3 floor_color = mix(vec3(litter_luma), litter.rgb, 0.6) * vec3(0.36, 0.36, 0.28);
+				floor_color = mix(floor_color, moss * 0.7, smoothstep(0.48, 0.72, d2) * 0.45);
+				moss = mix(moss, floor_color, litter_blend);
+				moss_data = mix(moss_data, litter_data, litter_blend);
+				moss_n = normalize(mix(moss_n, litter_n, litter_blend));
+			}
+			exposed *= 1.0 - woodland * 0.85;
+			wood_floor = woodland;
+		} else if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
+			// Keep shaded woodland soil when the expensive terrain layers are disabled.
+			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
+			float woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
+			woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
+			moss = mix(moss, mix(vec3(0.055, 0.043, 0.025), moss * 0.55, d2), woodland * 0.85);
+			exposed *= 1.0 - woodland * 0.85;
+			wood_floor = woodland;
+		}
+		// Gullies drop their load where they reach gentler ground: pale fans of washed
+		// soil and gravel below the crags, as on any eroded hillside.
+		float fan = smoothstep(0.08, 0.42, flow) * smoothstep(7.0, 16.0, geology)
+			* smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.65, 0.95, slope));
+		// Below a crag, where the ground eases off under steeper rock and turns concave,
+		// fallen stone piles into pale talus aprons.
+		float foot = smoothstep(0.04, 0.25, wide - slope) * smoothstep(0.3, 0.7, wide) * smoothstep(0.0, 0.3, cavity) * smoothstep(5.0, 12.0, geology);
+		fan = max(fan, foot) * (1.0 - exposed);
+		if (terrain_detail && fan > 0.001) {
+			// (a fan can spread out below a crag onto turf the rock never reaches)
+			if (!rocky) {
+				scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
+			}
+			vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
+			vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
+			moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
+		}
+		// Roads are the ground's own, not a strip laid over it: the road map (each
+		// texel's nearness to a road in the biome texture's blue, and in its alpha
+		// whether that road is gravelled, packed by the grass job) says where wheels
+		// have worn the turf away, and the scans' heights decide, stone by stone,
+		// where the meadow takes it back. The sides' supply routes are bare earth:
+		// two wheel ruts a few centimetres deep with a crown of grass between them.
+		// The country roads are gravel over packed fines: two lanes of wheel paths
+		// pressed smooth, loose stone banked on the crown and swept to the
+		// shoulders, and the shoulders roll off into the turf.
+		// (and for the snow: how much of the ground here is road, its wheel ruts,
+		// and the grass down a track's crown)
+		float road_track = 0.0;
+		float road_rut = 0.0;
+		float road_crown = 0.0;
+		float road_edge = -9.0;  // (metres in from where the wheels' wear gives out)
+		if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
+			vec2 road_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+			vec2 texel = 1.0 / vec2(textureSize(biome_tex, 0));
+			vec4 road_map = texture(biome_tex, road_uv);
+			float near_road = road_map.b;
+			if (near_road > 0.01) {
+				float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
+				float gravelled = smoothstep(0.3, 0.7, road_map.a);
+				// (round a helipad, its alpha a little above a track's: the ground
+				// the downwash has scoured, Grass.wash_field)
+				float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
+				// across the road, outward: down the nearness field
+				vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
+					texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
+				vec2 outward = length(down) > 0.00001 ? normalize(down) : vec2(0.0);
+				vec3 trail_uv = wpos / 2.0;
+				vec4 trail = surface_color(11.0, trail_uv, weights);
+				vec3 trail_n;
+				vec2 trail_data = surface_data(11.0, trail_uv, weights, geometric, trail_n);
+				// how far in from the ragged line where the turf has the ground back:
+				// metre-scale bays, then a fringe of tufts (a gravel road is wider,
+				// and its graded edge straighter)
+				float ragged = (texture(detail_tex, p / 9.0 + 0.13).r - 0.5) * mix(1.1, 0.7, gravelled) + (texture(detail_tex, p / 2.1 + 0.57).r - 0.5) * 0.6
+					+ (texture(detail_tex, p / 0.55 + 0.29).r - 0.5) * 0.35;
+				float worn = mix(2.55, 3.15, gravelled) - road_d + ragged;
+				// down the crown of a track, where no wheel runs, grass holds on in patches
+				// (a strip half a metre wide, broken where the bumpers scrape it)
+				float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
+				// (in tufts with the earth between them, not a lawn)
+				float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
+				// (the scoured ground feathers out into the turf over metres, not at a line)
+				float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
+				float track = height_blend(moss_sample.a, trail.a, coverage);
+				// the trail's grain, in the dust of this country (its mean linear colour
+				// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
+				float grain = dot(trail.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.166;
+				vec3 hue = clamp((trail.rgb / max(grain * 0.166, 0.002)) / vec3(1.488, 0.904, 0.518), vec3(0.6), vec3(1.6));
+				vec3 dust = vec3(0.118, 0.092, 0.062) * pow(clamp(grain, 0.2, 3.0), 0.85) * mix(vec3(1.0), hue, 0.3);
+				// the wheels' lines, 1.7 m apart on a track; on a gravel road two lanes
+				// of them. Each wanders a hand's width, widens and fades as it goes,
+				// and breaks up where drivers have pulled aside.
+				float rut_wobble = (texture(detail_tex, p / 3.3 + 0.41).r - 0.5) * 0.3;
+				float rut_w = mix(0.17, 0.32, texture(detail_tex, p / 5.7 + 0.83).r) * mix(1.0, 1.5, gravelled);
+				float rk = (road_d - 0.86 - rut_wobble) / rut_w;
+				// (on gravel most traffic keeps to the crown, pulling over only to
+				// pass: the outer wheel paths are faint)
+				float rk2 = (road_d - 2.0 + rut_wobble * 0.7) / rut_w;
+				float outer_lane = mix(0.0, 0.4, gravelled) * smoothstep(0.35, 0.65, d2);
+				float rk_near = abs(rk) < abs(rk2) || outer_lane < 0.01 ? rk : rk2;
+				// (graded gravel keeps its wheel paths unbroken; a track's come and go)
+				float rut = max(exp(-rk * rk), exp(-rk2 * rk2) * outer_lane) * smoothstep(mix(0.25, -0.2, gravelled), 0.65, d1 * 0.7 + texture(detail_tex, p / 1.3 + 0.17).r * 0.3);
+				dust *= mix(1.0, 0.7, rut * (1.0 - gravelled));
+				// the crown and the shoulders dry and dust paler where nothing wets them
+				dust *= 1.0 + (1.0 - rut) * 0.08 * smoothstep(0.3, 0.7, d2);
+				vec2 road_data = trail_data;
+				vec3 road_n = trail_n;
+				float road_height = trail.a;
+				if (gravelled > 0.001) {
+					// The gravel: a pale limestone aggregate (its scan's mean linear
+					// colour 0.425, 0.404, 0.349) dulled with the dust of the road, over
+					// fines the wheels have packed into a smooth, lighter crust.
+					vec4 stones = surface_color(12.0, trail_uv * 1.15, weights);
+					vec3 stones_n;
+					vec2 stones_data = surface_data(12.0, trail_uv * 1.15, weights, geometric, stones_n);
+					// (quarried locally, the stone takes the colour of the country: a
+					// buff limestone, stained by the soil it is spread on)
+					float stone_light = dot(stones.rgb, vec3(0.2126, 0.7152, 0.0722));
+					vec3 aggregate = mix(stones.rgb * vec3(0.33, 0.31, 0.28), stone_light * vec3(0.4, 0.33, 0.25), 0.55);
+					float fines_light = dot(dust, vec3(0.2126, 0.7152, 0.0722));
+					vec3 fines = mix(dust, vec3(fines_light), 0.4) * vec3(1.08, 1.0, 0.9) * 1.06;
+					// loose stone banks up where no wheel runs: along the crown, between
+					// the lanes and out at the shoulders, in drifts; the wheels push it
+					// aside and run on the fines beneath
+					float drift = texture(detail_tex, p / 2.6 + 0.91).r * 0.6 + d3 * 0.4;
+					float loose = clamp((1.0 - rut * 1.3) * 0.8 + (drift - 0.5) * 0.9 + smoothstep(2.2, 3.0, road_d) * 0.3 - 0.1, 0.0, 1.0);
+					float stony = height_blend(trail.a * 0.6, stones.a, loose);
+					vec3 gravel_col = mix(fines, aggregate, stony);
+					// over tens of metres the road was laid and patched from different
+					// loads, and the low spots hold the damp
+					gravel_col *= mix(0.84, 1.14, smoothstep(0.2, 0.8, d1)) * mix(0.92, 1.06, texture(detail_tex, p / 17.0 + 0.27).r);
+					// potholes, where water stood and traffic broke the crust: a dark
+					// bowl of wet fines a hand deep
+					// (they come in clusters, where the drainage is worst, and in the
+					// wheel paths)
+					float pothole_cluster = smoothstep(0.6, 0.72, texture(detail_tex, p / 29.0 + 0.11).r);
+					float pothole = smoothstep(0.7, 0.75, texture(detail_tex, p / 1.5 + 0.63).r) * pothole_cluster * smoothstep(0.35, 0.75, rut);
+					gravel_col = mix(gravel_col, fines * 0.55, pothole);
+					stony *= 1.0 - pothole;
+					puddle = max(puddle, wet * pothole * gravelled * track);
+					dust = mix(dust, gravel_col, gravelled);
+					road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
+					road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
+					road_height = mix(road_height, max(trail.a * 0.7, stones.a), gravelled);
+					// past the gravel's edge, its spill thins out into the grass
+					track = mix(track, height_blend(moss_sample.a, road_height, coverage), gravelled);
+				}
+				// at the sides the grit gives way to the meadow's own bare soil (as the
+				// mud is drawn above, from the same rutted-soil scan)
+				vec4 rutted_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0, 8.0));
+				float soil_light = dot(scan_linear(rutted_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+				vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
+				// (a gravel road's spill thins out over a metre of soil and stones)
+				dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
+				// Round a helipad the downwash has stripped the meadow to its own bare
+				// soil (not a track's pale dust), and past that beaten the grass flat
+				// and dried it to straw, the more the nearer the pad.
+				dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
+				float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
+				moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
+				dust *= 1.0 - wet * 0.3;
+				// what grass there is down the crown is trampled and dusty
+				moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);
+				moss = mix(moss, dust, track);
+				moss_data = mix(moss_data, road_data, track);
+				moss_n = normalize(mix(moss_n, road_n, track * 0.8));
+				// the cross-section: ruts 5-8 cm deep on a track, a few millimetres on
+				// gravel; shoulders rolling 5 cm down
+				float rut_slope = mix(0.09, 0.02, gravelled) * rut * 2.0 * rk_near / rut_w;
+				float roll = smoothstep(mix(1.4, 2.0, gravelled), mix(2.6, 3.2, gravelled), road_d);
+				float roll_slope = -0.05 * roll * (1.0 - roll) * 4.0 / 1.2;
+				moss_n = track_normal(moss_n, outward, rut_slope + roll_slope, track);
+				exposed *= 1.0 - track;
+				// rain lies in the ruts first
+				puddle = max(puddle, wet * track * smoothstep(0.5, 0.7, rut * mix(0.45, 0.3, gravelled) + d1 * 0.55));
+				road_track = track;
+				road_rut = rut;
+				road_crown = crown_grass;
+				road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
 			}
 		}
-		// Round the buildings and walls the ground is strewn with what they've
-		// shed (GroundClutter.paint): grit and plaster dust under the eaves, a
-		// fallen house's spill of broken brick, the stones at a field wall's foot,
-		// trodden earth round a post. Ragged at its edge; the debris lies in the
-		// gravel scan's stones, coloured by what it came from.
-		float debris = smoothstep(0.12, 0.6, ground_marks.g + (texture(detail_tex, p / 1.9 + 0.67).r - 0.5) * 0.55 + (d2 - 0.5) * 0.25);
-		if (debris > 0.001) {
-			vec3 grit_uv = wpos / 0.6 + vec3(0.31, 0.0, 0.53);
-			vec4 grit = surface_color(12.0, grit_uv, weights);
-			vec3 grit_n;
-			vec2 grit_data = surface_data(12.0, grit_uv, weights, geometric, grit_n);
-			// (the gravel scan's mean linear luminance is some 0.4)
-			float grit_light = dot(scan_linear(grit.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.4;
-			float db_what = ground_marks.b;
-			vec3 db_brick = vec3(0.11, 0.05, 0.032);
-			vec3 db_plaster = vec3(0.15, 0.138, 0.115);
-			vec3 db_stone = vec3(0.1, 0.095, 0.085);
-			vec3 db_earth = vec3(0.075, 0.06, 0.043);
-			vec3 db_tint = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, db_what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, db_what)), smoothstep(0.33, 0.67, db_what));
-			vec3 rubble = db_tint * pow(clamp(grit_light, 0.25, 2.0), 0.7) * (1.0 - wet * 0.3);
-			// (grit, not slabs: the grains thin out into the turf at its edge)
-			float strewn = clamp(debris * (0.45 + grit.a * 0.75), 0.0, 1.0);
-			moss = mix(moss, rubble, strewn);
-			moss_data = mix(moss_data, vec2(grit_data.x, 0.92), strewn);
-			moss_n = normalize(mix(moss_n, grit_n, strewn * 0.6));
-			exposed *= 1.0 - strewn;
+	#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		// Round the fields the farm's tractor has driven its headland, a few metres
+		// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
+		// apart pressed into the turf, the grass standing between them, broken where
+		// the ground was firm and deepest where it was soft. Rain lies in them first.
+		if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
+			vec2 lane_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+			vec4 ground_marks = texture(ground_wear, lane_uv);
+			float lane_near = ground_marks.r;
+			if (lane_near > 0.6) {
+				float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
+				// Along the track its use comes and goes: stretches the grass has
+				// nearly taken back, stretches pressed in plain, and soft stretches
+				// churned to mud and puddled, the soil thrown up in a lip either
+				// side. Each wheel line wanders on its own, wider and narrower,
+				// ragged at its edge, with a fainter line beside it where the
+				// tractor once ran a little wider.
+				float lane_use = texture(detail_tex, p / 23.0 + 0.61).r * 0.7 + texture(detail_tex, p / 9.0 + 0.17).r * 0.3;
+				float lane_fine = texture(detail_tex, p / 3.7 + 0.31).r;
+				float lane_grain = texture(detail_tex, p / 1.1 + 0.77).r;
+				float churn = smoothstep(0.63, 0.8, lane_use + (lane_fine - 0.5) * 0.25);
+				float worn = mix(0.3, 1.0, smoothstep(0.26, 0.46, lane_use));
+				float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.3 + (lane_fine - 0.5) * 0.16;
+				float lane_w = mix(0.22, 0.42, texture(detail_tex, p / 6.3 + 0.57).r) * mix(0.8, 1.25, lane_grain) * (1.0 + churn * 0.6);
+				float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
+				float lk2 = (lane_d - 1.28 - lane_wobble * 1.7) / (lane_w * 0.8);
+				float soft = max(smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45), churn);
+				float rut = exp(-lk * lk) + 0.4 * exp(-lk2 * lk2) * (1.0 - churn) * smoothstep(0.45, 0.6, lane_fine);
+				rut = clamp(rut * (1.0 + (lane_grain - 0.5) * 0.9), 0.0, 1.0);
+				// (on across a bare or muddy patch too, where the soil is softest)
+				float lane_ground = turf * max(meadow_turf, dirt_m);
+				soft = max(soft, dirt_m);
+				float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
+				// (the soil a deep wheel squeezed up either side of its rut)
+				float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
+				moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
+				if (wheel > 0.001) {
+					vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
+					float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+					// (pressed: darker and smoother than the soil of a track worn bare)
+					vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
+					// (churned: darker, wetter mud, the tread's marks in it)
+					pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+					// the turf at its edges is flattened and bruised, not torn away
+					float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
+					moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
+					moss = mix(moss, pressed, bare);
+					moss_data = mix(moss_data, vec2(moss_data.x, 0.75), bare);
+					vec2 texel = 1.0 / vec2(textureSize(ground_wear, 0));
+					vec2 lane_down = vec2(texture(ground_wear, lane_uv - vec2(texel.x, 0.0)).r - texture(ground_wear, lane_uv + vec2(texel.x, 0.0)).r,
+						texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
+					vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
+					// (a rut a few centimetres deep)
+					moss_n = track_normal(moss_n, lane_out, mix(0.05, 0.12, max(churn, dirt_m)) * 2.0 * lk / lane_w * exp(-lk * lk), soft * worn * lane_ground);
+					exposed *= 1.0 - bare;
+					// (rain stands first where it's churned)
+					puddle = max(puddle, wet * smoothstep(mix(0.4, 0.2, churn), 0.75, wheel * soft) * mix(0.6, 1.0, churn));
+				}
+			}
+			// Round the buildings and walls the ground is strewn with what they've
+			// shed (GroundClutter.paint): grit and plaster dust under the eaves, a
+			// fallen house's spill of broken brick, the stones at a field wall's foot,
+			// trodden earth round a post. Ragged at its edge; the debris lies in the
+			// gravel scan's stones, coloured by what it came from.
+			float debris = smoothstep(0.12, 0.6, ground_marks.g + (texture(detail_tex, p / 1.9 + 0.67).r - 0.5) * 0.55 + (d2 - 0.5) * 0.25);
+			if (debris > 0.001) {
+				vec3 grit_uv = wpos / 0.6 + vec3(0.31, 0.0, 0.53);
+				vec4 grit = surface_color(12.0, grit_uv, weights);
+				vec3 grit_n;
+				vec2 grit_data = surface_data(12.0, grit_uv, weights, geometric, grit_n);
+				// (the gravel scan's mean linear luminance is some 0.4)
+				float grit_light = dot(scan_linear(grit.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.4;
+				float db_what = ground_marks.b;
+				vec3 db_brick = vec3(0.11, 0.05, 0.032);
+				vec3 db_plaster = vec3(0.15, 0.138, 0.115);
+				vec3 db_stone = vec3(0.1, 0.095, 0.085);
+				vec3 db_earth = vec3(0.075, 0.06, 0.043);
+				vec3 db_tint = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, db_what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, db_what)), smoothstep(0.33, 0.67, db_what));
+				vec3 rubble = db_tint * pow(clamp(grit_light, 0.25, 2.0), 0.7) * (1.0 - wet * 0.3);
+				// (grit, not slabs: the grains thin out into the turf at its edge)
+				float strewn = clamp(debris * (0.45 + grit.a * 0.75), 0.0, 1.0);
+				moss = mix(moss, rubble, strewn);
+				moss_data = mix(moss_data, vec2(grit_data.x, 0.92), strewn);
+				moss_n = normalize(mix(moss_n, grit_n, strewn * 0.6));
+				exposed *= 1.0 - strewn;
+			}
 		}
-	}
-#endif
-	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
-	col = mix(col, alpine, clean);
-	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
-	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
-	shore_stone *= wm.b * (1.0 - wm.a) * (1.0 - step(9999.0, snow_line));
-	shore_stone *= mix(0.18, 0.7, smoothstep(0.25, 0.75, patch * 0.6 + d1 * 0.4));
-	vec3 shore_normal = geometric;
-	float shore_roughness = 0.9;
-	if (shore_stone > 0.001) {
-		col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
-		vec4 grain = surface_scan(vec3(p * 0.65, 5.0));
-		vec3 grain_n = grain.rgb * 2.0 - 1.0;
-		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
-		shore_roughness = clamp(grain.a, 0.65, 1.0);
-	}
-	// the wrack: what the last high water left along the top of its reach, a
-	// wandering line of weed black as it dries, thick along one stretch and
-	// thin the next, and a fainter line from the last storm up under the
-	// grass (Waterside lays the weed, shells and driftwood that stand up off it)
-	float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
-	if (strand > 0.0) {
-		float wander = wrack_wander(p.y);
-		float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
-		float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
-		float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
-		float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
-		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
-	}
-	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
-	float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;
-	snow_field -= min(3.0, max(0.0, slope - 0.75)) * 0.18;
-	// Snow catches behind ribs and in surface depressions; exposed faces retain bare rock.
-	float lee = clamp(dot(geometric.xz, normalize(vec2(0.8, 0.6))) + cavity, -1.0, 1.0);
-	snow_field += smoothstep(0.08, 0.6, flow) * 0.65 + (macro - 0.5) * 0.45 + lee * 0.18 + (0.5 - rock_height) * 0.22;
-	float snow = height_blend(rock_height, 0.6, smoothstep(-0.16, 0.20, snow_field));
-	snow *= 1.0 - smoothstep(0.85, 2.1, slope);
-	float scoured = smoothstep(0.46, 0.72, rock_sample.a * 0.38 + macro * 0.38 + patch * 0.24);
-	snow *= 1.0 - scoured * smoothstep(0.22, 0.95, slope) * mix(0.88, 0.25, flow);
-	snow = height_blend(rock_sample.a, scree_sample.a, snow);
-	snow *= clean;
-	// Snow weather: a fresh fall lies white over the gentler ground, deep and
-	// smooth in the hollows and the lee of the hills, thin on the rises facing
-	// the wind, the ridges and the slopes facing the sun (SnowLie), and thin
-	// under the trees, whose crowns caught most of it. Where it's thin what
-	// stands in it pokes through, in clumps: the tussocks of a meadow, stones,
-	// dead stalks, the litter under the trees; where it's deep the open ground
-	// is clean. It slides off the steep, which stand out dark. Whatever has
-	// been churned since it fell shows through as dark mud flecked with grey
-	// slush: the bowl of a shell hole and the earth it threw out, and the soft
-	// ground of a bog that boots and wheels have worked. (The tracks' own
-	// prints draw over it: Vfx.tread_print.)
-	float fall = 0.0;
-	float slush = 0.0;
-	float thawed = 0.0;
-	float lie = 1.0;
-	float road_slush = 0.0;
-	float road_bank = 0.0;
-	if (snow_cover > 0.0) {
-		lie = snow_lie(p, here, around, wide_step, snow_sun());
-		lie += smoothstep(0.1, 0.6, flow) * 0.35 + max(0.0, cavity) * 0.3;
-		lie -= wood_floor * 0.4;
-		// (a fresh fall fills the hollows first)
-		float depth = lie * snow_cover;
-		float clump = smoothstep(0.4, 0.8, d2 * 0.65 + d1 * 0.35 + meadow_turf * 0.12 + wood_floor * 0.25);
-		float tussock = d3 * 0.4 + texture(detail_tex, p / 0.55 + 0.13).r * 0.6;
-		float poke = tussock * mix(0.3, 1.5, clump);
-		float lies = 1.0 - smoothstep(0.32, 0.95, slope + (patch - 0.5) * 0.3);
-		// (a bog shows wet only in spots, where the water stands through)
-		float boggy = mud_cover * smoothstep(0.62, 0.8, d2 * 0.5 + d1 * 0.3 + d3 * 0.2) * smoothstep(1.3, 0.6, lie);
-		float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + (d3 - 0.5) * 0.3);
-		// (dusted at the edges, not cut out; and further off, where a tussock
-		// is smaller than a pixel, a gradual thinning rather than a hard line)
-		float soft = 0.3 + clamp(length(fwidth(p)) * 0.15, 0.0, 0.6);
-		float cover_amt = smoothstep(-0.04, soft, depth - poke * 0.85);
-		// (even where it's scoured, snow stays in the hollows between the tussocks)
-		cover_amt = max(cover_amt, (1.0 - tussock) * 0.65 * smoothstep(-0.6, 0.3, depth));
-		fall = cover_amt * lies * (1.0 - wm.a) * (1.0 - wet_sand);
-		slush = fall * churned * smoothstep(0.3, 0.75, d2 * 0.6 + d3 * 0.4);
-		fall *= 1.0 - churned;
-		// Heat melts it (SnowMelt): round a fire down to bare, wet earth with
-		// a rim of grey slush, under an idling engine to a damp, dark patch.
-		if (melt_n > 0) {
-			float melted = snow_melted(p, (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.12);
-			float bare = smoothstep(0.55, 0.8, melted);
-			float thin = smoothstep(0.1, 0.5, melted);
-			slush = max(slush * (1.0 - bare), fall * thin * (1.0 - bare) * (0.6 + 0.4 * d2));
-			fall *= 1.0 - thin;
-			thawed = bare * lies * (1.0 - wm.a) * min(1.0, snow_cover * 4.0);
+	#endif
+		vec3 alpine = mix(moss, rock, exposed);
+		float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
+		col = mix(col, alpine, clean);
+		// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
+		float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
+		shore_stone *= wm.b * (1.0 - wm.a) * (1.0 - step(9999.0, snow_line));
+		shore_stone *= mix(0.18, 0.7, smoothstep(0.25, 0.75, patch * 0.6 + d1 * 0.4));
+		vec3 shore_normal = geometric;
+		float shore_roughness = 0.9;
+		if (shore_stone > 0.001) {
+			col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
+			vec4 grain = surface_scan(vec3(p * 0.65, 5.0));
+			vec3 grain_n = grain.rgb * 2.0 - 1.0;
+			shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
+			shore_roughness = clamp(grain.a, 0.65, 1.0);
 		}
-		// A dirt road is a lane of slush between white verges: the wheels keep
-		// the ruts open down to dark, wet mud, and the lane between them holds
-		// a thin, trodden cover. (The town's streets are ploughed: ROAD_SHADER.)
-		if (road_track > 0.001) {
-			road_slush = fall * smoothstep(0.2, 0.6, road_rut) * road_track;
-			fall *= (1.0 - road_track * 0.3 * (1.0 - road_crown)) * (1.0 - road_slush * 0.92);
+		// the wrack: what the last high water left along the top of its reach, a
+		// wandering line of weed black as it dries, thick along one stretch and
+		// thin the next, and a fainter line from the last storm up under the
+		// grass (Waterside lays the weed, shells and driftwood that stand up off it)
+		float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
+		if (strand > 0.0) {
+			float wander = wrack_wander(p.y);
+			float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
+			float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+			float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
+			float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
+			col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
 		}
-		// (and the plough has heaped what it cleared in a low bank along each
-		// side, just past the lane's edge: some 20 cm, shaded as a ridge)
-		road_bank = fall * exp(-pow((road_edge + 0.3) / 0.45, 2.0)) * 0.2 * (0.7 + 0.6 * d3);
-		snow = max(snow, fall);
-		// (under the snow the grass has died back to a dull winter brown: where
-		// it shows through, it's straw and dead stalks, not a summer lawn)
-		// (and in the open, bleached pale: dead straw stands out of snow light
-		// and warm, not as dark holes)
-		vec3 winter = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7);
-		winter = mix(winter, vec3(0.2, 0.18, 0.145) * (0.8 + 0.4 * d3), 0.85 * (1.0 - wood_floor));
-		// (under the trees, a floor of dead leaves and needles, not the meadow's rows)
-		winter = mix(winter, vec3(0.085, 0.065, 0.045) * (0.7 + 0.6 * d3), 0.8 * wood_floor);
-		col = mix(col, winter, snow_cover * mix(0.75, 0.95, wood_floor) * (1.0 - exposed * clean));
-	}
-	// Wind ripples are resolved only while they cover several pixels.
-	float snow_phase = dot(p, vec2(0.8, 0.6)) * 1.3 + (macro - 0.5) * 7.0 + patch * 9.0;
-	float snow_resolved = 1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase));
-	float snow_ripple = sin(snow_phase) * snow_resolved * smoothstep(0.18, 0.65, macro) * 0.65;
-	snow_ripple += sin(snow_phase * 0.47 + macro * 6.0) * (1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase * 0.47))) * 0.35;
-	vec3 snow_color = mix(vec3(0.65, 0.75, 0.84), vec3(0.88, 0.90, 0.92), smoothstep(-0.3, 0.6, lee + macro));
-	vec3 snow_n = geometric;
-	vec2 snow_data = vec2(1.0, mix(0.68, 0.94, macro));
-	// Sastrugi: where the wind has packed the snow thin and hard it carves it
-	// into low ridges along its line, a metre or two apart (shading, not
-	// marks); deep in a hollow it lies smooth.
-	vec2 sas_w = vec2(0.924, 0.382);
-	vec2 sas_q = vec2(dot(p, sas_w) / 9.0, dot(p, vec2(-sas_w.y, sas_w.x)) / 1.7);
-	// (none under the trees, where the wind can't get at it)
-	float sas_keep = (1.0 - smoothstep(0.08, 0.3, length(fwidth(sas_q)))) * (1.0 - smoothstep(0.75, 1.35, lie)) * snow * (1.0 - wood_floor);
-	// (one read: its slope comes from the pixel's neighbours, surface_relief)
-	float sas_h = terrain_detail ? texture(detail_tex, sas_q + 0.29).r : 0.5;
-	if (terrain_detail && snow > 0.001) {
-		// Metre-scale powder and dirty melt edges stay separate from broad wind drifts.
-		// (the scan read a second time at another size and angle and swapped in
-		// patches, so its grain doesn't march across a field in rows)
-		vec3 snow_uv = wpos / 2.0;
-		vec4 powder = surface_color(3.0, snow_uv, weights);
-		snow_data = surface_data(3.0, snow_uv, weights, geometric, snow_n);
-		vec2 snow_uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 3.1 + 0.37;
-		float swap = smoothstep(0.35, 0.65, texture(detail_tex, p / 13.0 + 0.61).r) * weights.y;
-		// (its colour only, unbranched: the GI and shadow passes run this shader too,
-		// and a branch with a second normal read there cost several milliseconds)
-		vec4 other = texture(material_colors, vec3(snow_uv2, 3.0));
-		if (OUTPUT_IS_SRGB) {
-			other.rgb = mix(other.rgb / 12.92, pow((other.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), other.rgb));
+		// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
+		float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;
+		snow_field -= min(3.0, max(0.0, slope - 0.75)) * 0.18;
+		// Snow catches behind ribs and in surface depressions; exposed faces retain bare rock.
+		float lee = clamp(dot(geometric.xz, normalize(vec2(0.8, 0.6))) + cavity, -1.0, 1.0);
+		snow_field += smoothstep(0.08, 0.6, flow) * 0.65 + (macro - 0.5) * 0.45 + lee * 0.18 + (0.5 - rock_height) * 0.22;
+		float snow = height_blend(rock_height, 0.6, smoothstep(-0.16, 0.20, snow_field));
+		snow *= 1.0 - smoothstep(0.85, 2.1, slope);
+		float scoured = smoothstep(0.46, 0.72, rock_sample.a * 0.38 + macro * 0.38 + patch * 0.24);
+		snow *= 1.0 - scoured * smoothstep(0.22, 0.95, slope) * mix(0.88, 0.25, flow);
+		snow = height_blend(rock_sample.a, scree_sample.a, snow);
+		snow *= clean;
+		// Snow weather: a fresh fall lies white over the gentler ground, deep and
+		// smooth in the hollows and the lee of the hills, thin on the rises facing
+		// the wind, the ridges and the slopes facing the sun (SnowLie), and thin
+		// under the trees, whose crowns caught most of it. Where it's thin what
+		// stands in it pokes through, in clumps: the tussocks of a meadow, stones,
+		// dead stalks, the litter under the trees; where it's deep the open ground
+		// is clean. It slides off the steep, which stand out dark. Whatever has
+		// been churned since it fell shows through as dark mud flecked with grey
+		// slush: the bowl of a shell hole and the earth it threw out, and the soft
+		// ground of a bog that boots and wheels have worked. (The tracks' own
+		// prints draw over it: Vfx.tread_print.)
+		float fall = 0.0;
+		float slush = 0.0;
+		float thawed = 0.0;
+		float lie = 1.0;
+		float road_slush = 0.0;
+		float road_bank = 0.0;
+		if (snow_cover > 0.0) {
+			lie = snow_lie(p, here, around, wide_step, snow_sun());
+			lie += smoothstep(0.1, 0.6, flow) * 0.35 + max(0.0, cavity) * 0.3;
+			lie -= wood_floor * 0.4;
+			// (a fresh fall fills the hollows first)
+			float depth = lie * snow_cover;
+			float clump = smoothstep(0.4, 0.8, d2 * 0.65 + d1 * 0.35 + meadow_turf * 0.12 + wood_floor * 0.25);
+			float tussock = d3 * 0.4 + texture(detail_tex, p / 0.55 + 0.13).r * 0.6;
+			float poke = tussock * mix(0.3, 1.5, clump);
+			float lies = 1.0 - smoothstep(0.32, 0.95, slope + (patch - 0.5) * 0.3);
+			// (a bog shows wet only in spots, where the water stands through)
+			float boggy = mud_cover * smoothstep(0.62, 0.8, d2 * 0.5 + d1 * 0.3 + d3 * 0.2) * smoothstep(1.3, 0.6, lie);
+			float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + (d3 - 0.5) * 0.3);
+			// (dusted at the edges, not cut out; and further off, where a tussock
+			// is smaller than a pixel, a gradual thinning rather than a hard line)
+			float soft = 0.3 + clamp(length(fwidth(p)) * 0.15, 0.0, 0.6);
+			float cover_amt = smoothstep(-0.04, soft, depth - poke * 0.85);
+			// (even where it's scoured, snow stays in the hollows between the tussocks)
+			cover_amt = max(cover_amt, (1.0 - tussock) * 0.65 * smoothstep(-0.6, 0.3, depth));
+			fall = cover_amt * lies * (1.0 - wm.a) * (1.0 - wet_sand);
+			slush = fall * churned * smoothstep(0.3, 0.75, d2 * 0.6 + d3 * 0.4);
+			fall *= 1.0 - churned;
+			// Heat melts it (SnowMelt): round a fire down to bare, wet earth with
+			// a rim of grey slush, under an idling engine to a damp, dark patch.
+			if (melt_n > 0) {
+				float melted = snow_melted(p, (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.12);
+				float bare = smoothstep(0.55, 0.8, melted);
+				float thin = smoothstep(0.1, 0.5, melted);
+				slush = max(slush * (1.0 - bare), fall * thin * (1.0 - bare) * (0.6 + 0.4 * d2));
+				fall *= 1.0 - thin;
+				thawed = bare * lies * (1.0 - wm.a) * min(1.0, snow_cover * 4.0);
+			}
+			// A dirt road is a lane of slush between white verges: the wheels keep
+			// the ruts open down to dark, wet mud, and the lane between them holds
+			// a thin, trodden cover. (The town's streets are ploughed: ROAD_SHADER.)
+			if (road_track > 0.001) {
+				road_slush = fall * smoothstep(0.2, 0.6, road_rut) * road_track;
+				fall *= (1.0 - road_track * 0.3 * (1.0 - road_crown)) * (1.0 - road_slush * 0.92);
+			}
+			// (and the plough has heaped what it cleared in a low bank along each
+			// side, just past the lane's edge: some 20 cm, shaded as a ridge)
+			road_bank = fall * exp(-pow((road_edge + 0.3) / 0.45, 2.0)) * 0.2 * (0.7 + 0.6 * d3);
+			snow = max(snow, fall);
+			// (under the snow the grass has died back to a dull winter brown: where
+			// it shows through, it's straw and dead stalks, not a summer lawn)
+			// (and in the open, bleached pale: dead straw stands out of snow light
+			// and warm, not as dark holes)
+			vec3 winter = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7);
+			winter = mix(winter, vec3(0.2, 0.18, 0.145) * (0.8 + 0.4 * d3), 0.85 * (1.0 - wood_floor));
+			// (under the trees, a floor of dead leaves and needles, not the meadow's rows)
+			winter = mix(winter, vec3(0.085, 0.065, 0.045) * (0.7 + 0.6 * d3), 0.8 * wood_floor);
+			col = mix(col, winter, snow_cover * mix(0.75, 0.95, wood_floor) * (1.0 - exposed * clean));
 		}
-		powder = mix(powder, other, swap);
-		// (and its dimples softened: pressed into a whole field they read as a pattern)
-		float grain = min(dot(powder.rgb, vec3(0.2126, 0.7152, 0.0722)) * 2.0, 1.0);
-		snow_color = vec3(0.9) * mix(1.0, grain, 0.45) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
-		// (deep, smooth snow in the hollows is the brightest; wind-packed, a shade greyer)
-		snow_color *= mix(0.93, 1.03, smoothstep(0.5, 1.4, lie)) * (1.0 + (sas_h - 0.5) * 0.08 * sas_keep);
-		float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height) * (1.0 - fall);
-		snow_color *= mix(vec3(1.0), vec3(0.64, 0.62, 0.59), melt * 0.55);
-	}
-	// (a road's cover trodden grey, whiter on a track's crown where no wheel runs)
-	vec3 trodden = mix(vec3(0.3, 0.3, 0.31), vec3(0.62, 0.64, 0.67), smoothstep(0.3, 0.8, d2 * 0.6 + d3 * 0.4));
-	snow_color = mix(snow_color, trodden, road_track * (1.0 - road_crown * 0.6) * 0.75 * step(0.0001, snow_cover));
-	// (the ruts' mud soaked dark with the meltwater)
-	col = mix(col, col * 0.45 * vec3(1.0, 0.92, 0.82), road_slush);
-	col = mix(col, snow_color * (0.94 + d3 * 0.06 + snow_ripple * 0.018), snow);
-	// (linear: wet grey slush over the dark of the churned earth)
-	col = mix(col, vec3(0.16, 0.165, 0.17) * (0.8 + 0.4 * d3), slush * 0.65);
-	// (the thawed ground soaked dark, the grass under it flattened and gone to
-	// a dull winter brown: not a summer lawn)
-	col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7), thawed * 0.75) * (1.0 - thawed * 0.4);
-	vec2 material_data = mix(moss_data, rock_data, exposed);
-	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
-	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
-	float material_ao = mix(moss_data.x, crevice, exposed);
-	// (the sky shut out round the men and vehicles standing here: UnitShade)
-	col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
-	AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
-	AO_LIGHT_AFFECT = 0.25;
-	col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
+		// Wind ripples are resolved only while they cover several pixels.
+		float snow_phase = dot(p, vec2(0.8, 0.6)) * 1.3 + (macro - 0.5) * 7.0 + patch * 9.0;
+		float snow_resolved = 1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase));
+		float snow_ripple = sin(snow_phase) * snow_resolved * smoothstep(0.18, 0.65, macro) * 0.65;
+		snow_ripple += sin(snow_phase * 0.47 + macro * 6.0) * (1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase * 0.47))) * 0.35;
+		vec3 snow_color = mix(vec3(0.65, 0.75, 0.84), vec3(0.88, 0.90, 0.92), smoothstep(-0.3, 0.6, lee + macro));
+		vec3 snow_n = geometric;
+		vec2 snow_data = vec2(1.0, mix(0.68, 0.94, macro));
+		// Sastrugi: where the wind has packed the snow thin and hard it carves it
+		// into low ridges along its line, a metre or two apart (shading, not
+		// marks); deep in a hollow it lies smooth.
+		vec2 sas_w = vec2(0.924, 0.382);
+		vec2 sas_q = vec2(dot(p, sas_w) / 9.0, dot(p, vec2(-sas_w.y, sas_w.x)) / 1.7);
+		// (none under the trees, where the wind can't get at it)
+		float sas_keep = (1.0 - smoothstep(0.08, 0.3, length(fwidth(sas_q)))) * (1.0 - smoothstep(0.75, 1.35, lie)) * snow * (1.0 - wood_floor);
+		// (one read: its slope comes from the pixel's neighbours, surface_relief)
+		float sas_h = terrain_detail ? texture(detail_tex, sas_q + 0.29).r : 0.5;
+		if (terrain_detail && snow > 0.001) {
+			// Metre-scale powder and dirty melt edges stay separate from broad wind drifts.
+			// (the scan read a second time at another size and angle and swapped in
+			// patches, so its grain doesn't march across a field in rows)
+			vec3 snow_uv = wpos / 2.0;
+			vec4 powder = surface_color(3.0, snow_uv, weights);
+			snow_data = surface_data(3.0, snow_uv, weights, geometric, snow_n);
+			vec2 snow_uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 3.1 + 0.37;
+			float swap = smoothstep(0.35, 0.65, texture(detail_tex, p / 13.0 + 0.61).r) * weights.y;
+			// (its colour only, unbranched: the GI and shadow passes run this shader too,
+			// and a branch with a second normal read there cost several milliseconds)
+			vec4 other = texture(material_colors, vec3(snow_uv2, 3.0));
+			if (OUTPUT_IS_SRGB) {
+				other.rgb = mix(other.rgb / 12.92, pow((other.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), other.rgb));
+			}
+			powder = mix(powder, other, swap);
+			// (and its dimples softened: pressed into a whole field they read as a pattern)
+			float grain = min(dot(powder.rgb, vec3(0.2126, 0.7152, 0.0722)) * 2.0, 1.0);
+			snow_color = vec3(0.9) * mix(1.0, grain, 0.45) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
+			// (deep, smooth snow in the hollows is the brightest; wind-packed, a shade greyer)
+			snow_color *= mix(0.93, 1.03, smoothstep(0.5, 1.4, lie)) * (1.0 + (sas_h - 0.5) * 0.08 * sas_keep);
+			float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height) * (1.0 - fall);
+			snow_color *= mix(vec3(1.0), vec3(0.64, 0.62, 0.59), melt * 0.55);
+		}
+		// (a road's cover trodden grey, whiter on a track's crown where no wheel runs)
+		vec3 trodden = mix(vec3(0.3, 0.3, 0.31), vec3(0.62, 0.64, 0.67), smoothstep(0.3, 0.8, d2 * 0.6 + d3 * 0.4));
+		snow_color = mix(snow_color, trodden, road_track * (1.0 - road_crown * 0.6) * 0.75 * step(0.0001, snow_cover));
+		// (the ruts' mud soaked dark with the meltwater)
+		col = mix(col, col * 0.45 * vec3(1.0, 0.92, 0.82), road_slush);
+		col = mix(col, snow_color * (0.94 + d3 * 0.06 + snow_ripple * 0.018), snow);
+		// (linear: wet grey slush over the dark of the churned earth)
+		col = mix(col, vec3(0.16, 0.165, 0.17) * (0.8 + 0.4 * d3), slush * 0.65);
+		// (the thawed ground soaked dark, the grass under it flattened and gone to
+		// a dull winter brown: not a summer lawn)
+		col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7), thawed * 0.75) * (1.0 - thawed * 0.4);
+		vec2 material_data = mix(moss_data, rock_data, exposed);
+		// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
+		float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
+		float material_ao = mix(moss_data.x, crevice, exposed);
+		// (the sky shut out round the men and vehicles standing here: UnitShade)
+		col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
+		AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
+		AO_LIGHT_AFFECT = 0.25;
+		col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
 
-	// Thin low-altitude air separates ranges without whitening their sunlit faces.
-	float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
-	// (thinning with height, as clear air does; in the rain after dark the
-	// cloud sits down on the hills, and the peaks go into it the most of all)
-	float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
-	aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
-	ALBEDO = col * (1.0 - aerial);
-	// (in the rain after dark the murk is lit as the fog over the sky is,
-	// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
-	EMISSION = air_color * aerial * air_glow;
-	// Surface blends above are linear; Compatibility expects sRGB material output.
-	if (OUTPUT_IS_SRGB) {
-		ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
-	}
-	ROUGHNESS = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
-	ROUGHNESS = mix(ROUGHNESS, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
-	rock_damp *= exposed * clean * (1.0 - snow);
-	ROUGHNESS = mix(ROUGHNESS, 0.28, rock_damp);
-	ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
-	ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
-	ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
-	ROUGHNESS = mix(ROUGHNESS, 0.07, film);
-	ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
-	ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
-	ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
-	ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
-	SPECULAR = mix(mix(0.25, 0.38, wet), 0.5, film);
-	float e = 0.12;
-	float hc = hgt(p);
-	float hx = hgt(p + vec2(e, 0.0));
-	float hz = hgt(p + vec2(0.0, e));
-	// (a film of water lies level over the sand's grain)
-	float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5) * (1.0 - film * 0.8);
-	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
-	// Small craters need the height field's quarter-metre spacing. Sampling
-	// two metres either side can skip their walls and shade a dug bowl flat.
-	// On the scenery this is the same 16 m slope already sampled above,
-	// before the extra shading on the crags.
-	if (!outside) {
-		float de = mix(2.0, 0.25, smoothstep(0.002, 0.03, abs(hd)));
-		ground_gradient.x = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
-		ground_gradient.y = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
-	}
-	n = normalize(n + vec3(-ground_gradient.x, 0.0, -ground_gradient.y));
-	vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
-	n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
-	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
-	n = normalize(mix(n, normalize(mix(geometric, snow_n, 0.6)), snow * 0.9));
-	n = surface_relief(n, snow_ripple * 0.065 + scree_sample.a * 0.025, snow);
-	// (the sastrugi, some five centimetres deep)
-	n = surface_relief(n, sas_h * 0.05, sas_keep);
-	n = surface_relief(n, road_bank, 1.0);
-	n = normalize(mix(n, shore_normal, shore_stone));
-	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
-	// The rain rings the standing water and, faintly, wet bare soil. Further
-	// off the rings are too fine to draw, but they still roughen the water.
-	float ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
-	if (rain_fx.x > 0.0 && ring_on > 0.001) {
-		float footprint = length(fwidth(p));
-		vec2 ring = rain_rings(p, footprint, ring_on);
-		n = normalize(n - vec3(ring.x, 0.0, ring.y));
-		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
-	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	// the lamps, headlights and fires smeared toward the eye down the wet
-	// ground (WetLights): in the puddles, and fainter in the film of water on
-	// the tracks and the bare soil; the grass's blades glint for it (Grass)
-	float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
-	if (wet_k > 0.001) {
-		EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
-	}
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-	// (in snow the crowns are laden and the floor white, so the light under a
-	// wood is grey, not the green the probes' leaves give it in summer)
-	if (snow_cover > 0.0 && wood_floor > 0.0) {
-		float grey_wood = wood_floor * snow_cover * 0.8;
-		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
-		EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
+		// Thin low-altitude air separates ranges without whitening their sunlit faces.
+		float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
+		// (thinning with height, as clear air does; in the rain after dark the
+		// cloud sits down on the hills, and the peaks go into it the most of all)
+		float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
+		aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
+		ALBEDO = col * (1.0 - aerial);
+		// (in the rain after dark the murk is lit as the fog over the sky is,
+		// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
+		EMISSION = air_color * aerial * air_glow;
+		// Surface blends above are linear; Compatibility expects sRGB material output.
+		if (OUTPUT_IS_SRGB) {
+			ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
+		}
+		ROUGHNESS = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
+		ROUGHNESS = mix(ROUGHNESS, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
+		rock_damp *= exposed * clean * (1.0 - snow);
+		ROUGHNESS = mix(ROUGHNESS, 0.28, rock_damp);
+		ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
+		ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
+		ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
+		ROUGHNESS = mix(ROUGHNESS, 0.07, film);
+		ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
+		ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
+		ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
+		ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
+		SPECULAR = mix(mix(0.25, 0.38, wet), 0.5, film);
+		float e = 0.12;
+		float hc = hgt(p);
+		float hx = hgt(p + vec2(e, 0.0));
+		float hz = hgt(p + vec2(0.0, e));
+		// (a film of water lies level over the sand's grain)
+		float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5) * (1.0 - film * 0.8);
+		vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
+		// Small craters need the height field's quarter-metre spacing. Sampling
+		// two metres either side can skip their walls and shade a dug bowl flat.
+		// On the scenery this is the same 16 m slope already sampled above,
+		// before the extra shading on the crags.
+		if (!outside) {
+			float de = mix(2.0, 0.25, smoothstep(0.002, 0.03, abs(hd)));
+			ground_gradient.x = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
+			ground_gradient.y = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
+		}
+		n = normalize(n + vec3(-ground_gradient.x, 0.0, -ground_gradient.y));
+		vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
+		n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
+		n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
+		n = normalize(mix(n, normalize(mix(geometric, snow_n, 0.6)), snow * 0.9));
+		n = surface_relief(n, snow_ripple * 0.065 + scree_sample.a * 0.025, snow);
+		// (the sastrugi, some five centimetres deep)
+		n = surface_relief(n, sas_h * 0.05, sas_keep);
+		n = surface_relief(n, road_bank, 1.0);
+		n = normalize(mix(n, shore_normal, shore_stone));
+		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
+		// The rain rings the standing water and, faintly, wet bare soil. Further
+		// off the rings are too fine to draw, but they still roughen the water.
+		float ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
+		if (rain_fx.x > 0.0 && ring_on > 0.001) {
+			float footprint = length(fwidth(p));
+			vec2 ring = rain_rings(p, footprint, ring_on);
+			n = normalize(n - vec3(ring.x, 0.0, ring.y));
+			ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
+		}
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		// the lamps, headlights and fires smeared toward the eye down the wet
+		// ground (WetLights): in the puddles, and fainter in the film of water on
+		// the tracks and the bare soil; the grass's blades glint for it (Grass)
+		float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
+		if (wet_k > 0.001) {
+			EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
+		}
+		// CLOUD_FRAGMENT cloud_sun(wpos)
+		// (in snow the crowns are laden and the floor white, so the light under a
+		// wood is grey, not the green the probes' leaves give it in summer)
+		if (snow_cover > 0.0 && wood_floor > 0.0) {
+			float grey_wood = wood_floor * snow_cover * 0.8;
+			ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
+			EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
+		}
 	}
 }
 
