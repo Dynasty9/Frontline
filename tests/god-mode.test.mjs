@@ -79,3 +79,35 @@ test("win and lose end the battle for your side", async () => {
   await game.console("lose");
   assert.equal((await game.query("world")).winner, 1, "the Rebels won");
 });
+
+test("a building goes down finished, anywhere the ground takes it, and not on top of another", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const bunkers = async () => (await game.query("structures", { kind: "bunker" })).structures;
+  const n = (await bunkers()).length;
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "bunker", side: 1, pos: v3(70, -70), yaw: 0 });
+  const after = await bunkers();
+  assert.equal(after.length, n + 1, "a bunker more");
+  const b = after.at(-1);
+  assert.equal(b.team, 1, "the Rebels'");
+  assert.ok(b.built && b.progress === 1, "built, no engineers needed");
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "bunker", side: 1, pos: v3(70, -70), yaw: 0 });
+  assert.equal((await bunkers()).length, n + 1, "nothing goes up on top of it");
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "concrete_wall", side: 1, pos: v3(60, -60), yaw: 0 });
+  assert.equal((await game.query("structures", { kind: "concrete_wall", team: 1 })).structures.length, 0, "nor one the side can't build");
+  await game.step(1);
+});
+
+test("research from the console: one step with what it needs, then all of it", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const hp = async () => (await game.query("soldiers", { team: 0, kind: "rifleman" })).soldiers[0].hp;
+  const before = await hp();
+  assert.ok((await game.console("research armor")).join(" ").includes("Body Armor"));
+  assert.ok(Math.abs((await hp()) - before * 1.2) < 0.5, "body armour on the men already in the field");
+  await game.console("research all");
+  assert.ok((await game.console("research nonsense")).join(" ").includes("No research"), "an unknown step is refused");
+  await game.console("research all rebels");
+  const { counters } = await game.stats();
+  assert.equal(counters.god_research, 3, "three orders that each researched something");
+  await game.console("research all");
+  assert.equal((await game.stats()).counters.god_research, 3, "and nothing left to research");
+});

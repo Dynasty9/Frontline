@@ -24,7 +24,8 @@ const LIST := [
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
 	["win", "", "Wins the battle (or accomplishes the mission) there and then."],
 	["lose", "", "Loses the battle (or fails the mission) there and then."],
-	["supply", "[AMOUNT]", "Delivers supply to your FOBs, 1000 unless told."],
+	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
+	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
 	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
@@ -129,7 +130,13 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 		"god":
 			return ["on", "off"]
 		"supply":
-			return ["500", "1000", "5000"]
+			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
+		"research":
+			if args.is_empty():
+				var keys: Array = ["all"]
+				keys.append_array(Defs.UPGRADES.keys())
+				return keys
+			return ["coalition", "rebels"]
 		"hitches":
 			return ["clear", "auto"]
 		"draw":
@@ -597,18 +604,57 @@ func _end(win: bool) -> void:
 	con.out("Battle %s." % ("won" if win else "lost"))
 
 
-func c_supply(a: PackedStringArray) -> void:
+## A side named among the arguments (coalition / rebels, or their first
+## letters), taken out of them: -1 if none, -2 if one is named wrongly.
+func _side_arg(a: Array) -> int:
+	for i in a.size():
+		var w := String(a[i]).to_lower()
+		for t in 2:
+			var nm := String(Defs.TEAM_NAMES[t]).to_lower()
+			if w == nm or (w.length() >= 1 and nm.begins_with(w) and not w.is_valid_int()):
+				a.remove_at(i)
+				return t
+	return -1
+
+
+func c_supply(args: PackedStringArray) -> void:
 	var w := _solo_battle()
 	if w == null:
 		return
+	var a := Array(args)
+	var side := _side_arg(a)
 	var amount := 1000
 	if not a.is_empty():
-		if not a[0].is_valid_int() or a[0].to_int() <= 0:
-			con.bad("supply takes a whole number above 0, for example supply 500.")
+		if not String(a[0]).is_valid_int() or String(a[0]).to_int() <= 0:
+			con.bad("supply takes a whole number above 0, for example supply 500 (or supply 500 rebels).")
 			return
-		amount = mini(a[0].to_int(), 100000)
-	w.send_cmd({"t": "god_supply", "amount": amount})
-	con.out("Sent %d supply to your FOBs." % amount)
+		amount = mini(String(a[0]).to_int(), 100000)
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example supply 500 rebels.")
+		return
+	w.send_cmd({"t": "god_supply", "amount": amount, "side": side})
+	con.out("Sent %d supply to %s FOBs." % [amount, "your" if side < 0 else Defs.TEAM_NAMES[side] + "'"])
+
+
+func c_research(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	if a.is_empty():
+		con.bad("research STEP or research all (Tab lists the steps).")
+		return
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example research all rebels.")
+		return
+	var key := String(a[0]).to_lower()
+	var mine := side if side >= 0 else int(w.local_team)
+	if key != "all" and not (Defs.UPGRADES.has(key) and mine in Defs.UPGRADES[key].teams):
+		con.bad("No research \"%s\" for the %s. Tab lists them." % [key, Defs.TEAM_NAMES[mine]])
+		return
+	w.send_cmd({"t": "god_research", "key": key, "side": side})
+	con.out("Research %s done for the %s." % ["all" if key == "all" else String(Defs.UPGRADES[key].name), Defs.TEAM_NAMES[mine]])
 
 
 func c_god(a: PackedStringArray) -> void:

@@ -17,8 +17,8 @@ extends Node
 
 signal changed  # the side, the kind, the pick or the heading changed (the panel follows)
 
-const CATS := ["soldier", "squad", "vehicle"]
-const CAT_NAMES := ["Soldier", "Squad", "Vehicle"]
+const CATS := ["soldier", "squad", "vehicle", "building"]
+const CAT_NAMES := ["Soldier", "Squad", "Vehicle", "Building"]
 const TURN_STEP := PI / 8.0  # a press of the turn key, or a notch of the wheel: 22.5 degrees
 ## Soldiers who never take the field on their own: the stretcher bearers belong
 ## to a medic tent, and a commander is a player's own body (see Pilot).
@@ -26,6 +26,9 @@ const SKIP_UNITS := ["bearer", "commander", "r_commander"]
 ## Vehicles that run themselves along the supply chain, and those that only
 ## come with a structure: not units to set down.
 const SKIP_BASES := ["supply"]
+## Buildings god mode can't put down whole: a trench is dug as a connected
+## line (TrenchNet), not set down as one piece.
+const SKIP_BUILDINGS := ["trench"]
 ## How far a click may land from the map's edge.
 const EDGE := 8.0
 ## How many entities a single remove order may take (a click takes one).
@@ -41,6 +44,8 @@ var panel: GodPanel = null
 var _ghost: Node3D = null
 var _ghost_mat: StandardMaterial3D = null
 var _view_was := -1
+## Why the building picked can't go where the cursor is ("" where it can).
+var blocked := ""
 
 
 # --- what can be put down ------------------------------------------------------------------
@@ -63,7 +68,42 @@ static func catalog(side: int, kind: String) -> Array:
 				var vd: Dictionary = Defs.VEHICLES[k]
 				if int(vd.get("team", -1)) == side and not vd.get("auto", false) and not String(vd.get("base", "")) in SKIP_BASES:
 					out.append(k)
+		"building":
+			# in the build menu's order (bases first, then defences)
+			if side >= 0 and side < Defs.BUILD_MENU.size():
+				for k in Defs.BUILD_MENU[side]:
+					if not k in SKIP_BUILDINGS and Defs.BUILDINGS.has(k):
+						out.append(k)
 	return out
+
+
+## Where a key sits in the panel's list: a vehicle's production page (light,
+## armour, air...), a building's base or defence; "" for soldiers and squads.
+static func group_of(kind: String, k: String) -> String:
+	match kind:
+		"vehicle":
+			var vd: Dictionary = Defs.VEHICLES[k]
+			if vd.has("cat"):
+				return String(vd.cat)
+			# (the first vehicles, in Defs, predate the production pages)
+			match String(vd.get("base", "")):
+				"tank", "afv":
+					return "armour"
+				"attack_heli", "lift_heli", "uav":
+					return "air"
+				"boat":
+					return "naval"
+				"spaa", "arty":
+					return "support"
+			return "light"
+		"building":
+			return "base" if Defs.BUILDINGS[k].has("produces") or k in ["fob", "medic_tent", "research", "tunnel"] else "defence"
+	return ""
+
+
+static func def_of(kind: String, k: String) -> Dictionary:
+	var table: Dictionary = {"soldier": Defs.UNITS, "squad": Defs.SQUADS, "vehicle": Defs.VEHICLES, "building": Defs.BUILDINGS}.get(kind, {})
+	return table.get(k, {})
 
 
 static func label_of(kind: String, k: String) -> String:
@@ -74,12 +114,18 @@ static func label_of(kind: String, k: String) -> String:
 			return String(Defs.SQUADS[k].name)
 		"vehicle":
 			return String(Defs.VEHICLES[k].name)
+		"building":
+			return String(Defs.BUILDINGS[k].name)
 	return k
 
 
-static func side_of(kind: String, k: String) -> int:
-	var table: Dictionary = {"soldier": Defs.UNITS, "squad": Defs.SQUADS, "vehicle": Defs.VEHICLES}.get(kind, {})
-	return int(table[k].get("team", -1)) if table.has(k) else -1
+## The side a unit belongs to (-1 if none). A building is either side's: the
+## side asked for, if it may build it.
+static func side_of(kind: String, k: String, asked := -1) -> int:
+	if kind == "building":
+		return asked if Defs.BUILDINGS.has(k) and asked in Defs.BUILDINGS[k].teams else -1
+	var d := def_of(kind, k)
+	return int(d.get("team", -1)) if not d.is_empty() else -1
 
 
 # --- the host: carrying out the orders ---------------------------------------------------------
@@ -101,7 +147,7 @@ static func _announce(w: World, peer: int, text: String) -> void:
 
 
 ## God mode's orders and the console's cheats (see allowed).
-const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply"]
+const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply", "god_research"]
 ## The most supply one order hands out, and what it hands out if not told.
 const SUPPLY_MOST := 100000
 const SUPPLY_DEFAULT := 1000
@@ -109,8 +155,9 @@ const SUPPLY_DEFAULT := 1000
 
 ## (host) One of god mode's orders (the console's god, win, lose and supply):
 ## "god" (on / off: the fog of war lifted for this player), "god_place" (what,
-## key, pos, yaw), "god_remove" (ids), "god_end" (win: the battle won or lost
-## there and then) or "god_supply" (amount, to the player's own FOBs).
+## key, pos, yaw; side, for a building), "god_remove" (ids), "god_end" (win:
+## the battle won or lost there and then), "god_supply" (amount, to the
+## player's own FOBs) or "god_research" (key, or "all"; side, or the player's).
 static func execute(w: World, peer: int, d: Dictionary) -> void:
 	if not allowed(w, peer):
 		if peer > 0:
@@ -126,7 +173,7 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 				w.god_peers.erase(peer)
 			w.stat("god_on" if bool(d.get("on", false)) else "god_off")
 		"god_place":
-			if place(w, peer, String(d.get("what", "")), String(d.get("key", "")), d.get("pos", Vector3.INF), float(d.get("yaw", 0.0))) != null:
+			if place(w, peer, String(d.get("what", "")), String(d.get("key", "")), d.get("pos", Vector3.INF), float(d.get("yaw", 0.0)), int(d.get("side", -1))) != null:
 				w.stat("god_placed")
 		"god_remove":
 			var ids: Array = d.get("ids", [])
@@ -136,7 +183,9 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 		"god_end":
 			end_battle(w, peer, bool(d.get("win", true)))
 		"god_supply":
-			give_supply(w, peer, int(d.get("amount", SUPPLY_DEFAULT)))
+			give_supply(w, peer, int(d.get("amount", SUPPLY_DEFAULT)), int(d.get("side", -1)))
+		"god_research":
+			research(w, peer, String(d.get("key", "all")), int(d.get("side", -1)))
 	# A held battle sends nothing until it runs on (World._simulate flushes
 	# each tick): send what changed now, so the editor sees it at once.
 	if Engine.time_scale <= 0.0:
@@ -147,13 +196,14 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 ## (host) Puts a soldier, a squad or a vehicle down at `pos` facing `heading`.
 ## Units of the player's own side are his to command; the other side's go to
 ## its AI commander. Returns the squad or vehicle (null if it can't go there).
-static func place(w: World, peer: int, what: String, k: String, pos: Variant, heading: float) -> Variant:
+static func place(w: World, peer: int, what: String, k: String, pos: Variant, heading: float, asked := -1) -> Variant:
 	if not pos is Vector3 or not what in CATS:
 		return null
 	var p: Vector3 = pos
 	if absf(p.x) > MapDims.HALF - EDGE or absf(p.z) > MapDims.HALF - EDGE:
+		_refuse(w, peer, "Too close to the map's edge.")
 		return null
-	var side := side_of(what, k)
+	var side := side_of(what, k, asked)
 	if side < 0 or side > 1 or catalog(side, what).find(k) < 0:
 		return null
 	var owner := peer if w.team_of_peer(peer) == side else -1 - side
@@ -165,7 +215,8 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 			if String(vd.get("base", "")) == "boat":
 				at = w.nav.nearest_boat(p, 40.0)
 				if at == Vector3.INF:
-					return null  # (a boat goes on water)
+					_refuse(w, peer, "A boat goes on open water.")
+					return null
 			else:
 				at = w.nav.nearest_walkable(p, true)
 			var v: Vehicle = w.spawn("vehicle", {"vkind": k, "team": side, "owner": owner, "pos": at, "yaw": heading})
@@ -180,12 +231,37 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 			var sq: Squad = w.new_squad(side, owner, k)
 			_men(w, sq, def.members, p, heading, face)
 			return sq
+		"building":
+			return _build(w, peer, side, owner, k, p, heading)
 		"soldier":
 			# a man on his own still needs a squad to think with: one of his own
 			var sq: Squad = w.new_squad(side, owner, "rifle_squad" if side == 0 else "fighter_cell")
 			_men(w, sq, [k], p, heading, face)
 			return sq
 	return null
+
+
+## (host) A building put down finished, as if its engineers had just packed up:
+## no FOB in reach needed, nor supply, but the ground has to take it (not
+## steep, not in the water, nothing already standing there).
+static func _build(w: World, peer: int, side: int, owner: int, k: String, p: Vector3, heading: float) -> Structure:
+	var err := w.placement_error(side, k, p, heading, true)
+	if err != "":
+		_refuse(w, peer, err)
+		return null
+	p.y = w.terrain.landform.height(p) if w.terrain != null else 0.0
+	var props := {"skind": k, "team": side, "owner": owner, "pos": p, "yaw": heading, "built": false, "progress": 0.0}
+	if k == "fob":
+		props["sname"] = w.rules.next_fob_name(side)
+	var st: Structure = w.spawn("structure", props)
+	st._complete()
+	return st
+
+
+## Says why a click put nothing down, to the player who clicked.
+static func _refuse(w: World, peer: int, why: String) -> void:
+	if peer > 0:
+		w.send_msg_to(peer, "alert", why)
 
 
 ## Lines the men up three abreast behind `p`, the rows turned to face the way
@@ -227,8 +303,8 @@ static func end_battle(w: World, peer: int, win: bool) -> bool:
 
 ## (host) Supply for the player's side, shared out among its FOBs that stand
 ## (as if lorries had brought it). False if it has none to put it in.
-static func give_supply(w: World, peer: int, amount: int) -> bool:
-	var side := w.team_of_peer(peer)
+static func give_supply(w: World, peer: int, amount: int, asked := -1) -> bool:
+	var side := asked if asked == 0 or asked == 1 else w.team_of_peer(peer)
 	var fobs: Array = w.rules.fobs(side, false) if side >= 0 else []
 	if fobs.is_empty():
 		w.send_msg_to(peer, "alert", "No FOB of yours to put supply in." if side >= 0 else "You're watching: there's no side of yours to supply.")
@@ -241,8 +317,57 @@ static func give_supply(w: World, peer: int, amount: int) -> bool:
 		f.net_dirty = true
 	w.stat("god_supply")
 	_announce(w, peer, "gave %s %d supply from the console" % [Defs.TEAM_NAMES[side], amount])
-	w.send_msg_to(peer, "info", "%d supply delivered to your FOBs." % amount)
+	w.send_msg_to(peer, "info", "%d supply delivered to %s FOBs." % [amount, "your" if side == w.team_of_peer(peer) else Defs.TEAM_NAMES[side] + "'"])
 	return true
+
+
+## (host) Research done at once for a side (the player's, unless asked): one
+## step and every step it needs first, or "all" of its side's tree. Returns
+## how many steps it took (0: nothing new, or nothing by that name).
+static func research(w: World, peer: int, key: String, asked := -1) -> int:
+	var side := asked if asked == 0 or asked == 1 else w.team_of_peer(peer)
+	if side < 0:
+		_refuse(w, peer, "You're watching: say which side's research (coalition or rebels).")
+		return 0
+	var want := []
+	if key == "all":
+		for k in Defs.UPGRADES:
+			if side in Defs.UPGRADES[k].teams:
+				want.append(k)
+	elif Defs.UPGRADES.has(key) and side in Defs.UPGRADES[key].teams:
+		want.append(key)
+	else:
+		_refuse(w, peer, "No research \"%s\" for the %s." % [key, Defs.TEAM_NAMES[side]])
+		return 0
+	# and every step those need first
+	var i := 0
+	while i < want.size():
+		for r in Defs.requires_of(String(want[i])):
+			if not want.has(r) and Defs.UPGRADES.has(r) and side in Defs.UPGRADES[r].teams:
+				want.append(r)
+		i += 1
+	# each done once what it needs is (the tree is shallow: a few passes settle it)
+	var done := 0
+	var moved := true
+	while moved:
+		moved = false
+		for k in want:
+			if w.rules.has_upgrade(side, String(k)):
+				continue
+			var ready := true
+			for r in Defs.requires_of(String(k)):
+				if not w.rules.has_upgrade(side, String(r)):
+					ready = false
+			if ready:
+				w.rules.apply_upgrade(side, String(k))
+				done += 1
+				moved = true
+	if done > 0:
+		w.stat("god_research")
+		_announce(w, peer, "gave the %s %s from the console" % [Defs.TEAM_NAMES[side], "all their research" if key == "all" else String(Defs.UPGRADES[key].name)])
+	elif peer > 0:
+		w.send_msg_to(peer, "info", "The %s have that already." % Defs.TEAM_NAMES[side])
+	return done
 
 
 ## (host) Takes a soldier or a vehicle off the field, and whoever rides in the
@@ -346,6 +471,7 @@ func set_cat(c: String) -> void:
 
 func pick(k: String) -> void:
 	key = k if k != key else ""
+	blocked = ""
 	_refit_ghost()
 	changed.emit()
 
@@ -370,7 +496,17 @@ func place_at(screen: Vector2) -> void:
 	if key == "":
 		return
 	var gp := world.cam.ground_point(screen)
-	world.send_cmd({"t": "god_place", "what": cat, "key": key, "pos": gp, "yaw": yaw})
+	world.send_cmd({"t": "god_place", "what": cat, "key": key, "pos": gp, "yaw": yaw, "side": team})
+
+
+## The side shown gets all of its research, or supply for its FOBs (the
+## panel's buttons: the console's research all and supply, for either side).
+func research_all() -> void:
+	world.send_cmd({"t": "god_research", "key": "all", "side": team})
+
+
+func supply_side(amount := SUPPLY_DEFAULT) -> void:
+	world.send_cmd({"t": "god_supply", "amount": amount, "side": team})
 
 
 ## Takes the soldier or vehicle under the cursor off the field.
@@ -451,6 +587,12 @@ func _make_ghost() -> void:
 	ring.material_override = _ghost_mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.add_child(ring)
+	var foot := MeshInstance3D.new()
+	foot.name = "Foot"
+	foot.mesh = BoxMesh.new()
+	foot.material_override = _ghost_mat
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.add_child(foot)
 	var arrow := MeshInstance3D.new()
 	arrow.name = "Arrow"
 	var bm := BoxMesh.new()
@@ -462,11 +604,19 @@ func _make_ghost() -> void:
 	_refit_ghost()
 
 
-## Sizes the ghost to the pick: a man, a squad's spread, or a vehicle's hull.
+## Sizes the ghost to the pick: a man, a squad's spread, a vehicle's hull, or
+## a building's footprint (a box on the ground, where the ring is a unit's).
 func _refit_ghost() -> void:
 	if _ghost == null:
 		return
 	var r := 0.8
+	var foot := _ghost.get_node("Foot") as MeshInstance3D
+	foot.visible = cat == "building" and Defs.BUILDINGS.has(key)
+	(_ghost.get_node("Ring") as MeshInstance3D).visible = not foot.visible
+	if foot.visible:
+		var sz: Vector2 = Defs.BUILDINGS[key].size
+		(foot.mesh as BoxMesh).size = Vector3(sz.x, 0.12, sz.y)
+		r = sz.y * 0.5 + 1.0
 	match cat:
 		"squad":
 			r = 3.0
@@ -481,8 +631,14 @@ func _refit_ghost() -> void:
 	var arrow := _ghost.get_node("Arrow") as MeshInstance3D
 	(arrow.mesh as BoxMesh).size = Vector3(0.25, 0.08, r)
 	arrow.position = Vector3(0, 0, -r * 0.5)
-	var col: Color = Defs.TEAM_COLORS[team]
-	_ghost_mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	_tint_ghost(true)
+
+
+## The side's colour where it can go; dark where a building can't (the Rebels'
+## own colour is a red already), and the panel says why.
+func _tint_ghost(ok: bool) -> void:
+	var col: Color = Defs.TEAM_COLORS[team] if ok else Color(0.08, 0.08, 0.08)
+	_ghost_mat.albedo_color = Color(col.r, col.g, col.b, (0.85 if cat != "building" else 0.45) if ok else 0.75)
 
 
 var _was_held := false
@@ -502,3 +658,10 @@ func _process(_dt: float) -> void:
 	var gp := world.cam.ground_point(get_viewport().get_mouse_position())
 	_ghost.position = gp + Vector3.UP * 0.15
 	_ghost.rotation = Vector3(0, yaw, 0)
+	if cat == "building":
+		# (what the host will say, worked out here from the same ground and buildings)
+		var err := world.placement_error(team, key, gp, yaw, true)
+		if err != blocked:
+			blocked = err
+			_tint_ghost(err == "")
+			changed.emit()

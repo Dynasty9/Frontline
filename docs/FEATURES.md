@@ -333,8 +333,8 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 ## God mode
 
 The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
-panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad or a vehicle from the tables, and each click
-puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
+panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
+list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
 a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
 only: a battle with others in it never stops for one player).
@@ -347,6 +347,12 @@ only: a battle with others in it never stops for one player).
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
+- **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
+  supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
+  count, and the editor works the same check out on the player's machine to darken the footprint and say why.
+  Trenches are left out: they're dug as a connected line.
+- **Research** (`research STEP | all [side]`, and the panel's Research all): a step and every step it needs, done
+  at once through `Rules.apply_upgrade`, as the Research Post does it.
 - **Win, lose, supply.** The console's `win` and `lose` end the battle there and then for the player's side (a
   mission through its own end, accomplished or failed), and `supply [AMOUNT]` shares supply out among his FOBs
   that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.

@@ -1,14 +1,14 @@
 {
   "entry": "changelog/unreleased/god-mode.md",
-  "summary": "God mode's editor panel over a battle, a unit picked with its placement ring, and the console's win, lose and supply commands.",
+  "summary": "God mode's editor panel over a battle, a building picked with its footprint ghost, and the console's win, lose, supply and research commands.",
   "medium": "still",
-  "stage": "game capture at 1280x720 (tools/launch.py shot, Low, off-screen): --scenario=tank --seed=3 --static --god=vehicle:old_tank --screenshot=build/god3.png --shot-at=6 --quit-after=7, JPEG quality 88",
-  "rationale": "The change is a new tool the player opens and clicks through, so one still shows the whole of it at once: the panel with its side, kind and list, the heading readout and the keys, and the ring on the ground showing where the pick goes and which way it faces. The win, lose and supply commands print a line in the console and have no picture of their own, so text describes them.",
-  "source_ref": "claude/project-thread-5u0ye5 at 1f51c6a (panel layout as committed)",
+  "stage": "game capture at 1280x720 (tools/launch.py shot, Low, off-screen): --scenario=tank --seed=3 --static --god=building:bunker --screenshot=build/god4.png --shot-at=6 --quit-after=7, JPEG quality 88",
+  "rationale": "The change is a tool the player opens and clicks through, so one still shows the whole of it: the side and kind (the new Building tab), the grouped list, the pick named and described with its heading, the research and supply buttons, the keys, and the footprint on the ground where it will go. The console commands print a line and have no picture of their own, so text describes them.",
+  "source_ref": "claude/project-thread-5u0ye5 (research, buildings and panel rework)",
   "sources": [
     {
       "file": "changelog/unreleased/god-mode/editor.jpg",
-      "sha256": "b4498e87a7bf992fc062ec74cd781fb891d30d8fb9df4243efa70b5a16f3b6b4"
+      "sha256": "0bb0bf82f0df861ac312a1a0ada145374cd27bdf453e79a91918e6824993d5ea"
     }
   ],
   "output": null

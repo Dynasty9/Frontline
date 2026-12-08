@@ -1008,7 +1008,10 @@ func trench_enfiladed(p: Vector3, from: Vector3) -> bool:
 
 
 ## Shared by the client's placement ghost and the server's validation.
-func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> String:
+## anywhere: as god mode puts one down, with no FOB to build from, no supply
+## road to keep clear and no other FOB to keep its distance from (the ground,
+## the water and what already stands there still count).
+func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere := false) -> String:
 	if not Defs.BUILDINGS.has(kind):
 		return "Unknown building."
 	var def: Dictionary = Defs.BUILDINGS[kind]
@@ -1043,7 +1046,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 					break
 			if not (wet_near and deep):
 				return "A dock must face open water: put it on the shore with its front to the sea or the river."
-			if (team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0):
+			if not anywhere and ((team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0)):
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
@@ -1064,6 +1067,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 		var st_clear := Defs.clear_of(st.skind)
 		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
 			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
+	if anywhere:
+		return ""
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
