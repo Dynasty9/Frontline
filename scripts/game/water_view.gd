@@ -183,7 +183,10 @@ vec2 swash_edge(vec2 p, float y, vec3 coast, float time) {
 	float run = (into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00;
 	float s = fract(run);
 	float up = 0.320 * swash_rise(s) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
-	return vec2(y - (-0.450) - up, mix(1.0, 0.15, smoothstep(0.08, 0.6, s)) * smoothstep(0.012, 0.05, up));
+	// (the froth is the run-up's and the first of the backwash's: by the time
+	// the water has drained to pools in the sand's hollows it has burst and
+	// gone, or every pool would wear a white ring)
+	return vec2(y - (-0.450) - up, (1.0 - smoothstep(0.16, 0.3, s)) * smoothstep(0.012, 0.05, up));
 }
 """
 

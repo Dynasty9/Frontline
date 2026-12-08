@@ -255,7 +255,7 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 		if off < 0.024 and roll < (1.0 - off / 0.024) * (0.5 + 0.5 * thick):
 			if what < 0.66:
 				# (a tangle of straps a hand or two across, the odd heap of it a pace)
-				var sw := 0.22 + 0.5 * r * r + (0.5 if r > 0.9 else 0.0)
+				var sw := 0.18 + 0.36 * r * r + (0.4 if r > 0.93 else 0.0)
 				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sw, 0.1 + 0.12 * r, sw * long),
 					GroundClutter._vary(GroundClutter._pick(WEED, tone), rng), rng)
 			elif what < 0.975:
@@ -266,7 +266,7 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 				_driftwood(job, rng, p, yaw, r, tone)
 		elif storm_off < 0.012 and roll < (1.0 - storm_off / 0.012) * 0.22 * thick:
 			if what < 0.7:
-				var sd := 0.2 + 0.5 * r * r
+				var sd := 0.16 + 0.36 * r * r
 				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sd, 0.06 + 0.06 * r, sd * long),
 					GroundClutter._vary(GroundClutter._pick(DRY_WEED, tone), rng), rng)
 			else:
@@ -338,9 +338,13 @@ static func _tangle() -> ArrayMesh:
 	rng.seed = 48211
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (thrown down any way: three or four long straps one side, short ones the other, never a star)
+	var lie := rng.randf() * TAU
 	for frond in 9:
-		var a := TAU * (frond + rng.randf_range(-0.35, 0.35)) / 9.0
-		_strap(st, rng, Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.08), a, rng.randf_range(0.28, 0.5), rng.randf_range(0.07, 0.12), frond % 3 == 0)
+		var long := frond < 4
+		var a := lie + (rng.randf_range(-0.9, 0.9) if long else rng.randf_range(1.2, TAU - 1.2))
+		_strap(st, rng, Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.1), a, rng.randf_range(0.34, 0.55) if long else rng.randf_range(0.12, 0.3),
+			rng.randf_range(0.06, 0.11), frond % 3 == 0)
 	st.generate_normals()
 	return st.commit()
 

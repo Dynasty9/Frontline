@@ -120,7 +120,7 @@ func test_the_tide_leaves_its_line_on_a_beach() -> void:
 	# (a tangle is straps lying on the sand, not a lump: wide, low, and all of it seen from above)
 	var mesh := Waterside._tangle()
 	var box := mesh.get_aabb()
-	assert(box.size.x > 0.6 and box.size.z > 0.6 and box.size.y < 0.7, "A tangle spreads over the sand (%s)" % box.size)
+	assert(maxf(box.size.x, box.size.z) > 0.6 and minf(box.size.x, box.size.z) > 0.3 and box.size.y < 0.7, "A tangle spreads over the sand (%s)" % box.size)
 	var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for t in range(0, verts.size(), 3):
 		assert((verts[t + 1] - verts[t]).cross(verts[t + 2] - verts[t]).y <= 0.0, "Every strap faces up")

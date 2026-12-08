@@ -1,6 +1,6 @@
 +++
 title = "The water's edge"
-summary = "River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded branches, lily pads and duckweed, white water over the fords, a tide line of weed and driftwood along wider sand, crabs that run for the sea and wading birds that chase the waves."
+summary = "River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded branches, lily pads and duckweed, white water over the fords, a tide line of weed and driftwood along wider sand, and crabs that run for the sea."
 kind = "improved"
 
 [[screenshots]]
@@ -65,13 +65,10 @@ caption = "The same surf before"
   water under the banks.
 - **Fords:** where a river runs shallow over its stones it breaks into short, quick ripples flecked with white.
 - **Beaches:** the sand is wider, reaching up to where the turf begins in a frayed edge. The tide has left a
-  line of weed in tangled straps along it, with shells and driftwood, an older storm line above and shingle
-  below. Each wave runs up the sand in lobes behind a thin line of froth, and the wet sand it leaves ends
-  in scallops.
+  line of weed, shells and driftwood along it, with an older storm line above and shingle below. Each wave
+  runs up the sand in lobes behind a soft lip of froth, and the wet sand it leaves ends in scallops.
 - **Shallows** off a beach deepen in colour evenly: the breaker no longer rules a line across them.
 - **Crabs** sit about the sand and scuttle a few paces sideways. Come within a few metres, or put a round
   near one, and it runs sideways down the beach and is gone under the water. They come with the Wildlife setting.
-- **Sanderlings**, small pale wading birds, work along the beach in a flock at the water's edge. They run
-  down the sand after each wave as it draws back, and up again ahead of the next.
 - No meadow grass grows on the sand any more.
 - The stones, branches and lilies come with the grass, so there are none at Grass Off.
