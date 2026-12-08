@@ -722,24 +722,47 @@ const DETAIL_MATERIALS := ["eroded_face", "brown_mud"]
 ## loose aggregate (12), town scans (assets/town) with their height in alpha.
 const TRACK_MATERIALS := ["rocky_trail_02", "gravel_floor_02"]
 static var _material_arrays: Array[Texture2DArray] = []
+static var _material_images: Array[Image] = []  # the layers read so far of the set being made
 
 
 static func terrain_materials() -> Array[Texture2DArray]:
-	if _material_arrays.is_empty():
-		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix: String in MATERIAL_SETS:
-			var images: Array[Image] = []
-			for path: String in material_paths(suffix):
-				var texture: Texture2D = load(path)
-				var image := texture.get_image()
-				if image.get_format() != Image.FORMAT_RGBA8:
-					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
-				images.append(image)
-			var array := Texture2DArray.new()
-			var error := array.create_from_images(images)
-			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
-			_material_arrays.append(array)
+	while not _material_step(true):
+		pass
 	return _material_arrays
+
+
+## The ground's material layers put together while the menu is up, a
+## photograph a call and then the set of them: a fifth of a second of every
+## first battle's loading screen otherwise. Only what the menu has read
+## already (World.view_assets) is taken, so it waits for no file. True once
+## both sets are made.
+static func warm_materials() -> bool:
+	return _material_step(false)
+
+
+## One step of terrain_materials: a layer read, or a set of them made into its
+## array. With `wait`, a file not yet in memory is read here and now.
+static func _material_step(wait: bool) -> bool:
+	if _material_arrays.size() == MATERIAL_SETS.size():
+		return true
+	# One sampler per channel set leaves room for water and deformation on WebGL 2.
+	var paths := material_paths(MATERIAL_SETS[_material_arrays.size()])
+	if _material_images.size() < paths.size():
+		var path := paths[_material_images.size()]
+		if not wait and not ResourceLoader.has_cached(path):
+			return false
+		var texture: Texture2D = load(path)
+		var image := texture.get_image()
+		if image.get_format() != Image.FORMAT_RGBA8:
+			image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+		_material_images.append(image)
+		return false
+	var array := Texture2DArray.new()
+	var error := array.create_from_images(_material_images)
+	assert(error == OK, "Terrain material layers must share size, format and mipmaps")
+	_material_arrays.append(array)
+	_material_images = []
+	return _material_arrays.size() == MATERIAL_SETS.size()
 
 
 const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
@@ -1133,250 +1156,16 @@ func _setup_snow() -> void:
 		add_child(_snowfall)
 
 
-# --- illumination flares (Flares): drifting down, swinging under their chutes ----
-
-static var _flare_canopy_mesh: ArrayMesh
-static var _flare_cloth_shader: Shader
-var _flare_glow_mat: ShaderMaterial
-var _flare_line_mat: StandardMaterial3D
-var _flare_views := {}  # flare id -> [root, hang, light, glow, trail, charge]
-## Magnesium burns a hard, cold, bluish white, far whiter than fire; the light
-## is the brightest thing on a night battlefield.
-const FLARE_COLOR := Color(0.80, 0.88, 1.0)
-## Energy at the charge, falling off with the square of the distance as real
-## light does (measured, flare 47 m up: the ground under it about eight times
-## the moonlit ground's brightness, a third of that 50 m out, the dark again
-## past 100 m). Low, near the end of its burn, it glares and the shadows run long.
-const FLARE_ENERGY := 3000.0
-const FLARE_DECAY := 2.0
-const FLARE_RANGE := 160.0
-## (its light in the volumetric fog: the falloff makes it fierce close to the
-## charge, a halo round it, and faint shafts further off)
-const FLARE_FOG := 0.03
-## Its light on its own smoke, where the smoke leaves the charge (linear), and
-## how far from the charge that has halved: the smoke beside it blazes white,
-## ten metres up the column it is a dim grey lit from below.
-const FLARE_SMOKE_LIGHT := Vector3(6.0, 6.3, 6.8)
-const FLARE_SMOKE_HALF := 1.6
-## How bright the canopy's underside is in the charge's light (its own light
-## is kept off it: four metres from 3000 it would burn to a flat white disc).
-const FLARE_CLOTH_GLOW := 1.5
+## The illumination flares in the air, as each player sees them (FlareViews).
+var flare_views: FlareViews
 
 
-## Each flare in the air (world.flares, the same on every player's machine)
-## drawn where it is now: the chute, the shroud lines and the burning charge
-## swinging under them, its light (with a shadow, for the nearest, so the
-## shadows of everything below swing and stretch as it goes), the white glare
-## round it, and the smoke it trails.
 func _flares_tick() -> void:
-	world.flares.tick()
-	if _debug_flares_hide:
-		return  # (FL_DEBUG_FLARES_HIDE: the same battle with no flare drawn, for before/after renders)
-	if _debug_flares and fmod(world.time, 0.5) < 0.034 and not world.flares.list.is_empty():
-		_debug_flare_samples()
-	var live := {}
-	for f in world.flares.list:
-		var id := int(f.id)
-		var age := world.time - float(f.t0)
-		if age < 0.0:
-			continue
-		live[id] = true
-		var v: Array = _flare_views.get(id, [])
-		if v.is_empty():
-			v = _make_flare()
-			_flare_views[id] = v
-		var ph := float(f.ph)
-		var life := float(f.life)
-		var root: Node3D = v[0]
-		var hang: Node3D = v[1]
-		var b := Flares.brightness(age, life)
-		var at := Flares.chute_at(f.p, age, ph)
-		# (it comes down to the ground in the end, burnt out, the chute over it)
-		at.y = maxf(at.y, world.ground_y(at) + (float(Defs.FLARE.line) + 0.3 if b > 0.0 else 0.3))
-		root.position = at
-		# the canopy, the lines and the charge swing together about the chute
-		var down := Flares.swing(age, ph).normalized()
-		hang.quaternion = Quaternion(Vector3.DOWN, down)
-		# a magnesium flare flickers fast and unevenly as it burns
-		var flick := 0.86 + 0.06 * sin(age * 23.0 + ph) + 0.05 * sin(age * 37.3 + ph * 3.0) + 0.04 * sin(age * 61.7)
-		var l: OmniLight3D = v[2]
-		l.light_energy = FLARE_ENERGY * b * flick
-		l.visible = b > 0.0
-		var glow: MeshInstance3D = v[3]
-		glow.visible = b > 0.0
-		glow.scale = Vector3.ONE * (2.4 + 0.25 * sin(age * 31.0)) * b
-		var charge: MeshInstance3D = v[5]
-		charge.visible = b > 0.0
-		Mats.set_inst(v[6], &"glow", snappedf(FLARE_CLOTH_GLOW * b * (0.85 + 0.15 * flick), 0.02))
-		# the smoke is lit from where the charge burns now (in the browser's
-		# renderer a value is a material, so only every half metre there)
-		var smoke: GeometryInstance3D = v[7]
-		if is_instance_valid(smoke):
-			var c := charge.global_position
-			if Mats.per_material:
-				c = c.snapped(Vector3.ONE * 0.5)
-			Mats.set_inst(smoke, &"local_at", Vector4(c.x, c.y, c.z, FLARE_SMOKE_HALF))
-			Mats.set_inst(smoke, &"local_light", FLARE_SMOKE_LIGHT * snappedf(b, 0.05))
-		if age >= life and is_instance_valid(v[4]):
-			for emitter: GeometryInstance3D in (v[4] as Node3D).get_children():
-				Vfx.set_emitting(emitter, false)
-	for id in _flare_views.keys():
-		if not live.has(id):
-			(_flare_views[id][0] as Node3D).queue_free()
-			_flare_views.erase(id)
-
-
-var _debug_flares := OS.has_environment("FL_DEBUG_FLARES")
-var _debug_flares_hide := OS.has_environment("FL_DEBUG_FLARES_HIDE")
-
-
-## FL_DEBUG_FLARES: where on the screen the ground lies 0, 25, 50, 100 and 200 m
-## from the point under the first flare (on the far side of it from the camera, so
-## all of them are in view), to measure its
-## light's falloff in a render.
-func _debug_flare_samples() -> void:
-	var f: Dictionary = world.flares.list[0]
-	var age := world.time - float(f.t0)
-	var c := Flares.charge_at(f.p, age, float(f.ph))
-	var cam := world.cam.cam
-	var away := Vector3(c.x - cam.global_position.x, 0.0, c.z - cam.global_position.z).normalized()
-	var sw := Flares.swing(age, float(f.ph))
-	var line := "FLARESAMPLE t=%.2f age=%.1f/%.1f height=%.1f swing=(%.2f, %.2f) at=(%.0f, %.0f)" % [world.time, age, float(f.life), c.y - world.ground_y(c), sw.x, sw.z, c.x, c.z]
-	for d: float in [0.0, 25.0, 50.0, 100.0, 200.0]:
-		var q := Vector3(c.x, 0.0, c.z) + away * d
-		q.y = world.ground_y(q)
-		var sp := cam.unproject_position(q)
-		line += " d%d=(%d,%d)%s" % [int(d), int(sp.x), int(sp.y), "" if cam.is_position_in_frustum(q) else "!"]
-	print(line)
-
-
-func _make_flare() -> Array:
-	var line_l := float(Defs.FLARE.line)
-	var root := Node3D.new()
-	add_child(root)
-	var hang := Node3D.new()
-	root.add_child(hang)
-	var chute := MeshInstance3D.new()
-	chute.mesh = _flare_canopy()
-	if _flare_cloth_shader == null:
-		_flare_cloth_shader = Shader.new()
-		_flare_cloth_shader.code = Mats.code(FLARE_CLOTH_SHADER)
-	var cloth := ShaderMaterial.new()
-	cloth.shader = _flare_cloth_shader
-	chute.material_override = cloth
-	Mats.set_inst(chute, &"glow", 0.0)
-	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)
-	hang.add_child(chute)
-	# shroud lines from the canopy's rim down to the charge
-	var end := Vector3(0, -line_l, 0)
-	if _flare_line_mat == null:
-		# (a lit grey, a little thicker than real cord: one a pixel thin
-		# flickers to dashes as it swings)
-		_flare_line_mat = StandardMaterial3D.new()
-		_flare_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_flare_line_mat.albedo_color = Color(0.42, 0.42, 0.4)
-	for i in 8:
-		var a := i * TAU / 8.0
-		var seam := pow(absf(sin(a * 6.0)), 2.0)
-		var radius := 0.9 * (1.0 - 0.035 * seam)
-		var rim := Vector3(cos(a) * radius, 0.045 * seam, sin(a) * radius)
-		var seg := end - rim
-		var line := Res.mi(hang, Res.cyl(0.009, 0.009, seg.length(), 4), _flare_line_mat, rim + seg * 0.5)
-		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
-		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
-	charge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var l := OmniLight3D.new()
-	l.light_color = FLARE_COLOR
-	l.omni_range = FLARE_RANGE
-	l.omni_attenuation = FLARE_DECAY
-	l.light_energy = 0.0
-	l.light_size = 0.15
-	l.light_specular = 0.6
-	# the nearest two cast shadows if shadows are on at all ("Shadows from fire
-	# and flares" may lend more): what makes a flare is its shadows moving
-	l.shadow_enabled = _flare_views.size() < 2 and int(Settings.get_v("shadows")) >= 1 and not OS.has_feature("web")
-	l.shadow_bias = 0.06
-	l.shadow_normal_bias = 1.2
-	l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
-	# lights the air round it in the volumetric fog (AirLayers): a halo, and
-	# shafts where the trees and houses stand in its way
-	l.light_volumetric_fog_energy = FLARE_FOG
-	l.add_to_group(LIGHT_GROUP)
-	l.position = end + Vector3(0, -0.3, 0)  # (just under the charge: its own lines and can don't shadow everything)
-	hang.add_child(l)
-	var glow := MeshInstance3D.new()
-	if world.fx and world.fx.vfx:
-		glow.mesh = world.fx.vfx.quad
-		if _flare_glow_mat == null:
-			_flare_glow_mat = world.fx.vfx.flash_mat.duplicate()
-			_flare_glow_mat.set_shader_parameter("col", Color(0.9, 0.93, 1.0))
-			_flare_glow_mat.set_shader_parameter("intensity", 9.0)
-		glow.material_override = _flare_glow_mat
-	else:
-		glow.mesh = QuadMesh.new()
-	Mats.set_inst(glow, &"rays", 0.6)
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glow.position = end
-	hang.add_child(glow)
-	var tr: Node3D = null
-	var smoke: GeometryInstance3D = null
-	if world.fx and world.fx.vfx:
-		tr = world.fx.vfx.make_flare_trail()
-		tr.position = end
-		hang.add_child(tr)
-		smoke = tr.get_child(0) as GeometryInstance3D
-	return [root, hang, l, glow, tr, charge, chute, smoke]
-
-
-## The canopy's cloth, lit by the charge hanging under it (glow, set as it
-## burns): seen from below, the inside of the dome bright, brightest at the
-## crown straight over the charge, the gores' seams drawn as darker lines;
-## from above or the side, the light coming through the nylon, dimmer. (It
-## takes no light from the scene: four metres from the charge's 3000 it would
-## burn to a flat white disc.)
-const FLARE_CLOTH_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-instance uniform float glow = 0.0;
-uniform vec3 cloth : source_color = vec3(0.78, 0.77, 0.72);
-void fragment() {
-	float rim = UV.y;  // 0 at the crown, 1 at the hem
-	// the twelve taped seams between the gores (where the mesh pulls the
-	// cloth in), a line a few pixels wide at any distance; the hem's band
-	float d = 1.0 - abs(sin(UV.x * 6.2831853 * 6.0));
-	float seam = (1.0 - smoothstep(0.0, max(fwidth(d) * 1.5, 0.004), d)) * smoothstep(0.08, 0.25, rim);
-	seam = max(seam, smoothstep(0.94, 0.97, rim));
-	float inside = (1.0 - 0.5 * rim * rim) * (1.0 - 0.22 * seam);
-	float through = 0.32 * (1.0 - 0.35 * rim) * (1.0 - 0.4 * seam);
-	float lit = FRONT_FACING ? through : inside;
-	ALBEDO = cloth * (glow * lit + 0.03);
-}
-"""
-
-
-## A sewn canopy has a rounded crown and scalloped gores, open underneath.
-## One shared mesh replaces a flattened sphere, including when seen from below.
-static func _flare_canopy() -> ArrayMesh:
-	if _flare_canopy_mesh:
-		return _flare_canopy_mesh
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring in 8:
-		for segment in 48:
-			for corner in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				var theta := float(ring + corner.x) / 8.0 * PI * 0.5
-				var phi := float(segment + corner.y) / 48.0 * TAU
-				var seam := pow(absf(sin(phi * 6.0)), 2.0)
-				var radius := 0.9 * sin(theta) * (1.0 - 0.035 * seam)
-				var y := 0.48 * cos(theta) + 0.045 * pow(sin(theta), 6.0) * seam
-				var tint := 0.92 + 0.08 * seam
-				surface.set_color(Color(tint, tint, tint))
-				surface.set_uv(Vector2(phi / TAU, theta / (PI * 0.5)))
-				surface.add_vertex(Vector3(cos(phi) * radius, y, sin(phi) * radius))
-	surface.generate_normals()
-	_flare_canopy_mesh = surface.commit()
-	return _flare_canopy_mesh
+	if flare_views == null:
+		flare_views = FlareViews.new(world)
+		flare_views.name = "Flares"
+		add_child(flare_views)
+	flare_views.tick()
 
 
 ## How much of the lamplight in windows shows in a mood: all of it at
@@ -2269,7 +2058,7 @@ func _view_process(_dt: float) -> void:
 	if _debug_tracers > 0.0 and world.fx and world.fx.gunfx:
 		_debug_burst(_dt)
 	# (a world put together by hand, as a test fixture's, may have no flares)
-	if world.flares and (not world.flares.list.is_empty() or not _flare_views.is_empty()):
+	if world.flares and (not world.flares.list.is_empty() or (flare_views and not flare_views.views.is_empty())):
 		_flares_tick()
 	if _rain:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
@@ -3061,7 +2850,8 @@ func build_water(w: WaterMap) -> void:
 		riprap_view = RipRapView.new()
 		riprap_view.name = "RipRap"
 		add_child(riprap_view)
-	riprap_view.build(world, w.riprap, deform_tex)
+	# (a battle still loading: its stones are laid out on a worker meanwhile)
+	riprap_view.build(world, w.riprap, deform_tex, not world.loaded and world.has_view)
 	if air:
 		air.survey()
 	if grass:
@@ -3187,7 +2977,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null
+	return _forest_planting != null or (riprap_view != null and riprap_view.warming())
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.
@@ -3204,17 +2994,40 @@ func _forest_tick() -> void:
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
+	var wides: Array = street_wides(world.decor) if team == 2 and world != null else []
+	var bridges: Array = world.water.bridges if world != null and world.water != null else []
+	return road_mesh(road_arrays(polys, team, wides, bridges), team)
+
+
+## The town's main streets in `decor` (its "street_wide" entries): they're
+## wider than a country road by a parking lane down each side, how much the
+## decor says (TownGen._lane_lines).
+static func street_wides(decor: Array) -> Array:
+	var wides: Array = []
+	for e: Array in decor:
+		if String(e[0]) == "street_wide":
+			wides.append(e)
+	return wides
+
+
+## The corners of a road panel's two triangles, of its four.
+const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
+
+
+## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
+## mesh of them). It reads nothing but what it's given, so a joining player's
+## roads are worked out on a worker while the ground is still being shaped
+## (World._roads_job): the town's streets were half a second of the loading
+## screen in one frame.
+static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road_hw := 2.9 if team == 2 else 2.4
-	# (the town's main streets are wider, by a parking lane down each side:
-	# how much, the decor says, TownGen._lane_lines)
-	var wides: Array = []
-	if team == 2 and world != null:
-		for e: Array in world.decor:
-			if String(e[0]) == "street_wide":
-				wides.append(e)
 	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
+	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var any := false
 	for poly in polys:
 		var src: PackedVector3Array = poly
 		# drop near-duplicate points
@@ -3257,21 +3070,38 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 			# wide that is)
 			var e0 := 1.5 / (halves[i] * 2.0)
 			var e1 := 1.5 / (halves[i + 1] * 2.0)
+			wide[0] = halves[i] * 2.0
+			wide[1] = wide[0]
+			wide[2] = halves[i + 1] * 2.0
+			wide[3] = wide[2]
 			# Crosswise panels follow the camber and the ground beneath both shoulders.
 			for strip in 8:
 				var u0 := float(strip) / 8.0
 				var u1 := float(strip + 1) / 8.0
-				var q := [lefts[i].lerp(rights[i], u0), lefts[i].lerp(rights[i], u1), lefts[i + 1].lerp(rights[i + 1], u1), lefts[i + 1].lerp(rights[i + 1], u0)]
-				var uv := [Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i]), Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i]),
-					Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1]), Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])]
-				var wide := [halves[i] * 2.0, halves[i] * 2.0, halves[i + 1] * 2.0, halves[i + 1] * 2.0]
-				for idx in [0, 2, 1, 0, 3, 2]:
+				q[0] = lefts[i].lerp(rights[i], u0)
+				q[1] = lefts[i].lerp(rights[i], u1)
+				q[2] = lefts[i + 1].lerp(rights[i + 1], u1)
+				q[3] = lefts[i + 1].lerp(rights[i + 1], u0)
+				uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i])
+				uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i])
+				uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1])
+				uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])
+				for idx: int in ROAD_QUAD:
 					st.set_normal(Vector3.UP)
 					st.set_uv(uv[idx])
-					st.set_uv2(Vector2(_road_deck_distance(q[idx]), wide[idx]))
+					st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
 					st.add_vertex(q[idx])
+					any = true
+	return st.commit_to_arrays() if any else []
+
+
+## The mesh of a kind of road's ribbons, from road_arrays.
+func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	if not arrays.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	mi.material_override = road_mat
 	mi.layers = 1 | Res.GROUND_DECAL_LAYER
 	Mats.set_inst(mi, &"country", 1.0 if team == 2 else 0.0)
@@ -3298,10 +3128,15 @@ static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -
 
 ## A signed deck boundary keeps the gravel ribbon out of the bridge's own paving.
 func _road_deck_distance(p: Vector3) -> float:
-	var distance := 10000.0
 	if world == null or world.water == null:
-		return distance
-	for bridge: Array in world.water.bridges:
+		return 10000.0
+	return deck_distance(p, world.water.bridges)
+
+
+## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
+static func deck_distance(p: Vector3, bridges: Array) -> float:
+	var distance := 10000.0
+	for bridge: Array in bridges:
 		var a: Vector3 = bridge[0]
 		var b: Vector3 = bridge[1]
 		var axis := Defs.flat(b - a)
@@ -3449,1351 +3284,21 @@ void sky() {
 }
 """
 
-const BACKDROP_HEIGHT := WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + """
-const float LOWLAND_SPAN = 200.0;  // (Atmosphere.LOWLAND_SPAN)
-// Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
-// (a sine-free hash, steady at these coordinates on every GPU), scenery only.
-float crag_hash(vec2 c) {
-	vec3 q = fract(vec3(c.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-float crag_value(vec2 p) {
-	vec2 c = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(crag_hash(c), crag_hash(c + vec2(1.0, 0.0)), u.x),
-		mix(crag_hash(c + vec2(0.0, 1.0)), crag_hash(c + vec2(1.0, 1.0)), u.x), u.y);
-}
-float scenery_crags(vec2 p) {
-	float sum = 0.0;
-	float weight = 0.5;
-	vec2 q = p / 140.0;
-	for (int octave = 0; octave < 4; octave++) {
-		float ridge = 1.0 - abs(crag_value(q) * 2.0 - 1.0);
-		sum += ridge * ridge * weight;
-		q = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * q + vec2(17.3, 9.1);
-		weight *= 0.5;
-	}
-	return sum - 0.33;  // (about zero on average: the massif keeps its height)
-}
+# The long shader bodies live in scripts/shaders/atmosphere/*.gdshaderinc, so
+# they open in Godot's shader editor with highlighting; here they're only put
+# together with the shared pieces (water, snow, unit shade) as text, exactly as
+# when they were written inline. The `// MARKER` lines in them are replaced
+# when the shader is built (ground_source, road_source, _bake_scenery).
 
-float backdrop(vec2 p) {
-	float edge = max(abs(p.x), abs(p.y)) - __MAP_HALF__;
-	float shore = scenery_shore(p, sea_x);
-	float coast = 1.0 - smoothstep(shore - 90.0, shore, p.x);
-	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float hills;
-	if (snow_line >= 9999.0) {
-		// Lowland country round a level field (Atmosphere.lowland_image).
-		hills = textureLod(backdrop_tex, uv, 0.0).r * LOWLAND_SPAN;
-	} else {
-		float mountain = textureLod(backdrop_tex, uv, 0.0).r;
-		hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
-		// Tall massifs belong behind the water and foothills, leaving the near valley open.
-		hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
-		// The survey's broad ridges break into crags in proportion to the massif.
-		hills *= 1.0 + scenery_crags(p) * 0.12;
-		// Saddles notch the high ridges, so a massif shows several tops rather than one
-		// cone (they only cut down: the scenery stays within its height bounds).
-		hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
-		hills *= smoothstep(8.0, 900.0, edge);
-	}
-	float land = hills * coast * (1.0 - smoothstep(1450.0, 1800.0, edge));
-	if (p.x > shore - 14.0) { land = min(land, scenery_sea_bed(p.x - shore)); }
-	float channel = scenery_buffer_into(p, sea_x);
-	land = mix(land, min(land, -4.0), smoothstep(-180.0, 180.0, channel) * smoothstep(0.0, 120.0, edge));
-	float into = scenery_river_into(p);
-	return mix(land, min(land, scenery_river_bed(into)), smoothstep(-5.0, 0.0, into));
-}
-// Woods grow from just above the water to the treeline. They climb the gullies,
-// where soil and water gather, higher and steeper than the bare spurs between, so
-// their upper edge branches with the drainage instead of tracing one contour.
-float forest_habitat(vec2 p, float height, float gradient) {
-	float treeline = max(150.0, snow_line * 1.5);
-	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float gully = smoothstep(0.08, 0.55, textureLod(backdrop_tex, uv, 0.0).g);
-	float steep = mix(0.45, 1.2, gully);
-	float line = treeline - 45.0 + gully * 40.0;
-	// (lowland fields lie barely above the water, and their hedges grow right down to it)
-	float above_water = snow_line >= 9999.0 ? smoothstep(-0.5, 0.2, height) : smoothstep(0.5, 2.5, height);
-	return above_water * (1.0 - smoothstep(line, line + 23.0, height))
-		* (1.0 - smoothstep(steep, steep + 0.4, gradient))
-		* (1.0 - smoothstep(scenery_shore(p, sea_x) - 60.0, scenery_shore(p, sea_x) - 40.0, p.x));
-}
+static var BACKDROP_HEIGHT: String = WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + preload("res://scripts/shaders/atmosphere/backdrop_height.gdshaderinc").code
 
-"""
+static var SCENERY_BAKE_SHADER: String = preload("res://scripts/shaders/atmosphere/scenery_bake.gdshaderinc").code
 
-const SCENERY_BAKE_SHADER := """
-shader_type canvas_item;
-render_mode unshaded, blend_disabled;
-uniform sampler2D backdrop_tex : filter_linear, repeat_disable;
-uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-uniform float sea_x = 1e9;
-uniform float snow_line = 100.0;
-uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
-// TERRAIN_TEXTURE_HELPER
-// BACKDROP_HEIGHT
-float height_at(vec2 p) {
-	if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
-		return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	}
-	return backdrop(p);
-}
-void fragment() {
-	vec2 p = UV * (__MAP_SIZE__ + 3600.0) - (__MAP_HALF__ + 1800.0);
-	float h = height_at(p);
-	float occlusion = 0.0;
-	float basin = 0.0;
-	for (int i = 0; i < 8; i++) {
-		float angle = float(i) * 0.78539816;
-		vec2 direction = vec2(cos(angle), sin(angle));
-		float horizon = 0.0;
-		float distance = 16.0;
-		for (int j = 0; j < 6; j++) {
-			float rise = height_at(p + direction * distance) - h;
-			horizon = max(horizon, rise / distance);
-			if (j == 0) { basin += rise; }
-			distance *= 2.0;
-		}
-		occlusion += horizon / sqrt(1.0 + horizon * horizon);
-	}
-	float horizontal = length(sun_direction.xz);
-	vec2 toward_sun = sun_direction.xz / max(horizontal, 0.001);
-	float sun_slope = sun_direction.y / max(horizontal, 0.001);
-	float sun_horizon = 0.0;
-	float distance = 12.0;
-	for (int i = 0; i < 18; i++) {
-		sun_horizon = max(sun_horizon, (height_at(p + toward_sun * distance) - h - 1.5) / distance);
-		distance *= 1.38;
-	}
-	float sunlight = 1.0 - smoothstep(sun_slope - 0.035, sun_slope + 0.035, sun_horizon);
-	COLOR = vec4(1.0 - occlusion / 8.0 * 0.75, clamp(0.5 + basin / 128.0, 0.0, 1.0), sunlight, 1.0);
-}
-"""
-
-const GROUND_SHADER := """
-shader_type spatial;
-render_mode specular_schlick_ggx;
-
-uniform bool vertex_lit = false;
-uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
-uniform vec3 air_color : source_color = vec3(0.5, 0.6, 0.7);
-uniform float terrain_air = 0.0;
-uniform float air_max = 0.48;  // (the most of it there can be: RAIN_VEIL_MAX)
-uniform float air_inside = 0.0;  // (1: the map's own far ground too, past 500 m: the rain after dark)
-uniform float air_glow = 0.65;  // (how bright the veil is lit: RAIN_VEIL_GLOW)
-uniform bool terrain_detail = true;
-uniform sampler2D surface_bake : hint_default_white, filter_linear_mipmap, repeat_disable;
-uniform sampler2D scenery_bake : hint_default_white, filter_linear, repeat_disable;
-uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D biome_tex : filter_linear, repeat_enable;
-uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
-// Compatibility (the browser) gives a shader 16 textures, the engine's own
-// among them (ShaderBudget), and the ground would want 17. There it goes
-// without the scans' relief and roughness (a browser lights the ground per
-// vertex, so a pixel's normal does little there anyway), the leafy grass
-// photograph (the pasture survey stands in) and, beyond the map, the forest
-// cover.
-uniform sampler2D backdrop_tex : filter_linear_mipmap, repeat_disable;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D forest_cover : hint_default_black, filter_linear, repeat_disable;
-#endif
-uniform bool woodland_ready = false;
-uniform vec3 grass_a : source_color = vec3(0.24, 0.29, 0.19);
-uniform vec3 grass_b : source_color = vec3(0.32, 0.36, 0.24);
-uniform vec3 dry : source_color = vec3(0.36, 0.33, 0.19);
-uniform vec3 dirt : source_color = vec3(0.3, 0.26, 0.2);
-uniform vec3 mud : source_color = vec3(0.19, 0.16, 0.12);
-uniform vec3 sun_tint : source_color = vec3(1.0);
-uniform float bump = 0.85;
-uniform float snow_line = 10000.0;
-uniform float wet = 0.0;
-global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-// TERRAIN_TEXTURE_HELPER
-uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
-// (the browser's renderer has no texture unit to spare for it: no field tracks or debris there)
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
-#endif
-uniform float sea_x = 1e9;
-uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
-global uniform float water_time;
-""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
+static var GROUND_SHADER: String = preload("res://scripts/shaders/atmosphere/ground_head.gdshaderinc").code + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
-""" + SnowLie.GLSL + """
-varying vec3 wpos;
-varying float puddle;
-varying float terrain_sun;
-varying float rock_damp;
+""" + SnowLie.GLSL + preload("res://scripts/shaders/atmosphere/ground.gdshaderinc").code
 
-// BACKDROP_HEIGHT
-
-float dfm(vec2 p) {
-	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { return backdrop(p); }
-	return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-}
-
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// The browser lights vertices, so displaced mountains need their slope here too.
-	if (vertex_lit) {
-		float spacing = max(abs(wpos.x), abs(wpos.z)) >= __MAP_HALF__ ? 16.0 : 1.0;
-		float dx = dfm(wpos.xz + vec2(spacing, 0.0)) - dfm(wpos.xz - vec2(spacing, 0.0));
-		float dz = dfm(wpos.xz + vec2(0.0, spacing)) - dfm(wpos.xz - vec2(0.0, spacing));
-		NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
-	}
-	if (abs(wpos.x) < __MAP_HALF__ && abs(wpos.z) < __MAP_HALF__) {
-		float d = dfm(wpos.xz);
-		VERTEX.y += d;
-		wpos.y += d;
-	} else {
-		float d = backdrop(wpos.xz);
-		VERTEX.y += d;
-		wpos.y += d;
-	}
-}
-
-float hgt(vec2 p) {
-	return texture(detail_tex, p / 9.0).r * 0.6 + texture(detail_tex, p / 2.3 + 0.31).r * 0.4;
-}
-
-// On level ground the side projections together contribute less than one
-// part in 65536. Retain their original mip footprints where the hillside turns.
-bool top_projection(vec3 weights) {
-	return weights.x + weights.z < (1.0 / 65536.0);
-}
-
-// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
-vec3 scan_linear(vec3 c) {
-	if (OUTPUT_IS_SRGB) {
-		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-	}
-	return c;
-}
-
-vec4 surface_color(float layer, vec3 p, vec3 weights) {
-	vec3 dx = dFdx(p), dy = dFdy(p);
-	vec4 y = texture(material_colors, vec3(p.xz, layer));
-	y.rgb = scan_linear(y.rgb);
-	if (top_projection(weights)) { return y; }
-	vec4 x = textureGrad(material_colors, vec3(p.zy, layer), dx.zy, dy.zy);
-	vec4 z = textureGrad(material_colors, vec3(p.xy, layer), dx.xy, dy.xy);
-	x.rgb = scan_linear(x.rgb);
-	z.rgb = scan_linear(z.rgb);
-	return x * weights.x + y * weights.y + z * weights.z;
-}
-
-// The same, given the coordinate's screen derivatives: for reads inside a branch
-// that neighbouring pixels may not take, where dFdx would read a pixel that isn't
-// running and pick the wrong mip.
-vec4 surface_color_grad(float layer, vec3 p, vec3 weights, vec3 dx, vec3 dy) {
-	vec4 y = textureGrad(material_colors, vec3(p.xz, layer), dx.xz, dy.xz);
-	y.rgb = scan_linear(y.rgb);
-	if (top_projection(weights)) { return y; }
-	vec4 x = textureGrad(material_colors, vec3(p.zy, layer), dx.zy, dy.zy);
-	vec4 z = textureGrad(material_colors, vec3(p.xy, layer), dx.xy, dy.xy);
-	x.rgb = scan_linear(x.rgb);
-	z.rgb = scan_linear(z.rgb);
-	return x * weights.x + y * weights.y + z * weights.z;
-}
-
-// A scan's relief: normal XY, baked crevice visibility and roughness, in one
-// linear-data texture (on Compatibility a flat, rough stand-in: see above).
-vec4 surface_scan(vec3 uv) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	return vec4(0.5, 0.5, 0.8, 0.9);
-#else
-	return texture(material_surfaces, uv);
-#endif
-}
-
-// Normal XY, baked crevice visibility and roughness share one linear-data texture.
-vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	// This renderer uses a flat normal and the same crevice and roughness on every face.
-	mapped = geometric;
-	return vec2(0.8, 0.9);
-#else
-	vec3 dx = dFdx(p), dy = dFdy(p);
-	vec4 y = surface_scan(vec3(p.xz, layer));
-	vec2 ny = y.rg * 2.0 - 1.0;
-	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
-	if (top_projection(weights)) {
-		mapped = normalize(ty);
-		return y.ba;
-	}
-	vec4 x = textureGrad(material_surfaces, vec3(p.zy, layer), dx.zy, dy.zy);
-	vec4 z = textureGrad(material_surfaces, vec3(p.xy, layer), dx.xy, dy.xy);
-	vec2 nx = x.rg * 2.0 - 1.0;
-	vec2 nz = z.rg * 2.0 - 1.0;
-	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
-	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
-	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
-	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
-#endif
-}
-
-// (with the coordinate's screen derivatives: see surface_color_grad)
-vec2 surface_data_grad(float layer, vec3 p, vec3 weights, vec3 geometric, vec3 dx, vec3 dy, out vec3 mapped) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	mapped = geometric;
-	return vec2(0.8, 0.9);
-#else
-	vec4 y = textureGrad(material_surfaces, vec3(p.xz, layer), dx.xz, dy.xz);
-	vec2 ny = y.rg * 2.0 - 1.0;
-	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
-	if (top_projection(weights)) {
-		mapped = normalize(ty);
-		return y.ba;
-	}
-	vec4 x = textureGrad(material_surfaces, vec3(p.zy, layer), dx.zy, dy.zy);
-	vec4 z = textureGrad(material_surfaces, vec3(p.xy, layer), dx.xy, dy.xy);
-	vec2 nx = x.rg * 2.0 - 1.0;
-	vec2 nz = z.rg * 2.0 - 1.0;
-	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
-	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
-	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
-	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
-#endif
-}
-
-vec3 surface_relief(vec3 normal, float height, float strength) {
-	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
-	face *= sign(dot(face, normal));
-	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
-	float det = dot(dx, r1);
-	vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-	return normalize(normal - gradient * strength / max(abs(det), 0.000001));
-}
-
-// The scree scan, greyed towards the rock it broke from.
-vec4 debris_scan(vec3 uv, vec3 weights, vec3 dx, vec3 dy) {
-	vec4 debris = surface_color_grad(1.0, uv, weights, dx, dy);
-	float luma = dot(debris.rgb, vec3(0.2126, 0.7152, 0.0722));
-	debris.rgb = mix(vec3(luma), debris.rgb, 0.18) * vec3(0.90, 0.97, 1.03);
-	return debris;
-}
-
-float height_blend(float bed, float deposit, float coverage) {
-	vec2 relief = vec2(bed * 0.36 + 1.0 - coverage, deposit * 0.36 + coverage);
-	vec2 weight = max(relief - max(relief.x, relief.y) + 0.18, vec2(0.0));
-	return weight.y / max(0.001, weight.x + weight.y);
-}
-
-// What the soil holds decides the turf: hollows, drainage lines and river banks
-// stay lush, crests and banks facing the sun dry to thin straw, and broad soil
-// differences part one pasture from the next even where the ground lies flat.
-// Atmosphere.meadow_moisture() repeats this for the grass clumps; keep them alike.
-float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 warp, float rise) {
-	float hollow = clamp((surface.g - 0.5) * 5.0, -1.0, 1.0);
-	float damp = smoothstep(0.04, 0.5, surface.a);
-	vec2 sun_ground = sun_direction.xz / max(length(sun_direction.xz), 0.001);
-	float sunward = dot(geometric.xz, sun_ground);
-	vec2 q = p + (warp - 0.5) * 260.0;
-	float soil = texture(detail_tex, q / 1900.0 + 0.27).r * 0.65 + texture(detail_tex, q / 560.0 + 0.61).r * 0.35;
-	// (soil thins on the hills above the valley floor)
-	float thin = smoothstep(10.0, 55.0, rise) * 0.35;
-	return clamp(0.62 + hollow * 0.32 + damp * 0.42 - sunward * 1.5 - slope * 0.2 + (soil - 0.5) * 1.3 - thin, 0.0, 1.0);
-}
-
-// Pasture is photographed at three scales: a drone survey of grazed grassland
-// over 90 and 230 m for the patterns one field makes, and leafy blades and dry
-// turf at 2 m. Each is drawn twice, turned against itself, so no repeat lines up
-// into rows. Damp ground takes the survey's green with the leafy scan's light and
-// shade; thin dry turf shows through first where its own relief stands highest.
-vec3 survey_grass(vec2 uv) {
-	// (only its broad colour: read sharp, the stones' dark rims and the paler
-	// ones that pass the test below still drew rings like flagstones in the turf;
-	// the blades and the turf scan give the fine detail)
-	vec3 here = scan_linear(texture(material_colors, vec3(uv, 7.0), 4.0).rgb);
-	vec3 around = scan_linear(texture(material_colors, vec3(uv, 7.0), 6.0).rgb);
-	vec3 lum = vec3(0.2126, 0.7152, 0.0722);
-	float bright = dot(here, lum) / max(dot(around, lum), 0.0001);
-	return mix(here, around, smoothstep(1.08, 1.5, bright));
-}
-
-vec3 meadow_color(vec2 p, float moisture, float blend) {
-	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	// (the survey scaled to the leafy scan's mean light, for its light and shade)
-	vec3 blades_a = scan_linear(texture(material_colors, vec3(p * 0.5, 7.0)).rgb) * (0.2445 / 0.0747);
-	vec3 blades_b = scan_linear(texture(material_colors, vec3(turned * 0.43 + 0.37, 7.0)).rgb) * (0.2445 / 0.0747);
-#else
-	vec3 blades_a = scan_linear(texture(meadow_grass, p * 0.5).rgb);
-	vec3 blades_b = scan_linear(texture(meadow_grass, turned * 0.43 + 0.37).rgb);
-#endif
-	float light_a = dot(blades_a, vec3(0.2126, 0.7152, 0.0722));
-	float light_b = dot(blades_b, vec3(0.2126, 0.7152, 0.0722));
-	float blades = mix(light_a, light_b, height_blend(light_a * 2.5, light_b * 2.5, blend));
-	vec4 turf_a = texture(material_colors, vec3(p * 0.5, 6.0));
-	vec4 turf_b = texture(material_colors, vec3(turned * 0.47 + 0.61, 6.0));
-	float turf_mix = height_blend(turf_a.a, turf_b.a, blend);
-	vec3 turf = scan_linear(mix(turf_a.rgb, turf_b.rgb, turf_mix));
-	float turf_relief = mix(turf_a.a, turf_b.a, turf_mix);
-	// (the survey's stones, a metre across at this scale and pale, are its grass
-	// round them instead: blown up from a drone's height they read as blurred
-	// white blots strewn on the field, the same blots every 90 m)
-	vec3 survey_a = survey_grass(p / 90.0);
-	vec3 survey_b = survey_grass(turned / 230.0 + 0.19);
-	vec3 survey = survey_a * 0.6 + survey_b * 0.4;
-	// (the scans' mean linear luminance: leafy grass 0.2445, the survey 0.0747)
-	vec3 lush = survey * vec3(0.85, 1.15, 1.8) * pow(max(blades, 0.0) / 0.2445, 0.75);
-	float grazing = dot(survey, vec3(0.2126, 0.7152, 0.0722)) / 0.0747;
-	vec3 cured = turf * vec3(0.72, 0.8, 0.74) * mix(1.0, grazing, 0.5);
-	// Where the dry turf breaks through is the soil's doing, in drifts a metre
-	// or two across over two noises that never repeat in step; the scan's own
-	// high spots (which repeat every 2 m, a pale spot in the same place in each
-	// tile) only rag their edges.
-	float drift = texture(detail_tex, p / 17.0 + 0.47).r * 0.6 + texture(detail_tex, turned / 41.0 + 0.13).r * 0.4;
-	float dry_height = mix(turf_relief, smoothstep(0.3, 0.7, drift), 0.7);
-	return mix(lush, cured, height_blend(blades * 1.6, dry_height, 1.0 - moisture));
-}
-
-// Fine rounded grains share the sand's warm palette; mountain scree reads as giant chips here.
-vec3 shore_gravel_color(vec2 p) {
-	vec3 scan = texture(material_colors, vec3(p * 0.65, 5.0)).rgb;
-	if (OUTPUT_IS_SRGB) {
-		scan = mix(scan / 12.92, pow((scan + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), scan));
-	}
-	float luma = dot(scan, vec3(0.2126, 0.7152, 0.0722));
-	return mix(vec3(luma), scan, 0.4) * vec3(1.12, 1.09, 1.02);
-}
-
-// A surface normal opposes the height gradient: the far side of a rut
-// rises out of the depression, so its normal points back into the rut.
-vec3 track_normal(vec3 base, vec2 outward, float slope, float coverage) {
-	return normalize(base - vec3(outward.x, 0.0, outward.y) * slope * coverage);
-}
-
-void fragment() {
-	vec2 p = wpos.xz;
-	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
-		discard;
-	}
-	float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
-	float d1 = texture(detail_tex, p / 41.0).r;
-	float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
-	float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
-	// (the edge of bare ground frays: the turf creeps out over it in tongues
-	// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
-	float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
-	float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
-	vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
-	vec3 col = mix(grass, dry, dry_m * 0.7);
-	vec3 soil = mix(dirt, mud, smoothstep(0.3, 0.8, d1) * 0.6);
-	soil *= 0.9 + 0.2 * d2;
-	col = mix(col, soil, dirt_m);
-	col *= 0.9 + 0.2 * d3;
-	float edge = max(abs(p.x), abs(p.y));
-	puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
-	col *= 1.0 - wet * 0.3;
-	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
-	// the shore: sand along the sea, a muddy bank along fresh water, the
-	// bed darker and wet under the water
-	vec4 wm = texture(water_mask, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (abs(p.x) >= __MAP_HALF__ || abs(p.y) >= __MAP_HALF__) {
-		wm = scenery_sea_mask(p, sea_x);
-		if (wm.a < 0.5 && wm.g <= 0.0) { wm = scenery_river_mask(p); }
-		// The broad coastal slope can stand well above the water mask below it.
-		wm *= 1.0 - smoothstep(0.0, 6.0, wpos.y);
-	}
-	// (linear colours, like the rest: pale sand, dark wet mud)
-	vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
-	vec3 bank = mix(vec3(0.04, 0.032, 0.021), vec3(0.068, 0.054, 0.035), d3) * (0.9 + 0.2 * d2);
-	// a river's bank is no kerb of mud a set width wide: here the turf comes
-	// down to the water, there the bank is bare for metres. And the mud is dark
-	// only where it's wet, a hand's breadth above the water: higher up it dries
-	// pale, silt with gravel washed out of it lying in drifts
-	float fresh = 1.0 - wm.b;
-	float over = wpos.y - (-0.450);
-	float ragged = wm.g + fresh * smoothstep(0.0, 0.3, wm.g) * (1.0 - wm.a) * ((d1 - 0.5) * 1.1 + (d2 - 0.5) * 0.5);
-	float damp = 1.0 - smoothstep(0.02, 0.14, over + (d2 - 0.5) * 0.1 + (d3 - 0.5) * 0.06);
-	vec3 silt = vec3(0.09, 0.073, 0.048) * (0.85 + 0.3 * d3);
-	float pebbles = smoothstep(0.6, 0.72, texture(detail_tex, p / 0.55 + 0.23).r) * smoothstep(0.4, 0.65, texture(detail_tex, p / 9.0 + 0.61).r);
-	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
-	bank = mix(silt, bank, damp * 0.7);
-	vec3 shore_col = mix(bank, sand, wm.b);
-	// (a beach is sand from the water to where the turf begins, and that edge frays)
-	float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
-	col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
-	// the sand the surf runs over stays dark and wet
-	// (as far up the beach as the last big wave reached: a line that follows the
-	// sand's own height, uneven where the sand is, not the map's squares)
-	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
-	// and paling, for a few strides above)
-	float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
-	float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
-	float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
-	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
-	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
-	// and where a breaker has just run back off it the sand shines, a film of
-	// water on it that sinks away before the next comes
-	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
-	col *= 1.0 - film * 0.22;
-	// (and the froth along the wave's edge as it runs up and draws back,
-	// broken, never a ruled line)
-	// (a hand's breadth wide across the sand whatever its slope: where the
-	// beach lies dead flat a rim drawn by height alone floods whole squares
-	// of the height grid white. And the sand's grain moves it in and out.)
-	vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
-	float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
-	float sw_off = sw_edge.x / max(sw_fall, 0.008);
-	float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
-	float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
-	col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
-	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	// (the sea's by how deep the sand lies under it, so the change follows the
-	// waterline and not the map's squares)
-	// (a river's bed is silt and gravel with weed on it in dark patches: pale
-	// enough to show through the shallows along the bank, WaterView)
-	vec3 river_bed = mix(silt * 0.75, vec3(0.03, 0.045, 0.018), smoothstep(0.42, 0.85, d2 * 0.45 + d1 * 0.35 + d3 * 0.2) * 0.55);
-	col = mix(col, mix(river_bed, shore_col * 0.85, wm.b), wm.a * mix(smoothstep(-0.02, 0.1, -over), smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
-	// (and the sea's bed is not one sheet of sand: weed and stones lie on it in
-	// dark patches, from a stride's depth down)
-	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
-	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
-	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
-	// The playable height and its undug geology share a texel. The scenery
-	// beyond the boundary is never dug, so both heights there are the same.
-	bool outside = edge >= __MAP_HALF__;
-	vec2 heights;
-	if (outside) {
-		heights = vec2(backdrop(p));
-	} else {
-		heights = terrain_heights(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	}
-	float here = heights.x;
-	float geology = heights.y;
-	float hd = here - geology;
-	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
-	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
-	// (linear colours: freshly turned earth is dark, the bottom blackened)
-	vec3 churn = mix(vec3(0.042, 0.032, 0.023), vec3(0.075, 0.056, 0.038), d3) * (0.85 + 0.3 * d2);
-	col = mix(col, churn, clamp(bowl * 1.1, 0.0, 1.0));
-	col = mix(col, vec3(0.018, 0.016, 0.014), smoothstep(-0.3, -0.75, hd) * 0.55 * (1.0 - wm.g));
-	col = mix(col, mix(dirt, vec3(0.085, 0.066, 0.047), 0.6) * (0.85 + 0.3 * d3), lip * 0.75);
-	// Sample distant slopes across their mesh spacing, not within one height texel.
-	float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
-	float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
-	float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
-	vec2 ground_gradient = vec2(rx, rz);
-	if (terrain_detail && outside) {
-		// Distant crags finer than the scenery mesh still catch the light, and break
-		// the snow and bare rock on steep faces into ribs and gullies.
-		float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
-		if (crag_steep > 0.0) {
-			float c0 = scenery_crags(p * 3.0);
-			rx += (scenery_crags((p + vec2(6.0, 0.0)) * 3.0) - c0) * 2.0 * crag_steep;
-			rz += (scenery_crags((p + vec2(0.0, 6.0)) * 3.0) - c0) * 2.0 * crag_steep;
-		}
-	}
-	float slope = length(vec2(rx, rz));
-	// Standing water cannot flatten the normals of a steep cliff.
-	puddle *= 1.0 - smoothstep(0.08, 0.25, slope);
-	vec3 geometric = normalize(vec3(-rx, 1.0, -rz));
-	vec3 weights = pow(abs(geometric), vec3(4.0));
-	weights /= weights.x + weights.y + weights.z;
-	// Metre-scale scree and broad bedrock share a palette, rather than fading into grey noise.
-	vec2 warp = vec2(texture(detail_tex, p / 5000.0).r, texture(detail_tex, p / 5000.0 + 0.43).r);
-	float region = smoothstep(0.25, 0.72, texture(detail_tex, p / 2300.0 + warp * 0.35).r);
-	float patch = smoothstep(0.30, 0.68, texture(detail_tex, p / 620.0 + warp * 0.18).r);
-	float seams = texture(detail_tex, vec2(p.x * 0.0005 + p.y * 0.00025, wpos.y * 0.0018) + warp * 0.12).r;
-	// Warp the projection in three dimensions so the same slab does not repeat up every face.
-	vec3 fracture_warp = vec3(
-		texture(detail_tex, wpos.zy / 900.0 + 0.17).r,
-		texture(detail_tex, wpos.xz / 1100.0 + 0.53).r,
-		texture(detail_tex, wpos.xy / 800.0 + 0.81).r) - vec3(0.5);
-	vec3 rock_uv = (wpos + fracture_warp * 22.0) / 48.0;
-	vec3 scree_uv = wpos / 16.0 + 0.37;
-	vec3 moss_uv = wpos / 18.0;
-	vec4 moss_sample = surface_color(2.0, moss_uv, weights);
-	float macro = texture(detail_tex, p / 190.0 + 0.19).r;
-	vec4 surface = texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__);
-	vec3 habitat_bake = surface.rgb;
-	float flow = surface.a;
-	vec3 scenery = texture(scenery_bake, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).rgb;
-	if (edge >= __MAP_HALF__) {
-		habitat_bake = scenery;
-		flow = texture(backdrop_tex, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).g;
-	}
-	float shelter = smoothstep(0.48, 0.68, habitat_bake.g);
-	// Loose debris persists below rock walls, especially in concave sheltered ground.
-	float talus = smoothstep(0.12, 0.45, slope) * (1.0 - smoothstep(0.85, 1.5, slope));
-	talus *= smoothstep(4.0, 22.0, geology) * (1.0 - smoothstep(snow_line * 0.65, snow_line, geology));
-	talus *= smoothstep(0.25, 0.72, shelter * 0.55 + patch * 0.25 + macro * 0.2);
-	float drainage = texture(detail_tex, p / 310.0 + vec2(warp.y, warp.x) * 0.7).r;
-	talus *= smoothstep(0.40, 0.66, drainage + (macro - 0.5) * 0.32);
-	float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
-	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
-	// Most of a lowland battlefield is turf with no rock showing through it: there
-	// the rock and scree scans (eight reads of the texture array, and three times
-	// that on a slope) would be read only to be mixed away. Where even the
-	// highest-standing rock could not reach the cover below (cover under 0.04:
-	// no bare rock, no stones on the shoulders), no talus lies, no old snow can
-	// lie and no fresh snow has fallen, they are left unread. Those bounds are
-	// the formulas below at their extremes, so the ground looks exactly the same;
-	// the gate follows the land, so whole tiles of pixels take one side of it.
-	bool rocky = snow_cover > 0.0 || talus > 0.04 || geology > local_snow_line - 90.0
-		|| slope + smoothstep(0.0, snow_line, geology) * 0.32 + (0.5 - alpine_soil) * 0.32 + (patch - 0.5) * 0.24 > 0.1;
-	vec4 rock_sample = vec4(0.5);
-	vec4 scree_sample = vec4(0.5);
-	vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
-	float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
-	// Up close a third, finer pass of the same rock brings back the cracks and grain
-	// a 48 m scan blurs away; it fades out before it could shimmer at distance.
-	float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
-	vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
-	// (the reads' screen derivatives, taken where every pixel runs: the secondary
-	// and fine passes are the rock's own coordinate scaled)
-	vec3 rock_dx = dFdx(rock_uv), rock_dy = dFdy(rock_uv);
-	vec3 scree_dx = dFdx(scree_uv), scree_dy = dFdy(scree_uv);
-	if (rocky) {
-		rock_sample = surface_color_grad(0.0, rock_uv, weights, rock_dx, rock_dy);
-		if (terrain_detail) {
-			rock_sample = mix(rock_sample, surface_color_grad(0.0, secondary_uv, weights, rock_dx * 2.31, rock_dy * 2.31), secondary_mix);
-		}
-		if (near_rock > 0.001) {
-			vec4 fine = surface_color_grad(0.0, fine_uv, weights, rock_dx * 6.5, rock_dy * 6.5);
-			float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
-			float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
-			rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
-			rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
-		}
-		scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
-	}
-	// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
-	float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
-	float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
-	float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
-	float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
-		+ shelter * patch * 0.35, 0.0, 1.0);
-	talus *= height_blend(rock_sample.a, scree_sample.a, 0.65);
-	scree = max(scree, talus);
-	float stone = dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	vec3 rock = mix(vec3(stone), rock_sample.rgb, 0.45) * vec3(1.04, 1.10, 1.18);
-	rock = mix(rock, scree_sample.rgb * vec3(1.04, 1.06, 1.07), scree * 0.7);
-	// (the same rock near and far: a broad cool-to-warm shift, not beige hills before grey ranges)
-	rock *= mix(vec3(0.56, 0.62, 0.7), vec3(0.84, 0.82, 0.8), region);
-	rock *= mix(1.12, 0.65, weathered);
-	rock = mix(rock, scree_sample.rgb * vec3(1.01, 1.04, 1.07), talus * 0.8);
-	rock = mix(rock, rock * vec3(1.45, 1.40, 1.29), mineral * 0.65);
-	rock *= mix(0.86, 1.14, smoothstep(0.25, 0.75, macro));
-	// Weathering follows the baked downhill catchments rather than arbitrary stripes.
-	float runoff = smoothstep(0.1, 0.65, flow);
-	runoff *= smoothstep(0.55, 1.2, slope) * mix(0.25, 0.85, patch);
-	rock *= mix(vec3(1.0), vec3(0.56, 0.61, 0.63), runoff);
-	rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
-	rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
-	rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
-	rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
-	float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
-	float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
-	vec3 moss = mix(vec3(0.05, 0.078, 0.025), vec3(0.115, 0.12, 0.06), alpine_dry) * (0.60 + grass_detail * 1.6);
-	// Broad soil pockets connect the meadow colours; fine noise only supplies texture.
-	float meadow = smoothstep(0.25, 0.72, region * 0.15 + patch * 0.2 + alpine_soil * 0.65);
-	float turf = (1.0 - smoothstep(0.35, 0.9, slope)) * (1.0 - smoothstep(0.65, 1.0, geology / max(snow_line, 1.0)));
-	vec3 dry_turf = vec3(0.135, 0.132, 0.065) * (0.65 + grass_detail * 1.3);
-	vec3 rich_turf = moss * vec3(0.88, 1.0, 0.91);
-	moss = mix(moss, mix(dry_turf, rich_turf, meadow), turf * 0.72);
-	moss *= mix(0.93, 1.07, patch);
-	float meadow_turf = turf * (1.0 - dirt_m);
-	if (meadow_turf > 0.001) {
-		float moisture = meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology);
-		float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
-		moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
-	}
-	// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
-	float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf;
-	// (close by it reads as a bog; from high above, as a darker patch of grass)
-	mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
-	if (mud_cover > 0.001) {
-		vec2 rut_uv = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0;
-		vec4 rutted = texture(material_colors, vec3(rut_uv, 8.0));
-		// The scan's light and shade over dark wet soil: its dried pale tracks would read as brick.
-		float rut_light = dot(scan_linear(rutted.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-		vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
-		moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
-	}
-	// Low ground holds the water: where the land dips a hand or more below the
-	// ground a few metres round (the landform's own hollows, not shell holes) the
-	// turf is trodden to dark, damp mud, and in rain it fills to a puddle.
-	// Grass.ChunkJob.hollow() keeps the grass clumps out of the same places.
-	float hollow = 0.0;
-	if (edge < __MAP_HALF__ - 8.0) {
-		vec2 sink_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		float sink_r = 6.0 / __MAP_SIZE__;
-		float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
-			+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
-		hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
-			* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
-	}
-	if (hollow > 0.001) {
-		vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
-		float sump_light = dot(scan_linear(sump.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-		vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
-		moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
-		puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
-	}
-	vec3 moss_n;
-	vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
-	vec3 rock_n = geometric;
-	vec2 rock_data = vec2(1.0, 0.9);
-	if (rocky) {
-		vec3 scree_n;
-		rock_data = surface_data_grad(0.0, rock_uv, weights, geometric, rock_dx, rock_dy, rock_n);
-		if (terrain_detail) {
-			vec3 secondary_n;
-			vec2 secondary_data = surface_data_grad(0.0, secondary_uv, weights, geometric, rock_dx * 2.31, rock_dy * 2.31, secondary_n);
-			rock_data = mix(rock_data, secondary_data, secondary_mix);
-			rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
-		}
-		if (near_rock > 0.001) {
-			vec3 fine_n;
-			surface_data_grad(0.0, fine_uv, weights, geometric, rock_dx * 6.5, rock_dy * 6.5, fine_n);
-			rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
-		}
-		vec2 scree_data = surface_data_grad(1.0, scree_uv, weights, geometric, scree_dx, scree_dy, scree_n);
-		rock_data = mix(rock_data, scree_data, scree * 0.7);
-		rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
-	}
-	// Steep faces carry rain-cut gullies: an offline erosion bake whose channels run
-	// down the texture's v axis, which the side projections map to world up, so on
-	// any face they run downhill and branch as they gather, near and far.
-	float gully_face = terrain_detail ? smoothstep(0.55, 1.15, slope) : 0.0;
-	if (gully_face > 0.001) {
-		// (channels some 15-30 m apart on the far ranges, a few metres on a near crag)
-		float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
-		vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
-		vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
-		vec4 across_x = surface_scan(vec3(gully_p.zy, 9.0));
-		vec4 across_z = surface_scan(vec3(gully_p.xy, 9.0));
-		// (the side projections as surface_data builds them, with the channel walls steepened)
-		vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
-		vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
-		vec3 gully_n = normalize(vec3(geometric.x, geometric.y + nx.y, geometric.z + nx.x) * side.x
-			+ vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z) * side.y);
-		rock_n = normalize(mix(rock_n, gully_n, 0.85 * gully_face));
-		// (the bake's shade runs 0.55 in the channels to 1.0 on the ribs between)
-		float rib = clamp((across_x.b * side.x + across_z.b * side.y - 0.55) / 0.45, 0.0, 1.0);
-		rock *= mix(1.0, 0.45 + 0.85 * rib, 0.8 * gully_face);
-	}
-	float elevation = smoothstep(0.0, snow_line, geology);
-	vec3 baked = habitat_bake;
-	terrain_sun = min(baked.b, scenery.b);
-	float cavity = (baked.g - 0.5) * 2.0;
-	float sky = baked.r;
-	float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
-		+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
-	cover = max(cover, talus * 0.95);
-	float exposed = height_blend(moss_sample.a, rock_height, cover);
-	// Turf thins into rock over a few metres rather than stopping at a line.
-	exposed = mix(exposed, smoothstep(0.15, 0.85, cover), 0.35);
-	// Shoulders and aprons below the crags: grazed grass broken by stones (the drone
-	// survey), so pasture turns to rock through stony ground rather than at a line.
-	// The slope over twenty metres: ledges and benches on a crag read as part of it.
-	// (the distant ranges' faces are read over forty, their mesh being coarser)
-	float wide_step = edge >= __MAP_HALF__ ? 40.0 : 10.0;
-	// (kept: the snow reads the lie of the land from them too, SnowLie)
-	vec4 around = vec4(dfm(p + vec2(wide_step, 0.0)), dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)), dfm(p - vec2(0.0, wide_step)));
-	float wide = length(vec2(around.x - around.y, around.z - around.w)) / (2.0 * wide_step);
-	// Ledges among the crags hold only thin turf between stones, not lush lawn.
-	float ledge = smoothstep(0.35, 0.75, wide) * smoothstep(8.0, 20.0, geology);
-	float stony = max(smoothstep(0.04, 0.35, cover), ledge) * (1.0 - exposed);
-	if (terrain_detail && stony > 0.001) {
-		vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
-		vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
-		moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
-	}
-	// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
-	float wood_floor = 0.0;
-	if (terrain_detail) {
-		float woodland;
-		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-			woodland = 0.0;
-#else
-			woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
-			woodland *= forest_habitat(p, geology, slope);
-#endif
-		} else {
-			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-			woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-			woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-			woodland *= 0.82 + (d2 - 0.5) * 0.32;
-		}
-		if (woodland > 0.001) {
-			vec3 litter_uv = wpos / 3.0;
-			vec4 litter = surface_color(4.0, litter_uv, weights);
-			vec3 litter_n;
-			vec2 litter_data = surface_data(4.0, litter_uv, weights, geometric, litter_n);
-			float litter_blend = height_blend(moss_sample.a, litter.a, woodland * 0.9);
-			float litter_luma = dot(litter.rgb, vec3(0.2126, 0.7152, 0.0722));
-			vec3 floor_color = mix(vec3(litter_luma), litter.rgb, 0.6) * vec3(0.36, 0.36, 0.28);
-			floor_color = mix(floor_color, moss * 0.7, smoothstep(0.48, 0.72, d2) * 0.45);
-			moss = mix(moss, floor_color, litter_blend);
-			moss_data = mix(moss_data, litter_data, litter_blend);
-			moss_n = normalize(mix(moss_n, litter_n, litter_blend));
-		}
-		exposed *= 1.0 - woodland * 0.85;
-		wood_floor = woodland;
-	} else if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
-		// Keep shaded woodland soil when the expensive terrain layers are disabled.
-		vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-		float woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-		woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-		moss = mix(moss, mix(vec3(0.055, 0.043, 0.025), moss * 0.55, d2), woodland * 0.85);
-		exposed *= 1.0 - woodland * 0.85;
-		wood_floor = woodland;
-	}
-	// Gullies drop their load where they reach gentler ground: pale fans of washed
-	// soil and gravel below the crags, as on any eroded hillside.
-	float fan = smoothstep(0.08, 0.42, flow) * smoothstep(7.0, 16.0, geology)
-		* smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.65, 0.95, slope));
-	// Below a crag, where the ground eases off under steeper rock and turns concave,
-	// fallen stone piles into pale talus aprons.
-	float foot = smoothstep(0.04, 0.25, wide - slope) * smoothstep(0.3, 0.7, wide) * smoothstep(0.0, 0.3, cavity) * smoothstep(5.0, 12.0, geology);
-	fan = max(fan, foot) * (1.0 - exposed);
-	if (terrain_detail && fan > 0.001) {
-		// (a fan can spread out below a crag onto turf the rock never reaches)
-		if (!rocky) {
-			scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
-		}
-		vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
-		vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
-		moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
-	}
-	// Roads are the ground's own, not a strip laid over it: the road map (each
-	// texel's nearness to a road in the biome texture's blue, and in its alpha
-	// whether that road is gravelled, packed by the grass job) says where wheels
-	// have worn the turf away, and the scans' heights decide, stone by stone,
-	// where the meadow takes it back. The sides' supply routes are bare earth:
-	// two wheel ruts a few centimetres deep with a crown of grass between them.
-	// The country roads are gravel over packed fines: two lanes of wheel paths
-	// pressed smooth, loose stone banked on the crown and swept to the
-	// shoulders, and the shoulders roll off into the turf.
-	// (and for the snow: how much of the ground here is road, its wheel ruts,
-	// and the grass down a track's crown)
-	float road_track = 0.0;
-	float road_rut = 0.0;
-	float road_crown = 0.0;
-	float road_edge = -9.0;  // (metres in from where the wheels' wear gives out)
-	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
-		vec2 road_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		vec2 texel = 1.0 / vec2(textureSize(biome_tex, 0));
-		vec4 road_map = texture(biome_tex, road_uv);
-		float near_road = road_map.b;
-		if (near_road > 0.01) {
-			float road_d = (1.0 - near_road) * 4.5;  // metres from the road's middle (Grass.ROAD_REACH)
-			float gravelled = smoothstep(0.3, 0.7, road_map.a);
-			// (round a helipad, its alpha a little above a track's: the ground
-			// the downwash has scoured, Grass.wash_field)
-			float scoured = smoothstep(0.08, 0.13, road_map.a) * (1.0 - smoothstep(0.2, 0.26, road_map.a));
-			// across the road, outward: down the nearness field
-			vec2 down = vec2(texture(biome_tex, road_uv - vec2(texel.x, 0.0)).b - texture(biome_tex, road_uv + vec2(texel.x, 0.0)).b,
-				texture(biome_tex, road_uv - vec2(0.0, texel.y)).b - texture(biome_tex, road_uv + vec2(0.0, texel.y)).b);
-			vec2 outward = length(down) > 0.00001 ? normalize(down) : vec2(0.0);
-			vec3 trail_uv = wpos / 2.0;
-			vec4 trail = surface_color(11.0, trail_uv, weights);
-			vec3 trail_n;
-			vec2 trail_data = surface_data(11.0, trail_uv, weights, geometric, trail_n);
-			// how far in from the ragged line where the turf has the ground back:
-			// metre-scale bays, then a fringe of tufts (a gravel road is wider,
-			// and its graded edge straighter)
-			float ragged = (texture(detail_tex, p / 9.0 + 0.13).r - 0.5) * mix(1.1, 0.7, gravelled) + (texture(detail_tex, p / 2.1 + 0.57).r - 0.5) * 0.6
-				+ (texture(detail_tex, p / 0.55 + 0.29).r - 0.5) * 0.35;
-			float worn = mix(2.55, 3.15, gravelled) - road_d + ragged;
-			// down the crown of a track, where no wheel runs, grass holds on in patches
-			// (a strip half a metre wide, broken where the bumpers scrape it)
-			float crown_grass = smoothstep(0.25, 0.6, (0.5 - road_d) / 0.5 + (d2 - 0.5) * 1.2 + (texture(detail_tex, p / 0.9 + 0.33).r - 0.5) * 0.7) * (1.0 - gravelled);
-			// (in tufts with the earth between them, not a lawn)
-			float tufts = texture(detail_tex, p / 0.31 + 0.71).r * 0.6 + texture(detail_tex, p / 0.13 + 0.19).r * 0.4;
-			// (the scoured ground feathers out into the turf over metres, not at a line)
-			float coverage = smoothstep(mix(-0.25, -0.55, gravelled) - scoured * 1.1, 0.9 + scoured * 0.4, worn + (tufts - 0.5) * scoured * 0.8) * (1.0 - crown_grass * smoothstep(0.38, 0.62, tufts));
-			float track = height_blend(moss_sample.a, trail.a, coverage);
-			// the trail's grain, in the dust of this country (its mean linear colour
-			// 0.247, 0.150, 0.086, luminance 0.166): a warm, dull earth
-			float grain = dot(trail.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.166;
-			vec3 hue = clamp((trail.rgb / max(grain * 0.166, 0.002)) / vec3(1.488, 0.904, 0.518), vec3(0.6), vec3(1.6));
-			vec3 dust = vec3(0.118, 0.092, 0.062) * pow(clamp(grain, 0.2, 3.0), 0.85) * mix(vec3(1.0), hue, 0.3);
-			// the wheels' lines, 1.7 m apart on a track; on a gravel road two lanes
-			// of them. Each wanders a hand's width, widens and fades as it goes,
-			// and breaks up where drivers have pulled aside.
-			float rut_wobble = (texture(detail_tex, p / 3.3 + 0.41).r - 0.5) * 0.3;
-			float rut_w = mix(0.17, 0.32, texture(detail_tex, p / 5.7 + 0.83).r) * mix(1.0, 1.5, gravelled);
-			float rk = (road_d - 0.86 - rut_wobble) / rut_w;
-			// (on gravel most traffic keeps to the crown, pulling over only to
-			// pass: the outer wheel paths are faint)
-			float rk2 = (road_d - 2.0 + rut_wobble * 0.7) / rut_w;
-			float outer_lane = mix(0.0, 0.4, gravelled) * smoothstep(0.35, 0.65, d2);
-			float rk_near = abs(rk) < abs(rk2) || outer_lane < 0.01 ? rk : rk2;
-			// (graded gravel keeps its wheel paths unbroken; a track's come and go)
-			float rut = max(exp(-rk * rk), exp(-rk2 * rk2) * outer_lane) * smoothstep(mix(0.25, -0.2, gravelled), 0.65, d1 * 0.7 + texture(detail_tex, p / 1.3 + 0.17).r * 0.3);
-			dust *= mix(1.0, 0.7, rut * (1.0 - gravelled));
-			// the crown and the shoulders dry and dust paler where nothing wets them
-			dust *= 1.0 + (1.0 - rut) * 0.08 * smoothstep(0.3, 0.7, d2);
-			vec2 road_data = trail_data;
-			vec3 road_n = trail_n;
-			float road_height = trail.a;
-			if (gravelled > 0.001) {
-				// The gravel: a pale limestone aggregate (its scan's mean linear
-				// colour 0.425, 0.404, 0.349) dulled with the dust of the road, over
-				// fines the wheels have packed into a smooth, lighter crust.
-				vec4 stones = surface_color(12.0, trail_uv * 1.15, weights);
-				vec3 stones_n;
-				vec2 stones_data = surface_data(12.0, trail_uv * 1.15, weights, geometric, stones_n);
-				// (quarried locally, the stone takes the colour of the country: a
-				// buff limestone, stained by the soil it is spread on)
-				float stone_light = dot(stones.rgb, vec3(0.2126, 0.7152, 0.0722));
-				vec3 aggregate = mix(stones.rgb * vec3(0.33, 0.31, 0.28), stone_light * vec3(0.4, 0.33, 0.25), 0.55);
-				float fines_light = dot(dust, vec3(0.2126, 0.7152, 0.0722));
-				vec3 fines = mix(dust, vec3(fines_light), 0.4) * vec3(1.08, 1.0, 0.9) * 1.06;
-				// loose stone banks up where no wheel runs: along the crown, between
-				// the lanes and out at the shoulders, in drifts; the wheels push it
-				// aside and run on the fines beneath
-				float drift = texture(detail_tex, p / 2.6 + 0.91).r * 0.6 + d3 * 0.4;
-				float loose = clamp((1.0 - rut * 1.3) * 0.8 + (drift - 0.5) * 0.9 + smoothstep(2.2, 3.0, road_d) * 0.3 - 0.1, 0.0, 1.0);
-				float stony = height_blend(trail.a * 0.6, stones.a, loose);
-				vec3 gravel_col = mix(fines, aggregate, stony);
-				// over tens of metres the road was laid and patched from different
-				// loads, and the low spots hold the damp
-				gravel_col *= mix(0.84, 1.14, smoothstep(0.2, 0.8, d1)) * mix(0.92, 1.06, texture(detail_tex, p / 17.0 + 0.27).r);
-				// potholes, where water stood and traffic broke the crust: a dark
-				// bowl of wet fines a hand deep
-				// (they come in clusters, where the drainage is worst, and in the
-				// wheel paths)
-				float pothole_cluster = smoothstep(0.6, 0.72, texture(detail_tex, p / 29.0 + 0.11).r);
-				float pothole = smoothstep(0.7, 0.75, texture(detail_tex, p / 1.5 + 0.63).r) * pothole_cluster * smoothstep(0.35, 0.75, rut);
-				gravel_col = mix(gravel_col, fines * 0.55, pothole);
-				stony *= 1.0 - pothole;
-				puddle = max(puddle, wet * pothole * gravelled * track);
-				dust = mix(dust, gravel_col, gravelled);
-				road_data = mix(road_data, mix(vec2(trail_data.x, 0.7), stones_data, stony), gravelled);
-				road_n = normalize(mix(road_n, mix(normalize(mix(geometric, trail_n, 0.4)), stones_n, stony), gravelled));
-				road_height = mix(road_height, max(trail.a * 0.7, stones.a), gravelled);
-				// past the gravel's edge, its spill thins out into the grass
-				track = mix(track, height_blend(moss_sample.a, road_height, coverage), gravelled);
-			}
-			// at the sides the grit gives way to the meadow's own bare soil (as the
-			// mud is drawn above, from the same rutted-soil scan)
-			vec4 rutted_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0, 8.0));
-			float soil_light = dot(scan_linear(rutted_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-			vec3 bare_soil = vec3(0.084, 0.07, 0.049) * pow(clamp(soil_light, 0.3, 1.6), 0.6) * 1.15;
-			// (a gravel road's spill thins out over a metre of soil and stones)
-			dust = mix(dust, bare_soil, (1.0 - smoothstep(mix(0.15, 0.1, gravelled), mix(0.95, 1.4, gravelled), worn)) * mix(0.85, 0.7, gravelled));
-			// Round a helipad the downwash has stripped the meadow to its own bare
-			// soil (not a track's pale dust), and past that beaten the grass flat
-			// and dried it to straw, the more the nearer the pad.
-			dust = mix(dust, bare_soil * (0.9 + 0.2 * tufts), scoured * 0.9);
-			float straw_luma = dot(moss, vec3(0.2126, 0.7152, 0.0722));
-			moss = mix(moss, straw_luma * vec3(1.45, 1.18, 0.62), scoured * smoothstep(0.02, 0.45, near_road) * (0.55 + 0.35 * tufts));
-			dust *= 1.0 - wet * 0.3;
-			// what grass there is down the crown is trampled and dusty
-			moss = mix(moss, mix(moss * vec3(0.78, 0.76, 0.62), dust, 0.25), crown_grass * 0.8);
-			moss = mix(moss, dust, track);
-			moss_data = mix(moss_data, road_data, track);
-			moss_n = normalize(mix(moss_n, road_n, track * 0.8));
-			// the cross-section: ruts 5-8 cm deep on a track, a few millimetres on
-			// gravel; shoulders rolling 5 cm down
-			float rut_slope = mix(0.09, 0.02, gravelled) * rut * 2.0 * rk_near / rut_w;
-			float roll = smoothstep(mix(1.4, 2.0, gravelled), mix(2.6, 3.2, gravelled), road_d);
-			float roll_slope = -0.05 * roll * (1.0 - roll) * 4.0 / 1.2;
-			moss_n = track_normal(moss_n, outward, rut_slope + roll_slope, track);
-			exposed *= 1.0 - track;
-			// rain lies in the ruts first
-			puddle = max(puddle, wet * track * smoothstep(0.5, 0.7, rut * mix(0.45, 0.3, gravelled) + d1 * 0.55));
-			road_track = track;
-			road_rut = rut;
-			road_crown = crown_grass;
-			road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
-		}
-	}
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	// Round the fields the farm's tractor has driven its headland, a few metres
-	// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
-	// apart pressed into the turf, the grass standing between them, broken where
-	// the ground was firm and deepest where it was soft. Rain lies in them first.
-	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
-		vec2 lane_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-		vec4 ground_marks = texture(ground_wear, lane_uv);
-		float lane_near = ground_marks.r;
-		if (lane_near > 0.6) {
-			float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
-			// Along the track its use comes and goes: stretches the grass has
-			// nearly taken back, stretches pressed in plain, and soft stretches
-			// churned to mud and puddled, the soil thrown up in a lip either
-			// side. Each wheel line wanders on its own, wider and narrower,
-			// ragged at its edge, with a fainter line beside it where the
-			// tractor once ran a little wider.
-			float lane_use = texture(detail_tex, p / 23.0 + 0.61).r * 0.7 + texture(detail_tex, p / 9.0 + 0.17).r * 0.3;
-			float lane_fine = texture(detail_tex, p / 3.7 + 0.31).r;
-			float lane_grain = texture(detail_tex, p / 1.1 + 0.77).r;
-			float churn = smoothstep(0.63, 0.8, lane_use + (lane_fine - 0.5) * 0.25);
-			float worn = mix(0.3, 1.0, smoothstep(0.26, 0.46, lane_use));
-			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.3 + (lane_fine - 0.5) * 0.16;
-			float lane_w = mix(0.22, 0.42, texture(detail_tex, p / 6.3 + 0.57).r) * mix(0.8, 1.25, lane_grain) * (1.0 + churn * 0.6);
-			float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
-			float lk2 = (lane_d - 1.28 - lane_wobble * 1.7) / (lane_w * 0.8);
-			float soft = max(smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45), churn);
-			float rut = exp(-lk * lk) + 0.4 * exp(-lk2 * lk2) * (1.0 - churn) * smoothstep(0.45, 0.6, lane_fine);
-			rut = clamp(rut * (1.0 + (lane_grain - 0.5) * 0.9), 0.0, 1.0);
-			// (on across a bare or muddy patch too, where the soil is softest)
-			float lane_ground = turf * max(meadow_turf, dirt_m);
-			soft = max(soft, dirt_m);
-			float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
-			// (the soil a deep wheel squeezed up either side of its rut)
-			float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
-			moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
-			if (wheel > 0.001) {
-				vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
-				float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-				// (pressed: darker and smoother than the soil of a track worn bare)
-				vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
-				// (churned: darker, wetter mud, the tread's marks in it)
-				pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
-				// the turf at its edges is flattened and bruised, not torn away
-				float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
-				moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
-				moss = mix(moss, pressed, bare);
-				moss_data = mix(moss_data, vec2(moss_data.x, 0.75), bare);
-				vec2 texel = 1.0 / vec2(textureSize(ground_wear, 0));
-				vec2 lane_down = vec2(texture(ground_wear, lane_uv - vec2(texel.x, 0.0)).r - texture(ground_wear, lane_uv + vec2(texel.x, 0.0)).r,
-					texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
-				vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
-				// (a rut a few centimetres deep)
-				moss_n = track_normal(moss_n, lane_out, mix(0.05, 0.12, max(churn, dirt_m)) * 2.0 * lk / lane_w * exp(-lk * lk), soft * worn * lane_ground);
-				exposed *= 1.0 - bare;
-				// (rain stands first where it's churned)
-				puddle = max(puddle, wet * smoothstep(mix(0.4, 0.2, churn), 0.75, wheel * soft) * mix(0.6, 1.0, churn));
-			}
-		}
-		// Round the buildings and walls the ground is strewn with what they've
-		// shed (GroundClutter.paint): grit and plaster dust under the eaves, a
-		// fallen house's spill of broken brick, the stones at a field wall's foot,
-		// trodden earth round a post. Ragged at its edge; the debris lies in the
-		// gravel scan's stones, coloured by what it came from.
-		float debris = smoothstep(0.12, 0.6, ground_marks.g + (texture(detail_tex, p / 1.9 + 0.67).r - 0.5) * 0.55 + (d2 - 0.5) * 0.25);
-		if (debris > 0.001) {
-			vec3 grit_uv = wpos / 0.6 + vec3(0.31, 0.0, 0.53);
-			vec4 grit = surface_color(12.0, grit_uv, weights);
-			vec3 grit_n;
-			vec2 grit_data = surface_data(12.0, grit_uv, weights, geometric, grit_n);
-			// (the gravel scan's mean linear luminance is some 0.4)
-			float grit_light = dot(scan_linear(grit.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.4;
-			float db_what = ground_marks.b;
-			vec3 db_brick = vec3(0.11, 0.05, 0.032);
-			vec3 db_plaster = vec3(0.15, 0.138, 0.115);
-			vec3 db_stone = vec3(0.1, 0.095, 0.085);
-			vec3 db_earth = vec3(0.075, 0.06, 0.043);
-			vec3 db_tint = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, db_what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, db_what)), smoothstep(0.33, 0.67, db_what));
-			vec3 rubble = db_tint * pow(clamp(grit_light, 0.25, 2.0), 0.7) * (1.0 - wet * 0.3);
-			// (grit, not slabs: the grains thin out into the turf at its edge)
-			float strewn = clamp(debris * (0.45 + grit.a * 0.75), 0.0, 1.0);
-			moss = mix(moss, rubble, strewn);
-			moss_data = mix(moss_data, vec2(grit_data.x, 0.92), strewn);
-			moss_n = normalize(mix(moss_n, grit_n, strewn * 0.6));
-			exposed *= 1.0 - strewn;
-		}
-	}
-#endif
-	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
-	col = mix(col, alpine, clean);
-	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
-	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
-	shore_stone *= wm.b * (1.0 - wm.a) * (1.0 - step(9999.0, snow_line));
-	shore_stone *= mix(0.18, 0.7, smoothstep(0.25, 0.75, patch * 0.6 + d1 * 0.4));
-	vec3 shore_normal = geometric;
-	float shore_roughness = 0.9;
-	if (shore_stone > 0.001) {
-		col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
-		vec4 grain = surface_scan(vec3(p * 0.65, 5.0));
-		vec3 grain_n = grain.rgb * 2.0 - 1.0;
-		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
-		shore_roughness = clamp(grain.a, 0.65, 1.0);
-	}
-	// the wrack: what the last high water left along the top of its reach, a
-	// wandering line of weed black as it dries, thick along one stretch and
-	// thin the next, and a fainter line from the last storm up under the
-	// grass (Waterside lays the weed, shells and driftwood that stand up off it)
-	float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
-	if (strand > 0.0) {
-		float wander = wrack_wander(p.y);
-		float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
-		float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
-		float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
-		float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
-		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
-	}
-	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
-	float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;
-	snow_field -= min(3.0, max(0.0, slope - 0.75)) * 0.18;
-	// Snow catches behind ribs and in surface depressions; exposed faces retain bare rock.
-	float lee = clamp(dot(geometric.xz, normalize(vec2(0.8, 0.6))) + cavity, -1.0, 1.0);
-	snow_field += smoothstep(0.08, 0.6, flow) * 0.65 + (macro - 0.5) * 0.45 + lee * 0.18 + (0.5 - rock_height) * 0.22;
-	float snow = height_blend(rock_height, 0.6, smoothstep(-0.16, 0.20, snow_field));
-	snow *= 1.0 - smoothstep(0.85, 2.1, slope);
-	float scoured = smoothstep(0.46, 0.72, rock_sample.a * 0.38 + macro * 0.38 + patch * 0.24);
-	snow *= 1.0 - scoured * smoothstep(0.22, 0.95, slope) * mix(0.88, 0.25, flow);
-	snow = height_blend(rock_sample.a, scree_sample.a, snow);
-	snow *= clean;
-	// Snow weather: a fresh fall lies white over the gentler ground, deep and
-	// smooth in the hollows and the lee of the hills, thin on the rises facing
-	// the wind, the ridges and the slopes facing the sun (SnowLie), and thin
-	// under the trees, whose crowns caught most of it. Where it's thin what
-	// stands in it pokes through, in clumps: the tussocks of a meadow, stones,
-	// dead stalks, the litter under the trees; where it's deep the open ground
-	// is clean. It slides off the steep, which stand out dark. Whatever has
-	// been churned since it fell shows through as dark mud flecked with grey
-	// slush: the bowl of a shell hole and the earth it threw out, and the soft
-	// ground of a bog that boots and wheels have worked. (The tracks' own
-	// prints draw over it: Vfx.tread_print.)
-	float fall = 0.0;
-	float slush = 0.0;
-	float thawed = 0.0;
-	float lie = 1.0;
-	float road_slush = 0.0;
-	float road_bank = 0.0;
-	if (snow_cover > 0.0) {
-		lie = snow_lie(p, here, around, wide_step, snow_sun());
-		lie += smoothstep(0.1, 0.6, flow) * 0.35 + max(0.0, cavity) * 0.3;
-		lie -= wood_floor * 0.4;
-		// (a fresh fall fills the hollows first)
-		float depth = lie * snow_cover;
-		float clump = smoothstep(0.4, 0.8, d2 * 0.65 + d1 * 0.35 + meadow_turf * 0.12 + wood_floor * 0.25);
-		float tussock = d3 * 0.4 + texture(detail_tex, p / 0.55 + 0.13).r * 0.6;
-		float poke = tussock * mix(0.3, 1.5, clump);
-		float lies = 1.0 - smoothstep(0.32, 0.95, slope + (patch - 0.5) * 0.3);
-		// (a bog shows wet only in spots, where the water stands through)
-		float boggy = mud_cover * smoothstep(0.62, 0.8, d2 * 0.5 + d1 * 0.3 + d3 * 0.2) * smoothstep(1.3, 0.6, lie);
-		float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + (d3 - 0.5) * 0.3);
-		// (dusted at the edges, not cut out; and further off, where a tussock
-		// is smaller than a pixel, a gradual thinning rather than a hard line)
-		float soft = 0.3 + clamp(length(fwidth(p)) * 0.15, 0.0, 0.6);
-		float cover_amt = smoothstep(-0.04, soft, depth - poke * 0.85);
-		// (even where it's scoured, snow stays in the hollows between the tussocks)
-		cover_amt = max(cover_amt, (1.0 - tussock) * 0.65 * smoothstep(-0.6, 0.3, depth));
-		fall = cover_amt * lies * (1.0 - wm.a) * (1.0 - wet_sand);
-		slush = fall * churned * smoothstep(0.3, 0.75, d2 * 0.6 + d3 * 0.4);
-		fall *= 1.0 - churned;
-		// Heat melts it (SnowMelt): round a fire down to bare, wet earth with
-		// a rim of grey slush, under an idling engine to a damp, dark patch.
-		if (melt_n > 0) {
-			float melted = snow_melted(p, (d2 - 0.5) * 0.3 + (d3 - 0.5) * 0.12);
-			float bare = smoothstep(0.55, 0.8, melted);
-			float thin = smoothstep(0.1, 0.5, melted);
-			slush = max(slush * (1.0 - bare), fall * thin * (1.0 - bare) * (0.6 + 0.4 * d2));
-			fall *= 1.0 - thin;
-			thawed = bare * lies * (1.0 - wm.a) * min(1.0, snow_cover * 4.0);
-		}
-		// A dirt road is a lane of slush between white verges: the wheels keep
-		// the ruts open down to dark, wet mud, and the lane between them holds
-		// a thin, trodden cover. (The town's streets are ploughed: ROAD_SHADER.)
-		if (road_track > 0.001) {
-			road_slush = fall * smoothstep(0.2, 0.6, road_rut) * road_track;
-			fall *= (1.0 - road_track * 0.3 * (1.0 - road_crown)) * (1.0 - road_slush * 0.92);
-		}
-		// (and the plough has heaped what it cleared in a low bank along each
-		// side, just past the lane's edge: some 20 cm, shaded as a ridge)
-		road_bank = fall * exp(-pow((road_edge + 0.3) / 0.45, 2.0)) * 0.2 * (0.7 + 0.6 * d3);
-		snow = max(snow, fall);
-		// (under the snow the grass has died back to a dull winter brown: where
-		// it shows through, it's straw and dead stalks, not a summer lawn)
-		// (and in the open, bleached pale: dead straw stands out of snow light
-		// and warm, not as dark holes)
-		vec3 winter = vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7);
-		winter = mix(winter, vec3(0.2, 0.18, 0.145) * (0.8 + 0.4 * d3), 0.85 * (1.0 - wood_floor));
-		// (under the trees, a floor of dead leaves and needles, not the meadow's rows)
-		winter = mix(winter, vec3(0.085, 0.065, 0.045) * (0.7 + 0.6 * d3), 0.8 * wood_floor);
-		col = mix(col, winter, snow_cover * mix(0.75, 0.95, wood_floor) * (1.0 - exposed * clean));
-	}
-	// Wind ripples are resolved only while they cover several pixels.
-	float snow_phase = dot(p, vec2(0.8, 0.6)) * 1.3 + (macro - 0.5) * 7.0 + patch * 9.0;
-	float snow_resolved = 1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase));
-	float snow_ripple = sin(snow_phase) * snow_resolved * smoothstep(0.18, 0.65, macro) * 0.65;
-	snow_ripple += sin(snow_phase * 0.47 + macro * 6.0) * (1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase * 0.47))) * 0.35;
-	vec3 snow_color = mix(vec3(0.65, 0.75, 0.84), vec3(0.88, 0.90, 0.92), smoothstep(-0.3, 0.6, lee + macro));
-	vec3 snow_n = geometric;
-	vec2 snow_data = vec2(1.0, mix(0.68, 0.94, macro));
-	// Sastrugi: where the wind has packed the snow thin and hard it carves it
-	// into low ridges along its line, a metre or two apart (shading, not
-	// marks); deep in a hollow it lies smooth.
-	vec2 sas_w = vec2(0.924, 0.382);
-	vec2 sas_q = vec2(dot(p, sas_w) / 9.0, dot(p, vec2(-sas_w.y, sas_w.x)) / 1.7);
-	// (none under the trees, where the wind can't get at it)
-	float sas_keep = (1.0 - smoothstep(0.08, 0.3, length(fwidth(sas_q)))) * (1.0 - smoothstep(0.75, 1.35, lie)) * snow * (1.0 - wood_floor);
-	// (one read: its slope comes from the pixel's neighbours, surface_relief)
-	float sas_h = terrain_detail ? texture(detail_tex, sas_q + 0.29).r : 0.5;
-	if (terrain_detail && snow > 0.001) {
-		// Metre-scale powder and dirty melt edges stay separate from broad wind drifts.
-		// (the scan read a second time at another size and angle and swapped in
-		// patches, so its grain doesn't march across a field in rows)
-		vec3 snow_uv = wpos / 2.0;
-		vec4 powder = surface_color(3.0, snow_uv, weights);
-		snow_data = surface_data(3.0, snow_uv, weights, geometric, snow_n);
-		vec2 snow_uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 3.1 + 0.37;
-		float swap = smoothstep(0.35, 0.65, texture(detail_tex, p / 13.0 + 0.61).r) * weights.y;
-		// (its colour only, unbranched: the GI and shadow passes run this shader too,
-		// and a branch with a second normal read there cost several milliseconds)
-		vec4 other = texture(material_colors, vec3(snow_uv2, 3.0));
-		if (OUTPUT_IS_SRGB) {
-			other.rgb = mix(other.rgb / 12.92, pow((other.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), other.rgb));
-		}
-		powder = mix(powder, other, swap);
-		// (and its dimples softened: pressed into a whole field they read as a pattern)
-		float grain = min(dot(powder.rgb, vec3(0.2126, 0.7152, 0.0722)) * 2.0, 1.0);
-		snow_color = vec3(0.9) * mix(1.0, grain, 0.45) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
-		// (deep, smooth snow in the hollows is the brightest; wind-packed, a shade greyer)
-		snow_color *= mix(0.93, 1.03, smoothstep(0.5, 1.4, lie)) * (1.0 + (sas_h - 0.5) * 0.08 * sas_keep);
-		float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height) * (1.0 - fall);
-		snow_color *= mix(vec3(1.0), vec3(0.64, 0.62, 0.59), melt * 0.55);
-	}
-	// (a road's cover trodden grey, whiter on a track's crown where no wheel runs)
-	vec3 trodden = mix(vec3(0.3, 0.3, 0.31), vec3(0.62, 0.64, 0.67), smoothstep(0.3, 0.8, d2 * 0.6 + d3 * 0.4));
-	snow_color = mix(snow_color, trodden, road_track * (1.0 - road_crown * 0.6) * 0.75 * step(0.0001, snow_cover));
-	// (the ruts' mud soaked dark with the meltwater)
-	col = mix(col, col * 0.45 * vec3(1.0, 0.92, 0.82), road_slush);
-	col = mix(col, snow_color * (0.94 + d3 * 0.06 + snow_ripple * 0.018), snow);
-	// (linear: wet grey slush over the dark of the churned earth)
-	col = mix(col, vec3(0.16, 0.165, 0.17) * (0.8 + 0.4 * d3), slush * 0.65);
-	// (the thawed ground soaked dark, the grass under it flattened and gone to
-	// a dull winter brown: not a summer lawn)
-	col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.05, 0.9, 0.7), thawed * 0.75) * (1.0 - thawed * 0.4);
-	vec2 material_data = mix(moss_data, rock_data, exposed);
-	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
-	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
-	float material_ao = mix(moss_data.x, crevice, exposed);
-	// (the sky shut out round the men and vehicles standing here: UnitShade)
-	col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
-	AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
-	AO_LIGHT_AFFECT = 0.25;
-	col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
-
-	// Thin low-altitude air separates ranges without whitening their sunlit faces.
-	float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
-	// (thinning with height, as clear air does; in the rain after dark the
-	// cloud sits down on the hills, and the peaks go into it the most of all)
-	float aerial = min(air_max, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0 * (1.0 - air_inside))));
-	aerial *= max(smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge), air_inside);
-	ALBEDO = col * (1.0 - aerial);
-	// (in the rain after dark the murk is lit as the fog over the sky is,
-	// so a hill fades into the cloud behind it: RAIN_VEIL_GLOW)
-	EMISSION = air_color * aerial * air_glow;
-	// Surface blends above are linear; Compatibility expects sRGB material output.
-	if (OUTPUT_IS_SRGB) {
-		ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
-	}
-	ROUGHNESS = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
-	ROUGHNESS = mix(ROUGHNESS, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
-	rock_damp *= exposed * clean * (1.0 - snow);
-	ROUGHNESS = mix(ROUGHNESS, 0.28, rock_damp);
-	ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
-	ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
-	ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
-	ROUGHNESS = mix(ROUGHNESS, 0.07, film);
-	ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
-	ROUGHNESS = mix(ROUGHNESS, 0.5, slush);
-	ROUGHNESS = mix(ROUGHNESS, 0.45, road_slush);
-	ROUGHNESS = mix(ROUGHNESS, 0.42, thawed);
-	SPECULAR = mix(mix(0.25, 0.38, wet), 0.5, film);
-	float e = 0.12;
-	float hc = hgt(p);
-	float hx = hgt(p + vec2(e, 0.0));
-	float hz = hgt(p + vec2(0.0, e));
-	// (a film of water lies level over the sand's grain)
-	float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5) * (1.0 - film * 0.8);
-	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
-	// Small craters need the height field's quarter-metre spacing. Sampling
-	// two metres either side can skip their walls and shade a dug bowl flat.
-	// On the scenery this is the same 16 m slope already sampled above,
-	// before the extra shading on the crags.
-	if (!outside) {
-		float de = mix(2.0, 0.25, smoothstep(0.002, 0.03, abs(hd)));
-		ground_gradient.x = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
-		ground_gradient.y = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
-	}
-	n = normalize(n + vec3(-ground_gradient.x, 0.0, -ground_gradient.y));
-	vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
-	n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
-	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
-	n = normalize(mix(n, normalize(mix(geometric, snow_n, 0.6)), snow * 0.9));
-	n = surface_relief(n, snow_ripple * 0.065 + scree_sample.a * 0.025, snow);
-	// (the sastrugi, some five centimetres deep)
-	n = surface_relief(n, sas_h * 0.05, sas_keep);
-	n = surface_relief(n, road_bank, 1.0);
-	n = normalize(mix(n, shore_normal, shore_stone));
-	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
-	// The rain rings the standing water and, faintly, wet bare soil. Further
-	// off the rings are too fine to draw, but they still roughen the water.
-	float ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
-	if (rain_fx.x > 0.0 && ring_on > 0.001) {
-		float footprint = length(fwidth(p));
-		vec2 ring = rain_rings(p, footprint, ring_on);
-		n = normalize(n - vec3(ring.x, 0.0, ring.y));
-		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
-	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	// the lamps, headlights and fires smeared toward the eye down the wet
-	// ground (WetLights): in the puddles, and fainter in the film of water on
-	// the tracks and the bare soil; the grass's blades glint for it (Grass)
-	float wet_k = max(puddle, wet * (road_track * 0.5 + dirt_m * 0.2));
-	if (wet_k > 0.001) {
-		EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);
-	}
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-	// (in snow the crowns are laden and the floor white, so the light under a
-	// wood is grey, not the green the probes' leaves give it in summer)
-	if (snow_cover > 0.0 && wood_floor > 0.0) {
-		float grey_wood = wood_floor * snow_cover * 0.8;
-		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.5, 0.2))), grey_wood);
-		EMISSION = mix(EMISSION, vec3(dot(EMISSION, vec3(0.3, 0.5, 0.2))), grey_wood);
-	}
-}
-
-void light() {
-	// the clouds and the mountains stand in front of the sun, not the rim light
-	float cloud = 1.0;
-	if (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {
-		cloud = cloud_sun(wpos);
-#ifdef PROBE_LIGHT
-		cloud *= probe_sun();  // indoors, under a lifted roof (LightProbes)
-#endif
-#ifdef CLOUD_LIGHT
-		// what stands on it, close up (ContactShadowFx); grass and stones cast
-		// on the ground too, so it is taken softer here or every tuft sits in a
-		// black pool
-		cloud *= mix(1.0, contact_k, 0.6);
-#endif
-	}
-#ifdef PROBE_LIGHT
-	else if (LIGHT_IS_DIRECTIONAL) {
-		cloud = probe_fill;  // the sky's fill light, shut out as the sky is (LightProbes)
-	}
-#endif
-	// (and the ground itself: its bake of where the hills shadow it, for the
-	// sun where it was baked; sun_direction is the sun the meadows grew under)
-	if (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {
-		cloud *= terrain_sun;
-	}
-	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR / PI * cloud;
-	// shortcut: Compatibility produces bright facets with this seepage lobe; retain colour and roughness until its lighting path is fixed.
-	if (wet > 0.0 || (!OUTPUT_IS_SRGB && rock_damp > 0.0)) {
-		vec3 hv = normalize(LIGHT + VIEW);
-		float sp = pow(clamp(dot(NORMAL, hv), 0.0, 1.0), mix(16.0, 60.0, puddle));
-		SPECULAR_LIGHT += sp * ATTENUATION * LIGHT_COLOR * (wet * (0.03 + puddle * 0.2) + (OUTPUT_IS_SRGB ? 0.0 : rock_damp * 0.045)) * cloud;
-	}
-}
-"""
-
-const ROAD_SHADER := """
+static var ROAD_SHADER: String = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, specular_schlick_ggx;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
@@ -4807,259 +3312,6 @@ instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-""" + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
-// STREET_SURFACE
-// RAIN_DROPS
-varying vec3 wpos;
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float h = terrain_geology(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__);
-	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float unpaved = 1.0 - smoothstep(-0.5, 0.5, min(town_inside.x, town_inside.y)) * country;
-	float camber = 0.045 * (1.0 - smoothstep(0.0, 0.5, abs(UV.x - 0.5))) * unpaved;
-	VERTEX.y += h + camber; wpos.y += h + camber;
-}
-// A height `bank` metres above the road shades it as a low ridge (world normal in and out).
-vec3 bank_relief(vec3 normal, float bank) {
-	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
-	face *= sign(dot(face, normal));
-	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
-	float det = dot(dx, r1);
-	vec3 gradient = sign(det) * (dFdx(bank) * r1 + dFdy(bank) * r2);
-	return normalize(normal - gradient / max(abs(det), 0.000001));
-}
-void fragment() {
-	if (texture(trench_mask, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
-		discard;
-	}
-	// a shell hole punches through the road surface
-	if (terrain_height(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__) - terrain_geology(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__) < -0.07) {
-		discard;
-	}
-	float x = UV.x;
-	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float town_distance = min(town_inside.x, town_inside.y);
-	// Town kerbs keep their original width; loose shoulders belong outside them.
-	if (UV2.x < 0.0) { discard; }
-	if (country > 0.5 && town_distance > 0.0 && (x < 0.0 || x > 1.0)) { discard; }
-	float n = texture(detail_tex, wpos.xz / 3.0).r;
-	float n2 = texture(detail_tex, wpos.xz / 11.0 + 0.5).r;
-	float n3 = texture(detail_tex, wpos.xz / 0.6 + 0.2).r;
-	// Outside town the roads are the ground's own (GROUND_SHADER draws them
-	// from the road map the grass job packs into the biome texture); the
-	// ribbon draws only the town's asphalt, which tyres dust with the road's
-	// fines where they come in off the gravel.
-	vec3 col = vec3(0.105, 0.092, 0.072) * (0.8 + 0.4 * n3);
-	float pud = 0.0;
-	ROUGHNESS = 0.9;
-	SPECULAR = 0.3;
-	mat3 ground_basis = ground_surface_basis(wpos);
-	NORMAL = normalize((VIEW_MATRIX * vec4(ground_basis[2], 0.0)).xyz);
-	// In snow the town's streets have been ploughed (below): how much has
-	// fallen here, less what a fire or an engine has melted (SnowMelt).
-	float lying = 0.0;
-	float bank = 0.0;
-	if (snow_cover > 0.0) {
-		lying = smoothstep(0.0, 0.35, snow_cover * 1.3 - 0.3 + (n2 - 0.5) * 0.4);
-		float melted = melt_n > 0 ? snow_melted(wpos.xz, (n2 - 0.5) * 0.3 + (n - 0.5) * 0.1) : 0.0;
-		lying *= 1.0 - smoothstep(0.1, 0.6, melted);
-	}
-	// in town: patched asphalt between the curbs, a dashed centre line
-	vec2 inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float distance = min(inside.x, inside.y);
-	// where the town's paving gives out, its edge has broken up: bays a metre
-	// or two deep where frost and wheels have taken it, chipped at the rim
-	float broken_edge = (texture(street_noise, wpos.xz * 0.06 + 0.4).r - 0.5) * 0.8 + (texture(street_noise, wpos.xz * 0.45).r - 0.5) * 1.6
-		+ (texture(street_noise, wpos.xz * 1.9 + 0.2).r - 0.5) * 0.4;
-	float edge_in = distance + 0.5 + broken_edge;
-	float paved = smoothstep(-0.06, 0.06, edge_in) * country * step(1.0, town.z - town.x) * step(0.0, x) * step(x, 1.0);
-	float pud2 = 0.0;
-	if (paved <= 0.001) {
-		discard;
-	}
-	{
-		float tar = 0.0;
-		vec3 asph = street_surface(paving_noise, street_noise, wpos.xz, tar);
-		if (OUTPUT_IS_SRGB) { asph = mix(asph / 12.92, pow((asph + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), asph)); }
-		// Across a town street, kerb to kerb (5.8 m, UV2.y), traffic keeps to two
-		// lanes: tyres polish the wheel paths, engines drip oil down the middle
-		// of each lane, and grit and damp gather in the gutters along the kerbs.
-		// A main street is wider by a parking lane down each side (TownGen.
-		// PARK_LANE), where the oil drips from cars standing.
-		float wide = UV2.y > 1.0 ? UV2.y : 5.8;
-		float xm = x * wide;
-		float park = max(0.0, (wide - 5.8) * 0.5);
-		float xt = (xm - park) / 5.8;
-		float traffic = step(0.0, xt) * step(xt, 1.0);
-		float along = UV.y;
-		float aa = max(fwidth(xm), 0.002);
-		float ga = max(fwidth(along), 0.002);
-		float lane = fract(clamp(xt, 0.0, 1.0) * 2.0) - 0.5;
-		float drip = texture(street_noise, vec2(along * 0.09, xt * 2.0) + 0.43).r;
-		float oil = (1.0 - smoothstep(0.03, 0.11, abs(lane))) * smoothstep(0.3, 0.7, drip) * traffic;
-		float wheel = (1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27))) * traffic;
-		float kerb = min(xm, wide - xm);
-		float gutter = 1.0 - smoothstep(0.12, 0.5, kerb);
-		float parked = (1.0 - traffic) * step(1.0, park) * (1.0 - smoothstep(0.15, 0.85, abs(kerb - park * 0.5)))
-			* smoothstep(0.5, 0.75, texture(street_noise, wpos.xz * 0.35 + 0.21).r);
-		asph *= 1.0 - oil * 0.24 - parked * 0.16;
-		asph = mix(asph, asph * 1.14 + 0.004, wheel * 0.45);
-		asph = mix(asph, vec3(0.115, 0.105, 0.09) * (0.75 + 0.5 * n), gutter * 0.5);
-		// Tyres carry loose fines a few metres onto the paving at the town entrance.
-		float entry_dust = (1.0 - smoothstep(0.0, 3.5, distance + (n2 - 0.5))) * (0.25 + wheel * 0.55) * (0.6 + n3 * 0.4);
-		asph = mix(asph, col, entry_dust * 0.65);
-		// the broken rim: crumbling, its cracks packed with the road's grit
-		asph = mix(asph, mix(asph * 0.8, col, 0.4), (1.0 - smoothstep(0.0, 0.35, edge_in)) * 0.8);
-		asph *= 1.0 - (1.0 - smoothstep(0.02, 0.09, kerb)) * 0.35;
-		// Dead leaves and litter drift into the gutter against the kerb, thick
-		// in some stretches and swept clean in others. (Each leaf is a few
-		// centimetres: they fade to their average once smaller than a pixel.)
-		float leaf_px = clamp(0.05 / max(fwidth(wpos.x) + fwidth(wpos.z), 0.0001), 0.0, 1.0);
-		float drift_bank = smoothstep(0.42, 0.66, texture(street_noise, vec2(along * 0.05, x * 0.5) + 0.9).r);
-		float leaf_bed = (1.0 - smoothstep(0.08, 0.45 + 0.25 * drift_bank, kerb)) * drift_bank;
-		float leaf_shape = texture(street_noise, wpos.xz * 1.6 + 0.47).r;
-		float leaves = leaf_bed * mix(0.3, smoothstep(0.55, 0.62, leaf_shape + leaf_bed * 0.08), leaf_px);
-		vec3 leaf_col = mix(vec3(0.075, 0.05, 0.026), vec3(0.14, 0.095, 0.045), texture(street_noise, wpos.xz * 3.1 + 0.2).r);
-		asph = mix(asph, leaf_col, leaves * 0.75);
-		// a drain grate in the gutter every 32 m, the sides taking turns
-		float stretch = floor(along / 32.0);
-		float from_grate = abs(along - stretch * 32.0 - 16.0);
-		float side = mod(stretch, 2.0) < 0.5 ? xm : wide - xm;
-		float grate = (1.0 - smoothstep(0.3 - ga, 0.3 + ga, from_grate)) * smoothstep(0.06 - aa, 0.06 + aa, side) * (1.0 - smoothstep(0.52 - aa, 0.52 + aa, side));
-		float grate_inner = (1.0 - smoothstep(0.25 - ga, 0.25 + ga, from_grate)) * smoothstep(0.1 - aa, 0.1 + aa, side) * (1.0 - smoothstep(0.48 - aa, 0.48 + aa, side));
-		float slot = smoothstep(0.32, 0.45, abs(fract(side / 0.055) - 0.5)) * clamp(0.055 / (aa * 4.0), 0.0, 1.0) * grate_inner;
-		vec3 iron = vec3(0.045, 0.042, 0.04) * (0.8 + 0.4 * n3);
-		vec3 grate_col = mix(mix(iron * 1.3 + vec3(0.012, 0.006, 0.0), iron, grate_inner), vec3(0.006), slot);
-		// a manhole cover down the middle of a lane every 46 m
-		float run = floor((along + 9.0) / 46.0);
-		vec2 to_cover = vec2(xm - park - (mod(run, 2.0) < 0.5 ? 1.45 : 4.35), along - run * 46.0 - 14.0);
-		float r = length(to_cover);
-		float ra = max(fwidth(r), 0.002);
-		float cover = 1.0 - smoothstep(0.34 - ra, 0.34 + ra, r);
-		float ring = cover * smoothstep(0.30 - ra, 0.30 + ra, r);
-		vec2 g = abs(fract(to_cover / 0.07) - 0.5);
-		float studs = smoothstep(0.30, 0.42, max(g.x, g.y)) * clamp(0.07 / (ra * 4.0), 0.0, 1.0);
-		vec3 cover_col = mix(iron * (1.2 - studs * 0.5), iron * 1.6, ring);
-		// the asphalt laid round a cover settles and darkens in a ring of its own
-		asph *= 1.0 - 0.12 * (1.0 - smoothstep(0.34, 0.75, r)) * (1.0 - cover);
-		asph = mix(asph, grate_col, grate);
-		asph = mix(asph, cover_col, cover);
-		float metal_part = max(grate, cover);
-		// the centre line, a broken dash, worn thin where wheels cross it
-		float dash_x = 1.0 - smoothstep(0.065 - aa, 0.065 + aa, abs(xm - wide * 0.5));
-		float dash_y = fract(along / 7.0);
-		float dash = dash_x * smoothstep(0.0, ga / 7.0 + 0.002, dash_y) * (1.0 - smoothstep(0.5 - ga / 7.0 - 0.002, 0.5, dash_y));
-		float paint_wear = smoothstep(0.55, 0.85, texture(street_noise, wpos.xz * 0.9 + 0.6).r * 0.7 + n3 * 0.45);
-		dash *= (1.0 - paint_wear * 0.85) * smoothstep(0.6, 0.95, paved) * (1.0 - metal_part);
-		asph = mix(asph, vec3(0.74, 0.73, 0.68) * (0.8 + 0.25 * n3), dash);
-		// rain lies in the wheel ruts and the gutters first
-		// (the wheel paths and gutters only nudge the shared field, so puddles carry
-		// on across junction paving, which has neither)
-		vec2 rain = street_wetness(wet, street_puddle(street_noise, wpos.xz) + wheel * 0.06 + gutter * 0.1);
-		pud2 = rain.y * (1.0 - metal_part);
-		// (soaked asphalt goes near black: the water fills the grain that
-		// scattered the light back, so what's left is the mirror on top)
-		asph *= 1.0 - rain.x * 0.62;
-		// in snow the street has been ploughed: the snow thrown to the kerbs in
-		// a low, rough bank, the wheel paths slush, black and wet, and a thin
-		// grey film scraped flat between them and down the crown
-		float heap = lying * (1.0 - smoothstep(0.2, 0.85 + (n2 - 0.5) * 0.35, kerb)) * (1.0 - metal_part * 0.6);
-		float lane_snow = lying * clamp((1.0 - wheel) * 0.45 - oil * 0.2, 0.0, 1.0) * (1.0 - metal_part * 0.6) * (1.0 - heap);
-		asph = mix(asph, asph * 0.5, lying * wheel);
-		asph = mix(asph, vec3(0.3, 0.31, 0.32) * (0.85 + 0.3 * n3), lane_snow);
-		asph = mix(asph, vec3(0.78, 0.8, 0.84) * (0.9 + 0.12 * n3), smoothstep(0.0, 0.25, heap));
-		bank = mix(bank, heap * 0.24 * (0.7 + 0.6 * n), paved);
-		ALBEDO = mix(asph, asph * 0.4, pud2);
-		vec4 surface = texture(paving_surface, wpos.xz / 2.2);
-		vec3 normal = surface.rgb * 2.0 - 1.0;
-		normal.xy *= 0.18 * (1.0 - metal_part) * (1.0 - dash * 0.5) * (1.0 - pud2) * (1.0 - rain.x * 0.6);
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_basis * normal, 0.0)).xyz, paved));
-		float asphalt_rough = clamp(surface.a, 0.65, 1.0) - wheel * 0.1 - tar * 0.3 + gutter * 0.05 + leaves * 0.15;
-		asphalt_rough = mix(asphalt_rough, 0.58, dash);
-		asphalt_rough = mix(asphalt_rough, mix(0.5, 0.8, slot), metal_part);
-		// the film of water is smooth where it lies (a little rougher on the
-		// crown, where it runs thin, and broken by the coarse aggregate)
-		float street_rough = mix(asphalt_rough, 0.1 + 0.12 * n3 + 0.06 * (1.0 - wheel), rain.x);
-		street_rough = mix(street_rough, 0.32, lying * wheel);
-		street_rough = mix(street_rough, 0.85, max(lane_snow, heap));
-		ROUGHNESS = mix(ROUGHNESS, mix(street_rough, 0.03, pud2), paved);
-		SPECULAR = mix(SPECULAR, mix(0.4, 0.5, pud2), paved);
-		METALLIC = metal_part * 0.45 * paved;
-		ALPHA = paved;
-	}
-	if (snow_cover > 0.0) {
-		// (the plough's banks: shaded as a low ridge, lit on one side)
-		vec3 bn = bank_relief(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), bank);
-		NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
-		ALBEDO = mix(ALBEDO, vec3(0.8, 0.82, 0.86), smoothstep(0.05, 0.12, bank) * (1.0 - paved) * 0.6);
-	}
-	// the rain rings the puddles (and the wet ground off the asphalt,
-	// faintly); on the asphalt's thin film the drops only shiver it, a fine
-	// flicker that never holds still
-	float ring_on = mix(max(pud, wet * 0.2), pud2, paved);
-	if (rain_fx.x > 0.0 && (ring_on > 0.001 || wet * paved > 0.001)) {
-		float footprint = length(fwidth(wpos.xz));
-		vec2 ring = rain_rings(wpos.xz, footprint, ring_on);
-		float shiver = wet * paved * (1.0 - pud2) * rain_fx.x * (1.0 - smoothstep(0.01, 0.05, footprint));
-		if (shiver > 0.001) {
-			float k = rain_fx.w;
-			float a1 = texture(street_noise, wpos.xz * 2.7 + vec2(k * 0.83, -k * 0.61)).r;
-			float a2 = texture(street_noise, wpos.xz * 3.3 + vec2(-k * 0.71, k * 0.94) + 0.37).r;
-			ring += (vec2(a1, a2) - 0.5) * 0.06 * shiver;
-		}
-		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
-		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(footprint) * mix(pud, pud2, paved));
-	}
-	// the lamps, headlights and fires smeared toward the eye down the wet
-	// asphalt, sharper in the puddles (WetLights)
-	if (wet > 0.0) {
-		float film = (wet * 0.55 + pud2 * 0.45) * paved;
-		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		EMISSION += wet_light_streaks(wpos, wn, CAMERA_POSITION_WORLD, ROUGHNESS, film);
-		// and the street round it mirrored in the water (WetLights.MIRROR_GLSL):
-		// the lit windows, the shopfronts, the lamps' heads, upside down and
-		// broken by the rain; where it finds nothing the sky's reflection stays
-		vec4 mir = wet_mirror(VERTEX, NORMAL, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, ROUGHNESS, film);
-		if (mir.a > 0.0) {
-			float ndv = clamp(dot(NORMAL, -normalize(VERTEX)), 0.0, 1.0);
-			float cover = mir.a * min(film * 1.6, 1.0);
-			float fr = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
-			EMISSION += mir.rgb * fr * cover;
-			SPECULAR *= 1.0 - cover * 0.85;
-			ALBEDO *= 1.0 - fr * cover;
-		}
-	}
-	// (the shade round the men and vehicles on it, as on the ground: UnitShade)
-	ALBEDO *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
-	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-}
-"""
+""" + SnowMelt.GLSL + UnitShade.GLSL + preload("res://scripts/shaders/atmosphere/road.gdshaderinc").code
 
-const POST_SHADER := """
-shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float vignette = 0.32;
-uniform float grain = 0.022;
-uniform float fringe = 0.0012;
-uniform vec3 tint = vec3(1.0);
-uniform vec3 tone_lo = vec3(1.0);  // the time of day's split tone: the shade's colour
-uniform vec3 tone_hi = vec3(1.0);  // and the light's
-void fragment() {
-	vec2 uv = SCREEN_UV;
-	vec2 c = uv - 0.5;
-	float r = length(c);
-	vec3 col;
-	col.r = texture(screen_tex, uv + c * fringe * r * 2.0).r;
-	col.g = texture(screen_tex, uv).g;
-	col.b = texture(screen_tex, uv - c * fringe * r * 2.0).b;
-	col *= tint;
-	float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-	col *= mix(tone_lo, tone_hi, smoothstep(0.06, 0.7, lum));
-	col *= 1.0 - vignette * smoothstep(0.35, 0.95, r);
-	float n = fract(sin(dot(uv * vec2(1931.0, 1087.0) + fract(TIME * 7.13) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
-	col += (n - 0.5) * grain;
-	COLOR = vec4(col, 1.0);
-}
-"""
+static var POST_SHADER: String = preload("res://scripts/shaders/atmosphere/post.gdshaderinc").code

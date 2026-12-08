@@ -268,7 +268,7 @@ func _ready() -> void:
 	field.flares = Flares.new(field)
 	field.flares.add(1, p + Vector3(0, 36, 0), field.time, 26.0, 0.0, -1)
 	atmo._flares_tick()
-	var f: Array = atmo._flare_views[1]
+	var f: Array = atmo.flare_views.views[1]
 	var start: Vector3 = (f[0] as Node3D).position
 	var swing0: Quaternion = (f[1] as Node3D).quaternion
 	field.time += 1.0
@@ -285,7 +285,7 @@ func _ready() -> void:
 		check(not Vfx.is_emitting(emitter), "Flare emitters stop when the charge burns out")
 	field.time += 7.0
 	atmo._flares_tick()
-	check(atmo._flare_views.is_empty(), "Spent flares drain their smoke and are removed")
+	check(atmo.flare_views.views.is_empty(), "Spent flares drain their smoke and are removed")
 	# A light HE scorch must stay light while fading and after a pool reuse.
 	while v._decals.size() < 70:
 		v.scorch(p, 1.0)

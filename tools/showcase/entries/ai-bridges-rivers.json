@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/ai-bridges-rivers.md",
+  "summary": "CommanderAI._cross_river: with no ground route to its target, or only a long detour, the AI's engineers throw a field bridge across the narrowest deep water near its front FOB.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An AI decision, shown by the bridge_cross scenario row: one field bridge placed, built, and running from bank to bank across the river. What a field bridge looks like going up and across is already in the bridges-brought-down-and-built entry's stills.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

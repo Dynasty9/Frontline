@@ -49,3 +49,33 @@ test("only engineers can blow a bridge", async () => {
   const { counters } = await game.stats();
   assert.ok(!(counters.bridge_charging >= 1), "a rifle squad isn't given the job");
 });
+
+test("engineers rig a bridge and it goes only when it's fired", async () => {
+  await game.load({ scenario: "bridge_down", seed: 1, static: true });
+  const [bridge] = (await game.query("structures", { kind: "bridge" })).structures;
+  const { squads } = await game.query("squads", { team: 0, kind: "engineer_team" });
+  const eng = squads.find((s) => Math.abs(s.pos[1]) < 30);
+  await game.order(0, "demolish", { squads: [eng.id], target: bridge.id, hold: true });
+  await game.step(50);
+  let { counters } = await game.stats();
+  assert.ok(counters.bridge_rigged >= 1, "the charges are set");
+  let [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  assert.equal(b.rigged_by, 0, "and held, the Coalition's to fire");
+  // (nobody gives the word: it stands)
+  await game.step(30);
+  [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  assert.ok(!b.wrecked, "it stands till it's fired");
+  // (the other side can't fire charges that aren't theirs)
+  await game.order(1, "detonate", { target: bridge.id });
+  await game.step(4);
+  [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  assert.ok(!b.wrecked, "nor when the enemy says so");
+  await game.order(0, "detonate", { target: bridge.id });
+  await game.step(4);
+  [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  assert.ok(b.wrecked, "it goes within a few seconds of the word");
+  ({ counters } = await game.stats());
+  assert.ok(counters.bridge_fired >= 1 && counters.bridge_demolished >= 1, "fired, and down");
+  const { soldiers } = await game.query("soldiers", { team: 0 });
+  for (const s of soldiers.filter((s) => s.squad === eng.id)) assert.equal(s.life, "ALIVE", `${s.id} was clear of it`);
+});

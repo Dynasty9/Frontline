@@ -324,7 +324,7 @@ func _upload(n: int, nf: int) -> void:
 		return
 	_was = n > 0
 	if n > 0:
-		_img.set_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
+		_img = Image.create_from_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())  # (new each time: the renderer's thread may still read the last)
 		_tex.update(_img)
 	var vol: bool = Settings.get_v("vol_fog") and not Vfx.gl
 	RenderingServer.global_shader_parameter_set(&"air_light_info", Vector4(n, nf if vol else 0, FOG_K * (_debug_k if _debug_k > 0.0 else 1.0), SMOKE_K * _dark_k()))

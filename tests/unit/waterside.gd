@@ -196,7 +196,7 @@ func test_crabs_have_their_place_among_the_wildlife() -> void:
 	var kinds := Wildlife.BEAR + 1
 	for table: Array in [Wildlife.CAPS, Wildlife.HIT_R, Wildlife.REST_Y, Wildlife.REST_ROLL, Wildlife.LOD_LEN]:
 		eq(table.size(), kinds, "A row for every kind of creature")
-	var mesh := Wildlife._crab_mesh()
+	var mesh := WildlifeModels.crab_mesh()
 	var box := mesh.get_aabb()
 	check(box.size.x > box.size.z * 1.5, "A crab is wider than it's long (legs out to the sides): %s" % box.size)
 	check(box.position.y > -0.001 and box.size.y < 0.06, "It stands on the sand, low to it")

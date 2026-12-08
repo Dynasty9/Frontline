@@ -796,12 +796,17 @@ func has_engineer() -> bool:
 	return false
 
 
+## Charges being laid to be held, not fired (Structure.add_charge's hold).
+var demolish_hold := false
+
+
 ## Engineers out onto a bridge to blow it: they lay charges under its middle
 ## spans and, when they're set, everyone pulls back up the road while the fuse
 ## burns (Structure.add_charge). Only engineers know the work; the rest of the
 ## squad waits at the end of the bridge.
-func order_demolish(st: Structure) -> void:
+func order_demolish(st: Structure, hold := false) -> void:
 	_regroup()
+	demolish_hold = hold
 	order = "build"
 	build_target = st
 	order_pos = st.position
@@ -834,7 +839,9 @@ func on_charges_set(st: Structure) -> void:
 			m._clear_task()
 	var back := st.charge_cover(centroid())
 	order_move(back, Defs.flat(st.position - back).normalized(), 1)
-	if st.fuse_t >= 0.0 and not members.is_empty():
+	if st.armed and not members.is_empty():
+		members[0].say(_pick(["Bridge is wired.", "Charges in, ready to fire.", "She's rigged."]), true)
+	elif st.fuse_t >= 0.0 and not members.is_empty():
 		members[0].say(_pick(["Fire in the hole!", "Charges set, get back!", "Clear the bridge!"]), true)
 
 

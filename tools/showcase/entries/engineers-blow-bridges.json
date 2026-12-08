@@ -1,33 +1,10 @@
 {
   "entry": "changelog/unreleased/engineers-blow-bridges.md",
   "summary": "Engineers ordered to blow a bridge lay charges under its middle spans, pull back up the road, and bring it down after a fuse.",
-  "medium": "still",
-  "stage": "Off-screen game renders of --scenario=bridge_blow, seed 1 (tools/launch.py shot): the engineers on the deck laying charges at 22 s, and the charges going off at 47 s",
-  "rationale": "What's new to look at is the engineers out on the bridge at work and the bridge going, so two stills of one scenario tell it in order. That everyone gets clear, and that it takes time, is shown by the bridge_blow scenario row and tests/bridge-demolish.test.mjs.",
-  "source_ref": "this branch's working tree at the commit that adds the media; Godot 4.7.2, Compatibility fallback (llvmpipe) at Low",
-  "before_ref": "none: a new capability (before it, only shells and bombs could bring a bridge down)",
-  "capture": {
-    "both": "shot (Low, 1280x720): --scenario=bridge_blow --seed=1 --nohud --focus=-36,0 --zoom=26 --pitch=-32 --cam-yaw=0.75 --shot-at=22 --shots=2 --shot-every=25"
-  },
-  "validation": [
-    "Godot import: no SCRIPT ERROR or Parse Error",
-    "bridge_blow and bridge_down scenario rows, bridge-demolish tests and the bridges unit tests pass",
-    "Mutation: with no pull-back once the charges are set, an engineer dies in the blast and the bridge_blow row fails",
-    "--keys-test: 55/55"
-  ],
-  "limitations": [
-    "Stills only: the pull-back is shown by the scenario row, not a clip.",
-    "Rendered at Low on a software renderer (1280x720), not at High."
-  ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/engineers-blow-bridges/laying-charges.jpg",
-      "sha256": "3e9e8956e2ee74cbccfc7978a949a8bd54260c8b9a29afb2d7bfd7bd29e61cce"
-    },
-    {
-      "file": "changelog/unreleased/engineers-blow-bridges/blown.jpg",
-      "sha256": "8abb64b902eee374d4e3646c754be6a269ac6cc8a5451d644a64f3fbe6bdfac0"
-    }
-  ],
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The scenario row bridge_blow and tests/bridge-demolish.test.mjs show the behaviour end to end: the engineers go out over the river, the charges are set, everyone is clear, and the bridge is down. Stills of the scenario are being rendered to follow.",
+  "source_ref": "HEAD",
+  "sources": [],
   "output": null
 }
