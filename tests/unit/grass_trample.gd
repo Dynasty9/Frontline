@@ -57,14 +57,14 @@ func test_only_men_the_player_is_shown_push_it_and_a_lost_one_lets_it_stand() ->
 	hidden.visible = false
 	world.soldiers = [seen, hidden]
 	var t := GrassTrample.new()
-	# (a third of the men are looked at each frame)
-	for i in GrassTrample.SCAN:
+	# (a quarter of the men are looked at every other frame)
+	for i in GrassTrample.SCAN * 2:
 		t.update(world, Vector2.ZERO, 1.0 / 60.0)
 	check(t.value_at(seen.position) > 0.6, "a man in view presses it")
 	eq(t.value_at(hidden.position), 0.0, "a man out of view doesn't")
 	# he's lost from view: where he was stands up at once, not over seconds
 	seen.visible = false
-	for i in GrassTrample.SCAN:
+	for i in GrassTrample.SCAN * 2:
 		t.update(world, Vector2.ZERO, 1.0 / 60.0)
 	check(t.value_at(seen.position) < 0.05, "a lost man leaves no flattened patch (%.2f)" % t.value_at(seen.position))
 	seen.free()
@@ -87,3 +87,24 @@ func test_the_grass_and_bush_shaders_read_it() -> void:
 	for source: String in [Grass.GRASS_SHADER, Grass.BUSH_SHADER]:
 		check(source.contains("uniform sampler2D trample_tex"), "the trample map is a uniform")
 		check(source.contains("trample(") and source.contains("trample_at"), "and bends the plants")
+
+
+func test_from_high_up_it_stands_down_and_the_shaders_skip_it() -> void:
+	var world := FakeWorld.new()
+	var man := _man(Vector3(5, 0, 5))
+	world.soldiers = [man]
+	var t := GrassTrample.new()
+	t.centre_on(Vector2.ZERO)
+	eq(t.rect().w, 0.0, "nothing pressed: the shaders don't read it")
+	for i in GrassTrample.SCAN * 2:
+		t.update(world, Vector2.ZERO, 1.0 / 60.0)
+	check(t.value_at(man.position) > 0.6, "near the ground a man presses it")
+	eq(t.rect().w, 1.0, "and the shaders read it")
+	# the camera climbs to the command height
+	t.update(world, Vector2.ZERO, 1.0 / 60.0, false)
+	eq(t.value_at(man.position), 0.0, "it all stands up")
+	eq(t.rect().w, 0.0, "and the shaders skip it")
+	t.cost_us = -1
+	t.update(world, Vector2.ZERO, 1.0 / 60.0, false)
+	eq(t.cost_us, -1, "doing nothing up there")
+	man.free()

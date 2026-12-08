@@ -177,7 +177,12 @@ func _view_process(dt: float) -> void:
 func _trample(camera: Camera3D, dt: float) -> void:
 	if _trample_off:
 		return
-	trample.update(atmo.world, GrassTrample.centre_for(camera), dt)
+	# Only near the ground: from higher up a parted stem is under a pixel, so
+	# there it costs nothing at all (stood down, and the shaders skip it).
+	var p := camera.global_position
+	var above: float = p.y - atmo.world.ground_y(p)
+	_trample_near = above < (GrassTrample.FAR if _trample_near else GrassTrample.NEAR)
+	trample.update(atmo.world, GrassTrample.centre_for(camera), dt, _trample_near)
 	var at := trample.rect()
 	if not _trample_after.is_empty() and not FileAccess.file_exists(_trample_after):
 		at.w = 0.0
@@ -188,6 +193,7 @@ func _trample(camera: Camera3D, dt: float) -> void:
 
 
 var _trample_at := Vector4.ZERO
+var _trample_near := false
 var _trample_off := OS.get_environment("FL_DEBUG_TRAMPLE") == "0"
 var _trample_after := OS.get_environment("FL_DEBUG_TRAMPLE_AFTER")
 
@@ -982,9 +988,8 @@ float trample(vec3 o, out vec2 away) {
 	if (c < 0.03) {
 		return 0.0;
 	}
-	float d = trample_at.z * 0.5;  // (half a metre either side)
-	away = vec2(textureLod(trample_tex, tuv - vec2(d, 0.0), 0.0).r - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r,
-		textureLod(trample_tex, tuv - vec2(0.0, d), 0.0).r - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	float d = trample_at.z;  // (a metre on: two more taps, not four)
+	away = vec2(c - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r, c - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
 	return smoothstep(0.04, 0.85, c);
 }
 
@@ -1135,9 +1140,8 @@ float trample(vec3 o, out vec2 away) {
 	if (c < 0.03) {
 		return 0.0;
 	}
-	float d = trample_at.z * 0.5;  // (half a metre either side)
-	away = vec2(textureLod(trample_tex, tuv - vec2(d, 0.0), 0.0).r - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r,
-		textureLod(trample_tex, tuv - vec2(0.0, d), 0.0).r - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	float d = trample_at.z;  // (a metre on: two more taps, not four)
+	away = vec2(c - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r, c - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
 	return smoothstep(0.04, 0.85, c);
 }
 global uniform float snow_cover;

@@ -10,8 +10,8 @@ after = "close-after.jpg"
 caption = "The same moment close up: the grass round each man is pushed aside and laid flat where men lie, instead of growing through them."
 
 [[screenshots]]
-file = "command-height.jpg"
-caption = "From the usual command height, by day, at dusk, at night and in the browser version: before (left) and after (right)"
+file = "browser-close.jpg"
+caption = "Close up in the browser version: before (left) and after (right)"
 +++
 
 - **Grass gives way:** a man parts the clumps round his legs, and they lie bent and a little paler in a lane
@@ -20,5 +20,6 @@ caption = "From the usual command height, by day, at dusk, at night and in the b
 - **It recovers:** the bent grass stands up again over some seconds.
 - **It never gives anyone away:** only men and vehicles you can see push it, and where a man drops out of
   sight the grass stands straight up at once.
-- From the command height the change is small, in a short meadow: it shows most when you zoom in.
+- It shows when you zoom in close; from the command height, where a parted stem is under a pixel, it switches
+  itself off and costs nothing.
 - Works the same in the browser version.

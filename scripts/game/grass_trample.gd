@@ -29,11 +29,16 @@ const TILE := 32  # texels a side of the decay's tiles (16 m)
 const TILES := SIZE / TILE  # across
 const STEPS := TILES * 2  # the decay's frame cycle: half a row of tiles a frame
 const RESTAMP := 0.25  # seconds a still unit's patch is renewed after (a moving one each 0.3 m)
-const SCAN := 4  # frames to look over every man once (a quarter of them a frame)
+const SCAN := 4  # updates to look over every man once (a quarter of them an update)
 const SUB := 2  # sub-texel brush offsets per axis (a walking man's lane, not a row of blots)
 ## Two bytes a texel, the push and the alpha the Image's blends need: half
 ## what RGBA would send to the graphics card each upload.
 const FORMAT := Image.FORMAT_LA8
+## Camera heights above the ground (m) it starts below and stands down above.
+## Higher up a man's parting is a pixel or two that nobody sees, and the
+## command camera sits higher than this, so there it costs nothing.
+const NEAR := 30.0
+const FAR := 36.0
 
 var image: Image
 var texture: ImageTexture
@@ -52,6 +57,9 @@ var _clock := 0.0
 var _scan := 0  # the next man to look at
 var _last := {}  # unit -> [Vector3 where it last pressed, _clock then, radius, length, yaw]
 var _vehicles := {}  # this frame's pressing vehicles
+var _on := false  # near enough the ground to run (update's `near`)
+var _odd := false  # (a frame it waits out)
+var _held := 0.0  # (the time it waited)
 
 
 func _init() -> void:
@@ -64,8 +72,27 @@ func _init() -> void:
 
 
 ## The window's corner and the reciprocal of its size, for the shaders.
+## (Off, so the shaders skip it, while nothing is pressed.)
 func rect() -> Vector4:
-	return Vector4(origin.x, origin.y, 1.0 / (SIZE * RES), 0.0 if origin.x == INF else 1.0)
+	return Vector4(origin.x, origin.y, 1.0 / (SIZE * RES), 1.0 if origin.x != INF and pressing() else 0.0)
+
+
+## Whether any of the map is pushed down (or still standing back up).
+func pressing() -> bool:
+	for i in TILES * TILES:
+		if _tile_quiet[i] < INF:
+			return true
+	return false
+
+
+## Everything stands straight again, and the map waits, costing nothing, till
+## the camera comes back down.
+func stand_down() -> void:
+	image.fill(Color(0, 0, 0, 1))
+	_tile_quiet.fill(INF)
+	_last.clear()
+	_dirty = true
+	upload()
 
 
 ## Centres the window on a point of the ground (snapped, so the map can be
@@ -147,11 +174,11 @@ func recover(dt: float) -> void:
 		_dirty = true
 
 
-## Sends the map to the shaders, if it's changed (every other frame at most:
-## a frame's lag in the grass's bending isn't seen, half the uploads are).
+## Sends the map to the shaders, if it's changed (update runs every other
+## frame: a frame's lag in the grass's bending isn't seen).
 func upload() -> void:
 	_frame += 1
-	if _dirty and _frame % 2 == 0:
+	if _dirty:
 		_dirty = false
 		texture.update(image)
 
@@ -174,11 +201,25 @@ static func footprint(size: Vector3) -> Vector2:
 	return Vector2(size.x * 0.5, maxf(0.0, size.z - size.x * 0.6))
 
 
-## One frame: the window follows the camera (`at`, centre_for), the grass
-## recovers, and the units the local player is shown on the ground near it
-## push it down: every vehicle each frame, a quarter of the men (a man moves a
-## few centimetres a frame; the brush he presses is well over a metre across).
-func update(world, at: Vector2, dt: float) -> void:
+## Every other frame, while the camera is `near` the ground: the window
+## follows it (`at`, centre_for), the grass recovers, and the units the local
+## player is shown on the ground near it push it down: every vehicle, and a
+## quarter of the men (a man moves a few centimetres a frame; the brush he
+## presses is well over a metre across).
+func update(world, at: Vector2, dt: float, near := true) -> void:
+	if not near:
+		if _on:
+			_on = false
+			stand_down()
+		return
+	_on = true
+	# (every other frame, with both frames' time: the grass moves slowly)
+	_held += dt
+	_odd = not _odd
+	if _odd:
+		return
+	dt = _held
+	_held = 0.0
 	var started := Time.get_ticks_usec()
 	_clock += dt
 	centre_on(at)
