@@ -35,6 +35,7 @@ var flare_smoke_mat: ShaderMaterial
 ## dust bake (what a shot, a fall or a vehicle throws up off the ground). Each
 ## emitter tints it with its own colour ramp and picks its frames (baked()).
 var dust_smoke_mat: ShaderMaterial
+var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
@@ -330,6 +331,10 @@ func _make_materials() -> void:
 	for suffix in ["positive", "negative", "motion", "bounds"]:
 		dust_smoke_mat.set_shader_parameter(suffix + "_map", load("res://assets/vfx/dust_%s.png" % suffix))
 	dust_smoke_mat.set_shader_parameter("albedo_gain", DUST_GAIN)
+	dust_haze_mat = _shader_mat(DUST_HAZE_SHADER)
+	dust_haze_mat.set_shader_parameter("noise_tex", noise_tex)
+	# (the browser's renderer lights it darker, near the road's own colour)
+	dust_haze_mat.set_shader_parameter("body", 1.6 if gl else 1.0)
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
 	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
@@ -387,7 +392,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, screen_volume_mat]:
+	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -2107,62 +2112,45 @@ func _wreckage(p: Vector3, hull: Vector3) -> void:
 		_flotsam.append([b, drift, randf_range(-0.25, 0.25), 0.0, randf_range(50.0, 90.0), sz * 0.3])
 
 
-## Dust kicked up behind a moving vehicle (continuous; emitting follows speed).
+## Dust kicked up behind a moving vehicle (continuous; emitting follows speed):
+## a low skirt of it thrown off the wheels or the tracks, on every setting.
 func make_dust(size: float, track := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 50.0, 0.4, 1.4, Vector3(0.3, 0.35, 0.1), 0.9 * size, 1.8 * size)
+	var pm := _pm(Vector3.UP, 50.0, 0.6, 1.4, Vector3(0, 0.1, 0) + WIND * 0.4, 1.4 * size, 2.4 * size)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.20, 0.07, 0.28) if track else Vector3(1.1 * size, 0.1, 0.4)
-	pm.damping_min = 1.0
-	pm.damping_max = 2.0
-	pm.angular_velocity_min = -20.0
-	pm.angular_velocity_max = 20.0
-	# A whole tread lifts soil along its edge. Let successive patches overlap
-	# close to the ground while the tread impressions still show through.
-	var spread := Vector2(0.72, 1.5) if track else Vector2(0.3, 1.0)
-	var tint := Color(0.48, 0.42, 0.32, 0.19) if track else Color(0.52, 0.47, 0.38, 0.45)
-	pm.scale_curve = _curve([Vector2(0, spread.x), Vector2(1, spread.y)])
-	pm.color_ramp = _ramp([0.0, 0.15, 1.0], [Color(0.52, 0.47, 0.38, 0.0), tint, Color(0.56, 0.52, 0.45, 0.0)])
-	pm.scale_min *= DUST_GROW
-	pm.scale_max *= DUST_GROW
-	var d := _sys(int(20 * size) if track else int(26 * size), 1.55 if track else 2.6, pm, dust_smoke_mat)
+	pm.damping_min = 0.4
+	pm.damping_max = 0.7
+	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(1, 1.4)])
+	var a0 := 0.3 if track else 0.42
+	pm.color_ramp = _ramp([0.0, 0.12, 1.0], [Color(0.7, 0.6, 0.46, 0.0), Color(0.7, 0.6, 0.46, a0), Color(0.74, 0.65, 0.52, 0.0)])
+	var d := _sys(int(16 * size) if track else int(22 * size), 1.8 if track else 2.4, pm, dust_haze_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0
 	d.emitting = false
-	baked(d, DUST_F0, DUST_F1, 0.8)
 	d.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
 	var near := part(d)
-	# The cloud a vehicle leaves over dry ground: the puffs at the wheels
-	# boil up into a billow taller than the vehicle that hangs along its route
-	# and drifts off downwind, seen from far off. With volumetric fog the air
-	# itself carries it (DustTrails); without (Low, the browser) these do.
-	# It is thrown up hardest right behind the wheels, then slows, spreads
-	# and thins as it drifts: soft and broad, the warm tan of the ground it
-	# came off, not a string of small lumps lying on the grass. A few big,
-	# faint puffs overlap into that haze better than many small ones. (The
-	# lift must outlast the drag, or the cloud sits flat on the ground.)
-	pm = _pm(Vector3.UP, 25.0, 0.9, 1.8, Vector3(0, 0.05, 0) + WIND * 0.6, 5.0 * size, 8.0 * size)
+	# The cloud a vehicle leaves over dry ground: thrown up hardest just
+	# behind it, then slowing, spreading and thinning into a broad band of
+	# haze that hangs along its route and drifts off downwind, seen from far
+	# off. With volumetric fog the air itself carries it (DustTrails);
+	# without (Low, the browser) this does. (Its lift must outlast its drag,
+	# or it sits flat on the ground.)
+	pm = _pm(Vector3.UP, 25.0, 0.8, 1.5, Vector3(0, 0.04, 0) + WIND * 0.6, 3.6 * size, 5.4 * size)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.4, 0.3, 0.6) if track else Vector3(1.2 * size, 0.3, 0.6)
 	pm.damping_min = 0.2
 	pm.damping_max = 0.3
-	pm.angular_velocity_min = -5.0
-	pm.angular_velocity_max = 5.0
-	pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 2.2)])
-	pm.color_ramp = _ramp([0.0, 0.12, 0.55, 1.0], [Color(0.76, 0.62, 0.45, 0.0), Color(0.76, 0.62, 0.45, 0.55), Color(0.78, 0.66, 0.5, 0.3), Color(0.8, 0.7, 0.56, 0.0)])
-	pm.scale_min *= DUST_GROW
-	pm.scale_max *= DUST_GROW
-	var b := _sys(int(20 * size) if track else int(32 * size), 6.5, pm, dust_smoke_mat)
+	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.3, 1.0), Vector2(1, 2.3)])
+	pm.color_ramp = _ramp([0.0, 0.1, 0.5, 1.0], [Color(0.72, 0.61, 0.46, 0.0), Color(0.72, 0.61, 0.46, 0.36), Color(0.75, 0.65, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
+	# (many faint sprites overlapping into one band, not a few lumps)
+	var b := _sys(int(18 * size) if track else int(28 * size), 7.0, pm, dust_haze_mat)
 	b.one_shot = false
 	b.explosiveness = 0.0
 	b.randomness = 0.4
 	b.emitting = false
-	# (the bake's later frames: billows already spreading out)
-	# (the browser's renderer lights it darker, near the road's own colour:
-	# it needs more body there to stand out from what it came off)
-	baked(b, DUST_F0 + 12.0, DUST_F1 + 6.0, 3.2 if gl else 1.0)
 	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
 	b.name = "Billow"
-	b.position.y = 0.6
+	b.position.y = 0.4
 	var billow := part(b)
 	near.add_child(billow)
 	near.set_meta(&"billow", billow)
@@ -2491,6 +2479,82 @@ func _view_process(dt: float) -> void:
 const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age * 0.25, -age * 0.4)).r;
 	float drops_b = texture(noise_tex, nuv * 19.0 + vec2(0.61, age * 0.3)).g;
 	a = min(a * smoothstep(0.4 + age * 0.12, 0.6 + age * 0.12, drops_a * 0.55 + drops_b * 0.45) * 1.7, 1.0);"""
+
+## Dust a vehicle raises (make_dust). Not smoke: no billows rolling over
+## each other, but a fine haze, smooth with faint wisps in it, wider than it
+## is tall, thickest low down where the heavier grit falls back, and glowing
+## where the sun is behind it, as fine dust scatters light forward. Each
+## sprite is a wide low ellipse; many faint ones overlapping make one band.
+## Two noise reads a pixel and no instance uniforms: cheap on any renderer.
+const DUST_HAZE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define NDC_Z(d) ((d) * 2.0 - 1.0)
+#else
+#define NDC_Z(d) (d)
+#endif
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
+uniform float sun_energy = 1.5;
+uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
+uniform float amb_energy = 0.6;
+uniform float body = 1.0;  // more where the renderer lights it darker
+
+varying float age;
+varying float rnd;
+varying float soft_depth;
+varying float back;
+
+void vertex() {
+	// facing the camera but kept upright, and stretched wide and low
+	vec3 right = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z) + vec3(1e-4, 0.0, 0.0));
+	vec3 up = vec3(0.0, 1.0, 0.0);
+	vec3 fwd = cross(right, up);
+	float bs = length(MODEL_MATRIX[0].xyz);
+	mat4 mw = mat4(vec4(right * bs * 1.7, 0.0), vec4(up * bs * 0.85, 0.0), vec4(fwd * bs, 0.0), MODEL_MATRIX[3] + vec4(0.0, bs * 0.18, 0.0, 0.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mw;
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	soft_depth = clamp(bs * 0.45, 0.1, 2.5);
+	age = INSTANCE_CUSTOM.y;
+	rnd = fract(sin(float(INSTANCE_ID) * 12.9898) * 43758.5453);
+	// (light through it towards the camera: the sun behind the dust)
+	vec3 lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+	back = pow(clamp(-lv.z, 0.0, 1.0), 3.0);
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	p.y = -p.y;
+	vec2 o = vec2(rnd * 7.13, rnd * 3.71);
+	float drift = age * 0.08;
+	// a gentle, slow wobble to the outline, never a hard edge
+	float n1 = texture(noise_tex, UV * vec2(0.45, 0.3) + o + vec2(drift, drift * 0.4)).r;
+	// fine wisps, drawn out sideways as the air carries them
+	float n2 = texture(noise_tex, UV * vec2(0.9, 2.6) + o * 1.7 + vec2(-drift * 1.6, 0.0)).g;
+	float r = length(p * vec2(1.0, 1.15)) + (n1 - 0.5) * 0.45;
+	float a = 1.0 - smoothstep(0.15, 1.0, r);
+	a *= a;
+	a *= 0.7 + 0.45 * n2;
+	// thicker low down, thinning to the top
+	a *= mix(1.0, 0.45, smoothstep(-0.7, 0.9, p.y));
+	a *= COLOR.a * body;
+	float dz = texture(depth_tex, SCREEN_UV).r;
+	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
+	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
+	// lit through, not round: sky from above, sun soft all over, and a glow
+	// in its thin parts where the sun is behind it
+	float top = 0.75 + 0.25 * (p.y * 0.5 + 0.5);
+	vec3 col = COLOR.rgb * (amb_col * amb_energy * top + sun_col * sun_energy * (0.55 + 0.2 * n1));
+	col += COLOR.rgb * sun_col * sun_energy * back * (1.0 - a) * 0.9;
+	ALBEDO = col;
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+
 
 const SMOKE_SHADER := """
 shader_type spatial;
