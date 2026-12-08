@@ -1362,8 +1362,8 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	# many small short-lived tongues, low and bent over by the wind, rather
 	# than a few tall ones climbing on their own heat
 	Mats.set_material(fl, grass_flame_mat)
-	pm_set(fl, &"scale_min", 0.4)
-	pm_set(fl, &"scale_max", 0.75)
+	pm_set(fl, &"scale_min", 0.25)
+	pm_set(fl, &"scale_max", 0.8)
 	pm_set(fl, &"initial_velocity_min", 0.1)
 	pm_set(fl, &"initial_velocity_max", 0.5)
 	pm_set(fl, &"gravity", Vector3(0, 0.9, 0) + WIND * 1.1)
