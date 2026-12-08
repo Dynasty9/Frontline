@@ -2762,7 +2762,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
   (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
   and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
-  (`_atgm_view`). Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  (`_atgm_view`). Behind it the missile pays out its two control wires (`GuideWire`): they lie along the way it
+  flew and settle to the ground, already down by the launcher while its end is still in the air, a faint thread
+  that catches the sun in twinkling points along the reflection cone of a thin round wire, broken up by the wire's
+  crinkle off the bobbin; cut when the missile goes, they lie across the field for half a minute. Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
   227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
   while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
   is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along
