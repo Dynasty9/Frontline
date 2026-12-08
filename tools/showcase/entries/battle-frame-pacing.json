@@ -1,0 +1,18 @@
+{
+  "entry": "changelog/unreleased/battle-frame-pacing.md",
+  "summary": "The command HUD spends less CPU time refreshing squad orders and the selected squad's command card.",
+  "medium": "measurement",
+  "stage": "tests/hud_orders_benchmark.tscn",
+  "rationale": "Time both HUD operations directly with the same 500 soldiers, 100 squads, one selected squad and a replacement team summary every 30 updates.",
+  "source_ref": "a47d03f7a2476641def9886714e95103a6efb762 and the changed working tree",
+  "capture": {
+    "command": "taskset -c 0 godot --headless --path . res://tests/hud_orders_benchmark.tscn",
+    "conditions": "Godot 4.7.2, Linux x86_64. Copy the same fixture into the original checkout. Alternate original and changed scripts three times. Values in the entry are the median of the three per-run percentiles in milliseconds.",
+    "original_p50_ms": [0.305, 0.291, 0.291],
+    "changed_p50_ms": [0.076, 0.076, 0.077],
+    "original_p99_ms": [0.651, 0.456, 0.514],
+    "changed_p99_ms": [0.194, 0.186, 0.220]
+  },
+  "sources": [],
+  "output": null
+}
