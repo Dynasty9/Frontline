@@ -115,6 +115,8 @@ var drones: Array = []
 
 const HCELL := 12.0
 var _uhash := {}
+var _scan_teams: Dictionary[Vector2i, int] = {}
+var _scan_neighbours := {}
 var perception_cells: Array[Vector2i] = []
 var perception_min_d2 := PackedFloat32Array()
 var perception: RefCounted
@@ -2433,6 +2435,8 @@ func _rebuild_uhash() -> void:
 			var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
 			nearest = minf(nearest, gap.length_squared())
 			perception_min_d2[i] = nearest
+	var previous_teams := _scan_teams
+	_scan_teams = {}
 	_uhash.clear()
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
@@ -2466,6 +2470,8 @@ func _rebuild_uhash() -> void:
 			contact_values[contact_count + 1] = v.position.z
 			contact_values[contact_count + 2] = factor
 			contact_count += 3
+	if previous_teams != _scan_teams:
+		_scan_neighbours.clear()
 	if perception:
 		contact_meta.resize(contact_count)
 		contact_values.resize(contact_count)
@@ -2479,6 +2485,24 @@ func _hadd(e: Entity) -> void:
 		a = []
 		_uhash[k] = a
 	a.append(e)
+	if not perception and e.team >= 0:
+		_scan_teams[k] = _scan_teams.get(k, 0) | (1 << e.team)
+
+
+## Men in the same patch of ground search the same occupied cells, nearest
+## first. Their individual range, concealment and line of sight still decide
+## which contacts they see. Only cell membership is shared across ticks.
+func scan_neighbours(cell: Vector2i, team: int) -> PackedInt32Array:
+	var cache_key := Vector3i(cell.x, cell.y, team)
+	if _scan_neighbours.has(cache_key):
+		return _scan_neighbours[cache_key]
+	var found := PackedInt32Array()
+	var enemy_bits := ~(1 << team) if team >= 0 else -1
+	for i in perception_cells.size():
+		if int(_scan_teams.get(cell + perception_cells[i], 0)) & enemy_bits:
+			found.append(i)
+	_scan_neighbours[cache_key] = found
+	return found
 
 
 ## Soldiers (not hidden) and vehicles within r of p. Server only.
