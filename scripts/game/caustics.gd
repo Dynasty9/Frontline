@@ -12,7 +12,7 @@ extends MeshInstance3D
 ## surface to a little above it, drawn after the scene: each pixel inside one
 ## finds what's there from the depth buffer and, if it stands just above water
 ## that's close by, adds a share of its own colour back, in the web's pattern.
-## The boxes tile without overlapping and each pixel only counts the box its
+## Adjacent wet tiles share boxes without overlapping and each pixel only counts the box its
 ## point lies in, so nothing is lit twice. High Water quality and up only (the
 ## browser's Medium has the bed's caustics alone); looks only.
 
@@ -54,6 +54,8 @@ func build(water: WaterView) -> void:
 	var uv2 := PackedVector2Array()
 	var y0 := WaterMap.LEVEL - BELOW
 	var y1 := WaterMap.LEVEL + ABOVE
+	var lit := PackedByteArray()
+	lit.resize(n * n)
 	for z in n:
 		for x in n:
 			var near := false
@@ -63,10 +65,12 @@ func build(water: WaterView) -> void:
 					var zz := z + dz
 					if xx >= 0 and zz >= 0 and xx < n and zz < n and wet[zz * n + xx] == 1:
 						near = true
-			if not near:
-				continue
-			var a := Vector2(-MapDims.HALF + x * TILE, -MapDims.HALF + z * TILE)
-			_box(verts, uv, uv2, Vector3(a.x, y0, a.y), Vector3(a.x + TILE, y1, a.y + TILE))
+			if near:
+				lit[z * n + x] = 1
+	for r in _light_rects(lit, n):
+		var a := Vector2(r.position) * TILE - Vector2.ONE * MapDims.HALF
+		var b := Vector2(r.end) * TILE - Vector2.ONE * MapDims.HALF
+		_box(verts, uv, uv2, Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y))
 	if verts.is_empty():
 		mesh = null
 		return
@@ -78,6 +82,33 @@ func build(water: WaterView) -> void:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh = m
+
+
+## The depth and shore mask locate the lit surface within each box. Joining
+## identical runs on successive rows removes the internal faces along a shore.
+static func _light_rects(lit: PackedByteArray, n: int) -> Array[Rect2i]:
+	var boxes: Array[Rect2i] = []
+	var previous := {}
+	for z in n:
+		var current := {}
+		var x := 0
+		while x < n:
+			if lit[z * n + x] == 0:
+				x += 1
+				continue
+			var start := x
+			while x < n and lit[z * n + x] != 0:
+				x += 1
+			var run := Vector2i(start, x)
+			var index: int = previous.get(run, -1)
+			if index < 0:
+				index = boxes.size()
+				boxes.append(Rect2i(start, z, x - start, 1))
+			else:
+				boxes[index].size.y += 1
+			current[run] = index
+		previous = current
+	return boxes
 
 
 ## How bright the web is: the sun on the water (none under cloud or at night).

@@ -3547,15 +3547,29 @@ float hgt(vec2 p) {
 	return texture(detail_tex, p / 9.0).r * 0.6 + texture(detail_tex, p / 2.3 + 0.31).r * 0.4;
 }
 
-vec4 surface_color(float layer, vec3 p, vec3 weights) {
-	vec4 x = texture(material_colors, vec3(p.zy, layer));
-	vec4 y = texture(material_colors, vec3(p.xz, layer));
-	vec4 z = texture(material_colors, vec3(p.xy, layer));
+// On level ground the side projections together contribute less than one
+// part in 65536. Retain their original mip footprints where the hillside turns.
+bool top_projection(vec3 weights) {
+	return weights.x + weights.z < (1.0 / 65536.0);
+}
+
+// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
+vec3 scan_linear(vec3 c) {
 	if (OUTPUT_IS_SRGB) {
-		x.rgb = mix(x.rgb / 12.92, pow((x.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), x.rgb));
-		y.rgb = mix(y.rgb / 12.92, pow((y.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), y.rgb));
-		z.rgb = mix(z.rgb / 12.92, pow((z.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), z.rgb));
+		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 	}
+	return c;
+}
+
+vec4 surface_color(float layer, vec3 p, vec3 weights) {
+	vec3 dx = dFdx(p), dy = dFdy(p);
+	vec4 y = texture(material_colors, vec3(p.xz, layer));
+	y.rgb = scan_linear(y.rgb);
+	if (top_projection(weights)) { return y; }
+	vec4 x = textureGrad(material_colors, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_colors, vec3(p.xy, layer), dx.xy, dy.xy);
+	x.rgb = scan_linear(x.rgb);
+	z.rgb = scan_linear(z.rgb);
 	return x * weights.x + y * weights.y + z * weights.z;
 }
 
@@ -3571,18 +3585,28 @@ vec4 surface_scan(vec3 uv) {
 
 // Normal XY, baked crevice visibility and roughness share one linear-data texture.
 vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-	vec4 x = surface_scan(vec3(p.zy, layer));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// This renderer uses a flat normal and the same crevice and roughness on every face.
+	mapped = geometric;
+	return vec2(0.8, 0.9);
+#else
+	vec3 dx = dFdx(p), dy = dFdy(p);
 	vec4 y = surface_scan(vec3(p.xz, layer));
-	vec4 z = surface_scan(vec3(p.xy, layer));
-	vec2 nx = x.rg * 2.0 - 1.0;
 	vec2 ny = y.rg * 2.0 - 1.0;
-	vec2 nz = z.rg * 2.0 - 1.0;
-	// A flat detail map must preserve the terrain normal, including negative faces.
-	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
 	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
+	if (top_projection(weights)) {
+		mapped = normalize(ty);
+		return y.ba;
+	}
+	vec4 x = textureGrad(material_surfaces, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_surfaces, vec3(p.xy, layer), dx.xy, dy.xy);
+	vec2 nx = x.rg * 2.0 - 1.0;
+	vec2 nz = z.rg * 2.0 - 1.0;
+	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
 	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
 	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
 	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
+#endif
 }
 
 vec3 surface_relief(vec3 normal, float height, float strength) {
@@ -3593,14 +3617,6 @@ vec3 surface_relief(vec3 normal, float height, float strength) {
 	float det = dot(dx, r1);
 	vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
 	return normalize(normal - gradient * strength / max(abs(det), 0.000001));
-}
-
-// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
-vec3 scan_linear(vec3 c) {
-	if (OUTPUT_IS_SRGB) {
-		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-	}
-	return c;
 }
 
 float height_blend(float bed, float deposit, float coverage) {
@@ -3772,9 +3788,17 @@ void fragment() {
 	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
 	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
-	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
-	float here = dfm(p);
+	// The playable height and its undug geology share a texel. The scenery
+	// beyond the boundary is never dug, so both heights there are the same.
+	bool outside = edge >= __MAP_HALF__;
+	vec2 heights;
+	if (outside) {
+		heights = vec2(backdrop(p));
+	} else {
+		heights = terrain_heights(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
+	}
+	float here = heights.x;
+	float geology = heights.y;
 	float hd = here - geology;
 	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
 	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
@@ -3787,7 +3811,8 @@ void fragment() {
 	float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
 	float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
 	float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
-	if (terrain_detail && edge >= __MAP_HALF__) {
+	vec2 ground_gradient = vec2(rx, rz);
+	if (terrain_detail && outside) {
 		// Distant crags finer than the scenery mesh still catch the light, and break
 		// the snow and bare rock on steep faces into ribs and gullies.
 		float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
@@ -4488,10 +4513,14 @@ void fragment() {
 	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
 	// Small craters need the height field's quarter-metre spacing. Sampling
 	// two metres either side can skip their walls and shade a dug bowl flat.
-	float de = mix(max(2.0, normal_step), 0.25, smoothstep(0.002, 0.03, abs(hd)));
-	float gx = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
-	float gz = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
-	n = normalize(n + vec3(-gx, 0.0, -gz));
+	// On the scenery this is the same 16 m slope already sampled above,
+	// before the extra shading on the crags.
+	if (!outside) {
+		float de = mix(2.0, 0.25, smoothstep(0.002, 0.03, abs(hd)));
+		ground_gradient.x = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
+		ground_gradient.y = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
+	}
+	n = normalize(n + vec3(-ground_gradient.x, 0.0, -ground_gradient.y));
 	vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
 	n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
 	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));

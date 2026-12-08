@@ -304,10 +304,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 		# (only now: an object given a material whose shader has no code yet
 		# draws with the engine's plain white one, and still does once it has)
 		_make_patches()
-	if flow_tex == null or w.rivers != _flow_of:
-		_flow_of = w.rivers.duplicate()
-		flow_tex = ImageTexture.create_from_image(flow_image(w.rivers))
-		mat.set_shader_parameter("flow_tex", flow_tex)
+	_set_river_flow(w.rivers)
 	for m in [mat, patch_mat]:
 		Mats.set_shared(m, "water_mask", mask_tex)
 		Mats.set_shared(m, "sea_x", _sea_x)
@@ -460,6 +457,13 @@ func _lay_tiles() -> void:
 	pm.size = Vector2(TILE, TILE)
 	pm.subdivide_width = int(TILE_SUB[maxi(quality, 0)])
 	pm.subdivide_depth = int(TILE_SUB[maxi(quality, 0)])
+	# Only salt water moves the vertices. Keep a four-metre grid on flat water
+	# for the lights interpolated between vertices on Compatibility.
+	var flat := PlaneMesh.new()
+	flat.size = pm.size
+	flat.subdivide_width = TILE_SUB[0] if Vfx.gl else 0
+	flat.subdivide_depth = flat.subdivide_width
+	var inland_limit := _sea_x - WaterMap.COAST_REACH - MapDims.SIZE / _mask.get_width()
 	var extensions: Array[Rect2] = []
 	for tip in river_tips:
 		if tip.z <= 0.0:
@@ -492,29 +496,47 @@ func _lay_tiles() -> void:
 						break
 			if not wet:
 				continue
-			var mi := MeshInstance3D.new()
-			mi.mesh = pm
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.extra_cull_margin = 2.0  # (the waves lift it and carry it about)
-			mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
-			add_child(mi)
-			_tiles.append(mi)
+			# Outside the map the scenery makes its own islands. Inside, allow a
+			# texel for the water mask's linear filtering at the edge of the sea.
+			var center := r.get_center().abs()
+			var inside := maxf(center.x, center.y) + TILE * 0.5 < MapDims.HALF
+			var still := water.coast.is_empty() or (inside and r.end.x < inland_limit)
+			_add_surface(r, flat if still else pm)
 	# The detailed battlefield water must not expose a square cut through the scenery.
 	for ring in [[-x0, MapDims.HALF + 2400.0, 16.0], [MapDims.HALF + 2400.0, MapDims.HALF + 8000.0, 128.0]]:
 		for r: Rect2 in sea_surround_rects(ring[0], ring[1], _sea_x):
-			var distant := PlaneMesh.new()
-			distant.size = r.size
-			distant.subdivide_width = maxi(0, ceili(r.size.x / float(ring[2])) - 1)
-			distant.subdivide_depth = maxi(0, ceili(r.size.y / float(ring[2])) - 1)
-			var mi := MeshInstance3D.new()
-			mi.mesh = distant
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.extra_cull_margin = 2.0
-			mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
-			add_child(mi)
-			_tiles.append(mi)
+			_lay_distant_surface(r, float(ring[2]))
+
+
+## A long strip's bounding box reaches past both sides of the camera. Split
+## along existing grid lines so the renderer can cull most of the distant sea.
+func _lay_distant_surface(r: Rect2, spacing: float) -> void:
+	const BLOCK := 64
+	var cells := Vector2i((r.size / spacing).ceil())
+	var step := r.size / Vector2(cells)
+	var meshes := {}
+	for z in range(0, cells.y, BLOCK):
+		for x in range(0, cells.x, BLOCK):
+			var count := Vector2i(mini(BLOCK, cells.x - x), mini(BLOCK, cells.y - z))
+			var plane: PlaneMesh = meshes.get(count)
+			if plane == null:
+				plane = PlaneMesh.new()
+				plane.size = Vector2(count) * step
+				plane.subdivide_width = count.x - 1
+				plane.subdivide_depth = count.y - 1
+				meshes[count] = plane
+			_add_surface(Rect2(r.position + Vector2(x, z) * step, plane.size), plane)
+
+
+func _add_surface(r: Rect2, plane: PlaneMesh) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 2.0  # the waves lift it and carry it about
+	mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
+	add_child(mi)
+	_tiles.append(mi)
 
 
 static func sea_surround_rects(inner: float, outer: float, shore: float) -> Array[Rect2]:
@@ -563,6 +585,16 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 						return tips
 	tips.resize(8)
 	return tips
+
+
+## A pond or an open coast has no current map to upload or sample.
+func _set_river_flow(rivers: Array) -> void:
+	if rivers == _flow_of:
+		return
+	_flow_of = rivers.duplicate(true)
+	flow_tex = null if rivers.is_empty() else ImageTexture.create_from_image(flow_image(rivers))
+	mat.set_shader_parameter("flow_tex", flow_tex)
+	mat.set_shader_parameter("has_river_flow", flow_tex != null)
 
 
 ## The rivers' current for the surface, FLOW_N texels across the map: the
@@ -1150,6 +1182,7 @@ uniform sampler2D caustic_tex : filter_linear_mipmap, repeat_enable;
 uniform float caustic_k = 1.0;  // the sun's share in them (none under cloud)
 #endif
 // the rivers' current (WaterView.flow_image)
+uniform bool has_river_flow = false;
 uniform sampler2D flow_tex : hint_default_black, filter_linear, repeat_disable;
 // what disturbs the water (WaterView's deformation layer): how far it lifts
 // the surface (m), the foam on it, the air churned under it
@@ -1473,7 +1506,10 @@ void fragment() {
 	}
 	// the current: a river runs down its bed (fastest in mid-stream, slack
 	// under the banks), the sea's chop runs before the wind, a pond's barely drifts
-	vec4 fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	vec4 fl = vec4(0.0);
+	if (has_river_flow) {
+		fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	}
 	float river = (1.0 - salt) * step(0.5, fl.b);
 	float across = fl.b - 2.0;
 	float spd = clamp(1.0 - across * across, 0.2, 1.0);
