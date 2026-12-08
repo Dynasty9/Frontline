@@ -6,7 +6,7 @@
   "summary": "An illumination flare's parachute no longer burns to a flat white disc, and its smoke no longer glows as one white rope: the canopy glows in the charge's light with its gores showing, and the smoke blazes beside the charge and dims up the column.",
   "medium": "still",
   "stage": "Game scenario off-screen: --scenario=convoy --seed=3 at night, a star shell burst over (-12, 0) at 1 s (FL_DEBUG_FLARE_AT=-12,0,1), seen at 30 s when it hangs 25 m over (25, 12). Before from 7aef044b (main), after from this branch; the flare's path comes from the seed and is the same in both.",
-  "rationale": "The change is how the canopy and the smoke are lit, which a matched still pair shows directly: a close crop for the cloth, seams and lines, and a wider one for the smoke column.",
+  "rationale": "The change is how the canopy and the smoke are lit, which a matched still pair shows directly: a close crop for the cloth, seams and lines, and a wider one for the smoke column. The dust fix is a matched before/after still of a convoy's dust under the flare's light, where the change is plain.",
   "source_ref": "dines/projectiles-round7 (Godot 4.7.2, Windows). Frames from --screenshot, composed with PIL.",
   "sources": [
     {
@@ -18,6 +18,11 @@
       "file": "changelog/unreleased/star-shell-canopy/flare-before-after.jpg",
       "sha256": "5acb7fb17e64334ed323166246e1de8f8fee7e8a2caedb3512c4703ff0845c0c",
       "caption": "Before | after: crops x420-1180 y60-560: --preset=high (tools/launch.py look) --scenario=convoy --seed=3 --mood=night --nohud --focus=25,12 --zoom=60 --pitch=10 --shot-at=30."
+    },
+    {
+      "file": "changelog/unreleased/star-shell-canopy/flare-dust-before-after.jpg",
+      "sha256": "a576e9ed35898f6a6f2a6171bc3a8f4ded5c2d8a7c14b36f41b7fe87ce2e1f6c",
+      "caption": "Before | after, crops x850-1600 y260-800 of the frame at 4.4 s, each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=90 --pitch=-4, FL_DEBUG_FLARE_AT=-12,30,3 (a star shell bursting 70 m over a point 30 m past the focus at 3 s; the flare itself is above the frame). Before without AirLights.steady_energy, after with it."
     }
   ],
   "output": null
