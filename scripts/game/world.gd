@@ -1972,10 +1972,10 @@ func _load_tick() -> void:
 	load_spare_us = maxi(0, LOAD_SLICE_US - (Time.get_ticks_usec() - t0))
 
 
-## (client, loading) What this frame's _load_tick left of its slice: the
-## scenery in view is built with it too (StructureView), so a frame of the
-## loading screen does as much once the entities are all in as it did while
-## they came.
+## (client, loading) What this frame's _load_tick left of its slice:
+## StructureView spends that as well on the scenery in view, so a frame of
+## the loading screen does as much once the entities are all in as it did
+## while they came.
 var load_spare_us := 0
 
 
