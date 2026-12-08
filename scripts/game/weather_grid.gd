@@ -21,8 +21,8 @@ extends RefCounted
 ## cells drift by a sub-cell offset the shaders sample with, and the whole grid
 ## shifts a cell downwind once the offset reaches one (upwind, fresh air comes
 ## in). So there's no numerical smearing and no per-cell advection to work out.
-## The cells are swept a few rows a frame (SWEEP_FRAMES for the lot), and the
-## texture goes up once a sweep.
+## The cells are swept a few rows a frame (SWEEP_TIME for the lot, however
+## many frames that is), and the texture goes up once a sweep.
 
 const MIST := 0
 const RAIN := 1
@@ -31,7 +31,11 @@ const SMOKE := 3
 ## How fast the air near the ground drifts with the wind (m/s): slower than the
 ## clouds above (CloudShadow.SPEED).
 const DRIFT := 2.2
-## Frames a sweep of the whole grid is spread over.
+## Seconds a sweep of the whole grid is spread over, and the fewest frames.
+## (It was ten frames alone: the air changes over a dozen seconds and more, so
+## a fast computer swept and uploaded it many times a second for nothing, and
+## paid for it every frame. A slow one still takes ten frames, as before.)
+const SWEEP_TIME := 0.4
 const SWEEP_FRAMES := 10
 ## Half-lives (s) of what isn't topped up: dust settles over a few tens of
 ## seconds (a column's route stays marked for a while), smoke hangs longer.
@@ -80,6 +84,7 @@ var _img: Image
 var _wind := Vector2.ONE
 var _air_t := 0.0  # total drift (m) along the wind, for the rain's bands
 var _row := 0  # the next row the sweep does
+var _rows_due := 0.0  # rows of the sweep owed (SWEEP_TIME), a fraction carried over
 var _sweep_dt := 0.0  # the time the sweep under way covers
 var _src_t := 0.0
 ## (a peer isn't sent the vehicles' speeds: how fast each goes comes from
@@ -231,12 +236,16 @@ func tick(dt: float) -> void:
 	if _src_t <= 0.0:
 		_src_t = 0.5
 		_sources(0.5)
-	var rows := ceili(float(n) / SWEEP_FRAMES)
+	var most := ceili(float(n) / SWEEP_FRAMES)
+	_rows_due = minf(_rows_due + float(n) * dt / SWEEP_TIME, most)
+	var rows := floori(_rows_due)
+	_rows_due -= rows
 	for z in range(_row, mini(n, _row + rows)):
 		_sweep_row(z, _sweep_dt)
 	_row += rows
 	if _row >= n:
 		_row = 0
+		_rows_due = 0.0
 		_sweep_dt = 0.0
 		_upload_all()
 	elif shifted:
@@ -362,17 +371,29 @@ func _sweep_row(z: int, dt: float) -> void:
 	var zu := maxi(z - 1, 0) * n
 	var zd := mini(z + 1, n - 1) * n
 	var r := z * n
+	# (_targets for each cell of the row, with the weather's own share looked
+	# up once: a frame's sweep is hundreds of cells)
+	var a: Array = MOOD_AIR.get(mood, MOOD_AIR.day)
+	var mist_dry := float(a[0])
+	var mist_low := float(a[1])
+	var rain_air := float(a[2])
+	var dust_air := float(a[3]) * (1.0 - wet)
+	var steam := wet * 0.25 * (1.0 if not Atmosphere.is_rain(mood) else 0.3)
 	for x in n:
 		var i := r + x
-		var t := _targets(x, z)
-		mist[i] += (t.x - mist[i]) * km
-		rain[i] += (t.y - rain[i]) * kr
+		var low := _low[i]
+		var t_rain := rain_air
+		if rain_air > 0.0:
+			t_rain = _targets(x, z).y
+		var t_mist := lerpf(mist_dry, mist_low, low) + steam * (0.4 + 0.6 * low)
+		mist[i] += (t_mist - mist[i]) * km
+		rain[i] += (t_rain - rain[i]) * kr
 		var xl := r + maxi(x - 1, 0)
 		var xr := r + mini(x + 1, n - 1)
 		var dn := (dust[xl] + dust[xr] + dust[zu + x] + dust[zd + x]) * 0.25
 		var sn := (smoke[xl] + smoke[xr] + smoke[zu + x] + smoke[zd + x]) * 0.25
 		var d := lerpf(dust[i], dn, sp) * kd
-		dust[i] = d + (t.z - d) * (1.0 - kd)
+		dust[i] = d + (dust_air - d) * (1.0 - kd)
 		smoke[i] = lerpf(smoke[i], sn, sp) * ks
 
 

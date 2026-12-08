@@ -396,3 +396,43 @@ that total. The retained client reported about 4400 draw calls, render CPU p50
 material coordinates, wind, charring and falling; no tree batching or visual
 simplification was introduced in this pass. Neither a server-language rewrite
 nor fewer perception candidates is established as a safe solution by this data.
+
+## Vehicles, their visuals and the weather grid (8 December 2026)
+
+Measured on the 4-core Linux cloud VM (Godot 4.7.2, native extension built),
+stress case 480 + 20 vehicles, combat, 2 km, seed 3, alternating with `main`.
+
+- **Vehicle target scan** (`Vehicle._scan`) cast a sight line at every enemy
+  in range that outscored the best so far, in hash order: about 34 rays a scan
+  with 72 candidates. Now the candidates are scored first and tested best
+  first (the same pick when every one is tested), at most `SCAN_RAYS` (8) a
+  scan, and one found hidden is passed over for `SCAN_BLOCKED_HOLD` (1 s).
+  Scan 1.07 → 0.60 ms/tick (detail timers, measured with the stagger below).
+  Not kept: starting each vehicle's `scan_t` at `eid % 15` ticks, to spread
+  the scans of vehicles put down together. It changed who fired first, and
+  six vehicle-fight tests failed (commander, paradrop, scenarios air-sea and
+  armour); without it they pass.
+- **Way-ahead checks** (`Nav.can_step`) looked the water up at every half
+  metre through three properties; now the water and grid are fetched once and
+  only WATER/SHALLOW cells ask `WaterMap.too_deep`, which also answers dry
+  ground first (exact: same results).
+- Paired, 3 pairs on the final build: vehicles+projectiles 3.83 → 2.68
+  ms/tick mean; tick p95 66.6 → 59.5 ms; worst tick unchanged (107 → 107, one
+  new run at 138). Six earlier pairs with the stagger: 4.32 → 3.15, p95 70.9
+  → 62.5. Soldier cost unchanged within noise. Battles diverge from `main` on
+  the same seed (different dice once a scan picks differently).
+- **Vehicle visuals**: on the reference PC (RTX 3090, i9-11900K, busy with
+  other Godot processes) the rendered 480 + 20 run showed the client CPU-bound
+  in GDScript (process p50 70–100 ms, GPU p50 17–36 ms), vehicles 3.0–4.5 ms a
+  frame. A tank is 90–120 visual instances. Off the screen (frustum planes
+  with a 14 m margin, shared per frame) or in the fog, `_view_process` now
+  skips the gun's lay, machine-gun laying, suspension, wheels and aerials.
+  Lavapipe rendered runs (320x180, low, no HUD), 3 pairs: vehicles view
+  1.70 / 1.60 / 1.74 → 0.90 / 0.87 / 0.85 ms a frame.
+- **Weather grid** (`WeatherGrid.tick`): the sweep was ten frames, so its cost
+  rose with frame rate. Now at least 0.4 s and at least ten frames, with the
+  mood's targets looked up once a row. A 20 s grid-only benchmark on a 2 km
+  map: 30 FPS 0.66 → 0.28, 60 FPS 0.50 → 0.15, 144 FPS 0.47 → 0.07 ms a frame.
+- Not changed: cosmetic terrain collision and smoke shadow (each ≤ 0.2 ms a
+  frame on the PC), projectile and effect views (≤ 0.3 ms). The client's
+  largest costs are distant soldiers and the HUD overlays, outside this pass.
