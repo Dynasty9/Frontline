@@ -1114,9 +1114,7 @@ func _alive(dt: float) -> void:
 		# the player has him (but is knocked about and hurt as any man is, above)
 		CommanderBody.tick(self, dt)
 		return
-	think_t -= dt
-	if think_t <= 0.0:
-		think_t = 0.24 + world.rng.randf() * 0.1
+	if _think_due(dt):
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
 			return
@@ -1784,11 +1782,11 @@ func _settle_y_work(dt: float) -> void:
 ## reported to his squad, no fire, no reload, nothing to do but keep watch)
 ## changes nothing anyone could see from one thirtieth of a second to the
 ## next. So his fight tick (posture, the weapon, facing his sector, idling)
-## runs every third tick, on all the time gathered meanwhile. The moment
+## runs every sixth tick, on all the time gathered meanwhile. The moment
 ## anything happens he's back on every tick, at once. Half or more of
 ## a big battle's men are like this at any moment, and the fight tick is the
 ## largest part of what a man costs.
-const QUIET_EVERY := 3
+const QUIET_EVERY := 6
 var _quiet_dt := 0.0
 var _quiet_n := -1
 
@@ -1797,6 +1795,28 @@ var _quiet_n := -1
 ## in his own sights, nothing cracking past him just now, and nothing to do
 ## with his hands - runs his fight tick every second tick.
 const ALERT_EVERY := 2
+## and with nothing about him he looks about half as often (every 0.54 to 0.64
+## s rather than 0.24 to 0.34): the first sight of an enemy walking into view
+## can come up to 0.3 s later. Anything that stops him being quiet - a round
+## past him, his squad in contact, an order to move - takes the slack back off
+## at once.
+const QUIET_THINK_SLACK := 0.3
+var _think_slack := 0.0
+
+
+## Whether he looks about and makes up his mind this tick.
+func _think_due(dt: float) -> bool:
+	think_t -= dt
+	if _think_slack > 0.0 and not (task == "" and _is_quiet()):
+		# something's happened: back to his usual pace of looking about
+		think_t -= _think_slack
+		_think_slack = 0.0
+	if think_t > 0.0:
+		return false
+	think_t = 0.24 + world.rng.randf() * 0.1
+	_think_slack = QUIET_THINK_SLACK if task == "" and _is_quiet() else 0.0
+	think_t += _think_slack
+	return true
 const ALERT_NEAR := 30.0  # an enemy this close, seen or not, and he's on every tick
 var _near_d2 := INF  # the nearest enemy he could have seen at his last look, squared
 

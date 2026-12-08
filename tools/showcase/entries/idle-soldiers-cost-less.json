@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/idle-soldiers-cost-less.md",
+  "summary": "Idle soldiers' fight work and thinking run less often; the tutorial's farm step completes when the player goes past it.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The cost change is invisible on screen, so paired tick timings are the evidence; the tutorial fix is a step that no longer stalls, shown by its test.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
