@@ -1025,6 +1025,12 @@ func scenario(sname: String) -> void:
 			var dk := _spawn("dock", Vector3(w.coast_x(dz) - 9.0, 0, dz), -PI * 0.5, 0, {"built": true})
 			if OS.has_environment("FL_DEBUG_WATER"):
 				print("NAVALSC dock=%s rhib_at=%s" % [dk.position, Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)])
+				# (the beach as it's cut, up from the waterline: the ground, and the ground before the sea was cut into it)
+				var cut := ""
+				for up in range(0, 22, 2):
+					var q := Vector3(w.coast_x(-45.0) - up, 0, -45.0)
+					cut += " %d:%.2f/%.2f" % [up, world.ground_y(q) - WaterMap.LEVEL, world.terrain.landform.height(q) - WaterMap.LEVEL]
+				print("NAVALSC beach above the sea (m up the sand: cut/uncut)" + cut)
 			dk.built = true
 			var rh = world.spawn("vehicle", {"vkind": "rhib", "team": 0, "owner": a, "pos": world.nav.nearest_boat(Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)), "yaw": PI})
 			var rq := r.spawn_squad("rifle_squad", 0, a, Vector3(w.coast_x(dz) - 20.0, 0, dz))
