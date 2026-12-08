@@ -236,6 +236,8 @@ func _draw_census(path: String) -> void:
 		if sv:
 			for k: String in ["_draw_batches", "_draw_broken", "_draw_waiting", "_batch_jobs", "_draw_members", "pending", "_pending_cells"]:
 				merging[k] = (sv.get(k) as Dictionary).size()
+			if sv.has_method("unmerged_reasons"):
+				merging["unmerged"] = sv.call("unmerged_reasons")
 		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
 	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
 
