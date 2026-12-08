@@ -29,6 +29,10 @@ var away_forces := {}
 var known := {}  # peer -> {eid: true}: what each client has been told exists
 var _reveal_t := 0.0
 var tick_ms := 0.0
+## Battle ticks run so far (SIMULATION_STEP each). Not the engine's physics
+## frames: with the skinned soldiers those run four to a tick (main.gd), so a
+## count of them overstated how far behind the battle was.
+var sim_ticks := 0
 var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
@@ -1229,6 +1233,11 @@ func _physics_process(dt: float) -> void:
 		_simulate(step)
 
 
+## Battle ticks a second of real time, at the battle's speed.
+func sim_hz() -> float:
+	return Engine.time_scale / SIMULATION_STEP
+
+
 func simulation_fraction() -> float:
 	if Engine.time_scale <= 0.0: return 0.0
 	var between_ticks := Engine.get_physics_interpolation_fraction() * Engine.time_scale / Engine.physics_ticks_per_second
@@ -1237,6 +1246,7 @@ func simulation_fraction() -> float:
 
 func _simulate(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	sim_ticks += 1
 	# (a client loading works through the cover map under the loading screen
 	# instead, by the time it takes rather than by the tick: _load_tick)
 	if terrain and loaded:
