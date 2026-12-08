@@ -589,7 +589,9 @@ then `--import`): without it the game runs its GDScript fallbacks (as on macOS a
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
-starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split).
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
+that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
+its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
 When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
 machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
