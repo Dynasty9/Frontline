@@ -150,6 +150,14 @@ test("on foot he walks, runs, crouches and fires as his player has him", async (
   assert.ok(counters.commander_shot <= 30, `no faster than the rifle fires (${counters.commander_shot} rounds in 2 s)`);
   assert.equal(now.mag + now.reserve, landed.mag + landed.reserve - counters.commander_shot, "each round out of his own magazine");
 
+  // a magazine changed with rounds still in it: topped up to a full one, never more
+  await game.order(0, "pilot_input", { missile: true, aim_yaw: 0 });
+  await game.step(4);
+  await game.order(0, "pilot_input", { aim_yaw: 0 });
+  now = await commander();
+  assert.equal(now.mag, landed.mag, `a full magazine after the change (${now.mag})`);
+  assert.equal(now.mag + now.reserve, landed.mag + landed.reserve - counters.commander_shot, "no rounds made or lost by it");
+
   // his player's hands off him, he's a soldier holding his ground, and can be given back
   await game.order(0, "unpilot");
   assert.equal((await commander()).ctl, 0, "left to himself");

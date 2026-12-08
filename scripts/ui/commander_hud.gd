@@ -130,7 +130,7 @@ func draw_hud(ci: CanvasItem, size: Vector2) -> void:
 func controls() -> Array:
 	return [
 		["moving", [["@mouse", "look"], ["foot_fwd", "forward"], ["foot_back", "back"], ["foot_left", "left"],
-			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
+			["foot_right", "right"], ["foot_sprint", "sprint (aimed: hold breath)"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
 			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
@@ -307,6 +307,12 @@ func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
 		var half := (13.0 - i * 2.5) * k
 		ci.draw_line(Vector2(c.x - half, yy), Vector2(c.x + half, yy), UiKit.fa(EYEPIECE, 0.85), 1.5)
 		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(EYEPIECE, 0.7), false)
+	# his breath: what's left to hold, under the glass (red as he gasps)
+	if cv.breath < 1.0 or cv.holding:
+		var bw := 120.0 * k
+		var by := c.y + r + 18.0 * k
+		ci.draw_line(Vector2(c.x - bw * 0.5, by), Vector2(c.x + bw * 0.5, by), UiKit.fa(UiKit.TEXT, 0.18), 2.0)
+		ci.draw_line(Vector2(c.x - bw * 0.5, by), Vector2(c.x - bw * 0.5 + bw * cv.breath, by), UiKit.BAD if cv.gasp > 0.0 else UiKit.fa(UiKit.TEXT, 0.75), 2.0)
 
 
 ## A round of his found a man: four short strokes round the middle, red when
@@ -382,6 +388,8 @@ func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
 		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
 	else:
 		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"]] + keys
+		if cv.ads >= 0.9:
+			keys.push_front(["foot_sprint", "hold breath"])
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0

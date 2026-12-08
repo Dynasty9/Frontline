@@ -2996,8 +2996,15 @@ paratroopers', `paradrop.gd`).
 - **Views.** Through his eyes by default, as a first-person game has it (`CommanderView`): his rifle and gloved
   hands in front of the lens (`CommanderHands`, drawn a quarter size a quarter as far off so it never pokes
   through a wall), held at the hip, brought to the eye with the right button (the sight on the line of the lens,
-  the view narrowing to 0.62 of the field), swung across him to sprint, dipped to reload, kicked by each round
-  with a flash. Aimed through the M4's ACOG the view becomes the scope's eyepiece at 0.27 of the field; the AK
+  the view narrowing to 0.62 of the field), swung across him to sprint, kicked by each round with a flash. The
+  rifle and hands are built for that distance (`ViewmodelKit`): the M4's rails, ejection port, forward assist,
+  charging handle and ACOG with its glass, gloved hands with fingers round the grip and the handguard, forearms
+  in rolled sleeves reaching to elbows off the glass. A magazine change is his left hand's: off the handguard to
+  the magazine, out and down, a fresh one up and home with a slap (smoothed between the host's 10 Hz word of
+  how far it's got). The rifle leans into a sidestep, drops with a landing, and breathes at rest. Aimed, the
+  sights drift with his breath (`CommanderView.sway_amp`: wider through the 4x glass and on the move, narrower
+  crouched and prone), the drift put into where he looks so the rounds follow it; Shift aimed holds his breath,
+  steady for 4.5 s, after which he gasps and the sights wander wider for a moment, with a bar under the scope. Aimed through the M4's ACOG the view becomes the scope's eyepiece at 0.27 of the field; the AK
   aims over its iron sights. The camera rides his eye height (1.62 m standing, 1.05 crouched, 0.36 prone),
   bobs and rolls a little with his stride, and his own shots are shown at once on his computer (recoil, the
   crosshair opening) ahead of the host's word on what they hit. Over his right shoulder is the other view (V);

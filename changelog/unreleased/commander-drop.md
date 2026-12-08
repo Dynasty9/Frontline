@@ -25,7 +25,12 @@ caption = "Aimed through the M4's ACOG"
   throws a grenade, Q strikes with the rifle's butt.
 - **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
   your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone
-  he holds steadier still.
+  he holds steadier still. Aimed, the sights drift with his breathing; hold **Shift** to hold his breath and
+  steady them for a few seconds, before he has to gasp for air.
+- **His rifle and hands:** a detailed M4 or AK held in gloved hands, fingers round the grip and the
+  handguard. Reloading, his left hand pulls the old magazine out and pushes a fresh one home. Changing a
+  magazine that still has rounds in it tops you up to a full one (it used to give you a magazine and a half).
+  The rifle leans as you sidestep and drops as you land.
 - **The feel of it:** the rifle kicks with every round, the crosshair opens as you move and fire and closes as
   you settle, a marker shows your hits (and kills), the edge of the screen and a red arc show which way you're
   being hit from (and his head is knocked away from it), and the magazine count, reserve and grenades sit bottom

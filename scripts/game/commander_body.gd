@@ -146,7 +146,13 @@ static func tick(s: Soldier, dt: float) -> void:
 	if s.reload_t > 0.0:
 		s.reload_t -= dt
 		if s.reload_t <= 0.0:
-			s._finish_reload()
+			# topped up to a full magazine, the rounds left in the old one kept
+			# (a soldier's own changes come only when he's empty: he gets a
+			# whole one; a player changes when he likes, and mustn't end up
+			# with a magazine half as big again)
+			var take := mini(maxi(int(s.cur_weapon().get("mag", 30)) - s.mag, 0), s.reserve)
+			s.mag += take
+			s.reserve -= take
 	s.rotation.y = inp.aim_yaw
 	s.peek_up = false
 	s.blind = false

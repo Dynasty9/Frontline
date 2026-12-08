@@ -2,7 +2,7 @@
   "entry": "changelog/unreleased/commander-drop.md",
   "summary": "Press Shift+M and your own soldier parachutes in over the cursor. Steer the canopy down, fight on foot in first person, and climb into any of your vehicles to drive it yourself.",
   "medium": "still",
-  "stage": "--scenario=tank --seed=3 --play --static --drop=60,80 --drop-after=1, then --pilot-hold (throttle:1,aim:0.5,fire for on-foot; ads for aimed); shot profile, Low, off-screen at 1280x720, --shot-at=24",
+  "stage": "--scenario=tank --seed=3 --play --static --drop=60,80 --drop-after=1, then --pilot-hold (throttle:1,strafe:0.4,fire,pitch:0.02 for on-foot, --shot-at=24.5; ads for aimed); shot profile, Low, off-screen at 1280x720, --shot-at=24",
   "rationale": "First person is something to see: the rifle and hands, the crosshair, the ammo and health readouts, and the ACOG's picture aimed, plus the canopy descent. The feel (bob, recoil, sway) and the new sounds are motion and audio: a clip with sound is owed; the text lists them.",
   "source_ref": "e3d8ab28",
   "sources": [
@@ -12,7 +12,7 @@
     },
     {
       "file": "changelog/unreleased/commander-drop/on-foot.jpg",
-      "sha256": "600c214f6f343bda41192c9966825802b40005f3b7cf5238c1bc91e371cffd59"
+      "sha256": "cf2ae885b93c996c25227993fa76980ad6d113ec5252126549c493964da26951"
     },
     {
       "file": "changelog/unreleased/commander-drop/under-canopy.jpg",

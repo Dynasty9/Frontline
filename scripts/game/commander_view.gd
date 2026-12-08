@@ -31,6 +31,14 @@ const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.
 ## player pulls it down again, as he would.
 const KICK_HIP := 0.010
 const KICK_AIMED := 0.006
+## The sights drifting with his breath and his pulse when he aims (rad, at
+## their widest): more through the 4x glass, where it shows four times over.
+const SWAY_SCOPE := 0.0042
+const SWAY_IRONS := 0.0016
+## Holding his breath steadies them this long; then he has to gasp, and the
+## sights wander wider for a moment.
+const BREATH_HOLD := 4.5
+const GASP := 1.6
 
 var pilot: Pilot
 var world: World
@@ -67,10 +75,21 @@ var _no_sprint := false  # crouched out of a sprint (a slide): Shift sprints aga
 var _foot := 0  # which footfall of the stride he's on (a step sounds as it changes)
 var _fall := 0.0  # how fast he's coming down (m/s), for the thump when he lands
 var _was_reload := false
+var _mag_home := false
+var _rel_u := -1.0  # how far through changing the magazine, as it's drawn (-1 not): smooth between the host's word of it
 var _was_slide := false
 var _was_throw := false
 var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
 var _dry := false  # the trigger held on an empty magazine
+var breath := 1.0  # 1 a full chest of air to hold .. 0 none left
+var holding := false  # holding his breath, the sights steady
+var gasp := 0.0  # s left gasping for air, after holding it too long
+var _sway_t := 0.0
+var _sway_amp := 0.0
+var _sway_was := Vector2.ZERO
+var _land := 0.0  # 1 as his feet hit the ground from a jump or a drop, dying away
+var _land_hard := 0.0  # how hard that was (0 .. 1)
+var tilt := 0.0  # the rifle and his head leaning into a sidestep (-1 .. 1, right negative)
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
 
@@ -223,7 +242,8 @@ func _read() -> void:
 		_no_sprint = false
 	elif _crouch_held:
 		_no_sprint = true  # (Ctrl in a sprint: down into a slide)
-	var want_sprint := shift and c.throttle > 0.0 and not _no_sprint
+	# (Shift aimed holds his breath instead: no sprint, and no standing up for one)
+	var want_sprint := shift and c.throttle > 0.0 and not _no_sprint and not Keys.held("foot_aim")
 	if want_sprint and stance != Soldier.Post.STAND:
 		stance = Soldier.Post.STAND  # (up and running: the sprint key gets him off the ground)
 	for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_aim", PilotInput.AIM], ["foot_reload", PilotInput.MISSILE],
@@ -351,6 +371,9 @@ func _feel(dt: float) -> void:
 	var t := kit()
 	var aiming := c.has(PilotInput.AIM) and can_aim()
 	ads = move_toward(ads, 1.0 if aiming else 0.0, dt * 6.0)
+	_breathe(dt, c)
+	tilt = lerpf(tilt, -c.strafe * (1.0 - ads * 0.7) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 6.0))
+	_land = move_toward(_land, 0.0, dt * 3.5)
 	var sprinting := CommanderBody.sprinting(c) and not CommanderBody.in_air(s)
 	sprint = move_toward(sprint, 1.0 if sprinting and stride > 0.3 else 0.0, dt * 5.0)
 	var post: int = s.posture if s.life == Soldier.Life.ALIVE else Soldier.Post.PRONE
@@ -396,6 +419,15 @@ func _feel(dt: float) -> void:
 	elif post == Soldier.Post.PRONE:
 		want *= 0.65
 	spread = lerpf(spread, want + minf(_burst, 8) * 0.06, 1.0 - exp(-dt * 10.0))
+	# the magazine change: the host says how far it's got ten times a second;
+	# drawn, it runs on at its own pace between, pulled back if it strays
+	var told := float(t.reload)
+	if told < 0.0 or told >= 1.0:
+		_rel_u = -1.0
+	elif _rel_u < 0.0 or absf(_rel_u - told) > 0.12:
+		_rel_u = told
+	else:
+		_rel_u = minf(_rel_u + dt / maxf(float(w.get("reload", 2.0)), 0.1), 0.999)
 	if hands:
 		var reload := -1.0 if float(t.reload) >= 1.0 or float(t.reload) < 0.0 else float(t.reload)
 		hands.visible = view_name() == EYES and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and not scoped()
@@ -409,6 +441,8 @@ func _feel(dt: float) -> void:
 			_jab_t = 0.0
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
+		hands.tilt = tilt
+		hands.dip = land_dip()
 		hands.pose(dt, ads, sprint, reload, step, stride, _turn)
 
 
@@ -430,6 +464,8 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 		_fall = maxf(_fall, vy)
 	elif _fall > 0.0 and vy < 0.5:
 		Sfx.play("land", feet, -10.0 + minf(_fall - 2.2, 4.0) * 1.5, 0.95)
+		_land = 1.0
+		_land_hard = clampf((_fall - 2.2) / 4.0, 0.3, 1.0)
 		_fall = 0.0
 		_foot = int(step / PI)
 	# dropping onto his hip into a slide: the scuff of it
@@ -457,12 +493,15 @@ func _hear(dt: float, post: int, dropped: float) -> void:
 	if throwing and not _was_throw:
 		Sfx.play("spoon", feet + Vector3.UP * 1.4, -6.0)
 	_was_throw = throwing
-	# his hands on the magazine: out as the change begins, home as it ends
-	var t := kit()
-	var reloading := float(t.reload) >= 0.0 and float(t.reload) < 1.0
-	if reloading != _was_reload:
-		Sfx.play("mag_in" if _was_reload else "mag_out", feet + Vector3.UP * 1.2, -8.0)
-	_was_reload = reloading
+	# his hands on the magazine: the old one out of the well as his hand
+	# pulls it, the new one home as he pushes it in
+	var u := _rel_u
+	if u >= 0.15 and not _was_reload:
+		Sfx.play("mag_out", feet + Vector3.UP * 1.2, -8.0)
+	_was_reload = u >= 0.15
+	if u >= 0.8 and not _mag_home:
+		Sfx.play("mag_in", feet + Vector3.UP * 1.2, -7.0)
+	_mag_home = u >= 0.8
 
 
 func _fired(aiming: bool) -> void:
@@ -523,11 +562,13 @@ func _place(_dt: float) -> void:
 		var right := Defs.flat(aim).normalized().cross(Vector3.UP)
 		var bob := stride * (1.0 - ads * 0.8)
 		eye += Vector3.UP * (sin(step * 2.0) * 0.028 * bob) + right * (sin(step) * 0.018 * bob)
+		# his knees taking a landing
+		eye.y -= land_dip() * 0.09
 	if not inside:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads)) * Basis.from_euler(_punch)
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads) + tilt * 0.012) * Basis.from_euler(_punch)
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
@@ -536,3 +577,53 @@ func _place(_dt: float) -> void:
 		s.model.visible = false
 	# what follows the commander's camera about (sound, detail) follows him
 	world.cam.focus_pos = Vector3(s.position.x, 0.0, s.position.z)
+
+
+## How far down his knees have taken him on landing (0 .. 1): straight down
+## with the jolt and up again, deeper the harder he came down.
+func land_dip() -> float:
+	return sin(clampf(1.0 - _land, 0.0, 1.0) * PI) * _land_hard if _land > 0.0 else 0.0
+
+
+## His breathing as he aims: the sights drift with it (the drift is put into
+## where he looks, so his rounds go where the sights are); Shift aimed holds
+## it, steady, till it runs out.
+func _breathe(dt: float, c: PilotInput) -> void:
+	var aimed := ads >= 0.9 and not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE
+	var key := test_hold.has("breath") if not test_hold.is_empty() else (Keys.held("foot_sprint") and not _typing())
+	holding = aimed and key and gasp <= 0.0 and breath > 0.0
+	if holding:
+		breath = maxf(breath - dt / BREATH_HOLD, 0.0)
+		if breath <= 0.0:
+			holding = false
+			gasp = GASP
+			Sfx.play("land", s.global_position + Vector3.UP * 1.5, -20.0, 1.6)  # (the breath let go)
+	else:
+		breath = minf(breath + dt / 2.5, 1.0)
+	gasp = maxf(gasp - dt, 0.0)
+	_sway_t += dt
+	var post: int = s.posture
+	_sway_amp = lerpf(_sway_amp, sway_amp(hands != null and hands.optic, ads, post, stride, holding, gasp > 0.0), 1.0 - exp(-dt * 5.0))
+	var t := _sway_t
+	var sway := Vector2(sin(t * 0.83) + 0.35 * sin(t * 2.3 + 1.1), 0.7 * sin(t * 1.27 + 0.4) + 0.25 * sin(t * 3.1)) * _sway_amp
+	var d := sway - _sway_was
+	_sway_was = sway
+	c.aim_yaw = wrapf(c.aim_yaw + d.x, -PI, PI)
+	c.aim_pitch = clampf(c.aim_pitch + d.y, -PITCH_MOST, PITCH_MOST)
+
+
+## How far his sights wander (rad): through a magnified optic more (it shows
+## more), less crouched and less again flat on the ground, more on the move,
+## almost none with his breath held and twice as much gasping after it.
+static func sway_amp(optic: bool, ads_: float, post: int, stride_: float, held: bool, gasping: bool) -> float:
+	var a := (SWAY_SCOPE if optic else SWAY_IRONS) * smoothstep(0.5, 1.0, ads_)
+	if post == Soldier.Post.CROUCH:
+		a *= 0.7
+	elif post == Soldier.Post.PRONE:
+		a *= 0.35
+	a *= 1.0 + minf(stride_, 1.5)
+	if held:
+		a *= 0.12
+	elif gasping:
+		a *= 2.2
+	return a

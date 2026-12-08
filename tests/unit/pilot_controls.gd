@@ -328,3 +328,32 @@ func test_the_mouse_look_follows_the_settings() -> void:
 	near(set.y, -base.y * 2.0, 0.000001, "inverted")
 	Settings.v["look_sens"] = saved[0]
 	Settings.v["look_invert"] = saved[1]
+
+
+func test_held_breath_steadies_the_sights() -> void:
+	var stand := Soldier.Post.STAND
+	var hip := CommanderView.sway_amp(true, 0.0, stand, 0.0, false, false)
+	near(hip, 0.0, 0.000001, "from the hip, the sights aren't up to wander")
+	var scope := CommanderView.sway_amp(true, 1.0, stand, 0.0, false, false)
+	var irons := CommanderView.sway_amp(false, 1.0, stand, 0.0, false, false)
+	check(scope > irons, "the 4x glass shows more of the drift than open sights")
+	check(CommanderView.sway_amp(true, 1.0, Soldier.Post.PRONE, 0.0, false, false) < scope * 0.5, "flat on the ground, much steadier")
+	check(CommanderView.sway_amp(true, 1.0, stand, 0.0, true, false) < scope * 0.2, "breath held, almost still")
+	check(CommanderView.sway_amp(true, 1.0, stand, 0.0, false, true) > scope * 2.0, "gasping after, wilder")
+	check(CommanderView.sway_amp(true, 1.0, stand, 1.0, false, false) > scope * 1.5, "on the move, wilder")
+
+
+func test_the_magazine_comes_out_in_his_hand() -> void:
+	var h := CommanderHands.make(0, "rifle")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var seat := h.mag.position
+	var grip := h.lhand.position
+	h.pose(0.1, 0.0, 0.0, 0.45, 0.0, 0.0, Vector2.ZERO)
+	check(h.mag.position.y < seat.y - 0.25, "half way through, the old magazine is down out of the well")
+	check(h.lhand.position.distance_to(h.mag.position) < 0.1, "in his left hand")
+	check(h.lhand.position.distance_to(grip) > 0.2, "which has left the handguard")
+	h.pose(0.1, 0.0, 0.0, 0.95, 0.0, 0.0, Vector2.ZERO)
+	near(h.mag.position.distance_to(seat), 0.0, 0.0001, "near the end, the new one is home")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.lhand.position.distance_to(grip), 0.0, 0.0001, "and his hand back on the handguard")
+	h.free()

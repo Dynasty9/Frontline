@@ -21,11 +21,22 @@ const NEAR := 0.02
 const HIP := [Vector3(0.2, -0.235, -0.56), Vector3(0.0, 0.06, 0.0)]
 const SPRINT := [Vector3(0.08, -0.25, -0.34), Vector3(-0.42, 0.8, 0.3)]
 const AIM_Z := -0.13  # the grip this far ahead of the eye when aimed: the stock in his shoulder
-const RELOAD_DIP := [Vector3(-0.02, -0.08, 0.04), Vector3(0.45, -0.25, 0.55)]
+const RELOAD_DIP := [Vector3(-0.1, 0.1, 0.07), Vector3(0.22, 0.14, -0.34)]  # (up into sight and in toward him, canted to bring the well round to his left hand)
 ## The butt driven forward and round at a man in front of him.
 const JAB := [Vector3(-0.1, 0.06, -0.2), Vector3(0.25, 0.9, -0.5)]
 ## Out of the way, dropped to his side, while his hand is busy with a grenade.
 const LOWERED := [Vector3(0.12, -0.3, 0.12), Vector3(-0.7, 0.5, 0.4)]
+## The hands' grip: half the thickness of the pistol grip, of the handguard.
+const GRIP_R := 0.017
+const FORE_R := 0.03
+## Where his elbows are, in the camera's frame at full size: his forearms
+## reach from his wrists toward them, off the bottom of the glass.
+const ELBOW_R := Vector3(0.3, -0.55, 0.22)
+const ELBOW_L := Vector3(-0.4, -0.62, -0.45)
+## The magazine's way out of the well and back, at its farthest (below the
+## glass), and how far it tips as it goes.
+const MAG_OUT := Vector3(-0.06, -0.36, 0.1)
+const MAG_TIP := 0.5
 
 var sight_y := 0.115  # the sight line above the grip (m): the ACOG's
 ## A magnified optic (the M4's ACOG): looking through it the view is the
@@ -41,6 +52,18 @@ var _flash_t := 0.0
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
+var tilt := 0.0  # leaning into a sidestep (-1 .. 1), as the view eases it
+var dip := 0.0  # his knees taking a landing (0 .. 1)
+var _idle_t := 0.0
+var mag: Node3D  # the magazine, which comes out in his hand
+var rhand: Node3D
+var lhand: Node3D
+var rarm: Node3D
+var larm: Node3D
+var _mag_seat := Vector3.ZERO
+var _l_grip := Transform3D.IDENTITY  # the left hand on the handguard (gun space)
+var _l_mag := Transform3D.IDENTITY  # and on the magazine (the magazine's space)
+var _seated := false  # the new magazine home this reload (the slap of it, once)
 
 
 ## The hands for a commander of `team` carrying `weapon` (a unit's weapon key:
@@ -60,22 +83,38 @@ func _build(team: int, weapon: String) -> void:
 	rig.add_child(gun)
 	var dark := Color(0.1, 0.1, 0.1)
 	var steel := Color(0.15, 0.15, 0.15)
-	var fore := -0.3
+	var fore := -0.32
 	if weapon == "ak":
 		SoldierModel.akm(gun, dark, Color(0.3, 0.2, 0.12), steel)
 		sight_y = 0.064  # the notch of the rear sight and the tip of the front post
 		_iron_sights(dark)
+		mag = ViewmodelKit.akm(gun, dark)
 		optic = false
 		muzzle = Vector3(0.0, 0.0, -0.565)
 		fore = -0.25
 	else:
-		SoldierModel.m4(gun, dark, dark, steel, false, fore)
-	# the hands on it, and his sleeves going back to where his arms are:
-	# the right on the grip, the left round the handguard
-	var sleeve := Color(0.4, 0.38, 0.28) if team == 0 else Color(0.33, 0.35, 0.26)
-	var glove := Color(0.16, 0.15, 0.13) if team == 0 else Color(0.22, 0.19, 0.15)
-	_hand(Vector3(0.0, -0.085, 0.065), Vector3(0.13, -0.27, 0.36), sleeve, glove)
-	_hand(Vector3(-0.012, -0.035, fore), Vector3(-0.2, -0.22, 0.02), sleeve, glove)
+		mag = ViewmodelKit.m4(gun)
+	_mag_seat = mag.position
+	# his hands on it, and his sleeves going back to where his arms are: the
+	# right round the pistol grip, its first finger along the trigger guard,
+	# the left round the handguard from underneath, thumb over the top
+	var sleeve := Color(0.3, 0.29, 0.21) if team == 0 else Color(0.25, 0.27, 0.2)
+	var glove := Color(0.15, 0.14, 0.12) if team == 0 else Color(0.22, 0.19, 0.15)
+	var pads := glove.darkened(0.35)
+	rhand = ViewmodelKit.hand(-1.0, GRIP_R, glove, pads, true)
+	rhand.transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0.0, 0.0)), Vector3(0.0, -0.084, 0.05))
+	gun.add_child(rhand)
+	lhand = ViewmodelKit.hand(1.0, FORE_R, glove, pads)
+	_l_grip = Transform3D(Basis(Vector3(1.0, 1.0, 0.0).normalized(), Vector3(0.0, 0.0, -1.0), Vector3(-1.0, 1.0, 0.0).normalized()),
+		Vector3(0.0, 0.03 if weapon != "ak" else 0.0, fore))
+	# (on the magazine: the palm on its left face, the fingers round its front)
+	_l_mag = Transform3D(Basis.from_euler(Vector3(0.2, 0.0, 0.0)), Vector3(0.019, -0.07, 0.0))
+	lhand.transform = _l_grip
+	gun.add_child(lhand)
+	rarm = ViewmodelKit.forearm(sleeve, glove)
+	larm = ViewmodelKit.forearm(sleeve, glove)
+	rig.add_child(rarm)
+	rig.add_child(larm)
 	for m in rig.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the muzzle flash: a star of light at the muzzle for a frame or two
@@ -131,22 +170,6 @@ func _iron_sights(dark: Color) -> void:
 			Vector3(side * 0.011, (top + 0.006 + 0.045) * 0.5, -0.48), Vector3.ZERO, false)
 
 
-## A gloved hand at `at` on the gun, and the forearm back to `elbow`.
-func _hand(at: Vector3, elbow: Vector3, sleeve: Color, glove: Color) -> void:
-	Res.mi(gun, Res.box(Vector3(0.055, 0.085, 0.1)), Res.mat(glove), at, Vector3(0.25, 0.0, 0.0), false)
-	_limb(at + (elbow - at).normalized() * 0.05, elbow, 0.038, 0.048, Res.mat(sleeve))
-	# the cuff of the glove over the sleeve
-	_limb(at + (elbow - at).normalized() * 0.03, at + (elbow - at).normalized() * 0.09, 0.041, 0.041, Res.mat(glove))
-
-
-func _limb(a: Vector3, b: Vector3, r_a: float, r_b: float, m: Material) -> void:
-	var mi := Res.mi(gun, Res.cyl(r_a, r_b, a.distance_to(b), 8), m, (a + b) * 0.5, Vector3.ZERO, false)
-	# (a cylinder stands along y: turned to lie along a to b)
-	var y := (a - b).normalized()
-	var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
-	mi.basis = Basis(x, y, x.cross(y))
-
-
 ## A soft four-pointed star, white on clear, for the flash.
 static func _star() -> ImageTexture:
 	var n := 32
@@ -196,6 +219,14 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	var bob := stride * (1.0 - aim * 0.85)
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob
 	rot.z += sin(step) * 0.02 * bob
+	# rolled into a sidestep, jolted down by a landing, and his breathing
+	rot.z += tilt * 0.07
+	at.y -= dip * 0.035
+	rot.x -= dip * 0.05
+	_idle_t += dt
+	var calm := (1.0 - aim * 0.9) * (1.0 - minf(stride, 1.0))
+	at.y += sin(_idle_t * 1.6) * 0.0025 * calm
+	rot.x += sin(_idle_t * 1.6 + 0.6) * 0.008 * calm
 	# lagging the turn of his head, and springing back
 	_sway = _sway.lerp(Vector2(clampf(turn.x * 0.02, -0.06, 0.06), clampf(turn.y * 0.02, -0.05, 0.05)) * (1.0 - aim * 0.7), 1.0 - exp(-dt * 10.0))
 	rot.y += _sway.x
@@ -205,6 +236,42 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	rot.x += _kick * 0.05 * (1.0 - aim * 0.5)
 	_kick *= exp(-dt * 16.0)
 	gun.transform = Transform3D(Basis.from_euler(rot), at)
+	_change_mag(reload)
+	ViewmodelKit.lay_arm(rarm, gun.transform * (rhand.transform * ViewmodelKit.wrist(-1.0, GRIP_R)), ELBOW_R)
+	ViewmodelKit.lay_arm(larm, gun.transform * (lhand.transform * ViewmodelKit.wrist(1.0, FORE_R)), ELBOW_L)
 	_flash_t -= dt
 	flash.visible = _flash_t > 0.0
 	light.light_energy = 2.5 if _flash_t > 0.0 else 0.0
+
+
+## The magazine changed by his left hand, `u` of the way through (-1 not):
+## off the handguard to the magazine, out of the well and down out of sight,
+## a fresh one up from his pouch and pushed home with a slap, and back to the
+## handguard.
+func _change_mag(u: float) -> void:
+	if u < 0.0:
+		mag.transform = Transform3D(Basis.IDENTITY, _mag_seat)
+		lhand.transform = _l_grip
+		_seated = false
+		return
+	# the hand: on the magazine from 0.15 till 0.86
+	var on := smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.86, 1.0, u))
+	# the magazine: out and down (0.12 .. 0.32), gone (to 0.58), up under
+	# the well (to 0.76), and in (to 0.82)
+	var d := 0.0
+	if u < 0.32:
+		d = smoothstep(0.12, 0.32, u)
+	elif u < 0.58:
+		d = 1.0
+	elif u < 0.76:
+		d = lerpf(1.0, 0.16, smoothstep(0.58, 0.76, u))
+	elif u < 0.82:
+		d = lerpf(0.16, 0.0, smoothstep(0.76, 0.82, u))
+	# (straight down out of the well first, and only then away)
+	var off := Vector3(MAG_OUT.x * d * d, MAG_OUT.y * d, MAG_OUT.z * d * d)
+	var m := Transform3D(Basis.from_euler(Vector3(MAG_TIP * d * d, 0.0, 0.0)), _mag_seat + off)
+	mag.transform = m
+	lhand.transform = _l_grip.interpolate_with(m * _l_mag, on)
+	if u >= 0.82 and not _seated:
+		_seated = true
+		_kick = maxf(_kick, 0.6)  # (the heel of his hand driving it home jolts the rifle)
