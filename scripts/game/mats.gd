@@ -766,12 +766,44 @@ static var _vc_cache := {}
 const VC_K := 9.0
 
 
+## Each shader's uniform names, asked of the renderer once (_copy_material).
+static var _uniform_names := {}
+
+
+## A copy of a material, made without asking the renderer: duplicate() reads
+## every uniform's default back from it to tell which values to keep, and with
+## the renderer on a thread of its own each read waits for it. That was some
+## 1,100 waits in a 2 km battle as wrecks, cars and gunners came into view. A
+## material's own values are kept on it, so only its shader's uniform names
+## are needed, and those once per shader.
+static func _copy_material(m: ShaderMaterial) -> ShaderMaterial:
+	var v := ShaderMaterial.new()
+	v.resource_name = m.resource_name
+	v.render_priority = m.render_priority
+	v.next_pass = m.next_pass
+	v.shader = m.shader
+	if m.shader:
+		var sid := m.shader.get_instance_id()
+		if not _uniform_names.has(sid):
+			var names: Array[StringName] = []
+			for u: Dictionary in m.shader.get_shader_uniform_list():
+				names.append(StringName(u.name))
+			_uniform_names[sid] = names
+		for n: StringName in _uniform_names[sid]:
+			var value: Variant = m.get_shader_parameter(n)
+			if value != null:
+				v.set_shader_parameter(n, value)
+	for k: StringName in m.get_meta_list():
+		v.set_meta(k, m.get_meta(k))
+	return v
+
+
 ## Same material, but reading the part colour from vertex colours (for merged meshes).
 static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 	var id := m.get_instance_id()
 	if _vc_cache.has(id):
 		return _vc_cache[id]
-	var v := m.duplicate() as ShaderMaterial
+	var v := _copy_material(m)
 	v.set_shader_parameter("use_vcolor", true)
 	if is_surface(v.shader):
 		v.set_shader_parameter("vcolor_k", VC_K)
