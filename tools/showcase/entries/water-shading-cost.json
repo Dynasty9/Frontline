@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/water-shading-cost.md",
+  "summary": "Rivers and ponds skip ocean swell calculations, and shoreline lighting takes less work.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The water keeps its existing appearance. Each visible caustic net takes three square roots for its nearest cells, down from nine. Nets past their existing fade skip all nine cell evaluations.",
+  "source_ref": "a47d03f (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "benchmark": "Godot 4.7.2, Forward+, Mesa llvmpipe LLVM 19.1.7 (software), 640x360. A full-screen rectangle drew two copies of the game shader’s caustic_net. Half the screen used resolved cells and half used cells beyond their fade.",
+    "inputs": "p = FRAGCOORD.xy times 0.08 on the left or 0.7 on the right. The two nets used (p, frame/30, 0.25) and (1.37*p, 1.2*frame/30+1, 0.25), combined as in caustic_light.",
+    "timing": "Blocks alternated in ABBA order twice. Each block discarded 10 frames and measured 25 using viewport render time. Median of four block medians was 5.30 ms before and 2.48 ms after. The last frame matched pixel for pixel. These timings isolate the caustic pattern and do not measure battle frame rate."
+  }
+}

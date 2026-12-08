@@ -273,13 +273,16 @@ func _settings_changed() -> void:
 	var wq := clampi(int(Settings.get_v("water")), 0, 3)
 	if wq == quality and reflect_terrain == _terrain_reflections:
 		return
+	# A new map resets quality to -1. Otherwise only the grid spacing changes the mesh.
+	var rebuild_tiles: bool = quality < 0 or TILE_SUB[wq] != TILE_SUB[quality]
 	quality = wq
 	_terrain_reflections = reflect_terrain
 	var surface := WATER_SHADER.replace("__WQ__", str(wq))
 	if reflect_terrain:
 		surface = surface.replace(", ambient_light_disabled", "")
 	mat.shader.code = _code(surface, MOVING_LOW if wq == 0 else MOVING)
-	_lay_tiles()
+	if rebuild_tiles:
+		_lay_tiles()
 	if caustics:
 		caustics.set_strength(_caustic_k * THROWN)
 
@@ -841,6 +844,8 @@ vec2 caustic_hash(vec2 c) {
 }
 
 float caustic_net(vec2 x, float t, float soft) {
+	float px = length(fwidth(x));
+	if (px >= 0.6) { return 0.0; }  // the net has faded below a pixel
 	vec2 n = floor(x);
 	vec2 f = fract(x);
 	float f1 = 8.0;
@@ -852,7 +857,8 @@ float caustic_net(vec2 x, float t, float soft) {
 			// (a centre anywhere in its cell, wandering about it: no rows or columns)
 			vec2 h = caustic_hash(n + g);
 			vec2 o = 0.5 + 0.5 * sin(t * (0.6 + 0.8 * h.yx) + 6.2831 * h);
-			float d = length(g + o - f);
+			vec2 offset = g + o - f;
+			float d = dot(offset, offset);
 			if (d < f1) {
 				f3 = f2;
 				f2 = f1;
@@ -865,9 +871,11 @@ float caustic_net(vec2 x, float t, float soft) {
 			}
 		}
 	}
-	// (never thinner than a pixel: far off, finer than that, it fades out
-	// rather than sparkle)
-	float px = length(fwidth(x));
+	// Only the nearest three cells need their actual distances.
+	f1 = sqrt(f1);
+	f2 = sqrt(f2);
+	f3 = sqrt(f3);
+	// Widen subpixel lines and fade the net before it sparkles.
 	float w = max(mix(0.05, 0.14, soft), px * 1.2);
 	float line = 1.0 - smoothstep(0.0, w, f2 - f1);
 	float node = 1.0 - smoothstep(0.0, w * 3.0, f3 - f1);
@@ -1011,8 +1019,11 @@ void vertex() {
 	float into = coast.z > 0.5 ? coast_into(gp) : 1e4;
 	swell_k = m.b * smoothstep(0.06, 0.55, m.r) * smoothstep(OFFSHORE.x, OFFSHORE.y, into);
 	vec3 n;
-	vec3 d = gerst(gp, water_time, n) * swell_k;
-	if (coast.z > 0.5 && m.b > 0.5) {
+	vec3 d = vec3(0.0);
+	if (swell_k > 0.0) {
+		d = gerst(gp, water_time, n) * swell_k;
+	}
+	if (coast.z > 0.5 && m.b > 0.5 && into > -11.0 && into < 20.0) {
 		d.y += surge_at(gp, into) * SURGE + surf_hump(gp, into) * SURF_H * sea.x;
 	}
 	VERTEX += d;
@@ -1062,10 +1073,9 @@ vec2 to_uv(vec3 v, mat4 pr) {
 // ship: a ray marched out along the reflection over the screen in growing
 // strides, then narrowed down to where it meets something. .a how sure it is
 // (0: nothing there, or off the screen, so the sky shows instead).
-vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
+vec4 mirror(vec3 o, vec3 dir, float dist, float previous, mat4 pr, mat4 ip) {
 	float stride = max(0.35, dist * 0.012);
 	vec3 a = o;
-	float previous = -a.z - scene_z(to_uv(a, pr), ip);
 	for (int i = 0; i < MIRROR_STEPS; i++) {
 		vec3 b = a + dir * stride;
 		if (b.z > -0.2) {
@@ -1081,9 +1091,12 @@ vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
 		if (previous <= 0.0 && behind > 0.0 && behind < stride * 1.5 + 0.6) {
 			vec3 lo = a;
 			vec3 hi = b;
+			float gap = behind;
 			for (int j = 0; j < 4; j++) {
 				vec3 m = (lo + hi) * 0.5;
-				if (-m.z > scene_z(to_uv(m, pr), ip)) {
+				float mid_gap = -m.z - scene_z(to_uv(m, pr), ip);
+				if (mid_gap > 0.0) {
+					gap = mid_gap;
 					hi = m;
 				} else {
 					lo = m;
@@ -1093,7 +1106,6 @@ vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
 			// A silhouette is a depth discontinuity, not a surface crossing.
 			// Reject its residual after refinement; never grow this thickness
 			// with the march stride or distant banks become thick mirrors.
-			float gap = -hi.z - scene_z(uv, ip);
 			float confidence = 1.0 - smoothstep(0.15, 0.6, gap);
 			if (confidence > 0.0) {
 				vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * (vec2(1.0) - smoothstep(vec2(0.93), vec2(1.0), uv));
@@ -1181,13 +1193,17 @@ void fragment() {
 	float far = smoothstep(80.0, 360.0, dist);
 	// the surface: the waves, the short ones on them, the wind's chop on those
 	// (rougher in the gusts that darken patches of the water)
-	vec3 gn;
-	gerst(gp, water_time, gn);
-	gn *= swell_k;
+	vec3 gn = vec3(0.0);
+	vec2 short_waves = vec2(0.0);
+	if (swell_k > 0.0) {
+		gerst(gp, water_time, gn);
+		gn *= swell_k;
+		short_waves = ripples(gp, water_time) * swell_k;
+	}
 	float bunch = gn.y;  // how far the crests have bunched the water: where it breaks
 	// (the slopes drawn steeper than they are, so the waves read from above)
-	vec2 g = gn.xz * mix(2.6, 1.5, far) + ripples(gp, water_time) * swell_k * 1.5;
-	if (coast.z > 0.5 && salt > 0.5) {
+	vec2 g = gn.xz * mix(2.6, 1.5, far) + short_waves * 1.5;
+	if (coast.z > 0.5 && salt > 0.5 && into > -1.4 && into < 20.4) {
 		// the faces of the breakers coming in
 		g.x += (surf_hump(p + vec2(0.4, 0.0), into + 0.4) - surf_hump(p - vec2(0.4, 0.0), into - 0.4)) * 1.25 * SURF_H * sea.x * 1.5;
 	}
@@ -1200,7 +1216,7 @@ void fragment() {
 	vec2 vel = mix(mix(WIND * 0.05, fl.rg * FLOW_SHOWN * spd, river), WIND * 0.2, salt);
 	bool bends = river > 0.5;
 	float gust = texture(detail_tex, p / 260.0 + vec2(water_time * 0.0035, water_time * 0.001)).r;
-	float lag = textureLod(detail_tex, p / 37.0, 0.0).r * 3.0;
+	float lag = bends ? textureLod(detail_tex, p / 37.0, 0.0).r * 3.0 : 0.0;
 	vec2 c1 = chop_at(p, 12.0, vec2(0.0), vel, bends, lag);
 #if WQ >= 1
 	vec2 c2 = chop_at(p, 4.7, vec2(0.31, 0.17), vel * 1.2 + vec2(-vel.y, vel.x) * 0.25, bends, lag + 0.25);
@@ -1229,7 +1245,7 @@ void fragment() {
 	vec2 gs = g;
 	g += (c1 * 0.6 * (1.0 - far * 0.7) + c2 * 0.4 * (1.0 - smoothstep(25.0, 150.0, dist))) * chop * 1.5;
 #if WQ >= 1
-	if (rain > 0.0) {
+	if (rain > 0.0 && dist < 90.0) {
 		// rain: every drop a ring spreading out and dying away
 		g += (drops(p, 0.0) + drops(p * 1.37 + 0.5, 0.5)) * rain * 1.5 * (1.0 - smoothstep(20.0, 90.0, dist));
 	}
@@ -1352,7 +1368,7 @@ void fragment() {
 	float mirror_k = smoothstep(0.021, 0.035, 0.02 + 0.98 * pow(1.0 - clamp(eye.y, 0.0, 1.0), 5.0));
 	vec4 mirrored = vec4(0.0);
 	if (mirror_k > 0.0) {
-		mirrored = mirror(VERTEX, reflect(normalize(VERTEX), (VIEW_MATRIX * vec4(nm, 0.0)).xyz), dist, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+		mirrored = mirror(VERTEX, reflect(normalize(VERTEX), (VIEW_MATRIX * vec4(nm, 0.0)).xyz), dist, vp.z - VERTEX.z, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 		mirrored.a *= mirror_k;
 	}
 	sky = mix(sky, mirrored.rgb, mirrored.a);
