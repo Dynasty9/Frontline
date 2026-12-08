@@ -81,6 +81,7 @@ const PHASE_NAMES := {"plan": "Planning", "move": "Moving into position", "fix":
 var world: World
 var typing := false
 var tactical := false
+var _order_summary: Array = []
 ## sid -> [order, where, facing, order number, team, msec the order came in (-1: already standing), attack plan or null]
 var orders := {}
 ## What the commander's hand is over: a squad or a vehicle, under the cursor on
@@ -1009,6 +1010,10 @@ func toggle_orbat() -> void:
 ## Tracks every squad's orders from the team summary; a new order number means
 ## the commander (you or the AI) has just sent that squad something.
 func _track_orders() -> void:
+	# Host, client and replay each replace the summary when new orders arrive.
+	if is_same(_order_summary, world.team_info):
+		return
+	_order_summary = world.team_info
 	var now := Time.get_ticks_msec()
 	var seen := {}
 	for t in mini(2, world.team_info.size()):
@@ -2124,11 +2129,15 @@ func _update_card() -> void:
 	var inp := world.input
 	var key := ""
 	var st: Structure = null
+	var soldiers := inp.selected_soldiers() if inp.has_units() else []
+	var stance := -2
+	var roe := -2
+	var prio := -2
 	if inp.sel_unit != 0:
 		key = "unit:%d" % inp.sel_unit
 	elif inp.has_units():
 		key = "units:%s" % ("inf" if not inp.sel_squads.is_empty() else "veh")
-		if inp.selection_has_mortar():
+		if PlayerInput.has_mortar(soldiers):
 			key += ":mortar"
 		if selection_delegated():
 			key += ":xo"
@@ -2143,7 +2152,10 @@ func _update_card() -> void:
 					if t.skind == "tunnel" and t.team == st.team and t.built:
 						key += ":%d" % t.eid
 	if key.begins_with("unit:") or key.begins_with("units:"):
-		key += ":%d,%d,%d" % [inp.standing("stance"), inp.standing("roe"), inp.standing("prio")]
+		stance = inp.standing_for("stance", soldiers)
+		roe = inp.standing_for("roe", soldiers)
+		prio = inp.standing_for("prio", soldiers)
+		key += ":%d,%d,%d" % [stance, roe, prio]
 		if key.begins_with("units:veh"):
 			for id in inp.sel_vehicles:
 				var sv := world.entity(int(id)) as Vehicle
@@ -2179,7 +2191,7 @@ func _update_card() -> void:
 			if s2 and s2.sid != 0:
 				inp.clear_selection()
 				inp.sel_squads.append(s2.sid))
-		_infantry_standing(inp)
+		_infantry_standing(inp, stance, roe)
 	elif key.begins_with("units:") and _card_page == "intent":
 		card_title.text = "Delegate · the XO carries it out"
 		_button("Back", "‹", "Back to orders.", func(): _card_page = "main")
@@ -2209,7 +2221,7 @@ func _update_card() -> void:
 			_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func(): inp.ability = "smoke")
 			_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func(): inp.retreat())
 			_button("Hold", Keys.label("hold"), "Stop and hold position here.", func(): inp.hold())
-			_infantry_standing(inp)
+			_infantry_standing(inp, stance, roe)
 		else:
 			card_title.text = "Build %s" % ("base" if _card_page == "base" else "defences")
 			_button("Back", "‹", "Back to orders.", func(): _card_page = "main")
@@ -2229,10 +2241,10 @@ func _update_card() -> void:
 		_button("Hold", Keys.label("hold"), "Stop moving.", func(): inp.hold())
 		_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func(): inp.retreat())
 		_vehicle_orders(inp)
-		_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], inp.standing("roe"),
+		_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
 			"Fire at will; return fire only once shot at; or hold fire - not a round unless the enemy is on top of it (within 22 m) or is the target you gave. Smoke and getting out of a missile's way are the crew's own.",
 			func(i: int): inp.set_standing("roe", i))
-		_standing_row("Target", "target_priority", ["Auto", "Armour", "Infantry"], inp.standing("prio"),
+		_standing_row("Target", "target_priority", ["Auto", "Armour", "Infantry"], prio,
 			"What the crew shoots at first: their own judgement; armour (the main gun saved for vehicles); or infantry (high explosive on men in the open).",
 			func(i: int): inp.set_standing("prio", i))
 	elif st and st.team == lt and st.built:
@@ -2308,11 +2320,11 @@ func _update_card() -> void:
 ## The standing orders for men (one picked out, or whole squads): stance and
 ## fire discipline, each a row of segments with the one in force filled (none
 ## filled when the selection differs).
-func _infantry_standing(inp: PlayerInput) -> void:
-	_standing_row("Stance", "stance", ["Auto", "Prone", "Crouch", "Stand"], inp.standing("stance"),
+func _infantry_standing(inp: PlayerInput, stance: int, roe: int) -> void:
+	_standing_row("Stance", "stance", ["Auto", "Prone", "Crouch", "Stand"], stance,
 		"Auto: their own judgement. Prone: down on the ground, crawling at a walk. Crouch: kept low. Stand: up, unless pinned. Hitting the dirt and deep water still win.",
 		func(i: int): inp.set_standing("stance", i))
-	_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], inp.standing("roe"),
+	_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
 		"Free: fire at will. Return: only once they (or their squad) are shot at. Hold: not a shot, grenade or rocket - unless an enemy gets within 15 m, or is the one you told them to attack.",
 		func(i: int): inp.set_standing("roe", i))
 
