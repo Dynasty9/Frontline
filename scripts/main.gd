@@ -168,6 +168,14 @@ func _draw_census(path: String) -> void:
 			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
 			if o and key == "structure.gd":
 				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
+			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
+				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
+			elif o == world:
+				# (the world's own children: merged scenery blocks, roads, craters...)
+				var top: Node = n
+				while top.get_parent() != world:
+					top = top.get_parent()
+				key += ":" + ("scenery_block" if top.has_meta(&"scenery_block") else String(top.name).rstrip("0123456789@").lstrip("@"))
 			if not by_owner.has(key):
 				by_owner[key] = []
 			(by_owner[key] as Array).append(n)
