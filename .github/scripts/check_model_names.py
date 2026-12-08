@@ -18,6 +18,11 @@ EXCLUDED = {
     "changelog/v1.0.13/realistic-armament-effects/presentation-review.json",
 }
 AGENT_DIRS = (".agents/", ".claude/", ".codex/")
+# The AI benchmark ranks models against each other, so its entrant list and the
+# entries themselves must say which model is which (docs/AI_BENCHMARK.md). Names
+# only: attribution is still checked there.
+BENCHMARK_NAMES = ("tools/arena/entrants.json",)
+BENCHMARK_DIRS = ("tools/arena/entries/",)
 # shortcut: this is a maintained name list, extend it when new model families appear.
 NAMES = re.compile(
     r"(?<![a-z0-9])(?:chat[\s_-]*gpt|gpt(?:[\s_-]*\d+(?:\.\d+)*)?|"
@@ -46,11 +51,15 @@ def included(path):
     return path not in EXCLUDED and not path.lower().startswith(AGENT_DIRS)
 
 
+def names_allowed(path):
+    return path in BENCHMARK_NAMES or path.startswith(BENCHMARK_DIRS)
+
+
 def findings(path, data):
     if not included(path) or b"\0" in data:
         return
     for number, line in enumerate(data.decode("utf-8", errors="replace").splitlines(), 1):
-        for match in NAMES.finditer(line):
+        for match in [] if names_allowed(path) else NAMES.finditer(line):
             yield f"{path}:{number}: prohibited model/assistant name: {match.group()}"
         if ATTRIBUTION.search(line) and line not in ATTRIBUTION_ALLOWLIST.get(path, []):
             yield f"{path}:{number}: unreviewed attribution: {line.strip()}"
