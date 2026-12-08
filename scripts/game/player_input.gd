@@ -62,6 +62,9 @@ var ab_start := Vector2.ZERO
 var ab_gp := Vector3.ZERO
 var preview: Array = []  # [[pos, cover level], ...] where the selection would end up
 var preview_face := Vector3.FORWARD
+## Where each selected vehicle would end up while a facing is dragged out:
+## [vehicle, spot, yaw, VehicleApproach mode] (see _vehicle_preview).
+var veh_preview: Array = []
 var _prev_t := 0.0
 ## The tactical map's key (Tab unless rebound): a tap switches to the map,
 ## holding it shows the battle statistics until it's let go.
@@ -1116,7 +1119,9 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		if face.length() < 0.1:
 			face = Defs.flat(gp - c).normalized()
 	var t := kind if kind != "" else "move"
-	world.send_cmd({"t": t, "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face, "mode": 1 if shift else 0})
+	# "faced": the facing was dragged out, so the vehicles end up that way too
+	world.send_cmd({"t": t, "squads": sel_squads, "vehicles": sel_vehicles, "pos": gp, "face": face, "mode": 1 if shift else 0,
+		"faced": face_in.length() > 0.1})
 	_marker(gp, {"assault": Color(1.0, 0.55, 0.3), "defend": Color(0.45, 0.75, 1.0)}.get(t, Color(0.5, 1.0, 0.5)))
 	Sfx.ui("click")
 
@@ -1528,6 +1533,7 @@ func _view_process(dt: float) -> void:
 ## to cover the way the server will do it. The HUD draws these as cover pips.
 func _update_preview() -> void:
 	preview.clear()
+	_vehicle_preview()
 	if not can_command() or place_kind != "" or ability != "" or pinging or sketching or world.terrain == null or world.cam == null:
 		return
 	if not Settings.get_v("cover_preview") and not rmb:
@@ -1572,6 +1578,39 @@ func _update_preview() -> void:
 		var p: Vector3 = gp + side * (i - (n - 1) / 2.0) * 13.0
 		for sl in world.terrain.slots(p, face, cnt, order_mode == "defend"):
 			preview.append(sl)
+
+
+## While an order's facing is dragged out for vehicles: the spot each will
+## stop on (as World.execute_cmd lays them out), and whether it will drive
+## in nose first, back in or just turn where it is. The route isn't known
+## here, so it's judged on the straight line; the host judges it on the
+## route, which mostly agrees.
+func _vehicle_preview() -> void:
+	veh_preview.clear()
+	if not rmb or sel_vehicles.is_empty() or sel_unit != 0 or not can_command() or order_mode.begins_with("intent:") or order_mode == "rope":
+		return
+	var face := drag_face()
+	if face.length() < 0.1:
+		return
+	var h := pick(rmb_start)
+	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
+		return
+	var gp := world.cam.ground_point(rmb_start)
+	var yaw := Defs.yaw_of(face)
+	var side := face.cross(Vector3.UP).normalized()
+	var m := sel_vehicles.size()
+	var back := 6.0 if not sel_squads.is_empty() else 0.0
+	for i in m:
+		var v := world.entity(sel_vehicles[i]) as Vehicle
+		if v == null or v.gone or v.is_air() or v.is_boat() or v.base() in ["supply", "uav"]:
+			continue
+		var spot: Vector3 = gp + side * (i - (m - 1) / 2.0) * 9.0 - face * back
+		spot.y = world.ground_y(spot)
+		var mp := v.motion_profile()
+		var armour := clampf(float(v.vdef.get("armor", 0)) / 3.0, 0.25, 1.0)
+		var mode := VehicleApproach.choose(v.position, v.rotation.y, PackedVector3Array([spot]), yaw, v.is_tracked(),
+			float(mp.hull_turn) * 0.75, float(v.vdef.speed), float((mp.handling as Array)[3]), armour)
+		veh_preview.append([v, spot, yaw, mode])
 
 
 func _update_selection() -> void:

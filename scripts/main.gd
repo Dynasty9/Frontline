@@ -1537,6 +1537,15 @@ func _process(_dt: float) -> void:
 			world.input.pinging = true
 			world.input.ping_at = world.input.debug_mouse + Vector2(-48, 46)
 			world.input._ping_ms = 0
+		# --drag-from=x,z: an order held down at that spot and dragged out to
+		# the cursor (its facing): the arrow, the ghosts, the cover they'd take
+		if args.has("drag-from") and world.input.has_units():
+			var df := String(args["drag-from"]).split(",")
+			var dg := Vector3(float(df[0]), 0, float(df[1]))
+			dg.y = world.ground_y(dg)
+			world.input.rmb = true
+			world.input.rmb_gp = dg
+			world.input.rmb_start = world.cam.cam.unproject_position(dg)
 		# --place=trench [--place-from=x,z]: preview building (a line) at the cursor
 		if args.has("place") and world.input.place_kind == "" and not world.input.sel_squads.is_empty():
 			world.input.start_place(String(args.place))

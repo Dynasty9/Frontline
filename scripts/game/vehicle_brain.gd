@@ -11,7 +11,7 @@ extends RefCounted
 ##     holds back and shoots from where it is - a tank driving into a town or
 ##     a wood alone is a dead tank;
 ##   - at a halt with armour or anti-tank weapons about, it turns its thick
-##     front plate towards them.
+##     front plate towards them (unless told which way to face).
 
 static var _tree: BT.Branch = null
 
@@ -199,7 +199,10 @@ static func carry_on(v: Vehicle) -> int:
 ## At a halt with armour or anti-tank weapons about: the thick front plate
 ## towards the nearest of them (Vehicle._face turns the hull).
 static func _watch(v: Vehicle) -> void:
-	v.face_yaw = INF
+	# told which way to face: that's the commander's call, not the crew's
+	v.face_yaw = v.order_face
+	if v.order_face != INF:
+		return
 	if not v.is_tracked() or int(v.vdef.get("armor", 0)) < 2:
 		return
 	var th := _threat_near(v, 120.0)

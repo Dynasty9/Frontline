@@ -14,8 +14,12 @@ func _draw() -> void:
 		draw_rect(r, Color(0.6, 1.0, 0.6, 0.1))
 		draw_rect(r, Color(0.6, 1.0, 0.6, 0.75), false, 1.0)
 	var mp: Vector2 = inp._mouse()
+	if not inp.veh_preview.is_empty():
+		_vehicle_preview(inp, cam)
 	if not inp.preview.is_empty():
 		_cover_preview(inp, cam, mp)
+	if inp.rmb:
+		_facing_arrow(inp, cam)
 	if inp.place_kind != "" and inp.ghost_err != "":
 		UiKit.caps_at(self, mp + Vector2(18, 26), inp.ghost_err, 12, UiKit.BAD)
 	elif inp.ability.begins_with("support:") or inp.ability.begins_with("demo:"):
@@ -90,15 +94,13 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 			if d < near_d:
 				near_d = d
 				near_info = info
+		elif inp.rmb:
+			# open ground: a tick the way he'll face
+			var tip := cam.unproject_position(p + inp.preview_face * 0.8)
+			var tv := (tip - sp).limit_length(14.0)
+			draw_line(sp, sp + tv, Color(0, 0, 0, 0.5), 4.0, true)
+			draw_line(sp, sp + tv, col, 1.8, true)
 		_shield(sp, col, lvl)
-	var face: Vector3 = inp.drag_face()
-	if face.length() > 0.1:
-		var a := cam.unproject_position(gp + Vector3(0, 0.1, 0))
-		var b := cam.unproject_position(gp + face * 7.0 + Vector3(0, 0.1, 0))
-		draw_line(a, b, Color(1, 1, 1, 0.85), 2.5, true)
-		var dv := (b - a).normalized()
-		var nv := Vector2(-dv.y, dv.x)
-		MapSymbols.poly(self, PackedVector2Array([b + dv * 8.0, b - dv * 4.0 + nv * 7.0, b - dv * 4.0 - nv * 7.0]), Color(1, 1, 1, 0.9))
 	if inp.hover == null or not inp.hover.is_hostile_to(w.local_team):
 		var lbl := ""
 		match inp.order_mode:
@@ -114,6 +116,113 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 		var pos: Vector2 = (inp.rmb_start if inp.rmb else mp) + Vector2(18, 44)
 		var x := pos.x + UiKit.caps_at(self, pos, lbl, 11, UiKit.ACCENT)
 		UiKit.caps_at(self, Vector2(x, pos.y), cs, 11, UiKit.TEXT)
+
+
+## The facing being dragged out: a broad arrow laid flat on the ground from
+## the spot the order was given, so it reads in perspective as the way the
+## line will face rather than a cursor trail.
+func _facing_arrow(inp, cam: Camera3D) -> void:
+	var face: Vector3 = inp.drag_face()
+	if face.length() < 0.1:
+		return
+	var w := hud.world
+	var gp: Vector3 = inp.rmb_gp
+	var side := face.cross(Vector3.UP).normalized()
+	var length := 9.0
+	var half := 0.55
+	var head := 2.6
+	var y := Vector3(0, 0.15, 0)
+	var ring := [gp - side * half, gp + face * (length - head) - side * half, gp + face * (length - head) - side * head * 0.8,
+		gp + face * length, gp + face * (length - head) + side * head * 0.8, gp + face * (length - head) + side * half, gp + side * half]
+	var pts := PackedVector2Array()
+	for q: Vector3 in ring:
+		var p3 := Vector3(q.x, w.ground_y(q), q.z) + y
+		if cam.is_position_behind(p3):
+			return
+		pts.append(cam.unproject_position(p3))
+	var col: Color = UiKit.ACCENT
+	# (drawn as the shaft and the head: MapSymbols.poly wants each piece convex)
+	MapSymbols.poly(self, PackedVector2Array([pts[0], pts[1], pts[5], pts[6]]), Color(col.r, col.g, col.b, 0.45))
+	MapSymbols.poly(self, PackedVector2Array([pts[2], pts[3], pts[4]]), Color(col.r, col.g, col.b, 0.85))
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	draw_polyline(outline, Color(0, 0, 0, 0.55), 3.0, true)
+	draw_polyline(outline, col, 1.4, true)
+
+
+## Each vehicle's ghost where it will stop: its hull's outline laid on the
+## ground, the front plate drawn heavy with a chevron (the way it will face),
+## the way there as a dashed line whose chevrons point the way the hull will
+## be moving, and a word on how it gets there.
+func _vehicle_preview(inp, cam: Camera3D) -> void:
+	var w := hud.world
+	var col: Color = UiKit.ACCENT
+	for g in inp.veh_preview:
+		var v: Vehicle = g[0]
+		if not is_instance_valid(v):
+			continue
+		var spot: Vector3 = g[1]
+		var yaw: float = g[2]
+		var mode: String = g[3]
+		var fwd := Defs.dir_of(yaw)
+		var right := fwd.cross(Vector3.UP)
+		var size: Vector3 = v._hull_size()
+		var hl := size.z * 0.5
+		var hw := size.x * 0.5
+		var y := Vector3(0, 0.2, 0)
+		var corners := [spot + fwd * hl - right * hw, spot + fwd * hl + right * hw, spot - fwd * hl + right * hw, spot - fwd * hl - right * hw]
+		var sc := PackedVector2Array()
+		var behind := false
+		for c: Vector3 in corners:
+			var p3 := Vector3(c.x, w.ground_y(c), c.z) + y
+			behind = behind or cam.is_position_behind(p3)
+			sc.append(cam.unproject_position(p3))
+		var from := v.position + y
+		var to := spot + y
+		if not cam.is_position_behind(from) and not cam.is_position_behind(to) and mode != VehicleApproach.PIVOT:
+			_route_line(cam.unproject_position(from), cam.unproject_position(to), mode == VehicleApproach.REV)
+		if behind:
+			continue
+		MapSymbols.poly(self, sc, Color(col.r, col.g, col.b, 0.16))
+		var ring := sc.duplicate()
+		ring.append(sc[0])
+		draw_polyline(ring, Color(0, 0, 0, 0.5), 3.0, true)
+		draw_polyline(ring, Color(col.r, col.g, col.b, 0.7), 1.3, true)
+		# the front plate, and a chevron pointing out of it
+		draw_line(sc[0], sc[1], Color(0, 0, 0, 0.6), 5.0, true)
+		draw_line(sc[0], sc[1], col, 3.0, true)
+		var nose3 := spot + fwd * (hl + 1.4) + y
+		var mid3 := spot + fwd * (hl * 0.35) + y
+		if not cam.is_position_behind(nose3):
+			var nose := cam.unproject_position(nose3)
+			var mid := cam.unproject_position(mid3)
+			MapSymbols.poly(self, PackedVector2Array([nose, mid.lerp(sc[1], 0.55), mid, mid.lerp(sc[0], 0.55)]), Color(col.r, col.g, col.b, 0.9))
+		var words := {VehicleApproach.FWD: "Drive in", VehicleApproach.REV: "Reverse in", VehicleApproach.PIVOT: "Turn in place"}
+		var label: String = words.get(mode, "")
+		var at := cam.unproject_position(spot - fwd * (hl * 0.3) + y)
+		UiKit.caps_at(self, at + Vector2(-UiKit.mono_w(label, 11) * 0.5, 4), label, 11, UiKit.INTEL if mode == VehicleApproach.REV else UiKit.TEXT)
+
+
+## A dashed line from a to b with chevrons pointing the way it goes; blue
+## when it will be backing down it.
+func _route_line(a: Vector2, b: Vector2, rev: bool) -> void:
+	var d := b - a
+	var l := d.length()
+	if l < 20.0:
+		return
+	var u := d / l
+	var n := Vector2(-u.y, u.x)
+	var base: Color = UiKit.INTEL if rev else UiKit.TEXT
+	var col := Color(base.r, base.g, base.b, 0.6)
+	var t := 0.0
+	while t < l:
+		draw_line(a + u * t, a + u * minf(t + 9.0, l), col, 1.6, true)
+		t += 15.0
+	var k := 40.0
+	while k < l - 12.0:
+		var c := a + u * k
+		draw_polyline(PackedVector2Array([c - u * 5.0 + n * 5.0, c + u * 2.0, c - u * 5.0 - n * 5.0]), col, 2.0, true)
+		k += 40.0
 
 
 func _shield(c: Vector2, col: Color, lvl: int) -> void:

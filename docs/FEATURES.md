@@ -42,7 +42,7 @@ changes any of them:
 | Co-commanders | **Alt+click** pings what's under the cursor (an enemy: "enemy spotted"; one of ours: "watch this"; the ground: "look here"). **Hold Alt + left button** for the ping wheel (attack, on my way, need support, danger, defend, look; let go in the middle to call it off). **Alt+right-drag** draws a line for your side. In the Command Net, click a name to look where they're looking, the screen button (or a double-click) to watch their view live |
 | Select | Left-click a soldier to select his squad, drag a box, double-click for all of that type on screen. **Alt+click** a soldier (or click his name in the squad panel) to command just him |
 | Groups | Ctrl+1..9 set, 1..9 recall (double-tap to jump there) |
-| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower. The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
+| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face: vehicles too, backing in or driving round to keep their front armour that way), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower. The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
 | High-level | **X attack-move** (or Ctrl+right-click): the squad bounds forward by fire teams, cover to cover, fights whatever it meets, then digs in at the objective. **B defend**: click the area (drag to face) and the squad spreads into the best cover there and holds. **R retreat** to the nearest FOB (routes around known enemy fire, suppression halved). **H hold** |
 | Delegate | **I** opens the intents on the command card: pick **Hold sector**, **Take objective**, **Screen**, **Reserve** or **Ambush**, then click the place (drag toward the enemy to set the front) and the XO carries it out. **Shift+I** takes the selection back; so does any order of your own to one of them. Each intent can have a key of its own (Settings > Controls, unbound to begin with) |
 | Mixed groups | Give squads on foot and ground vehicles one Move order to drive at the selected foot pace. A fresh vehicle-only move restores normal driving speed. |
@@ -1464,7 +1464,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   actual model barrels, including separately positioned gunship guns. Tank drivers build into turns. Turrets accelerate into a traverse and brake onto
   the target, holding their world bearing as the hull turns underneath. The gunner holds a steady aim
   for 0.3 seconds before firing, and reacquires when switching targets. Without a target, the turret
-  returns forward by the shortest arc.
+  returns forward by the shortest arc (or, ordered to face a way, watches that way).
+- **Facing orders for vehicles** (`vehicle_approach.gd`): a move dragged out to set the facing makes ground
+  vehicles finish facing that way (`Vehicle.order_face`). How it gets there is weighed once the route is known:
+  each way (nose first, or backing along it) is timed (the turn to set off, the drive at forward or reverse
+  speed, the turn to the facing at the end) and charged for every metre that shows the side or rear towards the
+  facing, scaled by the armour it has. Backing is weighed only for short moves (60 m tracked, 35 m wheeled); under
+  3 m it just turns on the spot. A tracked hull pivots to the facing when it stops; a wheeled one, which can't,
+  gets a lead-in so its last 12 m run along the facing (or against it, backing in). The crew's own threat
+  watching gives way to an ordered facing. While the order is dragged, the cursor shows a broad facing arrow on
+  the ground, each vehicle's ghost hull at its stop with the front plate drawn heavy, a dashed route (blue when
+  backing) and **Drive in**, **Reverse in** or **Turn in place** (judged on the straight line), and a facing tick
+  on each man's cover pip.
 - **Crews think for themselves** (`vehicle_brain.gd`): tanks, IFVs, APCs and armed cars have a behaviour tree,
   walked twice a second. *Smoke and back out*: a missile or rocket launched at it, the crew fires its smoke
   dischargers and reverses out of the line of fire, front armour still towards the shooter, then carries on

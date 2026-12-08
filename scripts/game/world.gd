@@ -2949,6 +2949,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var pos: Vector3 = d.pos
 			var face: Vector3 = d.get("face", Vector3.ZERO)
 			var mode: int = int(d.get("mode", 0))
+			# dragged out by the player ("faced"): the vehicles are to end up
+			# facing that way too, not just the men (see Vehicle.order_face)
+			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
 				var c := _centroid(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
@@ -2976,13 +2979,13 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				var order := range(m)
 				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
-				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):
-					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end, vface)
 				stat("convoy")
 			else:
 				for i in m:
-					vehs[i].order_move(vslots[i], foot_mode)
+					vehs[i].order_move(vslots[i], foot_mode, vface)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos
