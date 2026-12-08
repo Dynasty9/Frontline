@@ -436,3 +436,50 @@ stress case 480 + 20 vehicles, combat, 2 km, seed 3, alternating with `main`.
 - Not changed: cosmetic terrain collision and smoke shadow (each ≤ 0.2 ms a
   frame on the PC), projectile and effect views (≤ 0.3 ms). The client's
   largest costs are distant soldiers and the HUD overlays, outside this pass.
+## Terrain, foliage and shadows on 3 km maps (8 December 2026)
+
+Rendered on an RTX 3090 at 1920x1080, high preset, `--local-server --generated`,
+480 soldiers + 20 vehicles in combat, default camera, warmup 20 s, 15 s measured.
+Some runs overlapped other Godot processes; the final pairs ran on a quiet machine.
+
+**Where the frame goes.** About 20M triangles and 7-10k draw calls a frame at
+both 2 km and 3 km: the cost is what is on screen, not the map's area. The
+report's new `render_passes` split (scene / shadows) shows the shadow maps
+drawing about 15M of the 20M. `FL_DEBUG_HIDE` (hides a layer during the
+measured window) attributed the rest: hiding scenery halved draw calls (8.3k to
+3.8k) and triangles (20.2M to 9.2M) and halved render CPU; grass, the ground,
+the distant forest and wildlife were each small at this camera. `FL_DEBUG_SCENERY`
+counted the built scenery's full-detail triangles: 41 parked cars (about 45k
+each) and 11 wrecks (about 115k each) outweigh all 740 trees (about 4k each).
+Frame p50 (40-50 ms) stays well above render CPU + GPU (about 13 + 17 ms), so
+the frame is set mostly by per-frame scripts, not by rendering.
+
+**Kept.**
+- Shadow proxies step down their levels of detail sooner (`Mats.SHADOW_LOD_BIAS`
+  0.25): about 1.6M fewer shadow triangles; buildings and trees look the same.
+- The grass scar map goes to the GPU in 512 m tiles (`TerrainTexture`, like the
+  deformation) instead of the whole N x N RG8 image (19 MB at 3 km) on every
+  frame a shell lands.
+- Distant ground: 4x4 chunks drawn as one block beyond 400 m (`visibility_parent`).
+  With the camera tilted to the horizon, 9-12% fewer draw calls and no seams; no
+  frame-time change measurable there.
+
+Paired runs, main 5562661 against the change, alternating, quiet machine:
+
+| Case | FPS | Frame p50 / p95 / p99 (ms) | Render CPU p50 | Triangles | Draw calls |
+| --- | --- | --- | --- | --- | --- |
+| 3 km, 3 pairs, main | 16.38 | 49.95 / 133.6 / 225.0 | 13.84 | 19.56M | 10201 |
+| 3 km, 3 pairs, change | 17.24 | 47.54 / 118.5 / 222.4 | 12.88 | 17.91M | 9418 |
+| 2 km, 2 pairs, main | 21.57 | 39.16 / 90.9 / 150.9 | 10.00 | 21.00M | 8115 |
+| 2 km, 2 pairs, change | 21.68 | 39.20 / 90.0 / 148.9 | 10.12 | 19.04M | 8110 |
+
+GPU time read 16.4-16.6 ms in every run of both builds, so no GPU saving can be
+read from these runs. One of the three 3 km candidate runs carries most of the
+FPS gain.
+
+**Tried and dropped.**
+- Near ground casting its shadow from a 2 m grid: 1.5M fewer shadow triangles,
+  but shell craters turned into black pits (the coarse caster floats over the
+  crater floor).
+- Vehicles and parked cars casting from their coarse distant mesh at every
+  distance: no saving, because their existing shadow proxies kept casting.
