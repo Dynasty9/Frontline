@@ -1,8 +1,7 @@
 extends UnitTest
 ## A man with nothing happening round him runs his fight tick every
-## QUIET_EVERY ticks on the time gathered meanwhile, and thinks about half as
-## often; anything at all puts him back on every tick at the next, with the
-## time he'd gathered, and back to his usual pace of thinking.
+## QUIET_EVERY ticks on the time gathered meanwhile; anything at all puts him
+## back on every tick at the next, with the time he'd gathered.
 
 
 func _quiet_man(world: World) -> Soldier:
@@ -95,32 +94,3 @@ func test_a_man_waiting_in_a_fight_runs_every_second_tick() -> void:
 	world.free()
 
 
-
-## Quiet, he thinks every 0.54-0.64 s; the moment something happens the
-## slack comes off, and he thinks as soon as a man at the usual pace would.
-func test_a_quiet_man_thinks_half_as_often_until_something_happens() -> void:
-	var world := World.new()
-	var dt := 1.0 / 30.0
-	var man := _quiet_man(world)
-	check(man._think_due(dt), "his first look is at once")
-	var gap := 0
-	while not man._think_due(dt):
-		gap += 1
-	check(gap * dt >= 0.24 + Soldier.QUIET_THINK_SLACK - dt and gap * dt <= 0.34 + Soldier.QUIET_THINK_SLACK + dt,
-		"quiet: the next look is 0.54-0.64 s on (%f)" % (gap * dt))
-	# a few ticks into his next wait, a round cracks past him
-	for i in 3:
-		check(not man._think_due(dt), "still waiting")
-	man.suppression = 10.0
-	man._supp_t = world.time
-	var more := 0
-	while not man._think_due(dt):
-		more += 1
-	check((3 + more) * dt <= 0.34 + dt, "fired on: he looks within the usual 0.24-0.34 s (%f)" % ((3 + more) * dt))
-	# now not quiet: the usual pace, no slack
-	gap = 0
-	while not man._think_due(dt):
-		gap += 1
-	check(gap * dt <= 0.34 + dt, "and keeps the usual pace (%f)" % (gap * dt))
-	man.free()
-	world.free()
