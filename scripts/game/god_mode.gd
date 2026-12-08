@@ -1,7 +1,6 @@
 class_name GodMode
 extends Node
-## God mode (the console's god command): an editor laid over a battle you're
-## playing alone. Pick a side and a soldier, a squad or a vehicle, click the
+## God mode (the console's god command): an editor laid over a battle. Pick a side and a soldier, a squad or a vehicle, click the
 ## ground to put it there, turn it first if you like, and click a unit to take
 ## it off the field. The battle can be held still while you set the scene.
 ##
@@ -9,8 +8,9 @@ extends Node
 ## player's own machine) only sends orders, and the host carries them out
 ## (execute, on the host): so a solo battle's private simulation, a replay of
 ## it and the determinism of everything after stay sound, as with any order.
-## The host only takes them from a player who is alone in the battle (allowed),
-## never from an AI commander or in a battle with others in it.
+## The host takes them from any player (allowed), never from an AI commander
+## or in a replay; in multiplayer everyone is told when one is used (_announce).
+## (Open to every player for now: who may use them is to be narrowed later.)
 ##
 ## While it's on the player sees through nobody's fog of war (World.god_peers):
 ## a squad put down behind enemy lines would vanish otherwise.
@@ -84,21 +84,23 @@ static func side_of(kind: String, k: String) -> int:
 
 # --- the host: carrying out the orders ---------------------------------------------------------
 
-## Whether the host takes god mode's orders from this peer: a player alone in
-## the battle (a solo battle's private simulation has nobody but its launcher
-## in it), never an AI commander, and never in a replay.
+## Whether the host takes god mode's orders from this peer: any player, in a
+## solo battle or in multiplayer; never an AI commander, and never in a replay.
 static func allowed(w: World, peer: int) -> bool:
-	if peer < 0 or w.settings.get("replay", false):
-		return false
-	if LocalServer.child:
-		return true
-	for id in Net.players:
-		if int(id) != peer:
-			return false
-	return true
+	return peer > 0 and not w.settings.get("replay", false)
 
 
-## The orders the host takes only from a player alone in the battle.
+## In a battle with others in it, everyone hears what a player did with god
+## mode or the console's cheats (nobody is surprised by a battle ending, or a
+## FOB's stock leaping). A solo battle's private simulation has nobody else.
+static func _announce(w: World, peer: int, text: String) -> void:
+	if LocalServer.child or Net.players.size() < 2:
+		return
+	var who := String(Net.players[peer].get("name", "A player")) if Net.players.has(peer) else "A player"
+	w.send_msg(-1, "system", "%s %s." % [who, text])
+
+
+## God mode's orders and the console's cheats (see allowed).
 const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply"]
 ## The most supply one order hands out, and what it hands out if not told.
 const SUPPLY_MOST := 100000
@@ -112,11 +114,13 @@ const SUPPLY_DEFAULT := 1000
 static func execute(w: World, peer: int, d: Dictionary) -> void:
 	if not allowed(w, peer):
 		if peer > 0:
-			w.send_msg_to(peer, "alert", "God mode is only for a battle you're playing alone.")
+			w.send_msg_to(peer, "alert", "God mode can't change a replay.")
 		return
 	match String(d.get("t", "")):
 		"god":
 			if bool(d.get("on", false)):
+				if not w.god_peers.has(peer):
+					_announce(w, peer, "turned god mode on")
 				w.god_peers[peer] = true
 			else:
 				w.god_peers.erase(peer)
@@ -208,8 +212,10 @@ static func end_battle(w: World, peer: int, win: bool) -> bool:
 		return false
 	var side := w.team_of_peer(peer)
 	if w.mission:
+		_announce(w, peer, "ended the mission from the console")
 		w.mission._finish(win, "Ended from the console.")
 	elif side >= 0:
+		_announce(w, peer, "ended the battle from the console")
 		w.declare_winner(side if win else 1 - side)
 	else:
 		# (an observer has no side to win or lose for)
@@ -234,6 +240,7 @@ static func give_supply(w: World, peer: int, amount: int) -> bool:
 		f.supply += float(each + (amount - each * fobs.size() if i == 0 else 0))
 		f.net_dirty = true
 	w.stat("god_supply")
+	_announce(w, peer, "gave %s %d supply from the console" % [Defs.TEAM_NAMES[side], amount])
 	w.send_msg_to(peer, "info", "%d supply delivered to your FOBs." % amount)
 	return true
 
@@ -264,8 +271,7 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Whether god mode can open here: a battle you're playing alone (as the pause
-## key can hold it), drawn and not over, and not a replay.
+## Whether god mode can open here: a battle drawn and not over, and not a replay.
 func can_use() -> String:
 	if world.settings.get("replay", false):
 		return "A replay can't be edited."
@@ -273,8 +279,6 @@ func can_use() -> String:
 		return "The battle isn't drawn yet."
 	if world.winner >= 0:
 		return "The battle is over."
-	if not (LocalServer.connected or (world.srv and world.multiplayer.get_peers().is_empty())):
-		return "God mode is only for a battle you're playing alone."
 	return ""
 
 

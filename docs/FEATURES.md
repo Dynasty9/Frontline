@@ -332,16 +332,18 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 
 ## God mode
 
-The console's `god` command opens an editor over a battle you're playing alone (`scripts/game/god_mode.gd`, its
+The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
 panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad or a vehicle from the tables, and each click
 puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
-a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does.
+a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
+only: a battle with others in it never stops for one player).
 
 - **The host does it.** The editor only sends orders (`god`, `god_place`, `god_remove`), which the host carries
   out like any other (`GodMode.execute`, from `World.execute_cmd`), so a solo battle's private simulation, its
-  recording and everything after stay deterministic. The host takes them only from a player alone in the battle,
-  never from an AI commander, in multiplayer or in a replay.
+  recording and everything after stay deterministic. The host takes them from any player, never from an AI
+  commander or in a replay; in multiplayer everyone hears when one turns god mode on, ends the battle or hands
+  out supply (`GodMode._announce`). Open to every player for now; who may use them is to be narrowed later.
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.

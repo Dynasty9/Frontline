@@ -122,3 +122,6 @@ func _sync() -> void:
 	_heading.text = ("HEADING %03d°" % deg) if god.key != "" else "NOTHING PICKED: A CLICK REMOVES"
 	_status.text = "PAUSED" if god.held() else "LIVE"
 	_pause.text = "RESUME" if god.held() else "PAUSE"
+	# (a battle with others in it never stops for one player)
+	_pause.disabled = god.world.director == null or not god.world.director.can_control_time()
+	_pause.tooltip_text = "" if not _pause.disabled else "Only a battle you're playing alone can be paused."

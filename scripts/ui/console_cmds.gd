@@ -22,10 +22,10 @@ const LIST := [
 	["net", "", "The connection: round trip, packet loss, data in and out."],
 	["errors", "", "Engine errors and warnings logged since the game started, by kind (a flood of them slows the game)."],
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
-	["win", "", "Wins the battle (or accomplishes the mission) there and then (on your own)."],
-	["lose", "", "Loses the battle (or fails the mission) there and then (on your own)."],
-	["supply", "[AMOUNT]", "Delivers supply to your FOBs, 1000 unless told (on your own)."],
-	["god", "[on | off]", "God mode (on your own): put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
+	["win", "", "Wins the battle (or accomplishes the mission) there and then."],
+	["lose", "", "Loses the battle (or fails the mission) there and then."],
+	["supply", "[AMOUNT]", "Delivers supply to your FOBs, 1000 unless told."],
+	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
 	["settings", "[filter]", "The settings and their values."],
@@ -562,8 +562,8 @@ func c_pause(_a: PackedStringArray) -> void:
 	con.out("Battle %s." % ("paused: the frame rate now is the cost of drawing it alone" if w.director.speed_i == 0 else "resumed"))
 
 
-## The battle, if the console's cheats may touch it: one you're playing alone
-## (the host checks again: GodMode.allowed). Says why not, and null, if not.
+## The battle, if the console's cheats may touch it: any but a replay (the host
+## checks again: GodMode.allowed). Says why not, and null, if not.
 func _solo_battle() -> Node3D:
 	var w := con.probe.world()
 	if w == null or w.get("god_peers") == null:
@@ -571,9 +571,6 @@ func _solo_battle() -> Node3D:
 		return null
 	if w.settings.get("replay", false):
 		con.bad("A replay can't be changed.")
-		return null
-	if not (LocalServer.connected or (w.srv and w.multiplayer.get_peers().is_empty())):
-		con.bad("Only in a battle you're playing alone.")
 		return null
 	return w
 
