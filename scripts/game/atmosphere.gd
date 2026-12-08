@@ -3508,7 +3508,7 @@ uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disabl
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;
-""" + WaterView.SWASH_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
 """ + SnowLie.GLSL + """
 varying vec3 wpos;
@@ -3742,12 +3742,19 @@ void fragment() {
 	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
 	bank = mix(silt, bank, damp * 0.7);
 	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, mix(smoothstep(0.0, 0.7, wm.g), smoothstep(0.42, 0.85, ragged), fresh));
+	// (a beach is sand from the water to where the turf begins, and that edge frays)
+	float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
+	col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
 	// the sand the surf runs over stays dark and wet
 	// (as far up the beach as the last big wave reached: a line that follows the
 	// sand's own height, uneven where the sand is, not the map's squares)
 	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
+	// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
+	// and paling, for a few strides above)
+	float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
+	float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
+	float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
@@ -4274,7 +4281,7 @@ void fragment() {
 	}
 #endif
 	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
+	float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
 	col = mix(col, alpine, clean);
 	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
 	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
@@ -4288,6 +4295,19 @@ void fragment() {
 		vec3 grain_n = grain.rgb * 2.0 - 1.0;
 		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
 		shore_roughness = clamp(grain.a, 0.65, 1.0);
+	}
+	// the wrack: what the last high water left along the top of its reach, a
+	// wandering line of weed black as it dries, thick along one stretch and
+	// thin the next, and a fainter line from the last storm up under the
+	// grass (Waterside lays the weed, shells and driftwood that stand up off it)
+	float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
+	if (strand > 0.0) {
+		float wander = wrack_wander(p.y);
+		float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
+		float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+		float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
+		float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
+		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
 	}
 	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
 	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
