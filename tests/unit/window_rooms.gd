@@ -18,6 +18,14 @@ func test_house_glass_shows_a_room_behind_it() -> void:
 	check(Mats.get_mat("armor_glass").get_shader_parameter("interior_rooms") != true, "a vehicle's ballistic glass has no room behind it")
 	check(Mats.get_mat("glass_blind").get_shader_parameter("interior_rooms") != true, "closed blind glass keeps its slats, not an interior room")
 	check(Mats.get_mat("glass_blind").get_shader_parameter("pattern") == Mats.WOOD, "blind glass retains its slat pattern")
+	# the painted rooms: a picture of 16 rooms by day over the same by night,
+	# given to house glass, drawn on desktops (the browser has no texture to spare)
+	var atlas := load(WindowRooms.ATLAS) as Texture2D
+	check(atlas != null and atlas.get_size() == Vector2(448 * 4, 324 * 8),"the rooms' picture is 4 rooms across, 8 down (%s)" % [atlas.get_size() if atlas else null])
+	check(Mats.get_mat("glass").get_shader_parameter("room_atlas") == atlas, "house glass is given the painted rooms")
+	check(src.contains("uniform sampler2D room_atlas") and src.contains("textureGrad(room_atlas"), "the glass shader draws the painted rooms")
+	var at := src.find("uniform sampler2D room_atlas")
+	check(src.substr(maxi(at - 60, 0), 60).contains("#if CURRENT_RENDERER != RENDERER_COMPATIBILITY"), "the browser's shader keeps within its textures: no painted rooms there")
 
 
 func test_panes_carry_their_window_on_their_uvs() -> void:

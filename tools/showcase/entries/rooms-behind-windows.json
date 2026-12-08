@@ -6,7 +6,7 @@
   "summary": "House and shop windows now show the room behind the glass: walls, floor and furniture, dim by day and lamp-lit by night, instead of flat dark panes.",
   "medium": "motion",
   "stage": "Game scenario off-screen in photo mode: --scenario=town --seed=3, the cottage on the scenario's road from standing height in front of it and at an angle, by day, golden hour and night; plus the command camera.",
-  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera show it best. A first set seen from above was too subtle to judge, so the main comparisons are now taken at standing height and cropped to the windows, three moods because the rooms are lit by the time of day; one full street view at night and one command-camera sheet show how it reads in play. Supplemental neutral component motion shows parallax on separate exact refs.",
+  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera show it best. A first set seen from above was too subtle to judge, so the main comparisons are now taken at standing height and cropped to the windows, three moods because the rooms are lit by the time of day; one full street view at night and one command-camera sheet show how it reads in play. Supplemental neutral component motion shows parallax on separate exact refs. The atlas of painted rooms is shown on its own as well, since the variety across a street is the point and one cottage shows only three of them.",
   "source_ref": "dines/interior-windows (after) against the same branch with the five glass-shading files reset to its main base (before), Godot 4.7.2, Windows, RTX 3090; PNG captures saved as JPEG q82 with PIL.",
   "sources": [
     {
@@ -16,8 +16,8 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-day-after.jpg",
-      "sha256": "15d2c2dfed659785761a3ec48e904b3a1f8b6dcdbdd39deadf1b7521d218fda1",
-      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=day --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch."
+      "sha256": "f48742f87cbbabb9f5ea5ae9851f1462a38522a16116940dd797b87c84d6bc72",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=day --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-golden-before.jpg",
@@ -26,8 +26,8 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-golden-after.jpg",
-      "sha256": "2217c7f609b7d212304d313ba63a994a2c8d724d8271d1eaf105909d3821be51",
-      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=golden --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch."
+      "sha256": "5d485a619a69660deef9ea8b519bd7169936567c620d4b4cb3e1144b3463e73a",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=golden --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-night-before.jpg",
@@ -36,8 +36,8 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-night-after.jpg",
-      "sha256": "f75c39ba8dc77c9388196648777eab1fa12f47a2d6beda9d6174e0f69477b556",
-      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch."
+      "sha256": "9e9fa5f703ea1bf6c879f42ee1f80ec082f14d9c9dc0536dd5c6b8263b14b71f",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/street-night-before.jpg",
@@ -46,8 +46,13 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/street-night-after.jpg",
-      "sha256": "7e10164a181c84372fe93fef6949cc31803e0a6c9b35c85d035b7fc7241d0823",
-      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:-3.5:1.6:-17,yaw:-35,pitch:0,fov:40, full frame; this branch."
+      "sha256": "bb7e86f46aa3fc05ab16e88dbdec805fd83f2f5a9837062b16affe1ce64807c9",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:-3.5:1.6:-17,yaw:-35,pitch:0,fov:40, full frame; this branch with the painted rooms (assets/rooms/rooms.jpg)."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/painted-rooms.jpg",
+      "sha256": "7e53ef3ad956d8d280437cc29100a6fb16d1bf5f67e7cc3856c98a37dd6337c5",
+      "caption": "assets/rooms/rooms.jpg as baked by python tools/launch.py look --res 448x324 --scene res://tools/rooms/bake_rooms.tscn (Forward+), scaled to 900 px high with PIL: 16 rooms by day over the same by night."
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/command-camera.jpg",

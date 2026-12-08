@@ -1830,20 +1830,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Rooms behind the windows** (`window_rooms.gd`, the glass in Mats `SURFACE_SHADER`): a house's or shop's window
   shows the room behind it by interior mapping (van Dongen, "Interior Mapping", 2008, as Spider-Man and The Matrix
   Awakens fill their cities' windows). There is no room, only the pane: the glass shader carries the eye's ray on
-  through it into a box the size of a room (wider than the window, its floor a sill's height below it, its ceiling a
-  little over the head, as deep as the builder says: half the house for an upper storey, 3.75 m for a ground-floor
-  room, 5 m for a shop) and colours the face it meets first, the floor, ceiling, back or a side wall, with a card for
-  a table, a dresser or a sofa standing in it and perhaps a curtain half drawn just inside the glass. Which of those
-  a window shows is a hash of its middle's half-metre cell (`WindowRooms.room_hash`, the shader's bit for bit), so a
-  window keeps its room on every screen. What the shader needs to know rides on each whole pane's UVs
-  (`WindowRooms.pack`: the point's place on the window, the window's size, the room's depth), kept through merging
-  for the `interior_rooms` surfaces (`glass`, `window_lit`); other glass (shards, lanterns, vehicles) has UVs under 16
-  and shows no room. By day a room takes the light in at the window (`room_day`, a shader global from
-  `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by the mood), darker toward the back; by
-  night a room with its lamp lit takes the glass's own glow (so a hearth's flicker too) from under its ceiling, and
-  the rest stay dark, as does every room in a house gone dark. A Fresnel term hands a pane seen at a grazing angle
-  back to its reflection. A few dozen instructions a pane pixel, no texture and no mesh: it draws in the browser's
-  renderer too.
+  through it into a box behind the window (a little wider and taller than the window, as deep as the builder says:
+  half the house for an upper storey, 3.75 m for a ground-floor room, 5 m for a shop) and shows what it meets there.
+  On desktops that is a painted room: `tools/rooms/bake_rooms.gd` builds sixteen furnished rooms (parlours with a
+  fireplace, kitchens, bedrooms, dining rooms, a study, a nursery, two the war has been through, two shops) and
+  photographs each by day and by night with its lamps lit, from as far out as the room is deep, into one picture
+  (`assets/rooms/rooms.jpg`, after Ben Golus's single-texture interior mapping); the shader lands the ray's point on
+  the box on that picture. A window picks its room, which way round it is and a cast to its colours from a hash of
+  its middle's half-metre cell (`WindowRooms.room_hash`, the shader's bit for bit), so a window keeps its room on every
+  screen and a street has 16 x 2 x 8 of them; shop windows look into shops. The browser's renderer has no texture to
+  spare (ShaderBudget), so there the box is coloured face by face instead, the floor, ceiling, back and side walls,
+  with a card for a table, a dresser or a sofa. Either way a curtain may hang half drawn just inside the glass. What
+  the shader needs to know rides on each whole pane's UVs (`WindowRooms.pack`: the point's place on the window, the
+  window's size, the room's depth), kept through merging for the `interior_rooms` surfaces (`glass`, `window_lit`);
+  other glass (shards, lanterns, vehicles) has UVs under 16 and shows no room. By day a room takes the light in at the
+  window (`room_day`, a shader global from `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by
+  the mood), darker toward the back; by night a room with its lamp lit shows as its lamps light it, as bright as the
+  glass's own glow (so a hearth's flicker too), and the rest stay dark, as does every room in a house gone dark. A
+  Fresnel term hands a pane seen at a grazing angle back to its reflection. No mesh is added.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it

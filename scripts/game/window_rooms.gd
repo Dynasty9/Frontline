@@ -28,6 +28,13 @@ const SHOP_DEPTH := 5.0
 ## (offset by 8, so a window up to 16 m across), the window's size and the
 ## room's depth in the whole multiples of 16 above it.
 const SPAN := 16.0
+## The rooms as painted (tools/rooms/bake_rooms.gd): 16 rooms, 4 across and 4
+## down by day, the same again below by night. 0-13 a house's, 14-15 shops.
+## The browser's renderer has no texture to spare for it and draws the rooms
+## from a few flat colours instead.
+const ATLAS := "res://assets/rooms/rooms.jpg"
+const ROOMS := 16
+const HOUSE_ROOMS := 14
 ## How many wallpapers and furnishings layout() picks among (as the shader).
 const WALLS := 8
 const PROPS := 4

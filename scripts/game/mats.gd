@@ -493,6 +493,8 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	if finish.begins_with("abrams_"):
 		m.set_shader_parameter("armour_field", load("res://assets/vehicles/abrams-weathering.png"))
 	var p := _preset(kind)
+	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
 	for k in p:
 		m.set_shader_parameter(k, p[k])
 	if _crater_tex:
@@ -2068,6 +2070,9 @@ uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as
 uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool interior_rooms = false;  // a house's glass: shows the room behind it (WindowRooms)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D room_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;  // the rooms as painted (WindowRooms.ATLAS)
+#endif
 global uniform vec3 room_day;  // the daylight that comes in at a window (Atmosphere.room_daylight)
 uniform bool local_space = false;
 // Shared vehicle maps are linear data, projected in metres without mesh UVs.
@@ -3832,11 +3837,22 @@ void fragment() {
 				float shift = float((rh >> 12u) & 15u) / 15.0 - 0.5;
 				// the box: wider than the window, its floor a sill's height
 				// under it and its ceiling a little over the head
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+				// (a painted room is drawn a little smaller than life, so the whole of
+				// it, its furniture and its fireplace, is framed by the window, as a
+				// room is seen from the street at a glance)
+				float hw = ww * 0.5 + 0.55;
+				float sx = shift * 0.3;
+				float yf = -wh * 0.5 - 0.75;
+				vec3 lo = vec3(sx - hw, yf, -depth);
+				vec3 hi = vec3(sx + hw, wh * 0.5 + 0.3, 0.0);
+#else
 				float hw = max(ww * 0.5 + 0.8, 1.7);
 				float sx = shift * (hw - ww * 0.5 - 0.2);
 				float yf = -wh * 0.5 - clamp(2.3 - wh, 0.3, 1.0);
 				vec3 lo = vec3(sx - hw, yf, -depth);
 				vec3 hi = vec3(sx + hw, max(yf + 2.6, wh * 0.5 + 0.15), 0.0);
+#endif
 				vec3 p0 = vec3(at, 0.0);
 				vec3 rs = vec3(rd.x >= 0.0 ? max(rd.x, 1e-4) : min(rd.x, -1e-4), rd.y >= 0.0 ? max(rd.y, 1e-4) : min(rd.y, -1e-4), rd.z);
 				vec3 tb = (mix(lo, hi, step(0.0, rs)) - p0) / rs;
@@ -3846,6 +3862,40 @@ void fragment() {
 				vec3 room_walls[8] = vec3[8](vec3(0.5, 0.44, 0.34), vec3(0.32, 0.37, 0.41), vec3(0.33, 0.37, 0.28), vec3(0.46, 0.32, 0.3),
 					vec3(0.56, 0.51, 0.42), vec3(0.36, 0.36, 0.35), vec3(0.46, 0.36, 0.2), vec3(0.2, 0.28, 0.21));
 				vec3 wall = room_walls[wall_i];
+				// the lamp (the glass's own glow above, so its colour and flicker)
+				vec3 lamp = EMISSION;
+				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
+				// (a bulb's light is whiter than the glow it makes through the
+				// glass: the room under it pales toward warm white)
+				lamp = mix(lamp, vec3(dot(lamp, vec3(0.3, 0.55, 0.15))), 0.45) * 2.2;
+				vec3 room;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+				// The room as painted (WindowRooms, tools/rooms/bake_rooms.gd): one of
+				// the baked rooms, photographed from as far out as it is deep, so a
+				// point on the box's faces lands on its picture at its place across
+				// and up, drawn in toward the middle the deeper it is. A window picks
+				// its room, which way round it is and a cast to its colours from its
+				// hash; shop windows look into shops.
+				vec2 bn = (q.xy - (lo.xy + hi.xy) * 0.5) / ((hi.xy - lo.xy) * 0.5);
+				float zt = clamp(-q.z / depth, 0.0, 1.0);
+				uint tile = depth > 4.9 ? 14u + ((rh >> 20u) & 1u) : ((rh >> 20u) & 15u) % 14u;
+				if (((rh >> 24u) & 1u) == 1u) { bn.x = -bn.x; }
+				vec2 tuv = clamp(vec2(0.5) + vec2(0.5, -0.5) * bn / (1.0 + zt), vec2(0.004), vec2(0.996));
+				vec2 duv = (vec2(float(tile & 3u), float(tile >> 2u)) + tuv) * vec2(0.25, 0.125);
+				// (the grain of the picture as this pixel covers it, not the seam's)
+				vec2 gx = dFdx(duv);
+				vec2 gy = dFdy(duv);
+				vec3 by_day = textureGrad(room_atlas, duv, gx, gy).rgb;
+				vec3 by_night = textureGrad(room_atlas, duv + vec2(0.0, 0.5), gx, gy).rgb;
+				vec3 casts[8] = vec3[8](vec3(1.0), vec3(1.08, 1.0, 0.88), vec3(0.9, 0.97, 1.08), vec3(1.06, 0.94, 0.94),
+					vec3(0.93, 1.04, 0.92), vec3(0.86), vec3(1.1, 1.04, 0.94), vec3(0.97, 0.95, 1.04));
+				// daylight from the window, dimmer the further back (the picture
+				// already has the room's own shade); by night the room as its lamp
+				// lights it, as bright as this window's glow and flickering with it
+				room = by_day * room_day * 4.5 * mix(1.0, 0.45, pow(zt, 0.7));
+				room += by_night * dot(lamp, vec3(0.3, 0.55, 0.15)) * 3.0;
+				room *= casts[(rh >> 25u) & 7u];
+#else
 				vec3 alb;
 				float edge;
 				bool upright = true;
@@ -3947,16 +3997,11 @@ void fragment() {
 				// (a room is far darker than the street: the eye that sees the
 				// sunlit wall outside sees only the near part of the room well)
 				vec3 light = room_day * 0.8 * mix(1.0, 0.16, pow(dd, 0.6)) * mix(1.0, 0.6, up) * (q.y > hi.y - 0.01 ? 0.55 : 1.0);
-				// the lamp (the glass's own glow above, so its colour and flicker)
-				vec3 lamp = EMISSION;
-				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
-				// (a bulb's light is whiter than the glow it makes through the
-				// glass: the room under it pales toward warm white)
-				lamp = mix(lamp, vec3(dot(lamp, vec3(0.3, 0.55, 0.15))), 0.45) * 2.2;
 				vec3 lp = vec3(sx, hi.y - 0.45, -depth * 0.5);
 				vec3 lv = q - lp;
 				light += lamp * (0.12 + 2.6 / (1.0 + 1.4 * dot(lv, lv)));
-				vec3 room = alb * light * ao;
+				room = alb * light * ao;
+#endif
 				// a curtain half drawn across, just inside the glass: the light
 				// through it from outside by day, from the lamp behind by night
 				float tc = -0.1 / rd.z;
