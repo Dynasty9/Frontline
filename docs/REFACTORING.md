@@ -1,0 +1,37 @@
+# Refactoring
+
+Where the code is hardest to work in, and the order it is being untangled. Each
+step is its own small pull request that changes no behaviour: the game draws and
+plays exactly as before, and determinism holds.
+
+## The plan (December 2026)
+
+1. **Shaders out of GDScript strings.** About 12,700 lines of shader code sit in
+   `"""` strings inside `.gd` files (mats.gd ~2,700, atmosphere.gd ~1,800,
+   water_view.gd ~1,150, cinematic_fx.gd ~870, ssgi_fx.gd ~770,
+   light_probes.gd ~620, then a long tail). In a string they get no
+   highlighting, no shader-editor checks and no line numbers in errors, and they
+   bloat the scripts around them. They move to `scripts/shaders/`, one file at a
+   time, with the built shader text compared byte for byte before and after.
+   Started with atmosphere.gd (ground, roads, scenery bake, backdrop, post).
+2. **Split the grab-bag scripts by the sections they already have.**
+   atmosphere.gd (sky, ground, rain, snow, flares, the clock, cinematic
+   lighting, roads), wildlife.gd (each kind of animal), vfx.gd (explosions,
+   pooled emitters, fire). Their `# --- section ---` headers are the seams.
+3. **The big gameplay classes**, once the pull requests that touch them have
+   landed: structure.gd (7,700 lines), vehicle.gd (5,400), soldier.gd (4,700),
+   world.gd (3,400). Pull out cohesive helpers (for example a structure's
+   damage, its bridges, its pick boxes) behind the same public methods.
+4. **Small clean-ups along the way**: a dozen functions nothing calls, and
+   copied helpers (`_ground_hit` in the UAV and helicopter HUDs, `_tri` in three
+   vehicle model files, `_put` in three post effects) moved to one place.
+
+## How a step is checked
+
+- `godot --headless --path . --import` prints no script errors.
+- For a text move (shaders), a throwaway unit test writes the built strings to
+  files on `main` and on the branch, and they must be identical.
+- `npm test` for the files near the change (at least `unit.test.mjs` and the
+  scenes that build what moved), and an off-screen `shot` when anything drawn
+  is involved.
+- Scripts that open pull requests are changing are left alone until those land.
