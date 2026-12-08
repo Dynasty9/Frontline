@@ -26,6 +26,8 @@ const DESKTOP := "frontline-links.desktop"  # on Linux, the entry that handles t
 
 ## The link this copy was started with, until the menu takes it.
 var pending := ""
+## This copy has delivered its link and is waiting for the engine to quit.
+var handed_on := false
 ## PORT, or FL_LINKS_PORT: a test's copies pass links among themselves, not
 ## to the game you're playing.
 var port := PORT
@@ -51,6 +53,7 @@ func _ready() -> void:
 		_debug("handed %s to the running game" % pending.get_slice("/", 2))
 		# it's theirs now: nothing in this copy may act on it before it quits
 		pending = ""
+		handed_on = true
 		get_tree().quit()
 		return
 	# a player's game listens for links; automated test runs (started with

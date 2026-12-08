@@ -40,13 +40,16 @@ async function until(game, re) {
 
 /** The copy a browser starts with `link`: {code, out} once it has quit. */
 function openLink(link) {
-  // (the switch makes it a test run that quits, should it end up a game of its own)
+  // Keep the helper in test mode, and bound its lifetime if shutdown ever stalls.
   const args = ["--headless", "--fixed-fps", "30", "--path", ROOT, "--", link, "--quit-after=20"];
-  const proc = spawn(process.env.GODOT || "godot", args, { stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(process.env.GODOT || "godot", args, { stdio: ["ignore", "pipe", "pipe"], timeout: 30_000, killSignal: "SIGKILL" });
   let out = "";
   proc.stdout.on("data", (d) => (out += d));
   proc.stderr.on("data", (d) => (out += d));
-  return new Promise((resolve) => proc.on("exit", (code) => resolve({ code, out })));
+  return new Promise((resolve, reject) => {
+    proc.once("error", reject);
+    proc.once("close", (code) => resolve({ code, out }));
+  });
 }
 
 process.env.FL_LINKS_PORT = String(await freePort());
@@ -66,6 +69,6 @@ test("a link reaches the game that's open, after the copy that had the port quit
   await until(open, /LINKS listening for links/);
   const second = await openLink("frontline://sign-in/a-state/a-token");
   assert.match(second.out, /LINKS handed sign-in to the running game/);
-  assert.equal(second.code, 0);
+  assert.equal(second.code, 0, second.out);
   await until(open, /LINKS got sign-in from a second copy/);
 });
