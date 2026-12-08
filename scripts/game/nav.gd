@@ -603,6 +603,7 @@ var path_calls := 0
 var path_usec := 0
 var path_max_usec := 0
 var path_fallbacks := 0
+var path_window_fallbacks := 0  # legs the hierarchy couldn't refine, found on a wider patch (_window_path)
 
 
 ## `team` and `care` (0 = shortest, 1+ = keep well clear of known enemy fire)
@@ -728,15 +729,19 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 	if wps.size() < 2:
 		return out
 	out.append(wps[0])
-	for k in range(1, wps.size()):
-		var p := wps[k - 1]
+	var k := 1
+	while k < wps.size():
+		var p := out[out.size() - 1]
 		var q := wps[k]
+		k += 1
 		if p == q:
 			continue
+		var seg: Array[Vector2i] = []
+		var leg_ok := true
 		if absi(p.x - q.x) <= 1 and absi(p.y - q.y) <= 1:
 			if g.is_point_solid(p) or g.is_point_solid(q):
-				return []
-			if p.x != q.x and p.y != q.y:
+				leg_ok = false
+			elif p.x != q.x and p.y != q.y:
 				# A diagonal step runs through the corner between the two cells
 				# beside it, so both must be clear to take it (as on the cluster
 				# grids, and as can_step walks it); with one clear, go by it.
@@ -745,21 +750,81 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 				var ox := not g.is_point_solid(sx)
 				var oz := not g.is_point_solid(sz)
 				if not ox and not oz:
-					return []
-				if not (ox and oz):
+					leg_ok = false
+				elif not (ox and oz):
 					out.append(sx if ox else sz)
-			out.append(q)
-			continue
-		var cp := h.cluster_of(p)
-		var seg: Array[Vector2i] = []
-		if cp == h.cluster_of(q):
-			seg = h.local_grid(cp).get_id_path(p, q)
+			if leg_ok:
+				out.append(q)
+				continue
+		else:
+			var cp := h.cluster_of(p)
+			if cp == h.cluster_of(q):
+				seg = h.local_grid(cp).get_id_path(p, q)
+				# (a cluster's grid not yet told of a building just put up
+				# would lead the route through it)
+				for c in seg:
+					if g.is_point_solid(c):
+						seg.clear()
+						break
+		if seg.is_empty():
+			# The graph's way and the grid's disagree here: the graph's costs
+			# across a cluster are worked out by a search that can slip
+			# between two blocked cells meeting at a corner, which the
+			# cluster's grid won't, and a crossing between clusters can be
+			# built over before the graph is told. Either way the route was
+			# thrown away whole (a car built at a factory in a walled corner,
+			# or sent across the map, was given none, asked again every two
+			# seconds, and never moved). The way on to the next open point
+			# of the route is looked for on a wider patch of the grid, and
+			# the clusters are marked to be linked afresh.
+			h.mark_dirty(p)
+			h.mark_dirty(q)
+			# set off again from the last open point of the route so far
+			while out.size() > 1 and g.is_point_solid(out[out.size() - 1]):
+				out.pop_back()
+			p = out[out.size() - 1]
+			while g.is_point_solid(q) and k < wps.size():
+				q = wps[k]
+				k += 1
+			if not g.is_point_solid(q):
+				seg = _window_path(g, p, q, 24)
 		if seg.is_empty():
 			out.clear()
 			return out
 		for j in range(1, seg.size()):
 			out.append(seg[j])
 	return out
+
+
+## A route from p to q on a patch of grid g reaching `margin` cells past
+## both (no wider than WINDOW_MAX a side): for a leg the hierarchy can't
+## refine. p is let be open (a route may start in a blocked cell, to get out
+## of it). Empty if there's none on the patch.
+const WINDOW_MAX := 160
+
+func _window_path(g: NavRaster, p: Vector2i, q: Vector2i, margin: int) -> Array[Vector2i]:
+	var lo := Vector2i(maxi(0, mini(p.x, q.x) - margin), maxi(0, mini(p.y, q.y) - margin))
+	var hi := Vector2i(mini(N - 1, maxi(p.x, q.x) + margin), mini(N - 1, maxi(p.y, q.y) + margin))
+	if hi.x - lo.x >= WINDOW_MAX or hi.y - lo.y >= WINDOW_MAX:
+		var none: Array[Vector2i] = []
+		return none
+	var lg := AStarGrid2D.new()
+	lg.region = Rect2i(lo, hi - lo + Vector2i.ONE)
+	lg.cell_size = Vector2(1, 1)
+	lg.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	lg.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	lg.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	lg.update()
+	for z in range(lo.y, hi.y + 1):
+		var row := z * N
+		for x in range(lo.x, hi.x + 1):
+			if g.solid[row + x] != 0 and Vector2i(x, z) != p:
+				lg.set_point_solid(Vector2i(x, z))
+			var w := g.weight[row + x]
+			if w != 1.0:
+				lg.set_point_weight_scale(Vector2i(x, z), w)
+	path_window_fallbacks += 1
+	return lg.get_id_path(p, q)
 
 
 func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
@@ -892,12 +957,20 @@ func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool
 	var steps := maxi(1, ceili(distance * 2.0))
 	var previous := cell_of(a)
 	var previous_point := a
+	# (asked many times a tick for every vehicle's way ahead: the water and
+	# the grid are looked up once, not at every half metre)
+	# Only ground the map calls water can be too deep (the same 1 m cells).
+	var water: WaterMap = terrain.world.water if terrain else null
+	var ground := terrain.base if water else PackedByteArray()
+	var grid := (tkind if tracks else vkind) if vehicle else PackedByteArray()
 	for j in range(1, steps + 1):
 		var p := a.lerp(b, float(j) / steps)
-		var c := cell_of(p)
-		if terrain and terrain.world.water and terrain.world.water.too_deep(p):
-			return false
-		if (vkind_at(p, tracks) == SOLID) if vehicle else not _foot_clear(p):
+		var c := Vector2i(clampi(floori(p.x + H), 0, N - 1), clampi(floori(p.z + H), 0, N - 1))
+		if water:
+			var kind := ground[c.y * N + c.x]
+			if (kind == TerrainMap.WATER or kind == TerrainMap.SHALLOW) and water.too_deep(p):
+				return false
+		if (grid[c.y * N + c.x] == SOLID) if vehicle else not _foot_clear(p):
 			return false
 		if c.x != previous.x and c.y != previous.y:
 			# Into a diagonal neighbour: the line passes through one of the two

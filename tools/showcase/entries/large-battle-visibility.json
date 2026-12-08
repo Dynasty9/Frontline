@@ -1,0 +1,18 @@
+{
+  "entry": "changelog/unreleased/large-battle-visibility.md",
+  "summary": "Large battles spend less CPU time finding contacts and updating fog.",
+  "medium": "measurement",
+  "stage": "600-soldier stress battle and 256 moving or stationary observers",
+  "rationale": "Time simulation ticks over identical seeded battles and compare the CPU cost and output of the terrain horizon calculation separately.",
+  "source_ref": "434ab34 and the changed working tree",
+  "capture": {
+    "conditions": "Linux x86_64, Godot 4.7.2 headless, no native extension, normal CPU priority. Alternate three pairs of stress combat runs with 600 units, seed 3, 12 simulated seconds. Sample the first 300 measured World ticks after loading. Report the median of each set of three run percentiles.",
+    "tick_p50_ms_before_after": [26.392, 21.803],
+    "tick_p95_ms_before_after": [38.529, 32.357],
+    "tick_p99_ms_before_after": [44.21, 39.731],
+    "fog_conditions": "Exercise the terrain horizon path on level ground with 256 observers in a 16 by 16 grid, spaced 18 m by 15 m, each with 56 m range. Move half the observers 3 m per snapshot. Time the CPU mask refresh, including submission to the headless renderer. Compare the union of visible pixels across all twelve snapshots. Median refresh excludes the cold first snapshot.",
+    "fog_p50_ms_before_after": [62.418, 32.365]
+  },
+  "sources": [],
+  "output": null
+}

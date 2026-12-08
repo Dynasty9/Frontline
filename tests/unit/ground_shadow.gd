@@ -2,7 +2,7 @@ extends UnitTest
 ## The ground in the sun's shadow map: all the shadow pass needs of it is where
 ## it lies and where the trenches cut holes in it. Its trench discard has the
 ## pass run the fragment, so everything after that discard sits behind
-## IN_SHADOW_PASS; run in full, it cost 3 ms of a 14 ms frame.
+## IN_SHADOW_PASS; run in full, it cost 3 to 4 ms a frame on High.
 
 
 ## The ground shader's fragment function, from its opening line to its closing brace.

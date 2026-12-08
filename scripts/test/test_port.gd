@@ -198,15 +198,18 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 		"hash":
 			return {"t": w.time, "hash": _hash(w), "entities": w.entities.size()}
 		"hurt":
-			# damage done to a soldier or a vehicle outright: what no order can
-			# arrange on cue (a commander killed, the vehicle he's in knocked out)
+			# damage done to a soldier, a vehicle or a structure outright: what no
+			# order can arrange on cue (a commander killed, the vehicle he's in
+			# knocked out, the bridge he's driving for blown)
 			var e: Entity = w.entities.get(int(req.get("entity", 0)))
 			if e is Soldier:
 				e.take_damage(float(req.get("amount", 9999.0)), null, Vector3.UP, "bullet")
 			elif e is Vehicle:
 				e.take_damage(float(req.get("amount", 99999.0)), null)
+			elif e is Structure:
+				e.take_damage(float(req.get("amount", 99999.0)), null)
 			else:
-				return {"ok": false, "error": "hurt which soldier or vehicle? (entity)"}
+				return {"ok": false, "error": "hurt which soldier, vehicle or structure? (entity)"}
 			return {"t": w.time, "hp": e.hp}
 	return {"ok": false, "error": "unknown command: %s" % cmd}
 
@@ -357,7 +360,8 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 				if (team == -9 or st.team == team) and (st.skind == kind if kind != "" else not st.skind in SCENERY) and (ids.is_empty() or ids.has(st.eid)):
 					out.append({"id": st.eid, "kind": st.skind, "team": st.team, "built": st.built, "progress": snappedf(st.progress, 0.01),
 						"wrecked": st.wrecked, "hp": snappedf(st.hp, 0.1), "pos": _xz(st.position), "yaw": snappedf(st.yaw, 0.01),
-						"variant": st.variant, "size": [snappedf(st.size.x, 0.01), snappedf(st.size.y, 0.01), snappedf(st.size.z, 0.01)]})
+						"variant": st.variant, "size": [snappedf(st.size.x, 0.01), snappedf(st.size.y, 0.01), snappedf(st.size.z, 0.01)],
+						"rigged_by": st.charge_team if st.armed else -1})
 		"decor":
 			# (the scenery drawn on the map but not standing in it: lamps, zebras,
 			# parking bays... as World.decor has them, narrowed by "kind")

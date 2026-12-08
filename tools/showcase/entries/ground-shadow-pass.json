@@ -1,9 +1,9 @@
 {
   "entry": "changelog/unreleased/ground-shadow-pass.md",
-  "summary": "The ground shader's fragment returns after the trench discard in the shadow pass (IN_SHADOW_PASS), so drawing the sun's shadow cascades no longer runs its full surface shader.",
+  "summary": "The ground shader skips its colour work in the shadow pass (IN_SHADOW_PASS); only the trench discard, which shapes the shadow, still runs there.",
   "medium": "measurement",
   "stage": "text",
-  "rationale": "An invisible saving: captures over the hills (aivai seed 3, --focus-town=250,250 --zoom=140 --pitch=-22) with the full shadow-pass fragment and without it, in one frozen running game (on/off/on/off), differ in 334 scattered pixels across states against about 1,250 within a state, so there is nothing to show. The entry states the measured saving: --gpu-bench with Shadows and Render scale 50% (control) on main and on this branch, 12 off/on cycles each, quickest frames, spreads 0.04-0.25 ms; a temporary probe switching the ground chunks' shadow casting priced the ground's share at 2.97 ms before and 0.26 ms after at the RTS view.",
+  "rationale": "An invisible saving: the shadow map depends only on the trench discard, which still runs. Captures with the skip on and off in one running game (on/off/on/off/on) show no coherent change, only scattered grass-sway pixels split evenly brighter and darker, so there is nothing to show. The entry states the measured saving: shadows and the ground's own shadow casting each switched off and on in 8 alternating blocks in one running game, before and after.",
   "source_ref": "HEAD",
   "sources": [],
   "output": null

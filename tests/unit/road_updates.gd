@@ -171,3 +171,48 @@ func check_raster(w: World) -> void:
 			reference.paint_roads([segment], width)
 			assert(fast.base == reference.base, "Road strip must match exhaustive cell-distance rasterization")
 			assert(fast.cov == reference.cov and fast.cdir == reference.cdir, "Cover semantics must stay identical")
+
+
+## A joining player's roads are worked out on a worker while the ground is
+## shaped (World._roads_job), from the roads, the town's wide streets and the
+## bridges as they came: the mesh made of that is the mesh made at once.
+func test_roads_worked_out_ahead_are_the_roads_made_at_once() -> void:
+	var w := World.new()
+	w.has_view = false
+	w.terrain = TerrainMap.new(w)
+	w.water = WaterMap.new(w)
+	w.water.bridges = [[Vector3(-10, 0, 0), Vector3(10, 0, 0), 3.9, "bridge"]]
+	w.decor = [["street_wide", Vector3(0, 0, 10), 0.0, Vector3(30, 0, 9)], ["lamp", Vector3.ZERO, 0.0, Vector3.ONE]]
+	var view := Atmosphere.new()
+	view.world = w
+	view.road_mat = ShaderMaterial.new()
+	w.atmo = view
+	w.roads = [[PackedVector3Array([Vector3(-30, 0, 0), Vector3(30, 0, 0)])], [],
+		[PackedVector3Array([Vector3(-40, 0, 10), Vector3(40, 0, 10)]), PackedVector3Array([Vector3(0, 0, 10), Vector3(0, 0, 40)])]]
+	eq(Atmosphere.street_wides(w.decor).size(), 1, "wide streets in the decor")
+	w._roads_asked = w.roads.duplicate(true)
+	w._roads_made = [[], [], []]
+	w._roads_wides = Atmosphere.street_wides(w.decor)
+	w._roads_bridges = w.water.bridges.duplicate(true)
+	w._roads_task = WorkerThreadPool.add_task(w._roads_job)
+	for t in [0, 2]:
+		var ahead := w._roads_ahead(t)
+		check(w._roads_task < 0, "The worker is waited for")
+		check(not ahead.is_empty(), "Kind %d's roads were worked out ahead" % t)
+		var from_ahead := view.road_mesh(ahead, t)
+		var at_once := view.make_road_mesh(w.roads[t], t)
+		var a := at_once.mesh.surface_get_arrays(0)
+		var b := from_ahead.mesh.surface_get_arrays(0)
+		check((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 100, "Kind %d has its panels" % t)
+		check(a[Mesh.ARRAY_VERTEX] == b[Mesh.ARRAY_VERTEX], "Kind %d: the same panels" % t)
+		check(a[Mesh.ARRAY_TEX_UV] == b[Mesh.ARRAY_TEX_UV] and a[Mesh.ARRAY_TEX_UV2] == b[Mesh.ARRAY_TEX_UV2], "Kind %d: the same kerbs and decks" % t)
+		check(w._roads_ahead(t).is_empty(), "What was worked out ahead is used once")
+		from_ahead.free()
+		at_once.free()
+	check(w._roads_ahead(1).is_empty(), "No roads of a kind, nothing ahead")
+	# roads that changed since they were asked for are made afresh
+	w._roads_asked = [[PackedVector3Array([Vector3(-30, 0, 5), Vector3(30, 0, 5)])], [], []]
+	w._roads_made = [[1], [], []]
+	check(w._roads_ahead(0).is_empty(), "Roads that changed meanwhile aren't the ones worked out")
+	view.free()
+	w.free()

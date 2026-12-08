@@ -37,7 +37,7 @@ const HANDS := {"pilot": ["pilot", "drive", "fly"], "drive": ["drive", "pilot"],
 
 ## The categories in the order they're listed.
 const CATEGORIES := ["Camera", "Saved views", "Orders", "Abilities & fire support", "Building", "Control groups",
-	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "Observer"]
+	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "God mode", "Observer"]
 
 ## [id, label, category, context, default, default (second), what it does]
 const ACTIONS := [
@@ -95,6 +95,8 @@ const ACTIONS := [
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],
 	["smoke", "Throw smoke", "Abilities & fire support", "cmd", KEY_T, NONE, "Vehicles on their own: fire the smoke dischargers."],
 	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target."],
+	["demolish", "Blow a bridge", "Abilities & fire support", "cmd", KEY_V, NONE, "Engineers: then click a bridge. They lay charges under its middle and pull back before it goes."],
+	["rig_bridge", "Rig a bridge to blow", "Abilities & fire support", "cmd", KEY_V | KEY_MASK_SHIFT, NONE, "Engineers: then click a bridge. They lay the charges and leave them ready: Blow bridge on it fires them in a moment."],
 	["support", "Call fire support", "Abilities & fire support", "cmd", KEY_Z, NONE, "Arms the first air or artillery support that's ready."],
 	["rotate_build", "Turn the building 90°", "Building", "place", KEY_R, NONE, "While placing. (Shift + wheel turns it 45°.)"],
 	["group_1", "Select group 1", "Control groups", "cmd", KEY_1, NONE, "Press twice quickly to jump there."],
@@ -177,6 +179,9 @@ const ACTIONS := [
 	["photo_roll_right", "Roll right", "Photo mode", "photo", KEY_C, NONE, ""],
 	["photo_level", "Level the horizon", "Photo mode", "photo", KEY_BACKSPACE, NONE, ""],
 	["photo_slow", "Fly slower (hold)", "Photo mode", "photo", KEY_CTRL, NONE, "Held with a move key, for small steps. (The pan-faster key flies faster.)"],
+	["god_turn", "Turn what's placed", "God mode", "god", KEY_R, NONE, "While god mode is on (the console's god command). Shift turns it the other way; Shift + wheel turns it too."],
+	["god_side", "Switch side", "God mode", "god", KEY_T, NONE, "Lists the Coalition's units or the Rebels'."],
+	["god_remove", "Remove the unit under the cursor", "God mode", "god", KEY_DELETE, NONE, "So does a right click."],
 	["director", "Director camera", "Observer", "obs", KEY_C, NONE, "The camera follows the fighting by itself."],
 	["pause", "Pause", "Observer", "obs", KEY_P, NONE, ""],
 	["slower", "Slower", "Observer", "obs", KEY_BRACKETLEFT, NONE, ""],

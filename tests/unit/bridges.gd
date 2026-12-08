@@ -181,3 +181,14 @@ func test_every_kind_can_be_brought_down_and_mended() -> void:
 		check(BridgeModels.repair_time(v, 30.0) > 10.0, BridgeModels.KINDS[v] + ": takes a while to mend")
 		check(BridgeModels.title(v) != "", BridgeModels.KINDS[v] + ": has a name")
 	check(BridgeModels.hp_of(BridgeModels.SUSPENSION) < BridgeModels.hp_of(BridgeModels.ARCH), "a rope bridge goes before a stone one")
+
+
+## Charges take longer to lay the more the bridge takes to bring down, and
+## longest in stone.
+func test_charges_take_longer_on_stronger_bridges() -> void:
+	var rope := BridgeModels.charge_time(BridgeModels.SUSPENSION)
+	var road := BridgeModels.charge_time(BridgeModels.GIRDER)
+	var stone := BridgeModels.charge_time(BridgeModels.ARCH)
+	check(rope < road and road < stone, "rope %.0f < road %.0f < stone %.0f engineer-seconds" % [rope, road, stone])
+	# (a team of three engineers, each twice as quick as a rifleman)
+	check(road / 6.0 > 20.0 and road / 6.0 < 40.0, "three engineers rig a road bridge in about half a minute (%.0f s)" % (road / 6.0))
