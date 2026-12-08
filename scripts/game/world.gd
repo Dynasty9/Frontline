@@ -29,6 +29,10 @@ var away_forces := {}
 var known := {}  # peer -> {eid: true}: what each client has been told exists
 var _reveal_t := 0.0
 var tick_ms := 0.0
+## Battle ticks run so far (SIMULATION_STEP each). Not the engine's physics
+## frames: with the skinned soldiers those run four to a tick (main.gd), so a
+## count of them overstated how far behind the battle was.
+var sim_ticks := 0
 var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
@@ -100,6 +104,9 @@ var rng := RandomNumberGenerator.new()
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
+var god: GodMode  # god mode (the console's god command): put units down and take them off, alone in a battle
+## (host) Players in god mode: they see through nobody's fog of war (GodMode).
+var god_peers := {}
 var structure_view: StructureView
 var soldier_view: SoldierViewBatch
 var unit_shade: UnitShade  # the soft shade on the ground round the men and vehicles shown (view only)
@@ -506,6 +513,10 @@ func build() -> void:
 		photo.name = "Photo"
 		photo.world = self
 		add_child(photo)
+		god = GodMode.new()
+		god.name = "God"
+		god.world = self
+		add_child(god)
 		_try_focus()
 	if _staged:
 		get_tree().multiplayer_poll = polled
@@ -1033,7 +1044,10 @@ func trench_enfiladed(p: Vector3, from: Vector3) -> bool:
 
 
 ## Shared by the client's placement ghost and the server's validation.
-func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> String:
+## anywhere: as god mode puts one down, with no FOB to build from, no supply
+## road to keep clear and no other FOB to keep its distance from (the ground,
+## the water and what already stands there still count).
+func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere := false) -> String:
 	if not Defs.BUILDINGS.has(kind):
 		return "Unknown building."
 	var def: Dictionary = Defs.BUILDINGS[kind]
@@ -1070,7 +1084,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 					break
 			if not (wet_near and deep):
 				return "A dock must face open water: put it on the shore with its front to the sea or the river."
-			if (team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0):
+			if not anywhere and ((team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0)):
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
@@ -1091,6 +1105,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 		var st_clear := Defs.clear_of(st.skind)
 		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
 			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
+	if anywhere:
+		return ""
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
@@ -1181,6 +1197,14 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 		return "Too wide to bridge here (%d m at most), or there's a bridge in the way." % int(FIELD_BRIDGE_MAX)
 	var mid: Vector3 = sp[0]
 	var half := Vector2(3.5, float(sp[1]) * 0.5)
+	# (over the river, not along its edge: somewhere under it the water's deep)
+	var deep := false
+	var i := -half.y
+	while i <= half.y and not deep:
+		deep = terrain.base[terrain.idx_of(mid + Defs.dir_of(yaw) * i)] == TerrainMap.WATER
+		i += 1.0
+	if not deep:
+		return "A field bridge goes across the river, not along its edge."
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
@@ -1238,6 +1262,11 @@ func _physics_process(dt: float) -> void:
 		_simulate(step)
 
 
+## Battle ticks a second of real time, at the battle's speed.
+func sim_hz() -> float:
+	return Engine.time_scale / SIMULATION_STEP
+
+
 func simulation_fraction() -> float:
 	if Engine.time_scale <= 0.0: return 0.0
 	var between_ticks := Engine.get_physics_interpolation_fraction() * Engine.time_scale / Engine.physics_ticks_per_second
@@ -1246,6 +1275,7 @@ func simulation_fraction() -> float:
 
 func _simulate(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	sim_ticks += 1
 	# (a client loading works through the cover map under the loading screen
 	# instead, by the time it takes rather than by the tick: _load_tick)
 	if terrain and loaded:
@@ -1487,7 +1517,7 @@ func _to_ready(method: StringName, arg) -> void:
 ## Spectators see everything; players only learn about enemy units and
 ## buildings their side has actually spotted.
 func view_of(p: int) -> int:
-	return team_of_peer(p)
+	return -1 if god_peers.has(p) else team_of_peer(p)
 
 
 func can_know(e: Entity, view: int) -> bool:
@@ -1503,7 +1533,9 @@ func can_know(e: Entity, view: int) -> bool:
 func _reveal_pass() -> void:
 	for p in ready_peers:
 		var view := view_of(p)
-		if view < 0:
+		# (an observer knew everything from the start; a player in god mode
+		# still has what his fog of war hid to be sent)
+		if view < 0 and not god_peers.has(p):
 			continue
 		var arr := []
 		for e: Entity in _take_reveals(p, view):
@@ -2848,6 +2880,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		recording.order(peer, d)
 	if not srv:
 		return
+	if String(d.get("t", "")) in GodMode.ORDERS:
+		GodMode.execute(self, peer, d)
+		return
 	if String(d.get("t", "")) == "demo_support":
 		if _demo_ok(peer):
 			rules.demo_support(String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO))
@@ -3083,6 +3118,19 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)
+		"demolish":
+			# engineers to blow a bridge, anybody's (Squad.order_demolish)
+			var br: Entity = entities.get(int(d.get("target", 0)))
+			if br is Structure and br.can_demolish():
+				var eng := sqs.filter(func(sq: Squad) -> bool: return sq.has_engineer())
+				take_command(peer, eng, [])
+				for sq: Squad in eng:
+					sq.order_demolish(br, bool(d.get("hold", false)))
+		"detonate":
+			# a bridge rigged to blow (by this side) fired from the bank
+			var rb: Entity = entities.get(int(d.get("target", 0)))
+			if rb is Structure and rb.skind == "bridge":
+				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
 			if st is Structure and st.team == team:

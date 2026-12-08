@@ -27,7 +27,7 @@ const DOING := [
 	["Throwing himself on a grenade!", "stress"], ["Kicking the grenade away", "fight"], ["Clearing the house", "fight"],
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
-	["Coming down by parachute", "move"], ["Sliding down the rope", "move"],
+	["Coming down by parachute", "move"], ["Sliding down the rope", "move"], ["Laying charges", "work"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -386,6 +386,8 @@ func _update_doing_work() -> void:
 					d = 11
 				"build":
 					d = 12
+				"demolish":
+					d = 55
 				"man":
 					d = 13
 				"retreat":
@@ -1133,6 +1135,8 @@ func _alive(dt: float) -> void:
 			_heal_tick(dt)
 		"build":
 			_build_tick(dt)
+		"demolish":
+			_demolish_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -1784,11 +1788,11 @@ func _settle_y_work(dt: float) -> void:
 ## reported to his squad, no fire, no reload, nothing to do but keep watch)
 ## changes nothing anyone could see from one thirtieth of a second to the
 ## next. So his fight tick (posture, the weapon, facing his sector, idling)
-## runs every third tick, on all the time gathered meanwhile. The moment
+## runs every sixth tick, on all the time gathered meanwhile. The moment
 ## anything happens he's back on every tick, at once. Half or more of
 ## a big battle's men are like this at any moment, and the fight tick is the
 ## largest part of what a man costs.
-const QUIET_EVERY := 3
+const QUIET_EVERY := 6
 var _quiet_dt := 0.0
 var _quiet_n := -1
 
@@ -3851,6 +3855,55 @@ func _build_tick(dt: float) -> void:
 	build_snd_t -= dt
 	if build_snd_t <= 0.0:
 		build_snd_t = world.rng.randf_range(0.5, 0.9)
+		world.fx_event([Fx.SOUND, "build", position])
+
+
+## Out onto a bridge to lay charges under its middle spans (Squad.order_demolish).
+func start_demolish(st: Structure) -> void:
+	_clear_task()
+	task = "demolish"
+	task_ent = st
+	task_phase = 0
+	task_pos = world.nav.nearest_walkable(st.charge_spot(position, world.rng))
+	go_to(task_pos, "task", 1)
+
+
+func _demolish_tick(dt: float) -> void:
+	var st := task_ent as Structure
+	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == team):
+		task = ""
+		if squad:
+			squad.on_charges_set(st)
+		return
+	if suppression > 55.0:
+		posture = Post.CROUCH
+		act = Act.IDLE
+		_weapon_tick(dt, false, "normal")
+		return
+	if is_moving():
+		_move_tick(dt, _speed())
+		_choose_act(true)
+		return
+	if Defs.flat(position - task_pos).length() > 1.6:
+		go_to(task_pos, "task", 1)
+		return
+	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
+		_weapon_tick(dt, false, "normal")
+		_choose_act(false)
+		return
+	_settle_y(dt)
+	# (kneeling at the rail, lowering the charges onto the pier below)
+	_face(Basis(Vector3.UP, st.yaw) * Vector3.RIGHT * signf((Basis(Vector3.UP, st.yaw).inverse() * (position - st.position)).x + 0.001), dt, 8.0)
+	act = Act.BUILD
+	posture = Post.CROUCH
+	if not st.add_charge(float(udef.get("build", 1.0)) * dt, team, squad != null and squad.demolish_hold):
+		task = ""
+		if squad:
+			squad.on_charges_set(st)
+		return
+	build_snd_t -= dt
+	if build_snd_t <= 0.0:
+		build_snd_t = world.rng.randf_range(0.6, 1.0)
 		world.fx_event([Fx.SOUND, "build", position])
 
 

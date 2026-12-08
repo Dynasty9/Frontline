@@ -374,6 +374,12 @@ static func code(src: String) -> String:
 static func set_inst(gi: GeometryInstance3D, param: StringName, value: Variant) -> void:
 	if not per_material:
 		gi.set_instance_shader_parameter(param, value)
+		# (kept here too: reading it back from the renderer waits for it, and with
+		# the renderer on its own thread that is a stall every time: get_inst)
+		# (a copy: a duplicated node shares its original's dictionary)
+		var own: Dictionary = (gi.get_meta(&"inst_own", {}) as Dictionary).duplicate()
+		own[param] = value
+		gi.set_meta(&"inst_own", own)
 		return
 	var vals: Dictionary = gi.get_meta(&"inst_vals", {})
 	vals[param] = _round(value)
@@ -381,10 +387,11 @@ static func set_inst(gi: GeometryInstance3D, param: StringName, value: Variant) 
 	_rederive(gi)
 
 
-## An object's own value of a shader parameter (null if it has none).
+## An object's own value of a shader parameter (null if it has none), as
+## set_inst gave it.
 static func get_inst(gi: GeometryInstance3D, param: StringName) -> Variant:
 	if not per_material:
-		return gi.get_instance_shader_parameter(param)
+		return (gi.get_meta(&"inst_own", {}) as Dictionary).get(param)
 	return (gi.get_meta(&"inst_vals", {}) as Dictionary).get(param)
 
 
@@ -798,6 +805,22 @@ static func _copy_material(m: ShaderMaterial) -> ShaderMaterial:
 	return v
 
 
+## Whether a material reads the part colour from vertex colours. Asked of
+## the material itself, a parameter it was never given comes from its shader,
+## and that is a question for the renderer that waits for it: with the
+## renderer on its own thread, a stall for every merged part. So the answer is
+## kept on the material.
+static func uses_vcolor(m: Material) -> bool:
+	if m == null:
+		return false
+	if m.has_meta(&"vc"):
+		return m.get_meta(&"vc")
+	var sm := m as ShaderMaterial
+	var vc: bool = sm != null and sm.get_shader_parameter("use_vcolor") == true
+	m.set_meta(&"vc", vc)
+	return vc
+
+
 ## Same material, but reading the part colour from vertex colours (for merged meshes).
 static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 	var id := m.get_instance_id()
@@ -805,6 +828,7 @@ static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 		return _vc_cache[id]
 	var v := _copy_material(m)
 	v.set_shader_parameter("use_vcolor", true)
+	v.set_meta(&"vc", true)
 	if is_surface(v.shader):
 		v.set_shader_parameter("vcolor_k", VC_K)
 	_vc_cache[id] = v
@@ -843,7 +867,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], _lods_of(arrays2, g2))
 			_remember_lods(am2, am2.get_surface_count() - 1, g2)
-			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if g2.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g2.mat))
+			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if uses_vcolor(g2.mat) else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if keep_flat:
@@ -877,7 +901,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			am.set_meta(&"flat", {0: _flat_of(g)})
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
-		mi.material_override = g.mat if g.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g.mat)
+		mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
 		mi.cast_shadow = g.shadow
 		if proxied and key in casters:
 			_cast_through_proxy(mi, g.shadow)
@@ -1195,7 +1219,7 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 		if not per_material:
 			base = base.srgb_to_linear()
 		var scale := VC_K
-		if material.get_shader_parameter("use_vcolor") == true:
+		if uses_vcolor(material):
 			scale = float(material.get_shader_parameter("vcolor_k"))
 		# (a vehicle part's mud and dust: the paint shows through by `keep`,
 		# under what the dirt adds)
@@ -1874,7 +1898,7 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 			for si0 in mi.mesh.get_surface_count():
 				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
-				var vc0: bool = sm0 != null and sm0.get_shader_parameter("use_vcolor") == true
+				var vc0: bool = sm0 != null and uses_vcolor(sm0)
 				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
 					# A vehicle's merged mesh can hold one part drawn with a shader
 					# of its own (a fighter's tinted canopy): far off it's a few
@@ -1908,7 +1932,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 	var nb := Transform3D(cx.basis.inverse().transposed(), Vector3.ZERO)
 	for si in mesh.get_surface_count():
 		var sm: ShaderMaterial = mats[si]
-		var vc: bool = sm.get_shader_parameter("use_vcolor") == true
+		var vc: bool = uses_vcolor(sm)
 		var vehicle: bool = sm.get_shader_parameter("vehicle_surface") == true
 		var key := str(sm.get_instance_id()) if single else "%d|%d" % [sm.get_instance_id(), shadow]
 		if not groups.has(key):

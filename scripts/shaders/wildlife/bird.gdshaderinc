@@ -1,0 +1,110 @@
+
+shader_type spatial;
+render_mode cull_disabled;
+
+// each species' colours (as picked: sRGB): back, belly, wing, wing tip and tail, head, bill and feet.
+// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon, sanderling
+const vec3 PAL[60] = {
+	vec3(0.47, 0.34, 0.22), vec3(0.72, 0.66, 0.56), vec3(0.44, 0.31, 0.2), vec3(0.22, 0.17, 0.13), vec3(0.42, 0.38, 0.35), vec3(0.3, 0.26, 0.22),
+	vec3(0.1, 0.11, 0.1), vec3(0.16, 0.15, 0.14), vec3(0.13, 0.13, 0.12), vec3(0.08, 0.08, 0.08), vec3(0.09, 0.12, 0.1), vec3(0.78, 0.64, 0.22),
+	vec3(0.07, 0.07, 0.08), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.09), vec3(0.05, 0.05, 0.06), vec3(0.07, 0.07, 0.08), vec3(0.05, 0.05, 0.05),
+	vec3(0.66, 0.69, 0.72), vec3(0.93, 0.94, 0.95), vec3(0.64, 0.67, 0.71), vec3(0.1, 0.1, 0.11), vec3(0.94, 0.95, 0.96), vec3(0.88, 0.72, 0.22),
+	vec3(0.38, 0.26, 0.16), vec3(0.66, 0.56, 0.44), vec3(0.36, 0.25, 0.16), vec3(0.14, 0.11, 0.09), vec3(0.44, 0.33, 0.22), vec3(0.22, 0.2, 0.16),
+	vec3(0.17, 0.13, 0.11), vec3(0.21, 0.17, 0.14), vec3(0.12, 0.1, 0.09), vec3(0.09, 0.07, 0.06), vec3(0.16, 0.13, 0.11), vec3(0.1, 0.08, 0.07),
+	vec3(0.52, 0.48, 0.42), vec3(0.76, 0.75, 0.71), vec3(0.47, 0.44, 0.4), vec3(0.24, 0.22, 0.2), vec3(0.06, 0.32, 0.16), vec3(0.88, 0.76, 0.22),
+	vec3(0.5, 0.38, 0.25), vec3(0.6, 0.48, 0.34), vec3(0.46, 0.35, 0.23), vec3(0.28, 0.22, 0.16), vec3(0.48, 0.37, 0.26), vec3(0.78, 0.5, 0.18),
+	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42),
+	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07)
+};
+
+// the level of detail this material draws (2 near: fur and feathers' grain and
+// markings; 1 further: markings, no grain; 0 far: plain colours)
+uniform int detail = 2;
+
+varying vec3 col;
+varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
+varying vec3 mp;  // (the same, unscaled and unfolded: for a drake's markings)
+varying float pt;  // the part
+varying float spf;  // the species
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+void vertex() {
+	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
+	mp = VERTEX;
+	// the legs: stood on, on the ground; drawn up into the feathers in the air
+	VERTEX.y += UV.y * (1.0 - INSTANCE_CUSTOM.b);
+	if (UV2.x > 0.5) {
+		// folded, the wings lie back along the body (UV.x: how far out from the
+		// shoulder), tucked down against the flanks with the long feathers over
+		// the tail; spread, they beat about its long axis
+		float fold = INSTANCE_CUSTOM.b;
+		float out_ = UV.x * (fold + INSTANCE_CUSTOM.a * 0.45 * (1.0 - fold));
+		VERTEX.x -= sign(VERTEX.x) * out_ * 0.93;
+		VERTEX.z = VERTEX.z * (1.0 - 0.45 * fold) + out_ * 0.32;
+		VERTEX.y -= out_ * 0.05 * fold;
+		float a = (INSTANCE_CUSTOM.r * 2.0 - 1.0) * 1.05 * (1.0 - fold);
+		// (a wing isn't a board: the hand sweeps further than the arm, so it bends through the beat)
+		float th = a * (0.6 + 0.6 * UV.x) * sign(VERTEX.x);
+		float c = cos(th);
+		float s = sin(th);
+		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
+		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
+	}
+	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 9);
+	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
+	// (the back shades into the breast round the sides, not at a line)
+	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
+	pt = float(part);
+	spf = float(sp);
+}
+
+void fragment() {
+	// the normal as modelled (the engine turns a back face's round); a wing or a
+	// tail is a single sheet, seen from either side, so it faces the eye
+	// whichever way its triangle winds
+	bool sheet = pt > 1.5 && pt < 3.5;
+	if (sheet ? dot(NORMAL, VIEW) < 0.0 : !FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	vec3 c = col;
+	if (detail >= 1 && spf > 5.5 && spf < 6.5) {
+		// a mallard drake: the white collar under the green head, the chestnut
+		// breast, the black curl over his tail and the blue patch on each wing
+		if (pt > 3.5 && pt < 4.5) {
+			c = mix(c, vec3(0.92), 1.0 - smoothstep(0.004, 0.008, abs(mp.y - 0.142)));
+			c = mix(c, vec3(0.4, 0.22, 0.13), smoothstep(0.138, 0.132, mp.y));
+		} else if (pt < 1.5) {
+			c = mix(c, vec3(0.42, 0.24, 0.14), smoothstep(-0.07, -0.11, mp.z) * smoothstep(0.03, 0.07, mp.y));
+			c = mix(c, vec3(0.05, 0.05, 0.06), smoothstep(0.12, 0.15, mp.z) * smoothstep(0.08, 0.1, mp.y));
+		} else if (pt > 1.5 && pt < 2.5) {
+			float patch = smoothstep(0.015, 0.03, mp.z) * smoothstep(0.1, 0.13, abs(mp.x)) * smoothstep(0.3, 0.26, abs(mp.x));
+			c = mix(c, vec3(0.16, 0.2, 0.58), patch);
+		}
+	}
+	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is
+	// shaded at its middle, outside the triangle, where the colour runs past its
+	// range - and a power of a negative number is NaN, a black blot spreading)
+	// feathers: a soft mottle, and a sheen at the edge where they catch the light
+	float n = 0.5;
+	if (detail >= 2) {
+		n = vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4;
+	}
+	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
+	ROUGHNESS = 0.7;
+	SPECULAR = 0.35;
+	RIM = 0.3;
+	RIM_TINT = 0.5;
+}

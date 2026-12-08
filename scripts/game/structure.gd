@@ -23,7 +23,7 @@ const CACHE_STOCK := 160.0
 ## Kinds with work in sim(). Include unfinished and neutral buildings in the
 ## world's index: completion and capture change their eligibility in place.
 const SIM_KINDS := ["fob", "town", "barracks", "factory", "research", "helipad", "dock",
-	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache"]
+	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache", "bridge"]
 
 var skind := ""
 var size := Vector3.ONE
@@ -2725,11 +2725,48 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
 	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
-		var copy := part.duplicate() as Node3D
+		var copy := _copy_part(part)
 		for meta in part.get_meta_list():
 			copy.set_meta(meta, part.get_meta(meta))
 		copy.transform = pose * part.transform
 		root.add_child(copy)
+
+
+## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
+## reads every one of the shader's per-object values back from the renderer,
+## and with the renderer on its own thread each read waits for it (a stall for
+## every tree streamed into view). A shape's meshes come from Bake.commit and
+## carry nothing but these, and per-object values only through Mats.set_inst.
+static func _copy_part(part: Node3D) -> Node3D:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.get_script() != null or mi.get_child_count() > 0:
+		return part.duplicate() as Node3D
+	var copy := MeshInstance3D.new()
+	copy.name = mi.name
+	copy.mesh = mi.mesh
+	copy.skin = mi.skin
+	copy.material_override = mi.material_override
+	copy.material_overlay = mi.material_overlay
+	for i in mi.get_surface_override_material_count():
+		copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+	copy.cast_shadow = mi.cast_shadow
+	copy.layers = mi.layers
+	copy.gi_mode = mi.gi_mode
+	copy.visible = mi.visible
+	copy.lod_bias = mi.lod_bias
+	copy.extra_cull_margin = mi.extra_cull_margin
+	copy.custom_aabb = mi.custom_aabb
+	copy.visibility_range_begin = mi.visibility_range_begin
+	copy.visibility_range_begin_margin = mi.visibility_range_begin_margin
+	copy.visibility_range_end = mi.visibility_range_end
+	copy.visibility_range_end_margin = mi.visibility_range_end_margin
+	copy.visibility_range_fade_mode = mi.visibility_range_fade_mode
+	copy.transparency = mi.transparency
+	copy.ignore_occlusion_culling = mi.ignore_occlusion_culling
+	var own: Dictionary = mi.get_meta(&"inst_own", {})
+	for param: StringName in own:
+		copy.set_instance_shader_parameter(param, own[param])
+	return copy
 
 
 const TREE_SHAPES := 24
@@ -3933,6 +3970,8 @@ func _bridge_check() -> void:
 ## was on them goes in too.
 func _bridge_down() -> void:
 	wrecked = true
+	charge = 0.0
+	armed = false
 	net_dirty = true
 	hp = 0.0
 	world.stat("bridge_down")
@@ -3957,6 +3996,113 @@ func _bridge_down() -> void:
 			v.into_river()
 	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
 	_bridge_check()
+
+
+## (server) Engineers blowing the bridge: how far their charges are laid (0 to
+## 1), whose they are, and the seconds left on the fuse once they're all set
+## (-1: not lit).
+var charge := 0.0
+var charge_team := -1
+var fuse_t := -1.0
+## The charges are all set but held, wired to fire when the enemy comes (a
+## reserved demolition: fire_charges).
+var armed := false
+## The fuse: long enough for the men who lit it to get off the spans.
+const FUSE := 10.0
+## Held charges fired from the bank: no one's out there to get clear.
+const FIRE_DELAY := 2.0
+## (client) The bridge is rigged by our side: only the side that rigged it is
+## told (write_state).
+var _armed_seen := false
+
+
+## Is this bridge rigged to blow by side `t`, waiting for the word?
+func armed_for(t: int) -> bool:
+	if srv:
+		return armed and charge_team == t and fuse_t < 0.0
+	return _armed_seen and t == world.local_team
+
+
+## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
+func can_demolish() -> bool:
+	return skind == "bridge" and built and not wrecked and not gone and variant != BridgeModels.QUAY
+
+
+## (server) An engineer's work laying charges on the bridge. Another side's
+## half-laid charges are pulled off first (they're found, and cut away).
+## When they're all set the fuse is lit, unless they're to be held for the
+## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
+## True while there's more to lay.
+func add_charge(amount: float, by_team: int, hold := false) -> bool:
+	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
+		return false
+	if by_team != charge_team:
+		charge = 0.0
+		armed = false
+		charge_team = by_team
+	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
+	if charge < 1.0:
+		return true
+	if hold:
+		armed = true
+		world.stat("bridge_rigged")
+		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+		return false
+	fuse_t = FUSE
+	world.stat("bridge_charged")
+	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
+	return false
+
+
+## (server) The held charges fired: the bridge goes in a moment.
+func fire_charges(by_team: int) -> bool:
+	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
+		return false
+	armed = false
+	fuse_t = FIRE_DELAY
+	world.stat("bridge_fired")
+	return true
+
+
+## (server) The fuse burning down, and the charges going off.
+func _fuse_tick(dt: float) -> void:
+	if fuse_t < 0.0:
+		return
+	if not can_demolish():
+		fuse_t = -1.0  # (brought down some other way first)
+		charge = 0.0
+		armed = false
+		return
+	fuse_t -= dt
+	if fuse_t > 0.0:
+		return
+	fuse_t = -1.0
+	charge = 0.0
+	world.stat("bridge_demolished")
+	_bridge_down()
+	# the charges on the piers under the middle spans: their blast and their
+	# splinters, for whoever was still out there
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	for k in [-0.5, 0.5]:
+		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
+
+
+## Where an engineer lays his charges: on the deck over the middle spans, on
+## the side he comes from.
+func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	var gap := size.z * BridgeModels.GAP
+	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+
+
+## Where the men who set the charges wait for them to go: up the road from the
+## end they came from, well clear of the spans.
+func charge_cover(from: Vector3) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
 
 
 ## (server) The bridge is shut (a span down, or not up yet): everyone whose
@@ -4030,6 +4176,9 @@ func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
+	if skind == "bridge":
+		_fuse_tick(dt)
+		return
 	if (team < 0 and skind != "town") or not built:
 		return
 	_tick_t -= dt
@@ -4414,7 +4563,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(cap_team)
 	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
-	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0))
+	# (64: rigged to blow by the side this goes to, and only that side)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
@@ -4450,6 +4601,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	wrecked = (f & 2) != 0
 	prod_status = "cap" if (f & 4) != 0 else ""
 	manned = (f & 32) != 0
+	_armed_seen = (f & 64) != 0
 	if door_shut and (f & 8) == 0:
 		open_door(null, (f & 16) != 0)
 	if t != team:

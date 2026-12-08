@@ -155,6 +155,38 @@ resting man fights differently was not found; find that first before trying
 again. On `main` an idle soldier already costs about 40% of a fighting one
 (10.8 against 26–30 ms/tick), not the 80% measured before the quiet tier.
 
+**Done (third step: quieter quiet men, 8 December 2026).** The tutorial failure
+above was the mission's, not the rest tier's. In "skipping ahead", the player
+sends every squad to the village. The squads go round the farm, one on each
+side, and two of the picket survive behind them. The farm step completed only
+when the picket was dead, so it waited forever. Whatever changes the dice of
+that skirmish (a rest tier, or `main` on an unlucky seed) can leave two men
+alive. The step now also completes once one of the player's squads is 30 m past
+the farm, as the cover step already completes once he's past the wall.
+
+With that fixed, a quiet man (`_fight_every() == QUIET_EVERY`) runs
+`_fight_tick` every sixth tick (`QUIET_EVERY` 3 → 6). Played with 0–7 extra
+dice on the first tick, the tutorial's skip-ahead run passes all 8 and the
+autopilot wins all 8.
+
+Paired against `main` (`tools/perf_ab.py`, idle, 6 rounds): soldiers 11.09 →
+10.17 ms/tick (−8%), faster in 5 of 6 rounds; the whole tick moved within its
+noise (14.77 → 15.02, faster in 3 of 6). An earlier measurement, against #459's
+branch before it merged and with the thinking change below, gave 11.98 → 10.35
+(−14%, 6 of 6), and combat unchanged (23.82 → 23.97, 2 of 4). The thinking
+change saved nothing on its own, so most of that gap is the different base.
+
+**Tried and not kept: thinking less often when quiet.** A quiet man waited 0.3 s
+longer between thinks, and the wait was taken back off the moment he stopped
+being quiet. That needs his quiet test every tick, which cost about what the
+skipped thinks saved: 5 paired idle rounds, soldiers 10.99 → 11.12 ms/tick,
+faster in 2 of 5. Together with the sixth-tick fight tick it also seemed to
+cost men behind tall walls some leaning out. Over 24 dice-varied runs of the
+`lean` scenario, it averaged 7.9 leans a run against 10.7 on the starting
+point and 9.3 with the sixth-tick change alone. (The spread is wide, so this is
+suggestive, not proven.) A cheaper way to take the slack back, such as a squad
+or world event rather than a per-tick check, could make it pay.
+
 ### B. Perception: fewer and cheaper line-of-sight rays
 
 `_scan` checks up to 7 candidates with rays, every other think, for every
