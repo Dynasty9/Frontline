@@ -3883,10 +3883,22 @@ func _sync_deck(force := false) -> void:
 	var half := Vector2(size.x * 0.5, size.z * 0.5)
 	if want == 2:
 		w.set_deck(position, half, yaw, false)
-		return
-	w.set_deck(position, half, yaw, true)
-	if want == 1:
-		w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
+	else:
+		w.set_deck(position, half, yaw, true)
+		if want == 1:
+			w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
+	if OS.has_environment("FL_DEBUG_BRIDGE"):
+		print("BRIDGE %s eid=%d stage=%d deck=%s t=%.1f" % ["host" if srv else "client", eid, want, deck_line(), world.time])
+
+
+## (diagnostics, tests) The deck along the bridge's middle line, a metre at a
+## time from its -z end: "#" where the water map has a deck, "." where not.
+func deck_line() -> String:
+	var out := ""
+	var b := Basis(Vector3.UP, yaw)
+	for i in int(size.z):
+		out += "#" if world.water.on_deck(position + b * Vector3(0, 0, i + 0.5 - size.z * 0.5)) else "."
+	return out
 
 
 ## (every peer) Whatever about the bridge has changed since it was last looked
@@ -3911,6 +3923,8 @@ func _bridge_check() -> void:
 		_sync_deck()
 		world.terrain.structure_changed(self, true)
 		_compute_cover_pts()
+		if srv and stage != 0:
+			_reroute()
 	if world.has_view and model != null and _bridge_look() != _bridge_shown:
 		_rebuild_model()
 
@@ -3943,6 +3957,52 @@ func _bridge_down() -> void:
 			v.into_river()
 	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
 	_bridge_check()
+
+
+## (server) The bridge is shut (a span down, or not up yet): everyone whose
+## route on still runs over its middle plans another now, the way a driver
+## told the bridge is out turns off for the next one, rather than driving on
+## to the brink and sitting there till he finds out for himself. (Their
+## watchdogs would get them there in the end, a few seconds stuck later.)
+func _reroute() -> void:
+	var inv := Basis(Vector3.UP, yaw).inverse()
+	var hx := size.x * 0.5 + 1.0
+	var hz := size.z * BridgeModels.GAP + 1.0
+	var over := func(pts: PackedVector3Array, from: int) -> bool:
+		for i in range(maxi(from - 1, 0), pts.size() - 1):
+			var a := inv * (pts[i] - position)
+			var d := inv * (pts[i + 1] - position) - a
+			# (the leg against the gap's box, in the bridge's own frame)
+			var t0 := 0.0
+			var t1 := 1.0
+			for ax in [0, 2]:
+				var lo: float = -hx if ax == 0 else -hz
+				var hi: float = -lo
+				var o: float = a[ax]
+				var dd: float = d[ax]
+				if absf(dd) < 0.0001:
+					if o < lo or o > hi:
+						t0 = 2.0
+					continue
+				var u := (lo - o) / dd
+				var v := (hi - o) / dd
+				t0 = maxf(t0, minf(u, v))
+				t1 = minf(t1, maxf(u, v))
+			if t0 <= t1:
+				return true
+		return false
+	for s: Soldier in world.soldiers:
+		if s.life != Soldier.Life.ALIVE or s.path_i >= s.path.size() or not over.call(s.path, s.path_i):
+			continue
+		world.stat("bridge_reroute")
+		var g := s.path[s.path.size() - 1]
+		s.path = PackedVector3Array()
+		s.go_to(g, s.goal_kind, s.move_mode)
+	for v: Vehicle in world.vehicles:
+		if v.gone or v.is_air() or v.is_boat() or v.path_i >= v.path.size() or not over.call(v.path, v.path_i):
+			continue
+		world.stat("bridge_reroute")
+		v.reroute()
 
 
 ## (server) Mended: the spans are back across.

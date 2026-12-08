@@ -947,7 +947,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
   round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
-  down. Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
+  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
+  Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
