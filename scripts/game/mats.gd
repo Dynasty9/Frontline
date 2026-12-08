@@ -3869,7 +3869,9 @@ void fragment() {
 					// first looking straight in, and sees slide as it moves)
 					vec2 pic = vec2(q.x - sx + (door_x - sx) * 0.15, q.y - lo.y - 1.55);
 					if (abs(pic.x) < 0.38 && abs(pic.y) < 0.27) {
-						alb = abs(pic.x) > 0.33 || abs(pic.y) > 0.22 ? vec3(0.08, 0.05, 0.03) : room_walls[(wall_i + 2) & 7] * 0.7;
+						// (a landscape, dark with old varnish: a pale sky over a dark field)
+						vec3 scene = mix(room_walls[(wall_i + 2) & 7] * 0.35, vec3(0.42, 0.42, 0.36), smoothstep(-0.06, 0.08, pic.y + 0.04 * sin(pic.x * 11.0)));
+						alb = abs(pic.x) > 0.33 || abs(pic.y) > 0.22 ? vec3(0.08, 0.05, 0.03) : scene;
 					}
 				} else if (tb.x <= tb.y) {
 					// a side wall, darker: the window's light skims across it
@@ -3882,6 +3884,17 @@ void fragment() {
 				} else if (rd.y < 0.0) {
 					// the floor: boards, or a rug in the middle of it
 					alb = ((rh >> 16u) & 1u) == 1u ? vec3(0.3, 0.18, 0.09) : vec3(0.32, 0.14, 0.1);
+					// boards running back from the window, each its own shade
+					float board = floor(q.x * 6.5);
+					alb *= 0.7 + 0.4 * fract(sin(board * 12.9898 + float(rh & 255u)) * 43758.5453);
+					alb *= 0.85 + 0.3 * tnoise(vec2(board * 3.1, q.z * 2.0));
+					// and in half the rooms a rug in the middle of them
+					vec2 rug = vec2(q.x - sx, q.z + depth * 0.5);
+					float rw = min(hw * 0.55, 1.1);
+					if (((rh >> 19u) & 1u) == 1u && abs(rug.x) < rw && abs(rug.y) < depth * 0.25) {
+						bool border = abs(rug.x) > rw - 0.1 || abs(rug.y) > depth * 0.25 - 0.1;
+						alb = room_walls[(wall_i + 5) & 7] * (border ? 0.35 : 0.6);
+					}
 					upright = false;
 					edge = min(min(q.x - lo.x, hi.x - q.x), q.z - lo.z);
 				} else {
@@ -3891,6 +3904,11 @@ void fragment() {
 				}
 				// (skirting along the foot of the walls)
 				alb *= upright && q.y - lo.y < 0.12 ? 0.55 : 1.0;
+				// no wall is one flat colour: old plaster and paper are mottled,
+				// faded where the light has been on them, grubby where hands go
+				if (upright) {
+					alb *= 0.78 + 0.44 * tnoise(vec2(q.x + q.z * 1.7, q.y * 1.3) * 7.0);
+				}
 				// a piece of furniture: a card standing in the room
 				float fz = prop == 1 ? -depth * 0.55 : (prop == 2 ? -depth + 0.3 : -depth + 0.55);
 				float tf = fz / rd.z;
@@ -3921,12 +3939,14 @@ void fragment() {
 					}
 				}
 				float dd = clamp(-q.z / depth, 0.0, 1.0);
-				float ao = mix(0.45, 1.0, smoothstep(0.0, 0.6, edge));
+				float ao = mix(0.3, 1.0, smoothstep(0.0, 0.7, edge));
 				// daylight in at the window, falling off toward the back, the
 				// ceiling taking only what the floor throws back up
 				// (and from the sill down onto the floor: the walls dim upward)
 				float up = clamp((q.y - lo.y) / (hi.y - lo.y), 0.0, 1.0);
-				vec3 light = room_day * mix(1.3, 0.5, dd) * mix(1.0, 0.55, up) * (q.y > hi.y - 0.01 ? 0.6 : 1.0);
+				// (a room is far darker than the street: the eye that sees the
+				// sunlit wall outside sees only the near part of the room well)
+				vec3 light = room_day * 0.8 * mix(1.0, 0.16, pow(dd, 0.6)) * mix(1.0, 0.6, up) * (q.y > hi.y - 0.01 ? 0.55 : 1.0);
 				// the lamp (the glass's own glow above, so its colour and flicker)
 				vec3 lamp = EMISSION;
 				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
@@ -3944,7 +3964,7 @@ void fragment() {
 				float cedge = (cur == 0u ? -ww * 0.5 + cur_k * ww - cp.x : cp.x - ww * 0.5 + cur_k * ww);
 				if (cur_k > 0.0 && cedge > 0.0 && abs(cp.y) < wh * 0.5 + 0.1) {
 					vec3 cloth = room_walls[(wall_i + 3) & 7] * (0.78 + 0.22 * sin(cp.x * 38.0));
-					room = cloth * (room_day * 1.3 + lamp * 0.9);
+					room = cloth * (room_day * 0.6 + lamp * 0.9);
 				}
 				float cosv = -rd.z;
 				float fres = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
