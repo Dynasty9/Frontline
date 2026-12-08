@@ -1309,15 +1309,13 @@ func scan_candidates() -> Array:
 	var infantry_range_sq := r * r
 	var limit := infantry_range_sq if world.vehicles.is_empty() else maxf(r, 85.0) ** 2
 	var cell := Vector2i(floori(p.x / World.HCELL), floori(p.z / World.HCELL))
-	for i in world.perception_cells.size():
+	for i in world.scan_neighbours(cell, team):
 		if world.perception_min_d2[i] > limit:
 			break
 		var key := cell + world.perception_cells[i]
 		var dx := maxf(0.0, absf((key.x + 0.5) * World.HCELL - p.x) - World.HCELL * 0.5)
 		var dz := maxf(0.0, absf((key.y + 0.5) * World.HCELL - p.z) - World.HCELL * 0.5)
 		if dx * dx + dz * dz > limit:
-			continue
-		if not world._uhash.has(key):
 			continue
 		var bucket: Array = world._uhash[key]
 		for e: Entity in bucket:

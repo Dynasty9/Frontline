@@ -360,7 +360,8 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	enemy.team = 1
 	enemy.position = Vector3(20, 0, 0)
 	var observers := [{}, {}]
-	world.rules._add_obs(observers[0], Vector3(-20, 1.5, 0), 60.0)
+	observers[0][Vector2i(1, 0)] = []  # the enemy at x=20
+	world.rules._add_obs(observers[0], {}, Vector3(-20, 1.5, 0), 60.0)
 	world.rules._vis_ent(enemy, observers)
 	assert((enemy.vis_mask & 1) == 0, "Fog of war must not reveal enemies through ridges")
 	enemy.free()
