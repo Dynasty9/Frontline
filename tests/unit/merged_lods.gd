@@ -93,3 +93,27 @@ func test_a_thin_kit_part_goes_from_the_distant_levels() -> void:
 func test_a_part_thick_enough_is_never_dropped() -> void:
 	eq(Mats._small_part(Res.box(Vector3(3, 3, 0.3)), Transform3D.IDENTITY, 36), null, "a wall 3 m high stays at every level")
 	check(Mats._small_part(Res.box(Vector3(6, 0.1, 0.1)), Transform3D.IDENTITY, 36) != null, "a gutter goes once it's under half a pixel")
+
+
+## An all-trim material group must disappear without an empty GPU index buffer.
+func test_thin_only_surface_has_valid_empty_visual_level() -> void:
+	var bake := Mats.Bake.new()
+	bake.part(Res.box(Vector3(7.4, 0.08, 0.1)), Mats.get_mat("roof_tile"), Transform3D.IDENTITY)
+	var holder := Node3D.new()
+	bake.commit(holder)
+	var checked := 0
+	for child in holder.get_children():
+		if not child is MeshInstance3D or child.has_meta(&"shadow_proxy"):
+			continue
+		var surface: Dictionary = RenderingServer.mesh_get_surface(child.mesh.get_rid(), 0)
+		var lods: Array = surface.get("lods", [])
+		check(not lods.is_empty(), "thin-only group keeps a valid far level instead of renderer rejection")
+		for level in lods:
+			var data: PackedByteArray = level.index_data
+			check(data.size() == 6, "the vanished level is one degenerate 16-bit triangle")
+			if data.size() == 6:
+				eq(data.decode_u16(0), data.decode_u16(2), "same vertex")
+				eq(data.decode_u16(2), data.decode_u16(4), "zero area")
+		checked += 1
+	check(checked > 0, "real emitted material surface")
+	holder.free()

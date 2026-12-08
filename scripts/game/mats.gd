@@ -1507,6 +1507,10 @@ static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt
 			idx.append_array(_iota_of(iota, run, count - run))
 		# (a level only where it saves something worth a switch)
 		if idx.size() < last - (last >> 4):
+			# RenderingServer rejects an empty index buffer. A zero-area triangle
+			# keeps the vanished level valid without drawing any surface.
+			if idx.is_empty():
+				idx = PackedInt32Array([0, 0, 0])
 			lods[e] = idx
 			last = idx.size()
 	if lods.is_empty():
