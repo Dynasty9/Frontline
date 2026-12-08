@@ -10,6 +10,7 @@ extends RefCounted
 const LEVEL := -0.45  # the water's surface
 const MAX_WADE_DEPTH := 0.55
 const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wade (a ford, the edge of a beach)
+const COAST_REACH := 50.0  # furthest headland plus the strip of beach above the water
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
 var world
@@ -339,7 +340,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		cxs.resize(n)
 		for z in n:
 			cxs[z] = coast_x((z + 0.5) / res - h)
-		x0 = maxi(0, floori((float(coast.x) - 36.0 - 14.0 + h) * res))
+		x0 = maxi(0, floori((float(coast.x) - COAST_REACH + h) * res))
 	var rpts: Array = []
 	var rhw := PackedFloat64Array()
 	for r in rivers:
