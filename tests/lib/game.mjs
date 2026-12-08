@@ -252,7 +252,7 @@ export class Game {
     return this.send("order", { team, t, ...fields });
   }
 
-  /** Damage done outright to a soldier or a vehicle (all it has, unless `amount`). */
+  /** Damage done outright to a soldier, a vehicle or a structure (all it has, unless `amount`). */
   hurt(entity, amount) {
     return this.send("hurt", amount === undefined ? { entity } : { entity, amount });
   }

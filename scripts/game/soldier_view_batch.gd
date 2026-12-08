@@ -16,6 +16,7 @@ var groups := {}
 var poses := {}
 var prototypes := {}
 var _types := {}
+var _pose_team := {}  # pose -> the side whose men it draws (their key colour: Mats.MAN_KEYS)
 var _next_pose := 0
 var _warmup: Array = []
 ## Poses whose distant meshes are being made on a worker: [key, Mats job,
@@ -67,6 +68,7 @@ func prepare(unit: String, team: int) -> void:
 	teams[team] = base
 	for posture in 3:
 		for frame in 5:
+			_pose_team[base + posture * 5 + frame] = team
 			_warmup.append([base + posture * 5 + frame, unit, team, posture, frame])
 
 
@@ -317,7 +319,7 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	# (the poses are men: lifted from afar as their own models are)
-	node.material_override = Mats.distant_man_material()
+	node.material_override = Mats.distant_man_material(_pose_team.get(pose, -1))
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()

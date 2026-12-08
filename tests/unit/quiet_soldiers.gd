@@ -92,5 +92,3 @@ func test_a_man_waiting_in_a_fight_runs_every_second_tick() -> void:
 	eq(man._fight_every(), 1, "a target in his sights: every tick")
 	man.free()
 	world.free()
-
-
