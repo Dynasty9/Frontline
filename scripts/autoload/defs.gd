@@ -152,12 +152,12 @@ var UNITS := {
 
 var SQUADS := {
 	"rifle_squad": {"name": "Rifle Squad", "team": 0, "cost": 100, "time": 12.0, "members": ["rifleman", "rifleman", "rifleman", "rifleman", "medic"], "desc": "Four riflemen and a medic."},
-	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings."},
+	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings, blow bridges."},
 	"mg_team": {"name": "MG Team", "team": 0, "cost": 80, "time": 10.0, "members": ["mg_gunner", "rifleman"], "desc": "Machine gun that pins enemies down."},
 	"at_team": {"name": "AT Team", "team": 0, "cost": 90, "time": 11.0, "members": ["at_soldier", "at_soldier"], "desc": "Rocket launchers against vehicles."},
 	"mortar_team": {"name": "Mortar Team", "team": 0, "cost": 100, "time": 12.0, "members": ["mortar_gunner", "rifleman"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
 	"fighter_cell": {"name": "Fighter Cell", "team": 1, "cost": 85, "time": 10.0, "members": ["fighter", "fighter", "fighter", "fighter", "fighter", "r_medic"], "desc": "Five fighters and a medic."},
-	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast and dig tunnels."},
+	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast, dig tunnels and blow bridges."},
 	"pkm_team": {"name": "PKM Team", "team": 1, "cost": 70, "time": 9.0, "members": ["pkm", "fighter"], "desc": "Machine gun that pins enemies down."},
 	"rpg_team": {"name": "RPG Team", "team": 1, "cost": 80, "time": 10.0, "members": ["rpg", "rpg"], "desc": "RPGs against vehicles."},
 	"r_mortar_team": {"name": "Mortar Team", "team": 1, "cost": 90, "time": 11.0, "members": ["r_mortar", "fighter"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},

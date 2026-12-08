@@ -93,6 +93,13 @@ static func repair_time(variant: int, length: float) -> float:
 	return (40.0 + 2.0 * length) * k
 
 
+## Engineer-seconds to lay the charges that bring a bridge down: the more it
+## takes to knock down, the more explosive to place, and the more holes to
+## bore for it in stone.
+static func charge_time(variant: int) -> float:
+	return (60.0 + hp_of(variant) / 50.0) * (1.4 if variant == ARCH else 1.0)
+
+
 ## The colour of what a fallen bridge throws up (its debris and its dust).
 static func color_of(variant: int) -> Color:
 	match variant:

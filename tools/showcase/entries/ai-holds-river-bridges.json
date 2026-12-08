@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/ai-holds-river-bridges.md",
+  "summary": "CommanderAI._bridges: the AI rigs bridges by its FOBs as reserved demolitions, fires them at the enemy's approach, blows unrigged ones outright and mends fallen ones once the bank is quiet.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A decision the AI makes over minutes, shown end to end by the bridge_ai scenario row (rigged before anything comes, fired as the cell comes at it, mended when it's quiet, standing again at the end). What it looks like when the bridge goes and while the engineers work is shown by the engineers-blow-bridges entry.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -951,6 +951,31 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
   Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
+  Engineers can blow a standing bridge too, anybody's (`Blow bridge` on their command card, or the key, then click the
+  bridge: `Squad.order_demolish`). They go out onto the middle spans and lay charges under them, the work taking
+  longer the more the bridge takes to knock down (`BridgeModels.charge_time`: for a team of three, ten seconds on a
+  rope bridge, half a minute on a girder bridge, forty on stone), while the rest of the squad waits up the road. Once
+  the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
+  with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
+  the same bridge, the charges already laid are lost and the work starts again.
+  Engineers can also rig a bridge and leave it (`Rig bridge`, Shift+V: the demolish order with `hold`): they lay the
+  same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
+  the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
+  state, sent to that side's players alone), and only it can fire it.
+  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
+  from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
+  minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
+  takes too long to start once the enemy is in rifle range. When the enemy comes at a rigged bridge from the far side
+  (armour, or three or more men, seen within 120 m) the commander fires it, after a two-second delay (`detonate`),
+  unless its own men or vehicles are still on the spans. If the enemy reaches a bridge that isn't rigged, free
+  engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
+  recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
+  When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
+  a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
+  has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
