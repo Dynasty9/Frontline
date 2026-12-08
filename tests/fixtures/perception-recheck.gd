@@ -2,12 +2,16 @@ extends Node3D
 
 class Sight extends Combat:
 	var queries := 0
+	var smoke_checks := 0
 	var physics: PhysicsDirectSpaceState3D
 	func space() -> PhysicsDirectSpaceState3D:
 		return physics
 	func ray(a: Vector3, b: Vector3, ex: Array = []) -> Dictionary:
 		queries += 1
 		return super.ray(a, b, ex)
+	func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+		smoke_checks += 1
+		return super.smoke_blocks(a, b)
 
 class Contact extends Entity:
 	var height := 1.0
@@ -101,8 +105,10 @@ func _ready() -> void:
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	assert(not sight.can_see_from(eye, enemy, []))
-	before = sight.queries
-	assert(not sight.can_see_from(eye, enemy, []) and sight.queries > before, "Smoke obstruction must never be cached")
+	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
+	before = sight.smoke_checks
+	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke obstruction must never be cached")
+	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
 	world.fires.smokes.clear()
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")

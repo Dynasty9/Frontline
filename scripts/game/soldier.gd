@@ -1235,6 +1235,9 @@ func _scan_work() -> void:
 	var eye := scan_eye()
 	var exclude := get_exclude()
 	var cache_sight := _path_pending or not is_moving()
+	_near_d2 = INF
+	for it in arr:
+		_near_d2 = minf(_near_d2, float(it[0]))
 	for it in arr:
 		if checked >= 7:
 			break
@@ -1792,31 +1795,57 @@ var _quiet_dt := 0.0
 var _quiet_n := -1
 
 
+## A man waiting in a fight - his squad in contact, rounds about, but nobody
+## in his own sights, nothing cracking past him just now, and nothing to do
+## with his hands - runs his fight tick every second tick.
+const ALERT_EVERY := 2
+const ALERT_NEAR := 30.0  # an enemy this close, seen or not, and he's on every tick
+var _near_d2 := INF  # the nearest enemy he could have seen at his last look, squared
+
+
 ## The time this tick's fight tick should cover: 0 to skip it.
 func _fight_dt(dt: float) -> float:
-	if not _is_quiet():
+	var every := _fight_every()
+	if every == 1:
 		var all := _quiet_dt + dt
 		_quiet_dt = 0.0
 		return all
 	if _quiet_n < 0:
-		_quiet_n = eid % QUIET_EVERY  # spread the men across the three ticks
+		_quiet_n = eid % 6  # spread the men across the ticks
 	_quiet_n += 1
 	_quiet_dt += dt
-	if _quiet_n % QUIET_EVERY != 0:
+	if _quiet_n % every != 0:
 		return 0.0
 	var all := _quiet_dt
 	_quiet_dt = 0.0
 	return all
 
 
-func _is_quiet() -> bool:
+## How often his fight tick runs: every tick (1), or every ALERT_EVERY or
+## QUIET_EVERY ticks for a man with nothing to react to.
+func _fight_every() -> int:
+	if not _is_waiting():
+		return 1
+	if suppression <= 0.0 and (squad == null or not squad.in_combat()):
+		return QUIET_EVERY
+	# (close to, round a corner or through a wall from them, every moment counts)
+	return ALERT_EVERY if world.time - _supp_t > 1.0 and _near_d2 > ALERT_NEAR * ALERT_NEAR else 1
+
+
+## At a halt with nothing in his sights and nothing on his hands. (Quiet if
+## his squad is out of contact and nothing has come near him either.)
+func _is_waiting() -> bool:
 	return mounted == null and riding == null and not is_moving() \
 		and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0 \
 		and target == null and vis_targets.is_empty() and forced_target == null \
-		and suppression <= 0.0 and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
+		and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
 		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
 		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
-		and (squad == null or (squad.cover_fire_until <= world.time and not squad.in_combat()))
+		and (squad == null or squad.cover_fire_until <= world.time)
+
+
+func _is_quiet() -> bool:
+	return _fight_every() == QUIET_EVERY
 
 
 func _fight_tick(dt: float) -> void:
