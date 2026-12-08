@@ -52,15 +52,15 @@ func ent_of(col) -> Entity:
 	return world.entity(int(col.get_meta("eid")))
 
 
-## Every sight line asks this, a few hundred a tick in a big fight with a
-## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
-## in the same order) and a cloud nowhere near the line's box is passed over
-## on a few comparisons.
 ## The ground (a hill, a ridge, a trench's lip) stands between a and b.
 func ground_blocks(a: Vector3, b: Vector3) -> bool:
 	return world.terrain != null and not world.terrain.ray_ground(a, b).is_empty()
 
 
+## Every sight line asks this, a few hundred a tick in a big fight with a
+## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
+## in the same order) and a cloud nowhere near the line's box is passed over
+## on a few comparisons.
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
