@@ -80,9 +80,8 @@ func _frame_change_report(values: Array[float]) -> Dictionary:
 
 
 func _ready() -> void:
-	# Godot still enters the main scene after an autoload requests a quit.
-	# A link already delivered needs no menu or background compile to finish.
 	if Links.handed_on:
+		# The other copy owns the link. Skip menu setup and its background compile.
 		set_process(false)
 		return
 	if "--startup-trace" in OS.get_cmdline_user_args():

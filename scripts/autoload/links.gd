@@ -26,7 +26,7 @@ const DESKTOP := "frontline-links.desktop"  # on Linux, the entry that handles t
 
 ## The link this copy was started with, until the menu takes it.
 var pending := ""
-## This copy has delivered its link and is waiting for the engine to quit.
+## This process has delivered its startup link and is waiting to exit.
 var handed_on := false
 ## PORT, or FL_LINKS_PORT: a test's copies pass links among themselves, not
 ## to the game you're playing.

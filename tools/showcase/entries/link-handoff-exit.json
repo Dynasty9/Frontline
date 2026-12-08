@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/link-handoff-exit.md",
+  "summary": "The process launched by a link exits after delivering it to the open game.",
+  "medium": "text",
+  "stage": "tests/links.test.mjs",
+  "rationale": "The test verifies link delivery and the forwarding process's exit code. The fix concerns background process lifetime.",
+  "source_ref": "perf/terrain-fog-mask",
+  "sources": [],
+  "output": null
+}
