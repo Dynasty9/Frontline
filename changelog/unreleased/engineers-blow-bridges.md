@@ -3,6 +3,14 @@ title = "Engineers can blow bridges"
 summary = "Select engineers, press Blow bridge and click a bridge. They lay charges under its middle, pull back up the road, and bring it down."
 kind = "new"
 
+[[screenshots]]
+file = "laying-charges.jpg"
+caption = "Coalition engineers out over the middle of a road bridge, laying the charges"
+
+[[screenshots]]
+file = "blown.jpg"
+caption = "The charges going off: the middle spans drop into the river, a stub left standing on each bank"
+
 +++
 
 - **Blow bridge** is on the engineers' command card (key V). Click any bridge, yours, the enemy's or one that belongs to nobody.
