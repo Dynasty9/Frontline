@@ -24,3 +24,23 @@ func test_distant_ocean_covers_scenery_without_overlapping_playable_water() -> v
 	Sfx._ensure()
 	while Music._task >= 0:
 		await get_tree().process_frame
+
+
+func test_current_map_tracks_rivers_across_rebuilds() -> void:
+	var view := WaterView.new(null)
+	view.mat = ShaderMaterial.new()
+	var rivers := [{"w": 8.0, "pts": PackedVector3Array([Vector3.ZERO, Vector3.FORWARD * 16.0])}]
+	view._set_river_flow([])
+	check(view.flow_tex == null, "Riverless maps need no current texture")
+	view._set_river_flow(rivers)
+	var texture := view.flow_tex
+	check(texture != null and texture.get_width() == WaterView.FLOW_N, "A river gets a full current map")
+	check(view.mat.get_shader_parameter("has_river_flow") == true, "Water reads the current map")
+	view._set_river_flow(rivers)
+	check(view.flow_tex == texture, "Rebuilding the same rivers reuses their map")
+	view._set_river_flow([])
+	check(view.flow_tex == null and view.mat.get_shader_parameter("flow_tex") == null, "Removing the rivers releases their map")
+	check(view.mat.get_shader_parameter("has_river_flow") == false, "Water stops reading the current map")
+	view._set_river_flow(rivers)
+	check(view.flow_tex != null and view.flow_tex != texture, "Returning to a river map restores its current")
+	view.free()

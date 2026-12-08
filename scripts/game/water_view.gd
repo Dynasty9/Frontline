@@ -304,10 +304,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 		# (only now: an object given a material whose shader has no code yet
 		# draws with the engine's plain white one, and still does once it has)
 		_make_patches()
-	if flow_tex == null or w.rivers != _flow_of:
-		_flow_of = w.rivers.duplicate()
-		flow_tex = ImageTexture.create_from_image(flow_image(w.rivers))
-		mat.set_shader_parameter("flow_tex", flow_tex)
+	_set_river_flow(w.rivers)
 	for m in [mat, patch_mat]:
 		Mats.set_shared(m, "water_mask", mask_tex)
 		Mats.set_shared(m, "sea_x", _sea_x)
@@ -563,6 +560,16 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 						return tips
 	tips.resize(8)
 	return tips
+
+
+## A pond or an open coast has no current map to upload or sample.
+func _set_river_flow(rivers: Array) -> void:
+	if rivers == _flow_of:
+		return
+	_flow_of = rivers.duplicate(true)
+	flow_tex = null if rivers.is_empty() else ImageTexture.create_from_image(flow_image(rivers))
+	mat.set_shader_parameter("flow_tex", flow_tex)
+	mat.set_shader_parameter("has_river_flow", flow_tex != null)
 
 
 ## The rivers' current for the surface, FLOW_N texels across the map: the
@@ -1150,6 +1157,7 @@ uniform sampler2D caustic_tex : filter_linear_mipmap, repeat_enable;
 uniform float caustic_k = 1.0;  // the sun's share in them (none under cloud)
 #endif
 // the rivers' current (WaterView.flow_image)
+uniform bool has_river_flow = false;
 uniform sampler2D flow_tex : hint_default_black, filter_linear, repeat_disable;
 // what disturbs the water (WaterView's deformation layer): how far it lifts
 // the surface (m), the foam on it, the air churned under it
@@ -1473,7 +1481,10 @@ void fragment() {
 	}
 	// the current: a river runs down its bed (fastest in mid-stream, slack
 	// under the banks), the sea's chop runs before the wind, a pond's barely drifts
-	vec4 fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	vec4 fl = vec4(0.0);
+	if (has_river_flow) {
+		fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	}
 	float river = (1.0 - salt) * step(0.5, fl.b);
 	float across = fl.b - 2.0;
 	float spd = clamp(1.0 - across * across, 0.2, 1.0);
