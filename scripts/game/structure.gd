@@ -6566,6 +6566,58 @@ func _update_visual() -> void:
 			_build_scaffold(h)
 
 
+## (view) The box the cursor picks it by, in its own frame: everything drawn
+## of it (the model as it stands now, risen part way while it's being built,
+## and the scaffolding round it), never less than its footprint, so that a
+## click anywhere on the building takes it, not just on the walls cover is
+## built from. A plain box keeps the test cheap, and it is only for picking:
+## nothing collides with it. The meshes are measured once per model and
+## scaffold, so a building rising out of the ground costs nothing more.
+func pick_box() -> AABB:
+	var base := AABB(Vector3(-foot.x - 0.4, -1.0, -foot.y - 0.4), Vector3(foot.x * 2.0 + 0.8, 1.0 + _vis_height() + 0.3, foot.y * 2.0 + 0.8))
+	if model == null or not is_inside_tree():
+		return base
+	var key := hash([model.get_instance_id(), model.get_child_count(), _scaffold.get_instance_id() if _scaffold else 0, built])
+	if key != _pick_key:
+		_pick_key = key
+		_pick_model = _drawn_box(model, Transform3D.IDENTITY)
+		_pick_scaffold = _drawn_box(_scaffold, Transform3D.IDENTITY) if _scaffold else AABB()
+	var box := base
+	if _pick_model.size != Vector3.ZERO:
+		box = box.merge(model.transform * _pick_model)
+	if _pick_scaffold.size != Vector3.ZERO:
+		box = box.merge(_scaffold.transform * _pick_scaffold)
+	# (what is still below the ground can't be clicked; a trench goes a metre down)
+	var lo := maxf(box.position.y, -1.0)
+	box.size.y = box.end.y - lo
+	box.position.y = lo
+	return box
+
+
+var _pick_key := 0
+var _pick_model := AABB()
+var _pick_scaffold := AABB()
+
+
+## The bounds of the meshes shown under `n`, in the frame `xf` maps n's into:
+## decals, labels and particles don't count (a decal's box is the volume it
+## projects through, far bigger than the mark it leaves).
+static func _drawn_box(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	for c in n.get_children():
+		if not c is Node3D or not (c as Node3D).visible:
+			continue
+		var cx: Transform3D = xf * (c as Node3D).transform
+		if c is MeshInstance3D or c is MultiMeshInstance3D:
+			var a := cx * (c as VisualInstance3D).get_aabb()
+			if a.size != Vector3.ZERO:
+				out = a if out.size == Vector3.ZERO else out.merge(a)
+		var sub := _drawn_box(c, cx)
+		if sub.size != Vector3.ZERO:
+			out = sub if out.size == Vector3.ZERO else out.merge(sub)
+	return out
+
+
 ## Which local side (+-z) of a trench faces the enemy.
 func _enemy_side() -> float:
 	var enemy := Vector3(0, 0, -1) if team == 0 else Vector3(0, 0, 1)
