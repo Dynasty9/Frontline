@@ -31,6 +31,7 @@ var _foot_mode := -1  # foot pace on a shared travel order
 var _path_revision := 0
 var path_pending := false
 var path_destination := Vector3.INF
+var _path_care := 0.0  # (how wide the last route asked for gave known enemy fire)
 ## Driving in column (see order_column): the column's head, whose route it
 ## joins, the vehicle ahead of it in the order of march, and its own spot
 ## at the end of the move.
@@ -888,7 +889,16 @@ func order_sling(v: Vehicle) -> void:
 	world.stat("sling_order")
 
 
+## (server) Plans the way to where it's going afresh, from here: the road it
+## was on has been cut (Structure._reroute).
+func reroute() -> void:
+	if path.is_empty():
+		return
+	_request_ground_path(path[path.size() - 1], _path_care)
+
+
 func _request_ground_path(destination: Vector3, care: float) -> void:
+	_path_care = care
 	_path_revision += 1
 	path_pending = true
 	path_destination = destination
