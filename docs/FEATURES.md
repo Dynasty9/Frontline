@@ -508,8 +508,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
-- Kit: Coalition soldiers wear slate sneaking suits printed in a tonal slate camouflage under armour vests,
-  camouflage-covered helmets and goggles (or a bandana), codec headsets, shoulder, elbow, knee and shin pads, and
+- Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
+  camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
@@ -2553,14 +2553,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
   civilian paint, weathered concrete, subdued ID panels and faded flags).
-- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are styled after the early Metal Gear Solid games: heroic,
-  heavy-shouldered figures with a strong silhouette, sculpted from lofted cross-sections (a deep chest tapering
-  to the waist, muscle on the limbs, a squared jaw and a heavy brow over narrowed eyes, big gauntleted gloves and
-  boots). The Coalition are FOXHOUND operators: slate-grey sneaking suits with a segmented belly, armour vests with
-  a high padded collar, layered shoulder pads, elbow, knee and shin guards, black webbing, a pistol strapped to
-  the thigh, and a helmet with goggles, a Genome trooper's balaclava with goggles down, or Snake's bandana, whose
-  tails stream out behind him as he runs. The Rebels are Genome and Gurlukovich soldiers: balaclavas with goggles
-  pushed up, berets pulled down over balaclavas, ushankas, Soviet field caps, watch caps and shemaghs, field
+- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are sculpted from lofted cross-sections (a deep chest tapering
+  to the waist, muscle on the limbs, a squared jaw and brow, gloves and boots) and dressed in today's issue kit, to
+  sit beside the imported riflemen. The Coalition wear slate combat uniforms under square-cut plate carriers with a
+  cummerbund and magazine pouches, black webbing, a dump pouch on the thigh, knee pads, and a camouflage-covered
+  helmet with goggles and a radio headset (or a field cap). The Rebels are irregulars: balaclavas with goggles
+  pushed up, berets pulled down over balaclavas, ushankas, field caps, watch caps and shemaghs, field
   jackets worn long with turned-up collars and breast pockets, sleeves rolled on some, AK chest rigs or
   bandoliers. Each side reads at a glance from the camera: cool slate against warm olive and khaki. Kit worn
   over the body follows its shape (straps, pads and plates sit on the cross-sections they cover). Weapons at real

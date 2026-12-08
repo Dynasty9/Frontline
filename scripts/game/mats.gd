@@ -2406,7 +2406,7 @@ static func _preset(kind: String) -> Dictionary:
 		"canvas_l":
 			return {"pattern": CANVAS, "col_a": Color(0.42, 0.4, 0.29), "col_b": Color(0.33, 0.31, 0.22), "scale": 4.0, "rough": 0.95, "bump": 0.6, "grime": 0.2, "local_space": true}
 		"suit":
-			# close-woven uniform cloth (a sneaking suit, a field jacket): a faint
+			# close-woven uniform cloth (a combat shirt, a field jacket): a faint
 			# weave and soft folds, a little sheen
 			return {"pattern": CANVAS, "col_a": Color(0.5, 0.5, 0.5), "col_b": Color(0.43, 0.43, 0.43), "scale": 5.0, "rough": 0.78, "bump": 0.35, "grime": 0.3, "local_space": true, "snow_hold": 0.3}
 		"armor":
