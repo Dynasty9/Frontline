@@ -64,7 +64,34 @@ scenarioTests([
       f.atLeast("fire_tree", 4, "the fire went through the wood (two trees were lit)");
       f.atLeast("fire_hedge", 3, "and along the hedgerow (one section was lit)");
       f.atLeast("burnt_down", 2, "things burnt down");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
       // Damage and escape are forced in the fixture below: troops can avoid this fire.
+    },
+  },
+  {
+    scenario: "burn",
+    seed: 1,
+    secs: 60,
+    does: "a knocked-out tank cooks off and sets the truck beside it alight, a technical spills burning fuel, a burning roof throws brands, a house wall comes down in its dust and rockets hole the walls beside it",
+    check: async (f) => {
+      f.atLeast("vehicle_destroyed", 3, "both vehicles were knocked out, and the truck burnt out");
+      f.atLeast("vehicle_fire", 1, "the truck parked by the tank caught fire");
+      f.atLeast("wreck_cook_off", 4, "the tank's rounds cooked off as it burned");
+      f.atLeast("fire_roof", 1, "the roof caught");
+      f.atLeast("firebrand", 4, "the fires threw brands off downwind");
+      f.atLeast("collapse_dust", 1, "the wall came down in a cloud of dust");
+      f.atLeast("wall_holed", 2, "the rockets holed the house's walls");
+    },
+  },
+  {
+    scenario: "smoke",
+    seed: 1,
+    secs: 12,
+    does: "every kind of smoke and dust on cue: shell bursts, a burning roof, a wall coming down, a technical brewing up and a smoke grenade",
+    check: async (f) => {
+      f.atLeast("fire_roof", 1, "the roof burned");
+      f.atLeast("collapse_dust", 1, "the end wall came down in its dust");
+      f.atLeast("vehicle_destroyed", 1, "the technical brewed up");
     },
   },
   {
@@ -121,6 +148,26 @@ scenarioTests([
         assert.ok(s.built && !s.wrecked, `the ${s.kind} (team ${s.team}) is finished and whole`);
         assert.equal(s.hp, f.before.get(s.id)?.hp, `the ${s.kind} (team ${s.team}) took no damage`);
       }
+    },
+  },
+  {
+    scenario: "marks",
+    seed: 3,
+    secs: 15,
+    does: "the selection marks' stage keeps its picture: everyone holds his fire and stays put, the Rebel cell in sight",
+    begin: async (f) => {
+      f.placed = await f.soldiers({ team: 0 });
+    },
+    check: async (f) => {
+      f.never("t0_shots", "the Coalition held its fire");
+      f.never("t1_shots", "and so did the cell");
+      const now = new Map((await f.soldiers({ team: 0 })).map((s) => [s.id, s]));
+      for (const s of f.placed) {
+        assert.ok(now.has(s.id) && dist(now.get(s.id).pos, s.pos) < 2, `man ${s.id} stayed put`);
+      }
+      assert.equal((await f.vehicles({ team: 0 })).length, 2, "the IFV and the tank are there");
+      const cell = await f.soldiers({ team: 1 });
+      assert.ok(cell.some((s) => s.seen_by[0]), "the cell is in the Coalition's sight");
     },
   },
   {

@@ -1,0 +1,391 @@
+class_name CommanderHud
+extends PilotHud
+## What a player in his commander's boots has on the glass: the same glass a
+## vehicle's instruments are drawn on (`PilotHud`: its layout, its parts, its
+## tokens), carrying what a first-person game puts in front of a player. The
+## heading tape at the top; bottom left who he is, how he's standing and how
+## whole he is; bottom right the rounds in his magazine and his pouches and his
+## grenades; the keys along the foot.
+##
+## On his feet: a cross where his rifle is laid that opens as he moves and
+## fires and closes as he steadies (gone when the rifle's at his eye, where the
+## sight is the mark), a mark on it when one of his rounds finds a man (red
+## when it puts him down), a red arc at the edge of the glass the way a round
+## that hit him came, the edges reddening as he weakens, and the key that
+## climbs into the vehicle beside him when there is one.
+##
+## Under his canopy: how high he is, how fast he's coming down and how long
+## he has, and a mark on the ground where he lands if he holds his line.
+
+var cv: CommanderView
+var _fall := 0.0  # how fast he's coming down, as it's drawn (m/s)
+var _drift := Vector3.ZERO  # and how he's going across the ground: the wind's carry and his slip together
+var _last := Vector3.INF
+var _hits_seen := -1.0  # the host's count of his rounds that found a man, as last marked
+var _kills_seen := -1.0
+var _hp_seen := -1.0
+var _hit_t := 0.0  # the hit marker, fading
+var _kill_t := 0.0
+var _hurt_t := 0.0  # the arc the last round that hit him came from, fading
+var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
+
+
+func _process(dt: float) -> void:
+	if cv != null and cv.s != null and is_instance_valid(cv.s) and dt > 0.0:
+		# (read off how he moves: what flies him is the host's, as it is every paratrooper's)
+		var at := cv.s.position
+		if _last != Vector3.INF:
+			var e := 1.0 - exp(-dt * 4.0)
+			_fall = lerpf(_fall, (_last.y - at.y) / dt, e)
+			_drift = _drift.lerp(Defs.flat(at - _last) / dt, e)
+		_last = at
+		_news(dt)
+	super(dt)
+
+
+## What's changed in the host's word on him since the last frame: a round of
+## his found a man, put one down, or a round found him.
+func _news(dt: float) -> void:
+	_hit_t = maxf(0.0, _hit_t - dt)
+	_kill_t = maxf(0.0, _kill_t - dt)
+	_hurt_t = maxf(0.0, _hurt_t - dt)
+	var t := cv.pilot.body_telemetry()
+	if float(t.hp) < 0.0:
+		return
+	# a hit heard as well as seen (a tick, and a heavier one for a kill), as
+	# a shooter's own game tells him
+	if _kills_seen >= 0.0 and float(t.kills) > _kills_seen:
+		_kill_t = 0.6
+		Sfx.ui("ui_tick", -4.0, 0.7)
+	elif _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
+		Sfx.ui("ui_tick", -9.0, 1.5)
+	if _hits_seen >= 0.0 and float(t.hits) > _hits_seen:
+		_hit_t = 0.22
+	if _hp_seen >= 0.0 and float(t.hp) < _hp_seen - 0.004:
+		_hurt_t = 1.4
+		_hurt_from = -Vector3(float(t.hurt_x), 0.0, float(t.hurt_z))
+		cv.flinch(_hurt_from)
+	_hits_seen = float(t.hits)
+	_kills_seen = float(t.kills)
+	_hp_seen = float(t.hp)
+
+
+func _on_draw() -> void:
+	if cv == null or cv.s == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
+		return
+	k = face.size.y / 900.0
+	draw_hud(face, face.size)
+	if cv.card:
+		part_card(face, face.size, cv.s.sname, controls())
+
+
+## Which way he's looking, in degrees, 0 north (up the map), clockwise.
+func heading() -> float:
+	return fposmod(-rad_to_deg(cv.pilot.controls.aim_yaw), 360.0)
+
+
+func sight_bearing() -> float:
+	return heading()
+
+
+func project(p: Vector3) -> Vector2:
+	var cam := cv.world.cam.cam
+	if cam.is_position_behind(p):
+		return Vector2.INF
+	return cam.unproject_position(p)
+
+
+## Height over the ground (m).
+func agl() -> float:
+	return maxf(0.0, cv.s.position.y - cv.world.ground_y(cv.s.position))
+
+
+## His kit as the host last told it: {"hp", "mag", "reserve", "frags",
+## "reload", ...} (before its first word, what can be seen from here).
+func kit() -> Dictionary:
+	return cv.kit()
+
+
+func draw_hud(ci: CanvasItem, size: Vector2) -> void:
+	var s := cv.s
+	var aloft := CommanderBody.in_air(s)
+	if not aloft:
+		_draw_hurt(ci, size)
+	part_heading(ci, size)
+	if aloft:
+		_draw_landing(ci, size)
+		_draw_descent(ci, part_console(ci, size))
+		_draw_vitals(ci, size)
+	else:
+		part_scrim(ci, size, CONSOLE_H * k * 0.9)
+		_draw_cross(ci, size)
+		_draw_hit(ci, size)
+		_draw_board(ci, size)
+		_draw_vitals(ci, size)
+		_draw_ammo(ci, size)
+	_draw_keys(ci, Vector2(size.x * 0.5, size.y - 9.0 * k))
+
+
+## Every key he answers to, for the controls card.
+func controls() -> Array:
+	return [
+		["moving", [["@mouse", "look"], ["foot_fwd", "forward"], ["foot_back", "back"], ["foot_left", "left"],
+			["foot_right", "right"], ["foot_sprint", "sprint"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
+			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
+		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
+			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
+		["the rest", [["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
+			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
+	]
+
+
+## How he's holding himself, in a word.
+func _stance_word() -> String:
+	var s := cv.s
+	if CommanderBody.in_air(s):
+		return "under canopy"
+	if CommanderBody.sprinting(cv.pilot.controls) and cv.stride > 0.3:
+		return "sprinting"
+	match s.posture:
+		Soldier.Post.CROUCH:
+			return "crouched"
+		Soldier.Post.PRONE:
+			return "prone"
+	return "aiming" if cv.ads > 0.5 else "standing"
+
+
+## Bottom left: his name, how he's standing, and how whole he is as a bar of
+## steps and a figure.
+func _draw_vitals(ci: CanvasItem, size: Vector2) -> void:
+	var t := kit()
+	var x := MARGIN * k
+	var y := size.y - FOOT * k - 86.0 * k
+	UiKit.caps_at(ci, Vector2(x, y), cv.s.sname, fs(15), UiKit.TEXT)
+	UiKit.caps_at(ci, Vector2(x, y + 17.0 * k), "commander · " + _stance_word(), fs(11), UiKit.FAINT)
+	var hp := clampf(float(t.hp), 0.0, 1.0)
+	var col := hull_col(hp)
+	var w := UiKit.mono_at(ci, Vector2(x, y + 58.0 * k), "%3d" % int(round(hp * 100.0)), fs(30), col)
+	UiKit.caps_at(ci, Vector2(x + w + 8.0 * k, y + 58.0 * k), "health", fs(10), UiKit.FAINT)
+	UiKit.steps(ci, Vector2(x, y + 66.0 * k), hp * 16.0, 16, col, 9.0 * k, 6.0 * k)
+
+
+## Bottom right: the rounds in the magazine large, those in his pouches
+## beside, the weapon's name, a bar while he changes the magazine, his grenades.
+func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
+	var t := kit()
+	var w := cv.s.cur_weapon()
+	if w.is_empty():
+		return
+	var right := size.x - MARGIN * k
+	var y := size.y - FOOT * k - 28.0 * k
+	var full := maxf(float(w.get("mag", 1)), 1.0)
+	var mag := int(t.mag)
+	var loading := float(t.reload) < 1.0
+	var col := UiKit.BAD if mag == 0 else (UiKit.WARN if float(mag) <= full * 0.3 else UiKit.TEXT)
+	var reserve := "/ %d" % int(t.reserve)
+	var rw := UiKit.mono_w(reserve, fs(16))
+	UiKit.mono_at(ci, Vector2(right - rw, y), reserve, fs(16), UiKit.DIM)
+	var count := "%d" % mag
+	var cw := UiKit.mono_w(count, fs(40))
+	UiKit.mono_at(ci, Vector2(right - rw - 10.0 * k - cw, y), count, fs(40), col)
+	var name := String(w.get("name", "rifle"))
+	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(name, fs(11)), y - 44.0 * k), name, fs(11), UiKit.FAINT)
+	if loading:
+		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
+		ci.draw_rect(bar, UiKit.RULE2)
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(t.reload), 0.0, 1.0), bar.size.y)), UiKit.ACCENT)
+		UiKit.caps_at(ci, Vector2(right - 160.0 * k, y + 26.0 * k), "reloading", fs(10), UiKit.ACCENT)
+	# grenades: a pip each
+	var frags := int(t.frags)
+	var gx := right - 160.0 * k
+	var gy := y - 66.0 * k
+	UiKit.caps_at(ci, Vector2(gx, gy), "grenades", fs(10), UiKit.FAINT)
+	for i in maxi(frags, 0):
+		ci.draw_circle(Vector2(right - 6.0 * k - i * 14.0 * k, gy - 4.0 * k), 4.0 * k, UiKit.TEXT)
+	if frags <= 0:
+		mono_c(ci, Vector2(right - 6.0 * k, gy), "0", fs(11), UiKit.DIM)
+	if mag == 0 and not loading and int(t.reserve) > 0:
+		# the empty click: say what to press
+		var key := Keys.label("foot_reload")
+		var c := size * 0.5 + Vector2(0.0, 64.0 * k)
+		var tw := UiKit.mono_w(key, 10) + 14.0 + UiKit.caps_w("reload", fs(12))
+		var x := c.x - tw * 0.5 + UiKit.key(ci, Vector2(c.x - tw * 0.5, c.y - 11.0), key, true) + 6.0
+		UiKit.caps_at(ci, Vector2(x, c.y), "reload", fs(12), UiKit.WARN)
+
+
+## Under the canopy: the readouts a jumper counts down by, in the console.
+func _draw_descent(ci: CanvasItem, room: Rect2) -> void:
+	var h := agl()
+	var x := room.position.x + 24.0 * k
+	var y := room.position.y + 26.0 * k
+	x += part_readout(ci, Vector2(x, y), "height", "%3d" % int(round(h)), "m") + 44.0 * k
+	x += part_readout(ci, Vector2(x, y), "descent", "%.1f" % maxf(_fall, 0.0), "m/s") + 44.0 * k
+	# (still falling free, the canopy has yet to fill: the whole of a jump from here)
+	var open := _fall < float(Defs.PARA.fall) * 1.5
+	var left := h / float(Defs.PARA.fall) if open else Paradrop.fall_time(h)
+	x += part_readout(ci, Vector2(x, y), "to ground", "%2d" % int(ceil(left)), "s") + 44.0 * k
+	part_readout(ci, Vector2(x, y), "drift", "%.1f" % _drift.length(), "m/s")
+	part_lamp(ci, Vector2(room.position.x + 24.0 * k, y + 74.0 * k), "canopy", open, UiKit.GOOD)
+
+
+## Where he comes down if he holds his line: a ring on the ground, ticked at
+## its quarters, and how far off it is. High up it's under his feet and off
+## the glass: then it sits at the edge it lies beyond, with an arrow to it.
+func _draw_landing(ci: CanvasItem, size: Vector2) -> void:
+	var s := cv.s
+	var at := CommanderBody.landing(s.position, _drift, _fall, agl())
+	at.y = cv.world.ground_y(at)
+	var r := 13.0 * k
+	var room := Rect2(MARGIN * k + r, 84.0 * k, size.x - 2.0 * (MARGIN * k + r), size.y - CONSOLE_H * k - 84.0 * k - r - 44.0 * k)
+	var p := project(at)
+	if not p.is_finite():
+		p = Vector2(size.x * 0.5, size.y)  # (under and behind the lens: off the bottom)
+	var on := Vector2(clampf(p.x, room.position.x, room.end.x), clampf(p.y, room.position.y, room.end.y))
+	if on.distance_to(p) > 1.0:
+		var way := (p - on).normalized()
+		var tip := on + way * (r + 12.0 * k)
+		var side := way.orthogonal() * 5.0 * k
+		ci.draw_colored_polygon(PackedVector2Array([tip, tip - way * 8.0 * k + side, tip - way * 8.0 * k - side]), UiKit.ACCENT)
+	p = on
+	ci.draw_arc(p, r, 0.0, TAU, 32, SHADE, 3.0, true)
+	ci.draw_arc(p, r, 0.0, TAU, 32, UiKit.ACCENT, 1.5, true)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		ln(ci, p + d * (r - 4.0 * k), p + d * (r + 6.0 * k), UiKit.ACCENT)
+	caps_c(ci, p + Vector2(0.0, r + 20.0 * k), "landing", fs(10), UiKit.TEXT)
+	mono_c(ci, p + Vector2(0.0, r + 33.0 * k), "%d m" % int(round(Defs.flat(at - s.position).length())), fs(10), UiKit.DIM)
+
+
+## Where his rifle is laid: four ticks round the middle of the glass, apart
+## by how wide his rounds may go (`CommanderView.spread`), fading as the
+## rifle comes up to his eye. There the rifle's own sight is the mark: the
+## ACOG's red chevron is drawn on the lens; an AK's iron sights are on the
+## rifle itself. From over his shoulder the cross sits on the first ground
+## along his line of sight.
+func _draw_cross(ci: CanvasItem, size: Vector2) -> void:
+	var c := size * 0.5
+	var eyes := cv.view_name() == CommanderView.EYES
+	if not eyes:
+		var from := cv.drawn() + Vector3.UP * cv.eye_height()
+		var to := from + cv.aim_dir() * 90.0
+		var hit: Dictionary = cv.world.terrain.ray_ground(from, to) if cv.world.terrain != null else {}
+		var p := project(hit.position if not hit.is_empty() else to)
+		if p.is_finite():
+			c = p
+	var a := clampf(1.0 - cv.ads * 1.8, 0.0, 1.0) if eyes else 1.0
+	if a > 0.01:
+		var gap := (4.0 + cv.spread * 22.0) * k
+		var arm := 9.0 * k
+		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			ci.draw_line(c + d * gap, c + d * (gap + arm), UiKit.fa(SHADE, 0.5 * a), 3.0)
+			ci.draw_line(c + d * (gap + 0.5), c + d * (gap + arm - 0.5), UiKit.fa(UiKit.TEXT, a), 1.5)
+		ci.draw_circle(c, 1.2, UiKit.fa(UiKit.TEXT, a * 0.8))
+	if cv.scoped():
+		_draw_scope(ci, size)
+
+
+## Through the ACOG: the round picture with black all round it, its rim, the
+## lit red chevron on the middle and the bullet-drop marks below it (the
+## ranges they're for beside them), the horizontal wire either side.
+func _draw_scope(ci: CanvasItem, size: Vector2) -> void:
+	var c := size * 0.5
+	var r := size.y * 0.42
+	# the eyepiece: everything outside the circle dark, the edge soft
+	# (one arc as wide as from the ring to the far corners: a polygon with the
+	# circle cut out of it is one the triangulator quietly gives up on)
+	var wide := c.length() - r + 4.0
+	ci.draw_arc(c, r + wide * 0.5, 0.0, TAU, 96, EYEPIECE, wide + 2.0)
+	ci.draw_arc(c, r, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.85), 22.0 * k)
+	ci.draw_arc(c, r - 11.0 * k, 0.0, TAU, 64, UiKit.fa(EYEPIECE, 0.4), 10.0 * k)
+	# the wire across, broken round the middle
+	ci.draw_line(Vector2(c.x - r, c.y), Vector2(c.x - r * 0.3, c.y), UiKit.fa(EYEPIECE, 0.85), 2.0)
+	ci.draw_line(Vector2(c.x + r * 0.3, c.y), Vector2(c.x + r, c.y), UiKit.fa(EYEPIECE, 0.85), 2.0)
+	ci.draw_line(Vector2(c.x, c.y + r * 0.45), Vector2(c.x, c.y + r), UiKit.fa(EYEPIECE, 0.85), 2.0)
+	var h := 9.0 * k
+	ci.draw_polyline(PackedVector2Array([c + Vector2(-h, h * 1.15), c, c + Vector2(h, h * 1.15)]), GLASS_RED, 2.5 * k, true)
+	for i in 4:
+		var yy := c.y + (26.0 + i * 20.0) * k
+		var half := (13.0 - i * 2.5) * k
+		ci.draw_line(Vector2(c.x - half, yy), Vector2(c.x + half, yy), UiKit.fa(EYEPIECE, 0.85), 1.5)
+		UiKit.mono_at(ci, Vector2(c.x + half + 6.0 * k, yy + 4.0 * k), "%d" % (4 + i * 2), fs(9), UiKit.fa(EYEPIECE, 0.7), false)
+
+
+## A round of his found a man: four short strokes round the middle, red when
+## it put him down.
+func _draw_hit(ci: CanvasItem, size: Vector2) -> void:
+	var a := maxf(_hit_t / 0.22, _kill_t / 0.6)
+	if a <= 0.0:
+		return
+	var c := size * 0.5
+	var col := UiKit.BAD if _kill_t > 0.0 else UiKit.TEXT
+	var r0 := 7.0 * k
+	var r1 := 15.0 * k * (1.0 if _kill_t <= 0.0 else 1.25)
+	for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var u := d.normalized()
+		ci.draw_line(c + u * r0, c + u * r1, UiKit.fa(SHADE, 0.6 * a), 4.0)
+		ci.draw_line(c + u * r0, c + u * r1, UiKit.fa(col, a), 2.0)
+
+
+## Hurt: an arc at the edge of the glass the way the round came, fading; and
+## the whole edge reddening as he weakens.
+func _draw_hurt(ci: CanvasItem, size: Vector2) -> void:
+	var hp := clampf(float(kit().hp), 0.0, 1.0)
+	var low := clampf((0.4 - hp) / 0.4, 0.0, 1.0) * 0.55 + clampf(_hurt_t - 0.9, 0.0, 0.5) * 0.5
+	if low > 0.01:
+		_vignette(ci, size, UiKit.fa(UiKit.BAD, low), 150.0 * k)
+	if _hurt_t <= 0.0 or _hurt_from.length_squared() < 0.0001:
+		return
+	# the round's way, against where he's looking: an angle round the glass
+	# from its top, clockwise
+	var yaw := cv.pilot.controls.aim_yaw
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var rgt := Vector2(cos(yaw), -sin(yaw))
+	var from := Vector2(_hurt_from.x, _hurt_from.z).normalized()
+	var ang := atan2(from.dot(rgt), from.dot(fwd))
+	var c := size * 0.5
+	var r := minf(size.x, size.y) * 0.3
+	var mid := ang - PI * 0.5  # (draw_arc counts from +x, clockwise on the screen)
+	var a := clampf(_hurt_t / 1.4, 0.0, 1.0)
+	ci.draw_arc(c, r, mid - 0.3, mid + 0.3, 24, UiKit.fa(SHADE, 0.5 * a), 9.0 * k)
+	ci.draw_arc(c, r, mid - 0.28, mid + 0.28, 24, UiKit.fa(UiKit.BAD, 0.9 * a), 5.0 * k)
+
+
+## A soft band of `col` in from each edge, `depth` px deep.
+func _vignette(ci: CanvasItem, size: Vector2, col: Color, depth: float) -> void:
+	var none := UiKit.fa(col, 0.0)
+	var w := size.x
+	var h := size.y
+	for quad: Array in [
+			[Vector2(0, 0), Vector2(w, 0), Vector2(w - depth, depth), Vector2(depth, depth)],
+			[Vector2(0, h), Vector2(w, h), Vector2(w - depth, h - depth), Vector2(depth, h - depth)],
+			[Vector2(0, 0), Vector2(0, h), Vector2(depth, h - depth), Vector2(depth, depth)],
+			[Vector2(w, 0), Vector2(w, h), Vector2(w - depth, h - depth), Vector2(w - depth, depth)]]:
+		ci.draw_polygon(PackedVector2Array(quad), PackedColorArray([col, col, none, none]))
+
+
+## The vehicle beside him he can climb into, and the key that does it.
+func _draw_board(ci: CanvasItem, size: Vector2) -> void:
+	var seat := cv.boardable()
+	if seat == null:
+		return
+	var key := Keys.label("foot_use")
+	var text := "get in " + seat.display_name()
+	var w := UiKit.mono_w(key, 10) + 8.0 + 6.0 + UiKit.caps_w(text, fs(12))
+	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.5 + 96.0 * k)
+	var x := at.x + UiKit.key(ci, at - Vector2(0.0, 11.0), key, true) + 6.0
+	UiKit.caps_at(ci, Vector2(x, at.y), text, fs(12), UiKit.TEXT)
+
+
+## The keys he's most likely to want, across the foot of the glass.
+func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
+	var keys := [["foot_view", "view"], ["foot_map", "map"], ["help", "controls"]]
+	if CommanderBody.in_air(cv.s):
+		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
+	else:
+		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"]] + keys
+	var total := 0.0
+	for key: Array in keys:
+		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0
+	var x := at.x - total * 0.5
+	for key: Array in keys:
+		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
+		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0

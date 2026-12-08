@@ -125,7 +125,28 @@ const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.
 ## a strong silhouette - the Coalition as FOXHOUND operators in slate sneaking
 ## suits, the Rebels as Genome and Gurlukovich soldiers in balaclavas, berets
 ## and mismatched field jackets.
+## The clip files a rifleman's full model reads the first time one is built
+## (the source rig's own, MocapCharacter.build, and the packs', MixamoClips.install):
+## their libraries are kept, so only the first build reads them.
+static func clip_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if InfantryAssets.gameplay_model.is_empty():
+		return out
+	var swat: bool = InfantryAssets.gameplay_model == InfantryAssets.SWAT
+	var base: String = MocapCharacter.MIXAMO_BASE if swat else MocapCharacter.BASE
+	var clips: Dictionary = MocapCharacter.MIXAMO_CLIPS if swat else MocapCharacter.CLIPS
+	for file: String in clips.values():
+		out.append(base + file)
+	if swat:
+		for path: String in MixamoClips._paths_for(true).values():
+			out.append(path)
+	return out
+
+
 func build(utype: String, team: int, seed: int) -> void:
+	# (his parts take the men's copies of their materials, lifted from afar)
+	var was_man := Mats.for_man
+	Mats.for_man = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -184,11 +205,11 @@ func build(utype: String, team: int, seed: int) -> void:
 		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
-			_m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false)
+			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
 		"ak":
-			_akm(gun, dark, wood, steel)
+			akm(gun, dark, wood, steel)
 		"smg":
-			_m4(gun, dark, dark, steel, true)
+			m4(gun, dark, dark, steel, true, fore_z)
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -343,7 +364,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
-
+	Mats.for_man = was_man
 
 
 ## Preserve the kit's authored position as the animated bone takes over.
@@ -940,7 +961,8 @@ func _soft_cap(c: Color, cross: bool) -> void:
 ## dot on the short one), quad-rail handguard with a vertical grip, A-frame
 ## front sight, barrel and flash hider, buffer tube and collapsible stock.
 ## Gun space: forward -z, the bore 2 cm above the receiver's centreline.
-func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void:
+## (static: the first-person view builds the commander's rifle with it too)
+static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z := -0.3) -> void:
 	var hg := 0.16 if short else 0.22  # handguard length
 	var bz := -0.4 if short else -0.52  # muzzle
 	Res.mi(g, Res.box(Vector3(0.032, 0.07, 0.2)), Res.mat(poly), Vector3(0, -0.02, -0.03), Vector3.ZERO, false)
@@ -981,7 +1003,7 @@ func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void
 ## An AKM: stamped receiver with its ribbed dust cover and rear sight block,
 ## wooden handguards round the barrel and gas tube, front sight block and
 ## slant brake, a curved 30-round steel magazine, wooden grip and stock.
-func _akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
+static func akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
 	Res.mi(g, Res.box(Vector3(0.04, 0.075, 0.25)), Res.mat(steel_dark), Vector3(0, 0.0, -0.02), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.042, 0.022, 0.23)), Res.mat(steel_dark), Vector3(0, 0.045, -0.01), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.03, 0.025, 0.05)), Res.mat(steel_dark), Vector3(0, 0.048, -0.16), Vector3.ZERO, false)
@@ -1504,11 +1526,14 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
 			if revived: skinned.revive()
-			var captured_walk := not over_wall and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			# Firing over a wall is a pose for a man standing at it: once he moves off
+			# along it or away, he walks as anyone does.
+			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"
-				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_stumble_idle"
+				# Dazed, he reels where he stands and stumbles along when he moves.
+				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_stumble_idle"
 				elif act == Soldier.Act.IDLE_CHAT: activity = "mixamo_activities__Talking"
 				elif act == Soldier.Act.IDLE_LAUGH: activity = "mixamo_activities__Laughing"
 				elif act == Soldier.Act.IDLE_STRETCH: activity = "mixamo_activities__Arm_Stretching"
@@ -1521,7 +1546,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				activity = "mixamo_activities__Crouch_Throw_Grenade"
 			if trench_step != 0:
 				activity = MixamoClips.STEP_UP if trench_step > 0 else MixamoClips.STEP_DOWN
-			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
+			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
 			# A man throwing himself flat goes down through the captured crouch-to-prone, so
 			# he lands in the prone pose he keeps rather than in a frozen dive that then
 			# kneels up and lies down a second time.

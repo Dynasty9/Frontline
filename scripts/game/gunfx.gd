@@ -578,13 +578,143 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, _cam_d: f
 	var speed: float = m[9]
 	var dist := from.distance_to(to)
 	last_tracer = randf() < float(m[8])
-	if last_tracer:
+	if kind == "gmg":
+		_grenade_round(from, to, flight_time(kind, dist))
+	elif last_tracer:
 		var col: Color = TRACER_COLS[team] if team >= 0 and team < TRACER_COLS.size() else TRACER_HOT
 		var dark := darkness()
 		col.a *= lerpf(0.4, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		tracer(from, to, col, speed * 0.011 * lerpf(0.65, 1.0, dark) * randf_range(0.85, 1.15), float(m[10]), speed, 0.0, 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0)
-	return minf(dist / speed, 0.45)
+	return flight_time(kind, dist)
+
+
+## How long a round of this gun's look takes to go `dist` metres (what the eye
+## is shown: its burst waits for it, see Combat).
+static func flight_time(kind: String, dist: float) -> float:
+	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
+	return minf(dist / float(m[9]), 0.45)
+
+
+## A 40 mm grenade from a grenade machine gun has no tracer, but it's slow and
+## fat enough to be seen: a dark blur lobbing out to where it bursts, a little
+## above the straight line (it drops a hand's breadth or two over its range).
+const GRENADE_ROUND := Color(0.025, 0.027, 0.02, 1.0)  # (linear: near black against the sky or the ground)
+func _grenade_round(from: Vector3, to: Vector3, t: float) -> void:
+	if t < 0.02:
+		return
+	# (the throw that comes down on `to` after t under gravity; the shader's
+	# drag, at its least, takes a hair off the speed)
+	var v := (to - from) / t + Vector3(0, 9.8 * t * 0.5, 0)
+	grit(from, v * 1.004, t + _dt, GRENADE_ROUND, 0.045, 0.004, 0.05)
+
+
+## An aircraft's decoy flares. Each dispenser under the wings kicks out a
+## stick of pellets of magnesium and Teflon, down and out to the side. They
+## leave at the aircraft's own speed, but they're light for their size, so
+## the air stops them in a second or two and they sink, white-hot, for three
+## or four seconds. The smoke they burn into is dense and white, and it hangs
+## where they were, a great drooping arc behind the aircraft for each pellet,
+## spreading and drifting on the wind long after the flares have gone out.
+## The pellets fly on the spark shader's own path (drag, then a slow fall),
+## and the trail is laid along that same path, each puff born as the pellet
+## passes.
+const DECOY_DRAG := 2.0  # (1/s: a pellet sinks at about 5 m/s once the air has it)
+const DECOY_HEAD := Color(1.0, 0.96, 0.88, 1.0)
+const DECOY_SMOKE := Color(0.9, 0.9, 0.88, 0.62)
+const DECOY_PELLETS := 3  # a stick from each side
+
+
+## Where something light thrown from o at v0 is t seconds on, and how fast
+## it's going, when the air slows it at `k` (1/s) as it falls: SPARK_SHADER's
+## path, so smoke laid along it is laid where the spark is drawn.
+static func drag_at(o: Vector3, v0: Vector3, k: float, t: float) -> Vector3:
+	var vt := Vector3(0, -9.8 / k, 0)
+	return o + vt * t + (v0 - vt) * ((1.0 - exp(-k * t)) / k)
+
+
+static func drag_vel(v0: Vector3, k: float, t: float) -> Vector3:
+	var vt := Vector3(0, -9.8 / k, 0)
+	return vt + (v0 - vt) * exp(-k * t)
+
+
+func decoys(at: Vector3, vel: Vector3, cam_d: float) -> void:
+	var fly := Defs.flat(vel)
+	var back := -fly.normalized() if fly.length() > 1.0 else Vector3.ZERO
+	var side := back.cross(Vector3.UP) if back != Vector3.ZERO else Vector3.RIGHT
+	# (puffs closer together near the camera; fewer on low effects settings)
+	var gap := clampf(cam_d / 120.0, 1.1, 3.0) / maxf(Settings.fx_mult(), 0.5)
+	for s: float in [-1.0, 1.0]:
+		for i in DECOY_PELLETS:
+			var d := i * 0.11 + randf() * 0.03 + (0.05 if s > 0.0 else 0.0)
+			# (where the aircraft is when this one goes: it fired a moment ago)
+			var o := at + vel * d + side * s * 2.2 + Vector3(0, -0.6, 0)
+			var kick := (Vector3.DOWN * 0.9 + side * s * (0.75 + randf() * 0.35) + back * 0.15 + _jit(0.2)).normalized()
+			var v0 := vel + kick * randf_range(28.0, 38.0)
+			var burn := randf_range(2.8, 3.8)
+			flash(o, 1.6, 0.07, HOT, d)
+			spark(o, v0, burn, DECOY_HEAD, 0.55, 0.012, DECOY_DRAG, 9.8, -100.0, d)
+			# the trail: a puff wherever the pellet has gone `gap` metres on
+			var t := 0.02
+			var n := 0
+			while t < burn and n < 70:
+				var p := drag_at(o, v0, DECOY_DRAG, t)
+				var v := drag_vel(v0, DECOY_DRAG, t)
+				var fade := 1.0 - smoothstep(0.75, 1.0, t / burn)  # (thinner as it burns out)
+				var c := DECOY_SMOKE
+				c.a *= fade
+				puff(p, v * 0.06, 0.6 + 0.12 * t, randf_range(2.4, 3.4), randf_range(13.0, 18.0), c, 2.5, 0.22, 0.0, 1.0, d + t, 0.09)
+				t += clampf(gap / maxf(v.length(), 1.0), 0.004, 0.25)
+				n += 1
+
+
+## A white phosphorus round bursting (a mortar's smoke round): the burster
+## throws the phosphorus out in burning lumps, each arcing up and out and
+## falling back, white-hot and trailing a thick rope of white smoke behind
+## it, the "octopus"; the ropes thicken and run together into the cloud
+## (the smoke screen the round leaves, Projectile "smoke"), while lumps
+## that have come down go on burning in the grass for a while.
+const WP_DRAG := 1.3
+const WP_SMOKE := Color(0.95, 0.95, 0.93, 0.72)
+const WP_HEAD := Color(1.0, 0.97, 0.9, 1.0)
+func wp_burst(p: Vector3, cam_d: float) -> void:
+	var gy := ground_y(p)
+	flash(p + Vector3(0, 0.8, 0), 3.6, 0.09, WP_HEAD)
+	light(p + Vector3(0, 1.5, 0), 5.0, 22.0)
+	# (the burst itself: a dense white ball, a little dirt)
+	for i in 6:
+		puff(p + Vector3(0, 0.6, 0) + _jit(0.6), _jit(4.0) + Vector3(0, 3.0, 0), 0.8, randf_range(3.5, 4.5), randf_range(7.0, 10.0), WP_SMOKE, 3.0, 0.3, 0.0, 1.0, 0.0, 0.05)
+	var q := Settings.fx_mult()
+	var arms := int(round(13.0 * clampf(q, 0.5, 1.0)))
+	var gap := clampf(cam_d / 110.0, 0.8, 2.5) / maxf(q, 0.5)
+	for a in arms:
+		var yaw := TAU * (a + randf() * 0.7) / arms
+		var el := randf_range(0.45, 1.25)  # (rad: from low and flat to steep)
+		var v0 := Vector3(cos(yaw) * cos(el), sin(el), sin(yaw) * cos(el)) * randf_range(16.0, 30.0)
+		var o := p + Vector3(0, 0.5, 0)
+		# (phosphorus burns till it's gone: a lump is alight all the way down,
+		# and goes on burning where it lands)
+		var land := 0.1
+		while land < 4.0 and drag_at(o, v0, WP_DRAG, land).y > gy:
+			land += 0.05
+		spark(o, v0, land, WP_HEAD, 0.16, 0.02, WP_DRAG, 9.8, -100.0, 0.0)
+		var t := 0.03
+		var n := 0
+		while t < land and n < 24:
+			var c := WP_SMOKE
+			c.a *= 1.0 - 0.5 * t / land
+			puff(drag_at(o, v0, WP_DRAG, t), drag_vel(v0, WP_DRAG, t) * 0.05, 0.3 + 0.08 * t, randf_range(1.6, 2.4), randf_range(8.0, 12.0), c, 2.5, 0.35, 0.0, 1.0, t, 0.08)
+			t += clampf(gap / maxf(drag_vel(v0, WP_DRAG, t).length(), 1.0), 0.01, 0.2)
+			n += 1
+		if land < 4.0:
+			var down := drag_at(o, v0, WP_DRAG, land)
+			down.y = gy + 0.08
+			var glow := randf_range(5.0, 9.0)
+			spark(down, Vector3(0, 0.001, 0), glow, WP_HEAD, 0.1, 0.0, 1.0, 0.0, -100.0, land)
+			var wisp := WP_SMOKE
+			wisp.a = 0.4
+			for j in 3:
+				puff(down + Vector3(0, 0.2, 0), Vector3(0, 0.6, 0), 0.2, randf_range(0.8, 1.3), randf_range(5.0, 7.0), wisp, 2.0, 0.5, 0.0, 1.0, land + j * glow / 3.0, 0.0)
 
 
 ## What a round does to what it hit (Fx.HIT_*), at p, `back` pointing back

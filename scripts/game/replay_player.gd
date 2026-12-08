@@ -28,12 +28,15 @@ var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
-	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14, 15 and 16
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
 	# record the same entities (15 only added the flare effect and the rules of
-	# night; 16 new kinds of unit, vehicle and support, and the decoy effect),
-	# so an older recording plays as it was. This is a replay-only adapter, not
+	# night; 16 new kinds of unit, vehicle and support, and the decoy effect;
+	# 17 a burst shown late, when its grenade gets there; 18 players at
+	# vehicles' controls and a commander in a player's own hands: properties
+	# and messages of their own, entities recorded the same way), so an older
+	# recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 16 and (protocol == 13 or protocol == 14 or protocol == 15)))
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 18 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17)))
 
 func _ready() -> void:
 	layer = 30
@@ -437,6 +440,9 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
+		# (a vehicle with a player at its controls; a player's commander, in his hands)
+		prop_types.vehicle["pilot"] = 0
+		prop_types.soldier["ctl"] = 0
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
 		# Empty prototypes omit these properties; destroyed vehicles emit them.
@@ -447,6 +453,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
 		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
 		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
+		prop_types.structure["holes"] = PackedVector3Array()  # (a house wall's shell holes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
 		if key == "toss":
@@ -468,6 +475,13 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 			return false
 		if not finish.get("seed") is int or not finish.get("since") is float or not is_finite(finish.since) or finish.since < 0.0:
 			return false
+	if values.has("holes"):
+		var holes: PackedVector3Array = values.holes
+		if holes.size() > Structure.MAX_HOLES:
+			return false
+		for h in holes:
+			if not h.is_finite() or h.length() > 100.0:
+				return false
 	if values.has("queue"):
 		for item in values.queue:
 			if not item is String or item.length() > 100:
@@ -495,7 +509,10 @@ func _valid_fx(event: Variant) -> bool:
 		11: [TYPE_VECTOR3, TYPE_INT, TYPE_INT], 12: [TYPE_VECTOR3], 13: [TYPE_VECTOR3, TYPE_FLOAT],
 		14: [TYPE_STRING, TYPE_FLOAT], 15: [TYPE_INT, TYPE_VECTOR3, TYPE_INT],
 		16: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT], 17: [TYPE_VECTOR3, TYPE_VECTOR3], 18: [TYPE_INT, TYPE_VECTOR3],
-		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]}
+		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT],
+		20: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT], 27: [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+		28: [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_COLOR], 29: [TYPE_VECTOR3, TYPE_VECTOR3],
+		30: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]}
 	if not event is Array or event.is_empty() or not event[0] is int or not FIELDS.has(event[0]):
 		return false
 	var fields: Array = FIELDS[event[0]]

@@ -203,7 +203,35 @@ func _make_noise() -> void:
 	detail_tex = ImageTexture.create_from_image(di)
 	# (a scenario's level field: the land round it is lowland, not mountains)
 	var lowland := String(world.settings.get("scenario", "")) != ""
-	backdrop_tex = ImageTexture.create_from_image(lowland_image(n.seed) if lowland else backdrop_image(n.seed))
+	# The country beyond the map is most of a second to work out, and nothing
+	# is drawn of it under the loading screen: a worker makes it while the rest
+	# of the view is put together, and the texture everything already holds
+	# takes it once it's there (_take_backdrop).
+	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
+	var country_seed := n.seed
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	if OS.has_feature("nothreads"):
+		job.call()
+		_take_backdrop(true)
+	else:
+		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+
+
+var _backdrop_task := -1
+var _backdrop_img: Image
+
+
+## The country beyond the map, once its worker has made it (`wait`: now,
+## since what comes next is drawn or baked from it).
+func _take_backdrop(wait: bool) -> void:
+	if _backdrop_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		_backdrop_task = -1
+	if _backdrop_img != null:
+		backdrop_tex.set_image(_backdrop_img)
+		_backdrop_img = null
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -491,7 +519,11 @@ func _wet_banks(img: Image) -> void:
 ## The physical sky for this mood (Settings > Graphics > Physical sky; not in
 ## the browser, whose renderer would march it per pixel on a phone's GPU).
 func _use_phys_sky() -> bool:
-	return bool(Settings.get_v("phys_sky")) and PhysicalSky.MOODS.has(mood) and not OS.has_feature("web")
+	if not bool(Settings.get_v("phys_sky")) or OS.has_feature("web"):
+		return false
+	# (midday's photograph has its clouds painted in: under the volumetric ones
+	# the sky is scattered at midday too, as Time passes does)
+	return PhysicalSky.MOODS.has(mood) or (mood == "day" and _vclouds_wanted())
 
 
 func _apply_sky() -> void:
@@ -509,10 +541,12 @@ func _apply_sky() -> void:
 		env.sky.sky_material = _phys_sky
 		# a finer radiance map: the scattered sky is what vehicles and water reflect
 		env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+		_apply_vclouds()
 		return
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
-	if mood != "day":
+	if mood != "day" or _vclouds_wanted():
 		env.sky.sky_material = sky_mat
+		_apply_vclouds()
 		return
 	if _photo_sky == null:
 		_photo_sky = ShaderMaterial.new()
@@ -522,6 +556,7 @@ func _apply_sky() -> void:
 		_photo_sky.set_shader_parameter("panorama", PANORAMA)
 	_photo_sky.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	env.sky.sky_material = _photo_sky
+	_apply_vclouds()  # (none in the photograph: the others' go)
 
 
 ## The photographed sky turned so that its sun stands where the light comes
@@ -542,6 +577,7 @@ func _build_env() -> void:
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = with_photo(SKY_SHADER)
+	_sky_shader = sh
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
@@ -641,6 +677,7 @@ func _build_env() -> void:
 	add_child(rim)
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
 
 
 var trench_net: TrenchNet
@@ -685,27 +722,38 @@ static var _material_arrays: Array[Texture2DArray] = []
 static func terrain_materials() -> Array[Texture2DArray]:
 	if _material_arrays.is_empty():
 		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix in ["color_height", "surface"]:
+		for suffix: String in MATERIAL_SETS:
 			var images: Array[Image] = []
-			for name in TERRAIN_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png"
-			var gravel: Texture2D = load(gravel_path)
-			var grains := gravel.get_image()
-			grains.convert(Image.FORMAT_RGBA8)
-			images.append(grains)
-			for name in MEADOW_MATERIALS + DETAIL_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			for name in TRACK_MATERIALS:
-				var texture: Texture2D = load("res://assets/town/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
+			for path: String in material_paths(suffix):
+				var texture: Texture2D = load(path)
+				var image := texture.get_image()
+				if image.get_format() != Image.FORMAT_RGBA8:
+					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+				images.append(image)
 			var array := Texture2DArray.new()
 			var error := array.create_from_images(images)
 			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
 			_material_arrays.append(array)
 	return _material_arrays
+
+
+const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
+
+
+## The files one of terrain_materials' two sets is read from, a layer each in
+## the shader's order. (Twenty-six files between them, most of a second and a
+## half of the first battle's loading: World.view_assets has them read while
+## the menu is up.)
+static func material_paths(suffix: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for name: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
+	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for name: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	return paths
 
 
 const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
@@ -1345,6 +1393,7 @@ func apply_mood(m: String) -> void:
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
 	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
+	_apply_vclouds()  # (after the sun has moved: the clouds are lit from it)
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
@@ -1573,7 +1622,7 @@ const PHYS_NIGHT := Vector2(-11.0, -4.0)
 func _apply_clock_sky() -> void:
 	_set_painted(sky_mat)
 	var sun_elev := (_clock.sun as Vector2).x
-	var photo := float(_clock.photo)
+	var photo := 0.0 if _vclouds_wanted() else float(_clock.photo)
 	var phys := bool(Settings.get_v("phys_sky")) and not OS.has_feature("web")
 	var mat: ShaderMaterial = sky_mat
 	if photo >= 0.999:
@@ -1605,6 +1654,63 @@ func _apply_clock_sky() -> void:
 		env.sky.radiance_size = size
 	if env.sky.sky_material != mat:
 		env.sky.sky_material = mat
+	_apply_vclouds()
+
+
+## Volumetric clouds (Settings > Lighting & Look; photo mode's own while it's
+## open): asked for, and a renderer that can draw them.
+func _vclouds_wanted() -> bool:
+	return bool(look_v("vol_clouds")) and VolumetricClouds.supported()
+
+
+var _vc_on := false  # whether the sky is drawing them now
+var _dome: CloudDome  # their picture of the whole sky, while it is
+var _sky_shader: Shader  # the painted sky's own shader (sky_mat's without the clouds)
+
+
+## Puts the volumetric clouds into the sky now showing, or takes them out, and
+## lights them for the light now (the flat cloud layer gives way to them).
+func _apply_vclouds() -> void:
+	var on := _vclouds_wanted()
+	_vc_on = on
+	CloudShadow.set_spread(VolumetricClouds.SPREAD if on else 1.0)
+	if on and _dome == null:
+		_dome = CloudDome.new()
+		add_child(_dome)
+	elif not on and _dome:
+		_dome.queue_free()
+		_dome = null
+	if _dome:
+		_dome.set_params(VolumetricClouds.params(self))
+	for m: ShaderMaterial in [sky_mat, _phys_sky]:
+		if m == null:
+			continue
+		var base: Shader = _sky_shader if m == sky_mat else PhysicalSky.base_shader()
+		if base == null:
+			continue
+		var want: Shader = VolumetricClouds.shader_for(base) if on else base
+		if m.shader != want:
+			m.shader = want
+		VolumetricClouds.apply(m, self, _dome)
+	if mountain_clouds:
+		mountain_clouds.apply_settings(self)  # (the banks give way to them)
+	if on:
+		_vclouds_step(0.0)
+
+
+## A frame of the volumetric clouds: where the eye is, and the next strip of
+## their picture of the sky.
+func _vclouds_step(dt: float) -> void:
+	var cam: Camera3D = world.cam.cam if world and world.cam else null
+	if cam == null or not cam.is_inside_tree():
+		_dome.step(Vector3(0.0, 60.0, 0.0), true, dt)
+		return
+	var eye := cam.global_position
+	VolumetricClouds.set_eye(eye)
+	# is any sky in view: the highest corner of the picture looks over the horizon
+	var view := cam.get_viewport().get_visible_rect().size
+	var up := maxf(cam.project_ray_normal(Vector2.ZERO).y, cam.project_ray_normal(Vector2(view.x, 0.0)).y)
+	_dome.step(eye, up > -0.03, dt)
 
 
 ## The painted sky's colours for the light now (on the painted sky, or the
@@ -1765,7 +1871,12 @@ func _tone(i: int) -> Vector3:
 
 
 func _exit_tree() -> void:
+	_take_backdrop(true)  # (its worker writes to this, here or not)
+	if _forest_planting != null:
+		_forest_planting.finish()  # (nothing is left running on a worker)
+		_forest_planting = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
+	CloudShadow.set_spread(1.0)
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
 	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
 	Mats.set_melt(PackedVector4Array())  # nor its thaws
@@ -1923,6 +2034,8 @@ func base_exposure() -> float:
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	if _vc_on:
+		_vclouds_step(_dt)
 	if world:
 		world.vp("atmosphere", _t0)
 
@@ -2288,6 +2401,11 @@ func look_v(key: String) -> Variant:
 
 
 func _apply_cinematic() -> void:
+	# (the volumetric clouds are one of photo mode's choices too)
+	if _vclouds_wanted() != _vc_on:
+		_apply_sky()
+	else:
+		_apply_vclouds()
 	var blur := int(look_v("motion_blur"))
 	var want := bool(look_v("lens")) or bool(look_v("shafts")) or bool(look_v("local_exp")) or bool(look_v("eye_adapt")) or bool(look_v("film")) \
 		or bool(look_v("heat_haze")) or blur > 0
@@ -2809,8 +2927,8 @@ func build_water(w: WaterMap) -> void:
 	water_view.build(w, detail_tex)
 	ground_mat.set_shader_parameter("river_tips", water_view.river_tips)
 	if world.terrain.landform.peak > 1.0:
-		water_view.mat.set_shader_parameter("fresh_tint", Color(0.1, 0.32, 0.30))
-		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.85, 0.32, 0.28))
+		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
+		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
 	if air:
 		air.survey()
@@ -2860,6 +2978,9 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	# (before anything is baked from it, or drawn: a client's world is out of
+	# sight until it has loaded, by when its ground has been baked)
+	_take_backdrop(world.visible or not tm.landform.heights.is_empty() or String(world.settings.get("scenario", "")) != "")
 	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
 		# A scenario's flat field has no geology to bake, but the lowland round it
 		# still wants its light and shade, and its woods.
@@ -2873,7 +2994,10 @@ func _update_deform(dt: float) -> void:
 		for child in get_children():
 			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -2887,11 +3011,17 @@ func _update_deform(dt: float) -> void:
 		if grass:
 			grass.request_rebuild(0.2)  # the clumps take their moisture from this bake
 		_bake_scenery(sun.basis.z)
-		if forest == null:
+		if forest == null and not world.loaded and world.has_view:
+			# (a battle still loading: the woods beyond the map are planted on a
+			# worker while the rest comes in, see _forest_tick)
+			if _forest_planting == null:
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)
 			forest.setup(self)
-		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
+		if forest:
+			forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 		_update_terrain_probe(true)
 		if air:
 			air.survey()
@@ -2911,6 +3041,33 @@ func _update_deform(dt: float) -> void:
 				light_probes.terrain_changed(rect)
 		tm.deform_dirty.clear()
 	_deform_tiles.flush()
+	if _forest_planting != null and _forest_planting.done():
+		_forest_tick()
+
+
+## The woods beyond the map, being planted on a worker while a battle loads
+## (DistantForest.plant_later): working out where a million places' worth of
+## trees stand was most of a second in one frame, behind the loading screen.
+var _forest_planting: DistantForest.Planting
+
+
+## Whether something the first view needs is still being made (the loading
+## screen stays up for it: the far woods never pop in over the hills).
+func warming() -> bool:
+	return _forest_planting != null
+
+
+## The planting, done, becomes the forest: lit and hazed as the ground is now.
+func _forest_tick() -> void:
+	var planted := _forest_planting
+	_forest_planting = null
+	if forest != null:
+		return
+	forest = DistantForest.new()
+	add_child(forest)
+	forest.setup(self, planted)
+	if _scenery_bake:
+		forest.set_lighting(_scenery_bake.get_texture(), _baked_light)
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
@@ -3072,6 +3229,7 @@ uniform float sun_glow = 1.0;  // and of its glow in the sky round it (Atmospher
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
 uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
 uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
+uniform float flat_clouds = 1.0;  // the flat layer of cloud (0 while the volumetric clouds are drawn instead: VolumetricClouds)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
 vec3 painted_sky(vec3 d, vec3 L, float time) {
@@ -3108,7 +3266,7 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 	if (h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
 		c = fbm(uv * 1.6);
-		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
+		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h) * flat_clouds;
 		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, max(stars, dark_cloud)), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
@@ -3325,6 +3483,10 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
+// (the browser's renderer has no texture unit to spare for it: no field tracks or debris there)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
+#endif
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;
@@ -3450,6 +3612,17 @@ float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 wa
 // turf at 2 m. Each is drawn twice, turned against itself, so no repeat lines up
 // into rows. Damp ground takes the survey's green with the leafy scan's light and
 // shade; thin dry turf shows through first where its own relief stands highest.
+vec3 survey_grass(vec2 uv) {
+	// (only its broad colour: read sharp, the stones' dark rims and the paler
+	// ones that pass the test below still drew rings like flagstones in the turf;
+	// the blades and the turf scan give the fine detail)
+	vec3 here = scan_linear(texture(material_colors, vec3(uv, 7.0), 4.0).rgb);
+	vec3 around = scan_linear(texture(material_colors, vec3(uv, 7.0), 6.0).rgb);
+	vec3 lum = vec3(0.2126, 0.7152, 0.0722);
+	float bright = dot(here, lum) / max(dot(around, lum), 0.0001);
+	return mix(here, around, smoothstep(1.08, 1.5, bright));
+}
+
 vec3 meadow_color(vec2 p, float moisture, float blend) {
 	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -3468,13 +3641,23 @@ vec3 meadow_color(vec2 p, float moisture, float blend) {
 	float turf_mix = height_blend(turf_a.a, turf_b.a, blend);
 	vec3 turf = scan_linear(mix(turf_a.rgb, turf_b.rgb, turf_mix));
 	float turf_relief = mix(turf_a.a, turf_b.a, turf_mix);
-	vec3 survey = scan_linear(texture(material_colors, vec3(p / 90.0, 7.0)).rgb) * 0.6
-		+ scan_linear(texture(material_colors, vec3(turned / 230.0 + 0.19, 7.0)).rgb) * 0.4;
+	// (the survey's stones, a metre across at this scale and pale, are its grass
+	// round them instead: blown up from a drone's height they read as blurred
+	// white blots strewn on the field, the same blots every 90 m)
+	vec3 survey_a = survey_grass(p / 90.0);
+	vec3 survey_b = survey_grass(turned / 230.0 + 0.19);
+	vec3 survey = survey_a * 0.6 + survey_b * 0.4;
 	// (the scans' mean linear luminance: leafy grass 0.2445, the survey 0.0747)
 	vec3 lush = survey * vec3(0.85, 1.15, 1.8) * pow(max(blades, 0.0) / 0.2445, 0.75);
 	float grazing = dot(survey, vec3(0.2126, 0.7152, 0.0722)) / 0.0747;
 	vec3 cured = turf * vec3(0.72, 0.8, 0.74) * mix(1.0, grazing, 0.5);
-	return mix(lush, cured, height_blend(blades * 1.6, turf_relief, 1.0 - moisture));
+	// Where the dry turf breaks through is the soil's doing, in drifts a metre
+	// or two across over two noises that never repeat in step; the scan's own
+	// high spots (which repeat every 2 m, a pale spot in the same place in each
+	// tile) only rag their edges.
+	float drift = texture(detail_tex, p / 17.0 + 0.47).r * 0.6 + texture(detail_tex, turned / 41.0 + 0.13).r * 0.4;
+	float dry_height = mix(turf_relief, smoothstep(0.3, 0.7, drift), 0.7);
+	return mix(lush, cured, height_blend(blades * 1.6, dry_height, 1.0 - moisture));
 }
 
 // Fine rounded grains share the sand's warm palette; mountain scree reads as giant chips here.
@@ -3502,7 +3685,9 @@ void fragment() {
 	float d1 = texture(detail_tex, p / 41.0).r;
 	float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
 	float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
-	float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18);
+	// (the edge of bare ground frays: the turf creeps out over it in tongues
+	// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
+	float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
 	float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
 	vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
 	vec3 col = mix(grass, dry, dry_m * 0.7);
@@ -3525,18 +3710,42 @@ void fragment() {
 	}
 	// (linear colours, like the rest: pale sand, dark wet mud)
 	vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
-	vec3 bank = mix(vec3(0.032, 0.025, 0.016), vec3(0.06, 0.047, 0.03), d3) * (0.9 + 0.2 * d2);
+	vec3 bank = mix(vec3(0.04, 0.032, 0.021), vec3(0.068, 0.054, 0.035), d3) * (0.9 + 0.2 * d2);
+	// a river's bank is no kerb of mud a set width wide: here the turf comes
+	// down to the water, there the bank is bare for metres. And the mud is dark
+	// only where it's wet, a hand's breadth above the water: higher up it dries
+	// pale, silt with gravel washed out of it lying in drifts
+	float fresh = 1.0 - wm.b;
+	float over = wpos.y - (-0.450);
+	float ragged = wm.g + fresh * smoothstep(0.0, 0.3, wm.g) * (1.0 - wm.a) * ((d1 - 0.5) * 1.1 + (d2 - 0.5) * 0.5);
+	float damp = 1.0 - smoothstep(0.02, 0.14, over + (d2 - 0.5) * 0.1 + (d3 - 0.5) * 0.06);
+	vec3 silt = vec3(0.09, 0.073, 0.048) * (0.85 + 0.3 * d3);
+	float pebbles = smoothstep(0.6, 0.72, texture(detail_tex, p / 0.55 + 0.23).r) * smoothstep(0.4, 0.65, texture(detail_tex, p / 9.0 + 0.61).r);
+	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
+	bank = mix(silt, bank, damp * 0.7);
 	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, smoothstep(0.0, 0.7, wm.g));
+	col = mix(col, shore_col, mix(smoothstep(0.0, 0.7, wm.g), smoothstep(0.42, 0.85, ragged), fresh));
 	// the sand the surf runs over stays dark and wet
-	float wet_sand = smoothstep(0.5, 0.92, wm.g) * wm.b * (1.0 - wm.a);
+	// (as far up the beach as the last big wave reached: a line that follows the
+	// sand's own height, uneven where the sand is, not the map's squares)
+	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
-	float film = wm.b * (1.0 - wm.a) * swash_film(p, wpos.y, surf_coast, water_time);
+	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a);
+	// (the sea's by how deep the sand lies under it, so the change follows the
+	// waterline and not the map's squares)
+	// (a river's bed is silt and gravel with weed on it in dark patches: pale
+	// enough to show through the shallows along the bank, WaterView)
+	vec3 river_bed = mix(silt * 0.75, vec3(0.03, 0.045, 0.018), smoothstep(0.42, 0.85, d2 * 0.45 + d1 * 0.35 + d3 * 0.2) * 0.55);
+	col = mix(col, mix(river_bed, shore_col * 0.85, wm.b), wm.a * mix(smoothstep(-0.02, 0.1, -over), smoothstep(0.0, 0.35, -0.450 - wpos.y), wm.b));
+	// (and the sea's bed is not one sheet of sand: weed and stones lie on it in
+	// dark patches, from a stride's depth down)
+	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
+	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
 	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
@@ -3673,6 +3882,26 @@ void fragment() {
 		float rut_light = dot(scan_linear(rutted.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
 		vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
 		moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
+	}
+	// Low ground holds the water: where the land dips a hand or more below the
+	// ground a few metres round (the landform's own hollows, not shell holes) the
+	// turf is trodden to dark, damp mud, and in rain it fills to a puddle.
+	// Grass.ChunkJob.hollow() keeps the grass clumps out of the same places.
+	float hollow = 0.0;
+	if (edge < __MAP_HALF__ - 8.0) {
+		vec2 sink_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+		float sink_r = 6.0 / __MAP_SIZE__;
+		float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
+			+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
+		hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
+			* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g);
+	}
+	if (hollow > 0.001) {
+		vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
+		float sump_light = dot(scan_linear(sump.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+		vec3 sump_mud = vec3(0.05, 0.042, 0.03) * pow(clamp(sump_light, 0.3, 1.6), 0.5);
+		moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
+		puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
 	}
 	vec3 rock_n; vec3 scree_n; vec3 moss_n;
 	vec2 rock_data = surface_data(0.0, rock_uv, weights, geometric, rock_n);
@@ -3938,6 +4167,94 @@ void fragment() {
 			road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
 		}
 	}
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// Round the fields the farm's tractor has driven its headland, a few metres
+	// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
+	// apart pressed into the turf, the grass standing between them, broken where
+	// the ground was firm and deepest where it was soft. Rain lies in them first.
+	if (woodland_ready && edge < __MAP_HALF__ - 1.0) {
+		vec2 lane_uv = (p + __MAP_HALF__) / __MAP_SIZE__;
+		vec4 ground_marks = texture(ground_wear, lane_uv);
+		float lane_near = ground_marks.r;
+		if (lane_near > 0.6) {
+			float lane_d = (1.0 - lane_near) * 4.5;  // metres from the track's middle (Grass.ROAD_REACH)
+			// Along the track its use comes and goes: stretches the grass has
+			// nearly taken back, stretches pressed in plain, and soft stretches
+			// churned to mud and puddled, the soil thrown up in a lip either
+			// side. Each wheel line wanders on its own, wider and narrower,
+			// ragged at its edge, with a fainter line beside it where the
+			// tractor once ran a little wider.
+			float lane_use = texture(detail_tex, p / 23.0 + 0.61).r * 0.7 + texture(detail_tex, p / 9.0 + 0.17).r * 0.3;
+			float lane_fine = texture(detail_tex, p / 3.7 + 0.31).r;
+			float lane_grain = texture(detail_tex, p / 1.1 + 0.77).r;
+			float churn = smoothstep(0.63, 0.8, lane_use + (lane_fine - 0.5) * 0.25);
+			float worn = mix(0.3, 1.0, smoothstep(0.26, 0.46, lane_use));
+			float lane_wobble = (texture(detail_tex, p / 13.0 + 0.23).r - 0.5) * 0.3 + (lane_fine - 0.5) * 0.16;
+			float lane_w = mix(0.22, 0.42, texture(detail_tex, p / 6.3 + 0.57).r) * mix(0.8, 1.25, lane_grain) * (1.0 + churn * 0.6);
+			float lk = (lane_d - 0.9 - lane_wobble) / lane_w;
+			float lk2 = (lane_d - 1.28 - lane_wobble * 1.7) / (lane_w * 0.8);
+			float soft = max(smoothstep(0.22, 0.5, d1 * 0.55 + texture(detail_tex, p / 2.2 + 0.41).r * 0.45), churn);
+			float rut = exp(-lk * lk) + 0.4 * exp(-lk2 * lk2) * (1.0 - churn) * smoothstep(0.45, 0.6, lane_fine);
+			rut = clamp(rut * (1.0 + (lane_grain - 0.5) * 0.9), 0.0, 1.0);
+			// (on across a bare or muddy patch too, where the soil is softest)
+			float lane_ground = turf * max(meadow_turf, dirt_m);
+			soft = max(soft, dirt_m);
+			float wheel = rut * soft * worn * lane_ground * (1.0 - road_track);
+			// (the soil a deep wheel squeezed up either side of its rut)
+			float lane_lip = exp(-pow(abs(lk) - 1.45, 2.0) * 3.0) * max(churn, dirt_m * 0.6) * lane_ground * (1.0 - road_track);
+			moss = mix(moss, moss * vec3(0.7, 0.66, 0.52), lane_lip * 0.4);
+			if (wheel > 0.001) {
+				vec4 lane_soil = texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.27, 8.0));
+				float lane_light = dot(scan_linear(lane_soil.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
+				// (pressed: darker and smoother than the soil of a track worn bare)
+				vec3 pressed = vec3(0.07, 0.058, 0.041) * pow(clamp(lane_light, 0.3, 1.6), 0.5);
+				// (churned: darker, wetter mud, the tread's marks in it)
+				pressed = mix(pressed, vec3(0.045, 0.036, 0.026) * (0.75 + 0.5 * lane_grain), churn * 0.8);
+				// the turf at its edges is flattened and bruised, not torn away
+				float bare = height_blend(moss_sample.a, 1.0 - lane_soil.a * 0.5, min(1.0, wheel * 1.25));
+				moss = mix(moss, moss * vec3(0.8, 0.78, 0.62), smoothstep(0.05, 0.6, wheel) * 0.5);
+				moss = mix(moss, pressed, bare);
+				moss_data = mix(moss_data, vec2(moss_data.x, 0.75), bare);
+				vec2 texel = 1.0 / vec2(textureSize(ground_wear, 0));
+				vec2 lane_down = vec2(texture(ground_wear, lane_uv - vec2(texel.x, 0.0)).r - texture(ground_wear, lane_uv + vec2(texel.x, 0.0)).r,
+					texture(ground_wear, lane_uv - vec2(0.0, texel.y)).r - texture(ground_wear, lane_uv + vec2(0.0, texel.y)).r);
+				vec2 lane_out = length(lane_down) > 0.00001 ? normalize(lane_down) : vec2(0.0);
+				// (a rut a few centimetres deep)
+				moss_n = track_normal(moss_n, lane_out, mix(0.05, 0.12, max(churn, dirt_m)) * 2.0 * lk / lane_w * exp(-lk * lk), soft * worn * lane_ground);
+				exposed *= 1.0 - bare;
+				// (rain stands first where it's churned)
+				puddle = max(puddle, wet * smoothstep(mix(0.4, 0.2, churn), 0.75, wheel * soft) * mix(0.6, 1.0, churn));
+			}
+		}
+		// Round the buildings and walls the ground is strewn with what they've
+		// shed (GroundClutter.paint): grit and plaster dust under the eaves, a
+		// fallen house's spill of broken brick, the stones at a field wall's foot,
+		// trodden earth round a post. Ragged at its edge; the debris lies in the
+		// gravel scan's stones, coloured by what it came from.
+		float debris = smoothstep(0.12, 0.6, ground_marks.g + (texture(detail_tex, p / 1.9 + 0.67).r - 0.5) * 0.55 + (d2 - 0.5) * 0.25);
+		if (debris > 0.001) {
+			vec3 grit_uv = wpos / 0.6 + vec3(0.31, 0.0, 0.53);
+			vec4 grit = surface_color(12.0, grit_uv, weights);
+			vec3 grit_n;
+			vec2 grit_data = surface_data(12.0, grit_uv, weights, geometric, grit_n);
+			// (the gravel scan's mean linear luminance is some 0.4)
+			float grit_light = dot(scan_linear(grit.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.4;
+			float db_what = ground_marks.b;
+			vec3 db_brick = vec3(0.11, 0.05, 0.032);
+			vec3 db_plaster = vec3(0.15, 0.138, 0.115);
+			vec3 db_stone = vec3(0.1, 0.095, 0.085);
+			vec3 db_earth = vec3(0.075, 0.06, 0.043);
+			vec3 db_tint = mix(mix(db_brick, db_plaster, smoothstep(0.0, 0.33, db_what)), mix(db_stone, db_earth, smoothstep(0.67, 1.0, db_what)), smoothstep(0.33, 0.67, db_what));
+			vec3 rubble = db_tint * pow(clamp(grit_light, 0.25, 2.0), 0.7) * (1.0 - wet * 0.3);
+			// (grit, not slabs: the grains thin out into the turf at its edge)
+			float strewn = clamp(debris * (0.45 + grit.a * 0.75), 0.0, 1.0);
+			moss = mix(moss, rubble, strewn);
+			moss_data = mix(moss_data, vec2(grit_data.x, 0.92), strewn);
+			moss_n = normalize(mix(moss_n, grit_n, strewn * 0.6));
+			exposed *= 1.0 - strewn;
+		}
+	}
+#endif
 	vec3 alpine = mix(moss, rock, exposed);
 	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
 	col = mix(col, alpine, clean);
