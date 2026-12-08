@@ -506,17 +506,39 @@ static func _round(v: Variant) -> Variant:
 static var for_man := false
 ## (FL_DEBUG_UNIT_VIEW=0: men at their own colours, for before/after pictures)
 static var _man_lift := 0.0 if OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0" else 1.0
+## The side the man being built fights for (with for_man; -1: none), whose
+## key colour his materials carry (man_key).
+static var for_team := -1
+## Each side's key colour. From the command camera both sides' kit sits close
+## to the grass in hue and value (slate grey and olive on green), and which
+## side a man is on was left to the markers over him. A real army can't be
+## told apart that way either, but a player has to: so from afar each side's
+## men take on a little of one quiet colour, most on the faces that catch
+## the sky (helmet, shoulders, pack), as a cool or a warm light would lie on
+## them: steel blue on the Coalition, sand on the Rebels. Close up they are
+## their own colours. (FL_DEBUG_UNIT_VIEW=0: none, for before/after pictures)
+const MAN_KEYS: Array[Color] = [Color(0.12, 0.25, 0.55), Color(0.64, 0.43, 0.16)]
+
+
+## A side's key colour (MAN_KEYS) as the shaders take it (a vec3: a Color
+## would be dropped when the material is copied), or none (negative: skipped).
+static func man_key(team: int) -> Vector3:
+	if _man_lift <= 0.0 or team < 0 or team >= MAN_KEYS.size():
+		return Vector3(-1, -1, -1)
+	var c := MAN_KEYS[team]
+	return Vector3(c.r, c.g, c.b)
 
 
 ## kind: a preset name (see _preset). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
-	var key := kind + "#man" if for_man else kind
+	var key := kind + "#man%d" % for_team if for_man else kind
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.resource_name = kind
 	if for_man:
 		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+		m.set_shader_parameter("man_key", man_key(for_team))
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
@@ -1170,16 +1192,19 @@ static func _distant_dirt(group: Dictionary, material: ShaderMaterial) -> Array:
 ## What distant meshes are drawn with. At this distance cloth weave and metal
 ## wear are subpixel: the uniform, skin, equipment and vehicle paint colours
 ## keep to one surface.
-static var _distant_man: ShaderMaterial
+static var _distant_man := {}  # team -> its men's material
 
 
 ## The distant material for the men's baked poses (SoldierViewBatch), lifted
-## from afar as their own models are (MAN_LIFT_GLSL).
-static func distant_man_material() -> ShaderMaterial:
-	if _distant_man == null:
-		_distant_man = distant_material().duplicate() as ShaderMaterial
-		_distant_man.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
-	return _distant_man
+## and keyed from afar as their own models are (MAN_LIFT_GLSL).
+static func distant_man_material(team := -1) -> ShaderMaterial:
+	var m: ShaderMaterial = _distant_man.get(team)
+	if m == null:
+		m = distant_material().duplicate() as ShaderMaterial
+		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+		m.set_shader_parameter("man_key", man_key(team))
+		_distant_man[team] = m
+	return m
 
 
 ## `src` with the men's lift (MAN_LIFT_GLSL) at its markers, or for a shader
@@ -2394,6 +2419,7 @@ static func _preset(kind: String) -> Dictionary:
 ## fog of war and concealment hide the whole man, so it gives nobody away.
 const MAN_LIFT_UNIFORMS := """
 uniform float man_lift = 0.0;  // a man's material (Mats.for_man)
+uniform vec3 man_key = vec3(-1.0);  // his side's key colour (Mats.man_key; negative: none)
 """
 const MAN_LIFT_GLSL := """
 	if (man_lift > 0.0) {
@@ -2403,6 +2429,16 @@ const MAN_LIFT_GLSL := """
 		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift;
 		vec3 m_up = ALBEDO * 1.7 + vec3(0.012);
 		ALBEDO = mix(ALBEDO, min(m_up, max(ALBEDO, vec3(0.35))), m_far);
+		if (man_key.r >= 0.0) {
+			// his side's colour, laid on as a light would be: most on what
+			// faces the sky, a little on his sides, keeping his own shading
+			// (the key is scaled to his cloth's brightness, so a dark strap
+			// stays darker than the jacket under it)
+			float m_sky = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
+			float m_lum = dot(ALBEDO, vec3(0.3, 0.59, 0.11));
+			vec3 m_keyed = man_key * (m_lum / max(dot(man_key, vec3(0.3, 0.59, 0.11)), 0.01));
+			ALBEDO = mix(ALBEDO, m_keyed, m_far * (0.4 + 0.5 * m_sky));
+		}
 	}
 """
 
