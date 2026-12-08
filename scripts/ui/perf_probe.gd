@@ -57,6 +57,14 @@ var hitch_ms := 0.0  # 0: judged against the frames round it; else a fixed thres
 
 var errors := ErrorCount.new()
 
+## Asking the renderer for its times waits for it to finish the frame. With
+## the renderer on a thread of its own that wait is the whole of the overlap,
+## so it can be asked only every so many frames (FL_RENDER_TIME_EVERY: an
+## experiment's switch) and the last answer held in between.
+static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") else 1
+var _rcpu := 0.0
+var _gpu := 0.0
+
 var main: Node  # main.gd, for its world
 var measuring := false
 ## Each system frame by frame (their worst frames, and which of them a stutter
@@ -205,12 +213,14 @@ func _process(_dt: float) -> void:
 		w.vp_usec = 0
 		if detail:
 			_take(w, ticks, hitch)
-	var rcpu := 0.0
-	var gpu := 0.0
-	if measuring:
+	var rcpu := _rcpu
+	var gpu := _gpu
+	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
 		var rid := get_viewport().get_viewport_rid()
 		rcpu = RenderingServer.viewport_get_measured_render_time_cpu(rid)
 		gpu = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		_rcpu = rcpu
+		_gpu = gpu
 	f_ms[_fi] = ms
 	f_sim[_fi] = sim
 	f_view[_fi] = view

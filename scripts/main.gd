@@ -1316,7 +1316,7 @@ func _process(_dt: float) -> void:
 			var frame_now := Time.get_ticks_usec()
 			if _perf_frame_us > 0:
 				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view:
+				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
 					var viewport := get_viewport().get_viewport_rid()
 					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
 					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))

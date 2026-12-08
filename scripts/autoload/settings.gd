@@ -233,7 +233,7 @@ func _process(dt: float) -> void:
 			RenderingServer.viewport_set_measure_render_time(rid, true)
 		else:
 			_set_scale(vp, clampf(float(v.scale), 0.5, 1.0))  # (back to the player's own)
-	if not want:
+	if not want or Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY != 0:
 		return
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	if gpu <= 0.0:
