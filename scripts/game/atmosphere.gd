@@ -722,24 +722,47 @@ const DETAIL_MATERIALS := ["eroded_face", "brown_mud"]
 ## loose aggregate (12), town scans (assets/town) with their height in alpha.
 const TRACK_MATERIALS := ["rocky_trail_02", "gravel_floor_02"]
 static var _material_arrays: Array[Texture2DArray] = []
+static var _material_images: Array[Image] = []  # the layers read so far of the set being made
 
 
 static func terrain_materials() -> Array[Texture2DArray]:
-	if _material_arrays.is_empty():
-		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix: String in MATERIAL_SETS:
-			var images: Array[Image] = []
-			for path: String in material_paths(suffix):
-				var texture: Texture2D = load(path)
-				var image := texture.get_image()
-				if image.get_format() != Image.FORMAT_RGBA8:
-					image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
-				images.append(image)
-			var array := Texture2DArray.new()
-			var error := array.create_from_images(images)
-			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
-			_material_arrays.append(array)
+	while not _material_step(true):
+		pass
 	return _material_arrays
+
+
+## The ground's material layers put together while the menu is up, a
+## photograph a call and then the set of them: a fifth of a second of every
+## first battle's loading screen otherwise. Only what the menu has read
+## already (World.view_assets) is taken, so it waits for no file. True once
+## both sets are made.
+static func warm_materials() -> bool:
+	return _material_step(false)
+
+
+## One step of terrain_materials: a layer read, or a set of them made into its
+## array. With `wait`, a file not yet in memory is read here and now.
+static func _material_step(wait: bool) -> bool:
+	if _material_arrays.size() == MATERIAL_SETS.size():
+		return true
+	# One sampler per channel set leaves room for water and deformation on WebGL 2.
+	var paths := material_paths(MATERIAL_SETS[_material_arrays.size()])
+	if _material_images.size() < paths.size():
+		var path := paths[_material_images.size()]
+		if not wait and not ResourceLoader.has_cached(path):
+			return false
+		var texture: Texture2D = load(path)
+		var image := texture.get_image()
+		if image.get_format() != Image.FORMAT_RGBA8:
+			image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+		_material_images.append(image)
+		return false
+	var array := Texture2DArray.new()
+	var error := array.create_from_images(_material_images)
+	assert(error == OK, "Terrain material layers must share size, format and mipmaps")
+	_material_arrays.append(array)
+	_material_images = []
+	return _material_arrays.size() == MATERIAL_SETS.size()
 
 
 const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
@@ -3061,7 +3084,8 @@ func build_water(w: WaterMap) -> void:
 		riprap_view = RipRapView.new()
 		riprap_view.name = "RipRap"
 		add_child(riprap_view)
-	riprap_view.build(world, w.riprap, deform_tex)
+	# (a battle still loading: its stones are laid out on a worker meanwhile)
+	riprap_view.build(world, w.riprap, deform_tex, not world.loaded and world.has_view)
 	if air:
 		air.survey()
 	if grass:
@@ -3187,7 +3211,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null
+	return _forest_planting != null or (riprap_view != null and riprap_view.warming())
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.
@@ -3204,17 +3228,40 @@ func _forest_tick() -> void:
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
+	var wides: Array = street_wides(world.decor) if team == 2 and world != null else []
+	var bridges: Array = world.water.bridges if world != null and world.water != null else []
+	return road_mesh(road_arrays(polys, team, wides, bridges), team)
+
+
+## The town's main streets in `decor` (its "street_wide" entries): they're
+## wider than a country road by a parking lane down each side, how much the
+## decor says (TownGen._lane_lines).
+static func street_wides(decor: Array) -> Array:
+	var wides: Array = []
+	for e: Array in decor:
+		if String(e[0]) == "street_wide":
+			wides.append(e)
+	return wides
+
+
+## The corners of a road panel's two triangles, of its four.
+const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
+
+
+## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
+## mesh of them). It reads nothing but what it's given, so a joining player's
+## roads are worked out on a worker while the ground is still being shaped
+## (World._roads_job): the town's streets were half a second of the loading
+## screen in one frame.
+static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road_hw := 2.9 if team == 2 else 2.4
-	# (the town's main streets are wider, by a parking lane down each side:
-	# how much, the decor says, TownGen._lane_lines)
-	var wides: Array = []
-	if team == 2 and world != null:
-		for e: Array in world.decor:
-			if String(e[0]) == "street_wide":
-				wides.append(e)
 	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
+	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var any := false
 	for poly in polys:
 		var src: PackedVector3Array = poly
 		# drop near-duplicate points
@@ -3257,21 +3304,38 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 			# wide that is)
 			var e0 := 1.5 / (halves[i] * 2.0)
 			var e1 := 1.5 / (halves[i + 1] * 2.0)
+			wide[0] = halves[i] * 2.0
+			wide[1] = wide[0]
+			wide[2] = halves[i + 1] * 2.0
+			wide[3] = wide[2]
 			# Crosswise panels follow the camber and the ground beneath both shoulders.
 			for strip in 8:
 				var u0 := float(strip) / 8.0
 				var u1 := float(strip + 1) / 8.0
-				var q := [lefts[i].lerp(rights[i], u0), lefts[i].lerp(rights[i], u1), lefts[i + 1].lerp(rights[i + 1], u1), lefts[i + 1].lerp(rights[i + 1], u0)]
-				var uv := [Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i]), Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i]),
-					Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1]), Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])]
-				var wide := [halves[i] * 2.0, halves[i] * 2.0, halves[i + 1] * 2.0, halves[i + 1] * 2.0]
-				for idx in [0, 2, 1, 0, 3, 2]:
+				q[0] = lefts[i].lerp(rights[i], u0)
+				q[1] = lefts[i].lerp(rights[i], u1)
+				q[2] = lefts[i + 1].lerp(rights[i + 1], u1)
+				q[3] = lefts[i + 1].lerp(rights[i + 1], u0)
+				uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i])
+				uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i])
+				uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1])
+				uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])
+				for idx: int in ROAD_QUAD:
 					st.set_normal(Vector3.UP)
 					st.set_uv(uv[idx])
-					st.set_uv2(Vector2(_road_deck_distance(q[idx]), wide[idx]))
+					st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
 					st.add_vertex(q[idx])
+					any = true
+	return st.commit_to_arrays() if any else []
+
+
+## The mesh of a kind of road's ribbons, from road_arrays.
+func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	if not arrays.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	mi.material_override = road_mat
 	mi.layers = 1 | Res.GROUND_DECAL_LAYER
 	Mats.set_inst(mi, &"country", 1.0 if team == 2 else 0.0)
@@ -3298,10 +3362,15 @@ static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -
 
 ## A signed deck boundary keeps the gravel ribbon out of the bridge's own paving.
 func _road_deck_distance(p: Vector3) -> float:
-	var distance := 10000.0
 	if world == null or world.water == null:
-		return distance
-	for bridge: Array in world.water.bridges:
+		return 10000.0
+	return deck_distance(p, world.water.bridges)
+
+
+## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
+static func deck_distance(p: Vector3, bridges: Array) -> float:
+	var distance := 10000.0
+	for bridge: Array in bridges:
 		var a: Vector3 = bridge[0]
 		var b: Vector3 = bridge[1]
 		var axis := Defs.flat(b - a)
