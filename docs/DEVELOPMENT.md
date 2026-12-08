@@ -598,6 +598,11 @@ its output so far printed under `TIMED OUT`, so the log names it; every two minu
 When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
 machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
+The AI benchmark ([AI_BENCHMARK.md](AI_BENCHMARK.md)) uses the same port: `load {battle: true, agents: [0, 1],
+names}` takes the AI commander off each side listed, and `observe {team}` (that side's fogged view), `act {team,
+orders}` (its orders, checked, with a result for each), `rules {team}`, `spot {team, kind, near}` and `score` serve
+the bots that command them (`scripts/test/arena.gd`; the runner and the MCP server are in `tools/arena/`).
+
 #### Unit tests
 
 A file in `tests/unit/` extends `UnitTest` (`scripts/test/unit_test.gd`), and each method named `test_*` is a test:

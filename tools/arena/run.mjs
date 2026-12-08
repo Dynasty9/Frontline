@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// The AI benchmark's runner (docs/AI_BENCHMARK.md). From the repository root:
+//
+//   node tools/arena/run.mjs game   --a starter --b house:regular [--seed 7] [--side 0]
+//   node tools/arena/run.mjs series --a starter --b idle
+//   node tools/arena/run.mjs round  [--entrants tools/arena/entrants.json] [--label 2026-W50] [--jobs 2]
+//
+// An entrant is a name from the entrants file, "house:recruit|regular|veteran"
+// (the game's own AI commander), or "bot:path/to/bot.mjs" (any bot file, run
+// with node). Options for every command:
+//
+//   --time-limit S   game seconds before a battle is ruled on (default 1800)
+//   --decision S     game seconds between a bot's decisions (default 2)
+//   --think MS       real ms a bot has for each decision (default 2000)
+//   --map-size M     the battlefield's size in metres (default 1024)
+//   --out DIR        where results, replays and logs go (default build/arena/...)
+//
+// GODOT names the Godot 4.7 executable. A replay plays back with
+//   godot --path . -- --replay=<its folder>
+
+import fs from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { ROOT } from "./lib/game.mjs";
+import { playGame, playSeries, slug } from "./lib/match.mjs";
+import { runTournament } from "./lib/tournament.mjs";
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    a: { type: "string" },
+    b: { type: "string" },
+    seed: { type: "string", default: "7" },
+    side: { type: "string", default: "0" },
+    entrants: { type: "string", default: path.join(ROOT, "tools/arena/entrants.json") },
+    label: { type: "string" },
+    jobs: { type: "string", default: "2" },
+    "time-limit": { type: "string", default: "1800" },
+    decision: { type: "string", default: "2" },
+    think: { type: "string", default: "2000" },
+    "map-size": { type: "string", default: "1024" },
+    out: { type: "string" },
+    ratings: { type: "string" },
+  },
+});
+
+const opts = {
+  timeLimit: Number(values["time-limit"]),
+  decision: Number(values.decision),
+  decisionMs: Number(values.think),
+  mapSize: Number(values["map-size"]),
+  root: ROOT,
+};
+
+const listed = fs.existsSync(values.entrants) ? JSON.parse(fs.readFileSync(values.entrants, "utf8")).entrants : [];
+
+function entrant(spec) {
+  if (!spec) throw new Error("name both sides: --a and --b");
+  if (spec.startsWith("house:")) return { name: `House AI (${spec.slice(6)})`, kind: "house", level: spec.slice(6) };
+  if (spec.startsWith("bot:")) return { name: path.basename(spec.slice(4)).replace(/\.\w+$/, ""), kind: "bot", command: ["node", path.resolve(spec.slice(4))] };
+  const e = listed.find((x) => x.name === spec || slug(x.name) === slug(spec));
+  if (!e) throw new Error(`no entrant "${spec}" in ${values.entrants} (or use house:LEVEL, bot:FILE)`);
+  return e;
+}
+
+function isoWeek(d = new Date()) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const y = t.getUTCFullYear();
+  const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, "0")}`;
+}
+
+const cmd = positionals[0];
+if (cmd === "game") {
+  const a = entrant(values.a);
+  const b = entrant(values.b);
+  const out = values.out ?? path.join(ROOT, "build/arena/games", `${slug(a.name)}--${slug(b.name)}-${values.seed}-${values.side}`);
+  const g = await playGame({ a, b, aTeam: Number(values.side), seed: Number(values.seed), replay: path.join(out, "replay"), logDir: out, opts });
+  fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(g, null, 2));
+  console.log(JSON.stringify(g, null, 2));
+} else if (cmd === "series") {
+  const a = entrant(values.a);
+  const b = entrant(values.b);
+  const out = values.out ?? path.join(ROOT, "build/arena/series", `${slug(a.name)}--${slug(b.name)}`);
+  const s = await playSeries({
+    a,
+    b,
+    seeds: [Number(values.seed), Number(values.seed) + 100000],
+    dir: out,
+    opts,
+    onGame: (g) => console.log(`game ${g.game}: ${g.winner ? (g.winner === "a" ? a.name : b.name) : "draw"} (${g.how}, ${g.t} s)`),
+  });
+  fs.writeFileSync(path.join(out, "series.json"), JSON.stringify(s, null, 2));
+  console.log(`${a.name} ${s.wins.a}-${s.wins.b} ${b.name}`);
+} else if (cmd === "round") {
+  const label = values.label ?? isoWeek();
+  const out = values.out ?? path.join(ROOT, "build/arena/rounds", label);
+  const board = await runTournament({
+    entrants: listed.filter((e) => e.enabled !== false),
+    label,
+    out,
+    jobs: Number(values.jobs),
+    opts,
+    ratingsFile: values.ratings ?? "",
+  });
+  console.log(fs.readFileSync(path.join(out, "leaderboard.md"), "utf8"));
+} else {
+  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 21).join("\n").replace(/^\/\/ ?/gm, ""));
+  process.exit(cmd ? 1 : 0);
+}
