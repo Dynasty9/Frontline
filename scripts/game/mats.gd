@@ -596,6 +596,27 @@ static func set_street_wet(value: float) -> void:
 			set_shared(vc_variant(m), &"wet", value)
 
 
+## The street materials (STREET_WET's: the paving over the road ribbons, the
+## pavements, kerbs and the square) with every copy drawn of them (the merged
+## meshes' vertex-colour variants and, on Compatibility, the per-object
+## copies): what draws the shade round men and vehicles in town (UnitShade).
+static func street_mats() -> Array[ShaderMaterial]:
+	var bases := {}
+	for kind in STREET_WET:
+		for m: ShaderMaterial in [paving(kind), get_mat(kind)]:
+			bases[m] = true
+			bases[vc_variant(m)] = true
+	var out: Array[ShaderMaterial] = []
+	for m: ShaderMaterial in bases:
+		out.append(m)
+	if per_material:
+		for w in _derived.values():
+			var d: ShaderMaterial = (w as WeakRef).get_ref()
+			if d and bases.has(d.get_meta(&"inst_base")):
+				out.append(d)
+	return out
+
+
 ## The ground's deformation and trench masks (the atmosphere hands them over
 ## as they're made and remade); paving cuts holes and wall weathering follows
 ## the ground, including in merged meshes and Compatibility material copies.
@@ -2564,7 +2585,9 @@ uniform sampler2DArray crater_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D trench_tex : hint_default_black, filter_linear, repeat_disable;
 uniform float crater_half = 256.0;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// the streets (Mats.street_mats): the shade round the men and vehicles on them
+uniform bool unit_shade_on = false;
+""" + UnitShade.GLSL + """#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 // (paving: the grit and dust round the buildings, the ground's wear map's
 // green and blue: Mats.set_ground_wear. Not in the browser, where the
 // texture units are all spoken for.)
@@ -4210,6 +4233,9 @@ void fragment() {
 			col = mix(col, mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.25, 0.7), wear.y * masonry * salts);
 			r = mix(r, r * 0.86, wear.x * masonry);
 		}
+	}
+	if (unit_shade_on) {
+		col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);

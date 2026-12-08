@@ -3508,7 +3508,7 @@ uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disabl
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;
-""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
 """ + SnowLie.GLSL + """
 varying vec3 wpos;
@@ -4473,6 +4473,8 @@ void fragment() {
 	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
 	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
 	float material_ao = mix(moss_data.x, crevice, exposed);
+	// (the sky shut out round the men and vehicles standing here: UnitShade)
+	col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
 	AO_LIGHT_AFFECT = 0.25;
 	col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
@@ -4608,7 +4610,7 @@ instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-""" + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // STREET_SURFACE
 // RAIN_DROPS
 varying vec3 wpos;
@@ -4831,6 +4833,8 @@ void fragment() {
 			ALBEDO *= 1.0 - fr * cover;
 		}
 	}
+	// (the shade round the men and vehicles on it, as on the ground: UnitShade)
+	ALBEDO *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
