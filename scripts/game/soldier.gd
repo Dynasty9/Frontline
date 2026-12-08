@@ -158,6 +158,19 @@ var _stuck_t := 0.0
 var _pose_dt := 0.0
 var _pose_skip := 0
 var view_lod := false
+## Seen from the command height a man is a dozen pixels tall, as dark as the
+## shrubs round him, and a squad crossing a field reads as tufts of grass. RTS
+## games draw their men larger the further off the camera is, and so does this
+## view: full size at arm's length, growing to VIEW_GROW by the usual command
+## height. That stays under a storey's ceiling (a 1.8 m man becomes 2.4 m), so
+## no head comes through a roof. Only the picture grows: sight, cover and fire
+## are the simulation's, and the man is the same size to them.
+const VIEW_GROW := 1.35
+const VIEW_GROW_NEAR := 25.0
+const VIEW_GROW_FAR := 75.0
+var view_scale := 1.0
+## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
+static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
 var riding = null  # the vehicle he's sitting in (untyped: may be freed)
 # A player's commander (Pilot, CommanderBody): the one man on the field a
@@ -3043,6 +3056,10 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 			_die()
 		return
 	hp -= amount
+	# a side being spared (the tutorial's, while its player learns) is hurt and
+	# pinned like anyone, but nobody on it goes down
+	if team == world.spare_team:
+		hp = maxf(hp, minf(world.spare_floor, hp + amount))
 	suppression = minf(100.0, suppression + 22.0)
 	if src is Entity and src.team != team and src.team >= 0:
 		_fired_on()
@@ -4438,6 +4455,13 @@ func _process(dt: float) -> void:
 		world.vp("soldiers", _t0)
 
 
+## How much larger a man is drawn this far from the camera (VIEW_GROW).
+static func view_grow(distance: float) -> float:
+	if view_plain:
+		return 1.0
+	return 1.0 + (VIEW_GROW - 1.0) * smoothstep(VIEW_GROW_NEAR, VIEW_GROW_FAR, distance)
+
+
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
@@ -4472,11 +4496,15 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	var view_camera := get_viewport().get_camera_3d()
 	if view_camera != null and world.soldier_view and debug_pose.is_empty():
 		var distance := view_camera.global_position.distance_to(position)
+		view_scale = view_grow(distance)
 		view_lod = distance > (80.0 if view_lod else 90.0) or not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0))
 		if not view_lod and model == null and not world.soldier_view.acquire_detail_slot():
 			view_lod = true  # keep the shared model visible while detail warms up
 	else:
 		view_lod = false
+		view_scale = 1.0
+	if view_scale != 1.0:
+		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
 	if view_lod:
 		if model:
 			model.visible = false
@@ -4520,7 +4548,10 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	_pose_skip = 0
 	var pdt := _pose_dt
 	_pose_dt = 0.0
-	var frame_offset := body_offset
+	# He is posed at his own size (his feet planted, his hands on his rifle:
+	# the rigs work in the world's metres, and can't take a scale), and drawn
+	# at view_scale once posed.
+	var frame_offset := body_offset.orthonormalized()
 	var view_position := (transform * frame_offset).origin
 	var mv := Defs.flat(view_position - _last_view_pos)
 	_last_view_pos = view_position
@@ -4592,6 +4623,8 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
+	if view_scale != 1.0 and not model.crew:
+		model.transform = model.transform.scaled_local(Vector3.ONE * view_scale)
 	if world.soldier_view != null:
 		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
 

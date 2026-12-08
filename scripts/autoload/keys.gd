@@ -450,6 +450,35 @@ func label(id: String, both := false) -> String:
 	return a if a != "" else b
 
 
+## An action's key for a sentence, one name to a key: ["X"]; ["unbound"] when
+## nothing is bound to it; [] when it isn't an action at all. "pan" is the
+## four keys that move the view.
+func key_names(id: String) -> Array:
+	if id == "pan":
+		var four := []
+		for a: String in ["cam_up", "cam_left", "cam_down", "cam_right"]:
+			four.append_array(key_names(a))
+		return four
+	if not has(id):
+		return []
+	var s := label(id)
+	return [s if s != "" else "unbound"]
+
+
+## A sentence with its keys filled in as they're bound now: "{attack_move}
+## then click" -> "X then click". What isn't an action is left as written.
+func fill(text: String) -> String:
+	var re := RegEx.create_from_string("\\{([a-z0-9_]+)\\}")
+	var out := ""
+	var at := 0
+	for m in re.search_all(text):
+		out += text.substr(at, m.get_start() - at)
+		var names := key_names(m.get_string(1))
+		out += " ".join(PackedStringArray(names)) if not names.is_empty() else m.get_string()
+		at = m.get_end()
+	return out + text.substr(at)
+
+
 func title(id: String) -> String:
 	return String(_info.get(id, ["", id])[1])
 

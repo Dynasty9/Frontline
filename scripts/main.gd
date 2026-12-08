@@ -1082,6 +1082,13 @@ func _model_sheet_tick() -> void:
 	_ms_t = Time.get_ticks_msec() / 1000.0 + 1.4
 
 
+func _exit_tree() -> void:
+	# quitting while the game's classes still compile behind the title (the
+	# Quit button, a closed window, a menu screenshot): wait for them, rather
+	# than leave the compile cut off half-way through
+	GameScripts.finish_compile()
+
+
 func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
@@ -1095,7 +1102,7 @@ func _process(_dt: float) -> void:
 			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
 		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
 			_model_sheet_tick()
-		if args.has("menu-op") and menu and menu.op_panel and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
 			set_meta("op_open", true)
 			menu._open_op(int(args["menu-op"]))
 		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
@@ -1141,7 +1148,7 @@ func _process(_dt: float) -> void:
 			set_meta("battle_open", true)
 			(menu.rec_list.get_child(0) as Button).pressed.emit()
 		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and menu.ms_panel and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 			set_meta("ms_open", true)
 			if String(args["menu-missions"]) != "1":
 				menu._ms_key = String(args["menu-missions"])

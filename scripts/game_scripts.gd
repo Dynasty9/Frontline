@@ -12,9 +12,8 @@ const FIELD_MANUAL := "res://scripts/ui/field_manual.gd"
 const STATS_PANEL := "res://scripts/ui/stats_panel.gd"
 
 
-## Starts compiling them (World reaches all the rest). A browser has no
-## threads to spare, so there it's done at once, before the first frame, as it
-## always was.
+## A browser has no worker for this. Let the first screen that needs game
+## classes load its dependencies when it opens.
 static func compile_in_background() -> void:
 	if ResourceLoader.has_cached(WORLD):
 		# compiled already, so something the title or the menu loads names one
@@ -24,8 +23,8 @@ static func compile_in_background() -> void:
 			push_error("The game's classes compiled before the menu: a script on the way to it names one (load it through GameScripts)")
 		return
 	if OS.has_feature("web"):
-		load(WORLD)
-	elif ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
+	if ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(WORLD)
 
 
@@ -36,6 +35,15 @@ static func load_script(path: String) -> Script:
 	if ResourceLoader.load_threaded_get_status(WORLD) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_get(WORLD)
 	return load(path)
+
+
+## The game is closing: lets a compile still going behind the title finish
+## first. Quitting cuts the loader's threads off mid-compile, and every class
+## it was part-way through then fails on its preloads (a hundred script errors,
+## and a failed run, for a quit in the first seconds after the launch).
+static func finish_compile() -> void:
+	if ResourceLoader.load_threaded_get_status(WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get(WORLD)
 
 
 ## Whether they're compiled (and so whether asking for one waits).
