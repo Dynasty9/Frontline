@@ -4504,7 +4504,7 @@ func _view_process(dt: float) -> void:
 		var spd2 := Defs.flat(position - _last_pos).length() / dt
 		var want_dust := on_ground and spd2 > 2.0 and position.y <= world.ground_y(position) + 0.35
 		if want_dust != Vfx.is_emitting(dust):
-			Vfx.set_emitting(dust, want_dust)
+			Vfx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		_boat_view(dt)
 	elif not rotor and not flight and model:

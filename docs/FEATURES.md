@@ -1033,8 +1033,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, and uphill than down
   (its flames lean into the slope above it: about half again up a one-in-five slope, `Fires.slope_factor`), so a
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
-  grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
+  grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
+  a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
+  with the fire): open grass carries a low creeping line of small flames, mostly smoke and a dull glowing edge,
+  that is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
+  embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
+  drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
+  glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
   embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
   street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
   may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
@@ -1962,7 +1967,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and never touches the battle's seed. Close up, a vehicle's dust is a trail of its own (`dust_trails.gd`, up to 20
   fog volumes, each a stretch of the route up to 36 m long): a low, pale bank that billows up behind it, spreads,
   drifts off downwind and settles over about half a minute, so a column's route stays marked; a vehicle behind on the
-  same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
+  same road thickens the stretch rather than laying another. Without volumetric fog (the Low setting, the browser)
+  the same plume is particles instead (`Vfx.make_dust`'s billow, switched by `Vfx.set_dust`), rising and spreading
+  behind the vehicle and drifting off downwind; with volumetric fog it stays off. A vehicle's dust, the skirt at its
+  wheels and the plume alike, is drawn with a dust shader of its own (`DUST_HAZE_SHADER`), not the baked smoke: a fine
+  warm haze with faint wisps drawn out sideways, wide and low seen from low down, thickest near the ground, glowing
+  where the sun is behind it (two noise reads a pixel). After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
   camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the
