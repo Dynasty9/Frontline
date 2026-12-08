@@ -1,7 +1,7 @@
-"""Release every day there's something to release (daily-release.yml).
+"""Release every day there's something to release.
 
-Once a day this does what a person would: if changelog entries are waiting in
-changelog/unreleased/, it presses Release (release.yml) on main, waits for the
+A daily scheduled run calls `daily_release.py run`, which does what a person
+would: if changelog entries are waiting in changelog/unreleased/, it presses Release (release.yml) on main, waits for the
 build, merges the release's pull request and runs Publish release
 (publish.yml), so the release goes out to the website, the matchmaker and every
 copy of the game.
@@ -16,19 +16,21 @@ The step is chosen from what's waiting: minor when any entry is a new feature
 It doesn't release, and says why, when:
   - nothing is waiting: a quiet day, and the run passes;
   - the website's footage or copy is older than the game (site_media.py status
-    --strict, check_intel.py, the same gate Release has). The run fails, so the
-    red cross and GitHub's email say so, and nothing is bypassed: refresh the
-    footage (site_media.py refresh --pr on a machine with a GPU) and merge it,
+    --strict, check_intel.py, the same gate Release has). It exits non-zero
+    without pressing Release, and nothing is bypassed: refresh the footage (site_media.py refresh --pr on a machine with a GPU) and merge it,
     and the next day's run releases. Release by hand with "Release with
     out-of-date website footage" ticked for a hotfix.
 Anything else that stops Release (a release merged but not published, say)
 fails the day's run with a link to the Release run that says why.
 
-The workflow's own token does the merge, and GitHub doesn't let that start
-other workflows, so this dispatches Publish release itself afterwards (its
-manual run publishes the newest release filed on main).
+After the merge it runs Publish release itself too, so the release goes out
+whichever token merged (a merge with a workflow's own token starts no other
+workflow); if the merge already started Publish, the second run finds the
+release out and only moves `production` to it again, which changes nothing.
+It takes up to two hours (the build, then publishing), so run it in the
+background.
 
-Python 3.11+, standard library only; gh signed in (GH_TOKEN in a workflow).
+Python 3.11+, standard library only; gh signed in.
 """
 
 from __future__ import annotations
