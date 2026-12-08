@@ -31,6 +31,7 @@ const PETAL := [Color(0.82, 0.8, 0.74), Color(0.8, 0.52, 0.56), Color(0.85, 0.78
 const BEACH_TOP := 0.45
 const BEACH_LIP := 0.07
 const LOG := 2  # (shore_xf's third mesh: after GroundClutter.LUMP and BLOCK)
+const TANGLE := 3  # (and its fourth: a tangle of weed)
 const WRACK := 0.31  # how high above the sea the last tide left its line (m): just past the surf's reach (WaterView.SURGE)
 const STORM := 0.39  # and the last storm its own
 
@@ -53,6 +54,7 @@ var material: ShaderMaterial
 var lily_mat: ShaderMaterial
 var lily_meshes: Array[ArrayMesh] = []
 var log_mesh: ArrayMesh
+var tangle_mesh: ArrayMesh
 
 
 func setup() -> void:
@@ -63,6 +65,7 @@ func setup() -> void:
 	lily_mat.shader = CloudShadow.make(LILY_SHADER)
 	lily_meshes = [_pad(), _flower()]
 	log_mesh = _log()
+	tangle_mesh = _tangle()
 
 
 ## The chunk's share of it, on Grass's worker (from the job's own copies only;
@@ -251,8 +254,9 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 		var storm_off := absf(above - STORM - wander * 0.6)
 		if off < 0.024 and roll < (1.0 - off / 0.024) * (0.5 + 0.5 * thick):
 			if what < 0.66:
-				var sw := 0.07 + 0.2 * r * r + (0.25 if r > 0.9 else 0.0)
-				GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, p, yaw, tilt * 0.3, Vector3(sw, 0.03 + 0.05 * r, sw * long),
+				# (a tangle of straps a hand or two across, the odd heap of it a pace)
+				var sw := 0.18 + 0.36 * r * r + (0.4 if r > 0.93 else 0.0)
+				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sw, 0.1 + 0.12 * r, sw * long),
 					GroundClutter._vary(GroundClutter._pick(WEED, tone), rng), rng)
 			elif what < 0.975:
 				var ss := 0.035 + 0.06 * r
@@ -262,8 +266,8 @@ static func _beach(job: Grass.ChunkJob, rng: RandomNumberGenerator, origin: Vect
 				_driftwood(job, rng, p, yaw, r, tone)
 		elif storm_off < 0.012 and roll < (1.0 - storm_off / 0.012) * 0.22 * thick:
 			if what < 0.7:
-				var sd := 0.07 + 0.22 * r * r
-				GroundClutter._add(job.shore_xf, job.shore_cd, GroundClutter.LUMP, p, yaw, tilt * 0.3, Vector3(sd, 0.03 + 0.03 * r, sd * long),
+				var sd := 0.16 + 0.36 * r * r
+				GroundClutter._add(job.shore_xf, job.shore_cd, TANGLE, p, yaw, 0.0, Vector3(sd, 0.06 + 0.06 * r, sd * long),
 					GroundClutter._vary(GroundClutter._pick(DRY_WEED, tone), rng), rng)
 			else:
 				_driftwood(job, rng, p, yaw, r, tone)
@@ -301,7 +305,8 @@ func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
 		var xf: Array = job.shore_xf[i]
 		if xf.is_empty():
 			continue
-		var node := grass._mm(log_mesh if i == LOG else grass.clutter.meshes[i], material, xf, job.shore_cd[i], 150.0 if i == LOG else 120.0)
+		var mesh: ArrayMesh = log_mesh if i == LOG else (tangle_mesh if i == TANGLE else grass.clutter.meshes[i])
+		var node := grass._mm(mesh, material, xf, job.shore_cd[i], 150.0 if i == LOG else 120.0)
 		node.extra_cull_margin = 0.5
 		nodes.append(node)
 	for i in job.lily_xf.size():
@@ -323,6 +328,59 @@ static func _log() -> ArrayMesh:
 	_limb(st, rng, Vector3(0.22, 0.05, -0.1), Vector3(0.36, 0.4, -0.42), 0.16, 0.1)
 	st.generate_normals()
 	return st.commit()
+
+
+## A tangle of wrack a unit across, as the tide drops it: straps of weed
+## thrown out from a heap every way, lying over one another on the sand, some
+## forked, none straight.
+static func _tangle() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 48211
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (thrown down any way: three or four long straps one side, short ones the other, never a star)
+	var lie := rng.randf() * TAU
+	for frond in 9:
+		var long := frond < 4
+		var a := lie + (rng.randf_range(-0.9, 0.9) if long else rng.randf_range(1.2, TAU - 1.2))
+		_strap(st, rng, Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.1), a, rng.randf_range(0.34, 0.55) if long else rng.randf_range(0.12, 0.3),
+			rng.randf_range(0.06, 0.11), frond % 3 == 0)
+	st.generate_normals()
+	return st.commit()
+
+
+## One strap of weed from p along heading a: a ribbon that wanders, humps
+## where it lies over another and comes down to a point (and may fork).
+static func _strap(st: SurfaceTool, rng: RandomNumberGenerator, p: Vector3, a: float, length: float, width: float, fork: bool) -> void:
+	var left: Array[Vector3] = []
+	var right: Array[Vector3] = []
+	var steps := 4
+	for i in steps + 1:
+		var t := float(i) / steps
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-out.z, 0, out.x) * width * 0.5 * (1.0 - 0.8 * t * t)
+		# (its foot in the heap, its end flat on the sand, a hump between)
+		var lift := Vector3(0, (0.35 if i == 0 else rng.randf_range(0.05, 0.45) * (1.0 - t)) - 0.04, 0)
+		# (never dead flat across: one edge curls up)
+		left.append(p + side + lift + Vector3(0, rng.randf_range(0.0, 0.1), 0))
+		right.append(p - side + lift)
+		if fork and i == 2:
+			_strap(st, rng, p, a + (0.7 if rng.randf() < 0.5 else -0.7), length * 0.5, width * 0.8, false)
+		a += rng.randf_range(-0.55, 0.55)
+		p += Vector3(cos(a), 0, sin(a)) * length / steps
+	for i in steps:
+		for tri: Array in [[left[i], right[i], left[i + 1]], [left[i + 1], right[i], right[i + 1]]]:
+			var t0: Vector3 = tri[0]
+			var t1: Vector3 = tri[1]
+			var t2: Vector3 = tri[2]
+			# (seen from above, whichever way the ribbon turned)
+			if (t1 - t0).cross(t2 - t0).y > 0.0:
+				var swap := t1
+				t1 = t2
+				t2 = swap
+			st.add_vertex(t0)
+			st.add_vertex(t1)
+			st.add_vertex(t2)
 
 
 ## A length of wood from a to b (radius r0 to r1), seven-sided, in four rings.
