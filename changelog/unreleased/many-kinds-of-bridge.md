@@ -3,6 +3,19 @@ title = "Bridges of every kind, and footbridges for infantry"
 summary = "The river is crossed by stone arch, steel truss, timber trestle, Bailey and pontoon bridges, not one concrete design. A footbridge in each half gives infantry a crossing no vehicle can follow."
 kind = "new"
 
+[[comparisons]]
+before = "lane-before.jpg"
+after = "lane-after.jpg"
+caption = "A village lane's crossing on the same map: the concrete bridge every crossing used to have, now an old stone arch bridge."
+
+[[screenshots]]
+file = "road-bridges.jpg"
+caption = "Road bridges: a stone arch, a steel through truss, a timber trestle and a Bailey panel bridge"
+
+[[screenshots]]
+file = "more-bridges.jpg"
+caption = "A pontoon bridge, a steel footbridge with a squad crossing, a rope-and-plank suspension footbridge, and the concrete girder bridge"
+
 +++
 
 - **The main road** crosses the river on a concrete girder bridge or a riveted steel truss.
