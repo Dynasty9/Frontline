@@ -2725,11 +2725,48 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
 	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
-		var copy := part.duplicate() as Node3D
+		var copy := _copy_part(part)
 		for meta in part.get_meta_list():
 			copy.set_meta(meta, part.get_meta(meta))
 		copy.transform = pose * part.transform
 		root.add_child(copy)
+
+
+## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
+## reads every one of the shader's per-object values back from the renderer,
+## and with the renderer on its own thread each read waits for it (a stall for
+## every tree streamed into view). A shape's meshes come from Bake.commit and
+## carry nothing but these, and per-object values only through Mats.set_inst.
+static func _copy_part(part: Node3D) -> Node3D:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.get_script() != null or mi.get_child_count() > 0:
+		return part.duplicate() as Node3D
+	var copy := MeshInstance3D.new()
+	copy.name = mi.name
+	copy.mesh = mi.mesh
+	copy.skin = mi.skin
+	copy.material_override = mi.material_override
+	copy.material_overlay = mi.material_overlay
+	for i in mi.get_surface_override_material_count():
+		copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+	copy.cast_shadow = mi.cast_shadow
+	copy.layers = mi.layers
+	copy.gi_mode = mi.gi_mode
+	copy.visible = mi.visible
+	copy.lod_bias = mi.lod_bias
+	copy.extra_cull_margin = mi.extra_cull_margin
+	copy.custom_aabb = mi.custom_aabb
+	copy.visibility_range_begin = mi.visibility_range_begin
+	copy.visibility_range_begin_margin = mi.visibility_range_begin_margin
+	copy.visibility_range_end = mi.visibility_range_end
+	copy.visibility_range_end_margin = mi.visibility_range_end_margin
+	copy.visibility_range_fade_mode = mi.visibility_range_fade_mode
+	copy.transparency = mi.transparency
+	copy.ignore_occlusion_culling = mi.ignore_occlusion_culling
+	var own: Dictionary = mi.get_meta(&"inst_own", {})
+	for param: StringName in own:
+		copy.set_instance_shader_parameter(param, own[param])
+	return copy
 
 
 const TREE_SHAPES := 24
@@ -3974,6 +4011,16 @@ var armed := false
 const FUSE := 10.0
 ## Held charges fired from the bank: no one's out there to get clear.
 const FIRE_DELAY := 2.0
+## (client) The bridge is rigged by our side: only the side that rigged it is
+## told (write_state).
+var _armed_seen := false
+
+
+## Is this bridge rigged to blow by side `t`, waiting for the word?
+func armed_for(t: int) -> bool:
+	if srv:
+		return armed and charge_team == t and fuse_t < 0.0
+	return _armed_seen and t == world.local_team
 
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
@@ -4516,7 +4563,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(cap_team)
 	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
-	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0))
+	# (64: rigged to blow by the side this goes to, and only that side)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
@@ -4552,6 +4601,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	wrecked = (f & 2) != 0
 	prod_status = "cap" if (f & 4) != 0 else ""
 	manned = (f & 32) != 0
+	_armed_seen = (f & 64) != 0
 	if door_shut and (f & 8) == 0:
 		open_door(null, (f & 16) != 0)
 	if t != team:

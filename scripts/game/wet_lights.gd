@@ -209,7 +209,7 @@ func _upload(n: int, wet: float) -> void:
 	_was = n > 0
 	_mirror_was = mirror
 	if n > 0:
-		_img.set_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
+		_img = Image.create_from_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())  # (new each time: the renderer's thread may still read the last)
 		_tex.update(_img)
 	RenderingServer.global_shader_parameter_set(&"wet_light_info", Vector4(n, strength, mirror, 0.0))
 	if _debug and Time.get_ticks_msec() > _debug_t:

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/rig-bridges.md",
+  "summary": "Engineers can rig a bridge (demolish with hold) and leave it standing; the rigging side fires it later with Blow bridge (detonate), two seconds' delay.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A new order whose result looks like the existing ones: a rigged bridge looks like any bridge, and when it goes it looks as in the engineers-blow-bridges stills. tests/bridge-demolish.test.mjs shows it stands until fired, the enemy's word doesn't fire it, and it goes within seconds of ours; a host/client run showed only the rigging side's client is told.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

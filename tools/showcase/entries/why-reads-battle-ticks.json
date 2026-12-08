@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/why-reads-battle-ticks.md",
+  "summary": "The console's why report stops saying a healthy battle simulation can't keep up.",
+  "medium": "text",
+  "stage": "Console why / top / render reports",
+  "rationale": "An invisible fix to a diagnostic message: a sentence about what was wrong reads better than a screenshot of console text.",
+  "source_ref": "claude/project-thread-r0wg4y",
+  "capture": {
+    "baseline": "5562661",
+    "method": "A player's why report read 9.6 ms a tick, 120 ticks a second, 115% of real time; the battle ticks 30 times a second, so it is about 29%."
+  },
+  "sources": [],
+  "output": null
+}
