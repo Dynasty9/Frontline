@@ -453,7 +453,7 @@ const DRIFT_SHADER := """
 shader_type spatial;
 render_mode cull_back, specular_disabled;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;  // (the ground's: its snow powder is layer 3)
@@ -470,7 +470,7 @@ varying float hollow;  // (the foot of the drift, where it meets the wall, in th
 // scorch has cleared the ground (the grass's scar map), as the snow lies now.
 float drift_deep(vec2 p) {
 	vec2 uv = (p + __MAP_HALF__) / __MAP_SIZE__;
-	vec2 marks = textureLod(scar, uv, 0.0).rg;
+	vec2 marks = terrain_heights(scar, uv);
 	float gusts = mix(0.6, 1.15, textureLod(detail_tex, p / 11.0 + 0.47, 0.0).r);
 	// (gone by the slush at a thaw's rim, as the ground's snow is)
 	return min(1.0, textureLod(drift_tex, uv, 0.0).r * gusts) * snow_cover * (1.0 - smoothstep(0.1, 0.45, marks.g)) * (1.0 - marks.r);

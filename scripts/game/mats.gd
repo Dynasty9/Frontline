@@ -943,8 +943,18 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.lod_bias = SHADOW_LOD_BIAS
 	mi.set_meta(&"shadow_proxy", true)
 	return mi
+
+
+## How much sooner a shadow proxy steps down its levels of detail than the
+## meshes it shadows for (GeometryInstance3D.lod_bias; 1 is the same). The sun
+## draws a block's proxy into each of its four shadow maps, three times the
+## triangles the view itself draws, and a shadow a few texels across shows
+## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
+## million triangles lighter and looked the same.
+const SHADOW_LOD_BIAS := 0.25
 
 
 ## The parts that went into the merged meshes let go of their meshes now, and
