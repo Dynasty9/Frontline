@@ -1,7 +1,7 @@
 extends UnitTest
-## A man with nothing happening round him runs his fight tick every third tick
-## on the time gathered meanwhile; anything at all puts him back on every
-## tick at the next, with the time he'd gathered.
+## A man with nothing happening round him runs his fight tick every
+## QUIET_EVERY ticks on the time gathered meanwhile; anything at all puts him
+## back on every tick at the next, with the time he'd gathered.
 
 
 func _quiet_man(world: World) -> Soldier:
@@ -10,24 +10,24 @@ func _quiet_man(world: World) -> Soldier:
 	squad.world = world
 	var man := Soldier.new()
 	man.world = world
-	man.eid = 3  # (eid % 3 == 0: the first quiet tick he runs is the third)
+	man.eid = 6  # (eid % 6 == 0: the first quiet tick he runs is the QUIET_EVERY-th)
 	squad.add(man)
 	return man
 
 
-func test_a_quiet_man_runs_every_third_tick_on_the_time_gathered() -> void:
+func test_a_quiet_man_runs_every_sixth_tick_on_the_time_gathered() -> void:
 	var world := World.new()
 	var man := _quiet_man(world)
 	var dt := 1.0 / 30.0
 	check(man._is_quiet(), "a man at a halt with nothing about is quiet")
 	var ran: Array[float] = []
-	for i in 9:
+	for i in Soldier.QUIET_EVERY * 3:
 		var f := man._fight_dt(dt)
 		if f > 0.0:
 			ran.append(f)
-	eq(ran.size(), 3, "fight ticks in nine quiet ticks")
+	eq(ran.size(), 3, "fight ticks in three rounds of quiet ticks")
 	for f in ran:
-		check(is_equal_approx(f, dt * 3.0), "each covers three ticks' time (%f)" % f)
+		check(is_equal_approx(f, dt * Soldier.QUIET_EVERY), "each covers QUIET_EVERY ticks' time (%f)" % f)
 	man.free()
 	world.free()
 
@@ -92,4 +92,3 @@ func test_a_man_waiting_in_a_fight_runs_every_second_tick() -> void:
 	eq(man._fight_every(), 1, "a target in his sights: every tick")
 	man.free()
 	world.free()
-

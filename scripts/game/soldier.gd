@@ -1788,11 +1788,11 @@ func _settle_y_work(dt: float) -> void:
 ## reported to his squad, no fire, no reload, nothing to do but keep watch)
 ## changes nothing anyone could see from one thirtieth of a second to the
 ## next. So his fight tick (posture, the weapon, facing his sector, idling)
-## runs every third tick, on all the time gathered meanwhile. The moment
+## runs every sixth tick, on all the time gathered meanwhile. The moment
 ## anything happens he's back on every tick, at once. Half or more of
 ## a big battle's men are like this at any moment, and the fight tick is the
 ## largest part of what a man costs.
-const QUIET_EVERY := 3
+const QUIET_EVERY := 6
 var _quiet_dt := 0.0
 var _quiet_n := -1
 
