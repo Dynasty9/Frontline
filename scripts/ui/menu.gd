@@ -142,11 +142,11 @@ func _ready() -> void:
 	col.add_child(main_box)
 	main_box.add_child(_section("Command"))
 	main_box.add_child(_big("Play vs AI", "Command one side against the AI commander", func(): _open_op(0),
-		func() -> bool: return op_panel.visible and _op_side >= 0))
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side >= 0))
 	main_box.add_child(_big("Missions", "Short operations with objectives, alone or in co-op", _open_missions,
-		func() -> bool: return ms_panel.visible))
+		func() -> bool: return ms_panel != null and ms_panel.visible))
 	main_box.add_child(_big("Watch AI Battle", "Two AI commanders fight; the camera finds the action", func(): _open_op(-1),
-		func() -> bool: return op_panel.visible and _op_side < 0))
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side < 0))
 	main_box.add_child(_section("Multiplayer"))
 	if OS.has_feature("web"):
 		# a battle between players runs over direct connections (and hole
@@ -178,15 +178,10 @@ func _ready() -> void:
 	status.custom_minimum_size = Vector2(460, 0)
 	col.add_child(status)
 
-	_build_op_panel()
-	_build_mission_panel()
 	_build_multiplayer()
 	_build_account()
-	_build_insignia_panel()
 	# the join dialog stays over every panel
 	move_child(dialog, -1)
-	for p: Control in [op_panel, ms_panel, host_panel]:
-		p.visibility_changed.connect(_mark_items)
 	# the corner: the build and version in mono, faint
 	var build := ("ALPHA V%s" % Updater.version) if Updater.is_release() else "DEV BUILD"
 	var vi := Engine.get_version_info()
@@ -214,8 +209,6 @@ func _ready() -> void:
 	notices.offset_right = -32
 	notices.offset_top = 100  # under the account
 	add_child(notices)
-	for p: Control in [op_panel, ms_panel, host_panel, rec_panel, ins_panel]:
-		p.visibility_changed.connect(_side_panels_changed)
 	Updater.changed.connect(_update_notice)
 	_update_notice()
 	_on_account()
@@ -530,12 +523,12 @@ func _close_panels() -> void:
 
 func _open_op(side: int) -> void:
 	_close_panels()
+	if op_panel == null:
+		_build_op_panel()
 	_pick_side(side)
 	_pick_mood(String(Settings.get_v("mood")))
 	_pick_ai(String(Settings.get_v("ai_difficulty")))
-	op_panel.visible = true
-	_settle(op_panel)
-	UiMotion.arrive(op_panel, Vector2(1, 0))
+	_show_setup_panel(op_panel)
 
 
 func _pick_side(side: int) -> void:
@@ -642,12 +635,12 @@ func _build_mission_panel() -> void:
 
 func _open_missions() -> void:
 	_close_panels()
+	if ms_panel == null:
+		_build_mission_panel()
 	if _ms_key == "":
 		_ms_key = String(MissionList.playable()[0].key)
 	_pick_mission(_ms_key)
-	ms_panel.visible = true
-	_settle(ms_panel)
-	UiMotion.arrive(ms_panel, Vector2(1, 0))
+	_show_setup_panel(ms_panel)
 
 
 func _pick_mission(key: String) -> void:
@@ -870,15 +863,7 @@ func _build_multiplayer() -> void:
 		await Net.close_lobby()
 		show_menu(""))
 	host_panel = HostSetup.new()
-	host_panel.visible = false
-	host_panel.anchor_top = 0.5
-	host_panel.anchor_bottom = 0.5
-	host_panel.offset_left = 640
-	host_panel.offset_right = 1260
-	host_panel.offset_top = -305
-	host_panel.offset_bottom = 315
-	host_panel.set_meta("place", [-305.0, 315.0])
-	add_child(host_panel)
+	_attach_side_panel(host_panel, 1260, -305, 315)
 	host_panel.closed.connect(func(): host_panel.visible = false)
 	host_panel.host_requested.connect(_host_with)
 	dialog = JoinDialog.new()
@@ -936,9 +921,7 @@ func _open_host(preset: Dictionary) -> void:
 	_close_panels()
 	_close_browser()
 	host_panel.open(preset)
-	host_panel.visible = true
-	_settle(host_panel)
-	UiMotion.arrive(host_panel, Vector2(1, 0))
+	_show_setup_panel(host_panel)
 
 
 ## Host a battle as the host setup describes it (an empty `opts`: a public
@@ -1352,6 +1335,11 @@ func _join_by_id(id: String) -> void:
 func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.frame_hot(26.0, 0.9))
+	_attach_side_panel(p, right, top, bottom)
+	return p
+
+
+func _attach_side_panel(p: Control, right: float, top: float, bottom: float) -> void:
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
 	p.offset_left = 640
@@ -1361,7 +1349,16 @@ func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	p.set_meta("place", [top, bottom])
 	p.visible = false
 	add_child(p)
-	return p
+	if dialog:
+		move_child(p, dialog.get_index())
+	p.visibility_changed.connect(_side_panels_changed)
+	p.visibility_changed.connect(_mark_items)
+
+
+func _show_setup_panel(p: Control) -> void:
+	p.visible = true
+	_settle(p)
+	UiMotion.arrive(p, Vector2(1, 0))
 
 
 ## A panel on the right that has just opened, back at its place a frame later.
@@ -1454,7 +1451,6 @@ func _build_account() -> void:
 	add_child(account_panel)
 	UiKit.fit_center(account_panel, AccountPanel.SIZE)
 	account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
-	_build_record_panel()
 
 
 func _card_in() -> void:
@@ -1584,6 +1580,8 @@ func _open_record() -> void:
 		_open_account()
 		return
 	_close_panels()
+	if rec_panel == null:
+		_build_record_panel()
 	rec_panel.visible = true
 	_settle(rec_panel)
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
@@ -1961,6 +1959,8 @@ func _ins_tile(e: Dictionary) -> Button:
 
 func _open_insignia() -> void:
 	_close_panels()
+	if ins_panel == null:
+		_build_insignia_panel()
 	_ins_msg.text = ""
 	_refresh_insignia()
 	ins_panel.visible = true
