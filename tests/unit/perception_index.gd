@@ -40,6 +40,8 @@ func test_the_perception_index_finds_what_a_full_scan_finds() -> void:
 		w.perception = native_search
 	w._rebuild_uhash()
 	w.perception = null
+	if native_search:
+		w._rebuild_uhash()
 	for s: Soldier in w.soldiers:
 		if s.team < 0:
 			continue
@@ -74,4 +76,29 @@ func test_the_perception_index_finds_what_a_full_scan_finds() -> void:
 			if native_ids != expected_ids:
 					push_error("Native perception differs from exhaustive search for %d" % s.eid)
 	# World owns the test soldiers; it never entered the scene tree.
+	w.free()
+
+
+func test_shared_cells_follow_movement_and_team_changes() -> void:
+	var w := World.new()
+	var s := Soldier.new()
+	s.team = 1
+	w.add_child(s)
+	w.soldiers.append(s)
+	w._rebuild_uhash()
+	var origin := Vector2i.ZERO
+	var near := w.scan_neighbours(origin, 0)
+	assert(near.size() == 1 and w.perception_cells[near[0]] == origin)
+	assert(w.scan_neighbours(origin, 1).is_empty())
+	s.position.x = -World.HCELL
+	w._rebuild_uhash()
+	near = w.scan_neighbours(origin, 0)
+	assert(near.size() == 1 and w.perception_cells[near[0]] == Vector2i.LEFT)
+	s.team = 0
+	w._rebuild_uhash()
+	assert(w.scan_neighbours(origin, 0).is_empty())
+	assert(w.scan_neighbours(origin, 1) == near)
+	w.soldiers.clear()
+	w._rebuild_uhash()
+	assert(w.scan_neighbours(origin, 1).is_empty())
 	w.free()
