@@ -292,7 +292,7 @@ uniform sampler2D surface : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D surface_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform int kind = 0;
 uniform bool evergreen = false;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
@@ -342,7 +342,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = (wpos.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float height = terrain_height(deform_tex, uv);
-	vec2 marks = textureLod(scar, uv, 0.0).rg;
+	vec2 marks = terrain_heights(scar, uv);
 	burnt = marks.r;
 	thawed = marks.g;
 	rise = VERTEX.y * scale;
