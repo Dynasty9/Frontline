@@ -993,6 +993,62 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 	return best
 
 
+const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be taken as into it (m)
+
+
+## A squad told to hold a trench line mans it: a man to every pace and a half
+## of fire step along the bays that face `face` near `pos`, nearest first, in
+## the trench rather than spread in a ring on the ground round it. Clear of a
+## gun bay's own crew. Fewer than n when the line there is short.
+func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
+	var found := []
+	for st in structures_near(pos, 12.0):
+		if st.skind != "trench" or st.trench_depth() < 0.85:
+			continue
+		var sg := TrenchNet.seg_of(st)
+		var a := Defs.flat(sg[0])
+		var ab := Defs.flat(sg[1]) - a
+		var length := ab.length()
+		if length < 2.4:
+			continue
+		var dir := ab / length
+		var side := Vector3(-dir.z, 0, dir.x)
+		if absf(side.dot(face)) < 0.7:
+			continue  # running towards the enemy: nobody fires over its side
+		if side.dot(face) < 0.0:
+			side = -side
+		var guns := TrenchFittings.gun_bays(st)
+		var k := 0
+		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
+			var t := 0.8 + k * Cover.SPACING * 1.2
+			k += 1
+			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
+			var local := t - length * 0.5
+			var clear := true
+			for span in guns:
+				if local > span[0] - 0.4 and local < span[1] + 0.4:
+					clear = false
+			if clear and Defs.flat(q - pos).length() < 10.0 and trench_depth(q) >= 0.6:
+				found.append([Defs.flat(q - pos).length(), q])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out := []
+	for f in found:
+		if out.size() >= n:
+			break
+		out.append(f[1])
+	return out
+
+
+## A move order given at a trench: its fire-step spots (trench_spots), if
+## the spot clicked is in the trench or right at its edge; none otherwise
+## (an order to the field beside one doesn't pull the squad into it).
+func trench_spots_at(pos: Vector3, face: Vector3, n: int) -> Array:
+	var spots := trench_spots(pos, face, n)
+	if spots.is_empty() or Defs.flat((spots[0] as Vector3) - pos).length() > TRENCH_ORDER_REACH:
+		return []
+	return spots
+
+
 ## The nearest dugout within r of p with room left in it, or null.
 func dugout_for(p: Vector3, r: float) -> Structure:
 	var best: Structure = null

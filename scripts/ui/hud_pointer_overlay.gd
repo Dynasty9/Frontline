@@ -83,7 +83,18 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 		var lvl: int = int(sl[1])
 		var info: Dictionary = sl[2] if sl.size() > 2 else {}
 		var col: Color = cols[clampi(lvl + 1, 0, 3)]
-		if not info.is_empty():
+		if info.has("trench"):
+			# on a trench's fire step: a firing position, facing the order's way
+			col = mat_cols[2]
+			var tip := cam.unproject_position(p + inp.preview_face * 0.8)
+			var tv := (tip - sp).limit_length(17.0)
+			draw_line(sp, sp + tv, Color(0, 0, 0, 0.6), 4.5, true)
+			draw_line(sp, sp + tv, col, 2.2, true)
+			var d := Defs.flat((sl[0] as Vector3) - gp).length()
+			if d < near_d:
+				near_d = d
+				near_info = info
+		elif not info.is_empty():
 			col = mat_cols[int(info.mat)]
 			# a tick towards the barrier: the way he'll face and fire over it
 			var tip := cam.unproject_position(p + (info.n as Vector3) * 0.8)
@@ -111,7 +122,9 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 			"rope":
 				lbl = "Fast-rope · "
 		var cs: String = w.terrain.describe(gp, gp + inp.preview_face * 40.0) if w.terrain else ""
-		if not near_info.is_empty():
+		if near_info.has("trench"):
+			cs = "Heavy cover  -  Trench fire step"
+		elif not near_info.is_empty():
 			cs = Cover.describe(near_info)
 		var pos: Vector2 = (inp.rmb_start if inp.rmb else mp) + Vector2(18, 44)
 		var x := pos.x + UiKit.caps_at(self, pos, lbl, 11, UiKit.ACCENT)

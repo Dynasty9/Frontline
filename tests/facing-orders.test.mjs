@@ -58,3 +58,14 @@ test("a plain move (no facing dragged) backs only a short way, as before", async
   const end = await state();
   assert.ok(turned(end.yaw, Math.PI) < 0.5, `turned round to drive 40 m: ${end.yaw}`);
 });
+
+test("a move order onto a trench puts the squad on its fire step, facing the way given", async () => {
+  // (the trenches scenario: a Rebel communication trench runs north-south at x = -12)
+  await game.load({ scenario: "trenches", seed: 3, static: true });
+  const sq = (await game.query("squads", { team: 1 })).squads.find((q) => q.kind === "fighter_cell");
+  await game.order(1, "move", { squads: [sq.id], pos: v3(-12, -40), face: { v3: [1, 0] }, faced: true });
+  await game.step(25);
+  const men = (await game.query("soldiers", { team: 1 })).soldiers.filter((s) => s.squad === sq.id && s.life === "ALIVE");
+  const inside = men.filter((s) => s.in_trench);
+  assert.ok(inside.length >= men.length - 1, `in the trench: ${men.map((s) => `${s.pos}${s.in_trench ? "T" : ""}`).join(" ")}`);
+});

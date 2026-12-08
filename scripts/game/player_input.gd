@@ -1066,7 +1066,9 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		Sfx.ui("click")
 		return
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
-		if tgt.needs_work():
+		# (a dug trench that's been knocked about is still a trench to get
+		# into: a click on it is a move into it, not a call for shovels)
+		if tgt.needs_work() and not (tgt.skind == "trench" and tgt.built):
 			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
 			_marker(tgt.position, Color(1.0, 0.85, 0.3))
 			Sfx.ui("click")
@@ -1545,7 +1547,7 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and (h.needs_work() or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"]):
+	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"]):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO
@@ -1576,8 +1578,13 @@ func _update_preview() -> void:
 		if cnt == 0:
 			continue
 		var p: Vector3 = gp + side * (i - (n - 1) / 2.0) * 13.0
-		for sl in world.terrain.slots(p, face, cnt, order_mode == "defend"):
-			preview.append(sl)
+		# into a trench: its fire step, as Squad.order_move / order_defend place them
+		var dug: Array = world.trench_spots(p, face, cnt) if order_mode == "defend" else world.trench_spots_at(p, face, cnt)
+		for q: Vector3 in dug:
+			preview.append([q, 2, {"trench": true}])
+		if dug.size() < cnt:
+			for sl in world.terrain.slots(p, face, cnt - dug.size(), order_mode == "defend"):
+				preview.append(sl)
 
 
 ## While an order's facing is dragged out for vehicles: the spot each will
