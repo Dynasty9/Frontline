@@ -2510,12 +2510,15 @@ varying float soft_depth;
 varying float back;
 
 void vertex() {
-	// facing the camera but kept upright, and stretched wide and low
-	vec3 right = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z) + vec3(1e-4, 0.0, 0.0));
-	vec3 up = vec3(0.0, 1.0, 0.0);
-	vec3 fwd = cross(right, up);
+	// facing the camera, wide and low seen from low down, round from above
+	// (where an upright sprite would be squashed into a thin bar)
+	vec3 right = INV_VIEW_MATRIX[0].xyz;
+	vec3 up = INV_VIEW_MATRIX[1].xyz;
+	vec3 fwd = INV_VIEW_MATRIX[2].xyz;
+	float down = abs(fwd.y);
 	float bs = length(MODEL_MATRIX[0].xyz);
-	mat4 mw = mat4(vec4(right * bs * 1.7, 0.0), vec4(up * bs * 0.85, 0.0), vec4(fwd * bs, 0.0), MODEL_MATRIX[3] + vec4(0.0, bs * 0.18, 0.0, 0.0));
+	vec2 st = mix(vec2(1.7, 0.85), vec2(1.25, 1.25), smoothstep(0.25, 0.8, down));
+	mat4 mw = mat4(vec4(right * bs * st.x, 0.0), vec4(up * bs * st.y, 0.0), vec4(fwd * bs, 0.0), MODEL_MATRIX[3] + vec4(0.0, bs * 0.18, 0.0, 0.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mw;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	soft_depth = clamp(bs * 0.45, 0.1, 2.5);
