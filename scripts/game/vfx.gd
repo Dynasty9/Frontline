@@ -2734,14 +2734,14 @@ void fragment() {
 	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
 	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
 	// the fire line: a dull broken glow at the foot of the flames, not a tube
-	float line = smoothstep(f - 0.45, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.05, d));
+	float line = smoothstep(f - 0.28, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
 	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
 	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
 	// embers behind it, dying out the further the front has gone on: grass
 	// is ash in moments, the stems and dead wood of brush glow on far longer
 	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
 	// (the line counts for more in light grass, where the flames are small)
-	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.95 - 0.35 * fuel) * flick + speck * 0.45 * flick) * heat;
+	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.55 - 0.2 * fuel) * flick + speck * 0.3 * flick) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
