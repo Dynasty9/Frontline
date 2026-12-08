@@ -2138,7 +2138,9 @@ func mode_text() -> String:
 			"arty_he":
 				return "Left-click: artillery fire mission"
 			"blow_bridge":
-				return "Blow a bridge: click the bridge  -  the engineers lay charges under its middle, then pull back up the road"
+				return "Blow a bridge: click the bridge  -  the engineers lay charges under its middle, then pull back up the road (one your side has rigged goes at once)"
+			"rig_bridge":
+				return "Rig a bridge: click the bridge  -  the engineers lay the charges and leave them ready to fire with Blow bridge"
 			"mortar_illum", "pit_illum":
 				return "Left-click: mortar fire mission (illumination)"
 			_:
@@ -2239,7 +2241,8 @@ func _update_card() -> void:
 				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func(): inp.ability = "mortar_smoke")
 				_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func(): inp.ability = "mortar_illum")
 			if inp.selection_can_demolish():
-				_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes.", func(): inp.ability = "blow_bridge")
+				_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes. A bridge your side has rigged goes at once.", func(): inp.ability = "blow_bridge")
+				_button("Rig bridge", Keys.label("rig_bridge"), "Engineers: click a bridge. They lay the charges and pull back, leaving them ready: Blow bridge on it fires them in a moment, when the enemy comes.", func(): inp.ability = "rig_bridge")
 			_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func(): inp.ability = "frag")
 			_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func(): inp.ability = "smoke")
 			_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func(): inp.retreat())
@@ -2519,7 +2522,7 @@ func _card_active() -> void:
 		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",
 		"Mortar illum": inp.ability == "mortar_illum", "Fire illum": inp.ability == "pit_illum",
-		"Fire mission": inp.ability == "arty_he", "Blow bridge": inp.ability == "blow_bridge", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
+		"Fire mission": inp.ability == "arty_he", "Blow bridge": inp.ability == "blow_bridge", "Rig bridge": inp.ability == "rig_bridge", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
 	for b in card.get_children():
 		if not b.has_meta("key"):
 			continue

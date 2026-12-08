@@ -958,6 +958,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
   with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
   the same bridge, the charges already laid are lost and the work starts again.
+  Engineers can also rig a bridge and leave it (`Rig bridge`, Shift+V: the demolish order with `hold`): they lay the
+  same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
+  the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
+  state, sent to that side's players alone), and only it can fire it.
   The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two

@@ -3974,6 +3974,16 @@ var armed := false
 const FUSE := 10.0
 ## Held charges fired from the bank: no one's out there to get clear.
 const FIRE_DELAY := 2.0
+## (client) The bridge is rigged by our side: only the side that rigged it is
+## told (write_state).
+var _armed_seen := false
+
+
+## Is this bridge rigged to blow by side `t`, waiting for the word?
+func armed_for(t: int) -> bool:
+	if srv:
+		return armed and charge_team == t and fuse_t < 0.0
+	return _armed_seen and t == world.local_team
 
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
@@ -4516,7 +4526,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(cap_team)
 	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
-	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0))
+	# (64: rigged to blow by the side this goes to, and only that side)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
@@ -4552,6 +4564,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	wrecked = (f & 2) != 0
 	prod_status = "cap" if (f & 4) != 0 else ""
 	manned = (f & 32) != 0
+	_armed_seen = (f & 64) != 0
 	if door_shut and (f & 8) == 0:
 		open_door(null, (f & 16) != 0)
 	if t != team:
