@@ -1109,7 +1109,9 @@ func _alive(dt: float) -> void:
 			return
 	match task:
 		"":
-			_fight_tick(dt)
+			var fight_dt := _fight_dt(dt)
+			if fight_dt > 0.0:
+				_fight_tick(fight_dt)
 		"rescue":
 			_rescue_tick(dt)
 		"escort":
@@ -1757,6 +1759,46 @@ func _settle_y_work(dt: float) -> void:
 	settled.y = lerpf(position.y, base_y + _ground(), 1.0 - exp(-dt * 8.0))
 	if settled != position:
 		position = settled
+
+
+## A man at a halt with nothing happening round him (no enemy seen, none
+## reported to his squad, no fire, no reload, nothing to do but keep watch)
+## changes nothing anyone could see from one thirtieth of a second to the
+## next. So his fight tick (posture, the weapon, facing his sector, idling)
+## runs every third tick, on all the time gathered meanwhile. The moment
+## anything happens he's back on every tick, at once. Half or more of
+## a big battle's men are like this at any moment, and the fight tick is the
+## largest part of what a man costs.
+const QUIET_EVERY := 3
+var _quiet_dt := 0.0
+var _quiet_n := -1
+
+
+## The time this tick's fight tick should cover: 0 to skip it.
+func _fight_dt(dt: float) -> float:
+	if not _is_quiet():
+		var all := _quiet_dt + dt
+		_quiet_dt = 0.0
+		return all
+	if _quiet_n < 0:
+		_quiet_n = eid % QUIET_EVERY  # spread the men across the three ticks
+	_quiet_n += 1
+	_quiet_dt += dt
+	if _quiet_n % QUIET_EVERY != 0:
+		return 0.0
+	var all := _quiet_dt
+	_quiet_dt = 0.0
+	return all
+
+
+func _is_quiet() -> bool:
+	return mounted == null and riding == null and not is_moving() \
+		and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0 \
+		and target == null and vis_targets.is_empty() and forced_target == null \
+		and suppression <= 0.0 and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
+		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
+		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
+		and (squad == null or (squad.cover_fire_until <= world.time and not squad.in_combat()))
 
 
 func _fight_tick(dt: float) -> void:

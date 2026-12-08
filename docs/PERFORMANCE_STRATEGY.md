@@ -105,6 +105,36 @@ separation, ground settling, the weapon tick, and choosing an animation.
 Guard: the scenario expectations, `determinism.test.mjs`, and a new
 unit test that a quiet soldier is promoted on the same tick he is shot at.
 
+**Done (first step: the quiet tier).** `Soldier._is_quiet` / `_fight_dt`: a man
+at a halt with no target, nothing seen, no fire in or out, no reload, not
+mounted, and his squad not in combat runs `_fight_tick` every third tick
+(`QUIET_EVERY`), phased by `eid`, on the time gathered meanwhile. Any stimulus
+puts him back on every tick at once, with the time he'd gathered
+(`tests/unit/quiet_soldiers.gd`). Movement, `_think` and `_scan` are untouched.
+There is no separate *alert* tier yet: anyone the quiet test rejects runs at
+full rate.
+
+Paired runs against `main`, same seed, alternating:
+
+| Case | Soldiers, ms/tick, main → change | Tick p50 | Tick p95 |
+| --- | --- | --- | --- |
+| idle, 3 pairs | 14.05 / 14.20 / 13.85 → 10.78 / 11.22 / 10.96 | 18.4–18.9 → 14.4–15.4 | 30.6–32.9 → 24.7–27.2 |
+| combat, 1 pair | 24.90 → 24.32 | 33.80 → 32.59 | 59.57 → 58.83 |
+| march, 7 pairs | new faster in 3, slower in 4; within run-to-run noise | | |
+
+That is about 22% off a quiet soldier, and nothing off a fighting or moving one.
+
+It changes the battle's dice (quiet men draw from `world.rng` on other ticks),
+so seeded outcomes differ from `main`. One expectation flipped: `town` on seed
+1 had the Rebel cell shot up short of the village. That seed was already on a
+knife edge: `main` itself fails the same check in 2 of 8 runs with one to seven
+extra dice rolls before contact, against 1 of 8 for this change. Seeds 2–6 pass
+on both, so the row now uses seed 2. Every other unit, scenario and test-port
+test passes unchanged.
+
+Next in this track: the per-tick work outside `_fight_tick` for quiet men
+(`_update_flags`, ground settling, `_posture_sanity`), and an *alert* tier.
+
 ### B. Perception: fewer and cheaper line-of-sight rays
 
 `_scan` checks up to 7 candidates with rays, every other think, for every
