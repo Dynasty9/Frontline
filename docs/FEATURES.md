@@ -1940,7 +1940,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and never touches the battle's seed. Close up, a vehicle's dust is a trail of its own (`dust_trails.gd`, up to 20
   fog volumes, each a stretch of the route up to 36 m long): a low, pale bank that billows up behind it, spreads,
   drifts off downwind and settles over about half a minute, so a column's route stays marked; a vehicle behind on the
-  same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
+  same road thickens the stretch rather than laying another. Without volumetric fog (the Low setting, the browser)
+  the same plume is particles instead (`Vfx.make_dust`'s billow, switched by `Vfx.set_dust`): paler than the road it
+  comes off, rising and spreading behind the vehicle and drifting off downwind; with volumetric fog it stays off. After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
   camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the

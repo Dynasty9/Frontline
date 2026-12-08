@@ -2135,25 +2135,30 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	# boil up into a billow taller than the vehicle that hangs along its route
 	# and drifts off downwind, seen from far off. With volumetric fog the air
 	# itself carries it (DustTrails); without (Low, the browser) these do.
-	pm = _pm(Vector3.UP, 40.0, 0.3, 1.0, Vector3(0, 0.22, 0) + WIND * 0.45, 2.6 * size, 4.4 * size)
+	# (no drag to speak of: a drag stronger than the lift pins the cloud to
+	# the ground, where it sits as flat blobs half buried in the road)
+	pm = _pm(Vector3.UP, 35.0, 0.5, 1.2, Vector3(0, 0.12, 0) + WIND * 0.5, 3.4 * size, 5.6 * size)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.4, 0.3, 0.6) if track else Vector3(1.2 * size, 0.3, 0.6)
-	pm.damping_min = 0.6
-	pm.damping_max = 1.2
+	pm.damping_min = 0.08
+	pm.damping_max = 0.16
 	pm.angular_velocity_min = -8.0
 	pm.angular_velocity_max = 8.0
-	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.35, 1.0), Vector2(1, 1.7)])
-	pm.color_ramp = _ramp([0.0, 0.2, 0.6, 1.0], [Color(0.55, 0.5, 0.41, 0.0), Color(0.55, 0.5, 0.41, 0.34), Color(0.58, 0.54, 0.46, 0.2), Color(0.6, 0.56, 0.49, 0.0)])
+	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.35, 1.0), Vector2(1, 2.0)])
+	# (paler than the ground it comes off: fine dust catches the sun)
+	pm.color_ramp = _ramp([0.0, 0.15, 0.6, 1.0], [Color(0.8, 0.73, 0.6, 0.0), Color(0.8, 0.73, 0.6, 0.42), Color(0.82, 0.77, 0.66, 0.22), Color(0.84, 0.8, 0.71, 0.0)])
 	pm.scale_min *= DUST_GROW
 	pm.scale_max *= DUST_GROW
-	var b := _sys(int(10 * size) if track else int(16 * size), 6.5, pm, dust_smoke_mat)
+	# (puffs close enough together at road speed to join into one plume)
+	var b := _sys(int(28 * size) if track else int(48 * size), 6.5, pm, dust_smoke_mat)
 	b.one_shot = false
 	b.explosiveness = 0.0
 	b.randomness = 0.4
 	b.emitting = false
-	baked(b, DUST_F0 + 6.0, DUST_F1 + 8.0, 0.75)
+	baked(b, DUST_F0 + 14.0, DUST_F1 + 10.0, 1.0)
 	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
 	b.name = "Billow"
+	b.position.y = 0.6
 	var billow := part(b)
 	near.add_child(billow)
 	near.set_meta(&"billow", billow)
