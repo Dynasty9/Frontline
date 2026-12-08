@@ -3841,7 +3841,7 @@ func start_demolish(st: Structure) -> void:
 
 func _demolish_tick(dt: float) -> void:
 	var st := task_ent as Structure
-	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0:
+	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == team):
 		task = ""
 		if squad:
 			squad.on_charges_set(st)
@@ -3867,7 +3867,7 @@ func _demolish_tick(dt: float) -> void:
 	_face(Basis(Vector3.UP, st.yaw) * Vector3.RIGHT * signf((Basis(Vector3.UP, st.yaw).inverse() * (position - st.position)).x + 0.001), dt, 8.0)
 	act = Act.BUILD
 	posture = Post.CROUCH
-	if not st.add_charge(float(udef.get("build", 1.0)) * dt, team):
+	if not st.add_charge(float(udef.get("build", 1.0)) * dt, team, squad != null and squad.demolish_hold):
 		task = ""
 		if squad:
 			squad.on_charges_set(st)

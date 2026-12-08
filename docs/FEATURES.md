@@ -958,6 +958,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
   with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
   the same bridge, the charges already laid are lost and the work starts again.
+  The AI commander holds the rivers by its bases the same way (`CommanderAI._bridges`). Once its barracks is up, its
+  engineers rig each bridge within 260 m of one of its FOBs in turn, leaving the charges armed rather than lit (a
+  reserved demolition: `Structure.armed`), because laying them takes too long to start once the enemy is in rifle
+  range. When the enemy comes at a rigged bridge from the far side (armour, or three or more men, seen within 120 m)
+  the commander fires it, after a two-second delay (`detonate`), unless its own men or vehicles are still on the
+  spans. If the enemy reaches a bridge that isn't rigged, free engineers blow it outright. A fallen bridge near its
+  bases is mended once no enemy has been near it for 30 s, then rigged again. A recruit commander doesn't do any of
+  this. `--scenario=bridge_ai` shows the whole cycle.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers

@@ -3933,6 +3933,8 @@ func _bridge_check() -> void:
 ## was on them goes in too.
 func _bridge_down() -> void:
 	wrecked = true
+	charge = 0.0
+	armed = false
 	net_dirty = true
 	hp = 0.0
 	world.stat("bridge_down")
@@ -3965,8 +3967,13 @@ func _bridge_down() -> void:
 var charge := 0.0
 var charge_team := -1
 var fuse_t := -1.0
+## The charges are all set but held, wired to fire when the enemy comes (a
+## reserved demolition: fire_charges).
+var armed := false
 ## The fuse: long enough for the men who lit it to get off the spans.
 const FUSE := 10.0
+## Held charges fired from the bank: no one's out there to get clear.
+const FIRE_DELAY := 2.0
 
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
@@ -3976,20 +3983,38 @@ func can_demolish() -> bool:
 
 ## (server) An engineer's work laying charges on the bridge. Another side's
 ## half-laid charges are pulled off first (they're found, and cut away).
-## When they're all set the fuse is lit. True while there's more to lay.
-func add_charge(amount: float, by_team: int) -> bool:
-	if not can_demolish() or fuse_t >= 0.0:
+## When they're all set the fuse is lit, unless they're to be held for the
+## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
+## True while there's more to lay.
+func add_charge(amount: float, by_team: int, hold := false) -> bool:
+	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
 		return false
 	if by_team != charge_team:
 		charge = 0.0
+		armed = false
 		charge_team = by_team
 	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
 	if charge < 1.0:
 		return true
+	if hold:
+		armed = true
+		world.stat("bridge_rigged")
+		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+		return false
 	fuse_t = FUSE
 	world.stat("bridge_charged")
 	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
 	return false
+
+
+## (server) The held charges fired: the bridge goes in a moment.
+func fire_charges(by_team: int) -> bool:
+	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
+		return false
+	armed = false
+	fuse_t = FIRE_DELAY
+	world.stat("bridge_fired")
+	return true
 
 
 ## (server) The fuse burning down, and the charges going off.
@@ -3999,6 +4024,7 @@ func _fuse_tick(dt: float) -> void:
 	if not can_demolish():
 		fuse_t = -1.0  # (brought down some other way first)
 		charge = 0.0
+		armed = false
 		return
 	fuse_t -= dt
 	if fuse_t > 0.0:

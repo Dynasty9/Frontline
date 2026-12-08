@@ -1196,6 +1196,33 @@ func scenario(sname: String) -> void:
 					eng.order_demolish(span))
 			if OS.has_environment("FL_DEBUG_BRIDGE"):
 				print("BRIDGEBLOW bridge at x=%.1f" % cx)
+		"bridge_ai":
+			# the Coalition's commander holding the river: his engineers rig the
+			# road bridge to blow while it's quiet, and when a Rebel cell comes
+			# down the far bank for it he fires it in their faces, a rifle squad
+			# covering the bank. When the Rebels have pulled back and it's been
+			# quiet a while, he has it mended. (Only his bridge work runs: the squads
+			# are the scenario's, CommanderAI._bridges.)
+			_bridge_river()
+			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-18, 0, 8), Vector3(-1, 0, 0))
+			var cells := [r.spawn_squad("fighter_cell", 1, b, Vector3(-200, 0, -6))]
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(func():
+					for c: Squad in cells:
+						c.order_move(Vector3(20, 0, 0), Vector3(1, 0, 0)))
+				world.get_tree().create_timer(80.0, true, true).timeout.connect(func():
+					for c: Squad in cells:
+						c.order_move(Vector3(-240, 0, 0), Vector3(-1, 0, 0)))
+				if a < 0:
+					var cmdr := CommanderAI.new(world, 0)
+					var look := func(again: Callable) -> void:
+						if is_instance_valid(world) and world.winner < 0:
+							cmdr._bridges(cmdr._my_squads())
+							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

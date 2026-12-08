@@ -142,6 +142,7 @@ func tick(dt: float) -> void:
 	_illuminate(sqs)
 	_recon()
 	_paradrop()
+	_bridges(sqs)
 	_economy(sqs)
 	_production(sqs)
 	_military(sqs)
@@ -649,6 +650,124 @@ func _my_structs(kind := "", built_only := false) -> Array:
 	return out
 
 
+## How near one of our FOBs a bridge has to be for us to look after it: blow
+## it in the enemy's face, mend it when it's ours to use again.
+const BRIDGE_WATCH := 260.0
+## Seen this near a bridge, on the far side from us, the enemy is coming over it.
+const BRIDGE_THREAT := 120.0
+## A fallen bridge is mended once no enemy has been seen this near it for this long.
+const BRIDGE_QUIET := 30.0
+## When each fallen bridge near us last had the enemy about it (eid -> time).
+var _bridge_hot := {}
+
+
+## Engineers sent to blow a bridge (Squad.order_demolish), still at it.
+func _blowing(sq: Squad) -> bool:
+	var st := sq.build_target as Structure
+	return st != null and st.skind == "bridge" and st.can_demolish()
+
+
+## The bridges by our bases, as a commander holding a river line uses them.
+## Once the base is up (a barracks built), his engineers rig each in turn to
+## blow and leave the charges held, a reserved demolition: the work takes them
+## half a minute and more, too long to start with the enemy already in rifle
+## range. When the enemy comes at a rigged bridge from the far side (his
+## armour, or a few of his men, seen close by) it's fired, unless our own men
+## are still on it. One the enemy's coming at that isn't rigged yet is blown
+## outright if engineers are free. One that's down, with no enemy about it for
+## a while, is mended, so our own side can use it again.
+func _bridges(sqs: Array) -> void:
+	if skill < 0.5:
+		return  # (a green commander doesn't think of it)
+	var engs := []
+	for sq in sqs:
+		if _is_engineer_squad(sq) and sq.alive_members().size() >= 2:
+			engs.append(sq)
+	var settled := not _my_structs("barracks", true).is_empty()
+	var rigging := false
+	for sq in engs:
+		rigging = rigging or _blowing(sq)
+	for st: Structure in world.structures:
+		if st.skind != "bridge" or st.gone or st.variant == BridgeModels.QUAY or not st.built:
+			continue
+		var home := 1e9
+		var home_p := Vector3.ZERO
+		for f in world.rules.fobs(team):
+			var d := Defs.flat(f.position - st.position).length()
+			if d < home:
+				home = d
+				home_p = f.position
+		if home > BRIDGE_WATCH:
+			continue
+		var along := Basis(Vector3.UP, st.yaw) * Vector3(0, 0, 1)
+		var ours := signf(along.dot(home_p - st.position))
+		var coming := 0
+		var friends := false
+		var span := st.size.z * 0.5 + 2.0
+		for s in world.soldiers_near(st.position, BRIDGE_THREAT):
+			if s.life != Soldier.Life.ALIVE:
+				continue
+			if s.team == team:
+				friends = friends or Defs.flat(s.position - st.position).length() < span
+			elif s.team >= 0 and s.visible_to_team(team):
+				coming += 1 if signf(along.dot(s.position - st.position)) != ours else 0
+		for v in world.vehicles_near(st.position, BRIDGE_THREAT):
+			if v.gone or v.is_air():
+				continue
+			if v.team == team:
+				friends = friends or Defs.flat(v.position - st.position).length() < span
+			elif v.team >= 0 and v.visible_to_team(team):
+				coming += 3 if signf(along.dot(v.position - st.position)) != ours else 0
+		var staffed := false
+		for sq in engs:
+			if sq.build_target == st:
+				staffed = true
+		if st.can_demolish():
+			var ours_armed: bool = st.armed and st.charge_team == team
+			if coming >= 3 and ours_armed:
+				if not friends:
+					world.stat("ai_bridge_fire")
+					_cmd({"t": "detonate", "target": st.eid})
+			elif coming >= 3 and not staffed and st.fuse_t < 0.0:
+				var best := _nearest_free(engs, st.position, 200.0)
+				if best:
+					world.stat("ai_bridge_blow")
+					_cmd({"t": "demolish", "squads": [best.sid], "target": st.eid})
+			elif settled and not ours_armed and not staffed and not rigging and coming == 0:
+				var rigger := _nearest_free(engs, st.position, BRIDGE_WATCH)
+				if rigger:
+					rigging = true
+					world.stat("ai_bridge_rig")
+					_cmd({"t": "demolish", "squads": [rigger.sid], "target": st.eid, "hold": true})
+			continue
+		if not st.wrecked:
+			continue
+		if coming > 0 or _enemy_near(st.position, BRIDGE_THREAT * 0.5):
+			_bridge_hot[st.eid] = world.time
+			continue
+		if staffed or world.time - float(_bridge_hot.get(st.eid, -1e9)) < BRIDGE_QUIET:
+			continue
+		var fixer := _nearest_free(engs, st.position, BRIDGE_WATCH)
+		if fixer:
+			world.stat("ai_bridge_mend")
+			_cmd({"t": "work", "squads": [fixer.sid], "target": st.eid})
+
+
+## The nearest engineers within reach not already on a job of their own.
+func _nearest_free(engs: Array, p: Vector3, reach: float) -> Squad:
+	var best: Squad = null
+	var bd := reach
+	for sq: Squad in engs:
+		if sq.build_target != null and is_instance_valid(sq.build_target) and not sq.build_target.gone \
+				and (sq.build_target.needs_work() or _blowing(sq)):
+			continue
+		var d := Defs.flat(sq.centroid() - p).length()
+		if d < bd:
+			bd = d
+			best = sq
+	return best
+
+
 func _is_engineer_squad(sq: Squad) -> bool:
 	for m in sq.members:
 		if m.udef.get("engineer", false) and m.life == Soldier.Life.ALIVE:
@@ -710,7 +829,7 @@ func _economy(sqs: Array) -> void:
 		var best: Squad = null
 		var bd := 1e9
 		for sq in engs:
-			if sq.build_target != null and not sq.build_target.gone and sq.build_target.needs_work():
+			if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 				continue
 			var d: float = Defs.flat(sq.centroid() - st.position).length()
 			if d < bd:

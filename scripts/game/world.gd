@@ -3015,7 +3015,12 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				var eng := sqs.filter(func(sq: Squad) -> bool: return sq.has_engineer())
 				take_command(peer, eng, [])
 				for sq: Squad in eng:
-					sq.order_demolish(br)
+					sq.order_demolish(br, bool(d.get("hold", false)))
+		"detonate":
+			# a bridge rigged to blow (by this side) fired from the bank
+			var rb: Entity = entities.get(int(d.get("target", 0)))
+			if rb is Structure and rb.skind == "bridge":
+				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
 			if st is Structure and st.team == team:
