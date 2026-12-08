@@ -48,45 +48,103 @@ static var _panes := {}
 ## its inside face none (from inside the house there's no room to see beyond
 ## the glass, only the street). Cached: a town's windows come in a few sizes.
 static func pane(cell: Vector2, off: Vector2, size: Vector2, depth: float) -> ArrayMesh:
-	var key := "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f" % [cell.x, cell.y, off.x, off.y, size.x, size.y, depth]
+	return glass([UNIT_PANE], cell, off, size, depth)
+
+
+## The square of a whole pane, in a unit pane's coordinates (glass()).
+const UNIT_PANE := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]
+
+
+## Glass cut to `outlines` (each a convex outline in a unit pane's
+## coordinates, scaled to `cell`), in a pane of `cell` whose middle is `off`
+## from the middle of a window of `size` with a room `depth` deep behind it: a
+## sheet 12 mm thick whose outside face carries the room (as pane()). What's
+## left of a broken pane, its shards in the putty, shows the room through it
+## as a whole pane does (the room seen through the hole is opening()'s).
+static func glass(outlines: Array, cell: Vector2, off: Vector2, size: Vector2, depth: float) -> ArrayMesh:
+	var key := "%s|%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f" % [str(outlines), cell.x, cell.y, off.x, off.y, size.x, size.y, depth]
 	var m: ArrayMesh = _panes.get(key)
 	if m != null:
 		return m
-	var hx := cell.x * 0.5
-	var hy := cell.y * 0.5
 	var hz := 0.006
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var uv := PackedVector2Array()
-	# (a box's six faces, as BoxMesh winds them: outside +z first)
-	var faces := [
-		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), hz, true],
-		[Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0), hz, false],
-		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0), hx, false],
-		[Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0), hx, false],
-		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1), hy, false],
-		[Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), hy, false],
-	]
-	var half := Vector3(hx, hy, hz)
-	for f: Array in faces:
-		var fn: Vector3 = f[0]
-		var fu: Vector3 = f[1]
-		var fv: Vector3 = f[2]
-		var c := fn * float(f[3])
-		var eu := fu * absf(fu.dot(half))
-		var ev := fv * absf(fv.dot(half))
-		var corners := [c - eu - ev, c + eu - ev, c + eu + ev, c - eu + ev]
-		for i: int in [0, 2, 1, 0, 3, 2]:
-			var p: Vector3 = corners[i]
-			v.append(p)
-			n.append(fn)
-			uv.append(pack(off + Vector2(p.x, p.y), size, depth) if bool(f[4]) else Vector2.ZERO)
+	# (plain arrays, filled by _tri: a packed one would be copied into it)
+	var v: Array[Vector3] = []
+	var n: Array[Vector3] = []
+	var uv: Array[Vector2] = []
+	for outline: Array in outlines:
+		var pts: Array[Vector2] = []
+		for p: Vector2 in outline:
+			pts.append(p * cell)
+		var c := Vector2.ZERO
+		for p in pts:
+			c += p
+		c /= pts.size()
+		var count := pts.size()
+		var p0 := pts[0]
+		for i in range(1, count - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			# outside (the room on its UVs) and inside, fanned from a corner
+			_tri(v, n, uv, [Vector3(p0.x, p0.y, hz), Vector3(a.x, a.y, hz), Vector3(b.x, b.y, hz)], Vector3.BACK, off, size, depth)
+			_tri(v, n, uv, [Vector3(p0.x, p0.y, -hz), Vector3(a.x, a.y, -hz), Vector3(b.x, b.y, -hz)], Vector3.FORWARD)
+		for i in count:
+			var a := pts[i]
+			var b := pts[(i + 1) % count]
+			# and the edge between
+			var e := b - a
+			var side := Vector3(e.y, -e.x, 0.0).normalized()
+			if side.dot(Vector3(a.x - c.x, a.y - c.y, 0.0)) < 0.0:
+				side = -side
+			_tri(v, n, uv, [Vector3(a.x, a.y, hz), Vector3(b.x, b.y, hz), Vector3(b.x, b.y, -hz)], side)
+			_tri(v, n, uv, [Vector3(a.x, a.y, hz), Vector3(b.x, b.y, -hz), Vector3(a.x, a.y, -hz)], side)
+	return _commit(key, v, n, uv)
+
+
+## Where a pane of `cell` has gone (blown in, nothing left in the frame or
+## only shards round its edge), the room behind is seen with no glass between:
+## one face, toward the street, just inside where the glass was, carrying the
+## room as a pane's outside face does, drawn with the open-window material
+## (Mats `glass_open`: the room alone, no sheen of glass over it). From inside
+## the house it isn't there at all (its back is culled), so the street shows.
+static func opening(cell: Vector2, off: Vector2, size: Vector2, depth: float) -> ArrayMesh:
+	var key := "open|%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f" % [cell.x, cell.y, off.x, off.y, size.x, size.y, depth]
+	var m: ArrayMesh = _panes.get(key)
+	if m != null:
+		return m
+	# (plain arrays, filled by _tri: a packed one would be copied into it)
+	var v: Array[Vector3] = []
+	var n: Array[Vector3] = []
+	var uv: Array[Vector2] = []
+	var h := cell * 0.5
+	var z := -0.01
+	_tri(v, n, uv, [Vector3(-h.x, -h.y, z), Vector3(h.x, -h.y, z), Vector3(h.x, h.y, z)], Vector3.BACK, off, size, depth)
+	_tri(v, n, uv, [Vector3(-h.x, -h.y, z), Vector3(h.x, h.y, z), Vector3(-h.x, h.y, z)], Vector3.BACK, off, size, depth)
+	return _commit(key, v, n, uv)
+
+
+## One triangle facing `normal` (wound to face it, as Godot's front faces
+## are), its UVs the room's when given the window (`size` not zero).
+static func _tri(v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2], t: Array, normal: Vector3, off := Vector2.ZERO, size := Vector2.ZERO, depth := 0.0) -> void:
+	var a: Vector3 = t[0]
+	var b: Vector3 = t[1]
+	var c: Vector3 = t[2]
+	if (b - a).cross(c - a).dot(normal) > 0.0:
+		var s := b
+		b = c
+		c = s
+	for p: Vector3 in [a, b, c]:
+		v.append(p)
+		n.append(normal)
+		uv.append(pack(off + Vector2(p.x, p.y), size, depth) if size != Vector2.ZERO else Vector2.ZERO)
+
+
+static func _commit(key: String, v: Array[Vector3], n: Array[Vector3], uv: Array[Vector2]) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	m = ArrayMesh.new()
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(v)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(n)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
+	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	Mats.keep_arrays(m, arrays)
 	_panes[key] = m

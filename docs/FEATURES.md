@@ -1841,13 +1841,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen and a street has 16 x 2 x 8 of them; shop windows look into shops. The browser's renderer has no texture to
   spare (ShaderBudget), so there the box is coloured face by face instead, the floor, ceiling, back and side walls,
   with a card for a table, a dresser or a sofa. Either way a curtain may hang half drawn just inside the glass. What
-  the shader needs to know rides on each whole pane's UVs (`WindowRooms.pack`: the point's place on the window, the
+  the shader needs to know rides on each pane's UVs (`WindowRooms.pack`: the point's place on the window, the
   window's size, the room's depth), kept through merging for the `interior_rooms` surfaces (`glass`, `window_lit`);
-  other glass (shards, lanterns, vehicles) has UVs under 16 and shows no room. By day a room takes the light in at the
+  other glass (lanterns, vehicles) has UVs under 16 and shows no room. A pane blown in shows the same room through
+  the hole (`WindowRooms.opening`: one face toward the street, `glass_open` / `window_open_lit`, the room with no
+  glass sheen over it), and the shards left in its putty carry the room as a whole pane does (`WindowRooms.glass`). By day a room takes the light in at the
   window (`room_day`, a shader global from `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by
   the mood), darker toward the back; by night a room with its lamp lit shows as its lamps light it, as bright as the
   glass's own glow (so a hearth's flicker too), and the rest stay dark, as does every room in a house gone dark. A
-  Fresnel term hands a pane seen at a grazing angle back to its reflection. No mesh is added.
+  Fresnel term hands a pane seen at a grazing angle back to its reflection. The only mesh added is the hole's one face.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it

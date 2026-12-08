@@ -46,6 +46,9 @@ caption = "Matched house and shop parallax, daylight then darker lighting. Separ
   own lamps, and a fire still flickers. A house that has been hit and gone dark shows dark rooms.
 - **Glass still reads as glass.** Seen at a low angle down the street, a pane reflects the sky and the street
   instead of showing the room.
+- **Broken panes show the room too.** Where a pane has been blown in, you see the same room through the hole, with
+  no glass over it, and the shards left in the frame show it as the glass does. Before, a broken pane showed a flat dark
+  shape.
 - Upstairs rooms look as deep as the house is, and shop windows show deeper rooms.
-- No extra models are added: each pane draws its room itself. In the browser the rooms are simpler: plain walls,
+- No furniture models are added: each pane draws its room itself. In the browser the rooms are simpler: plain walls,
   floor and a piece of furniture.

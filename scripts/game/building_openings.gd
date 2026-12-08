@@ -233,8 +233,9 @@ static func frame_shape(w: float, h: float, mullions: int, transom: float) -> Ar
 
 
 ## The panes between the bars of a frame at `fp`: each one whole, cracked to
-## the shards still in its putty, or gone. A whole pane shows the room behind
-## it, `room` metres deep (WindowRooms: the glass shader draws it).
+## the shards still in its putty, or gone. Every pane shows the room behind
+## it, `room` metres deep (WindowRooms: the glass shader draws it), through
+## the glass or through the hole where it was.
 static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, transom: float, whole: float, cracked: float, glass := "glass", tape := false, room := WindowRooms.DEPTH) -> void:
 	var fw := 0.07
 	var cols := mullions + 1
@@ -266,28 +267,24 @@ static func panes(k: BuildingKit, fp: Vector3, size: Vector2, mullions: int, tra
 					var ang := atan2(cell.y, cell.x)
 					for s: float in [-1.0, 1.0]:
 						k.plate(Vector3(cell.length() - 0.02, 0.035, 0.004), mid + Vector3(0, 0, 0.009), "paint", Color(0.8, 0.75, 0.62), Vector3(0, 0, s * ang))
-			elif k.rng.randf() < cracked:
-				var shard := shard_mesh(k.rng.randi() % 4)
-				k.part(shard, "glass", Transform3D(Basis.from_scale(Vector3(cell.x, cell.y, 1.0)), mid), GLASS, false)
+			else:
+				# blown in: the room seen through the hole, and what glass is left
+				# in the putty shows it too, as the whole panes beside it do
+				var off := Vector2(mid.x - fp.x, mid.y - fp.y)
+				k.part(WindowRooms.opening(cell, off, size, room), "window_open_lit" if glass == "window_lit" else "glass_open", Mats.place(mid), Color.BLACK, false)
+				if k.rng.randf() < cracked:
+					k.part(WindowRooms.glass(SHARDS[k.rng.randi() % 4], cell, off, size, room), glass, Mats.place(mid), GLASS, false)
 
 
 ## Broken glass left in a frame: a few jagged triangles along the edges of a
-## unit pane (scaled to the pane), four ways it can break.
-static func shard_mesh(i: int) -> ArrayMesh:
-	# (corners of a unit pane: the glass that's left clings to the putty)
-	var sets := [
-		[[Vector2(-0.5, -0.5), Vector2(-0.05, -0.5), Vector2(-0.5, 0.1)], [Vector2(0.5, 0.5), Vector2(0.5, 0.12), Vector2(0.26, 0.5)]],
-		[[Vector2(-0.5, 0.5), Vector2(0.12, 0.5), Vector2(-0.5, 0.18)], [Vector2(0.5, -0.5), Vector2(0.5, -0.12), Vector2(0.2, -0.5)]],
-		[[Vector2(-0.5, -0.5), Vector2(0.3, -0.5), Vector2(-0.18, -0.3)], [Vector2(-0.5, 0.5), Vector2(-0.5, 0.25), Vector2(-0.3, 0.5)]],
-		[[Vector2(0.5, 0.5), Vector2(-0.15, 0.5), Vector2(0.5, 0.0)], [Vector2(-0.5, -0.5), Vector2(-0.5, -0.28), Vector2(-0.32, -0.5)]],
-	]
-	return BuildingKit.shape("shards|%d" % i, func() -> Array:
-		var out: Array = []
-		var j := 0
-		for tri: Array in sets[i]:
-			out.append([BuildingKit.extrusion("shard|%d|%d" % [i, j], PackedVector2Array(tri), 0.008), Transform3D.IDENTITY])
-			j += 1
-		return out)
+## unit pane (scaled to the pane), four ways it can break (the corners: the
+## glass that's left clings to the putty).
+const SHARDS := [
+	[[Vector2(-0.5, -0.5), Vector2(-0.05, -0.5), Vector2(-0.5, 0.1)], [Vector2(0.5, 0.5), Vector2(0.5, 0.12), Vector2(0.26, 0.5)]],
+	[[Vector2(-0.5, 0.5), Vector2(0.12, 0.5), Vector2(-0.5, 0.18)], [Vector2(0.5, -0.5), Vector2(0.5, -0.12), Vector2(0.2, -0.5)]],
+	[[Vector2(-0.5, -0.5), Vector2(0.3, -0.5), Vector2(-0.18, -0.3)], [Vector2(-0.5, 0.5), Vector2(-0.5, 0.25), Vector2(-0.3, 0.5)]],
+	[[Vector2(0.5, 0.5), Vector2(-0.15, 0.5), Vector2(0.5, 0.0)], [Vector2(-0.5, -0.5), Vector2(-0.5, -0.28), Vector2(-0.32, -0.5)]],
+]
 
 
 ## A shutter hung on the jamb at `hinge`, `size` its leaf, swinging out along

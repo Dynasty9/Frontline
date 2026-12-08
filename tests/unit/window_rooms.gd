@@ -82,14 +82,46 @@ func test_panes_carry_their_window_on_their_uvs() -> void:
 		var mi := child as MeshInstance3D
 		if Mats.base_of(mi.material_override) not in [Mats.get_mat("glass"), Mats.get_mat("window_lit")]:
 			continue
-		var su = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
-		if su == null:
-			continue  # (a shard of a broken pane: no room behind it)
+		var su: PackedVector2Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 		for u: Vector2 in su:
 			if u.y >= WindowRooms.SPAN:
 				depths[float(WindowRooms.unpack(u)[2])] = true
 	check(depths.has(4.0) and depths.has(4.5), "front rooms reach 4 m in, end rooms 4.5 (%s)" % [depths.keys()])
 	sk.sink.root.free()
+
+
+func test_a_broken_pane_shows_its_room_through_the_hole() -> void:
+	# the window's panes all blown in, shards left in the putty of each
+	var root := Node3D.new()
+	var k := BuildingKit.nodes(root)
+	BuildingOpenings.window(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"glazing": 0.0, "cracked": 1.0, "room": 4.0})
+	var holes := 0
+	var shards := 0
+	for child in root.get_children():
+		var mi := child as MeshInstance3D
+		var base := Mats.base_of(mi.material_override)
+		if base != Mats.get_mat("glass_open") and base != Mats.get_mat("glass"):
+			continue
+		var arr := mi.mesh.surface_get_arrays(0)
+		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var outside := 0
+		for i in uvs.size():
+			if ns[i].z > 0.9:
+				check(uvs[i].y >= WindowRooms.SPAN and is_equal_approx(float(WindowRooms.unpack(uvs[i])[2]), 4.0), "what faces the street carries the room (%s)" % uvs[i])
+				outside += 1
+		check(outside > 0, "it faces the street")
+		if base == Mats.get_mat("glass_open"):
+			holes += 1
+			check(uvs.size() == 6, "a hole is one face toward the street, none inward (%d corners)" % uvs.size())
+		else:
+			shards += 1
+	check(holes == 4, "every gone pane has the room behind its hole (%d of 4)" % holes)
+	check(shards == 4, "the shards left show the room as glass does (%d)" % shards)
+	check(Mats.get_mat("glass_open").get_shader_parameter("room_open") == true and Mats.get_mat("glass").get_shader_parameter("room_open") != true, "a hole shows the room with no glass over it")
+	check(Mats.get_mat("window_open_lit").get_shader_parameter("lit") == 1.0, "a lit room's lamp shows through its broken panes")
+	check(Mats.SURFACE_SHADER.contains("room_open ? 1.0"), "the shader draws a hole's room with no glass sheen")
+	root.free()
 
 
 func test_a_window_keeps_its_room() -> void:

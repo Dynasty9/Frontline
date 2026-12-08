@@ -1860,6 +1860,15 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0, "interior_rooms": true}
+		"glass_open", "window_open_lit":
+			# where a pane has gone: the room behind it, with no glass between
+			# to darken it or mirror the street (WindowRooms.opening); lit, the
+			# lamp in the room shows through the hole as through the glass
+			var open := {"pattern": PLAIN, "col_a": Color(0, 0, 0), "rough": 1.0, "metal": 0.0, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0, "interior_rooms": true, "room_open": true}
+			if kind == "window_open_lit":
+				open["col_c"] = Color(1.1, 0.66, 0.3)
+				open["lit"] = 1.0
+			return open
 		"glass_blind":
 			# a window with a venetian blind let down behind it: the glass's
 			# sheen lying over the slats, a couple of inches apart (the wood
@@ -2070,6 +2079,7 @@ uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as
 uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
 uniform bool interior_rooms = false;  // a house's glass: shows the room behind it (WindowRooms)
+uniform bool room_open = false;  // where the pane has gone: the room alone, no glass over it (WindowRooms.opening)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D room_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;  // the rooms as painted (WindowRooms.ATLAS)
 #endif
@@ -4013,11 +4023,13 @@ void fragment() {
 				}
 				float cosv = -rd.z;
 				float fres = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
-				float through = (1.0 - fres) * 0.75;
+				float through = room_open ? 1.0 : (1.0 - fres) * 0.75;
 				room *= through;
 				EMISSION = OUTPUT_IS_SRGB ? pow(room, vec3(1.0 / 2.2)) : room;
-				// (the dull sheen of old glass gives way to what's behind it)
+				// (the dull sheen of old glass gives way to what's behind it;
+				// through a hole there is no glass, and nothing on it to light)
 				ALBEDO *= mix(1.0, 0.55, through);
+				if (room_open) { ALBEDO = vec3(0.0); SPECULAR = 0.0; }
 			}
 		}
 	}

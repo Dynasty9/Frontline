@@ -16,7 +16,7 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-day-after.jpg",
-      "sha256": "f48742f87cbbabb9f5ea5ae9851f1462a38522a16116940dd797b87c84d6bc72",
+      "sha256": "caafed70f5f1772b21f1256eefb700bcfa6c6176cebae1774f757d4b2c0037ba",
       "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=day --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
@@ -26,7 +26,7 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-golden-after.jpg",
-      "sha256": "5d485a619a69660deef9ea8b519bd7169936567c620d4b4cb3e1144b3463e73a",
+      "sha256": "c1cdb35540df9dc684a046bac6f86f80183ae44f2fd2e6c62e551e95b0363914",
       "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=golden --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
@@ -36,7 +36,7 @@
     },
     {
       "file": "changelog/unreleased/rooms-behind-windows/close-night-after.jpg",
-      "sha256": "9e9fa5f703ea1bf6c879f42ee1f80ec082f14d9c9dc0536dd5c6b8263b14b71f",
+      "sha256": "a439296ca4375562564447bb06ad4e89100609d236b0c12ac691913513e1d74f",
       "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
     },
     {
