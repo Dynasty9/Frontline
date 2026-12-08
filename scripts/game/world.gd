@@ -1163,6 +1163,14 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 		return "Too wide to bridge here (%d m at most), or there's a bridge in the way." % int(FIELD_BRIDGE_MAX)
 	var mid: Vector3 = sp[0]
 	var half := Vector2(3.5, float(sp[1]) * 0.5)
+	# (over the river, not along its edge: somewhere under it the water's deep)
+	var deep := false
+	var i := -half.y
+	while i <= half.y and not deep:
+		deep = terrain.base[terrain.idx_of(mid + Defs.dir_of(yaw) * i)] == TerrainMap.WATER
+		i += 1.0
+	if not deep:
+		return "A field bridge goes across the river, not along its edge."
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)

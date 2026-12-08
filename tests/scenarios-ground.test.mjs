@@ -285,6 +285,24 @@ scenarioTests([
     },
   },
   {
+    scenario: "bridge_cross",
+    seed: 1,
+    secs: 90,
+    does: "the Coalition's commander finds the river in the way of his attack, with no bridge over it, and has his engineers throw one field bridge across it from the FOB by the bank",
+    check: async (f) => {
+      assert.equal(f.n("ai_field_bridge"), 1, "he placed one field bridge, and once there was a way over, no more");
+      f.atLeast("built_bridge", 1, "the engineers got it across");
+      const bridges = await f.structures({ kind: "bridge" });
+      assert.equal(bridges.length, 1, "there's the one bridge");
+      const [b] = bridges;
+      assert.ok(b.built && b.team === 0, "the Coalition's, and up");
+      // (from bank to bank of the river down x = -40, 20 m wide: one end each side)
+      const half = b.size[2] / 2;
+      const xs = [b.pos[0] + Math.sin(b.yaw) * half, b.pos[0] - Math.sin(b.yaw) * half].sort((p, q) => p - q);
+      assert.ok(xs[0] < -46 && xs[1] > -30, `across the river, not along it (ends at x ${xs.map((x) => x.toFixed(1))})`);
+    },
+  },
+  {
     scenario: "marks",
     seed: 3,
     secs: 15,

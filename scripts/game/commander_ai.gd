@@ -143,6 +143,9 @@ func tick(dt: float) -> void:
 	_recon()
 	_paradrop()
 	_bridges(sqs)
+	var aim := _pick_target()
+	if aim:
+		_cross_river(sqs, aim.zone_c if aim.skind == "town" else aim.position)
 	_economy(sqs)
 	_production(sqs)
 	_military(sqs)
@@ -770,6 +773,75 @@ func _bridges(sqs: Array) -> void:
 		if fixer:
 			world.stat("ai_bridge_mend")
 			_cmd({"t": "work", "squads": [fixer.sid], "target": st.eid})
+
+
+## When the way to the enemy was last looked at for a river in it.
+var _cross_t := -1e9
+## Seconds between those looks (a route across the map is a long search).
+const CROSS_EVERY := 30.0
+## A road round that's this much longer than the straight line is no road.
+const CROSS_DETOUR := 1.6
+
+
+## The way from our front FOB to where we mean to attack cut by a river (its
+## bridges down, or none near): his engineers throw a field bridge across at
+## the narrowest place near the FOB that heads the right way, as an army
+## brings up its bridging train for an assault crossing. One at a time, and
+## only when the base can spare the supply.
+func _cross_river(sqs: Array, goal: Vector3) -> void:
+	if skill < 0.5 or world.time - _cross_t < CROSS_EVERY or world.water == null or world.water.is_empty():
+		return
+	_cross_t = world.time
+	var cost := int(Defs.BUILDINGS.field_bridge.cost)
+	if world.rules.supply_total(team) < cost + _fob_reserve():
+		return
+	for st: Structure in world.structures:
+		if st.skind == "bridge" and st.team == team and not st.built:
+			return  # (one going up already)
+	var engs := []
+	for sq in sqs:
+		if _is_engineer_squad(sq):
+			engs.append(sq)
+	var front := _front_fob()
+	if engs.is_empty() or front == null:
+		return
+	var from := world.nav.nearest_walkable(front.position, true)
+	var straight := Defs.flat(goal - from).length()
+	if straight < 150.0:
+		return
+	var route := world.nav.find_path(from, goal, true, team)
+	if not route.is_empty():
+		var length := 0.0
+		for i in route.size() - 1:
+			length += Defs.flat(route[i + 1] - route[i]).length()
+		var end_gap := Defs.flat(route[route.size() - 1] - goal).length()
+		if length < straight * CROSS_DETOUR and end_gap < 40.0:
+			return  # (there's a way)
+	# the narrowest water near the FOB, the crossing that leads most nearly
+	# towards the goal
+	var best := Vector3.INF
+	var best_yaw := 0.0
+	var best_score := INF
+	var r := 24.0
+	while r < Defs.FOB_EXPAND_RADIUS + 30.0:
+		for k in 24:
+			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
+			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
+				continue  # (from the deep water out: a span from the shallows runs along the bank)
+			var y := world.field_bridge_yaw(p)
+			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
+				continue
+			var sp := world.field_bridge_span(p, y)
+			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
+			if score < best_score:
+				best_score = score
+				best = p
+				best_yaw = y
+		r += 12.0
+	if best == Vector3.INF:
+		return
+	world.stat("ai_field_bridge")
+	_place("field_bridge", best, best_yaw, engs)
 
 
 ## The nearest engineers within reach not already on a job of their own.

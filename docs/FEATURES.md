@@ -967,6 +967,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   unless its own men or vehicles are still on the spans. If the enemy reaches a bridge that isn't rigged, free
   engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
   recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
+  When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
+  a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
+  has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
