@@ -20,6 +20,7 @@ var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
 var fords: Array = []  # [Vector3]: shallow across the river here
 var bridges: Array = []  # [[a, b, half width]]: road decks over the water (nothing carved under them)
 var deck := PackedByteArray()  # (1 m cells) on a bridge deck
+var riprap: RipRap  # the stone armouring the banks (worked out of the shapes above with the ground kinds)
 var mask: Image  # (view) R depth, G shore, B sea (vs fresh water), A water
 var version := 0
 
@@ -469,6 +470,11 @@ func paint_kinds() -> void:
 	if world.has_view:
 		_mbytes.resize(n * n * 4)
 	var changed := _pass(1, false, _decks(1, 0.0), _decks(1, 0.6, true))
+	# the banks' rip rap, from the shapes as they stand now (the bridges too)
+	riprap = RipRap.plan(self)
+	changed.append_array(riprap.paint(tm, deck))
+	if OS.has_environment("FL_DEBUG_WATER"):
+		print("RIPRAP painted: %d patches, %d cells" % [riprap.centres.size(), tm.riprap.count(1)])
 	# the cells whose kind changed: their cover and routes, from what they are now
 	tm.refresh_cells(changed)
 	if world.has_view:

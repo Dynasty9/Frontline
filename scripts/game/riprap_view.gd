@@ -1,0 +1,212 @@
+class_name RipRapView
+extends Node3D
+## (view) The banks' rip rap (RipRap): angular quarry stone tipped down the
+## bank from above the flood line to a couple of metres out under the water,
+## the biggest blocks at the toe where the current works hardest, grey and
+## ochre, darker and weed-stained where the water laps them. Twenty thousand
+## stones on a battle's map in a few dozen draw calls: a MultiMesh for each of
+## three broken-block shapes in each 64 m square, each stone its own size,
+## turn and shade.
+##
+## Laid out once the water and the ground are (Atmosphere.build_water), the
+## same on every peer from the same patches. Each stone sits on the ground as
+## it is now (the shader reads the ground's heights, so a shell hole in the
+## bank takes its stones down with it).
+
+const CHUNK := 64.0
+const STEP := 0.4  # (m between stones: they lie touching, a layer two deep in places)
+const VIS := 460.0  # past this the bank's own colour carries it
+
+## Stone as the shader draws it (linear): grey granite, ochre and buff
+## limestone, a dark basalt, and now and then broken concrete off a site.
+const PALETTE: Array[Color] = [Color(0.11, 0.11, 0.105), Color(0.14, 0.11, 0.07), Color(0.17, 0.15, 0.115), Color(0.065, 0.065, 0.062),
+	Color(0.13, 0.125, 0.115), Color(0.155, 0.125, 0.085), Color(0.095, 0.09, 0.08)]
+const CONCRETE := Color(0.19, 0.19, 0.18)
+
+var material: ShaderMaterial
+var stones := 0  # how many were laid
+
+
+## Lays the stones of `rr` on `world`'s banks (again, if they were laid before).
+func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
+	for c in get_children():
+		c.queue_free()
+	stones = 0
+	if rr == null or rr.is_empty():
+		return
+	if material == null:
+		material = ShaderMaterial.new()
+		material.shader = CloudShadow.make(MapDims.shader(SHADER))
+	material.set_shader_parameter("deform_tex", deform_tex)
+	material.set_shader_parameter("water_level", WaterMap.LEVEL)
+	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
+	var chunks := {}  # Vector2i -> [xf per mesh, custom per mesh]
+	var seen := {}  # (the grid points already looked at: the patches overlap)
+	var tm: TerrainMap = world.terrain
+	var water: WaterMap = world.water
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5eed
+	for pi in rr.centres.size():
+		var c := rr.centres[pi]
+		var r := rr.radii[pi]
+		var heavy := 1.25 if rr.kinds[pi] == RipRap.HARBOUR else 1.0
+		var gz0 := floori((c.z - r) / STEP)
+		var gx0 := floori((c.x - r) / STEP)
+		for gz in range(gz0, ceili((c.z + r) / STEP) + 1):
+			for gx in range(gx0, ceili((c.x + r) / STEP) + 1):
+				var key := Vector2i(gx, gz)
+				if seen.has(key):
+					continue
+				# (the stone's own place in its square of the grid: from the
+				# square, so it's the same whichever patch finds it first)
+				var x := (gx + 0.15 + 0.7 * _hash01(gx, gz, 1)) * STEP
+				var z := (gz + 0.15 + 0.7 * _hash01(gx, gz, 2)) * STEP
+				if Vector2(x - c.x, z - c.z).length_squared() >= r * r:
+					continue
+				seen[key] = true
+				var t := rr.at(x, z, pi)
+				if t == INF:
+					continue
+				var p := Vector3(x, 0.0, z)
+				if not Defs.in_map(p, 1.0) or water._in_bridge(x, z, 0.9):
+					continue
+				var i := tm.idx_of(p)
+				if tm.base[i] == TerrainMap.ROAD or tm.solid[i] > 0:
+					continue
+				_stone(chunks, rng, p, t, heavy, meshes.size())
+	for ck: Vector2i in chunks:
+		var parts: Array = chunks[ck]
+		for m in meshes.size():
+			var xf: Array = parts[0][m]
+			if xf.is_empty():
+				continue
+			add_child(_mm(meshes[m], xf, parts[1][m], tm))
+			stones += xf.size()
+	if OS.has_environment("FL_DEBUG_WATER"):
+		print("RIPRAP view: %d stones in %d squares" % [stones, chunks.size()])
+
+
+## One stone at `p`, `t` metres in from the waterline: the big ones at the
+## toe, in and under the water, smaller up the bank where they were tipped
+## and rolled down; some lie a second layer over the gaps.
+func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t: float, heavy: float, kinds: int) -> void:
+	var toe := smoothstep(-2.5, 0.8, t)
+	var s := lerpf(0.45, 0.85, toe) * rng.randf_range(0.75, 1.25) * heavy
+	var size := Vector3(s * rng.randf_range(0.85, 1.25), s * rng.randf_range(0.55, 0.8), s * rng.randf_range(0.75, 1.05)) * 0.5
+	var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3))
+	# (bedded in: a third of it under the stones and the silt round it; the
+	# odd one sits up on the others)
+	var lift := size.y * (0.35 if rng.randf() < 0.8 else 0.85)
+	var col: Color = CONCRETE if rng.randf() < 0.06 else PALETTE[rng.randi() % PALETTE.size()]
+	var k := rng.randf_range(0.8, 1.18)
+	var key := Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
+	if not chunks.has(key):
+		var xs: Array = []
+		var cs: Array = []
+		for m in kinds:
+			xs.append([])
+			cs.append([])
+		chunks[key] = [xs, cs]
+	var m := rng.randi() % kinds
+	chunks[key][0][m].append(Transform3D(basis * Basis.from_scale(size), Vector3(p.x, lift, p.z)))
+	chunks[key][1][m].append(Color(col.r * k, col.g * k, col.b * k, rng.randf()))
+
+
+static func _hash01(x: int, z: int, k: int) -> float:
+	return float(hash(Vector3i(x, z, k)) & 0xffff) / 65535.0
+
+
+func _mm(mesh: Mesh, xf: Array, cd: Array, tm: TerrainMap) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = xf.size()
+	var low := INF
+	var high := -INF
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_custom_data(i, cd[i])
+		var y: float = tm.deform_at(xf[i].origin)
+		low = minf(low, y)
+		high = maxf(high, y)
+	# (the transforms hold the height above the ground, which the shader adds)
+	var bounds := mm.get_aabb()
+	bounds.position.y += low - 2.0
+	bounds.size.y += high - low + 4.0
+	mm.custom_aabb = bounds
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = material
+	mi.visibility_range_end = VIS
+	mi.visibility_range_end_margin = 30.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return mi
+
+
+const SHADER := """
+shader_type spatial;
+uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
+uniform float water_level = -0.45;
+global uniform float rain_wet;  // (Atmosphere._wet_tick)
+global uniform float snow_cover;
+// TERRAIN_TEXTURE_HELPER
+// CLOUD_SHADOW
+varying vec3 wpos;
+varying vec3 tint;
+varying float grit;
+varying float low;
+
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float here = terrain_height(deform_tex, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+	// (no two alike: each block's corners pushed in or out by its own hash,
+	// its faces left flat: quarried, not rolled)
+	float knock = fract(sin(dot(VERTEX * 5.3 + INSTANCE_CUSTOM.a * 29.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	VERTEX *= 0.82 + 0.36 * knock;
+	low = VERTEX.y;
+	// on the ground as it is now (the transform's y is its height above it)
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, here, 0.0);
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tint = INSTANCE_CUSTOM.rgb;
+	grit = INSTANCE_CUSTOM.a;
+}
+
+float rr_noise(vec3 p) {
+	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+void fragment() {
+	// crystals and pits a few centimetres across, a blotch or two of lichen
+	// on the dry tops
+	float speck = rr_noise(wpos * 40.0 + grit * 13.0);
+	float blot = rr_noise(wpos * 3.1 + grit * 7.0);
+	vec3 col = tint * (0.8 + 0.32 * speck);
+	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));  // (faceted: broken stone)
+	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	col *= 0.82 + 0.3 * smoothstep(0.2, 0.9, up.y);
+	// the gaps between: the shade of the stones round it and the silt in them
+	col *= mix(0.55, 1.0, smoothstep(-0.25, 0.35, low));
+	float above = wpos.y - water_level;
+	// up out of the water's reach: pale and dry, a little lichen
+	col = mix(col, col * vec3(1.05, 1.08, 0.86) + vec3(0.02, 0.022, 0.012), step(0.86, blot) * smoothstep(0.8, 1.4, above) * smoothstep(0.4, 0.9, up.y));
+	// the band the water rises and falls over: dark with wet, green-brown
+	// with weed and a skin of silt, and darker still below the surface
+	float wet = 1.0 - smoothstep(0.08, 0.55, above);
+	col = mix(col, col * 0.52 * vec3(0.92, 1.0, 0.78) + vec3(0.012, 0.016, 0.006), wet);
+	float weed = smoothstep(0.22, 0.02, above) * smoothstep(-0.45, -0.05, above) * (0.45 + 0.55 * blot);
+	col = mix(col, vec3(0.045, 0.055, 0.022), weed * 0.6);
+	col *= 1.0 - rain_wet * 0.3;
+	if (snow_cover > 0.0) {
+		col = mix(col, vec3(0.78, 0.8, 0.85), snow_cover * smoothstep(0.45, 0.85, up.y) * step(0.3, above));
+	}
+	if (OUTPUT_IS_SRGB) {
+		col = mix(col * 12.92, 1.055 * pow(max(col, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col));
+	}
+	ALBEDO = col;
+	ROUGHNESS = mix(0.92, 0.35, max(wet, rain_wet * 0.6));
+	AO = mix(0.55, 1.0, smoothstep(-0.2, 0.3, low));
+	AO_LIGHT_AFFECT = 0.4;
+	// CLOUD_FRAGMENT cloud_sun(wpos)
+}
+"""

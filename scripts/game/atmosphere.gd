@@ -2908,6 +2908,7 @@ func _ground_ring(inner: float, outer: float) -> ArrayMesh:
 
 var water_view: WaterView
 var water_tex: ImageTexture
+var riprap_view: RipRapView  # the stone armouring the banks
 
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
@@ -2930,6 +2931,11 @@ func build_water(w: WaterMap) -> void:
 		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
 		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
+	if riprap_view == null:
+		riprap_view = RipRapView.new()
+		riprap_view.name = "RipRap"
+		add_child(riprap_view)
+	riprap_view.build(world, w.riprap, deform_tex)
 	if air:
 		air.survey()
 	if grass:

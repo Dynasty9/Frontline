@@ -429,6 +429,8 @@ func _blocked_job() -> BlockedJob:
 	# the water, and the sand and mud along its shores
 	if w.water and w.water.mask:
 		j.water = w.water.mask.get_data()
+	if w.terrain:
+		j.riprap = w.terrain.riprap.duplicate()
 	for t in 3:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
@@ -634,6 +636,7 @@ class BlockedJob:
 	var canopy := PackedByteArray()
 	var boxes: Array = []  # [centre, half size, yaw] (x, z)
 	var water := PackedByteArray()  # the water mask's pixels (RGBA8)
+	var riprap := PackedByteArray()  # the banks' stone (TerrainMap.riprap): no meadow grows up through it
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
 	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
@@ -666,6 +669,11 @@ class BlockedJob:
 				for x in MapDims.N:
 					i += 1
 					_shore(i, x, z)
+		if riprap.size() == blocked.size():
+			var i := riprap.find(1)
+			while i >= 0:
+				blocked[i] = 1
+				i = riprap.find(1, i + 1)
 		for poly in roads:
 			var pts: PackedVector3Array = poly
 			for i in range(pts.size() - 1):
