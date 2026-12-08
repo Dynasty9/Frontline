@@ -860,6 +860,23 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a living man stranded by a removed crossing is repositioned to the nearest safe bank. Road bridges and the harbour are key points the AI fights over. The water is laid
   out on the server as a few shapes and rasterized identically on every client. Erosion preserves the graded
   beach and both host and client carve the beds after the hills are in place.
+- **Rip rap** (`riprap.gd`; the look in `riprap_view.gd`). Where the water would scour a bank away it is armoured
+  with loose quarry stone: the outer bank of every tight bend in the river (where it curves tighter than about
+  a 105 m radius), round both ends of every bridge whatever its kind, both approaches of each ford, and the
+  shore for some 40 m either side of the harbour quay. The stone runs from a couple of metres out under the
+  water to four or five metres up the bank, thinning out at the ends of a stretch, its top edge ragged; by the
+  harbour the beach gives way to a revetment of heavier stone from the back of the sand out under the shallows. At
+  a bridge the stone runs right up to the deck's sides and carries on under it wherever it fits beneath the
+  slab, as an abutment's armour does (underfoot there it's the deck that counts). Nothing is sent over the network: every peer works the same patches
+  out of the water's shapes and the bridge list and marks the same ground cells (`TerrainMap.riprap`, a ground
+  kind of its own, "Rip rap"), never on a road, a bridge or under water. On the stones men move at about two
+  thirds of their pace and vehicles slower still (wheels worse than tracks), and routes go round them where
+  they can; a man lying among them is harder to hit (standing, they hide little), and the cover map counts
+  them as light cover, so men looking for somewhere to go to ground pick them. The stones are instanced (one
+  MultiMesh per 64 m square, three broken-block shapes, each stone its own size, tilt and shade of grey,
+  ochre or dark basalt, with the odd lump of broken concrete), the biggest at the toe, sitting on the ground
+  as it is now so a shell hole takes them down with it; the band the water laps is dark and wet with a green-
+  brown stain of weed, the dry tops paler with lichen. No grass grows up through them.
 - **How the water looks** (`water_view.gd`). The surface is drawn in tiles only where there's water. The sea
   runs two wave systems that cross: a swell from weather far out at sea, long and regular and coming in sets
   (its heading a little different on each map), and the wind's own shorter, steeper sea running offshore with

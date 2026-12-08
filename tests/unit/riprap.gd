@@ -1,0 +1,104 @@
+extends UnitTest
+## The banks' rip rap (RipRap): where it's laid, that every peer lays it the
+## same, and what it does to a man and a vehicle on it.
+
+var world: World
+var pts := PackedVector3Array()
+
+
+func before_each() -> void:
+	MapDims.configure(256, true)
+	TerrainMap.N = 256
+	TerrainMap.H = 128.0
+	TerrainMap.DN = 512
+	world = World.new()
+	world.has_view = false
+	world.settings = {"seed": 3}
+	world.terrain = TerrainMap.new(world)
+	world.water = WaterMap.new(world)
+	# a river straight down the west for its first half, then swinging in
+	# tight bends; a ford and a bridge (of a kind the map has never had) on the
+	# straight; the sea along the east with a harbour quay
+	var z := -140.0
+	while z <= 140.0:
+		pts.append(Vector3(-40.0 + (28.0 * sin(z * 0.03) if z > 0.0 else 0.0), 0, z))
+		z += 10.0
+	var w := world.water
+	w.rivers = [{"pts": pts, "w": 18.0}]
+	w.fords = [Vector3(-40, 0, -100)]
+	w.coast = {"x": 92.0, "s": 0.0}
+	w.bridges = [[Vector3(-54, 0, -60), Vector3(-26, 0, -60), 3.9, "pontoon"],
+		[Vector3(w.coast_x(0.0) - 8.0, 0, 0), Vector3(w.coast_x(0.0) + 26.0, 0, 0), 4.5, "quay"]]
+	w.paint_kinds()
+
+
+func after_each() -> void:
+	world.free()
+
+
+func _on(x: float, z: float) -> bool:
+	return world.terrain.riprap[world.terrain.idx_of(Vector3(x, 0, z))] == 1
+
+
+func test_armour_goes_where_the_water_scours() -> void:
+	var w := world.water
+	check(w.riprap != null and not w.riprap.is_empty(), "The banks get rip rap")
+	# the bend at z = 50 bulges east: its outer bank is the east one
+	var apex := pts[19]
+	eq(apex.z, 50.0)
+	check(_on(apex.x + 10.5, 50.0), "The outer bank of a tight bend is armoured")
+	check(not _on(apex.x - 10.5, 50.0), "The inner bank, where the river drops its silt, is not")
+	check(not _on(-50.5, -30.0) and not _on(-29.5, -30.0), "A straight reach away from everything is left as it is")
+	# the bridge's ends, on both banks either side of its deck
+	check(_on(-29.5, -54.0) and _on(-29.5, -66.0), "Round the east abutment")
+	check(_on(-50.5, -54.0) and _on(-50.5, -66.0), "Round the west abutment")
+	check(not _on(-29.5, -60.0) and not _on(-26.5, -60.0), "Never under the bridge itself")
+	# the ford's approaches
+	check(_on(-29.5, -100.0) and _on(-50.5, -100.0), "Both approaches to a ford")
+	# the harbour: the shore either side of the quay, not the open beach
+	check(_on(w.coast_x(14.0) - 2.0, 14.0) and _on(w.coast_x(-20.0) - 2.0, -20.0), "The shore by the quay")
+	check(not _on(w.coast_x(0.0) - 2.0, 0.0), "Not the quay's own footing")
+	check(not _on(w.coast_x(-100.0) - 2.0, -100.0), "The beach away from the harbour stays sand")
+	# up the bank, not across the field: a river's within a few metres of the
+	# water, the harbour's no further back than the beach goes
+	var i := world.terrain.riprap.find(1)
+	while i >= 0:
+		var c := world.terrain.center(i)
+		var up := -w.riprap.into(w.riprap.patch_at(c.x, c.z), c.x, c.z)
+		check(up < (5.0 if c.x < 0.0 else 12.0), "Stone at %s lies on a bank" % c)
+		i = world.terrain.riprap.find(1, i + 1)
+
+
+func test_every_peer_lays_the_same_stone() -> void:
+	var w := world.water
+	var before := world.terrain.riprap.duplicate()
+	var again := RipRap.plan(w)
+	eq(again.centres, w.riprap.centres, "patches")
+	eq(again.radii, w.riprap.radii, "their sizes")
+	# a joining player's copy of the shapes (World._lay_ground) comes out the same
+	var other := WaterMap.new(world)
+	other.from_dict(w.to_dict())
+	var theirs := RipRap.plan(other)
+	eq(theirs.centres, w.riprap.centres, "a peer's patches")
+	check(theirs.paint(world.terrain, w.deck).is_empty(), "Painted again it changes nothing")
+	check(world.terrain.riprap == before, "The same cells")
+
+
+func test_rough_going_and_a_little_cover() -> void:
+	var tm := world.terrain
+	var stone := Vector3(pts[19].x + 10.5, 0, 50.0)
+	var grass := Vector3(-50.5, 0, -30.0)
+	eq(tm.kind_at(stone), TerrainMap.RIPRAP, "kind")
+	eq(TerrainMap.KIND_NAMES[tm.kind_at(stone)], "Rip rap")
+	check(tm.speed_mul(stone, false) < 0.75, "Slow going on foot")
+	check(tm.speed_mul(stone, true, false) < tm.speed_mul(stone, true, true), "Worse for wheels than tracks")
+	check(tm.nav_weight(tm.idx_of(stone), false) > tm.nav_weight(tm.idx_of(grass), false), "Routes go round it where they can")
+	check(tm.hit_mul(stone, grass, true) < tm.hit_mul(stone, grass, false), "Lying among the stones hides a man")
+	check(tm.hit_mul(stone, grass, false) <= 1.0, "Standing, they hide little")
+	eq(tm.cover_at(stone), TerrainMap.LIGHT, "Light cover")
+	check(tm.cover_at(grass) < TerrainMap.LIGHT, "(the bank upstream: none)")
+	# a road laid over the bank later wins: no stone on the carriageway
+	tm.base[tm.idx_of(stone)] = TerrainMap.ROAD
+	check(tm.kind_at(stone) == TerrainMap.ROAD, "A road over it is a road")
+	world.water.paint_kinds()
+	check(tm.riprap[tm.idx_of(stone)] == 0, "And none is laid on it")

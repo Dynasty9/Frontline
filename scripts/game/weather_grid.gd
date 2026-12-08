@@ -339,6 +339,8 @@ func dust_of(p: Vector3) -> float:
 			return 0.25 if world.town_rect.has_point(Vector2(p.x, p.z)) else 1.0
 		TerrainMap.CRATER, TerrainMap.RUBBLE:
 			return 0.8
+		TerrainMap.RIPRAP:
+			return 0.2  # (washed stone)
 		TerrainMap.WOODS:
 			return 0.1
 	var grass: float = world.atmo.grass_amount(p) if world.atmo and world.atmo.biome_img else 0.5

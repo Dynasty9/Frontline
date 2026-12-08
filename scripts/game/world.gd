@@ -2135,6 +2135,9 @@ func _ground_done() -> void:
 	if w and not w.is_empty():
 		water.deck = w.deck
 		water.mask = w.mask
+		water.riprap = w.riprap
+		if water.riprap:
+			water.riprap.water = water
 		water.version += w.version
 	terrain.version += 1
 	_load_mark("ground")
