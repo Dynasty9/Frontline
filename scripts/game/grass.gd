@@ -206,7 +206,7 @@ func _trample(camera: Camera3D, dt: float) -> void:
 	_trample_near = above < (GrassTrample.FAR if _trample_near else GrassTrample.NEAR)
 	trample.update(atmo.world, GrassTrample.centre_for(camera), dt, _trample_near)
 	var at := trample.rect()
-	if not _trample_after.is_empty() and not FileAccess.file_exists(_trample_after):
+	if not trample.on or (not _trample_after.is_empty() and not FileAccess.file_exists(_trample_after)):
 		at.w = 0.0
 	if at != _trample_at:
 		_trample_at = at
@@ -1277,7 +1277,7 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D trample_tex : hint_default_black, filter_linear, repeat_disable;  // (GrassTrample)
-uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 once it's painted (GrassTrample.rect)
+uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 + the time's phase while it's pressed (GrassTrample.rect)
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 global uniform float rain_wet;  // how soaked everything out in the weather is (Atmosphere)
 // TERRAIN_TEXTURE_HELPER
@@ -1296,6 +1296,14 @@ varying float pressed;  // pushed down by a man or a vehicle (GrassTrample)
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
+// How hard the trample map's texel at `uv` is pressed now: how hard it was
+// (alpha), standing back up since the time it was stamped with (luminance,
+// wrapping every GrassTrample.PERIOD, 64 s; RECOVER 6 s).
+float trample_now(vec2 uv) {
+	vec4 t = textureLod(trample_tex, uv, 0.0);
+	return t.a * exp(-fract(trample_at.w - t.r + 1.0) * (64.0 / 6.0));
+}
+
 // How hard men and vehicles push the grass at `o` down, 0..1, and which way
 // it's pushed: down the slope of the trample map, away from what's pressing
 // it (GrassTrample). (0 off the map: the shader does nothing more there.)
@@ -1308,12 +1316,12 @@ float trample(vec3 o, out vec2 away) {
 	if (any(lessThan(tuv, vec2(0.0))) || any(greaterThan(tuv, vec2(1.0)))) {
 		return 0.0;
 	}
-	float c = textureLod(trample_tex, tuv, 0.0).r;
+	float c = trample_now(tuv);
 	if (c < 0.03) {
 		return 0.0;
 	}
 	float d = trample_at.z;  // (a metre on: two more taps, not four)
-	away = vec2(c - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r, c - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	away = vec2(c - trample_now(tuv + vec2(d, 0.0)), c - trample_now(tuv + vec2(0.0, d)));
 	return smoothstep(0.04, 0.85, c);
 }
 
@@ -1451,7 +1459,15 @@ uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disabl
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D trample_tex : hint_default_black, filter_linear, repeat_disable;  // (GrassTrample)
-uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 once it's painted (GrassTrample.rect)
+uniform vec4 trample_at = vec4(0.0);  // its corner xz, 1 / its size in metres, 1 + the time's phase while it's pressed (GrassTrample.rect)
+
+// How hard the trample map's texel at `uv` is pressed now: how hard it was
+// (alpha), standing back up since the time it was stamped with (luminance,
+// wrapping every GrassTrample.PERIOD, 64 s; RECOVER 6 s).
+float trample_now(vec2 uv) {
+	vec4 t = textureLod(trample_tex, uv, 0.0);
+	return t.a * exp(-fract(trample_at.w - t.r + 1.0) * (64.0 / 6.0));
+}
 
 // How hard men and vehicles push the grass at `o` down, 0..1, and which way
 // it's pushed: down the slope of the trample map, away from what's pressing
@@ -1465,12 +1481,12 @@ float trample(vec3 o, out vec2 away) {
 	if (any(lessThan(tuv, vec2(0.0))) || any(greaterThan(tuv, vec2(1.0)))) {
 		return 0.0;
 	}
-	float c = textureLod(trample_tex, tuv, 0.0).r;
+	float c = trample_now(tuv);
 	if (c < 0.03) {
 		return 0.0;
 	}
 	float d = trample_at.z;  // (a metre on: two more taps, not four)
-	away = vec2(c - textureLod(trample_tex, tuv + vec2(d, 0.0), 0.0).r, c - textureLod(trample_tex, tuv + vec2(0.0, d), 0.0).r);
+	away = vec2(c - trample_now(tuv + vec2(d, 0.0)), c - trample_now(tuv + vec2(0.0, d)));
 	return smoothstep(0.04, 0.85, c);
 }
 global uniform float snow_cover;

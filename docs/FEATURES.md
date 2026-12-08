@@ -712,14 +712,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Grass and meadow shrubs give way to what moves through them (`GrassTrample`): a man parts the clumps round
   his legs and leaves a lane of bent, paler stems behind him; lying down he flattens a man's length of it; a
   vehicle presses its footprint flat. The bent grass stands up again over some seconds. The view paints a
-  128 m map round the camera at half a metre a texel (Image blits on the main thread: a soft brush per unit, a
-  decay over the tiles that have been pressed), and the grass and bush shaders bend each blade away from what
+  64 m map round the camera at half a metre a texel, each texel holding how hard it was pressed and when, so the
+  shaders work out the grass standing back up from the time and the map changes only where a unit moves (Image
+  blits on the main thread: a soft brush per unit). The grass and bush shaders bend each blade away from what
   presses it, down the map's slope, and lay it flatter the harder it's pressed. Only men and vehicles the local
   player is shown press it, and the grass where one is lost from view stands up at once, so it never marks a
-  hidden man. Nothing is replicated and gameplay doesn't read it. It runs only while the camera is within
-  about 30 m of the ground (from higher a parted stem is under a pixel): above that it's stood down and costs
-  nothing, and the shaders skip it whenever nothing is pressed. Near the ground it updates every other frame,
-  about 0.1 ms a frame of script; `FL_DEBUG_TRAMPLE=0` turns it off, `=1` prints its cost.
+  hidden man. Nothing is replicated and gameplay doesn't read it. It runs only while the camera is within about
+  30 m of the ground (from higher a parted stem is under a pixel): above that it's stood down and costs nothing,
+  and the shaders skip it whenever nothing is pressed. Near the ground it updates every fourth frame, about
+  0.04 ms a frame of script; `FL_DEBUG_TRAMPLE=0` turns it off, `=1` prints its cost, and the GPU bench prices
+  its shader cost (`--gpu-bench-only=trample`).
 - Cloud shadows are a few hundred metres across and drift with the wind over the ground, grass and bushes.
 - Steep rock faces carry rain-cut gullies from an offline erosion bake (an original texture layer). Its channels run
   down the texture's v axis, which the ground shader's side projections map to world up, so they run downhill and

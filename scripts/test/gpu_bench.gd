@@ -43,6 +43,7 @@ const EXTRA := [
 ## only with --gpu-bench-only, so the usual run stays the settings').
 const PROBES := [
 	["wet_lights", "Wet-road reflections off"],  # (WetLights: the lights smeared down wet roads)
+	["trample", "Grass trample off"],  # (GrassTrample: the grass bent round men)
 ]
 const CONTROL := "scale"
 ## Do not toggle these in a frozen scene and mistake the settled frames for
@@ -205,6 +206,10 @@ func _probe(key: String) -> Object:
 			var atmo: Object = world.get("atmo")
 			var air: Object = atmo.get("air") if atmo else null
 			return air.get("wet_lights") if air else null
+		"trample":
+			var atmo: Object = world.get("atmo")
+			var grass: Object = atmo.get("grass") if atmo else null
+			return grass.get("trample") if grass else null
 	return null
 
 

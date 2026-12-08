@@ -5,34 +5,39 @@ extends RefCounted
 ## away from and flatten under (Grass.GRASS_SHADER). A man wading through a
 ## field parts it round his legs and leaves a lane of bent stems behind him
 ## that stands up again over some seconds; a vehicle presses it flat where it
-## stands and leaves a wider swathe. From the command height that parting is
-## what lets a man's body read against the meadow, as it does from a hill.
+## stands and leaves a wider swathe.
 ##
 ## Only the view draws it, and only from what the local player is shown (a
 ## soldier or vehicle node's `visible`, set from fog of war and concealment),
 ## so it can't give away a man the player can't see: when one is lost from view
 ## the grass where he was stands straight up again at once.
 ##
-## The map is painted on the main thread with the Image's own blits (C++): a
-## soft brush per unit, and a decay that fades it back towards standing, a row
-## of tiles a frame and only the tiles that have been pressed. Its luminance is
-## how hard the grass is pushed down, 0..1; the shader works out which way from
-## the slope of it.
+## It's made to cost next to nothing. It runs only with the camera low over the
+## ground (higher up a parted stem is under a pixel), every EVERY frames. Each
+## texel holds how hard it was pressed (alpha) and when (luminance: the time,
+## wrapping every PERIOD seconds), so the grass standing back up is worked out
+## by the shaders from the time, not repainted here: the map changes only
+## where a unit moves, with the Image's own blits (C++), and is sent to the
+## graphics card only then.
 
 const RES := 0.5  # metres a texel
-const SIZE := 256  # texels across: 128 m, the near ground under the command camera
-const SNAP := 32  # the window moves in steps of this many texels (16 m), keeping its paint
-const AHEAD := 30.0  # how far ahead of the camera, along its flat facing, the window is centred
-const RECOVER := 6.0  # seconds for pressed grass to come a good way back up (the decay's time constant)
-const SETTLED := RECOVER * 6.0  # seconds after its last press a band has all stood up again
-const TILE := 32  # texels a side of the decay's tiles (16 m)
+const SIZE := 128  # texels across: 64 m, the ground a camera this low looks at
+const SNAP := 16  # the window moves in steps of this many texels (8 m), keeping its paint
+const AHEAD := 20.0  # how far ahead of the camera, along its flat facing, the window is centred
+const RECOVER := 6.0  # seconds for pressed grass to come a good way back up (the time constant)
+## The time stamps wrap every PERIOD seconds (a byte: a quarter second a step),
+## so a tile is wiped once it has stood up again, well before its stamps wrap.
+const PERIOD := 64.0
+const SETTLED := RECOVER * 5.0  # seconds after its last press a tile has all stood up again (and is wiped)
+const LOST_AGE := 24.0  # how old a lost man's patch is made: stood up, and wiped before it wraps
+const TILE := 32  # texels a side of the bookkeeping's tiles (16 m)
 const TILES := SIZE / TILE  # across
-const STEPS := TILES * 2  # the decay's frame cycle: half a row of tiles a frame
-const RESTAMP := 0.25  # seconds a still unit's patch is renewed after (a moving one each 0.3 m)
-const SCAN := 4  # updates to look over every man once (a quarter of them an update)
+const RESTAMP := 0.5  # seconds a still unit's patch is renewed after (a moving one each 0.3 m)
+const SCAN := 4  # updates to look over every man once (a quarter of them an update: each a quarter second)
+const EVERY := 4  # frames an update: a walking man moves a fifth of a metre in that time
 const SUB := 2  # sub-texel brush offsets per axis (a walking man's lane, not a row of blots)
-## Two bytes a texel, the push and the alpha the Image's blends need: half
-## what RGBA would send to the graphics card each upload.
+## Two bytes a texel: when (luminance) and how hard (alpha, which the Image's
+## blends add up as coverage).
 const FORMAT := Image.FORMAT_LA8
 ## Camera heights above the ground (m) it starts below and stands down above.
 ## Higher up a man's parting is a pixel or two that nobody sees, and the
@@ -46,35 +51,35 @@ var texture: ImageTexture
 var origin := Vector2(INF, INF)
 ## Frame cost of the last update, microseconds (FL_DEBUG_TRAMPLE=1 prints it).
 var cost_us := 0
-var _brushes := {}  # (radius, sub-texel offset, strength) packed in an int -> Image
-var _step := 0  # the half row of tiles to decay next
-var _step_age := PackedFloat32Array()  # seconds since each half row of tiles last decayed
+var on := true  # shown (the GPU bench's probe turns it off to price it)
+var _brushes := {}  # (radius, sub-texel offset, strength) packed in an int -> Image, white
+var _painted := {}  # the same with a time stamp painted in (key | stamp << 20)
 var _tile_quiet := PackedFloat32Array()  # seconds since each tile was last pressed (INF: settled and clean)
-var _veil := Image.create(TILE, TILE, false, FORMAT)  # (the decay's wash over a tile)
 var _dirty := false
 var _frame := 0
 var _clock := 0.0
 var _scan := 0  # the next man to look at
 var _last := {}  # unit -> [Vector3 where it last pressed, _clock then, radius, length, yaw]
-var _vehicles := {}  # this frame's pressing vehicles
+var _vehicles := {}  # this update's pressing vehicles
 var _on := false  # near enough the ground to run (update's `near`)
-var _odd := false  # (a frame it waits out)
+var _wait := 0  # (frames it has waited out)
 var _held := 0.0  # (the time it waited)
 
 
 func _init() -> void:
 	image = Image.create(SIZE, SIZE, false, FORMAT)
-	image.fill(Color(0, 0, 0, 1))
+	image.fill(Color(0, 0, 0, 0))
 	texture = ImageTexture.create_from_image(image)
-	_step_age.resize(STEPS)
 	_tile_quiet.resize(TILES * TILES)
 	_tile_quiet.fill(INF)
 
 
-## The window's corner and the reciprocal of its size, for the shaders.
-## (Off, so the shaders skip it, while nothing is pressed.)
+## The window's corner, the reciprocal of its size, and the time now (1 plus
+## the stamps' phase), for the shaders: 0 in the last while nothing is pressed,
+## so they skip it.
 func rect() -> Vector4:
-	return Vector4(origin.x, origin.y, 1.0 / (SIZE * RES), 1.0 if origin.x != INF and pressing() else 0.0)
+	var now := 1.0 + fposmod((_clock + _held) / PERIOD, 1.0)
+	return Vector4(origin.x, origin.y, 1.0 / (SIZE * RES), now if on and origin.x != INF and pressing() else 0.0)
 
 
 ## Whether any of the map is pushed down (or still standing back up).
@@ -88,7 +93,7 @@ func pressing() -> bool:
 ## Everything stands straight again, and the map waits, costing nothing, till
 ## the camera comes back down.
 func stand_down() -> void:
-	image.fill(Color(0, 0, 0, 1))
+	image.fill(Color(0, 0, 0, 0))
 	_tile_quiet.fill(INF)
 	_last.clear()
 	_dirty = true
@@ -107,14 +112,13 @@ func centre_on(p: Vector2) -> void:
 		return
 	var shift := Vector2i(roundi((want.x - origin.x) / RES), roundi((want.y - origin.y) / RES))
 	var moved := Image.create(SIZE, SIZE, false, FORMAT)
-	moved.fill(Color(0, 0, 0, 1))
 	if absi(shift.x) < SIZE and absi(shift.y) < SIZE:
 		var src := Rect2i(maxi(0, shift.x), maxi(0, shift.y), SIZE - absi(shift.x), SIZE - absi(shift.y))
 		moved.blit_rect(image, src, Vector2i(maxi(0, -shift.x), maxi(0, -shift.y)))
 	image = moved
 	origin = want
-	# (the tiles' bookkeeping doesn't move with it: those pressed lately all
-	# decay till they settle again, wherever the paint has gone)
+	# (the tiles' bookkeeping doesn't move with it: those pressed lately are
+	# all kept till they settle, wherever the paint has gone)
 	var lately := INF
 	for i in TILES * TILES:
 		lately = minf(lately, _tile_quiet[i])
@@ -126,58 +130,42 @@ func centre_on(p: Vector2) -> void:
 ## Presses the grass down round `p`: a disc `radius` across, drawn out along
 ## `yaw` to `length` (a prone man, a hull), as hard as `strength`.
 func press(p: Vector3, radius: float, strength: float, length := 0.0, yaw := 0.0) -> void:
-	_stamp(p, radius, length, yaw, strength)
+	_stamp(p, radius, length, yaw, strength, 0.0)
 
 
-## The grass where a man was stands up again (he's been lost from view).
+## The grass where a man was stands up again (he's been lost from view): his
+## patch is stamped as pressed long ago.
 func release(p: Vector3, radius: float, length := 0.0, yaw := 0.0) -> void:
-	_stamp(p, radius + RES, length, yaw, 0.0)
+	_stamp(p, radius + RES, length, yaw, 1.0, LOST_AGE)
 
 
-## How hard the grass at `p` is pushed down, 0..1 (as the shader reads it, to
-## the nearest texel).
+## How hard the grass at `p` is pushed down now, 0..1, as the shaders work it
+## out (at the nearest texel).
 func value_at(p: Vector3) -> float:
 	var x := floori((p.x - origin.x) / RES)
 	var z := floori((p.z - origin.y) / RES)
 	if origin.x == INF or x < 0 or z < 0 or x >= SIZE or z >= SIZE:
 		return 0.0
-	return image.get_pixel(x, z).r
+	var c := image.get_pixel(x, z)
+	var age := fposmod((_clock + _held) / PERIOD - c.r, 1.0) * PERIOD
+	return c.a * exp(-age / RECOVER)
 
 
-## Fades half a row of tiles of the map back towards standing grass, each once
-## every STEPS frames by the time it's been since: only the tiles pressed since
-## they last settled, and wiped clean once they have.
+## Time passes: the tiles that have all stood up again are wiped clean (before
+## their stamps could wrap round and press them again) and left alone.
 func recover(dt: float) -> void:
-	for i in STEPS:
-		_step_age[i] += dt
+	_clock += dt
 	for i in TILES * TILES:
-		_tile_quiet[i] += dt
-	var step := _step
-	_step = (_step + 1) % STEPS
-	var fade := 1.0 - exp(-_step_age[step] / RECOVER)
-	_step_age[step] = 0.0
-	if fade > 0.002:
-		_veil.fill(Color(0, 0, 0, fade))
-	var row := step >> 1
-	var half := (step & 1) * (TILES >> 1)
-	for col in range(half, half + (TILES >> 1)):
-		var quiet := _tile_quiet[row * TILES + col]
-		if quiet == INF:
-			continue
-		var at := Vector2i(col * TILE, row * TILE)
-		if quiet > SETTLED:
-			# (all stood up: wiped clean, and left alone till it's pressed again)
-			image.fill_rect(Rect2i(at, Vector2i(TILE, TILE)), Color(0, 0, 0, 1))
-			_tile_quiet[row * TILES + col] = INF
-		elif fade > 0.002:
-			image.blend_rect(_veil, Rect2i(0, 0, TILE, TILE), at)
-		_dirty = true
+		var quiet := _tile_quiet[i] + dt
+		if quiet > SETTLED and quiet < INF:
+			image.fill_rect(Rect2i((i % TILES) * TILE, (i / TILES) * TILE, TILE, TILE), Color(0, 0, 0, 0))
+			quiet = INF
+			_dirty = true
+		_tile_quiet[i] = quiet
 
 
-## Sends the map to the shaders, if it's changed (update runs every other
-## frame: a frame's lag in the grass's bending isn't seen).
+## Sends the map to the shaders, if it's changed.
 func upload() -> void:
-	_frame += 1
 	if _dirty:
 		_dirty = false
 		texture.update(image)
@@ -201,11 +189,11 @@ static func footprint(size: Vector3) -> Vector2:
 	return Vector2(size.x * 0.5, maxf(0.0, size.z - size.x * 0.6))
 
 
-## Every other frame, while the camera is `near` the ground: the window
-## follows it (`at`, centre_for), the grass recovers, and the units the local
-## player is shown on the ground near it push it down: every vehicle, and a
-## quarter of the men (a man moves a few centimetres a frame; the brush he
-## presses is well over a metre across).
+## Every EVERY frames, while the camera is `near` the ground: the window
+## follows it (`at`, centre_for), and the units the local player is shown on
+## the ground near it push it down: every vehicle, and a quarter of the men (a walking
+## man moves under half a metre between his turns; the brush he presses is well
+## over a metre across). Up high it does nothing at all.
 func update(world, at: Vector2, dt: float, near := true) -> void:
 	if not near:
 		if _on:
@@ -213,15 +201,15 @@ func update(world, at: Vector2, dt: float, near := true) -> void:
 			stand_down()
 		return
 	_on = true
-	# (every other frame, with both frames' time: the grass moves slowly)
 	_held += dt
-	_odd = not _odd
-	if _odd:
+	_wait += 1
+	if _wait < EVERY:
 		return
+	_wait = 0
 	dt = _held
 	_held = 0.0
 	var started := Time.get_ticks_usec()
-	_clock += dt
+	_frame += 1
 	centre_on(at)
 	recover(dt)
 	var t_recover := Time.get_ticks_usec()
@@ -240,15 +228,15 @@ func update(world, at: Vector2, dt: float, near := true) -> void:
 	for unit in _last.keys():
 		if is_instance_valid(unit) and unit is Vehicle and not _vehicles.has(unit):
 			_lost(unit)
-	if _frame % 120 == 0:
+	if _frame % 30 == 0:
 		for unit in _last.keys():
 			if not is_instance_valid(unit) or unit.gone:
 				_last.erase(unit)
 	var t_units := Time.get_ticks_usec()
 	upload()
 	cost_us = Time.get_ticks_usec() - started
-	if OS.get_environment("FL_DEBUG_TRAMPLE") == "1" and _frame % 60 == 0:
-		print("TRAMPLE %d us: recover %d, units %d, upload %d (%d pressing)" % [cost_us, t_recover - started, t_units - t_recover, Time.get_ticks_usec() - t_units, _last.size()])
+	if OS.get_environment("FL_DEBUG_TRAMPLE") == "1" and _frame % 15 == 0:
+		print("TRAMPLE %d us an update (every %d frames): recover %d, units %d, upload %d (%d pressing)" % [cost_us, EVERY, t_recover - started, t_units - t_recover, Time.get_ticks_usec() - t_units, _last.size()])
 
 
 func _soldier(s: Soldier) -> void:
@@ -309,10 +297,11 @@ func _unit(unit, p: Vector3, radius: float, length: float, yaw: float, strength:
 
 
 ## A brush laid down at `p` (a row of them along `yaw`, `length` long: a disc
-## a metre or so apart), pressing to `strength`, or at 0 lifting it again.
-func _stamp(p: Vector3, radius: float, length: float, yaw: float, strength: float) -> void:
+## a metre or so apart), pressing to `strength`, stamped `age` seconds ago.
+func _stamp(p: Vector3, radius: float, length: float, yaw: float, strength: float, age: float) -> void:
 	if origin.x == INF:
 		return
+	var code := posmod(roundi((_clock + _held - age) / PERIOD * 255.0), 255)
 	var discs := maxi(1, ceili(length / maxf(0.5, radius)) + 1)
 	var along := Vector2(sin(yaw), cos(yaw))  # (the facing's axis: Defs.dir_of)
 	for i in discs:
@@ -322,38 +311,43 @@ func _stamp(p: Vector3, radius: float, length: float, yaw: float, strength: floa
 		var fz := (q.y - origin.y) / RES
 		var sx := clampi(floori((fx - floorf(fx)) * SUB), 0, SUB - 1)
 		var sz := clampi(floori((fz - floorf(fz)) * SUB), 0, SUB - 1)
-		var brush := _brush(radius, sx * SUB + sz, strength)
+		var brush := _brush(radius, sx * SUB + sz, strength, code)
 		var w := brush.get_width()
 		var dst := Vector2i(floori(fx) - (w >> 1), floori(fz) - (w >> 1))
 		if dst.x <= -w or dst.y <= -w or dst.x >= SIZE or dst.y >= SIZE:
 			continue
 		image.blend_rect(brush, Rect2i(0, 0, w, w), dst)
-		if strength > 0.0:
-			# (the tiles it's pressed: they decay till they settle)
-			for tz in range(clampi(dst.y, 0, SIZE - 1) / TILE, clampi(dst.y + w - 1, 0, SIZE - 1) / TILE + 1):
-				for tx in range(clampi(dst.x, 0, SIZE - 1) / TILE, clampi(dst.x + w - 1, 0, SIZE - 1) / TILE + 1):
-					_tile_quiet[tz * TILES + tx] = 0.0
+		# (the tiles it's touched: kept till they settle, then wiped)
+		for tz in range(clampi(dst.y, 0, SIZE - 1) / TILE, clampi(dst.y + w - 1, 0, SIZE - 1) / TILE + 1):
+			for tx in range(clampi(dst.x, 0, SIZE - 1) / TILE, clampi(dst.x + w - 1, 0, SIZE - 1) / TILE + 1):
+				_tile_quiet[tz * TILES + tx] = 0.0
 	_dirty = true
 
 
 ## A soft round brush: full in the middle, falling off to nothing at `radius`
 ## plus a texel, offset by a fraction of a texel (`sub`) so a moving unit's
-## lane is smooth. White at `strength` presses it down; black (strength 0)
-## lets it stand.
-func _brush(radius: float, sub: int, strength: float) -> Image:
+## lane is smooth; its alpha `strength` and its luminance the time stamp
+## `code` (0..254: the few in use are painted anew each quarter second).
+func _brush(radius: float, sub: int, strength: float, code: int) -> Image:
+	if _painted.size() > 48:
+		_painted.clear()
 	var key := (roundi(radius * 4.0) << 8) | (sub << 5) | roundi(strength * 20.0)
-	var hit: Image = _brushes.get(key)
+	var hit: Image = _painted.get(key | (code << 20))
 	if hit:
 		return hit
-	var r := radius / RES
-	var w := ceili(r + 1.0) * 2 + 1
-	var brush := Image.create(w, w, false, FORMAT)
-	var mid := Vector2(w >> 1, w >> 1) + (Vector2(sub / SUB, sub % SUB) + Vector2.ONE * 0.5) / SUB
-	var v := 1.0 if strength > 0.0 else 0.0
-	for z in w:
-		for x in w:
-			var d := (Vector2(x, z) + Vector2.ONE * 0.5).distance_to(mid) / (r + 0.5)
-			var a := 1.0 - smoothstep(0.55, 1.0, d)
-			brush.set_pixel(x, z, Color(v, v, v, a * (strength if strength > 0.0 else 1.0)))
-	_brushes[key] = brush
-	return brush
+	var white: Image = _brushes.get(key)
+	if not white:
+		var r := radius / RES
+		var w := ceili(r + 1.0) * 2 + 1
+		white = Image.create(w, w, false, FORMAT)
+		var mid := Vector2(w >> 1, w >> 1) + (Vector2(sub / SUB, sub % SUB) + Vector2.ONE * 0.5) / SUB
+		for z in w:
+			for x in w:
+				var d := (Vector2(x, z) + Vector2.ONE * 0.5).distance_to(mid) / (r + 0.5)
+				white.set_pixel(x, z, Color(1, 1, 1, (1.0 - smoothstep(0.55, 1.0, d)) * strength))
+		_brushes[key] = white
+	hit = Image.new()
+	hit.copy_from(white)
+	hit.adjust_bcs(code / 255.0, 1.0, 1.0)  # (scales the luminance, leaves the alpha)
+	_painted[key | (code << 20)] = hit
+	return hit

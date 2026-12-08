@@ -27,8 +27,8 @@
   ],
   "output": null,
   "validation": [
-    "Unit tests tests/unit/grass_trample.gd (6) pass; the full unit suite passes.",
-    "Frame cost (FL_DEBUG_TRAMPLE=1), attack scenario: nothing at the command height (stood down, no TRAMPLE lines); close up 0.17-0.34 ms an update, every other frame (about 0.1 ms a frame).",
-    "No script or shader errors in Forward+ or Compatibility renders."
+    "Unit tests tests/unit/grass_trample.gd (6) pass.",
+    "Frame cost (FL_DEBUG_TRAMPLE=1), attack scenario: nothing at the command height (stood down); close up (zoom 25) a median 143 us an update, every fourth frame (about 0.04 ms a frame). GPU bench (--gpu-bench-only=trample): within noise.",
+    "No script or shader errors in Forward+ or Compatibility renders; --sampler-audit 0 over."
   ]
 }
