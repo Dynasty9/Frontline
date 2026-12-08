@@ -3,7 +3,7 @@
   "summary": "The title menu and battle HUD build optional screens when players open them.",
   "medium": "text",
   "stage": "scripts/test/ui_layout_test.gd",
-  "rationale": "On Godot 4.7.2 headless with the matchmaker offline, the freshly opened menu had 104 descendant nodes, down from 497. Counted with menu.find_children(\"*\", \"\", true, false).size() immediately after adding the menu to the scene.",
+  "rationale": "On Godot 4.7.2 headless with the matchmaker offline, the freshly opened menu had 104 descendant nodes, down from 497. Counted with menu.find_children(\"*\", \"\", true, false).size() immediately after adding the menu to the scene. By the same measure, first opening Settings on Graphics created 198 descendant nodes across one page, down from 1,546 across six pages.",
   "source_ref": "7aef044b",
   "sources": [],
   "output": null

@@ -264,11 +264,7 @@ func _ready() -> void:
 ## The Settings, over the menu: built the first time they're opened.
 func open_settings() -> void:
 	if settings_panel == null:
-		settings_panel = SettingsPanel.new()
-		settings_panel.visible = false
-		settings_panel.closed.connect(func(): settings_panel.visible = false)
-		add_child(settings_panel)
-		UiKit.fit_center(settings_panel, Vector2(700, 600))
+		settings_panel = SettingsPanel.create_overlay(self)
 		_cover_menu(settings_panel)
 	settings_panel.visible = true
 

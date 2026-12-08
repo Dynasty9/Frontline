@@ -1367,9 +1367,9 @@ func _process(_dt: float) -> void:
 		_throw_demo()
 	if args.has("shot-demo"):
 		_shot_demo()
-	if args.has("open-settings") and world.hud and world.time > 1.0 and not world.hud.settings_panel.visible and not has_meta("opened"):
+	if args.has("open-settings") and world.hud and world.time > 1.0 and not has_meta("opened"):
 		set_meta("opened", true)
-		world.hud.settings_panel.visible = true
+		world.hud.open_settings()
 	if args.has("smoke-demo") and world.srv and world.time > 1.0 and not has_meta("smoked"):
 		set_meta("smoked", true)
 		var c: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
@@ -1769,17 +1769,19 @@ func _process(_dt: float) -> void:
 	# checks; "over" is the end of the battle, won by your side)
 	if args.has("hud-panel") and world.hud and world.time > 1.0 and not has_meta("hud_panel"):
 		set_meta("hud_panel", true)
-		if String(args["hud-panel"]) == "over":
-			world.hud.show_game_over(maxi(world.local_team, 0))
-		elif String(args["hud-panel"]) == "doctrine":
-			world.hud.toggle_doctrine()
-		var hp: Control = {"settings": world.hud.settings_panel, "help": world.hud.help_panel, "menu": world.hud.menu_panel, "log": world.hud.log_panel}.get(String(args["hud-panel"]))
-		if hp == world.hud.menu_panel:
-			world.hud.toggle_menu()  # as Esc opens it, fitted to its rows
-		elif hp:
-			hp.visible = true
-			if hp is SettingsPanel:
-				(hp as SettingsPanel)._show_tab(String(args.get("settings-tab", "interface")))
+		match String(args["hud-panel"]):
+			"over":
+				world.hud.show_game_over(maxi(world.local_team, 0))
+			"doctrine":
+				world.hud.toggle_doctrine()
+			"menu":
+				world.hud.toggle_menu()
+			"log":
+				world.hud.log_panel.show()
+			"help":
+				world.hud.open_help()
+			"settings":
+				world.hud.open_settings()._show_tab(String(args.get("settings-tab", "interface")))
 	if args.has("select-all") and world.input and world.time > float(args.get("shot-at", 8.0)) - 1.5 and world.input.sel_squads.is_empty():
 		for s in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in world.input.sel_squads:

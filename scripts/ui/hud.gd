@@ -379,7 +379,8 @@ func _ready() -> void:
 	Settings.changed.connect(func():
 		if _theme_rev != UiKit.theme_rev:
 			_theme_rev = UiKit.theme_rev
-			_build_help())  # its headings are in the theme's accent
+			if help_panel and help_panel.get_child_count() > 0:
+				_build_help())  # its headings are in the theme's accent
 	root.resized.connect(layout_minimap)  # the window, or the interface scale, changed
 	root.resized.connect(func():
 		var k := MapSymbols.atlas_k_for(Settings.ui_factor())
@@ -473,14 +474,8 @@ func _ready() -> void:
 	over_panel = _center_panel(Vector2(440, 220))
 	help_panel = _center_panel(Vector2(1000, 640))
 	menu_panel = _center_panel(Vector2(340, 316))  # sized to its rows when it opens (_fit_menu)
-	_build_help()
 	Keys.changed.connect(_keys_changed)
 	_build_menu()
-	settings_panel = SettingsPanel.new()
-	settings_panel.visible = false
-	settings_panel.closed.connect(func(): settings_panel.visible = false)
-	root.add_child(settings_panel)
-	UiKit.fit_center(settings_panel, Vector2(700, 600))
 	world.report_updated.connect(_on_report)
 	doctrine = HudDoctrine.new()
 	doctrine.hud = self
@@ -808,7 +803,8 @@ static func _key_box(k: String) -> PanelContainer:
 
 ## Everything on screen that names a key, again after a key has been changed.
 func _keys_changed() -> void:
-	_build_help()
+	if help_panel.get_child_count() > 0:
+		_build_help()
 	_card_key = ""
 	_support_key = ""
 	if obs_pause:
@@ -852,7 +848,7 @@ func _build_menu() -> void:
 	vb.add_child(top_rule)
 	for it in [["Resume", "Esc", func(): menu_panel.visible = false, false],
 			["Battle statistics", Keys.label("tactical"), func(): menu_panel.visible = false; open_stats(), false],
-			["Settings", "", func(): menu_panel.visible = false; settings_panel.visible = true, false],
+			["Settings", "", func(): menu_panel.visible = false; open_settings(), false],
 			["Field manual", Keys.label("manual"), func(): menu_panel.visible = false; open_manual(), false],
 			["Controls", Keys.label("help"), func(): menu_panel.visible = false; toggle_help(), false],
 			["Leave battle", "", _leave, true]]:
@@ -953,7 +949,7 @@ func toggle_menu() -> void:
 	if manual and manual.visible:
 		manual.visible = false
 		return
-	if settings_panel.visible:
+	if settings_panel and settings_panel.visible:
 		settings_panel.visible = false
 		return
 	if help_panel.visible:
@@ -969,8 +965,25 @@ func toggle_menu() -> void:
 		UiMotion.arrive(menu_panel, Vector2(0, 1))
 
 
+func open_settings() -> SettingsPanel:
+	if settings_panel == null:
+		settings_panel = SettingsPanel.create_overlay(root)
+		root.move_child(settings_panel, stats_panel.get_index() if stats_panel else doctrine.get_index())
+	settings_panel.show()
+	return settings_panel
+
+
+func open_help() -> void:
+	if help_panel.get_child_count() == 0:
+		_build_help()
+	help_panel.show()
+
+
 func toggle_help() -> void:
-	help_panel.visible = not help_panel.visible
+	if help_panel.visible:
+		help_panel.hide()
+	else:
+		open_help()
 
 
 # --- map layers & the tactical map -------------------------------------------------------
@@ -1033,7 +1046,7 @@ func _update_calm(rdt: float) -> void:
 	var hide := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
-		or help_panel.visible or settings_panel.visible or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
+		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
 	var mm_top := minimap_panel.global_position.y
 	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
 	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
@@ -1402,7 +1415,7 @@ func _on_chat(text: String) -> void:
 ## settings, and under the end of the battle, where a wave from the middle of
 ## the screen wakes it.
 func _update_veil(rdt: float) -> void:
-	var on := menu_panel.visible or help_panel.visible or settings_panel.visible or over_panel.visible
+	var on := menu_panel.visible or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible
 	veil.modulate.a = move_toward(veil.modulate.a, 1.0 if on else 0.0, rdt * 4.0)
 	veil.visible = veil.modulate.a > 0.0
 	if _veil_wave >= 0.0 and over_panel.visible:

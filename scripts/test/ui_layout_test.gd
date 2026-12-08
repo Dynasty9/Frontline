@@ -348,7 +348,7 @@ func _check_battle_panels() -> void:
 	add_child(view)
 	view.peek_stats(false)
 	view._on_report()
-	_check("battle starts with optional panels unloaded", view.manual == null and view.stats_panel == null)
+	_check("battle starts with optional panels unloaded", view.manual == null and view.stats_panel == null and view.settings_panel == null and view.help_panel.get_child_count() == 0)
 	view.open_manual("vehicles", "hunter")
 	var manual := view.manual
 	_check("direct manual link selects the requested entry", manual.visible and manual._sel == "hunter")
@@ -361,6 +361,23 @@ func _check_battle_panels() -> void:
 	view.peek_stats(false)
 	view.open_stats()
 	_check("pinned statistics reuse the peek panel", view.stats_panel == stats and stats.visible and not stats.peek)
+	view.close_stats()
+	var saved_key := Keys.get_bind("manual", 0)
+	Keys.set_bind("manual", 0, KEY_F12)
+	_check("rebinding before opening help keeps the reference unloaded", view.help_panel.get_child_count() == 0)
+	view.open_help()
+	_check("controls reference builds on first use", view.help_panel.visible and view.help_panel.get_child_count() == 1)
+	var labels := view.help_panel.find_children("*", "Label", true, false)
+	_check("first controls reference includes the rebound key", labels.any(func(label: Label): return label.text == "F12"))
+	Keys.set_bind("manual", 0, saved_key)
+	view.toggle_menu()
+	var settings := view.open_settings()
+	_check("settings starts with only the graphics page", settings._pages.keys() == ["graphics"])
+	for key in settings._tab_btns:
+		settings._show_tab(key)
+		_check("settings opens the %s page" % key, settings._pages[key].visible)
+	settings.closed.emit()
+	_check("settings reopens on the last tab", view.open_settings() == settings and settings._tab == "audio")
 	view.free()
 
 
