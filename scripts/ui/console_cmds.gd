@@ -22,6 +22,11 @@ const LIST := [
 	["net", "", "The connection: round trip, packet loss, data in and out."],
 	["errors", "", "Engine errors and warnings logged since the game started, by kind (a flood of them slows the game)."],
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
+	["win", "", "Wins the battle (or accomplishes the mission) there and then."],
+	["lose", "", "Loses the battle (or fails the mission) there and then."],
+	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
+	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
+	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
 	["settings", "[filter]", "The settings and their values."],
@@ -122,6 +127,16 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["0", "1", "2", "3"]
 		"bench":
 			return ["quick", "stop"]
+		"god":
+			return ["on", "off"]
+		"supply":
+			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
+		"research":
+			if args.is_empty():
+				var keys: Array = ["all"]
+				keys.append_array(Defs.UPGRADES.keys())
+				return keys
+			return ["coalition", "rebels"]
 		"hitches":
 			return ["clear", "auto"]
 		"draw":
@@ -552,6 +567,117 @@ func c_pause(_a: PackedStringArray) -> void:
 		return
 	w.director.toggle_pause()
 	con.out("Battle %s." % ("paused: the frame rate now is the cost of drawing it alone" if w.director.speed_i == 0 else "resumed"))
+
+
+## The battle, if the console's cheats may touch it: any but a replay (the host
+## checks again: GodMode.allowed). Says why not, and null, if not.
+func _solo_battle() -> Node3D:
+	var w := con.probe.world()
+	if w == null or w.get("god_peers") == null:
+		con.bad("No battle running.")
+		return null
+	if w.settings.get("replay", false):
+		con.bad("A replay can't be changed.")
+		return null
+	return w
+
+
+func c_win(_a: PackedStringArray) -> void:
+	_end(true)
+
+
+func c_lose(_a: PackedStringArray) -> void:
+	_end(false)
+
+
+func _end(win: bool) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if int(w.winner) >= 0:
+		con.bad("The battle is already over.")
+		return
+	if int(w.local_team) < 0 and w.get("mission") == null:
+		con.bad("You're watching: there's no side of yours to %s." % ("win" if win else "lose"))
+		return
+	w.send_cmd({"t": "god_end", "win": win})
+	con.out("Battle %s." % ("won" if win else "lost"))
+
+
+## A side named among the arguments (coalition / rebels, or their first
+## letters), taken out of them: -1 if none, -2 if one is named wrongly.
+func _side_arg(a: Array) -> int:
+	for i in a.size():
+		var w := String(a[i]).to_lower()
+		for t in 2:
+			var nm := String(Defs.TEAM_NAMES[t]).to_lower()
+			if w == nm or (w.length() >= 1 and nm.begins_with(w) and not w.is_valid_int()):
+				a.remove_at(i)
+				return t
+	return -1
+
+
+func c_supply(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	var amount := 1000
+	if not a.is_empty():
+		if not String(a[0]).is_valid_int() or String(a[0]).to_int() <= 0:
+			con.bad("supply takes a whole number above 0, for example supply 500 (or supply 500 rebels).")
+			return
+		amount = mini(String(a[0]).to_int(), 100000)
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example supply 500 rebels.")
+		return
+	w.send_cmd({"t": "god_supply", "amount": amount, "side": side})
+	con.out("Sent %d supply to %s FOBs." % [amount, "your" if side < 0 else Defs.TEAM_NAMES[side] + "'"])
+
+
+func c_research(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	if a.is_empty():
+		con.bad("research STEP or research all (Tab lists the steps).")
+		return
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example research all rebels.")
+		return
+	var key := String(a[0]).to_lower()
+	var mine := side if side >= 0 else int(w.local_team)
+	if key != "all" and not (Defs.UPGRADES.has(key) and mine in Defs.UPGRADES[key].teams):
+		con.bad("No research \"%s\" for the %s. Tab lists them." % [key, Defs.TEAM_NAMES[mine]])
+		return
+	w.send_cmd({"t": "god_research", "key": key, "side": side})
+	con.out("Research %s done for the %s." % ["all" if key == "all" else String(Defs.UPGRADES[key].name), Defs.TEAM_NAMES[mine]])
+
+
+func c_god(a: PackedStringArray) -> void:
+	var w := con.probe.world()
+	if w == null or w.get("god") == null:
+		con.bad("No battle to edit.")
+		return
+	var g: Node = w.god
+	var want := not bool(g.active) if a.is_empty() else a[0].to_lower() in ["on", "1", "true"]
+	if want == bool(g.active):
+		con.out("God mode is already %s." % ("on" if want else "off"))
+		return
+	if not want:
+		g.exit()
+		con.out("God mode off.")
+		return
+	var why: String = g.enter()
+	if why != "":
+		con.bad(why)
+		return
+	con.out("God mode on: pick a unit on the left, click the ground to put it there (R turns it), right-click a unit to remove it. god again (or Esc) leaves.")
+	# (out of the way of the battle it edits)
+	con.close()
 
 
 func c_draw(a: PackedStringArray) -> void:
