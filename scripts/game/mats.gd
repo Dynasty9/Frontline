@@ -324,6 +324,24 @@ static func shader() -> Shader:
 	return _shader
 
 
+static var _cut_shader: Shader
+
+## The surface shader for paving (see paving()): the same, but cut away over a
+## crater or trench. Only paving needs the hole, and a shader that can discard
+## loses the depth-only shadow and prepass draw Godot gives every opaque one,
+## so the walls, vehicles and props everywhere else are drawn with the shader
+## that never discards.
+static func cut_shader() -> Shader:
+	if _cut_shader == null:
+		_cut_shader = CloudShadow.make("#define CRATER_CUT\n" + surface_source(), SURFACE_FLAGS)
+	return _cut_shader
+
+
+## Whether a shader is the shared surface shader (either form).
+static func is_surface(sh: Shader) -> bool:
+	return sh != null and (sh == shader() or sh == _cut_shader)
+
+
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
 	var surface: String = _with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
@@ -453,7 +471,6 @@ static func set_melt(spots: PackedVector4Array) -> void:
 ## snow_k (Vehicle._snow_view, Structure.melt_snow).
 static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	var surface := shader()
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -463,7 +480,7 @@ static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 			continue
 		for si in maxi(1, mi.get_surface_override_material_count()):
 			var m := base_of(mi.material_override if mi.material_override else mi.get_active_material(si)) as ShaderMaterial
-			if m and m.shader == surface:
+			if m and is_surface(m.shader):
 				out.append(mi)
 				break
 	return out
@@ -539,6 +556,8 @@ static func paving(kind: String) -> ShaderMaterial:
 	if _paving.has(kind):
 		return _paving[kind]
 	var m := get_mat(kind).duplicate() as ShaderMaterial
+	if m.shader == shader():
+		m.shader = cut_shader()
 	if kind == "asphalt" or kind == "road_paint":
 		# Match the road ribbons' transparent lighting pass at junctions (and
 		# where paint has worn through to them); markings draw over both.
@@ -693,7 +712,7 @@ static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 		return _vc_cache[id]
 	var v := m.duplicate() as ShaderMaterial
 	v.set_shader_parameter("use_vcolor", true)
-	if v.shader == shader():
+	if is_surface(v.shader):
 		v.set_shader_parameter("vcolor_k", VC_K)
 	_vc_cache[id] = v
 	return v
@@ -729,7 +748,8 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2)
+			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], _lods_of(arrays2, g2))
+			_remember_lods(am2, am2.get_surface_count() - 1, g2)
 			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if g2.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -758,7 +778,8 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		if not g.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = g.uv
 		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods_of(arrays, g))
+		_remember_lods(am, 0, g)
 		if keep_flat:
 			am.set_meta(&"flat", {0: _flat_of(g)})
 		var mi := MeshInstance3D.new()
@@ -770,6 +791,30 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		root.add_child(mi)
 	if proxied:
 		_shadow_proxy(root, groups, casters)
+
+
+## A group's levels of detail onto its arrays, made here and now (the main
+## thread: the iota grown first).
+static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
+	var parts: Array = g.get("lod", [])
+	if parts.is_empty():
+		return {}
+	var count := (g.v as PackedVector3Array).size()
+	_grow_iota(count)
+	return lod_surface(arrays, parts, count, _iota)
+
+
+## A merged mesh remembers its surfaces' lod lists, so merging it again
+## (into a block) keeps them even where its triangles have to be read back
+## from the renderer (a host builds its models before it has a view, without
+## keep_flat): its corners come back in the order they went in.
+static func _remember_lods(am: ArrayMesh, si: int, g: Dictionary) -> void:
+	var parts: Array = g.get("lod", [])
+	if parts.is_empty():
+		return
+	var known: Dictionary = am.get_meta(&"lod_parts", {})
+	known[si] = parts
+	am.set_meta(&"lod_parts", known)
 
 
 ## Whether the merged meshes being made keep the triangles they were made of,
@@ -788,7 +833,7 @@ static func _flat_of(g: Dictionary) -> Array:
 	var v: PackedVector3Array = g.v
 	var c: PackedColorArray = g.c
 	var uv: PackedVector2Array = g.uv
-	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null]
+	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null, g.get("lod")]
 
 
 # --- shadow proxies ---------------------------------------------------------------------
@@ -843,10 +888,12 @@ static func shadow_of(mi: GeometryInstance3D) -> int:
 static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> MeshInstance3D:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
+	var lod := {}
 	for key in keys:
+		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
-	var mi := shadow_proxy_node(v, n)
+	var mi := shadow_proxy_node(v, n, false, lod.get("lod", []))
 	root.add_child(mi)
 	return mi
 
@@ -854,13 +901,17 @@ static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> Mesh
 ## A shadows-only mesh of these triangles (a plain list, with their normals,
 ## which the shadow's normal bias reads). `dynamic` lets parts be blanked out
 ## of it later (StructureView's batches).
-static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dynamic := false) -> MeshInstance3D:
+static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dynamic := false, lod: Array = []) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
+	var lods := {}
+	if not lod.is_empty():
+		_grow_iota(v.size())
+		lods = lod_surface(arrays, lod, v.size(), _iota)
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	return shadow_proxy_of(am)
 
 
@@ -1171,8 +1222,19 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasuv: bool = uv != null and (uv as PackedVector2Array).size() == v.size()
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx = arr[Mesh.ARRAY_INDEX]
+	var lod = null
 	if idx != null and not (idx as PackedInt32Array).is_empty():
 		var ii: PackedInt32Array = idx
+		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})
+		if chains.has(si) and not (chains[si] as Array).is_empty():
+			# (its lighter versions, in its flat corners' numbering)
+			var first := PackedInt32Array()
+			first.resize(v.size())
+			first.fill(-1)
+			for k in ii.size():
+				if first[ii[k]] < 0:
+					first[ii[k]] = k
+			lod = [[0, ii.size(), _chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
 		var v2 := PackedVector3Array()
 		var n2 := PackedVector3Array()
 		var c2 := PackedColorArray()
@@ -1195,7 +1257,9 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 		n = n2
 		c = c2
 		uv = uv2
-	var out := [v, n, c if hasc else null, uv if hasuv else null]
+	if lod == null and mesh.has_meta(&"lod_parts"):
+		lod = (mesh.get_meta(&"lod_parts") as Dictionary).get(si)
+	var out := [v, n, c if hasc else null, uv if hasuv else null, lod]
 	if cacheable:
 		_flat_cache[key] = out
 	else:
@@ -1211,6 +1275,266 @@ static func drop_flat(node: Node) -> void:
 		var mi := child as MeshInstance3D
 		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
 			mi.mesh.remove_meta(&"flat")
+
+
+# --- levels of detail through merges ----------------------------------------------------
+
+## A merged mesh is drawn as one, so the engine can't pick a lighter version of
+## each part in it the way it does for a model of its own: a wood merged into
+## a block drew every leaf card and every scanned bough at full detail out to
+## the horizon, and cast them all again into the sun's shadow maps. So merged
+## meshes are given levels of detail of their own, made of their parts' own:
+## a scanned trunk or bough brings the lighter versions its import baked, and
+## a crown of leaf cards thins out card by card (a whole card at a time, so
+## none is left a torn triangle). Each level is a list of the merged corners
+## to draw, so the mesh holds its vertices once and the engine picks a level
+## for the eye and the shadow maps alike, as it does for any mesh.
+##
+## What a group (or a part's flat triangles) carries for it, under "lod": a
+## list of [first corner, corners, chain, scale], in order, where the chain
+## lists the part's lighter versions as [how far off it is from the full part
+## (in the part's own units), its corners (counted from its first)], lightest
+## last, and scale is how much the part was scaled in the merge. A part with no
+## chain is drawn whole at every level.
+
+## The levels a merged mesh gets: how far each may stray from the full mesh,
+## in metres. The engine draws a level once that much shrinks under a pixel
+## or so (Settings' mesh LOD threshold): at 1080p a pixel is some 0.15 m at
+## 120 m and 0.6 m at 450 m, so these are distances, not counts.
+const LOD_LADDER: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
+## A crown thinned card by card: the share of its cards each step keeps, and
+## how far off that counts as, in cards' widths. A crown is a cloud of cut-out
+## leaves: with a third of its cards gone at a pixel a card it reads the same
+## (a lighter step taking only from the cards the one before it kept).
+const CARD_KEEP: Array[float] = [0.62, 0.4, 0.24]
+const CARD_ERROR: Array[float] = [0.25, 0.5, 1.0]
+
+## FL_DEBUG_NO_LOD: merged meshes without their levels, to compare.
+static var _no_lod := OS.has_environment("FL_DEBUG_NO_LOD")
+
+## 0, 1, 2...: a run of corners drawn in order is a slice of it, made without
+## a loop. Grown on the main thread only (workers only read it).
+static var _iota := PackedInt32Array()
+
+
+## Corners first .. first + count - 1, in order, sliced from `iota`.
+static func _iota_of(iota: PackedInt32Array, first: int, count: int) -> PackedInt32Array:
+	if first + count <= iota.size():
+		return iota.slice(first, first + count)
+	var out := PackedInt32Array()
+	out.resize(count)
+	for i in count:
+		out[i] = first + i
+	return out
+
+
+## The iota long enough for merges of up to `count` corners (main thread).
+static func _grow_iota(count: int) -> void:
+	if _iota.size() >= count:
+		return
+	var n := maxi(count, 1 << 17)
+	var old := _iota.size()
+	_iota.resize(n)
+	for i in range(old, n):
+		_iota[i] = i
+
+
+## The lighter versions an imported mesh's surface came with, as a chain (see
+## above) in its own vertices' numbering: [[edge length, indices], ...].
+static func engine_lods(mesh: Mesh, si: int, after := -1) -> Array:
+	var surface: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), si)
+	var lods: Array = surface.get("lods", [])
+	var out := []
+	if lods.is_empty():
+		return out
+	var full: PackedByteArray = surface.get("index_data", PackedByteArray())
+	var count := int(surface.get("index_count", 0))
+	var wide := count > 0 and full.size() >= count * 4
+	for li in range(after + 1, lods.size()):
+		var data: PackedByteArray = lods[li]["index_data"]
+		var picked := PackedInt32Array()
+		picked.resize(data.size() >> (2 if wide else 1))
+		for i in picked.size():
+			picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
+		out.append([float(lods[li]["edge_length"]), picked])
+	return out
+
+
+## Has a mesh's lighter versions (engine_lods, by surface) go with its
+## triangles when it's merged (see _flat). `bias` scales how far off they
+## count as: below 1 for a part mostly hidden (a tree's bark under its crown),
+## whose lighter versions can show sooner.
+static func carry_lods(mesh: Mesh, chains: Dictionary, bias := 1.0) -> void:
+	mesh.set_meta(&"lod_chain", chains)
+	if bias != 1.0:
+		mesh.set_meta(&"lod_bias", bias)
+
+
+## A chain in a mesh's vertex numbering, as a chain of its flat corners:
+## `first` holds, for each vertex, the first corner that was it.
+static func _chain_to_corners(chain: Array, first: PackedInt32Array) -> Array:
+	var out := []
+	for entry: Array in chain:
+		var src: PackedInt32Array = entry[1]
+		var mapped := PackedInt32Array()
+		mapped.resize(src.size())
+		for i in src.size():
+			mapped[i] = first[src[i]]
+		out.append([entry[0], mapped])
+	return out
+
+
+## A crown of leaf cards (flat triangles) thinned out card by card: a chain.
+## A card is the triangles that share corners; each keeps a fixed draw, so the
+## cards a lighter step keeps are among those the step before it kept.
+static func _card_chain(v: PackedVector3Array) -> Array:
+	var tris := v.size() / 3
+	if tris < 8:
+		return []
+	# each corner's place to the first triangle that had it, then joined
+	var parent := PackedInt32Array()
+	parent.resize(tris)
+	for t in tris:
+		parent[t] = t
+	var seen := {}
+	for t in tris:
+		for k in 3:
+			var p := v[t * 3 + k]
+			if seen.has(p):
+				var a := _root_of(parent, int(seen[p]))
+				var b := _root_of(parent, t)
+				if a != b:
+					parent[maxi(a, b)] = mini(a, b)
+			else:
+				seen[p] = t
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	var span := 0.0
+	var cards := 0
+	var card_of := PackedInt32Array()
+	card_of.resize(tris)
+	var number := {}
+	for t in tris:
+		var r := _root_of(parent, t)
+		if not number.has(r):
+			number[r] = cards
+			cards += 1
+		card_of[t] = int(number[r])
+	if cards < 6:
+		return []
+	# a card's width: the mean of each triangle's longest side
+	for t in tris:
+		var a := v[t * 3]
+		var b := v[t * 3 + 1]
+		var c := v[t * 3 + 2]
+		span += maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+	span /= tris
+	var chain := []
+	for s in CARD_KEEP.size():
+		var keep := CARD_KEEP[s]
+		var picked := PackedInt32Array()
+		for t in tris:
+			# (a fixed draw for each card)
+			if float(hash(card_of[t] * 7919 + 13) % 1000) / 1000.0 < keep:
+				picked.append(t * 3)
+				picked.append(t * 3 + 1)
+				picked.append(t * 3 + 2)
+		chain.append([span * CARD_ERROR[s], picked])
+	return chain
+
+
+static func _root_of(parent: PackedInt32Array, t: int) -> int:
+	while parent[t] != t:
+		t = parent[t]
+	return t
+
+
+## A model built of kit parts (a house's sills, gutters and window frames, a
+## wreck's fittings, a fence's rails) has no lighter versions of its parts,
+## but a part thinner than a fraction of a pixel adds nothing to the picture:
+## it goes from the levels where that's so. Its thickness is its middle
+## extent (a gutter's depth, not its length; a wall's height, not its
+## thickness), doubled, so it goes at under half a pixel. A part that would
+## never go (thicker than the last level allows) carries nothing.
+const SMALL_PART_K := 2.0
+static var _nothing := PackedInt32Array()
+
+
+static func _small_part(mesh: Mesh, cx: Transform3D, corners: int) -> Variant:
+	var size := mesh.get_aabb().size
+	var a := cx.basis.x.length() * size.x
+	var b := cx.basis.y.length() * size.y
+	var c := cx.basis.z.length() * size.z
+	var mid := maxf(minf(a, b), minf(maxf(a, b), c))
+	var err := mid * SMALL_PART_K
+	if err > LOD_LADDER[LOD_LADDER.size() - 1] or corners == 0:
+		return null
+	return [[0, corners, [[err, _nothing]], 1.0]]
+
+
+## A part's lod list placed at `offset` corners into a group and scaled by
+## `scale`, onto the group's.
+static func _add_lod(g: Dictionary, parts: Array, offset: int, scale: float) -> void:
+	if parts.is_empty():
+		return
+	var mine: Array = g.get("lod", [])
+	for p: Array in parts:
+		mine.append([int(p[0]) + offset, p[1], p[2], float(p[3]) * scale])
+	g["lod"] = mine
+
+
+## The levels of a merged surface of `count` corners from its lod list:
+## `arrays` given every corner in order as its indices (levels need them), and
+## the levels returned for add_surface_from_arrays ({} for none). Runs on a
+## worker for StructureView's blocks: typed values and no whole-number
+## division only (AGENTS.md); `iota` is the one it was handed (a copy of
+## _iota taken on the main thread, which may grow it meanwhile).
+static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt32Array) -> Dictionary:
+	var lods := {}
+	if parts.is_empty() or count <= 0 or _no_lod:
+		return lods
+	arrays[Mesh.ARRAY_INDEX] = _iota_of(iota, 0, count)
+	var last := count
+	for e: float in LOD_LADDER:
+		var idx := PackedInt32Array()
+		# (corners drawn whole are gathered into runs, appended a run at a time)
+		var run := 0
+		for p: Array in parts:
+			var chain: Array = p[2]
+			var s: float = p[3]
+			var src := PackedInt32Array()
+			var found := false
+			for entry: Array in chain:
+				var err: float = entry[0]
+				if err * s <= e:
+					src = entry[1]
+					found = true
+			if not found:
+				continue
+			var first: int = p[0]
+			if first > run:
+				idx.append_array(_iota_of(iota, run, first - run))
+			if not src.is_empty():
+				var shifted := PackedInt32Array()
+				shifted.resize(src.size())
+				for k in src.size():
+					shifted[k] = src[k] + first
+				idx.append_array(shifted)
+			var n: int = p[1]
+			run = first + n
+		if run < count:
+			idx.append_array(_iota_of(iota, run, count - run))
+		# (a level only where it saves something worth a switch)
+		if idx.size() < last - (last >> 4):
+			# RenderingServer rejects an empty index buffer. A zero-area triangle
+			# keeps the vanished level valid without drawing any surface.
+			if idx.is_empty():
+				idx = PackedInt32Array([0, 0, 0])
+			lods[e] = idx
+			last = idx.size()
+	if lods.is_empty():
+		arrays[Mesh.ARRAY_INDEX] = null
+	return lods
 
 
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
@@ -1440,7 +1764,7 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
 				var vc0: bool = sm0 != null and sm0.get_shader_parameter("use_vcolor") == true
-				if sm0 == null or not (sm0.shader == shader() or sm0 == _foliage or (vc0 and (sm0.shader == shader() or sm0.shader == foliage().shader))) or (vc0 and not remerge):
+				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
 					# A vehicle's merged mesh can hold one part drawn with a shader
 					# of its own (a fighter's tinted canopy): far off it's a few
 					# dark pixels, so the distant mesh draws it as glass, rather
@@ -1485,6 +1809,22 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		# ops (no index offsetting loop in script)
 		var fa := _flat(mesh, si)
 		var verts: PackedVector3Array = fa[0]
+		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
+		var lod: Variant = fa[4] if fa.size() > 4 else null
+		if lod == null and sm.get_shader_parameter("leaf_cards") == true:
+			if fa.size() < 6:
+				fa.resize(6)
+				var cards := _card_chain(verts)
+				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
+			lod = fa[5]
+		if lod == null and sm.shader == shader():
+			lod = _small_part(mesh, cx, verts.size())
+			if lod != null:
+				_add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
+				lod = null
+		if lod != null:
+			var bs := cx.basis.get_scale().abs()
+			_add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
 		if vehicle:
@@ -1508,7 +1848,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			if vc:
 				var kp = sm.get_shader_parameter("vcolor_k")
 				fk = 1.0 / float(kp) if kp != null else 1.0
-			elif sm.shader == shader():
+			elif is_surface(sm.shader):
 				fk = 1.0 / VC_K
 			var cols := PackedColorArray()
 			cols.resize(verts.size())
@@ -2419,12 +2759,15 @@ void vertex() {
 }
 
 void fragment() {
+	#ifdef CRATER_CUT
+	// (paving only, Mats.cut_shader: the hole a crater or trench leaves in it)
 	if (crater_cut) {
 		vec2 cuv = (wpos.xz + crater_half) / (crater_half * 2.0);
 		if (terrain_height(crater_tex, cuv) - terrain_geology(crater_tex, cuv) < -0.07 || texture(trench_tex, cuv).r > 0.5) {
 			discard;
 		}
 	}
+	#endif
 	vec3 an = abs(tn);
 	// A vehicle's height above where it stands, in its own frame, so its dust
 	// and mud ride with it and keep their line however the hull pitches and

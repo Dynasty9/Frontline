@@ -95,7 +95,6 @@ var sun: DirectionalLight3D
 var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
-var ground: MeshInstance3D
 var ground_mat: ShaderMaterial
 var post_layer: CanvasLayer
 var post_rect: ColorRect
@@ -771,8 +770,6 @@ static func road_source() -> String:
 
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
-	ground = MeshInstance3D.new()
-	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
@@ -787,11 +784,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	ground.material_override = ground_mat
-	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
-	ground.layers = 5 | Res.GROUND_DECAL_LAYER  # terrain capture plus ground-only decals
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ground)
+	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -2932,27 +2925,52 @@ func _grid_mesh(size: float, step: float) -> ArrayMesh:
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-func _ground_ring(inner: float, outer: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _ground_ring(inner: float, outer: float) -> Node3D:
+	var ring := Node3D.new()
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
-	for r in rects:
+	# Split on the original grid lines, so neighbouring patches share an edge
+	# even when a strip's width isn't a multiple of the vertex spacing.
+	const PATCH_CELLS := 32
+	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
-		for z in nz:
-			for x in nx:
-				var lo: Vector2 = r.position + r.size * Vector2(float(x) / nx, float(z) / nz)
-				var hi: Vector2 = r.position + r.size * Vector2(float(x + 1) / nx, float(z + 1) / nz)
-				var a := Vector3(lo.x, 0, lo.y)
-				var b := Vector3(hi.x, 0, lo.y)
-				var c := Vector3(hi.x, 0, hi.y)
-				var d := Vector3(lo.x, 0, hi.y)
-				for p in [a, b, c, a, c, d]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(p)
-	st.index()
+		for z in range(0, nz, PATCH_CELLS):
+			for x in range(0, nx, PATCH_CELLS):
+				var patch := MeshInstance3D.new()
+				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
+				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
+				patch.material_override = ground_mat
+				var bounds := patch.mesh.get_aabb()
+				bounds.position.y = -5.0
+				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+				patch.custom_aabb = bounds
+				patch.layers = 5 | Res.GROUND_DECAL_LAYER
+				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ring.add_child(patch)
+	return ring
+
+
+func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stride := cells.size.x + 1
+	for z in range(cells.position.y, cells.end.y + 1):
+		for x in range(cells.position.x, cells.end.x + 1):
+			var p := strip.position + strip.size * Vector2(float(x) / grid.x, float(z) / grid.y)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
+	for z in cells.size.y:
+		for x in cells.size.x:
+			var a := z * stride + x
+			var c := a + stride + 1
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(c)
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(a + stride)
 	return st.commit()
 
 
@@ -3044,7 +3062,7 @@ func _update_deform(dt: float) -> void:
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
-			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
+			if child is MeshInstance3D and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
 		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
@@ -3542,7 +3560,7 @@ uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disabl
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;
-""" + WaterView.SWASH_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
 """ + SnowLie.GLSL + """
 varying vec3 wpos;
@@ -3776,12 +3794,19 @@ void fragment() {
 	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
 	bank = mix(silt, bank, damp * 0.7);
 	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, mix(smoothstep(0.0, 0.7, wm.g), smoothstep(0.42, 0.85, ragged), fresh));
+	// (a beach is sand from the water to where the turf begins, and that edge frays)
+	float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
+	col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
 	// the sand the surf runs over stays dark and wet
 	// (as far up the beach as the last big wave reached: a line that follows the
 	// sand's own height, uneven where the sand is, not the map's squares)
 	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
+	// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
+	// and paling, for a few strides above)
+	float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
+	float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
+	float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
@@ -4308,7 +4333,7 @@ void fragment() {
 	}
 #endif
 	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
+	float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
 	col = mix(col, alpine, clean);
 	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
 	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
@@ -4322,6 +4347,19 @@ void fragment() {
 		vec3 grain_n = grain.rgb * 2.0 - 1.0;
 		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
 		shore_roughness = clamp(grain.a, 0.65, 1.0);
+	}
+	// the wrack: what the last high water left along the top of its reach, a
+	// wandering line of weed black as it dries, thick along one stretch and
+	// thin the next, and a fainter line from the last storm up under the
+	// grass (Waterside lays the weed, shells and driftwood that stand up off it)
+	float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
+	if (strand > 0.0) {
+		float wander = wrack_wander(p.y);
+		float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
+		float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+		float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
+		float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
+		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
 	}
 	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
 	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;

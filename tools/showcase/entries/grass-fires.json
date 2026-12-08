@@ -1,0 +1,36 @@
+{
+  "entry": "changelog/unreleased/grass-fires.md",
+  "summary": "Grass fires draw the ground they burn (black ground, a thin broken glowing edge, a frayed outline), flame as high as the fuel where they start, and sit on the slope.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py shot) of the burn scenario, seed 1, where a technical brewing up spills burning fuel into the grass",
+  "rationale": "One before-and-after pair from one seeded run at the same moment and camera shows what a player sees: candle-like flames dotted on green grass before, a low ragged fire over black ground after. The creep of the front is motion, but the shape and ground of the fire are what changed and a still shows them.",
+  "source_ref": "this branch's working tree at the commit that adds the stills, against origin/main c199e72 for the before shot; Godot 4.7.2 Forward+, Low preset (software Vulkan)",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Low preset, 1600x900, --fixed-fps 30",
+    "shot": "--scenario=burn --seed=1 --nohud --focus=13,-16 --zoom=18 --pitch=-25 --shot-at=16",
+    "detail": "a crop of the after shot"
+  },
+  "validation": [
+    "Unit, scenario, replay and determinism tests",
+    "The burn and fire scenarios render with no shader or script errors"
+  ],
+  "limitations": [
+    "Stills only: the front creeping out and the flames flickering are motion not shown.",
+    "The heavy-fuel look (brush among trees) is not pictured: no ground fire was burning among trees in the frames rendered."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/grass-fires/after.jpg",
+      "sha256": "1cb8230ae3455586e1dc0fdbf87df7807fef80c7fae782dccf761c6ab2633c03"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires/before.jpg",
+      "sha256": "c50cdc0d59bd83294bd177ac6ff7dfe563476c57eff40cc0fc1e31abd09f4465"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires/detail.jpg",
+      "sha256": "72308711e4f0efe972c7deab028bad958d305afb817b0cc87b0ffaeeadac2fd0"
+    }
+  ],
+  "output": null
+}

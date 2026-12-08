@@ -44,6 +44,7 @@ const ORDER := ["look", "select", "cover", "contact", "flank", "fires", "village
 var ctx := {}
 const FIRES_WAIT := 35.0  # s from the call to judging the fire mission: flight, and the rounds landing
 var _did := {}  # (autopilot) what it has ordered for which step, and when
+var _defending := {}  # (autopilot) the squads it has put into the defence
 
 
 ## The battlefield: both sides' bases as every map has them, and between them
@@ -378,7 +379,7 @@ func drive(d: MissionDirector) -> void:
 		return
 	var since: float = w.time - float(_did.get(step, w.time))
 	var again: bool = _did.has(step)
-	if again and step != "fires":
+	if again and not step in ["fires", "flank", "defend"]:
 		return
 	if not again:
 		_did[step] = w.time
@@ -395,7 +396,15 @@ func drive(d: MissionDirector) -> void:
 		"cover":
 			w.execute_cmd(me, {"t": "move", "squads": [int(ctx.first)], "pos": WALL})
 		"flank":
-			w.execute_cmd(me, {"t": "assault", "squads": [int(ctx.get("second", ctx.first))], "pos": FLANK + Vector3(20, 0, 0), "face": Vector3(1, 0, 0)})
+			if not again:
+				w.execute_cmd(me, {"t": "assault", "squads": [int(ctx.get("second", ctx.first))], "pos": FLANK + Vector3(20, 0, 0), "face": Vector3(1, 0, 0)})
+			elif since > 40.0 and not _did.has("flank_push"):
+				# the flank went in and the last of the picket is still in the
+				# farmyard: take both squads in on where he is
+				var picket: Squad = ctx.get("picket")
+				if not picket.alive_members().is_empty():
+					_did["flank_push"] = w.time
+					w.execute_cmd(me, {"t": "assault", "squads": all, "pos": picket.centroid(), "face": NORTH})
 		"fires":
 			if not again:
 				w.execute_cmd(me, {"t": "support", "kind": "artillery", "pos": GUN})
@@ -409,4 +418,12 @@ func drive(d: MissionDirector) -> void:
 			var bk: Structure = ctx.get("barracks")
 			w.execute_cmd(me, {"t": "train", "building": bk.eid, "item": "rifle_squad"})
 		"defend":
-			w.execute_cmd(me, {"t": "defend", "squads": all, "pos": DEFENCE + Vector3(0, 0, 8.0), "face": NORTH})
+			# (and the squad just raised at the barracks goes up to join them
+			# when it's out of the door)
+			var fresh := []
+			for sid: int in all:
+				if not _defending.has(sid):
+					_defending[sid] = true
+					fresh.append(sid)
+			if not fresh.is_empty():
+				w.execute_cmd(me, {"t": "defend", "squads": fresh, "pos": DEFENCE + Vector3(0, 0, 8.0), "face": NORTH})

@@ -152,7 +152,7 @@ const PATTERN := {
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
 }
 
-var _cat := "infantry"
+var _cat := ""
 var _side := -1  # -1 both
 var _query := ""
 var _sel := ""
@@ -183,6 +183,20 @@ var _yaw := 0.6
 var _pitch := -0.32
 var _drag := false
 var _idle_t := 0.0
+
+
+## The full-screen manual shared by the title menu and the battle HUD.
+static func create_overlay(parent: Node) -> FieldManual:
+	var panel := FieldManual.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 40
+	panel.offset_right = -40
+	panel.offset_top = 36
+	panel.offset_bottom = -36
+	panel.hide()
+	panel.closed.connect(panel.hide)
+	parent.add_child(panel)
+	return panel
 
 
 func _ready() -> void:
@@ -217,13 +231,13 @@ func _ready() -> void:
 	for s in [[-1, "Both sides"], [0, "Coalition"], [1, "Rebels"]]:
 		var b := _tab(String(s[1]))
 		var sv: int = s[0]
-		b.pressed.connect(func(): _set_side(sv))
+		b.pressed.connect(func(): _show_page(_cat, sv, _sel))
 		sides.add_child(b)
 		_side_btns[sv] = b
 	var search := LineEdit.new()
 	search.placeholder_text = "Search"
 	search.custom_minimum_size = Vector2(170, 32)
-	search.text_changed.connect(func(t: String): _query = t.strip_edges().to_lower(); _fill_list())
+	search.text_changed.connect(func(t: String): _query = t.strip_edges().to_lower(); _fill_list(_sel))
 	top.add_child(search)
 	var close := UiKit.button("Close", "secondary", 84, 32)
 	close.pressed.connect(func(): closed.emit())
@@ -259,7 +273,7 @@ func _ready() -> void:
 		b2.set_meta("name", cl)
 		b2.set_meta("count", cn)
 		var ck: String = c[0]
-		b2.pressed.connect(func(): _set_cat(ck))
+		b2.pressed.connect(func(): _show_page(ck, _side))
 		cats.add_child(b2)
 		_cat_btns[ck] = b2
 	var lc := VBoxContainer.new()
@@ -315,8 +329,8 @@ func _ready() -> void:
 	_rel = UiKit.label("", 13, UiKit.DIM)
 	_rel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(_rel)
-	_set_side(-1)
-	_set_cat("infantry")
+	if visible:
+		_show_page("infantry", _side)
 	visibility_changed.connect(func(): set_process(is_visible_in_tree()))
 	# the model view and the list take what the page can spare (a small screen,
 	# or a big interface scale, keeps room for the text)
@@ -326,8 +340,12 @@ func _ready() -> void:
 
 
 ## Opens on a page: a category, optionally an entry, optionally one side.
-func open(cat: String, key := "", side := -1) -> void:
+func open(cat := "", key := "", side := -1) -> void:
 	visible = true
+	if cat == "":
+		if not embedded and _cat == "":
+			_show_page("infantry", _side)
+		return
 	if embedded:
 		for e in _entries:
 			if e.key == key:
@@ -357,60 +375,44 @@ func open(cat: String, key := "", side := -1) -> void:
 				have = true
 		if not have:
 			_entries.append({"cat": "model", "key": key, "name": key, "team": side, "both": side < 0, "sub": "", "desc": "", "stats": [], "rel": []})
-	_set_side(side)
-	_set_cat(cat)
-	if key != "":
-		_select(key)
+	_show_page(cat, side, key)
 
 
-func _set_cat(c: String) -> void:
-	_cat = c
+func _show_page(category: String, side: int, key := "") -> void:
+	if _cat != category or _side != side:
+		_sel = ""
+	_cat = category
+	_side = side
 	for k in _cat_btns:
-		var b: Button = _cat_btns[k]
-		b.set_pressed_no_signal(k == c)
-		_paint(b)
-	_sel = ""
-	_fill_list()
-
-
-func _set_side(s: int) -> void:
-	_side = s
+		(_cat_btns[k] as Button).set_pressed_no_signal(k == category)
 	for k in _side_btns:
-		(_side_btns[k] as Button).set_pressed_no_signal(k == s)
-	_fill_list()
+		(_side_btns[k] as Button).set_pressed_no_signal(k == side)
+	_fill_list(key)
 
 
-func _visible_entries() -> Array:
-	return _entries_in(_cat)
-
-
-## A category's entries through the side filter and the search.
-func _entries_in(cat: String) -> Array:
-	var out := []
-	for e in _entries:
-		if e.cat != cat:
-			continue
-		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not (e.get("both", false)):
-			continue
-		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
-			continue
-		out.append(e)
-	return out
-
-
-func _fill_list() -> void:
-	if _list == null:
-		return
+func _fill_list(preferred: String) -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
+	var counts := {}
+	var vis: Array[Dictionary] = []
+	var selected: Dictionary = {}
+	for e: Dictionary in _entries:
+		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not e.get("both", false):
+			continue
+		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
+			continue
+		counts[e.cat] = int(counts.get(e.cat, 0)) + 1
+		if e.cat == _cat:
+			vis.append(e)
+			if e.key == preferred:
+				selected = e
 	for k in _cat_btns:
 		var cb: Button = _cat_btns[k]
-		var cn := _entries_in(String(k)).size()
+		var cn: int = counts.get(k, 0)
 		cb.set_meta("n", cn)
 		(cb.get_meta("count") as Label).text = "%d" % cn
 		_paint(cb)
-	var vis := _visible_entries()
 	var cname := _cat
 	for c in CATS:
 		if c[0] == _cat:
@@ -452,24 +454,21 @@ func _fill_list() -> void:
 		b.set_meta("rest", UiKit.TEXT)
 		b.set_pressed_no_signal(e.key == _sel)
 		_paint(b)
-		b.pressed.connect(func(): _select(k))
+		b.pressed.connect(_select.bind(e))
 		_list.add_child(b)
-	if _sel == "" and not vis.is_empty():
-		_select(String(vis[0].key))
+	if not vis.is_empty():
+		if selected.is_empty():
+			selected = vis[0]
+		if selected.key != _sel:
+			_select(selected)
 
 
-func _select(key: String) -> void:
-	_sel = key
+func _select(e: Dictionary) -> void:
+	_sel = String(e.key)
 	for b in _list.get_children():
 		if b is Button:
-			b.set_pressed_no_signal(String(b.get_meta("key", "")) == key)
+			b.set_pressed_no_signal(String(b.get_meta("key", "")) == _sel)
 			_paint(b)
-	var e: Dictionary = {}
-	for x in _visible_entries():
-		if x.key == key:
-			e = x
-	if e.is_empty():
-		return
 	_title.text = String(e.name)
 	for c in _chips.get_children():
 		_chips.remove_child(c)

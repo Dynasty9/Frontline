@@ -200,11 +200,9 @@ func _run() -> void:
 		await _reveal(last_help)
 		_check("last controls reference scrolls into view %s" % pixels, _on_screen(last_help))
 	hud.help_panel.hide()
-	hud.stats_panel = StatsPanel.new()
-	hud.manual = FieldManual.new()
 	hud.settings_panel = SettingsPanel.new()
 	hud.log_panel = PanelContainer.new()
-	for panel: Control in [hud.stats_panel, hud.manual, hud.settings_panel, hud.log_panel]:
+	for panel: Control in [hud.settings_panel, hud.log_panel]:
 		panel.hide()
 	var before := hud.menu_panel.position
 	for i in 12:
@@ -222,7 +220,7 @@ func _run() -> void:
 	_check("Resume closes the pause dialog", not hud.menu_panel.visible)
 	hud.toggle_menu()
 	_check("menu shortcut reopens the pause dialog", hud.menu_panel.visible)
-	for panel: Control in [hud.stats_panel, hud.manual, hud.settings_panel, hud.log_panel]:
+	for panel: Control in [hud.settings_panel, hud.log_panel]:
 		panel.free()
 	var stagger_box := VBoxContainer.new()
 	stage.add_child(stagger_box)
@@ -308,7 +306,79 @@ func _run() -> void:
 	quiet_log.free()
 	menu.free()
 	hud.free()
+	await _check_title_panels()
+	_check_battle_panels()
 	battle.free()
+
+
+func _check_title_panels() -> void:
+	var menu := preload("res://scripts/ui/menu.gd").new()
+	add_child(menu)
+	_check("title waits to build optional menu panels", menu.op_panel == null and menu.ms_panel == null
+		and menu.lobby == null and menu.browser == null and menu.host_panel == null and menu.ins_panel == null and menu.rec_panel == null and menu.account_panel == null)
+	menu._open_op(0)
+	var operation := menu.op_panel
+	_check("operation opens under the join dialog", operation.visible and operation.get_index() < menu.dialog.get_index())
+	menu._open_missions()
+	_check("missions replace the operation", menu.ms_panel.visible and not operation.visible and not menu.acct_card.visible)
+	menu._mission_coop()
+	_check("mission carries into host setup", menu.host_panel.visible and menu.host_panel._mission == menu._ms_key)
+	menu.host_panel.closed.emit()
+	_check("closing host setup restores the account card", menu.acct_card.visible)
+	menu._open_insignia()
+	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu._ins_tiles.is_empty())
+	menu._open_op(-1)
+	_check("watching reuses the operation panel", menu.op_panel == operation and operation.visible and not menu.ins_panel.visible and menu._op_side == -1)
+	menu._open_browser()
+	var browser := menu.browser
+	_check("browsing leaves the lobby unloaded", browser.visible and menu.lobby == null)
+	menu._show_lobby()
+	_check("lobby replaces the browser", menu.lobby.visible and not browser.visible)
+	menu.show_menu("")
+	menu._open_browser()
+	_check("returning to the browser reuses the screen", menu.browser == browser and browser.visible and not menu.lobby.visible)
+	await _settle()
+	menu.free()
+
+
+func _check_battle_panels() -> void:
+	var view := Hud.new()
+	view.world = battle
+	battle.settings["replay"] = true  # serve reports locally in this offline fixture
+	add_child(view)
+	view.peek_stats(false)
+	view._on_report()
+	_check("battle starts with optional panels unloaded", view.manual == null and view.stats_panel == null and view.settings_panel == null and view.help_panel.get_child_count() == 0)
+	view.open_manual("vehicles", "hunter")
+	var manual := view.manual
+	_check("direct manual link selects the requested entry", manual.visible and manual._sel == "hunter")
+	view.toggle_menu()
+	view.toggle_manual()
+	_check("manual reopens on the same entry", view.manual == manual and manual.visible and manual._sel == "hunter")
+	view.toggle_manual()
+	view.peek_stats(true)
+	var stats := view.stats_panel
+	view.peek_stats(false)
+	view.open_stats()
+	_check("pinned statistics reuse the peek panel", view.stats_panel == stats and stats.visible and not stats.peek)
+	view.close_stats()
+	var saved_key := Keys.get_bind("manual", 0)
+	Keys.set_bind("manual", 0, KEY_F12)
+	_check("rebinding before opening help keeps the reference unloaded", view.help_panel.get_child_count() == 0)
+	view.open_help()
+	_check("controls reference builds on first use", view.help_panel.visible and view.help_panel.get_child_count() == 1)
+	var labels := view.help_panel.find_children("*", "Label", true, false)
+	_check("first controls reference includes the rebound key", labels.any(func(label: Label): return label.text == "F12"))
+	Keys.set_bind("manual", 0, saved_key)
+	view.toggle_menu()
+	var settings := view.open_settings()
+	_check("settings starts with only the graphics page", settings._pages.keys() == ["graphics"])
+	for key in settings._tab_btns:
+		settings._show_tab(key)
+		_check("settings opens the %s page" % key, settings._pages[key].visible)
+	settings.closed.emit()
+	_check("settings reopens on the last tab", view.open_settings() == settings and settings._tab == "audio")
+	view.free()
 
 
 func _screenshots(folder: String) -> void:
@@ -324,6 +394,7 @@ func _screenshots(folder: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(folder.path_join("lobby.png"))
 	menu.lobby.hide()
+	menu._ensure_browser()
 	menu.browser.set_block_signals(true)
 	menu.browser.show()
 	_populate_browser(menu.browser)

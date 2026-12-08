@@ -26,7 +26,11 @@ const WORKS = ["sandbags", "hesco", "barricade", "concrete_wall", "wire", "tank_
 scenarioTests([
   {
     scenario: "town",
-    seed: 1,
+    // (seed 1 put the cell's first contact on a knife edge: one more dice roll
+    // anywhere before it and the cell is shot up short of the village. Seeds 2
+    // to 6 all bring it in, before and after quiet men's fight ticks were
+    // spaced out, which shifts the dice.)
+    seed: 2,
     secs: 110,
     does: "a squad takes a village's dump, its lorry runs the stock to the FOB, and a Rebel cell comes to take it back",
     check: async (f) => {

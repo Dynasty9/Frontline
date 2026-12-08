@@ -35,6 +35,7 @@ var flare_smoke_mat: ShaderMaterial
 ## dust bake (what a shot, a fall or a vehicle throws up off the ground). Each
 ## emitter tints it with its own colour ramp and picks its frames (baked()).
 var dust_smoke_mat: ShaderMaterial
+var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
@@ -330,6 +331,10 @@ func _make_materials() -> void:
 	for suffix in ["positive", "negative", "motion", "bounds"]:
 		dust_smoke_mat.set_shader_parameter(suffix + "_map", load("res://assets/vfx/dust_%s.png" % suffix))
 	dust_smoke_mat.set_shader_parameter("albedo_gain", DUST_GAIN)
+	dust_haze_mat = _shader_mat(DUST_HAZE_SHADER)
+	dust_haze_mat.set_shader_parameter("noise_tex", noise_tex)
+	# (the browser's renderer lights it darker, near the road's own colour)
+	dust_haze_mat.set_shader_parameter("body", 1.6 if gl else 1.0)
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
 	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
@@ -344,6 +349,12 @@ func _make_materials() -> void:
 	flame_mat.set_shader_parameter("noise_tex", noise_tex)
 	blast_flame_mat = flame_mat.duplicate()
 	blast_flame_mat.set_shader_parameter("intensity", 1.0)
+	# Burning grass is a thin ragged band of low flame, not tongues standing
+	# up out of a heap: squat, partly see-through, and less fierce.
+	grass_flame_mat = flame_mat.duplicate()
+	grass_flame_mat.set_shader_parameter("stretch", 1.15)
+	grass_flame_mat.set_shader_parameter("opacity", 0.78)
+	grass_flame_mat.set_shader_parameter("intensity", 1.9)
 	apply_lighting()
 
 
@@ -381,7 +392,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, screen_volume_mat]:
+	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -941,8 +952,10 @@ const SMOKE_COLS := [
 ]
 const WIND := Fires.WIND
 var flame_mat: ShaderMaterial
+var grass_flame_mat: ShaderMaterial
 var fire_light := 1.0  # how much a fire lights its surroundings (far more at night)
 var _char_shader: Shader
+var _burn_shader: Shader
 var _smoulders: Array = []  # [holder, t, secs]
 var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
 ## Embers: ground a grass fire has burnt over smoulders for a while after the
@@ -1331,7 +1344,10 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
 ## creeping outward over black ground, pale smoke, and the grass gone after.
-func ground_fire(p: Vector3, r: float, life: float) -> void:
+## A grass fire (Fires.start_patch); `fuel` 0..1 how much there is to burn
+## there, which sets how high it flames: a low creeping line over open grass,
+## flames over a man's height through scrub and undergrowth.
+func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
 		smoulder(old[0], 8.0, false)
@@ -1339,37 +1355,91 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
 	add_child(h)
-	h.global_position = Vector3(p.x, 0.25, p.z)
+	# (on the ground where it burns, which may be a hillside)
+	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
+	# the ground itself: a glowing line where the flames meet the grass and
+	# black, ember-flecked ground behind it (drawn on every setting: without
+	# it the flames stand on green grass)
+	var burn := _burn_disc(r * 1.12, h.global_position)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
+	h.add_child(burn)
+	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
 	pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	pm_set(fl, &"emission_ring_axis", Vector3.UP)
 	pm_set(fl, &"emission_ring_height", 0.1)
 	pm_set(fl, &"emission_ring_radius", r * 0.4)
 	pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
-	pm_set(fl, &"scale_min", 0.45)
-	pm_set(fl, &"scale_max", 0.85)
-	fl.set(&"amount", clampi(int(r * 12.0), 14, 48))
+	# many small short-lived tongues bent over by the wind rather than a few
+	# tall ones climbing on their own heat, as high as there is fuel to feed
+	# them: ankle to knee high in grass, above a man in brush
+	Mats.set_material(fl, grass_flame_mat)
+	pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
+	pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
+	pm_set(fl, &"initial_velocity_min", 0.1)
+	pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
+	pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
+	# (enough flames for the whole front once it has spread out: while it is
+	# still small only part of them burn, see _process, so the edge stays a
+	# line of fire at every size rather than thinning into separate tongues)
+	fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
 	fl.set_meta(&"amount", fl.get(&"amount"))
-	fl.set(&"lifetime", 0.7)
+	fl.set(&"lifetime", 0.3 + 0.3 * fuel)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	pm_set(sm, &"emission_sphere_radius", r * 0.6)
 	pm_set(sm, &"scale_min", 1.8 * FUEL_GROW)
 	pm_set(sm, &"scale_max", 3.0 * FUEL_GROW)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
-	Mats.set_inst(sm, &"smoke_density", 0.5)
+	Mats.set_inst(sm, &"smoke_density", 0.35 + 0.35 * fuel)
 	# (its light from the height of the flames, not from the ground they burn
 	# on, where it only grazed the grass round it: a burning field lights the
 	# ground well out round it)
 	var glow := h.get_node("Glow") as OmniLight3D
 	glow.position.y = 1.0 + r * 0.08
-	glow.omni_range = maxf(glow.omni_range, 7.0 + r * 1.4)
+	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
 	set_fire(h, 1.0)
 	var embers: Decal = null
 	if Settings.get_v("decals"):
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## The ground under a grass fire, out to `r` round `centre` (draped over the
+## ground there): charred black inside the fire's front, a ragged glowing line
+## along the front itself, embers dying out behind it. BURN_SHADER draws it
+## from the front's radius, which the fire sets as it spreads.
+func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
+	const RINGS := 7
+	const SEGS := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ri in RINGS:
+		for si in SEGS:
+			var quad: Array[Vector2] = []
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var a := float(si + c.x) * TAU / float(SEGS)
+				var d := r * float(ri + c.y) / float(RINGS)
+				quad.append(Vector2(cos(a), sin(a)) * d)
+			for q: Vector2 in quad:
+				var y := 0.0
+				if world:
+					y = world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
+				st.add_vertex(Vector3(q.x, y + 0.06, q.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _burn_shader == null:
+		_burn_shader = Shader.new()
+		_burn_shader.code = BURN_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _burn_shader
+	m.set_shader_parameter(&"noise_tex", noise_tex)
+	m.set_shader_parameter(&"front", 0.0)
+	m.set_shader_parameter(&"seed", randf() * 10.0)
+	mi.material_override = m
+	return mi
 
 
 ## Something burnt through falls in: a shower of sparks and a gust of ash and
@@ -1397,9 +1467,12 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 	pm.damping_max = 2.5
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.3)])
 	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.16, 0.15, 0.14, 0.0), Color(0.16, 0.15, 0.14, 0.8), Color(0.32, 0.31, 0.3, 0.0)])
-	var ash := _sys(int(14 * k) + 4, 4.5, pm, smoke_mat)
-	Mats.set_inst(ash, &"heat", 0.8)
-	Mats.set_inst(ash, &"heat_fade", 0.2)
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var ash := _sys(int(14 * k) + 4, 4.5, pm, flare_smoke_mat)
+	# (the fire it fell into lights its first billows from inside)
+	baked(ash, 19.0, 56.0)
+	Mats.set_inst(ash, &"local_light", FIRE_SMOKE_GLOW * 1.6)
 	for ps: GeometryInstance3D in [part(sp), part(ash)]:
 		add_child(ps)
 		ps.global_position = p
@@ -1524,9 +1597,12 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
 	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.1, 0.09, 0.08, 0.0), Color(0.1, 0.09, 0.08, 0.75), Color(0.3, 0.29, 0.28, 0.0)])
-	var sm := _sys(int(4 + 6 * k), 2.6, pm, smoke_mat)
-	Mats.set_inst(sm, &"heat", 0.7)
-	Mats.set_inst(sm, &"heat_fade", 0.15)
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
+	# (a burst of burning propellant: its smoke lit from inside a moment)
+	baked(sm, 16.0, 50.0)
+	Mats.set_inst(sm, &"local_light", FIRE_SMOKE_GLOW * 2.0)
 	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
 	var life := 4.0
 	if jet > 0.0:
@@ -2038,30 +2114,58 @@ func _wreckage(p: Vector3, hull: Vector3) -> void:
 		_flotsam.append([b, drift, randf_range(-0.25, 0.25), 0.0, randf_range(50.0, 90.0), sz * 0.3])
 
 
-## Dust kicked up behind a moving vehicle (continuous; emitting follows speed).
+## Dust kicked up behind a moving vehicle (continuous; emitting follows speed):
+## a low skirt of it thrown off the wheels or the tracks, on every setting.
 func make_dust(size: float, track := false) -> GeometryInstance3D:
-	var pm := _pm(Vector3.UP, 50.0, 0.4, 1.4, Vector3(0.3, 0.35, 0.1), 0.9 * size, 1.8 * size)
+	var pm := _pm(Vector3.UP, 50.0, 0.6, 1.4, Vector3(0, 0.1, 0) + WIND * 0.4, 1.4 * size, 2.4 * size)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.20, 0.07, 0.28) if track else Vector3(1.1 * size, 0.1, 0.4)
-	pm.damping_min = 1.0
-	pm.damping_max = 2.0
-	pm.angular_velocity_min = -20.0
-	pm.angular_velocity_max = 20.0
-	# A whole tread lifts soil along its edge. Let successive patches overlap
-	# close to the ground while the tread impressions still show through.
-	var spread := Vector2(0.72, 1.5) if track else Vector2(0.3, 1.0)
-	var tint := Color(0.48, 0.42, 0.32, 0.19) if track else Color(0.52, 0.47, 0.38, 0.45)
-	pm.scale_curve = _curve([Vector2(0, spread.x), Vector2(1, spread.y)])
-	pm.color_ramp = _ramp([0.0, 0.15, 1.0], [Color(0.52, 0.47, 0.38, 0.0), tint, Color(0.56, 0.52, 0.45, 0.0)])
-	pm.scale_min *= DUST_GROW
-	pm.scale_max *= DUST_GROW
-	var d := _sys(int(20 * size) if track else int(26 * size), 1.55 if track else 2.6, pm, dust_smoke_mat)
+	pm.damping_min = 0.4
+	pm.damping_max = 0.7
+	pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(1, 1.4)])
+	var a0 := 0.3 if track else 0.42
+	pm.color_ramp = _ramp([0.0, 0.12, 1.0], [Color(0.7, 0.6, 0.46, 0.0), Color(0.7, 0.6, 0.46, a0), Color(0.74, 0.65, 0.52, 0.0)])
+	var d := _sys(int(16 * size) if track else int(22 * size), 1.8 if track else 2.4, pm, dust_haze_mat)
 	d.one_shot = false
 	d.explosiveness = 0.0
 	d.emitting = false
-	baked(d, DUST_F0, DUST_F1, 0.8)
 	d.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
-	return part(d)
+	var near := part(d)
+	# The cloud a vehicle leaves over dry ground: thrown up hardest just
+	# behind it, then slowing, spreading and thinning into a broad band of
+	# haze that hangs along its route and drifts off downwind, seen from far
+	# off. With volumetric fog the air itself carries it (DustTrails);
+	# without (Low, the browser) this does. (Its lift must outlast its drag,
+	# or it sits flat on the ground.)
+	pm = _pm(Vector3.UP, 25.0, 0.8, 1.5, Vector3(0, 0.04, 0) + WIND * 0.6, 3.6 * size, 5.4 * size)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.4, 0.3, 0.6) if track else Vector3(1.2 * size, 0.3, 0.6)
+	pm.damping_min = 0.2
+	pm.damping_max = 0.3
+	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.3, 1.0), Vector2(1, 2.3)])
+	pm.color_ramp = _ramp([0.0, 0.1, 0.5, 1.0], [Color(0.72, 0.61, 0.46, 0.0), Color(0.72, 0.61, 0.46, 0.36), Color(0.75, 0.65, 0.51, 0.2), Color(0.78, 0.7, 0.57, 0.0)])
+	# (many faint sprites overlapping into one band, not a few lumps)
+	var b := _sys(int(24 * size) if track else int(36 * size), 7.0, pm, dust_haze_mat)
+	b.one_shot = false
+	b.explosiveness = 0.0
+	b.randomness = 0.4
+	b.emitting = false
+	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
+	b.name = "Billow"
+	b.position.y = 0.4
+	var billow := part(b)
+	near.add_child(billow)
+	near.set_meta(&"billow", billow)
+	return near
+
+
+## Starts or stops a vehicle's dust (make_dust): the puffs at its wheels, and
+## the billow behind it where the air doesn't carry the dust itself.
+static func set_dust(d: GeometryInstance3D, on: bool) -> void:
+	set_emitting(d, on)
+	var b: GeometryInstance3D = d.get_meta(&"billow", null)
+	if b:
+		set_emitting(b, on and not (Settings.get_v("vol_fog") and not gl))
 
 
 ## The downwash of a helicopter low over the ground: dust blown out from
@@ -2340,6 +2444,16 @@ func _view_process(dt: float) -> void:
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
 			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(_rig_clock, float(i) * 0.37)
 		pm_set(gfl, &"emission_ring_radius", ring)
+		var burn: MeshInstance3D = hg.get_meta(&"burn", null)
+		if burn:
+			var bm := burn.material_override as ShaderMaterial
+			bm.set_shader_parameter(&"front", ring)
+			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
+		# the same flames to the metre of front as it lengthens
+		var heat := 1.0 if int(gf[4]) == 0 else 0.4
+		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
+		# (the band the ragged front wanders through, BURN_SHADER)
+		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
@@ -2367,6 +2481,85 @@ func _view_process(dt: float) -> void:
 const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age * 0.25, -age * 0.4)).r;
 	float drops_b = texture(noise_tex, nuv * 19.0 + vec2(0.61, age * 0.3)).g;
 	a = min(a * smoothstep(0.4 + age * 0.12, 0.6 + age * 0.12, drops_a * 0.55 + drops_b * 0.45) * 1.7, 1.0);"""
+
+## Dust a vehicle raises (make_dust). Not smoke: no billows rolling over
+## each other, but a fine haze, smooth with faint wisps in it, wider than it
+## is tall, thickest low down where the heavier grit falls back, and glowing
+## where the sun is behind it, as fine dust scatters light forward. Each
+## sprite is a wide low ellipse; many faint ones overlapping make one band.
+## Two noise reads a pixel and no instance uniforms: cheap on any renderer.
+const DUST_HAZE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#define NDC_Z(d) ((d) * 2.0 - 1.0)
+#else
+#define NDC_Z(d) (d)
+#endif
+uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
+uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
+uniform float sun_energy = 1.5;
+uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
+uniform float amb_energy = 0.6;
+uniform float body = 1.0;  // more where the renderer lights it darker
+
+varying float age;
+varying float rnd;
+varying float soft_depth;
+varying float back;
+
+void vertex() {
+	// facing the camera, wide and low seen from low down, round from above
+	// (where an upright sprite would be squashed into a thin bar)
+	vec3 right = INV_VIEW_MATRIX[0].xyz;
+	vec3 up = INV_VIEW_MATRIX[1].xyz;
+	vec3 fwd = INV_VIEW_MATRIX[2].xyz;
+	float down = abs(fwd.y);
+	float bs = length(MODEL_MATRIX[0].xyz);
+	vec2 st = mix(vec2(1.7, 0.85), vec2(1.25, 1.25), smoothstep(0.25, 0.8, down));
+	mat4 mw = mat4(vec4(right * bs * st.x, 0.0), vec4(up * bs * st.y, 0.0), vec4(fwd * bs, 0.0), MODEL_MATRIX[3] + vec4(0.0, bs * 0.18, 0.0, 0.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mw;
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	soft_depth = clamp(bs * 0.45, 0.1, 2.5);
+	age = INSTANCE_CUSTOM.y;
+	rnd = fract(sin(float(INSTANCE_ID) * 12.9898) * 43758.5453);
+	// (light through it towards the camera: the sun behind the dust)
+	vec3 lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
+	back = pow(clamp(-lv.z, 0.0, 1.0), 3.0);
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	p.y = -p.y;
+	vec2 o = vec2(rnd * 7.13, rnd * 3.71);
+	float drift = age * 0.08;
+	// a gentle, slow wobble to the outline, never a hard edge
+	float n1 = texture(noise_tex, UV * vec2(0.45, 0.3) + o + vec2(drift, drift * 0.4)).r;
+	// fine wisps, drawn out sideways as the air carries them
+	float n2 = texture(noise_tex, UV * vec2(0.9, 2.6) + o * 1.7 + vec2(-drift * 1.6, 0.0)).g;
+	float r = length(p * vec2(1.0, 1.15)) + (n1 - 0.5) * 0.45;
+	float a = 1.0 - smoothstep(0.15, 1.0, r);
+	a *= a;
+	a *= 0.7 + 0.45 * n2;
+	// thicker low down, thinning to the top
+	a *= mix(1.0, 0.45, smoothstep(-0.7, 0.9, p.y));
+	a *= COLOR.a * body;
+	float dz = texture(depth_tex, SCREEN_UV).r;
+	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
+	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
+	// lit through, not round: sky from above, sun soft all over, and a glow
+	// in its thin parts where the sun is behind it
+	float top = 0.75 + 0.25 * (p.y * 0.5 + 0.5);
+	vec3 col = COLOR.rgb * (amb_col * amb_energy * top + sun_col * sun_energy * (0.55 + 0.2 * n1));
+	col += COLOR.rgb * sun_col * sun_energy * back * (1.0 - a) * 0.9;
+	ALBEDO = col;
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+
 
 const SMOKE_SHADER := """
 shader_type spatial;
@@ -2568,6 +2761,8 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 #define NDC_Z(d) (d)
 #endif
 uniform float intensity = 2.4;
+uniform float stretch = 1.4;  // how much taller than wide a tongue stands
+uniform float opacity = 1.0;
 instance uniform float seed = 0.0;
 varying float age;
 varying float rnd;
@@ -2577,7 +2772,7 @@ void vertex() {
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
 	float bs = length(MODEL_MATRIX[0].xyz);
 	soft_depth = clamp(bs * 0.28, 0.025, 0.6);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs * 1.4, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, bs * 0.3, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs * stretch, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, bs * 0.3, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	age = INSTANCE_CUSTOM.y;
 	rnd = fract(sin(float(INSTANCE_ID) * 12.9898 + seed * 78.233) * 43758.5453);
@@ -2611,7 +2806,61 @@ void fragment() {
 	// still occludes fragments behind it through the normal depth test.
 	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
 	ALBEDO = col * intensity;
-	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);
+	ALPHA = clamp(a * COLOR.a * opacity, 0.0, 1.0);
+}
+"""
+
+
+## The ground a grass fire has burnt over (Vfx._burn_disc). A real grass fire
+## is a thin line of flame working out across the field, bright where the
+## grass is going up, black ground behind it with embers winking out in the
+## ash, the line itself ragged where the grass grew thicker or thinner.
+const BURN_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float front = 0.0;  // the fire front's radius
+uniform float heat = 1.0;  // dies away as the fire burns out
+uniform float seed = 0.0;
+uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
+varying vec2 lp;
+
+void vertex() {
+	lp = VERTEX.xz;
+}
+
+void fragment() {
+	float d = length(lp);
+	// direction round the fire, sampled without a seam
+	vec2 dir = lp / max(d, 1e-3);
+	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
+	// (ragged: a few broad bulges and bays where the grass carried it better
+	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
+	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
+	float f = front * (1.0 + rag * 0.45);
+	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
+	d += fray * (0.35 + front * 0.12);
+	float n = texture(noise_tex, wp * 0.21).r;
+	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
+	float ash = texture(noise_tex, wp * 0.55).g;
+	// burnt: black, grey ash where it burnt out, browner scorched grass at the edge
+	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
+	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
+	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
+	// the fire line: a dull broken glow at the foot of the flames, not a tube
+	float line = smoothstep(f - 0.28, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
+	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
+	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
+	// embers behind it, dying out the further the front has gone on: grass
+	// is ash in moments, the stems and dead wood of brush glow on far longer
+	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
+	// (the line counts for more in light grass, where the flames are small)
+	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.55 - 0.2 * fuel) * flick + speck * 0.3 * flick) * heat;
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.05;
+	EMISSION = glow * step(0.001, front);
+	ALPHA = burnt * 0.95 * step(0.001, front);
 }
 """
 
