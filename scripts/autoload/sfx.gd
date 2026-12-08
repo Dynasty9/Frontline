@@ -7,6 +7,15 @@ const RATE := 22050
 ## The mixer: each of these feeds Master.
 const BUSES := ["Music", "Effects", "Ambience", "Interface"]
 
+const RECORDINGS := {
+	"tracked_engine": "res://assets/audio/tracked/diesel.wav",
+	"turbine_engine": "res://assets/audio/tracked/turbine.wav",
+	"abrams_tracks": "res://assets/audio/tracked/abrams-tracks.wav",
+	"track_links": "res://assets/audio/tracked/running-gear.wav",
+	"hull_strike": "res://assets/audio/tracked/strike.wav",
+	"tank_report": "res://assets/audio/tracked/report.wav",
+}
+
 var streams := {}
 var _cabin_filters := {}
 
@@ -37,7 +46,7 @@ func _ready() -> void:
 	# made side by side on the worker threads, each with random numbers of its
 	# own (seeded by its name, so it sounds the same every launch): the global
 	# ones aren't safe to share between threads. Nothing waits for them while
-	# the menu is being built; the first sound asked for before they're done
+	# the menu is being built; the first synthesised sound asked for before they're done
 	# waits for the rest (_ensure).
 	_recipes_made = _recipes()
 	_made.resize(_recipes_made.size())  # each worker fills in only its own slot
@@ -78,12 +87,6 @@ func _ensure() -> void:
 	_synth = -1
 	for i in _recipes_made.size():
 		streams[_recipes_made[i][0]] = _made[i]
-	streams["tracked_engine"] = load("res://assets/audio/tracked/diesel.wav")
-	streams["turbine_engine"] = load("res://assets/audio/tracked/turbine.wav")
-	streams["abrams_tracks"] = load("res://assets/audio/tracked/abrams-tracks.wav")
-	streams["track_links"] = load("res://assets/audio/tracked/running-gear.wav")
-	streams["hull_strike"] = load("res://assets/audio/tracked/strike.wav")
-	streams["tank_report"] = load("res://assets/audio/tracked/report.wav")
 	_recipes_made = []
 	_made = []
 	set_process(false)
@@ -91,7 +94,11 @@ func _ensure() -> void:
 
 ## One sound, for a player of your own (null if there's no such sound).
 func stream(sname: String) -> AudioStream:
-	_ensure()
+	if not streams.has(sname):
+		if RECORDINGS.has(sname):
+			streams[sname] = load(RECORDINGS[sname])
+		else:
+			_ensure()
 	return streams.get(sname)
 
 
@@ -231,6 +238,8 @@ func dump_dir() -> String:
 
 func dump(dir: String) -> void:
 	_ensure()
+	for sname in RECORDINGS:
+		stream(sname)
 	DirAccess.make_dir_recursive_absolute(dir)
 	for k in streams:
 		(streams[k] as AudioStreamWAV).save_to_wav(dir.path_join(String(k) + ".wav"))
@@ -239,8 +248,8 @@ func dump(dir: String) -> void:
 func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Effects") -> void:
 	if not enabled:
 		return
-	_ensure()
-	if not streams.has(sname):
+	var sound := stream(sname)
+	if sound == null:
 		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(sname + str(int(pos.x / 8)) + str(int(pos.z / 8)), 0)) < 25:
@@ -248,7 +257,7 @@ func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Eff
 	_last[sname + str(int(pos.x / 8)) + str(int(pos.z / 8))] = now
 	var p: AudioStreamPlayer3D = pool[pool_i]
 	pool_i = (pool_i + 1) % pool.size()
-	p.stream = streams[sname]
+	p.stream = sound
 	p.bus = bus
 	p.global_position = pos
 	p.volume_db = vol_db
@@ -261,13 +270,13 @@ func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Eff
 func play_far(sname: String, vol_db := 0.0, pitch := 1.0, dist := 0.0, bus := &"Effects") -> void:
 	if not enabled:
 		return
-	_ensure()
-	if not streams.has(sname):
+	var sound := stream(sname)
+	if sound == null:
 		return
 	var p: AudioStreamPlayer = far_pool[far_i]
 	far_i = (far_i + 1) % far_pool.size()
 	p.bus = bus
-	p.stream = streams[sname]
+	p.stream = sound
 	p.volume_db = vol_db - clampf(dist / 25.0, 0.0, 14.0)
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
 	p.play()
@@ -276,12 +285,12 @@ func play_far(sname: String, vol_db := 0.0, pitch := 1.0, dist := 0.0, bus := &"
 func ui(sname: String, vol_db := -8.0, pitch := 1.0) -> void:
 	if not enabled:
 		return
-	_ensure()
-	if not streams.has(sname):
+	var sound := stream(sname)
+	if sound == null:
 		return
 	var p: AudioStreamPlayer = ui_pool[ui_i % ui_pool.size()]
 	ui_i += 1
-	p.stream = streams[sname]
+	p.stream = sound
 	p.volume_db = vol_db
 	p.pitch_scale = pitch
 	p.play()
@@ -291,8 +300,7 @@ func make_drone_player() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.bus = &"Effects"
 	if enabled:
-		_ensure()
-		p.stream = streams["drone"]
+		p.stream = stream("drone")
 		p.unit_size = 10.0
 		p.max_distance = 120.0
 		p.volume_db = -4.0
@@ -762,9 +770,8 @@ func _cook_off(rng: RandomNumberGenerator) -> AudioStreamWAV:
 func make_loop_player(sname: String, unit := 14.0, vol := -2.0) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.bus = &"Effects"
-	_ensure()
-	if enabled and streams.has(sname):
-		p.stream = streams[sname]
+	p.stream = stream(sname) if enabled else null
+	if p.stream:
 		p.unit_size = unit
 		p.max_distance = 220.0
 		p.volume_db = vol
@@ -777,9 +784,8 @@ func make_loop_player(sname: String, unit := 14.0, vol := -2.0) -> AudioStreamPl
 func make_ambience(sname: String, vol_db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = &"Ambience"
-	_ensure()
-	if enabled and streams.has(sname):
-		p.stream = streams[sname]
+	p.stream = stream(sname) if enabled else null
+	if p.stream:
 		p.volume_db = vol_db
 		p.autoplay = true
 	return p
