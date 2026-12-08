@@ -12,7 +12,7 @@ extends RefCounted
 ## The map's features, for placing a mission: the town, the villages, the
 ## bridges over the river, the harbour, the coast and the river itself.
 static func survey(world: World) -> Dictionary:
-	var f := {"town": Vector3.ZERO, "villages": [], "bridges": [], "quay": [], "harbour": Vector3.INF, "fords": [], "ponds": []}
+	var f := {"town": Vector3.ZERO, "villages": [], "bridges": [], "footbridges": [], "quay": [], "harbour": Vector3.INF, "fords": [], "ponds": []}
 	for kp in world.key_points:
 		match String(kp.kind):
 			"town":
@@ -28,6 +28,8 @@ static func survey(world: World) -> Dictionary:
 		var d := {"a": a, "b": b, "c": (a + b) * 0.5, "dir": Defs.flat(b - a).normalized(), "len": Defs.flat(b - a).length()}
 		if br.size() > 3 and br[3] == "quay":
 			f.quay.append(d)
+		elif br.size() > 3 and BridgeModels.is_foot(BridgeModels.variant_of(String(br[3]))):
+			f.footbridges.append(d)  # (men only: no road, and nothing the armour can use)
 		else:
 			f.bridges.append(d)
 	f.fords = w.fords.duplicate()
@@ -48,7 +50,16 @@ static func survey(world: World) -> Dictionary:
 	return f
 
 
+## Lays out the ground of a mission that has a small map of its own
+## (MissionList "arena") in place of the generated battlefield.
+static func ground(key: String, mg: MapGen) -> void:
+	match key:
+		"tutorial":
+			TutorialMission.ground(mg)
+
+
 var ctx := {}  # the mission's own state: its places and units
+var tutorial: TutorialMission  # the tutorial keeps its own (a file of its own)
 var _staged := {}  # (autopilot) squad / vehicle -> [the stage it was last ordered for, when]
 var _now := 0.0  # world time, for the above
 
@@ -59,6 +70,9 @@ func setup(d: MissionDirector) -> void:
 		if fb.team == d.side:
 			fb.supply = 0.0
 	match d.key:
+		"tutorial":
+			tutorial = TutorialMission.new()
+			tutorial.setup(d)
 		"bridgehead":
 			_bridgehead(d)
 		"beachhead":
@@ -80,6 +94,8 @@ func setup(d: MissionDirector) -> void:
 func drive(d: MissionDirector) -> void:
 	_now = d.world.time
 	match d.key:
+		"tutorial":
+			tutorial.drive(d)
 		"bridgehead":
 			_drive_bridgehead(d)
 		"beachhead":

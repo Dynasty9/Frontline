@@ -213,7 +213,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			var dist := world.cam.focus_pos.distance_to(ev[3]) if world.cam and ev.size() > 3 else 0.0
 			Sfx.play_far(String(ev[1]), float(ev[2]), 1.0, dist)
 		FIRE:
-			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]))
+			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]), float(ev[4]) if ev.size() > 4 else 0.5)
 		COOK_OFF:
 			_cook_off(ev[1], float(ev[2]), float(ev[3]))
 		FIREBRAND:
@@ -308,6 +308,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	if span.length() < 0.05:
 		return
 	var dir := span.normalized()
+	if SNAPS.has(snd):
+		_near_miss(from, span)
 	var own := src is Soldier and (src as Soldier).hide_model
 	if cd_from <= 230.0 and not own:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
@@ -400,6 +402,16 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		if _visible_at(p):
 			vfx.splash(Vector3(p.x, WaterMap.LEVEL, p.z), size)
 		return
+	if kind == "gau8":
+		if not on_hull:
+			_cannon_strike(p, above_ground, sound_bus)
+			return
+		kind = "he"  # (on armour, the plate strike: hull_strike has had it)
+	if kind == "ac":
+		if not on_hull:
+			_autocannon_burst(p, above_ground, sound_bus)
+			return
+		kind = "he"
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
 	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
@@ -425,10 +437,46 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		vfx.crater(p, size)  # permanent, wherever it lands: the ground remembers
 	elif above_ground < 1.6 and size >= 0.35 and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 0.8 + size * 1.5, 0.5)
+	if world.cam and Settings.get_v("shake"):
+		# the ground wave: a heavy shell is felt further off than a grenade,
+		# and it arrives with the bang, not the flash
+		var d := world.cam.focus_pos.distance_to(p)
+		var reach := 40.0 + 30.0 * size
+		if d < reach:
+			world.cam.shake(size * 0.6 * pow(1.0 - d / reach, 1.5), Sfx.travel_time(p))
+
+
+## One 30 mm round from an attack plane's gun into the ground, one of seventy
+## a second: no bang of its own worth the name (the plane's gun is what's
+## heard, after), a crack, a white spark and a spike of earth (GunFx.cannon_strike),
+## a scar in the grass.
+func _cannon_strike(p: Vector3, above_ground: float, sound_bus: StringName) -> void:
+	if randf() < 0.4:
+		Sfx.play("small_boom", p, -10.0, randf_range(1.35, 1.7), sound_bus)
+	if randf() < 0.35:
+		_light(p, 1.8, 7.0, 0.5)
+	if _visible_at(p):
+		gunfx.cannon_strike(p, _cam_d(p))
+	if above_ground < 1.6 and world.atmo and world.atmo.grass:
+		world.atmo.grass.scar(p, 0.9, 0.35)
+
+
+## An IFV's 25 or 30 mm high-explosive round: a sharp crack, not a boom, a
+## flash too brief to light much, the black puff and its fragments
+## (GunFx.autocannon_burst), and on the ground a scorched scrape in the grass.
+func _autocannon_burst(p: Vector3, above_ground: float, sound_bus: StringName) -> void:
+	Sfx.play("small_boom", p, -4.0, randf_range(1.2, 1.45), sound_bus)
+	if randf() < 0.5:
+		_light(p, 2.2, 8.0, 0.5 if above_ground < 1.6 else 0.0)
+	var in_air := above_ground > 0.8
+	if _visible_at(p):
+		gunfx.autocannon_burst(p, _cam_d(p), in_air)
+	if not in_air and world.atmo and world.atmo.grass:
+		world.atmo.grass.scar(p, 1.1, 0.5)
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
-		if d < 50.0 and Settings.get_v("shake"):
-			world.cam.shake(size * 0.5 * (1.0 - d / 50.0))
+		if d < 20.0 and Settings.get_v("shake"):
+			world.cam.shake(0.06 * (1.0 - d / 20.0))
 
 
 ## A wall, a storey or a building coming down: the rumble of it, the ground
@@ -444,7 +492,7 @@ func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 35.0 and Settings.get_v("shake"):
-			world.cam.shake(0.12 * k * (1.0 - d / 35.0))
+			world.cam.shake(0.12 * k * (1.0 - d / 35.0), Sfx.travel_time(p))
 
 
 ## A round cooking off in a burning hull: the crack and a flash, and close
@@ -566,9 +614,11 @@ func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:
 func _tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -> void:
 	if not Sfx.enabled or distance >= Sfx.EFFECT_RANGE * (3.0 if sound == "tank_report" else 1.0):
 		return
-	# The film mixes its own microphone delays. Ordinary listeners hear the same travel time.
-	if bus == &"Effects" and distance > 8.0:
-		get_tree().create_timer(minf(distance / 343.0, 1.25), false).timeout.connect(
+	# The film mixes its own microphone delays. Ordinary listeners hear the same
+	# travel time as every other bang (Sfx.travel_time: from where they stand).
+	var wait := Sfx.travel_time(at) if bus == &"Effects" else 0.0
+	if wait > 0.0:
+		get_tree().create_timer(wait, false).timeout.connect(
 			_play_tank_sound.bind(sound, at, distance, bus))
 	else:
 		_play_tank_sound(sound, at, distance, bus)
@@ -576,12 +626,38 @@ func _tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -
 
 func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -> void:
 	if distance < Sfx.EFFECT_RANGE:
-		Sfx.play(sound, at, 3.0, 1.0, bus)
+		Sfx.play(sound, at, 3.0, 1.0, bus, false)
 	var range_fraction := distance / Sfx.EFFECT_RANGE
 	if sound == "tank_report" and range_fraction > 0.75:
 		var level := -11.0 - 12.0 * maxf(0.0, range_fraction - 1.0)
 		level += linear_to_db(smoothstep(0.75, 1.0, range_fraction))
 		Sfx.play_far(sound, level, 1.0, distance, bus)
+
+
+## Rounds fast enough to crack as they go past (pistols and sub-machine guns
+## fire slower than sound, and only hiss).
+const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true}
+
+
+## (view) A round passing close to where the player stands cracks overhead
+## before its shot is heard: the surest sign of being under fire. Only near the
+## ground (zoomed in closer than the usual view, or through someone's eyes), and not for a round
+## fired from beside the player, whose muzzle blast drowns it.
+func _near_miss(from: Vector3, span: Vector3) -> void:
+	if not world.cam or not Sfx.enabled:
+		return
+	if world.cam.mount_label == &"" and world.cam.dist > 50.0:
+		return
+	var ear := Sfx.ear_at()
+	if ear == Vector3.INF or from.distance_to(ear) < 20.0:
+		return
+	var t := (ear - from).dot(span) / span.length_squared()
+	if t <= 0.0 or t >= 1.0:
+		return  # (it struck short of him: no crack goes past)
+	var past := from + span * t
+	var miss := past.distance_to(ear)
+	if miss < 6.0:
+		Sfx.snap(past, miss)
 
 
 func _ricochet(p: Vector3, dir: Vector3) -> void:

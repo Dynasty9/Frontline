@@ -37,7 +37,7 @@ const HANDS := {"pilot": ["pilot", "drive", "fly"], "drive": ["drive", "pilot"],
 
 ## The categories in the order they're listed.
 const CATEGORIES := ["Camera", "Saved views", "Orders", "Abilities & fire support", "Building", "Control groups",
-	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "Observer"]
+	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "God mode", "Observer"]
 
 ## [id, label, category, context, default, default (second), what it does]
 const ACTIONS := [
@@ -96,6 +96,8 @@ const ACTIONS := [
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],
 	["smoke", "Throw smoke", "Abilities & fire support", "cmd", KEY_T, NONE, "Vehicles on their own: fire the smoke dischargers."],
 	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target."],
+	["demolish", "Blow a bridge", "Abilities & fire support", "cmd", KEY_V, NONE, "Engineers: then click a bridge. They lay charges under its middle and pull back before it goes."],
+	["rig_bridge", "Rig a bridge to blow", "Abilities & fire support", "cmd", KEY_V | KEY_MASK_SHIFT, NONE, "Engineers: then click a bridge. They lay the charges and leave them ready: Blow bridge on it fires them in a moment."],
 	["support", "Call fire support", "Abilities & fire support", "cmd", KEY_Z, NONE, "Arms the first air or artillery support that's ready."],
 	["rotate_build", "Turn the building 90°", "Building", "place", KEY_R, NONE, "While placing. (Shift + wheel turns it 45°.)"],
 	["group_1", "Select group 1", "Control groups", "cmd", KEY_1, NONE, "Press twice quickly to jump there."],
@@ -178,6 +180,9 @@ const ACTIONS := [
 	["photo_roll_right", "Roll right", "Photo mode", "photo", KEY_C, NONE, ""],
 	["photo_level", "Level the horizon", "Photo mode", "photo", KEY_BACKSPACE, NONE, ""],
 	["photo_slow", "Fly slower (hold)", "Photo mode", "photo", KEY_CTRL, NONE, "Held with a move key, for small steps. (The pan-faster key flies faster.)"],
+	["god_turn", "Turn what's placed", "God mode", "god", KEY_R, NONE, "While god mode is on (the console's god command). Shift turns it the other way; Shift + wheel turns it too."],
+	["god_side", "Switch side", "God mode", "god", KEY_T, NONE, "Lists the Coalition's units or the Rebels'."],
+	["god_remove", "Remove the unit under the cursor", "God mode", "god", KEY_DELETE, NONE, "So does a right click."],
 	["director", "Director camera", "Observer", "obs", KEY_C, NONE, "The camera follows the fighting by itself."],
 	["pause", "Pause", "Observer", "obs", KEY_P, NONE, ""],
 	["slower", "Slower", "Observer", "obs", KEY_BRACKETLEFT, NONE, ""],
@@ -449,6 +454,35 @@ func label(id: String, both := false) -> String:
 	if both and a != "" and b != "":
 		return "%s / %s" % [a, b]
 	return a if a != "" else b
+
+
+## An action's key for a sentence, one name to a key: ["X"]; ["unbound"] when
+## nothing is bound to it; [] when it isn't an action at all. "pan" is the
+## four keys that move the view.
+func key_names(id: String) -> Array:
+	if id == "pan":
+		var four := []
+		for a: String in ["cam_up", "cam_left", "cam_down", "cam_right"]:
+			four.append_array(key_names(a))
+		return four
+	if not has(id):
+		return []
+	var s := label(id)
+	return [s if s != "" else "unbound"]
+
+
+## A sentence with its keys filled in as they're bound now: "{attack_move}
+## then click" -> "X then click". What isn't an action is left as written.
+func fill(text: String) -> String:
+	var re := RegEx.create_from_string("\\{([a-z0-9_]+)\\}")
+	var out := ""
+	var at := 0
+	for m in re.search_all(text):
+		out += text.substr(at, m.get_start() - at)
+		var names := key_names(m.get_string(1))
+		out += " ".join(PackedStringArray(names)) if not names.is_empty() else m.get_string()
+		at = m.get_end()
+	return out + text.substr(at)
 
 
 func title(id: String) -> String:

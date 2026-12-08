@@ -52,22 +52,48 @@ func ent_of(col) -> Entity:
 	return world.entity(int(col.get_meta("eid")))
 
 
+## Every sight line asks this, a few hundred a tick in a big fight with a
+## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
+## in the same order) and a cloud nowhere near the line's box is passed over
+## on a few comparisons.
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+	var ab := b - a
+	var l2 := ab.length_squared()
+	var lo := a.min(b)
+	var hi := a.max(b)
 	for p: Projectile in world.smoke_projectiles:
-		if p.smoke_r > 0.8:
-			if Defs.seg_sphere(a, b, p.position + Vector3(0, 1.4, 0), p.smoke_r):
+		var r := p.smoke_r
+		if r > 0.8:
+			var c := p.position + Vector3(0, 1.4, 0)
+			if c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y:
+				continue
+			if _seg_dist(c, a, ab, l2) < r:
 				return true
 	# the smoke rolling off a big fire is as good as a screen
-	for sm in world.fires.smokes:
-		if Defs.seg_sphere(a, b, sm[0], sm[1]):
+	for sm: Array in world.fires.smokes:
+		var c: Vector3 = sm[0]
+		var r: float = sm[1]
+		if c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y:
+			continue
+		if _seg_dist(c, a, ab, l2) < r:
 			return true
 	return false
 
 
+## Defs.dist_point_segment with the segment's sums done once by the caller.
+static func _seg_dist(c: Vector3, a: Vector3, ab: Vector3, l2: float) -> float:
+	if l2 < 0.0001:
+		return c.distance_to(a)
+	var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+	return c.distance_to(a + ab * t)
+
+
 func clear_line(a: Vector3, b: Vector3, ex: Array = []) -> bool:
-	if not ray(a, b, ex).is_empty():
+	# Smoke first: it is a few sums in script, a ray is a trip into the physics
+	# world, and either one closes the line.
+	if smoke_blocks(a, b):
 		return false
-	return not smoke_blocks(a, b)
+	return ray(a, b, ex).is_empty()
 
 
 ## The nearest hostile man standing in a sight line, nearer than `far`: a
@@ -111,8 +137,10 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		_q.exclude = excluded
 		var sight_space := space()
 		for pt: Vector3 in pts:
+			if smoke_blocks(eye, pt):
+				continue
 			_q.to = pt
-			if sight_space.intersect_ray(_q).is_empty() and not smoke_blocks(eye, pt):
+			if sight_space.intersect_ray(_q).is_empty():
 				return true
 		return false
 	var key := [eye, e.get_instance_id()]
@@ -125,12 +153,17 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 	var blockers := {}
 	var cacheable := true
 	for pt in pts:
+		# A line through smoke is closed whatever stands along it, so it costs
+		# no ray. (In a firefight most closed lines are smoke: a screen thrown
+		# across the front hides every man behind it from every man in front.)
+		# Smoke drifts and thins, so such a line is never remembered.
+		if smoke_blocks(eye, pt):
+			cacheable = false
+			continue
 		var hit := ray(eye, pt, ex2)
 		if hit.is_empty():
-			if not smoke_blocks(eye, pt):
-				_blocked_sight.erase(key)
-				return true
-			cacheable = false
+			_blocked_sight.erase(key)
+			return true
 		elif cacheable:
 			var body = hit.collider
 			if not body is StaticBody3D:
@@ -192,7 +225,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		if world.rules.has_upgrade(shooter.team, "optics"):
 			p *= 1.15
 		if tgt is Soldier:
-			p *= world.terrain.hit_mul(tgt.position, muzzle)
+			p *= world.terrain.hit_mul(tgt.position, muzzle, (tgt as Soldier).posture == Soldier.Post.PRONE)
 			# a man in a trench is only really exposed to fire from along his bay
 			# (enfilade); from the front the parapet takes most of it
 			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
@@ -283,7 +316,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			hep = Vector3(tgt.position.x, world.terrain.landform.height(tgt.position) + 1.4, tgt.position.z) + Vector3(world.rng.randf_range(-0.8, 0.8), 0, world.rng.randf_range(-0.8, 0.8))
 		# (the burst is seen when the grenade the eye follows out gets there)
 		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
-		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen})
+		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen, "vfx": "ac"})
 	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
@@ -485,7 +518,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	for st in world.structures_near(pos, r + 1.0):
 		if st.gone:
 			continue
-		var sd: float = Defs.flat(st.position - pos).length() - st.radius * 0.5
+		# (a bridge is long and narrow: how far the burst was from it, not its middle)
+		var sd: float = st.box_dist(pos) if st.skind == "bridge" else Defs.flat(st.position - pos).length() - st.radius * 0.5
 		if sd < r:
 			var f2 := clampf(1.0 - sd / r, 0.2, 1.0)
 			var mult := 1.0
@@ -550,7 +584,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				var i := z * TerrainMap.N + x
 				if tm.cov[i] < 2 or tm.solid[i] > 0 or tm.trench[i] > 0:
 					continue
-				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0:
+				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0 and tm.riprap[i] == 0:
 					continue  # cells beside walls: the wall's own positions are better
 				var p2 := tm.center(i)
 				var d3 := Defs.flat(p2 - anchor).length_squared()
@@ -584,8 +618,9 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		else:
 			var p2: Vector3 = c[2]
 			var ti := tm.idx_of(p2)
-			# a crater's lip, a heap of rubble or the trees: lie or kneel in it
-			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else 0.0)
+			# a crater's lip, a heap of rubble, the boulders of a bank or the
+			# trees: lie or kneel in it
+			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else (0.4 if tm.riprap[ti] > 0 else 0.0))
 			var tdir := Defs.flat(threats[0] - p2).normalized()
 			ev = {"type": Soldier.Cov.LOW, "prot": 0.45 if gh == 0.0 else 0.7, "fire": true, "lean": Vector3.ZERO,
 				"tdir": tdir, "pos": p2, "n": tdir if gh > 0.0 else Vector3.ZERO,

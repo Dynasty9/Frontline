@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/idle-soldiers-cost-less.md",
+  "summary": "Idle soldiers' fight work runs every sixth tick instead of every third; the tutorial's farm step completes when the player goes past it.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The cost change is invisible on screen, so paired tick timings are the evidence; the tutorial fix is a step that no longer stalls, shown by its test.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "command": "python tools/perf_ab.py --base origin/main --rounds 6 (idle)",
+    "conditions": "Godot 4.7.2, native extension built, 4-core Linux cloud VM, stress 480 soldiers + 20 vehicles, 2 km map, seed 3; builds run in alternation, one at a time.",
+    "soldiers_ms_per_tick": "idle 11.09 -> 10.17 (5 of 6 rounds faster); whole tick 14.77 -> 15.02 (3 of 6, within noise)"
+  }
+}

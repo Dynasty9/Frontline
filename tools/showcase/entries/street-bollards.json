@@ -3,7 +3,7 @@
   "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set through the paving in a ring of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them.",
   "medium": "motion",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (seed-3 --aivai battle, simulation held at two seconds): bollards, bollards-near, bollard-eye, bollard-close, bollard-foot, bollard-peeled for the bollards; parked-eye and bollards-near for the bounce-light pair",
-  "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, native-resolution crops of a close view (the cornice, dome and ball; the chips and scratches), of the foot in its mortar and of a post with its band torn show the casting, the paint, the band, the wear and the bed. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical). Supplemental neutral motion compares current main and the PR head: both rows, two paving contacts and a worn reflector. Compatibility software evidence covers form, wear and contact only, not the advanced bounce-light fix shown separately in the retained still.",
+  "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, native-resolution crops of a close view (the cornice, dome and ball; the chips and scratches), of the foot in its mortar and of a post with its band torn show the casting, the paint, the band, the wear and the bed. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical). Supplemental neutral motion compares pre-final and final art: both rows, two paving contacts and reflector. Compatibility software only; the separate bounce-light still is retained.",
   "source_ref": "round eight, the commit after c3c87ef4 (comparison.jpg, close-up.jpg: round eight, the foot, paint and chips reworked); bollard-motion.webm and bounce-light.jpg from earlier cuts of the same model (see motion_source_ref)",
   "before_ref": "aafbe937100438021387efeeb6368b6bccf74b82 (origin/main, merged into the branch at 6a95a39d) for comparison.jpg and close-up.jpg: bollards, bollards-near and bollard-eye rendered with this PR's tests/fixtures/environment-views.gd passed by absolute path to --script; bollard-close and bollard-foot with the after run's cameras (eye -1.85,0.82,4.3 looking at -0.906,0.578,4.074; eye -1.35,0.42,4.2 looking at -0.449,0.059,3.960, taken from its capture record) through a scratch capture script, since main's posts are turned differently and the fixture's street-side framing would put main's camera elsewhere; the peeled view's before with the same camera (eye 2.0625,1.0,2.6847, target 1.0,0.7,2.4, printed by the after run) through that script, since main has no peeled post to find; for bounce-light.jpg, this PR's build with main's scripts/game/ssgi_fx.gd (321b489b, unchanged on main since)",
   "capture": {
@@ -30,7 +30,9 @@
     "The plinth and the beads stay twelve-sided: their corners show in silhouette at the closest views (their shading is already smooth, so smooth normals can't help); more sides would cost about 500 vertices a post, over the budget.",
     "Chips and scratches are flat polygons on their surfaces, no relief; the mortar ring is flat and doesn't follow the paving's joints.",
     "The bounce-light exemption is a rule on roughness (0.165-0.235): anything painted at that gloss later gets it too.",
-    "bollard-motion.webm and its poster were captured from an earlier revision (a6263066): they still show the old mortar fillet and worn plinth, so the clip wants re-capturing."
+    "Forward+ bounce-light behavior unverified",
+    "No hardware, performance, full-game or gameplay validation",
+    "All frames saved before shutdown abort; earlier object-reference warning retained. Capture is not clean engine lifecycle validation."
   ],
   "sources": [
     {
@@ -47,19 +49,19 @@
     },
     {
       "file": "changelog/unreleased/street-bollards/bollard-motion.webm",
-      "sha256": "c64ecd46582b48c2d9e0700a6b97a3268bf49548706019a750b844ab1c2e2e0a"
+      "sha256": "d4fb1f03f80d54db0348a2f515dd5658f62ce732489b3f185328a722356dcb2b"
     },
     {
       "file": "changelog/unreleased/street-bollards/bollard-motion.jpg",
-      "sha256": "000609aa5d6d2faa866a9c1012cb2e179d4167a3b3f64d72aa5a67c8d0120117"
+      "sha256": "038ad557b7280f41d6371c03ef267fd71f35e461b599e61d20444b32db8f1479"
     },
     {
       "file": "changelog/unreleased/street-bollards/motion-capture.json",
-      "sha256": "b284783e50eaeb7f01386275e8da27b8d96753774ea2433e5dc5e35ef4e1e96f"
+      "sha256": "c608d73dc7326dccd5df1aa295825b443beb6ea1254a3276b505b66540dcf250"
     }
   ],
   "output": null,
-  "motion_source_ref": "a626306643b7d8b740d97266e888fc2f8640766c",
-  "motion_before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "notes": "bollard-motion.webm, its poster and motion-capture.json (71999ece, added by the owner) were captured from a6263066 and are kept as they are. Round six changed what they show: the mortar bed (now jagged cement grey with two cracks, was a smooth tan ring), the foot (a dust film up the lowest few decimetres), the band (a flush film 1.2 mm off the neck, was 4 mm), the chips (most on one face) and the ball (warm burnished grey). The clip is visibly stale on those points; re-capturing it is left to the owner."
+  "motion_source_ref": "96e941c64e350a64189a839119269c8fa1ebf4dd",
+  "motion_before_ref": "a626306643b7d8b740d97266e888fc2f8640766c",
+  "notes": "Replacement motion shows the final flush mortar ring and black plinth; earlier stills and author validation remain intact. See motion-capture.json for separate-ref provenance and software limitations."
 }

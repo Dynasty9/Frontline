@@ -1,0 +1,56 @@
+{
+  "entry": "changelog/unreleased/shade-under-men-and-vehicles.md",
+  "title": "Men and vehicles stand on the ground",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "A soft shade now gathers on the ground round every soldier's boots and under every vehicle's hull, so from the command height a squad stands on the field instead of floating over it, and a tank sits in its own shade.",
+  "medium": "still",
+  "stage": "python tools/launch.py shot --res 1600x900 (hidden desktop, Forward+) and look with --engine=--rendering-method --engine=gl_compatibility for the browser's renderer; --perf=0 --nohud, fixed --focus/--zoom/--pitch on seeded scenarios (tactics, roster) and the kingpin mission at night; before and after rendered side by side from one build.",
+  "rationale": "The change is how men and vehicles sit on the ground in a still frame at the usual command height, so matched before/after stills of the same seeded frames show it with nothing else changed; 2x crops enlarge men who are a dozen pixels tall in the full view, and a close-up shows it stays faint up close.",
+  "source_ref": "dines/unit-contact-shade (Godot 4.7.2, Windows, RTX 3090). Before = FL_DEBUG_UNIT_SHADE=0 (the shaders are given nothing to shade, as on main), after = the default. Composed with PIL.",
+  "capture": {
+    "gpu_cost": "python tools/launch.py look -- --scenario=roster --seed=3 --mood=day --perf=0 --nohud --focus=-84,24 --zoom=55 --pitch=-43 --gpu-bench --gpu-bench-at=6 --gpu-bench-only=unit_shade: Forward+ +0.00 ms (spread 0.03, baseline 11.7 ms); Compatibility (--rendering-method gl_compatibility, 20 cycles of 30 frames) -0.00 ms (spread 0.41, baseline 12.9 ms).",
+    "cpu_cost": "FL_DEBUG_UNIT_SHADE_COST=1 prints the view-side cost; per-part timings in the same roster view (141 men and vehicles in the grid, the 128-capsule cap reached), Godot at below-normal priority on a machine shared with other renders: packing ~0.22 ms a frame, gathering ~0.35-0.5 ms every 0.25 s, the street materials only while the grid reaches the town."
+  },
+  "limitations": [
+    "Grass blades are drawn over the ground and are not shaded, so in long grass the shade shows only between them.",
+    "Paved town surfaces take it through the street materials of the shared surface shader only; yards and lawns built as decor meshes over the ground do not.",
+    "At dusk the men in the frame stand in a long terrain shadow, where the extra shade is slight.",
+    "CPU cost is GDScript on the view only; it grows with the men and vehicles near the camera and is capped at 128 capsules (the furthest go without)."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/men-day-before.jpg",
+      "sha256": "def31c370510c93ab076575a3916eabc46cfe13bfb5ff9736c93375dbac85ce9",
+      "caption": "--scenario=tactics --seed=3 --mood=day --focus=-5,-45 --zoom=55 --pitch=-43 --shot-at=20, crop x560-1360 y260-710 of 1600x900, scaled 2x."
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/men-day-after.jpg",
+      "sha256": "50d287b79b29d994e4985ce27676992867a27964ad4e31d2f01a2f809bb25ca4"
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/tanks-day-before.jpg",
+      "sha256": "fb07cea8c4a5fe740c21d7f6ef55403ce209166d191edd63baf5bfedc074d8bc",
+      "caption": "--scenario=roster --seed=3 --mood=day --focus=-84,24 --zoom=55 --pitch=-43 --shot-at=4, crop x800-1600 y350-800, scaled 2x."
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/tanks-day-after.jpg",
+      "sha256": "024ff8ac82a1eb52ab419bcf7e627f72028d41537362c64c45ab81116d81a246"
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/night-before.jpg",
+      "sha256": "f2c2b9a48d37adc564115a12d1de0542a604190fbdaae9773909d5d0901061a2",
+      "caption": "--mission=kingpin (night) --focus=5,168 --zoom=55 --pitch=-43 --shot-at=5, crop x430-1230 y275-725, scaled 2x."
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/night-after.jpg",
+      "sha256": "cb41e4a55d2231cf129e9544d2462040453a4c90ba0331c9b5ec1b3298746aee"
+    },
+    {
+      "file": "changelog/unreleased/shade-under-men-and-vehicles/more-views.jpg",
+      "sha256": "9972ca2ce0e16d39f5715955f6d2477027644294947f9886bfb46228cd4deb25",
+      "caption": "Rows: tactics at --mood=dusk (same 2x crop as men-day); tactics close-up --focus=-1,-42 --zoom=14 --pitch=-50 (whole frame); roster in the Compatibility renderer (look profile with --rendering-method gl_compatibility, same crop as tanks-day). Before | after, 800x450 each."
+    }
+  ],
+  "output": null
+}

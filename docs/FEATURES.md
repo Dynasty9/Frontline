@@ -330,6 +330,35 @@ simulation runs about as fast as on the desktop. The first battle also waits whi
 shaders (it keeps them, so only the first time); to keep that short, surface lighting is worked out per vertex and emitter particles run on the processor. Animated blast clouds and
 batched debris still run in shaders; explosions, muzzle flashes and fires don't cast light.
 
+## God mode
+
+The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
+panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
+list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
+Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
+a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
+only: a battle with others in it never stops for one player).
+
+- **The host does it.** The editor only sends orders (`god`, `god_place`, `god_remove`), which the host carries
+  out like any other (`GodMode.execute`, from `World.execute_cmd`), so a solo battle's private simulation, its
+  recording and everything after stay deterministic. The host takes them from any player, never from an AI
+  commander or in a replay; in multiplayer everyone hears when one turns god mode on, ends the battle or hands
+  out supply (`GodMode._announce`). Open to every player for now; who may use them is to be narrowed later.
+- **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
+  on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
+  only goes on water.
+- **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
+  supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
+  count, and the editor works the same check out on the player's machine to darken the footprint and say why.
+  Trenches are left out: they're dug as a connected line.
+- **Research** (`research STEP | all [side]`, and the panel's Research all): a step and every step it needs, done
+  at once through `Rules.apply_upgrade`, as the Research Post does it.
+- **Win, lose, supply.** The console's `win` and `lose` end the battle there and then for the player's side (a
+  mission through its own end, accomplished or failed), and `supply [AMOUNT]` shares supply out among his FOBs
+  that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.
+- **No fog of war** while it's on: the host sends that player everything (`World.god_peers`), so a squad put down
+  behind the enemy's lines doesn't vanish from view, and a held battle sends what changed at once.
+
 ## The console: finding out why it's slow
 
 The key under Esc (**`** or **~**, rebindable in Settings > Controls) drops a console down from the top of the
@@ -410,6 +439,7 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 
 | Mission | Side | What it shows off |
 |---|---|---|
+| **First Command** | Coalition | The tutorial, offered on a first launch (and never to a player who already has settings). Nine steps on a small map of its own: look, select, move to cover, win a firefight, attack-move a flank, call artillery, take a village, train a squad, hold. Each step waits for the player and shows one prompt with his own key bindings, pointing at the button, squad or ground it means; a step is also done once what it was for has happened anyway. His men can't be killed until the last fight, which they enter patched up, and the mission can't be failed. Single player only, about ten minutes. |
 | **Bridgehead** | Coalition | Clear the village, seize the bridge, then use a twenty-second regroup window to cover the crossing and ford. Armour and mortar warnings give time to react; neutralising the optional observer team stops further mortar salvos. Hold until Lancer's relief tanks reach the cleared bridgehead. Two 155 mm missions on call, three minutes apart. |
 | **Beachhead** | Coalition | Land under Neptune's guns, destroy the AA trucks to unlock helicopters and an A-10 strike, then capture the harbour. The ninety-second defence starts on capture, with two inland counterattack waves and radio warnings; victory also requires a clear quay, with a CLEAR AREA prompt if enemies remain after the timer. Reserves exist from the start and can be weakened before their advance. Keep Neptune afloat as an optional objective. Co-op allocates whole boatloads to commanders, keeping each landing party with its transport. |
 | **Sky Hook** | Coalition | Race the eighty-second vanguard countdown to sling the Nyx to Kilo. Delivery and destroying the technical and both BTRs are required; radio prompts infantry spotting and a clear firing position if the fight drags on. The grounded Nyx counts on elevated terrain too. Keep the Mohawk flying as an optional objective. |
@@ -648,7 +678,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   comes down. The host bursts each flare from the battle's seed and sends it once (burst point, time, burn and
   swing); where it is at any moment is worked out from those alone, so every player, a replay and the host's rules
   agree. Its light scatters in the volumetric haze (a halo round the charge, shafts past trees and houses), and the
-  nearest two cast shadows. The **AI commander** fights by flarelight at night: where its squads hear fire they can't
+  nearest two cast shadows. The charge lights its own smoke as real light falls off: blazing white beside it, a
+  dim grey column higher up, standing 13 s over its path; the canopy above glows in its light, brightest at the
+  crown, its twelve gores' seams showing. The **AI commander** fights by flarelight at night: where its squads hear fire they can't
   see, or have just lost sight of an enemy, and nothing is burning overhead, it has a mortar team (or a crewed pit,
   or the battery behind the lines) put a star shell up, aimed a little upwind so it drifts over the spot.
 - **Watchtowers** see over the hedges and roofs: 85 m, and 115 m with a lookout up it (any idle soldier beside it
@@ -848,15 +880,32 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the villages, farms, woods and river line on the way in, then the town.
 - **Water** (`water.gd`). The sea runs down the east side - a sandy beach, surf breaking along it, a concrete
   harbour quay where the cross road meets it, and the sea on out to the horizon. A river winds down the west
-  flank from edge to edge: a concrete road bridge where the cross road crosses it, a ford in each half, muddy
+  flank from edge to edge: a road bridge where the cross road crosses it, a ford in each half, muddy
   banks. A pond lies in each half. Deep water is impassable on foot or in a vehicle; men and vehicles can wade
   the shallows (fords, the edge of the beach) - slowly, and exposed. The beds are carved into the ground, so a
   man wading sinks to his knees. Actual depth is limited to 55 cm, including shore-cell edges;
   living men stay upright while wading. Movement checks the whole step, so old routes, dives, separation
   and knockback cannot carry a man through deep water. Spawns and disembarking find safe ground;
-  a living man stranded by a removed crossing is repositioned to the nearest safe bank. Bridges and the harbour are key points the AI fights over. The water is laid
+  a living man stranded by a removed crossing is repositioned to the nearest safe bank. Road bridges and the harbour are key points the AI fights over. The water is laid
   out on the server as a few shapes and rasterized identically on every client. Erosion preserves the graded
   beach and both host and client carve the beds after the hills are in place.
+- **Rip rap** (`riprap.gd`; the look in `riprap_view.gd`). Where the water would scour a bank away it is armoured
+  with loose quarry stone: the outer bank of every tight bend in the river (where it curves tighter than about
+  a 105 m radius), round both ends of every bridge whatever its kind, both approaches of each ford, and the
+  shore for some 40 m either side of the harbour quay. The stone runs from a couple of metres out under the
+  water to four or five metres up the bank, thinning out at the ends of a stretch, its top edge ragged; by the
+  harbour the beach gives way to a revetment of heavier stone from the back of the sand out under the shallows. At
+  a bridge the stone runs right up to the deck's sides and carries on under it wherever it fits beneath the
+  slab, as an abutment's armour does (underfoot there it's the deck that counts). Nothing is sent over the network: every peer works the same patches
+  out of the water's shapes and the bridge list and marks the same ground cells (`TerrainMap.riprap`, a ground
+  kind of its own, "Rip rap"), never on a road, a bridge or under water. On the stones men move at about two
+  thirds of their pace and vehicles slower still (wheels worse than tracks), and routes go round them where
+  they can; a man lying among them is harder to hit (standing, they hide little), and the cover map counts
+  them as light cover, so men looking for somewhere to go to ground pick them. The stones are instanced (one
+  MultiMesh per 64 m square, three broken-block shapes, each stone its own size, tilt and shade of grey,
+  ochre or dark basalt, with the odd lump of broken concrete), the biggest at the toe, sitting on the ground
+  as it is now so a shell hole takes them down with it; the band the water laps is dark and wet with a green-
+  brown stain of weed, the dry tops paler with lichen. No grass grows up through them.
 - **How the water looks** (`water_view.gd`). The surface is drawn in tiles only where there's water. The sea
   runs two wave systems that cross: a swell from weather far out at sea, long and regular and coming in sets
   (its heading a little different on each map), and the wind's own shorter, steeper sea running offshore with
@@ -876,7 +925,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - a bank, trees, a bridge, a boat (not flames or smoke: they're drawn after) - it's mirrored instead (a ray marched over the screen; looked down on
   steeply, where calm water mirrors only a couple of percent, none is marched). Rivers run: a flow map baked from
   their courses carries the ripples down the stream and round its bends, quick in mid-stream and slack under the
-  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
+  banks, with lanes of glassy water and strings of bubbles drifting with the current; ponds lie still. A river's or a pond's bank is uneven: reeds stand in beds along the edge and out into the shallows under it (Grass, its REEDY cells; never across a ford, none at Grass Off), in stretches the meadow grows down to within a stride of the water, and the bare bank between is pale silt with drifts of gravel, dark only where it's wet; the bed is silt and weed that shows through the shallows. The water's edge is dressed (`waterside.gd`, laid out with the grass chunks on the workers, view only, the same on every peer; none at Grass Off): the reeds are sedge up the bank and taller stems in the shallows, some carrying seed heads, some beds dead and straw-coloured; cobbles lie in nests on the gravel bars with a boulder or a stranded branch here and there, dark and slick where the water laps them; lily pads raft on a pond's shallows with a few flowers among them, and a film of duckweed gathers on still water under the banks; over a ford the river breaks into short ripples flecked with white. A carved bank runs down through the waterline in one slope, so the water's edge wanders and never steps. A beach is sand from the sea to where the turf begins, with no grass on it: the tide leaves a line of weed (tangles of straps, a mesh of Waterside's own), shells and driftwood along it and a fainter storm line above, both stained into the sand; shingle lies below; and each wave's run-up comes in lobes, with a thin line of froth along its edge, which the sand draws (`swash_edge`, in the ground shader) so that it follows the wave and not the water surface's facets. The sea's bed has weed and stones on it in dark patches, and its colour deepens evenly out from the beach. The sun
   shines green through the thin tops of the sea's waves when it's behind them, and the bed is dimmed by the water
   the sunlight came down through as well as the water looked through, so a river's channel goes dark. The sun glitters off every ripple (a moon path
   at night, only a sheen under cloud), rain dimples the water with rings, the chop roughens in gusts, and foam
@@ -908,7 +957,54 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and the wind's streaks; Ultra a finer grid for the swell and longer reflections.
 - On the 1 km map, country lanes branch off the main road to a village in each quarter (mirrored between the
   sides), and on the west the lanes run on over the river - each on its own bridge - to farming villages on
-  the far bank: three bridges and two fords across the river in all.
+  the far bank: three bridges and two fords across the river in all, and a footbridge in each half.
+- **Bridges** (`bridge_models.gd`) come in many kinds, each built the way it really is. The cross road's is a
+  concrete girder bridge on piers or a riveted steel through truss braced overhead; each lane's is a different one
+  of an old stone arch bridge (cutwaters on its piers with refuges over them, rubble parapets, setts, wing walls),
+  a farm's timber trestle (pile bents, a plank deck with running strips, post and rail fences), a Bailey panel
+  bridge launched in one span (two storeys of panels on a long one, load class signs at the ends) or a pontoon
+  bridge moored up and down stream. Every road bridge takes a tank. Away from the roads and the fords a footbridge
+  crosses in each half of the map, a steel one on columns or a rope-and-plank suspension bridge between timber
+  towers: men cross them like any bridge, but they are too narrow for vehicles, which go round by a road bridge.
+  Stone parapets, concrete parapets, a truss's chords and a Bailey's panels give cover on the deck; timber and
+  rope rails do not. The kind of each crossing draws on its own random stream, so it changes nothing else on
+  the map. `--scenario=bridges` lays every kind side by side over one river.
+- **Bridges come down and go back up** (`structure.gd`, "bridges: brought down, mended, thrown across";
+  `WaterMap.set_deck`). Rifle fire and grenades only chip a bridge; enough shells or bombs (a rope bridge goes to
+  the first, a stone arch takes the most) drop its middle spans into the river, leaving a stub out from each
+  bank. Men on the spans that fell go into the water and swim for the bank; a vehicle on them goes to the bottom
+  with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
+  round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
+  mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
+  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
+  Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
+  later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
+  Engineers can blow a standing bridge too, anybody's (`Blow bridge` on their command card, or the key, then click the
+  bridge: `Squad.order_demolish`). They go out onto the middle spans and lay charges under them, the work taking
+  longer the more the bridge takes to knock down (`BridgeModels.charge_time`: for a team of three, ten seconds on a
+  rope bridge, half a minute on a girder bridge, forty on stone), while the rest of the squad waits up the road. Once
+  the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
+  with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
+  the same bridge, the charges already laid are lost and the work starts again.
+  Engineers can also rig a bridge and leave it (`Rig bridge`, Shift+V: the demolish order with `hold`): they lay the
+  same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
+  the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
+  state, sent to that side's players alone), and only it can fire it.
+  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
+  from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
+  minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
+  takes too long to start once the enemy is in rifle range. When the enemy comes at a rigged bridge from the far side
+  (armour, or three or more men, seen within 120 m) the commander fires it, after a two-second delay (`detonate`),
+  unless its own men or vehicles are still on the spans. If the enemy reaches a bridge that isn't rigged, free
+  engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
+  recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
+  When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
+  a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
+  has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
@@ -1032,8 +1128,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   throws heat and sparks at whatever will burn nearby, far more readily downwind than up, and uphill than down
   (its flames lean into the slope above it: about half again up a one-in-five slope, `Fires.slope_factor`), so a
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
-  grass fire: a ring of low flames that creeps outward over blackened ground and may spread on downwind for
-  a while before it burns itself out. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
+  grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
+  a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
+  with the fire): open grass carries a low creeping line of small flames, mostly smoke and a dull glowing edge,
+  that is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
+  embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
+  drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
+  glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
   embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
   street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
   may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
@@ -1126,8 +1227,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   away and the menu glides in on the same map. A click or a key skips it. Only the scripts the title and the
   menu need compile before the splash gives way: the rest of the game (`World` and everything it reaches)
   compiles on a worker thread while the title plays (`scripts/game_scripts.gd`), and a battle or the Field
-  Manual wanted before it's done waits for it. The Field Manual and the Settings are built the first time
-  they're opened.
+  Manual wanted before it's done waits for it. The title menu builds the server browser, lobby, host setup and account form on first use.
+  The battle HUD does the same for the Field Manual, statistics, Settings and the controls reference, keeping each for later visits. Settings builds each tab when first selected.
 - Main menu: grouped entries in capitals, each with a square marker that lights while its panel is open and a
   line saying what it does beside the one under the cursor, and a New Operation panel to pick a side (Coalition,
   Rebels or Observe, with each side's doctrine as a line of codes) and the time of day as one row of segments.
@@ -1590,7 +1691,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
-    through it: the impacts land first, the BRRRT arrives after), **AC-130U Spooky** and the cheaper
+    through it: the impacts land first, the BRRRT arrives after; each 30 mm round is a white spark and a thin spike
+    of earth rather than a shell burst, so the burst is a running zipper of them that leaves a long, low wall of dust
+    drifting off for ten seconds or more, `GunFx.cannon_strike`), **AC-130U Spooky** and the cheaper
     **V-44X Blackfish** gunships (a left-hand orbit, port wing down, for 26 seconds, hunting anything in the
     circle with the side-firing 105, 40 and 25/20 mm), **A-143 Buzzard** strafe, **A-149 Gryphon** precision strike,
     **MQ-4A Greyhawk** drone (circles firing guided missiles), **UCAV Sentinel** (two bombs, no warning to the
@@ -1773,6 +1876,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Camouflage net**: pitched over a gun pit, a mortar, an AT post or a parked vehicle (it goes up over anything,
   and anything can go in under one). Whatever is under it is spotted at half the range - by men, by vehicles and
   from the air - but it stops nothing, and it burns. The AI nets its mortar pits, AT posts and .50 cals.
+- **Field bridge**: thrown across a river or a lake from bank to bank, up to 60 m: click on the water and it
+  lies square across the stream, launched out from the bank nearer your FOBs (one end within 130 m of one). The
+  Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
+  across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
+  and it can be brought down and mended like any bridge.
 - **Ammo cache**: forward stores on pallets under a fly sheet, a red flag on a stake. Every man of its side within
   7 m tops up his magazines, grenades, rockets and mortar bombs from it until it runs dry; a man who's out of
   ammunition falls back to the nearest cache before the FOB. Hit hard enough to wreck it (or burnt), it cooks off:
@@ -1861,6 +1969,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   graphics setting (Cloud shadows on everything; on from High, and in Cinematic; off, the grass and bushes fold the
   shade into their colour instead), works in both renderers and is drawn only on each screen, never simulated.
   Vehicle windows and the opt-in mocap soldiers still take full sun.
+- **Men read from the command height** (`Soldier.view_grow`, `Mats.MAN_LIFT_GLSL`): from 50 m a soldier in dark
+  kit was a dozen pixels as dark as the shrubs round him. As the camera draws away (from 25 to 75 m) each man is
+  drawn up to 1.35 times his size, still under a storey's ceiling, and his kit's colours are lifted toward the middle
+  tones, the darkest cloth most, as RTS games draw their men. He is posed at his own size and scaled once posed, so
+  the rifle and foot rigs work in true metres; only the picture changes, never sight, cover or fire. Up close, in
+  the Field Manual and in photo mode he is as he is. Men hidden by fog of war or concealment aren't drawn at all,
+  so it gives nobody away. Vehicles keep their own size and colours: they read by their shape. Over the same
+  distances each side's men take on a little of its key colour (`Mats.MAN_KEYS`: steel blue for the Coalition, sand
+  for the Rebels), most on the faces that catch the sky and matched to the cloth's own brightness, so whose squad
+  is whose reads without the markers. Both renderers; `FL_DEBUG_UNIT_VIEW=0` turns both off for comparisons.
 - **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
   column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
   them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of
@@ -1879,6 +1997,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   screen-sized image every lit surface reads through the Cloud shadows light model, off the sun's light only. Grass
   and leaves take none (a ray from one blade finds the next and the tuft goes black), the ground takes it softer, and
   a surface drawn in front of what the image was worked out for (glass, smoke, water) ignores it.
+- **Shade under men and vehicles** (`unit_shade.gd`; every renderer, the browser included): the sky's light shut
+  out round a man's boots and under a vehicle's hull (ambient occlusion), soft, so from the command camera a man
+  stands on the field rather than on a photograph of it, and a tank sits on the ground. The ground draws it itself
+  (the ground's, the roads' and the town paving's shaders), so nothing covers it or flickers against it. Each frame
+  the men and vehicles the view shows near where the camera looks go to those shaders as uniform arrays (no
+  texture: the browser has none spare for the ground), each a capsule (round for a man, drawn out when he lies down;
+  a vehicle's hull), sorted into a 16 by 16 grid of 16 m cells so a pixel tests only the few in its own cell. It
+  darkens a little more and spreads a little wider further off, and is faint close up, where a man's own shadow
+  does the work. Only what the view draws casts one, so the fog of war hides a man's shade with him; men on a
+  floor, a roof or a bridge, in a vehicle or in the air cast none on the ground below. Looks only.
 - **Men and vehicles seen through what hides them** (`unit_silhouette.gd`): in a town or a wood a commander lost
   track of his men the moment a roof or the trees came between them and the camera. Where a building, a wall, a roof
   or a canopy hides one of the player's own or allied men or vehicles, or an enemy he can see right now, a faint wash
@@ -1953,7 +2081,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and never touches the battle's seed. Close up, a vehicle's dust is a trail of its own (`dust_trails.gd`, up to 20
   fog volumes, each a stretch of the route up to 36 m long): a low, pale bank that billows up behind it, spreads,
   drifts off downwind and settles over about half a minute, so a column's route stays marked; a vehicle behind on the
-  same road thickens the stretch rather than laying another. After dark the air lights up round the lights: at night
+  same road thickens the stretch rather than laying another. Without volumetric fog (the Low setting, the browser)
+  the same plume is particles instead (`Vfx.make_dust`'s billow, switched by `Vfx.set_dust`), rising and spreading
+  behind the vehicle and drifting off downwind; with volumetric fog it stays off. A vehicle's dust, the skirt at its
+  wheels and the plume alike, is drawn with a dust shader of its own (`DUST_HAZE_SHADER`), not the baked smoke: a fine
+  warm haze with faint wisps drawn out sideways, wide and low seen from low down, thickest near the ground, glowing
+  where the sun is behind it (two noise reads a pixel). After dark the air lights up round the lights: at night
   a damp low haze lies over the field that the moon barely lights, and the street lamps (softly, a halo round each rather than a wash over the town), the flares, the muzzle and
   burst flashes (each light's `light_volumetric_fog_energy`) and the headlights of the vehicles driving near the
   camera (`headlights.gd`, a pair of narrow spot lights each for the six nearest on the move, none in the
@@ -1973,7 +2106,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   by brightness, reach and distance, the nearest 24 steady lights looked at) go into a small texture every smoke
   shader reads. The puffs are lit per vertex from the side the light is on, so a shell bursting among the smoke of
   the last ones lights it from inside, a burning wreck lights the smoke drifting past it, and a muzzle flash lights
-  the gun's own smoke. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
+  the gun's own smoke. A flare's light falls off with the square of the distance, as real light does, and the smoke's
+  own falloff is far gentler, so its energy is matched to what it really gives a quarter of its reach out
+  (`AirLights.steady_energy`): the dust of a convoy under it is lit like the ground, not blazing white. A star
+  shell's smoke hangs over it for thirteen seconds, a long column thickening as it goes. A tracer is a line of light the fog's grid can't take from a light, so the fog volumes (the air
   layers and the plumes) add the eight brightest tracers' streaks themselves, as thick as the air they fly through:
   faint in the night's haze, brighter through mist and smoke. The browser, with no volumetric fog and no flash lights,
   still lights its smoke this way. It costs well under a tenth of a millisecond of the GPU at 1600x900
@@ -2384,6 +2520,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Level-of-detail cross-fades**: a vehicle and its distant single-mesh stand-in (`Mats.add_distance_lod`), cab
   glass, the street's fine stones and distant blast clouds dissolve into each other over a few metres (Godot's
   dithered visibility-range fade) instead of popping as the camera zooms.
+- **Levels of detail in merged scenery** (`Mats.LOD_LADDER`, `Mats.lod_surface`): everything merged into one mesh
+  (scenery blocks, a house, a decor chunk, a tree's shape) keeps levels of detail made of its parts' own, which the
+  engine picks for the view and the sun's shadow maps alike: a scanned trunk or bough brings the lighter versions
+  its import baked (weighted lighter under a crown, boughs going altogether far off), a crown of leaf cards thins
+  card by card, and a kit part (a sill, gutter or post) goes once it's thinner than half a pixel. Each level only
+  lists which of the mesh's corners to draw, so it costs index memory, not vertices. A low view across the town
+  draws about a fifth fewer triangles in view and in its shadows. `FL_DEBUG_NO_LOD=1` merges without them, to compare.
 - **Wildlife** (`wildlife.gd`), drawn only on each player's own screen and never simulated or sent by the server,
   so it can't change a battle or its seed. Flocks of sparrows and starlings (pigeons about the town) feed on bare
   ground - tracks, yards, pavements, mud, shell holes, where the grass doesn't hide them - hopping and pecking,
@@ -2391,7 +2534,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   about the country and, rarely, a black bear (now and then with a cub) forages deep in the trees; rats run along the walls in town and keep to their own
   stretch of it; crows and buzzards turn circles overhead (gulls along the coast), throwing shadows; fish swim
   under the surface of the rivers and ponds and sometimes jump; mallards paddle and upend to feed; dolphins
-  cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. At night the
+  cruise the open sea, rolling up through the swell to breathe and now and then leaping clear. Crabs sit about a beach's sand
+  and go a few quick paces sideways; when a man comes within a few metres, or a round lands near, they run
+  sideways down the beach and are gone under the water. Sanderlings, small pale waders, work along the
+  same beach in a flock at the very edge of the swash: they run down the sand after each wave as it draws
+  back, stab at what it uncovered, and run up again just ahead of the next (Wildlife asks WaterView how
+  high the swash stands, `swash_at`); a man coming near puts them up like any other flock. At night the
   small and soaring birds roost, bats come out and so do more rats; in the rain fewer birds fly. They take
   fright at gunfire, shells and rockets (Fx tells them), rounds cracking past or striking near, grass fires,
   falling trees, low helicopters, a death among them and at the men and vehicles the local player can see coming
@@ -2449,6 +2597,19 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
+- Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
+  is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
+  muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
+  reach and out by two kilometres. A rifle or machine-gun round passing within 6 m of the player, zoomed in closer
+  than the usual view or through someone's eyes, cracks overhead before its shot is heard (`Fx._near_miss`,
+  `snap_*`: a supersonic N-wave and a tearing hiss). The film's buses keep their own microphone timing.
+  `FL_DEBUG_SOUND=1` prints each battle sound, how far off it's heard and how long it takes to arrive.
+- Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
+  sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
+  away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
+  than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
@@ -2689,6 +2850,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   quick), then the dark smoke of burnt explosive climbing out of the cloud and thinning away; a glare round the
   flash, white-hot casing splinters, a ring of dust driven out along the ground by the blast wave, and the
   bigger pieces arcing clear with smoke trailing off them, all laid out at the burst and flown by the GPU.
+  An autocannon's high-explosive round (an IFV's 30 mm, the attack helicopter's chain gun, a gunboat's 25 mm,
+  the ZU-23) is too small for any of that: no shell burst, but a crack, a hard white flash, a tight black puff
+  that greys as it drifts, fragments spraying out low and a short fan of earth (`GunFx.autocannon_burst`); in
+  the air, on a man or over a trench, the puff and fragments alone.
 - **Grenades and shells in flight.** A thrown grenade is drawn a little over life size, turns over in the
   air, sheds its lever as it leaves the hand, leaves a thread of fuze smoke along its arc, and knocks up dust
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
@@ -2753,7 +2918,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   twenty metres out; a pod rocket is lit on the rail; a small heat-seeker's motor is spent after a couple of seconds
   (AirDefence "burn", only how it looks), so a long shot coasts the last of the way at the end of its trail; an anti-tank missile's flight motor lights a few metres out
   and burns until it's there, and it rolls slowly and weaves a little about its line as the guidance corrects it
-  (`_atgm_view`). Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
+  (`_atgm_view`). Behind it the missile pays out its two control wires (`GuideWire`): they lie along the way it
+  flew and settle to the ground, already down by the launcher while its end is still in the air, a faint thread
+  that catches the sun in twinkling points along the reflection cone of a thin round wire, broken up by the wire's
+  crinkle off the bobbin; cut when the missile goes, they lie across the field for half a minute. Their trails are finer: a thin rope at the nozzle swelling behind. A Grad (`_build_grad`) is drawn at its own length - the coalition's launchers fire the
   227 mm rocket, nearly four metres of it, everyone else the 122 mm one - with the same flame, trail and light
   while its motor burns, for the first 1.8 s of the flight, and then coasts dark up its arc, so a ripple at night
   is a column of lit smoke climbing away from the launcher. Mortar bombs and shells lay a fine grey thread along

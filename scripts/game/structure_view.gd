@@ -68,13 +68,17 @@ class BatchJob:
 ## AGENTS.md on workers); the frame only hangs the finished meshes up.
 class BatchMeshes:
 	var arrays: Array[Array] = []  # a mesh's surface each
+	var lods: Array[Array] = []  # each one's lod list (Mats.LOD_LADDER), [] for none
+	var iota := PackedInt32Array()  # (Mats._iota as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
 	var task := -1
 
 	func run() -> void:
 		for i in arrays.size():
+			var surface := arrays[i]
+			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
 			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[i], [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 			made[i] = mesh
 
 
@@ -101,6 +105,9 @@ const BATCH_BUDGET_US := 2000
 ## frame of it ran to this limit, so at 12 ms the wait was as much the frames
 ## drawn in between (164 of them for a town in view) as the building itself.
 const LOADING_BUDGET_US := 40000
+## (and whatever the frame's load step left of its own slice, World.load_spare_us:
+## with the entities all in, that step has little to do, and the frames were
+## half empty while a few hundred pieces still waited here)
 ## The most corners in one of a block's merged meshes or shadow proxies (so
 ## making one is a few milliseconds, not a frame's worth).
 const MESH_CAP := 65536
@@ -516,7 +523,8 @@ func _process(_dt: float) -> void:
 		_sort_waiting()
 	var count := 0
 	var loading := not world.loaded
-	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < (LOADING_BUDGET_US if loading else 2000):
+	var budget := LOADING_BUDGET_US + world.load_spare_us if loading else 2000
+	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget:
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
@@ -622,6 +630,7 @@ func _step_batch(job: BatchJob, started: int) -> void:
 			_drop_batch(job, false)
 			return
 		job.holder = Node3D.new()
+		job.holder.set_meta(&"scenery_block", true)
 		job.holder.visible = false
 		world.add_child(job.holder)
 		job.holder.position = job.origin
@@ -685,6 +694,9 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		if not group.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = group.uv
 		making.arrays.append(arrays)
+		# (a copy of the list: a piece joining the block adds to the group's own)
+		making.lods.append((group.get("lod", []) as Array).duplicate())
+		Mats._grow_iota((group.v as PackedVector3Array).size())
 	# (a shadow proxy: its casters' triangles one after another, with their
 	# normals; where each caster's start noted, so a member leaving the block
 	# can be blanked out of it as out of the meshes it draws with)
@@ -692,10 +704,14 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		var v := PackedVector3Array()
 		var n := PackedVector3Array()
 		var starts := {}
+		var lod := {}
 		for key in keys:
 			starts[key] = v.size()
+			Mats._add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
 			v.append_array(job.groups[key].v)
 			n.append_array(job.groups[key].n)
+		making.lods.append(lod.get("lod", []))
+		Mats._grow_iota(v.size())
 		job.shadow_starts.append(starts)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -703,6 +719,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		arrays[Mesh.ARRAY_NORMAL] = n
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
+	making.iota = Mats._iota
 	if now or OS.has_feature("nothreads"):
 		making.run()
 	else:
@@ -755,7 +772,7 @@ func _take_triangles(job: BatchJob, st) -> void:
 	Mats._collect(st.model, Transform3D(Basis.IDENTITY, -origin) * st.transform * st.model.transform, own, parts, [], true, true, false)
 	var suitable := not own.is_empty()
 	for group: Dictionary in own.values():
-		if group.mat.get_shader_parameter("local_space") == true or group.mat.shader not in [Mats.shader(), Mats.foliage().shader]:
+		if group.mat.get_shader_parameter("local_space") == true or not (Mats.is_surface(group.mat.shader) or group.mat.shader == Mats.foliage().shader):
 			suitable = false
 	if not suitable:
 		return
@@ -767,6 +784,8 @@ func _take_triangles(job: BatchJob, st) -> void:
 		if not groups.has(key):
 			groups[key] = own[material_key]
 		else:
+			# (its lighter versions, where its corners now start)
+			Mats._add_lod(groups[key], own[material_key].get("lod", []), (groups[key].v as PackedVector3Array).size(), 1.0)
 			for attribute in ["v", "n", "c", "uv"]:
 				groups[key][attribute].append_array(own[material_key][attribute])
 	job.meshes.append_array(parts)

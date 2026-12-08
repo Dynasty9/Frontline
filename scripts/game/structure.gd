@@ -23,7 +23,7 @@ const CACHE_STOCK := 160.0
 ## Kinds with work in sim(). Include unfinished and neutral buildings in the
 ## world's index: completion and capture change their eligibility in place.
 const SIM_KINDS := ["fob", "town", "barracks", "factory", "research", "helipad", "dock",
-	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache"]
+	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache", "bridge"]
 
 var skind := ""
 var size := Vector3.ONE
@@ -156,6 +156,8 @@ func is_static() -> bool:
 
 
 func display_name() -> String:
+	if skind == "bridge":
+		return BridgeModels.title(variant)
 	if skind == "fob":
 		return "FOB " + sname
 	if skind == "depot":
@@ -165,6 +167,12 @@ func display_name() -> String:
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].name
 	return skind.capitalize()
+
+
+## How far `p` is from the footprint, on the ground (0 inside it).
+func box_dist(p: Vector3) -> float:
+	var l := Basis(Vector3.UP, -yaw) * Defs.flat(p - position)
+	return Vector2(maxf(0.0, absf(l.x) - foot.x), maxf(0.0, absf(l.z) - foot.y)).length()
 
 
 func is_player_building() -> bool:
@@ -249,6 +257,8 @@ func apply_props(d: Dictionary) -> void:
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
 	if skind == "trench" and not parts.is_empty():
 		_trench_changed(old_depth)
+	if skind == "bridge" and (d.has("built") or d.has("progress")):
+		_bridge_check()
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -329,7 +339,8 @@ func on_spawned() -> void:
 		foot.x += TrenchNet.HALF_W  # the hole runs on past the segment's ends
 		foot.y = maxf(foot.y, 2.0)
 	radius = foot.length() + 0.5
-	indestructible = skind in ["depot", "floor", "bridge", "town"]  # (a house's floor slab outlasts its walls)
+	# (a house's floor slab outlasts its walls; a quay is the harbour wall itself)
+	indestructible = skind in ["depot", "floor", "town"] or (skind == "bridge" and variant == BridgeModels.QUAY)
 	smashable = skind in ["low_wall", "tall_wall", "house_wall", "crates", "car", "tree", "sandbags", "concrete_wall", "wire", "rubble", "fence", "barricade"]
 	if srv:
 		if max_hp <= 0.0 or (hp == 100.0 and max_hp == 100.0):
@@ -343,6 +354,9 @@ func on_spawned() -> void:
 		if skind == "ammo_cache" and supply <= 0.0:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
+	if skind == "bridge":
+		_bridge_stage = _stage_of_bridge()
+		_sync_deck()
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -398,7 +412,7 @@ func _default_hp() -> float:
 		"tall_wall", "house_wall":
 			return 600.0 * size.x / 4.0
 		"bridge":
-			return 99999.0
+			return BridgeModels.hp_of(variant)
 		"crates":
 			return 200.0
 		"car":
@@ -536,10 +550,36 @@ func _define_parts() -> void:
 			# (an open concrete deck); size.x wide, size.z long
 			var W := size.x
 			var Lz := size.z
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.FREE, false, true, C_CONCRETE)]
-			if variant == 0:
+			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
+			var foot := BridgeModels.is_foot(variant)
+			if variant != BridgeModels.QUAY and not built:
+				parts = []  # (not across yet: the far bank is still to reach)
+				return
+			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
+			# the solid sides a man can shelter behind: a concrete bridge's
+			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
+			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
+			var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
+			if side.has(variant):
+				var t: float = side[variant][0]
+				var h: float = side[variant][1]
 				for sx in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3(0.36, 0.9, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
+					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
+			if wrecked and variant != BridgeModels.QUAY:
+				# the middle spans down in the river: what's left is a stub out
+				# from each bank, deck and sides alike
+				var gap := Lz * BridgeModels.GAP
+				var stubs: Array = []
+				for p in parts:
+					var hl: float = p.s.z * 0.5
+					if hl <= gap + 0.3:
+						continue
+					for sz in [-1.0, 1.0]:
+						var q: Dictionary = p.duplicate()
+						q.s = Vector3(p.s.x, p.s.y, hl - gap)
+						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
+						stubs.append(q)
+				parts = stubs
 		"roof":
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
 		"rubble":
@@ -1015,6 +1055,8 @@ func take_damage(amount: float, _source = null) -> void:
 		return
 	if skind == "fob" and wrecked:
 		return
+	if skind == "bridge" and (wrecked or not built or amount < BRIDGE_SCRATCH):
+		return  # (bullets and grenades chip a bridge; shells and bombs bring it down)
 	if world.battle and team >= 0 and is_player_building():
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
@@ -2114,6 +2156,9 @@ const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.2
 func _bridge_model(rng: RandomNumberGenerator) -> void:
 	var W := size.x
 	var L := size.z
+	if variant >= BridgeModels.ARCH:
+		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
+		return
 	var conc := Color(0.6, 0.58, 0.54)
 	var dark := Color(0.42, 0.41, 0.39)
 	if variant == 1:
@@ -2165,6 +2210,87 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.55, sz * (L * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
 	_lamp(Vector3(W * 0.5 - 0.2, 0.95, L * 0.5 - 1.2))
 	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
+
+
+## (view) A bridge that isn't whole: built as if it were, then cut. Brought
+## down, its middle (BridgeModels.GAP of its length either side of the
+## centre) is gone, and the spans that held it lie broken in the river, their
+## ends still on the stubs they fell from. Going up, it's out from the near
+## bank (-z) as far as the work has got. A member that runs the bridge's
+## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
+## railing) is cut where the gap is and what's left of it kept, each piece its
+## own, drawn in to fit; a short one is kept or not by where it stands.
+func _bridge_ruin(rng: RandomNumberGenerator) -> void:
+	var L := size.z
+	var W := size.x
+	var lo: float
+	var hi: float
+	if not built:
+		lo = -L * 0.5 + 2.0 + clampf(progress, 0.0, 1.0) * (L - 2.0)
+		hi = INF
+	else:
+		lo = -L * BridgeModels.GAP
+		hi = L * BridgeModels.GAP
+	for c in model.get_children():
+		var n3 := c as Node3D
+		if n3 == null:
+			continue
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			# (a lamp and its light: kept or not by where it stands)
+			if n3.position.z > lo and n3.position.z < hi:
+				model.remove_child(n3)
+				n3.queue_free()
+			continue
+		var bb: AABB = mi.transform * mi.mesh.get_aabb()
+		var z0 := bb.position.z
+		var z1 := bb.end.z
+		if z1 <= lo or z0 >= hi:
+			continue
+		if z1 - z0 < 3.0:
+			var zc := (z0 + z1) * 0.5
+			if zc > lo and zc < hi:
+				model.remove_child(mi)
+				mi.queue_free()
+			continue
+		# the long member: drawn in to what's left of it each side
+		var right: MeshInstance3D = null
+		if z1 > hi + 0.3:
+			right = mi.duplicate() as MeshInstance3D
+			model.add_child(right)
+			var k := (z1 - hi) / (z1 - z0)
+			right.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, hi - z0 * k)) * mi.transform
+			var tint: Variant = Mats.get_inst(mi, &"tint")
+			if tint != null:
+				Mats.set_inst(right, &"tint", tint)
+		if z0 < lo - 0.3:
+			var k := (lo - z0) / (z1 - z0)
+			mi.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, z0 * (1.0 - k))) * mi.transform
+		else:
+			model.remove_child(mi)
+			mi.queue_free()
+	if not built:
+		return
+	# the fallen spans: a slab broken off each stub, its end still up on the
+	# stub and the rest down in the river, and the wreckage between
+	var col := BridgeModels.color_of(variant)
+	var kind := "wood" if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else ("metal_dark" if variant in [BridgeModels.TRUSS, BridgeModels.BAILEY, BridgeModels.FOOT] else "concrete")
+	var thick := 0.25 if BridgeModels.is_foot(variant) else 0.5
+	var drop := 2.2
+	for sz in [-1.0, 1.0]:
+		var span := hi * rng.randf_range(0.75, 0.95)
+		var pitch: float = -atan2(drop, span) * sz
+		var roll := rng.randf_range(-0.12, 0.12)
+		_mk(Res.box(Vector3(W * rng.randf_range(0.8, 0.95), thick, span)), kind, Vector3(rng.randf_range(-0.3, 0.3), -drop * 0.5 - thick * 0.5, sz * (hi - span * 0.5 + 0.3)), Vector3(pitch, 0, roll), col.darkened(0.08))
+	for i in rng.randi_range(3, 5):
+		var at := Vector3(rng.randf_range(-0.4, 0.4) * W, -LEVEL_UNDER, rng.randf_range(-0.8, 0.8) * hi)
+		var e := Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.3, 0.7), rng.randf_range(0.6, 2.2))
+		_mk(Res.box(e), kind, at, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), col.darkened(rng.randf_range(0.05, 0.25)))
+
+
+## (a fallen bridge's wreckage) How far under the deck it lies: in the river
+## (whose surface is half a metre down), only its tops showing.
+const LEVEL_UNDER := 1.0
 
 
 ## A research post's precast: a weathered concrete's warm mid grey; how
@@ -2525,6 +2651,10 @@ func _swing_leaves(kicked: bool) -> void:
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
 static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0, at := Transform3D.IDENTITY) -> Node3D:
+	if kind == "field_bridge":
+		# (what it is once it's across: a side's own kind of bridge, 24 m)
+		var fv := BridgeModels.BAILEY if side == 0 else BridgeModels.PONTOON
+		return preview_model("bridge", side, fv, Vector3(BridgeModels.HALF_WIDTH[fv] * 2.0, 1.0, 24.0))
 	var st := Structure.new()
 	# (where the caller will stand it: what's laid in the world's frame, a
 	# ruin's brick bond, lines up with the wall's photograph as it will there)
@@ -2587,16 +2717,56 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
 	var template := _tree_shape(kind, conifer, snag, shape)
-	# its own turn about the trunk, and a tenth bigger or smaller
+	# its own turn about the trunk, up to a sixth bigger or smaller, and its
+	# crown a little wider one way than the other (so the same shape twice in
+	# a row doesn't show)
 	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
-	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
-	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size, size)), Vector3.ZERO)
+	var size := 0.84 + 0.32 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
+	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
-		var copy := part.duplicate() as Node3D
+		var copy := _copy_part(part)
 		for meta in part.get_meta_list():
 			copy.set_meta(meta, part.get_meta(meta))
 		copy.transform = pose * part.transform
 		root.add_child(copy)
+
+
+## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
+## reads every one of the shader's per-object values back from the renderer,
+## and with the renderer on its own thread each read waits for it (a stall for
+## every tree streamed into view). A shape's meshes come from Bake.commit and
+## carry nothing but these, and per-object values only through Mats.set_inst.
+static func _copy_part(part: Node3D) -> Node3D:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.get_script() != null or mi.get_child_count() > 0:
+		return part.duplicate() as Node3D
+	var copy := MeshInstance3D.new()
+	copy.name = mi.name
+	copy.mesh = mi.mesh
+	copy.skin = mi.skin
+	copy.material_override = mi.material_override
+	copy.material_overlay = mi.material_overlay
+	for i in mi.get_surface_override_material_count():
+		copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+	copy.cast_shadow = mi.cast_shadow
+	copy.layers = mi.layers
+	copy.gi_mode = mi.gi_mode
+	copy.visible = mi.visible
+	copy.lod_bias = mi.lod_bias
+	copy.extra_cull_margin = mi.extra_cull_margin
+	copy.custom_aabb = mi.custom_aabb
+	copy.visibility_range_begin = mi.visibility_range_begin
+	copy.visibility_range_begin_margin = mi.visibility_range_begin_margin
+	copy.visibility_range_end = mi.visibility_range_end
+	copy.visibility_range_end_margin = mi.visibility_range_end_margin
+	copy.visibility_range_fade_mode = mi.visibility_range_fade_mode
+	copy.transparency = mi.transparency
+	copy.ignore_occlusion_culling = mi.ignore_occlusion_culling
+	var own: Dictionary = mi.get_meta(&"inst_own", {})
+	for param: StringName in own:
+		copy.set_instance_shader_parameter(param, own[param])
+	return copy
 
 
 const TREE_SHAPES := 24
@@ -2673,20 +2843,114 @@ static func _scan(path: String) -> Mesh:
 	if mesh == null:
 		mesh = load(path)
 		_scans[path] = mesh
+		# its lighter versions go with it into the blocks it's merged into
+		# (Mats.LOD_LADDER); a crown's leaf cards are thinned card by card there
+		# instead, as the import's simplified leaves are torn cards
+		if not path.ends_with("leaves.res"):
+			Mats.carry_lods(mesh, _bark_chains(mesh, path, -1), BARK_LOD_BIAS)
 	return mesh
+
+
+## A tree's bark is mostly inside its crown: its lighter versions may show
+## well before they would on a bare trunk (Mats.carry_lods' bias), and its
+## boughs, all of them inside the crown, go altogether once even the lightest
+## would be under a pixel.
+const BARK_LOD_BIAS := 0.2
+
+
+static func _bark_chains(mesh: Mesh, path: String, after: int) -> Dictionary:
+	var chains := {}
+	for si in mesh.get_surface_count():
+		var chain := Mats.engine_lods(mesh, si, after)
+		if path.ends_with("branches.res") and not chain.is_empty():
+			chain.append([float(chain[-1][0]) * 2.0, PackedInt32Array()])
+		chains[si] = chain
+	return chains
+
+
+## A scanned part at one of the lighter levels of detail its import baked.
+## Merged into blocks, a tree is drawn whole at every distance (no engine LOD
+## picks for it), so the parts the leaves hide (a fir's trunk and boughs, a
+## field tree's trunk) are planted at their first reduced level: half the
+## corners, the same outline under the crown.
+static func _scan_lod(path: String, lod: int) -> Mesh:
+	var key := "%s#%d" % [path, lod]
+	var mesh: Mesh = _scans.get(key)
+	if mesh != null:
+		return mesh
+	var full := _scan(path)
+	var reduced := ArrayMesh.new()
+	for si in full.get_surface_count():
+		var arrays := full.surface_get_arrays(si)
+		var surface: Dictionary = RenderingServer.mesh_get_surface(full.get_rid(), si)
+		var lods: Array = surface.get("lods", [])
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if lod < lods.size() and not indices.is_empty():
+			var data: PackedByteArray = lods[lod]["index_data"]
+			var wide: bool = (surface["index_data"] as PackedByteArray).size() >= indices.size() * 4
+			var picked := PackedInt32Array()
+			picked.resize(data.size() / (4 if wide else 2))
+			for i in picked.size():
+				picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
+			arrays[Mesh.ARRAY_INDEX] = picked
+		reduced.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# (the lighter versions after this one: the same vertices)
+	Mats.carry_lods(reduced, _bark_chains(full, path, lod), BARK_LOD_BIAS)
+	_scans[key] = reduced
+	return reduced
+
+
+## The greens a field tree's leaves come in (the photographed leaf, tinted):
+## the yellow green of a young or sunlit crown, a deep summer green, an
+## olive, a blue-grey green, and one already turning. A row of trees in a real
+## field is never one colour.
+const LEAF_PALETTE: Array[Color] = [Color(0.18, 0.26, 0.12), Color(0.22, 0.29, 0.1), Color(0.14, 0.22, 0.11),
+	Color(0.2, 0.24, 0.11), Color(0.15, 0.23, 0.15), Color(0.25, 0.26, 0.1), Color(0.17, 0.28, 0.1)]
 
 
 ## Scanned branches break up the repeated forks in mature woodland trees.
 ## Orchard trees keep their compact, deliberately pruned crowns.
 static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool) -> void:
 	if not small:
-		var scale := rng.randf_range(1.4, 2.1)
-		var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale * rng.randf_range(0.85, 1.15), scale, scale))
-		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.06, rng)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res"), pose, color)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-branches.res"), pose, color)
-		if not _snag:
-			bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(Color(0.18, 0.26, 0.12), 0.05, rng))
+		# One scanned tree grown into many: no two trees in a field grow alike.
+		# Some shoot up tall and narrow where they were crowded as saplings,
+		# some spread low and broad in the open, most lean a little towards the
+		# light, and a third forked at the foot into two stems (a coppiced or
+		# storm-split tree), each crown of its own.
+		var scale := rng.randf_range(1.35, 2.15)
+		var habit := rng.randf()
+		var tall := 1.0
+		var broad := 1.0
+		if habit < 0.3:
+			tall = rng.randf_range(1.1, 1.25)
+			broad = rng.randf_range(0.78, 0.9)
+		elif habit < 0.6:
+			tall = rng.randf_range(0.78, 0.9)
+			broad = rng.randf_range(1.12, 1.3)
+		var yaw := rng.randf() * TAU
+		var lean := rng.randf_range(0.0, 0.09)
+		var leaf := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
+		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
+		var stems: Array[Transform3D] = []
+		var lean_axis := Vector3(cos(yaw), 0, sin(yaw))
+		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw).scaled(Vector3(scale * broad * rng.randf_range(0.88, 1.12), scale * tall, scale * broad)), Vector3.ZERO))
+		if rng.randf() < 0.28:
+			# the second stem, smaller, leaning away from the first
+			var side := yaw + rng.randf_range(2.4, 3.9)
+			var away := Vector3(cos(side), 0, sin(side))
+			var s2 := scale * rng.randf_range(0.62, 0.8)
+			var axis := away.cross(Vector3.UP)
+			stems.append(Transform3D(Basis(axis, -rng.randf_range(0.1, 0.2)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2 * broad, s2 * tall, s2 * broad)),
+				away * rng.randf_range(0.35, 0.6)))
+		for i in stems.size():
+			var pose := stems[i]
+			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
+			# (the second stem's limbs, half hidden in the first one's crown, at
+			# their lighter level of detail)
+			var limbs := "res://assets/foliage/woodland/tree_small_02-0-branches.res"
+			_bark_part(bake, _scan(limbs) if i == 0 else _scan_lod(limbs, 0), pose, color)
+			if not _snag:
+				bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(leaf, 0.02, rng))
 		return
 	var k := 0.62 if small else 1.0
 	var bark := Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
@@ -2731,7 +2995,7 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var scale := height / (14.06 if variant == 0 else 14.52)
 	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale, scale, scale))
 	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant
-	_bark_part(bake, _scan(path + "trunk.res"), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
+	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
 
@@ -3436,6 +3700,9 @@ func _destroyed(quiet := false) -> void:
 				gunner.release_mount()
 		"ammo_cache":
 			_cook_off()
+		"bridge":
+			_bridge_down()
+			return
 	if skind == "tree":
 		# blown over, away from the blast
 		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
@@ -3544,6 +3811,8 @@ func add_work(amount: float) -> bool:
 		return false
 	if not built:
 		var t: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 10.0
+		if skind == "bridge":
+			t = Defs.BUILDINGS.field_bridge.time
 		if skind == "trench":
 			t *= maxf(0.25, size.x / 6.0)
 			if world.terrain.base[world.terrain.idx_of(position)] == TerrainMap.ROAD:
@@ -3554,14 +3823,22 @@ func add_work(amount: float) -> bool:
 		if progress >= 1.0:
 			_complete()
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			_bridge_check()
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
 	if hp < max_hp:
 		var t2: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 20.0
+		if skind == "bridge":
+			t2 = BridgeModels.repair_time(variant, size.z) / 0.8
 		hp = minf(max_hp, hp + amount * max_hp / (t2 * 0.8))
 		net_dirty = true
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			if wrecked and hp >= max_hp:
+				_bridge_up()
+			return true
 		if wrecked and hp >= max_hp * 0.5:
 			wrecked = false
 			world.send_msg(team, "info", "FOB %s is back in action." % sname, position)
@@ -3571,6 +3848,8 @@ func add_work(amount: float) -> bool:
 
 
 func needs_work() -> bool:
+	if skind == "bridge":
+		return not built or wrecked  # (a standing bridge carries on, scarred; a fallen one is a job)
 	return not built or hp < max_hp - 1.0
 
 
@@ -3585,13 +3864,321 @@ func _complete() -> void:
 	_make_body()
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
+	if skind == "bridge":
+		_bridge_check()
 	if world.has_view:
 		_update_visual()
 
 
+
+# --- bridges: brought down, mended, thrown across -------------------------------------
+#
+# A bridge that takes enough shells or bombs drops its middle spans into the
+# river: a stub is left out from each bank, and the crossing is gone until
+# engineers mend it, working from the banks (any side's engineers: a bridge
+# is nobody's). A side's engineers can also throw a field bridge across a
+# river (Defs "field_bridge"), launched from one bank until it reaches the
+# other. What a man or a vehicle can cross is the deck on the water map
+# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
+# state comes to it (_sync_deck).
+
+## Less than this in one hit (a rifle round, a grenade) only chips the stone.
+const BRIDGE_SCRATCH := 25.0
+## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
+## middle in the river), 2 not across yet; -1 before it's spawned.
+var _bridge_stage := -1
+## The stage the water map's deck shows (_sync_deck).
+var _deck_stage := 0
+## (view) What the model shows (_bridge_look), so it's built again only when
+## that changes: down, mended, or a tenth further across.
+var _bridge_shown := -1
+
+
+func _bridge_look() -> int:
+	return _stage_of_bridge() * 100 + (10 if built else clampi(int(progress * 10.0), 0, 9))
+
+
+func _stage_of_bridge() -> int:
+	if variant == BridgeModels.QUAY:
+		return 0
+	return 2 if not built else (1 if wrecked else 0)
+
+
+## The deck on the water map made to match the bridge (on every peer). With
+## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
+## water, which paints every one of the map's own bridges as standing.
+func _sync_deck(force := false) -> void:
+	if skind != "bridge" or variant == BridgeModels.QUAY or world == null or world.water == null:
+		return
+	var want := _stage_of_bridge()
+	if want == _deck_stage and not force:
+		return
+	var w: WaterMap = world.water
+	if w.deck.is_empty():
+		return  # (a peer still to lay out its water: it comes back here when it has)
+	_deck_stage = want
+	var half := Vector2(size.x * 0.5, size.z * 0.5)
+	if want == 2:
+		w.set_deck(position, half, yaw, false)
+	else:
+		w.set_deck(position, half, yaw, true)
+		if want == 1:
+			w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
+	if OS.has_environment("FL_DEBUG_BRIDGE"):
+		print("BRIDGE %s eid=%d stage=%d deck=%s t=%.1f" % ["host" if srv else "client", eid, want, deck_line(), world.time])
+
+
+## (diagnostics, tests) The deck along the bridge's middle line, a metre at a
+## time from its -z end: "#" where the water map has a deck, "." where not.
+func deck_line() -> String:
+	var out := ""
+	var b := Basis(Vector3.UP, yaw)
+	for i in int(size.z):
+		out += "#" if world.water.on_deck(position + b * Vector3(0, 0, i + 0.5 - size.z * 0.5)) else "."
+	return out
+
+
+## (every peer) Whatever about the bridge has changed since it was last looked
+## at: its parts (what's solid, what's cover), its deck, its model.
+func _bridge_check() -> void:
+	if _bridge_stage < 0:
+		return
+	var stage := _stage_of_bridge()
+	if stage != _bridge_stage:
+		_bridge_stage = stage
+		if world.nav:
+			world.nav.remove_structure(self)
+		_define_parts()
+		if world.nav:
+			world.nav.add_structure(self)
+		if body:
+			remove_child(body)
+			body.queue_free()
+			body = null
+		if built and (srv or (world.has_view and view_active)):
+			_make_body()
+		_sync_deck()
+		world.terrain.structure_changed(self, true)
+		_compute_cover_pts()
+		if srv and stage != 0:
+			_reroute()
+	if world.has_view and model != null and _bridge_look() != _bridge_shown:
+		_rebuild_model()
+
+
+## (server) Brought down: the middle spans drop into the river, and whatever
+## was on them goes in too.
+func _bridge_down() -> void:
+	wrecked = true
+	charge = 0.0
+	armed = false
+	net_dirty = true
+	hp = 0.0
+	world.stat("bridge_down")
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	var col := BridgeModels.color_of(variant)
+	for k in [-0.6, 0.0, 0.6]:
+		world.fx_event([Fx.DEBRIS, position + b * Vector3(0, 0.6, k * gap), col, 14])
+	world.fx_event([Fx.COLLAPSE, position, Vector3(size.x * 0.5, 1.5, gap), yaw, col])
+	# who was on the spans that fell: the men go into the water with them (and
+	# swim for the bank: Soldier._alive), a vehicle goes to the bottom
+	var inv := b.inverse()
+	var fell := func(p: Vector3) -> bool:
+		var l := inv * (p - position)
+		return absf(l.x) < size.x * 0.5 + 0.3 and absf(l.z) < gap + 0.5
+	for s: Soldier in world.soldiers_near(position, gap + size.x):
+		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED:
+			if fell.call(s.position):
+				s.take_damage(world.rng.randf_range(25.0, 60.0), null, Vector3.DOWN, "explosion")
+	for v: Vehicle in world.vehicles_near(position, gap + size.x):
+		if not v.gone and not v.is_air() and not v.is_boat() and fell.call(v.position):
+			v.into_river()
+	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## (server) Engineers blowing the bridge: how far their charges are laid (0 to
+## 1), whose they are, and the seconds left on the fuse once they're all set
+## (-1: not lit).
+var charge := 0.0
+var charge_team := -1
+var fuse_t := -1.0
+## The charges are all set but held, wired to fire when the enemy comes (a
+## reserved demolition: fire_charges).
+var armed := false
+## The fuse: long enough for the men who lit it to get off the spans.
+const FUSE := 10.0
+## Held charges fired from the bank: no one's out there to get clear.
+const FIRE_DELAY := 2.0
+## (client) The bridge is rigged by our side: only the side that rigged it is
+## told (write_state).
+var _armed_seen := false
+
+
+## Is this bridge rigged to blow by side `t`, waiting for the word?
+func armed_for(t: int) -> bool:
+	if srv:
+		return armed and charge_team == t and fuse_t < 0.0
+	return _armed_seen and t == world.local_team
+
+
+## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
+func can_demolish() -> bool:
+	return skind == "bridge" and built and not wrecked and not gone and variant != BridgeModels.QUAY
+
+
+## (server) An engineer's work laying charges on the bridge. Another side's
+## half-laid charges are pulled off first (they're found, and cut away).
+## When they're all set the fuse is lit, unless they're to be held for the
+## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
+## True while there's more to lay.
+func add_charge(amount: float, by_team: int, hold := false) -> bool:
+	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
+		return false
+	if by_team != charge_team:
+		charge = 0.0
+		armed = false
+		charge_team = by_team
+	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
+	if charge < 1.0:
+		return true
+	if hold:
+		armed = true
+		world.stat("bridge_rigged")
+		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+		return false
+	fuse_t = FUSE
+	world.stat("bridge_charged")
+	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
+	return false
+
+
+## (server) The held charges fired: the bridge goes in a moment.
+func fire_charges(by_team: int) -> bool:
+	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
+		return false
+	armed = false
+	fuse_t = FIRE_DELAY
+	world.stat("bridge_fired")
+	return true
+
+
+## (server) The fuse burning down, and the charges going off.
+func _fuse_tick(dt: float) -> void:
+	if fuse_t < 0.0:
+		return
+	if not can_demolish():
+		fuse_t = -1.0  # (brought down some other way first)
+		charge = 0.0
+		armed = false
+		return
+	fuse_t -= dt
+	if fuse_t > 0.0:
+		return
+	fuse_t = -1.0
+	charge = 0.0
+	world.stat("bridge_demolished")
+	_bridge_down()
+	# the charges on the piers under the middle spans: their blast and their
+	# splinters, for whoever was still out there
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	for k in [-0.5, 0.5]:
+		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
+
+
+## Where an engineer lays his charges: on the deck over the middle spans, on
+## the side he comes from.
+func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	var gap := size.z * BridgeModels.GAP
+	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+
+
+## Where the men who set the charges wait for them to go: up the road from the
+## end they came from, well clear of the spans.
+func charge_cover(from: Vector3) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
+
+
+## (server) The bridge is shut (a span down, or not up yet): everyone whose
+## route on still runs over its middle plans another now, the way a driver
+## told the bridge is out turns off for the next one, rather than driving on
+## to the brink and sitting there till he finds out for himself. (Their
+## watchdogs would get them there in the end, a few seconds stuck later.)
+func _reroute() -> void:
+	var inv := Basis(Vector3.UP, yaw).inverse()
+	var hx := size.x * 0.5 + 1.0
+	var hz := size.z * BridgeModels.GAP + 1.0
+	var over := func(pts: PackedVector3Array, from: int) -> bool:
+		for i in range(maxi(from - 1, 0), pts.size() - 1):
+			var a := inv * (pts[i] - position)
+			var d := inv * (pts[i + 1] - position) - a
+			# (the leg against the gap's box, in the bridge's own frame)
+			var t0 := 0.0
+			var t1 := 1.0
+			for ax in [0, 2]:
+				var lo: float = -hx if ax == 0 else -hz
+				var hi: float = -lo
+				var o: float = a[ax]
+				var dd: float = d[ax]
+				if absf(dd) < 0.0001:
+					if o < lo or o > hi:
+						t0 = 2.0
+					continue
+				var u := (lo - o) / dd
+				var v := (hi - o) / dd
+				t0 = maxf(t0, minf(u, v))
+				t1 = minf(t1, maxf(u, v))
+			if t0 <= t1:
+				return true
+		return false
+	for s: Soldier in world.soldiers:
+		if s.life != Soldier.Life.ALIVE or s.path_i >= s.path.size() or not over.call(s.path, s.path_i):
+			continue
+		world.stat("bridge_reroute")
+		var g := s.path[s.path.size() - 1]
+		s.path = PackedVector3Array()
+		s.go_to(g, s.goal_kind, s.move_mode)
+	for v: Vehicle in world.vehicles:
+		if v.gone or v.is_air() or v.is_boat() or v.path_i >= v.path.size() or not over.call(v.path, v.path_i):
+			continue
+		world.stat("bridge_reroute")
+		v.reroute()
+
+
+## (server) Mended: the spans are back across.
+func _bridge_up() -> void:
+	wrecked = false
+	hp = max_hp
+	net_dirty = true
+	world.stat("bridge_repaired")
+	world.send_msg(-1, "info", "The %s at %s is open again." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## Where an engineer works on a bridge: on the bank at the end nearest him,
+## beside the deck (a fallen span is mended, and a new one launched, from the
+## bank).
+func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var along := b * Vector3(0, 0, 1)
+	var end := 1.0 if along.dot(from - position) > 0.0 else -1.0
+	if not built:
+		end = -1.0  # (a new bridge goes out from the bank it's launched from)
+	var p := position + b * Vector3(rng.randf_range(-0.5, 0.5) * size.x, 0, end * (size.z * 0.5 + 1.5))
+	return world.nav.nearest_walkable(p)
+
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
+	if skind == "bridge":
+		_fuse_tick(dt)
+		return
 	if (team < 0 and skind != "town") or not built:
 		return
 	_tick_t -= dt
@@ -3976,7 +4563,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(cap_team)
 	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
-	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0))
+	# (64: rigged to blow by the side this goes to, and only that side)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
@@ -4012,6 +4601,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	wrecked = (f & 2) != 0
 	prod_status = "cap" if (f & 4) != 0 else ""
 	manned = (f & 32) != 0
+	_armed_seen = (f & 64) != 0
 	if door_shut and (f & 8) == 0:
 		open_door(null, (f & 16) != 0)
 	if t != team:
@@ -4024,6 +4614,8 @@ func read_state(b: StreamPeerBuffer) -> void:
 	_trench_changed(old_depth)
 	if built != was_built and world.terrain:
 		world.terrain.structure_changed(self, true)
+	if skind == "bridge":
+		_bridge_check()
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -5768,7 +6360,7 @@ func _covers(p: Vector3, margin: float) -> bool:
 func _rebuild_model() -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self)
-	if not skind in ["tree", "car", "house_wall", "roof"]:
+	if not skind in ["tree", "car", "house_wall", "roof", "bridge"]:
 		return
 	model.queue_free()
 	_char_mats.clear()
@@ -6169,6 +6761,8 @@ func _update_visual() -> void:
 			damage.visible = built and trench_depth() < 0.85
 			damage.position.y = -trench_depth()
 		return
+	if skind == "bridge":
+		return  # (a bridge going up shows how far across it is: _bridge_ruin)
 	if built:
 		model.position.y = 0.0
 		model.scale = Vector3.ONE
@@ -6182,6 +6776,58 @@ func _update_visual() -> void:
 		model.position.y = -(1.0 - clampf(progress, 0.0, 1.0)) * (h + 0.3)
 		if _scaffold == null and skind in SCAFFOLD_KINDS:
 			_build_scaffold(h)
+
+
+## (view) The box the cursor picks it by, in its own frame: everything drawn
+## of it (the model as it stands now, risen part way while it's being built,
+## and the scaffolding round it), never less than its footprint, so that a
+## click anywhere on the building takes it, not just on the walls cover is
+## built from. A plain box keeps the test cheap, and it is only for picking:
+## nothing collides with it. The meshes are measured once per model and
+## scaffold, so a building rising out of the ground costs nothing more.
+func pick_box() -> AABB:
+	var base := AABB(Vector3(-foot.x - 0.4, -1.0, -foot.y - 0.4), Vector3(foot.x * 2.0 + 0.8, 1.0 + _vis_height() + 0.3, foot.y * 2.0 + 0.8))
+	if model == null or not is_inside_tree():
+		return base
+	var key := hash([model.get_instance_id(), model.get_child_count(), _scaffold.get_instance_id() if _scaffold else 0, built])
+	if key != _pick_key:
+		_pick_key = key
+		_pick_model = _drawn_box(model, Transform3D.IDENTITY)
+		_pick_scaffold = _drawn_box(_scaffold, Transform3D.IDENTITY) if _scaffold else AABB()
+	var box := base
+	if _pick_model.size != Vector3.ZERO:
+		box = box.merge(model.transform * _pick_model)
+	if _pick_scaffold.size != Vector3.ZERO:
+		box = box.merge(_scaffold.transform * _pick_scaffold)
+	# (what is still below the ground can't be clicked; a trench goes a metre down)
+	var lo := maxf(box.position.y, -1.0)
+	box.size.y = box.end.y - lo
+	box.position.y = lo
+	return box
+
+
+var _pick_key := 0
+var _pick_model := AABB()
+var _pick_scaffold := AABB()
+
+
+## The bounds of the meshes shown under `n`, in the frame `xf` maps n's into:
+## decals, labels and particles don't count (a decal's box is the volume it
+## projects through, far bigger than the mark it leaves).
+static func _drawn_box(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	for c in n.get_children():
+		if not c is Node3D or not (c as Node3D).visible:
+			continue
+		var cx: Transform3D = xf * (c as Node3D).transform
+		if c is MeshInstance3D or c is MultiMeshInstance3D:
+			var a := cx * (c as VisualInstance3D).get_aabb()
+			if a.size != Vector3.ZERO:
+				out = a if out.size == Vector3.ZERO else out.merge(a)
+		var sub := _drawn_box(c, cx)
+		if sub.size != Vector3.ZERO:
+			out = sub if out.size == Vector3.ZERO else out.merge(sub)
+	return out
 
 
 ## Which local side (+-z) of a trench faces the enemy.
@@ -6429,7 +7075,8 @@ func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
-	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
+	# (a host's too, built before its view exists: see Mats.keep_flat)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
@@ -6584,6 +7231,9 @@ func _build_model() -> void:
 				BuildingFarm.barn(_kit(home), size, entry, home)
 		"bridge":
 			_bridge_model(rng)
+			_bridge_shown = _bridge_look()
+			if variant != BridgeModels.QUAY and (wrecked or not built):
+				_bridge_ruin(rng)
 		"dock":
 			DockModel.build(model, team, size)
 		"roof":
@@ -7085,13 +7735,20 @@ static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the
-## Coalition's tan and coyote polypropylene with some olive; the Rebels'
-## hessian, white feed sacks and whatever else was going; a mix for the rest.
+## Coalition's coyote and tan polypropylene with some olive; the Rebels'
+## hessian, faded feed sacks and surplus grey-green; a mix for the rest. All
+## of them muted and close in tone, as sacks are a season out in the sun and
+## the dust: no lot stands out of a wall brighter or redder than the earth
+## they're filled with (the first lots, nearly white feed sacks and a
+## near-orange hessian, read as candy against the scanned ground and walls).
 const BAG_COLS := [
-	[[Color(1.0, 1.0, 1.0), 0.55], [Color(0.98, 0.9, 0.84), 0.25], [Color(0.84, 0.97, 0.84), 0.2]],
-	[[Color(0.92, 0.8, 0.66), 0.45], [Color(1.36, 1.44, 1.72), 0.3], [Color(0.9, 1.02, 0.95), 0.1], [Color(1.0, 1.0, 1.0), 0.15]],
-	[[Color(1.0, 1.0, 1.0), 0.5], [Color(0.92, 0.8, 0.66), 0.3], [Color(1.36, 1.44, 1.72), 0.2]],
+	[[Color(1.0, 0.98, 1.04), 0.55], [Color(1.1, 1.1, 1.2), 0.25], [Color(0.84, 0.92, 0.95), 0.2]],
+	[[Color(0.94, 0.92, 0.98), 0.45], [Color(1.12, 1.16, 1.32), 0.3], [Color(0.86, 0.96, 1.1), 0.1], [Color(1.0, 1.0, 1.0), 0.15]],
+	[[Color(1.0, 1.0, 1.0), 0.5], [Color(0.94, 0.92, 0.98), 0.3], [Color(1.12, 1.16, 1.32), 0.2]],
 ]
+## The dust of the ground they stand on, against the bag cloth: a dull
+## grey-brown that tones every lot down toward the earth round them.
+const BAG_DUST := Color(0.84, 0.82, 0.9)
 const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "bag" surface's own colour
 ## Bags filled from a trench's own spoil and left out in it: all one hessian,
 ## caked in the same earth, so a parapet reads as part of the ground.
@@ -7184,10 +7841,16 @@ func _bag(xf: Array[Transform3D], cols: Array[Color], p: Dictionary, pb: Basis, 
 				pick = i
 				break
 	var c: Color = pal[pick][0]
-	var k := rng.randf_range(0.86, 1.06) + (0.06 if top else 0.0)
+	var k := rng.randf_range(0.9, 1.04) + (0.05 if top else 0.0)
 	if _trench_bags():
 		c = c.lerp(C_DIRT * 1.5, 0.4 if top else 0.55)
 		k = rng.randf_range(0.9, 1.0) + (0.04 if top else 0.0)
+	else:
+		# the earth they were filled from and the dust of the fighting on
+		# them: more on the lower courses, where boots and rain splash it
+		# (how much, from his tone's own draw: the generator gives the same
+		# bags in the same places as before)
+		c = c.lerp(BAG_DUST, 0.15 + 1.4 * absf(k - 0.97) + (0.0 if top else 0.15))
 	var want := Color(clampf(BAG_CLOTH.r * c.r * k, 0.0, 1.0), clampf(BAG_CLOTH.g * c.g * k, 0.0, 1.0), clampf(BAG_CLOTH.b * c.b * k, 0.0, 1.0)).srgb_to_linear()
 	var base := BAG_CLOTH.srgb_to_linear()
 	cols.append(Color(want.r / base.r, want.g / base.g, want.b / base.b))

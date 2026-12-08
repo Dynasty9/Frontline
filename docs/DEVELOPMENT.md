@@ -282,7 +282,7 @@ the average of the off blocks either side of it, which cancels load that rises o
 is the median of those differences and its spread their middle half; render scale (100% against 50%) is the control
 and the run says whether it stood clear of the noise. It prints a table (`GPUBENCH` lines), writes the report as
 JSON, puts every setting back and never saves them. Start it on the settings to price (`--preset=cinematic` enables
-them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads). For example
+them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads; `mesh_lod`, every mesh drawn whole). For example
 `godot --path . --resolution 1920x1080 -- --offscreen --nohud --perf=0 --scenario=roster --seed=3 --mood=golden
 --preset=cinematic --focus=-84,24 --zoom=34 --gpu-bench=costs.json --gpu-bench-at=10`. Other programs drawing on
 the same card widen the spread (several game windows rendering at once made it several milliseconds); keep the
@@ -453,6 +453,11 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
 --scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
+--scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
+--scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
+--scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
+--scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
 FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
                                                       how often the host put it somewhere else and the furthest (0 on open ground)
@@ -491,6 +496,10 @@ FL_DEBUG_AA=1 (env)                                   every anti-aircraft missil
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
+                                                      waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
+                                                      reports what a player's screen would
+FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutorial as on a first launch (renders: --menu-shot)
 --mission=KEY --play [--autoplay]                     command the mission's force yourself (--autoplay: the autopilot still gives orders)
 --mission=KEY --seed=N                                the mission on another map (checks it still places itself sensibly)
 --host --mission=KEY --players=2                      a co-op mission lobby that starts when the second player joins
@@ -522,6 +531,7 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
                                                       --test-fire-every=0.3 fires that often (default 0.09 s)
 --dump-structs                                        list every built structure when --quit-after fires
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
+FL_DEBUG_NO_LOD=1 (env)                               merged meshes without their levels of detail (Mats.LOD_LADDER), to compare
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
@@ -585,7 +595,9 @@ then `--import`): without it the game runs its GDScript fallbacks (as on macOS a
 but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
 file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
 `tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
-starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split).
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
+that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
+its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
 When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
 machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
@@ -683,7 +695,7 @@ test, runs alongside everything else).
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
 | `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `yaw`, `height` over the ground, `mag`, `reserve` and `frags`, whether he's in the air under a parachute, `chute`, and `ctl`, the peer whose hands he's in); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
-| `hurt` | `entity` (a soldier's or a vehicle's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
+| `hurt` | `entity` (a soldier's, a vehicle's or a structure's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
 | `errors` | | `count` and the `recent` script errors |

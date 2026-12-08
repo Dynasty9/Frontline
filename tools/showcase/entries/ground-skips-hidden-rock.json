@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/ground-skips-hidden-rock.md",
+  "summary": "The ground shader reads its rock and scree scans only where the cover, talus and snow formulas at their extremes say rock could show; elsewhere they are left unread.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "An invisible saving: captures with the gate on and off in one running game differ no more than two frames of the same setting (grass sway), over a rock patch in the town and along the foot of the mountains, so there is nothing to show. The entry states the measured saving: the ground shader swapped with main's in 16 alternating blocks in one running game, fastest tenth and median of each.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

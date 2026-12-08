@@ -175,14 +175,28 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	var atmosphere := Atmosphere.new()
 	var old_lod: int = Settings.get_v("lod")
 	Settings.v.lod = 0
-	var low_ring := atmosphere._ground_ring(32.0, 64.0)
+	var low_ring := atmosphere._ground_ring(32.0, 190.0)
 	Settings.v.lod = 2
-	var high_ring := atmosphere._ground_ring(32.0, 64.0)
+	var high_ring := atmosphere._ground_ring(32.0, 190.0)
 	Settings.v.lod = old_lod
-	var ring_data: Array = high_ring.surface_get_arrays(0)
-	assert(high_ring.get_aabb() == low_ring.get_aabb(), "Detail settings preserve scenery boundaries")
-	assert(high_ring.surface_get_array_len(0) > low_ring.surface_get_array_len(0), "Low detail retains the cheaper scenery mesh")
-	assert(ring_data[Mesh.ARRAY_INDEX].size() > ring_data[Mesh.ARRAY_VERTEX].size(), "Scenery shares vertices rather than duplicating triangle corners")
+	# At high detail the 380 m strips span multiple patches, including a partial patch.
+	assert(high_ring.get_child_count() > low_ring.get_child_count())
+	var index_counts: Array[int] = []
+	for ring: Node3D in [low_ring, high_ring]:
+		var area := 0.0
+		var indices := 0
+		for patch: MeshInstance3D in ring.get_children():
+			var bounds := patch.custom_aabb
+			assert(not bounds.has_point(Vector3.ZERO), "A scenery patch cannot span the playable centre")
+			assert(bounds.position.y <= -5.0 and bounds.end.y >= 1024.0, "Displaced scenery stays within the culling bounds")
+			area += bounds.size.x * bounds.size.z
+			var arrays := patch.mesh.surface_get_arrays(0)
+			indices += arrays[Mesh.ARRAY_INDEX].size()
+			assert(arrays[Mesh.ARRAY_INDEX].size() > arrays[Mesh.ARRAY_VERTEX].size(), "Scenery shares vertices")
+		assert(is_equal_approx(area, 380.0 ** 2 - 64.0 ** 2), "Patches cover the original scenery ring")
+		index_counts.append(indices)
+		ring.free()
+	assert(index_counts[0] < index_counts[1], "Low detail retains the cheaper scenery mesh")
 	atmosphere.world = world
 	atmosphere._surface_baked = true
 	var reflections_before: bool = Settings.get_v("terrain_reflections")
@@ -202,7 +216,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	atmosphere.env = Environment.new()
 	atmosphere.ground_mat = ShaderMaterial.new()
 	var ground_shader := Shader.new()
-	ground_shader.code = CloudShadow.shader(MapDims.shader(Atmosphere.GROUND_SHADER.replace("// BACKDROP_HEIGHT", Atmosphere.BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS)), CloudShadow.OWN_LIGHT)
+	ground_shader.code = CloudShadow.shader(Atmosphere.ground_source(), CloudShadow.OWN_LIGHT)
 	atmosphere.ground_mat.shader = ground_shader
 	atmosphere._d = {"fog_d": 0.002}
 	world.terrain.landform.peak = 80.0
@@ -346,7 +360,8 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	enemy.team = 1
 	enemy.position = Vector3(20, 0, 0)
 	var observers := [{}, {}]
-	world.rules._add_obs(observers[0], Vector3(-20, 1.5, 0), 60.0)
+	observers[0][Vector2i(1, 0)] = []  # the enemy at x=20
+	world.rules._add_obs(observers[0], {}, Vector3(-20, 1.5, 0), 60.0)
 	world.rules._vis_ent(enemy, observers)
 	assert((enemy.vis_mask & 1) == 0, "Fog of war must not reveal enemies through ridges")
 	enemy.free()

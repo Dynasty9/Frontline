@@ -77,7 +77,7 @@ func enter(vehicle: Vehicle) -> void:
 	views = [OUTSIDE, SEAT]
 	if armed(v):
 		views.append(SIGHT)
-	if not v.is_air():
+	if not v.is_heli():
 		views.append(HATCH)
 	view_i = 0
 	zoom_i = 0
@@ -163,13 +163,13 @@ static func _axis(plus: String, minus: String) -> float:
 ## it, as a gunner's does. (In the air it's the other way about: the nose
 ## turns to the sight.)
 func sight_rides_hull() -> bool:
-	return not v.is_air() and (view_name() == SEAT or not armed(v))
+	return not v.is_heli() and (view_name() == SEAT or not armed(v))
 
 
 ## Whether the camera of a car or boat she's driving should come round behind
 ## her: an armed one under way, seen from outside, the mouse let alone a while.
 func _centring() -> bool:
-	return view_name() == OUTSIDE and not v.is_air() and not v.is_tracked() and armed(v) \
+	return view_name() == OUTSIDE and not v.is_heli() and not v.is_tracked() and armed(v) \
 			and _still_t > CENTRE_AFTER and absf(v.speed) > 2.0
 
 
@@ -207,7 +207,7 @@ func _read() -> void:
 			["pilot_smoke", PilotInput.SMOKE]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
-	if v.is_air():
+	if v.is_heli():
 		# the keys fly her relative to her nose, and the nose follows the
 		# sight unless he's holding it to look about
 		c.throttle = _axis("fly_fwd", "fly_back")
@@ -261,7 +261,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		"pilot_zoom":
 			zoom_i = (zoom_i + 1) % SIGHT_FOV.size()
 		"fly_hover":
-			if v.is_air():
+			if v.is_heli():
 				hover = not hover
 		_:
 			return
@@ -313,8 +313,8 @@ func _place() -> void:
 	match view_name():
 		SEAT:
 			# the driver's, pilot's or coxswain's head, free to look about
-			eye = at * Vector3(0.0, size.y * 0.8, -size.z * (0.3 if v.is_air() else 0.2))
-			roll = v.flight_roll if v.is_air() else 0.0
+			eye = at * Vector3(0.0, size.y * 0.8, -size.z * (0.3 if v.is_heli() else 0.2))
+			roll = v.flight_roll if v.is_heli() else 0.0
 			fov = 70.0
 			inside = true
 		SIGHT:

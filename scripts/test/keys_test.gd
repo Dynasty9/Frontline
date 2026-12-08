@@ -275,8 +275,7 @@ func _run() -> void:
 	await _until(func(): return not con.is_open)
 	_check("` opens it and closes it again", not con.is_open)
 	# --- the Controls page
-	var sp: SettingsPanel = world.hud.settings_panel
-	sp.visible = true
+	var sp: SettingsPanel = world.hud.open_settings()
 	sp._show_tab("controls")
 	await _wait(0.2)
 	var cp: ControlsPage = sp._pages["controls"]

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/on-demand-menu-panels.md",
+  "summary": "Four menu panels are built on first use, and the browser defers battlefield compilation.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The change affects when existing screens are prepared. Their appearance stays the same.",
+  "source_ref": "a47d03f",
+  "sources": [],
+  "output": null
+}

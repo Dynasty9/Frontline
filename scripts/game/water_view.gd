@@ -136,17 +136,57 @@ const SURGE := 0.32
 ## surface draws (coast_into, surf_run and surge_at below, with SURF_L, SURF_C,
 ## SURGE and WaterMap.LEVEL written out: a test holds them together).
 ## swash_film(p, y, coast, time): 0 to 1 at p (x, z), the sand's height y.
-const SWASH_GLSL := """
+## No wave runs up a beach to one height all along it: each sends tongues up
+## the sand, here a stride further than there, and no two waves' the same
+## (`wave`: which breaker, counted as they come). The surface and the sand ask
+## the same question.
+## How far through a breaker's cycle its run-up stands highest on the sand.
+const SWASH_PEAK := 0.12
+const SWASH_LOBES := """
+// how high the run-up stands s of the way through a breaker's cycle (0 as it
+// arrives, 1 at its height, draining after). It comes up the sand as a wedge
+// two strides deep, not a wall: a wall floods the beach in squares, as far
+// along as each tongue reaches and no further, where a wedge runs up it in
+// rounded tongues.
+float swash_rise(float s) {
+	return s / 0.12 * exp(1.0 - s / 0.12);
+}
+float swash_lobes(float along, float wave) {
+	return 0.76 + 0.24 * sin(along * 0.41 + wave * 2.4) * sin(along * 0.13 + wave * 1.3) + 0.1 * sin(along * 1.3 + wave * 4.1);
+}
+"""
+const SWASH_GLSL := SWASH_LOBES + """
 float swash_film(vec2 p, float y, vec3 coast, float time) {
 	if (coast.z < 0.5) {
 		return 0.0;
 	}
 	float into = p.x - (coast.x + 22.0 * sin(p.y * 0.0105 + coast.y) + 9.0 * sin(p.y * 0.031 + coast.y * 2.3) + 4.0 * sin(p.y * 0.077 + coast.y * 0.7));
-	float s = fract((into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00);
+	float run = (into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00;
+	float s = fract(run);
 	// (as high up the sand as the surge stood at its height...)
-	float reach = 0.320 * 0.82 * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	float reach = 0.320 * 0.82 * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
 	// (...wet from the moment it ran back, dull again before the next)
 	return (1.0 - smoothstep(reach - 0.06, reach + 0.02, y - (-0.450))) * smoothstep(0.03, 0.12, s) * (1.0 - smoothstep(0.3, 0.95, s));
+}
+
+// the swash's edge, for the rim of froth a wave pushes up the sand ahead of
+// it and drags back thinner as it drains: x, how far the sand at p stands
+// above the water just now (m; under it, below 0), and y, how much froth
+// the wave has left to leave (0 to 1). By the water's own height there
+// (surge_at, in the surface's shader), so the rim runs as the wave does and
+// not along the surface's facets.
+vec2 swash_edge(vec2 p, float y, vec3 coast, float time) {
+	if (coast.z < 0.5) {
+		return vec2(1.0, 0.0);
+	}
+	float into = p.x - (coast.x + 22.0 * sin(p.y * 0.0105 + coast.y) + 9.0 * sin(p.y * 0.031 + coast.y * 2.3) + 4.0 * sin(p.y * 0.077 + coast.y * 0.7));
+	float run = (into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00;
+	float s = fract(run);
+	float up = 0.320 * swash_rise(s) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	// (the froth is the run-up's and the first of the backwash's: by the time
+	// the water has drained to pools in the sand's hollows it has burst and
+	// gone, or every pool would wear a white ring)
+	return vec2(y - (-0.450) - up, (1.0 - smoothstep(0.16, 0.3, s)) * smoothstep(0.012, 0.05, up));
 }
 """
 
@@ -294,10 +334,7 @@ func build(w: WaterMap, detail: Texture2D) -> void:
 		# (only now: an object given a material whose shader has no code yet
 		# draws with the engine's plain white one, and still does once it has)
 		_make_patches()
-	if flow_tex == null or w.rivers != _flow_of:
-		_flow_of = w.rivers.duplicate()
-		flow_tex = ImageTexture.create_from_image(flow_image(w.rivers))
-		mat.set_shader_parameter("flow_tex", flow_tex)
+	_set_river_flow(w.rivers)
 	for m in [mat, patch_mat]:
 		Mats.set_shared(m, "water_mask", mask_tex)
 		Mats.set_shared(m, "sea_x", _sea_x)
@@ -330,6 +367,8 @@ func _settings_changed() -> void:
 	var wq := clampi(int(Settings.get_v("water")), 0, 3)
 	if wq == quality and reflect_terrain == _terrain_reflections:
 		return
+	# A new map resets quality to -1. Otherwise only the grid spacing changes the mesh.
+	var rebuild_tiles: bool = quality < 0 or TILE_SUB[wq] != TILE_SUB[quality]
 	quality = wq
 	_terrain_reflections = reflect_terrain
 	var surface := WATER_SHADER.replace("__WQ__", str(wq))
@@ -339,7 +378,8 @@ func _settings_changed() -> void:
 	if deform_vp:
 		deform_vp.size = Vector2i.ONE * int(DEFORM_N[wq])
 		_deform_span = 0.0
-	_lay_tiles()
+	if rebuild_tiles:
+		_lay_tiles()
 	if caustics:
 		caustics.set_strength(_caustic_k * THROWN)
 
@@ -447,6 +487,13 @@ func _lay_tiles() -> void:
 	pm.size = Vector2(TILE, TILE)
 	pm.subdivide_width = int(TILE_SUB[maxi(quality, 0)])
 	pm.subdivide_depth = int(TILE_SUB[maxi(quality, 0)])
+	# Only salt water moves the vertices. Keep a four-metre grid on flat water
+	# for the lights interpolated between vertices on Compatibility.
+	var flat := PlaneMesh.new()
+	flat.size = pm.size
+	flat.subdivide_width = TILE_SUB[0] if Vfx.gl else 0
+	flat.subdivide_depth = flat.subdivide_width
+	var inland_limit := _sea_x - WaterMap.COAST_REACH - MapDims.SIZE / _mask.get_width()
 	var extensions: Array[Rect2] = []
 	for tip in river_tips:
 		if tip.z <= 0.0:
@@ -479,29 +526,47 @@ func _lay_tiles() -> void:
 						break
 			if not wet:
 				continue
-			var mi := MeshInstance3D.new()
-			mi.mesh = pm
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.extra_cull_margin = 2.0  # (the waves lift it and carry it about)
-			mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
-			add_child(mi)
-			_tiles.append(mi)
+			# Outside the map the scenery makes its own islands. Inside, allow a
+			# texel for the water mask's linear filtering at the edge of the sea.
+			var center := r.get_center().abs()
+			var inside := maxf(center.x, center.y) + TILE * 0.5 < MapDims.HALF
+			var still := water.coast.is_empty() or (inside and r.end.x < inland_limit)
+			_add_surface(r, flat if still else pm)
 	# The detailed battlefield water must not expose a square cut through the scenery.
 	for ring in [[-x0, MapDims.HALF + 2400.0, 16.0], [MapDims.HALF + 2400.0, MapDims.HALF + 8000.0, 128.0]]:
 		for r: Rect2 in sea_surround_rects(ring[0], ring[1], _sea_x):
-			var distant := PlaneMesh.new()
-			distant.size = r.size
-			distant.subdivide_width = maxi(0, ceili(r.size.x / float(ring[2])) - 1)
-			distant.subdivide_depth = maxi(0, ceili(r.size.y / float(ring[2])) - 1)
-			var mi := MeshInstance3D.new()
-			mi.mesh = distant
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.extra_cull_margin = 2.0
-			mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
-			add_child(mi)
-			_tiles.append(mi)
+			_lay_distant_surface(r, float(ring[2]))
+
+
+## A long strip's bounding box reaches past both sides of the camera. Split
+## along existing grid lines so the renderer can cull most of the distant sea.
+func _lay_distant_surface(r: Rect2, spacing: float) -> void:
+	const BLOCK := 64
+	var cells := Vector2i((r.size / spacing).ceil())
+	var step := r.size / Vector2(cells)
+	var meshes := {}
+	for z in range(0, cells.y, BLOCK):
+		for x in range(0, cells.x, BLOCK):
+			var count := Vector2i(mini(BLOCK, cells.x - x), mini(BLOCK, cells.y - z))
+			var plane: PlaneMesh = meshes.get(count)
+			if plane == null:
+				plane = PlaneMesh.new()
+				plane.size = Vector2(count) * step
+				plane.subdivide_width = count.x - 1
+				plane.subdivide_depth = count.y - 1
+				meshes[count] = plane
+			_add_surface(Rect2(r.position + Vector2(x, z) * step, plane.size), plane)
+
+
+func _add_surface(r: Rect2, plane: PlaneMesh) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 2.0  # the waves lift it and carry it about
+	mi.position = Vector3(r.get_center().x, WaterMap.LEVEL, r.get_center().y)
+	add_child(mi)
+	_tiles.append(mi)
 
 
 static func sea_surround_rects(inner: float, outer: float, shore: float) -> Array[Rect2]:
@@ -550,6 +615,16 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 						return tips
 	tips.resize(8)
 	return tips
+
+
+## A pond or an open coast has no current map to upload or sample.
+func _set_river_flow(rivers: Array) -> void:
+	if rivers == _flow_of:
+		return
+	_flow_of = rivers.duplicate(true)
+	flow_tex = null if rivers.is_empty() else ImageTexture.create_from_image(flow_image(rivers))
+	mat.set_shader_parameter("flow_tex", flow_tex)
+	mat.set_shader_parameter("has_river_flow", flow_tex != null)
 
 
 ## The rivers' current for the surface, FLOW_N texels across the map: the
@@ -747,6 +822,27 @@ func height_at(p: Vector3) -> float:
 	for j in range(0, _wf.size(), 8):
 		h += _wf[j + 6] * sin(_wf[j] * x0 + _wf[j + 1] * z0 - _wf[j + 4] * t + _wf[j + 5])
 	return h * k
+
+
+## How high above the sea the swash stands at p just now (m): the film of
+## water a breaker's run-up sends up the beach and draws back, as the surface
+## draws it (surge_at in the shaders; a test holds the two together).
+func swash_at(p: Vector3) -> float:
+	if water == null or water.coast.is_empty():
+		return 0.0
+	return swash_height(p.x - water.coast_x(p.z), p.z, float(water.coast.s), t)
+
+
+## The same, `into` metres out from the shoreline (up the beach: below 0) at
+## z along it, on a coast of phase s at water_time `at`.
+static func swash_height(into: float, z: float, s: float, at: float) -> float:
+	if into < -11.0 or into > 9.0:
+		return 0.0
+	var run := (into + 1.8 * sin(z * 0.043 + s * 3.0) + 0.7 * sin(z * 0.13 + s) + at * SURF_C) / SURF_L
+	var wave := floorf(run)
+	var f := run - wave
+	var lobes := 0.76 + 0.24 * sin(z * 0.41 + wave * 2.4) * sin(z * 0.13 + wave * 1.3) + 0.1 * sin(z * 1.3 + wave * 4.1)
+	return f / SWASH_PEAK * exp(1.0 - f / SWASH_PEAK) * lobes * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into)) * SURGE
 
 
 # --- the deformation layer -------------------------------------------------------------
@@ -1042,6 +1138,8 @@ vec2 caustic_hash(vec2 c) {
 }
 
 float caustic_net(vec2 x, float t, float soft) {
+	float px = length(fwidth(x));
+	if (px >= 0.6) { return 0.0; }  // the net has faded below a pixel
 	vec2 n = floor(x);
 	vec2 f = fract(x);
 	float f1 = 8.0;
@@ -1053,7 +1151,8 @@ float caustic_net(vec2 x, float t, float soft) {
 			// (a centre anywhere in its cell, wandering about it: no rows or columns)
 			vec2 h = caustic_hash(n + g);
 			vec2 o = 0.5 + 0.5 * sin(t * (0.6 + 0.8 * h.yx) + 6.2831 * h);
-			float d = length(g + o - f);
+			vec2 offset = g + o - f;
+			float d = dot(offset, offset);
 			if (d < f1) {
 				f3 = f2;
 				f2 = f1;
@@ -1066,9 +1165,11 @@ float caustic_net(vec2 x, float t, float soft) {
 			}
 		}
 	}
-	// (never thinner than a pixel: far off, finer than that, it fades out
-	// rather than sparkle)
-	float px = length(fwidth(x));
+	// Only the nearest three cells need their actual distances.
+	f1 = sqrt(f1);
+	f2 = sqrt(f2);
+	f3 = sqrt(f3);
+	// Widen subpixel lines and fade the net before it sparkles.
 	float w = max(mix(0.05, 0.14, soft), px * 1.2);
 	float line = 1.0 - smoothstep(0.0, w, f2 - f1);
 	float node = 1.0 - smoothstep(0.0, w * 3.0, f3 - f1);
@@ -1132,6 +1233,7 @@ uniform sampler2D caustic_tex : filter_linear_mipmap, repeat_enable;
 uniform float caustic_k = 1.0;  // the sun's share in them (none under cloud)
 #endif
 // the rivers' current (WaterView.flow_image)
+uniform bool has_river_flow = false;
 uniform sampler2D flow_tex : hint_default_black, filter_linear, repeat_disable;
 // what disturbs the water (WaterView's deformation layer): how far it lifts
 // the surface (m), the foam on it, the air churned under it
@@ -1176,6 +1278,7 @@ varying float glint;
 varying float crest_k;  // how high a crest stands here, thin enough for the sun to shine through
 
 __WAVES__
+""" + SWASH_LOBES + """
 
 vec4 wmask(vec2 p) {
 	if (abs(p.x) >= __MAP_HALF__ || abs(p.y) >= __MAP_HALF__) {
@@ -1206,8 +1309,9 @@ float surf_phase(vec2 p, float into) {
 
 // the run-up behind a breaker: the water surges up the sand and drains away
 float surge_at(vec2 p, float into) {
-	float s = surf_phase(p, into);
-	return smoothstep(0.0, 0.05, s) * exp(-s * 4.0) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	float run = surf_run(p, into);
+	float s = fract(run);
+	return swash_rise(s) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
 }
 
 // a breaker rising as the water shoals under it, steepest just before it spills
@@ -1228,8 +1332,11 @@ void vertex() {
 	float into = coast.z > 0.5 ? coast_into(gp) : 1e4;
 	swell_k = m.b * smoothstep(0.06, 0.55, m.r) * smoothstep(OFFSHORE.x, OFFSHORE.y, into);
 	vec3 n;
-	vec3 d = gerst(gp, water_time, n) * swell_k;
-	if (coast.z > 0.5 && m.b > 0.5) {
+	vec3 d = vec3(0.0);
+	if (swell_k > 0.0) {
+		d = gerst(gp, water_time, n) * swell_k;
+	}
+	if (coast.z > 0.5 && m.b > 0.5 && into > -11.0 && into < 20.0) {
 		d.y += surge_at(gp, into) * SURGE + surf_hump(gp, into) * SURF_H * sea.x;
 	}
 	VERTEX += d;
@@ -1301,10 +1408,9 @@ vec2 to_uv(vec3 v, mat4 pr) {
 // ship: a ray marched out along the reflection over the screen in growing
 // strides, then narrowed down to where it meets something. .a how sure it is
 // (0: nothing there, or off the screen, so the sky shows instead).
-vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
+vec4 mirror(vec3 o, vec3 dir, float dist, float previous, mat4 pr, mat4 ip) {
 	float stride = max(0.35, dist * 0.012);
 	vec3 a = o;
-	float previous = -a.z - scene_z(to_uv(a, pr), ip);
 	for (int i = 0; i < MIRROR_STEPS; i++) {
 		vec3 b = a + dir * stride;
 		if (b.z > -0.2) {
@@ -1320,9 +1426,12 @@ vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
 		if (previous <= 0.0 && behind > 0.0 && behind < stride * 1.5 + 0.6) {
 			vec3 lo = a;
 			vec3 hi = b;
+			float gap = behind;
 			for (int j = 0; j < 4; j++) {
 				vec3 m = (lo + hi) * 0.5;
-				if (-m.z > scene_z(to_uv(m, pr), ip)) {
+				float mid_gap = -m.z - scene_z(to_uv(m, pr), ip);
+				if (mid_gap > 0.0) {
+					gap = mid_gap;
 					hi = m;
 				} else {
 					lo = m;
@@ -1332,7 +1441,6 @@ vec4 mirror(vec3 o, vec3 dir, float dist, mat4 pr, mat4 ip) {
 			// A silhouette is a depth discontinuity, not a surface crossing.
 			// Reject its residual after refinement; never grow this thickness
 			// with the march stride or distant banks become thick mirrors.
-			float gap = -hi.z - scene_z(uv, ip);
 			float confidence = 1.0 - smoothstep(0.15, 0.6, gap);
 			if (confidence > 0.0) {
 				vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * (vec2(1.0) - smoothstep(vec2(0.93), vec2(1.0), uv));
@@ -1402,6 +1510,11 @@ vec3 caustics(vec2 p, float soft) {
 
 #endif
 
+// (the swash's rim only where the surf runs: not round a quay or a far shore's rocks)
+float zone_edge(float into) {
+	return smoothstep(-12.0, -9.0, into);
+}
+
 // `amt` of foam: solid white at 1, opening into a lace of bubbles as it thins
 float foam_of(float amt, float l) {
 	return smoothstep(1.0 - amt - 0.08, 1.0 - amt + 0.3, l) * smoothstep(0.0, 0.08, amt);
@@ -1413,8 +1526,10 @@ void fragment() {
 	float salt = m.b;
 	float into = coast.z > 0.5 ? coast_into(p) : 1e4;
 #if WQ >= 1
-	// (on the sea's beach the surf may run up over the sand)
-	if (m.a < 0.5 && !(salt > 0.5 && into > -12.0)) {
+	// (on the sea's beach the surf may run up over the sand; and along a bank
+	// the water ends where the ground rises out of it, not on the mask's
+	// squares: it's drawn a stride in under the bank, for the ground to hide)
+	if (m.a < 0.5 && !(salt > 0.5 && into > -12.0) && m.g < 0.62) {
 		discard;
 	}
 #else
@@ -1426,26 +1541,33 @@ void fragment() {
 	float far = smoothstep(80.0, 360.0, dist);
 	// the surface: the waves, the short ones on them, the wind's chop on those
 	// (rougher in the gusts that darken patches of the water)
-	vec3 gn;
-	gerst(gp, water_time, gn);
-	gn *= swell_k;
+	vec3 gn = vec3(0.0);
+	vec2 short_waves = vec2(0.0);
+	if (swell_k > 0.0) {
+		gerst(gp, water_time, gn);
+		gn *= swell_k;
+		short_waves = ripples(gp, water_time) * swell_k;
+	}
 	float bunch = gn.y;  // how far the crests have bunched the water: where it breaks
 	// (the slopes drawn steeper than they are, so the waves read from above)
-	vec2 g = gn.xz * mix(2.6, 1.5, far) + ripples(gp, water_time) * swell_k * 1.5;
-	if (coast.z > 0.5 && salt > 0.5) {
+	vec2 g = gn.xz * mix(2.6, 1.5, far) + short_waves * 1.5;
+	if (coast.z > 0.5 && salt > 0.5 && into > -1.4 && into < 20.4) {
 		// the faces of the breakers coming in
 		g.x += (surf_hump(p + vec2(0.4, 0.0), into + 0.4) - surf_hump(p - vec2(0.4, 0.0), into - 0.4)) * 1.25 * SURF_H * sea.x * 3.2;
 	}
 	// the current: a river runs down its bed (fastest in mid-stream, slack
 	// under the banks), the sea's chop runs before the wind, a pond's barely drifts
-	vec4 fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	vec4 fl = vec4(0.0);
+	if (has_river_flow) {
+		fl = textureLod(flow_tex, (p + __MAP_HALF__) / __MAP_SIZE__, 0.0);
+	}
 	float river = (1.0 - salt) * step(0.5, fl.b);
 	float across = fl.b - 2.0;
 	float spd = clamp(1.0 - across * across, 0.2, 1.0);
 	vec2 vel = mix(mix(WIND * 0.05, fl.rg * FLOW_SHOWN * spd, river), WIND * 0.2, salt);
 	bool bends = river > 0.5;
 	float gust = texture(detail_tex, p / 260.0 + vec2(water_time * 0.0035, water_time * 0.001)).r;
-	float lag = textureLod(detail_tex, p / 37.0, 0.0).r * 3.0;
+	float lag = bends ? textureLod(detail_tex, p / 37.0, 0.0).r * 3.0 : 0.0;
 	// a wake, a splash, a hull going down: the waves they send out, the foam
 	// they leave, the water they've churned full of air (faded out toward the
 	// layer's edge, so its end is never a line on the water)
@@ -1530,6 +1652,20 @@ void fragment() {
 	float chop = mix(0.2, 0.34, salt) * mix(0.55, 1.45, smoothstep(0.3, 0.75, gust)) * mix(1.0, 0.45 + 0.75 * sea.y, salt);
 	// (the slicks lie glassy among the rippled lanes; the current roughens mid-stream)
 	chop *= mix(1.0, mix(0.3, 1.25, smoothstep(0.1, 0.4, lane)) * mix(0.8, 1.15, spd), lane_k);
+	// a riffle: where a river runs shallow over a ford's stones it breaks into
+	// short steep ripples, with flecks of white carried down the stream
+	float riffle = 0.0;
+	float rfleck = 0.0;
+#if WQ >= 1
+	vec2 rq = vec2(across * 0.55, (fl.a - water_time * FLOW_SHOWN * 1.4) * 0.21);
+	vec2 rqx = dFdx(rq);
+	vec2 rqy = dFdy(rq);
+	if (bends) {
+		rfleck = textureGrad(foam_tex, rq, rqx, rqy).r;
+		riffle = lane_k * (1.0 - smoothstep(0.1, 0.22, m.r)) * smoothstep(0.35, 0.75, spd) * step(0.5, m.a);
+	}
+#endif
+	chop *= 1.0 + 1.3 * riffle;
 	// (churned water lies smooth: the wind's ripples can't get up on it)
 	chop *= 1.0 - 0.6 * aer;
 	// (how hard the wind sea runs: with the weather, more in the gusts, laid flat where the water's churned)
@@ -1547,7 +1683,7 @@ void fragment() {
 	}
 #endif
 #if WQ >= 1
-	if (rain > 0.0) {
+	if (rain > 0.0 && dist < 90.0) {
 		// rain: every drop a ring spreading out and dying away
 		g += (drops(p, 0.0) + drops(p * 1.37 + 0.5, 0.5)) * rain * 1.5 * (1.0 - smoothstep(20.0, 90.0, dist));
 	}
@@ -1588,21 +1724,33 @@ void fragment() {
 	}
 	float rthick = max(0.0, length(rp.xyz) - dist);
 	vec3 bed = textureLod(screen_tex, ruv, 0.0).rgb;
+	// (where the bent view meets the bed, and how far that lies under the sea at rest)
+	vec3 bedw = (INV_VIEW_MATRIX * vec4(rp.xyz, 1.0)).xyz;
+	float below = max(__LEVEL__ - bedw.y, 0.0);
 #else
 	// (Low: the depth from the map, the bed showing through as the water's laid over it)
 	float rthick = m.r * 3.0 / max(eye.y, 0.35);
 	float thick = rthick;
+	float below = m.r * 3.0;
 #endif
+	// (the sea's colour goes by the water there'd be at rest: a breaker's bore
+	// stands a foot higher behind its front than before it, and by the water
+	// really there the shallows would change colour along that line)
+	float calm = mix(rthick, below / max(eye.y, 0.35), salt);
 	// (the open sea runs deeper than the few metres carved into the map:
 	// darker the farther out)
 	// (and a beach's shelf, a stride deep for metres and then dropping away,
 	// would show as two flat bands with a line between: the sea darkens
 	// evenly from the waterline out, as over a bed that just keeps sloping)
-	float depth = rthick + salt * (1.4 * smoothstep(3.0, 28.0, into) + 0.03 * pow(clamp(into - 12.0, 0.0, 90.0), 1.5));
+	// (so the sea's depth, for its colour, is the depth of a bed that falls
+	// away evenly from the waterline, taken over from the real one a few
+	// strides out; over a hull or a wading man it's what water there is)
+	float shelving = 0.055 * pow(clamp(into, 0.0, 120.0), 1.5);
+	float depth = mix(rthick, mix(calm, min(shelving, calm * 4.0 + 0.3), smoothstep(1.0, 6.0, into)), salt);
 	vec3 tr = exp(-mix(fresh_absorb, sea_absorb, salt) * depth);
 	// (and the sunlight lighting the bed came down through the water first: a
 	// river's channel goes dark while its shallows stay bright)
-	vec3 tdown = exp(-mix(fresh_absorb, sea_absorb, salt) * rthick * max(eye.y, 0.25) * 0.8);
+	vec3 tdown = exp(-mix(fresh_absorb, sea_absorb, salt) * calm * max(eye.y, 0.25) * 0.8);
 #if WQ >= 1
 	// the light the ripples focus onto the bed, dancing in the shallows. It
 	// lies on the bed itself (where the bent view meets it) and comes down
@@ -1612,8 +1760,6 @@ void fragment() {
 	// Seen from farther off the lines are finer than the eye picks out and
 	// average back to the light the bed had anyway, so they fade out by
 	// 90 m rather than lay a bright band along every shore at the command view
-	vec3 bedw = (INV_VIEW_MATRIX * vec4(rp.xyz, 1.0)).xyz;
-	float below = max(__LEVEL__ - bedw.y, 0.0);
 	vec2 cp = bedw.xz - sun_dir.xz / max(sun_dir.y, 0.25) * below * 0.75;
 	float reach = smoothstep(0.03, 0.22, below) * (1.0 - smoothstep(1.2, 3.2, below)) * (1.0 - smoothstep(8.0, 45.0, dist));
 	// (never an even net: the light comes together where the ripples above are
@@ -1626,7 +1772,7 @@ void fragment() {
 		bed *= 1.0 + min(caustics(cp, clamp(below / 2.5, 0.0, 1.0)), vec3(3.0)) * tint * mix(0.2, 0.3, salt) * caustic_k * reach;
 	}
 	// (and sand under water is wet sand: darker than the dry beach beside it)
-	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.12, rthick));
+	bed *= mix(1.0, 0.74, smoothstep(0.0, 0.05, rthick));
 #endif
 	// the breakers: a white front with foam trailing behind it, sand stirred up
 	float surf = 0.0;
@@ -1643,6 +1789,21 @@ void fragment() {
 		surf = (smoothstep(0.0, 0.02, s) * (exp(-s * 9.0) * 0.6 + exp(-s * 3.2) * 0.4) + exp(-s * 2.2) * 0.12) * strength * zone;
 		surf *= mix(0.65, 1.0, smoothstep(-4.0, 1.0, into));  // (thinning as it runs up the sand)
 	}
+	// the surface is a sheet of flat facets a pace or two across, and up a
+	// beach as flat as itself their corners reach past where the wave has
+	// really come: tongues with straight sides. So on the sand the water ends
+	// where its own height meets the sand's (as swash_edge has its rim drawn, in
+	// the ground shader), whatever the facet says.
+	float ashore = 1.0;
+#if WQ >= 1
+	if (coast.z > 0.5 && salt > 0.5 && into < 2.0) {
+		float sand_y = (INV_VIEW_MATRIX * vec4(vp.xyz, 1.0)).y;
+		float over_sand = __LEVEL__ + surge_at(p, into) * SURGE - sand_y;
+		// (only against the sand itself: a hull or a man stood in the swash is not the beach)
+		ashore = over_sand < -0.3 ? 1.0 : smoothstep(-0.008, 0.002, over_sand);
+		surf *= ashore;
+	}
+#endif
 	vec3 tint = mix(fresh_tint, mix(shoal_tint, sea_tint, smoothstep(1.0, 7.0, depth)), salt);
 	tint = mix(tint, surf_tint, zone * 0.25);
 	// water a screw or a shell has churned full of air: pale and milky, the
@@ -1662,6 +1823,15 @@ void fragment() {
 #endif
 	// Beach wash breaks into patches; a continuous contact line outlines the rasterized bank.
 	contact *= mix(mix(0.0, 1.0, smoothstep(0.45, 0.8, l)), mix(0.12, 0.5, smoothstep(0.3, 0.75, l)), salt);
+#if WQ >= 1
+	// (the swash's own rim of froth is the sand's to draw - swash_edge, in the
+	// ground shader: the surface is a sheet of flat facets a pace or two
+	// across, and where it meets a beach as flat as itself a line drawn by its
+	// own depth is those facets' outlines, not a wave's edge)
+	if (coast.z > 0.5 && salt > 0.5) {
+		contact *= smoothstep(0.5, 4.0, into);
+	}
+#endif
 	// (whitecaps: the wind sea's crests breaking, the foam they leave trailing
 	// behind them; none in a light air, more as it gets up and in the gusts,
 	// and first where the swell's own crests heap the water up)
@@ -1679,6 +1849,7 @@ void fragment() {
 #endif
 	// (bubbles strung out along the lanes of the current)
 	caps += smoothstep(0.66, 0.9, lane) * 0.16 * spd * lane_k;
+	caps += smoothstep(0.52, 0.9, rfleck) * 0.38 * riffle;
 #if WQ >= 2
 	// in a blow, streaks of foam laid out down the wind
 	float streak = smoothstep(0.6, 0.85, texture(foam_tex, vec2(wf.x * 0.012 - water_time * 0.01, wf.y * 0.35)).r);
@@ -1736,7 +1907,7 @@ void fragment() {
 	mirror_k *= smoothstep(0.0, 0.08, rm.y);
 	vec4 mirrored = vec4(0.0);
 	if (mirror_k > 0.0) {
-		mirrored = mirror(VERTEX, (VIEW_MATRIX * vec4(rm, 0.0)).xyz, dist, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+		mirrored = mirror(VERTEX, (VIEW_MATRIX * vec4(rm, 0.0)).xyz, dist, vp.z - VERTEX.z, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 		mirrored.a *= mirror_k;
 	}
 	sky = mix(sky, mirrored.rgb, mirrored.a);
@@ -1751,8 +1922,22 @@ void fragment() {
 	vec3 froth = foam_col * mix(0.78, 1.0, smoothstep(0.3, 0.75, l) * foam);
 	ALBEDO = mix(scatter * (1.0 - fres), froth, foam);
 	EMISSION = ((bed * tr * tdown + scatter * amb) * (1.0 - fres) + sky * fres) * (1.0 - foam) + foam_col * amb * foam * 0.6;
-	// (soft where it laps the bank)
-	ALPHA = clamp(smoothstep(0.0, mix(0.3, 0.22, salt), thick) + foam, 0.0, 1.0);
+	// duckweed: on still fresh water a green scum gathers along the banks and
+	// among the reeds, in drifts the wind has pushed into the corners; a
+	// carpet of leaves each the size of a lentil, matt, with holes in it
+	float scum = 0.0;
+	if (salt < 0.5 && river < 0.5 && m.a > 0.5) {
+		float sdrift = texture(detail_tex, p / 19.0 + vec2(0.31, 0.77)).r * 0.65 + texture(detail_tex, p / 4.3 + vec2(0.0, water_time * 0.002)).r * 0.35;
+		float shoal = 1.0 - smoothstep(0.03, 0.2, m.r);
+		scum = smoothstep(0.5, 0.6, sdrift + shoal * 0.2 - 0.08) * shoal * mix(0.5, 1.0, smoothstep(0.3, 0.6, texture(foam_tex, p / 0.9).r)) * (1.0 - foam);
+		vec3 weed = vec3(0.055, 0.092, 0.02) * mix(0.75, 1.15, l);
+		ALBEDO = mix(ALBEDO, weed, scum);
+		EMISSION = EMISSION * (1.0 - scum) + weed * amb * scum * 0.5;
+	}
+	// (the water is all there from its very edge: it's what the bed's light
+	// loses on the way up that grows with the depth, not the surface that
+	// fades in. Only a finger's depth of it is thinned, to lap the bank softly)
+	ALPHA = clamp(max(smoothstep(0.0, 0.07, thick), scum) + foam, 0.0, 1.0) * ashore;
 #else
 	// (laid over the bed: the deeper, the less of it shows through)
 	// (with no bed to show through, the shallows' own colour stands in for it)
@@ -1775,7 +1960,11 @@ void fragment() {
 	float sunk = min(min(rthick * 0.5, SHADE_DEPTH), SHADE_THROW * sun_dir.y / max(length(sun_dir.xz), 0.2));
 	LIGHT_VERTEX = VERTEX + sight * sunk * (0.25 + 0.5 * l + 0.25 * grain) * (1.0 - foam);
 #endif
+#if WQ >= 1
+	ROUGHNESS = mix(mix(0.05, 0.6, foam), 0.75, scum);
+#else
 	ROUGHNESS = mix(0.05, 0.6, foam);
+#endif
 	// the sun's glitter comes off ripples far smaller than any wave drawn here:
 	// a hand's breadth of water each, so it's a scatter of points, never a
 	// patch of white as wide as a wave's face (close to; from far off they
@@ -1789,6 +1978,9 @@ void fragment() {
 	vec3 nf = normalize(vec3(n.x - fine_r.x * 0.3 * n.y, n.y, n.z - fine_r.y * 0.3 * n.y));
 	NORMAL = normalize(mix((VIEW_MATRIX * vec4(nf, 0.0)).xyz, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, foam * 0.7));
 	glint = (1.0 - foam) * mix(0.3, 1.0, fres) * sun_k;
+#if WQ >= 1
+	glint *= 1.0 - scum;
+#endif
 	crest_k = clamp((wpos.y - __LEVEL__) / 0.45, 0.0, 1.0) * swell_k * (1.0 - foam) * sun_k;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// (lit per vertex there, which would lose every glint: the sun's glitter

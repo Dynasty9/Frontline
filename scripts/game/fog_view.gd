@@ -35,6 +35,8 @@ var _mat: ShaderMaterial
 var _list := PackedVector3Array()
 var _observers := PackedVector4Array()
 var _visibility_cache := {}
+var _terrain_mask: ImageTexture
+var _pixel_heights := PackedFloat64Array()
 var _terrain_version := -1
 var _t := 0.0
 var _own: Array = []  # your side's buildings (re-gathered every second, not every update)
@@ -180,50 +182,75 @@ func _draw_eyes() -> void:
 	var k := N / span()
 	var o := MapDims.HALF + MARGIN
 	if not world.terrain.landform.heights.is_empty():
-		if _terrain_version != world.terrain.version:
-			_terrain_version = world.terrain.version
-			_visibility_cache.clear()
-		var used := {}
-		var visible_cells := {}
-		for eye in _observers:
-			var key := Vector4i(roundi(eye.x * k), roundi(eye.z * k), roundi(eye.y), roundi(eye.w * k))
-			used[key] = true
-			if not _visibility_cache.has(key):
-				var pixels := {}
-				var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
-				var radius := ceili(eye.w * k)
-				pixels[Vector2i(center)] = true
-				# Sweep the horizon once per bearing; testing every pixel with a
-				# full ray would repeat the same terrain thousands of times.
-				var bearings := maxi(32, ceili(TAU * radius))
-				for bearing in bearings:
-					var direction := Vector2.from_angle(bearing * TAU / bearings)
-					var horizon := -INF
-					for step in range(1, radius + 1):
-						var pixel := Vector2i(center + direction * step)
-						if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
-							break
-						var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
-						var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
-						if distance > eye.w or distance < 0.1:
-							continue
-						var height := world.terrain.deform_at(target) - eye.y
-						if (height + 1.5) / distance >= horizon:
-							pixels[pixel] = true
-						horizon = maxf(horizon, height / distance)
-				_visibility_cache[key] = pixels.keys()
-			for pixel in _visibility_cache[key]:
-				visible_cells[pixel] = true
-		for key in _visibility_cache.keys():
-			if not used.has(key):
-				_visibility_cache.erase(key)
-		for pixel in visible_cells:
-			_eyes.draw_rect(Rect2(Vector2(pixel), Vector2.ONE), Color.WHITE)
+		_update_terrain_mask(k, o)
+		_eyes.draw_texture(_terrain_mask, Vector2.ZERO)
 		return
 	for e in _list:
 		var c := Vector2((e.x + o) * k, (e.y + o) * k)
 		var rr := e.z * k * EDGE
 		_eyes.draw_texture_rect(_disc, Rect2(c.x - rr, c.y - rr, rr * 2.0, rr * 2.0), false)
+
+
+func _update_terrain_mask(k: float, o: float) -> void:
+	var changed := _pixel_heights.is_empty() or _terrain_version != world.terrain.version
+	if changed:
+		_terrain_version = world.terrain.version
+		_visibility_cache.clear()
+		# Every eye samples the same ground at the centre of a sight-map pixel.
+		# A crater changes those heights for every observer at once.
+		_pixel_heights.resize(N * N)
+		_pixel_heights.fill(INF)
+	var used := {}
+	for eye in _observers:
+		var key := Vector4i(roundi(eye.x * k), roundi(eye.z * k), roundi(eye.y), roundi(eye.w * k))
+		used[key] = true
+		if not _visibility_cache.has(key):
+			changed = true
+			var pixels := {}
+			var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
+			var radius := ceili(eye.w * k)
+			var origin := Vector2i(center)
+			if Rect2i(0, 0, N, N).has_point(origin):
+				pixels[origin.y * N + origin.x] = true
+			# Sweep the horizon once per bearing; testing every pixel with a
+			# full ray would repeat the same terrain thousands of times.
+			var bearings := maxi(32, ceili(TAU * radius))
+			for bearing in bearings:
+				var direction := Vector2.from_angle(bearing * TAU / bearings)
+				var horizon := -INF
+				for step in range(1, radius + 1):
+					var pixel := Vector2i(center + direction * step)
+					if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
+						break
+					var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
+					var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
+					if distance > eye.w or distance < 0.1:
+						continue
+					var index := pixel.y * N + pixel.x
+					if _pixel_heights[index] == INF:
+						_pixel_heights[index] = world.terrain.deform_at(target)
+					var height := _pixel_heights[index] - eye.y
+					if (height + 1.5) / distance >= horizon:
+						pixels[index] = true
+					horizon = maxf(horizon, height / distance)
+			_visibility_cache[key] = PackedInt32Array(pixels.keys())
+	if used.size() != _visibility_cache.size():
+		changed = true
+		for key in _visibility_cache.keys():
+			if not used.has(key):
+				_visibility_cache.erase(key)
+	if changed or _terrain_mask == null:
+		# All eyes paint white. Overlaps can write the same byte directly.
+		var mask := PackedByteArray()
+		mask.resize(N * N)
+		for cells: PackedInt32Array in _visibility_cache.values():
+			for index in cells:
+				mask[index] = 255
+		var image := Image.create_from_data(N, N, false, Image.FORMAT_L8, mask)
+		if _terrain_mask == null:
+			_terrain_mask = ImageTexture.create_from_image(image)
+		else:
+			_terrain_mask.update(image)
 
 
 const INVERT_SHADER := """

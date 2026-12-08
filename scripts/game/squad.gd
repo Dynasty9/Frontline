@@ -789,6 +789,63 @@ func order_work(t: Entity) -> void:
 		members[0].say(_pick(["On it.", "Get building!", "Let's get this up."]), true)
 
 
+## Has the squad a living engineer (who can blow a bridge)?
+func has_engineer() -> bool:
+	for m in alive_members():
+		if m.udef.get("engineer", false):
+			return true
+	return false
+
+
+## Charges being laid to be held, not fired (Structure.add_charge's hold).
+var demolish_hold := false
+
+
+## Engineers out onto a bridge to blow it: they lay charges under its middle
+## spans and, when they're set, everyone pulls back up the road while the fuse
+## burns (Structure.add_charge). Only engineers know the work; the rest of the
+## squad waits at the end of the bridge.
+func order_demolish(st: Structure, hold := false) -> void:
+	_regroup()
+	demolish_hold = hold
+	order = "build"
+	build_target = st
+	order_pos = st.position
+	var any := false
+	for m in members:
+		if not m.can_take_orders():
+			continue
+		m.hold_pos = st.position
+		if m.udef.get("engineer", false):
+			m.start_demolish(st)
+			any = true
+		else:
+			m.go_to(world.nav.nearest_walkable(st.charge_cover(m.position)), "slot", 1)
+	if any:
+		world.stat("bridge_charging")
+		members[0].say(_pick(["Rigging it to blow.", "Charges on the bridge, go!", "Let's drop this bridge."]), true)
+
+
+## The charges are set (or there's no bridge left to set them on): everyone off
+## the spans and up the road, and down in cover till it goes.
+func on_charges_set(st: Structure) -> void:
+	if build_target != st:
+		return
+	build_target = null
+	if st == null or not is_instance_valid(st):
+		order = "hold"
+		return
+	for m in alive_members():
+		if m.task == "demolish":
+			m._clear_task()
+	var back := st.charge_cover(centroid())
+	order_move(back, Defs.flat(st.position - back).normalized(), 1)
+	if st.armed and not members.is_empty():
+		members[0].say(_pick(["Bridge is wired.", "Charges in, ready to fire.", "She's rigged."]), true)
+	elif st.fuse_t >= 0.0 and not members.is_empty():
+		members[0].say(_pick(["Fire in the hole!", "Charges set, get back!", "Clear the bridge!"]), true)
+
+
 ## Everyone who fits climbs into a friendly vehicle; it carries them until
 ## it's told to dismount (or arrives where it's sent).
 func order_board(v: Vehicle) -> void:

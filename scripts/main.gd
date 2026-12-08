@@ -20,6 +20,7 @@ extends Node
 ##   (and Online's own: --matchmaker=URL --account=PATH --no-stun)
 ##   --timescale=X --quit-after=SECONDS --stats=SECONDS --verbose
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
+##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
@@ -41,6 +42,7 @@ var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
 var _selected_near := false  # (--select-near done)
+var _god_opened := false  # (--god done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -52,6 +54,7 @@ var _perf_physics: Array[float] = []
 var _perf_render_cpu: Array[float] = []
 var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
+var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -72,6 +75,81 @@ func _sample_report(values: Array[float]) -> Dictionary:
 		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back()}
 
 
+## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
+## run leaves out of the picture (every frame, since the view keeps building),
+## to tell what each costs the renderer by difference.
+func _debug_hide(what: PackedStringArray) -> void:
+	var atmo = world.get("atmo")
+	if atmo == null:
+		return
+	if "shadows" in what and atmo.sun:
+		atmo.sun.shadow_enabled = false
+	if "grass" in what and atmo.grass:
+		atmo.grass.visible = false
+	if "forest" in what and atmo.forest:
+		atmo.forest.visible = false
+	if "wildlife" in what and atmo.wildlife:
+		atmo.wildlife.visible = false
+	if "ground" in what:
+		for child in atmo.get_children():
+			if child.has_meta(&"ground_size"):
+				child.visible = false
+	if "scenery" in what:
+		for child in world.get_children():
+			if child.has_meta(&"scenery_block"):
+				child.visible = false
+		for st in world.structures:
+			if is_instance_valid(st):
+				st.visible = false
+
+
+## FL_DEBUG_SCENERY: the triangles of the scenery that's built, by kind (the
+## full-detail meshes, before any level of detail): [pieces, triangles, of
+## which in shadow casters, in view of the camera].
+func _scenery_triangles() -> Dictionary:
+	var out := {}
+	var cam := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
+	for st in world.structures:
+		if not is_instance_valid(st) or st.model == null or not st.view_active:
+			continue
+		var row: Array = out.get(st.skind, [0, 0, 0, 0])
+		row[0] += 1
+		var seen := true
+		for plane in planes:
+			if plane.distance_to(st.global_position) > 30.0:
+				seen = false
+				break
+		for mi in st.model.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
+			if mesh == null:
+				continue
+			var tris := 0
+			for i in mesh.get_surface_count():
+				var n := mesh.surface_get_array_index_len(i)
+				tris += (n if n > 0 else mesh.surface_get_array_len(i)) / 3
+			row[1] += tris
+			if (mi as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				row[2] += tris
+			if seen:
+				row[3] += tris
+		out[st.skind] = row
+	return out
+
+
+## The last frame's objects, triangles and draw calls, for the scene and for
+## the shadow maps apart: which of the two a scenery change saves on.
+func _render_passes() -> Dictionary:
+	var rid := get_viewport().get_viewport_rid()
+	var passes := {}
+	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]:
+		passes[row[0]] = {
+			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
+			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
+	return passes
+
+
 func _frame_change_report(values: Array[float]) -> Dictionary:
 	var changes: Array[float] = []
 	for i in range(1, values.size()):
@@ -80,6 +158,10 @@ func _frame_change_report(values: Array[float]) -> Dictionary:
 
 
 func _ready() -> void:
+	if Links.handed_on:
+		# The other copy owns the link. Skip menu setup and its background compile.
+		set_process(false)
+		return
 	if "--startup-trace" in OS.get_cmdline_user_args():
 		print("STARTUP main._ready at %d ms" % Time.get_ticks_msec())
 	for a in OS.get_cmdline_user_args():
@@ -90,6 +172,8 @@ func _ready() -> void:
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
+		if OS.has_environment("FL_PHYSICS_HZ"):
+			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
 		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
@@ -1082,6 +1166,13 @@ func _model_sheet_tick() -> void:
 	_ms_t = Time.get_ticks_msec() / 1000.0 + 1.4
 
 
+func _exit_tree() -> void:
+	# quitting while the game's classes still compile behind the title (the
+	# Quit button, a closed window, a menu screenshot): wait for them, rather
+	# than leave the compile cut off half-way through
+	GameScripts.finish_compile()
+
+
 func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
@@ -1095,7 +1186,7 @@ func _process(_dt: float) -> void:
 			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
 		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
 			_model_sheet_tick()
-		if args.has("menu-op") and menu and menu.op_panel and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
 			set_meta("op_open", true)
 			menu._open_op(int(args["menu-op"]))
 		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
@@ -1108,7 +1199,7 @@ func _process(_dt: float) -> void:
 		# --menu-panel=browse|host|account|record|rename|settings|insignia|op: the server browser,
 		# the host setup, the sign-in panel, the service record (signed in; rename: the account
 		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
-		if args.has("menu-panel") and menu and menu.browser and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
 			set_meta("panel_open", true)
 			match String(args["menu-panel"]):
 				"account":
@@ -1141,7 +1232,7 @@ func _process(_dt: float) -> void:
 			set_meta("battle_open", true)
 			(menu.rec_list.get_child(0) as Button).pressed.emit()
 		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and menu.ms_panel and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 			set_meta("ms_open", true)
 			if String(args["menu-missions"]) != "1":
 				menu._ms_key = String(args["menu-missions"])
@@ -1227,13 +1318,15 @@ func _process(_dt: float) -> void:
 			var frame_now := Time.get_ticks_usec()
 			if _perf_frame_us > 0:
 				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view:
+				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
 					var viewport := get_viewport().get_viewport_rid()
 					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
 					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
 					_perf_process.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 					_perf_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 			_perf_frame_us = frame_now
+		if _perf_started and OS.has_environment("FL_DEBUG_HIDE"):
+			_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
 		var pt := float(args["perf-at"])
 		if _perf_ready_ms >= 0 and Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0 and not _perf_started:
 			_perf_started = true
@@ -1248,6 +1341,11 @@ func _process(_dt: float) -> void:
 			_perf_physics.clear()
 			if world.has_view:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				if _anatomy == null:
+					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					add_child(_anatomy)
+				_anatomy.clear()
+				_anatomy.recording = true
 			world.measured_ticks.clear()
 			world.measured_systems.clear()
 			world.measured_worst_tick.clear()
@@ -1276,6 +1374,7 @@ func _process(_dt: float) -> void:
 				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
+				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
@@ -1285,6 +1384,8 @@ func _process(_dt: float) -> void:
 				"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 				"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 				"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+				"render_passes": _render_passes(),
+				"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
 				"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
 				"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
 				"events_since_start": world.stats.duplicate()}
@@ -1360,9 +1461,9 @@ func _process(_dt: float) -> void:
 		_throw_demo()
 	if args.has("shot-demo"):
 		_shot_demo()
-	if args.has("open-settings") and world.hud and world.time > 1.0 and not world.hud.settings_panel.visible and not has_meta("opened"):
+	if args.has("open-settings") and world.hud and world.time > 1.0 and not has_meta("opened"):
 		set_meta("opened", true)
-		world.hud.settings_panel.visible = true
+		world.hud.open_settings()
 	if args.has("smoke-demo") and world.srv and world.time > 1.0 and not has_meta("smoked"):
 		set_meta("smoked", true)
 		var c: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
@@ -1603,10 +1704,10 @@ func _process(_dt: float) -> void:
 				want -= 1
 		world.set_meta("decor_focused", true)
 	# --manual=category[,entry[,side]] in a battle: the field manual open on that page
-	if args.has("manual") and world.hud and world.hud.manual and world.time > 1.0 and not has_meta("manual_open_battle"):
+	if args.has("manual") and world.hud and world.time > 1.0 and not has_meta("manual_open_battle"):
 		set_meta("manual_open_battle", true)
 		var mq := String(args["manual"]).split(",")
-		world.hud.manual.open(mq[0], mq[1] if mq.size() > 1 else "", int(mq[2]) if mq.size() > 2 else -1)
+		world.hud.open_manual(mq[0], mq[1] if mq.size() > 1 else "", int(mq[2]) if mq.size() > 2 else -1)
 	# --test-fire: every armed man (and every gunner on a gun) fires straight
 	# ahead a few times a second through the real firing path (muzzle tests);
 	# --test-fire=ground puts the rounds into the ground 25 m out (impacts);
@@ -1762,17 +1863,19 @@ func _process(_dt: float) -> void:
 	# checks; "over" is the end of the battle, won by your side)
 	if args.has("hud-panel") and world.hud and world.time > 1.0 and not has_meta("hud_panel"):
 		set_meta("hud_panel", true)
-		if String(args["hud-panel"]) == "over":
-			world.hud.show_game_over(maxi(world.local_team, 0))
-		elif String(args["hud-panel"]) == "doctrine":
-			world.hud.toggle_doctrine()
-		var hp: Control = {"settings": world.hud.settings_panel, "help": world.hud.help_panel, "menu": world.hud.menu_panel, "log": world.hud.log_panel}.get(String(args["hud-panel"]))
-		if hp == world.hud.menu_panel:
-			world.hud.toggle_menu()  # as Esc opens it, fitted to its rows
-		elif hp:
-			hp.visible = true
-			if hp is SettingsPanel:
-				(hp as SettingsPanel)._show_tab(String(args.get("settings-tab", "interface")))
+		match String(args["hud-panel"]):
+			"over":
+				world.hud.show_game_over(maxi(world.local_team, 0))
+			"doctrine":
+				world.hud.toggle_doctrine()
+			"menu":
+				world.hud.toggle_menu()
+			"log":
+				world.hud.log_panel.show()
+			"help":
+				world.hud.open_help()
+			"settings":
+				world.hud.open_settings()._show_tab(String(args.get("settings-tab", "interface")))
 	if args.has("select-all") and world.input and world.time > float(args.get("shot-at", 8.0)) - 1.5 and world.input.sel_squads.is_empty():
 		for s in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in world.input.sel_squads:
@@ -1780,6 +1883,19 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
+	# one put down, a second in (for a picture of the editor)
+	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
+		_god_opened = true
+		var g: Node = world.god
+		var pick := String(args["god"]).split(":")
+		if String(g.enter()) == "" and pick.size() == 2:
+			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
+			g.set_cat(pick[0])
+			g.pick(pick[1])
+			# (and one put down left of the centre, as a click there would)
+			g.turn(PI * 0.25)
+			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:

@@ -144,6 +144,11 @@ static func clip_files() -> PackedStringArray:
 
 
 func build(utype: String, team: int, seed: int) -> void:
+	# (his parts take the men's copies of their materials, lifted from afar)
+	var was_man := Mats.for_man
+	var was_team := Mats.for_team
+	Mats.for_man = true
+	Mats.for_team = team
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -332,6 +337,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		skinned.camo_pattern = k.swat_pattern
 		skinned.camo_gear = k.swat_gear
 		skinned.camo_seed = Vector2(float(seed % 101) * 0.37, float(seed % 89) * 0.53)
+		skinned.side_key = Mats.man_key(team)
 		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
 			skinned.ground_height = skin_world.ground_y
@@ -361,7 +367,8 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
-
+	Mats.for_man = was_man
+	Mats.for_team = was_team
 
 
 ## Preserve the kit's authored position as the animated bone takes over.

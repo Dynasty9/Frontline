@@ -893,6 +893,8 @@ func _view_process(dt: float) -> void:
 				_motor_view()
 		if _beacon:
 			_beacon.scale = Vector3.ONE * _beacon_r * (0.8 + 0.4 * randf())
+		if _wire and is_instance_valid(_wire):
+			_wire.pay_out(_beacon.global_position if _beacon else model.global_position)
 		if not srv:
 			net_pos += vel * dt
 	if smoke_fx:
@@ -900,6 +902,9 @@ func _view_process(dt: float) -> void:
 
 
 func on_despawn() -> void:
+	if _wire and is_instance_valid(_wire):
+		_wire.cut(_beacon.global_position if _beacon and model and model.is_inside_tree() else position)
+		_wire = null
 	if srv and ptype == "sam" and world.air_defence:
 		world.air_defence.missile_gone(self)
 	if _gun_smoke and is_instance_valid(_gun_smoke):
@@ -993,6 +998,10 @@ func _build_model() -> void:
 			add_child(_drone)
 		"rocket", "atgm", "recoilless", "sam":
 			_build_rocket()
+			if ptype == "atgm" and world.fx and world.fx.vfx:
+				_wire = GuideWire.new()
+				world.fx.vfx.add_child(_wire)
+				_wire.start(world, position)
 
 
 # --- grenades in the air and on the ground ------------------------------------------------
@@ -1243,6 +1252,7 @@ var _motor_was := Vector3.INF
 var _body: Node3D  # (view) the round itself, inside `model`: an anti-tank missile rolls in it
 var _beacon: MeshInstance3D  # (view) a missile's tracking flare, a recoilless round's tracer
 var _beacon_r := 0.0  # (view) its size, flickering about this
+var _wire: GuideWire  # (view) a guided missile's control wires, paid out behind it
 var _flame_len := 1.0  # (view) its flame drawn this much longer: an RPG's streams back over its tail
 var _fins: Array[Node3D] = []  # (view) an RPG's folding fins, on their hinges
 var _rail := false  # (view) a helicopter's rocket: lit on the rail, not kicked out of a tube
@@ -1868,7 +1878,7 @@ func _a10(dt: float) -> void:
 		var h: Array = _hits[i]
 		if world.time >= float(h[0]):
 			_hits.remove_at(i)
-			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6})
+			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6, "vfx": "gau8"})
 	if (_phase == 3 and _hits.is_empty() and Defs.flat(position - target).length() > 460.0) or life_t > 40.0:
 		world.despawn(self)
 

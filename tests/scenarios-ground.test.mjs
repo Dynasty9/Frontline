@@ -26,7 +26,11 @@ const WORKS = ["sandbags", "hesco", "barricade", "concrete_wall", "wire", "tank_
 scenarioTests([
   {
     scenario: "town",
-    seed: 1,
+    // (seed 1 put the cell's first contact on a knife edge: one more dice roll
+    // anywhere before it and the cell is shot up short of the village. Seeds 2
+    // to 6 all bring it in, before and after quiet men's fight ticks were
+    // spaced out, which shifts the dice.)
+    seed: 2,
     secs: 110,
     does: "a squad takes a village's dump, its lorry runs the stock to the FOB, and a Rebel cell comes to take it back",
     check: async (f) => {
@@ -148,6 +152,154 @@ scenarioTests([
         assert.ok(s.built && !s.wrecked, `the ${s.kind} (team ${s.team}) is finished and whole`);
         assert.equal(s.hp, f.before.get(s.id)?.hp, `the ${s.kind} (team ${s.team}) took no damage`);
       }
+    },
+  },
+  {
+    scenario: "bridges",
+    seed: 1,
+    secs: 40,
+    every: 1,
+    does: "every kind of bridge over one river: the squad walks over by the footbridge, the humvee and the tank go round by a road bridge",
+    begin: async (f) => {
+      // (MapGen.BRIDGE_ROW, south to north: the girder bridge, the stone arch, the truss, the trestle, the Bailey, the
+      // pontoons, the two footbridges)
+      const bridges = (await f.structures({ kind: "bridge" })).sort((a, b) => a.pos[1] - b.pos[1]);
+      assert.deepEqual(bridges.map((b) => b.variant), [0, 2, 3, 4, 5, 6, 7, 8], "one of each kind, in their row");
+      f.foot = bridges.filter((b) => b.variant >= 7);
+      f.trail = [];
+    },
+    during: async (f) => {
+      for (const v of await f.vehicles({ team: 0 })) f.trail.push([v.kind, v.pos]);
+    },
+    check: async (f) => {
+      const men = (await f.soldiers({ team: 0 })).filter((s) => s.life === "ALIVE");
+      assert.equal(men.length, 5, "the whole squad is alive");
+      for (const s of men) assert.ok(s.pos[0] < -60, `${s.id} is over the river (at ${s.pos})`);
+      for (const v of await f.vehicles({ team: 0 })) assert.ok(v.pos[0] < -60, `the ${v.kind} is over the river (at ${v.pos})`);
+      // (each footbridge is laid east to west, 30 m long and under 3 m wide)
+      for (const [kind, pos] of f.trail) {
+        for (const b of f.foot) {
+          const onIt = Math.abs(pos[1] - b.pos[1]) < b.size[0] * 0.5 + 0.5 && Math.abs(pos[0] - b.pos[0]) < b.size[2] * 0.5;
+          assert.ok(!onIt, `the ${kind} stayed off the footbridge at ${b.pos} (it was at ${pos})`);
+        }
+      }
+    },
+  },
+  {
+    scenario: "bridge_down",
+    seed: 1,
+    secs: 75,
+    every: 1,
+    does: "a bombed bridge drops its middle into the river with the humvee on it, the squad can't cross till engineers mend it, and a field bridge thrown across carries a humvee",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.ok(bridge.built && !bridge.wrecked, "the road bridge stands");
+      f.bridge = bridge.id;
+      // (the humvee up the river, by where the field bridge goes across; the other's parked on the road bridge)
+      f.hv = (await f.vehicles({ team: 0 })).find((v) => v.pos[1] > 40).id;
+      f.stuck = [];
+      f.trail = [];
+    },
+    during: async (f, t) => {
+      // (while it's down, before the engineers are told to mend it)
+      if (t > 4 && t < 14) for (const s of await f.soldiers({ team: 0 })) f.stuck.push([s.id, s.pos]);
+      for (const v of await f.vehicles({ team: 0, ids: [f.hv] })) f.trail.push(v.pos);
+    },
+    check: async (f) => {
+      f.atLeast("bridge_down", 1, "the bombs brought the bridge down");
+      f.atLeast("bridge_vehicle_lost", 1, "the humvee on it went into the river");
+      f.atLeast("bridge_repaired", 1, "the engineers mended it");
+      f.atLeast("built_bridge", 1, "the other engineers got the field bridge across");
+      // (the river runs down x = -40, 20 m wide)
+      for (const [id, pos] of f.stuck) assert.ok(pos[0] > -31, `${id} stayed on the near bank while the bridge was down (at ${pos})`);
+      const [mended] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(mended.built && !mended.wrecked, "the road bridge is whole again");
+      const men = (await f.soldiers({ team: 0 })).filter((s) => s.life === "ALIVE" && s.type === "rifleman");
+      assert.ok(men.length >= 4, "the riflemen are alive");
+      for (const s of men) assert.ok(s.pos[0] < -60, `${s.id} crossed once it was mended (at ${s.pos})`);
+      const field = (await f.structures({ kind: "bridge" })).find((b) => b.id !== f.bridge);
+      assert.ok(field && field.built && field.team === 0, "the field bridge is up");
+      const [hv] = await f.vehicles({ team: 0, ids: [f.hv] });
+      assert.ok(hv.pos[0] < -60, `the humvee drove over (at ${hv.pos})`);
+      // (the field bridge's deck runs from bank to bank, x -55 to -25)
+      const over = f.trail.filter((p) => p[0] < -27 && p[0] > -53);
+      assert.ok(over.length > 0 && over.every((p) => Math.abs(p[1] - field.pos[1]) < 4), `by the field bridge (at z ${field.pos[1]}: ${over.map((p) => p.join(","))})`);
+    },
+  },
+  {
+    scenario: "bridge_blow",
+    seed: 1,
+    secs: 60,
+    every: 1,
+    does: "engineers go out onto a bridge, lay charges under its middle, pull back up the road and blow it, all of them clear when it goes",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.ok(bridge.built && !bridge.wrecked, "the road bridge stands");
+      f.bridge = bridge.id;
+      f.onDeck = false;
+    },
+    during: async (f) => {
+      // (the river runs down x = -40, the bridge's deck from bank to bank over x -55 to -25)
+      for (const s of await f.soldiers({ team: 0 })) if (s.type === "engineer" && s.task === "demolish" && s.pos[0] < -30) f.onDeck = true;
+    },
+    check: async (f) => {
+      f.atLeast("bridge_charged", 1, "the charges were set");
+      f.atLeast("bridge_demolished", 1, "and fired");
+      assert.ok(f.onDeck, "the engineers went out over the river to lay them");
+      const [down] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(down.wrecked, "the bridge is down");
+      const men = await f.soldiers({ team: 0 });
+      assert.equal(men.length, 8, "everyone's still there");
+      for (const s of men) assert.ok(s.life === "ALIVE" && s.pos[0] > -26, `${s.id} got clear (${s.life} at ${s.pos})`);
+    },
+  },
+  {
+    scenario: "bridge_ai",
+    seed: 1,
+    secs: 240,
+    every: 2,
+    does: "the Coalition's commander rigs the road bridge while it's quiet, fires it as a Rebel cell comes at it, and has it mended once the bank is quiet again",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      f.bridge = bridge.id;
+      f.crossed = [];
+      f.rigFirst = null;
+    },
+    during: async (f, t) => {
+      await f.update();
+      if (f.n("bridge_rigged") >= 1 && f.rigFirst === null) f.rigFirst = f.n("bridge_down") === 0;
+      // (the Rebels coming from the west: none gets over to the east bank, past x = -25)
+      for (const s of await f.soldiers({ team: 1 })) if (s.life === "ALIVE" && s.pos[0] > -25) f.crossed.push([s.id, s.pos, t]);
+    },
+    check: async (f) => {
+      f.atLeast("ai_bridge_rig", 1, "the commander had it rigged");
+      f.atLeast("bridge_rigged", 1, "and the charges were set");
+      assert.ok(f.rigFirst, "before anything came at it");
+      f.atLeast("ai_bridge_fire", 1, "he fired it");
+      f.atLeast("bridge_demolished", 1, "and it went");
+      assert.deepEqual(f.crossed, [], "no Rebel got over");
+      f.atLeast("ai_bridge_mend", 1, "he had it mended once it was quiet");
+      f.atLeast("bridge_repaired", 1, "and it was");
+      const [mended] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(mended.built && !mended.wrecked, "the bridge stands again");
+    },
+  },
+  {
+    scenario: "bridge_cross",
+    seed: 1,
+    secs: 90,
+    does: "the Coalition's commander finds the river in the way of his attack, with no bridge over it, and has his engineers throw one field bridge across it from the FOB by the bank",
+    check: async (f) => {
+      assert.equal(f.n("ai_field_bridge"), 1, "he placed one field bridge, and once there was a way over, no more");
+      f.atLeast("built_bridge", 1, "the engineers got it across");
+      const bridges = await f.structures({ kind: "bridge" });
+      assert.equal(bridges.length, 1, "there's the one bridge");
+      const [b] = bridges;
+      assert.ok(b.built && b.team === 0, "the Coalition's, and up");
+      // (from bank to bank of the river down x = -40, 20 m wide: one end each side)
+      const half = b.size[2] / 2;
+      const xs = [b.pos[0] + Math.sin(b.yaw) * half, b.pos[0] - Math.sin(b.yaw) * half].sort((p, q) => p - q);
+      assert.ok(xs[0] < -46 && xs[1] > -30, `across the river, not along it (ends at x ${xs.map((x) => x.toFixed(1))})`);
     },
   },
   {
