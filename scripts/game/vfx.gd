@@ -334,7 +334,7 @@ func _make_materials() -> void:
 	dust_haze_mat = _shader_mat(DUST_HAZE_SHADER)
 	dust_haze_mat.set_shader_parameter("noise_tex", noise_tex)
 	# (the browser's renderer lights it darker, near the road's own colour)
-	dust_haze_mat.set_shader_parameter("body", 1.6 if gl else 1.0)
+	dust_haze_mat.set_shader_parameter("body", 2.8 if gl else 1.0)
 	smoke_mat.set_shader_parameter("noise_tex", noise_tex)
 	spray_mat = _shader_mat(SMOKE_SHADER.replace("// __SPRAY__", SPRAY_GRAIN))
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
