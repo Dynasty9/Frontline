@@ -536,10 +536,18 @@ func _define_parts() -> void:
 			# (an open concrete deck); size.x wide, size.z long
 			var W := size.x
 			var Lz := size.z
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.FREE, false, true, C_CONCRETE)]
-			if variant == 0:
+			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
+			var foot := BridgeModels.is_foot(variant)
+			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
+			# the solid sides a man can shelter behind: a concrete bridge's
+			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
+			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
+			var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
+			if side.has(variant):
+				var t: float = side[variant][0]
+				var h: float = side[variant][1]
 				for sx in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3(0.36, 0.9, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
+					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
 		"roof":
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
 		"rubble":
@@ -2114,6 +2122,9 @@ const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.2
 func _bridge_model(rng: RandomNumberGenerator) -> void:
 	var W := size.x
 	var L := size.z
+	if variant >= BridgeModels.ARCH:
+		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
+		return
 	var conc := Color(0.6, 0.58, 0.54)
 	var dark := Color(0.42, 0.41, 0.39)
 	if variant == 1:

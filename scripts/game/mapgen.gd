@@ -403,9 +403,24 @@ func _roads_meet_water(tg) -> void:
 			var b := Vector3(shore + 26.0, 0, end.z)
 			w.bridges.append([a, b, 4.5, "quay"])
 			world.key_points.append({"pos": a, "kind": "harbour"})
-	# bridges: where a road runs over water, a deck from bank to bank
+	# bridges: where a road runs over water, a deck from bank to bank. Which
+	# kind each crossing is draws on a stream of its own, so the choice moves
+	# nothing else on the map: the main road's is a concrete or a steel truss
+	# bridge; each lane's a different one of an old stone arch, a farm's
+	# timber trestle, or what the army threw across - a Bailey or a pontoon
+	var kinds := RandomNumberGenerator.new()
+	kinds.seed = hash([rng.seed, "bridges"])
+	var lane_kinds: Array[String] = ["arch", "timber", "bailey", "pontoon"]
+	for i in range(lane_kinds.size() - 1, 0, -1):
+		var j := kinds.randi_range(0, i)
+		var t := lane_kinds[i]
+		lane_kinds[i] = lane_kinds[j]
+		lane_kinds[j] = t
+	var main_kind := "truss" if kinds.randf() < 0.5 else "bridge"
+	var lanes := 0
 	for pl in roads:
 		var pts: PackedVector3Array = pl
+		var kind := main_kind if pts == tg.cross_road else lane_kinds[lanes % lane_kinds.size()]
 		var run_a := Vector3.INF
 		var last := Vector3.INF
 		for i in pts.size() - 1:
@@ -420,19 +435,83 @@ func _roads_meet_water(tg) -> void:
 					last = p
 				elif run_a != Vector3.INF and Defs.flat(p - last).length() > 3.0:
 					var d := Defs.flat(last - run_a).normalized()
-					w.bridges.append([run_a - d * 4.0, last + d * 4.0, 3.9, "bridge"])
+					w.bridges.append([run_a - d * 4.0, last + d * 4.0, BridgeModels.half_width(kind), kind])
 					world.key_points.append({"pos": (run_a + last) * 0.5, "kind": "bridge"})
+					if kind != main_kind:
+						lanes += 1
+						kind = lane_kinds[lanes % lane_kinds.size()]
 					run_a = Vector3.INF
+	_footbridges(kinds)
 	w.paint_kinds()
-	for br in w.bridges:
-		var a: Vector3 = br[0]
-		var b: Vector3 = br[1]
-		var d := Defs.flat(b - a)
-		_spawn("bridge", (a + b) * 0.5, Defs.yaw_of(d), -1, {"size": Vector3(float(br[2]) * 2.0, 0, d.length()), "variant": 1 if br.size() > 3 and br[3] == "quay" else 0})
-		_place([Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), Vector2(float(br[2]) + 1.0, d.length() * 0.5 + 1.0), Defs.yaw_of(d)])
+	_spawn_bridges()
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("WATER coast x=%.0f river x0=%.0f fords=%s ponds=%s bridges=%s" % [float(w.coast.x), (w.rivers[0].pts as PackedVector3Array)[60].x,
 			str(w.fords), str(w.ponds.map(func(p): return p.c)), str(w.bridges.map(func(b): return [(b[0] + b[1]) * 0.5, b[3]]))])
+
+
+## The bridges --scenario=bridges lays across its river, south to north (the
+## footbridges at z 75 and 105, where the squad crosses).
+const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "foot", "suspension"]
+
+
+## Every bridge the water has, put up (as WaterMap.bridges has it: each end,
+## half its width, its kind).
+func _spawn_bridges() -> void:
+	for br in world.water.bridges:
+		var a: Vector3 = br[0]
+		var b: Vector3 = br[1]
+		var d := Defs.flat(b - a)
+		_spawn("bridge", (a + b) * 0.5, Defs.yaw_of(d), -1, {"size": Vector3(float(br[2]) * 2.0, 0, d.length()), "variant": BridgeModels.variant_of(String(br[3]))})
+		_place([Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), Vector2(float(br[2]) + 1.0, d.length() * 0.5 + 1.0), Defs.yaw_of(d)])
+
+
+## A footbridge over the river in each half of the map, well away from the
+## road bridges and the fords: the way the farms and the anglers cross, a
+## way over for men on foot that no vehicle can follow. Square across the
+## stream, from a few metres up one bank to a few up the other.
+func _footbridges(kinds: RandomNumberGenerator) -> void:
+	var w: WaterMap = world.water
+	if w.rivers.is_empty():
+		return
+	var pts: PackedVector3Array = w.rivers[0].pts
+	var H := MapDims.HALF
+	var taken: Array[Vector3] = []
+	taken.assign(w.fords)
+	for br in w.bridges:
+		if String(br[3]) != "quay":
+			taken.append(((br[0] as Vector3) + (br[1] as Vector3)) * 0.5)
+	for side: float in [-1.0, 1.0]:
+		for attempt in 24:
+			var i := kinds.randi_range(2, pts.size() - 3)
+			var c: Vector3 = pts[i]
+			if signf(c.z) != side or absf(c.z) > H - 70.0 or absf(c.z) < 40.0:
+				continue
+			var clear := true
+			for t: Vector3 in taken:
+				if absf(t.z - c.z) < 75.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			var along := Defs.flat(pts[i + 1] - pts[i - 1]).normalized()
+			var across := Vector3(along.z, 0, -along.x)
+			var ends: Array[Vector3] = []
+			for s: float in [-1.0, 1.0]:
+				for m in range(1, 45):
+					var q: Vector3 = c + across * (s * m)
+					if not w.wet_at(q):
+						ends.append(q + across * (s * 3.5))
+						break
+			if ends.size() < 2 or Defs.flat(ends[1] - ends[0]).length() > 46.0:
+				continue
+			var mid := (ends[0] + ends[1]) * 0.5
+			var yaw := Defs.yaw_of(ends[1] - ends[0])
+			if not _is_free(ends[0], Vector2(1.2, 1.2), yaw, 0.6, true, 99.0) or not _is_free(ends[1], Vector2(1.2, 1.2), yaw, 0.6, true, 99.0):
+				continue
+			var kind := "suspension" if kinds.randf() < 0.5 else "foot"
+			w.bridges.append([ends[0], ends[1], BridgeModels.half_width(kind), kind])
+			taken.append(mid)
+			break
 
 
 ## The defensive works, in the order --scenario=works lays them out.
@@ -1014,6 +1093,36 @@ func scenario(sname: String) -> void:
 					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func():
 						if OS.has_environment("FL_DEBUG_ROPE"):
 							print("ROPE t=%.0f ghosthawk=%s ph=%d aboard=%d on_rope=%d orca=%s ph=%d aboard=%d" % [world.time, gh.position.snapped(Vector3.ONE * 0.1), gh.lift_phase, gh.passengers.size(), gh._roping.size(), oc.position.snapped(Vector3.ONE * 0.1), oc.lift_phase, oc.passengers.size()]))
+		"bridges":
+			# every kind of bridge, side by side over one river from south to
+			# north: a rifle squad crosses where the footbridges are, a humvee
+			# and a tank are sent over at the same place and must go round
+			# by a road bridge (no vehicle sets a wheel on a footbridge)
+			var w: WaterMap = world.water
+			var bend := func(z: float) -> float: return -40.0 + 4.0 * sin(z * 0.02)
+			var pts := PackedVector3Array()
+			var rz := -MapDims.HALF - 24.0
+			while rz <= MapDims.HALF + 24.0:
+				pts.append(Vector3(bend.call(rz), 0, rz))
+				rz += 10.0
+			w.rivers = [{"pts": pts, "w": 20.0}]
+			for i in BRIDGE_ROW.size():
+				var bz := -105.0 + i * 30.0
+				var cx: float = bend.call(bz)
+				var kind: String = BRIDGE_ROW[i]
+				w.bridges.append([Vector3(cx + 15.0, 0, bz), Vector3(cx - 15.0, 0, bz), BridgeModels.half_width(kind), kind])
+			w.paint_kinds()
+			w.carve()
+			world.nav.build_boat_grid(w)
+			_spawn_bridges()
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-4, 0, 82), Vector3(-30, 0, 78))
+			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 66), "yaw": -PI * 0.5})
+			var tk = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(8, 0, 88), "yaw": -PI * 0.5})
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					sq.order_move(Vector3(-80, 0, 75), Vector3(-1, 0, 0))
+					hv.order_move(Vector3(-78, 0, 68))
+					tk.order_move(Vector3(-82, 0, 86)))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

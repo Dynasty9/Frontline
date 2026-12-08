@@ -849,13 +849,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the villages, farms, woods and river line on the way in, then the town.
 - **Water** (`water.gd`). The sea runs down the east side - a sandy beach, surf breaking along it, a concrete
   harbour quay where the cross road meets it, and the sea on out to the horizon. A river winds down the west
-  flank from edge to edge: a concrete road bridge where the cross road crosses it, a ford in each half, muddy
+  flank from edge to edge: a road bridge where the cross road crosses it, a ford in each half, muddy
   banks. A pond lies in each half. Deep water is impassable on foot or in a vehicle; men and vehicles can wade
   the shallows (fords, the edge of the beach) - slowly, and exposed. The beds are carved into the ground, so a
   man wading sinks to his knees. Actual depth is limited to 55 cm, including shore-cell edges;
   living men stay upright while wading. Movement checks the whole step, so old routes, dives, separation
   and knockback cannot carry a man through deep water. Spawns and disembarking find safe ground;
-  a living man stranded by a removed crossing is repositioned to the nearest safe bank. Bridges and the harbour are key points the AI fights over. The water is laid
+  a living man stranded by a removed crossing is repositioned to the nearest safe bank. Road bridges and the harbour are key points the AI fights over. The water is laid
   out on the server as a few shapes and rasterized identically on every client. Erosion preserves the graded
   beach and both host and client carve the beds after the hills are in place.
 - **How the water looks** (`water_view.gd`). The surface is drawn in tiles only where there's water. The sea
@@ -909,7 +909,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   and the wind's streaks; Ultra a finer grid for the swell and longer reflections.
 - On the 1 km map, country lanes branch off the main road to a village in each quarter (mirrored between the
   sides), and on the west the lanes run on over the river - each on its own bridge - to farming villages on
-  the far bank: three bridges and two fords across the river in all.
+  the far bank: three bridges and two fords across the river in all, and a footbridge in each half.
+- **Bridges** (`bridge_models.gd`) come in many kinds, each built the way it really is. The cross road's is a
+  concrete girder bridge on piers or a riveted steel through truss braced overhead; each lane's is a different one
+  of an old stone arch bridge (cutwaters on its piers with refuges over them, rubble parapets, setts, wing walls),
+  a farm's timber trestle (pile bents, a plank deck with running strips, post and rail fences), a Bailey panel
+  bridge launched in one span (two storeys of panels on a long one, load class signs at the ends) or a pontoon
+  bridge moored up and down stream. Every road bridge takes a tank. Away from the roads and the fords a footbridge
+  crosses in each half of the map, a steel one on columns or a rope-and-plank suspension bridge between timber
+  towers: men cross them like any bridge, but they are too narrow for vehicles, which go round by a road bridge.
+  Stone parapets, concrete parapets, a truss's chords and a Bailey's panels give cover on the deck; timber and
+  rope rails do not. The kind of each crossing draws on its own random stream, so it changes nothing else on
+  the map. `--scenario=bridges` lays every kind side by side over one river.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers

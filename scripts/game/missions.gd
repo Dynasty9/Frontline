@@ -12,7 +12,7 @@ extends RefCounted
 ## The map's features, for placing a mission: the town, the villages, the
 ## bridges over the river, the harbour, the coast and the river itself.
 static func survey(world: World) -> Dictionary:
-	var f := {"town": Vector3.ZERO, "villages": [], "bridges": [], "quay": [], "harbour": Vector3.INF, "fords": [], "ponds": []}
+	var f := {"town": Vector3.ZERO, "villages": [], "bridges": [], "footbridges": [], "quay": [], "harbour": Vector3.INF, "fords": [], "ponds": []}
 	for kp in world.key_points:
 		match String(kp.kind):
 			"town":
@@ -28,6 +28,8 @@ static func survey(world: World) -> Dictionary:
 		var d := {"a": a, "b": b, "c": (a + b) * 0.5, "dir": Defs.flat(b - a).normalized(), "len": Defs.flat(b - a).length()}
 		if br.size() > 3 and br[3] == "quay":
 			f.quay.append(d)
+		elif br.size() > 3 and BridgeModels.is_foot(BridgeModels.variant_of(String(br[3]))):
+			f.footbridges.append(d)  # (men only: no road, and nothing the armour can use)
 		else:
 			f.bridges.append(d)
 	f.fords = w.fords.duplicate()
