@@ -1626,7 +1626,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
-    through it: the impacts land first, the BRRRT arrives after), **AC-130U Spooky** and the cheaper
+    through it: the impacts land first, the BRRRT arrives after; each 30 mm round is a white spark and a thin spike
+    of earth rather than a shell burst, so the burst is a running zipper of them that leaves a long, low wall of dust
+    drifting off for ten seconds or more, `GunFx.cannon_strike`), **AC-130U Spooky** and the cheaper
     **V-44X Blackfish** gunships (a left-hand orbit, port wing down, for 26 seconds, hunting anything in the
     circle with the side-firing 105, 40 and 25/20 mm), **A-143 Buzzard** strafe, **A-149 Gryphon** precision strike,
     **MQ-4A Greyhawk** drone (circles firing guided missiles), **UCAV Sentinel** (two bombs, no warning to the
@@ -2763,6 +2765,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   quick), then the dark smoke of burnt explosive climbing out of the cloud and thinning away; a glare round the
   flash, white-hot casing splinters, a ring of dust driven out along the ground by the blast wave, and the
   bigger pieces arcing clear with smoke trailing off them, all laid out at the burst and flown by the GPU.
+  An autocannon's high-explosive round (an IFV's 30 mm, the attack helicopter's chain gun, a gunboat's 25 mm,
+  the ZU-23) is too small for any of that: no shell burst, but a crack, a hard white flash, a tight black puff
+  that greys as it drifts, fragments spraying out low and a short fan of earth (`GunFx.autocannon_burst`); in
+  the air, on a man or over a trench, the puff and fragments alone.
 - **Grenades and shells in flight.** A thrown grenade is drawn a little over life size, turns over in the
   air, sheds its lever as it leaves the hand, leaves a thread of fuze smoke along its arc, and knocks up dust
   (and is heard) each time it lands. A smoke grenade pops and spins on the ground with smoke jetting from its
