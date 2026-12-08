@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, within } from "storybook/test"
+import { expect, waitFor, within } from "storybook/test"
 import { Clip } from "@/components/footage"
 
 // A clip from public/media in its HUD frame; it plays while it's on screen.
@@ -23,4 +23,29 @@ export const FireMission: Story = {
 /** No map square: just the camera's caption and the timecode. */
 export const WithoutGrid: Story = {
   args: { name: "sea", label: "Cam 06 · Naval", grid: undefined },
+}
+
+/** A strip of the next clip can show its poster before there's enough room to watch it. */
+export const ScrollIntoView: Story = {
+  render: (args) => (
+    <div data-scroll-frame className="size-48 overflow-auto">
+      <div className="pt-[1000px] pb-[300px]">
+        <Clip {...args} className="size-48" />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const frame = canvasElement.querySelector<HTMLElement>("[data-scroll-frame]")!
+    const video = frame.querySelector("video")!
+    await expect(video).not.toHaveAttribute("src")
+    // Ten pixels of a 192px clip: the poster can load but the footage should wait.
+    frame.scrollTop = 1000 - frame.clientHeight + 10
+    await waitFor(() => expect(video).toHaveAttribute("poster", "/media/fires.jpg"))
+    await expect(video).not.toHaveAttribute("src")
+    frame.scrollTop = 1000
+    await waitFor(() => expect(video).toHaveAttribute("src", "/media/fires.mp4"))
+    frame.scrollTop = 0
+    await waitFor(() => expect(video.paused).toBe(true))
+    await expect(video).toHaveAttribute("src", "/media/fires.mp4")
+  },
 }

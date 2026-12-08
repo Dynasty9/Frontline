@@ -1,12 +1,10 @@
 import { DownloadSimpleIcon, PlayIcon } from "@phosphor-icons/react"
-import { useEffect, useRef } from "react"
 import { Link } from "react-router"
 import { Reveal } from "@/components/reveal"
 import { SendToComputer } from "@/components/send-to-computer"
 import { Button } from "@/components/ui/button"
+import { useBackgroundFootage } from "@/hooks/use-background-footage"
 import { useInView } from "@/hooks/use-in-view"
-import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { media, saveData } from "@/lib/media"
 import { assetFor, type Platform, PLATFORM_NAMES, platformList } from "@/lib/releases"
 
 type Props = {
@@ -19,32 +17,11 @@ type Props = {
 export function Finale({ platform, phone = false }: Props) {
   const asset = assetFor(platform)
   const [ref, inView] = useInView<HTMLElement>({ margin: "200px" })
-  const video = useRef<HTMLVideoElement>(null)
-  const reduced = useReducedMotion()
-
-  // as the hero: the still on a phone, or for less motion or Data Saver
-  const still = reduced || saveData() || phone
-
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (inView && !still) v.play().catch(() => {})
-    else v.pause()
-  }, [inView, still])
+  const footage = useBackgroundFootage("hero", inView, { still: phone })
 
   return (
     <section ref={ref} className="relative isolate overflow-hidden border-t border-white/10">
-      <video
-        ref={video}
-        src={still ? undefined : media("hero", "mp4")}
-        poster={media("hero", "jpg")}
-        muted
-        loop
-        playsInline
-        preload="none"
-        aria-hidden="true"
-        className="absolute inset-0 -z-30 size-full object-cover"
-      />
+      <video muted {...footage} className="absolute inset-0 -z-30 size-full object-cover" />
       <div className="absolute inset-0 -z-20 bg-[linear-gradient(to_bottom,var(--background),rgb(10_12_11/0.55)_30%,rgb(10_12_11/0.55)_70%,var(--background))]" />
       <div className="scanlines absolute inset-0 -z-10 opacity-70" />
 
