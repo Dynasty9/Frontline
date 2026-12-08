@@ -650,15 +650,21 @@ func _my_structs(kind := "", built_only := false) -> Array:
 	return out
 
 
-## How near one of our FOBs a bridge has to be for us to look after it: blow
-## it in the enemy's face, mend it when it's ours to use again.
-const BRIDGE_WATCH := 260.0
+## How near our bases a bridge has to be (and nearer ours than the enemy's:
+## on our side of the map) for us to look after it: blow it in the enemy's
+## face, mend it when it's ours to use again.
+const BRIDGE_WATCH := 500.0
 ## Seen this near a bridge, on the far side from us, the enemy is coming over it.
 const BRIDGE_THREAT := 120.0
 ## A fallen bridge is mended once no enemy has been seen this near it for this long.
 const BRIDGE_QUIET := 30.0
 ## When each fallen bridge near us last had the enemy about it (eid -> time).
 var _bridge_hot := {}
+## When engineers were last sent to rig a bridge: a team called away to the
+## base's work isn't sent straight back out.
+var _bridge_rig_t := -1e9
+## Seconds between sending engineers out to rig bridges.
+const BRIDGE_RIG_GAP := 120.0
 
 
 ## Engineers sent to blow a bridge (Squad.order_demolish), still at it.
@@ -667,9 +673,10 @@ func _blowing(sq: Squad) -> bool:
 	return st != null and st.skind == "bridge" and st.can_demolish()
 
 
-## The bridges by our bases, as a commander holding a river line uses them.
-## Once the base is up (a barracks built), his engineers rig each in turn to
-## blow and leave the charges held, a reserved demolition: the work takes them
+## The bridges on our side of the map, near our bases, as a commander holding
+## a river line uses them. Once the base is up (a barracks built) and there
+## are engineers to spare from it, they rig each in turn to blow (one team at
+## a time, two minutes apart) and leave the charges held, a reserved demolition: the work takes them
 ## half a minute and more, too long to start with the enemy already in rifle
 ## range. When the enemy comes at a rigged bridge from the far side (his
 ## armour, or a few of his men, seen close by) it's fired, unless our own men
@@ -684,6 +691,15 @@ func _bridges(sqs: Array) -> void:
 		if _is_engineer_squad(sq) and sq.alive_members().size() >= 2:
 			engs.append(sq)
 	var settled := not _my_structs("barracks", true).is_empty()
+	# (engineers to spare for it: a second team to keep the base building, or
+	# nothing of the base's waiting on the one there is)
+	var spare := engs.size() >= 2
+	if not spare and not engs.is_empty():
+		spare = true
+		for st in _my_structs():
+			if st.needs_work() and st.skind != "depot":
+				spare = false
+				break
 	var rigging := false
 	for sq in engs:
 		rigging = rigging or _blowing(sq)
@@ -697,7 +713,8 @@ func _bridges(sqs: Array) -> void:
 			if d < home:
 				home = d
 				home_p = f.position
-		if home > BRIDGE_WATCH:
+		home = minf(home, _dist_from(team, st.position))
+		if home > BRIDGE_WATCH or home >= _dist_from(1 - team, st.position):
 			continue
 		var along := Basis(Vector3.UP, st.yaw) * Vector3(0, 0, 1)
 		var ours := signf(along.dot(home_p - st.position))
@@ -733,10 +750,12 @@ func _bridges(sqs: Array) -> void:
 				if best:
 					world.stat("ai_bridge_blow")
 					_cmd({"t": "demolish", "squads": [best.sid], "target": st.eid})
-			elif settled and not ours_armed and not staffed and not rigging and coming == 0:
+			elif settled and spare and not ours_armed and not staffed and not rigging and coming == 0 \
+					and world.time - _bridge_rig_t > BRIDGE_RIG_GAP:
 				var rigger := _nearest_free(engs, st.position, BRIDGE_WATCH)
 				if rigger:
 					rigging = true
+					_bridge_rig_t = world.time
 					world.stat("ai_bridge_rig")
 					_cmd({"t": "demolish", "squads": [rigger.sid], "target": st.eid, "hold": true})
 			continue
@@ -955,6 +974,8 @@ func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
 			items.append(it)
 	var best: Squad = null
 	for sq in engs:
+		if _blowing(sq) and engs.size() > 1:
+			continue  # (rigging a bridge: another team digs)
 		if best == null or Defs.flat(sq.centroid() - c).length() < Defs.flat(best.centroid() - c).length():
 			best = sq
 	_cmd({"t": "build_many", "kind": "trench", "items": items, "squads": [best.sid] if best else []})
@@ -1028,7 +1049,7 @@ func _place(kind: String, pos: Vector3, yaw: float, engs: Array) -> void:
 	var best: Squad = null
 	var bd := 1e9
 	for sq in engs:
-		if sq.build_target != null and not sq.build_target.gone and sq.build_target.needs_work():
+		if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 			continue
 		var d: float = Defs.flat(sq.centroid() - pos).length()
 		if d < bd:

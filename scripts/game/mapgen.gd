@@ -1205,7 +1205,10 @@ func scenario(sname: String) -> void:
 			# are the scenario's, CommanderAI._bridges.)
 			_bridge_river()
 			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			# (and a FOB by the river: the crossing is on his side of the map)
+			_spawn("fob", Vector3(30, 0, 24), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
 			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
+			r.spawn_squad("engineer_team", 0, a, Vector3(36, 0, 60))  # (the base's builders)
 			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
 			cover.order_defend(Vector3(-18, 0, 8), Vector3(-1, 0, 0))
 			var cells := [r.spawn_squad("fighter_cell", 1, b, Vector3(-200, 0, -6))]
