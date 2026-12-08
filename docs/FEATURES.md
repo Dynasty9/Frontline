@@ -1127,8 +1127,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   away and the menu glides in on the same map. A click or a key skips it. Only the scripts the title and the
   menu need compile before the splash gives way: the rest of the game (`World` and everything it reaches)
   compiles on a worker thread while the title plays (`scripts/game_scripts.gd`), and a battle or the Field
-  Manual wanted before it's done waits for it. The Field Manual and the Settings are built the first time
-  they're opened.
+  Manual wanted before it's done waits for it. The title menu builds the server browser, lobby, host setup and account form on first use.
+  The battle HUD does the same for the Field Manual, statistics, Settings and the controls reference, keeping each for later visits. Settings builds each tab when first selected.
 - Main menu: grouped entries in capitals, each with a square marker that lights while its panel is open and a
   line saying what it does beside the one under the cursor, and a New Operation panel to pick a side (Coalition,
   Rebels or Observe, with each side's doctrine as a line of codes) and the time of day as one row of segments.

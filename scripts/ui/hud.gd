@@ -163,10 +163,10 @@ var _veil_wave := -1.0  # seconds since the battle ended (its wave wakes the map
 var _theme_rev := 0
 var menu_panel: PanelContainer
 var settings_panel: SettingsPanel
-var manual: FieldManual
+var manual: Control
 var doctrine: HudDoctrine  # the research tree (its key, or the Research Post)
-var stats_panel: StatsPanel  # the battle statistics (hold Tab, or Esc > Battle Statistics)
-var aar_panel: StatsPanel  # the after-action report on the end-of-battle screen
+var stats_panel: Control  # the battle statistics (hold Tab, or Esc > Battle Statistics)
+var aar_panel: Control  # the after-action report on the end-of-battle screen
 var _stats_pinned := false  # opened from the menu (stays until closed), not just peeked at
 var account_panel: AccountPanel  # signing in at the end of a battle, to keep it on the record
 var _rec_note: Label  # the end screen: whether this battle went on the service record
@@ -380,7 +380,8 @@ func _ready() -> void:
 	Settings.changed.connect(func():
 		if _theme_rev != UiKit.theme_rev:
 			_theme_rev = UiKit.theme_rev
-			_build_help())  # its headings are in the theme's accent
+			if help_panel and help_panel.get_child_count() > 0:
+				_build_help())  # its headings are in the theme's accent
 	root.resized.connect(layout_minimap)  # the window, or the interface scale, changed
 	root.resized.connect(func():
 		var k := MapSymbols.atlas_k_for(Settings.ui_factor())
@@ -474,21 +475,8 @@ func _ready() -> void:
 	over_panel = _center_panel(Vector2(440, 220))
 	help_panel = _center_panel(Vector2(1000, 640))
 	menu_panel = _center_panel(Vector2(340, 316))  # sized to its rows when it opens (_fit_menu)
-	_build_help()
 	Keys.changed.connect(_keys_changed)
 	_build_menu()
-	settings_panel = SettingsPanel.new()
-	settings_panel.visible = false
-	settings_panel.closed.connect(func(): settings_panel.visible = false)
-	root.add_child(settings_panel)
-	UiKit.fit_center(settings_panel, Vector2(700, 600))
-	stats_panel = StatsPanel.new()
-	stats_panel.me_id = world.local_peer
-	stats_panel.me_team = world.local_team
-	stats_panel.visible = false
-	stats_panel.closed.connect(close_stats)
-	root.add_child(stats_panel)
-	UiKit.fit_center(stats_panel, Vector2(1140, 780), 40.0)
 	world.report_updated.connect(_on_report)
 	doctrine = HudDoctrine.new()
 	doctrine.hud = self
@@ -496,16 +484,6 @@ func _ready() -> void:
 	doctrine.theme = root.theme
 	doctrine.closed.connect(func(): doctrine.visible = false)
 	root.add_child(doctrine)
-	# the field manual sits above everything (F2's hidden HUD included)
-	manual = FieldManual.new()
-	manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	manual.offset_left = 40
-	manual.offset_right = -40
-	manual.offset_top = 36
-	manual.offset_bottom = -36
-	manual.visible = false
-	manual.closed.connect(func(): manual.visible = false)
-	add_child(manual)
 	var hk := Keys.label("help")
 	var how := ("%s for controls, " % hk) if hk != "" else ""
 	if String(world.settings.get("mission", "")) != "":
@@ -826,7 +804,8 @@ static func _key_box(k: String) -> PanelContainer:
 
 ## Everything on screen that names a key, again after a key has been changed.
 func _keys_changed() -> void:
-	_build_help()
+	if help_panel.get_child_count() > 0:
+		_build_help()
 	_card_key = ""
 	_support_key = ""
 	if obs_pause:
@@ -870,8 +849,8 @@ func _build_menu() -> void:
 	vb.add_child(top_rule)
 	for it in [["Resume", "Esc", func(): menu_panel.visible = false, false],
 			["Battle statistics", Keys.label("tactical"), func(): menu_panel.visible = false; open_stats(), false],
-			["Settings", "", func(): menu_panel.visible = false; settings_panel.visible = true, false],
-			["Field manual", Keys.label("manual"), func(): menu_panel.visible = false; manual.visible = true, false],
+			["Settings", "", func(): menu_panel.visible = false; open_settings(), false],
+			["Field manual", Keys.label("manual"), func(): menu_panel.visible = false; open_manual(), false],
 			["Controls", Keys.label("help"), func(): menu_panel.visible = false; toggle_help(), false],
 			["Leave battle", "", _leave, true]]:
 		vb.add_child(list_item(String(it[0]), String(it[1]), it[2], bool(it[3])))
@@ -940,7 +919,17 @@ func _leave() -> void:
 
 
 func toggle_manual() -> void:
-	manual.visible = not manual.visible
+	if manual and manual.visible:
+		manual.hide()
+	else:
+		open_manual()
+
+
+func open_manual(cat := "", key := "", side := -1) -> void:
+	if manual == null:
+		# Keep the manual above the HUD, including when F2 hides the HUD root.
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
+	manual.open(cat, key, side)
 
 
 ## The doctrine tree, open or shut (observers have none of their own).
@@ -955,13 +944,13 @@ func toggle_menu() -> void:
 	if doctrine != null and doctrine.visible:
 		doctrine.visible = false
 		return
-	if stats_panel.visible:
+	if stats_panel and stats_panel.visible:
 		close_stats()
 		return
-	if manual.visible:
+	if manual and manual.visible:
 		manual.visible = false
 		return
-	if settings_panel.visible:
+	if settings_panel and settings_panel.visible:
 		settings_panel.visible = false
 		return
 	if help_panel.visible:
@@ -977,8 +966,25 @@ func toggle_menu() -> void:
 		UiMotion.arrive(menu_panel, Vector2(0, 1))
 
 
+func open_settings() -> SettingsPanel:
+	if settings_panel == null:
+		settings_panel = SettingsPanel.create_overlay(root)
+		root.move_child(settings_panel, stats_panel.get_index() if stats_panel else doctrine.get_index())
+	settings_panel.show()
+	return settings_panel
+
+
+func open_help() -> void:
+	if help_panel.get_child_count() == 0:
+		_build_help()
+	help_panel.show()
+
+
 func toggle_help() -> void:
-	help_panel.visible = not help_panel.visible
+	if help_panel.visible:
+		help_panel.hide()
+	else:
+		open_help()
 
 
 # --- map layers & the tactical map -------------------------------------------------------
@@ -1045,7 +1051,7 @@ func _update_calm(rdt: float) -> void:
 	var hide := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
-		or help_panel.visible or settings_panel.visible or over_panel.visible or stats_panel.visible or manual.visible
+		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
 	var mm_top := minimap_panel.global_position.y
 	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
 	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
@@ -1414,7 +1420,7 @@ func _on_chat(text: String) -> void:
 ## settings, and under the end of the battle, where a wave from the middle of
 ## the screen wakes it.
 func _update_veil(rdt: float) -> void:
-	var on := menu_panel.visible or help_panel.visible or settings_panel.visible or over_panel.visible
+	var on := menu_panel.visible or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible
 	veil.modulate.a = move_toward(veil.modulate.a, 1.0 if on else 0.0, rdt * 4.0)
 	veil.visible = veil.modulate.a > 0.0
 	if _veil_wave >= 0.0 and over_panel.visible:
@@ -1485,10 +1491,8 @@ func show_game_over(w: int) -> void:
 	fl.size_flags_vertical = Control.SIZE_SHRINK_END
 	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(fl)
-	aar_panel = StatsPanel.new()
+	aar_panel = _new_stats_panel()
 	aar_panel.embedded = true
-	aar_panel.me_id = world.local_peer
-	aar_panel.me_team = world.local_team
 	aar_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(aar_panel)
 	aar_panel.set_report(world.report)
@@ -1740,16 +1744,31 @@ func peek_stats(on: bool) -> void:
 		return
 	if on:
 		_show_stats("")
-	else:
+	elif stats_panel:
 		stats_panel.pop_out()
 
 
 func close_stats() -> void:
 	_stats_pinned = false
-	stats_panel.pop_out()
+	if stats_panel:
+		stats_panel.pop_out()
+
+
+func _new_stats_panel() -> Control:
+	var panel: Control = GameScripts.load_script(GameScripts.STATS_PANEL).new()
+	panel.me_id = world.local_peer
+	panel.me_team = world.local_team
+	return panel
 
 
 func _show_stats(tab: String) -> void:
+	if stats_panel == null:
+		stats_panel = _new_stats_panel()
+		stats_panel.hide()
+		stats_panel.closed.connect(close_stats)
+		root.add_child(stats_panel)
+		root.move_child(stats_panel, doctrine.get_index())
+		UiKit.fit_center(stats_panel, Vector2(1140, 780), 40.0)
 	stats_panel.peek = not _stats_pinned
 	if tab != "":
 		stats_panel.show_tab(tab)
@@ -1762,7 +1781,7 @@ func _show_stats(tab: String) -> void:
 
 
 func _on_report() -> void:
-	if stats_panel.visible:
+	if stats_panel and stats_panel.visible:
 		stats_panel.set_report(world.report)
 	if aar_panel != null and is_instance_valid(aar_panel):
 		aar_panel.set_report(world.report)
@@ -1802,7 +1821,7 @@ func _view_process(dt: float) -> void:
 	_update_card()
 	_update_veil(rdt)
 	# the battle statistics stay current while they're up
-	if stats_panel.visible:
+	if stats_panel and stats_panel.visible:
 		_stats_t += rdt
 		if _stats_t >= 2.0:
 			_stats_t = 0.0
