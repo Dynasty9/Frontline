@@ -18,4 +18,6 @@ caption = "Seen from low down behind the column: a warm haze thrown up off the r
   continuous haze that hangs along its route and drifts away downwind.
 - **Dust that looks like dust:** a fine, warm haze with faint wisps in it, thickest near the ground and glowing
   when the sun is behind it, instead of the rolling billows of smoke. This holds on every setting.
+- **As thick in the browser:** the browser's renderer drew the plume thinner, so there it is given more body
+  and reads as clearly against the road.
 - With volumetric fog on, the air still carries the dust as before, so the two never double up.
