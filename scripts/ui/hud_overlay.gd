@@ -250,35 +250,53 @@ func _build_groups(inp) -> void:
 		return
 	_groups_at = now
 	_groups.clear()
+	# Who is in each squad first, then each squad's figures from its own men:
+	# a few hundred dictionary writes rather than several thousand.
+	var members := {}
 	for s in hud.world.soldiers:
 		if s.sid == 0 or not s.visible or s.life == Soldier.Life.HIDDEN:
 			continue
-		var g: Dictionary = _groups.get(s.sid, {})
-		if g.is_empty():
-			g = {"mem": [], "c": Vector3.ZERO, "n": 0, "team": s.team, "lead": null, "firing": 0, "supp": 0, "pips": []}
-			_groups[s.sid] = g
-		(g["mem"] as Array).append(s)
-		var pc := Color(0.92, 0.95, 0.9)
-		if s.life == Soldier.Life.DOWNED:
-			pc = Color(1, 0.32, 0.26)
-		elif s.life != Soldier.Life.ALIVE:
-			pc = Color(0.32, 0.32, 0.3)
-		g.pips.append(pc)
-		if s.life == Soldier.Life.ALIVE:
-			g["c"] = (g["c"] as Vector3) + s.position
-			g["n"] = int(g["n"]) + 1
-			if (s.flags & Soldier.F_SHOOTING) != 0:
-				g.firing += 1
-			if (s.flags & (Soldier.F_SUPP | Soldier.F_PINNED)) != 0:
-				g.supp += 1
-			if (s.flags & Soldier.F_LEADER) != 0:
-				g["lead"] = s
-	for sid in _groups:
-		var g: Dictionary = _groups[sid]
-		g.symbol = MapSymbols.squad_symbol(g.mem)
-		g.callsign = Squad.callsign_of(g.team, int(sid)).to_upper()
-		if int(g["n"]) > 0:
-			g["c"] = (g["c"] as Vector3) / float(g["n"])
+		var mem: Array = members.get(s.sid, [])
+		if mem.is_empty():
+			members[s.sid] = mem
+		mem.append(s)
+	for sid in members:
+		var mem: Array = members[sid]
+		var c := Vector3.ZERO
+		var n := 0
+		var firing := 0
+		var supp := 0
+		var lead: Soldier = null
+		var pips := PackedColorArray()
+		pips.resize(mem.size())
+		var i := 0
+		for s: Soldier in mem:
+			if s.life == Soldier.Life.ALIVE:
+				pips[i] = PIP_UP
+				c += s.position
+				n += 1
+				if (s.flags & Soldier.F_SHOOTING) != 0:
+					firing += 1
+				if (s.flags & (Soldier.F_SUPP | Soldier.F_PINNED)) != 0:
+					supp += 1
+				if (s.flags & Soldier.F_LEADER) != 0:
+					lead = s
+			else:
+				pips[i] = PIP_DOWN if s.life == Soldier.Life.DOWNED else PIP_LOST
+			i += 1
+		var team: int = mem[0].team
+		var call_key := (team + 1) * 1000000 + int(sid)
+		var callsign: String = _callsigns.get(call_key, "")
+		if callsign == "":
+			callsign = Squad.callsign_of(team, int(sid)).to_upper()
+			_callsigns[call_key] = callsign
+		_groups[sid] = {"mem": mem, "c": c / float(n) if n > 0 else c, "n": n, "team": team, "lead": lead, "firing": firing, "supp": supp,
+			"pips": pips, "symbol": MapSymbols.squad_symbol(mem), "callsign": callsign}
+
+const PIP_UP := Color(0.92, 0.95, 0.9)  # a squad symbol's strength pips: standing,
+const PIP_DOWN := Color(1, 0.32, 0.26)  # down,
+const PIP_LOST := Color(0.32, 0.32, 0.3)  # lost
+static var _callsigns := {}  # (team + 1) * 1e6 + sid -> its callsign in capitals
 
 func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 	var out := []
@@ -973,6 +991,7 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		return
 	var w := hud.world
 	var now := Time.get_ticks_msec()
+	var vsz := get_viewport().get_visible_rect().size
 	for sid in _groups:
 		var g: Dictionary = _groups[sid]
 		if int(g["n"]) == 0:
@@ -981,7 +1000,6 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		if cam.is_position_behind(p):
 			continue
 		var sp := cam.unproject_position(p)
-		var vsz := get_viewport().get_visible_rect().size
 		if sp.x < -80 or sp.y < -80 or sp.x > vsz.x + 80 or sp.y > vsz.y + 80:
 			continue
 		# squads bunched together: nudge the symbols apart, with a leader line
@@ -1040,8 +1058,11 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		# strength: a pip per man (white standing, red down, grey lost)
 		var py := sp.y + hw * 0.68 + 4.0
 		var px := sp.x - mem.size() * 2.5
-		for pc: Color in g.pips:
-			draw_rect(Rect2(px - 0.5, py - 0.5, 5, 4), Color(0, 0, 0, 0.6 * a))
+		var pips: PackedColorArray = g.pips
+		# (one dark strip under them all: the same as a dark edge round each,
+		# since they sit edge to edge, at a draw call rather than one a man)
+		draw_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
+		for pc: Color in pips:
 			draw_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
 			px += 5.0
 		var ty := py + 15.0
@@ -1066,8 +1087,7 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			continue
 		var vs3: Array = MapSymbols.vehicle_symbol(v.vkind)
 		var vp := cam.unproject_position(p2)
-		var vsz2 := get_viewport().get_visible_rect().size
-		if vp.x < -80 or vp.y < -80 or vp.x > vsz2.x + 80 or vp.y > vsz2.y + 80:
+		if vp.x < -80 or vp.y < -80 or vp.x > vsz.x + 80 or vp.y > vsz.y + 80:
 			continue
 		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
 		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:

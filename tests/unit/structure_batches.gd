@@ -285,3 +285,43 @@ func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
 	view._exit_tree()
 	check(view._batch_jobs.is_empty() and view._stale_meshes.is_empty(), "nothing is left on a worker when the view goes")
 	w.free()
+
+
+## Pieces that come into view after their cell's block was merged gather into
+## a further block of that cell, rather than each drawing on its own for good.
+func test_late_pieces_merge_into_a_further_block() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	for id in [1, 2]:
+		view._queue_draw_batch(wall(w, id, Vector3(id * 4, 0, 3)))
+	view._build_draw_batch(Vector2i.ZERO)
+	assert(view._draw_members.size() == 2)
+	var late: Array[Structure] = []
+	for id in [3, 4, 5]:
+		var st := wall(w, id, Vector3(id * 4, 0, 9))
+		late.append(st)
+		view._queue_draw_batch(st)
+	var key := Vector3i(0, 0, 1)
+	assert((view._draw_waiting[key] as Dictionary).size() == 3, "Latecomers wait for a block of their own")
+	assert(not view.warming() or view.center == Vector2i(-999, -999), "Latecomers never hold the loading screen")
+	for frame in 240:
+		view.merge_ready_blocks()
+		if view._draw_batches.has(key):
+			break
+		await get_tree().process_frame
+	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Latecomers merge into a further block of the cell")
+	for st in late:
+		assert(not st.model.get_child(0).visible, "A merged latecomer does not draw twice")
+	view.unbatch(late[0])
+	assert(late[0].model.get_child(0).visible and not late[1].model.get_child(0).visible, "One latecomer leaving shows only its own meshes")
+	assert(view._draw_members.size() == 4 and view._draw_batches.has(Vector2i.ZERO) and view._draw_batches.has(key))
+	view._queue_draw_batch(late[0])
+	assert(not view._draw_waiting.has(Vector3i(0, 0, 2)), "A changed piece stays out, as in a first block")
+	var straggler := wall(w, 9, Vector3(30, 0, 30))
+	view._queue_draw_batch(straggler)
+	view.merge_ready_blocks()
+	assert(not view._draw_batches.has(Vector3i(0, 0, 2)) and straggler.model.get_child(0).visible, "A lone straggler is not worth a block")
+	w.free()
