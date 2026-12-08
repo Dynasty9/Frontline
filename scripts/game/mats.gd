@@ -324,6 +324,24 @@ static func shader() -> Shader:
 	return _shader
 
 
+static var _cut_shader: Shader
+
+## The surface shader for paving (see paving()): the same, but cut away over a
+## crater or trench. Only paving needs the hole, and a shader that can discard
+## loses the depth-only shadow and prepass draw Godot gives every opaque one,
+## so the walls, vehicles and props everywhere else are drawn with the shader
+## that never discards.
+static func cut_shader() -> Shader:
+	if _cut_shader == null:
+		_cut_shader = CloudShadow.make("#define CRATER_CUT\n" + surface_source(), SURFACE_FLAGS)
+	return _cut_shader
+
+
+## Whether a shader is the shared surface shader (either form).
+static func is_surface(sh: Shader) -> bool:
+	return sh != null and (sh == shader() or sh == _cut_shader)
+
+
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
 	var surface: String = _with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
@@ -453,7 +471,6 @@ static func set_melt(spots: PackedVector4Array) -> void:
 ## snow_k (Vehicle._snow_view, Structure.melt_snow).
 static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	var surface := shader()
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -463,7 +480,7 @@ static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 			continue
 		for si in maxi(1, mi.get_surface_override_material_count()):
 			var m := base_of(mi.material_override if mi.material_override else mi.get_active_material(si)) as ShaderMaterial
-			if m and m.shader == surface:
+			if m and is_surface(m.shader):
 				out.append(mi)
 				break
 	return out
@@ -539,6 +556,8 @@ static func paving(kind: String) -> ShaderMaterial:
 	if _paving.has(kind):
 		return _paving[kind]
 	var m := get_mat(kind).duplicate() as ShaderMaterial
+	if m.shader == shader():
+		m.shader = cut_shader()
 	if kind == "asphalt" or kind == "road_paint":
 		# Match the road ribbons' transparent lighting pass at junctions (and
 		# where paint has worn through to them); markings draw over both.
@@ -693,7 +712,7 @@ static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 		return _vc_cache[id]
 	var v := m.duplicate() as ShaderMaterial
 	v.set_shader_parameter("use_vcolor", true)
-	if v.shader == shader():
+	if is_surface(v.shader):
 		v.set_shader_parameter("vcolor_k", VC_K)
 	_vc_cache[id] = v
 	return v
@@ -1440,7 +1459,7 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
 				var vc0: bool = sm0 != null and sm0.get_shader_parameter("use_vcolor") == true
-				if sm0 == null or not (sm0.shader == shader() or sm0 == _foliage or (vc0 and (sm0.shader == shader() or sm0.shader == foliage().shader))) or (vc0 and not remerge):
+				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
 					# A vehicle's merged mesh can hold one part drawn with a shader
 					# of its own (a fighter's tinted canopy): far off it's a few
 					# dark pixels, so the distant mesh draws it as glass, rather
@@ -1508,7 +1527,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			if vc:
 				var kp = sm.get_shader_parameter("vcolor_k")
 				fk = 1.0 / float(kp) if kp != null else 1.0
-			elif sm.shader == shader():
+			elif is_surface(sm.shader):
 				fk = 1.0 / VC_K
 			var cols := PackedColorArray()
 			cols.resize(verts.size())
@@ -2419,12 +2438,15 @@ void vertex() {
 }
 
 void fragment() {
+	#ifdef CRATER_CUT
+	// (paving only, Mats.cut_shader: the hole a crater or trench leaves in it)
 	if (crater_cut) {
 		vec2 cuv = (wpos.xz + crater_half) / (crater_half * 2.0);
 		if (terrain_height(crater_tex, cuv) - terrain_geology(crater_tex, cuv) < -0.07 || texture(trench_tex, cuv).r > 0.5) {
 			discard;
 		}
 	}
+	#endif
 	vec3 an = abs(tn);
 	// A vehicle's height above where it stands, in its own frame, so its dust
 	// and mud ride with it and keep their line however the hull pitches and
