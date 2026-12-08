@@ -325,3 +325,38 @@ func test_late_pieces_merge_into_a_further_block() -> void:
 	view.merge_ready_blocks()
 	assert(not view._draw_batches.has(Vector3i(0, 0, 2)) and straggler.model.get_child(0).visible, "A lone straggler is not worth a block")
 	w.free()
+
+
+func test_changed_pieces_merge_again_once_they_settle() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var walls: Array[Structure] = []
+	for id in [1, 2, 3, 4, 5]:
+		var st := wall(w, id, Vector3(id * 4, 0, 3))
+		w.entities[id] = st
+		walls.append(st)
+		view._queue_draw_batch(st)
+	view._build_draw_batch(Vector2i.ZERO)
+	assert(view._draw_members.size() == 5)
+	for st in walls.slice(0, 3):
+		view.unbatch(st)  # (holed by a shell)
+	assert(view._draw_broken.size() == 3 and walls[0].model.get_child(0).visible)
+	view._requeue_settled()
+	assert(view._draw_broken.size() == 3, "A piece just changed stays out: it may change again")
+	for id: int in view._draw_broken:
+		view._draw_broken[id] = int(view._draw_broken[id]) - StructureView.SETTLE_MS
+	view._requeue_settled()
+	assert(view._draw_broken.is_empty())
+	var key := Vector3i(0, 0, 1)
+	for frame in 240:
+		view.merge_ready_blocks()
+		if view._draw_batches.has(key):
+			break
+		await get_tree().process_frame
+	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Settled pieces merge into a further block of their cell")
+	for st in walls:
+		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
+	w.free()

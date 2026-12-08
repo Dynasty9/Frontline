@@ -28,7 +28,15 @@ const BATCHED_KINDS: Array[String] = ["house_wall", "floor", "crates", "low_wall
 var _draw_waiting := {}
 var _draw_batches := {}
 var _draw_members := {}
+## Pieces taken out of their block when they changed (a wall holed, a tree
+## burnt), eid -> when, in msec of the view's clock. They used to stay out
+## for good: after a town fight some eighty walls drew on their own, fifteen
+## to twenty parts each, the largest share of the scenery's draw calls. Once
+## one has been left alone for SETTLE_MS it goes back to be merged into a
+## later block of its cell (with LATE_MIN others).
 var _draw_broken := {}
+const SETTLE_MS := 15000
+var _settle_next_ms := 0
 ## Blocks being merged a few pieces a frame: draw cell -> BatchJob. Merging
 ## a block reads every piece's triangles back, a millisecond or two apiece
 ## (the graphics card is waited on for a piece it holds), and a block of
@@ -562,9 +570,26 @@ func _process(_dt: float) -> void:
 		_hide_some()
 	if not _stale_meshes.is_empty():
 		_see_out_meshes()
+	if not _draw_broken.is_empty() and Time.get_ticks_msec() >= _settle_next_ms:
+		_settle_next_ms = Time.get_ticks_msec() + 1000
+		_requeue_settled()
 	merge_ready_blocks()
 	world.vp("scenery construction", started)
 	_build_vehicles()
+
+
+## The changed pieces left alone long enough, back in line to be merged.
+func _requeue_settled() -> void:
+	var now := Time.get_ticks_msec()
+	for id: int in _draw_broken.keys():
+		if now - int(_draw_broken[id]) < SETTLE_MS:
+			continue
+		var st = world.entities.get(id)
+		if not is_instance_valid(st) or st.gone:
+			_draw_broken.erase(id)
+		elif _batchable(st):
+			_draw_broken.erase(id)
+			_queue_draw_batch(st)
 
 
 ## Merges the waiting blocks that are wholly built, a few pieces at a time,
@@ -909,8 +934,43 @@ func unbatch(st: Structure, leaving := false) -> void:
 	(batch.members as Dictionary).erase(st.eid)
 	_draw_members.erase(st.eid)
 	if not leaving:
-		_draw_broken[st.eid] = true
+		_draw_broken[st.eid] = Time.get_ticks_msec()
 	if batch.members.is_empty():
 		(batch.node as Node3D).visible = false
 		(batch.node as Node3D).queue_free()
 		_draw_batches.erase(cell)
+
+
+## Why the scenery of the merged kinds that's drawn on its own isn't in a
+## block, kind -> reason -> how many (the benchmark's --draw-census).
+func unmerged_reasons() -> Dictionary:
+	var out := {}
+	for st in world.structures:
+		if not is_instance_valid(st) or st.gone or st.model == null or not st.view_active or not (st.skind in BATCHED_KINDS) or _draw_members.has(st.eid):
+			continue
+		var why := "other"
+		if _draw_broken.has(st.eid):
+			why = "changed"
+		elif st.team >= 0:
+			why = "owned"
+		elif not st.built:
+			why = "unbuilt"
+		elif st.burnt or st.burn > 0.0:
+			why = "burning"
+		elif st._char > 0.0:
+			why = "scorched"
+		elif st.toss != null:
+			why = "tossed"
+		elif _draw_waiting.has(_draw_cell(st)) or _draw_waiting.has(Vector3i(_draw_cell(st).x, _draw_cell(st).y, int(_late_blocks.get(_draw_cell(st), 0)) + 1)):
+			why = "waiting"
+		else:
+			for m in st.model.find_children("*", "MeshInstance3D", true, false):
+				var mesh := (m as MeshInstance3D).mesh
+				for i in (mesh.get_surface_count() if mesh else 0):
+					var mat := (m as MeshInstance3D).get_active_material(i) as ShaderMaterial
+					if mat and mat.get_shader_parameter("local_space") == true:
+						why = "local_space"
+		var row: Dictionary = out.get(st.skind, {})
+		row[why] = int(row.get(why, 0)) + 1
+		out[st.skind] = row
+	return out
