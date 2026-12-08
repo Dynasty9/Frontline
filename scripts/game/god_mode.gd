@@ -98,8 +98,17 @@ static func allowed(w: World, peer: int) -> bool:
 	return true
 
 
-## (host) One of god mode's orders: "god" (on / off: the fog of war lifted for
-## this player), "god_place" (what, key, pos, yaw) or "god_remove" (ids).
+## The orders the host takes only from a player alone in the battle.
+const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply"]
+## The most supply one order hands out, and what it hands out if not told.
+const SUPPLY_MOST := 100000
+const SUPPLY_DEFAULT := 1000
+
+
+## (host) One of god mode's orders (the console's god, win, lose and supply):
+## "god" (on / off: the fog of war lifted for this player), "god_place" (what,
+## key, pos, yaw), "god_remove" (ids), "god_end" (win: the battle won or lost
+## there and then) or "god_supply" (amount, to the player's own FOBs).
 static func execute(w: World, peer: int, d: Dictionary) -> void:
 	if not allowed(w, peer):
 		if peer > 0:
@@ -120,6 +129,10 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 			for i in mini(ids.size(), REMOVE_MOST):
 				if remove(w, w.entities.get(int(ids[i]))):
 					w.stat("god_removed")
+		"god_end":
+			end_battle(w, peer, bool(d.get("win", true)))
+		"god_supply":
+			give_supply(w, peer, int(d.get("amount", SUPPLY_DEFAULT)))
 	# A held battle sends nothing until it runs on (World._simulate flushes
 	# each tick): send what changed now, so the editor sees it at once.
 	if Engine.time_scale <= 0.0:
@@ -185,6 +198,44 @@ static func _men(w: World, sq: Squad, members: Array, p: Vector3, heading: float
 		i += 1
 	sq.order_pos = p
 	sq.facing = face
+
+
+## (host) Ends the battle there and then, won or lost for the player's side. A
+## mission ends as its own way does (accomplished or failed, the objectives as
+## they stand); a battle goes to the side that "won" it.
+static func end_battle(w: World, peer: int, win: bool) -> bool:
+	if w.winner >= 0:
+		return false
+	var side := w.team_of_peer(peer)
+	if w.mission:
+		w.mission._finish(win, "Ended from the console.")
+	elif side >= 0:
+		w.declare_winner(side if win else 1 - side)
+	else:
+		# (an observer has no side to win or lose for)
+		w.send_msg_to(peer, "alert", "You're watching: there's no side of yours to win or lose.")
+		return false
+	w.stat("god_won" if win else "god_lost")
+	return true
+
+
+## (host) Supply for the player's side, shared out among its FOBs that stand
+## (as if lorries had brought it). False if it has none to put it in.
+static func give_supply(w: World, peer: int, amount: int) -> bool:
+	var side := w.team_of_peer(peer)
+	var fobs: Array = w.rules.fobs(side, false) if side >= 0 else []
+	if fobs.is_empty():
+		w.send_msg_to(peer, "alert", "No FOB of yours to put supply in." if side >= 0 else "You're watching: there's no side of yours to supply.")
+		return false
+	amount = clampi(amount, 1, SUPPLY_MOST)
+	var each := amount / fobs.size()
+	for i in fobs.size():
+		var f: Structure = fobs[i]
+		f.supply += float(each + (amount - each * fobs.size() if i == 0 else 0))
+		f.net_dirty = true
+	w.stat("god_supply")
+	w.send_msg_to(peer, "info", "%d supply delivered to your FOBs." % amount)
+	return true
 
 
 ## (host) Takes a soldier or a vehicle off the field, and whoever rides in the

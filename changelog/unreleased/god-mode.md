@@ -1,6 +1,6 @@
 +++
 title = "God mode: set the scene yourself"
-summary = "Type god in the console in a battle you're playing alone and put soldiers, squads and vehicles of either side wherever you click, turned the way you like, or take them off the field again."
+summary = "Type god in the console in a battle you're playing alone and put soldiers, squads and vehicles of either side wherever you click, turned the way you like, or take them off the field again. New win, lose and supply commands end the battle or top up your FOBs."
 kind = "new"
 
 [[screenshots]]
@@ -18,5 +18,7 @@ caption = "God mode's panel on the right: pick a side, a soldier, squad or vehic
   left click removes too.
 - **Hold the battle still** with the panel's Pause button (or the usual pause key) while you set things up.
 - **See everything:** while god mode is on you see both sides, fog of war or not.
-- **Only on your own:** it works in battles you play alone against the AI, not in multiplayer or a
+- **Win, lose, supply:** `win` and `lose` end the battle there and then (a mission counts as accomplished or
+  failed), and `supply 500` shares that much supply among your FOBs (1000 if you give no number).
+- **Only on your own:** god mode and these commands work in battles you play alone against the AI, not in multiplayer or a
   replay. Every key can be changed in Settings > Controls, under God mode.

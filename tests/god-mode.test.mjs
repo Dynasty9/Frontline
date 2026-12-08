@@ -57,3 +57,25 @@ test("an AI commander can't use it, nor can anything off the map or not in the t
   await game.order(1, "god_remove", { ids: [soldiers[0].id] });
   assert.equal(await count(), n, "and nobody gone");
 });
+
+// The console's cheats, typed as a player would: supply for your own FOBs, and
+// the battle won or lost there and then.
+test("supply typed into the console reaches your FOBs", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const before = (await game.query("world")).supply[0];
+  const out = await game.console("supply 750");
+  assert.ok(out.join(" ").includes("750"), out.join("\n"));
+  const after = (await game.query("world")).supply[0];
+  assert.equal(after - before, 750, `the Coalition's FOBs hold ${after} (from ${before})`);
+  assert.ok((await game.console("supply lots")).join(" ").includes("whole number"), "a bad amount is refused");
+});
+
+test("win and lose end the battle for your side", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  await game.console("win");
+  assert.equal((await game.query("world")).winner, 0, "the Coalition (yours) won");
+  assert.ok((await game.console("lose")).join(" ").includes("already over"), "and it stays over");
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  await game.console("lose");
+  assert.equal((await game.query("world")).winner, 1, "the Rebels won");
+});

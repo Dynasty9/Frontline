@@ -22,6 +22,9 @@ const LIST := [
 	["net", "", "The connection: round trip, packet loss, data in and out."],
 	["errors", "", "Engine errors and warnings logged since the game started, by kind (a flood of them slows the game)."],
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
+	["win", "", "Wins the battle (or accomplishes the mission) there and then (on your own)."],
+	["lose", "", "Loses the battle (or fails the mission) there and then (on your own)."],
+	["supply", "[AMOUNT]", "Delivers supply to your FOBs, 1000 unless told (on your own)."],
 	["god", "[on | off]", "God mode (on your own): put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
@@ -125,6 +128,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["quick", "stop"]
 		"god":
 			return ["on", "off"]
+		"supply":
+			return ["500", "1000", "5000"]
 		"hitches":
 			return ["clear", "auto"]
 		"draw":
@@ -555,6 +560,58 @@ func c_pause(_a: PackedStringArray) -> void:
 		return
 	w.director.toggle_pause()
 	con.out("Battle %s." % ("paused: the frame rate now is the cost of drawing it alone" if w.director.speed_i == 0 else "resumed"))
+
+
+## The battle, if the console's cheats may touch it: one you're playing alone
+## (the host checks again: GodMode.allowed). Says why not, and null, if not.
+func _solo_battle() -> Node3D:
+	var w := con.probe.world()
+	if w == null or w.get("god_peers") == null:
+		con.bad("No battle running.")
+		return null
+	if w.settings.get("replay", false):
+		con.bad("A replay can't be changed.")
+		return null
+	if not (LocalServer.connected or (w.srv and w.multiplayer.get_peers().is_empty())):
+		con.bad("Only in a battle you're playing alone.")
+		return null
+	return w
+
+
+func c_win(_a: PackedStringArray) -> void:
+	_end(true)
+
+
+func c_lose(_a: PackedStringArray) -> void:
+	_end(false)
+
+
+func _end(win: bool) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if int(w.winner) >= 0:
+		con.bad("The battle is already over.")
+		return
+	if int(w.local_team) < 0 and w.get("mission") == null:
+		con.bad("You're watching: there's no side of yours to %s." % ("win" if win else "lose"))
+		return
+	w.send_cmd({"t": "god_end", "win": win})
+	con.out("Battle %s." % ("won" if win else "lost"))
+
+
+func c_supply(a: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var amount := 1000
+	if not a.is_empty():
+		if not a[0].is_valid_int() or a[0].to_int() <= 0:
+			con.bad("supply takes a whole number above 0, for example supply 500.")
+			return
+		amount = mini(a[0].to_int(), 100000)
+	w.send_cmd({"t": "god_supply", "amount": amount})
+	con.out("Sent %d supply to your FOBs." % amount)
 
 
 func c_god(a: PackedStringArray) -> void:

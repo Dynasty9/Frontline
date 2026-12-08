@@ -345,6 +345,9 @@ a player is driving, nor a player's own body). The panel's Pause holds the battl
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
+- **Win, lose, supply.** The console's `win` and `lose` end the battle there and then for the player's side (a
+  mission through its own end, accomplished or failed), and `supply [AMOUNT]` shares supply out among his FOBs
+  that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.
 - **No fog of war** while it's on: the host sends that player everything (`World.god_peers`), so a squad put down
   behind the enemy's lines doesn't vanish from view, and a held battle sends what changed at once.
 
