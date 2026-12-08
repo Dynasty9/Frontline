@@ -30,3 +30,23 @@ func test_the_gentler_lights_give_their_energy_as_it_is() -> void:
 	l.omni_attenuation = 1.4  # (a fire's glow)
 	check(is_equal_approx(AirLights.steady_energy(l), 4.0), "a fire's glow is unchanged")
 	l.free()
+
+
+## A star shell's light on its own smoke (flare_smoke.gdshader, local_at): what
+## reaches a puff d metres from the charge.
+func _smoke_light(d: float) -> float:
+	var h := Atmosphere.FLARE_SMOKE_HALF
+	return Atmosphere.FLARE_SMOKE_LIGHT.y * h * h / (h * h + d * d)
+
+
+func test_a_flare_blazes_its_smoke_beside_it_and_dims_it_up_the_column() -> void:
+	check(_smoke_light(0.5) > 3.0, "beside the charge the smoke is white-hot (%.2f)" % _smoke_light(0.5))
+	check(_smoke_light(10.0) < 0.25, "ten metres up it is dim (%.2f)" % _smoke_light(10.0))
+	check(_smoke_light(Atmosphere.FLARE_SMOKE_HALF) * 2.0 - Atmosphere.FLARE_SMOKE_LIGHT.y < 0.01, "halved at FLARE_SMOKE_HALF")
+
+
+func test_a_flare_canopy_is_lit_but_not_burnt_white() -> void:
+	# (its cloth at the crown, the brightest part, under the tonemapper's white)
+	var crown := 0.78 * Atmosphere.FLARE_CLOTH_GLOW
+	check(crown > 0.6 and crown < 1.4, "the crown of the canopy draws at %.2f" % crown)
+	check(Atmosphere.FLARE_CLOTH_SHADER.contains("unshaded"), "the charge's 3000 never lights the canopy itself")

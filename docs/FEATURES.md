@@ -649,7 +649,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   comes down. The host bursts each flare from the battle's seed and sends it once (burst point, time, burn and
   swing); where it is at any moment is worked out from those alone, so every player, a replay and the host's rules
   agree. Its light scatters in the volumetric haze (a halo round the charge, shafts past trees and houses), and the
-  nearest two cast shadows. The **AI commander** fights by flarelight at night: where its squads hear fire they can't
+  nearest two cast shadows. The charge lights its own smoke as real light falls off: blazing white beside it, a
+  dim grey column higher up, standing 13 s over its path; the canopy above glows in its light, brightest at the
+  crown, its twelve gores' seams showing. The **AI commander** fights by flarelight at night: where its squads hear fire they can't
   see, or have just lost sight of an enemy, and nothing is burning overhead, it has a mortar team (or a crewed pit,
   or the battery behind the lines) put a star shell up, aimed a little upwind so it drifts over the spot.
 - **Watchtowers** see over the hedges and roofs: 85 m, and 115 m with a lookout up it (any idle soldier beside it

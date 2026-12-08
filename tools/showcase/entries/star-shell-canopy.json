@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/star-shell-canopy.md",
+  "title": "Star shells hang under a real parachute",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "An illumination flare's parachute no longer burns to a flat white disc, and its smoke no longer glows as one white rope: the canopy glows in the charge's light with its gores showing, and the smoke blazes beside the charge and dims up the column.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=convoy --seed=3 at night, a star shell burst over (-12, 0) at 1 s (FL_DEBUG_FLARE_AT=-12,0,1), seen at 30 s when it hangs 25 m over (25, 12). Before from 7aef044b (main), after from this branch; the flare's path comes from the seed and is the same in both.",
+  "rationale": "The change is how the canopy and the smoke are lit, which a matched still pair shows directly: a close crop for the cloth, seams and lines, and a wider one for the smoke column.",
+  "source_ref": "dines/projectiles-round7 (Godot 4.7.2, Windows). Frames from --screenshot, composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/star-shell-canopy/canopy-before-after.jpg",
+      "sha256": "becb683841fe77b7c4033a9505ba37946be923c59d34ebe04ca92588ad2a4d48",
+      "caption": "Before | after: crops x640-1000 y0-220 scaled to 720x440: --preset=high (tools/launch.py look) --scenario=convoy --seed=3 --mood=night --nohud --focus=25,12 --zoom=25 --pitch=15 --shot-at=30."
+    },
+    {
+      "file": "changelog/unreleased/star-shell-canopy/flare-before-after.jpg",
+      "sha256": "5acb7fb17e64334ed323166246e1de8f8fee7e8a2caedb3512c4703ff0845c0c",
+      "caption": "Before | after: crops x420-1180 y60-560: --preset=high (tools/launch.py look) --scenario=convoy --seed=3 --mood=night --nohud --focus=25,12 --zoom=60 --pitch=10 --shot-at=30."
+    }
+  ],
+  "output": null
+}

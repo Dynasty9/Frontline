@@ -1106,7 +1106,9 @@ func _setup_snow() -> void:
 # --- illumination flares (Flares): drifting down, swinging under their chutes ----
 
 static var _flare_canopy_mesh: ArrayMesh
+static var _flare_cloth_shader: Shader
 var _flare_glow_mat: ShaderMaterial
+var _flare_line_mat: StandardMaterial3D
 var _flare_views := {}  # flare id -> [root, hang, light, glow, trail, charge]
 ## Magnesium burns a hard, cold, bluish white, far whiter than fire; the light
 ## is the brightest thing on a night battlefield.
@@ -1121,6 +1123,14 @@ const FLARE_RANGE := 160.0
 ## (its light in the volumetric fog: the falloff makes it fierce close to the
 ## charge, a halo round it, and faint shafts further off)
 const FLARE_FOG := 0.03
+## Its light on its own smoke, where the smoke leaves the charge (linear), and
+## how far from the charge that has halved: the smoke beside it blazes white,
+## ten metres up the column it is a dim grey lit from below.
+const FLARE_SMOKE_LIGHT := Vector3(6.0, 6.3, 6.8)
+const FLARE_SMOKE_HALF := 1.6
+## How bright the canopy's underside is in the charge's light (its own light
+## is kept off it: four metres from 3000 it would burn to a flat white disc).
+const FLARE_CLOTH_GLOW := 1.5
 
 
 ## Each flare in the air (world.flares, the same on every player's machine)
@@ -1167,6 +1177,16 @@ func _flares_tick() -> void:
 		glow.scale = Vector3.ONE * (2.4 + 0.25 * sin(age * 31.0)) * b
 		var charge: MeshInstance3D = v[5]
 		charge.visible = b > 0.0
+		Mats.set_inst(v[6], &"glow", snappedf(FLARE_CLOTH_GLOW * b * (0.85 + 0.15 * flick), 0.02))
+		# the smoke is lit from where the charge burns now (in the browser's
+		# renderer a value is a material, so only every half metre there)
+		var smoke: GeometryInstance3D = v[7]
+		if is_instance_valid(smoke):
+			var c := charge.global_position
+			if Mats.per_material:
+				c = c.snapped(Vector3.ONE * 0.5)
+			Mats.set_inst(smoke, &"local_at", Vector4(c.x, c.y, c.z, FLARE_SMOKE_HALF))
+			Mats.set_inst(smoke, &"local_light", FLARE_SMOKE_LIGHT * snappedf(b, 0.05))
 		if age >= life and is_instance_valid(v[4]):
 			for emitter: GeometryInstance3D in (v[4] as Node3D).get_children():
 				Vfx.set_emitting(emitter, false)
@@ -1208,26 +1228,30 @@ func _make_flare() -> Array:
 	root.add_child(hang)
 	var chute := MeshInstance3D.new()
 	chute.mesh = _flare_canopy()
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.70, 0.68, 0.61)
-	cloth.roughness = 0.95
-	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.vertex_color_use_as_albedo = true
-	# (lit from below by its own charge: the cloth glows through)
-	cloth.backlight_enabled = true
-	cloth.backlight = Color(0.5, 0.48, 0.45)
+	if _flare_cloth_shader == null:
+		_flare_cloth_shader = Shader.new()
+		_flare_cloth_shader.code = Mats.code(FLARE_CLOTH_SHADER)
+	var cloth := ShaderMaterial.new()
+	cloth.shader = _flare_cloth_shader
 	chute.material_override = cloth
+	Mats.set_inst(chute, &"glow", 0.0)
 	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)
 	hang.add_child(chute)
 	# shroud lines from the canopy's rim down to the charge
 	var end := Vector3(0, -line_l, 0)
+	if _flare_line_mat == null:
+		# (a lit grey, a little thicker than real cord: one a pixel thin
+		# flickers to dashes as it swings)
+		_flare_line_mat = StandardMaterial3D.new()
+		_flare_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flare_line_mat.albedo_color = Color(0.42, 0.42, 0.4)
 	for i in 8:
 		var a := i * TAU / 8.0
 		var seam := pow(absf(sin(a * 6.0)), 2.0)
 		var radius := 0.9 * (1.0 - 0.035 * seam)
 		var rim := Vector3(cos(a) * radius, 0.045 * seam, sin(a) * radius)
 		var seg := end - rim
-		var line := Res.mi(hang, Res.cyl(0.004, 0.004, seg.length(), 4), Mats.get_mat("canvas_white"), rim + seg * 0.5)
+		var line := Res.mi(hang, Res.cyl(0.009, 0.009, seg.length(), 4), _flare_line_mat, rim + seg * 0.5)
 		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
@@ -1266,11 +1290,39 @@ func _make_flare() -> Array:
 	glow.position = end
 	hang.add_child(glow)
 	var tr: Node3D = null
+	var smoke: GeometryInstance3D = null
 	if world.fx and world.fx.vfx:
 		tr = world.fx.vfx.make_flare_trail()
 		tr.position = end
 		hang.add_child(tr)
-	return [root, hang, l, glow, tr, charge]
+		smoke = tr.get_child(0) as GeometryInstance3D
+	return [root, hang, l, glow, tr, charge, chute, smoke]
+
+
+## The canopy's cloth, lit by the charge hanging under it (glow, set as it
+## burns): seen from below, the inside of the dome bright, brightest at the
+## crown straight over the charge, the gores' seams drawn as darker lines;
+## from above or the side, the light coming through the nylon, dimmer. (It
+## takes no light from the scene: four metres from the charge's 3000 it would
+## burn to a flat white disc.)
+const FLARE_CLOTH_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+instance uniform float glow = 0.0;
+uniform vec3 cloth : source_color = vec3(0.78, 0.77, 0.72);
+void fragment() {
+	float rim = UV.y;  // 0 at the crown, 1 at the hem
+	// the twelve taped seams between the gores (where the mesh pulls the
+	// cloth in), a line a few pixels wide at any distance; the hem's band
+	float d = 1.0 - abs(sin(UV.x * 6.2831853 * 6.0));
+	float seam = (1.0 - smoothstep(0.0, max(fwidth(d) * 1.5, 0.004), d)) * smoothstep(0.08, 0.25, rim);
+	seam = max(seam, smoothstep(0.94, 0.97, rim));
+	float inside = (1.0 - 0.5 * rim * rim) * (1.0 - 0.22 * seam);
+	float through = 0.32 * (1.0 - 0.35 * rim) * (1.0 - 0.4 * seam);
+	float lit = FRONT_FACING ? through : inside;
+	ALBEDO = cloth * (glow * lit + 0.03);
+}
+"""
 
 
 ## A sewn canopy has a rounded crown and scalloped gores, open underneath.
