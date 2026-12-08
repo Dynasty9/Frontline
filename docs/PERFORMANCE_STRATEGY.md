@@ -168,6 +168,26 @@ What's left for quiet men is in two places, and each is a gameplay choice:
 Either one changes the seeded dice again, as the quiet tier did. The other
 option left is an *alert* tier.
 
+**Done (second step: the alert tier, 8 December 2026).** In a big fight nearly
+every squad counts as in combat, so the quiet tier almost never applied there.
+`Soldier._fight_every` now has a middle rate: a man at a halt with nothing in
+his sights, nothing on his hands, no near miss in the last second and no enemy
+within `ALERT_NEAR` (30 m) at his last look runs `_fight_tick` every
+`ALERT_EVERY` (2) ticks, on the time gathered. A target, a near miss or covering
+fire puts him back on every tick at once (`tests/unit/quiet_soldiers.gd`). The
+30 m rule keeps house fighting at full rate. Paired results are under Track B,
+measured together with the smoke change.
+
+**Tried and not kept: a whole-man rest tier.** Running the whole `sim` of a man
+at rest (out of contact for 30 s, nothing near) every sixth tick, while keeping
+his `_think` on its usual schedule, cut idle soldiers from 10.8 to 6.0 ms/tick
+(two pairs, -45%). It changed the tutorial's farm fight: the picket engaged
+later and two men survived, so "skipping ahead does not leave it stuck" failed
+on 4 of 4 seeds (main fails 1 of 4). At every third tick it still failed. Why a
+resting man fights differently was not found; find that first before trying
+again. On `main` an idle soldier already costs about 40% of a fighting one
+(10.8 against 26–30 ms/tick), not the 80% measured before the quiet tier.
+
 ### B. Perception: fewer and cheaper line-of-sight rays
 
 `_scan` checks up to 7 candidates with rays, every other think, for every
@@ -180,6 +200,30 @@ soldier. The work is per *pair*, so it grows with density.
   target cell, eye-height band) for about 0.3 s. Invalidate the cache when the
   terrain or a structure changes (`terrain_updates` already notifies) or when
   smoke appears. Measure the hit rate before keeping it.
+- **Smoke first (done, 8 December 2026).** Counting the sight checks of a
+  480 + 20 combat run showed about 215 `can_see_from` calls a tick, and two
+  thirds of the lines they tested were closed by smoke, not walls. The ray was
+  cast first, and smoke tested only when it came back clear. `Combat.can_see_from`
+  and `clear_line` now test smoke first and cast no ray through it; the answer
+  is the same either way, so the battle is unchanged (the tutorial plays out
+  identically). `smoke_blocks` itself is written out inline with a bounding-box
+  reject, since it now runs about 430 times a tick. The fixture
+  `perception-recheck` counted rays to prove smoke is never cached; it now counts
+  smoke checks and looks in the cache.
+
+  Paired with the alert tier (4 pairs, runs side by side on the 4-core VM, so
+  every figure is higher than a run alone):
+
+  | Case | main | change |
+  | --- | --- | --- |
+  | soldiers, ms/tick | 30.0 / 30.0 / 30.9 / 30.0 | 26.9 / 26.4 / 26.8 / 27.3 |
+  | tick p50 | 39.8 / 40.3 / 41.4 / 39.9 | 36.2 / 34.1 / 37.0 / 38.5 |
+  | tick p95 | 72.2 / 69.3 / 77.6 / 72.2 | 71.1 / 70.9 / 70.7 / 65.8 |
+  | worst tick | 140 / 146 / 157 / 114 | 114 / 120 / 116 / 108 |
+
+  The stress run is not repeatable even with `--fixed-fps 30` (two runs of
+  `main` on one seed end with different kill counts), and `--perf-duration` is
+  wall time, so compare several pairs, never one.
 - **Batch the rays.** Build all of a tick's line-of-sight queries in one array
   and run them through one native call, rather than one ray per `can_see_from`.
   The nearby-unit prototype failed on per-object calls. A batched, numeric,

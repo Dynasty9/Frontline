@@ -69,11 +69,11 @@ func _on_draw() -> void:
 # --- what the instruments read ------------------------------------------------------------
 
 func kmh() -> float:
-	return (Defs.flat(v.velocity).length() if v.is_air() else absf(v.speed)) * 3.6
+	return (Defs.flat(v.velocity).length() if v.is_heli() else absf(v.speed)) * 3.6
 
 
 func reversing() -> bool:
-	return not v.is_air() and v.speed < -0.2
+	return not v.is_heli() and v.speed < -0.2
 
 
 ## The hull's heading in degrees, 0 north (up the map), clockwise.
@@ -128,7 +128,7 @@ func weapons() -> Array:
 		out.append(["ATGM", "%d" % int(t.atgm), float(t.atgm_ready) if int(t.atgm) > 0 else 0.0])
 	if d.has("sam"):
 		out.append(["SAM", "%d" % int(t.sam), float(t.sam_ready) if int(t.sam) > 0 else 0.0])
-	if int(d.get("armor", 0)) >= 1 and not v.is_air():
+	if int(d.get("armor", 0)) >= 1 and not v.is_heli():
 		out.append(["SMOKE", "%d" % int(t.smoke), 1.0 if int(t.smoke) > 0 else 0.0])
 	return out
 
@@ -421,7 +421,7 @@ func part_fields(ci: CanvasItem, at: Vector2, names: Array) -> void:
 func controls() -> Array:
 	var d := v.vdef
 	var out := []
-	if v.is_air():
+	if v.is_heli():
 		out.append(["flying", [["@mouse", "look: the nose follows"], ["fly_fwd", "forward"], ["fly_back", "back"],
 			["fly_left", "slide left"], ["fly_right", "slide right"], ["fly_up", "climb"], ["fly_down", "descend"],
 			["fly_turn_left", "turn left"], ["fly_turn_right", "turn right"], ["fly_free_look", "free look"],
@@ -450,7 +450,7 @@ func controls() -> Array:
 		if d.has("atgm") or d.has("sam"):
 			arms.append(["pilot_missile", "missile"])
 		arms.append(["pilot_zoom", "sight zoom"])
-	if int(d.get("armor", 0)) >= 1 and not v.is_air():
+	if int(d.get("armor", 0)) >= 1 and not v.is_heli():
 		arms.append(["pilot_smoke", "smoke"])
 	if not arms.is_empty():
 		out.append(["weapons", arms])
@@ -583,7 +583,7 @@ func draw_status(ci: CanvasItem, at: Vector2) -> void:
 	var speed := "%3d" % int(round(kmh()))
 	var w := UiKit.mono_at(ci, Vector2(at.x, y), speed, 26, UiKit.TEXT)
 	UiKit.caps_at(ci, Vector2(at.x + w + 6.0, y), "km/h" + ("  rev" if reversing() else ""), 11, UiKit.FAINT)
-	if v.is_air():
+	if v.is_heli():
 		var alt := "%3d" % int(round(agl()))
 		var aw := UiKit.mono_at(ci, Vector2(at.x + 130.0, y), alt, 26, UiKit.TEXT)
 		UiKit.caps_at(ci, Vector2(at.x + 130.0 + aw + 6.0, y), "m agl", 11, UiKit.FAINT)

@@ -86,6 +86,8 @@ var ladder_contacts := {}
 var camo_pattern := ""
 var camo_gear: Variant = null
 var camo_seed := Vector2.ZERO
+## His side's key colour from afar (Mats.man_key; a negative red: none).
+var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
@@ -113,12 +115,14 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				if camo_pattern != "" or camo_gear != null:
 					# his uniform reprinted in his side's camouflage (Camo), lit
 					# by the light probes like the rest of him
-					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear))
+					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key))
 					if not Mats.per_material:
 						mesh.set_instance_shader_parameter(&"camo_seed", camo_seed)
 					continue
 				# (the same, reading the light probes: a man indoors or under trees takes their shade)
-				mesh.set_surface_override_material(surface, LightProbes.skin_material(material))
+				var skin := LightProbes.skin_material(material)
+				skin.set_shader_parameter("man_key", side_key)
+				mesh.set_surface_override_material(surface, skin)
 
 	skeleton = visual.find_children("*", "Skeleton3D", true, false)[0]
 	for player in visual.find_children("*", "AnimationPlayer", true, false):
