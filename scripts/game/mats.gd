@@ -3175,6 +3175,12 @@ void fragment() {
 		float bulge = mix(0.6, clamp(1.0 - d * d * 2.4, 0.0, 1.0), keep(bs.y, px));
 		float weave = ((sin(uv.x * 420.0) * sin(uv.y * 420.0)) * 0.5 + 0.5 - 0.5) * keep(0.015, px) + 0.5;
 		col = mix(col_b, col_a, bulge * 0.7 + 0.3) * (0.88 + 0.18 * tnoise(uv * 13.0 + off) + weave * 0.04);
+		// no two bags alike: filled from different stacks, some new, some a
+		// season old and grey-green with weather and dirt (a wall of one
+		// clean colour reads as stacked bricks)
+		vec2 bag = vec2(floor(q.x), row) + off;
+		float age = mix(0.5, h12(bag * 1.31 + 7.7), keep(bs.y, px));
+		col *= mix(vec3(0.72, 0.72, 0.66), vec3(1.0, 0.97, 0.92), age) * mix(1.0, 0.86 + 0.2 * h12(bag + 3.3), keep(bs.y, px));
 		h = bulge;
 		r = 0.97;
 	} else if (pattern == 5) {
@@ -4226,6 +4232,7 @@ global uniform float snow_cover;  // (see SURFACE_SHADER)
 
 varying vec3 lpos;
 varying float shade;
+varying vec2 tone;  // (leaf cards) this crown's and this stand's own shade of green
 
 float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) {
@@ -4246,6 +4253,11 @@ void vertex() {
 	VERTEX.z += sway * 0.6;
 	lpos = wp;
 	shade = clamp(NORMAL.y * 0.35 + 0.65, 0.0, 1.0);
+	// No two trees in a wood are one green, and a stand on wet ground is a
+	// deeper green than one on a dry bank: a tree-sized and a stand-sized
+	// blot of colour, worked out per corner (cheaper than per pixel).
+	tone = vec2(0.5);
+	if (leaf_cards) { tone = vec2(n3(wp * 0.16 + 3.7), n3(wp * 0.017 + 17.0)); }
 	// Leaf cards keep soft canopy lighting when the browser skips fragment normals.
 	if (leaf_cards && vertex_lit) {
 		vec3 canopy_normal = MODEL_NORMAL_MATRIX * NORMAL;
@@ -4286,6 +4298,9 @@ void fragment() {
 		if (photo.a < 0.22) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
+		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);
+		c *= mix(vec3(1.0), warm > 0.0 ? vec3(1.22, 1.08, 0.7) : vec3(0.78, 0.9, 0.92), abs(warm));
+		c *= 0.72 + 0.56 * tone.x;
 	}
 	c = mix(c, c * vec3(1.15, 1.1, 0.7), smoothstep(0.55, 0.8, gaps) * 0.5);
 	if (scorch > 0.0) {

@@ -2587,10 +2587,13 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
 	var template := _tree_shape(kind, conifer, snag, shape)
-	# its own turn about the trunk, and a tenth bigger or smaller
+	# its own turn about the trunk, up to a sixth bigger or smaller, and its
+	# crown a little wider one way than the other (so the same shape twice in
+	# a row doesn't show)
 	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
-	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
-	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size, size)), Vector3.ZERO)
+	var size := 0.84 + 0.32 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
+	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
 		var copy := part.duplicate() as Node3D
 		for meta in part.get_meta_list():
@@ -2676,17 +2679,87 @@ static func _scan(path: String) -> Mesh:
 	return mesh
 
 
+## A scanned part at one of the lighter levels of detail its import baked.
+## Merged into blocks, a tree is drawn whole at every distance (no engine LOD
+## picks for it), so the parts the leaves hide (a fir's trunk and boughs, a
+## field tree's trunk) are planted at their first reduced level: half the
+## corners, the same outline under the crown.
+static func _scan_lod(path: String, lod: int) -> Mesh:
+	var key := "%s#%d" % [path, lod]
+	var mesh: Mesh = _scans.get(key)
+	if mesh != null:
+		return mesh
+	var full := _scan(path)
+	var reduced := ArrayMesh.new()
+	for si in full.get_surface_count():
+		var arrays := full.surface_get_arrays(si)
+		var surface: Dictionary = RenderingServer.mesh_get_surface(full.get_rid(), si)
+		var lods: Array = surface.get("lods", [])
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if lod < lods.size() and not indices.is_empty():
+			var data: PackedByteArray = lods[lod]["index_data"]
+			var wide: bool = (surface["index_data"] as PackedByteArray).size() >= indices.size() * 4
+			var picked := PackedInt32Array()
+			picked.resize(data.size() / (4 if wide else 2))
+			for i in picked.size():
+				picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
+			arrays[Mesh.ARRAY_INDEX] = picked
+		reduced.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_scans[key] = reduced
+	return reduced
+
+
+## The greens a field tree's leaves come in (the photographed leaf, tinted):
+## the yellow green of a young or sunlit crown, a deep summer green, an
+## olive, a blue-grey green, and one already turning. A row of trees in a real
+## field is never one colour.
+const LEAF_PALETTE: Array[Color] = [Color(0.18, 0.26, 0.12), Color(0.22, 0.29, 0.1), Color(0.14, 0.22, 0.11),
+	Color(0.2, 0.24, 0.11), Color(0.15, 0.23, 0.15), Color(0.25, 0.26, 0.1), Color(0.17, 0.28, 0.1)]
+
+
 ## Scanned branches break up the repeated forks in mature woodland trees.
 ## Orchard trees keep their compact, deliberately pruned crowns.
 static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool) -> void:
 	if not small:
-		var scale := rng.randf_range(1.4, 2.1)
-		var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale * rng.randf_range(0.85, 1.15), scale, scale))
-		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.06, rng)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res"), pose, color)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-branches.res"), pose, color)
-		if not _snag:
-			bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(Color(0.18, 0.26, 0.12), 0.05, rng))
+		# One scanned tree grown into many: no two trees in a field grow alike.
+		# Some shoot up tall and narrow where they were crowded as saplings,
+		# some spread low and broad in the open, most lean a little towards the
+		# light, and a third forked at the foot into two stems (a coppiced or
+		# storm-split tree), each crown of its own.
+		var scale := rng.randf_range(1.35, 2.15)
+		var habit := rng.randf()
+		var tall := 1.0
+		var broad := 1.0
+		if habit < 0.3:
+			tall = rng.randf_range(1.1, 1.25)
+			broad = rng.randf_range(0.78, 0.9)
+		elif habit < 0.6:
+			tall = rng.randf_range(0.78, 0.9)
+			broad = rng.randf_range(1.12, 1.3)
+		var yaw := rng.randf() * TAU
+		var lean := rng.randf_range(0.0, 0.09)
+		var leaf := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
+		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
+		var stems: Array[Transform3D] = []
+		var lean_axis := Vector3(cos(yaw), 0, sin(yaw))
+		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw).scaled(Vector3(scale * broad * rng.randf_range(0.88, 1.12), scale * tall, scale * broad)), Vector3.ZERO))
+		if rng.randf() < 0.28:
+			# the second stem, smaller, leaning away from the first
+			var side := yaw + rng.randf_range(2.4, 3.9)
+			var away := Vector3(cos(side), 0, sin(side))
+			var s2 := scale * rng.randf_range(0.62, 0.8)
+			var axis := away.cross(Vector3.UP)
+			stems.append(Transform3D(Basis(axis, -rng.randf_range(0.1, 0.2)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2 * broad, s2 * tall, s2 * broad)),
+				away * rng.randf_range(0.35, 0.6)))
+		for i in stems.size():
+			var pose := stems[i]
+			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
+			# (the second stem's limbs, half hidden in the first one's crown, at
+			# their lighter level of detail)
+			var limbs := "res://assets/foliage/woodland/tree_small_02-0-branches.res"
+			_bark_part(bake, _scan(limbs) if i == 0 else _scan_lod(limbs, 0), pose, color)
+			if not _snag:
+				bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(leaf, 0.02, rng))
 		return
 	var k := 0.62 if small else 1.0
 	var bark := Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
@@ -2731,7 +2804,7 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var scale := height / (14.06 if variant == 0 else 14.52)
 	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale, scale, scale))
 	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant
-	_bark_part(bake, _scan(path + "trunk.res"), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
+	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
 
