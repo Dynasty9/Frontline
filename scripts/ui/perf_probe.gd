@@ -25,7 +25,7 @@ var f_sim := PackedFloat32Array()  # game logic (the host's simulation ticks run
 var f_view := PackedFloat32Array()  # the view's scripts
 var f_rcpu := PackedFloat32Array()  # the renderer's own CPU time
 var f_gpu := PackedFloat32Array()
-var f_ticks := PackedByteArray()  # simulation ticks run in the frame
+var f_ticks := PackedByteArray()  # battle ticks run in the frame (World.sim_ticks, not physics frames)
 var count := 0
 var frames := 0  # frames recorded since the game started (a hitch's "n" is its number)
 var _fi := 0
@@ -66,7 +66,7 @@ var detail := false
 var _last_us := 0
 var _now_ms := 0
 var _now_s := 0.0
-var _phys0 := 0
+var _ticks0 := 0
 var _win_t := 0.0
 var _win_n := 0
 var _acc := {}  # view system -> usec this window
@@ -149,7 +149,6 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 		measuring = true
-	_phys0 = Engine.get_physics_frames()
 	_compiles0 = _compiles()
 	_nodes0 = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 
@@ -172,9 +171,6 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_us) / 1000.0 if _last_us > 0 else 16.7
 	_last_us = now
-	var phys := Engine.get_physics_frames()
-	var ticks := phys - _phys0
-	_phys0 = phys
 	_now_ms = Time.get_ticks_msec()
 	_now_s = _now_ms / 1000.0
 	var sim := 0.0
@@ -183,6 +179,14 @@ func _process(_dt: float) -> void:
 	if w != _world:
 		_world = w
 		_restart()
+		_ticks0 = int(w.sim_ticks) if w else 0
+	# (battle ticks, not the engine's physics frames: those run several to a
+	# tick when the skinned soldiers' physics wants finer steps)
+	var ticks := 0
+	if w:
+		var t: int = w.sim_ticks
+		ticks = t - _ticks0
+		_ticks0 = t
 	if w and (w.building or not w.loaded or w.time < 1.0):
 		# (the battle is still being built (or, joining, still coming in from the
 		# host), or has only just been: leave its costs for later)
