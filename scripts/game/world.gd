@@ -95,6 +95,9 @@ var rng := RandomNumberGenerator.new()
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
+var god: GodMode  # god mode (the console's god command): put units down and take them off, alone in a battle
+## (host) Players in god mode: they see through nobody's fog of war (GodMode).
+var god_peers := {}
 var structure_view: StructureView
 var soldier_view: SoldierViewBatch
 var unit_shade: UnitShade  # the soft shade on the ground round the men and vehicles shown (view only)
@@ -490,6 +493,10 @@ func build() -> void:
 		photo.name = "Photo"
 		photo.world = self
 		add_child(photo)
+		god = GodMode.new()
+		god.name = "God"
+		god.world = self
+		add_child(god)
 		_try_focus()
 	if _staged:
 		get_tree().multiplayer_poll = polled
@@ -1379,7 +1386,7 @@ func _to_ready(method: StringName, arg) -> void:
 ## Spectators see everything; players only learn about enemy units and
 ## buildings their side has actually spotted.
 func view_of(p: int) -> int:
-	return team_of_peer(p)
+	return -1 if god_peers.has(p) else team_of_peer(p)
 
 
 func can_know(e: Entity, view: int) -> bool:
@@ -1395,7 +1402,9 @@ func can_know(e: Entity, view: int) -> bool:
 func _reveal_pass() -> void:
 	for p in ready_peers:
 		var view := view_of(p)
-		if view < 0:
+		# (an observer knew everything from the start; a player in god mode
+		# still has what his fog of war hid to be sent)
+		if view < 0 and not god_peers.has(p):
 			continue
 		var arr := []
 		for e: Entity in _take_reveals(p, view):
@@ -2639,6 +2648,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	if recording:
 		recording.order(peer, d)
 	if not srv:
+		return
+	if String(d.get("t", "")) in ["god", "god_place", "god_remove"]:
+		GodMode.execute(self, peer, d)
 		return
 	if String(d.get("t", "")) == "demo_support":
 		if _demo_ok(peer):

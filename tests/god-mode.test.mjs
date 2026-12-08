@@ -1,0 +1,59 @@
+// God mode (the console's god command): the orders its editor sends, as the
+// host carries them out. A player alone in a battle puts soldiers, squads and
+// vehicles of either side down, facing the way he turned them, and takes them
+// off again; an AI commander's orders of the same kind are ignored.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sharedGame, v3 } from "./lib/game.mjs";
+
+const game = sharedGame({ arena: 512 });
+const PLAYER = 1;
+
+test("a squad of either side goes down where it's put, facing the way it was turned", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const before = (await game.query("squads", { team: 1, kind: "rpg_team" })).squads.length;
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "rpg_team", pos: v3(60, 60), yaw: Math.PI / 2 });
+  const { squads } = await game.query("squads", { team: 1, kind: "rpg_team" });
+  assert.equal(squads.length, before + 1, "a Rebel RPG team more");
+  const sq = squads.at(-1);
+  assert.equal(sq.men, 2, "both its men");
+  assert.equal(sq.owner, -2, "the Rebels' own commander has it");
+  const [x, z] = sq.pos;
+  assert.ok(Math.hypot(x - 60, z - 60) < 4, `it stands where it was put (${x}, ${z})`);
+  const { soldiers } = await game.query("soldiers", { team: 1, kind: "rpg" });
+  const mine = soldiers.filter((s) => s.squad === sq.id);
+  assert.ok(mine.every((s) => Math.abs(s.yaw - Math.PI / 2) < 0.05), "they face the way they were turned");
+  await game.step(2);
+  const { counters } = await game.stats();
+  assert.equal(counters.god_placed, 1);
+});
+
+test("a vehicle and a lone soldier go down, and come off again", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  await game.order(0, "god_place", { peer: PLAYER, what: "vehicle", key: "tank", pos: v3(-60, 40), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "soldier", key: "medic", pos: v3(-50, 40), yaw: 0 });
+  const { vehicles } = await game.query("vehicles", { kind: "tank" });
+  assert.equal(vehicles.length, 1, "the tank is on the field");
+  const { soldiers } = await game.query("soldiers", { kind: "medic" });
+  const medic = soldiers.find((s) => Math.hypot(s.pos[0] + 50, s.pos[1] - 40) < 3);
+  assert.ok(medic, "the medic is on the field");
+  await game.order(0, "god_remove", { peer: PLAYER, ids: [vehicles[0].id, medic.id] });
+  assert.equal((await game.query("vehicles", { kind: "tank" })).vehicles.length, 0, "the tank is gone");
+  assert.ok(!(await game.query("soldiers", { ids: [medic.id] })).soldiers.length, "the medic is gone");
+  await game.step(1);
+});
+
+test("an AI commander can't use it, nor can anything off the map or not in the tables", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const count = async () => (await game.query("soldiers")).soldiers.length;
+  const n = await count();
+  await game.order(1, "god_place", { what: "squad", key: "fighter_cell", pos: v3(0, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "fighter_cell", pos: v3(4000, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "no_such_squad", pos: v3(0, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "soldier", key: "bearer", pos: v3(0, 0), yaw: 0 });
+  assert.equal(await count(), n, "nobody new");
+  const { soldiers } = await game.query("soldiers", { team: 1 });
+  await game.order(1, "god_remove", { ids: [soldiers[0].id] });
+  assert.equal(await count(), n, "and nobody gone");
+});

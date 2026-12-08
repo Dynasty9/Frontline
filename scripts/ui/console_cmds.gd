@@ -22,6 +22,7 @@ const LIST := [
 	["net", "", "The connection: round trip, packet loss, data in and out."],
 	["errors", "", "Engine errors and warnings logged since the game started, by kind (a flood of them slows the game)."],
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
+	["god", "[on | off]", "God mode (on your own): put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
 	["settings", "[filter]", "The settings and their values."],
@@ -122,6 +123,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["0", "1", "2", "3"]
 		"bench":
 			return ["quick", "stop"]
+		"god":
+			return ["on", "off"]
 		"hitches":
 			return ["clear", "auto"]
 		"draw":
@@ -552,6 +555,29 @@ func c_pause(_a: PackedStringArray) -> void:
 		return
 	w.director.toggle_pause()
 	con.out("Battle %s." % ("paused: the frame rate now is the cost of drawing it alone" if w.director.speed_i == 0 else "resumed"))
+
+
+func c_god(a: PackedStringArray) -> void:
+	var w := con.probe.world()
+	if w == null or w.get("god") == null:
+		con.bad("No battle to edit.")
+		return
+	var g: Node = w.god
+	var want := not bool(g.active) if a.is_empty() else a[0].to_lower() in ["on", "1", "true"]
+	if want == bool(g.active):
+		con.out("God mode is already %s." % ("on" if want else "off"))
+		return
+	if not want:
+		g.exit()
+		con.out("God mode off.")
+		return
+	var why: String = g.enter()
+	if why != "":
+		con.bad(why)
+		return
+	con.out("God mode on: pick a unit on the left, click the ground to put it there (R turns it), right-click a unit to remove it. god again (or Esc) leaves.")
+	# (out of the way of the battle it edits)
+	con.close()
 
 
 func c_draw(a: PackedStringArray) -> void:
