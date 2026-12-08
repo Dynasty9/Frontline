@@ -181,4 +181,66 @@ func test_a_rivers_bank_is_not_a_kerb() -> void:
 	assert(g.contains("bank = mix(silt, bank, damp"), "Its mud is dark only where it's wet")
 	assert(g.contains("vec3 river_bed"), "The bed is silt and weed, to show through the shallows")
 	assert(g.contains("float weedy = wm.b * wm.a"), "And the sea's bed has weed on it")
-	assert(WaterView.WATER_SHADER.contains("1.4 * smoothstep(3.0, 28.0, into)"), "The sea darkens evenly out from the beach")
+	assert(WaterView.WATER_SHADER.contains("float shelving = 0.055 * pow(clamp(into, 0.0, 120.0), 1.5)"), "The sea darkens evenly out from the beach")
+	assert(WaterView.WATER_SHADER.contains("float calm = mix(rthick, below / max(eye.y, 0.35), salt)"), "by the water there at rest, not a breaker's bore")
+
+
+func test_a_bank_runs_down_into_the_water_in_one_slope() -> void:
+	# a row across a river's bank, a sample every hand's breadth: 6 m up the bank to 6 m out
+	var r := WaterMap.Raster.new()
+	r.res = 10
+	r.h = 0.0
+	r.level = WaterMap.LEVEL
+	r.wade = WaterMap.WADE
+	r.row_z = 17.0
+	var n := 121
+	r.into.resize(n)
+	r.bed.resize(n)
+	r.hit.resize(n)
+	for x in n:
+		r.into[x] = (x - 60) * 0.1 + 0.005
+		r.hit[x] = 1
+	# as the kinds and the mask reckon it: dry to the line, wet past it
+	r.carving = false
+	r._beds(0, n - 1, -2.3, 3.0, 5.0)
+	assert(r.bed[59] > WaterMap.LEVEL + 0.05 and r.bed[60] < WaterMap.LEVEL - 0.04, "The waterline is a step: what's water is plain")
+	var reckoned := r.bed.duplicate()
+	# as it's cut into the ground: one slope through the waterline, and uneven
+	r.carving = true
+	r._beds(0, n - 1, -2.3, 3.0, 5.0)
+	for x in range(1, n):
+		assert(absf(r.bed[x] - r.bed[x - 1]) < 0.04, "No step a hand high for the grid to show (%.2f at %d)" % [r.bed[x] - r.bed[x - 1], x])
+	assert(r.bed[45] > WaterMap.LEVEL and r.bed[75] < WaterMap.LEVEL, "Dry a stride up the bank, wet a stride out")
+	for x in n:
+		if absf(r.into[x]) > WaterMap.Raster.MARGIN:
+			assert(is_equal_approx(r.bed[x], reckoned[x]), "Beyond the margin the ground is as it was")
+	# and the waterline wanders: along the bank it doesn't cross the level at one distance
+	var crossings := {}
+	for z in 40:
+		r.row_z = z * 1.5
+		r._beds(0, n - 1, -2.3, 3.0, 5.0)
+		for x in range(1, n):
+			if r.bed[x - 1] >= WaterMap.LEVEL and r.bed[x] < WaterMap.LEVEL:
+				crossings[x] = true
+	assert(crossings.size() >= 2, "Little bays and points, not a ruled edge")
+
+
+func test_still_water_gathers_weed_and_a_ford_breaks_white() -> void:
+	var w := WaterView.WATER_SHADER
+	assert(w.contains("if (salt < 0.5 && river < 0.5 && m.a > 0.5)"), "Duckweed lies on ponds: not on the current, not on the sea")
+	assert(w.contains("riffle = lane_k * (1.0 - smoothstep(0.1, 0.22, m.r))"), "A river breaks into riffles where it runs shallow")
+	assert(w.contains("swash_lobes(p.y, floor(run))") and WaterView.SWASH_GLSL.contains("swash_lobes(p.y, floor(run))"), "The swash runs up in tongues, the sand's wet film with it")
+	assert(w.contains("m.g < 0.62"), "Fresh water is drawn in under the bank, for the ground to end it")
+
+
+func test_reeds_carry_seed_heads() -> void:
+	var grass := Grass.new()
+	var reed := grass._make_reed()
+	grass.free()
+	var uv: PackedVector2Array = reed.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	var heads := 0
+	for v in uv:
+		if v.x > 0.75:
+			heads += 1
+	assert(heads >= 24 and heads * 4 < uv.size(), "A few stems of a stand carry a head (%d of %d corners)" % [heads, uv.size()])
+	assert(Grass.GRASS_SHADER.contains("head = step(0.75, UV.x)") and Grass.GRASS_SHADER.contains("mix(col, head_col"), "Which the shader browns")

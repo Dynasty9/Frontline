@@ -282,7 +282,7 @@ the average of the off blocks either side of it, which cancels load that rises o
 is the median of those differences and its spread their middle half; render scale (100% against 50%) is the control
 and the run says whether it stood clear of the noise. It prints a table (`GPUBENCH` lines), writes the report as
 JSON, puts every setting back and never saves them. Start it on the settings to price (`--preset=cinematic` enables
-them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads). For example
+them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads; `mesh_lod`, every mesh drawn whole). For example
 `godot --path . --resolution 1920x1080 -- --offscreen --nohud --perf=0 --scenario=roster --seed=3 --mood=golden
 --preset=cinematic --focus=-84,24 --zoom=34 --gpu-bench=costs.json --gpu-bench-at=10`. Other programs drawing on
 the same card widen the spread (several game windows rendering at once made it several milliseconds); keep the
@@ -526,6 +526,7 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
                                                       --test-fire-every=0.3 fires that often (default 0.09 s)
 --dump-structs                                        list every built structure when --quit-after fires
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
+FL_DEBUG_NO_LOD=1 (env)                               merged meshes without their levels of detail (Mats.LOD_LADDER), to compare
 FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
 FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,

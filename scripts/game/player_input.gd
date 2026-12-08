@@ -125,8 +125,16 @@ func select_unit(s: Soldier) -> void:
 
 func selected_soldiers() -> Array:
 	var out := []
-	for s in world.soldiers:
-		if (s.sid in sel_squads or s.eid == sel_unit) and s.team == world.local_team and world.local_team >= 0 and not s.gone:
+	if world.local_team < 0:
+		return out
+	if sel_squads.is_empty():
+		if sel_unit != 0:
+			var soldier := world.entity(sel_unit) as Soldier
+			if soldier and soldier.team == world.local_team and not soldier.gone:
+				out.append(soldier)
+		return out
+	for s: Soldier in world.soldiers:
+		if (s.sid in sel_squads or s.eid == sel_unit) and s.team == world.local_team and not s.gone:
 			out.append(s)
 	return out
 
@@ -560,9 +568,13 @@ func set_standing(kind: String, v: int) -> void:
 ## The selection's standing order of this kind (as replicated): the one value
 ## they all share, -1 if they differ, -2 if nothing selected takes it.
 func standing(kind: String) -> int:
+	return standing_for(kind, [] if kind == "prio" else selected_soldiers())
+
+
+func standing_for(kind: String, soldiers: Array) -> int:
 	var v := -2
 	if kind != "prio":
-		for s in selected_soldiers():
+		for s: Soldier in soldiers:
 			if s.life == Soldier.Life.DEAD:
 				continue
 			var x: int = s.stance if kind == "stance" else s.roe
@@ -1136,7 +1148,11 @@ func _use_ability() -> void:
 
 
 func selection_has_mortar() -> bool:
-	for s in selected_soldiers():
+	return has_mortar(selected_soldiers())
+
+
+static func has_mortar(soldiers: Array) -> bool:
+	for s: Soldier in soldiers:
 		if int(s.udef.get("mortar", 0)) > 0 and s.life == Soldier.Life.ALIVE:
 			return true
 	return false

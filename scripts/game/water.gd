@@ -136,6 +136,7 @@ class Raster:
 	var into := PackedFloat64Array()
 	var bed := PackedFloat64Array()
 	var hit := PackedByteArray()
+	var row_z := 0.0  # the row's z in the world (m)
 
 	func run() -> void:
 		into.resize(n)
@@ -176,6 +177,7 @@ class Raster:
 				sford.append(by_ford)
 		for z in range(z_lo, z_hi):
 			var wz := (z + 0.5) / res - h
+			row_z = wz
 			var row := z * n
 			if sea:
 				# east of the shoreline, a beach behind it
@@ -240,6 +242,8 @@ class Raster:
 	## The ground `into` metres in from the waterline (negative: up the bank),
 	## over a stretch of the row: the bank sloping down to the water, a shelf
 	## you can wade, then the deep.
+	const MARGIN := 1.25  # how far either side of the waterline the ground is shaped as one slope (m)
+
 	func _beds(x0: int, x1: int, deep: float, shelf: float, bank: float) -> void:
 		var top := level + 0.07
 		var lip := level - 0.05
@@ -254,6 +258,18 @@ class Raster:
 				bed[x] = lerpf(lip, edge, t / shelf)
 			else:
 				bed[x] = lerpf(edge, deep, clampf((t - shelf) / 8.0, 0.0, 1.0))
+			if carving and absf(t) < MARGIN:
+				# (the ground as it's shaped, not as it's reckoned: the kinds and the
+				# mask keep the step at the waterline, which says plainly what is
+				# water; cut into the ground, a step a hand high would put the
+				# water's edge on the grid's squares, a saw's teeth along every bank.
+				# So the bank runs down into the water in one slope, and unevenly,
+				# which sets the waterline wandering a stride either way: little
+				# bays and points, no two banks' alike)
+				var wx := (x + 0.5) / res - h
+				var slope := lerpf(lerpf(top, 0.0, MARGIN / bank), lerpf(lip, edge, MARGIN / shelf), (t + MARGIN) / (2.0 * MARGIN))
+				var k := 1.0 - absf(t) / MARGIN
+				bed[x] = slope + k * (0.05 * sin(wx * 0.83 + row_z * 0.31) * sin(row_z * 0.97 - wx * 0.22) + 0.022 * sin(wx * 2.9 + row_z * 2.1) + 0.012 * sin(wx * 5.3 - row_z * 4.7))
 
 	## One shape's say over a stretch of the row. Carving, the ground heights:
 	## only ever lowered, nothing under a bridge. Painting, the ground kinds

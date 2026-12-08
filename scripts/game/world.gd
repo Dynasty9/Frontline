@@ -116,6 +116,7 @@ var drones: Array = []
 const HCELL := 12.0
 var _uhash := {}
 var perception_cells: Array[Vector2i] = []
+var perception_min_d2 := PackedFloat32Array()
 var perception: RefCounted
 var _spawn_states := {}
 var loading_ms := {}
@@ -181,6 +182,10 @@ func _ready() -> void:
 	water = WaterMap.new(self)
 	if has_view:
 		_build_environment()
+		# Initial troops register with the same view batch as reinforcements.
+		soldier_view = SoldierViewBatch.new()
+		soldier_view.world = self
+		add_child(soldier_view)
 		if not srv and atmo.grass:
 			atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
 	fx = Fx.new()
@@ -440,9 +445,6 @@ func build() -> void:
 		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
-		soldier_view = SoldierViewBatch.new()
-		soldier_view.world = self
-		add_child(soldier_view)
 		soldier_view.prime_kinds()
 		unit_shade = UnitShade.new()
 		unit_shade.world = self
@@ -2313,6 +2315,15 @@ func _rebuild_uhash() -> void:
 			for z in range(-8, 9):
 				perception_cells.append(Vector2i(x, z))
 		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i): return a.length_squared() < b.length_squared())
+		# The closest two points in cells one cell apart can touch. Keep the
+		# shortest possible distance among all cells still to visit at each step.
+		perception_min_d2.resize(perception_cells.size())
+		var nearest := INF
+		for i in range(perception_cells.size() - 1, -1, -1):
+			var offset := perception_cells[i].abs()
+			var gap := Vector2(maxi(0, offset.x - 1), maxi(0, offset.y - 1)) * HCELL
+			nearest = minf(nearest, gap.length_squared())
+			perception_min_d2[i] = nearest
 	_uhash.clear()
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
