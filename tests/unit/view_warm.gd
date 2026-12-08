@@ -87,3 +87,27 @@ func test_the_menu_makes_the_trees_shapes_and_a_battle_copies_them() -> void:
 	warmed.free()
 	print("VIEW_WARM tree shapes=%d calls=%d" % [all, calls])
 	Structure.clear_tree_shapes()
+
+
+## The Rebels' headquarters is walled with runs of sandbags, each run one
+## joined mesh: the menu makes them, and the headquarters finds them made.
+func test_the_menu_makes_the_sandbag_runs_a_headquarters_wants() -> void:
+	BuildingDepot._bags_warmed = 0
+	var calls := 0
+	while not BuildingDepot.warm_bags() and calls < 100:
+		calls += 1
+	check(calls >= 2 and calls < 100, "the runs are made one a call (%d calls)" % calls)
+	var made := BuildingKit._shapes.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2 * 7919
+	var bake := Mats.Bake.new()
+	var before := 0
+	for key: String in BuildingKit._shapes:
+		if key.begins_with("hq_bags|"):
+			before += 1
+	BuildingDepot.compound(BuildingKit.baked(bake, rng), Vector3(17, 3, 11), 1, Color(0.6, 0.2, 0.2), rng)
+	var after := 0
+	for key: String in BuildingKit._shapes:
+		if key.begins_with("hq_bags|"):
+			after += 1
+	check(before > 0 and after == before, "a militia compound's wall is of runs made ahead (%d, then %d; %d shapes before)" % [before, after, made])
