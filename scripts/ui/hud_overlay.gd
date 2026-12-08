@@ -19,6 +19,9 @@ var _refresh_left := 0.0
 var _refresh_view := Transform3D.IDENTITY
 var _hits: Array = []  # [Rect2, "sq"/"veh", id] for each symbol drawn: what the cursor is over
 static var _contact_mesh: ArrayMesh
+var _symbols := SymbolBatch.new()
+var _marker_squads: Array = []  # [sid, screen point, size, batched] (reused)
+var _marker_vehicles: Array = []  # [vehicle, screen point, size, batched, mine, symbol] (reused)
 
 
 func _input(event: InputEvent) -> void:
@@ -992,6 +995,14 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 	var w := hud.world
 	var now := Time.get_ticks_msec()
 	var vsz := get_viewport().get_visible_rect().size
+	var subtle := not hud.tactical
+	# Two passes: first where every symbol goes (crowded ones nudged apart,
+	# each one's patch of screen noted for the cursor), and the symbols
+	# themselves in one draw call a kind (SymbolBatch); then what's drawn over
+	# and around them, squad by squad.
+	_symbols.begin(MapSymbols.atlas)
+	var squads: Array = _marker_squads
+	squads.clear()
 	for sid in _groups:
 		var g: Dictionary = _groups[sid]
 		if int(g["n"]) == 0:
@@ -1015,12 +1026,51 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			sp += nudged
 		var tm: int = g["team"]
 		var mine := tm == lt or lt < 0
-		var mem: Array = g["mem"]
 		var sym: Array = g.symbol
 		var sel := _sel_sids.has(sid)
 		var sz := (30.0 if sel else 26.0) if hud.tactical else (26.0 if sel else 23.0)
 		var hw := sz * 0.5
 		_hits.append([Rect2(sp - Vector2(hw + 6.0, hw + 4.0), Vector2(sz + 12.0, sz + 18.0)), "sq", int(sid)])
+		var batched := _batch_symbol(sp, sz, mine, tm, sym[0], a, subtle)
+		squads.append([sid, sp, sz, batched])
+	var vehicles: Array = _marker_vehicles
+	vehicles.clear()
+	for v in w.vehicles:
+		if not v.visible or v.team < 0 or v.vkind == "truck":
+			continue
+		var p2: Vector3 = v.position + Vector3(0, 6.0, 0)
+		if cam.is_position_behind(p2):
+			continue
+		var vp := cam.unproject_position(p2)
+		if vp.x < -80 or vp.y < -80 or vp.x > vsz.x + 80 or vp.y > vsz.y + 80:
+			continue
+		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
+		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
+			if not _overlaps(Rect2(vr.position + off, vr.size)):
+				if off != Vector2.ZERO:
+					draw_line(cam.unproject_position(v.position), vp + off + Vector2(0, 10), Color(1, 1, 1, 0.45 * a), 1.0, true)
+				vp += off
+				vr.position += off
+				break
+		_place_rect(vr)
+		_hits.append([vr.grow(4.0), "veh", v.eid])
+		var vs3: Array = MapSymbols.vehicle_symbol(v.vkind)
+		var vsz2 := 28.0 if hud.tactical else 24.0
+		var vmine: bool = v.team == lt or lt < 0
+		var vbatched := _batch_symbol(vp, vsz2, vmine, v.team, vs3[0], a, subtle)
+		vehicles.append([v, vp, vsz2, vbatched, vmine, vs3])
+	_symbols.draw_symbols(self)
+	for row: Array in squads:
+		var sid = row[0]
+		var sp: Vector2 = row[1]
+		var sz: float = row[2]
+		var g: Dictionary = _groups[sid]
+		var tm: int = g["team"]
+		var mine := tm == lt or lt < 0
+		var mem: Array = g["mem"]
+		var sym: Array = g.symbol
+		var sel := _sel_sids.has(sid)
+		var hw := sz * 0.5
 		var o: Array = hud.orders.get(sid, [])
 		var age := 1e9 if o.is_empty() or int(o[5]) < 0 else (now - int(o[5])) / 1000.0
 		# its order only while the hand is on it, it's selected, or just given
@@ -1031,7 +1081,10 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		var firing: int = g.firing
 		var supp: int = g.supp
 		var alive: int = g.n
-		MapSymbols.nato(self, sp, sz, mine, tm, sym[0], sym[1], a, not hud.tactical)
+		if row[3]:
+			MapSymbols.nato_tag(self, sp, sz, sym[1], a)
+		else:
+			MapSymbols.nato(self, sp, sz, mine, tm, sym[0], sym[1], a, subtle)
 		# under the hand, in the order of battle or here on the map
 		var focused := int(sid) == hud.focus_sid
 		if sel:
@@ -1055,15 +1108,16 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
 			if og != "":
 				MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
-		# strength: a pip per man (white standing, red down, grey lost)
+		# strength: a pip per man (white standing, red down, grey lost), all
+		# of them in one draw call (SymbolBatch)
 		var py := sp.y + hw * 0.68 + 4.0
 		var px := sp.x - mem.size() * 2.5
 		var pips: PackedColorArray = g.pips
 		# (one dark strip under them all: the same as a dark edge round each,
-		# since they sit edge to edge, at a draw call rather than one a man)
-		draw_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
+		# since they sit edge to edge)
+		_symbols.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
 		for pc: Color in pips:
-			draw_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
+			_symbols.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
 			px += 5.0
 		var ty := py + 15.0
 		# its name only when it helps: picked out (selected, or under the hand
@@ -1079,33 +1133,31 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var ta := oa * a
 			var tcol := UiKit.ACCENT
 			_map_text(Vector2i(int(sid), 1), Vector2(sp.x, ty), tag, UiKit.mono(400), 10, Color(tcol.r, tcol.g, tcol.b, ta))
-	for v in w.vehicles:
-		if not v.visible or v.team < 0 or v.vkind == "truck":
-			continue
-		var p2: Vector3 = v.position + Vector3(0, 6.0, 0)
-		if cam.is_position_behind(p2):
-			continue
-		var vs3: Array = MapSymbols.vehicle_symbol(v.vkind)
-		var vp := cam.unproject_position(p2)
-		if vp.x < -80 or vp.y < -80 or vp.x > vsz.x + 80 or vp.y > vsz.y + 80:
-			continue
-		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
-		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
-			if not _overlaps(Rect2(vr.position + off, vr.size)):
-				if off != Vector2.ZERO:
-					draw_line(cam.unproject_position(v.position), vp + off + Vector2(0, 10), Color(1, 1, 1, 0.45 * a), 1.0, true)
-				vp += off
-				vr.position += off
-				break
-		_place_rect(vr)
-		_hits.append([vr.grow(4.0), "veh", v.eid])
-		MapSymbols.nato(self, vp, 28.0 if hud.tactical else 24.0, v.team == lt or lt < 0, v.team, vs3[0], vs3[1], a, not hud.tactical)
+	_symbols.draw_rects(self)
+	for row: Array in vehicles:
+		var v: Vehicle = row[0]
+		var vp: Vector2 = row[1]
+		var vs3: Array = row[5]
+		if row[3]:
+			MapSymbols.nato_tag(self, vp, row[2], vs3[1], a)
+		else:
+			MapSymbols.nato(self, vp, row[2], row[4], v.team, vs3[0], vs3[1], a, subtle)
 		if v.selected or v.eid == hud.focus_veh:
 			UiKit.ticks(self, Rect2(vp - Vector2(17, 13), Vector2(34, 26)), UiKit.fa(UiKit.ACCENT, a), 5.0, 2.0, 1.5)
 		var vby := int(w.coop.sel_veh.get(v.eid, 0)) if w.coop else 0
 		if vby != 0:
 			draw_arc(vp, 21.0, 0.0, TAU, 28, HudCoop._a(Net.player_color(vby), 0.55 * a), 1.3, true)
 			_owner_tab(vp + Vector2(6.0, -22.5), vby, a)
+
+
+## A symbol into this refresh's batch, or false while there's no atlas to
+## draw it from (it's drawn on its own then, with MapSymbols.nato).
+func _batch_symbol(c: Vector2, w: float, mine: bool, team: int, glyph: String, a: float, subtle: bool) -> bool:
+	var cell: Array = MapSymbols.nato_cell(mine, team, glyph, subtle)
+	if (cell[1] as Rect2).size == Vector2.ZERO:
+		return false
+	_symbols.add(cell[0], cell[1], c, MapSymbols.nato_quad(w), Color(1, 1, 1, a))
+	return true
 
 ## The squad or vehicle whose symbol is under `p` (screen), as ["sq", sid] or
 ## ["veh", eid], or [] (see Hud.focus_sid).
