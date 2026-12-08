@@ -2130,7 +2130,43 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	d.emitting = false
 	baked(d, DUST_F0, DUST_F1, 0.8)
 	d.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
-	return part(d)
+	var near := part(d)
+	# The cloud a vehicle leaves over dry ground: the puffs at the wheels
+	# boil up into a billow taller than the vehicle that hangs along its route
+	# and drifts off downwind, seen from far off. With volumetric fog the air
+	# itself carries it (DustTrails); without (Low, the browser) these do.
+	pm = _pm(Vector3.UP, 40.0, 0.3, 1.0, Vector3(0, 0.22, 0) + WIND * 0.45, 2.6 * size, 4.4 * size)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.4, 0.3, 0.6) if track else Vector3(1.2 * size, 0.3, 0.6)
+	pm.damping_min = 0.6
+	pm.damping_max = 1.2
+	pm.angular_velocity_min = -8.0
+	pm.angular_velocity_max = 8.0
+	pm.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.35, 1.0), Vector2(1, 1.7)])
+	pm.color_ramp = _ramp([0.0, 0.2, 0.6, 1.0], [Color(0.55, 0.5, 0.41, 0.0), Color(0.55, 0.5, 0.41, 0.34), Color(0.58, 0.54, 0.46, 0.2), Color(0.6, 0.56, 0.49, 0.0)])
+	pm.scale_min *= DUST_GROW
+	pm.scale_max *= DUST_GROW
+	var b := _sys(int(10 * size) if track else int(16 * size), 6.5, pm, dust_smoke_mat)
+	b.one_shot = false
+	b.explosiveness = 0.0
+	b.randomness = 0.4
+	b.emitting = false
+	baked(b, DUST_F0 + 6.0, DUST_F1 + 8.0, 0.75)
+	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
+	b.name = "Billow"
+	var billow := part(b)
+	near.add_child(billow)
+	near.set_meta(&"billow", billow)
+	return near
+
+
+## Starts or stops a vehicle's dust (make_dust): the puffs at its wheels, and
+## the billow behind it where the air doesn't carry the dust itself.
+static func set_dust(d: GeometryInstance3D, on: bool) -> void:
+	set_emitting(d, on)
+	var b: GeometryInstance3D = d.get_meta(&"billow", null)
+	if b:
+		set_emitting(b, on and not (Settings.get_v("vol_fog") and not gl))
 
 
 ## The downwash of a helicopter low over the ground: dust blown out from
