@@ -308,6 +308,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	if span.length() < 0.05:
 		return
 	var dir := span.normalized()
+	if SNAPS.has(snd):
+		_near_miss(from, span)
 	var own := src is Soldier and (src as Soldier).hide_model
 	if cd_from <= 230.0 and not own:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
@@ -435,10 +437,13 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		vfx.crater(p, size)  # permanent, wherever it lands: the ground remembers
 	elif above_ground < 1.6 and size >= 0.35 and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 0.8 + size * 1.5, 0.5)
-	if world.cam:
+	if world.cam and Settings.get_v("shake"):
+		# the ground wave: a heavy shell is felt further off than a grenade,
+		# and it arrives with the bang, not the flash
 		var d := world.cam.focus_pos.distance_to(p)
-		if d < 50.0 and Settings.get_v("shake"):
-			world.cam.shake(size * 0.5 * (1.0 - d / 50.0))
+		var reach := 40.0 + 30.0 * size
+		if d < reach:
+			world.cam.shake(size * 0.6 * pow(1.0 - d / reach, 1.5), Sfx.travel_time(p))
 
 
 ## One 30 mm round from an attack plane's gun into the ground, one of seventy
@@ -487,7 +492,7 @@ func _collapse(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 35.0 and Settings.get_v("shake"):
-			world.cam.shake(0.12 * k * (1.0 - d / 35.0))
+			world.cam.shake(0.12 * k * (1.0 - d / 35.0), Sfx.travel_time(p))
 
 
 ## A round cooking off in a burning hull: the crack and a flash, and close
@@ -609,9 +614,11 @@ func hull_strike(p: Vector3, normal: Vector3, bus := &"Effects") -> void:
 func _tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -> void:
 	if not Sfx.enabled or distance >= Sfx.EFFECT_RANGE * (3.0 if sound == "tank_report" else 1.0):
 		return
-	# The film mixes its own microphone delays. Ordinary listeners hear the same travel time.
-	if bus == &"Effects" and distance > 8.0:
-		get_tree().create_timer(minf(distance / 343.0, 1.25), false).timeout.connect(
+	# The film mixes its own microphone delays. Ordinary listeners hear the same
+	# travel time as every other bang (Sfx.travel_time: from where they stand).
+	var wait := Sfx.travel_time(at) if bus == &"Effects" else 0.0
+	if wait > 0.0:
+		get_tree().create_timer(wait, false).timeout.connect(
 			_play_tank_sound.bind(sound, at, distance, bus))
 	else:
 		_play_tank_sound(sound, at, distance, bus)
@@ -619,12 +626,38 @@ func _tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -
 
 func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringName) -> void:
 	if distance < Sfx.EFFECT_RANGE:
-		Sfx.play(sound, at, 3.0, 1.0, bus)
+		Sfx.play(sound, at, 3.0, 1.0, bus, false)
 	var range_fraction := distance / Sfx.EFFECT_RANGE
 	if sound == "tank_report" and range_fraction > 0.75:
 		var level := -11.0 - 12.0 * maxf(0.0, range_fraction - 1.0)
 		level += linear_to_db(smoothstep(0.75, 1.0, range_fraction))
 		Sfx.play_far(sound, level, 1.0, distance, bus)
+
+
+## Rounds fast enough to crack as they go past (pistols and sub-machine guns
+## fire slower than sound, and only hiss).
+const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true}
+
+
+## (view) A round passing close to where the player stands cracks overhead
+## before its shot is heard: the surest sign of being under fire. Only near the
+## ground (zoomed in closer than the usual view, or through someone's eyes), and not for a round
+## fired from beside the player, whose muzzle blast drowns it.
+func _near_miss(from: Vector3, span: Vector3) -> void:
+	if not world.cam or not Sfx.enabled:
+		return
+	if world.cam.mount_label == &"" and world.cam.dist > 50.0:
+		return
+	var ear := Sfx.ear_at()
+	if ear == Vector3.INF or from.distance_to(ear) < 20.0:
+		return
+	var t := (ear - from).dot(span) / span.length_squared()
+	if t <= 0.0 or t >= 1.0:
+		return  # (it struck short of him: no crack goes past)
+	var past := from + span * t
+	var miss := past.distance_to(ear)
+	if miss < 6.0:
+		Sfx.snap(past, miss)
 
 
 func _ricochet(p: Vector3, dir: Vector3) -> void:

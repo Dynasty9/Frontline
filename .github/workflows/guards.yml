@@ -3,8 +3,8 @@ name: Guards
 # Quick checks that need neither Godot nor Node, so they run on every push and
 # pull request whatever it touches (check.yml skips changes that can't reach the
 # game): no model names or unreviewed attribution in the project's text, square
-# benches clear of supply-dump stays, and the vehicle parts catalog matching
-# the parts.
+# benches clear of supply-dump stays, the vehicle parts catalog matching
+# the parts, and the website's copy matching the game.
 
 on:
   push:
@@ -43,3 +43,24 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p 'test_viewer_manifest.py' -v
       - name: Vehicle parts catalog
         run: python3 tests/vehicle-parts-catalog.test.py
+
+  website-copy:
+    name: Website copy matches the game
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the footage report counts game commits since the last render
+      # the counts, missions, radio lines and vehicle names the front page quotes
+      # (web/src/lib/intel.ts). A change to the game's text that the site quotes
+      # fails here: run check_intel.py --fix for the counts, edit intel.ts for the rest.
+      - name: Test the footage-age check
+        run: python3 -m unittest discover -s .agents/skills/website-footage/scripts -p 'test_site_media.py' -v
+      - name: Check the site's copy against the game
+        run: python3 .agents/skills/website-footage/scripts/check_intel.py
+      # the footage needs a GPU, so it can't be rendered here: report how far the
+      # game has moved since it was, in the job summary
+      - name: How old the site's footage is
+        if: always()
+        run: python3 .agents/skills/website-footage/scripts/site_media.py status --summary "$GITHUB_STEP_SUMMARY"

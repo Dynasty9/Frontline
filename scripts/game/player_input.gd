@@ -264,7 +264,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 const KEY_ACTIONS := ["chat_team", "chat", "support", "grenade", "smoke", "attack_move", "defend", "take_back", "delegate",
 	"intent_hold", "intent_take", "intent_screen", "intent_reserve", "intent_ambush", "cam_follow", "cam_mount",
 	"stance", "fire_discipline", "target_priority", "fast_rope", "dismount", "pilot_enter", "commander_drop",
-	"fire_mission", "demolish", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
+	"fire_mission", "demolish", "rig_bridge", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
 	"view_go_3", "view_go_4", "retreat", "hold", "tactical", "cycle_fob", "orbat", "doctrine", "jump_alert", "log", "hide_hud",
 	"help", "manual", "photo_mode", "director", "pause", "slower", "faster", "view_side", "ping", "coop_next",
 	"group_set_1", "group_set_2", "group_set_3", "group_set_4", "group_set_5", "group_set_6", "group_set_7",
@@ -395,6 +395,9 @@ func _key(ev: InputEvent) -> void:
 		"demolish":
 			if not sel_squads.is_empty() and _has_engineers():
 				ability = "blow_bridge"
+		"rig_bridge":
+			if not sel_squads.is_empty() and _has_engineers():
+				ability = "rig_bridge"
 		"fire_mission":
 			if selection_has_mortar():
 				ability = "mortar_he"
@@ -1170,12 +1173,16 @@ func selection_has_arty() -> bool:
 
 func _use_ability() -> void:
 	var gp := world.cam.ground_point(_mouse())
-	if ability == "blow_bridge":
+	if ability == "blow_bridge" or ability == "rig_bridge":
 		var br := bridge_at(gp)
-		if br == null:
+		if br == null or (ability == "rig_bridge" and br.armed_for(world.local_team)):
 			Sfx.ui("error")
 			return  # (still choosing: a click off any bridge doesn't spend the order)
-		world.send_cmd({"t": "demolish", "squads": sel_squads, "target": br.eid})
+		if br.armed_for(world.local_team):
+			# (rigged already: the word to fire it)
+			world.send_cmd({"t": "detonate", "target": br.eid})
+		else:
+			world.send_cmd({"t": "demolish", "squads": sel_squads, "target": br.eid, "hold": ability == "rig_bridge"})
 		_marker(br.position, Color(1.0, 0.45, 0.2))
 		Sfx.ui("click")
 		ability = ""

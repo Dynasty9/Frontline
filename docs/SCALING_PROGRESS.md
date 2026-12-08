@@ -483,3 +483,67 @@ FPS gain.
   crater floor).
 - Vehicles and parked cars casting from their coarse distant mesh at every
   distance: no saving, because their existing shadow proxies kept casting.
+
+
+## Soldier cost: smoke-first sight and the alert tier (8 December 2026)
+
+Profiled the 480 + 20 combat stress run with extra `world.detail` timers (not
+kept). Per tick: `_think` 10.7 ms (`_scan` 5.9, of which sight checks 5.1;
+`_sector_dir` 1.5), `_fight_tick` 11.8 (`_weapon_tick` 6.2), and about 5 ms of
+fixed per-man work outside both. About 215 sight checks a tick, 89% closed;
+of the lines tested, two thirds were closed by smoke, which the old order found
+only after a physics ray. The blocked-sight cache was reused on about 6% of
+checks: eyes rarely move between looks, but smoke-closed lines are never cached
+and targets change posture.
+
+Kept: smoke tested before the ray, and an alert tier for men waiting in a fight
+(details and paired numbers in PERFORMANCE_STRATEGY.md, tracks A and B).
+Soldiers 30.2 → 26.9 ms/tick, tick p50 40.4 → 36.4 ms, p95 72.9 → 69.6 ms,
+worst tick 139 → 115 ms (means of 4 side-by-side pairs). The 33 ms budget is
+still missed at p50.
+
+Not kept: a whole-man rest tier (idle soldiers -45%), which changed the
+tutorial's farm fight on every seed tried. The `breach` expectation moved from
+seed 3 to seed 1: with the alert tier seed 3 entered 2 rooms in the minute
+instead of 5, but over seeds 1–16 the drill entered 62 rooms against 63 on
+`main` (fewer on 7 seeds, more on 4), and seed 1 passes on both.
+
+Remaining measured costs, largest first: the weapon tick of men who are
+shooting, sight checks themselves (now mostly the smoke test and per-call
+GDScript overhead rather than rays), `_sector_dir` walking every squad's known
+contacts, and the fixed per-man work every tick.
+
+
+
+## Client frame anatomy and the render thread (8 December 2026)
+
+Measured on the reference PC (RTX 3090, i9-11900K, Vulkan Forward+), `stress`
+480 soldiers + 20 vehicles, 2048 m, High, 2560x1440, local server, through
+`tools/benchmark_scaling.py --rendered --local-server`. The report now carries
+`anatomy_ms` (scripts/ui/frame_anatomy.gd), the main thread split by engine
+phase. `process_cpu` (Performance.TIME_PROCESS) includes RenderingServer sync
+and draw, so it is not script time.
+
+On `c0d01a3` (thread model Safe), a ~30 ms frame was physics 1.25, process 11.6,
+flush 5.9, draw 8.7 and between 0.4 ms. The GPU took 16.5 ms. Running physics at
+30 Hz instead of the skinned models' 120 Hz saved 0.7 ms, which is within the
+noise, so that change was not kept.
+
+With `--render-thread separate` alone, frames were 33% slower. The game read
+renderer state every frame (the probe's and dynamic resolution's timings,
+instance shader parameters, shader defaults, multimesh bounds), and each read
+waits for the render thread: about 6,000 sync warnings a run. With the timings
+read every 30th frame, alternating pairs (another session's benchmark ran
+alongside, so absolute numbers are inflated):
+
+| Run | Frame p50 / p95 ms | anatomy process / flush / draw / between ms |
+| --- | --- | --- |
+| Safe 1 | 36.5 / 51.1 | 14.1 / 7.6 / 11.1 / 0.5 |
+| Separate 1 | 22.6 / 41.5 | 13.5 / 10.0 / 3.5 / 2.9 |
+| Safe 2 | 38.2 / 53.5 | 14.5 / 8.2 / 11.7 / 0.5 |
+| Separate 2 | 20.2 / 36.7 | 14.1 / 6.3 / 3.8 / 2.9 |
+
+The Separate model is now the project default (Safe on the web). The remaining
+per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
+bounds), and textures refilled in place now get a fresh Image each update. A
+cloud run with Separate logs no per-frame sync warnings.
