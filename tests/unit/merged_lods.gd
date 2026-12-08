@@ -117,3 +117,38 @@ func test_thin_only_surface_has_valid_empty_visual_level() -> void:
 		checked += 1
 	check(checked > 0, "real emitted material surface")
 	holder.free()
+
+
+## A merged mesh with levels carries an index only for them (corner k drawn as
+## corner k): read back for another merge, it comes back flat as it was made,
+## its levels with it, without unpicking the index corner by corner.
+func test_a_merged_mesh_with_levels_reads_back_flat() -> void:
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true
+	var bake := Mats.Bake.new()
+	bake.part(Res.box(Vector3(4, 3, 4)), Mats.get_mat("plaster"), Transform3D.IDENTITY)
+	bake.part(Res.box(Vector3(2, 0.05, 0.08)), Mats.get_mat("plaster"), Transform3D(Basis.IDENTITY, Vector3(0, 3.5, 0)))
+	var root := Node3D.new()
+	bake.commit(root)
+	Mats.keep_flat = kept
+	var mi: MeshInstance3D = null
+	for c in root.get_children():
+		if c is MeshInstance3D and not c.has_meta(&"shadow_proxy"):
+			mi = c
+	check(mi != null and mi.mesh.has_meta(&"flat") and mi.mesh.has_meta(&"lod_parts"), "the parts merged, kept flat, with levels")
+	if mi == null or not mi.mesh.has_meta(&"flat"):
+		root.free()
+		return
+	var made: PackedVector3Array = (mi.mesh.get_meta(&"flat") as Dictionary)[0][0]
+	mi.mesh.remove_meta(&"flat")
+	var back: Array = Mats._flat(mi.mesh, 0)
+	var v: PackedVector3Array = back[0]
+	eq(v.size(), made.size(), "every corner comes back, none unpicked twice")
+	var same := v.size() == made.size()
+	for k in mini(v.size(), made.size()):
+		if not v[k].is_equal_approx(made[k]):
+			same = false
+			break
+	check(same, "corner for corner as it was made")
+	check(back[4] != null, "and its levels with it")
+	root.free()

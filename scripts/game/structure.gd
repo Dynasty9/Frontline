@@ -6537,7 +6537,8 @@ func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
-	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
+	# (a host's too, built before its view exists: see Mats.keep_flat)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
