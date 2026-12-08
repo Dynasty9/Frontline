@@ -1169,6 +1169,10 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	var deform_bounds := m is ShaderMaterial and is_instance_valid(atmo) and is_instance_valid(atmo.world.terrain)
 	var low := INF
 	var high := -INF
+	# (the bounds worked out here: asking the multimesh for them waits for the
+	# renderer, a stall for every patch with the renderer on its own thread)
+	var piece := mm.mesh.get_aabb() if mm.mesh else AABB()
+	var bounds := AABB()
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
 		mm.set_instance_custom_data(i, cd[i])
@@ -1176,9 +1180,9 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 			var height: float = atmo.world.terrain.deform_at(xf[i].origin)
 			low = minf(low, height)
 			high = maxf(high, height)
+			bounds = xf[i] * piece if i == 0 else bounds.merge(xf[i] * piece)
 	if deform_bounds:
 		# Local height bounds preserve distance fading even beside much taller mountains.
-		var bounds := mm.get_aabb()
 		bounds.position.y += low - 5.0
 		bounds.size.y += high - low + 10.0
 		mm.custom_aabb = bounds

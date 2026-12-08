@@ -57,11 +57,13 @@ var hitch_ms := 0.0  # 0: judged against the frames round it; else a fixed thres
 
 var errors := ErrorCount.new()
 
-## Asking the renderer for its times waits for it to finish the frame. With
-## the renderer on a thread of its own that wait is the whole of the overlap,
-## so it can be asked only every so many frames (FL_RENDER_TIME_EVERY: an
-## experiment's switch) and the last answer held in between.
-static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") else 1
+## Asking the renderer for its times makes the main thread wait for it to
+## finish the frame. With the renderer on a thread of its own (project.godot's
+## thread model) that wait would throw away the overlap that thread is for, so
+## the times are asked for only every so many frames and the last answer held
+## in between. (FL_RENDER_TIME_EVERY sets the interval, for comparisons.)
+static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") \
+		else (1 if RenderingServer.is_on_render_thread() else 30)
 var _rcpu := 0.0
 var _gpu := 0.0
 

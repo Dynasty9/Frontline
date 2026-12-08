@@ -2725,11 +2725,48 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
 	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
-		var copy := part.duplicate() as Node3D
+		var copy := _copy_part(part)
 		for meta in part.get_meta_list():
 			copy.set_meta(meta, part.get_meta(meta))
 		copy.transform = pose * part.transform
 		root.add_child(copy)
+
+
+## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
+## reads every one of the shader's per-object values back from the renderer,
+## and with the renderer on its own thread each read waits for it (a stall for
+## every tree streamed into view). A shape's meshes are made by Bake.commit and
+## carry nothing but these, and per-object values only through Mats.set_inst.
+static func _copy_part(part: Node3D) -> Node3D:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.get_script() != null or mi.get_child_count() > 0:
+		return part.duplicate() as Node3D
+	var copy := MeshInstance3D.new()
+	copy.name = mi.name
+	copy.mesh = mi.mesh
+	copy.skin = mi.skin
+	copy.material_override = mi.material_override
+	copy.material_overlay = mi.material_overlay
+	for i in mi.get_surface_override_material_count():
+		copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+	copy.cast_shadow = mi.cast_shadow
+	copy.layers = mi.layers
+	copy.gi_mode = mi.gi_mode
+	copy.visible = mi.visible
+	copy.lod_bias = mi.lod_bias
+	copy.extra_cull_margin = mi.extra_cull_margin
+	copy.custom_aabb = mi.custom_aabb
+	copy.visibility_range_begin = mi.visibility_range_begin
+	copy.visibility_range_begin_margin = mi.visibility_range_begin_margin
+	copy.visibility_range_end = mi.visibility_range_end
+	copy.visibility_range_end_margin = mi.visibility_range_end_margin
+	copy.visibility_range_fade_mode = mi.visibility_range_fade_mode
+	copy.transparency = mi.transparency
+	copy.ignore_occlusion_culling = mi.ignore_occlusion_culling
+	var own: Dictionary = mi.get_meta(&"inst_own", {})
+	for param: StringName in own:
+		copy.set_instance_shader_parameter(param, own[param])
+	return copy
 
 
 const TREE_SHAPES := 24

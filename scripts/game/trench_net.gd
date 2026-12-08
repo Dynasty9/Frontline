@@ -327,7 +327,7 @@ func rebuild() -> void:
 	var tiles := {}
 	for s in segs:
 		_raster(s[0], s[1], tiles)
-	img.set_data(N, N, false, Image.FORMAT_R8, mask)
+	img = Image.create_from_data(N, N, false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
 	var area := _changed_area(segs)
 	if world and world.phys:
 		world.phys.update_ground(mask, area)
