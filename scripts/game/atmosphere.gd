@@ -703,6 +703,12 @@ var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
 var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
 const GROUND_LOD := 170.0  # beyond this from the camera a chunk is drawn on a coarser grid
+## Chunks a side in a distant block of ground (see _build_ground), and how far
+## from the camera a block's middle must be for it to stand in for its chunks:
+## far enough that none of them is near enough for its fine grid (a chunk's
+## middle is at most 1.5 chunks' diagonal from its block's, some 134 m).
+const GROUND_GROUP := 4
+const GROUND_GROUP_LOD := 400.0
 
 
 const TERRAIN_MATERIALS := ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock", "snow_02", "forest_leaves_02"]
@@ -798,11 +804,40 @@ func _build_ground() -> void:
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
 	var cm := _grid_mesh(cs, step)
 	# far off, a chunk is drawn on a 2 m grid (the craters there are specks)
-	var cm_far := _grid_mesh(cs, maxf(step, 4.0))
+	var far_step := maxf(step, 4.0)
+	var cm_far := _grid_mesh(cs, far_step)
+	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
+	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
+	# a tilted-up camera a 3 km map is two thousand and more chunks to the
+	# horizon, each its own draw in the view and in every shadow cascade; as
+	# blocks it's a sixteenth of that. A block stands in for its chunks
+	# (visibility_parent) from GROUND_GROUP_LOD out, by when none of them
+	# would be drawing its fine grid anyway.
+	var group_meshes := {}
+	var groups := ceili(float(GROUND_CHUNKS) / GROUND_GROUP)
+	for gx in groups:
+		for gz in groups:
+			var nx := mini(GROUND_GROUP, GROUND_CHUNKS - gx * GROUND_GROUP)
+			var nz := mini(GROUND_GROUP, GROUND_CHUNKS - gz * GROUND_GROUP)
+			var shape := Vector2i(nx, nz)
+			if not group_meshes.has(shape):
+				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz))
+			var block := MeshInstance3D.new()
+			block.name = "GroundBlock_%d_%d" % [gx, gz]
+			block.mesh = group_meshes[shape]
+			block.material_override = ground_mat
+			block.layers = 5 | Res.GROUND_DECAL_LAYER
+			block.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			block.position = Vector3(-GROUND_HALF + (gx * GROUND_GROUP + nx * 0.5) * cs, 0, -GROUND_HALF + (gz * GROUND_GROUP + nz * 0.5) * cs)
+			block.set_meta(&"ground_size", Vector2(cs * nx, cs * nz))
+			block.custom_aabb = _ground_rect_bounds(block.position, cs * nx, cs * nz)
+			block.visibility_range_begin = GROUND_GROUP_LOD
+			add_child(block)
 	for cx in GROUND_CHUNKS:
 		for cz in GROUND_CHUNKS:
 			var center := Vector3(-GROUND_HALF + (cx + 0.5) * cs, 0, -GROUND_HALF + (cz + 0.5) * cs)
 			var bounds := _ground_chunk_bounds(center, cs)
+			var block_name := "GroundBlock_%d_%d" % [cx / GROUND_GROUP, cz / GROUND_GROUP]
 			for far in [false, true]:
 				var mi := MeshInstance3D.new()
 				mi.mesh = cm_far if far else cm
@@ -810,11 +845,13 @@ func _build_ground() -> void:
 				mi.layers = 5 | Res.GROUND_DECAL_LAYER
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				mi.position = center
+				mi.set_meta(&"ground_size", Vector2(cs, cs))
 				mi.custom_aabb = bounds
 				if far:
 					mi.visibility_range_begin = GROUND_LOD
 				else:
 					mi.visibility_range_end = GROUND_LOD
+				mi.visibility_parent = NodePath("../" + block_name)
 				add_child(mi)
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
@@ -2861,6 +2898,11 @@ func set_town(r: Rect2) -> void:
 
 ## Bound a chunk by its own geology and the allowed deformation.
 func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
+	return _ground_rect_bounds(center, size, size)
+
+
+## The same for a block of ground size_x by size_z metres.
+func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 	# Godot measures visibility ranges from the AABB centre. A map-wide
 	# 512 m height allowance put that centre above even the near-detail range,
 	# so small craters disappeared into the coarse grid at ground level.
@@ -2869,8 +2911,8 @@ func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
 	var form: Landform = world.terrain.landform
 	if not form.heights.is_empty():
 		low = INF
-		var start := Vector2(center.x - size * 0.5 + form.half, center.z - size * 0.5 + form.half) / Landform.STEP
-		var end := Vector2(center.x + size * 0.5 + form.half, center.z + size * 0.5 + form.half) / Landform.STEP
+		var start := Vector2(center.x - size_x * 0.5 + form.half, center.z - size_z * 0.5 + form.half) / Landform.STEP
+		var end := Vector2(center.x + size_x * 0.5 + form.half, center.z + size_z * 0.5 + form.half) / Landform.STEP
 		# Include neighbouring geology samples: bilinear heights cannot exceed
 		# their extrema. This runs at map setup, not every frame or explosion.
 		for z in range(maxi(0, floori(start.y) - 1), mini(form.n, ceili(end.y) + 2)):
@@ -2878,30 +2920,36 @@ func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
 				var h := form.heights[z * form.n + x]
 				low = minf(low, h)
 				high = maxf(high, h)
-		if maxf(absf(center.x), absf(center.z)) + size * 0.5 >= MapDims.HALF:
+		if maxf(absf(center.x) + size_x * 0.5, absf(center.z) + size_z * 0.5) >= MapDims.HALF:
 			low = minf(low, 0.0)
 	# Craters clamp to -1.4/+0.55 m; the outer 8 m apron can reach sea floor.
-	return AABB(Vector3(-size * 0.5, low - 4.0, -size * 0.5), Vector3(size, high - low + 5.0, size))
+	return AABB(Vector3(-size_x * 0.5, low - 4.0, -size_z * 0.5), Vector3(size_x, high - low + 5.0, size_z))
 
 
-## A square of ground `size` across in quads of `step` metres, centred on its origin.
-func _grid_mesh(size: float, step: float) -> ArrayMesh:
+## A square of ground `size` across in quads of `step` metres, centred on its
+## origin (or a rectangle, size by size_z in steps of step_z).
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> ArrayMesh:
+	if size_z < 0.0:
+		size_z = size
+		step_z = step
 	var n := int(round(size / step))
+	var nz := int(round(size_z / step_z))
 	# The map width is not necessarily a multiple of the requested spacing.
 	# Both detail levels must end at exactly the same chunk boundary.
 	step = size / n
+	step_z = size_z / nz
 	var v := PackedVector3Array()
 	var nr := PackedVector3Array()
 	var idx := PackedInt32Array()
-	v.resize((n + 1) * (n + 1))
-	nr.resize((n + 1) * (n + 1))
-	for z in n + 1:
+	v.resize((n + 1) * (nz + 1))
+	nr.resize((n + 1) * (nz + 1))
+	for z in nz + 1:
 		for x in n + 1:
-			v[z * (n + 1) + x] = Vector3(-size * 0.5 + x * step, 0, -size * 0.5 + z * step)
+			v[z * (n + 1) + x] = Vector3(-size * 0.5 + x * step, 0, -size_z * 0.5 + z * step_z)
 			nr[z * (n + 1) + x] = Vector3.UP
-	idx.resize(n * n * 6)
+	idx.resize(n * nz * 6)
 	var k := 0
-	for z in n:
+	for z in nz:
 		for x in n:
 			var a := z * (n + 1) + x
 			var b := a + 1
@@ -3062,8 +3110,9 @@ func _update_deform(dt: float) -> void:
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
-			if child is MeshInstance3D and child.material_override == ground_mat:
-				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
+				var size: Vector2 = child.get_meta(&"ground_size")
+				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
 		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
 		if OS.has_environment("FL_DEBUG_LOAD"):

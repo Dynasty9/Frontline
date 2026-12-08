@@ -6,6 +6,7 @@ extends Node3D
 ## off-screen chunks after it; the main thread only makes their meshes.
 
 const CHUNK := 32.0
+const SCAR_TILES_A_FRAME := 4  # scar map tiles sent to the graphics card a frame (512 m each)
 var HALF := MapDims.HALF
 ## How far out a helipad's downwash scours the ground and the grass (more
 ## downwind: wash_at), and which way the wind blows (Fires.WIND, flat).
@@ -24,8 +25,11 @@ var stone_mat: ShaderMaterial
 var clump: ArrayMesh
 var reed: ArrayMesh
 var scar_img: Image
-var scar_tex: ImageTexture
-var _scar_dirty := false
+## The scar map on the graphics card, in tiles (TerrainTexture): a blast
+## re-sends the tile or two it lands in. Sent whole, a 3 km map's scars were
+## 19 MB copied and uploaded on every frame a shell landed.
+var scar_tiles: TerrainTexture
+var scar_tex: Texture2DArray
 var bush: ArrayMesh
 var stone: ArrayMesh
 var woodland: Woodland
@@ -63,7 +67,8 @@ func _ready() -> void:
 	waterside.setup()
 	# (red: blast scars and burnt grass; green: snow melted off it, SnowMelt)
 	scar_img = Image.create(MapDims.N, MapDims.N, false, Image.FORMAT_RG8)
-	scar_tex = ImageTexture.create_from_image(scar_img)
+	scar_tiles = TerrainTexture.new(scar_img)
+	scar_tex = scar_tiles.texture
 	mat = ShaderMaterial.new()
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
 	mat.shader = CloudShadow.make(MapDims.shader(GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
@@ -128,12 +133,13 @@ func scar(p: Vector3, r: float, strength := 1.0) -> void:
 			var cur := scar_img.get_pixel(x, z)
 			if v > cur.r:
 				scar_img.set_pixel(x, z, Color(v, cur.g, 0.0))
-	_scar_dirty = true
+	scar_tiles.mark_dirty(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
 
 
-## The scar map's been painted (SnowMelt): upload it with the next frame.
-func scar_changed() -> void:
-	_scar_dirty = true
+## The scar map's been painted round `rect` (SnowMelt, in its pixels):
+## uploaded over the next frames.
+func scar_changed(rect: Rect2i) -> void:
+	scar_tiles.mark_dirty(rect)
 
 
 func apply_settings() -> void:
@@ -154,9 +160,8 @@ func _process(dt: float) -> void:
 
 
 func _view_process(dt: float) -> void:
-	if _scar_dirty:
-		_scar_dirty = false
-		scar_tex.update(scar_img)
+	if not scar_tiles.pending.is_empty():
+		scar_tiles.flush(SCAR_TILES_A_FRAME)
 	if atmo.world.building or not atmo.world.loaded or not atmo.world.cam:
 		return
 	if level < 0:
@@ -1306,7 +1311,7 @@ uniform vec3 tip_col : source_color = vec3(0.38, 0.45, 0.23);
 uniform vec3 dry_col : source_color = vec3(0.55, 0.49, 0.3);
 uniform vec3 head_col : source_color = vec3(0.3, 0.2, 0.12);  // (a reed's seed head)
 uniform float wind = 0.11;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
@@ -1341,7 +1346,7 @@ void vertex() {
 	cloud_v = cloud_sun(o);
 #endif
 	// shell holes and blast scars flatten and scorch the grass
-	vec2 marks = texture(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__).rg;
+	vec2 marks = terrain_heights(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
 	burnt = marks.r;
 	thawed = marks.g;
 	// nothing grows in a trench
@@ -1441,7 +1446,7 @@ varying float stand;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 #include "res://scripts/game/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 global uniform float snow_cover;
 // (snow) where it lies on this bush: not where a fire or an engine has thawed
 // it (SnowMelt) or a blast has burnt the ground (the scar map, as the grass)
@@ -1454,7 +1459,7 @@ varying float cloud_v;
 #endif
 void vertex() {
 	VERTEX.y += 0.65;
-	vec2 marks = textureLod(scar, (MODEL_MATRIX[3].xz + __MAP_HALF__) / __MAP_SIZE__, 0.0).rg;
+	vec2 marks = terrain_heights(scar, (MODEL_MATRIX[3].xz + __MAP_HALF__) / __MAP_SIZE__);
 	thawed = marks.g;
 	lies = snow_cover * (1.0 - thawed) * (1.0 - marks.r);
 #ifdef CLOUD_PATTERN

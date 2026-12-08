@@ -626,6 +626,7 @@ func _step_batch(job: BatchJob, started: int) -> void:
 			_drop_batch(job, false)
 			return
 		job.holder = Node3D.new()
+		job.holder.set_meta(&"scenery_block", true)
 		job.holder.visible = false
 		world.add_child(job.holder)
 		job.holder.position = job.origin

@@ -72,6 +72,81 @@ func _sample_report(values: Array[float]) -> Dictionary:
 		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back()}
 
 
+## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
+## run leaves out of the picture (every frame, since the view keeps building),
+## to tell what each costs the renderer by difference.
+func _debug_hide(what: PackedStringArray) -> void:
+	var atmo = world.get("atmo")
+	if atmo == null:
+		return
+	if "shadows" in what and atmo.sun:
+		atmo.sun.shadow_enabled = false
+	if "grass" in what and atmo.grass:
+		atmo.grass.visible = false
+	if "forest" in what and atmo.forest:
+		atmo.forest.visible = false
+	if "wildlife" in what and atmo.wildlife:
+		atmo.wildlife.visible = false
+	if "ground" in what:
+		for child in atmo.get_children():
+			if child.has_meta(&"ground_size"):
+				child.visible = false
+	if "scenery" in what:
+		for child in world.get_children():
+			if child.has_meta(&"scenery_block"):
+				child.visible = false
+		for st in world.structures:
+			if is_instance_valid(st):
+				st.visible = false
+
+
+## FL_DEBUG_SCENERY: the triangles of the scenery that's built, by kind (the
+## full-detail meshes, before any level of detail): [pieces, triangles, of
+## which in shadow casters, in view of the camera].
+func _scenery_triangles() -> Dictionary:
+	var out := {}
+	var cam := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
+	for st in world.structures:
+		if not is_instance_valid(st) or st.model == null or not st.view_active:
+			continue
+		var row: Array = out.get(st.skind, [0, 0, 0, 0])
+		row[0] += 1
+		var seen := true
+		for plane in planes:
+			if plane.distance_to(st.global_position) > 30.0:
+				seen = false
+				break
+		for mi in st.model.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
+			if mesh == null:
+				continue
+			var tris := 0
+			for i in mesh.get_surface_count():
+				var n := mesh.surface_get_array_index_len(i)
+				tris += (n if n > 0 else mesh.surface_get_array_len(i)) / 3
+			row[1] += tris
+			if (mi as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				row[2] += tris
+			if seen:
+				row[3] += tris
+		out[st.skind] = row
+	return out
+
+
+## The last frame's objects, triangles and draw calls, for the scene and for
+## the shadow maps apart: which of the two a scenery change saves on.
+func _render_passes() -> Dictionary:
+	var rid := get_viewport().get_viewport_rid()
+	var passes := {}
+	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]:
+		passes[row[0]] = {
+			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
+			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
+	return passes
+
+
 func _frame_change_report(values: Array[float]) -> Dictionary:
 	var changes: Array[float] = []
 	for i in range(1, values.size()):
@@ -1245,6 +1320,8 @@ func _process(_dt: float) -> void:
 					_perf_process.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 					_perf_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 			_perf_frame_us = frame_now
+		if _perf_started and OS.has_environment("FL_DEBUG_HIDE"):
+			_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
 		var pt := float(args["perf-at"])
 		if _perf_ready_ms >= 0 and Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0 and not _perf_started:
 			_perf_started = true
@@ -1296,6 +1373,8 @@ func _process(_dt: float) -> void:
 				"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 				"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 				"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+				"render_passes": _render_passes(),
+				"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
 				"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
 				"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
 				"events_since_start": world.stats.duplicate()}
