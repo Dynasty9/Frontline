@@ -483,3 +483,33 @@ FPS gain.
   crater floor).
 - Vehicles and parked cars casting from their coarse distant mesh at every
   distance: no saving, because their existing shadow proxies kept casting.
+
+
+## Soldier cost: smoke-first sight and the alert tier (8 December 2026)
+
+Profiled the 480 + 20 combat stress run with extra `world.detail` timers (not
+kept). Per tick: `_think` 10.7 ms (`_scan` 5.9, of which sight checks 5.1;
+`_sector_dir` 1.5), `_fight_tick` 11.8 (`_weapon_tick` 6.2), and about 5 ms of
+fixed per-man work outside both. About 215 sight checks a tick, 89% closed;
+of the lines tested, two thirds were closed by smoke, which the old order found
+only after a physics ray. The blocked-sight cache was reused on about 6% of
+checks: eyes rarely move between looks, but smoke-closed lines are never cached
+and targets change posture.
+
+Kept: smoke tested before the ray, and an alert tier for men waiting in a fight
+(details and paired numbers in PERFORMANCE_STRATEGY.md, tracks A and B).
+Soldiers 30.2 → 26.9 ms/tick, tick p50 40.4 → 36.4 ms, p95 72.9 → 69.6 ms,
+worst tick 139 → 115 ms (means of 4 side-by-side pairs). The 33 ms budget is
+still missed at p50.
+
+Not kept: a whole-man rest tier (idle soldiers -45%), which changed the
+tutorial's farm fight on every seed tried. The `breach` expectation moved from
+seed 3 to seed 1: with the alert tier seed 3 entered 2 rooms in the minute
+instead of 5, but over seeds 1–16 the drill entered 62 rooms against 63 on
+`main` (fewer on 7 seeds, more on 4), and seed 1 passes on both.
+
+Remaining measured costs, largest first: the weapon tick of men who are
+shooting, sight checks themselves (now mostly the smoke test and per-call
+GDScript overhead rather than rays), `_sector_dir` walking every squad's known
+contacts, and the fixed per-man work every tick.
+
