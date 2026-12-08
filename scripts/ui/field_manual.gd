@@ -947,7 +947,7 @@ func _make_model(e: Dictionary) -> Node3D:
 func _star_shell() -> Node3D:
 	var g := Node3D.new()
 	var chute := MeshInstance3D.new()
-	chute.mesh = Atmosphere._flare_canopy()
+	chute.mesh = FlareViews.canopy()
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_color = Color(0.70, 0.68, 0.61)
 	cloth.roughness = 0.95

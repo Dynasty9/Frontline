@@ -14,7 +14,8 @@ plays exactly as before, and determinism holds.
    bloat the scripts around them. They move to `scripts/shaders/`, one file at a
    time, with the built shader text compared byte for byte before and after.
    Started with atmosphere.gd (ground, roads, scenery bake, backdrop, post).
-2. **Split the grab-bag scripts by the sections they already have.**
+2. **Split the grab-bag scripts by the sections they already have** (started:
+   the flares moved out of atmosphere.gd into flare_views.gd).
    atmosphere.gd (sky, ground, rain, snow, flares, the clock, cinematic
    lighting, roads), wildlife.gd (each kind of animal), vfx.gd (explosions,
    pooled emitters, fire). Their `# --- section ---` headers are the seams.
