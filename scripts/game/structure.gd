@@ -2735,7 +2735,7 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 ## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
 ## reads every one of the shader's per-object values back from the renderer,
 ## and with the renderer on its own thread each read waits for it (a stall for
-## every tree streamed into view). A shape's meshes are made by Bake.commit and
+## every tree streamed into view). A shape's meshes come from Bake.commit and
 ## carry nothing but these, and per-object values only through Mats.set_inst.
 static func _copy_part(part: Node3D) -> Node3D:
 	var mi := part as MeshInstance3D
