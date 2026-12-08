@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/quiet-soldiers-cost-less.md",
+  "summary": "A soldier at a halt with nothing happening round him runs his fight tick (posture, weapon, facing, idling) every third tick on the time gathered meanwhile, and is back on every tick the moment anything happens.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A simulation speedup with nothing to see: quiet men look and behave as before, so a picture would show nothing. The evidence is measured: paired headless stress runs alternating main and this change (480 soldiers + 20 vehicles, 2 km, seed 3, --stress-mode=idle, 15 s windows) put soldier cost at 14.05/14.20/13.85 ms a tick on main against 10.78/11.22/10.96 with the change, tick p50 18.4-18.9 against 14.4-15.4; combat and march are unchanged within noise. Recorded in docs/PERFORMANCE_STRATEGY.md.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
