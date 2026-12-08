@@ -29,6 +29,36 @@ var enabled := true
 var _last := {}  # name -> msec, throttles very frequent sounds
 var far_pool: Array = []  # non-positional players for things heard from far away (aircraft, gunship fire)
 var far_i := 0
+
+## Sound takes time to reach you: a shell bursting 300 m off flashes, and its
+## bang arrives nearly a second later. This is the speed it travels at.
+const SOUND_SPEED := 343.0
+## Longest wait for a sound to arrive. Further than this it plays late anyway,
+## rather than stacking up long after the battle has moved on.
+const MAX_TRAVEL := 1.25
+## Nearer than this, a sound arrives at once: the wait would be too short to hear.
+const TRAVEL_FROM := 25.0
+## Where the player is listening from, for travel time and near misses. The
+## battle camera sets it to the ground it looks at (the commander stands there,
+## not up where the camera hangs) together with `ear_cam`; while some other
+## camera is drawing, the ear is that camera.
+var ear := Vector3.INF
+var ear_cam: Camera3D = null
+## Sounds on their way: [when (msec), far?, name, where, dB, pitch, bus].
+var _due: Array = []
+## Bangs big enough to roll on past the positional players' range: each is
+## also heard as a muffled thump out to a couple of kilometres (Vector2: its
+## level just past the range, and how far out it can still be heard, as a
+## multiple of EFFECT_RANGE).
+const ROLLS_ON := {
+	"big_boom": Vector2(-5.0, 7.0), "ac105": Vector2(-6.0, 7.0), "explosion": Vector2(-8.0, 5.5),
+	"cannon": Vector2(-9.0, 5.0), "mortar": Vector2(-12.0, 4.0), "small_boom": Vector2(-15.0, 3.0),
+}
+const FAR_BOOMS := 4
+var _snap_ms := 0
+## FL_DEBUG_SOUND=1: print each battle sound as it's made, how far off it's
+## heard and how long it takes to arrive.
+var _debug := OS.has_environment("FL_DEBUG_SOUND")
 # the sounds being made: the worker threads' task, and what it's making
 var _synth := -1
 var _recipes_made: Array = []
@@ -77,6 +107,23 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	if _synth >= 0 and WorkerThreadPool.is_group_task_completed(_synth):
 		_ensure()
+	if not _due.is_empty():
+		var now := Time.get_ticks_msec()
+		var i := 0
+		while i < _due.size():
+			var d: Array = _due[i]
+			if int(d[0]) > now:
+				i += 1
+				continue
+			_due.remove_at(i)
+			var sound := stream(String(d[2]))
+			if sound == null:
+				continue
+			if bool(d[1]):
+				_far_now(sound, float(d[4]), float(d[5]), 0.0, d[6])
+			else:
+				_play_now(sound, d[3], float(d[4]), float(d[5]), d[6])
+	set_process(_synth >= 0 or not _due.is_empty())
 
 
 ## The sounds, once they're all made (waiting for them if they aren't yet).
@@ -89,7 +136,7 @@ func _ensure() -> void:
 		streams[_recipes_made[i][0]] = _made[i]
 	_recipes_made = []
 	_made = []
-	set_process(false)
+	set_process(not _due.is_empty())
 
 
 ## One sound, for a player of your own (null if there's no such sound).
@@ -145,6 +192,13 @@ func _recipes() -> Array:
 		["far_gun_2", _far_gun],
 		["far_gun_3", _far_gun],
 		["far_gun_4", _far_gun],
+		["far_boom_0", _far_boom],
+		["far_boom_1", _far_boom],
+		["far_boom_2", _far_boom],
+		["far_boom_3", _far_boom],
+		["snap_0", _snap],
+		["snap_1", _snap],
+		["snap_2", _snap],
 		["far_mg_0", _far_mg],
 		["far_mg_1", _far_mg],
 		["far_mg_2", _far_mg],
@@ -245,16 +299,92 @@ func dump(dir: String) -> void:
 		(streams[k] as AudioStreamWAV).save_to_wav(dir.path_join(String(k) + ".wav"))
 
 
-func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Effects") -> void:
+## Where travel time and near misses are measured from (INF: no camera).
+func ear_at() -> Vector3:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if ear != Vector3.INF and is_instance_valid(ear_cam) and ear_cam == c:
+		return ear
+	return c.global_position if c else Vector3.INF
+
+
+## How long a sound made at `pos` takes to reach the listener, in seconds.
+func travel_time(pos: Vector3) -> float:
+	var e := ear_at()
+	if e == Vector3.INF:
+		return 0.0
+	var d := e.distance_to(pos)
+	return 0.0 if d < TRAVEL_FROM else minf(d / SOUND_SPEED, MAX_TRAVEL)
+
+
+## A sound at `pos`, heard when it gets to the listener (`travel` false: now,
+## for a caller that has timed it itself). The film's own buses mix their own
+## microphone delays, so only the battle's Effects bus waits. A big bang also
+## rolls on as a muffled thump past the range of the positional players.
+func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Effects", travel := true) -> void:
 	if not enabled:
 		return
 	var sound := stream(sname)
 	if sound == null:
 		return
 	var now := Time.get_ticks_msec()
-	if now - int(_last.get(sname + str(int(pos.x / 8)) + str(int(pos.z / 8)), 0)) < 25:
+	var key := sname + str(int(pos.x / 8)) + str(int(pos.z / 8))
+	if now - int(_last.get(key, 0)) < 25:
 		return
-	_last[sname + str(int(pos.x / 8)) + str(int(pos.z / 8))] = now
+	_last[key] = now
+	var wait := travel_time(pos) if travel and bus == &"Effects" else 0.0
+	var c := get_viewport().get_camera_3d()
+	var heard := c.global_position.distance_to(pos) if c else 0.0
+	if _debug:
+		print("SOUND %s heard=%.0f wait=%.2f roll=%s" % [sname, heard, wait, ROLLS_ON.has(sname) and heard > EFFECT_RANGE * 0.6])
+	if heard < EFFECT_RANGE:
+		if wait > 0.0:
+			_due.append([now + int(wait * 1000.0), false, sname, pos, vol_db, pitch, bus])
+			set_process(true)
+		else:
+			_play_now(sound, pos, vol_db, pitch, bus)
+	if travel and ROLLS_ON.has(sname):
+		_roll_on(sname, heard, bus, now)
+
+
+## The far-off thump of a big bang: fading in over the last stretch of the
+## positional players' range (so the two cross over), then falling away with
+## distance until it's lost.
+func _roll_on(sname: String, heard: float, bus: StringName, now: int) -> void:
+	var r: Vector2 = ROLLS_ON[sname]
+	var frac := heard / EFFECT_RANGE
+	if frac < 0.6 or frac > r.y:
+		return
+	var level := r.x - 10.0 * maxf(0.0, frac - 1.0) + linear_to_db(maxf(0.001, smoothstep(0.6, 1.0, frac)))
+	var far_name := "far_boom_%d" % (randi() % FAR_BOOMS)
+	# (out here the bang arrives late however far off the camera hangs)
+	var late := minf(heard / SOUND_SPEED, MAX_TRAVEL * 2.0) if bus == &"Effects" else 0.0
+	if late > 0.0:
+		_due.append([now + int(late * 1000.0), true, far_name, Vector3.ZERO, level, 1.0, bus])
+		set_process(true)
+	else:
+		var sound := stream(far_name)
+		if sound:
+			_far_now(sound, level, 1.0, 0.0, bus)
+
+
+## A round going past close by: the supersonic crack of it, heard before the
+## shot that fired it. `miss` is how close it passed (m); `at` where.
+func snap(at: Vector3, miss: float) -> void:
+	if not enabled:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _snap_ms < 200:
+		return  # (a burst reads as a few cracks, not a buzz)
+	if _debug:
+		print("SOUND snap miss=%.1f" % miss)
+	var sound := stream("snap_%d" % (randi() % 3))
+	if sound == null:
+		return
+	_snap_ms = now
+	_play_now(sound, at, lerpf(2.0, -10.0, clampf(miss / 6.0, 0.0, 1.0)), 1.0, &"Effects")
+
+
+func _play_now(sound: AudioStream, pos: Vector3, vol_db: float, pitch: float, bus: StringName) -> void:
 	var p: AudioStreamPlayer3D = pool[pool_i]
 	pool_i = (pool_i + 1) % pool.size()
 	p.stream = sound
@@ -273,6 +403,10 @@ func play_far(sname: String, vol_db := 0.0, pitch := 1.0, dist := 0.0, bus := &"
 	var sound := stream(sname)
 	if sound == null:
 		return
+	_far_now(sound, vol_db, pitch, dist, bus)
+
+
+func _far_now(sound: AudioStream, vol_db: float, pitch: float, dist: float, bus: StringName) -> void:
 	var p: AudioStreamPlayer = far_pool[far_i]
 	far_i = (far_i + 1) % far_pool.size()
 	p.bus = bus
@@ -605,6 +739,59 @@ func _far_gun(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	return _wav(_normalize(s, -18.0))
 
 
+## One big bang a long way off: the far gun's thump without its ripple (the
+## crack is lost at this range, nothing much above a few hundred hertz is left),
+## then the roll as it echoes back off the ground and the hills.
+func _far_boom(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var secs := rng.randf_range(2.2, 3.0)
+	var n := int(secs * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f0 := rng.randf_range(36.0, 55.0)
+	var a := 0.0
+	var b := 0.0
+	var echo := int(rng.randf_range(0.25, 0.6) * RATE)
+	for i in n:
+		var t := float(i) / RATE
+		a += ((rng.randf() * 2.0 - 1.0) - a) * 0.08
+		b += (a - b) * 0.08
+		var env := (1.0 - exp(-t * 55.0)) * (exp(-t * 3.6) + 0.22 * exp(-t * 0.8))
+		s[i] += (b * 6.0 + sin(TAU * f0 * t) * 0.45 * exp(-t * 5.0)) * env
+		if i >= echo:
+			s[i] += s[i - echo] * 0.28  # (the hills answer)
+	var h := 0.0
+	for i in n:
+		h += (s[i] - h) * 0.01
+		s[i] -= h
+		s[i] *= clampf(float(n - i) / (0.3 * RATE), 0.0, 1.0)
+	return _wav(_peak(s, 0.85))
+
+
+## A rifle round going past close: a supersonic bullet drags a shock wave, heard
+## as a sharp crack (an N-shaped jump in pressure, there and gone in a few
+## thousandths of a second) and a thin tearing hiss as it goes, with the crack
+## slapping back off the ground a moment later.
+func _snap(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.14 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var wave := rng.randf_range(0.0018, 0.0028)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var crack := 0.0
+		if t < wave:
+			crack = 1.0 - 2.0 * t / wave
+		var noise := rng.randf() * 2.0 - 1.0
+		lp += (noise - lp) * 0.55
+		var hiss := (noise - lp) * exp(-t * 32.0) * (1.0 - exp(-t * 900.0))
+		s[i] = crack * 0.95 + hiss * 0.45
+	var slap := int(rng.randf_range(0.006, 0.012) * RATE)
+	for i in range(n - 1, slap - 1, -1):
+		s[i] += s[i - slap] * 0.3
+	return _wav(_peak(s, 0.9))
+
+
 ## A machine gun firing a long way off: a short burst of dull taps.
 func _far_mg(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var rate := rng.randf_range(8.0, 12.0)
@@ -656,6 +843,18 @@ func _seamless(s: PackedFloat32Array, fade: int) -> PackedFloat32Array:
 
 ## Scales `s` to an RMS level (dBFS), so how loud a loop plays is set by its
 ## player's volume, not by how the synthesis happened to come out.
+## Scales a sound so its loudest sample is `top`: for a crack or a thump, whose
+## level is all in its first instant, where matching the average would clip it.
+func _peak(s: PackedFloat32Array, top: float) -> PackedFloat32Array:
+	var m := 0.0
+	for x in s:
+		m = maxf(m, absf(x))
+	var k := top / maxf(1e-6, m)
+	for i in s.size():
+		s[i] *= k
+	return s
+
+
 func _normalize(s: PackedFloat32Array, rms_db: float) -> PackedFloat32Array:
 	var sum := 0.0
 	for x in s:

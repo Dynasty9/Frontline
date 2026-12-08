@@ -37,6 +37,12 @@ name: Release
 #     ends with a link to open it yourself.
 #   - Pull requests that change the build itself export without releasing, and
 #     keep the downloads as workflow artifacts.
+#   - It won't start while the website's footage or copy is older than the game:
+#     the clips and stills on the front page must have been re-rendered (on a
+#     machine with a GPU: `site_media.py refresh --pr` in
+#     .agents/skills/website-footage/) since the last change to the game, and the
+#     counts, missions and radio lines it quotes must match. Tick "Release with
+#     out-of-date website footage" to release anyway (a hotfix, say).
 #   - First it applies any database migrations the live Supabase project
 #     hasn't had (database.yml, which also runs as they merge): the release's
 #     matchmaker and game may need them, and a failed migration stops it.
@@ -56,6 +62,10 @@ on:
         description: What to call the release (leave empty to name it after its headline change)
         type: string
         required: false
+      stale_footage:
+        description: Release with out-of-date website footage (skip the footage check, for a hotfix)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - export_presets.cfg
@@ -91,6 +101,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_BUMP: ${{ inputs.bump }}
+          STALE_FOOTAGE: ${{ inputs.stale_footage }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           release=false
@@ -111,6 +122,20 @@ jobs:
             if [ -n "$filed" ] && ! git rev-parse -q --verify "refs/tags/$filed" > /dev/null; then
               echo "::error::$filed has merged but isn't published yet. Wait for its Publish release run, or if that failed, run it again (Actions > Publish release)."
               exit 1
+            fi
+            # the website shows the game as it is: footage rendered since the
+            # game last changed, and copy that matches it (site_media.py,
+            # check_intel.py). Rendering needs a GPU, so it's done before
+            # pressing Release, not here.
+            if [ "$STALE_FOOTAGE" != true ]; then
+              if ! python3 .agents/skills/website-footage/scripts/site_media.py status --strict --summary "$GITHUB_STEP_SUMMARY"; then
+                echo "::error::The website's footage is older than the game. Run site_media.py refresh --pr on a machine with a GPU and merge its pull request, or run Release again with 'Release with out-of-date website footage' ticked."
+                exit 1
+              fi
+              if ! python3 .agents/skills/website-footage/scripts/check_intel.py; then
+                echo "::error::The website's copy (web/src/lib/intel.ts) no longer matches the game: see check_intel.py's output above."
+                exit 1
+              fi
             fi
             pending=$(python3 .github/scripts/changelog.py pending)
             if [ -z "$pending" ]; then

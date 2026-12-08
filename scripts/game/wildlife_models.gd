@@ -1,0 +1,453 @@
+class_name WildlifeModels
+## The meshes Wildlife draws its animals with, built once in code: small and
+## soaring birds, bats, ducks, rats, hares, crabs, fish, dolphins, deer,
+## coyotes and bears. Their shaders (Wildlife's BIRD, CRITTER and BEAST)
+## move the parts each vertex is marked with.
+
+## Parts of a body (the palette's columns): a bird's back, belly, wing, wing
+## tip and tail, head, bill and feet; a critter's back, belly, fins and tail,
+## dark (eyes, ear tips), pink (nose, ears, a rat's tail), white.
+enum {P_BACK, P_BELLY, P_WING, P_TIP, P_HEAD, P_BILL}
+
+## (while the meshes are built: the level of detail being built, 0 the finest;
+## Wildlife builds every kind at each of its LEVELS)
+static var lod := 0
+
+
+# --- the models (forward is -z, up +y). UV2 carries x: how much that point
+# moves (1 on a wing; how far down the tail), y: the part (/ 8); UV x how far
+# out along a wing from the shoulder. (Not the vertex colour: the browser
+# build's renderer multiplies that by an instance colour these MultiMeshes
+# don't have, and it comes out black.) ---------------------------------------------------
+
+## A body lofted along z through cross-sections [z, half width, half height,
+## middle's height], each an ellipse `seg` points round (front to back, a
+## section of size 0 closing each end). Above the middle is `top`, below it
+## `under`; from z = bend.x back to bend.y the bend weight grows 0 -> 1.
+static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, bend := Vector2(INF, INF), flag := 0.0, uvx := 0.0) -> void:
+	seg = maxi(4, int(seg * [1.0, 0.75, 0.5][lod]))
+	var rings: Array = []
+	for si in secs.size():
+		var s: Array = secs[si]
+		var prv: Array = secs[maxi(si - 1, 0)]
+		var nxt: Array = secs[mini(si + 1, secs.size() - 1)]
+		var dz := float(nxt[0]) - float(prv[0])
+		var slope := ((float(nxt[1]) + float(nxt[2])) - (float(prv[1]) + float(prv[2]))) * 0.5 / dz if absf(dz) > 1e-5 else 0.0
+		var z := float(s[0])
+		var w := 0.0
+		if bend.x != INF:
+			w = pow(clampf((z - bend.x) / (bend.y - bend.x), 0.0, 1.0), 1.6)
+		var ring: Array = []
+		for k in seg:
+			var a := TAU * k / seg
+			var ca := cos(a)
+			var sa := sin(a)
+			var v := Vector3(ca * float(s[1]), float(s[3]) + sa * float(s[2]), z)
+			var nrm := Vector3(ca * maxf(float(s[2]), 1e-4), sa * maxf(float(s[1]), 1e-4), 0.0).normalized()
+			nrm.z = -slope
+			ring.append([v, nrm.normalized(), Vector2(w if flag == 0.0 else flag, float(top if sa >= -0.15 else under) / 8.0)])
+		rings.append(ring)
+	for si in rings.size() - 1:
+		var r0: Array = rings[si]
+		var r1: Array = rings[si + 1]
+		for k in seg:
+			var k2 := (k + 1) % seg
+			for v in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
+				st.set_uv(Vector2(uvx, 0.0))
+				st.set_uv2(v[2])
+				st.set_normal(v[1])
+				st.add_vertex(v[0])
+
+
+## A flat triangle (both sides drawn), each corner [point, part, weight]. A
+## wing's (shoulder >= 0) carries how far out from the shoulder each corner
+## is, which folding it draws in by.
+static func _flat(st: SurfaceTool, pts: Array, nrm: Vector3, shoulder := -1.0) -> void:
+	for v in pts:
+		st.set_uv(Vector2(maxf(absf((v[0] as Vector3).x) - shoulder, 0.0) if shoulder >= 0.0 else 0.0, 0.0))
+		st.set_uv2(Vector2(float(v[2]), float(v[1]) / 8.0))
+		st.set_normal(nrm)
+		st.add_vertex(v[0])
+
+
+## A tapered round stick from a to b (legs, necks, ears), with a UV at each
+## end: six-sided but smooth-shaded, so it reads as round, each end closed
+## with a shallow dome.
+static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, pa: int, pb: int, w := 0.0, ua := Vector2.ZERO, ub := Vector2.ZERO) -> void:
+	var ax := (b - a).normalized()
+	var side := ax.cross(Vector3.FORWARD if absf(ax.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var up := side.cross(ax).normalized()
+	var sides: int = [6, 4, 3][lod]
+	var dirs: Array[Vector3] = []
+	for k in sides:
+		var ang := TAU * k / sides
+		dirs.append(side * cos(ang) + up * sin(ang))
+	for k in sides:
+		var d0 := dirs[k]
+		var d1 := dirs[(k + 1) % sides]
+		var quad := [[a + d0 * r0, pa, ua, d0], [b + d0 * r1, pb, ub, d0], [b + d1 * r1, pb, ub, d1], [a + d0 * r0, pa, ua, d0], [b + d1 * r1, pb, ub, d1], [a + d1 * r0, pa, ua, d1]]
+		for q in quad:
+			st.set_uv(q[2])
+			st.set_uv2(Vector2(w, float(q[1]) / 8.0))
+			st.set_normal(q[3])
+			st.add_vertex(q[0])
+	# the ends
+	for e in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
+		var c: Vector3 = e[0]
+		var r: float = e[1]
+		var out: Vector3 = e[3]
+		var tip := c + out * r * 0.45
+		for k in sides:
+			for v in [[c + dirs[k] * r, dirs[k]], [c + dirs[(k + 1) % sides] * r, dirs[(k + 1) % sides]], [tip, out]]:
+				st.set_uv(e[4])
+				st.set_uv2(Vector2(w, float(e[2]) / 8.0))
+				st.set_normal(((v[1] as Vector3) + out).normalized())
+				st.add_vertex(v[0])
+
+
+## A bird: its length, body half-width, wingspan and the wing's chord, the
+## head's radius, the bill's length, where the head sits (forward of the
+## breast, above the middle), the tail's length, and how high the body rides
+## (a duck sits in the water), and how long its legs show (it stands on them,
+## the body that much off the ground; in the air the shader draws them up).
+static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := ln * 0.5
+	var y := lift + (bw * 0.9 + legs if legs > 0.0 else 0.0)
+	if legs > 0.0:
+		# the legs, just behind the middle, and the toes forward along the ground
+		# (UV y: how far each point draws up into the body in the air)
+		for sx in [1.0, -1.0]:
+			var top := Vector3(sx * bw * 0.32, y - bw * 0.6, h * 0.08)
+			var ft := Vector3(sx * bw * 0.36, 0.0, h * 0.02)
+			var up := Vector2(0.0, legs + bw * 0.3)
+			_stick(st, top, ft + Vector3(0.0, bw * 0.06, 0.0), bw * 0.1, bw * 0.08, P_BILL, P_BILL, 0.0, Vector2.ZERO, up)
+			if lod == 0:
+				_stick(st, ft + Vector3(0.0, bw * 0.06, 0.0), ft + Vector3(0.0, bw * 0.05, -bw * 0.75), bw * 0.07, bw * 0.05, P_BILL, P_BILL, 0.0, up, up)
+	_loft(st, [[-h * 0.62, 0.0, 0.0, y], [-h * 0.52, bw * 0.7, bw * 0.7, y], [-h * 0.22, bw, bw * 0.95, y - bw * 0.05],
+		[h * 0.2, bw * 0.86, bw * 0.8, y], [h * 0.55, bw * 0.42, bw * 0.36, y + bw * 0.1], [h * 0.72, 0.0, 0.0, y + bw * 0.16]], 8, P_BACK, P_BELLY)
+	var hz := -h * 0.6 - head * 0.4 - neck.x
+	var hy := y + neck.y
+	if neck.y > head:
+		_stick(st, Vector3(0.0, y + bw * 0.4, -h * 0.4), Vector3(0.0, hy - head * 0.3, hz + head * 0.2), bw * 0.42, head * 0.6, P_HEAD, P_HEAD)
+	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.68, hy], [hz, head, head, hy],
+		[hz + head * 0.7, head * 0.72, head * 0.72, hy], [hz + head, 0.0, 0.0, hy]], 7, P_HEAD, P_HEAD)
+	for sx in ([1.0, -1.0] if lod == 0 else []):
+		var e := Vector3(sx * head * 0.8, hy + head * 0.2, hz - head * 0.38)
+		_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.2, head * 0.17, P_TIP, P_TIP)
+	var bz := hz - head * 0.75
+	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
+	# the tail
+	var ty := y + bw * 0.15
+	for sx in [1.0, -1.0]:
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.85, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
+	# the wings: inner half and outer, swept back to the tip
+	var wy := y + bw * 0.45
+	for sx in [1.0, -1.0]:
+		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
+		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
+		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
+		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
+		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
+		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
+		for tri in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
+			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
+	return st.commit()
+
+
+## A brown rat: a long low body, a pointed snout, round ears and a long bare
+## tail that swings as it runs.
+static func rat_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (up off the ground on its legs: the pointed head, a neck, the body widest
+	# over the haunches)
+	_loft(st, [[-0.15, 0.0, 0.0, 0.04], [-0.14, 0.01, 0.01, 0.04], [-0.115, 0.02, 0.021, 0.046], [-0.085, 0.027, 0.029, 0.053],
+		[-0.06, 0.03, 0.032, 0.056], [-0.03, 0.04, 0.04, 0.06], [0.03, 0.05, 0.048, 0.064], [0.08, 0.048, 0.044, 0.06],
+		[0.11, 0.028, 0.028, 0.05], [0.125, 0.0, 0.0, 0.046]], 8, P_BACK, P_BELLY)
+	_loft(st, [[-0.158, 0.0, 0.0, 0.04], [-0.15, 0.007, 0.007, 0.04], [-0.143, 0.0, 0.0, 0.04]], 4, P_HEAD, P_HEAD)
+	for sx in [1.0, -1.0]:
+		_flat(st, [[Vector3(sx * 0.013, 0.07, -0.09), P_HEAD, 0.0], [Vector3(sx * 0.03, 0.092, -0.085), P_HEAD, 0.0], [Vector3(sx * 0.026, 0.068, -0.075), P_HEAD, 0.0]], Vector3(sx, 0.4, 0.0).normalized())
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.017, 0.058, -0.112), Vector3(sx * 0.02, 0.058, -0.115), 0.005, 0.0045, P_TIP, P_TIP)
+		# the little legs, pink feet forward
+		for z in ([-0.06, 0.06] if lod < 2 else []):
+			_stick(st, Vector3(sx * 0.026, 0.04, z), Vector3(sx * 0.03, 0.006, z - 0.012), 0.009, 0.006, P_BACK, P_HEAD)
+			_stick(st, Vector3(sx * 0.03, 0.006, z - 0.012), Vector3(sx * 0.031, 0.004, z - 0.03), 0.006, 0.004, P_HEAD, P_HEAD)
+	# the tail, as a thin strip
+	var n := 7
+	for k in n:
+		var z0 := 0.11 + 0.2 * k / n
+		var z1 := 0.11 + 0.2 * (k + 1) / n
+		var w0 := lerpf(0.007, 0.002, float(k) / n)
+		var w1 := lerpf(0.007, 0.002, float(k + 1) / n)
+		var y0 := lerpf(0.046, 0.008, float(k) / n)
+		var y1 := lerpf(0.046, 0.008, float(k + 1) / n)
+		var a := float(k) / n
+		var b := float(k + 1) / n
+		_flat(st, [[Vector3(-w0, y0, z0), P_HEAD, a], [Vector3(w0, y0, z0), P_HEAD, a], [Vector3(w1, y1, z1), P_HEAD, b]], Vector3.UP)
+		_flat(st, [[Vector3(-w0, y0, z0), P_HEAD, a], [Vector3(w1, y1, z1), P_HEAD, b], [Vector3(-w1, y1, z1), P_HEAD, b]], Vector3.UP)
+	return st.commit()
+
+
+## A shore crab, a hand's width across: a flat shell widest at the front,
+## four walking legs a side out and down, the two claws held in front, eyes on
+## short stalks. It faces -z and walks along x; the shader lifts its feet.
+static func crab_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_loft(st, [[-0.026, 0.0, 0.0, 0.024], [-0.023, 0.03, 0.007, 0.024], [-0.012, 0.04, 0.011, 0.025], [0.004, 0.036, 0.012, 0.025],
+		[0.018, 0.026, 0.009, 0.024], [0.025, 0.0, 0.0, 0.023]], 8, P_BACK, P_BELLY)
+	for sx in [1.0, -1.0]:
+		for k in (4 if lod < 2 else 2):
+			var z := -0.006 + 0.0085 * k * (1.0 if lod < 2 else 2.0)
+			var splay := (k - 1.5) * 0.012
+			var knee := Vector3(sx * 0.058, 0.034, z + splay)
+			_stick(st, Vector3(sx * 0.03, 0.024, z), knee, 0.0045, 0.0035, P_WING, P_WING, 0.4)
+			_stick(st, knee, Vector3(sx * 0.082, 0.0, z + splay * 1.9), 0.0035, 0.0012, P_WING, P_HEAD, 1.0)
+		# the claw: an arm out and forward, the pincer turned in across the front
+		var elbow := Vector3(sx * 0.046, 0.02, -0.03)
+		_stick(st, Vector3(sx * 0.027, 0.022, -0.018), elbow, 0.006, 0.0065, P_WING, P_WING)
+		_stick(st, elbow, Vector3(sx * 0.024, 0.017, -0.05), 0.0085, 0.003, P_WING, P_HEAD)
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.014, 0.032, -0.022), Vector3(sx * 0.016, 0.041, -0.025), 0.0022, 0.003, P_BACK, P_TIP)
+	return st.commit()
+
+
+## A brown hare: a long back, big haunches, long black-tipped ears up and a
+## white scut.
+static func hare_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_loft(st, [[-0.15, 0.0, 0.0, 0.18], [-0.12, 0.05, 0.06, 0.175], [-0.05, 0.075, 0.085, 0.16], [0.05, 0.095, 0.105, 0.155],
+		[0.14, 0.1, 0.11, 0.15], [0.2, 0.07, 0.08, 0.14], [0.23, 0.0, 0.0, 0.14]], 8, P_BACK, P_BELLY)
+	_loft(st, [[-0.29, 0.0, 0.0, 0.2], [-0.27, 0.025, 0.025, 0.205], [-0.22, 0.05, 0.055, 0.22], [-0.16, 0.05, 0.055, 0.22], [-0.12, 0.044, 0.05, 0.205], [-0.08, 0.0, 0.0, 0.19]], 7, P_BACK, P_BELLY)
+	for sx in [1.0, -1.0]:
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.045, 0.24, -0.215), Vector3(sx * 0.052, 0.24, -0.225), 0.012, 0.011, P_TIP, P_TIP)
+		# the long ears, flat leaves up and back, black at the tips
+		var en := Vector3(sx, 0.1, -0.3).normalized()
+		var b1 := Vector3(sx * 0.015, 0.25, -0.195)
+		var b2 := Vector3(sx * 0.025, 0.26, -0.16)
+		var m1 := Vector3(sx * 0.03, 0.37, -0.17)
+		var m2 := Vector3(sx * 0.04, 0.36, -0.125)
+		var tip := Vector3(sx * 0.045, 0.43, -0.12)
+		_flat(st, [[b1, P_BACK, 0.0], [m1, P_BACK, 0.0], [m2, P_BACK, 0.0]], en)
+		_flat(st, [[b1, P_BACK, 0.0], [m2, P_BACK, 0.0], [b2, P_BACK, 0.0]], en)
+		_flat(st, [[m1, P_TIP, 0.0], [tip, P_TIP, 0.0], [m2, P_TIP, 0.0]], en)
+		_stick(st, Vector3(sx * 0.035, 0.12, -0.07), Vector3(sx * 0.03, 0.0, -0.09), 0.014, 0.01, P_BELLY, P_BELLY)
+		# the long hind feet along the ground, under the haunch
+		_stick(st, Vector3(sx * 0.06, 0.08, 0.14), Vector3(sx * 0.055, 0.01, 0.0), 0.022, 0.014, P_BACK, P_BELLY)
+	_loft(st, [[0.2, 0.0, 0.0, 0.17], [0.225, 0.032, 0.03, 0.175], [0.26, 0.0, 0.0, 0.175]], 6, P_BILL, P_BILL)
+	return st.commit()
+
+
+## A fish a third of a metre long: a perch in the rivers, a mackerel at sea
+## (the shader paints which). Deepest behind the head, narrowing to the tail
+## stock; a big eye, spiny and soft dorsal fins, a pair of fins under the
+## chest and behind the gills, an anal fin, and a deep-forked tail.
+static func fish_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bend := Vector2(-0.08, 0.22)
+	_loft(st, [[-0.172, 0.0, 0.0, -0.004], [-0.165, 0.01, 0.012, -0.003], [-0.148, 0.018, 0.026, 0.0], [-0.12, 0.025, 0.04, 0.004],
+		[-0.085, 0.029, 0.05, 0.007], [-0.04, 0.03, 0.054, 0.008], [0.01, 0.027, 0.049, 0.007], [0.055, 0.02, 0.036, 0.005],
+		[0.09, 0.012, 0.022, 0.003], [0.115, 0.007, 0.012, 0.001], [0.13, 0.0, 0.0, 0.0]], 10, P_BACK, P_BELLY, bend)
+	var side := Vector3.RIGHT
+	for sx in [1.0, -1.0]:
+		# the eye: a gold ring flush with the head, the black pupil standing proud of it
+		if lod > 0:
+			continue
+		var ec := Vector3(sx * 0.02, 0.012, -0.132)
+		_stick(st, ec - Vector3(sx * 0.004, 0.0, 0.0), ec, 0.0098, 0.0094, P_HEAD, P_HEAD)
+		_stick(st, ec, ec + Vector3(sx * 0.0042, 0.0, 0.0), 0.0058, 0.0052, P_TIP, P_TIP)
+		# the fins behind the gills, and under the chest, laid back along the body
+		var sn := Vector3(sx * 0.3, 1.0, 0.0).normalized()
+		_flat(st, [[Vector3(sx * 0.026, -0.008, -0.098), P_WING, 0.1], [Vector3(sx * 0.044, -0.02, -0.052), P_WING, 0.2], [Vector3(sx * 0.03, -0.022, -0.075), P_WING, 0.15]], sn)
+		_flat(st, [[Vector3(sx * 0.01, -0.043, -0.078), P_WING, 0.1], [Vector3(sx * 0.02, -0.07, -0.04), P_WING, 0.2], [Vector3(sx * 0.008, -0.047, -0.045), P_WING, 0.15]], Vector3(sx, -0.3, 0.0).normalized())
+	# the tail: two pointed lobes and the fork between
+	var rt := Vector3(0.0, 0.011, 0.122)
+	var rb := Vector3(0.0, -0.011, 0.122)
+	var ut := Vector3(0.0, 0.072, 0.232)
+	var lt := Vector3(0.0, -0.072, 0.232)
+	var fk := Vector3(0.0, 0.0, 0.192)
+	_flat(st, [[rt, P_WING, 0.85], [Vector3(0.0, 0.045, 0.16), P_WING, 0.92], [ut, P_WING, 1.0]], side)
+	_flat(st, [[rt, P_WING, 0.85], [ut, P_WING, 1.0], [fk, P_WING, 1.0]], side)
+	_flat(st, [[rt, P_WING, 0.85], [fk, P_WING, 1.0], [rb, P_WING, 0.85]], side)
+	_flat(st, [[rb, P_WING, 0.85], [fk, P_WING, 1.0], [lt, P_WING, 1.0]], side)
+	_flat(st, [[rb, P_WING, 0.85], [lt, P_WING, 1.0], [Vector3(0.0, -0.045, 0.16), P_WING, 0.92]], side)
+	# the spiny first dorsal fin (tall at the front) and the soft second, and the anal fin
+	var d0 := Vector3(0.0, 0.056, -0.075)
+	var d1 := Vector3(0.0, 0.098, -0.05)
+	var d2 := Vector3(0.0, 0.088, -0.02)
+	var d3 := Vector3(0.0, 0.07, 0.012)
+	var d4 := Vector3(0.0, 0.052, 0.018)
+	_flat(st, [[d0, P_WING, 0.05], [d1, P_WING, 0.08], [Vector3(0.0, 0.06, -0.03), P_WING, 0.1]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d1, P_WING, 0.08], [d2, P_WING, 0.12]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d2, P_WING, 0.12], [d3, P_WING, 0.2]], side)
+	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d3, P_WING, 0.2], [d4, P_WING, 0.22]], side)
+	_flat(st, [[Vector3(0.0, 0.047, 0.022), P_WING, 0.25], [Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
+	_flat(st, [[Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.05, 0.078), P_WING, 0.45], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
+	_flat(st, [[Vector3(0.0, -0.032, 0.035), P_WING, 0.3], [Vector3(0.0, -0.064, 0.055), P_WING, 0.38], [Vector3(0.0, -0.022, 0.078), P_WING, 0.45]], side)
+	return st.commit()
+
+
+## A bottlenose dolphin, 2.2 m: the short beak, the rounded melon, a tall
+## curved dorsal fin, flippers, and flukes that beat up and down.
+static func dolphin_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bend := Vector2(-0.2, 1.15)
+	# (slim from above: the beak, the melon rising behind it, the widest at the
+	# flippers, then the tail stock narrowing and deepening to the flukes)
+	_loft(st, [[-1.1, 0.0, 0.0, -0.03], [-1.06, 0.028, 0.024, -0.03], [-0.97, 0.042, 0.04, -0.025], [-0.92, 0.065, 0.075, 0.0],
+		[-0.85, 0.11, 0.125, 0.03], [-0.7, 0.15, 0.165, 0.04], [-0.45, 0.185, 0.205, 0.03], [-0.15, 0.2, 0.215, 0.02], [0.15, 0.175, 0.2, 0.02],
+		[0.45, 0.12, 0.15, 0.03], [0.7, 0.06, 0.1, 0.04], [0.88, 0.032, 0.06, 0.04], [0.98, 0.018, 0.03, 0.035], [1.02, 0.0, 0.0, 0.035]], 12, P_BACK, P_BELLY, bend)
+	var side := Vector3.RIGHT
+	# the dorsal fin, curving back
+	_flat(st, [[Vector3(0, 0.2, -0.12), P_WING, 0.0], [Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
+	_flat(st, [[Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.47, 0.27), P_WING, 0.1], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
+	for sx in [1.0, -1.0]:
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.118, 0.04, -0.8), Vector3(sx * 0.13, 0.04, -0.805), 0.016, 0.013, P_TIP, P_TIP)
+		# the flukes
+		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.3, 0.035, 1.12), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0]], Vector3.UP)
+		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0], [Vector3(0, 0.035, 1.09), P_WING, 1.0]], Vector3.UP)
+		# a flipper
+		_flat(st, [[Vector3(sx * 0.15, -0.1, -0.5), P_WING, 0.0], [Vector3(sx * 0.36, -0.2, -0.3), P_WING, 0.0], [Vector3(sx * 0.15, -0.1, -0.36), P_WING, 0.0]], Vector3(0, 1, 0))
+	return st.commit()
+
+
+## A leg from the hip down: the thigh, the shank, and a hoof or paw. UV x is
+## which leg it is (1 fore left, 2 fore right, 3 hind left, 4 hind right), UV
+## y how far down it (0 at the hip, 1 at the foot): the shader swings it from
+## the hip and lifts the foot as it comes forward.
+static func _leg(st: SurfaceTool, leg: int, hip: Vector3, knee: Vector3, foot: Vector3, r: Vector3, paw: int) -> void:
+	var u := float(leg + 1)
+	var hy := hip.y
+	var ank := foot + Vector3(0.0, r.z * 1.8, 0.0)
+	var kd := 1.0 - knee.y / hy
+	var ad := 1.0 - ank.y / hy
+	_stick(st, hip, knee, r.x, r.y, P_WING, P_WING, 0.0, Vector2(u, 0.0), Vector2(u, kd))
+	_stick(st, knee, ank, r.y, r.z, P_WING, P_WING, 0.0, Vector2(u, kd), Vector2(u, ad))
+	# the hoof or paw, set forward under the ankle
+	_stick(st, ank, foot + Vector3(0.0, r.z * 0.7, -r.z * 1.1), r.z * 1.0, r.z * 0.75, paw, paw, 0.0, Vector2(u, ad), Vector2(u, 1.0))
+
+
+## Four legs, a pair at each hip (left is -x: it faces -z).
+static func _legs(st: SurfaceTool, fore: Array, hind: Array, rf: Vector3, rh: Vector3, paw: int) -> void:
+	for leg in 4:
+		var sx := -1.0 if leg % 2 == 0 else 1.0
+		var pts: Array = fore if leg < 2 else hind
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[1]
+		var c: Vector3 = pts[2]
+		_leg(st, leg, Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), Vector3(c.x * sx, c.y, c.z), rf if leg < 2 else rh, paw)
+
+
+## A white-tailed deer, a doe of 1.6 m: a deep chest and slim legs, a long
+## neck, big ears, and the tail brown on top and white under (it goes up when
+## she runs).
+static func deer_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	# the deep chest behind the shoulders, the flank tucked up, the round haunch,
+	# and the rump falling away to the tail
+	_loft(st, [[-0.68, 0.0, 0.0, 0.88], [-0.63, 0.09, 0.12, 0.88], [-0.54, 0.145, 0.2, 0.84], [-0.4, 0.165, 0.225, 0.8], [-0.2, 0.16, 0.2, 0.81],
+		[0.02, 0.148, 0.172, 0.84], [0.22, 0.165, 0.19, 0.84], [0.38, 0.16, 0.18, 0.85], [0.5, 0.125, 0.14, 0.87], [0.57, 0.06, 0.07, 0.89],
+		[0.6, 0.0, 0.0, 0.9]], 10, P_BACK, P_BELLY)
+	# the neck, up and forward, and the long head: they come down together to graze
+	_stick(st, Vector3(0.0, 0.86, -0.48), Vector3(0.0, 1.22, -0.8), 0.145, 0.082, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-1.08, 0.0, 0.0, 1.19], [-1.05, 0.026, 0.03, 1.19], [-0.98, 0.04, 0.05, 1.21], [-0.9, 0.055, 0.065, 1.25],
+		[-0.82, 0.068, 0.078, 1.28], [-0.76, 0.06, 0.065, 1.3], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
+	# the black nose, and the white band behind it
+	_loft(st, [[-1.1, 0.0, 0.0, 1.19], [-1.085, 0.022, 0.022, 1.19], [-1.06, 0.0, 0.0, 1.19]], 5, P_TIP, P_TIP, no, 1.0)
+	if lod == 0:
+		_loft(st, [[-1.065, 0.0, 0.0, 1.19], [-1.045, 0.031, 0.035, 1.192], [-1.02, 0.0, 0.0, 1.195]], 6, P_BILL, P_BILL, no, 1.0)
+	for sx in [1.0, -1.0]:
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.052, 1.3, -0.87), Vector3(sx * 0.06, 1.3, -0.885), 0.014, 0.012, P_TIP, P_TIP, 1.0)
+		# the big ears, a leaf each, held out and turned to listen
+		var bf := Vector3(sx * 0.04, 1.33, -0.8)
+		var bb := Vector3(sx * 0.05, 1.35, -0.75)
+		var mf := Vector3(sx * 0.12, 1.43, -0.8)
+		var mb := Vector3(sx * 0.14, 1.39, -0.72)
+		var tip := Vector3(sx * 0.2, 1.45, -0.75)
+		var en := Vector3(0.0, 0.3, -1.0).normalized()
+		_flat(st, [[bf, P_BACK, 1.0], [mf, P_BACK, 1.0], [mb, P_BACK, 1.0]], en)
+		_flat(st, [[bf, P_BACK, 1.0], [mb, P_BACK, 1.0], [bb, P_BACK, 1.0]], en)
+		_flat(st, [[mf, P_BACK, 1.0], [tip, P_TIP, 1.0], [mb, P_BACK, 1.0]], en)
+		# a buck's antlers (UV x -2: a doe's are folded away): the main beam
+		# back, out and round forward, a brow tine and two points up off it
+		var ua := Vector2(-2.0, 0.0)
+		var b0 := Vector3(sx * 0.04, 1.34, -0.82)
+		var b1 := Vector3(sx * 0.13, 1.45, -0.78)
+		var b2 := Vector3(sx * 0.18, 1.5, -0.86)
+		var b3 := Vector3(sx * 0.13, 1.53, -0.97)
+		_stick(st, b0, b1, 0.018, 0.015, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b1, b2, 0.015, 0.012, P_HEAD, P_HEAD, 1.0, ua, ua)
+		_stick(st, b2, b3, 0.012, 0.008, P_HEAD, P_HEAD, 1.0, ua, ua)
+		if lod < 2:
+			_stick(st, b1.lerp(b2, 0.5), Vector3(sx * 0.16, 1.62, -0.82), 0.011, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+			_stick(st, b2.lerp(b3, 0.5), Vector3(sx * 0.16, 1.63, -0.93), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.07, 1.38, -0.81), Vector3(sx * 0.075, 1.47, -0.86), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
+	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.045, 0.022, 0.88], [0.68, 0.055, 0.024, 0.84], [0.77, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
+	_legs(st, [Vector3(0.1, 0.78, -0.42), Vector3(0.09, 0.42, -0.4), Vector3(0.08, 0.0, -0.42)],
+		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.065, 0.034, 0.022), Vector3(0.095, 0.036, 0.022), P_TIP)
+	return st.commit()
+
+
+## A coyote, 0.85 m and long-legged: grizzled grey-brown, tawny legs, a narrow
+## muzzle, tall ears, and a bushy tail carried low.
+static func coyote_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	# (a deep chest, the belly tucked up behind it, lean haunches)
+	_loft(st, [[-0.43, 0.0, 0.0, 0.5], [-0.39, 0.065, 0.1, 0.49], [-0.3, 0.1, 0.145, 0.47], [-0.16, 0.095, 0.13, 0.48],
+		[0.02, 0.078, 0.095, 0.5], [0.18, 0.085, 0.1, 0.5], [0.32, 0.075, 0.085, 0.51], [0.39, 0.0, 0.0, 0.52]], 10, P_BACK, P_BELLY)
+	# (the ruff makes the neck thick)
+	_stick(st, Vector3(0.0, 0.5, -0.3), Vector3(0.0, 0.62, -0.44), 0.1, 0.07, P_BACK, P_BACK, 1.0)
+	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
+		[-0.46, 0.068, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
+	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
+	for sx in [1.0, -1.0]:
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.042, 0.66, -0.555), Vector3(sx * 0.05, 0.662, -0.565), 0.01, 0.009, P_TIP, P_TIP, 1.0)
+		# tall pointed ears, dark at the back
+		var en := Vector3(0.0, 0.2, -1.0).normalized()
+		_flat(st, [[Vector3(sx * 0.02, 0.69, -0.5), P_BACK, 1.0], [Vector3(sx * 0.065, 0.81, -0.475), P_TIP, 1.0], [Vector3(sx * 0.075, 0.68, -0.45), P_BACK, 1.0]], en)
+	# the bushy tail carried low, black at the tip
+	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.044, 0.047, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
+	_loft(st, [[0.59, 0.0, 0.0, 0.28], [0.61, 0.036, 0.038, 0.255], [0.66, 0.0, 0.0, 0.2]], 6, P_TIP, P_TIP, no, 0.0, -1.0)
+	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
+		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.05, 0.024, 0.016), Vector3(0.075, 0.025, 0.016), P_TIP)
+	return st.commit()
+
+
+## A black bear, 1.6 m: a heavy body higher at the rump, thick legs, a short
+## neck, small round ears and a pale muzzle.
+static func bear_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no := Vector2(INF, INF)
+	# (a hump of muscle over the shoulders, the back sagging behind it, the rump high)
+	_loft(st, [[-0.68, 0.0, 0.0, 0.6], [-0.62, 0.16, 0.19, 0.6], [-0.5, 0.25, 0.29, 0.61], [-0.36, 0.28, 0.33, 0.63], [-0.12, 0.29, 0.3, 0.6],
+		[0.18, 0.3, 0.31, 0.61], [0.4, 0.27, 0.285, 0.63], [0.54, 0.17, 0.18, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
+	_stick(st, Vector3(0.0, 0.68, -0.55), Vector3(0.0, 0.72, -0.74), 0.2, 0.16, P_BACK, P_BACK, 1.0)
+	# the big round head, and the pale muzzle out in front of it
+	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.1, 0.09, 0.73], [-0.8, 0.15, 0.135, 0.74], [-0.73, 0.145, 0.13, 0.735], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
+	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.056, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
+	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
+	for sx in [1.0, -1.0]:
+		if lod == 0:
+			_stick(st, Vector3(sx * 0.07, 0.79, -0.85), Vector3(sx * 0.078, 0.79, -0.866), 0.013, 0.011, P_TIP, P_TIP, 1.0)
+		# small round ears, well apart
+		_stick(st, Vector3(sx * 0.095, 0.83, -0.76), Vector3(sx * 0.11, 0.885, -0.755), 0.042, 0.036, P_BACK, P_BACK, 1.0)
+	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
+		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
+	return st.commit()

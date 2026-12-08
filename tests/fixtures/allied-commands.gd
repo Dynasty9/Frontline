@@ -21,7 +21,7 @@ class Field extends World:
 		set_process(false)
 		set_physics_process(false)
 
-	func placement_error(_team: int, _kind: String, _pos: Vector3, _yaw: float) -> String:
+	func placement_error(_team: int, _kind: String, _pos: Vector3, _yaw: float, _anywhere := false) -> String:
 		return ""
 
 	func spawn(_kind: String, props: Dictionary) -> Entity:

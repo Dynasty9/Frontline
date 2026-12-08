@@ -20,6 +20,7 @@ extends Node
 ##   (and Online's own: --matchmaker=URL --account=PATH --no-stun)
 ##   --timescale=X --quit-after=SECONDS --stats=SECONDS --verbose
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
+##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
@@ -41,6 +42,7 @@ var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
 var _selected_near := false  # (--select-near done)
+var _god_opened := false  # (--god done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -52,6 +54,7 @@ var _perf_physics: Array[float] = []
 var _perf_render_cpu: Array[float] = []
 var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
+var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -264,6 +267,8 @@ func _ready() -> void:
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
+		if OS.has_environment("FL_PHYSICS_HZ"):
+			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
 		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
@@ -1408,7 +1413,7 @@ func _process(_dt: float) -> void:
 			var frame_now := Time.get_ticks_usec()
 			if _perf_frame_us > 0:
 				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view:
+				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
 					var viewport := get_viewport().get_viewport_rid()
 					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
 					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
@@ -1431,6 +1436,11 @@ func _process(_dt: float) -> void:
 			_perf_physics.clear()
 			if world.has_view:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				if _anatomy == null:
+					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					add_child(_anatomy)
+				_anatomy.clear()
+				_anatomy.recording = true
 			world.measured_ticks.clear()
 			world.measured_systems.clear()
 			world.measured_worst_tick.clear()
@@ -1459,6 +1469,7 @@ func _process(_dt: float) -> void:
 				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
+				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
@@ -1969,6 +1980,19 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
+	# one put down, a second in (for a picture of the editor)
+	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
+		_god_opened = true
+		var g: Node = world.god
+		var pick := String(args["god"]).split(":")
+		if String(g.enter()) == "" and pick.size() == 2:
+			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
+			g.set_cat(pick[0])
+			g.pick(pick[1])
+			# (and one put down left of the centre, as a click there would)
+			g.turn(PI * 0.25)
+			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:

@@ -61,6 +61,7 @@ p.add_argument("--width", type=int, default=1280)
 p.add_argument("--height", type=int, default=720)
 p.add_argument("--preset", choices=["low", "medium", "high", "ultra"], default="high")
 p.add_argument("--timeout", type=float, default=300)
+p.add_argument("--render-thread", choices=["unsafe", "safe", "separate"], help="Godot's renderer thread model for the client (default: the project's)")
 a = p.parse_args()
 out = Path(a.output).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -72,6 +73,8 @@ if not a.exported:
     cmd += ["--path", str(ROOT)]
 if a.rendered:
     cmd += ["--resolution", f"{a.width}x{a.height}", "--position", "-12000,-12000"]
+    if a.render_thread:
+        cmd += ["--render-thread", a.render_thread]
 else:
     cmd += ["--headless"]
 cmd += ["--", "--novsync", "--set=fps_cap:0", "--scenario=stress", f"--units={a.units}", f"--map-size={a.map_size}",
