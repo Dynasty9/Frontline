@@ -2148,18 +2148,18 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	pm.angular_velocity_min = -5.0
 	pm.angular_velocity_max = 5.0
 	pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 2.2)])
-	pm.color_ramp = _ramp([0.0, 0.12, 0.55, 1.0], [Color(0.76, 0.62, 0.45, 0.0), Color(0.76, 0.62, 0.45, 0.34), Color(0.78, 0.66, 0.5, 0.17), Color(0.8, 0.7, 0.56, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.12, 0.55, 1.0], [Color(0.76, 0.62, 0.45, 0.0), Color(0.76, 0.62, 0.45, 0.55), Color(0.78, 0.66, 0.5, 0.3), Color(0.8, 0.7, 0.56, 0.0)])
 	pm.scale_min *= DUST_GROW
 	pm.scale_max *= DUST_GROW
-	var b := _sys(int(14 * size) if track else int(22 * size), 6.5, pm, dust_smoke_mat)
+	var b := _sys(int(20 * size) if track else int(32 * size), 6.5, pm, dust_smoke_mat)
 	b.one_shot = false
 	b.explosiveness = 0.0
 	b.randomness = 0.4
 	b.emitting = false
-	# (the late, soft frames of the bake: billows long since spread out)
+	# (the bake's later frames: billows already spreading out)
 	# (the browser's renderer lights it darker, near the road's own colour:
 	# it needs more body there to stand out from what it came off)
-	baked(b, DUST_F0 + 22.0, DUST_F1 + 10.0, 3.2 if gl else 1.0)
+	baked(b, DUST_F0 + 12.0, DUST_F1 + 6.0, 3.2 if gl else 1.0)
 	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
 	b.name = "Billow"
 	b.position.y = 0.6
