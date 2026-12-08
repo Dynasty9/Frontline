@@ -16,7 +16,7 @@ caption = "Bounce light before and after: black paint stays black on sunlit pavi
 [[videos]]
 file = "bollard-motion.webm"
 poster = "bollard-motion.jpg"
-caption = "Matched seed-3 square sweep, two paving contacts and a worn reflector. Compatibility / llvmpipe software fixture: visible form and wear only; advanced bounce-light fix not tested."
+caption = "Matched seed-3 pre-final/final art: both rows, flush mortar ring, revised plinth and reflector. Separate-ref Compatibility / llvmpipe software fixture; road shading also differs. Fine wear needs a larger view. Forward+ bounce lighting unverified."
 +++
 
 - **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square
