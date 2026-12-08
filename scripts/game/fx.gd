@@ -213,7 +213,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			var dist := world.cam.focus_pos.distance_to(ev[3]) if world.cam and ev.size() > 3 else 0.0
 			Sfx.play_far(String(ev[1]), float(ev[2]), 1.0, dist)
 		FIRE:
-			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]))
+			vfx.ground_fire(ev[1], float(ev[2]), float(ev[3]), float(ev[4]) if ev.size() > 4 else 0.5)
 		COOK_OFF:
 			_cook_off(ev[1], float(ev[2]), float(ev[3]))
 		FIREBRAND:

@@ -1337,7 +1337,10 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
 ## creeping outward over black ground, pale smoke, and the grass gone after.
-func ground_fire(p: Vector3, r: float, life: float) -> void:
+## A grass fire (Fires.start_patch); `fuel` 0..1 how much there is to burn
+## there, which sets how high it flames: a low creeping line over open grass,
+## flames over a man's height through scrub and undergrowth.
+func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	if _ground_fires.size() >= 24:
 		var old: Array = _ground_fires.pop_front()
 		smoulder(old[0], 8.0, false)
@@ -1351,6 +1354,7 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	# black, ember-flecked ground behind it (drawn on every setting: without
 	# it the flames stand on green grass)
 	var burn := _burn_disc(r * 1.12, h.global_position)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
 	h.add_child(burn)
 	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
@@ -1359,33 +1363,34 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 	pm_set(fl, &"emission_ring_height", 0.1)
 	pm_set(fl, &"emission_ring_radius", r * 0.4)
 	pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
-	# many small short-lived tongues, low and bent over by the wind, rather
-	# than a few tall ones climbing on their own heat
+	# many small short-lived tongues bent over by the wind rather than a few
+	# tall ones climbing on their own heat, as high as there is fuel to feed
+	# them: ankle to knee high in grass, above a man in brush
 	Mats.set_material(fl, grass_flame_mat)
-	pm_set(fl, &"scale_min", 0.25)
-	pm_set(fl, &"scale_max", 0.8)
+	pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
+	pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
 	pm_set(fl, &"initial_velocity_min", 0.1)
-	pm_set(fl, &"initial_velocity_max", 0.5)
-	pm_set(fl, &"gravity", Vector3(0, 0.9, 0) + WIND * 1.1)
+	pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
+	pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
 	# (enough flames for the whole front once it has spread out: while it is
 	# still small only part of them burn, see _process, so the edge stays a
 	# line of fire at every size rather than thinning into separate tongues)
 	fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
 	fl.set_meta(&"amount", fl.get(&"amount"))
-	fl.set(&"lifetime", 0.5)
+	fl.set(&"lifetime", 0.3 + 0.3 * fuel)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	pm_set(sm, &"emission_sphere_radius", r * 0.6)
 	pm_set(sm, &"scale_min", 1.8 * FUEL_GROW)
 	pm_set(sm, &"scale_max", 3.0 * FUEL_GROW)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
-	Mats.set_inst(sm, &"smoke_density", 0.5)
+	Mats.set_inst(sm, &"smoke_density", 0.35 + 0.35 * fuel)
 	# (its light from the height of the flames, not from the ground they burn
 	# on, where it only grazed the grass round it: a burning field lights the
 	# ground well out round it)
 	var glow := h.get_node("Glow") as OmniLight3D
 	glow.position.y = 1.0 + r * 0.08
-	glow.omni_range = maxf(glow.omni_range, 7.0 + r * 1.4)
+	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
 	set_fire(h, 1.0)
 	var embers: Decal = null
 	if Settings.get_v("decals"):
@@ -2703,6 +2708,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float front = 0.0;  // the fire front's radius
 uniform float heat = 1.0;  // dies away as the fire burns out
 uniform float seed = 0.0;
+uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
 varying vec2 lp;
 
 void vertex() {
@@ -2730,9 +2736,11 @@ void fragment() {
 	float line = smoothstep(f - 0.45, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.05, d));
 	float broken = smoothstep(0.35, 0.65, texture(noise_tex, dir * 2.4 + vec2(TIME * 0.02, seed)).b);
 	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(dir, vec2(9.0, 5.0)) + g * 8.0);
-	// embers behind it: a few specks dying out the further the front has gone on
-	float speck = smoothstep(0.74, 0.86, g) * (1.0 - smoothstep(0.3, 1.6, f - d));
-	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * 0.75 * flick + speck * 0.45 * flick) * heat;
+	// embers behind it, dying out the further the front has gone on: grass
+	// is ash in moments, the stems and dead wood of brush glow on far longer
+	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
+	// (the line counts for more in light grass, where the flames are small)
+	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.95 - 0.35 * fuel) * flick + speck * 0.45 * flick) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
