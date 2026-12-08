@@ -20,6 +20,7 @@ extends Node
 ##   (and Online's own: --matchmaker=URL --account=PATH --no-stun)
 ##   --timescale=X --quit-after=SECONDS --stats=SECONDS --verbose
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
+##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
@@ -41,6 +42,7 @@ var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
 var _selected_near := false  # (--select-near done)
+var _god_opened := false  # (--god done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -1881,6 +1883,19 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
+	# one put down, a second in (for a picture of the editor)
+	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
+		_god_opened = true
+		var g: Node = world.god
+		var pick := String(args["god"]).split(":")
+		if String(g.enter()) == "" and pick.size() == 2:
+			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
+			g.set_cat(pick[0])
+			g.pick(pick[1])
+			# (and one put down left of the centre, as a click there would)
+			g.turn(PI * 0.25)
+			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:
