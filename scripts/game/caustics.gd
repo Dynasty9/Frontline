@@ -108,7 +108,7 @@ static func _box(verts: PackedVector3Array, uv: PackedVector2Array, uv2: PackedV
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_front, fog_disabled, shadows_disabled;
 
 global uniform float water_time;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
@@ -132,10 +132,6 @@ void vertex() {
 // CAUSTICS_GLSL
 
 void fragment() {
-	// (both faces of the box can cover a pixel: only the one facing away does)
-	if (FRONT_FACING) {
-		discard;
-	}
 	float zd = texture(depth_tex, SCREEN_UV).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(zd), 1.0);
 	vp.xyz /= vp.w;
@@ -144,7 +140,7 @@ void fragment() {
 		discard;
 	}
 	float above = wp.y - (__LEVEL__);
-	if (above < 0.02 || above > 2.6 || length(vp.xyz) > 160.0) {
+	if (above < 0.02 || above >= 2.2 || length(vp.xyz) > 160.0) {
 		discard;
 	}
 	vec2 uv = (wp.xz + __MAP_HALF__) / __MAP_SIZE__;
