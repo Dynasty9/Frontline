@@ -1,7 +1,8 @@
 extends UnitTest
 ## Men read from the command height: drawn larger the further off the camera
-## is (Soldier.view_grow), and their colours lifted from afar (Mats.MAN_LIFT_GLSL)
-## on a man's materials only, never a vehicle's or the scenery's.
+## is (Soldier.view_grow), their colours lifted from afar (Mats.MAN_LIFT_GLSL)
+## on a man's materials only, never a vehicle's or the scenery's, and each side's
+## men keyed in its own colour (Mats.MAN_KEYS).
 
 
 func test_men_grow_with_distance_and_not_up_close() -> void:
@@ -58,3 +59,43 @@ func test_the_shaders_drawn_only_on_men_carry_the_lift() -> void:
 		var code := Mats.man_shader(src)
 		check("uniform float man_lift = 1.000" in code and "m_far" in code, "a man's own shader lacks the lift")
 	check("m_far" in Mats.shader().code, "the surface shader lacks the lift")
+
+
+func test_each_side_has_its_own_key_colour() -> void:
+	var coalition := Mats.man_key(0)
+	var rebels := Mats.man_key(1)
+	check(coalition.x >= 0.0 and rebels.x >= 0.0, "both sides carry a key")
+	check(coalition.z > coalition.x, "the Coalition's key is cool")
+	check(rebels.x > rebels.z, "the Rebels' key is warm")
+	check(Mats.man_key(-1).x < 0.0, "a man of no side carries none")
+	var key0: Variant = Mats.distant_man_material(0).get_shader_parameter(&"man_key")
+	var key1: Variant = Mats.distant_man_material(1).get_shader_parameter(&"man_key")
+	check(key0 != key1, "the sides' distant poses are keyed apart")
+
+
+func test_a_soldier_wears_his_sides_key() -> void:
+	for team in 2:
+		var model := SoldierModel.new()
+		add_child(model)
+		model.build("mg_gunner", team, 11)
+		eq(Mats.for_team, -1, "building a soldier leaves Mats.for_team as it was")
+		var keyed := 0
+		var surface := Mats.shader()
+		for n in model.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for si in mi.mesh.get_surface_count():
+				var b := Mats.base_of(mi.get_active_material(si)) as ShaderMaterial
+				if b != null and b.shader == surface and Mats.is_man(b):
+					var key: Variant = b.get_shader_parameter(&"man_key")
+					check(key is Vector3 and key == Mats.man_key(team), "a man's surface (%s) not in his side's key" % b.resource_name)
+					keyed += 1
+		check(keyed > 0, "side %d's man has keyed surfaces" % team)
+		model.free()
+
+
+func test_the_key_is_in_every_mans_shader() -> void:
+	for src: String in [LightProbes.SKIN_SHADER, LightProbes.FLAT_SHADER, Camo.SWAT_SHADER]:
+		check("man_key" in Mats.man_shader(src), "a man's own shader lacks the key")
+	check("man_key" in Mats.shader().code, "the surface shader lacks the key")
