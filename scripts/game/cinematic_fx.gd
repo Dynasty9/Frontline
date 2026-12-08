@@ -124,7 +124,10 @@ func _init() -> void:
 	access_resolved_color = true
 	access_resolved_depth = true
 	params.resize(PARAMS)
-	RenderingServer.call_on_render_thread(_setup)
+	# (through a weak reference: an effect let go before the render thread gets
+	# round to this, as a settings change or a test can do, is gone by then,
+	# and setting it up would write into freed memory)
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(self)))
 
 
 ## Whether this renderer can run the passes at all (Forward+ with a device).
@@ -151,6 +154,12 @@ static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
 				device.free_rid(r)
 	else:
 		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
+
+
+static func _setup_if_alive(me: WeakRef) -> void:
+	var fx := me.get_ref() as CinematicFx
+	if fx != null:
+		fx._setup()
 
 
 func _setup() -> void:
