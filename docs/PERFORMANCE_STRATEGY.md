@@ -155,6 +155,37 @@ resting man fights differently was not found; find that first before trying
 again. On `main` an idle soldier already costs about 40% of a fighting one
 (10.8 against 26–30 ms/tick), not the 80% measured before the quiet tier.
 
+**Done (third step: quieter quiet men, 8 December 2026).** The tutorial failure
+above was the mission's, not the rest tier's. In "skipping ahead", the player
+sends every squad to the village. The squads go round the farm, one on each
+side, and two of the picket survive behind them. The farm step completed only
+when the picket was dead, so it waited forever. Whatever changes the dice of
+that skirmish (a rest tier, or `main` on an unlucky seed) can leave two men
+alive. The step now also completes once one of the player's squads is 30 m past
+the farm, as the cover step already completes once he's past the wall.
+
+With that fixed, a quiet man (`_fight_every() == QUIET_EVERY`) now:
+- runs `_fight_tick` every sixth tick (`QUIET_EVERY` 3 → 6);
+- waits `QUIET_THINK_SLACK` (0.3 s) longer between thinks (`Soldier._think_due`).
+
+The moment he stops being quiet, the slack is taken back off, so a man fired on
+or whose squad makes contact thinks at his usual pace. The cost: an enemy
+walking into a quiet man's view can be seen up to 0.3 s later.
+`tests/unit/quiet_soldiers.gd` covers both. Played with 0–7 extra dice on the
+first tick, the tutorial's skip-ahead run passes all 8 and the autopilot wins
+all 8, with 10–15 of 15 standing.
+
+Paired runs (`tools/perf_ab.py`, against this branch's starting point):
+
+| Case | Soldiers, ms/tick | Tick p50 | Rounds faster |
+| --- | --- | --- | --- |
+| idle, 6 rounds | 11.98 → 10.35 (−14%) | 15.77 → 14.36 | 6 of 6 |
+| combat, 4 rounds | 23.82 → 23.97 | 31.05 → 30.43 | 2 of 4 (no change) |
+
+The saving is less than switching the parts off suggested (about 4 ms). A quiet
+man's fight tick still runs, just less often, and most of a quiet man's
+thinking is the scan, which this leaves alone.
+
 ### B. Perception: fewer and cheaper line-of-sight rays
 
 `_scan` checks up to 7 candidates with rays, every other think, for every
