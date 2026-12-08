@@ -1962,7 +1962,8 @@ func _update_support() -> void:
 		var on_call: Array = world.mission_info.get("sup", [])
 		kinds = kinds.filter(func(k): return k in on_call)
 	var key := ",".join(kinds)
-	if key != _support_key:
+	var rebuild := key != _support_key
+	if rebuild:
 		_support_key = key
 		for c in support_box.get_children():
 			c.queue_free()
@@ -1987,24 +1988,23 @@ func _update_support() -> void:
 		var b: Button = _support_btns.get(k)
 		if b == null:
 			continue
-		var sd: Dictionary = Defs.SUPPORT[k]
 		var left := float(sup.get(k, Defs.support_from(k))) - world.time
-		b.disabled = left > 0.0
+		var on_cooldown := left > 0.0
 		var state: Label = b.get_meta("state")
-		var nm: Label = b.get_meta("name")
-		if left <= 0.0:
-			var zk := Keys.label("support")
-			state.text = "RDY · %d" % int(sd.cost)
-			_fire_key(b, zk.to_upper() if first else "")
-			state.add_theme_color_override("font_color", UiKit.GOOD)
-			nm.add_theme_color_override("font_color", UiKit.TEXT)
+		if rebuild or b.disabled != on_cooldown:
+			b.disabled = on_cooldown
+			var nm: Label = b.get_meta("name")
+			state.add_theme_color_override("font_color", UiKit.DIM if on_cooldown else UiKit.GOOD)
+			nm.add_theme_color_override("font_color", UiKit.DIM if on_cooldown else UiKit.TEXT)
+			if not on_cooldown:
+				state.text = "RDY · %d" % int(Defs.SUPPORT[k].cost)
+		if not on_cooldown:
+			_fire_key(b, Keys.label("support").to_upper() if first else "")
 			first = false
 			b.visible = true
 		else:
 			state.text = "%dS" % int(ceil(left))
 			_fire_key(b, "")
-			state.add_theme_color_override("font_color", UiKit.DIM)
-			nm.add_theme_color_override("font_color", UiKit.DIM)
 			cooling.append([left, b])
 	# the ones cooling down: shown when opened, or a couple when few are ready
 	cooling.sort_custom(func(a, c): return float(a[0]) < float(c[0]))

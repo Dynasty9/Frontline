@@ -67,3 +67,35 @@ func test_aiming_a_support_mission_follows_the_drag_and_sends_its_direction() ->
 	check(marker.position.is_equal_approx(Vector3(7, 2.6, 4)), "The order ring must sit on the raised ground")
 	check(is_equal_approx(marker.mesh.outer_radius, 2.4), "The ring must accommodate the cargo footprint")
 	world.free()
+
+
+func test_support_rows_follow_cooldowns_and_move_the_shortcut() -> void:
+	var world := World.new()
+	var hud := Hud.new()
+	hud.world = world
+	hud.support_box = VBoxContainer.new()
+	add_child(hud.support_box)
+	var kinds := Defs.supports_for(world.local_team).slice(0, 2)
+	world.mission_info = {"sup": kinds}
+	var cooldowns := {}
+	cooldowns[kinds[0]] = 2.0
+	cooldowns[kinds[1]] = 0.0
+	world.team_info[world.local_team] = {"sup": cooldowns}
+	hud._update_support()
+	var first: Button = hud._support_btns[kinds[0]]
+	var second: Button = hud._support_btns[kinds[1]]
+	var state: Label = first.get_meta("state")
+	check(first.disabled and state.text == "2S" and state.get_theme_color("font_color") == UiKit.DIM, "A new cooling row starts dim")
+	check(not second.disabled and second.get_meta("key").visible, "The shortcut starts on the first ready row")
+	world.time = 1.25
+	hud._update_support()
+	check(state.text == "1S", "The countdown advances between state changes")
+	world.time = 2.0
+	hud._update_support()
+	check(not first.disabled and state.text.begins_with("RDY") and state.get_theme_color("font_color") == UiKit.GOOD, "An available mission shows its ready state")
+	check(first.get_meta("key").visible and not second.get_meta("key").visible, "The earlier mission takes the shortcut when ready")
+	cooldowns[kinds[0]] = 4.0
+	hud._update_support()
+	check(first.disabled and state.text == "2S" and first.get_meta("name").get_theme_color("font_color") == UiKit.DIM, "A used mission returns to cooldown styling")
+	hud.free()
+	world.free()
