@@ -1,5 +1,5 @@
 {
-  "about": "The benchmark's entrants (docs/AI_BENCHMARK.md). kind: house (the game's AI commander at a level) or bot (a program; command runs in dir, from the repository root). Model-written bots go under tools/arena/entries/<week>/<slug>/ and are added here by the authoring step.",
+  "about": "The benchmark's entrants (docs/AI_BENCHMARK.md). kind: house (the game's AI commander at a level) or bot (a program; command runs in dir, from the repository root). Each model's bot goes under tools/arena/entries/<entrant>/ and is added here by a pull request (tools/arena/BRIEF.md); model: the model and effort that wrote it.",
   "entrants": [
     { "name": "House AI (recruit)", "kind": "house", "level": "recruit" },
     { "name": "House AI (regular)", "kind": "house", "level": "regular" },

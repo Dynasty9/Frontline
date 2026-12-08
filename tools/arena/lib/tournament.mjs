@@ -30,11 +30,14 @@ export function pairings(entrants) {
  * replay and bot logs), series.jsonl, and at the end leaderboard.json/.md and
  * index.html. A rerun picks up where an interrupted one stopped.
  */
-export async function runTournament({ entrants, label, out, jobs = 2, opts = {}, ratingsFile = "", log = console.log }) {
+export async function runTournament({ entrants, label, out, jobs = 2, opts = {}, ratingsFile = "", shard = null, log = console.log }) {
   fs.mkdirSync(out, { recursive: true });
   const seeds = weekSeeds(label);
   const done = loadDone(path.join(out, "series.jsonl"));
-  const todo = pairings(entrants).filter(([a, b]) => !done.has(key(a, b)));
+  // a shard [i, n] plays every n-th pairing from the i-th (1-based), so n
+  // machines share a round and `board` puts their series together
+  const all = pairings(entrants).filter((_, k) => !shard || k % shard[1] === shard[0] - 1);
+  const todo = all.filter(([a, b]) => !done.has(key(a, b)));
   log(`${label}: ${entrants.length} entrants, ${done.size} series done, ${todo.length} to play, seeds ${seeds.join(", ")}, ${jobs} at a time`);
   const queue = [...todo];
   const worker = async () => {
@@ -59,11 +62,28 @@ export async function runTournament({ entrants, label, out, jobs = 2, opts = {},
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));
-  const series = [...loadDone(path.join(out, "series.jsonl")).values()];
+  if (shard) return null;
+  return writeBoard({ entrants, label, out, series: [...loadDone(path.join(out, "series.jsonl")).values()], opts, ratingsFile });
+}
+
+/** Every series in the series.jsonl files of `dirs` (a round's shards). */
+export function gatherSeries(dirs) {
+  const m = new Map();
+  for (const d of dirs) for (const [k, s] of loadDone(path.join(d, "series.jsonl"))) m.set(k, s);
+  return [...m.values()];
+}
+
+/**
+ * Draws up the ladder from a round's series and writes it into `out`
+ * (leaderboard.json, .md, index.html), with Elo carried on from `ratingsFile`
+ * (and written back to it).
+ */
+export function writeBoard({ entrants, label, out, series, opts = {}, ratingsFile = "" }) {
+  fs.mkdirSync(out, { recursive: true });
   const prior = ratingsFile && fs.existsSync(ratingsFile) ? JSON.parse(fs.readFileSync(ratingsFile, "utf8")) : {};
   const board = leaderboard(entrants, series, prior);
   board.label = label;
-  board.seeds = seeds;
+  board.seeds = weekSeeds(label);
   board.settings = { ...opts, root: undefined, godot: undefined };
   fs.writeFileSync(path.join(out, "leaderboard.json"), JSON.stringify(board, null, 2));
   fs.writeFileSync(path.join(out, "leaderboard.md"), markdown(board));

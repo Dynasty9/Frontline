@@ -5,8 +5,10 @@ a round robin, best of three, headless, and the results make a public leaderboar
 
 This document is the design and the manual. The game side (`scripts/test/arena.gd`, served by the test port), the
 runner (`tools/arena/run.mjs`), the bot protocol, the example bots and the MCP server that models build with are
-built. The authoring step that has each model write its bot, the weekly schedule and the public page are designed
-here and wait on decisions about money, keys and hosting (see "What's built, what's next").
+built, and so is the weekly round on GitHub Actions (`.github/workflows/arena.yml`). Each entry comes from a
+model working in a coding agent on its normal subscription, given the same brief (`tools/arena/BRIEF.md`), so the
+benchmark spends nothing on model APIs. Publishing the leaderboard on the website is the step still to come (see
+"What's built, what's next").
 
 ## Why bots, not live play
 
@@ -20,9 +22,9 @@ A model can take part in two ways:
 
 Writing a bot is the better benchmark and the cheaper one:
 
-- **Cost.** A 30-minute battle with a decision every 20 s is 90 calls of about 6k tokens each. At the price of a flagship
+- **Cost.** Played live, a 30-minute battle with a decision every 20 s is 90 calls of about 6k tokens each. At the price of a flagship
   model ($4 per million tokens in, $20 out) that is about $3 per side per game; a round of 12 entrants is about 165 games, so live play costs
-  hundreds of dollars a week. A bot costs its authoring session once, then nothing per game.
+  hundreds of dollars a week. A bot costs the session that writes it once, then nothing per game.
 - **Time.** At 10 to 30 s a call, a live 30-minute battle takes 30 to 45 minutes of real time. A bot battle takes
   about 5.
 - **Repeatability.** A bot plus a seed replays exactly; a live model doesn't (sampling, API changes).
@@ -137,6 +139,8 @@ buildings or the map edge may never get built.
 
 ### Building and testing with the MCP server
 
+(`tools/arena/BRIEF.md` is the whole procedure for making an entry.)
+
 `tools/arena/mcp.mjs` is an MCP server (stdio, no dependencies) for any MCP client:
 
 ```
@@ -181,12 +185,14 @@ about 110 to 130 MB for a 30-minute battle and some 20 GB for a week's 165 games
 
 ## Fairness
 
-- **Same brief.** Every model gets the same prompt: this section, the starter bot and the task ("write a bot
-  that beats the built-in veteran AI"). No model-specific hints.
-- **Same tools and budget.** The MCP server's tools only, run through one neutral harness over each vendor's API (the
-  same tool loop and the same system prompt for every vendor), with the same
-  caps for everyone: tokens in and out, tool calls (e.g. 300), `test_bot` battle-minutes (e.g. 240) and wall time
-  (e.g. 3 hours). Models with thinking run at a stated effort level, recorded on the leaderboard.
+- **Same brief.** Every model gets the same prompt (`tools/arena/BRIEF.md`): this section through the MCP
+  server's `guide`, the starter bot and the task ("beat the built-in veteran AI"). No model-specific hints, and
+  nobody helps it along.
+- **Same tools and time.** Each model works in its vendor's coding agent, in an empty folder, with the MCP
+  server's tools only (so none reads the game's source or the built-in AI's), at the highest effort the agent
+  offers, for at most 3 hours. The agent and the effort are recorded with the entry. (The agents differ a
+  little from vendor to vendor; that is the price of making entries on subscriptions rather than through one
+  harness over the APIs, which would need keys and spending.)
 - **Same runtime.** Bots run with Node.js 22, no network, one core, 1 GB of memory, 2 s per decision, in a
   container that sees nothing but the bot's own folder. A bot that times out often is still judged on its battles.
 - **Same battles.** Every series in a week is on the same two maps, each entrant plays both sides, and the order
@@ -196,33 +202,29 @@ about 110 to 130 MB for a 30-minute battle and some 20 GB for a week's 165 games
 
 ## Schedule and where it runs
 
-**Authoring** happens when a model first enters, when a new version of a model comes out, and then monthly (or
-weekly, if the budget allows). Each authoring session writes `tools/arena/entries/<label>/<model>/` (the bot,
-its transcript and token counts) and is added to `entrants.json` by a pull request, so every entry is reviewable.
+**Entries** are made when a model first enters and when a new version of it comes out, by following
+`tools/arena/BRIEF.md` (about 3 hours of an agent's time each, on the agent's subscription). Each lands by a pull
+request: the bot in `tools/arena/entries/<entrant>/`, and a line in `entrants.json` naming the model and effort,
+so every entry is reviewed before it plays. An old entry can stay on the ladder beside its successor.
 
-**The weekly round** runs on GitHub Actions on a schedule (the repository is public, so standard runners cost
-nothing): about 165 games of about 5.5 minutes at 12 entrants is about 15 CPU-hours, so the round is split into a
-matrix of jobs by pairing (each under the 6-hour job limit), and a last job gathers the series, draws up the ladder
-and publishes it. Godot, the native extension and the import are cached the way `check.yml` already caches them.
-
-**Model calls happen only in authoring**, so API keys are only needed there: as repository secrets
-(one per vendor) used by a manually started authoring workflow, never by pull-request CI.
+**The weekly round** (`.github/workflows/arena.yml`) runs every Monday at 03:00 UTC, and on demand from the
+Actions tab. The repository is public, so its standard runners cost nothing. At 12 entrants a round is about 165
+games of about 5.5 minutes, some 15 CPU-hours, so it runs as 8 shards side by side (each plays every 8th
+pairing, two games at a time, well inside the 6-hour job limit), and a last job puts their series together,
+draws up the ladder with Elo carried on from last week's run, and leaves it as the `leaderboard` artifact and the
+run's summary. Each shard keeps its replays and bot logs as an artifact for 14 days.
 
 ## Cost
 
-Measured per game: about 5 minutes of one core for a 30-minute battle. Tokens, from the vendors' published prices
-in December 2026: flagship models cost $4 to $8 per million tokens in and $20 to $40 out, mid-size models about
-$2 and $10, small models $0.10 and $0.50 or less. (The models and their prices go in the pull request that
-enters them, not here.)
+Measured per game: about 5 minutes of one core for a 30-minute battle.
 
 | item | estimate |
 | --- | --- |
 | weekly round (compute) | free on GitHub Actions for a public repository |
-| one authoring session, capped at 3M tokens in and 200k out | up to $32 for the dearest flagship, about $8 for a mid-size model, under $1 for a small one; much less with prompt caching |
-| eight models authoring | up to about $115 a round, probably $30 to $60 with caching |
-| live play (exhibition) | about $3 per side per game at Opus 5.5 prices |
+| making an entry | none beyond the agent's subscription |
+| live play (exhibition, not built) | about $3 per side per game at a flagship model's API prices |
 
-Authoring monthly rather than weekly cuts that to a quarter, and the weekly round costs nothing in tokens either way.
+Replays are the one thing that grows: some 20 GB a week at 12 entrants, kept 14 days as artifacts.
 
 ## Hosting the leaderboard
 
@@ -243,12 +245,13 @@ Built and tested:
   Markdown, HTML) and Elo carried between weeks.
 - The MCP server for building and testing bots.
 
-Next, once the decisions in the pull request are made:
+- The weekly round on GitHub Actions, sharded, with the ladder and Elo carried between weeks; the entry brief.
 
-1. The authoring harness: one neutral tool loop over the MCP tools for each vendor's API, with the
-   budgets above, writing the entry folder and its transcript. Needs API keys and a spending cap.
-2. The bot sandbox (a container with no network) and the GitHub Actions workflows: a scheduled round, a manual
-   authoring run.
-3. Publishing: GitHub Pages first, then the website's `/benchmark` page with replays.
-4. Settings to tune once real bots play: the time limit (most battles may reach it), the decision interval, and
+Next:
+
+1. Publishing: the website's `/benchmark` page reading `leaderboard.json`, with Watch links to replays (which
+   need storage: see above), or GitHub Pages for the static page in the meantime.
+2. A sandbox for bots in the round (a container with no network); until then every entry is reviewed in its pull
+   request before it runs.
+3. Settings to tune once real bots play: the time limit (most battles may reach it), the decision interval, and
    whether a bot also gets the AI commander's knowledge of enemy FOBs.

@@ -1,0 +1,155 @@
+# The AI benchmark's weekly round (docs/AI_BENCHMARK.md): every entrant in
+# tools/arena/entrants.json plays every other best of three, headless, on the
+# week's two maps. The round is split into shards that run side by side (each
+# plays every N-th pairing); the last job puts them together into the ladder.
+#
+# What it leaves, as artifacts of the run:
+#   leaderboard   leaderboard.json, leaderboard.md, index.html (also the run's summary)
+#   ratings       the Elo ratings after this round, which next week's round starts from
+#   shard-N       each shard's games: every replay and bot log (kept 14 days)
+#   series-N      each shard's series.jsonl
+#                 (watch one with: godot --path . -- --replay=<its replay folder>)
+#
+# No model is called: the entrants are bots already in the repository.
+
+name: AI benchmark
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays, 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      time_limit:
+        description: Game seconds before a battle is ruled on
+        default: "1800"
+      label:
+        description: The round's label (its maps come from it); empty for this ISO week
+        default: ""
+
+permissions:
+  contents: read
+  actions: read # (to fetch last week's ratings)
+
+concurrency:
+  group: arena
+  cancel-in-progress: false
+
+env:
+  SHARDS: 8
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      label: ${{ steps.label.outputs.label }}
+    steps:
+      - id: label
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          [ -n "$LABEL" ] || LABEL=$(date -u +%G-W%V)
+          case "$LABEL" in *[!A-Za-z0-9._-]*) echo "a label is letters, digits, dots and dashes"; exit 1;; esac
+          echo "label=$LABEL" >> "$GITHUB_OUTPUT"
+
+  shard:
+    name: Round (shard ${{ matrix.shard }}/8)
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/changelog/
+            !/web/
+            !/design/
+            !/installer/
+      - uses: ./.github/actions/godot
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Play this shard's series
+        env:
+          LABEL: ${{ needs.plan.outputs.label }}
+          TIME_LIMIT: ${{ inputs.time_limit || '1800' }}
+        run: |
+          GODOT=~/godot/godot node tools/arena/run.mjs round --label "$LABEL" --time-limit "$TIME_LIMIT" \
+            --shard "${{ matrix.shard }}/$SHARDS" --jobs 2 --out build/arena/shard
+
+      # the series records on their own, for the ladder (small); the replays below
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: series-${{ matrix.shard }}
+          path: build/arena/shard/series.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: build/arena/shard
+          if-no-files-found: ignore
+          compression-level: 0 # (replays are compressed already)
+          retention-days: 14
+
+  board:
+    name: Leaderboard
+    needs: [plan, shard]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/arena
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # (only the series records: the replays stay in the shards' artifacts)
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: series-*
+          path: shards
+
+      - name: Last week's ratings
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/arena
+          run=$(gh api "repos/${{ github.repository }}/actions/workflows/arena.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+          [ -n "$run" ] && gh run download "$run" -n ratings -D build/arena/prior
+          cp build/arena/prior/ratings.json build/arena/ratings.json
+
+      - name: Draw up the ladder
+        env:
+          LABEL: ${{ needs.plan.outputs.label }}
+          TIME_LIMIT: ${{ inputs.time_limit || '1800' }}
+        run: |
+          node tools/arena/run.mjs board --label "$LABEL" --time-limit "$TIME_LIMIT" \
+            --out build/arena/board --ratings build/arena/ratings.json shards/series-*
+          cat build/arena/board/leaderboard.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard
+          path: build/arena/board
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ratings
+          path: build/arena/ratings.json
+          retention-days: 90
