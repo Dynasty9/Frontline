@@ -26,6 +26,11 @@ const RELOAD_DIP := [Vector3(-0.1, 0.1, 0.07), Vector3(0.22, 0.14, -0.34)]  # (u
 const JAB := [Vector3(-0.1, 0.06, -0.2), Vector3(0.25, 0.9, -0.5)]
 ## Out of the way, dropped to his side, while his hand is busy with a grenade.
 const LOWERED := [Vector3(0.12, -0.3, 0.12), Vector3(-0.7, 0.5, 0.4)]
+## Looking it over: brought in and turned to show its right side (the ejection
+## port, the selector), then rolled over to show its left and the top of the
+## optic, and back to his hands' place (`inspect`).
+const INSPECT_A := [Vector3(-0.14, 0.06, 0.14), Vector3(0.12, 0.95, -0.35)]
+const INSPECT_B := [Vector3(-0.22, 0.05, 0.12), Vector3(0.1, -0.85, 0.2)]
 ## The hands' grip: half the thickness of the pistol grip, of the handguard.
 const GRIP_R := 0.017
 const FORE_R := 0.03
@@ -52,6 +57,7 @@ var _flash_t := 0.0
 var _sway := Vector2.ZERO  # the rifle lagging the turn of his head (rad)
 var lowered := 0.0  # 0 .. 1, the rifle dropped out of the way (`LOWERED`), as the view eases it
 var jab := 0.0  # 0 .. 1, how far into a stroke with the butt (`JAB`)
+var inspect := -1.0  # 0 .. 1, how far through looking the rifle over (-1 not)
 var tilt := 0.0  # leaning into a sidestep (-1 .. 1), as the view eases it
 var dip := 0.0  # his knees taking a landing (0 .. 1)
 var _idle_t := 0.0
@@ -220,6 +226,12 @@ func pose(dt: float, aim: float, sprint: float, reload: float, step: float, stri
 	rot = rot.lerp(LOWERED[1], lowered)
 	at += JAB[0] * jab
 	rot += JAB[1] * jab
+	if inspect >= 0.0:
+		# in, turned one way, rolled over the other, and back again
+		var held := smoothstep(0.0, 0.18, inspect) * (1.0 - smoothstep(0.82, 1.0, inspect))
+		var over := smoothstep(0.42, 0.6, inspect)
+		at += (INSPECT_A[0] as Vector3).lerp(INSPECT_B[0], over) * held
+		rot += (INSPECT_A[1] as Vector3).lerp(INSPECT_B[1], over) * held
 	# the stride: a figure of eight at the hip, almost nothing at the eye
 	var bob := stride * (1.0 - aim * 0.85)
 	at += Vector3(sin(step) * 0.011, -absf(cos(step)) * 0.013, 0.0) * bob

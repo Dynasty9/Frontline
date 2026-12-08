@@ -19,6 +19,8 @@ const FOLLOW := 64  # aircraft: the nose swings to where the sight looks (the pe
 const AIM := 128  # on foot: the rifle up at his shoulder, looking down its sights
 const JUMP := 256  # on foot: up and over what's in front of him
 const MELEE := 512  # on foot: the rifle's butt at a man within arm's reach
+const LEAN_L := 1024  # on foot: leaning out round a corner to his left
+const LEAN_R := 2048  # and to his right
 
 const BYTES := 12
 

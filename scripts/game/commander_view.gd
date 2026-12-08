@@ -29,6 +29,10 @@ const SPRINT_WIDEN := 1.07
 const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.PRONE: 0.36}
 ## How far a round throws the muzzle up (rad), from the hip and aimed. The
 ## player pulls it down again, as he would.
+## Looking his rifle over takes this long (s).
+const INSPECT_TIME := 3.2
+## Leaning, his head tilts this far over (rad).
+const LEAN_ROLL := 0.18
 const KICK_HIP := 0.010
 const KICK_AIMED := 0.006
 ## The sights drifting with his breath and his pulse when he aims (rad, at
@@ -49,7 +53,7 @@ var hands: CommanderHands
 ## A test's hands instead of the keys (--pilot-hold): {"throttle", "strafe",
 ## "lift", "aim" (where he looks, a bearing on the map, radians to the left of
 ## up it), "pitch", "fire", "missile" (reload), "smoke" (a grenade), "ads"
-## (aiming), "jump"}.
+## (aiming), "jump", "lean" (-1 left, 1 right)}.
 var test_hold := {}
 ## The controls card (the help key).
 var card := false
@@ -80,6 +84,7 @@ var _rel_u := -1.0  # how far through changing the magazine, as it's drawn (-1 n
 var _was_slide := false
 var _was_throw := false
 var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
+var _inspect_t := -1.0  # into looking his rifle over (s), -1 not
 var _dry := false  # the trigger held on an empty magazine
 var breath := 1.0  # 1 a full chest of air to hold .. 0 none left
 var holding := false  # holding his breath, the sights steady
@@ -90,6 +95,8 @@ var _sway_was := Vector2.ZERO
 var _land := 0.0  # 1 as his feet hit the ground from a jump or a drop, dying away
 var _land_hard := 0.0  # how hard that was (0 .. 1)
 var tilt := 0.0  # the rifle and his head leaning into a sidestep (-1 .. 1, right negative)
+var lean := 0.0  # leaning out (-1 left .. 1 right), as it's drawn
+var _lean_room := 1.0  # how much of a full lean the wall beside him allows
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
 
 
@@ -232,6 +239,8 @@ func _read() -> void:
 				["ads", PilotInput.AIM], ["jump", PilotInput.JUMP], ["melee", PilotInput.MELEE]]:
 			if test_hold.has(String(pair[0])):
 				c.buttons |= int(pair[1])
+		if float(test_hold.get("lean", 0.0)) != 0.0:
+			c.buttons |= PilotInput.LEAN_R if float(test_hold.lean) > 0.0 else PilotInput.LEAN_L
 		return
 	if _typing():
 		return
@@ -248,7 +257,8 @@ func _read() -> void:
 	if want_sprint and stance != Soldier.Post.STAND:
 		stance = Soldier.Post.STAND  # (up and running: the sprint key gets him off the ground)
 	for pair: Array in [["foot_fire", PilotInput.FIRE], ["foot_aim", PilotInput.AIM], ["foot_reload", PilotInput.MISSILE],
-			["foot_grenade", PilotInput.SMOKE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE]]:
+			["foot_grenade", PilotInput.SMOKE], ["foot_jump", PilotInput.JUMP], ["foot_melee", PilotInput.MELEE],
+			["foot_lean_l", PilotInput.LEAN_L], ["foot_lean_r", PilotInput.LEAN_R]]:
 		if Keys.held(String(pair[0])):
 			c.buttons |= int(pair[1])
 	c.lift = _lift(want_sprint and not c.has(PilotInput.AIM) and not c.has(PilotInput.FIRE))
@@ -268,7 +278,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_inspect", "help"]):
 		"foot_map":
 			pilot.release()
 		"foot_use":
@@ -286,6 +296,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				stance = Soldier.Post.STAND if stance == Soldier.Post.CROUCH else Soldier.Post.CROUCH
 		"foot_prone":
 			stance = Soldier.Post.STAND if stance == Soldier.Post.PRONE else Soldier.Post.PRONE
+		"foot_inspect":
+			if _inspect_t < 0.0:
+				_inspect_t = 0.0
 		"help":
 			card = not card
 		_:
@@ -375,6 +388,13 @@ func _feel(dt: float) -> void:
 	_breathe(dt, c)
 	tilt = lerpf(tilt, -c.strafe * (1.0 - ads * 0.7) if not CommanderBody.in_air(s) else 0.0, 1.0 - exp(-dt * 6.0))
 	_land = move_toward(_land, 0.0, dt * 3.5)
+	# leaning out and back: a quick, eased lean, no further than the wall
+	# beside him lets him (as the host reckons it for where his rounds start)
+	var side := CommanderBody.lean_side(c) if not CommanderBody.in_air(s) and s.life == Soldier.Life.ALIVE and s.act != Soldier.Act.SLIDE else 0
+	lean = move_toward(lean, float(side), dt * 4.0)
+	if absf(lean) > 0.001:
+		var right := Defs.flat(aim_dir()).normalized().cross(Vector3.UP) * signf(lean)
+		_lean_room = lerpf(_lean_room, CommanderBody.lean_room(world, drawn() + Vector3.UP * 1.45, right), 1.0 - exp(-dt * 12.0))
 	var sprinting := CommanderBody.sprinting(c) and not CommanderBody.in_air(s)
 	sprint = move_toward(sprint, 1.0 if sprinting and stride > 0.3 else 0.0, dt * 5.0)
 	var post: int = s.posture if s.life == Soldier.Life.ALIVE else Soldier.Post.PRONE
@@ -442,6 +462,19 @@ func _feel(dt: float) -> void:
 			_jab_t = 0.0
 		var u := clampf(_jab_t / 0.45, 0.0, 1.0)
 		hands.jab = sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u)) if _jab_t > 0.0 else 0.0
+		# looking his rifle over, till it's done or his hands are wanted for
+		# anything else (then it goes straight back to them)
+		var busy := c.buttons != 0 or sprint > 0.05 or reload >= 0.0 or throwing or s.act == Soldier.Act.MELEE or ads > 0.05 			or CommanderBody.in_air(s) or s.life != Soldier.Life.ALIVE
+		if test_hold.has("inspect") and _inspect_t < 0.0 and not busy and not test_hold.has("inspected"):
+			_inspect_t = 0.0
+			test_hold["inspected"] = 1.0
+		if _inspect_t >= 0.0:
+			_inspect_t += dt
+			if _inspect_t >= INSPECT_TIME:
+				_inspect_t = -1.0
+			elif busy:
+				_inspect_t = maxf(_inspect_t, INSPECT_TIME * 0.82)  # (put back at once: the last of its turn)
+		hands.inspect = _inspect_t / INSPECT_TIME if _inspect_t >= 0.0 else -1.0
 		hands.tilt = tilt
 		hands.dip = land_dip()
 		hands.pose(dt, ads, sprint, reload, step, stride, _turn)
@@ -538,6 +571,9 @@ func _place(_dt: float) -> void:
 	var at := drawn()
 	var aim := aim_dir()
 	var head := at + Vector3.UP * eye_height()
+	# leaning: his head out to the side and a little down, as his body bends
+	var bend := lean_out()
+	head += Defs.flat(aim).normalized().cross(Vector3.UP) * bend - Vector3.UP * absf(bend) * 0.15
 	var eye := head
 	var inside := view_name() == EYES
 	var wide := clampf(float(Settings.get_v("fov_fps")), 50.0, 90.0)
@@ -569,7 +605,7 @@ func _place(_dt: float) -> void:
 		eye.y = maxf(eye.y, world.ground_y(eye) + 0.25)
 	var basis := Basis.looking_at(aim, Vector3.UP)
 	if inside:
-		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads) + tilt * 0.012) * Basis.from_euler(_punch)
+		basis = basis * Basis(Vector3.BACK, sin(step) * 0.006 * stride * (1.0 - ads) + tilt * 0.012 - _ease_lean() * LEAN_ROLL) * Basis.from_euler(_punch)
 	cam.global_transform = Transform3D(basis, eye)
 	cam.fov = fov
 	cam.near = CommanderHands.NEAR if inside else 0.1
@@ -578,6 +614,15 @@ func _place(_dt: float) -> void:
 		s.model.visible = false
 	# what follows the commander's camera about (sound, detail) follows him
 	world.cam.focus_pos = Vector3(s.position.x, 0.0, s.position.z)
+
+
+## How far his head is out to the side, leaning (m, right positive).
+func lean_out() -> float:
+	return _ease_lean() * CommanderBody.LEAN_OUT * _lean_room
+
+
+func _ease_lean() -> float:
+	return signf(lean) * smoothstep(0.0, 1.0, absf(lean))
 
 
 ## How far down his knees have taken him on landing (0 .. 1): straight down

@@ -38,6 +38,10 @@ const MELEE_REACH := 2.0  # how near a man must be for the butt of his rifle to 
 const MELEE_CONE := 0.5  # and how square in front of him (the cosine off his look)
 const MELEE_CD := 0.8  # between strokes (s)
 const SIGHT_ASSIST := 0.55  # a man this near the sight line is what the sight is on (m)
+## Leaning, his head and rifle go this far out to the side (m), round a corner
+## or a window's edge, and his feet slow to this much of a walk.
+const LEAN_OUT := 0.4
+const LEAN_SPEED := 0.5
 
 
 ## Which way his hands push him, flat on the map, no longer than 1: forward
@@ -90,7 +94,29 @@ static func foot_speed(inp: PilotInput) -> float:
 			return Soldier.SPEEDS[0] * CROUCH_SPEED * (0.8 if inp.has(PilotInput.AIM) else 1.0)
 	if sprinting(inp):
 		return Soldier.SPEEDS[2]
-	return Soldier.SPEEDS[0] * (AIM_SPEED if inp.has(PilotInput.AIM) else 1.0)
+	return Soldier.SPEEDS[0] * (AIM_SPEED if inp.has(PilotInput.AIM) else 1.0) * (LEAN_SPEED if lean_side(inp) != 0 else 1.0)
+
+
+## Which way he leans as his hands have it: -1 left, 1 right, 0 upright (both
+## keys, or neither). Only on his feet, and not in a sprint.
+static func lean_side(inp: PilotInput) -> int:
+	if stance(inp) != Soldier.Post.STAND or sprinting(inp):
+		return 0
+	var l := inp.has(PilotInput.LEAN_L)
+	var r := inp.has(PilotInput.LEAN_R)
+	return 0 if l == r else (1 if r else -1)
+
+
+## How far his head can go out toward `side` (a flat unit direction) from
+## `head` before a wall stops it, as a share of LEAN_OUT: leaning into a wall
+## he gets nowhere.
+static func lean_room(world: World, head: Vector3, side: Vector3) -> float:
+	if world.combat == null:
+		return 1.0
+	var r: Dictionary = world.combat.ray(head, head + side * (LEAN_OUT + 0.15))
+	if r.is_empty():
+		return 1.0
+	return clampf((head.distance_to(r.position) - 0.15) / LEAN_OUT, 0.0, 1.0)
 
 
 ## How sure a shot of his is as he's standing and holding the rifle now.
@@ -164,6 +190,18 @@ static func tick(s: Soldier, dt: float) -> void:
 		world.stat("commander_slide")
 	elif s.posture != Soldier.Post.CROUCH:
 		s.ctl_slide_t = 0.0  # (up, or flat: the slide's over)
+	# leaning out round a corner: the rifleman's own lean (`Soldier.eye_pos`
+	# sights from his head out to the side, and all an enemy can see of him is
+	# that head), as far as the wall beside him lets him
+	var side := lean_side(inp) if s.posture == Soldier.Post.STAND and s.hop_h <= 0.0 and s.ctl_slide_t <= 0.0 else 0
+	if side != 0:
+		var right := Vector3(cos(inp.aim_yaw), 0.0, -sin(inp.aim_yaw)) * float(side)
+		var room := lean_room(world, s.position + Vector3(0.0, 1.45, 0.0), right)
+		s.lean_dir = right * (LEAN_OUT * room / 0.75)  # (eye_pos puts the eye 0.75 lean_dirs out)
+		s.posture = Soldier.Post.LEAN_R if side > 0 else Soldier.Post.LEAN_L
+		world.stat("commander_lean")
+	else:
+		s.lean_dir = Vector3.ZERO
 	var moved := _walk(s, inp, dt)
 	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
 	s.act = Soldier.Act.IDLE

@@ -378,3 +378,37 @@ func test_his_sleeves_are_what_he_wears() -> void:
 	check(worn.has(Mats.get_mat("camo/slate")), "a Coalition commander's sleeve is the slate suit")
 	check(not worn.has(Mats.get_mat("skin")), "and his gloves meet it")
 	h.free()
+
+
+func test_he_leans_only_on_his_feet() -> void:
+	var inp := PilotInput.new()
+	inp.buttons = PilotInput.LEAN_R
+	check(CommanderBody.lean_side(inp) == 1, "E leans him right")
+	inp.buttons = PilotInput.LEAN_L
+	check(CommanderBody.lean_side(inp) == -1, "Q left")
+	inp.buttons = PilotInput.LEAN_L | PilotInput.LEAN_R
+	check(CommanderBody.lean_side(inp) == 0, "both, and he stands upright")
+	var upright := CommanderBody.foot_speed(PilotInput.new())
+	inp.buttons = PilotInput.LEAN_L
+	near(CommanderBody.foot_speed(inp), upright * CommanderBody.LEAN_SPEED, 0.0001, "leaning, his feet slow")
+	inp.lift = -0.5
+	check(CommanderBody.lean_side(inp) == 0, "crouched, the keys do nothing")
+	inp.lift = 1.0
+	inp.throttle = 1.0
+	check(CommanderBody.lean_side(inp) == 0, "nor in a sprint")
+
+
+func test_he_looks_his_rifle_over_and_puts_it_back() -> void:
+	var h := CommanderHands.make(0, "rifle")
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	var ready := h.gun.transform
+	h.inspect = 0.3
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.gun.basis.z.angle_to(ready.basis.z) > 0.6, "turned in his hands to show its side")
+	h.inspect = 0.7
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	check(h.gun.basis.z.angle_to(ready.basis.z) > 0.6, "and the other side")
+	h.inspect = 1.0
+	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
+	near(h.gun.transform.origin.distance_to(ready.origin), 0.0, 0.002, "and back in his hands at the end")
+	h.free()

@@ -117,6 +117,23 @@ test("on foot he walks, runs, crouches and fires as his player has him", async (
   const crawled = he.pos[1] - now.pos[1];
   assert.ok(crawled > 0.8 && crawled < 2.5, `prone, a crawl (${crawled.toFixed(1)} m)`);
 
+  // leaning out to his right (looking up the field, -z: right is +x), and
+  // his rounds go from there; to his left; and upright again
+  await game.order(0, "pilot_input", { lean_r: true, aim_yaw: 0 });
+  await game.step(0.5);
+  now = await commander();
+  assert.equal(now.posture, "LEAN_R");
+  const out = now.eye[0] - now.pos[0];
+  assert.ok(out > 0.3 && out < 0.45, `his eye out to the right (${out.toFixed(2)} m)`);
+  await game.order(0, "pilot_input", { lean_l: true, aim_yaw: 0 });
+  await game.step(0.5);
+  now = await commander();
+  assert.equal(now.posture, "LEAN_L");
+  assert.ok(now.eye[0] - now.pos[0] < -0.3, "and to the left");
+  await game.order(0, "pilot_input", { lean_l: true, lift: -0.5, aim_yaw: 0 });
+  await game.step(0.5);
+  assert.equal((await commander()).posture, "CROUCH", "crouched, he doesn't lean");
+
   // a jump: up off the ground and down again
   await game.order(0, "pilot_input", { jump: true, aim_yaw: 0 });
   await game.step(0.3);

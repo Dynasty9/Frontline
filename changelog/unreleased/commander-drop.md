@@ -27,7 +27,10 @@ caption = "Walking and firing from the hip, then changing the magazine by hand"
   ground is where he lands if you hold your line.
 - **On foot, in first person:** you see through his eyes with his rifle in your hands. W / S / A / D move, Shift
   sprints, C crouches (or hold Ctrl; in a sprint, a slide), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
-  throws a grenade, Q strikes with the rifle's butt.
+  throws a grenade, X strikes with the rifle's butt, T looks your rifle over.
+- **Leaning:** hold **Q** or **E** to lean out round a corner or the side of a window. Your rounds go from
+  where your head is, and all the enemy can see of you is that head and your rifle. You can't lean into a
+  wall, and you walk slowly while you lean.
 - **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
   your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone
   he holds steadier still. Aimed, the sights drift with his breathing; hold **Shift** to hold his breath and

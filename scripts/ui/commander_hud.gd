@@ -131,9 +131,10 @@ func controls() -> Array:
 	return [
 		["moving", [["@mouse", "look"], ["foot_fwd", "forward"], ["foot_back", "back"], ["foot_left", "left"],
 			["foot_right", "right"], ["foot_sprint", "sprint (aimed: hold breath)"], ["foot_jump", "jump, vault"], ["foot_crouch", "crouch (sprinting: slide)"],
-			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
+			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"],
+			["foot_lean_l", "lean left"], ["foot_lean_r", "lean right"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
-			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
+			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"], ["foot_inspect", "look your rifle over"]]],
 		["the rest", [["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
 			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
@@ -151,6 +152,8 @@ func _stance_word() -> String:
 			return "crouched"
 		Soldier.Post.PRONE:
 			return "prone"
+		Soldier.Post.LEAN_L, Soldier.Post.LEAN_R:
+			return "leaning"
 	return "aiming" if cv.ads > 0.5 else "standing"
 
 
