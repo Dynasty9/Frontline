@@ -28,14 +28,14 @@ export const WithoutGrid: Story = {
 /** A strip of the next clip can show its poster before there's enough room to watch it. */
 export const ScrollIntoView: Story = {
   render: (args) => (
-    <div data-scroll-frame className="size-48 overflow-auto">
+    <div role="region" aria-label="Scrollable footage" tabIndex={0} className="size-48 overflow-auto">
       <div className="pt-[1000px] pb-[300px]">
         <Clip {...args} className="size-48" />
       </div>
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const frame = canvasElement.querySelector<HTMLElement>("[data-scroll-frame]")!
+    const frame = canvasElement.querySelector<HTMLElement>("[role=region]")!
     const video = frame.querySelector("video")!
     await expect(video).not.toHaveAttribute("src")
     // Ten pixels of a 192px clip: the poster can load but the footage should wait.
