@@ -2212,7 +2212,7 @@ func _ground_done() -> void:
 		water.deck = w.deck
 		water.mask = w.mask
 		water.version += w.version
-		# (the water was laid out with every bridge the map was made with
+		# (the water was laid out with all the map's own bridges
 		# standing: the ones down since, and those thrown across, as they are)
 		for st: Structure in structures:
 			if st.skind == "bridge" and not st.gone:

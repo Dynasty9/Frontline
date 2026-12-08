@@ -3869,7 +3869,7 @@ func _stage_of_bridge() -> int:
 
 ## The deck on the water map made to match the bridge (on every peer). With
 ## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
-## water, which paints every bridge the map was made with as standing.
+## water, which paints every one of the map's own bridges as standing.
 func _sync_deck(force := false) -> void:
 	if skind != "bridge" or variant == BridgeModels.QUAY or world == null or world.water == null:
 		return
