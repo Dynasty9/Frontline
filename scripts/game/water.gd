@@ -500,6 +500,61 @@ func paint_kinds() -> void:
 	version += 1
 
 
+## A bridge's deck laid over the water (`on`: built, or mended) or taken off
+## it (dropped into the river): the cells of the box centred on `c`, `half`
+## its half width and half length, turned to `yaw` (a Structure's frame). The
+## water under a deck is still the river's, carved to its bed, so what a cell
+## is once the deck is off is read off how deep it is there: deep water, or a
+## shallow a man can wade. Every peer does this for itself (Structure's
+## _sync_deck), from the same ground, so it comes out the same everywhere.
+## Returns how many cells changed.
+func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
+	var tm := world.terrain as TerrainMap
+	if tm == null or deck.is_empty():
+		return 0
+	var n := MapDims.N
+	var h := MapDims.HALF
+	var cs := cos(yaw)
+	var sn := sin(yaw)
+	# (the deck runs a little past each end onto the banks: see _in_bridge)
+	var hl := half.y * 1.03 + 0.5
+	var r := Vector2(half.x, hl).length() + 1.0
+	var changed := PackedInt32Array()
+	for z in range(maxi(0, floori(c.z - r + h)), mini(n - 1, ceili(c.z + r + h)) + 1):
+		for x in range(maxi(0, floori(c.x - r + h)), mini(n - 1, ceili(c.x + r + h)) + 1):
+			var dx := x + 0.5 - h - c.x
+			var dz := z + 0.5 - h - c.z
+			# (into the bridge's frame: Basis(UP, -yaw))
+			if absf(dx * cs - dz * sn) > half.x or absf(dx * sn + dz * cs) > hl:
+				continue
+			var i := z * n + x
+			var was: int = tm.base[i]
+			if on:
+				if deck[i] == 1 or (was != TerrainMap.WATER and was != TerrainMap.SHALLOW):
+					continue
+				deck[i] = 1
+				tm.base[i] = TerrainMap.ROAD
+			else:
+				if deck[i] == 0:
+					continue
+				deck[i] = 0
+				var bed := tm.deform_at(tm.center(i))
+				if bed < WADE:
+					tm.base[i] = TerrainMap.WATER
+				elif bed < LEVEL:
+					tm.base[i] = TerrainMap.SHALLOW
+			changed.append(i)
+	if changed.is_empty():
+		return 0
+	tm.refresh_cells(changed)
+	version += 1
+	# (the host's boats: a fallen span opens the river under it to them, and a
+	# deck closes it)
+	if world.nav != null and world.nav.has_boats:
+		world.nav.build_boat_grid(self)
+	return changed.size()
+
+
 ## The riverbeds, the sea floor and the banks, carved into the ground heights.
 func carve() -> void:
 	var tm = world.terrain

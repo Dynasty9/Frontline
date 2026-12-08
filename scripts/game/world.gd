@@ -1022,6 +1022,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 	if kind == "trench":
 		half.x += TrenchNet.HALF_W
 		half.y = maxf(half.y, 2.0)
+	if kind == "field_bridge":
+		return _field_bridge_error(team, pos, yaw)
 	if not terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
 	var c := Vector2(pos.x, pos.z)
@@ -1097,6 +1099,80 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 		if not ok:
 			return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
 	return ""
+
+
+## The longest field bridge engineers can throw across (m): a Bailey's
+## longest single span, a pontoon bridge as many boats as a company carries.
+const FIELD_BRIDGE_MAX := 60.0
+
+
+## Where a field bridge laid across the water at `pos` would run, `yaw` the way
+## across: [its middle, its length], from a couple of metres up one bank to a
+## couple up the other; [] if there's no bank within reach either way, or the
+## way across meets a bridge already there.
+func field_bridge_span(pos: Vector3, yaw: float) -> Array:
+	if water.is_empty() or not water.wet_at(pos):
+		return []
+	var f := Defs.dir_of(yaw)
+	var reach := PackedFloat32Array()
+	for sd: float in [-1.0, 1.0]:
+		var d := 0.0
+		var dry := -1.0
+		while d < FIELD_BRIDGE_MAX:
+			d += 0.5
+			var q := pos + f * (sd * d)
+			if water.on_deck(q):
+				return []
+			if not water.wet_at(q):
+				dry = d
+				break
+		if dry < 0.0:
+			return []
+		reach.append(dry + 2.0)
+	var length := reach[0] + reach[1]
+	if length > FIELD_BRIDGE_MAX:
+		return []
+	var mid := pos + f * ((reach[1] - reach[0]) * 0.5)
+	return [Vector3(mid.x, 0.0, mid.z), length]
+
+
+## The way across the water at `pos` a field bridge is shortest (square
+## across the stream), as a yaw; INF if there's no way across here.
+func field_bridge_yaw(pos: Vector3) -> float:
+	var best := INF
+	var best_len := INF
+	for i in 24:
+		var y := i * PI / 24.0
+		var sp := field_bridge_span(pos, y)
+		if not sp.is_empty() and float(sp[1]) < best_len - 0.01:
+			best_len = sp[1]
+			best = y
+	return best
+
+
+func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
+	if water.is_empty() or not water.wet_at(pos):
+		return "A field bridge goes across water: click on the river where it's to cross."
+	var sp := field_bridge_span(pos, yaw)
+	if sp.is_empty():
+		return "Too wide to bridge here (%d m at most), or there's a bridge in the way." % int(FIELD_BRIDGE_MAX)
+	var mid: Vector3 = sp[0]
+	var half := Vector2(3.5, float(sp[1]) * 0.5)
+	if not Defs.in_map(mid, 8.0 + half.y):
+		return "Too close to the map edge."
+	var c := Vector2(mid.x, mid.z)
+	for st in structures_near(mid, half.y + 16.0):
+		if st.skind == "floor":
+			continue
+		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
+			return "Blocked by %s." % st.display_name()
+	# (from a bank you hold: a working FOB near one end of it)
+	for st in structures:
+		if st.skind == "fob" and st.team == team and st.built and not st.wrecked:
+			for e: float in [-1.0, 1.0]:
+				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
+					return ""
+	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
 
 
 func push_props(e: Entity, d: Dictionary) -> void:
@@ -2148,6 +2224,11 @@ func _ground_done() -> void:
 		if water.riprap:
 			water.riprap.water = water
 		water.version += w.version
+		# (the water was laid out with all the map's own bridges
+		# standing: the ones down since, and those thrown across, as they are)
+		for st: Structure in structures:
+			if st.skind == "bridge" and not st.gone:
+				st._sync_deck(true)
 	terrain.version += 1
 	_load_mark("ground")
 	_rebuild_roads()
@@ -2882,7 +2963,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				sq.order_fire_mission(d.pos, kind)
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
-			if tgt and tgt.team == team:
+			# (a bridge is anybody's to mend or finish, whoever began it)
+			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == "bridge")):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)
