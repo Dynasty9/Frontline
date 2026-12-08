@@ -169,7 +169,11 @@ With that fixed, a quiet man (`_fight_every() == QUIET_EVERY`) runs
 dice on the first tick, the tutorial's skip-ahead run passes all 8 and the
 autopilot wins all 8.
 
-RESULTS_PLACEHOLDER
+Paired runs with both this and the thinking change below, against the starting
+point (`tools/perf_ab.py`): idle, 6 rounds, soldiers 11.98 → 10.35 ms/tick
+(−14%), faster in all 6; combat, 4 rounds, 23.82 → 23.97 (no change). The
+thinking change on its own saved nothing measurable, so the saving is this
+one's.
 
 **Tried and not kept: thinking less often when quiet.** A quiet man waited 0.3 s
 longer between thinks, and the wait was taken back off the moment he stopped
