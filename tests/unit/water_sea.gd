@@ -94,6 +94,22 @@ func test_sand_follows_the_same_breakers() -> void:
 	for part: String in ["22.0 * sin(p.y * 0.0105 + ", "9.0 * sin(p.y * 0.031 + ", "4.0 * sin(p.y * 0.077 + ", "1.8 * sin(p.y * 0.043 + ", "0.7 * sin(p.y * 0.13 + "]:
 		assert(g.contains(part) and WaterView.WATER_SHADER.contains(part), part)
 	assert(Atmosphere.GROUND_SHADER.contains("swash_film(p, wpos.y, surf_coast, water_time)"), "The ground asks it")
+	assert(Atmosphere.GROUND_SHADER.contains("swash_edge(p, wpos.y + ") and g.contains("vec2 swash_edge(vec2 p, float y, vec3 coast, float time)"), "And for the froth at the wave's edge")
+	# (the surface's own run-up, written out again for the sand and for whoever asks in GDScript)
+	assert(g.contains("float up = %.3f * swash_rise(s) * swash_lobes(p.y, floor(run))" % WaterView.SURGE), "The froth stands where the water does")
+	assert(WaterView.WATER_SHADER.contains("return swash_rise(s) * swash_lobes(p.y, floor(run))"), "As the surface draws it")
+	assert(WaterView.SWASH_LOBES.contains("return s / %.2f * exp(1.0 - s / %.2f);" % [WaterView.SWASH_PEAK, WaterView.SWASH_PEAK]), "Rising as a wedge and draining away")
+	# (and in GDScript, for the birds that run from it: a wave every SURF_L / SURF_C seconds, up to SURGE and away again)
+	var high := 0.0
+	var low := 1.0
+	for i in 200:
+		var h := WaterView.swash_height(-1.0, 40.0, 0.7, i * 0.1)
+		high = maxf(high, h)
+		low = minf(low, h)
+	assert(high > 0.5 * WaterView.SURGE and high <= 1.11 * WaterView.SURGE, "The run-up stands up the sand (%.3f)" % high)
+	assert(low < 0.03, "And drains off it again (%.3f)" % low)
+	assert(WaterView.swash_height(-12.0, 40.0, 0.7, 3.0) == 0.0 and WaterView.swash_height(10.0, 40.0, 0.7, 3.0) == 0.0, "Only on the beach")
+	assert(WaterView.SWASH_LOBES.contains("0.76 + 0.24 * sin(along * 0.41 + wave * 2.4) * sin(along * 0.13 + wave * 1.3) + 0.1 * sin(along * 1.3 + wave * 4.1)"), "In the same tongues")
 
 
 func _shader_colour(src: String, name: String) -> Color:

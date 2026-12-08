@@ -911,8 +911,8 @@ class ChunkJob:
 	var clutter_cd: Array = []
 	var reed_xf: Array = []
 	var reed_cd: Array = []
-	var shore_xf: Array = [[], [], []]  # (Waterside) [per Waterside mesh: GroundClutter's two, then its log], as clutter_xf
-	var shore_cd: Array = [[], [], []]
+	var shore_xf: Array = [[], [], [], []]  # (Waterside) [per Waterside mesh: GroundClutter's two, then its log and its weed], as clutter_xf
+	var shore_cd: Array = [[], [], [], []]
 	var lily_xf: Array = [[], []]  # (Waterside) [pads, flowers], afloat
 	var lily_cd: Array = [[], []]
 
