@@ -52,6 +52,7 @@ var _perf_physics: Array[float] = []
 var _perf_render_cpu: Array[float] = []
 var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
+var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -169,6 +170,8 @@ func _ready() -> void:
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
+		if OS.has_environment("FL_PHYSICS_HZ"):
+			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
 		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
@@ -1336,6 +1339,11 @@ func _process(_dt: float) -> void:
 			_perf_physics.clear()
 			if world.has_view:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				if _anatomy == null:
+					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					add_child(_anatomy)
+				_anatomy.clear()
+				_anatomy.recording = true
 			world.measured_ticks.clear()
 			world.measured_systems.clear()
 			world.measured_worst_tick.clear()
@@ -1364,6 +1372,7 @@ func _process(_dt: float) -> void:
 				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
+				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
