@@ -31,8 +31,31 @@ var material: ShaderMaterial
 var stones := 0  # how many were laid
 
 
+## A laying under way on a worker (build, with `later`): where each stone
+## goes, worked out from the banks and the ground as they were when it began.
+class Laying extends RefCounted:
+	var rr: RipRap
+	var tm: TerrainMap
+	var water: WaterMap
+	var base: PackedByteArray
+	var solid: PackedByteArray
+	var chunks := {}
+	var task := -1
+
+	func run() -> void:
+		chunks = RipRapView.lay(rr, tm, water, base, solid)
+
+
+var _laying: Laying
+var _tm: TerrainMap
+
+
 ## Lays the stones of `rr` on `world`'s banks (again, if they were laid before).
-func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
+## With `later` (a battle still loading) where they go is worked out on a
+## worker and they're raised when that's done (warming says while it isn't):
+## four tenths of a second of the loading screen it was, in one frame.
+func build(world, rr: RipRap, deform_tex: Texture2DArray, later := false) -> void:
+	_drop_laying()
 	for c in get_children():
 		c.queue_free()
 	stones = 0
@@ -43,11 +66,59 @@ func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
 		material.shader = CloudShadow.make(MapDims.shader(SHADER))
 	material.set_shader_parameter("deform_tex", deform_tex)
 	material.set_shader_parameter("water_level", WaterMap.LEVEL)
-	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
-	var chunks := {}  # Vector2i -> [xf per mesh, custom per mesh]
+	_tm = world.terrain
+	if not later:
+		_raise(lay(rr, _tm, world.water, _tm.base, _tm.solid))
+		return
+	# (the ground's kinds and what stands on it as they are now: the worker's
+	# own, whatever is built on the ground meanwhile)
+	_laying = Laying.new()
+	_laying.rr = rr
+	_laying.tm = _tm
+	_laying.water = world.water
+	_laying.base = _tm.base.duplicate()
+	_laying.solid = _tm.solid.duplicate()
+	_laying.task = WorkerThreadPool.add_task(_laying.run, false, "Laying the rip rap")
+	set_process(true)
+
+
+## True while the stones are still being laid out on a worker.
+func warming() -> bool:
+	return _laying != null
+
+
+func _ready() -> void:
+	set_process(_laying != null)
+
+
+func _process(_dt: float) -> void:
+	if _laying == null:
+		set_process(false)
+	elif WorkerThreadPool.is_task_completed(_laying.task):
+		var chunks := _laying.chunks
+		_drop_laying()
+		_raise(chunks)
+
+
+## A laying under way is waited out and let go (its stones aren't raised).
+func _drop_laying() -> void:
+	if _laying != null:
+		WorkerThreadPool.wait_for_task_completion(_laying.task)
+		_laying = null
+
+
+func _exit_tree() -> void:
+	_drop_laying()
+
+
+## Where every stone of `rr` goes, by 64 m square: Vector2i -> [the stones'
+## transforms for each shape, their colours for each shape]. `base` and
+## `solid` are the ground's kinds and what stands on it (TerrainMap's). It
+## touches nothing but what it's given and what it makes, so a worker may run
+## it (Laying), one at a time.
+static func lay(rr: RipRap, tm: TerrainMap, water: WaterMap, base: PackedByteArray, solid: PackedByteArray) -> Dictionary:
+	var chunks := {}
 	var seen := {}  # (the grid points already looked at: the patches overlap)
-	var tm: TerrainMap = world.terrain
-	var water: WaterMap = world.water
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x5eed
 	for pi in rr.centres.size():
@@ -84,16 +155,26 @@ func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
 					if room < 0.2:
 						continue
 				var i := tm.idx_of(p)
-				if (tm.base[i] == TerrainMap.ROAD and not under) or tm.solid[i] > 0:
+				if (base[i] == TerrainMap.ROAD and not under) or solid[i] > 0:
 					continue
-				_stone(chunks, rng, p, t, heavy, meshes.size(), room)
+				_stone(chunks, rng, p, t, heavy, SHAPES, room)
+	return chunks
+
+
+## How many shapes of stone there are (see _raise).
+const SHAPES := 3
+
+
+## The stones lay worked out, raised: a MultiMesh for each shape in each square.
+func _raise(chunks: Dictionary) -> void:
+	var meshes: Array[ArrayMesh] = [Res.alpine_stone(0), Res.alpine_stone(2), Res.alpine_stone(3)]
 	for ck: Vector2i in chunks:
 		var parts: Array = chunks[ck]
 		for m in meshes.size():
 			var xf: Array = parts[0][m]
 			if xf.is_empty():
 				continue
-			add_child(_mm(meshes[m], xf, parts[1][m], tm))
+			add_child(_mm(meshes[m], xf, parts[1][m], _tm))
 			stones += xf.size()
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("RIPRAP view: %d stones in %d squares" % [stones, chunks.size()])
@@ -103,7 +184,7 @@ func build(world, rr: RipRap, deform_tex: Texture2DArray) -> void:
 ## toe, in and under the water, smaller up the bank where they were tipped
 ## and rolled down; some lie a second layer over the gaps.
 ## (`room`: how far above the ground it may reach: under a bridge's deck.)
-func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t: float, heavy: float, kinds: int, room := INF) -> void:
+static func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t: float, heavy: float, kinds: int, room := INF) -> void:
 	var toe := smoothstep(-2.5, 0.8, t)
 	# (a stone's top stands some two thirds of its size above the ground)
 	var s := minf(lerpf(0.45, 0.85, toe) * rng.randf_range(0.75, 1.25) * heavy, room / 0.7)

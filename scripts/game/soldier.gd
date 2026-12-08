@@ -27,7 +27,7 @@ const DOING := [
 	["Throwing himself on a grenade!", "stress"], ["Kicking the grenade away", "fight"], ["Clearing the house", "fight"],
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
-	["Coming down by parachute", "move"], ["Sliding down the rope", "move"],
+	["Coming down by parachute", "move"], ["Sliding down the rope", "move"], ["Laying charges", "work"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -386,6 +386,8 @@ func _update_doing_work() -> void:
 					d = 11
 				"build":
 					d = 12
+				"demolish":
+					d = 55
 				"man":
 					d = 13
 				"retreat":
@@ -1133,6 +1135,8 @@ func _alive(dt: float) -> void:
 			_heal_tick(dt)
 		"build":
 			_build_tick(dt)
+		"demolish":
+			_demolish_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -1235,6 +1239,9 @@ func _scan_work() -> void:
 	var eye := scan_eye()
 	var exclude := get_exclude()
 	var cache_sight := _path_pending or not is_moving()
+	_near_d2 = INF
+	for it in arr:
+		_near_d2 = minf(_near_d2, float(it[0]))
 	for it in arr:
 		if checked >= 7:
 			break
@@ -1781,40 +1788,66 @@ func _settle_y_work(dt: float) -> void:
 ## reported to his squad, no fire, no reload, nothing to do but keep watch)
 ## changes nothing anyone could see from one thirtieth of a second to the
 ## next. So his fight tick (posture, the weapon, facing his sector, idling)
-## runs every third tick, on all the time gathered meanwhile. The moment
+## runs every sixth tick, on all the time gathered meanwhile. The moment
 ## anything happens he's back on every tick, at once. Half or more of
 ## a big battle's men are like this at any moment, and the fight tick is the
 ## largest part of what a man costs.
-const QUIET_EVERY := 3
+const QUIET_EVERY := 6
 var _quiet_dt := 0.0
 var _quiet_n := -1
 
 
+## A man waiting in a fight - his squad in contact, rounds about, but nobody
+## in his own sights, nothing cracking past him just now, and nothing to do
+## with his hands - runs his fight tick every second tick.
+const ALERT_EVERY := 2
+const ALERT_NEAR := 30.0  # an enemy this close, seen or not, and he's on every tick
+var _near_d2 := INF  # the nearest enemy he could have seen at his last look, squared
+
+
 ## The time this tick's fight tick should cover: 0 to skip it.
 func _fight_dt(dt: float) -> float:
-	if not _is_quiet():
+	var every := _fight_every()
+	if every == 1:
 		var all := _quiet_dt + dt
 		_quiet_dt = 0.0
 		return all
 	if _quiet_n < 0:
-		_quiet_n = eid % QUIET_EVERY  # spread the men across the three ticks
+		_quiet_n = eid % 6  # spread the men across the ticks
 	_quiet_n += 1
 	_quiet_dt += dt
-	if _quiet_n % QUIET_EVERY != 0:
+	if _quiet_n % every != 0:
 		return 0.0
 	var all := _quiet_dt
 	_quiet_dt = 0.0
 	return all
 
 
-func _is_quiet() -> bool:
+## How often his fight tick runs: every tick (1), or every ALERT_EVERY or
+## QUIET_EVERY ticks for a man with nothing to react to.
+func _fight_every() -> int:
+	if not _is_waiting():
+		return 1
+	if suppression <= 0.0 and (squad == null or not squad.in_combat()):
+		return QUIET_EVERY
+	# (close to, round a corner or through a wall from them, every moment counts)
+	return ALERT_EVERY if world.time - _supp_t > 1.0 and _near_d2 > ALERT_NEAR * ALERT_NEAR else 1
+
+
+## At a halt with nothing in his sights and nothing on his hands. (Quiet if
+## his squad is out of contact and nothing has come near him either.)
+func _is_waiting() -> bool:
 	return mounted == null and riding == null and not is_moving() \
 		and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0 \
 		and target == null and vis_targets.is_empty() and forced_target == null \
-		and suppression <= 0.0 and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
+		and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
 		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
 		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
-		and (squad == null or (squad.cover_fire_until <= world.time and not squad.in_combat()))
+		and (squad == null or squad.cover_fire_until <= world.time)
+
+
+func _is_quiet() -> bool:
+	return _fight_every() == QUIET_EVERY
 
 
 func _fight_tick(dt: float) -> void:
@@ -3822,6 +3855,55 @@ func _build_tick(dt: float) -> void:
 	build_snd_t -= dt
 	if build_snd_t <= 0.0:
 		build_snd_t = world.rng.randf_range(0.5, 0.9)
+		world.fx_event([Fx.SOUND, "build", position])
+
+
+## Out onto a bridge to lay charges under its middle spans (Squad.order_demolish).
+func start_demolish(st: Structure) -> void:
+	_clear_task()
+	task = "demolish"
+	task_ent = st
+	task_phase = 0
+	task_pos = world.nav.nearest_walkable(st.charge_spot(position, world.rng))
+	go_to(task_pos, "task", 1)
+
+
+func _demolish_tick(dt: float) -> void:
+	var st := task_ent as Structure
+	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == team):
+		task = ""
+		if squad:
+			squad.on_charges_set(st)
+		return
+	if suppression > 55.0:
+		posture = Post.CROUCH
+		act = Act.IDLE
+		_weapon_tick(dt, false, "normal")
+		return
+	if is_moving():
+		_move_tick(dt, _speed())
+		_choose_act(true)
+		return
+	if Defs.flat(position - task_pos).length() > 1.6:
+		go_to(task_pos, "task", 1)
+		return
+	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
+		_weapon_tick(dt, false, "normal")
+		_choose_act(false)
+		return
+	_settle_y(dt)
+	# (kneeling at the rail, lowering the charges onto the pier below)
+	_face(Basis(Vector3.UP, st.yaw) * Vector3.RIGHT * signf((Basis(Vector3.UP, st.yaw).inverse() * (position - st.position)).x + 0.001), dt, 8.0)
+	act = Act.BUILD
+	posture = Post.CROUCH
+	if not st.add_charge(float(udef.get("build", 1.0)) * dt, team, squad != null and squad.demolish_hold):
+		task = ""
+		if squad:
+			squad.on_charges_set(st)
+		return
+	build_snd_t -= dt
+	if build_snd_t <= 0.0:
+		build_snd_t = world.rng.randf_range(0.6, 1.0)
 		world.fx_event([Fx.SOUND, "build", position])
 
 

@@ -1,0 +1,47 @@
+
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float front = 0.0;  // the fire front's radius
+uniform float heat = 1.0;  // dies away as the fire burns out
+uniform float seed = 0.0;
+uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
+varying vec2 lp;
+
+void vertex() {
+	lp = VERTEX.xz;
+}
+
+void fragment() {
+	float d = length(lp);
+	// direction round the fire, sampled without a seam
+	vec2 dir = lp / max(d, 1e-3);
+	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
+	// (ragged: a few broad bulges and bays where the grass carried it better
+	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
+	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
+	float f = front * (1.0 + rag * 0.45);
+	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
+	d += fray * (0.35 + front * 0.12);
+	float n = texture(noise_tex, wp * 0.21).r;
+	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
+	float ash = texture(noise_tex, wp * 0.55).g;
+	// burnt: black, grey ash where it burnt out, browner scorched grass at the edge
+	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
+	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
+	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
+	// the fire line: a dull broken glow at the foot of the flames, not a tube
+	float line = smoothstep(f - 0.28, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
+	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
+	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
+	// embers behind it, dying out the further the front has gone on: grass
+	// is ash in moments, the stems and dead wood of brush glow on far longer
+	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
+	// (the line counts for more in light grass, where the flames are small)
+	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.55 - 0.2 * fuel) * flick + speck * 0.3 * flick) * heat;
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.05;
+	EMISSION = glow * step(0.001, front);
+	ALPHA = burnt * 0.95 * step(0.001, front);
+}

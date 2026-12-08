@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/sound-travels.md",
+  "summary": "Battle sounds arrive at the speed of sound from where the player looks, big bangs roll on as a far thump past 300 m, close rounds crack overhead, and camera shake is smooth trauma that lands with the bang.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Sound and timing: a silent still or clip can't show it, and the cloud renderer's recordings didn't frame a useful moment. Checked with FL_DEBUG_SOUND=1 on --scenario=support --seed=3 --focus=30,-220 (explosions ~215 m waited 0.73-0.78 s and rolled on) and --scenario=attack --seed=3 --zoom=40 (cracks only from rounds flying past); shake smoothness is a unit test (tests/unit/sound_travel.gd).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
