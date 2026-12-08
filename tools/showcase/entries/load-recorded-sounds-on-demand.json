@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/load-recorded-sounds-on-demand.md",
+  "summary": "Recorded vehicle audio loads on first use.",
+  "medium": "text",
+  "stage": "tests/unit/tank_operation.gd",
+  "rationale": "The regression checks that requesting one loop loads one recording and that subsequent requests reuse it. The audio content stays the same.",
+  "source_ref": "c3b503e3",
+  "sources": [],
+  "output": null
+}
