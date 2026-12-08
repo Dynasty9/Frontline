@@ -4,6 +4,1269 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.4.0: Take the controls of any vehicle
+
+*8 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.4.0)
+
+### New
+
+#### Take the controls of any vehicle
+
+Select one of your vehicles and press M: you drive, fly or steer it yourself and lay and fire its guns, from outside, the seat, the gunner's sight or the commander's hatch.
+
+![Driving a battle tank: the ring is where the gun points, the cross where the sight is laid](changelog/v2.4.0/take-the-controls/tank-outside.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Every vehicle:** cars and trucks, APCs, tanks, anti-aircraft vehicles, self-propelled guns, helicopters,
+  drones, boats and ships, supply haulers included. **M** takes the selected vehicle; **F**, **M** or **Esc**
+  hands it back to its crew where it is.
+- **Driving:** W / S and A / D (or the arrows), Space to brake. Cars have a turning circle, tanks turn on the
+  spot, boats answer the engines and the helm as slowly as a boat does. In a car or truck the camera swings
+  back behind her as you drive, unless you're aiming.
+- **Flying, the way games fly:** the nose follows the mouse. W / S fly forward and back, A / D slide, Space
+  climbs and Ctrl comes down; let go and she holds her height. Q / E turn without the mouse, hold **Alt** to look
+  round without the nose following, and **H** is hover hold: let go and she comes to a stop and stays there.
+  Drones fly the same way. A bar shows the rotor winding up before she'll lift.
+- **Guns:** the mouse lays the sight and the turret follows at its own speed. Left button fires the main
+  armament, right the coaxial machine gun (or a gunship's rockets), R (or the middle button) a missile at the
+  vehicle, aircraft or bunker nearest the sight, G the smoke dischargers. Guns reload as fast as they always
+  did. Machine guns hit the men they're laid on.
+- **Seeing:** with you in charge the crew watch three times as far all round, and the gunner's sight shows
+  everything down the gun's line out to its range, so you can fight at the distance the gun reaches.
+- **Views:** V cycles outside, the driver's or pilot's seat, the gunner's sight (Z or the wheel changes its
+  magnification) and the commander's hatch.
+- **Instruments:** speed, a heading tape with the sight's bearing, height and rate of climb in the air, engines
+  and helm afloat, the hull's state, and each weapon's readiness.
+- **In multiplayer** your own vehicle answers at once: your computer moves it as you steer and the host confirms.
+- **F1** shows a card of every control the vehicle you're in answers to.
+- Every key is in Settings > Controls, under "Driving", "Flying" and "Vehicle weapons and view".
+
+![Flying an attack helicopter by hand, with speed, height, climb, torque and rotor speed along the foot of the glass](changelog/v2.4.0/take-the-controls/helicopter.jpg)
+
+</details>
+
+#### Drop in as your commander
+
+Press Shift+M and your own soldier parachutes in over the cursor. Steer the canopy down, fight on foot in first person, and climb into any of your vehicles to drive it yourself.
+
+![Coming down: height, rate of descent and seconds to the ground along the foot, and a ring where he'll land](changelog/v2.4.0/commander-drop/under-canopy.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **The drop:** from the map, **Shift+M** drops your commander over the ground under the cursor, anywhere on
+  land, the enemy's ground included. He comes down as the paratroopers do, about 14 seconds in the air, and can be shot
+  on the way down. Left alone he lands on the spot; the movement keys steer the canopy, and the ring on the
+  ground is where he lands if you hold your line.
+- **On foot, in first person:** you see through his eyes with his rifle in your hands. W / S / A / D move, Shift
+  sprints, C crouches (or hold Ctrl; in a sprint, a slide), Z goes prone, Space jumps and vaults, the left button fires, R reloads, G
+  throws a grenade, Q strikes with the rifle's butt.
+- **Aiming:** hold the right button to bring the rifle up to your eye: steadier and more accurate, slower on
+  your feet. The M4 looks through its ACOG's magnified picture; the AK over its iron sights. Crouched and prone
+  he holds steadier still.
+- **The feel of it:** the rifle kicks with every round, the crosshair opens as you move and fire and closes as
+  you settle, a marker shows your hits (and kills), the edge of the screen and a red arc show which way you're
+  being hit from (and his head is knocked away from it), and the magazine count, reserve and grenades sit bottom
+  right. You hear your own footsteps (softer crouched, a slosh in water), the thump of landing, the magazine
+  coming out and going home, a tick for each hit and a click on an empty magazine. V switches to the view over
+  his shoulder.
+- **Into a vehicle:** stand beside any vehicle of yours and press **F** (or M) to climb in and take its controls.
+  F again steps out beside it. If it's destroyed under him he is thrown clear, hurt.
+- **Back to the map:** **B** or Esc. He holds where he is and looks after himself; Shift+M puts you back in him.
+- **If he's killed** you're back at the map, and can drop again a minute later. Nothing else is lost.
+- **Settings > Interface** has the first-person field of view, mouse look sensitivity and invert look.
+- **F1** shows every key for where he is: on foot, under the canopy or in a vehicle.
+- The keys are in Settings > Controls, under "Orders" and "On foot".
+
+![On foot in first person, firing on the move: the crosshair opens as he walks and fires](changelog/v2.4.0/commander-drop/on-foot.jpg)
+
+![Aimed through the M4's ACOG](changelog/v2.4.0/commander-drop/aimed.jpg)
+
+</details>
+
+#### First Command: a tutorial for new commanders
+
+A new player's first launch offers First Command, a ten-minute mission that walks a rifle squad through its first fight one order at a time. Nothing in it can be lost.
+
+![Each step shows one prompt, with the keys as you have them bound](changelog/v2.4.0/first-command-tutorial/look-around.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Nine steps, in one small fight:** look around, select a squad, move it into cover, win a firefight, attack-move a second squad round the flank, call artillery on a machine gun, take a village, train a squad at the barracks, then hold the village against a counterattack.
+- **It waits for you.** Nothing moves on until you've done the step, and nothing pauses: Sergeant Mercer talks you through it on the radio while it happens.
+- **Prompts that point.** Each step's prompt names the keys as you've bound them and marks the button, squad or place on the ground it means.
+- **You can't lose it.** Your men are hurt and pinned but not killed while you're learning, and patched up before the last fight, which is a real one.
+- **Skip ahead if you know the genre:** a step is done as soon as what it was for has happened, however you got there.
+- **Offered once.** A first launch offers it; players who already have settings are never asked. It stays first under **Missions** (single player only), and its end screen lists what it left out and where to find it.
+
+![A prompt points at the part of the screen it is about: here, the artillery on call](changelog/v2.4.0/first-command-tutorial/fire-support.jpg)
+
+![Offered once, on a first launch](changelog/v2.4.0/first-command-tutorial/offer.jpg)
+
+</details>
+
+#### Graphics picked for your computer
+
+The game no longer starts everyone on High. A first launch picks the preset your graphics chip and screen can carry, and your first battles check it against the real frame rate, stepping down until the battle runs smoothly.
+
+[Watch: Real Settings UI in an isolated Compatibility/llvmpipe fixture: Tab focuses Detect; Enter changes a manually selected Medium preset to Low and shows the next check as pending. No hardware performance or in-battle Optimize demonstration.](https://web-production-5a4c1.up.railway.app/changelog/#v2.4.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/graphics-for-your-computer/quality-detect.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **A first guess from your hardware:** a separate graphics card starts on High; a chip built into the processor (an
+  Apple M1 or M2, Intel or AMD graphics) on Medium, or on Low when it also has a high-resolution screen to fill, such
+  as a Retina MacBook.
+- **Checked in your first battles:** after a few seconds of play, the game times its frames. If drawing them can't
+  keep up 45 frames a second, it lowers the preset one step and tells you, and checks again. A computer with plenty to
+  spare is raised one step instead, up to High.
+- **Only graphics it can help:** if it's the battle itself that's slow rather than the drawing, the graphics are left
+  alone, and the battle says so.
+- **Your choice wins:** picking a preset or changing a graphics setting yourself turns the check off. **Detect**,
+  next to the presets in Settings, runs it again.
+- **An Optimize button when a battle runs slowly:** if you chose your own settings (or the check has finished) and a
+  battle's drawing drops under 30 frames a second, a card offers to **Optimize**. It lowers the graphics a step and
+  keeps checking until the battle runs smoothly. **Not now** leaves them alone for the rest of the battle.
+- If you already play on one of the presets, your next battles check it too, but they only ever lower it.
+
+- Detect, Optimize and Not now can be reached with Tab and activated with Enter or Space, with a visible focus outline.
+
+![A battle running slowly on settings you chose: the game offers to optimize them rather than changing them itself](changelog/v2.4.0/graphics-for-your-computer/optimize.jpg)
+
+</details>
+
+#### See your men behind buildings and under the trees
+
+When a house, a wall or a wood hides one of your men or vehicles from the camera, a faint shape in your side's colour shows where it is, so you don't lose your squads in towns and woods.
+
+![In the browser.](changelog/v2.4.0/hidden-unit-shapes/browser.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A rifle squad and a tank behind two houses, an MG team under the trees and a Rebel cell behind the far house: each now shows through what hides it.](changelog/v2.4.0/hidden-unit-shapes/day-before.jpg) | ![After: A rifle squad and a tank behind two houses, an MG team under the trees and a Rebel cell behind the far house: each now shows through what hides it.](changelog/v2.4.0/hidden-unit-shapes/day-after.jpg) |
+
+*A rifle squad and a tank behind two houses, an MG team under the trees and a Rebel cell behind the far house: each now shows through what hides it.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The same at night, when the men are hardest to find.](changelog/v2.4.0/hidden-unit-shapes/night-before.jpg) | ![After: The same at night, when the men are hardest to find.](changelog/v2.4.0/hidden-unit-shapes/night-after.jpg) |
+
+*The same at night, when the men are hardest to find.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Whose shapes:** your own side's men and vehicles (your allies' too), and enemies you can see right now. An enemy
+  hidden by the fog of war or by concealment shows nothing, so the shapes never give anyone away.
+- **Where they show:** only where a building, a wall, a roof or the trees hide them. Low cover a man lies behind (a
+  fold of the ground, a trench's lip, long grass, a low wall) doesn't outline him, and nor does his own body.
+- **How they look:** a faint wash of the side's colour, a little stronger at the edges, drawn over what hides the man.
+  Not on the dead, on men riding in vehicles, on boats, or in photo mode.
+
+</details>
+
+#### Helicopter and drone instruments
+
+Flying a helicopter yourself, you get a helmet display like an attack helicopter's: horizon, pitch ladder, airspeed, radar altitude and hover symbols. Drones show their camera's feed with its telemetry.
+
+![An attack helicopter banking: the horizon tilts with her, airspeed on the left, radar altitude on the right](changelog/v2.4.0/pilot-hud-aircraft/helicopter-seat.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **From the pilot's seat:** a horizon and pitch ladder that bank and pitch with the helicopter, a heading tape,
+  airspeed in knots, radar altitude in feet with a rising bar and a climb caret, torque and rotor speed.
+- **Hover symbols:** a line from the centre shows which way she's drifting over the ground and a small circle
+  where that drift is heading; put the circle on the centre to stop. HOVER HOLD shows when it's on.
+- **Warnings** flash for low altitude, low rotor speed and a damaged or failing airframe.
+- **Gunships** add their weapons. Through the sight: a reticle with the range to the ground, the gun cross,
+  where a rocket salvo would land and which way to turn for it, the missile box (solid when a missile is ready)
+  and the lock.
+- **Transport helicopters** fly on the same symbols, without the weapons.
+- **Drones** show a ground station's camera feed: heading, height, ground speed and position on the left;
+  the camera's bearing and elevation, slant range and the grid of the spot it's looking at on the right; the
+  mission clock, link strength and a north arrow at the top. Armed drones show their missiles and lock.
+
+![The gunner's sight: range to the ground, the rocket pipper and the missile constraint box](changelog/v2.4.0/pilot-hud-aircraft/helicopter-sight.jpg)
+
+![A Falcon drone's camera feed, with heading, height, the sensor's bearing, slant range and the target's grid](changelog/v2.4.0/pilot-hud-aircraft/drone-feed.jpg)
+
+</details>
+
+#### Gunner's sights, a driver's panel and an air-defence radar
+
+At the controls of a tank, an APC or an anti-aircraft vehicle you now look through its own instruments: a NATO or Soviet-pattern gunner's sight, a driver's panel, and a radar scope with a missile seeker.
+
+![A Coalition tank's gunner's sight: mil lines, stadia, the laser's range and the fire-control panel](changelog/v2.4.0/pilot-hud-armour/nato-sight.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **The gunner's sight** is a round picture through the gun's own optics. Coalition and AAF vehicles have the
+  NATO graticule: an open centre mark, lines marked in mils and stepped stadia. CSAT's have the Soviet one:
+  chevrons, a range scale down the side with a pointer, and the curved stadiametric rangefinder.
+- **Range:** a laser reads the distance to the ground or the vehicle under the mark. Or judge it as gunners
+  did: a vehicle that just fits between the stadia's base line and a step is at that step's range (in tens of
+  metres). The marks stay true at all three magnifications.
+- **Beside the eyepiece:** the field in use, the round loaded with a lamp that lights when it's ready, the coaxial
+  gun, missiles and smoke left, and the turret drawn over the hull so you know which way the gun points
+  when the hull turns under it. A diamond shows where the turret is still traversing to.
+- **The driver's seat** has a speedometer, a rev counter, the gear, the heading, and warning lamps that light
+  as the vehicle takes damage.
+- **Anti-aircraft vehicles** with missiles have a search radar: the sweep goes round and every aircraft your side
+  can see shows as a blip, hostile ones in red. The sight has lead rings. The seeker rings the aircraft a
+  missile would go for ("tone") and boxes the one a missile is flying at, with its range, height and speed.
+- From the hatch and from outside the glass stays clear: the sight and gun marks, the heading and the weapons.
+
+![The Soviet pattern: chevrons, the range scale down the side and the rangefinder's curve](changelog/v2.4.0/pilot-hud-armour/soviet-sight.jpg)
+
+![The driver's seat: speed, revs, gear, heading and warning lamps](changelog/v2.4.0/pilot-hud-armour/driver-panel.jpg)
+
+![An anti-aircraft vehicle's sight, with lead rings and the search radar's scope](changelog/v2.4.0/pilot-hud-armour/air-defence.jpg)
+
+</details>
+
+#### A helm console and a bridge for boats and ships
+
+Take the wheel of a boat and you get the instruments its coxswain has: an outboard's dials in an RHIB, and on anything bigger a bridge with a gyro compass, rudder indicator, engines, echo sounder and navigation radar.
+
+![The Patrol Ship's bridge, turning to port: gyro, log, rudder angle, engines, revolutions, echo sounder and radar](changelog/v2.4.0/pilot-hud-naval/bridge.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Open boats** (the RHIB, the Armed Motorboat) have an outboard's cluster from the seat: tachometer, speed in
+  knots, a compass, the trim she's running at, the helm, the engine and the depth of water under her.
+- **Riverine craft, the Patrol Ship and the Gun Trawler** have a bridge: a gyro repeater whose card turns under
+  the lubber line, a speed log in knots, a rudder angle indicator with the rate of turn under it, the engines
+  (levers on the fast hulls, an engine order telegraph on the trawler), shaft revolutions and an echo sounder
+  with its trace.
+- **Port is red and on the left, starboard green and on the right**, on every gauge. The pointer shows where
+  the rudder lies and the small marker where you have the wheel, so you can see it following.
+- **Shoal water:** the sounder turns amber as the bottom comes up and flashes red when she's about to touch.
+- **Navigation radar** on the bridge, bow up: range rings, the shore painted as the trace sweeps over it, other
+  boats and ships your side can see as bright paints, and a bearing line where your sight is looking.
+- **Through the sight** of an armed vessel: a gun director's cross with lead marks for a target crossing at 10,
+  20 and 30 knots (they open out as you magnify), the gun's bearing true and off the bow, its elevation, the
+  range along its line to the water against what the gun reaches, and whether it's on target and ready.
+- **From the hatch and outside:** course, speed in knots, rudder and engines in a corner.
+
+![An RHIB's console: revolutions, knots, compass, trim, helm and the depth under her](changelog/v2.4.0/pilot-hud-naval/rhib-console.jpg)
+
+![The gun director's sight: bearing, red or green off the bow, elevation and the range along the gun](changelog/v2.4.0/pilot-hud-naval/gun-director.jpg)
+
+</details>
+
+#### Rain at dusk and rain at night
+
+Two new kinds of battle: rain as the light fails and rain in the dark, with the street lamps, windows and headlights on and every wet road doubling them.
+
+![A town in the rain at night from the command camera.](changelog/v2.4.0/rain-after-dark/town-from-above.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: The same street at dusk, dry and in the rain: the sun gone behind the cloud, the lamps on early, the light smeared down the wet road.](changelog/v2.4.0/rain-after-dark/dusk.jpg) | ![After: The same street at dusk, dry and in the rain: the sun gone behind the cloud, the lamps on early, the light smeared down the wet road.](changelog/v2.4.0/rain-after-dark/rain-at-dusk.jpg) |
+
+*The same street at dusk, dry and in the rain: the sun gone behind the cloud, the lamps on early, the light smeared down the wet road.*
+
+| Before | After |
+| --- | --- |
+| ![Before: And at night: no moon or stars through the cloud, only the lamps, the windows and their reflections.](changelog/v2.4.0/rain-after-dark/night.jpg) | ![After: And at night: no moon or stars through the cloud, only the lamps, the windows and their reflections.](changelog/v2.4.0/rain-after-dark/rain-at-night.jpg) |
+
+*And at night: no moon or stars through the cloud, only the lamps, the windows and their reflections.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Pick them** under Time and weather (Dusk rain, Night rain), or let a random battle bring them: a battle that
+  falls at dusk or at night is now a wet one about three times in ten. Every other random battle keeps the weather
+  it always had.
+- **What changes:** the rain, the thunder and the wet ground of a rainy day, with the street lights, lit windows and
+  headlights of dusk and night. Fires are damped as in any rain.
+- **How it looks:** dusk is a heavy grey-blue overcast with a faint warm band low in the west, and the mountain and
+  the far hills fade into the mist. At night the cloud is a dark grey-blue all round, the mountain is gone, and the fields are just visible
+  in the little light the cloud gives back. Street lamps glow
+  with a halo in the wet air. The rain shows only where a lamp or a pair of headlights lights it, and most brightly
+  when you look toward the light; the splashes vanish in the dark between. Grass goes darker as it soaks.
+- Like the other weather, they hold when Time passes is on.
+
+![A column on a wet track at dusk, its headlights on.](changelog/v2.4.0/rain-after-dark/column-at-dusk.jpg)
+
+</details>
+
+#### Clouds with depth
+
+On Cinematic, and in photo mode, the flat painted clouds give way to real ones: cumulus with bright sunlit tops and grey bases, a silver lining against the sun, sheets, mackerel skies and cirrus above them, coloured by golden hour and dusk, and their shadows crossing the field beneath them.
+
+![From the command camera tilted low, golden hour's cumulus fill the sky over the battle.](changelog/v2.4.0/volumetric-clouds/command-view.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: Golden hour from the grass: the painted cloud layer, then cumulus lit gold on the sun's side.](changelog/v2.4.0/volumetric-clouds/golden-before.jpg) | ![After: Golden hour from the grass: the painted cloud layer, then cumulus lit gold on the sun's side.](changelog/v2.4.0/volumetric-clouds/golden-after.jpg) |
+
+*Golden hour from the grass: the painted cloud layer, then cumulus lit gold on the sun's side.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky.](changelog/v2.4.0/volumetric-clouds/dusk-before.jpg) | ![After: Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky.](changelog/v2.4.0/volumetric-clouds/dusk-after.jpg) |
+
+*Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Midday: fair-weather cumulus, grey underneath with the sun bright round their edges.](changelog/v2.4.0/volumetric-clouds/day-before.jpg) | ![After: Midday: fair-weather cumulus, grey underneath with the sun bright round their edges.](changelog/v2.4.0/volumetric-clouds/day-after.jpg) |
+
+*Midday: fair-weather cumulus, grey underneath with the sun bright round their edges.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Rain: a low, ragged deck of dark cloud in place of a flat grey sky.](changelog/v2.4.0/volumetric-clouds/rain-before.jpg) | ![After: Rain: a low, ragged deck of dark cloud in place of a flat grey sky.](changelog/v2.4.0/volumetric-clouds/rain-after.jpg) |
+
+*Rain: a low, ragged deck of dark cloud in place of a flat grey sky.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Volumetric clouds** (Settings > Graphics > Volumetric clouds) are on in the Cinematic preset, and photo mode has
+  a Clouds switch of its own on any preset.
+- Every time of day has its own sky, following the day's weather: grey-based sheets at dawn, fair-weather cumulus
+  heaping up through midday, flattening in the evening, pink and orange undersides at dusk, moonlit sheets at night,
+  and a low, dark deck in rain, overcast and snow.
+- One sky holds several kinds of cloud, arranged as real weather arranges them. Cumulus all share one flat base
+  level and stand in rows along the wind, with the odd one towering over the rest; stratocumulus lies in sheets of
+  rounded cells with open lanes round them. High above, fine streaks of cirrus lead the coming weather, with a
+  mackerel field of altocumulus behind them on the upwind side of the sky and clear blue downwind. Behind the breaks
+  in a rain deck is a grey sheet, not blue.
+- The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.
+- With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash
+  with them.
+- They are drawn into a map of the whole sky a strip at a time, about once a second, and slide and drift between
+  drawings, so they cost about half a millisecond a frame on a fast graphics card with the sky in view, under 0.1 while
+  the camera looks down at the ground, at any screen size. The browser version keeps the painted clouds.
+
+</details>
+
+#### Wet roads mirror the night
+
+In the rain the road turns into a dark mirror: lamps, headlights, lit windows and fires run down it toward you as narrow streaks with a hot core, and the shopfronts and lamp posts show in it.
+
+![Rain at night: burning crates, a hedge and a house glinting in the puddles.](changelog/v2.4.0/wet-road-reflections/fires-in-the-rain.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A town street in the rain at night, from street level: the near-black wet asphalt mirrors the shopfront and the lamps, and their light runs down it toward the camera.](changelog/v2.4.0/wet-road-reflections/street-night-before.jpg) | ![After: A town street in the rain at night, from street level: the near-black wet asphalt mirrors the shopfront and the lamps, and their light runs down it toward the camera.](changelog/v2.4.0/wet-road-reflections/street-night-after.jpg) |
+
+*A town street in the rain at night, from street level: the near-black wet asphalt mirrors the shopfront and the lamps, and their light runs down it toward the camera.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A column's headlights on a wet track in the rain at night (a 2x crop): two narrow streaks down the road, broken up by the puddles in the ruts, and a faint glint on the soaked verge.](changelog/v2.4.0/wet-road-reflections/road-night-before.jpg) | ![After: A column's headlights on a wet track in the rain at night (a 2x crop): two narrow streaks down the road, broken up by the puddles in the ruts, and a faint glint on the soaked verge.](changelog/v2.4.0/wet-road-reflections/road-night-after.jpg) |
+
+*A column's headlights on a wet track in the rain at night (a 2x crop): two narrow streaks down the road, broken up by the puddles in the ruts, and a faint glint on the soaked verge.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What reflects:** street lamps, headlights and tail lights, lit windows, fires and burning wrecks, and the flash of
+  a shell bursting nearby. A rifle's muzzle flash is too small to show, and tracers don't reflect.
+- **How it looks:** wet asphalt goes near-black and glossy, and reflects the street around it: shopfronts, lamp
+  posts and lit windows, softly and smeared up and down by the water, never as a sharp copy. The lower you look along
+  the road, the longer the streaks; from the command camera a lamp is a short, soft glint. Standing water gives a short,
+  sharp stripe and the wet film on asphalt a long, soft one, each with a bright core. A gravel track breaks the light
+  up into its puddles. Pavements, kerbs and the town square get wet too, and soaked grass glints faintly near a lamp.
+  Dry ground shows nothing.
+- **Rain rings:** small, quick, scattered rings in the puddles; the wet film on the road only shivers.
+- **Wet ground dries:** change the weather from rain mid-battle and the puddles shrink and the streets dull over
+  three minutes (the reflections with them) instead of drying at once; rain setting in soaks them over half a minute.
+- **Best after dark:** in the new rain at dusk and rain at night, with the lamps and headlights on.
+- Off on Effects Low and in the browser.
+
+![Without (left) and with (right): a street and a column in the rain at dusk, and the town and the column from the command camera in the rain at night, where the wet streets and the square glint under every lamp.](changelog/v2.4.0/wet-road-reflections/more-views.jpg)
+
+</details>
+
+### Improved
+
+#### Water that looks like water
+
+The sea, rivers and ponds have lost their painted look: a real sea's deep colours, foam that thins to lace, sunlight glittering in points, wakes that fray as they fade, and river banks with reeds, turf and silt in place of a kerb of mud.
+
+![A patrol boat's wake: white water right astern thinning to lace, and the sun glittering in points on the sea beside her](changelog/v2.4.0/a-natural-looking-sea/wake-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Colour:** the sea is a dark blue-green that takes most of its colour from the sky it mirrors, paler and
+  greener only over shallow sand. Rivers and ponds are dark, greenish water, no longer teal.
+- **Ripples:** seen along it, the sea shows its short waves and ripples, each with its own piece of sky. Rivers
+  and ponds have the wind's small ripples on them close to, in place of slow oily swirls.
+- **Foam:** thick foam (right astern of a boat, in a splash, where a wave breaks) is a sheet of white; as it
+  thins it opens into lace with fine bubbles in it, and the last of it fades without greying the sea around it.
+- **Sunlight:** the sun glitters off the sea in a scatter of small points, as it does off real ripples.
+- **Wakes:** the white water astern wanders and frays as it's left behind, and the two arms of the bow wave
+  break only here and there along their length, their crests heaping and sagging as they run.
+- **Spray** from a shell or a bullet in the water, and off a boat's bows, is a ragged cloud of drops and no
+  longer soft round puffs.
+- **Whitecaps** far off are small flecks of white. Reflected clouds lie more softly in the water.
+- **River and pond banks:** reeds stand in beds along the water's edge and out into the shallows (never across
+  a ford); in stretches the meadow grows right down to the water; the bare bank between is pale silt with
+  drifts of gravel, dark only where it's wet. The bed is silt and weed, and shows through the shallows.
+- **Beaches:** a breaker is a roller of white water with a sheet of foam sliding behind it, heavier here
+  and lighter there along the beach. The sea deepens in colour evenly out from the sand, weed and
+  stones lie on its bed in dark patches, and the net of light on the sand comes and goes. Sand under water is
+  darker, wet sand, and the wet line up a beach follows the lie of the sand.
+- **Wakes** leave their last foam in long streaks down the boat's track, with clear water between.
+- Low water quality keeps its simpler sea, with the same colours and a finer glitter.
+
+![The same moment before: a turquoise sea, foam in an even net, glints as wide as the waves](changelog/v2.4.0/a-natural-looking-sea/wake-before.jpg)
+
+![Off the beach: the wakes wander and fade, the deep water is dark and the shallows green over the sand](changelog/v2.4.0/a-natural-looking-sea/coast-after.jpg)
+
+![The same view before: wakes ruled straight across a bright blue sea](changelog/v2.4.0/a-natural-looking-sea/coast-before.jpg)
+
+![The open sea from the usual height](changelog/v2.4.0/a-natural-looking-sea/offshore-after.jpg)
+
+![The same view before: the sea lit up turquoise wherever the sun fell on it](changelog/v2.4.0/a-natural-looking-sea/offshore-before.jpg)
+
+![Looking in to the shore across the water: the sky's colour in it, not the water's own](changelog/v2.4.0/a-natural-looking-sea/horizon-after.jpg)
+
+![The same view before](changelog/v2.4.0/a-natural-looking-sea/horizon-before.jpg)
+
+![A river: reeds in beds along its banks, the meadow down to the water in stretches, pale silt between](changelog/v2.4.0/a-natural-looking-sea/river-after.jpg)
+
+![The same river before: teal water between two even strips of mud](changelog/v2.4.0/a-natural-looking-sea/river-before.jpg)
+
+![A pond's edge close to: reeds standing in the shallows, the bed showing through under them](changelog/v2.4.0/a-natural-looking-sea/bank-after.jpg)
+
+![A ford: the bed of silt and weed shows through the shallow water, reeds along the banks but none across the crossing](changelog/v2.4.0/a-natural-looking-sea/ford-after.jpg)
+
+![The same ford before: an even net of light on dark water](changelog/v2.4.0/a-natural-looking-sea/ford-before.jpg)
+
+![A beach: a breaker rolling in white with foam sliding behind it, weed on the sea bed, the light on the sand in drifting patches](changelog/v2.4.0/a-natural-looking-sea/surf-after.jpg)
+
+![The same beach before: thin lines of foam and an even net of light over bright turquoise](changelog/v2.4.0/a-natural-looking-sea/surf-before.jpg)
+
+![A pond](changelog/v2.4.0/a-natural-looking-sea/pond-after.jpg)
+
+![The same pond before](changelog/v2.4.0/a-natural-looking-sea/pond-before.jpg)
+
+</details>
+
+#### Guided missiles pay out their wires
+
+A wire-guided anti-tank missile now trails its two control wires back to the launcher. They settle to the ground behind it and glint where they catch the sun, and they lie across the field for a while after the missile hits.
+
+![The ground an anti-tank missile has just flown over, a few seconds after it hit: nothing before (top); its two control wires now (bottom), a faint thread through the grass that glints where it catches the sun](changelog/v2.4.0/atgm-guidance-wire/wire-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Guidance wires:** an anti-tank missile is steered down two hair-fine wires it pays out behind it. Now you can
+  see them: a faint thread from the launcher to the missile's tail that settles to the ground behind it. Where the
+  wire catches the sun it twinkles in points that move as the camera moves. Once the missile hits, the wires lie
+  across the field for about half a minute, then fade.
+
+</details>
+
+#### Less work per battle frame
+
+The command HUD takes less time to refresh during large battles. New installations start with a 60 FPS cap, and existing installations keep their saved frame-rate setting.
+
+<details>
+<summary>Explore this change</summary>
+
+With 500 soldiers in 100 squads and one squad selected, the median time to refresh squad orders and the command card fell from 0.291 ms to 0.076 ms. The 99th percentile fell from 0.514 ms to 0.194 ms. These timings cover those two HUD operations in Godot 4.7.2 on Linux, across three headless runs of 1,800 updates each.
+
+Starting soldiers in hosted battles now receive one animation update per frame. The GDScript contact search also skips distant map cells once they cannot contain a closer contact.
+
+</details>
+
+#### The battlefield reaches your game sooner
+
+In single player the map is prepared by a helper in the background, then handed to the game you see. That handover took seconds though the map was ready; it now starts earlier and goes as fast as the two can talk.
+
+<details>
+<summary>Explore this change</summary>
+
+- Your game used to finish building its sky, camera and interface before asking for the battlefield. It now
+  asks first, so the map is on its way while those are built.
+- The map comes across in a few hundred pieces, each lot sent when the last is acknowledged, and both ends
+  only looked once a frame. While a battle loads they now keep answering each other straight away.
+- On the computer measured the map arrived 2.2 seconds into the load where it took 4.1, and the loading screen
+  was a second and a half shorter. Joining a multiplayer battle answers the host faster in the same way.
+
+</details>
+
+#### The battlefield is laid out while you're still in the menu
+
+A battle against the AI, or a mission, starts several seconds sooner: its ground, town and routes are worked out while you're choosing, and are ready when you press Start.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Ready when you are.** While the menu is up the game now lays out the next battle's map in the background.
+  Press Start once it's done and the six seconds or so of laying it out are already behind you: only your own
+  view is left to build.
+- **For the battle the menu shows.** It prepares a battle of the size you have selected, and starts again if you
+  pick another.
+- **Missions too.** Open a mission's briefing and its ground is laid out while you read it. Its forces move in
+  when you start it: the wait was about seven seconds on the computer measured, and is about three.
+- **The same battles.** A battlefield prepared this way is exactly the one its seed gives when it's laid out
+  after Start.
+- It takes about a gigabyte of memory while it waits, the same the battle itself would use, and lets it go if you
+  join or host a multiplayer battle instead.
+
+</details>
+
+#### Decoy flares that hang in the sky, and white phosphorus
+
+An aircraft's decoy flares now burn white-hot as they sink, each leaving a long rope of white smoke that hangs in the sky. Mortar smoke rounds burst as white phosphorus: burning lumps arc out on trails of thick white smoke before the screen builds.
+
+[Watch: A mortar smoke round lands by a convoy: white phosphorus bursts into burning lumps that arc out and fall back, each trailing white smoke.](https://web-production-5a4c1.up.railway.app/changelog/#v2.4.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/decoy-flares-and-phosphorus/phosphorus-burst.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Decoy flares:** the pellets an aircraft fires to draw off a heat-seeking missile used to be a few sparks.
+  Now each one leaves at the aircraft's own speed, is stopped by the air within a second or two and sinks,
+  burning white-hot for three or four seconds. Each leaves a dense white trail that hangs in the sky and
+  drifts on the wind for a quarter of a minute.
+- **White phosphorus:** a mortar smoke round now bursts where it lands. A dozen burning lumps arc up and out,
+  each trailing a thick rope of white smoke, and fall back and go on burning in the grass while the smoke
+  screen builds up in the middle.
+
+![An aircraft pops its decoy flares, a second after and three seconds after: a few sparks that are gone before (left), white-hot pellets each laying a trail of smoke that hangs in the sky now (right)](changelog/v2.4.0/decoy-flares-and-phosphorus/decoys-before-after.jpg)
+
+![Decoy flares at night, still burning at the ends of their trails](changelog/v2.4.0/decoy-flares-and-phosphorus/decoys-night.jpg)
+
+![White phosphorus at night: the lumps burn on where they've come down](changelog/v2.4.0/decoy-flares-and-phosphorus/phosphorus-night.jpg)
+
+</details>
+
+#### Lighter woods, towns and shadows in the distance
+
+Distant trees, houses and scenery now switch to lighter versions of themselves, so looking out over a battlefield draws about a fifth fewer triangles, and its shadows as many fewer, with no visible change.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Distant woods:** trees far off use lighter trunks and boughs, and thinner crowns of leaves, both in view and in
+  the sun's shadows. Each lighter version comes in only once it's smaller than a pixel, so nothing pops or thins as
+  you watch.
+- **Towns and scenery:** sills, gutters, frames, posts and other fine parts of houses, walls, wrecks and roadside
+  clutter drop out once they're thinner than half a pixel.
+- **How much:** a low view across the town and woods (seed 3) drew 11.7 million triangles and 19.1 million in
+  its shadows. It now draws 8.9 million and 15.4 million. Battles load just as fast as before.
+
+</details>
+
+#### The far woods are planted while the battle loads, not in one long frame
+
+Working out where the tens of thousands of trees beyond the map stand held the loading screen still for most of a second. It now happens in the background while the rest of the battle comes in.
+
+<details>
+<summary>Explore this change</summary>
+
+- The woods on the hills beyond the map are tens of thousands of trees, and placing them means trying a million
+  spots against the map's seed: most of a second (0.87 s on the computer measured) in a single frame, with the
+  loading screen frozen.
+- A battle that is loading now works that out on another processor core while the ground, the town and the
+  troops come in, and the screen lifts once the woods are there. They are the same woods, tree for tree.
+
+</details>
+
+#### Fire that jumps, wrecks that cook off, walls that fall in dust
+
+Big fires throw burning embers downwind and start new fires beyond their heat, knocked-out armour cooks off its ammunition as it burns, badly hit vehicles can catch fire, and masonry comes down in a cloud of its own dust.
+
+![A knocked-out tank cooking off, a jet of flame out of its turret, beside the truck its heat set alight](changelog/v2.4.0/fire-and-wrecks/cook-off.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A burning roof keeps its tiles, sooted, and burns through in a vent with the flames pouring out of it, instead of turning a blotched brown.](changelog/v2.4.0/fire-and-wrecks/roof-before.jpg) | ![After: A burning roof keeps its tiles, sooted, and burns through in a vent with the flames pouring out of it, instead of turning a blotched brown.](changelog/v2.4.0/fire-and-wrecks/roof-after.jpg) |
+
+*A burning roof keeps its tiles, sooted, and burns through in a vent with the flames pouring out of it, instead of turning a blotched brown.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Firebrands:** a fire at full blaze lofts burning embers that the wind carries off and drops well downwind. A
+  burning roof can set another alight across the street, and a burning wood starts spot fires in the grass beyond it.
+  A roof falling in throws a shower of them. Rain all but stops them.
+- **Fire runs uphill** faster than down, as well as with the wind.
+- **Ammunition cooks off:** a tank or IFV knocked out with its magazine intact burns with its rounds going off one by
+  one: sharp cracks and sprays of sparks out of the hatches, now and then a whole round going up, sometimes a jet of
+  flame roaring out of the turret. Stay clear: the fragments carry a few metres. Ammunition trucks are worse.
+- **Burning fuel:** a vehicle that brews up spills burning fuel into the grass round it.
+- **Vehicles catch fire:** a hit that leaves a vehicle badly damaged may set it burning. The men in the back bail out,
+  and the fire eats the vehicle until the crew beats it out, a modern tank's or IFV's extinguisher floods the engine
+  bay, engineers put it out, or it brews up. A truck parked in burning grass, or beside a burning house or wreck,
+  soon catches too; a tank drives through a grass fire.
+- **Honest damage:** a damaged building or vehicle shows flames only when it's really on fire; otherwise it smokes.
+  A timber hut, tent or log bunker that's shot to pieces can really catch fire.
+- **Burning houses:** a burning roof's tiles soot over from the smoke forced up through them, heaviest towards the
+  ridge, and the fire burns through in one vent and then another: a ragged black hole with charred, glowing edges and
+  flames pouring out of it. Once the fire has taken hold, flames show in the windows too. The smoke of small fires
+  rises as a plume rather than in separate puffs.
+- **Collapse:** a wall, a storey or a building coming down throws a rolling cloud of its own dust (reddish from brick,
+  pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell. Blow out a third of a
+  cottage's walls and its roof comes down on what's left.
+- **Shell holes:** a rocket or shell that bursts on a house wall without bringing it down leaves a torn, sooted hole
+  through it, and a mortar bomb that comes down through a roof leaves a hole in the tiles. The holes stay as the
+  fight goes on. A hand grenade only scars the wall.
+
+![A blown-out brick wall comes down in a cloud of its own dust](changelog/v2.4.0/fire-and-wrecks/collapse-dust.jpg)
+
+</details>
+
+#### Grass fires burn like grass
+
+A grass fire is now a low ragged line of flame working out over black, burnt ground, as high as there is fuel to feed it, instead of a ring of tall flames standing on green grass.
+
+![Close up: black burnt ground frayed at its edge, a thin smouldering line, low flames and the smoke rolling off downwind](changelog/v2.4.0/grass-fires/detail.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: Burning fuel from a technical has set the grass alight: the fire now works out over the field as a low ragged line over black ground instead of candles dotted about on the grass.](changelog/v2.4.0/grass-fires/before.jpg) | ![After: Burning fuel from a technical has set the grass alight: the fire now works out over the field as a low ragged line over black ground instead of candles dotted about on the grass.](changelog/v2.4.0/grass-fires/after.jpg) |
+
+*Burning fuel from a technical has set the grass alight: the fire now works out over the field as a low ragged line over black ground instead of candles dotted about on the grass.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Burnt ground:** a grass fire blackens the ground behind it on every setting, with grey ash, a thin broken glow
+  along its edge and embers dying out behind. Its edge bulges and dips where the grass carried the fire better or
+  worse, instead of growing as a circle.
+- **Flames as high as the fuel:** open grass burns in a low creeping line of small flames that leans with the
+  wind; brush and undergrowth among trees, and grass soaked in fuel round a wreck, stand up in tall flames.
+- **On hillsides** a grass fire burns on the ground instead of buried in it or floating above it.
+- The smoke of ammunition cooking off and of a burning building falling in now billows like the rest of the
+  fire smoke.
+
+</details>
+
+#### Grass, reeds and bushes cost the graphics card less
+
+Each grass clump, reed bed and bush now shares the corners of its blades and leaves between their triangles, so the card places far fewer points for the same picture.
+
+<details>
+<summary>Explore this change</summary>
+
+The grass looks exactly as before.
+
+- **A grass clump** is 150 points for the card to place instead of 270; a bush leaf 4 instead of 6. A battle draws hundreds of thousands of clumps, each in the depth pass as well as the colour pass, and the bushes again in every shadow cascade.
+- **Measured:** 0.3 ms less a frame on the graphics card (15.71 to 15.38 ms), over the town in an AI battle (seed 3) at 1920x1080 on High, on an RTX 3090. That is the fastest tenth of 60 alternating blocks of each mesh in one running game, since other work on the card only ever slows a block.
+
+</details>
+
+#### Litter, tracks and puddles on the battlefield
+
+The ground is no longer a clean lawn: rubble and grit round the houses and walls, clods and stones on bare soil, a farmer's tractor tracks round the fields, and muddy hollows that fill with puddles in the rain.
+
+![Before (left) and after (right), the same meadow by day and in rain: the pale blots and rings are gone, and a muddy hollow fills with a puddle in the rain](changelog/v2.4.0/ground-clutter/farm.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Round the buildings:** chips of brick, plaster and slate, boards and lumps of fallen wall lie round every house,
+  over a skirt of grit and dust the colour of what it's built of, and much more round a house that's fallen in.
+  Stones lie at the feet of the stone field walls, split boards and dug earth round the military's posts, torn
+  panels round the burnt-out wrecks.
+- **On bare ground:** clods and pebbles over bare and churned soil, lying in drifts and nests, mostly grit with the
+  odd bigger stone, and no two shaped alike. The edge of a bare patch frays into the turf in tongues and tussocks
+  instead of a clean line.
+- **Round the fields:** a tractor's track runs along the inside of the field walls and hedges (on the field's
+  side, never the road's): two wheel lines that wander and come and go, nearly grassed over in one stretch and
+  churned to mud in the next, and on across any bare patch in their way. Rain lies in them first.
+- **In the towns too:** the grit and dust round a house now lies on its yard and the pavement in front, not only
+  on open ground.
+- **No more blots on the meadows:** the pale, blurred spots that repeated across every field are gone, and so are
+  the pale rings with dark edges that looked like paving stones laid in the grass.
+- **In the hollows:** the bottoms of shallow dips are trodden to mud, and fill with puddles in the rain.
+- It's all for looks: none of it blocks movement, gives cover or hides anyone. It follows the Grass setting and
+  is gone where a shell or a trench digs the ground out. The browser version has the litter and the puddles but
+  not the field tracks or the grit round the buildings.
+
+![Before and after round a ruined house at golden hour and by day: grit and dust round its walls and over its front path, broken brick in the grass](changelog/v2.4.0/ground-clutter/hamlet.jpg)
+
+![Before and after from the commander's camera over open ground at golden hour, and closer in by day: pebbles on the bare earth, and its edge frayed into the turf](changelog/v2.4.0/ground-clutter/attack.jpg)
+
+![Before and after, a field's edge by day and in rain: the tractor's two wheel lines wander, narrow and widen, fade where the grass has come back and churn to mud where the ground is soft](changelog/v2.4.0/ground-clutter/tracks.jpg)
+
+![Before and after: the pale blots that repeated across the meadows are gone (close in, by day), and the town keeps its look](changelog/v2.4.0/ground-clutter/tiling.jpg)
+
+</details>
+
+#### The loading screen stops waiting on the distant soldiers
+
+The last stretch of a battle's loading screen was spent making the figures soldiers are drawn as far from the camera, one a frame. They're now made as fast as the computer can, and the screen lifts sooner.
+
+<details>
+<summary>Explore this change</summary>
+
+- Far from the camera a soldier is drawn as one of fifteen ready-made figures for his kind: standing, kneeling
+  and lying, still and at each step of a walk. A battle opens with six kinds of men, ninety figures, and the
+  loading screen made one each frame: quick work, but ninety frames of it, most of them after everything else
+  had arrived.
+- Under the loading screen they're now made as many a frame as fit. On the computer measured, the last step of
+  the load took 24 frames where it took 63, and the whole loading screen three seconds less of fourteen. In play
+  it's one a frame, as before, so reinforcements of a new kind don't cost a stutter.
+
+</details>
+
+#### Soldiers stand out from the ground
+
+From the command height, soldiers are drawn a little larger and their dark kit a shade lighter, so a squad crossing a field reads as men rather than tufts of scrub, by day, at dusk and at night. Up close they look as they always did.
+
+![The same riflemen from the usual command height, before (left) and after (right): by day, at dusk, at night, and at dusk in the browser version](changelog/v2.4.0/men-read-from-afar/before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Men read as men:** from 50 m a soldier in dark kit was a dozen pixels as dark as the shrubs round him. Now
+  he is drawn larger the further off the camera is, up to about a third larger at the usual command height, and
+  his kit a shade lighter, so his upright shape stands apart from round bushes and shadows.
+- **Up close nothing changes:** zoomed in, in photo mode and in the Field Manual, men are their real size and
+  colours.
+- **Only the picture changes.** Who can see whom, cover and hits are worked out at a man's true size, and men
+  hidden by the fog of war or in cover are still not drawn at all.
+- Works the same in the browser version.
+
+![The whole view by day, before (left) and after (right)](changelog/v2.4.0/men-read-from-afar/whole-view-day.jpg)
+
+</details>
+
+#### The menu gets a little more of the battle ready
+
+While you're in the menu the game now also builds the shapes the trees come in and reads the soldiers' animations, a third of a second less of the first loading screen.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Trees.** A map's trees come in about a hundred shapes, and each battle used to build the eighty or so in its
+  opening view behind the loading screen. They're now built while the menu is up and kept from one battle to the
+  next.
+- **Drill.** The first soldier drawn in full reads over a hundred animation files. The menu now reads them in
+  the background, so the first battle doesn't wait for the disk.
+- On the computer measured that is about a sixth of a second less of every loading screen, and as much again of
+  the first. The trees and the soldiers are the ones they were.
+
+</details>
+
+#### The next battle doesn't start from scratch
+
+After a battle, the simulation that ran it is kept for your next one instead of being shut down and started again, so a second battle no longer waits about nine seconds for a new one to get ready.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Battle after battle.** A single-player battle runs in a simulation of its own beside the game. Each battle
+  used to start a new one, which spent about nine seconds getting ready before it could lay out a map: time you
+  waited if you started another battle soon after leaving one. The simulation is now kept, and starts on your
+  next battlefield as soon as you're back in the menu.
+- **Sooner after launch, on bigger computers.** With eight or more processor threads, the first simulation is
+  started alongside the title rather than after the menu has finished loading, so the first battlefield is ready
+  several seconds earlier.
+- The battles are the same: one fought in a kept simulation plays out exactly as in a new one.
+
+</details>
+
+#### No two trees alike: varied woods, shrubs, stones and sandbags
+
+Field trees now grow tall, spreading, leaning or forked, in many greens. Shrubs, field stones, grass and sandbag walls no longer repeat one shape and colour, and the trees cost the graphics card less than before.
+
+![The river meadow: forked, spreading and leaning trees in several greens, shrubs of their own shapes](changelog/v2.4.0/no-two-trees-alike/meadow-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Field trees:** each grows its own way. Some shoot up tall and narrow, some spread low and broad, most lean a
+  little, and about a quarter fork at the foot into two stems. Each is also sized and stretched on its own.
+- **Leaf colour:** leaves come in seven greens, from yellow-green to blue-green. A stand of trees, or a tree within
+  it, can be a shade lighter, darker or more autumnal than its neighbours.
+- **The far woods:** distant forest on the hills is drawn mirrored or not, taller or squatter, and in shades of
+  green of its own, so the slopes no longer show the same few firs repeated.
+- **Shrubs:** shrubs are clumps of shoots instead of round balls. Each is stretched and leaning in its own way, and
+  the shrubs on one patch of ground share a darker or a yellower shade.
+- **Field stones:** stones lie at their own angles, in grey or buff, mossy on top and earth-stained at the foot.
+  Scree on the hills is broken, faceted grey rock instead of smooth orange pebbles.
+- **Grass:** each tuft is laid over its own way, so the meadow no longer looks stamped.
+- **Sandbags:** no two bags are alike. New tan bags sit beside weathered grey-green ones, and the walls are less
+  glaring in the sun.
+- **Performance:** under the leaves, trunks and boughs now use the lighter detail level baked with the scans. A
+  tree averages about 10% fewer triangles than before, even with the second stems.
+
+![Before: one tree shape in one green, round shrubs](changelog/v2.4.0/no-two-trees-alike/meadow-before.jpg)
+
+![Sandbags filled from different stacks, some new, some weathered](changelog/v2.4.0/no-two-trees-alike/fob-after.jpg)
+
+![Before: a wall of identical pale bags](changelog/v2.4.0/no-two-trees-alike/fob-before.jpg)
+
+</details>
+
+#### Skip distant terrain outside the camera view
+
+The game draws the hills beyond the battlefield in patches, so looking into the map lets it skip off-screen terrain.
+
+<details>
+<summary>Explore this change</summary>
+
+In the attack scenario at 80 m zoom, the renderer reported about 811,000
+primitives in the sampled frame, down from 970,000. The comparison used the
+Low preset at 800 × 450 with the Compatibility renderer.
+
+</details>
+
+#### Load multiplayer screens and battle panels on first use
+
+The title menu waits until you open the server browser, lobby, host setup, or sign-in form to build that screen. Battles do the same for the Field Manual, statistics, Settings and the controls reference.
+
+<details>
+<summary>Explore this change</summary>
+
+Opening a Field Manual entry directly builds just that model. Reopening the Field Manual takes you back to the entry you were reading. Settings builds each tab on its first visit. Holding Tab and opening statistics from the pause menu share the same panel.
+
+</details>
+
+#### Less work before the main menu
+
+The operation, mission, service record and insignia panels are built the first time you open them and reused on later visits.
+
+<details>
+<summary>Explore this change</summary>
+
+In a headless desktop run, the opening menu built 496 UI nodes, down from 1,174.
+
+The browser game also waits until you open a screen that needs battlefield code to compile it. That screen can take a moment to open the first time.
+
+</details>
+
+#### Dials for cars and trucks, a laying panel for the guns
+
+At the controls of a car, a truck, a self-propelled gun or a rocket launcher you now get that vehicle's own instruments: a dial cluster in the seat, the weapon's real sight, and a gun-laying panel that shows where the round will fall.
+
+![Laying a Scorcher: bearing and elevation in mils, range, time of flight, charge, and the fall of shot on the plan and on the ground](changelog/v2.4.0/pilot-hud-wheeled-artillery/gun-laying.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **In the seat of a car:** a tachometer that climbs through the gears, a speedometer, fuel, temperature and
+  volts, the gear you are in, and lamps for the brake, blackout lights and a hurt engine. A damaged vehicle runs
+  hot and lights its warnings.
+- **Trucks, vans and supply haulers** get a lorry's plainer panel: speed, fuel, temperature and brake air.
+- **Through the sight** you look through what the weapon really has: a ring and post on a pintle machine gun, a
+  reflex window on the lighter guns, a remote weapon station's screen with range, rounds and field-of-view
+  brackets, a missile launcher's tracking sight whose gate closes on the target it has hold of, and a telescope
+  with a range ladder on a recoilless rifle.
+- **Self-propelled guns and rocket launchers** get a gun-laying panel: the bearing the piece is laid on and the
+  one you have ordered, elevation, the range that gives, the round's time of flight, the charge, and whether she
+  is ready, laying, firing or loading. Western pieces read in 6400 mils, eastern ones in 6000.
+- **Fall of shot:** a plan with the gun at the middle shows its shortest and longest reach and where the round
+  will land, with the spread to expect; the same point is marked on the ground in the outside and hatch views.
+- **Rocket launchers** show their tubes emptying as the ripple fires and filling as they reload.
+
+![A Humvee's seat: tachometer, speedometer, fuel, temperature, volts, the gear and the lamps](changelog/v2.4.0/pilot-hud-wheeled-artillery/dial-cluster.jpg)
+
+![A remote weapon station's screen: range, belt, bearing, and the brackets of the next magnification](changelog/v2.4.0/pilot-hud-wheeled-artillery/weapon-station.jpg)
+
+![Through a gun's panoramic telescope, graduated in mils](changelog/v2.4.0/pilot-hud-wheeled-artillery/panoramic-telescope.jpg)
+
+![A Sandstorm laid on its target: tubes, bearing, range and the fall of shot](changelog/v2.4.0/pilot-hud-wheeled-artillery/rocket-launcher.jpg)
+
+</details>
+
+#### Rockets, missiles, bombs and sabots in flight
+
+RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, 40 mm grenades lob visibly to their bursts, Grad rockets climb on a burning motor, bombs fall under their air bag, tank shot sheds its sabot, and shells draw a fine thread.
+
+[Watch: A ripple of Grad rockets at night: each climbs on its flame and lights its own smoke, then burns out and coasts on.](https://web-production-5a4c1.up.railway.app/changelog/#v2.4.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/grad-ripple-night.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **RPGs** are drawn as RPG rounds: the long pointed warhead, the motor and the finned tail. Each leaves the
+  tube dark, kicked out by its booster, and lights its motor a dozen metres out with a spurt of flame, so the firer
+  isn't in the blast. It burns for about a second, leaving a thin smoke trail that swells behind it, then flies the
+  rest of the way dark. Its folded fins spring out on their hinges as it leaves the tube, and it spins on them.
+  A recoilless gun's round does the same about twenty metres out and carries a tracer.
+  A helicopter's rockets leave their pods already burning. A shoulder-fired anti-aircraft missile's motor is spent
+  after a couple of seconds as well, so a long shot coasts the last of the way at the end of its trail.
+- **Anti-tank missiles** have their wings, a stand-off probe on the nose and the two side jets of the flight motor,
+  and the tracking flare at the tail that the launcher's sight follows. They roll slowly as they fly and weave
+  a little about their line as the guidance corrects them.
+- **Grad rockets** are drawn as rockets now, nearly four metres long from the Coalition's launchers and three from
+  everyone else's. Each climbs on a white-hot flame and a thick white trail that its flame lights orange at night,
+  then burns out and coasts the rest of the way. A ripple fired at night is a column of fire going up.
+- **Bombs** dropped by a jet are proper 500 lb bombs. Behind each one, an air bag fills on its tether as it leaves
+  the rack. The bag shakes in the airflow and stands the bomb on its nose, which is why it comes down so steeply.
+- **Tank shot** fired at a vehicle sheds its sabot. Three alloy petals peel off just out of the muzzle and tumble
+  away short of the target. A tank round's tracer is a short orange dash by day and a long streak only at night.
+- **40 mm grenades** from a grenade machine gun can be seen now: a dark blur lobbing out to the target. Each burst
+  comes when its grenade gets there, not the moment it's fired, and a cannon's high explosive bursts when its
+  tracer arrives.
+- **Mortar bombs and shells** leave one fine grey thread you can follow down their arc, instead of a few
+  scattered puffs.
+
+![An RPG round close up, by day and at night: a dark rod in a string of glowing puffs before, the warhead, motor and finned tail with its jet streaming back over them now](changelog/v2.4.0/projectiles-in-flight/rpg-before-after.jpg)
+
+![An anti-tank missile at night: a thin rod in a ball of flame before, the missile with its wings, two side jets and the tracking flare at its tail now](changelog/v2.4.0/projectiles-in-flight/atgm-before-after.jpg)
+
+![A Grad rocket at night: a string of dark puffs with a glowing ball before, a burning motor and a trail lit by it now](changelog/v2.4.0/projectiles-in-flight/grad-before-after.jpg)
+
+![A bomb from a jet: a dark block before, a 500 lb bomb under its air bag now](changelog/v2.4.0/projectiles-in-flight/bomb-before-after.jpg)
+
+![An artillery shell's arc: scattered pale puffs before, one fine thread now](changelog/v2.4.0/projectiles-in-flight/shell-before-after.jpg)
+
+![A tank's shot leaving the muzzle, its sabot petals tumbling away](changelog/v2.4.0/projectiles-in-flight/sabot.jpg)
+
+[Watch: RPGs at night: each leaves the tube dark, lights its motor a dozen metres out, and burns for a second, lighting its smoke and the ground under it.](https://web-production-5a4c1.up.railway.app/changelog/#v2.4.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/rpg-night.webm))
+
+</details>
+
+#### Big battles run lighter while the front is quiet
+
+Soldiers holding a position with nothing happening around them now take much less of the simulation's time, so large battles keep up better, especially between the fights.
+
+<details>
+<summary>Explore this change</summary>
+
+- A man at a halt with no enemy seen or reported, no fire coming in, and nothing to reload now updates his stance,
+  weapon and idle habits a few times less often. Nothing he does looks or plays differently.
+- He's back to full attention as soon as anything happens: an enemy spotted, a shot fired, rounds coming in or
+  an order to move.
+- In a 500-soldier battle where the two sides hold their ground, the simulation's work per step fell by about a
+  fifth. Fighting soldiers cost what they did before.
+
+</details>
+
+#### Helicopter rockets ripple off the pods
+
+A helicopter's rocket salvo no longer leaves all at once: the rockets ripple off the pods, left and right in turn, an eighth of a second apart, and stream down on the target one behind another.
+
+![An attack helicopter's salvo, a third of a second and two-thirds of a second after it fires: two pairs side by side before (left), one rocket after another now (right)](changelog/v2.4.0/rocket-pods-ripple/ripple-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Rocket salvos:** a helicopter's rockets used to leave all in the same instant, two by two. Now they ripple
+  off the pods one at a time, left and right in turn, as a pilot holding the trigger fires them, and stream down
+  on the target one behind another. Each still goes where it would have.
+
+</details>
+
+#### A new battlefield's routes are plotted faster
+
+Working out the routes across a new map, the longest single step of laying one out, takes about half a second less on Windows and Linux.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Plotting the routes.** Before a battle starts, the game works out what it costs to cross every small patch
+  of the map between each pair of ways in and out of it: a few hundred thousand short searches, and the longest
+  step of laying out a battlefield. That searching now runs in the game's native code on Windows and Linux, and
+  the step takes about a quarter less time (around 1.5 seconds rather than 2 on the four-core computer measured).
+- You notice it when a battle can't be laid out ahead of time: one started straight after launch, or straight
+  after changing its settings.
+- The routes are the same ones, to the last decimal: units take the paths they took before.
+
+</details>
+
+#### See what you've selected, and what's under the cursor
+
+Selected men stand in a crisp accent ring and selected vehicles inside four corner ticks, readable from the command camera; the squad or vehicle under the cursor is marked too, lighter, or in the enemy side's colour for an enemy you can see.
+
+![The cursor on an enemy cell in sight: its men are marked in the enemy side's colour.](changelog/v2.4.0/selection-and-hover-marks/enemy.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: From the command camera: two squads and an IFV selected, the cursor on a third squad. Before, the men's thin blue rings all but vanished at this height and the squad under the cursor had no mark at all.](changelog/v2.4.0/selection-and-hover-marks/command-before.jpg) | ![After: From the command camera: two squads and an IFV selected, the cursor on a third squad. Before, the men's thin blue rings all but vanished at this height and the squad under the cursor had no mark at all.](changelog/v2.4.0/selection-and-hover-marks/command-after.jpg) |
+
+*From the command camera: two squads and an IFV selected, the cursor on a third squad. Before, the men's thin blue rings all but vanished at this height and the squad under the cursor had no mark at all.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Closer in: the selected squad's rings in the accent, the squad under the cursor in white.](changelog/v2.4.0/selection-and-hover-marks/close-before.jpg) | ![After: Closer in: the selected squad's rings in the accent, the squad under the cursor in white.](changelog/v2.4.0/selection-and-hover-marks/close-after.jpg) |
+
+*Closer in: the selected squad's rings in the accent, the squad under the cursor in white.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Selected:** a thin ring at each man's feet and four corner ticks round each vehicle, in the interface's accent.
+  They lie on the ground and tilt with the slope, and their lines never thin out to nothing, so a selection reads
+  from the command camera as well as from beside the men.
+- **Under the cursor:** the whole squad (or the vehicle) gets the same marks, lighter and in white, or in the enemy
+  side's colour for an enemy, flickering on as the cursor arrives. Pointing at a squad's row in the order of battle or its symbol on the
+  map marks it on the ground too.
+- **Only what you can see:** enemies hidden by the fog of war are never marked.
+- **Behind cover:** where a house, a tree or a hull hides a mark, a faint copy of it shows through, so a squad you've
+  selected behind a building is still easy to find.
+
+![A selected squad behind a house: a faint copy of its rings shows through the roof.](changelog/v2.4.0/selection-and-hover-marks/behind-a-house.jpg)
+
+![Top: the cursor on a tank (white ticks; the selected IFV in the accent), and the selection at night. Bottom: the browser version, before and after.](changelog/v2.4.0/selection-and-hover-marks/more-views.jpg)
+
+</details>
+
+#### Smoke and dust that billow like the real thing
+
+Fire smoke, smoke screens, collapsing walls, vehicle dust and the puffs a shot throws up now roll and billow and thin into wisps, instead of stacking up as round puffs. Burning roofs no longer grow a row of flames along the ridge.
+
+![A heavy shell's dust, a burning house with a wall down in its dust, and a technical brewing up, with effects at their highest](changelog/v2.4.0/smoke-and-dust/gallery.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A burning house, a wall coming down beside it and a technical brewing up: the smoke and dust billow and thin away instead of stacking up in round puffs.](changelog/v2.4.0/smoke-and-dust/house-before.jpg) | ![After: A burning house, a wall coming down beside it and a technical brewing up: the smoke and dust billow and thin away instead of stacking up in round puffs.](changelog/v2.4.0/smoke-and-dust/house-after.jpg) |
+
+*A burning house, a wall coming down beside it and a technical brewing up: the smoke and dust billow and thin away instead of stacking up in round puffs.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A smoke grenade's screen on the Low setting: one rolling bank instead of separate balls of cotton wool.](changelog/v2.4.0/smoke-and-dust/screen-before.jpg) | ![After: A smoke grenade's screen on the Low setting: one rolling bank instead of separate balls of cotton wool.](changelog/v2.4.0/smoke-and-dust/screen-after.jpg) |
+
+*A smoke grenade's screen on the Low setting: one rolling bank instead of separate balls of cotton wool.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Smoke that billows:** a burning house, a wood or a field puts up a column that rolls and billows, is lit
+  orange by the flames only where it leaves them, and frays into rags as it climbs and drifts downwind. Grass
+  smoke is thinner and paler than a house's, and a fuel fire's is still black.
+- **Dust:** a wall coming down, a shot striking the ground and a vehicle driving over dry ground raise dust that
+  rolls and spreads like dust, in the colour of what it came from, instead of white puffs.
+- **Smoke screens** on the lower settings (and in the browser) build up as one rolling bank hugging the ground,
+  with no gaps to see through.
+- **Burning roofs:** flames pour out of the holes the fire has burnt through the roof, with only a few tongues
+  licking up along the ridge, instead of a row of flames along its whole length.
+
+</details>
+
+#### The town square's bollards are cast iron
+
+The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set through the paving in a ring of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them.
+
+[Watch: Matched seed-3 pre-final/final art: both rows, flush mortar ring, revised plinth and reflector. Separate-ref Compatibility / llvmpipe software fixture; road shading also differs. Fine wear needs a larger view. Forward+ bounce lighting unverified.](https://web-production-5a4c1.up.railway.app/changelog/#v2.4.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/bollard-motion.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square
+  beads between fillets, a round cornice that oversails the neck, and a dome with a ball on top. It stands just
+  under a metre above the paving.
+- **Gloss black paint** all over, the sky in its dome and the sunlit paving in its foot. At bumper height on the
+  side facing the street it's chipped here and there through to the grey primer and the iron, and scored by
+  bumpers; the road's dust has dried to a faint film round its foot.
+- **A band of reflective sheeting** stuck round its neck, a shade grubbier towards its lower edge; on some posts
+  it's half torn away, leaving a strip of glue.
+- **Set into the paving**: each post goes down through a round hole drilled in the slabs, the gap filled flush
+  with mortar gone dark with the street's dirt.
+- **A row, not a scatter**: a post every 1.6 m along each street side, too close for a car to get between.
+- **Bounce light** no longer lifts black gloss paint to a pale tan where it stands on sunlit paving.
+
+![The square's bollards from the battle camera and from the closest zoom, before and after](changelog/v2.4.0/street-bollards/comparison.jpg)
+
+![One bollard from a man's eye, up close, at its foot, and a post whose band is torn half away, before and after](changelog/v2.4.0/street-bollards/close-up.jpg)
+
+![Bounce light before and after: black paint stays black on sunlit paving; a parked car is as it was](changelog/v2.4.0/street-bollards/bounce-light.jpg)
+
+</details>
+
+#### Buildings, vehicles and props draw faster
+
+Only the paving that a shell hole or trench cuts through can now cut itself away, so everything else drawn with the shared surface material gets the graphics card's fast depth and shadow path back.
+
+<details>
+<summary>Explore this change</summary>
+
+The shared surface material (walls, roofs, vehicles, props, paving) could cut a hole in itself over a crater or a trench, though only the paving ever did. A material that can cut holes loses Godot's cheap depth-only draw for the depth pass and the shadow maps, so every wall and vehicle paid for the paving's holes.
+
+- Paving now has a copy of the material that cuts; everything else uses one that never does.
+- Nothing looks different: paving still opens over craters and trenches.
+- Paving inside a building's merged town batch still batches, and still takes snow.
+
+</details>
+
+#### Faster fog-of-war rendering
+
+On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position.
+
+<details>
+<summary>Explore this change</summary>
+
+In a headless Godot 4.7.2 benchmark with 64 stationary observers covering
+13,781 visible cells, median CPU time to prepare a fog redraw fell from
+7.32 ms to 0.04 ms over 82 refreshes. The renderer now draws those cells
+with one texture and reuses it while the terrain and sight coverage stay the same.
+
+</details>
+
+#### The water's edge
+
+River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded branches, lily pads and duckweed, white water over the fords, a tide line of weed and driftwood along wider sand, and crabs that run for the sea.
+
+![A pond's edge: sedge up the bank, reeds in seed standing in the shallows, lily pads rafting beyond them](changelog/v2.4.0/the-waters-edge/pond-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Reeds:** short sedge grows up the bank and taller stems stand in the shallows. Some carry brown seed
+  heads, and here and there a bed has died back to straw.
+- **River banks:** cobbles lie in nests on the bare gravel, with a boulder or a stranded branch among them,
+  dark and slick where the water laps them. The bank runs down into the water in one slope, so the
+  water's edge wanders where it used to step.
+- **Ponds:** lily pads raft over the shallows, a few in flower, and a film of duckweed gathers on still
+  water under the banks.
+- **Fords:** where a river runs shallow over its stones it breaks into short, quick ripples flecked with white.
+- **Beaches:** the sand is wider, reaching up to where the turf begins in a frayed edge. The tide has left a
+  line of weed, shells and driftwood along it, with an older storm line above and shingle below. Each wave
+  runs up the sand in lobes behind a soft lip of froth, and the wet sand it leaves ends in scallops.
+- **Shallows** off a beach deepen in colour evenly: the breaker no longer rules a line across them.
+- **Crabs** sit about the sand and scuttle a few paces sideways. Come within a few metres, or put a round
+  near one, and it runs sideways down the beach and is gone under the water. They come with the Wildlife setting.
+- No meadow grass grows on the sand any more.
+- The stones, branches and lilies come with the grass, so there are none at Grass Off.
+
+![The same bank before](changelog/v2.4.0/the-waters-edge/pond-before.jpg)
+
+![The pond from higher up: lilies over its shallows, duckweed under the banks](changelog/v2.4.0/the-waters-edge/lilies-after.jpg)
+
+![The same pond before](changelog/v2.4.0/the-waters-edge/lilies-before.jpg)
+
+![A river: its edge wanders, the reed beds vary in height and colour, pale cobbles lie on the bare stretches](changelog/v2.4.0/the-waters-edge/river-after.jpg)
+
+![The same river before: a waterline cut in steps](changelog/v2.4.0/the-waters-edge/river-before.jpg)
+
+![A ford: the river breaks into short ripples over the stones, with boulders at its edge](changelog/v2.4.0/the-waters-edge/ford-after.jpg)
+
+![The same ford before](changelog/v2.4.0/the-waters-edge/ford-before.jpg)
+
+![A beach in evening light: sand up to the turf, driftwood and weed where the tide left them, the wet sand's edge in scallops](changelog/v2.4.0/the-waters-edge/beach-after.jpg)
+
+![The same beach before: a narrow strip of sand with nothing on it](changelog/v2.4.0/the-waters-edge/beach-before.jpg)
+
+![Crabs out on the wet sand below the tide line](changelog/v2.4.0/the-waters-edge/crabs-after.jpg)
+
+![Surf: the shallows deepen evenly in colour out to the breaker](changelog/v2.4.0/the-waters-edge/surf-after.jpg)
+
+![The same surf before](changelog/v2.4.0/the-waters-edge/surf-before.jpg)
+
+</details>
+
+#### Less rendering work on rivers and coastlines
+
+Rivers and ponds skip the ocean swell calculation. Sunlight on the shallows takes less work to draw on High and Ultra water quality.
+
+<details>
+<summary>Explore this change</summary>
+
+Water reflections reuse depth samples. Changing terrain reflections or switching between Medium and High water quality also keeps the existing water tiles in place.
+
+In a 640×360 software-rendered test of the sunlight pattern alone, with half the pattern too fine to see, median render time fell from 5.30 ms to 2.48 ms. The resulting image matched pixel for pixel.
+
+</details>
+
+#### Your own game builds its battle sooner
+
+Once the battlefield reaches your game, the buildings in view go up in about half as many frames of the loading screen, and the ground's light and the far mountains are worked out on every core instead of one.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Buildings go up several to a frame.** Behind the loading screen your game builds and joins up the buildings,
+  walls and trees your opening view shows. It was taking a little of that work each frame and drawing a frame of
+  the loading screen in between: a town in view took 164 frames, and now takes 91.
+- **The ground's light on every core.** The light and shade baked into the ground (which hollows are dark, which
+  slopes the sun reaches, where water runs) took about a second and a half on one core. Shared out over four it
+  takes about one, and comes out the same picture.
+- **Joined-up scenery is packed in the background.** Each block of buildings and trees is joined into a few
+  large meshes so it draws quickly. Packing those for the graphics card (about five milliseconds apiece, several
+  to a block) now happens on another core, behind the loading screen and in play alike, so a town scrolling
+  into view takes that much less out of each frame.
+- **The far mountains don't hold anything up.** The country beyond the map is worked out in the background while
+  the rest of your view is put together.
+- **The menu gets your view ready.** While you're in the menu, the game now reads the ground's textures and the
+  soldiers' models it used to read behind the first battle's loading screen, and builds the trucks of the opening
+  supply convoys. On the computer measured that was about three seconds of the first loading screen, and a
+  second and a half of every one after.
+- **Less waiting on a ready battlefield.** With everything built, the loading screen stayed up another second and
+  more before it lifted. It now lifts after about half a second.
+- The battlefields are the same: nothing here changes a map, only how soon you see it.
+
+</details>
+
+### Fixed
+
+#### Soldiers walk when they walk, wherever you see them
+
+Men moving off from a wall they were firing over walk properly instead of gliding in a stiff stand-in pose, a dazed man stumbles along with his rifle slung, and distant soldiers stride whenever they move, firing on the move included.
+
+![The pose gallery, before (top) and after (bottom): the dazed man in the centre used to walk off with his rifle up; now he stumbles along with it slung](changelog/v2.4.0/animation-follows-movement/dazed-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Leaving a wall:** a soldier who was firing over a wall walks or runs off along it with the normal stride
+  instead of switching to a stiff stand-in walk. Standing at the wall still uses the over-the-wall firing pose.
+- **Dazed:** a man stunned by a blast reels where he stands and stumbles when he moves, rifle slung.
+- **From afar:** distant soldiers stride whenever they are actually moving, including while firing or reloading
+  on the move, and stand still when they stop, whatever they were ordered to do.
+
+</details>
+
+#### Close the second game after opening a link
+
+Opening a Frontline link with the game already running could leave a second copy stuck in the background. That copy now exits as soon as it passes the link to the open game.
+
+#### The order preview shows in solo battles again
+
+With a squad selected, the dots that show where each man will go, and the cover he'll find there, were missing in battles and missions played on your own. They're back.
+
+![Five places for five men, and what cover the ground gives](changelog/v2.4.0/order-preview-solo/places.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A rifle squad selected in a mission played solo: the men's places and the cover there show by the cursor again.](changelog/v2.4.0/order-preview-solo/before.jpg) | ![After: A rifle squad selected in a mission played solo: the men's places and the cover there show by the cursor again.](changelog/v2.4.0/order-preview-solo/after.jpg) |
+
+*A rifle squad selected in a mission played solo: the men's places and the cover there show by the cursor again.*
+
+<details>
+<summary>Explore this change</summary>
+
+- Playing solo (a mission, or a battle against the AI) or in a battle you joined, pointing at the ground with a squad selected showed
+  nothing:
+  no dots for the men's places, no note of the cover there. Battles you host for others always showed them.
+- The preview places the squad where the order will: beside a wall you point at rather than in it, on the near
+  side of deep water, and all on one side of an obstacle.
+
+</details>
+
+#### Vehicles raise dust on every setting
+
+On Low and in the browser a vehicle driving over dry ground now leaves a plume of dust hanging along its route and drifting off downwind, where before it raised almost none.
+
+![Seen from low down behind the column: a warm haze thrown up off the road, drifting off across the field](changelog/v2.4.0/vehicle-dust-on-low/detail.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A convoy on a dirt road on the Low setting: a trail of dust behind it drifting off across the field, where before there was none.](changelog/v2.4.0/vehicle-dust-on-low/before.jpg) | ![After: A convoy on a dirt road on the Low setting: a trail of dust behind it drifting off across the field, where before there was none.](changelog/v2.4.0/vehicle-dust-on-low/after.jpg) |
+
+*A convoy on a dirt road on the Low setting: a trail of dust behind it drifting off across the field, where before there was none.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Dust you can see from afar:** with volumetric fog off (the Low setting and the browser) a vehicle's dust
+  sat as small puffs pressed flat on the ground and barely showed. It now billows up behind the vehicle into one
+  continuous haze that hangs along its route and drifts away downwind.
+- **Dust that looks like dust:** a fine, warm haze with faint wisps in it, thickest near the ground and glowing
+  when the sun is behind it, instead of the rolling billows of smoke. This holds on every setting.
+- With volumetric fog on, the air still carries the dust as before, so the two never double up.
+
+</details>
+
 ## v2.3.1: Battles load faster
 
 *6 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.3.1)
