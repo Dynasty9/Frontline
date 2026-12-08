@@ -80,6 +80,10 @@ func _frame_change_report(values: Array[float]) -> Dictionary:
 
 
 func _ready() -> void:
+	if Links.handed_on:
+		# The other copy owns the link. Skip menu setup and its background compile.
+		set_process(false)
+		return
 	if "--startup-trace" in OS.get_cmdline_user_args():
 		print("STARTUP main._ready at %d ms" % Time.get_ticks_msec())
 	for a in OS.get_cmdline_user_args():
@@ -199,6 +203,11 @@ func _ready() -> void:
 	probe.name = "PerfProbe"
 	probe.main = self
 	add_child(probe)
+	var tuner := GraphicsTuner.new()
+	tuner.name = "GraphicsTuner"
+	tuner.probe = probe
+	tuner.main = self
+	add_child(tuner)
 	var overlay: CanvasLayer = preload("res://scripts/ui/perf_overlay.gd").new()
 	overlay.name = "PerfOverlay"  # (photo mode puts it away while it's on)
 	overlay.probe = probe
@@ -1077,6 +1086,13 @@ func _model_sheet_tick() -> void:
 	_ms_t = Time.get_ticks_msec() / 1000.0 + 1.4
 
 
+func _exit_tree() -> void:
+	# quitting while the game's classes still compile behind the title (the
+	# Quit button, a closed window, a menu screenshot): wait for them, rather
+	# than leave the compile cut off half-way through
+	GameScripts.finish_compile()
+
+
 func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
@@ -1090,7 +1106,7 @@ func _process(_dt: float) -> void:
 			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
 		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
 			_model_sheet_tick()
-		if args.has("menu-op") and menu and menu.op_panel and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
 			set_meta("op_open", true)
 			menu._open_op(int(args["menu-op"]))
 		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
@@ -1136,7 +1152,7 @@ func _process(_dt: float) -> void:
 			set_meta("battle_open", true)
 			(menu.rec_list.get_child(0) as Button).pressed.emit()
 		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and menu.ms_panel and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 			set_meta("ms_open", true)
 			if String(args["menu-missions"]) != "1":
 				menu._ms_key = String(args["menu-missions"])
@@ -1524,6 +1540,65 @@ func _process(_dt: float) -> void:
 						push_error("Unknown camera mount for %s: %s" % [v.vkind, view])
 				world.set_meta("veh_focused", true)
 				break
+	# --pilot=kind[,n]: the player takes that vehicle's controls (--pilot-at=S,
+	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
+	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
+	# controls so (aim: the sight's bearing off the hull's, radians to the left).
+	# --pilot-card puts the controls card up (the help key's).
+	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
+		var seat := String(args["pilot"]).split(",")
+		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
+		for v in world.vehicles:
+			if v.vkind == seat[0] and v.team == world.local_team:
+				if skip > 0:
+					skip -= 1
+					continue
+				world.pilot.request(v)
+				world.set_meta("pilot_asked", true)
+				break
+	if world.has_meta("pilot_asked") and not world.has_meta("pilot_set") and world.pilot.vehicle != null and world.pilot.view != null:
+		world.set_meta("pilot_set", true)
+		if args.has("pilot-view"):
+			world.pilot.view.next_view(StringName(args["pilot-view"]))
+		var held := {}
+		for part in String(args.get("pilot-hold", "")).split(",", false):
+			var kv := part.split(":")
+			held[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		world.pilot.view.test_hold = held
+		world.pilot.view.card = args.has("pilot-card")
+	# --drop=X,Z: the player's commander comes down by parachute over that spot
+	# (--drop-after=S, default 1.5: --drop-at is a client leaving the battle).
+	# --pilot-hold holds his hands as it holds a
+	# vehicle's controls (throttle, strafe, lift: 1 sprints, -0.5 crouches, -1
+	# goes prone; aim: the bearing he looks along, radians to the left of up the
+	# map; pitch; fire; ads: the rifle up to his eye; jump; missile: reload;
+	# smoke: a grenade), --pilot-view=Shoulder|Eyes picks the view and
+	# --pilot-card puts the controls card up.
+	if args.has("drop") and world.pilot and world.time > float(args.get("drop-after", 1.5)) and not world.has_meta("drop_asked"):
+		world.set_meta("drop_asked", true)
+		var spot := String(args["drop"]).split(",")
+		world.send_cmd({"t": "drop", "pos": Vector3(float(spot[0]), 0.0, float(spot[1]) if spot.size() > 1 else 0.0)})
+	if world.has_meta("drop_asked") and not world.has_meta("drop_set") and world.pilot.cview != null and world.pilot.cview.s != null:
+		world.set_meta("drop_set", true)
+		if args.has("pilot-view"):
+			world.pilot.cview.next_view(StringName(args["pilot-view"]))
+		var hands := {}
+		for part in String(args.get("pilot-hold", "")).split(",", false):
+			var kv := part.split(":")
+			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
+		world.pilot.cview.test_hold = hands
+		world.pilot.cview.card = args.has("pilot-card")
+	# --drop-board=S: at that time he climbs into the vehicle beside him, as
+	# the key does; --drop-leave=S: the player hands back what he has then (the
+	# vehicle, or with none his commander, for the map)
+	if args.has("drop-board") and world.has_meta("drop_set") and not world.has_meta("drop_boarded") and world.time > float(args["drop-board"]) and world.pilot.cview.s != null:
+		var beside = world.pilot.cview.boardable()
+		if beside != null:
+			world.set_meta("drop_boarded", true)
+			world.pilot.request(beside)
+	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
+		world.set_meta("drop_left", true)
+		world.pilot.release()
 	# --focus-decor=kind[,n]: the camera on the nth piece of street furniture of a kind
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")
@@ -1670,6 +1745,9 @@ func _process(_dt: float) -> void:
 				world.photo.pos.z, rad_to_deg(world.photo.yaw), rad_to_deg(world.photo.pitch)])
 		else:
 			print("PHOTO couldn't open photo mode")
+	# --photo-nopanel: the screen without photo mode's panel (a clean frame, as F2 gives)
+	if has_meta("photo_on") and args.has("photo-nopanel") and world.photo.panel and world.photo.panel.visible:
+		world.photo.panel.visible = false
 	if has_meta("photo_on") and not has_meta("photo_done") and Time.get_ticks_msec() - int(get_meta("photo_on")) >= float(args.get("photo-wait", 3.0)) * 1000.0:
 		set_meta("photo_done", true)
 		print("PHOTO t=%.2f time_scale=%.2f" % [world.time, Engine.time_scale])

@@ -210,6 +210,119 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 	v.speed = Defs.flat(v.velocity).length()
 
 
+## Flown by hand (`PilotInput`): the same airframe with a player's hands on
+## the controls instead of guidance. The cyclic tips the disc as far as the
+## stick is pushed, the pedals swing the nose, the collective asks for a climb
+## or a descent and holds her height when it's let alone. In forward flight a
+## bank still carries the nose round with it, and the fin still straightens
+## her into the wind of her own passage.
+func step_manual(v: Vehicle, inp: PilotInput, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	if _spec.is_empty():
+		_spec = spec(v)
+	var left := dt
+	while left > 0.00001:
+		var h := minf(left, 1.0 / 30.0)
+		_integrate_manual(v, inp, h)
+		left -= h
+
+
+func _integrate_manual(v: Vehicle, inp: PilotInput, dt: float) -> void:
+	var s := _spec
+	var loaded := v.sling_cargo != null
+	var accel_max := float(s.accel) * (0.55 if loaded else 1.0)
+	var brake_max := float(s.brake) * (0.65 if loaded else 1.0)
+	var vmax := float(s.vmax) * (0.65 if loaded else 1.0)
+	var bank_max := float(s.bank) * (0.7 if loaded else 1.0)
+	var cyclic := float(s.cyclic) * (0.7 if loaded else 1.0)
+	var drag := float(s.drag) * (1.8 if loaded else 1.0)
+	var ground := maxf(0.0, v.world.ground_y(v.position))
+	var agl := v.position.y - ground
+	var on_gear := agl < 0.2
+	var powered := v.rotor_rpm >= 0.999
+	var vel := Defs.flat(v.velocity)
+	var spd := vel.length()
+	var fast := smoothstep(0.25 * vmax, 0.5 * vmax, spd)
+
+	# --- pedals, and the bank that turns her at speed
+	var want_rate := 0.0
+	if not on_gear:
+		var yaw_most := float(s.yaw) * (0.75 if loaded else 1.0)
+		if inp.has(PilotInput.FOLLOW):
+			# flown by where he looks: the pedals bring the nose round to the
+			# sight (PilotDrive.follow_rate), and a bank no longer turns her
+			want_rate = PilotDrive.follow_rate(v, inp, yaw_most)
+		else:
+			want_rate = -inp.steer * yaw_most
+			if spd > 1.0:
+				want_rate += fast * G * tan(roll) / spd
+	yaw_rate = move_toward(yaw_rate, want_rate, float(s.yaw_accel) * dt)
+	v.rotation.y = wrapf(v.rotation.y + yaw_rate * dt, -PI, PI)
+	var fwd := Defs.dir_of(v.rotation.y)
+	var right := fwd.cross(Vector3.UP)
+
+	# --- cyclic
+	var side := G * tan(bank_max)
+	var target_pitch := 0.0
+	var target_roll := 0.0
+	if not on_gear:
+		target_pitch = -inp.throttle * bank_max
+		target_roll = -inp.strafe * bank_max
+		if inp.has(PilotInput.HOVER):
+			# hands off, she's brought to a stop and held there
+			if inp.throttle == 0.0:
+				target_pitch = -atan(clampf(-vel.dot(fwd) * KV, -brake_max, accel_max) / G)
+			if inp.strafe == 0.0:
+				target_roll = -atan(clampf(-vel.dot(right) * KV, -side, side) / G)
+		var tail_room := clampf((agl - 0.6) / float(s.tail), 0.0, 1.0)
+		target_pitch = minf(target_pitch, maxf(0.06, asin(tail_room)))
+	var p := VehicleMotion.slew(pitch, pitch_rate, target_pitch, cyclic, cyclic * 3.5, dt, false)
+	pitch = p.x
+	pitch_rate = p.y
+	var r := VehicleMotion.slew(roll, roll_rate, target_roll, cyclic * 1.5, cyclic * 5.0, dt, false)
+	roll = r.x
+	roll_rate = r.y
+	var acceleration := fwd * (-G * tan(pitch)) + right * (-G * tan(roll)) - vel * (drag * spd)
+	# (the fin: what she's sliding sideways at speed, the air takes off her)
+	acceleration -= right * (vel.dot(right) * 0.8 * fast)
+	vel = Vector3.ZERO if on_gear else vel + acceleration * dt
+	if vel.length() > vmax * 1.1:
+		vel = vel.normalized() * vmax * 1.1
+
+	# --- collective
+	var etl := smoothstep(0.15 * vmax, 0.45 * vmax, spd)
+	var climb_max := float(s.climb) * (0.6 + 0.4 * etl) * (0.6 if loaded else 1.0)
+	var sink_max := lerpf(2.0, 5.5, etl)
+	var vaccel := float(s.vaccel) * (0.7 if loaded else 1.0)
+	var vz_want := inp.lift * (climb_max if inp.lift > 0.0 else sink_max)
+	if not powered:
+		vz_want = 0.0 if on_gear else -sink_max
+	var a_z := clampf((vz_want - v.velocity.y) * KVZ, -vaccel, vaccel)
+	lift = move_toward(lift, a_z, V_JERK * dt)
+	var vz := v.velocity.y + lift * dt
+	v.velocity = Vector3(vel.x, vz, vel.z)
+	var np := v.position + v.velocity * dt
+	if not Defs.in_map(np, 6.0):
+		# the edge of the battlefield: she's turned back
+		np.x = v.position.x
+		np.z = v.position.z
+		v.velocity.x = 0.0
+		v.velocity.z = 0.0
+	v.position = np
+	ground = maxf(0.0, v.world.ground_y(v.position))
+	var ceiling := ground + 140.0
+	if v.position.y > ceiling:
+		v.position.y = ceiling
+		v.velocity.y = minf(0.0, v.velocity.y)
+		lift = minf(0.0, lift)
+	if v.position.y < ground + 0.15:
+		v.position.y = ground + 0.15
+		v.velocity.y = maxf(0.0, v.velocity.y)
+		lift = maxf(0.0, lift)
+	v.speed = Defs.flat(v.velocity).length()
+
+
 ## The height to fly at on the way to goal: CRUISE_AGL over the highest
 ## ground on the track ahead, coming down the glide path near the goal. The
 ## pilot reads the path a little ahead of where she is, so the descent starts

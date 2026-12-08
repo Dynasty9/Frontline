@@ -24,13 +24,14 @@ function battle(extra, what = ["--seed=3"]) {
 const client = (output) => output.match(/^CLIENT entities=.*$/m)?.[0];
 
 // The battle laid out after Start, in a simulation started for it: what the
-// others must come out as. (Played once, for both tests.)
+// others must come out as. (Played once, for both tests.) Each test plays its
+// battles side by side: they're separate processes, and nothing here goes by
+// the clock.
 let plain = null;
 const fresh = () => (plain ??= battle([]));
 
 test("a battle takes over the battlefield its simulation laid out ahead", { timeout: 420_000 }, async () => {
-  const after = await fresh();
-  const ahead = await battle(["--prewarm=ready"]);
+  const [after, ahead] = await Promise.all([fresh(), battle(["--prewarm=ready"])]);
   for (const run of [after, ahead]) {
     assert.equal(run.code, 0, run.output);
     assert.doesNotMatch(run.output, /SCRIPT ERROR/);
@@ -51,8 +52,7 @@ test("a battle takes over the battlefield its simulation laid out ahead", { time
 // seconds over: when the battle is left it is kept, and the next battle is
 // fought in it. It must be the battle a fresh simulation gives.
 test("the next battle is fought in the last one's simulation, and is the same battle", { timeout: 420_000 }, async () => {
-  const first = await fresh();
-  const again = await battle(["--rematch=3"]);
+  const [first, again] = await Promise.all([fresh(), battle(["--rematch=3"])]);
   assert.equal(again.code, 0, again.output);
   assert.doesNotMatch(again.output, /SCRIPT ERROR/);
   assert.match(again.output, /REMATCH at t=/);
@@ -66,8 +66,7 @@ test("the next battle is fought in the last one's simulation, and is the same ba
 // forces and works go onto it, and the routes round them, once it's started.
 test("a mission takes over the ground laid out for it, and is the same mission", { timeout: 420_000 }, async () => {
   const mission = ["--mission=bridgehead"];
-  const after = await battle([], mission);
-  const ahead = await battle(["--prewarm=ready"], mission);
+  const [after, ahead] = await Promise.all([battle([], mission), battle(["--prewarm=ready"], mission)]);
   for (const run of [after, ahead]) {
     assert.equal(run.code, 0, run.output);
     assert.doesNotMatch(run.output, /SCRIPT ERROR/);

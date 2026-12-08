@@ -1,0 +1,24 @@
+{
+  "entry": "changelog/unreleased/men-read-from-afar.md",
+  "title": "Soldiers stand out from the ground",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "From the command height, soldiers are drawn a little larger and their dark kit a shade lighter, so a squad crossing a field reads as men rather than tufts of scrub, by day, at dusk and at night. Up close they look as they always did.",
+  "medium": "still",
+  "stage": "Scenario off-screen (tools/launch.py look, fixed 30 Hz): --scenario=attack --seed=3 --preset=high --perf=0 --nohud --focus=-2,6 --zoom=55 --shot-at=10, by day, --mood=dusk and --mood=night; and tools/launch.py web (Compatibility renderer) at --mood=dusk.",
+  "rationale": "The change is how men look against the ground in a still frame at the usual command height, so matched before/after stills of the same seeded frames at three times of day (and in the browser's renderer) show it directly; crops enlarge the men, who are a dozen pixels tall in the full view, and one whole-view pair keeps the context.",
+  "source_ref": "dines/unit-readability-2 (Godot 4.7.2, Windows, RTX 3090). Before and after from the same commit: before with FL_DEBUG_UNIT_VIEW=0, which draws men at their own size and colours as on main. Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/men-read-from-afar/before-after.jpg",
+      "sha256": "cee16b7f6c049c10a1ddbbf89bc7b2e6af0fd1dc5560cce3b3c554f6471d891e",
+      "caption": "Rows day, dusk, night, dusk in the browser renderer: crop x640-1040, y300-560 of the 1600x900 frame, scaled 1.5x; before | after."
+    },
+    {
+      "file": "changelog/unreleased/men-read-from-afar/whole-view-day.jpg",
+      "sha256": "3b5b09e6c66b2e31073f7894fbce737b53e09a7aaafa51685de57c9c20c89627",
+      "caption": "The day frame whole, before | after, each scaled to 800x450."
+    }
+  ],
+  "output": null
+}

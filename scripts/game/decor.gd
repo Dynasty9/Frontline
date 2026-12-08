@@ -775,7 +775,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 				r *= scale
 				var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
 				p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
-				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.44, 0.43, 0.39), 0.20, rng), Vector3.ZERO, false, false,
+				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
 					Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
 			_bake = coarse
 		"alpine_scrub":

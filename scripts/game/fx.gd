@@ -308,10 +308,15 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	if span.length() < 0.05:
 		return
 	var dir := span.normalized()
-	if cd_from <= 230.0:
+	var own := src is Soldier and (src as Soldier).hide_model
+	if cd_from <= 230.0 and not own:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
 	var team: int = src.team if src is Entity else -1
-	var t := gunfx.round_flight(from, to, snd, team, minf(cd_from, cd_to))
+	# Through a man's own eyes his rifle draws its own flash (the world's blast
+	# and smoke would fill the lens), and a tracer is seen from a few metres out,
+	# going away, as a shooter sees his: lit from the muzzle it would be a bar
+	# of light across the glass.
+	var t := gunfx.round_flight(from + dir * minf(4.0, span.length() * 0.5) if own else from, to, snd, team, minf(cd_from, cd_to))
 	if impact <= 0 or cd_to > 230.0:
 		return
 	if impact == HIT_DIRT and to.y < 0.3 and world.water and not world.water.is_empty() and world.water.wet_at(to):

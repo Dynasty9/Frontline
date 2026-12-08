@@ -223,6 +223,9 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 		4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (flat faces: broken stone shows its fracture planes, catching the light
+	# facet by facet, where smoothed normals made a pebble of every block)
+	st.set_smooth_group(-1)
 	for i in range(0, faces.size(), 3):
 		for j in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
