@@ -1609,7 +1609,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Off-map support**, from minute five (recon flights sooner), each on its own cooldown:
   - Coalition: **F/A-181 Black Wasp II strike** (a stick of four high-drag bombs across the spot), **A-10C
     Thunderbolt II** and **A-164 Wipeout gun runs** (diving on the target, nose down, walking a burst of 30 mm
-    through it: the impacts land first, the BRRRT arrives after), **AC-130U Spooky** and the cheaper
+    through it: the impacts land first, the BRRRT arrives after; each 30 mm round is a white spark and a thin spike
+    of earth rather than a shell burst, so the burst is a running zipper of them that leaves a long, low wall of dust
+    drifting off for ten seconds or more, `GunFx.cannon_strike`), **AC-130U Spooky** and the cheaper
     **V-44X Blackfish** gunships (a left-hand orbit, port wing down, for 26 seconds, hunting anything in the
     circle with the side-firing 105, 40 and 25/20 mm), **A-143 Buzzard** strafe, **A-149 Gryphon** precision strike,
     **MQ-4A Greyhawk** drone (circles firing guided missiles), **UCAV Sentinel** (two bombs, no warning to the
