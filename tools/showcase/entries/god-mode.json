@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/god-mode.md",
+  "summary": "God mode's editor panel over a battle, a unit picked with its placement ring, and the console's win, lose and supply commands.",
+  "medium": "still",
+  "stage": "game capture at 1280x720 (tools/launch.py shot, Low, off-screen): --scenario=tank --seed=3 --static --god=vehicle:old_tank --screenshot=build/god3.png --shot-at=6 --quit-after=7, JPEG quality 88",
+  "rationale": "The change is a new tool the player opens and clicks through, so one still shows the whole of it at once: the panel with its side, kind and list, the heading readout and the keys, and the ring on the ground showing where the pick goes and which way it faces. The win, lose and supply commands print a line in the console and have no picture of their own, so text describes them.",
+  "source_ref": "claude/project-thread-5u0ye5 at 1f51c6a (panel layout as committed)",
+  "sources": [
+    {
+      "file": "changelog/unreleased/god-mode/editor.jpg",
+      "sha256": "b4498e87a7bf992fc062ec74cd781fb891d30d8fb9df4243efa70b5a16f3b6b4"
+    }
+  ],
+  "output": null
+}
