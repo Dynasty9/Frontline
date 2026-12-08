@@ -156,6 +156,8 @@ func is_static() -> bool:
 
 
 func display_name() -> String:
+	if skind == "bridge":
+		return BridgeModels.title(variant)
 	if skind == "fob":
 		return "FOB " + sname
 	if skind == "depot":
@@ -165,6 +167,12 @@ func display_name() -> String:
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].name
 	return skind.capitalize()
+
+
+## How far `p` is from the footprint, on the ground (0 inside it).
+func box_dist(p: Vector3) -> float:
+	var l := Basis(Vector3.UP, -yaw) * Defs.flat(p - position)
+	return Vector2(maxf(0.0, absf(l.x) - foot.x), maxf(0.0, absf(l.z) - foot.y)).length()
 
 
 func is_player_building() -> bool:
@@ -249,6 +257,8 @@ func apply_props(d: Dictionary) -> void:
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
 	if skind == "trench" and not parts.is_empty():
 		_trench_changed(old_depth)
+	if skind == "bridge" and (d.has("built") or d.has("progress")):
+		_bridge_check()
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -329,7 +339,8 @@ func on_spawned() -> void:
 		foot.x += TrenchNet.HALF_W  # the hole runs on past the segment's ends
 		foot.y = maxf(foot.y, 2.0)
 	radius = foot.length() + 0.5
-	indestructible = skind in ["depot", "floor", "bridge", "town"]  # (a house's floor slab outlasts its walls)
+	# (a house's floor slab outlasts its walls; a quay is the harbour wall itself)
+	indestructible = skind in ["depot", "floor", "town"] or (skind == "bridge" and variant == BridgeModels.QUAY)
 	smashable = skind in ["low_wall", "tall_wall", "house_wall", "crates", "car", "tree", "sandbags", "concrete_wall", "wire", "rubble", "fence", "barricade"]
 	if srv:
 		if max_hp <= 0.0 or (hp == 100.0 and max_hp == 100.0):
@@ -343,6 +354,9 @@ func on_spawned() -> void:
 		if skind == "ammo_cache" and supply <= 0.0:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
+	if skind == "bridge":
+		_bridge_stage = _stage_of_bridge()
+		_sync_deck()
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -398,7 +412,7 @@ func _default_hp() -> float:
 		"tall_wall", "house_wall":
 			return 600.0 * size.x / 4.0
 		"bridge":
-			return 99999.0
+			return BridgeModels.hp_of(variant)
 		"crates":
 			return 200.0
 		"car":
@@ -538,6 +552,9 @@ func _define_parts() -> void:
 			var Lz := size.z
 			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
 			var foot := BridgeModels.is_foot(variant)
+			if variant != BridgeModels.QUAY and not built:
+				parts = []  # (not across yet: the far bank is still to reach)
+				return
 			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
 			# the solid sides a man can shelter behind: a concrete bridge's
 			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
@@ -548,6 +565,21 @@ func _define_parts() -> void:
 				var h: float = side[variant][1]
 				for sx in [-1.0, 1.0]:
 					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
+			if wrecked and variant != BridgeModels.QUAY:
+				# the middle spans down in the river: what's left is a stub out
+				# from each bank, deck and sides alike
+				var gap := Lz * BridgeModels.GAP
+				var stubs: Array = []
+				for p in parts:
+					var hl: float = p.s.z * 0.5
+					if hl <= gap + 0.3:
+						continue
+					for sz in [-1.0, 1.0]:
+						var q: Dictionary = p.duplicate()
+						q.s = Vector3(p.s.x, p.s.y, hl - gap)
+						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
+						stubs.append(q)
+				parts = stubs
 		"roof":
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
 		"rubble":
@@ -1023,6 +1055,8 @@ func take_damage(amount: float, _source = null) -> void:
 		return
 	if skind == "fob" and wrecked:
 		return
+	if skind == "bridge" and (wrecked or not built or amount < BRIDGE_SCRATCH):
+		return  # (bullets and grenades chip a bridge; shells and bombs bring it down)
 	if world.battle and team >= 0 and is_player_building():
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
@@ -2178,6 +2212,87 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
 
 
+## (view) A bridge that isn't whole: built as if it were, then cut. Brought
+## down, its middle (BridgeModels.GAP of its length either side of the
+## centre) is gone, and the spans that held it lie broken in the river, their
+## ends still on the stubs they fell from. Going up, it's out from the near
+## bank (-z) as far as the work has got. A member that runs the bridge's
+## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
+## railing) is cut where the gap is and what's left of it kept, each piece its
+## own, drawn in to fit; a short one is kept or not by where it stands.
+func _bridge_ruin(rng: RandomNumberGenerator) -> void:
+	var L := size.z
+	var W := size.x
+	var lo: float
+	var hi: float
+	if not built:
+		lo = -L * 0.5 + 2.0 + clampf(progress, 0.0, 1.0) * (L - 2.0)
+		hi = INF
+	else:
+		lo = -L * BridgeModels.GAP
+		hi = L * BridgeModels.GAP
+	for c in model.get_children():
+		var n3 := c as Node3D
+		if n3 == null:
+			continue
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			# (a lamp and its light: kept or not by where it stands)
+			if n3.position.z > lo and n3.position.z < hi:
+				model.remove_child(n3)
+				n3.queue_free()
+			continue
+		var bb: AABB = mi.transform * mi.mesh.get_aabb()
+		var z0 := bb.position.z
+		var z1 := bb.end.z
+		if z1 <= lo or z0 >= hi:
+			continue
+		if z1 - z0 < 3.0:
+			var zc := (z0 + z1) * 0.5
+			if zc > lo and zc < hi:
+				model.remove_child(mi)
+				mi.queue_free()
+			continue
+		# the long member: drawn in to what's left of it each side
+		var right: MeshInstance3D = null
+		if z1 > hi + 0.3:
+			right = mi.duplicate() as MeshInstance3D
+			model.add_child(right)
+			var k := (z1 - hi) / (z1 - z0)
+			right.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, hi - z0 * k)) * mi.transform
+			var tint: Variant = Mats.get_inst(mi, &"tint")
+			if tint != null:
+				Mats.set_inst(right, &"tint", tint)
+		if z0 < lo - 0.3:
+			var k := (lo - z0) / (z1 - z0)
+			mi.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, z0 * (1.0 - k))) * mi.transform
+		else:
+			model.remove_child(mi)
+			mi.queue_free()
+	if not built:
+		return
+	# the fallen spans: a slab broken off each stub, its end still up on the
+	# stub and the rest down in the river, and the wreckage between
+	var col := BridgeModels.color_of(variant)
+	var kind := "wood" if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else ("metal_dark" if variant in [BridgeModels.TRUSS, BridgeModels.BAILEY, BridgeModels.FOOT] else "concrete")
+	var thick := 0.25 if BridgeModels.is_foot(variant) else 0.5
+	var drop := 2.2
+	for sz in [-1.0, 1.0]:
+		var span := hi * rng.randf_range(0.75, 0.95)
+		var pitch: float = -atan2(drop, span) * sz
+		var roll := rng.randf_range(-0.12, 0.12)
+		_mk(Res.box(Vector3(W * rng.randf_range(0.8, 0.95), thick, span)), kind, Vector3(rng.randf_range(-0.3, 0.3), -drop * 0.5 - thick * 0.5, sz * (hi - span * 0.5 + 0.3)), Vector3(pitch, 0, roll), col.darkened(0.08))
+	for i in rng.randi_range(3, 5):
+		var at := Vector3(rng.randf_range(-0.4, 0.4) * W, -LEVEL_UNDER, rng.randf_range(-0.8, 0.8) * hi)
+		var e := Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.3, 0.7), rng.randf_range(0.6, 2.2))
+		_mk(Res.box(e), kind, at, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), col.darkened(rng.randf_range(0.05, 0.25)))
+
+
+## (a fallen bridge's wreckage) How far under the deck it lies: in the river
+## (whose surface is half a metre down), only its tops showing.
+const LEVEL_UNDER := 1.0
+
+
 ## A research post's precast: a weathered concrete's warm mid grey; how
 ## thick its wall panels are, and how far back in them its glazing stands.
 const RESEARCH_WALL := Color(0.53, 0.51, 0.47)
@@ -2536,6 +2651,10 @@ func _swing_leaves(kicked: bool) -> void:
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
 static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0, at := Transform3D.IDENTITY) -> Node3D:
+	if kind == "field_bridge":
+		# (what it is once it's across: a side's own kind of bridge, 24 m)
+		var fv := BridgeModels.BAILEY if side == 0 else BridgeModels.PONTOON
+		return preview_model("bridge", side, fv, Vector3(BridgeModels.HALF_WIDTH[fv] * 2.0, 1.0, 24.0))
 	var st := Structure.new()
 	# (where the caller will stand it: what's laid in the world's frame, a
 	# ruin's brick bond, lines up with the wall's photograph as it will there)
@@ -3544,6 +3663,9 @@ func _destroyed(quiet := false) -> void:
 				gunner.release_mount()
 		"ammo_cache":
 			_cook_off()
+		"bridge":
+			_bridge_down()
+			return
 	if skind == "tree":
 		# blown over, away from the blast
 		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
@@ -3652,6 +3774,8 @@ func add_work(amount: float) -> bool:
 		return false
 	if not built:
 		var t: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 10.0
+		if skind == "bridge":
+			t = Defs.BUILDINGS.field_bridge.time
 		if skind == "trench":
 			t *= maxf(0.25, size.x / 6.0)
 			if world.terrain.base[world.terrain.idx_of(position)] == TerrainMap.ROAD:
@@ -3662,14 +3786,22 @@ func add_work(amount: float) -> bool:
 		if progress >= 1.0:
 			_complete()
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			_bridge_check()
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
 	if hp < max_hp:
 		var t2: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 20.0
+		if skind == "bridge":
+			t2 = BridgeModels.repair_time(variant, size.z) / 0.8
 		hp = minf(max_hp, hp + amount * max_hp / (t2 * 0.8))
 		net_dirty = true
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			if wrecked and hp >= max_hp:
+				_bridge_up()
+			return true
 		if wrecked and hp >= max_hp * 0.5:
 			wrecked = false
 			world.send_msg(team, "info", "FOB %s is back in action." % sname, position)
@@ -3679,6 +3811,8 @@ func add_work(amount: float) -> bool:
 
 
 func needs_work() -> bool:
+	if skind == "bridge":
+		return not built or wrecked  # (a standing bridge carries on, scarred; a fallen one is a job)
 	return not built or hp < max_hp - 1.0
 
 
@@ -3693,9 +3827,145 @@ func _complete() -> void:
 	_make_body()
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
+	if skind == "bridge":
+		_bridge_check()
 	if world.has_view:
 		_update_visual()
 
+
+
+# --- bridges: brought down, mended, thrown across -------------------------------------
+#
+# A bridge that takes enough shells or bombs drops its middle spans into the
+# river: a stub is left out from each bank, and the crossing is gone until
+# engineers mend it, working from the banks (any side's engineers: a bridge
+# is nobody's). A side's engineers can also throw a field bridge across a
+# river (Defs "field_bridge"), launched from one bank until it reaches the
+# other. What a man or a vehicle can cross is the deck on the water map
+# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
+# state comes to it (_sync_deck).
+
+## Less than this in one hit (a rifle round, a grenade) only chips the stone.
+const BRIDGE_SCRATCH := 25.0
+## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
+## middle in the river), 2 not across yet; -1 before it's spawned.
+var _bridge_stage := -1
+## The stage the water map's deck shows (_sync_deck).
+var _deck_stage := 0
+## (view) What the model shows (_bridge_look), so it's built again only when
+## that changes: down, mended, or a tenth further across.
+var _bridge_shown := -1
+
+
+func _bridge_look() -> int:
+	return _stage_of_bridge() * 100 + (10 if built else clampi(int(progress * 10.0), 0, 9))
+
+
+func _stage_of_bridge() -> int:
+	if variant == BridgeModels.QUAY:
+		return 0
+	return 2 if not built else (1 if wrecked else 0)
+
+
+## The deck on the water map made to match the bridge (on every peer). With
+## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
+## water, which paints every bridge the map was made with as standing.
+func _sync_deck(force := false) -> void:
+	if skind != "bridge" or variant == BridgeModels.QUAY or world == null or world.water == null:
+		return
+	var want := _stage_of_bridge()
+	if want == _deck_stage and not force:
+		return
+	var w: WaterMap = world.water
+	if w.deck.is_empty():
+		return  # (a peer still to lay out its water: it comes back here when it has)
+	_deck_stage = want
+	var half := Vector2(size.x * 0.5, size.z * 0.5)
+	if want == 2:
+		w.set_deck(position, half, yaw, false)
+		return
+	w.set_deck(position, half, yaw, true)
+	if want == 1:
+		w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
+
+
+## (every peer) Whatever about the bridge has changed since it was last looked
+## at: its parts (what's solid, what's cover), its deck, its model.
+func _bridge_check() -> void:
+	if _bridge_stage < 0:
+		return
+	var stage := _stage_of_bridge()
+	if stage != _bridge_stage:
+		_bridge_stage = stage
+		if world.nav:
+			world.nav.remove_structure(self)
+		_define_parts()
+		if world.nav:
+			world.nav.add_structure(self)
+		if body:
+			remove_child(body)
+			body.queue_free()
+			body = null
+		if built and (srv or (world.has_view and view_active)):
+			_make_body()
+		_sync_deck()
+		world.terrain.structure_changed(self, true)
+		_compute_cover_pts()
+	if world.has_view and model != null and _bridge_look() != _bridge_shown:
+		_rebuild_model()
+
+
+## (server) Brought down: the middle spans drop into the river, and whatever
+## was on them goes in too.
+func _bridge_down() -> void:
+	wrecked = true
+	net_dirty = true
+	hp = 0.0
+	world.stat("bridge_down")
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	var col := BridgeModels.color_of(variant)
+	for k in [-0.6, 0.0, 0.6]:
+		world.fx_event([Fx.DEBRIS, position + b * Vector3(0, 0.6, k * gap), col, 14])
+	world.fx_event([Fx.COLLAPSE, position, Vector3(size.x * 0.5, 1.5, gap), yaw, col])
+	# who was on the spans that fell: the men go into the water with them (and
+	# swim for the bank: Soldier._alive), a vehicle goes to the bottom
+	var inv := b.inverse()
+	var fell := func(p: Vector3) -> bool:
+		var l := inv * (p - position)
+		return absf(l.x) < size.x * 0.5 + 0.3 and absf(l.z) < gap + 0.5
+	for s: Soldier in world.soldiers_near(position, gap + size.x):
+		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED:
+			if fell.call(s.position):
+				s.take_damage(world.rng.randf_range(25.0, 60.0), null, Vector3.DOWN, "explosion")
+	for v: Vehicle in world.vehicles_near(position, gap + size.x):
+		if not v.gone and not v.is_air() and not v.is_boat() and fell.call(v.position):
+			v.into_river()
+	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## (server) Mended: the spans are back across.
+func _bridge_up() -> void:
+	wrecked = false
+	hp = max_hp
+	net_dirty = true
+	world.stat("bridge_repaired")
+	world.send_msg(-1, "info", "The %s at %s is open again." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## Where an engineer works on a bridge: on the bank at the end nearest him,
+## beside the deck (a fallen span is mended, and a new one launched, from the
+## bank).
+func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var along := b * Vector3(0, 0, 1)
+	var end := 1.0 if along.dot(from - position) > 0.0 else -1.0
+	if not built:
+		end = -1.0  # (a new bridge goes out from the bank it's launched from)
+	var p := position + b * Vector3(rng.randf_range(-0.5, 0.5) * size.x, 0, end * (size.z * 0.5 + 1.5))
+	return world.nav.nearest_walkable(p)
 
 # --- simulation --------------------------------------------------------------------
 
@@ -4132,6 +4402,8 @@ func read_state(b: StreamPeerBuffer) -> void:
 	_trench_changed(old_depth)
 	if built != was_built and world.terrain:
 		world.terrain.structure_changed(self, true)
+	if skind == "bridge":
+		_bridge_check()
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -5876,7 +6148,7 @@ func _covers(p: Vector3, margin: float) -> bool:
 func _rebuild_model() -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self)
-	if not skind in ["tree", "car", "house_wall", "roof"]:
+	if not skind in ["tree", "car", "house_wall", "roof", "bridge"]:
 		return
 	model.queue_free()
 	_char_mats.clear()
@@ -6277,6 +6549,8 @@ func _update_visual() -> void:
 			damage.visible = built and trench_depth() < 0.85
 			damage.position.y = -trench_depth()
 		return
+	if skind == "bridge":
+		return  # (a bridge going up shows how far across it is: _bridge_ruin)
 	if built:
 		model.position.y = 0.0
 		model.scale = Vector3.ONE
@@ -6692,6 +6966,9 @@ func _build_model() -> void:
 				BuildingFarm.barn(_kit(home), size, entry, home)
 		"bridge":
 			_bridge_model(rng)
+			_bridge_shown = _bridge_look()
+			if variant != BridgeModels.QUAY and (wrecked or not built):
+				_bridge_ruin(rng)
 		"dock":
 			DockModel.build(model, team, size)
 		"roof":

@@ -485,7 +485,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	for st in world.structures_near(pos, r + 1.0):
 		if st.gone:
 			continue
-		var sd: float = Defs.flat(st.position - pos).length() - st.radius * 0.5
+		# (a bridge is long and narrow: how far the burst was from it, not its middle)
+		var sd: float = st.box_dist(pos) if st.skind == "bridge" else Defs.flat(st.position - pos).length() - st.radius * 0.5
 		if sd < r:
 			var f2 := clampf(1.0 - sd / r, 0.2, 1.0)
 			var mult := 1.0

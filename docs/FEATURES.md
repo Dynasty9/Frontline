@@ -923,6 +923,15 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   Stone parapets, concrete parapets, a truss's chords and a Bailey's panels give cover on the deck; timber and
   rope rails do not. The kind of each crossing draws on its own random stream, so it changes nothing else on
   the map. `--scenario=bridges` lays every kind side by side over one river.
+- **Bridges come down and go back up** (`structure.gd`, "bridges: brought down, mended, thrown across";
+  `WaterMap.set_deck`). Rifle fire and grenades only chip a bridge; enough shells or bombs (a rope bridge goes to
+  the first, a stone arch takes the most) drop its middle spans into the river, leaving a stub out from each
+  bank. Men on the spans that fell go into the water and swim for the bank; a vehicle on them goes to the bottom
+  with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
+  round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
+  mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
+  down. Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
+  later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
@@ -1792,6 +1801,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Camouflage net**: pitched over a gun pit, a mortar, an AT post or a parked vehicle (it goes up over anything,
   and anything can go in under one). Whatever is under it is spotted at half the range - by men, by vehicles and
   from the air - but it stops nothing, and it burns. The AI nets its mortar pits, AT posts and .50 cals.
+- **Field bridge**: thrown across a river or a lake from bank to bank, up to 60 m: click on the water and it
+  lies square across the stream, launched out from the bank nearer your FOBs (one end within 130 m of one). The
+  Coalition's engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge; it reaches further
+  across as they work, and nothing crosses it until it touches the far bank. Anybody can cross it once it's up,
+  and it can be brought down and mended like any bridge.
 - **Ammo cache**: forward stores on pallets under a fly sheet, a red flag on a stake. Every man of its side within
   7 m tops up his magazines, grenades, rockets and mortar bombs from it until it runs dry; a man who's out of
   ammunition falls back to the nearest cache before the FOB. Hit hard enough to wreck it (or burnt), it cooks off:

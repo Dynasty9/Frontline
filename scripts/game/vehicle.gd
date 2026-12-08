@@ -3047,9 +3047,18 @@ func _ditch(hard: float) -> void:
 	world.despawn(self)
 
 
+## (server) The span she was on dropped into the river under her: she goes
+## to the bottom with it, and whoever's aboard swims for the bank.
+func into_river() -> void:
+	if gone:
+		return
+	world.stat("bridge_vehicle_lost")
+	_sink("%s lost with the bridge at %s!")
+
+
 ## A boat going down: a blast, debris, and she founders (Vfx.sink); whoever's
 ## aboard swims for the nearest bank (if it's near enough to make).
-func _sink() -> void:
+func _sink(alert := "%s sunk at %s!") -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
 	for s in _aboard():
@@ -3062,8 +3071,9 @@ func _sink() -> void:
 	world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.4, 0), 1.6 if weight() >= 2 else 1.1, "fuel"])  # (above the water: fire, not spray)
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), Color(0.3, 0.3, 0.3), 12])
 	world.fx_event([Fx.SINK, eid, position])  # (she goes down on every screen that can see her)
-	world.send_msg(team, "alert", "%s sunk at %s!" % [display_name(), Defs.grid_ref(position)], position)
-	world.stat("boat_sunk")
+	world.send_msg(team, "alert", alert % [display_name(), Defs.grid_ref(position)], position)
+	if is_boat():
+		world.stat("boat_sunk")
 	world.despawn(self)
 
 
