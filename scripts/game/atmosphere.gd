@@ -95,7 +95,6 @@ var sun: DirectionalLight3D
 var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
-var ground: MeshInstance3D
 var ground_mat: ShaderMaterial
 var post_layer: CanvasLayer
 var post_rect: ColorRect
@@ -771,8 +770,6 @@ static func road_source() -> String:
 
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
-	ground = MeshInstance3D.new()
-	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
@@ -787,11 +784,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	ground.material_override = ground_mat
-	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
-	ground.layers = 5 | Res.GROUND_DECAL_LAYER  # terrain capture plus ground-only decals
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ground)
+	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -2880,27 +2873,52 @@ func _grid_mesh(size: float, step: float) -> ArrayMesh:
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-func _ground_ring(inner: float, outer: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _ground_ring(inner: float, outer: float) -> Node3D:
+	var ring := Node3D.new()
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
-	for r in rects:
+	# Split on the original grid lines, so neighbouring patches share an edge
+	# even when a strip's width isn't a multiple of the vertex spacing.
+	const PATCH_CELLS := 32
+	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
-		for z in nz:
-			for x in nx:
-				var lo: Vector2 = r.position + r.size * Vector2(float(x) / nx, float(z) / nz)
-				var hi: Vector2 = r.position + r.size * Vector2(float(x + 1) / nx, float(z + 1) / nz)
-				var a := Vector3(lo.x, 0, lo.y)
-				var b := Vector3(hi.x, 0, lo.y)
-				var c := Vector3(hi.x, 0, hi.y)
-				var d := Vector3(lo.x, 0, hi.y)
-				for p in [a, b, c, a, c, d]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(p)
-	st.index()
+		for z in range(0, nz, PATCH_CELLS):
+			for x in range(0, nx, PATCH_CELLS):
+				var patch := MeshInstance3D.new()
+				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
+				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
+				patch.material_override = ground_mat
+				var bounds := patch.mesh.get_aabb()
+				bounds.position.y = -5.0
+				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+				patch.custom_aabb = bounds
+				patch.layers = 5 | Res.GROUND_DECAL_LAYER
+				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ring.add_child(patch)
+	return ring
+
+
+func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stride := cells.size.x + 1
+	for z in range(cells.position.y, cells.end.y + 1):
+		for x in range(cells.position.x, cells.end.x + 1):
+			var p := strip.position + strip.size * Vector2(float(x) / grid.x, float(z) / grid.y)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
+	for z in cells.size.y:
+		for x in cells.size.x:
+			var a := z * stride + x
+			var c := a + stride + 1
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(c)
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(a + stride)
 	return st.commit()
 
 
@@ -2992,7 +3010,7 @@ func _update_deform(dt: float) -> void:
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
-			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
+			if child is MeshInstance3D and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
 		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
