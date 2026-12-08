@@ -324,13 +324,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	# takes its dim, tinted ambient, not the open sky's (the distant men's baked
 	# poses copy these meshes, so they do as well)
 	LightProbes.probe_surfaces(self)
-	var use_skin := utype == "rifleman" or ((medical_band != null or utype in ["mortar_gunner", "fighter"]) and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	# Every man on foot wears the animated character, whatever his job, so a
+	# squad's gunners and specialists move and look like its riflemen: each
+	# holds his own weapon on the character's rifle grip (a rifleman keeps the
+	# character's own carbine) and carries his launcher, mortar or spade on
+	# its back. Crews (in their vehicles' hatches and seats), stretcher
+	# bearers (no weapon to hold) and the drone operator (a pistol and a
+	# tablet) stay as they're built here.
+	var skin_role := not is_crew and not bearer and has_gun and look != "op"
+	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
 	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
 	if use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty():
 		skinned = SkinnedRifleman.new()
 		skinned.model_asset = InfantryAssets.gameplay_model
 		add_child(skinned)
-		var role_prop := gun if medical_band or utype == "fighter" else null
+		var role_prop := gun if utype != "rifleman" else null
 		skinned.camo_pattern = k.swat_pattern
 		skinned.camo_gear = k.swat_gear
 		skinned.camo_seed = Vector2(float(seed % 101) * 0.37, float(seed % 89) * 0.53)
@@ -346,8 +354,11 @@ func build(utype: String, team: int, seed: int) -> void:
 					rifle_driver.setup(skinned)
 					if utype == "rifleman":
 						skin_world.stat("native_riflemen")
-			if is_mortar:
-				_attach_kit(tube, "Spine2")
+			# (on a mount that keeps them in the procedural back's frame, so
+			# a launcher still swings from the back socket to the shoulder)
+			for item: Node3D in [tube, back_item]:
+				if item:
+					_attach_kit(_mount(item), "Spine2")
 			if medical_band:
 				_attach_kit(medical_pack, "Spine2")
 				var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
@@ -377,6 +388,17 @@ func _attach_kit(item: Node3D, bone: String) -> void:
 	var socket := rest.affine_inverse() * item.global_transform
 	item.reparent(attachment, false)
 	item.transform = socket
+
+
+## `item` under a new pivot at its parent's origin (the pivot takes its
+## place): attached to a bone, the pivot carries the parent's frame, and the
+## item's own transform still means what it did.
+func _mount(item: Node3D) -> Node3D:
+	var parent := item.get_parent() as Node3D
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	item.reparent(pivot, false)
+	return pivot
 
 
 ## What he wears, by side: a dictionary of colours (and the surfaces they go on).

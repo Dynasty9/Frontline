@@ -266,6 +266,24 @@ scenarioTests([
     },
   },
   {
+    scenario: "lineup",
+    seed: 1,
+    secs: 6,
+    every: 2,
+    does: "every kind of man on foot of both sides stands in the line-up, where he was put",
+    during: async (f, t) => {
+      if (t === 2) f.lined = await f.soldiers();
+    },
+    check: async (f) => {
+      assert.equal(f.lined.length, 16, `the line-up is full (${f.lined.length})`);
+      const now = new Map((await f.soldiers()).map((s) => [s.id, s]));
+      for (const s of f.lined) {
+        const n = now.get(s.id);
+        assert.ok(n && dist(n.pos, s.pos) < 0.05, `man ${s.id} stayed put`);
+      }
+    },
+  },
+  {
     scenario: "poses",
     seed: 1,
     secs: 12,
