@@ -188,10 +188,11 @@ static func akm(g: Node3D, dark: Color) -> Node3D:
 ## palm on the -x side of the thing for the left, +x for the right, the
 ## fingers round it by its -z side and the thumb by +z. `trigger`: the first
 ## finger reaches forward along the trigger guard instead. The wrist is at
-## `wrist(side, r)`.
-static func hand(side: float, r: float, glove: Color, pads: Color, trigger := false) -> Node3D:
+## `wrist(side, r)`. `bare`: no gloves, his skin (and no padding over the
+## knuckles).
+static func hand(side: float, r: float, glove: Color, pads: Color, trigger := false, bare := false) -> Node3D:
 	var h := Node3D.new()
-	var gm := mat(glove, 0.92)
+	var gm := mat(glove, 0.92) if not bare else mat(glove, 0.6)
 	var pm := mat(pads, 0.8)
 	var px := -side * (r + 0.013)
 	# the palm and the back of the hand
@@ -202,7 +203,8 @@ static func hand(side: float, r: float, glove: Color, pads: Color, trigger := fa
 		BodyMesh.ring(0.044, 0.012, 0.04, 0.04, 3.2, px, 0.034)], 12)
 	Res.mi(h, palm, gm, Vector3.ZERO, Vector3.ZERO, false)
 	# the padding over the knuckles
-	_b(h, Vector3(0.008, 0.078, 0.024), pm, Vector3(px - side * 0.013, 0.0, 0.002))
+	if not bare:
+		_b(h, Vector3(0.008, 0.078, 0.024), pm, Vector3(px - side * 0.013, 0.0, 0.002))
 	# the fingers: first at the top, little at the bottom, each round the
 	# thing joint by joint
 	var ys: Array[float] = [0.03, 0.01, -0.01, -0.03]
@@ -246,24 +248,74 @@ static func _bone(h: Node3D, a: Vector3, b: Vector3, rad: float, m: Material) ->
 	mi.basis = Basis(x, y, x.cross(y))
 
 
-## A forearm from the wrist (the origin) up its own y: the glove's cuff, then
-## the sleeve, rolled and creased, wider toward the elbow and on past it, off the glass.
-static func forearm(sleeve: Color, glove: Color) -> Node3D:
+## A forearm from the wrist (the origin) up its own y and on past the elbow,
+## off the glass: the glove's gauntlet, then the sleeve in his uniform's
+## cloth (`kind`, a `Mats` kind, `sleeve` its colour), bunched where it meets
+## the glove and creased where the elbow bends. The arm under it is an arm's
+## shape, not a pipe: narrow and flat at the wrist, swelling with the muscle
+## below the elbow. `bare`: no glove, his skin (`glove` its colour).
+## `rolled`: the sleeve rolled up above the elbow, the forearm bare to it.
+static func forearm(sleeve: Color, kind: String, glove: Color, bare := false, rolled := false) -> Node3D:
 	var a := Node3D.new()
-	var cuff := BodyMesh.loft([
-		BodyMesh.ring(-0.01, 0.027, 0.03, 0.03, 2.3),
-		BodyMesh.ring(0.03, 0.033, 0.034, 0.034, 2.3),
-		BodyMesh.ring(0.062, 0.036, 0.037, 0.037, 2.3)], 12)
-	Res.mi(a, cuff, mat(glove, 0.9), Vector3.ZERO, Vector3.ZERO, false)
-	var rings := [BodyMesh.ring(0.045, 0.036, 0.037, 0.037, 2.2)]
-	var radii: Array[float] = [0.041, 0.039, 0.042, 0.04, 0.044, 0.042, 0.046, 0.048, 0.05, 0.052, 0.054, 0.056, 0.058, 0.06, 0.062, 0.064]
-	for i in radii.size():
-		var y := 0.06 + float(i) * 0.04
-		rings.append(BodyMesh.ring(y, radii[i], radii[i] * 1.05, radii[i] * 0.98, 2.1, 0.0, 0.002 * float(i & 1)))
-	Res.mi(a, BodyMesh.loft(rings, 14), mat(sleeve, 0.95), Vector3.ZERO, Vector3.ZERO, false)
-	# the rolled cuff of the sleeve
-	Res.mi(a, BodyMesh.loft([BodyMesh.ring(0.05, 0.043, 0.044, 0.044, 2.2), BodyMesh.ring(0.072, 0.045, 0.046, 0.046, 2.2)], 14),
-		mat(sleeve.darkened(0.12), 0.95), Vector3.ZERO, Vector3.ZERO, false)
+	if not bare:
+		# the glove's gauntlet, and the strap round it
+		var gm := mat(glove, 0.9)
+		Res.mi(a, BodyMesh.loft([
+			BodyMesh.ring(-0.01, 0.027, 0.024, 0.024, 2.3),
+			BodyMesh.ring(0.03, 0.031, 0.027, 0.027, 2.3),
+			BodyMesh.ring(0.058, 0.033, 0.029, 0.029, 2.3)], 14), gm, Vector3.ZERO, Vector3.ZERO, false)
+		Res.mi(a, BodyMesh.loft([BodyMesh.ring(0.018, 0.0325, 0.0285, 0.0285, 2.6), BodyMesh.ring(0.036, 0.0335, 0.0295, 0.0295, 2.6)], 14),
+			mat(glove.darkened(0.3), 0.8), Vector3.ZERO, Vector3.ZERO, false)
+	# the arm itself every 3.5 cm from just below the wrist, past the elbow
+	# (0.27) and on up: half widths across, and front to back
+	var arm_w: Array[float] = [0.026, 0.028, 0.031, 0.035, 0.039, 0.042, 0.043, 0.041, 0.042, 0.045, 0.047, 0.048]
+	var arm_d: Array[float] = [0.02, 0.022, 0.025, 0.029, 0.033, 0.035, 0.036, 0.037, 0.039, 0.041, 0.043, 0.044]
+	var skin_to := 0.0  # his bare arm up to here
+	if rolled:
+		skin_to = 0.3
+	elif bare:
+		skin_to = 0.03  # (his wrist, between his hand and his cuff)
+	if skin_to > 0.0:
+		var sr := []
+		for i in arm_w.size():
+			var y := -0.02 + float(i) * 0.035
+			sr.append(BodyMesh.ring(y, arm_w[i], arm_d[i], arm_d[i], 2.0))
+			if y > skin_to + 0.03:
+				break
+		var skin := Res.mi(a, BodyMesh.loft(sr, 16), mat(glove, 0.6), Vector3.ZERO, Vector3.ZERO, false)
+		var sc := glove if bare else Color(0.72, 0.53, 0.4)
+		Mats.apply(skin, "skin", Mats.tint_for("skin", sc))
+	# the sleeve over it: standing off the arm, bunched in soft rolls at the
+	# cuff, creased across the inside of the elbow, and each ring a touch off
+	# centre, the way cloth hangs
+	var rings := []
+	var y0 := maxf(skin_to, 0.045)
+	for i in 20:
+		var y := y0 + float(i) * 0.022
+		var t := clampf((y + 0.02) / 0.035, 0.0, float(arm_w.size() - 1))
+		var k := int(t)
+		var k1 := mini(k + 1, arm_w.size() - 1)
+		var w := lerpf(arm_w[k], arm_w[k1], t - float(k))
+		var d := lerpf(arm_d[k], arm_d[k1], t - float(k))
+		var loose := 0.008 + 0.0018 * sin(float(i) * 2.3)
+		if i < 3 and not rolled:
+			loose += 0.004 * float(3 - i)  # (bunched at the cuff)
+		var elbow := clampf(1.0 - absf(y - 0.27) / 0.06, 0.0, 1.0)
+		loose += 0.004 * elbow * float(i & 1)
+		rings.append(BodyMesh.ring(y, w + loose, d + loose * 0.9, d + loose, 2.1, 0.0012 * sin(float(i) * 1.7), 0.001 * cos(float(i) * 2.1)))
+	var cloth := Res.mi(a, BodyMesh.loft(rings, 18), mat(sleeve, 0.95), Vector3.ZERO, Vector3.ZERO, false)
+	# (a shade under his body's: this near, the sun on it reads paler than
+	# the same cloth across a field)
+	Mats.apply(cloth, kind, Mats.tint_for(kind, sleeve.darkened(0.15)))
+	# its hem: the cuff's edge, or the rolled band
+	var t0 := clampf((y0 + 0.02) / 0.035, 0.0, float(arm_w.size() - 1))
+	var grow := 0.016 if rolled else 0.021
+	var hw := arm_w[int(t0)] + grow
+	var hd := arm_d[int(t0)] + grow
+	var band := 0.03 if rolled else 0.012
+	var hem := Res.mi(a, BodyMesh.loft([BodyMesh.ring(y0 - 0.004, hw, hd, hd, 2.2), BodyMesh.ring(y0 + band, hw + 0.003, hd + 0.003, hd + 0.003, 2.2)], 18),
+		mat(sleeve, 0.95), Vector3.ZERO, Vector3.ZERO, false)
+	Mats.apply(hem, kind, Mats.tint_for(kind, sleeve.darkened(0.25)))
 	return a
 
 

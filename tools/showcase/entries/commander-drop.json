@@ -1,18 +1,26 @@
 {
   "entry": "changelog/unreleased/commander-drop.md",
   "summary": "Press Shift+M and your own soldier parachutes in over the cursor. Steer the canopy down, fight on foot in first person, and climb into any of your vehicles to drive it yourself.",
-  "medium": "still",
-  "stage": "--scenario=tank --seed=3 --play --static --drop=60,80 --drop-after=1, then --pilot-hold (throttle:1,strafe:0.4,fire,pitch:0.02 for on-foot, --shot-at=24.5; ads for aimed); shot profile, Low, off-screen at 1280x720, --shot-at=24",
-  "rationale": "First person is something to see: the rifle and hands, the crosshair, the ammo and health readouts, and the ACOG's picture aimed, plus the canopy descent. The feel (bob, recoil, sway) and the new sounds are motion and audio: a clip with sound is owed; the text lists them.",
-  "source_ref": "e3d8ab28",
+  "medium": "motion",
+  "stage": "--scenario=tank --seed=3 --play --static --drop=60,80 --drop-after=1, then --pilot-hold (throttle:1,strafe:0.4,fire,pitch:0.02 for on-foot, --shot-at=24.5; ads for aimed); shot profile, Low, off-screen at 1280x720, --shot-at=24; clip: same stage, --engine=\"--fixed-fps 30\" --pilot-hold=throttle:0.6,strafe:0.2,fire,pitch:0.02 --shots=210 --shot-every=0.0333333 --shot-at=21 --quit-after=29, frames at 960x540 to VP9 WebM (crf 36) through Playwright's ffmpeg; on-foot.jpg and the poster are frames 110 and 150 of it",
+  "rationale": "First person is something to see: the rifle and hands, the crosshair, the ammo and health readouts, the ACOG's picture aimed, and the canopy descent, as stills; the magazine change by hand and the bob and kick on the move are motion, a silent 7 s clip. The new sounds are listed in the text (no recording).",
+  "source_ref": "11eb438b",
   "sources": [
     {
       "file": "changelog/unreleased/commander-drop/aimed.jpg",
       "sha256": "98ef448a149afd29f98583218faed37db7de938dadc41740215f139f39f800aa"
     },
     {
+      "file": "changelog/unreleased/commander-drop/first-person.jpg",
+      "sha256": "94f55e9411198bb4907f455c64221f455b6a9328b49cf4ef186ae4ed0c7cc75b"
+    },
+    {
+      "file": "changelog/unreleased/commander-drop/first-person.webm",
+      "sha256": "8384805eb244573e0e15af35c0e55c4851ad26dfd4c2ef86d1e42216e84ab740"
+    },
+    {
       "file": "changelog/unreleased/commander-drop/on-foot.jpg",
-      "sha256": "cf2ae885b93c996c25227993fa76980ad6d113ec5252126549c493964da26951"
+      "sha256": "0d9bab43b59346907150164e3d76f88b212fb88c244ba25da3c1270ab05da239"
     },
     {
       "file": "changelog/unreleased/commander-drop/under-canopy.jpg",

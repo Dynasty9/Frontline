@@ -67,15 +67,16 @@ var _seated := false  # the new magazine home this reload (the slap of it, once)
 
 
 ## The hands for a commander of `team` carrying `weapon` (a unit's weapon key:
-## "rifle" for the M4, "ak").
-static func make(team: int, weapon: String) -> CommanderHands:
+## "rifle" for the M4, "ak"), in the clothes his body wears (`SoldierModel.kit`:
+## empty for his side's usual).
+static func make(team: int, weapon: String, kit := {}) -> CommanderHands:
 	var h := CommanderHands.new()
 	h.name = "CommanderHands"
-	h._build(team, weapon)
+	h._build(team, weapon, kit)
 	return h
 
 
-func _build(team: int, weapon: String) -> void:
+func _build(team: int, weapon: String, kit: Dictionary) -> void:
 	rig = Node3D.new()
 	rig.scale = Vector3.ONE * SCALE
 	add_child(rig)
@@ -97,22 +98,26 @@ func _build(team: int, weapon: String) -> void:
 	_mag_seat = mag.position
 	# his hands on it, and his sleeves going back to where his arms are: the
 	# right round the pistol grip, its first finger along the trigger guard,
-	# the left round the handguard from underneath, thumb over the top
-	var sleeve := Color(0.3, 0.29, 0.21) if team == 0 else Color(0.25, 0.27, 0.2)
-	var glove := Color(0.15, 0.14, 0.12) if team == 0 else Color(0.22, 0.19, 0.15)
-	var pads := glove.darkened(0.35)
-	rhand = ViewmodelKit.hand(-1.0, GRIP_R, glove, pads, true)
+	# the left round the handguard from underneath, thumb over the top. In
+	# what the rest of him wears: the Coalition's slate suit and black gloves,
+	# a rebel's own jacket and his bare hands or work gloves.
+	var sleeve: Color = kit.get("top", Color(0.3, 0.33, 0.335) if team == 0 else Color(0.36, 0.33, 0.24))
+	var sleeve_kind: String = kit.get("top_kind", "camo/slate" if team == 0 else "suit")
+	var glove: Color = kit.get("glove", Color(0.1, 0.1, 0.1) if team == 0 else Color(0.14, 0.13, 0.11))
+	var bare: bool = kit.get("glove_kind", "boot") == "skin"
+	var pads := glove.darkened(0.35) if not bare else glove.darkened(0.08)
+	rhand = ViewmodelKit.hand(-1.0, GRIP_R, glove, pads, true, bare)
 	rhand.transform = Transform3D(Basis.from_euler(Vector3(-0.35, 0.0, 0.0)), Vector3(0.0, -0.084, 0.05))
 	gun.add_child(rhand)
-	lhand = ViewmodelKit.hand(1.0, FORE_R, glove, pads)
+	lhand = ViewmodelKit.hand(1.0, FORE_R, glove, pads, false, bare)
 	_l_grip = Transform3D(Basis(Vector3(1.0, 1.0, 0.0).normalized(), Vector3(0.0, 0.0, -1.0), Vector3(-1.0, 1.0, 0.0).normalized()),
 		Vector3(0.0, 0.03 if weapon != "ak" else 0.0, fore))
 	# (on the magazine: the palm on its left face, the fingers round its front)
 	_l_mag = Transform3D(Basis.from_euler(Vector3(0.2, 0.0, 0.0)), Vector3(0.019, -0.07, 0.0))
 	lhand.transform = _l_grip
 	gun.add_child(lhand)
-	rarm = ViewmodelKit.forearm(sleeve, glove)
-	larm = ViewmodelKit.forearm(sleeve, glove)
+	rarm = ViewmodelKit.forearm(sleeve, sleeve_kind, glove, bare, kit.get("rolled", false))
+	larm = ViewmodelKit.forearm(sleeve, sleeve_kind, glove, bare, kit.get("rolled", false))
 	rig.add_child(rarm)
 	rig.add_child(larm)
 	for m in rig.find_children("*", "MeshInstance3D", true, false):

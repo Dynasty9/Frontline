@@ -357,3 +357,24 @@ func test_the_magazine_comes_out_in_his_hand() -> void:
 	h.pose(0.1, 0.0, 0.0, -1.0, 0.0, 0.0, Vector2.ZERO)
 	near(h.lhand.position.distance_to(grip), 0.0, 0.0001, "and his hand back on the handguard")
 	h.free()
+
+
+func test_his_sleeves_are_what_he_wears() -> void:
+	var mats := func(h: CommanderHands) -> Array:
+		var seen := []
+		for m in h.rarm.find_children("*", "MeshInstance3D", true, false):
+			seen.append(Mats.base_of((m as MeshInstance3D).material_override))
+		return seen
+	# a rebel in his own tiger-stripe jacket, sleeves rolled, bare hands
+	var rebel := {"top": Color(0.48, 0.46, 0.31), "top_kind": "camo/tiger", "glove": Color(0.72, 0.53, 0.4), "glove_kind": "skin", "rolled": true}
+	var h := CommanderHands.make(1, "ak", rebel)
+	var worn: Array = mats.call(h)
+	check(worn.has(Mats.get_mat("camo/tiger")), "his sleeve is in his jacket's pattern")
+	check(worn.has(Mats.get_mat("skin")), "his forearm is bare where it's rolled")
+	h.free()
+	# the Coalition's slate suit, gloved: no skin showing
+	h = CommanderHands.make(0, "rifle")
+	worn = mats.call(h)
+	check(worn.has(Mats.get_mat("camo/slate")), "a Coalition commander's sleeve is the slate suit")
+	check(not worn.has(Mats.get_mat("skin")), "and his gloves meet it")
+	h.free()

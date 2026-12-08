@@ -43,6 +43,8 @@ var tumble := Vector3.ZERO
 var look := "rifle"
 var has_gun := true
 var is_mortar := false
+## What he wears (`_palette`): his own eyes see his sleeves and gloves in it.
+var kit := {}
 var seedf := 0.0  # per-man offset so a squad doesn't breathe in lockstep
 var dvar := 0  # which way he falls when he's killed
 var _last_life := -1
@@ -153,6 +155,7 @@ func build(utype: String, team: int, seed: int) -> void:
 	var is_crew: bool = u.get("crew", false)
 	var medic: bool = u.get("medic", false)
 	var k := _palette(team, is_crew, rng)
+	kit = k
 
 	root = _joint(self, Vector3.ZERO)
 	hips = _joint(root, Vector3(0, H0, 0))

@@ -131,7 +131,8 @@ func enter(soldier: Soldier) -> void:
 	if world.hud:
 		world.hud.root.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")))
+	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")),
+		s.model.kit if is_instance_valid(s.model) else {})
 	cam.add_child(hands)
 	s.view_muzzle = hands.flash
 	hud = CommanderHud.new()
