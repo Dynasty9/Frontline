@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/cannon-run-strikes.md",
+  "title": "An attack plane's gun run tears up the ground",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "The 30 mm rounds of an A-10 or Wipeout gun run no longer burst like a string of grenades. Each one throws a white spark and a spike of earth, the burst walks across the ground, and it leaves a long low wall of dust drifting off.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=convoy --seed=3 by day, FL_DEBUG_ROCKETS=60 FL_DEBUG_ROCKETS_KIND=a10 FL_DEBUG_ROCKETS_AT=4 (an A-10 gun run across the camera's focus). Frames at 9.5 s (the burst landing) and 12 s (its dust). Before from c3b503e3 (main), after from this branch; the run is the same up to the burst.",
+  "rationale": "The change is what each impact looks like and what the burst leaves, both of which a matched pair shows at two moments. The burst walking across the ground is motion, but the line of spikes and the dust wall read in stills.",
+  "source_ref": "dines/projectiles-round9 (Godot 4.7.2, Windows). Frames from a --screenshot series, composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/cannon-run-strikes/strafe-before-after.jpg",
+      "sha256": "f0e2f50488c57437a375dc9d8f9477a57add44593cad4eb5550337955a629cc8",
+      "caption": "Before | after, two rows: crops x150-1350 y200-500 of the frames at 9.5 s and 12 s, scaled to 903 wide each: tools/launch.py look --scenario=convoy --seed=3 --nohud --focus=-12,0 --zoom=40 --pitch=-18 --shot-at=8 --shots=12 --shot-every=0.5."
+    }
+  ],
+  "output": null
+}

@@ -1878,7 +1878,7 @@ func _a10(dt: float) -> void:
 		var h: Array = _hits[i]
 		if world.time >= float(h[0]):
 			_hits.remove_at(i)
-			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6})
+			world.combat.explode(h[1], {"dmg": 75.0, "radius": 2.6, "fling": 5.0, "at": 170.0, "top": true, "src": null, "team": team, "by": by, "size": 0.68, "struct_mult": 1.6, "vfx": "gau8"})
 	if (_phase == 3 and _hits.is_empty() and Defs.flat(position - target).length() > 460.0) or life_t > 40.0:
 		world.despawn(self)
 

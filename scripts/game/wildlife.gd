@@ -27,7 +27,7 @@ enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR}
 const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
-enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON}
+enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING}
 ## The critter shader's palette rows.
 enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH, C_CRAB}
 ## Parts of a body (the palette's columns): a bird's back, belly, wing, wing
@@ -71,7 +71,7 @@ const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
 ## Feathers knocked out of a bird hit, by its palette row.
 const FEATHER := [Color(0.5, 0.38, 0.26), Color(0.12, 0.12, 0.12), Color(0.08, 0.08, 0.09), Color(0.92, 0.93, 0.94),
-	Color(0.42, 0.3, 0.2), Color(0.0, 0.0, 0.0, 0.0), Color(0.55, 0.52, 0.46), Color(0.5, 0.4, 0.28), Color(0.6, 0.62, 0.66)]
+	Color(0.42, 0.3, 0.2), Color(0.0, 0.0, 0.0, 0.0), Color(0.55, 0.52, 0.46), Color(0.5, 0.4, 0.28), Color(0.6, 0.62, 0.66), Color(0.8, 0.8, 0.78)]
 
 ## Beyond this far from the camera each is too small to make out, so isn't drawn.
 const SEE_SMALL := 150.0  # small birds
@@ -259,7 +259,7 @@ func _process(dt: float) -> void:
 	world.vp("wildlife", t0)
 	if _dbg:
 		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
+	# FL_WILDLIFE_FOLLOW=dolphins (birds, waders, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
@@ -281,7 +281,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
+	for k in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -294,6 +294,13 @@ func _debug_report(t0: int, dt: float) -> void:
 			else:
 				down += 1
 	print("WILDLIFE at" + at + "  (flocks down %d, up %d)" % [down, up])
+	for f: Flock in _flocks:
+		if f.on and f.shore and not f.air:
+			# (sanderlings: how far each stands up the sand from the water's edge just now, m)
+			var from_edge := ""
+			for i in f.n:
+				from_edge += " %.1f" % (_swash_edge(f.p[i].z) - f.p[i].x)
+			print("WILDLIFE waders %d at %d,%d from the water's edge:%s" % [f.n, int(f.c.x), int(f.c.z), from_edge])
 	if t < 6.0:  # (the first report: where the water is, to look at the fish and ducks)
 		var wat := ""
 		for r in world.water.rivers:
@@ -315,6 +322,10 @@ func _one_of(kind: String) -> Vector3:
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
 		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
+	if kind == "waders":
+		for f: Flock in _flocks:
+			if f.on and f.shore:
+				return f.c
 	for e in groups:
 		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
 			continue
@@ -505,7 +516,9 @@ func startle(p: Vector3, r: float) -> void:
 ## moment apart from the next.
 class Flock:
 	var duck := false
-	var kind := SPARROW  # SPARROW, STARLING, PIGEON (ducks: DRAKE)
+	var kind := SPARROW  # SPARROW, STARLING, PIGEON, SANDERLING (ducks: DRAKE)
+	var shore := false  # sanderlings: they keep to a beach, at the water's edge
+	var along := 1.0  # (which way along it they're working)
 	var on := false
 	var want := false
 	var wait := 0.0  # until it next looks for somewhere to appear
@@ -630,7 +643,16 @@ func _feed(f: Flock, dt: float) -> void:
 	if f.duck:
 		f.gy = _surf(f.c)
 	var vis := _seen(f.c, 6.0, SEE_SMALL)
-	if vis and landed and not f.duck:
+	if landed and f.shore:
+		# sanderlings work along the beach at the swash's edge, down the sand
+		# after each wave as it draws back and up again ahead of the next
+		f.c.z += f.along * 0.4 * dt
+		if _scanned:
+			f.c.x = _swash_edge(f.c.z) - 0.6
+			var on := f.c.z + f.along * 5.0
+			if not _crab_sand(Vector3(world.water.coast_x(on) - 1.5, 0.0, on)):
+				f.along = -f.along
+	elif vis and landed and not f.duck:
 		# a feeding flock works its way slowly across the field, all one way
 		# (starlings steadily, pigeons less so, sparrows hardly at all), and turns
 		# when the good ground runs out
@@ -645,6 +667,8 @@ func _feed(f: Flock, dt: float) -> void:
 		if landed:
 			if f.duck:
 				_paddle(f, i, dt)
+			elif f.shore:
+				_scurry(f, i, dt)
 			else:
 				_hop(f, i, dt)
 		var q := f.p[i]
@@ -669,7 +693,8 @@ func _feed(f: Flock, dt: float) -> void:
 				3:
 					pitch = stand + sin(PI * h) * 0.3  # head up, looking round
 				_:
-					q.y += sin(PI * h) * 0.05
+					# (a hop; a sanderling runs, its legs a blur under it)
+					q.y += absf(sin(t * 26.0 + i * 1.7)) * 0.01 if f.shore else sin(PI * h) * 0.05
 		if f.duck:
 			q.y += 0.012 * sin(t * 2.1 + i)
 		if landed:
@@ -688,7 +713,7 @@ func _feed(f: Flock, dt: float) -> void:
 	f.song -= dt
 	if f.song <= 0.0:
 		f.song = rng.randf_range(4.0, 11.0)
-		if not f.duck and landed and cam_pos.distance_to(f.c) < 75.0:
+		if not f.duck and not f.shore and landed and cam_pos.distance_to(f.c) < 75.0:
 			var song := "coo" if f.kind == PIGEON else ("birdsong" if rng.randf() < 0.5 else "birdsong2")
 			_call(song, f.p[rng.randi() % f.n], -9.0, rng.randf_range(0.92, 1.12))
 
@@ -739,6 +764,91 @@ func _hop(f: Flock, i: int, dt: float) -> void:
 			f.yaw[i] = lerp_angle(f.yaw[i] + rng.randf_range(-1.3, 1.3), _upwind(), 0.3)
 	else:
 		f.peck[i] = 1
+
+
+## A sanderling at the water's edge: it never hops. It runs, stops dead,
+## stabs at the wet sand, runs again - down the beach after the backwash to
+## what it has uncovered, and up again just ahead of the next wave, which
+## never quite wets its feet.
+func _scurry(f: Flock, i: int, dt: float) -> void:
+	var here := f.p[i]
+	if f.hop[i] < 1.0:
+		if f.peck[i] != 0:
+			f.hop[i] = minf(1.0, f.hop[i] + dt / (0.22 if f.peck[i] == 1 else 0.6))
+		else:
+			var to := f.dst[i] - here
+			to.y = 0.0
+			var step := f.lag[i] * dt
+			var far := to.length()
+			if far <= step:
+				f.p[i] = f.dst[i]
+				f.hop[i] = 1.0
+			else:
+				f.p[i] = here + to * (step / far)
+				f.yaw[i] = atan2(-to.x, -to.z)
+			return
+	if _awash(here, 0.0) and (f.peck[i] != 0 or f.hop[i] >= 1.0):
+		# the wave's on it: up the beach (the sea's to the east), smartly
+		_run_to(f, i, here + Vector3(-rng.randf_range(0.7, 1.6), 0.0, rng.randf_range(-0.6, 0.6)), 3.6)
+		return
+	if f.hop[i] < 1.0:
+		return
+	f.act[i] -= dt
+	if f.act[i] > 0.0:
+		return
+	f.act[i] = rng.randf_range(0.1, 0.6)
+	var roll := rng.randf()
+	# (left behind by the backwash, or by the rest of them: after it at once)
+	var behind := _swash_edge(here.z) - here.x > 1.6
+	var strayed := absf(here.z - f.c.z) > 3.5 * sqrt(f.sz)
+	if behind or strayed or roll < 0.4:
+		var z := here.z + rng.randf_range(-1.5, 1.5)
+		if strayed or (roll < 0.15 and not behind):
+			z = f.c.z + rng.randf_range(-3.0, 3.0) * sqrt(f.sz)
+		_run_to(f, i, Vector3(_swash_edge(z) - rng.randf_range(0.3, 1.1), 0.0, z), rng.randf_range(2.0, 3.0))
+	else:
+		f.hop[i] = 0.0
+		f.peck[i] = 1 if roll < 0.92 else 3
+
+
+func _run_to(f: Flock, i: int, q: Vector3, speed: float) -> void:
+	if not _in_map(q) or _solid(q) or world.water.on_deck(q):
+		return
+	f.dst[i] = q
+	f.lag[i] = speed  # (on the ground a sanderling's `lag` is how fast it's running)
+	f.peck[i] = 0
+	f.hop[i] = 0.5
+
+
+## The water is over the sand at p just now (or within `near` m of its top):
+## the sea itself, or the swash's film.
+func _awash(p: Vector3, near := 0.005) -> bool:
+	var wv := _wv()
+	return WaterMap.LEVEL + (wv.swash_at(p) if wv != null else 0.0) > _gy(p) - near
+
+
+## Where along the beach at z the water's edge is just now (x): the sea's
+## own, or as far up the sand as the last wave has run.
+func _swash_edge(z: float) -> float:
+	# (from out in the first of the water: between waves the sea draws back below its own line)
+	var x: float = world.water.coast_x(z) + 3.0
+	for k in 32:
+		if not _awash(Vector3(x, 0.0, z)):
+			break
+		x -= 0.4
+	return x
+
+
+## A stretch of beach near `near` for sanderlings to come down on.
+func _shore_spot(near: Vector3, spread: float) -> Vector3:
+	if world.water.coast.is_empty():
+		return Vector3.INF
+	for k in 8:
+		var z := near.z + rng.randf_range(-spread, spread)
+		var q := Vector3(world.water.coast_x(z) - 1.5, 0.0, z)
+		if _d2(q, focus) < pow(reach * 0.95, 2.0) and _crab_sand(q) and _threat(q, 30.0, 60.0) < 0:
+			return q
+	return Vector3.INF
 
 
 ## A duck afloat: paddling slowly about, keeping near the others and off the
@@ -941,6 +1051,8 @@ func _alarm(g: Flock, f: Flock, from_p: Vector3) -> void:
 ## Somewhere to come down near `near`: bare ground (fresh water for ducks)
 ## inside the camera's surroundings, with nobody about. INF if there's none.
 func _landing(f: Flock, near: Vector3) -> Vector3:
+	if f.shore:
+		return _shore_spot(near, 45.0)
 	for k in 12:
 		var q := near + Vector3(rng.randf_range(-24, 24), 0, rng.randf_range(-24, 24))
 		if _d2(q, focus) > pow(reach * 0.95, 2.0):
@@ -972,6 +1084,12 @@ func _land(f: Flock) -> void:
 		f.act[i] = rng.randf_range(0.5, 2.0)
 		f.hop[i] = 1.0
 		f.peck[i] = 0
+		if f.shore:
+			# (strung out along the water's edge, not in a knot)
+			q.z = f.goal.z + rng.randf_range(-3.0, 3.0) * sqrt(f.sz)
+			q.x = _swash_edge(q.z) - rng.randf_range(0.3, 1.6)
+			f.p[i] = q
+			f.act[i] = rng.randf_range(0.0, 0.6)
 		if f.duck and cam_pos.distance_to(q) < 80.0 and _wv() != null:
 			_wv().foam(q, 0.7, 1.4, WaterView.RING)
 	f.c = f.goal
@@ -980,7 +1098,17 @@ func _land(f: Flock) -> void:
 
 func _spawn_flock(f: Flock) -> void:
 	var spot := Vector3.INF
-	for k in 12:
+	f.shore = false
+	if not f.duck:
+		# where there's a beach about, the first flock is its sanderlings (and now and then another)
+		var others := 0
+		for o: Flock in _flocks:
+			if o.on and o.shore:
+				others += 1
+		if others == 0 or (others == 1 and rng.randf() < 0.3):
+			spot = _shore_spot(focus, reach * 0.9)
+			f.shore = spot.x != INF
+	for k in (0 if f.shore else 12):
 		var q := _around(0.1, 0.9)
 		if (_fresh(q) if f.duck else _feeding(q)) and _threat(q, 30.0, 60.0) < 0:
 			spot = q
@@ -992,13 +1120,17 @@ func _spawn_flock(f: Flock) -> void:
 	if f.duck:
 		f.kind = DRAKE
 		f.resize(rng.randi_range(3, 6))
+	elif f.shore:
+		f.kind = SANDERLING
+		f.along = 1.0 if rng.randf() < 0.5 else -1.0
+		f.resize(rng.randi_range(5, 9))
 	else:
 		# pigeons about the town, sparrows anywhere, starlings out on the fields
 		var town := world.town_rect.size.x > 0.0 and world.town_rect.grow(15.0).has_point(Vector2(spot.x, spot.z))
 		var r := rng.randf()
 		f.kind = (PIGEON if r < 0.55 else SPARROW) if town else (STARLING if r < 0.45 else SPARROW)
 		f.resize(fs + rng.randi_range(-2, 3) - (3 if f.kind == PIGEON else 0))
-	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING else 1.0)
+	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING or f.shore else 1.0)
 	f.cruise = rng.randf_range(5.0, 8.0) if f.duck else rng.randf_range(5.0, 12.0)
 	f.speed = rng.randf_range(13.0, 16.0) if f.duck else rng.randf_range(9.0, 12.0)
 	# a loose cloud, wider than it is tall and longer than it is wide, thicker
@@ -3783,8 +3915,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 // each species' colours (as picked: sRGB): back, belly, wing, wing tip and tail, head, bill and feet.
-// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon
-const vec3 PAL[54] = {
+// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon, sanderling
+const vec3 PAL[60] = {
 	vec3(0.47, 0.34, 0.22), vec3(0.72, 0.66, 0.56), vec3(0.44, 0.31, 0.2), vec3(0.22, 0.17, 0.13), vec3(0.42, 0.38, 0.35), vec3(0.3, 0.26, 0.22),
 	vec3(0.1, 0.11, 0.1), vec3(0.16, 0.15, 0.14), vec3(0.13, 0.13, 0.12), vec3(0.08, 0.08, 0.08), vec3(0.09, 0.12, 0.1), vec3(0.78, 0.64, 0.22),
 	vec3(0.07, 0.07, 0.08), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.09), vec3(0.05, 0.05, 0.06), vec3(0.07, 0.07, 0.08), vec3(0.05, 0.05, 0.05),
@@ -3793,7 +3925,8 @@ const vec3 PAL[54] = {
 	vec3(0.17, 0.13, 0.11), vec3(0.21, 0.17, 0.14), vec3(0.12, 0.1, 0.09), vec3(0.09, 0.07, 0.06), vec3(0.16, 0.13, 0.11), vec3(0.1, 0.08, 0.07),
 	vec3(0.52, 0.48, 0.42), vec3(0.76, 0.75, 0.71), vec3(0.47, 0.44, 0.4), vec3(0.24, 0.22, 0.2), vec3(0.06, 0.32, 0.16), vec3(0.88, 0.76, 0.22),
 	vec3(0.5, 0.38, 0.25), vec3(0.6, 0.48, 0.34), vec3(0.46, 0.35, 0.23), vec3(0.28, 0.22, 0.16), vec3(0.48, 0.37, 0.26), vec3(0.78, 0.5, 0.18),
-	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42)
+	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42),
+	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07)
 };
 
 // the level of detail this material draws (2 near: fur and feathers' grain and
@@ -3842,7 +3975,7 @@ void vertex() {
 		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
 		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
 	}
-	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 8);
+	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 9);
 	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
 	// (the back shades into the breast round the sides, not at a line)
 	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
