@@ -2393,6 +2393,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - **Level-of-detail cross-fades**: a vehicle and its distant single-mesh stand-in (`Mats.add_distance_lod`), cab
   glass, the street's fine stones and distant blast clouds dissolve into each other over a few metres (Godot's
   dithered visibility-range fade) instead of popping as the camera zooms.
+- **Levels of detail in merged scenery** (`Mats.LOD_LADDER`, `Mats.lod_surface`): everything merged into one mesh
+  (scenery blocks, a house, a decor chunk, a tree's shape) keeps levels of detail made of its parts' own, which the
+  engine picks for the view and the sun's shadow maps alike: a scanned trunk or bough brings the lighter versions
+  its import baked (weighted lighter under a crown, boughs going altogether far off), a crown of leaf cards thins
+  card by card, and a kit part (a sill, gutter or post) goes once it's thinner than half a pixel. Each level only
+  lists which of the mesh's corners to draw, so it costs index memory, not vertices. A low view across the town
+  draws about a fifth fewer triangles in view and in its shadows. `FL_DEBUG_NO_LOD=1` merges without them, to compare.
 - **Wildlife** (`wildlife.gd`), drawn only on each player's own screen and never simulated or sent by the server,
   so it can't change a battle or its seed. Flocks of sparrows and starlings (pigeons about the town) feed on bare
   ground - tracks, yards, pavements, mud, shell holes, where the grass doesn't hide them - hopping and pecking,
