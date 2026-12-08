@@ -2157,7 +2157,7 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 	b.emitting = false
 	# (the browser's renderer lights it darker, near the road's own colour:
 	# it needs more body there to stand out from what it came off)
-	baked(b, DUST_F0 + 14.0, DUST_F1 + 10.0, 1.9 if gl else 1.0)
+	baked(b, DUST_F0 + 14.0, DUST_F1 + 10.0, 3.2 if gl else 1.0)
 	b.visibility_aabb = AABB(Vector3(-60, -4, -60), Vector3(120, 30, 120))
 	b.name = "Billow"
 	b.position.y = 0.6
