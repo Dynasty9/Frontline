@@ -1,6 +1,6 @@
 {
   "entry": "changelog/unreleased/the-waters-edge.md",
-  "summary": "The water's edge is dressed: seeding reeds and sedge, cobbles, boulders and stranded branches on river banks, lily pads and duckweed on ponds, riffles over fords, and beaches with a tide line of weed and driftwood on wider sand.",
+  "summary": "The water's edge is dressed: seeding reeds and sedge, cobbles, boulders and stranded branches on river banks, lily pads and duckweed on ponds, riffles over fords, and beaches with a tide line of weed and driftwood on wider sand, bare of grass, with crabs that run for the sea.",
   "medium": "still",
   "stage": "Off-screen game renders (tools/launch.py look): a standard battle map, seed 3, for the river, ford and pond; the naval scenario, seed 3, for the beach; fixed cameras, matched before/after",
   "rationale": "What changed is what lies along the water's edge at any moment: matched stills from the same seeded views show the bare banks and narrow beach against the dressed ones.",
@@ -13,16 +13,17 @@
     "river": "--aivai --seed=3 --nohud --focus=-258,-40 --zoom=45 --pitch=-40 --cam-yaw=0 --shot-at=10",
     "ford": "--aivai --seed=3 --nohud --focus=-277,-246 --zoom=22 --pitch=-45 --cam-yaw=0 --shot-at=10",
     "beach": "--scenario=naval --seed=3 --nohud --focus=368,-45 --zoom=16 --pitch=-28 --mood=golden --shot-at=11",
-    "surf": "--scenario=naval --seed=3 --nohud --focus=372,-45 --zoom=14 --pitch=-22 --cam-yaw=0.6 --shot-at=12"
+    "surf": "--scenario=naval --seed=3 --nohud --focus=372,-45 --zoom=14 --pitch=-22 --cam-yaw=0.6 --shot-at=12",
+    "crabs": "--scenario=naval --seed=3 --nohud --focus=368,-45 --zoom=5 --pitch=-35 --shot-at=12 (after only)"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "All 195 unit tests pass, among them the new waterside tests (stones keep to a river's edge, nothing on dry land, the tide's line on a beach and its stain along the same line, lilies on pond shallows, stones lying wet) and water_sea's (a bank in one slope, duckweed and riffles, seed heads)",
+    "All 281 unit tests pass, among them the new waterside tests (stones keep to a river's edge, nothing on dry land, the tide's line on a beach and its stain along the same line, lilies on pond shallows, stones lying wet, no grass on a beach's sand, the crab's mesh and tables) and water_sea's (a bank in one slope, duckweed and riffles, seed heads)",
     "Headless runs exit clean: --aivai --seed=3 for 120 s, --scenario=naval --seed=3 for 40 s",
     "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the shore drawn, no shader errors"
   ],
   "limitations": [
-    "Stills only: the swash's run-up, the riffles and the drifting duckweed are not shown moving.",
+    "Stills only: the swash's run-up, the riffles, the drifting duckweed and the crabs' scuttle are not shown moving.",
     "Frame cost was not measured: the pieces ride the grass chunks' existing draws, three more meshes a chunk near water.",
     "The stills of this release's other water entries were taken before this change."
   ],
@@ -61,7 +62,7 @@
     },
     {
       "file": "changelog/unreleased/the-waters-edge/beach-after.jpg",
-      "sha256": "8f8eb8932a1425a9a4764339e073ec91dd4f54596427ae288bdd7a46ce9c2a62"
+      "sha256": "11a93cf6b07052b61d871d5c29e762b0768bfaee6b1dfc6710e9ac3351655ef6"
     },
     {
       "file": "changelog/unreleased/the-waters-edge/beach-before.jpg",
@@ -69,11 +70,15 @@
     },
     {
       "file": "changelog/unreleased/the-waters-edge/surf-after.jpg",
-      "sha256": "86bb667ce2f04474ac79ab4b5b957bd6e7509770ad5522a8469ef8ad209b50c7"
+      "sha256": "72783d65fd5a0607442d990b6ec4f33f1b4ae38ad482ce983db90ab7cb3443a8"
     },
     {
       "file": "changelog/unreleased/the-waters-edge/surf-before.jpg",
       "sha256": "ad41f0b1639250e90cd81ae02970a3f2b651b5d24ea9ff995bdf6dff155a84bd"
+    },
+    {
+      "file": "changelog/unreleased/the-waters-edge/crabs-after.jpg",
+      "sha256": "4eef1243af42c5558387a10cf602a4baaff5923457fd040c730aa0253a6b688f"
     }
   ],
   "output": null

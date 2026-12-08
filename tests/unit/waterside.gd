@@ -159,3 +159,36 @@ func test_stones_lie_wet_in_the_water() -> void:
 	var side := Waterside.new()
 	side.setup()
 	assert(is_equal_approx(float(side.material.get_shader_parameter("water_level")), WaterMap.LEVEL))
+
+
+## No meadow grass on a beach's sand: its cells are blocked from the water up
+## to where the turf begins, and free beyond.
+func test_no_grass_grows_on_a_beachs_sand() -> void:
+	var n := MapDims.N
+	var mask := PackedByteArray()
+	mask.resize(n * n * 4)
+	var row := (n >> 1) * n
+	# (one row across a beach: the shore's ramp falling away inland, all of it the sea's)
+	for x in 40:
+		var i := (row + (n >> 1) + x) * 4
+		mask[i + 1] = 255 - x * 6
+		mask[i + 2] = 255
+	var job := Grass.BlockedJob.new()
+	job.water = mask
+	job.run()
+	check(job.blocked[row + (n >> 1) + 20] == 1, "The beach's sand is kept clear of grass")
+	check(job.blocked[row + (n >> 1) + 30] == 1, "The sand's upper half is clear too, up to the turf")
+	check(job.blocked[row + (n >> 1) + 39] == 0, "The meadow behind the beach keeps its grass")
+
+
+## Crabs: every per-kind table has a row for them, and there's a crab to draw.
+func test_crabs_have_their_place_among_the_wildlife() -> void:
+	var kinds := Wildlife.BEAR + 1
+	for table: Array in [Wildlife.CAPS, Wildlife.HIT_R, Wildlife.REST_Y, Wildlife.REST_ROLL, Wildlife.LOD_LEN]:
+		eq(table.size(), kinds, "A row for every kind of creature")
+	var mesh := Wildlife._crab_mesh()
+	var box := mesh.get_aabb()
+	check(box.size.x > box.size.z * 1.5, "A crab is wider than it's long (legs out to the sides): %s" % box.size)
+	check(box.position.y > -0.001 and box.size.y < 0.06, "It stands on the sand, low to it")
+	check(Wildlife.CRITTER_SHADER.contains("PAL[36]") and Wildlife.CRITTER_SHADER.contains("WAVE[6]"), "The critter shader has a crab's colours and gait")
+

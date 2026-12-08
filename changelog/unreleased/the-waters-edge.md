@@ -1,6 +1,6 @@
 +++
 title = "The water's edge"
-summary = "River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded branches, lily pads and duckweed, white water over the fords, and a tide line of weed and driftwood along wider sand."
+summary = "River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded branches, lily pads and duckweed, white water over the fords, a tide line of weed and driftwood along wider sand, and crabs that run for the sea."
 kind = "improved"
 
 [[screenshots]]
@@ -44,6 +44,10 @@ file = "beach-before.jpg"
 caption = "The same beach before: a narrow strip of sand with nothing on it"
 
 [[screenshots]]
+file = "crabs-after.jpg"
+caption = "Crabs out on the wet sand below the tide line"
+
+[[screenshots]]
 file = "surf-after.jpg"
 caption = "Surf: the shallows deepen evenly in colour out to the breaker"
 
@@ -64,4 +68,7 @@ caption = "The same surf before"
   line of weed, shells and driftwood along it, with an older storm line above and shingle below. Each wave
   runs up the sand in lobes behind a soft lip of froth, and the wet sand it leaves ends in scallops.
 - **Shallows** off a beach deepen in colour evenly: the breaker no longer rules a line across them.
+- **Crabs** sit about the sand and scuttle a few paces sideways. Come within a few metres, or put a round
+  near one, and it runs sideways down the beach and is gone under the water. They come with the Wildlife setting.
+- No meadow grass grows on the sand any more.
 - The stones, branches and lilies come with the grass, so there are none at Grass Off.

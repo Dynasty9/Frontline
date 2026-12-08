@@ -7,7 +7,8 @@ extends Node3D
 ## at the edge of the woods, a coyote goes by, and deep in the forest, once in a
 ## while, there's a bear. Fish swim in
 ## the rivers and ponds and now and then jump, ducks paddle on fresh water and
-## dolphins roll through the swell out at sea.
+## dolphins roll through the swell out at sea; crabs scuttle sideways about
+## the beach and make for the water when anyone comes near.
 ##
 ## None of it is simulated on the server or sent to anyone: each player's game
 ## makes up its own, round its own camera, and it never touches the battle's
@@ -22,13 +23,13 @@ extends Node3D
 ## Wildlife sets how much there is, or turns it off.
 
 ## The meshes, one MultiMesh each, and how many each can draw.
-enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, DEER, COYOTE, BEAR}
-const CAPS := [160, 16, 24, 32, 12, 112, 16, 16, 8, 6]  # (the living and the dead)
+enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR}
+const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
 enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON}
 ## The critter shader's palette rows.
-enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH}
+enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH, C_CRAB}
 ## Parts of a body (the palette's columns): a bird's back, belly, wing, wing
 ## tip and tail, head, bill and feet; a critter's back, belly, fins and tail,
 ## dark (eyes, ear tips), pink (nose, ears, a rat's tail), white.
@@ -44,6 +45,7 @@ const HARES := [2, 4]
 const SCHOOLS := [3, 6]
 const PODS := [1, 2]
 const DUCKS := [1, 2]
+const CRABS := [10, 22]
 
 ## How near (m) a man or a vehicle the player can see comes before each takes
 ## fright: small birds, ducks, rats, hares.
@@ -51,6 +53,7 @@ const SHY_BIRD := Vector2(13.0, 32.0)
 const SHY_DUCK := Vector2(16.0, 34.0)
 const SHY_RAT := Vector2(4.5, 12.0)
 const SHY_HARE := Vector2(22.0, 45.0)
+const SHY_CRAB := Vector2(6.0, 16.0)
 
 ## How big each soaring bird (and bat) is against its mesh.
 const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25]
@@ -58,11 +61,11 @@ const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25]
 ## How close a round has to pass to hit one (m, at its own size): a small
 ## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
 ## (three along the body) a deer, a coyote, a bear.
-const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.22, 0.14, 0.32]
+const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32]
 ## How high above its origin each lies when it's down on its side (m, at its
 ## own size), and how it lies: on its side, or (fish, dolphins) belly up.
-const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.17, 0.11, 0.3]
-const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI * 0.5, PI * 0.5, PI * 0.5]
+const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3]
+const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5]
 ## How many dead lie about at most (the oldest out of sight go first), and for how long.
 const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
@@ -74,6 +77,7 @@ const FEATHER := [Color(0.5, 0.38, 0.26), Color(0.12, 0.12, 0.12), Color(0.08, 0
 const SEE_SMALL := 150.0  # small birds
 const SEE_RAT := 90.0
 const SEE_FISH := 110.0
+const SEE_CRAB := 70.0
 
 ## Herds of deer about at once, at Some and at Plenty (and a coyote or two, and a bear).
 const DEER_HERDS := [1, 2]
@@ -102,7 +106,7 @@ const BEAST_NAME := ["deer", "coyote", "bear"]
 ## a few metres off and a deer a hundred - times Batch.reach (the Detail
 ## distance setting).
 const LEVELS := 3
-const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 1.8, 1.1, 1.6]
+const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6]
 const LOD_NEAR := 50.0
 const LOD_MID := 160.0
 ## (while the meshes are built: the level being built, 0 the finest)
@@ -128,6 +132,7 @@ var _ducks: Array = []
 var _soarers: Array = []
 var _bats: Array = []
 var _runners: Array = []
+var _crabs: Array = []
 var _schools: Array = []
 var _pods: Array = []
 var _herds: Array = []
@@ -161,7 +166,7 @@ func _ready() -> void:
 			_bird_mesh(0.15, 0.03, 0.24, 0.06, 0.021, 0.014, Vector2(0.0, 0.012), 0.05, 0.0, 0.02),
 			_bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0, 0.045),
 			_bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
-			_rat_mesh(), _hare_mesh(), _fish_mesh(), _dolphin_mesh(), _deer_mesh(), _coyote_mesh(), _bear_mesh()])
+			_rat_mesh(), _hare_mesh(), _fish_mesh(), _dolphin_mesh(), _crab_mesh(), _deer_mesh(), _coyote_mesh(), _bear_mesh()])
 		var m: Array = []
 		for sh in shaders:
 			var mat := ShaderMaterial.new()
@@ -175,7 +180,7 @@ func _ready() -> void:
 		var mt: Array = []
 		for lv in LEVELS:
 			ms.append(by_level[lv][k])
-			mt.append(mats[lv][0 if k <= DUCK else (1 if k <= DOLPHIN else 2)])
+			mt.append(mats[lv][0 if k <= DUCK else (1 if k <= CRAB else 2)])
 		var b := Batch.new(ms, mt, CAPS[k], LOD_LEN[k])
 		for mi in b.mi:
 			add_child(mi)
@@ -207,6 +212,7 @@ func apply_settings() -> void:
 	_soarers.clear()
 	_bats.clear()
 	_runners.clear()
+	_crabs.clear()
 	_schools.clear()
 	_pods.clear()
 	_herds.clear()
@@ -232,6 +238,8 @@ func apply_settings() -> void:
 		_runners.append(Runner.new(false))
 	for i in HARES[li]:
 		_runners.append(Runner.new(true))
+	for i in CRABS[li]:
+		_crabs.append(Crab.new())
 	for i in SCHOOLS[li]:
 		_schools.append(School.new())
 	for i in PODS[li]:
@@ -251,7 +259,7 @@ func _process(dt: float) -> void:
 	world.vp("wildlife", t0)
 	if _dbg:
 		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
+	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
@@ -270,10 +278,10 @@ func _debug_report(t0: int, dt: float) -> void:
 	var drawn: Array = []
 	for b in _b:
 		drawn.append((b as Batch).drawn())
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
+	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "deer", "coyote", "bear"]:
+	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -305,14 +313,14 @@ func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
-		"fish": _schools, "dolphins": _pods, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
+		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
 	for e in groups:
 		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
 			continue
 		if e is Herd:
 			return e.c
-		if e is Runner or e is Soarer:
+		if e is Runner or e is Soarer or e is Crab:
 			return e.p
 		if e is Flock and e.air:
 			if flying.x == INF:
@@ -352,6 +360,8 @@ func _tick(dt: float) -> void:
 		_soar(s, dt)
 	for r in _runners:
 		_run(r, dt)
+	for c in _crabs:
+		_crab(c, dt)
 	for s in _schools:
 		_swim(s, dt)
 	for p in _pods:
@@ -395,6 +405,8 @@ func _plan() -> void:
 		else:
 			r.want = rats < int(RATS[li] * (1.5 if night else 1.0))
 			rats += 1
+	for c in _crabs:
+		c.want = true
 	for s in _schools:
 		s.want = true
 	for p in _pods:
@@ -467,6 +479,10 @@ func startle(p: Vector3, r: float) -> void:
 		if ru.on and ru.state != Runner.FLEE and _d2(ru.p, p) < r2 * (0.5 if ru.hare else 0.3):
 			_fright("hare" if ru.hare else "rat", "fire")
 			_flee(ru, p)
+	for cr: Crab in _crabs:
+		if cr.on and cr.state != Crab.FLEE and _d2(cr.p, p) < r2 * 0.3:
+			_fright("crab", "fire")
+			_crab_flee(cr)
 	for sc in _schools:
 		if sc.on and _d2(sc.c, p) < r2 * 0.2:
 			_dart(sc, p)
@@ -1471,6 +1487,122 @@ func _run(r: Runner, dt: float) -> void:
 		_b[HARE].put(q, bas, 1.0, Color(fmod(r.tail / TAU, 1.0), C_HARE / 8.0, 0.0, 0.0))
 	else:
 		_b[RAT].put(q, bas, 1.0, Color(fmod(r.tail / TAU, 1.0), C_RAT / 8.0, 0.03 if r.state != Runner.SIT else 0.015, 0.0))
+
+
+## A shore crab: it lives on the sand between the turf and the water's edge,
+## sits a while, then goes a few quick paces sideways (a crab's legs only bend
+## that way); when a man comes near it runs for the sea and is gone under it.
+class Crab:
+	enum {SIT, GO, FLEE}
+	var on := false
+	var want := false
+	var wait := 0.0
+	var p := Vector3.ZERO
+	var yaw := 0.0
+	var side := 1.0  # which way it's going: to its right, or its left
+	var state := SIT
+	var timer := 0.0
+	var speed := 0.0
+	var ph := 0.0  # its legs
+	var size := 1.0
+	var slot := 0  # (which frames it's looked at, sitting off the screen)
+	var shown := true
+	var owed := 0.0
+
+
+func _crab(c: Crab, dt: float) -> void:
+	if not c.on:
+		# (only where there's a beach about)
+		if not world.water.coast.is_empty() and absf(world.water.coast_x(focus.z) - focus.x) < reach + 12.0:
+			_appear(c, _spawn_crab, dt)
+		return
+	if not c.shown and c.state == Crab.SIT and not _scanned and (_frame + c.slot) % 4 != 0:
+		c.owed += dt
+		return
+	dt += c.owed
+	c.owed = 0.0
+	if (_d2(c.p, focus) > pow(reach * 1.15, 2.0) or not c.want) and _unseen(c.p, SEE_CRAB):
+		c.on = false
+		return
+	if _scanned and c.state != Crab.FLEE and _threat(c.p, SHY_CRAB.x, SHY_CRAB.y) >= 0:
+		_fright("crab", "near")
+		_crab_flee(c)
+	c.timer -= dt
+	var moving := c.state != Crab.SIT
+	if c.state == Crab.SIT:
+		if c.timer <= 0.0:
+			c.state = Crab.GO
+			c.speed = rng.randf_range(0.5, 1.3)
+			c.timer = rng.randf_range(0.3, 1.6)
+			c.side = 1.0 if rng.randf() < 0.5 else -1.0
+			c.yaw += rng.randf_range(-0.9, 0.9)
+	else:
+		var fleeing := c.state == Crab.FLEE
+		var way := Vector3(cos(c.yaw), 0.0, -sin(c.yaw)) * c.side
+		var nx := c.p + way * c.speed * dt
+		var wet: bool = _in_map(nx) and world.water.wet_at(nx)
+		if fleeing:
+			if not _in_map(nx):
+				c.on = false
+				return
+			c.p = nx
+			# (a pace or two into the water and it's under)
+			if not wet:
+				c.timer = maxf(c.timer, 0.5)
+			elif c.timer <= 0.0:
+				c.on = false
+				return
+		elif wet or not _crab_sand(nx):
+			c.side = -c.side
+			c.timer = minf(c.timer, 0.4)
+		else:
+			c.p = nx
+		c.ph += dt * TAU * (4.0 + 5.0 * c.speed)
+		if not fleeing and c.timer <= 0.0:
+			c.state = Crab.SIT
+			c.timer = rng.randf_range(0.6, 5.0)
+	c.shown = _seen(c.p, 0.5, SEE_CRAB)
+	if not c.shown:
+		return
+	var q := c.p
+	q.y = _gy(q)
+	_b[CRAB].put(q, Basis(Vector3.UP, c.yaw), c.size, Color(fmod(c.ph / TAU, 1.0), C_CRAB / 8.0, 0.007 if moving else 0.0, 1.0))
+
+
+## Sideways down the beach to the sea, as fast as it goes.
+func _crab_flee(c: Crab) -> void:
+	c.state = Crab.FLEE
+	c.speed = rng.randf_range(2.4, 3.6)
+	c.timer = 0.5
+	# (the sea's to the east: whichever flank is nearer to it leads)
+	c.side = 1.0 if cos(c.yaw) >= 0.0 else -1.0
+	var bear := rng.randf_range(-0.35, 0.35)  # (off straight down the beach)
+	c.yaw = bear if c.side > 0.0 else PI + bear
+
+
+func _spawn_crab(c: Crab) -> void:
+	for k in 8:
+		var z := focus.z + rng.randf_range(-0.9, 0.9) * reach
+		var q := Vector3(world.water.coast_x(z) - rng.randf_range(0.6, 9.0), 0.0, z)
+		if absf(q.x - focus.x) > reach or not _crab_sand(q) or not _unseen(q, SEE_CRAB) or _threat(q, 8.0, 20.0) >= 0:
+			continue
+		c.p = q
+		c.yaw = rng.randf() * TAU
+		c.state = Crab.SIT
+		c.timer = rng.randf_range(0.3, 4.0)
+		c.size = rng.randf_range(1.3, 2.1)
+		c.slot = rng.randi() % 4
+		c.ph = rng.randf() * TAU
+		c.on = true
+		return
+
+
+## The beach's sand, above the water: a crab's ground.
+func _crab_sand(q: Vector3) -> bool:
+	if not _in_map(q) or _solid(q) or world.water.wet_at(q) or world.water.on_deck(q):
+		return false
+	var cx: float = world.water.coast_x(q.z)
+	return q.x < cx and q.x > cx - 11.0 and world.terrain.kind_at(q) == TerrainMap.GROUND
 
 
 func _flee(r: Runner, from_p: Vector3) -> void:
@@ -2548,6 +2680,17 @@ func _shot(a: Vector3, b: Vector3) -> void:
 		elif r.state != Runner.FLEE and (d2 < 6.0 * 6.0 or _d2(b, r.p) < 8.0 * 8.0):
 			_fright("hare" if r.hare else "rat", "round")
 			_flee(r, b)
+	for c: Crab in _crabs:
+		if not c.on:
+			continue
+		var cq := c.p + Vector3(0.0, REST_Y[CRAB], 0.0)
+		var cd2 := _seg_d2(a, ab, ll, cq)
+		if cd2 < HIT_R[CRAB] * HIT_R[CRAB] * c.size * c.size:
+			_kill(CRAB, cq, dir * 1.5 + Vector3(0.0, 1.5, 0.0), c.yaw, c.size, Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
+			c.on = false
+		elif c.state != Crab.FLEE and (cd2 < 4.0 * 4.0 or _d2(b, c.p) < 6.0 * 6.0):
+			_fright("crab", "round")
+			_crab_flee(c)
 	for h: Herd in _herds:
 		if not h.on or _seg_d2(a, ab, ll, h.c) > 30.0 * 30.0 and _d2(b, h.c) > 30.0 * 30.0:
 			continue
@@ -2632,6 +2775,13 @@ func _blast(p: Vector3, size: float) -> void:
 			_kill(mesh, r.p + Vector3(0.0, REST_Y[mesh], 0.0), away.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), r.yaw, 1.0,
 				Color(0.0, (C_HARE if r.hare else C_RAT) / 8.0, 0.0, 0.0))
 			r.on = false
+	for c: Crab in _crabs:
+		if c.on and _d2(c.p, p) < kr2:
+			var flung := c.p - p
+			flung.y = 0.0
+			_kill(CRAB, c.p + Vector3(0.0, REST_Y[CRAB], 0.0), flung.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), c.yaw, c.size,
+				Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
+			c.on = false
 	for h: Herd in _herds:
 		if not h.on or _d2(h.c, p) > pow(kr + 15.0, 2.0):
 			continue
@@ -3225,6 +3375,30 @@ static func _rat_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+## A shore crab, a hand's width across: a flat shell widest at the front,
+## four walking legs a side out and down, the two claws held in front, eyes on
+## short stalks. It faces -z and walks along x; the shader lifts its feet.
+static func _crab_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_loft(st, [[-0.026, 0.0, 0.0, 0.024], [-0.023, 0.03, 0.007, 0.024], [-0.012, 0.04, 0.011, 0.025], [0.004, 0.036, 0.012, 0.025],
+		[0.018, 0.026, 0.009, 0.024], [0.025, 0.0, 0.0, 0.023]], 8, P_BACK, P_BELLY)
+	for sx in [1.0, -1.0]:
+		for k in (4 if _lod < 2 else 2):
+			var z := -0.006 + 0.0085 * k * (1.0 if _lod < 2 else 2.0)
+			var splay := (k - 1.5) * 0.012
+			var knee := Vector3(sx * 0.058, 0.034, z + splay)
+			_stick(st, Vector3(sx * 0.03, 0.024, z), knee, 0.0045, 0.0035, P_WING, P_WING, 0.4)
+			_stick(st, knee, Vector3(sx * 0.082, 0.0, z + splay * 1.9), 0.0035, 0.0012, P_WING, P_HEAD, 1.0)
+		# the claw: an arm out and forward, the pincer turned in across the front
+		var elbow := Vector3(sx * 0.046, 0.02, -0.03)
+		_stick(st, Vector3(sx * 0.027, 0.022, -0.018), elbow, 0.006, 0.0065, P_WING, P_WING)
+		_stick(st, elbow, Vector3(sx * 0.024, 0.017, -0.05), 0.0085, 0.003, P_WING, P_HEAD)
+		if _lod == 0:
+			_stick(st, Vector3(sx * 0.014, 0.032, -0.022), Vector3(sx * 0.016, 0.041, -0.025), 0.0022, 0.003, P_BACK, P_TIP)
+	return st.commit()
+
+
 ## A brown hare: a long back, big haunches, long black-tipped ears up and a
 ## white scut.
 static func _hare_mesh() -> ArrayMesh:
@@ -3722,16 +3896,17 @@ const CRITTER_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 
-// rat, hare, river fish (a perch), dolphin, sea fish (a mackerel) (sRGB): back, belly, fins and tail, dark, pink, white
-const vec3 PAL[30] = {
+// rat, hare, river fish (a perch), dolphin, sea fish (a mackerel), crab (sRGB): back, belly, fins and tail (a crab's legs), dark, pink, white
+const vec3 PAL[36] = {
 	vec3(0.4, 0.34, 0.28), vec3(0.6, 0.55, 0.49), vec3(0.4, 0.33, 0.28), vec3(0.06, 0.05, 0.05), vec3(0.68, 0.5, 0.47), vec3(0.85, 0.83, 0.8),
 	vec3(0.52, 0.41, 0.28), vec3(0.82, 0.77, 0.68), vec3(0.5, 0.4, 0.28), vec3(0.08, 0.07, 0.06), vec3(0.62, 0.46, 0.4), vec3(0.95, 0.95, 0.93),
 	vec3(0.38, 0.44, 0.26), vec3(0.82, 0.78, 0.6), vec3(0.78, 0.42, 0.22), vec3(0.06, 0.06, 0.05), vec3(0.78, 0.62, 0.3), vec3(0.85, 0.85, 0.82),
 	vec3(0.24, 0.27, 0.31), vec3(0.74, 0.76, 0.78), vec3(0.21, 0.23, 0.27), vec3(0.06, 0.06, 0.07), vec3(0.62, 0.62, 0.64), vec3(0.9, 0.9, 0.9),
-	vec3(0.22, 0.42, 0.42), vec3(0.88, 0.9, 0.9), vec3(0.42, 0.48, 0.5), vec3(0.06, 0.06, 0.07), vec3(0.6, 0.6, 0.62), vec3(0.9, 0.9, 0.9)
+	vec3(0.22, 0.42, 0.42), vec3(0.88, 0.9, 0.9), vec3(0.42, 0.48, 0.5), vec3(0.06, 0.06, 0.07), vec3(0.6, 0.6, 0.62), vec3(0.9, 0.9, 0.9),
+	vec3(0.5, 0.27, 0.17), vec3(0.84, 0.72, 0.56), vec3(0.6, 0.35, 0.21), vec3(0.05, 0.04, 0.04), vec3(0.88, 0.72, 0.58), vec3(0.9, 0.9, 0.88)
 };
 // how many waves to the metre run down each one's body
-const float WAVE[5] = {28.0, 8.0, 15.0, 2.6, 15.0};
+const float WAVE[6] = {28.0, 8.0, 15.0, 2.6, 15.0, 150.0};
 
 // the level of detail this material draws (2 near: fur and feathers' grain and
 // markings; 1 further: markings, no grain; 0 far: plain colours)
@@ -3759,7 +3934,8 @@ float vnoise(vec3 x) {
 }
 
 void vertex() {
-	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 4);
+	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 5);
+	bool crab = sp == 5;
 	lp = VERTEX * (sp >= 2 ? (sp == 3 ? 6.0 : 90.0) : 70.0);
 	mp = VERTEX;
 	up = NORMAL.y;
@@ -3777,10 +3953,11 @@ void vertex() {
 	} else {
 		col = PAL[sp * 6 + part];
 	}
-	wet = sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0;
+	// (a crab's shell has a dull shine: neither fur nor fish)
+	wet = crab ? 0.3 : (sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0);
 	// (a fish's fins and eyes aren't silvered like its sides; the code for a
 	// perch's or a mackerel's markings rides in the fourth place)
-	fin = sp >= 2 && part >= 2 ? 1.0 : 0.0;
+	fin = sp >= 2 && !crab && part >= 2 ? 1.0 : 0.0;
 	wet += sp == 4 ? 2.0 : (sp == 2 ? 1.0 : 0.0);
 }
 

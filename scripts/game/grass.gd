@@ -720,13 +720,13 @@ class BlockedJob:
 	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
 	func _shore(i: int, x: int, z: int) -> void:
 		var shore := water[i * 4 + 1]
-		if shore <= 110 and water[i * 4 + 3] == 0:
-			return
 		if water[i * 4 + 2] > 0:
-			# (the sand runs most of the way up the beach: the meadow's grass
-			# stops short of the last storm's line, with marram tufts beyond it)
-			if water[i * 4 + 3] > 0 or shore > 45:
+			# (the sand runs most of the way up the beach, and nothing grows on
+			# it: the meadow's grass stops where the turf does)
+			if water[i * 4 + 3] > 0 or shore > 34:
 				blocked[i] = 1  # the sea and its sand
+			return
+		if shore <= 110 and water[i * 4 + 3] == 0:
 			return
 		# A river's or a pond's bank is no bare strip a set width wide: in
 		# stretches the meadow comes down to within a stride of the water,
