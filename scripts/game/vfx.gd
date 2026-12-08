@@ -2719,23 +2719,24 @@ void fragment() {
 	float d = length(lp);
 	// direction round the fire, sampled without a seam
 	vec2 dir = lp / max(d, 1e-3);
-	// (ragged: further on where the grass carried it better, held back where
-	// it was thin; bulges and bays, not a ring)
-	float rag = texture(noise_tex, dir * 0.45 + vec2(seed, seed * 0.7)).r - 0.5;
-	float rag2 = texture(noise_tex, dir * 1.6 + vec2(seed * 1.7, 0.37)).g - 0.5;
-	float f = front * (1.0 + rag * 0.55 + rag2 * 0.18);
 	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
+	// (ragged: a few broad bulges and bays where the grass carried it better
+	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
+	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
+	float f = front * (1.0 + rag * 0.45);
+	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
+	d += fray * (0.35 + front * 0.12);
 	float n = texture(noise_tex, wp * 0.21).r;
 	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
 	float ash = texture(noise_tex, wp * 0.55).g;
 	// burnt: black, grey ash where it burnt out, browner scorched grass at the edge
-	float burnt = 1.0 - smoothstep(f - 0.25, f + 0.1, d + (n - 0.5) * 0.6);
+	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
 	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
 	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
 	// the fire line: a dull broken glow at the foot of the flames, not a tube
 	float line = smoothstep(f - 0.45, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.05, d));
-	float broken = smoothstep(0.35, 0.65, texture(noise_tex, dir * 2.4 + vec2(TIME * 0.02, seed)).b);
-	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(dir, vec2(9.0, 5.0)) + g * 8.0);
+	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
+	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
 	// embers behind it, dying out the further the front has gone on: grass
 	// is ash in moments, the stems and dead wood of brush glow on far longer
 	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
