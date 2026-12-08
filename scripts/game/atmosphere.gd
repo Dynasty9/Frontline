@@ -95,7 +95,6 @@ var sun: DirectionalLight3D
 var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
-var ground: MeshInstance3D
 var ground_mat: ShaderMaterial
 var post_layer: CanvasLayer
 var post_rect: ColorRect
@@ -771,8 +770,6 @@ static func road_source() -> String:
 
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
-	ground = MeshInstance3D.new()
-	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
@@ -787,11 +784,7 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	ground.material_override = ground_mat
-	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
-	ground.layers = 5 | Res.GROUND_DECAL_LAYER  # terrain capture plus ground-only decals
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ground)
+	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -1106,7 +1099,9 @@ func _setup_snow() -> void:
 # --- illumination flares (Flares): drifting down, swinging under their chutes ----
 
 static var _flare_canopy_mesh: ArrayMesh
+static var _flare_cloth_shader: Shader
 var _flare_glow_mat: ShaderMaterial
+var _flare_line_mat: StandardMaterial3D
 var _flare_views := {}  # flare id -> [root, hang, light, glow, trail, charge]
 ## Magnesium burns a hard, cold, bluish white, far whiter than fire; the light
 ## is the brightest thing on a night battlefield.
@@ -1121,6 +1116,14 @@ const FLARE_RANGE := 160.0
 ## (its light in the volumetric fog: the falloff makes it fierce close to the
 ## charge, a halo round it, and faint shafts further off)
 const FLARE_FOG := 0.03
+## Its light on its own smoke, where the smoke leaves the charge (linear), and
+## how far from the charge that has halved: the smoke beside it blazes white,
+## ten metres up the column it is a dim grey lit from below.
+const FLARE_SMOKE_LIGHT := Vector3(6.0, 6.3, 6.8)
+const FLARE_SMOKE_HALF := 1.6
+## How bright the canopy's underside is in the charge's light (its own light
+## is kept off it: four metres from 3000 it would burn to a flat white disc).
+const FLARE_CLOTH_GLOW := 1.5
 
 
 ## Each flare in the air (world.flares, the same on every player's machine)
@@ -1167,6 +1170,16 @@ func _flares_tick() -> void:
 		glow.scale = Vector3.ONE * (2.4 + 0.25 * sin(age * 31.0)) * b
 		var charge: MeshInstance3D = v[5]
 		charge.visible = b > 0.0
+		Mats.set_inst(v[6], &"glow", snappedf(FLARE_CLOTH_GLOW * b * (0.85 + 0.15 * flick), 0.02))
+		# the smoke is lit from where the charge burns now (in the browser's
+		# renderer a value is a material, so only every half metre there)
+		var smoke: GeometryInstance3D = v[7]
+		if is_instance_valid(smoke):
+			var c := charge.global_position
+			if Mats.per_material:
+				c = c.snapped(Vector3.ONE * 0.5)
+			Mats.set_inst(smoke, &"local_at", Vector4(c.x, c.y, c.z, FLARE_SMOKE_HALF))
+			Mats.set_inst(smoke, &"local_light", FLARE_SMOKE_LIGHT * snappedf(b, 0.05))
 		if age >= life and is_instance_valid(v[4]):
 			for emitter: GeometryInstance3D in (v[4] as Node3D).get_children():
 				Vfx.set_emitting(emitter, false)
@@ -1208,26 +1221,30 @@ func _make_flare() -> Array:
 	root.add_child(hang)
 	var chute := MeshInstance3D.new()
 	chute.mesh = _flare_canopy()
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.70, 0.68, 0.61)
-	cloth.roughness = 0.95
-	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.vertex_color_use_as_albedo = true
-	# (lit from below by its own charge: the cloth glows through)
-	cloth.backlight_enabled = true
-	cloth.backlight = Color(0.5, 0.48, 0.45)
+	if _flare_cloth_shader == null:
+		_flare_cloth_shader = Shader.new()
+		_flare_cloth_shader.code = Mats.code(FLARE_CLOTH_SHADER)
+	var cloth := ShaderMaterial.new()
+	cloth.shader = _flare_cloth_shader
 	chute.material_override = cloth
+	Mats.set_inst(chute, &"glow", 0.0)
 	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)
 	hang.add_child(chute)
 	# shroud lines from the canopy's rim down to the charge
 	var end := Vector3(0, -line_l, 0)
+	if _flare_line_mat == null:
+		# (a lit grey, a little thicker than real cord: one a pixel thin
+		# flickers to dashes as it swings)
+		_flare_line_mat = StandardMaterial3D.new()
+		_flare_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flare_line_mat.albedo_color = Color(0.42, 0.42, 0.4)
 	for i in 8:
 		var a := i * TAU / 8.0
 		var seam := pow(absf(sin(a * 6.0)), 2.0)
 		var radius := 0.9 * (1.0 - 0.035 * seam)
 		var rim := Vector3(cos(a) * radius, 0.045 * seam, sin(a) * radius)
 		var seg := end - rim
-		var line := Res.mi(hang, Res.cyl(0.004, 0.004, seg.length(), 4), Mats.get_mat("canvas_white"), rim + seg * 0.5)
+		var line := Res.mi(hang, Res.cyl(0.009, 0.009, seg.length(), 4), _flare_line_mat, rim + seg * 0.5)
 		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
@@ -1266,11 +1283,39 @@ func _make_flare() -> Array:
 	glow.position = end
 	hang.add_child(glow)
 	var tr: Node3D = null
+	var smoke: GeometryInstance3D = null
 	if world.fx and world.fx.vfx:
 		tr = world.fx.vfx.make_flare_trail()
 		tr.position = end
 		hang.add_child(tr)
-	return [root, hang, l, glow, tr, charge]
+		smoke = tr.get_child(0) as GeometryInstance3D
+	return [root, hang, l, glow, tr, charge, chute, smoke]
+
+
+## The canopy's cloth, lit by the charge hanging under it (glow, set as it
+## burns): seen from below, the inside of the dome bright, brightest at the
+## crown straight over the charge, the gores' seams drawn as darker lines;
+## from above or the side, the light coming through the nylon, dimmer. (It
+## takes no light from the scene: four metres from the charge's 3000 it would
+## burn to a flat white disc.)
+const FLARE_CLOTH_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+instance uniform float glow = 0.0;
+uniform vec3 cloth : source_color = vec3(0.78, 0.77, 0.72);
+void fragment() {
+	float rim = UV.y;  // 0 at the crown, 1 at the hem
+	// the twelve taped seams between the gores (where the mesh pulls the
+	// cloth in), a line a few pixels wide at any distance; the hem's band
+	float d = 1.0 - abs(sin(UV.x * 6.2831853 * 6.0));
+	float seam = (1.0 - smoothstep(0.0, max(fwidth(d) * 1.5, 0.004), d)) * smoothstep(0.08, 0.25, rim);
+	seam = max(seam, smoothstep(0.94, 0.97, rim));
+	float inside = (1.0 - 0.5 * rim * rim) * (1.0 - 0.22 * seam);
+	float through = 0.32 * (1.0 - 0.35 * rim) * (1.0 - 0.4 * seam);
+	float lit = FRONT_FACING ? through : inside;
+	ALBEDO = cloth * (glow * lit + 0.03);
+}
+"""
 
 
 ## A sewn canopy has a rounded crown and scalloped gores, open underneath.
@@ -2880,27 +2925,52 @@ func _grid_mesh(size: float, step: float) -> ArrayMesh:
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-func _ground_ring(inner: float, outer: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _ground_ring(inner: float, outer: float) -> Node3D:
+	var ring := Node3D.new()
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
-	for r in rects:
+	# Split on the original grid lines, so neighbouring patches share an edge
+	# even when a strip's width isn't a multiple of the vertex spacing.
+	const PATCH_CELLS := 32
+	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
-		for z in nz:
-			for x in nx:
-				var lo: Vector2 = r.position + r.size * Vector2(float(x) / nx, float(z) / nz)
-				var hi: Vector2 = r.position + r.size * Vector2(float(x + 1) / nx, float(z + 1) / nz)
-				var a := Vector3(lo.x, 0, lo.y)
-				var b := Vector3(hi.x, 0, lo.y)
-				var c := Vector3(hi.x, 0, hi.y)
-				var d := Vector3(lo.x, 0, hi.y)
-				for p in [a, b, c, a, c, d]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(p)
-	st.index()
+		for z in range(0, nz, PATCH_CELLS):
+			for x in range(0, nx, PATCH_CELLS):
+				var patch := MeshInstance3D.new()
+				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
+				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
+				patch.material_override = ground_mat
+				var bounds := patch.mesh.get_aabb()
+				bounds.position.y = -5.0
+				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+				patch.custom_aabb = bounds
+				patch.layers = 5 | Res.GROUND_DECAL_LAYER
+				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ring.add_child(patch)
+	return ring
+
+
+func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stride := cells.size.x + 1
+	for z in range(cells.position.y, cells.end.y + 1):
+		for x in range(cells.position.x, cells.end.x + 1):
+			var p := strip.position + strip.size * Vector2(float(x) / grid.x, float(z) / grid.y)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
+	for z in cells.size.y:
+		for x in cells.size.x:
+			var a := z * stride + x
+			var c := a + stride + 1
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(c)
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(a + stride)
 	return st.commit()
 
 
@@ -2992,7 +3062,7 @@ func _update_deform(dt: float) -> void:
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
-			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
+			if child is MeshInstance3D and child.material_override == ground_mat:
 				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
 		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
@@ -3490,7 +3560,7 @@ uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disabl
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;
-""" + WaterView.SWASH_GLSL + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
 """ + SnowLie.GLSL + """
 varying vec3 wpos;
@@ -3529,15 +3599,29 @@ float hgt(vec2 p) {
 	return texture(detail_tex, p / 9.0).r * 0.6 + texture(detail_tex, p / 2.3 + 0.31).r * 0.4;
 }
 
-vec4 surface_color(float layer, vec3 p, vec3 weights) {
-	vec4 x = texture(material_colors, vec3(p.zy, layer));
-	vec4 y = texture(material_colors, vec3(p.xz, layer));
-	vec4 z = texture(material_colors, vec3(p.xy, layer));
+// On level ground the side projections together contribute less than one
+// part in 65536. Retain their original mip footprints where the hillside turns.
+bool top_projection(vec3 weights) {
+	return weights.x + weights.z < (1.0 / 65536.0);
+}
+
+// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
+vec3 scan_linear(vec3 c) {
 	if (OUTPUT_IS_SRGB) {
-		x.rgb = mix(x.rgb / 12.92, pow((x.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), x.rgb));
-		y.rgb = mix(y.rgb / 12.92, pow((y.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), y.rgb));
-		z.rgb = mix(z.rgb / 12.92, pow((z.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), z.rgb));
+		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 	}
+	return c;
+}
+
+vec4 surface_color(float layer, vec3 p, vec3 weights) {
+	vec3 dx = dFdx(p), dy = dFdy(p);
+	vec4 y = texture(material_colors, vec3(p.xz, layer));
+	y.rgb = scan_linear(y.rgb);
+	if (top_projection(weights)) { return y; }
+	vec4 x = textureGrad(material_colors, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_colors, vec3(p.xy, layer), dx.xy, dy.xy);
+	x.rgb = scan_linear(x.rgb);
+	z.rgb = scan_linear(z.rgb);
 	return x * weights.x + y * weights.y + z * weights.z;
 }
 
@@ -3553,18 +3637,28 @@ vec4 surface_scan(vec3 uv) {
 
 // Normal XY, baked crevice visibility and roughness share one linear-data texture.
 vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-	vec4 x = surface_scan(vec3(p.zy, layer));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// This renderer uses a flat normal and the same crevice and roughness on every face.
+	mapped = geometric;
+	return vec2(0.8, 0.9);
+#else
+	vec3 dx = dFdx(p), dy = dFdy(p);
 	vec4 y = surface_scan(vec3(p.xz, layer));
-	vec4 z = surface_scan(vec3(p.xy, layer));
-	vec2 nx = x.rg * 2.0 - 1.0;
 	vec2 ny = y.rg * 2.0 - 1.0;
-	vec2 nz = z.rg * 2.0 - 1.0;
-	// A flat detail map must preserve the terrain normal, including negative faces.
-	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
 	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
+	if (top_projection(weights)) {
+		mapped = normalize(ty);
+		return y.ba;
+	}
+	vec4 x = textureGrad(material_surfaces, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_surfaces, vec3(p.xy, layer), dx.xy, dy.xy);
+	vec2 nx = x.rg * 2.0 - 1.0;
+	vec2 nz = z.rg * 2.0 - 1.0;
+	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
 	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
 	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
 	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
+#endif
 }
 
 vec3 surface_relief(vec3 normal, float height, float strength) {
@@ -3575,14 +3669,6 @@ vec3 surface_relief(vec3 normal, float height, float strength) {
 	float det = dot(dx, r1);
 	vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
 	return normalize(normal - gradient * strength / max(abs(det), 0.000001));
-}
-
-// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
-vec3 scan_linear(vec3 c) {
-	if (OUTPUT_IS_SRGB) {
-		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-	}
-	return c;
 }
 
 float height_blend(float bed, float deposit, float coverage) {
@@ -3724,12 +3810,19 @@ void fragment() {
 	silt = mix(silt, vec3(0.15, 0.14, 0.125) * (0.7 + 0.6 * d3), pebbles * 0.7);
 	bank = mix(silt, bank, damp * 0.7);
 	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, mix(smoothstep(0.0, 0.7, wm.g), smoothstep(0.42, 0.85, ragged), fresh));
+	// (a beach is sand from the water to where the turf begins, and that edge frays)
+	float beach = smoothstep(0.08, 0.3, wm.g + (d1 - 0.5) * 0.14 + (d2 - 0.5) * 0.06);
+	col = mix(col, shore_col, mix(beach, smoothstep(0.42, 0.85, ragged), fresh));
 	// the sand the surf runs over stays dark and wet
 	// (as far up the beach as the last big wave reached: a line that follows the
 	// sand's own height, uneven where the sand is, not the map's squares)
 	float dry_side = smoothstep(-0.2, -0.02, wpos.y - (-0.450));
-	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (1.0 - smoothstep(0.26, 0.5, wpos.y - (-0.450) + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08));
+	// (soaked to a line, scalloped as the last waves' tongues left it; only damp,
+	// and paling, for a few strides above)
+	float wet_line = 0.275 + 0.03 * sin(p.y * 0.41 + 1.0) * sin(p.y * 0.13 + 2.0) + (d2 - 0.5) * 0.024 + (d3 - 0.5) * 0.012;
+	float soaked = 1.0 - smoothstep(wet_line - 0.012, wet_line + 0.016, over);
+	float dampish = 1.0 - smoothstep(0.26, 0.5, over + (d2 - 0.5) * 0.16 + (d3 - 0.5) * 0.08);
+	float wet_sand = smoothstep(0.05, 0.75, wm.g + (d2 - 0.5) * 0.3) * wm.b * dry_side * (0.3 * dampish + 0.7 * soaked);
 	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
 	// and where a breaker has just run back off it the sand shines, a film of
 	// water on it that sinks away before the next comes
@@ -3747,9 +3840,17 @@ void fragment() {
 	float weedy = wm.b * wm.a * smoothstep(0.35, 0.9, -0.450 - wpos.y) * smoothstep(0.52, 0.72, d1 * 0.55 + d2 * 0.3 + d3 * 0.15);
 	col = mix(col, vec3(0.035, 0.05, 0.03) * (0.8 + 0.4 * d3), weedy * 0.75);
 	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
-	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
-	float here = dfm(p);
+	// The playable height and its undug geology share a texel. The scenery
+	// beyond the boundary is never dug, so both heights there are the same.
+	bool outside = edge >= __MAP_HALF__;
+	vec2 heights;
+	if (outside) {
+		heights = vec2(backdrop(p));
+	} else {
+		heights = terrain_heights(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
+	}
+	float here = heights.x;
+	float geology = heights.y;
 	float hd = here - geology;
 	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
 	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
@@ -3762,7 +3863,8 @@ void fragment() {
 	float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
 	float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
 	float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
-	if (terrain_detail && edge >= __MAP_HALF__) {
+	vec2 ground_gradient = vec2(rx, rz);
+	if (terrain_detail && outside) {
 		// Distant crags finer than the scenery mesh still catch the light, and break
 		// the snow and bare rock on steep faces into ribs and gullies.
 		float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
@@ -4256,7 +4358,7 @@ void fragment() {
 	}
 #endif
 	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
+	float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
 	col = mix(col, alpine, clean);
 	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
 	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
@@ -4270,6 +4372,19 @@ void fragment() {
 		vec3 grain_n = grain.rgb * 2.0 - 1.0;
 		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
 		shore_roughness = clamp(grain.a, 0.65, 1.0);
+	}
+	// the wrack: what the last high water left along the top of its reach, a
+	// wandering line of weed black as it dries, thick along one stretch and
+	// thin the next, and a fainter line from the last storm up under the
+	// grass (Waterside lays the weed, shells and driftwood that stand up off it)
+	float strand = wm.b * (1.0 - wm.a) * smoothstep(0.02, 0.2, wm.g) * step(0.5, surf_coast.z);
+	if (strand > 0.0) {
+		float wander = wrack_wander(p.y);
+		float lies = smoothstep(0.3, 0.62, texture(detail_tex, p / 23.0 + 0.5).r);
+		float fleck = smoothstep(0.42, 0.7, texture(detail_tex, p / 0.8 + 0.13).r);
+		float tide = (1.0 - smoothstep(0.004, 0.024, abs(over - WRACK_TIDE - wander))) * mix(0.45, 1.0, lies);
+		float storm = (1.0 - smoothstep(0.002, 0.012, abs(over - WRACK_STORM - wander * 0.6))) * 0.55 * lies;
+		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
 	}
 	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
 	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
@@ -4410,6 +4525,8 @@ void fragment() {
 	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
 	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
 	float material_ao = mix(moss_data.x, crevice, exposed);
+	// (the sky shut out round the men and vehicles standing here: UnitShade)
+	col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
 	AO_LIGHT_AFFECT = 0.25;
 	col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
@@ -4450,10 +4567,14 @@ void fragment() {
 	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
 	// Small craters need the height field's quarter-metre spacing. Sampling
 	// two metres either side can skip their walls and shade a dug bowl flat.
-	float de = mix(max(2.0, normal_step), 0.25, smoothstep(0.002, 0.03, abs(hd)));
-	float gx = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
-	float gz = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
-	n = normalize(n + vec3(-gx, 0.0, -gz));
+	// On the scenery this is the same 16 m slope already sampled above,
+	// before the extra shading on the crags.
+	if (!outside) {
+		float de = mix(2.0, 0.25, smoothstep(0.002, 0.03, abs(hd)));
+		ground_gradient.x = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
+		ground_gradient.y = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
+	}
+	n = normalize(n + vec3(-ground_gradient.x, 0.0, -ground_gradient.y));
 	vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
 	n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
 	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
@@ -4541,7 +4662,7 @@ instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-""" + SnowMelt.GLSL + """// CLOUD_SHADOW
+""" + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // STREET_SURFACE
 // RAIN_DROPS
 varying vec3 wpos;
@@ -4764,6 +4885,8 @@ void fragment() {
 			ALBEDO *= 1.0 - fr * cover;
 		}
 	}
+	// (the shade round the men and vehicles on it, as on the ground: UnitShade)
+	ALBEDO *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
 	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }

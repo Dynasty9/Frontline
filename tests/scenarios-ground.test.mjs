@@ -26,7 +26,11 @@ const WORKS = ["sandbags", "hesco", "barricade", "concrete_wall", "wire", "tank_
 scenarioTests([
   {
     scenario: "town",
-    seed: 1,
+    // (seed 1 put the cell's first contact on a knife edge: one more dice roll
+    // anywhere before it and the cell is shot up short of the village. Seeds 2
+    // to 6 all bring it in, before and after quiet men's fight ticks were
+    // spaced out, which shifts the dice.)
+    seed: 2,
     secs: 110,
     does: "a squad takes a village's dump, its lorry runs the stock to the FOB, and a Rebel cell comes to take it back",
     check: async (f) => {
@@ -147,6 +151,37 @@ scenarioTests([
       for (const s of works) {
         assert.ok(s.built && !s.wrecked, `the ${s.kind} (team ${s.team}) is finished and whole`);
         assert.equal(s.hp, f.before.get(s.id)?.hp, `the ${s.kind} (team ${s.team}) took no damage`);
+      }
+    },
+  },
+  {
+    scenario: "bridges",
+    seed: 1,
+    secs: 40,
+    every: 1,
+    does: "every kind of bridge over one river: the squad walks over by the footbridge, the humvee and the tank go round by a road bridge",
+    begin: async (f) => {
+      // (MapGen.BRIDGE_ROW, south to north: the girder bridge, the stone arch, the truss, the trestle, the Bailey, the
+      // pontoons, the two footbridges)
+      const bridges = (await f.structures({ kind: "bridge" })).sort((a, b) => a.pos[1] - b.pos[1]);
+      assert.deepEqual(bridges.map((b) => b.variant), [0, 2, 3, 4, 5, 6, 7, 8], "one of each kind, in their row");
+      f.foot = bridges.filter((b) => b.variant >= 7);
+      f.trail = [];
+    },
+    during: async (f) => {
+      for (const v of await f.vehicles({ team: 0 })) f.trail.push([v.kind, v.pos]);
+    },
+    check: async (f) => {
+      const men = (await f.soldiers({ team: 0 })).filter((s) => s.life === "ALIVE");
+      assert.equal(men.length, 5, "the whole squad is alive");
+      for (const s of men) assert.ok(s.pos[0] < -60, `${s.id} is over the river (at ${s.pos})`);
+      for (const v of await f.vehicles({ team: 0 })) assert.ok(v.pos[0] < -60, `the ${v.kind} is over the river (at ${v.pos})`);
+      // (each footbridge is laid east to west, 30 m long and under 3 m wide)
+      for (const [kind, pos] of f.trail) {
+        for (const b of f.foot) {
+          const onIt = Math.abs(pos[1] - b.pos[1]) < b.size[0] * 0.5 + 0.5 && Math.abs(pos[0] - b.pos[0]) < b.size[2] * 0.5;
+          assert.ok(!onIt, `the ${kind} stayed off the footbridge at ${b.pos} (it was at ${pos})`);
+        }
       }
     },
   },

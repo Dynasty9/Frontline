@@ -105,14 +105,27 @@ function Video({ video, showing, onEnded, paused }: { video: Extract<Media, { ki
   const reel = showing === "reel" || showing === "preview"
   const preview = showing === "preview"
 
+  // Native controls express a choice; observer-driven events must not overwrite it.
+  const intent = useRef<boolean | null>(null)
+  const automatic = useRef({ play: 0, pause: 0 })
+  const inline = showing === "inline"
+
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    // the reel was asked for, so it plays whatever the visitor's motion and data settings say about autoplay
-    const play = reel ? !paused : inView && !reduced && !saveData()
-    if (play) el.play().catch(() => {})
-    else el.pause()
-  }, [inView, reduced, ref, reel, paused])
+    // Explicit inline Play also works with reduced motion or Save-Data.
+    const allowed = inline ? (intent.current ?? (!reduced && !saveData())) : !reduced && !saveData()
+    const play = reel ? !paused : inView && allowed
+    if (play) {
+      if (inline && el.paused) automatic.current.play++
+      el.play().catch(() => {
+        if (inline) automatic.current.play = Math.max(0, automatic.current.play - 1)
+      })
+    } else if (!el.paused) {
+      if (inline) automatic.current.pause++
+      el.pause()
+    }
+  }, [inView, reduced, ref, reel, paused, inline])
 
   return (
     <figure>
@@ -120,6 +133,22 @@ function Video({ video, showing, onEnded, paused }: { video: Extract<Media, { ki
         ref={ref}
         data-frame
         loop={!reel}
+        onPlay={
+          inline
+            ? () => {
+                if (automatic.current.play) automatic.current.play--
+                else intent.current = true
+              }
+            : undefined
+        }
+        onPause={
+          inline
+            ? () => {
+                if (automatic.current.pause) automatic.current.pause--
+                else intent.current = false
+              }
+            : undefined
+        }
         onEnded={onEnded}
         onTimeUpdate={
           preview ? (event) => event.currentTarget.currentTime >= PREVIEW_SECONDS && onEnded?.() : undefined

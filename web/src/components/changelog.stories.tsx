@@ -39,6 +39,8 @@ export const OlderRelease: Story = {
   args: { latest: false },
 }
 
+const painted = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
 export const WithVideo: Story = {
   args: {
     release: {
@@ -71,7 +73,23 @@ export const WithVideo: Story = {
     video.scrollIntoView()
     await waitFor(() => expect(video.paused).toBe(false))
     video.pause()
+    await waitFor(() => expect(video.paused).toBe(true))
+    // Let native media and intersection events settle, without mocking either.
+    await painted()
+    video.style.transform = "translateY(200vh)"
+    await painted()
+    video.style.transform = ""
+    video.scrollIntoView()
+    await painted()
     await expect(video.paused).toBe(true)
+    // oxlint-disable-next-line storybook/context-in-play-function -- Native HTML video playback, not another story.
+    await video.play()
+    await waitFor(() => expect(video.paused).toBe(false))
+    video.style.transform = "translateY(200vh)"
+    await waitFor(() => expect(video.paused).toBe(true))
+    video.style.transform = ""
+    video.scrollIntoView()
+    await waitFor(() => expect(video.paused).toBe(false))
   },
 }
 

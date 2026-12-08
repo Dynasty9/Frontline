@@ -108,6 +108,9 @@ const VOLUME_BUS := {"volume": "Master", "vol_music": "Music", "vol_effects": "E
 
 
 func _ready() -> void:
+	# Pace new displays at 60 FPS. Loading settings below restores the player's cap.
+	if DisplayServer.get_name() != "headless":
+		v.fps_cap = FPS_CAPS.find(60)
 	if OS.has_feature("web"):
 		v.mountain_clouds = 1
 		v.water = 1  # (a browser starts on Medium water, until the player picks)

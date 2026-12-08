@@ -403,6 +403,8 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 #endif
 global uniform float rain_wet;  // (Atmosphere._wet_tick)
+// (Waterside's stones and drift: the water's level, by which they're wet; none for the rest)
+uniform float water_level = -1000.0;
 global uniform float snow_cover;
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
@@ -416,7 +418,8 @@ void vertex() {
 	vec2 at = (o.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float here = terrain_height(deform_tex, at);
 	// gone where a shell has dug the ground out from under it, or a trench has
-	bool dug = here - terrain_geology(deform_tex, at) < -0.12;
+	// (a river's bed is dug out of the ground too, and its stones lie in it)
+	bool dug = water_level < -900.0 && here - terrain_geology(deform_tex, at) < -0.12;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	dug = dug || texture(trench_mask, at).r > 0.5;
 #endif
@@ -450,6 +453,15 @@ void fragment() {
 	// apart from the soil it lies on)
 	col *= 0.85 + 0.35 * smoothstep(0.3, 0.9, up.y);
 	col *= 1.0 - rain_wet * 0.35;
+	float lapped = 0.0;
+	if (water_level > -900.0) {
+		// by the water a stone is wet and dark to a hand's breadth above it,
+		// and slimed green below
+		float over = wpos.y - water_level;
+		lapped = 1.0 - smoothstep(0.02, 0.14, over);
+		col *= mix(1.0, 0.5, lapped * (1.0 - rain_wet * 0.5));
+		col = mix(col, vec3(0.028, 0.042, 0.02), smoothstep(0.0, -0.3, over) * 0.55);
+	}
 	if (snow_cover > 0.0) {
 		col = mix(col, vec3(0.78, 0.8, 0.85), snow_cover * smoothstep(0.35, 0.8, up.y));
 	}
@@ -457,7 +469,7 @@ void fragment() {
 		col = mix(col * 12.92, 1.055 * pow(max(col, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col));
 	}
 	ALBEDO = col;
-	ROUGHNESS = mix(0.9, 0.5, rain_wet);
+	ROUGHNESS = mix(mix(0.9, 0.5, rain_wet), 0.28, lapped);
 	AO = mix(0.6, 1.0, smoothstep(0.0, 0.6, low));
 	AO_LIGHT_AFFECT = 0.4;
 	// CLOUD_FRAGMENT cloud_sun(wpos)

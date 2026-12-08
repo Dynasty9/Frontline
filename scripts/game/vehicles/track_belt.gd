@@ -174,7 +174,7 @@ func stir_dust(speed: float) -> void:
 		var i := centers.size() - 3 if speed > 0.0 else 0
 		dust.position = Vector3(0, wheel_nodes[i].position.y - radii[i] + 0.05, centers[i].z)
 	if moving != Vfx.is_emitting(dust):
-		Vfx.set_emitting(dust, moving)
+		Vfx.set_dust(dust, moving)
 
 
 func _point(offset: float) -> Vector2:

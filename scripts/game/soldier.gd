@@ -1122,7 +1122,9 @@ func _alive(dt: float) -> void:
 			return
 	match task:
 		"":
-			_fight_tick(dt)
+			var fight_dt := _fight_dt(dt)
+			if fight_dt > 0.0:
+				_fight_tick(fight_dt)
 		"rescue":
 			_rescue_tick(dt)
 		"escort":
@@ -1304,15 +1306,20 @@ func scan_candidates() -> Array:
 					continue  # (out in the dark, and not giving himself away)
 				out.append([dd, e])
 		return out
-	var limit := maxf(r, 85.0) ** 2
+	var infantry_range_sq := r * r
+	var limit := infantry_range_sq if world.vehicles.is_empty() else maxf(r, 85.0) ** 2
 	var cell := Vector2i(floori(p.x / World.HCELL), floori(p.z / World.HCELL))
-	for offset: Vector2i in world.perception_cells:
-		var key := cell + offset
+	for i in world.perception_cells.size():
+		if world.perception_min_d2[i] > limit:
+			break
+		var key := cell + world.perception_cells[i]
 		var dx := maxf(0.0, absf((key.x + 0.5) * World.HCELL - p.x) - World.HCELL * 0.5)
 		var dz := maxf(0.0, absf((key.y + 0.5) * World.HCELL - p.z) - World.HCELL * 0.5)
 		if dx * dx + dz * dz > limit:
 			continue
-		var bucket: Array = world._uhash.get(key, [])
+		if not world._uhash.has(key):
+			continue
+		var bucket: Array = world._uhash[key]
 		for e: Entity in bucket:
 			if e.gone or e.team == team or e.team < 0:
 				continue
@@ -1323,7 +1330,7 @@ func scan_candidates() -> Array:
 				continue
 			if e is Soldier:
 				var s := e as Soldier
-				if s.life != Life.ALIVE and s.life != Life.DOWNED:
+				if d2 > infantry_range_sq or (s.life != Life.ALIVE and s.life != Life.DOWNED):
 					continue
 				if s.life == Life.DOWNED and world.time - s.last_shot_t > 2.0:
 					continue
@@ -1770,6 +1777,46 @@ func _settle_y_work(dt: float) -> void:
 	settled.y = lerpf(position.y, base_y + _ground(), 1.0 - exp(-dt * 8.0))
 	if settled != position:
 		position = settled
+
+
+## A man at a halt with nothing happening round him (no enemy seen, none
+## reported to his squad, no fire, no reload, nothing to do but keep watch)
+## changes nothing anyone could see from one thirtieth of a second to the
+## next. So his fight tick (posture, the weapon, facing his sector, idling)
+## runs every third tick, on all the time gathered meanwhile. The moment
+## anything happens he's back on every tick, at once. Half or more of
+## a big battle's men are like this at any moment, and the fight tick is the
+## largest part of what a man costs.
+const QUIET_EVERY := 3
+var _quiet_dt := 0.0
+var _quiet_n := -1
+
+
+## The time this tick's fight tick should cover: 0 to skip it.
+func _fight_dt(dt: float) -> float:
+	if not _is_quiet():
+		var all := _quiet_dt + dt
+		_quiet_dt = 0.0
+		return all
+	if _quiet_n < 0:
+		_quiet_n = eid % QUIET_EVERY  # spread the men across the three ticks
+	_quiet_n += 1
+	_quiet_dt += dt
+	if _quiet_n % QUIET_EVERY != 0:
+		return 0.0
+	var all := _quiet_dt
+	_quiet_dt = 0.0
+	return all
+
+
+func _is_quiet() -> bool:
+	return mounted == null and riding == null and not is_moving() \
+		and _prone_back_goal == Vector3.INF and _prone_settle <= 0.0 \
+		and target == null and vis_targets.is_empty() and forced_target == null \
+		and suppression <= 0.0 and hit_dirt_t <= 0.0 and reload_t <= 0.0 \
+		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
+		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
+		and (squad == null or (squad.cover_fire_until <= world.time and not squad.in_combat()))
 
 
 func _fight_tick(dt: float) -> void:

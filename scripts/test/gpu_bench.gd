@@ -44,6 +44,8 @@ const EXTRA := [
 const PROBES := [
 	["wet_lights", "Wet-road reflections off"],  # (WetLights: the lights smeared down wet roads)
 	["trample", "Grass trample off"],  # (GrassTrample: the grass bent round men)
+	["unit_shade", "Shade under men and vehicles off"],  # (UnitShade: the ground's shade round what stands on it)
+	["mesh_lod", "Levels of detail off"],  # (every mesh drawn whole: the viewport's LOD threshold at 0)
 ]
 const CONTROL := "scale"
 ## Do not toggle these in a frozen scene and mistake the settled frames for
@@ -200,8 +202,26 @@ func _put(key: String, v: Variant) -> void:
 
 
 ## The object a probe switches, or null (a setting, or nothing to switch here).
+## The levels of detail switched for the whole view, as a probe.
+class LodSwitch:
+	var vp: Viewport
+	var keep := 1.0
+	var on := true:
+		set(v):
+			on = v
+			vp.mesh_lod_threshold = keep if v else 0.0
+
+var _lod_switch: LodSwitch
+
+
 func _probe(key: String) -> Object:
 	match key:
+		"mesh_lod":
+			if _lod_switch == null:
+				_lod_switch = LodSwitch.new()
+				_lod_switch.vp = get_viewport()
+				_lod_switch.keep = get_viewport().mesh_lod_threshold
+			return _lod_switch
 		"wet_lights":
 			var atmo: Object = world.get("atmo")
 			var air: Object = atmo.get("air") if atmo else null
@@ -210,6 +230,8 @@ func _probe(key: String) -> Object:
 			var atmo: Object = world.get("atmo")
 			var grass: Object = atmo.get("grass") if atmo else null
 			return grass.get("trample") if grass else null
+		"unit_shade":
+			return world.get("unit_shade")
 	return null
 
 
