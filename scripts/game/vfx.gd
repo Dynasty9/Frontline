@@ -948,6 +948,7 @@ var flame_mat: ShaderMaterial
 var grass_flame_mat: ShaderMaterial
 var fire_light := 1.0  # how much a fire lights its surroundings (far more at night)
 var _char_shader: Shader
+var _burn_shader: Shader
 var _smoulders: Array = []  # [holder, t, secs]
 var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
 ## Embers: ground a grass fire has burnt over smoulders for a while after the
@@ -1344,7 +1345,14 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
 	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
 	add_child(h)
-	h.global_position = Vector3(p.x, 0.25, p.z)
+	# (on the ground where it burns, which may be a hillside)
+	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
+	# the ground itself: a glowing line where the flames meet the grass and
+	# black, ember-flecked ground behind it (drawn on every setting: without
+	# it the flames stand on green grass)
+	var burn := _burn_disc(r * 1.12, h.global_position)
+	h.add_child(burn)
+	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
 	pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	pm_set(fl, &"emission_ring_axis", Vector3.UP)
@@ -1384,6 +1392,42 @@ func ground_fire(p: Vector3, r: float, life: float) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## The ground under a grass fire, out to `r` round `centre` (draped over the
+## ground there): charred black inside the fire's front, a ragged glowing line
+## along the front itself, embers dying out behind it. BURN_SHADER draws it
+## from the front's radius, which the fire sets as it spreads.
+func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
+	const RINGS := 7
+	const SEGS := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ri in RINGS:
+		for si in SEGS:
+			var quad: Array[Vector2] = []
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var a := float(si + c.x) * TAU / float(SEGS)
+				var d := r * float(ri + c.y) / float(RINGS)
+				quad.append(Vector2(cos(a), sin(a)) * d)
+			for q: Vector2 in quad:
+				var y := 0.0
+				if world:
+					y = world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
+				st.add_vertex(Vector3(q.x, y + 0.06, q.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _burn_shader == null:
+		_burn_shader = Shader.new()
+		_burn_shader.code = BURN_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _burn_shader
+	m.set_shader_parameter(&"noise_tex", noise_tex)
+	m.set_shader_parameter(&"front", 0.0)
+	m.set_shader_parameter(&"seed", randf() * 10.0)
+	mi.material_override = m
+	return mi
 
 
 ## Something burnt through falls in: a shower of sparks and a gust of ash and
@@ -2360,10 +2404,15 @@ func _view_process(dt: float) -> void:
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
 			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(_rig_clock, float(i) * 0.37)
 		pm_set(gfl, &"emission_ring_radius", ring)
+		var burn: MeshInstance3D = hg.get_meta(&"burn", null)
+		if burn:
+			var bm := burn.material_override as ShaderMaterial
+			bm.set_shader_parameter(&"front", ring)
+			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
 		# the same flames to the metre of front as it lengthens
 		var heat := 1.0 if int(gf[4]) == 0 else 0.4
 		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
-		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.82)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
 			gf[4] = 1
@@ -2637,6 +2686,51 @@ void fragment() {
 	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
 	ALBEDO = col * intensity;
 	ALPHA = clamp(a * COLOR.a * opacity, 0.0, 1.0);
+}
+"""
+
+
+## The ground a grass fire has burnt over (Vfx._burn_disc). A real grass fire
+## is a thin line of flame working out across the field, bright where the
+## grass is going up, black ground behind it with embers winking out in the
+## ash, the line itself ragged where the grass grew thicker or thinner.
+const BURN_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float front = 0.0;  // the fire front's radius
+uniform float heat = 1.0;  // dies away as the fire burns out
+uniform float seed = 0.0;
+varying vec2 lp;
+
+void vertex() {
+	lp = VERTEX.xz;
+}
+
+void fragment() {
+	float d = length(lp);
+	float ang = atan(lp.y, lp.x);
+	// (ragged: further on where the grass carried it better)
+	float rag = texture(noise_tex, vec2(ang * 0.32 + seed, seed * 0.7)).r - 0.5;
+	float rag2 = texture(noise_tex, vec2(ang * 1.3 + seed * 1.7, 0.37)).g - 0.5;
+	float f = front * (1.0 + rag * 0.14) + rag2 * 0.18;
+	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
+	float n = texture(noise_tex, wp * 0.21).r;
+	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
+	// burnt: black, browner and patchy towards its edge
+	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d + (n - 0.5) * 0.5);
+	vec3 col = mix(vec3(0.012, 0.011, 0.01), vec3(0.05, 0.04, 0.03), smoothstep(f - 1.2, f, d) * 0.7 + n * 0.3);
+	// the fire line: a narrow glowing band just inside the front, flickering
+	float line = smoothstep(f - 0.55, f - 0.12, d) * (1.0 - smoothstep(f - 0.1, f + 0.06, d));
+	float flick = 0.55 + 0.45 * sin(TIME * 7.0 + ang * 9.0 + g * 8.0);
+	// embers behind it: specks dying out the further the front has gone on
+	float speck = smoothstep(0.62, 0.8, g) * (1.0 - smoothstep(0.4, 2.2, f - d));
+	vec3 glow = vec3(1.0, 0.3, 0.05) * (line * (2.2 + 1.6 * flick) + speck * 1.4 * (0.6 + 0.4 * flick)) * heat;
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.05;
+	EMISSION = glow * step(0.001, front);
+	ALPHA = burnt * 0.92 * step(0.001, front);
 }
 """
 
