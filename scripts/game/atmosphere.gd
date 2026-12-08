@@ -1497,6 +1497,10 @@ func apply_settings() -> void:
 	env.glow_enabled = s.get_v("glow")
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
+	# Blending the cascades filters the shadow in two of them for every pixel in
+	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
+	# below Ultra that hand-over is a line instead of a fade.
+	sun.directional_shadow_blend_splits = sh >= 3
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
