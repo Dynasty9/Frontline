@@ -947,7 +947,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   with its crew swimming out. The crossing is gone from the map - the deck is lifted off the water, so routes go
   round by the next bridge or ford, and boats can now pass under where it stood - until engineers of either side
   mend it, working from the banks (right-click a fallen bridge with engineers selected). A quay can't be brought
-  down. Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
+  down. Anyone already on his way over it is told at once (`Structure._reroute`): every man and vehicle whose
+  route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
+  Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
   Engineers can blow a standing bridge too, anybody's (`Blow bridge` on their command card, or the key, then click the
   bridge: `Squad.order_demolish`). They go out onto the middle spans and lay charges under them, the work taking
@@ -1926,8 +1928,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   tones, the darkest cloth most, as RTS games draw their men. He is posed at his own size and scaled once posed, so
   the rifle and foot rigs work in true metres; only the picture changes, never sight, cover or fire. Up close, in
   the Field Manual and in photo mode he is as he is. Men hidden by fog of war or concealment aren't drawn at all,
-  so it gives nobody away. Vehicles keep their own size and colours: they read by their shape. Both renderers;
-  `FL_DEBUG_UNIT_VIEW=0` turns it off for comparisons.
+  so it gives nobody away. Vehicles keep their own size and colours: they read by their shape. Over the same
+  distances each side's men take on a little of its key colour (`Mats.MAN_KEYS`: steel blue for the Coalition, sand
+  for the Rebels), most on the faces that catch the sky and matched to the cloth's own brightness, so whose squad
+  is whose reads without the markers. Both renderers; `FL_DEBUG_UNIT_VIEW=0` turns both off for comparisons.
 - **Smoke and dust throw shadows** (`smoke_shadow.gd`): a smoke screen, a shell's dust cloud, a burning house's
   column, a barrage's pall and a column's road dust each shade the ground, the soldiers, vehicles and trees under
   them and the sunlit haze, so the sun's shafts stop at the smoke. Everything smoking is laid down as a soft blob of

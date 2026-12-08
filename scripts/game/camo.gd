@@ -402,8 +402,8 @@ static var _swat_mats := {}
 ## The material for one surface of the imported character (0 the body, 1
 ## its kit), printed in `pattern` ("" for its own grey print) with the black
 ## kit in `gear` (or left black).
-static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant) -> ShaderMaterial:
-	var key := "%d|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear)]
+static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant, side_key := Vector3(-1, -1, -1)) -> ShaderMaterial:
+	var key := "%d|%s|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear), str(side_key)]
 	if _swat_mats.has(key):
 		return _swat_mats[key]
 	if _swat_shader == null:
@@ -415,6 +415,7 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 	m.set_shader_parameter("normal_tex", original.normal_texture)
 	m.set_shader_parameter("noise_tex", Mats.noise_tex())
 	m.set_shader_parameter("body", surface == 0)
+	m.set_shader_parameter("man_key", side_key)  # (his side's colour from afar: Mats.MAN_KEYS)
 	if gear is Color:
 		m.set_shader_parameter("recolour_gear", true)
 		m.set_shader_parameter("gear", gear)

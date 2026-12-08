@@ -750,9 +750,18 @@ func pick(screen: Vector2) -> Entity:
 			if d < bd:
 				bd = d
 				best = e
-	if best:
-		return best
-	return _pick_structure(screen)
+	var st := _pick_structure(screen)
+	if best and st:
+		# a man (or a vehicle) wholly behind the building the cursor is on is
+		# hidden by it: the click means the building. One in front of it, or
+		# in its yard, is still the one taken. (Behind its body, the footprint
+		# by its height: a mast or an aerial hides no one.)
+		var o := cam.project_ray_origin(screen)
+		var exit := _ray_footprint(st, o, cam.project_ray_normal(screen)).y
+		if exit == INF or o.distance_to(best.position) <= exit + 0.5:
+			return best
+		return st
+	return best if best else st
 
 
 ## How tall a building stands for the cursor: the walls and roof you click on,
@@ -794,15 +803,16 @@ func _pick_structure(screen: Vector2) -> Structure:
 			return owner_st
 	# then the space a building takes up: a yard inside its fence, a net, a minefield
 	var mid := o + d * ((t_top + t_g) * 0.5)
-	var reach := Defs.flat(d * (t_g - t_top)).length() * 0.5 + 2.0
+	# (+ PICK_SPILL: what's drawn of a building reaches past the radius its
+	# footprint gives it, an aerial or a porch roof)
+	var reach := Defs.flat(d * (t_g - t_top)).length() * 0.5 + 2.0 + PICK_SPILL
 	var hits: Array = []  # [structure, entry, exit]
 	var near_exit := INF
 	var near_t := INF
 	for st: Structure in world.structures_near(mid, reach):
 		if not _pickable(st):
 			continue
-		var h: float = PICK_H.get(st.skind, st._vis_height())
-		var span := _ray_box(o - st.position, d, st.yaw, st.foot + Vector2(0.4, 0.4), h + 0.3)
+		var span := _ray_pick_box(st, o, d)
 		if span.x == INF:
 			continue
 		hits.append([st, span.x, span.y])
@@ -821,6 +831,45 @@ func _pick_structure(screen: Vector2) -> Structure:
 
 
 var _ray_q: PhysicsRayQueryParameters3D
+const PICK_SPILL := 4.0
+
+
+## Where the cursor's ray (from `o` along `d`) enters and leaves the box a
+## building is picked by (Structure.pick_box: all of it that's drawn), or
+## INF, INF if it misses. Without a model (no view) the footprint by height.
+func _ray_pick_box(st: Structure, o: Vector3, d: Vector3) -> Vector2:
+	if st.model == null or not st.is_inside_tree():
+		return _ray_footprint(st, o, d)
+	var box := st.pick_box()
+	var inv := st.global_transform.affine_inverse()
+	return _ray_aabb(inv * o, inv.basis * d, box)
+
+
+## The same for the building's body: its footprint, by the height it stands.
+func _ray_footprint(st: Structure, o: Vector3, d: Vector3) -> Vector2:
+	var h: float = PICK_H.get(st.skind, st._vis_height())
+	return _ray_box(o - st.position, d, st.yaw, st.foot + Vector2(0.4, 0.4), h + 0.3)
+
+
+## Where a ray enters and leaves an axis-aligned box (slab test), as distances
+## along `d`; INF, INF if it misses or the box is all behind it.
+static func _ray_aabb(o: Vector3, d: Vector3, box: AABB) -> Vector2:
+	var mn := box.position
+	var mx := box.end
+	var t0 := 0.0
+	var t1 := INF
+	for i in 3:
+		if absf(d[i]) < 1e-6:
+			if o[i] < mn[i] or o[i] > mx[i]:
+				return Vector2(INF, INF)
+			continue
+		var a := (mn[i] - o[i]) / d[i]
+		var b := (mx[i] - o[i]) / d[i]
+		t0 = maxf(t0, minf(a, b))
+		t1 = minf(t1, maxf(a, b))
+		if t0 > t1:
+			return Vector2(INF, INF)
+	return Vector2(t0, t1)
 
 
 ## A building the cursor can pick: a side's own works, or a town (not the
@@ -839,22 +888,7 @@ static func _ray_box(rel: Vector3, d: Vector3, yaw: float, half: Vector2, h: flo
 	# into the building's frame (the axes Defs.point_in_obb uses)
 	var lo := Vector3(rel.x * c - rel.z * s, rel.y, rel.x * s + rel.z * c)
 	var ld := Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
-	var mn := Vector3(-half.x, -1.0, -half.y)
-	var mx := Vector3(half.x, h, half.y)
-	var t0 := 0.0
-	var t1 := INF
-	for i in 3:
-		if absf(ld[i]) < 1e-6:
-			if lo[i] < mn[i] or lo[i] > mx[i]:
-				return Vector2(INF, INF)
-			continue
-		var a := (mn[i] - lo[i]) / ld[i]
-		var b := (mx[i] - lo[i]) / ld[i]
-		t0 = maxf(t0, minf(a, b))
-		t1 = minf(t1, maxf(a, b))
-		if t0 > t1:
-			return Vector2(INF, INF)
-	return Vector2(t0, t1)
+	return _ray_aabb(lo, ld, AABB(Vector3(-half.x, -1.0, -half.y), Vector3(half.x * 2.0, h + 1.0, half.y * 2.0)))
 
 
 func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:

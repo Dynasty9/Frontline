@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/pick-whole-buildings.md",
+  "summary": "A building is picked by a box fitted round everything drawn of it, and men hidden behind a building no longer take the click meant for it.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An input change with nothing new to see. Measured with a temporary pixel sweep (every 8 px, Low preset, 1422x800): for each building, the share of its actually drawn pixels (ray against its triangles) that the cursor picks it on. Showroom (--scenario=showroom --static): bunker 76% to 100% at default zoom and 67% to 100% zoomed out, medic tent 92/83% to 100%, HQ depot 92% to 100%, research post 97% to 100%, every other base building and work 100% before and after. AI battle seed 3 at 20 s: depot 90-92% to 100%; FOB 93% both, the rest being men in front of it, who still take the click.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

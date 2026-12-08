@@ -198,15 +198,18 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 		"hash":
 			return {"t": w.time, "hash": _hash(w), "entities": w.entities.size()}
 		"hurt":
-			# damage done to a soldier or a vehicle outright: what no order can
-			# arrange on cue (a commander killed, the vehicle he's in knocked out)
+			# damage done to a soldier, a vehicle or a structure outright: what no
+			# order can arrange on cue (a commander killed, the vehicle he's in
+			# knocked out, the bridge he's driving for blown)
 			var e: Entity = w.entities.get(int(req.get("entity", 0)))
 			if e is Soldier:
 				e.take_damage(float(req.get("amount", 9999.0)), null, Vector3.UP, "bullet")
 			elif e is Vehicle:
 				e.take_damage(float(req.get("amount", 99999.0)), null)
+			elif e is Structure:
+				e.take_damage(float(req.get("amount", 99999.0)), null)
 			else:
-				return {"ok": false, "error": "hurt which soldier or vehicle? (entity)"}
+				return {"ok": false, "error": "hurt which soldier, vehicle or structure? (entity)"}
 			return {"t": w.time, "hp": e.hp}
 	return {"ok": false, "error": "unknown command: %s" % cmd}
 
