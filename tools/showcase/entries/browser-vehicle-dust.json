@@ -7,7 +7,8 @@
   "source_ref": "this branch's working tree, with dust_haze_mat's body at 1.6 (before) and 2.8 (after) under gl_compatibility; Godot 4.7.2",
   "capture": {
     "renderer": "Godot 4.7.2 Compatibility (tools/launch.py web), 960x540, --fixed-fps 30",
-    "shot": "--scenario=convoy --seed=1 --nohud --focus=0,20 --zoom=40 --pitch=-30 --shot-at=10"
+    "shot": "--scenario=convoy --seed=1 --nohud --focus=0,20 --zoom=40 --pitch=-30 --shot-at=10",
+    "detail": "a crop of the after shot"
   },
   "validation": [
     "The convoy scenario renders under the Compatibility renderer with no shader or script errors"
@@ -24,6 +25,10 @@
     {
       "file": "changelog/unreleased/browser-vehicle-dust/before.jpg",
       "sha256": "5b07d3edde10dd1e910670ab1b1240e976e3e61f81fbb63350cef8f6849786a1"
+    },
+    {
+      "file": "changelog/unreleased/browser-vehicle-dust/detail.jpg",
+      "sha256": "b4f7e435ecb473886f91c6416b414cf53dd0f2d713525633a8ac757e12b1a70a"
     }
   ],
   "output": null
