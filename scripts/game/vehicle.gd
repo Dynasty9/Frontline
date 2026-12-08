@@ -76,6 +76,9 @@ var dest_fob: Structure = null
 var src_town: Structure = null  # a town's truck: the town it carries supply from (else it runs from HQ)
 var cargo := 0  # what it's carrying
 var returning := false
+## A lorry that had to find its own way round something on the way out: the
+## road home it came by, to go back on (see _reroute_truck).
+var _road_home := PackedVector3Array()
 var blocked_t := 0.0
 var _stuck_p := Vector3.ZERO
 var _stuck_t := 0.0
@@ -978,7 +981,15 @@ func sim(dt: float) -> void:
 	if piloted:
 		_pilot_tick(dt)
 	elif b == "supply":
+		var truck_yaw := rotation.y
+		var before_truck := position
 		_truck_tick(dt)
+		if before_truck != position or truck_yaw != rotation.y:
+			_settle_hull(before_truck, truck_yaw, false)
+		smash_t -= dt
+		if smash_t <= 0.0:
+			smash_t = 0.15
+			_smash()
 	elif b == "lift_heli":
 		if vdef.get("supply", false):
 			_heli_tick(dt)
@@ -1008,31 +1019,8 @@ func sim(dt: float) -> void:
 		var before_drive := position
 		_drive(dt)
 		var crushes := is_tracked() and not is_light()
-		if crushes and (before_drive != position or hull_yaw != rotation.y):
-			var end_p := position
-			var end_yaw := rotation.y
-			var end_speed := speed
-			var end_turn := yaw_rate
-			if _resolve_hull(before_drive, hull_yaw) and before_drive != end_p and hull_yaw != end_yaw:
-				# Turning and moving at once, the hull caught something (the end
-				# of a bridge's parapet, a wall's corner): a driver still has the
-				# turn on the spot, or the straight move, whichever clears it.
-				# Stopping dead for the pair of them, he never got either and
-				# sat there nosed against it.
-				var held_p := position
-				var held_yaw := rotation.y
-				position = before_drive
-				rotation.y = end_yaw
-				if not _resolve_hull(before_drive, hull_yaw):
-					yaw_rate = end_turn
-				else:
-					position = end_p
-					rotation.y = hull_yaw
-					if not _resolve_hull(before_drive, hull_yaw):
-						speed = end_speed
-					else:
-						position = held_p
-						rotation.y = held_yaw
+		if before_drive != position or hull_yaw != rotation.y:
+			_settle_hull(before_drive, hull_yaw, crushes)
 		if b == "tank" and _target_ok():
 			var available := maxf(0.0, float(motion_profile().traverse) - absf(_traverse)) * dt
 			var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
@@ -1507,7 +1495,7 @@ func _move_by(v: Vector3, dt: float) -> void:
 			yaw_rate *= 0.5
 		return
 	np.y = world.terrain.landform.height(np)
-	if world.nav.can_step(position, np, true, is_tracked()):
+	if world.nav.can_step(position, np, true, is_tracked()) or _in_blocked_cell(np):
 		position = np
 	else:
 		# scrape along whatever we hit instead of stopping dead
@@ -1520,6 +1508,19 @@ func _move_by(v: Vector3, dt: float) -> void:
 		elif world.nav.can_step(position, sx, true, is_tracked()):
 			position = sx
 		speed *= 0.6
+
+
+## Standing in a cell the vehicle grid calls blocked (shoved there by a
+## blast, a building put up round it, a wreck left beside it), every step
+## from it is into blocked cells too, and it could never move again: it
+## sat there for the rest of the battle. It may drive while it's in one,
+## as long as it stays on the map and out of deep water; the hull sweep
+## (_settle_hull) still keeps it out of the walls themselves.
+func _in_blocked_cell(np: Vector3) -> bool:
+	if world.nav.vkind_at(position, is_tracked()) != Nav.SOLID or not Defs.in_map(np, 4.0):
+		return false
+	var water: WaterMap = world.terrain.world.water
+	return water == null or not water.too_deep(np)
 
 
 func _drive(dt: float) -> void:
@@ -1616,9 +1617,42 @@ func _face(dt: float) -> void:
 		turret_yaw -= step  # tanks stabilize across every driving manoeuvre in sim()
 
 
+## After a tick's move: the whole hull, not just its middle, has to fit where
+## it went. The route keeps the middle of a vehicle a pad's width off every
+## wall (Nav.PAD_VEH), but a lorry is three times as long as that: steering
+## round a corner or nosing up to a building, the cab or the tailboard went
+## through the wall, and wedged there. Only heavy tracked hulls were swept;
+## now every ground vehicle is (`crush`: it flattens what it meets).
+func _settle_hull(before: Vector3, before_yaw: float, crush: bool) -> void:
+	var end_p := position
+	var end_yaw := rotation.y
+	var end_speed := speed
+	var end_turn := yaw_rate
+	if _resolve_hull(before, before_yaw, crush) and before != end_p and before_yaw != end_yaw:
+		# Turning and moving at once, the hull caught something (the end
+		# of a bridge's parapet, a wall's corner): a driver still has the
+		# turn on the spot, or the straight move, whichever clears it.
+		# Stopping dead for the pair of them, he never got either and
+		# sat there nosed against it.
+		var held_p := position
+		var held_yaw := rotation.y
+		position = before
+		rotation.y = end_yaw
+		if not _resolve_hull(before, before_yaw, crush):
+			yaw_rate = end_turn
+		else:
+			position = end_p
+			rotation.y = before_yaw
+			if not _resolve_hull(before, before_yaw, crush):
+				speed = end_speed
+			else:
+				position = held_p
+				rotation.y = held_yaw
+
+
 ## Sweep the corners as well as the centre. A long tick, reversing or pivoting
 ## can all put a track into a wall before the vehicle's navigation cell changes.
-func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
+func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 	var size := _hull_size()
 	var half := Vector2(size.x, size.z) * 0.5
 	var travel := position.distance_to(start)
@@ -1641,18 +1675,27 @@ func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
 				continue
 			var friendly := st.team == team and st.is_player_building()
 			if st.smashable and not st.indestructible and not friendly:
-				if st.skind != "rubble":
+				# (on wheels it doesn't roll over it: it shoves it down, as
+				# _smash has it, or the route takes it round)
+				if crush and st.skind != "rubble":
 					crushed.append(st)
 				continue
 			for part in st.nav_parts():
 				if part.v != Nav.SOLID or not Defs.obb_overlap(c, half, heading, part.c, part.h, part.yaw):
 					continue
-				if not st.indestructible and not friendly and st.skind in ["barracks", "factory", "research", "medic_tent", "dock"]:
+				if crush and not st.indestructible and not friendly and st.skind in ["barracks", "factory", "research", "medic_tent", "dock"]:
 					crushed.append(st)
 					break
-				# A vehicle already intersecting a solid when placed can back out.
+				# A vehicle already into a solid (put down there, swung into it
+				# turning, a building gone up round it) may work its way out,
+				# or along it, so long as it gets no further in. (Moving its
+				# middle away from the solid's was all it was allowed, and a
+				# lorry with its tailboard in the corner of the FOB it had
+				# come to, its road running past the FOB, could do neither:
+				# it sat there.)
 				var old := Vector2(previous.x, previous.z)
-				if c.distance_squared_to(part.c) > old.distance_squared_to(part.c) and Defs.obb_overlap(old, half, previous_yaw, part.c, part.h, part.yaw):
+				var was := Defs.obb_depth(old, half, previous_yaw, part.c, part.h, part.yaw)
+				if was > 0.0 and Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= was + 0.001:
 					continue
 				position = previous
 				rotation.y = previous_yaw
@@ -1671,6 +1714,8 @@ func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
 	return false
 
 
+const WALLS := ["tall_wall", "house_wall", "concrete_wall"]
+
 func _smash() -> void:
 	if speed < 0.5 and weight() < 2:
 		return
@@ -1683,7 +1728,7 @@ func _smash() -> void:
 		if st.team == team and st.is_player_building():
 			continue
 		if Defs.obb_overlap(c, half, rotation.y, Vector2(st.position.x, st.position.z), st.foot, st.yaw):
-			if is_light() and st.skind in ["tall_wall", "house_wall", "concrete_wall"]:
+			if is_light() and st.skind in WALLS:
 				continue
 			st.smash(self)
 			world.stat("smash")
@@ -4064,7 +4109,11 @@ func _truck_tick(dt: float) -> void:
 		if not returning:
 			world.rules.truck_arrived(self)
 			returning = true
-			route.reverse()
+			if _road_home.is_empty():
+				route.reverse()
+			else:
+				route = _road_home
+				_road_home = PackedVector3Array()
 			route_i = 1
 			speed = 0.0
 			return
@@ -4078,7 +4127,60 @@ func _truck_tick(dt: float) -> void:
 			world.rules.truck_blocked(self)
 		return
 	blocked_t = 0.0
+	if _unstick_t > 0.0:
+		# backing off what it's hung up on before it sets off again
+		_unstick_t -= dt
+		speed = move_toward(speed, -2.6, 8.0 * dt)
+		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
+		_move_by(Defs.dir_of(rotation.y) * speed, dt)
+		return
+	_truck_watch(dt)
 	route_i = _follow(route, route_i, dt, float(vdef.speed))
+
+
+## The lorry's watchdog. Its road was laid when the FOB went up; since then a
+## wreck may lie across it, a building may stand on it, or the driver may
+## have got himself wedged at a corner. It never looked again: it sat there
+## with its engine running, and the FOB starved. Getting nowhere for a few
+## seconds, the driver backs off and finds his own way round to where the
+## road was taking him.
+func _truck_watch(dt: float) -> void:
+	if Defs.flat(position - _stuck_p).length() > 1.5:
+		_stuck_p = position
+		_stuck_t = 0.0
+		return
+	_stuck_t += dt
+	if _stuck_t < 4.0:
+		return
+	_stuck_t = 0.0
+	if Defs.flat(route[route.size() - 1] - position).length() < _hull_size().z * 0.5 + 2.5:
+		# pulled up against the FOB (or the depot) it was making for, the
+		# spot at the end of its road a cab's length further in: it's there
+		route_i = route.size()
+		world.stat("truck_pulled_up")
+		return
+	world.stat("truck_unstick")
+	_unstick_t = 1.2
+	if not _reroute_truck():
+		# no way through at all (a wreck across a lane between walls): the
+		# side hears its road is cut, and the driver keeps trying
+		world.rules.truck_blocked(self)
+
+
+func _reroute_truck() -> bool:
+	var goal := route[route.size() - 1]
+	var path := world.nav.find_path(position, goal, true)
+	if path.is_empty():
+		return false
+	if not returning and _road_home.is_empty():
+		_road_home = route.duplicate()
+		_road_home.reverse()
+	var fresh := PackedVector3Array([Defs.flat(position)])
+	fresh.append_array(path)
+	route = fresh
+	route_i = 1
+	world.stat("truck_reroute")
+	return true
 
 
 func _road_blocked() -> bool:
@@ -4183,10 +4285,10 @@ func _pilot_move(inp: PilotInput, dt: float) -> void:
 	if is_air():
 		_sling_tick(dt)
 	elif not is_boat():
-		if is_tracked() and not is_light():
-			if before != position or hull_yaw != rotation.y:
-				_resolve_hull(before, hull_yaw)
-		else:
+		var crushes := is_tracked() and not is_light()
+		if before != position or hull_yaw != rotation.y:
+			_settle_hull(before, hull_yaw, crushes)
+		if not crushes:
 			smash_t -= dt
 			if smash_t <= 0.0:
 				smash_t = 0.15

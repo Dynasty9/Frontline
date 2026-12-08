@@ -595,7 +595,15 @@ func route_to(f: Structure) -> PackedVector3Array:
 	if cur == null or cur.skind != "depot":
 		return out
 	for c in chain:
-		out.append_array(c.road)
+		var leg: PackedVector3Array = c.road
+		# Each FOB's road runs from just outside the one before it, and that
+		# one's own road ends at its near side: put end to end, the two were
+		# joined by a straight line through the FOB, and a lorry for a FOB
+		# further up the chain drove through the one on the way (and back),
+		# or stuck in its walls. It goes round by the way a vehicle can.
+		if not out.is_empty() and not leg.is_empty() and not world.nav.can_step(out[out.size() - 1], leg[0], true):
+			out.append_array(world.nav.find_path(out[out.size() - 1], leg[0], true))
+		out.append_array(leg)
 	return out
 
 

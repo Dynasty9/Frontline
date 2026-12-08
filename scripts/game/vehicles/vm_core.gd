@@ -15,7 +15,7 @@ extends RefCounted
 ## helicopters at 0.65 (as the originals were), the rest at full scale.
 
 ## Every model key this file builds.
-## ("m35" is the fallback truck on its own, whoever's convoy it is.)
+## ("m35" is the supply convoy's truck, "truck", under its own name.)
 const KEYS: Array[String] = ["tank", "old_tank", "technical", "aa_tech", "humvee", "ifv", "btr", "apc", "gunship", "heli", "truck", "m35"]
 
 const X90 := Vector3(PI / 2, 0, 0)  # a cylinder lying along Z (barrels)
@@ -48,11 +48,12 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_apache(k, team)
 		"heli":
 			_blackhawk(k, team)
-		"truck":
-			# the convoy proper is the HEMTT or the Zamak (as the original did)
-			if not ((team == 0 and VmNato.build(k, "hemtt_cargo", team, seed)) or (team == 1 and VmIndep.build(k, "zamak_cargo", team, seed))):
-				_truck(k, team)
-		"m35":
+		"truck", "m35":
+			# The supply convoy runs the M35, under seven metres, in each side's
+			# colours. (It was the ten-metre HEMTT and the eight-metre Zamak,
+			# drawn round a hull a lorry's length shorter: their ends hung
+			# through the walls they passed, and FOB and village roads had no
+			# room to turn them.)
 			_truck(k, team)
 		_:
 			return false
