@@ -10,15 +10,26 @@ uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float sun_energy = 1.5;
 uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
 uniform float amb_energy = 0.6;
-instance uniform vec3 local_light = vec3(3.0, 2.8, 2.3);
+// how much of the light it's given a cloud sends back: the bakes' light
+// reaches deep into a cloud, so pale dust needs less than dark smoke
+uniform float albedo_gain = 1.0;
+instance uniform vec3 local_light = vec3(0.0);
 instance uniform float smoke_density = 1.0;
 instance uniform float grille_heat = 0.0;
+// which stretch of the baked simulation a puff plays over its life: the fuel
+// bake's dense billows by default; the dust bake's from a full cloud to the
+// wisps it thins into
+instance uniform float frame_start = 19.0;
+instance uniform float frame_end = 49.0;
 varying float age;
 varying float animation_frame;
 varying float soft_depth;
 varying vec3 light_local;
 varying vec3 sky_positive;
 varying vec3 sky_negative;
+varying vec3 v_air;  // the battle's lights on this puff (AirLights)
+varying vec3 v_al;  // and where they come from, in the puff's own frame
+#include "res://scripts/game/air_lights.gdshaderinc"
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
 #else
@@ -27,8 +38,8 @@ varying vec3 sky_negative;
 
 void vertex() {
 	age = INSTANCE_CUSTOM.y;
-	float start = mix(19.0, 11.5, smoothstep(0.0, 0.25, grille_heat));
-	animation_frame = mix(start, 49.0, age) + 5.0 * fract(float(INSTANCE_ID) * 0.618034);
+	float start = mix(frame_start, 11.5, smoothstep(0.0, 0.25, grille_heat));
+	animation_frame = min(mix(start, frame_end, age) + 5.0 * fract(float(INSTANCE_ID) * 0.618034), 62.0);
 	vec4 a = textureLod(bounds_map, vec2((floor(animation_frame) + 0.5) / 128.0, 0.5), 0.0);
 	vec4 b = textureLod(bounds_map, vec2((floor(animation_frame) + 1.5) / 128.0, 0.5), 0.0);
 	vec4 bounds = clamp(vec4(min(a.xy, b.xy) - 0.01, max(a.zw, b.zw) + 0.01), vec4(0.0), vec4(1.0));
@@ -44,7 +55,9 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * billboard * turn;
 	float width = length(MODEL_MATRIX[0].xyz);
 	VERTEX *= width;
-	soft_depth = clamp(width * 0.16, 0.035, 0.42);
+	// (a big puff sat on the ground fades into it over a metre or so, not
+	// along a hard line where its square cuts the grass)
+	soft_depth = clamp(width * 0.22, 0.035, 1.6);
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 	vec3 sun = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
 	light_local = vec3(c * sun.x - s * sun.y, s * sun.x + c * sun.y, sun.z);
@@ -54,6 +67,17 @@ void vertex() {
 	vec3 sky_sign = step(vec3(0.0), sky_local);
 	sky_positive = (vec3(0.25) + sky_sign * 0.75) * sky_weights;
 	sky_negative = (vec3(1.0) - sky_sign * 0.75) * sky_weights;
+	v_air = vec3(0.0);
+	v_al = vec3(0.0, 0.0, 1.0);
+	int nl = int(air_light_info.x);
+	if (nl > 0) {
+		vec3 ad;
+		v_air = air_light((billboard * turn * vec4(VERTEX, 1.0)).xyz, nl, ad) * air_light_info.w;
+		vec3 av = mat3(VIEW_MATRIX) * ad;
+		float al = length(av);
+		av = al > 1e-5 ? av / al : vec3(0.0, 0.0, 1.0);
+		v_al = vec3(c * av.x - s * av.y, s * av.x + c * av.y, av.z);
+	}
 }
 
 vec2 cell_uv(vec2 uv, float frame) {
@@ -78,6 +102,12 @@ void fragment() {
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(p.a, 0.003);
 	vec3 color = COLOR.rgb * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6));
 	color += COLOR.rgb * local_light * pow(1.0 - age, 4.0);
+	if (v_air.r + v_air.g + v_air.b > 1e-3) {
+		// a flash, a fire or a tracer close by (AirLights), through the same
+		// baked lobes as the sun's light
+		float air_lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), v_al)), v_al * v_al) / max(p.a, 0.003);
+		color += COLOR.rgb * v_air * (0.3 + air_lit);
+	}
 	// In the fuel bake, negative alpha carries emission integrated through
 	// the same soot. Keep the glow near the opening as each eddy rises.
 	if (grille_heat > 0.0) {
@@ -86,6 +116,7 @@ void fragment() {
 		vec3 glow = mix(vec3(1.10, 0.14, 0.012), vec3(3.1, 1.12, 0.18), smoothstep(0.16, 0.52, heat));
 		color = mix(color, glow, smoothstep(0.045, 0.28, heat));
 	}
+	color *= albedo_gain;
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	float fade = smoothstep(0.0, soft_depth, -scene.z / scene.w + VERTEX.z);
 	ALBEDO = color;

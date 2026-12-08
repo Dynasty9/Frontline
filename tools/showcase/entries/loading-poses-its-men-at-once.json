@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/loading-poses-its-men-at-once.md",
+  "summary": "While a client's world is loading, SoldierViewBatch begins distant poses for a time budget each frame rather than one a frame, so the loading screen no longer waits ninety frames for the opening squads' figures.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. In rendered --local-server --prewarm=ready runs on seed 3 (software renderer, four cores) the load's last step took 24 frames where it took 63, and the client was ready 11.1 s after the load began where it was 14.2 s; what remains of that step is the opening view's scenery. tests/unit/soldier_batch.gd checks a loading frame begins every pose that fits its time, and a frame in play one.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

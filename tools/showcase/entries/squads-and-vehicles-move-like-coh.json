@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/squads-and-vehicles-move-like-coh.md",
+  "summary": "Squads march in wedges and road columns that keep up with their leader, vehicles plan how to turn round, and vehicles sent together drive as a column.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "Movement behaviour measured with seeded runs before and after. 400-man march: 188,357 -> 636 soldier-ticks waiting for routes. Squads on two battle maps: average follower distance from the leader 7.3 -> 5.4 m, with no slower arrivals. Turnaround fixture: hang-ups 7 -> 0, arrivals 3-12 s quicker. Ten-vehicle column fixture: close passes 1,196 -> 544, hang-ups 1 -> 0. The pull request lists conditions and commands.",
+  "source_ref": "dines/intelligent-mccarthy-f3i3of",
+  "sources": [],
+  "output": null
+}

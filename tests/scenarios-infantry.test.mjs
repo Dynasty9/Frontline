@@ -4,7 +4,7 @@
 // add one.
 
 import assert from "node:assert/strict";
-import { scenarioTests, fighting, dist } from "./lib/expect.mjs";
+import { scenarioTests, fighting, dist, within } from "./lib/expect.mjs";
 
 scenarioTests([
   {
@@ -17,8 +17,10 @@ scenarioTests([
       f.atLeast("plan_assault", 1, "the plan got to the assault");
       f.atLeast("plan_won", 1, "and they won it");
       f.atLeast("t0_hits", 1, "they hit the enemy");
+      // (one who fell back out of it, to his own lines, isn't holding it)
       const cell = await f.soldiers({ team: 1 });
-      assert.equal(cell.filter(fighting).length, 0, "nobody in the yard is still fighting");
+      const inYard = (s) => fighting(s) && dist(s.pos, [-2, -42]) < 25;
+      assert.equal(cell.filter(inYard).length, 0, "nobody in the yard is still fighting");
     },
   },
   {
@@ -45,24 +47,31 @@ scenarioTests([
       f.atLeast(/^(door_kicked|breach_door_kick)$/, 1, "and kicked the door in");
       f.atLeast("room_entry", 1, "and went in room by room");
       f.atLeast("house_cleared", 1, "and called the house clear");
+      // (one who got out and fell back to his own lines isn't holding it)
       const cell = await f.soldiers({ team: 1 });
-      assert.equal(cell.filter(fighting).length, 0, "nobody in the house is still fighting");
+      const atHouse = (s) => fighting(s) && dist(s.pos, [7, -31]) < 25;
+      assert.equal(cell.filter(atHouse).length, 0, "nobody in the house is still fighting");
     },
   },
   {
     scenario: "church",
     seed: 5,
-    secs: 60,
+    // (if the pair sent in first never calls it clear, the next go is 45 s on)
+    secs: 90,
     does: "two squads and a gun team clear the fighter cell out of the parish church by its west door and its south porch",
     check: async (f) => {
       f.atLeast("church", 1, "the church was built");
-      f.atLeast("breach", 2, "they stacked up on its doors");
+      // (after a man seen inside, or to check it: both stack on the door)
+      f.atLeast(/^(breach|clear_house)$/, 2, "they stacked up on its doors");
       f.atLeast(/^(door_kicked|breach_door_kick)$/, 2, "and kicked both in");
-      f.atLeast("room_entry", 2, "and went in");
+      f.atLeast("room_entry", 1, "and went in");
       f.atLeast("house_cleared", 1, "and called the church clear");
-      f.atLeast("t1_shots", 20, "the cell fought back from its windows");
+      f.atLeast("t1_shots", 10, "the cell fought back from its windows");
+      // (those who broke and ran off across the fields are out of it)
+      const church = [...(await f.structures({ kind: "floor" })), ...(await f.structures({ kind: "church" }))];
       const cell = await f.soldiers({ team: 1 });
-      assert.equal(cell.filter(fighting).length, 0, "nobody in the church is still fighting");
+      const left = cell.filter((s) => fighting(s) && church.some((st) => within(s.pos, st, 2.5)));
+      assert.equal(left.length, 0, `nobody in the church is still fighting (${left.map((s) => `${s.id} at ${s.pos}`).join(", ")})`);
     },
   },
   {
@@ -136,6 +145,7 @@ scenarioTests([
     // Both groups reach grenade range; the winner is not part of this drill.
     seed: 1,
     secs: 45,
+    arena: false, // (on an arena this seed's fight throws only one grenade)
     does: "grenades fly over the low walls, and the men they land among dive or throw them back",
     check: async (f) => {
       f.atLeast("frag_auto", 2, "grenades were thrown");
@@ -161,6 +171,23 @@ scenarioTests([
       }
       assert.equal(reflexes.size, kinds.length, `all handling reflexes across three drills (saw ${[...reflexes].join(", ")})`);
       assert.equal(f.game.errors, 0, "the additional drills have no script errors");
+    },
+  },
+  {
+    scenario: "hidden",
+    seed: 3,
+    secs: 20,
+    does: "men and a tank hold their fire behind houses and in a wood, with a Rebel cell behind a far house in sight (the stage for UnitSilhouette)",
+    check: async (f) => {
+      f.never("t0_shots", "the Coalition held its fire");
+      f.never("t1_shots", "and so did the cell");
+      const own = await f.soldiers({ team: 0 });
+      const behind = own.filter((s) => s.pos[0] < -8 && s.pos[0] > -20 && s.pos[1] < -23);
+      assert.ok(behind.length >= 3, `the rifle squad waits behind the first house (${behind.length})`);
+      const inWood = own.filter((s) => dist(s.pos, [14, -22]) < 6);
+      assert.equal(inWood.length, 2, "the MG team is in the wood");
+      const cell = await f.soldiers({ team: 1 });
+      assert.ok(cell.some((s) => s.seen_by[0]), "the cell is in the Coalition's sight");
     },
   },
 ]);

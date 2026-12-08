@@ -52,6 +52,8 @@ var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
+var defence: MissileDefence  # (server) what shoots rounds down on their way in: active protection, gun trucks
+var air_defence: AirDefence  # (server) what's flying and who is shooting at it (AirDefence.of)
 ## A night battle: men see a fraction as far (Defs.NIGHT_SIGHT) unless what
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
@@ -62,6 +64,7 @@ var cam: RtsCamera
 var input: PlayerInput
 var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
+var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
 var next_sid := 1
 var commanders: Array = []
@@ -69,6 +72,11 @@ var delegation: Delegation = null  # (server) units handed to the XO with an int
 var battle: BattleStats = null  # (server) the record the after-action report is made from
 var report: Dictionary = {}  # the latest after-action report this peer may see (BattleStats.report)
 var mission: MissionDirector = null  # (server) the mission being played, if it is one
+## (server) A side whose men can't be killed just now, or -1: a hit takes one
+## of them no lower than spare_floor. The tutorial spares its player's section
+## while he's learning what the buttons do.
+var spare_team := -1
+var spare_floor := 15.0
 var mission_info: Dictionary = {}  # the mission's state as the HUD shows it (every peer)
 var mission_rx_t := 0.0  # world time mission_info arrived (its clocks run on from there)
 var team_info: Array = [{}, {}]
@@ -91,6 +99,7 @@ var structure_view: StructureView
 var soldier_view: SoldierViewBatch
 var fog: FogView  # the fog of war drawn over the ground and the minimap (clients and a host with a view)
 var atmo: Atmosphere
+var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
 var soldiers: Array = []
@@ -126,7 +135,10 @@ var _trench_hash := {}
 
 func _ready() -> void:
 	_load_started = Time.get_ticks_msec()
-	MapDims.configure(int(settings.get("map_size", 1024)))
+	# a mission with a small map of its own (the tutorial) is that size whatever
+	# the lobby says: every peer reads it from the mission it's sent
+	var arena := MissionList.arena(String(settings.get("mission", "")))
+	MapDims.configure(arena if arena > 0 else int(settings.get("map_size", 1024)), arena > 0 or String(settings.get("scenario", "")) != "")
 	# Cache dimensions once per match; terrain queries must not dispatch a
 	# chain of property getters for every cell lookup.
 	Nav.N = MapDims.N
@@ -149,8 +161,9 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
-	dark = Atmosphere.pick_mood(settings) == "night"
+	dark = Atmosphere.is_night(Atmosphere.pick_mood(settings))
 	flares = Flares.new(self)
+	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
 	# the host has its battle from the start; a client's comes from the host (see
 	# Joining), out of sight under the loading screen: drawing it meanwhile only
@@ -158,8 +171,12 @@ func _ready() -> void:
 	loaded = srv
 	set_process(not srv)
 	visible = srv
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("The ground")
 	terrain = TerrainMap.new(self)
 	_load_mark("terrain ready")
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("Setting up")
 	water = WaterMap.new(self)
 	if has_view:
 		_build_environment()
@@ -175,14 +192,121 @@ func _ready() -> void:
 	add_child(coop)
 	if settings.get("replay", false):
 		coop.set_process(false)
+	pilot = Pilot.new()
+	pilot.name = "Pilot"
+	pilot.world = self
+	add_child(pilot)
 	if has_view:
 		phys = PhysicsFx.new(self)
 		phys.name = "Phys"
 		add_child(phys)
 
 
+## What a battle's view reads from disk the first time one is built, and
+## keeps: the ground's material photographs, the infantry's character and
+## rifle. Two seconds and more of the first battle's loading screen, none of
+## it the battle's own, so the menu has them read in the background while
+## it's up (GameScripts.warm_view), and the battle finds them in memory.
+static func view_assets() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for suffix: String in Atmosphere.MATERIAL_SETS:
+		paths.append_array(Atmosphere.material_paths(suffix))
+	if not InfantryAssets.gameplay_model.is_empty():
+		paths.append(InfantryAssets.gameplay_model)
+		paths.append(InfantryAssets.Rifle.SCENE)
+		# (and the clips the first man drawn in full has read and fitted to his
+		# rig, a hundred files and more, most of a second of the first battle)
+		for path: String in SoldierModel.clip_files():
+			if path not in paths:
+				paths.append(path)
+	return paths
+
+
+## The models the opening convoys take (see build), a piece of one at a time
+## while the menu is up: six trucks were a second and a half of every
+## battle's loading screen. Then the shapes the trees come in
+## (Structure.warm_tree_shapes). True once they're all there.
+static func warm_models(budget_us: int) -> bool:
+	for side in 2:
+		VehicleModels.want_spare("truck", side)
+	VehicleModels.step_spares(budget_us)
+	if not VehicleModels.spares_ready():
+		return false
+	return Structure.warm_tree_shapes(budget_us)
+
+
+## The squads each side starts a battle with (see MapGen.generate).
+const START_SQUADS := ["rifle_squad", "engineer_team", "fighter_cell", "digger_team"]
+
+
 ## True while build() is under way.
 var building := false
+signal built
+
+## A simulation started ahead of its battle (LocalServer's standby: the menu
+## is still up) lays the battlefield out before it knows who will fight on
+## it: the ground, the town and the routes hang on the seed and the map's
+## size alone. It then waits, nothing ticking, for the battle's settings
+## (give_battle), and musters the sides' forces: seconds of the loading
+## screen spent while the player was still choosing. The squads mustered
+## last are the squads mustered first (they draw on nothing the routes
+## change, nor the routes on them), so a seed gives the battle it always did.
+var ahead := false  # (set before it enters the tree)
+var waiting := false  # laid out, and held for its battle
+var abandoned := false  # no longer wanted, part laid out: the build stops at its next stage
+signal battle_given
+var _given := false
+
+
+## (a world laid out ahead) Laid out as far as it can be without its battle,
+## it waits for it, nothing ticking (give_battle).
+func _hold_for_battle() -> void:
+	if _debug_load:
+		_stage_took("(held for its battle)")
+	waiting = true
+	LocalServer.ahead_laid_out()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	await battle_given
+	process_mode = Node.PROCESS_MODE_INHERIT
+	waiting = false
+	if _debug_load:
+		_stage_took("Mustering the forces")
+
+
+## (a world laid out ahead) Its battle: the settings the players start it with.
+func give_battle(s: Dictionary) -> void:
+	_given = true
+	settings = s
+	var pl: Dictionary = settings.get("players", {})
+	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
+	view_team = local_team
+	battle_given.emit()
+
+
+## (a local server, building) What to do while a stage of the build waits on
+## the worker threads: answer the network (see build). Empty otherwise.
+static var _pump := Callable()
+
+
+## Waits for a group task on the worker threads, keeping the network going
+## meanwhile while the build asks for it (_pump): the battlefield it has sent
+## its player goes out a window at a time, and a headless host otherwise
+## serves its peers only between frames.
+static func wait_group(task: int) -> void:
+	pump_now()
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		while not WorkerThreadPool.is_group_task_completed(task):
+			_pump.call()
+			OS.delay_msec(1)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	pump_now()
+
+
+## The network answered once, between two stretches of a build's work, while
+## the build asks for it (see wait_group).
+static func pump_now() -> void:
+	if _pump.is_valid() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_pump.call()
 
 
 ## The battle itself, once the world is in the tree: the ground and all that
@@ -222,22 +346,56 @@ func build() -> void:
 				MapGen.new(self).scenario(String(settings.scenario))
 		elif String(settings.get("mission", "")) != "":
 			var mgen := MapGen.new(self)
-			await mgen.generate()
+			if MissionList.arena(String(settings.mission)) > 0:
+				Missions.ground(String(settings.mission), mgen)
+			else:
+				await mgen.generate()
+			if ahead:
+				# (a mission's forces and works go onto its ground before the
+				# routes are worked out round them: it's held with the ground
+				# laid out, and the rest follows its battle)
+				if abandoned:
+					return
+				await _hold_for_battle()
 			mission = MissionDirector.new(self, String(settings.mission), mgen)
 			mission.setup()
 			set_mission_info(mission.info())
 		else:
-			await MapGen.new(self).generate()
+			var gen := MapGen.new(self)
+			await gen.generate()
+			if ahead:
+				if not abandoned:
+					await _ground_and_routes()
+				if abandoned:
+					return  # (main.gd frees it: see _lay_out_ahead)
+				await _hold_for_battle()
+				gen.muster()
 		_load_mark("map generated")
-		await _breathe("Settling the ground", 0.56)
-		terrain.tick(1 << 30)
-		await _breathe("Charting the water", 0.6)
-		_water_view()
-		await _breathe("Plotting the routes", 0.62)
-		var tn := Time.get_ticks_msec()
-		nav.finalize()
-		_load_mark("navigation ready")
-		print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
+		if not _staged and LocalServer.child:
+			# A local server's player is sent the battlefield now, as it was laid
+			# out, and lays out its own ground and builds its view while this one
+			# settles the ground and works out the routes: seconds the copy has
+			# no use for, that it waited out before. Everything it's sent is
+			# final by now (the rest is the host's own: cover, routes, the AI),
+			# and the battle stays held till it has loaded (_local_loading).
+			_pump = multiplayer.poll
+			multiplayer.poll()
+			# Then it stays on the line until the player has all of it. A reliable
+			# message waits on the other end's word that it came, and a host busy
+			# with the routes for a second or more at a time had its unanswered
+			# pieces sent again later and later each time, until the map came
+			# in seconds after the routes were done.
+			var until := Time.get_ticks_msec() + 3000
+			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
+				multiplayer.poll()
+				OS.delay_msec(1)
+		if not _routed:
+			await _ground_and_routes()
+		_pump = Callable()
+		for p in _join_held:
+			if p in ready_peers:
+				_join_finish(p)
+		_join_held.clear()
 		if OS.has_environment("FL_DEBUG_HPA"):
 			nav.benchmark(rng)
 		for t in settings.get("ai_teams", []):
@@ -249,6 +407,16 @@ func build() -> void:
 		Net.player_joined.connect(_on_player_joined)
 		Net.player_rejoined.connect(_on_player_rejoined)
 		await _breathe("Deploying forces", 0.7)
+	if not srv and not settings.get("replay", false):
+		# The battlefield is asked for now, before the view is built, and the
+		# word sent at once (it would wait for the next frame's poll): the host
+		# packs it and its first pieces are on their way while this copy builds
+		# its sky, its camera and its interface, a second and more that the
+		# asking used to wait out.
+		_client_ready.rpc_id(1)
+		var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if line != null and line.host != null:
+			line.host.flush()
 	if has_view:
 		cam = RtsCamera.new()
 		cam.name = "Cam"
@@ -259,11 +427,43 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		if mission == null and not settings.get("replay", false):
+			# the first supply trucks leave a few seconds in, both sides', a convoy
+			# at a time: their models built ahead (VehicleModels.take_spare), here
+			# while the battle loads, so the first convoy doesn't stop the picture
+			for side in 2:
+				VehicleModels.want_spare("truck", side)
+			VehicleModels.finish_spares()
+		unit_marks = UnitMarks.new()
+		unit_marks.world = self
+		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view = SoldierViewBatch.new()
 		soldier_view.world = self
 		add_child(soldier_view)
+		soldier_view.prime_kinds()
+		if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
+			# A battle opens with the same squads on each side (MapGen.generate):
+			# their men's distant poses are made now, on the workers, while the
+			# host is still laying out the map, rather than once they've arrived,
+			# when the loading screen waited out the last of them.
+			for squad: String in START_SQUADS:
+				var team := int(Defs.SQUADS[squad].get("team", 0))
+				for unit: String in Defs.SQUADS[squad].members:
+					soldier_view.prepare(unit, team)
+		if not InfantryAssets.gameplay_model.is_empty():
+			# The first soldier drawn in full loads the infantry character, its
+			# rifle and its clips, a second and more: here, behind the loading
+			# screen, not when the first man walks up to the camera.
+			var warm_started := Time.get_ticks_usec()
+			var warm := SoldierModel.new()
+			warm.host_world = self
+			add_child(warm)
+			warm.build("rifleman", 0, 1)
+			warm.queue_free()
+			if OS.has_environment("FL_DEBUG_LOAD"):
+				print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -285,13 +485,14 @@ func build() -> void:
 		photo.world = self
 		add_child(photo)
 		_try_focus()
-	if not srv and not settings.get("replay", false):
-		_client_ready.rpc_id(1)
 	if _staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took("")
+	built.emit()
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
 	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
@@ -299,8 +500,52 @@ func build() -> void:
 		add_child(recording)
 
 
+var _routed := false  # the cover and the routes are worked out (_ground_and_routes)
+
+
+## (a stage of build) The cover every wall and hedge gives, and the routes
+## across the finished ground.
+func _ground_and_routes() -> void:
+	await _breathe("Settling the ground", 0.56)
+	if abandoned:
+		return
+	terrain.tick(1 << 30)
+	await _breathe("Charting the water", 0.6)
+	_water_view()
+	await _breathe("Plotting the routes", 0.62)
+	if abandoned:
+		return
+	var tn := Time.get_ticks_msec()
+	nav.finalize()
+	_routed = true
+	_load_mark("navigation ready")
+	print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
+
+
 var _staged := false  # build() is waiting a frame between its stages
 var _answer_ms := 0
+var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
+var _stage_us := 0
+var _debug_load := OS.has_environment("FL_DEBUG_LOAD")
+## (FL_DEBUG_LOAD, a client) What each step of _load_tick has cost: the time
+## spent in it, and the frames it was the step for (a step that waits, on the
+## host or on the buildings in view, takes many frames and little time).
+const LOAD_STEPS := ["Waiting for the map", "Street furniture", "Shaping the ground", "Moving in", "Taking cover"]
+var _step_us := PackedInt64Array([0, 0, 0, 0, 0])
+var _step_frames := PackedInt32Array([0, 0, 0, 0, 0])
+
+
+## (FL_DEBUG_LOAD=1) Prints how long the stage just ended took, as the next
+## one is named: where a slow load spends its time. (The loading screen's
+## stages, so one name can come up more than once.)
+func _stage_took(next: String) -> void:
+	if not srv:
+		return  # (a client lays nothing out: its own steps are _load_tick's)
+	var now := Time.get_ticks_usec()
+	if _stage_us > 0:
+		print("LOAD %-32s %6d ms" % [_stage_was, (now - _stage_us) / 1000])
+	_stage_was = next
+	_stage_us = now
 
 
 ## (a stage of a staged build, on the desktop) Has the window answer the
@@ -325,6 +570,13 @@ func _answer_window() -> void:
 ## for a --scenario test setup on the desktop (small, and its scripted events
 ## run on timers).
 func _breathe(text: String, frac: float) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		_stage_took(text)
+	if ahead and not waiting and not abandoned and building and not _given and LocalServer.ahead_stale():
+		abandoned = true
+		return
+	if _pump.is_valid():
+		_pump.call()
 	if LocalServer.child:
 		# Generation blocks the child loop; publish here so the launcher can show each stage.
 		LocalServer._write(".progress", {"text": text, "frac": frac})
@@ -428,8 +680,9 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
-		# New earth banks bury plants that are already streamed into the view.
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		# New earth banks bury plants that are already streamed into the view,
+		# and a new helipad's downwash strips them off its pad and bed.
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -470,7 +723,7 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
-		if e.skind == "bunker" and not building and atmo and atmo.grass:
+		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -512,6 +765,93 @@ func gone_entity(eid: int) -> Entity:
 	return null
 
 
+## (host) FL_DEBUG_ROCKETS=S: an RPG round across the camera's focus every S
+## seconds, from 25 m off to one side and 1.6 m over the ground, left to right
+## on the screen, so a render catches a rocket in flight where it looks (its
+## launch blast too). FL_DEBUG_ROCKETS_KIND picks the round: recoilless, atgm
+## or sam (a missile steers for a point 35 m past the focus, a little high);
+## cannon (a tank round; apfsds at a vehicle); mortar, arty (a shell whose arc comes down just
+## past the focus); grad (a rocket launched just short of it); frag, smoke (a thrown grenade); bomb (dropped from a pass
+## overhead); ac105, ac40, ac25 (gunship rounds from above); pod (a helicopter's
+## rocket, fired a little from above); gmg (a 40 mm grenade from 30 m off);
+## decoys (an aircraft's flares, popped FL_DEBUG_ROCKETS_UP m (25) over the
+## focus as it crosses at 110 m/s); a10 (a gun run on the focus, coming in
+## from the left of the screen).
+## FL_DEBUG_ROCKETS_AT=T: the first at T seconds (1 by default);
+## FL_DEBUG_ROCKETS_OFF=M: fired from M m off to the side (25), 2 to watch it leave.
+var _debug_rockets := OS.get_environment("FL_DEBUG_ROCKETS").to_float() if OS.has_environment("FL_DEBUG_ROCKETS") else 0.0
+var _debug_rocket_at := OS.get_environment("FL_DEBUG_ROCKETS_AT").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_AT") else 1.0
+
+
+func _debug_rocket_pass() -> void:
+	if time < _debug_rocket_at:
+		return
+	_debug_rocket_at = time + _debug_rockets
+	var at := cam.focus_pos if cam else Vector3.ZERO
+	at.y = ground_y(at)
+	var across := Vector3.RIGHT
+	if cam and cam.cam:
+		across = Defs.flat(cam.cam.global_basis.x).normalized()
+	var from := at - across * (OS.get_environment("FL_DEBUG_ROCKETS_OFF").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_OFF") else 25.0)
+	from.y = ground_y(from) + 1.6
+	var kind := OS.get_environment("FL_DEBUG_ROCKETS_KIND") if OS.has_environment("FL_DEBUG_ROCKETS_KIND") else "rocket"
+	match kind:
+		"cannon", "apfsds":
+			# (apfsds: fired from just short of the focus, and shown shedding its
+			# sabot as a round fired at a vehicle does)
+			var to := at + across * 60.0 + Vector3(0, 1.0, 0)
+			if kind == "apfsds":
+				from = at - across * 4.0 + Vector3(0, 2.2, 0)
+				if fx:
+					fx._sabot(from, (to - from).normalized())
+			fx_event([Fx.CANNON, from, to, 0])
+		"mortar", "mortar_smoke", "mortar_illum", "arty":
+			# a long arc whose last stretch comes down through the frame
+			var o := at - across * 160.0
+			o.y = ground_y(o) + 3.0
+			var tgt := at + across * 18.0
+			var T := (4.5 if kind != "arty" else 6.0) + 178.0 / float({"arty": 110.0}.get(kind, 60.0))
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": T, "thrower": 0})
+		"grad":
+			# launched just off to one side, so its burn climbs through the frame
+			var o := at - across * 15.0
+			o.y = ground_y(o) + 1.5
+			var tgt := at + across * 300.0
+			# (FL_DEBUG_ROCKETS_TEAM=1: the other side's, the smaller 122 mm rocket)
+			spawn("projectile", {"ptype": kind, "team": OS.get_environment("FL_DEBUG_ROCKETS_TEAM").to_int(), "pos": o, "origin": o, "target": tgt, "T": 4.5 + 315.0 / 140.0, "thrower": 0})
+			fx_event([Fx.LAUNCH, o, (tgt - o + Vector3(0, 120, 0)).normalized()])
+		"frag", "smoke":
+			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
+		"bomb":
+			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
+		"ac105", "ac40", "ac25":
+			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
+		"gmg":
+			# a grenade machine gun's round from 30 m off, across the focus to burst 20 m past it
+			var o := at - across * 30.0 + Vector3(0, 2.6, 0)
+			var tgt := at + across * 20.0 + Vector3(0, 0.05, 0)
+			tgt.y = ground_y(tgt) + 0.05
+			fx_event([Fx.EXPLODE, tgt, 0.38, "he", false, Vector3.ZERO, GunFx.flight_time("gmg", o.distance_to(tgt))])
+			fx_event([Fx.SHOT, o, tgt, Fx.HIT_DIRT, "gmg", 0])
+		"decoys":
+			var up := OS.get_environment("FL_DEBUG_ROCKETS_UP").to_float() if OS.has_environment("FL_DEBUG_ROCKETS_UP") else 25.0
+			fx_event([Fx.DECOYS, 0, at - across * 12.0 + Vector3(0, up, 0), across * 110.0])
+		"a10":
+			var st := at + across * Projectile.A10_START
+			st.y = maxf(terrain.landform.height(at), terrain.landform.height(st)) + Projectile.A10_ALT
+			spawn("projectile", {"ptype": "a10", "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
+		"pod":
+			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
+			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
+			spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
+		_:
+			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})
+			fx_event([Fx.LAUNCH, from, across])
+
+
 func _sweep_graveyard() -> void:
 	while not _graveyard.is_empty() and _graveyard[0][1] < time:
 		var e = _graveyard.pop_front()[0]
@@ -523,6 +863,7 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
+	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -693,7 +1034,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 				return "Build docks on your own half of the map."
 	elif kind == "dock":
 		return "There's no water on this map."
-	for st in structures_near(pos, 16.0):
+	var clear := Defs.clear_of(kind)
+	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
 		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
@@ -703,6 +1045,12 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float) -> Strin
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
+		# a helipad keeps a ring round its pad clear, whichever goes up first:
+		# nothing is built inside it, nor the pad laid where its ring takes in
+		# something already standing (each footprint grown by its own ring)
+		var st_clear := Defs.clear_of(st.skind)
+		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
+			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
 	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
 		var fp := Vector3(pos.x, 0, pos.z)
 		for poly in roads[team]:
@@ -800,6 +1148,8 @@ func _simulate(dt: float) -> void:
 			net_in_bps = _net_in / _net_in_t
 			_net_in = 0.0
 			_net_in_t = 0.0
+		if pilot:
+			pilot.local_tick(dt)
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
@@ -819,6 +1169,9 @@ func _simulate(dt: float) -> void:
 	_rebuild_uhash()
 	tp = _p("spatial hash", tp)
 	combat.land_cannon_rounds()
+	if pilot:
+		pilot.host_tick()
+		pilot.local_tick(dt)
 	for e in soldiers.duplicate():
 		if not e.gone:
 			e.sim(dt)
@@ -831,6 +1184,8 @@ func _simulate(dt: float) -> void:
 	tp = _p("structures", tp)
 	fires.tick(dt)
 	flares.tick()
+	if _debug_rockets > 0.0:
+		_debug_rocket_pass()
 	tp = _p("fire", tp)
 	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
 		for e in arr:
@@ -838,6 +1193,7 @@ func _simulate(dt: float) -> void:
 				e.sim(dt)
 				if has_view and e is Vehicle:
 					e.ip_capture()
+	defence.tick()
 	tp = _p("vehicles+projectiles", tp)
 	for sq in squads.values():
 		sq.tick(dt)
@@ -1174,8 +1530,13 @@ func _client_ready() -> void:
 	if not srv:
 		return
 	var p := multiplayer.get_remote_sender_id()
+	if p in ready_peers:
+		# (again: it has all of the battlefield it was sent, see _tell_had)
+		_join_had[p] = true
+		_stay_on_the_line(false)
+		return
 	# only players the lobby let in (not a peer that never said who it was)
-	if p in ready_peers or not Net.players.has(p):
+	if not Net.players.has(p):
 		return
 	var t0 := Time.get_ticks_usec()
 	var view := view_of(p)
@@ -1200,9 +1561,43 @@ func _client_ready() -> void:
 		pk = _pack(recs.slice(i, i + JOIN_PACK))
 		rpc_id(p, "_rpc_join_ents", pk)
 		sent += (pk[1] as PackedByteArray).size()
-	rpc_id(p, "_rpc_join_end")
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN sent peer %d %d entities in %d kB (%.1f ms)" % [p, recs.size(), sent / 1024, (Time.get_ticks_usec() - t0) / 1000.0])
+	ready_peers.append(p)
+	if LocalServer.child and not _pump.is_valid():
+		_stay_on_the_line(true)
+	if _pump.is_valid():
+		# (answered while the build goes on: the word that that's all waits
+		# for the end of it, so the player can't finish loading, and give an
+		# order, before the routes it would follow are there)
+		_join_held.append(p)
+	else:
+		_join_finish(p)
+
+
+## (a local server) While its player is being sent the battlefield it comes
+## round every couple of milliseconds, not thirty times a second: the pieces
+## go out a lot at a time, the next when the player's copy says the last
+## arrived, and each of those words waited a thirtieth of a second for this
+## end to hear it. Back to its idle pace once the copy has it all (or, the
+## copy gone quiet, after a few seconds).
+func _stay_on_the_line(on: bool) -> void:
+	if not LocalServer.child:
+		return
+	if on:
+		Engine.max_fps = 500
+		get_tree().create_timer(LINE_HELD_S, true, false, true).timeout.connect(_stay_on_the_line.bind(false))
+	elif Engine.max_fps == 500:
+		Engine.max_fps = Engine.physics_ticks_per_second
+
+
+const LINE_HELD_S := 6.0
+
+
+## The end of a peer's join: word that that's all there is, and the mission
+## or the outcome if there is one.
+func _join_finish(p: int) -> void:
+	rpc_id(p, "_rpc_join_end")
 	if not mission_info.is_empty():
 		rpc_id(p, "_rpc_mission", mission_info)
 	if winner >= 0:
@@ -1210,7 +1605,10 @@ func _client_ready() -> void:
 		# the end screen)
 		rpc_id(p, "_rpc_report", battle.report(-1))
 		rpc_id(p, "_rpc_over", winner)
-	ready_peers.append(p)
+
+
+var _join_held: Array[int] = []  # peers sent the battlefield mid-build, their join's end held (see build)
+var _join_had := {}  # those of them that have said they have all of it (see _tell_had)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1347,7 +1745,15 @@ func set_decor(d: Array, r: Rect2) -> void:
 		_decor_node.queue_free()
 	_decor_node = Decor.new()
 	add_child(_decor_node)
-	_decor_node.build(self, decor)
+	# (a joining player's is built as it comes into view: Decor.build. A
+	# measured run's all at once, so none of it is built in the frames measured.)
+	_decor_node.build(self, decor, not srv and not settings.has("perf_at"))
+	if _road_meshes[2]:
+		# (the town's main streets are drawn as wide as the decor says they
+		# are: Atmosphere.make_road_mesh)
+		_road_meshes[2].queue_free()
+		_road_meshes[2] = null
+		_rebuild_roads()
 	if atmo:
 		atmo.set_town(town_rect)
 		if atmo.grass:
@@ -1453,6 +1859,8 @@ func _rpc_join_map(pk: Array) -> void:
 		return
 	_join_landform = relief
 	_join_n = int(d.get("n", 0))
+	_join_got = 0
+	_tell_had()
 	water.from_dict(d.get("water", {}))
 	roads = d.get("roads", [[], [], []])
 	decor = d.get("decor", [])
@@ -1471,6 +1879,20 @@ func _rpc_join_ents(pk: Array) -> void:
 	for it in arr:
 		var k = it[1]
 		_queue_ent(int(it[0]), ENT_KINDS[int(k)] if k is int else String(k), it[2], it[3])
+	_join_got += arr.size()
+	_tell_had()
+
+
+## (client) Tells the host once it has every entity it said it was sending,
+## by saying it's ready again (a host sending them mid-build waits for the
+## word: see build; any other has answered already, and lets it go).
+func _tell_had() -> void:
+	if _join_got == _join_n and multiplayer.has_multiplayer_peer():
+		_join_got = -1  # (said)
+		_client_ready.rpc_id(1)
+
+
+var _join_got := 0
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1523,7 +1945,14 @@ func _build_ent(id: int, kind: String, props: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if not srv and not loaded:
+		if not _debug_load:
+			_load_tick()
+			return
+		var step := _load_step
+		var began := Time.get_ticks_usec()
 		_load_tick()
+		_step_us[step] += Time.get_ticks_usec() - began
+		_step_frames[step] += 1
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -1532,6 +1961,8 @@ func _load_tick() -> void:
 	var t0 := Time.get_ticks_usec()
 	if _load_t0 == 0:
 		_load_t0 = t0
+	if not _join_end:
+		_take_stream(_load_step == 0 and not _join_ground or _load_step == 2)
 	match _load_step:
 		0:
 			if not _join_ground:
@@ -1566,6 +1997,11 @@ func _load_tick() -> void:
 				_load_rec.erase(rec[0])
 				_build_ent(int(rec[0]), String(rec[1]), rec[2])
 				_load_built += 1
+			# The camera goes to the base as soon as it has come, so the scenery
+			# in view is built while the rest comes in, not after it. (A
+			# mission's opening view is sent after its entities.)
+			if not focused and String(settings.get("mission", "")) == "":
+				_try_focus()
 			if _load_i >= _load_q.size():
 				_load_q.clear()
 				_load_i = 0
@@ -1593,6 +2029,33 @@ func _load_tick() -> void:
 			_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
 			if terrain._queue.is_empty():
 				_load_done()
+
+
+## (client) What has come of the battlefield is taken in now, not at the next
+## frame's poll. It comes as a few hundred pieces, and the host sends the next
+## lot only on word that the last arrived: answering once a frame, a copy
+## waited eight or ten frames for a map its host had sent in a tenth of a
+## second. `waiting`: this frame has nothing to do but wait (for the map, or
+## for the ground being laid on a worker), so it stays on the line for a
+## while, answering as each lot comes.
+func _take_stream(waiting: bool) -> void:
+	# (a world put together by hand, as a test's, is in no tree and on no line)
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		return
+	multiplayer.poll()
+	if not waiting:
+		return
+	var until := Time.get_ticks_usec() + STREAM_WAIT_US
+	while Time.get_ticks_usec() < until and not _join_end:
+		if _load_step == 0 and _join_ground:
+			break  # (the map is here: on with the ground)
+		if _load_step == 2 and (_ground_task < 0 or WorkerThreadPool.is_task_completed(_ground_task)):
+			break
+		OS.delay_msec(1)
+		multiplayer.poll()
+
+
+const STREAM_WAIT_US := 30000
 
 
 func _load_stage(text: String, frac: float) -> void:
@@ -1626,11 +2089,21 @@ func _load_mark(what: String) -> void:
 func _lay_ground() -> void:
 	_ground_water = WaterMap.new(self)
 	_ground_water.from_dict(water.to_dict())
+	# (the landform's own passes go here, in the native extension, which only
+	# the main thread may call: a fraction of a second, where the worker's
+	# script did them in seconds)
+	_landform_laid = TerrainMap.native_landform()
+	if _landform_laid:
+		terrain.install_landform(_join_landform)
 	_ground_task = WorkerThreadPool.add_task(_ground_job, false, "Laying out the ground")
 
 
+var _landform_laid := false
+
+
 func _ground_job() -> void:
-	terrain.install_landform(_join_landform)
+	if not _landform_laid:
+		terrain.install_landform(_join_landform)
 	var w := _ground_water
 	if not w.is_empty():
 		w.paint_kinds()
@@ -1669,6 +2142,10 @@ func _load_done() -> void:
 		return
 	if structure_view != null and structure_view.warming():
 		return
+	if _decor_node != null and _decor_node.warming():
+		return
+	if atmo != null and atmo.warming():
+		return
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -1685,6 +2162,10 @@ func _load_done() -> void:
 		hud.refresh_minimap()
 	_try_focus()
 	_load_stage("Ready", 1.0)
+	if _debug_load:
+		for i in LOAD_STEPS.size():
+			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
+		print("LOAD view: %d entities built %d ms after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])
 
@@ -2151,6 +2632,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
 		return
+	if mission:
+		mission.on_cmd(peer, d)
 	var t: String = d.get("t", "")
 	var sqs := _command_squads(peer, d.get("squads", []))
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
@@ -2169,7 +2652,37 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	# smoke are only how they fight, and leave them with him
 	if delegation and peer > 0 and not t in ["delegate", "take_back", "stance", "roe", "prio", "pop_smoke"]:
 		delegation.release(sqs, vehs, "back under your command")
+	if t != "dismount" and t != "pop_smoke":
+		# a vehicle with a player at its controls is his: orders pass it by
+		vehs = vehs.filter(func(v: Vehicle) -> bool: return not v.piloted)
 	match t:
+		"pilot":
+			# take a vehicle's controls (see Pilot): any of your side's, the
+			# ones that run themselves included
+			var seat = entities.get(int(d.get("vehicle", 0)))
+			if seat is Vehicle and can_command_unit(peer, seat.team, seat.owner_peer) and pilot.take(peer, seat):
+				if not seat.is_auto():
+					take_command(peer, [], [seat])
+		"unpilot":
+			# hand a vehicle back; with none, the hands come off his commander
+			if pilot.seats.has(peer):
+				if pilot.can_leave(peer):
+					pilot.leave(peer)
+				else:
+					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
+			else:
+				pilot.free_body(peer)
+		"drop":
+			# his commander, by parachute over that spot (or, with one on the
+			# field already, back into him): see Pilot.drop
+			if d.get("pos") is Vector3:
+				pilot.drop(peer, d.pos)
+		"pilot_input":
+			# the controls held as given until told otherwise: how a side's AI
+			# (and a test) flies what it has taken. A player's own hands come
+			# tick by tick instead (Pilot._rpc_input).
+			if peer < 0:
+				pilot.hold(peer, d)
 		"delegate":
 			# hand them to the XO with an intent: hold a sector, take an
 			# objective, screen, wait in reserve, ambush (see Delegation)
@@ -2202,8 +2715,25 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
+			var vslots := []
 			for i in m:
-				vehs[i].order_move(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0), foot_mode)
+				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
+			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+				# a long drive: a column, in order of march (the one furthest
+				# on leads), fanning out at the end from the outside in (see
+				# Vehicle.order_column)
+				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				var order := range(m)
+				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				var end := pos - face * (6.0 if n > 0 else 0.0)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				for i in range(1, m):
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+				stat("convoy")
+			else:
+				for i in m:
+					vehs[i].order_move(vslots[i], foot_mode)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos
@@ -2343,6 +2873,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 						take_command(peer, [], [v, sv])
 						v.order_sling(sv)
 						break
+		"rope":
+			# transport helicopters put the men aboard down ropes from a hover
+			# over the spot (Vehicle.order_rope); several take a spot each
+			if d.has("pos"):
+				var ropers := vehs.filter(func(v: Vehicle): return v.can_rope())
+				take_command(peer, [], ropers)
+				var then: Vector3 = d.assault if d.get("assault") is Vector3 else Vector3.INF
+				for i in ropers.size():
+					var rv: Vehicle = ropers[i]
+					var abreast := Defs.flat(d.pos - rv.position).normalized().cross(Vector3.UP)
+					rv.order_rope(d.pos + abreast * (i - (ropers.size() - 1) * 0.5) * 24.0, then)
 		"board":
 			var bv = entities.get(int(d.get("target", 0)))
 			if bv is Vehicle and bv.team == team:
@@ -2504,6 +3045,7 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
+	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
 	if LocalServer.child:

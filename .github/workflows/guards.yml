@@ -1,0 +1,45 @@
+name: Guards
+
+# Quick checks that need neither Godot nor Node, so they run on every push and
+# pull request whatever it touches (check.yml skips changes that can't reach the
+# game): no model names or unreviewed attribution in the project's text, square
+# benches clear of supply-dump stays, and the vehicle parts catalog matching
+# the parts.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# a newer push to a pull request replaces its older run
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  model-names:
+    name: No model names or unreviewed attribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the content guard
+        run: python3 -m unittest discover -s .github/scripts -p 'test_model_names.py'
+      - name: Check tracked project text
+        run: python3 .github/scripts/check_model_names.py
+
+  data:
+    name: Town placement and the vehicle parts catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check square benches against supply-dump stays
+        run: python3 -m unittest discover -s tools -p 'test_town_bench_clearance.py' -v
+      - name: The browser viewer's manifest and pack loader
+        run: python3 -m unittest discover -s .github/scripts -p 'test_viewer_manifest.py' -v
+      - name: Vehicle parts catalog
+        run: python3 tests/vehicle-parts-catalog.test.py

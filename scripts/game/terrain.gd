@@ -84,42 +84,223 @@ func install_landform(samples: PackedFloat32Array, crags := true) -> void:
 		landform_progress = 1.0
 		return
 	landform.prepare_crags(crags and String(world.settings.get("mission", "")) == "")
-	slopes.resize(N * N)
-	for z in N:
-		for x in N:
-			var i := z * N + x
-			slopes[i] = landform.slope(Vector3(x + 0.5 - H, 0, z + 0.5 - H))
-		landform_progress = 0.2 * (z + 1.0) / N
+	if native_landform():
+		_install_native()
+		return
+	var job := LandformRows.new(self)
+	_bands(job, "slope_band", job.bands(N))
+	slopes = job.slopes
+	landform_progress = 0.2
 	# Only the host routes vehicles; clients still need heights and slopes for the view.
 	if world.srv:
 		# A conservative eight-metre envelope stays safe when a hull turns across a slope.
-		var horizontal := PackedFloat32Array()
-		horizontal.resize(N * N)
-		vehicle_slopes.resize(N * N)
-		for z in N:
-			for x in N:
-				var steep := 0.0
-				for xx in range(maxi(0, x - 4), mini(N, x + 5)):
-					steep = maxf(steep, slopes[z * N + xx])
-				horizontal[z * N + x] = steep
-		for z in N:
-			for x in N:
-				var steep := 0.0
-				for zz in range(maxi(0, z - 4), mini(N, z + 5)):
-					steep = maxf(steep, horizontal[zz * N + x])
-				vehicle_slopes[z * N + x] = steep
-				_nav_refresh(z * N + x)
-	for z in DN:
-		for x in DN:
-			var i := z * DN + x
-			var h := landform.height(Vector3((x + 0.5) / DRES - H, 0, (z + 0.5) / DRES - H))
-			dh[i] += h
-			if deform_img:
-				deform_img.set_pixel(x, z, Color(dh[i], h, 0))
-		landform_progress = 0.2 + 0.8 * (z + 1.0) / DN
+		_bands(job, "across_band", job.bands(N))
+		_bands(job, "down_band", job.bands(N))
+		vehicle_slopes = job.vehicle
+		_every_cell_changed()
+	job.image = deform_img != null
+	if job.image:
+		job.pixels.resize(DN * DN * 2)
+		job.pixels[0] = 0.0
+	_bands(job, "deform_band", job.bands(DN))
+	dh = job.dh_out
 	if deform_img:
+		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, job.pixels.to_byte_array())
 		deform_dirty.append(Rect2i(0, 0, DN, DN))
+	landform_progress = 1.0
 	version += 1
+
+
+## (the host) Every cell's slope is new: every cell to _nav_refresh, written
+## out (four million calls on a big map).
+func _every_cell_changed() -> void:
+	if _nav_hold:
+		for i in N * N:
+			if _nav_held[i] == 0:
+				_nav_held[i] = 1
+				_nav_list.append(i)
+	elif world.nav:
+		for i in N * N:
+			world.nav.terrain_changed(i)
+
+
+## Whether install_landform runs its passes in the native extension: when it's
+## loaded, and only on the main thread (its bindings belong to that thread; a
+## client laying its ground out on a worker does them first, see
+## World._lay_ground).
+static func native_landform() -> bool:
+	return ClassDB.class_exists("LandformRowsNative") and not OS.has_environment("FL_GD_LANDFORM") and OS.get_thread_caller_id() == OS.get_main_thread_id()
+
+
+## install_landform's passes in the native extension (LandformRowsNative, on
+## Windows and Linux): the same sums to the bit, threaded in there, and on a
+## client too, whose ground is laid out on a single worker. A 1 km map's
+## million slopes and four million heights took seconds of every load.
+func _install_native() -> void:
+	var rows: RefCounted = ClassDB.instantiate("LandformRowsNative")
+	var lf := landform
+	slopes = rows.call("slopes", lf.heights, lf.n, lf.half, Landform.STEP, N, H)
+	landform_progress = 0.2
+	if world.srv:
+		vehicle_slopes = rows.call("envelope", slopes, N)
+		_every_cell_changed()
+	var out: Array = rows.call("deform", lf.heights, lf.rocky, Landform._crags, lf.n, lf.half, Landform.STEP,
+		Landform.CRAG_CELLS, Landform.CRAG_METRES, DN, float(DRES), H, dh, deform_img != null)
+	dh = out[0]
+	if deform_img:
+		var pixels: PackedFloat32Array = out[1]
+		deform_img.set_data(DN, DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
+		deform_dirty.append(Rect2i(0, 0, DN, DN))
+	landform_progress = 1.0
+	version += 1
+
+
+## Bands of a job's rows: shared out over the worker threads from the main
+## thread, in turn on any other (a client lays its ground out on a worker).
+func _bands(job: LandformRows, method: String, count: int) -> void:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id() and not OS.has_feature("nothreads"):
+		var task := WorkerThreadPool.add_group_task(Callable(job, method), count, -1, true, "Landform")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for b in count:
+			job.call(method, b)
+
+
+## The landform's samples, a band of rows at a time: the slope of every cell
+## (Landform.slope), the vehicles' eight-metre envelope of it, and the ground's
+## height at every half metre (Landform.height) added to the deformation. A
+## million slopes and four million heights, a method call each, were five
+## seconds of laying out a map, and of joining one. The sums are Landform's,
+## written out (the same float32 roundings, so the same ground to the bit);
+## typed throughout and without whole-number division, for the worker threads
+## (see AGENTS.md). Each band writes only its own rows of arrays of its own.
+class LandformRows:
+	const BAND := 16
+	var n: int
+	var half: float
+	var heights: PackedFloat32Array
+	var rocky: PackedFloat32Array
+	var crags: PackedFloat32Array
+	var side: int
+	var off: float
+	var dside: int
+	var dres: float
+	var dh_in: PackedFloat32Array
+	var slopes := PackedFloat32Array()
+	var across := PackedFloat32Array()
+	var vehicle := PackedFloat32Array()
+	var dh_out := PackedFloat32Array()
+	var image := false
+	var pixels := PackedFloat32Array()  # the deform image's: the height and the geology, by turns
+
+	func _init(t: TerrainMap) -> void:
+		n = t.landform.n
+		half = t.landform.half
+		heights = t.landform.heights
+		rocky = t.landform.rocky
+		crags = Landform._crags
+		side = TerrainMap.N
+		off = TerrainMap.H
+		dside = TerrainMap.DN
+		dres = float(TerrainMap.DRES)
+		dh_in = t.dh
+		for a: PackedFloat32Array in [slopes, across, vehicle]:
+			a.resize(side * side)
+			a[0] = 0.0  # (its own buffer before the workers write to it)
+		dh_out.resize(dside * dside)
+		dh_out[0] = 0.0
+
+	func bands(rows: int) -> int:
+		return (rows + BAND - 1) >> 4
+
+	## Landform.slope: Landform.smooth_height two metres either side, across and
+	## down (written out four times: a method call a sample doesn't share out
+	## over the threads).
+	func slope_band(b: int) -> void:
+		var top := n - 1.0
+		var last := n - 2
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			var pz := z + 0.5 - off
+			for x in side:
+				var px := x + 0.5 - off
+				var fx := clampf((px + 2.0 + half) / Landform.STEP, 0.0, top)
+				var fz := clampf((pz + half) / Landform.STEP, 0.0, top)
+				var cx := mini(int(fx), last)
+				var cz := mini(int(fz), last)
+				var i := cz * n + cx
+				var east := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fx = clampf((px - 2.0 + half) / Landform.STEP, 0.0, top)
+				cx = mini(int(fx), last)
+				i = cz * n + cx
+				var west := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fx = clampf((px + half) / Landform.STEP, 0.0, top)
+				fz = clampf((pz + 2.0 + half) / Landform.STEP, 0.0, top)
+				cx = mini(int(fx), last)
+				cz = mini(int(fz), last)
+				i = cz * n + cx
+				var south := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				fz = clampf((pz - 2.0 + half) / Landform.STEP, 0.0, top)
+				cz = mini(int(fz), last)
+				i = cz * n + cx
+				var north := lerpf(lerpf(heights[i], heights[i + 1], fx - cx), lerpf(heights[i + n], heights[i + n + 1], fx - cx), fz - cz)
+				slopes[z * side + x] = Vector2(east - west, south - north).length() * 0.25
+
+	func across_band(b: int) -> void:
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			var row := z * side
+			for x in side:
+				var steep := 0.0
+				for xx in range(maxi(0, x - 4), mini(side, x + 5)):
+					steep = maxf(steep, slopes[row + xx])
+				across[row + x] = steep
+
+	func down_band(b: int) -> void:
+		for z in range(b * BAND, mini(side, (b + 1) * BAND)):
+			for x in side:
+				var steep := 0.0
+				for zz in range(maxi(0, z - 4), mini(side, z + 5)):
+					steep = maxf(steep, across[zz * side + x])
+				vehicle[z * side + x] = steep
+
+	func deform_band(b: int) -> void:
+		var empty := heights.is_empty()
+		var rocks := not rocky.is_empty()
+		var mask := Landform.CRAG_CELLS - 1
+		for z in range(b * BAND, mini(dside, (b + 1) * BAND)):
+			var pz := (z + 0.5) / dres - off
+			for x in dside:
+				var px := (x + 0.5) / dres - off
+				# (Landform.height)
+				var h := 0.0
+				if not empty:
+					var fx := clampf((px + half) / Landform.STEP, 0.0, n - 1.0)
+					var fz := clampf((pz + half) / Landform.STEP, 0.0, n - 1.0)
+					var cx := mini(int(fx), n - 2)
+					var cz := mini(int(fz), n - 2)
+					var i := cz * n + cx
+					var tx := fx - cx
+					var tz := fz - cz
+					h = lerpf(lerpf(heights[i], heights[i + 1], tx), lerpf(heights[i + n], heights[i + n + 1], tx), tz)
+					if rocks:
+						var r := lerpf(lerpf(rocky[i], rocky[i + 1], tx), lerpf(rocky[i + n], rocky[i + n + 1], tx), tz)
+						if r > 0.0:
+							# (Landform._crag_at)
+							var u := px * 2.0
+							var v := pz * 2.0
+							var x0 := floori(u)
+							var z0 := floori(v)
+							var ux := u - x0
+							var vz := v - z0
+							var xa := x0 & mask
+							var xb := (x0 + 1) & mask
+							var za := (z0 & mask) * Landform.CRAG_CELLS
+							var zb := ((z0 + 1) & mask) * Landform.CRAG_CELLS
+							h = h + r * Landform.CRAG_METRES * lerpf(lerpf(crags[za + xa], crags[za + xb], ux), lerpf(crags[zb + xa], crags[zb + xb], ux), vz)
+				var d := z * dside + x
+				dh_out[d] = dh_in[d] + h
+				if image:
+					pixels[d + d] = dh_out[d]
+					pixels[d + d + 1] = h
 
 
 func slope_at(p: Vector3) -> float:
@@ -169,7 +350,8 @@ static var _mud_last := PackedByteArray()
 ## Same noise the ground shader paints with, so mud is where the mud looks like it is.
 func _make_biome() -> void:
 	var s := int(world.settings.get("seed", 1)) % 100000
-	if s == _biome_seed and _biome_last != null:
+	# (the same seed on another size of map is other ground)
+	if s == _biome_seed and _biome_last != null and _mud_last.size() == base.size():
 		biome_img = _biome_last
 		base = _mud_last.duplicate()
 		return
@@ -181,11 +363,23 @@ func _make_biome() -> void:
 	n.fractal_octaves = 4
 	biome_img = n.get_seamless_image(MapDims.BIOME, MapDims.BIOME, false, false, 0.1, true)
 	var bo := MapDims.BIOME / 2 - N / 2
-	for z in N:
-		for x in N:
-			var b := biome_img.get_pixel(x + bo, z + bo).r
-			if b > 0.725:
-				base[z * N + x] = MUD
+	if biome_img.get_format() == Image.FORMAT_L8:
+		# (the noise's bytes read as they lie, a row at a time, not a million
+		# pixels asked for one by one: a grey above 0.725 is a byte of 185 or more)
+		var grey := biome_img.get_data()
+		var across := biome_img.get_width()
+		for z in N:
+			var row := (z + bo) * across + bo
+			var at := z * N
+			for x in N:
+				if grey[row + x] >= 185:
+					base[at + x] = MUD
+	else:
+		for z in N:
+			for x in N:
+				var b := biome_img.get_pixel(x + bo, z + bo).r
+				if b > 0.725:
+					base[z * N + x] = MUD
 	_biome_seed = s
 	_biome_last = biome_img
 	_mud_last = base.duplicate()
@@ -425,6 +619,8 @@ var _fresh := true
 ## A structure appeared, finished building, or was destroyed: queue the cells
 ## around it for a cover recompute (a few thousand cells per frame).
 func structure_changed(st, added := true) -> void:
+	if _foot != null:
+		_foot.clear()
 	if st.skind == "tree":
 		_tree_woods(st.position, 1 if added else -1)
 		return
@@ -477,7 +673,18 @@ func _tree_woods(p: Vector3, delta: int) -> void:
 			var d := Vector3(x - H + 0.5, 0.0, z - H + 0.5) - p  # (centre(i) - p)
 			if Vector3(d.x, 0.0, d.z).length() < 3.8:
 				woods[i] = clampi(int(woods[i]) + delta, 0, 255)
-				_refresh_cell(i)
+				# (_refresh_cell, written out: a wood is two thousand trees, each
+				# shading forty-odd cells)
+				if cov[i] - 1 <= LIGHT and (cdir[i] == 255 or cdir[i] == OMNI):
+					var b := ground_cover(crater[i], rubble[i], woods[i], base[i])
+					cov[i] = b + 1
+					cdir[i] = OMNI if b == LIGHT else 255
+				if _nav_hold:
+					if _nav_held[i] == 0:
+						_nav_held[i] = 1
+						_nav_list.append(i)
+				elif world.nav:
+					world.nav.terrain_changed(i)
 	version += 1
 
 
@@ -530,19 +737,30 @@ func tick(budget := 2500) -> void:
 		(jobs[0] as CoverJob).run()
 	else:
 		var task := WorkerThreadPool.add_group_task(func(j: int): (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		World.wait_group(task)
+	# Of what's written here the routes weigh only a cell's rubble and trench
+	# (nav_weight). A battle's map has had every cell weighed by now, as it
+	# stood when it was laid out (release_nav), and nearly all of the fifty
+	# thousand cells round its walls come out with neither, as they went in:
+	# weighing each again was most of a second of a host's loading. A cell
+	# never weighed (a scenario's), or one changed once the routes' graphs are
+	# built (a repair is queued by the telling), is told as before.
+	var nav = world.nav
+	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null or nav.hnav_i.built
 	for job: CoverJob in jobs:
 		var out := job.out
 		var jc := job.cells
 		for q in jc.size():
 			var i := jc[q]
 			_dirty[i] = 0
+			var same := not tell_all and rubble[i] == out[q * 5] and trench[i] == out[q * 5 + 1]
 			rubble[i] = out[q * 5]
 			trench[i] = out[q * 5 + 1]
 			solid[i] = out[q * 5 + 2]
 			cov[i] = out[q * 5 + 3]
 			cdir[i] = out[q * 5 + 4]
-			_nav_refresh(i)
+			if not same:
+				_nav_refresh(i)
 	_qhead = end
 	if _qhead >= _queue.size():
 		_queue.clear()
@@ -924,6 +1142,7 @@ func _nav_refresh(i: int) -> void:
 ## times, every tree of a wood, the whole sea). Only before Nav.finalize: once
 ## the hierarchical graphs are built, the order cells come in matters to them.
 var _nav_hold := false
+var _nav_weighed := false  # release_nav has had the routes weigh every cell (see tick)
 var _nav_held := PackedByteArray()
 var _nav_list := PackedInt32Array()
 
@@ -943,8 +1162,12 @@ func release_nav() -> void:
 	_nav_list = PackedInt32Array()
 	_nav_held = PackedByteArray()
 	if world.nav:
-		for i in cells:
-			world.nav.terrain_changed(i)
+		if cells.size() == N * N:
+			world.nav.recompute_all()  # (every cell: the whole grid in one pass)
+			_nav_weighed = true
+		else:
+			for i in cells:
+				world.nav.terrain_changed(i)
 
 
 # --- craters (destructible ground) ---------------------------------------------------------
@@ -1152,7 +1375,21 @@ func occupied_count(p: Vector3, radius: float, taken: Array, search: Dictionary)
 func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -> bool:
 	# Wall anchors sit inside padded nav cells; approach from their outward side.
 	var approach := p - normal * 0.8
-	return Defs.flat(p - c).length_squared() <= radius * radius and world.nav.walkable(approach) and world.nav._line_free(c, approach, false)
+	var nav = foot_nav()
+	return Defs.flat(p - c).length_squared() <= radius * radius and nav.walkable(approach) and nav._line_free(c, approach, false)
+
+
+## Where a man can stand and step: the host's routes, or on a player's own copy
+## of the battle, which has none, the same ground worked out round the cursor
+## from what it does have (FootGrid). An order's preview is drawn there, and
+## must place the squad as the host will.
+var _foot: FootGrid
+func foot_nav():
+	if world.nav != null:
+		return world.nav
+	if _foot == null:
+		_foot = FootGrid.new(self)
+	return _foot
 
 
 ## Compact circular slots, shared by orders and their preview. Defence has a
@@ -1160,8 +1397,9 @@ func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -
 func slots(c: Vector3, face: Vector3, n: int, wide := false) -> Array:
 	if face.length() < 0.1:
 		face = Vector3.FORWARD
-	c = world.nav.nearest_walkable(c)
-	if world.nav.kind_at(c) != Nav.FREE:
+	var nav = foot_nav()
+	c = nav.nearest_walkable(c)
+	if nav.kind_at(c) != Nav.FREE:
 		# A click on a vaultable wall belongs beside it, on the sheltered side.
 		var best := INF
 		var clicked := c
@@ -1169,7 +1407,7 @@ func slots(c: Vector3, face: Vector3, n: int, wide := false) -> Array:
 			for x in range(-3, 4):
 				var q := clicked + Vector3(x, 0, z)
 				var score := q.distance_squared_to(clicked) + face.dot(q - clicked) * 0.1
-				if world.nav.kind_at(q) == Nav.FREE and score < best:
+				if nav.kind_at(q) == Nav.FREE and score < best:
 					best = score
 					c = q
 	var side := face.cross(Vector3.UP).normalized()

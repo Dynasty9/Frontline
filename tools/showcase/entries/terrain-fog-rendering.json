@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/terrain-fog-rendering.md",
+  "summary": "CPU time to prepare terrain fog with 64 stationary observers fell from 7.32 ms to 0.04 ms per refresh.",
+  "medium": "measurement",
+  "stage": "Terrain fog redraw in headless Godot 4.7.2",
+  "rationale": "Median time across 82 refreshes measures the CPU work saved for the same 13,781 visible cells. The comparison covers fog preparation only.",
+  "source_ref": "42368b8fb1bef5d6832bf4898be74499ce071faf",
+  "sources": [],
+  "output": null
+}

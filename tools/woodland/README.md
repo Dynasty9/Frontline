@@ -26,7 +26,7 @@ project avoids loading game autoloads during an offline asset conversion.
 
 The scan geometry is cosmetic. Woodland scattering uses its own seeded random
 generator, follows the ground shader, and does not change cover, collision or
-replicated map data. Review placement with `tests/grass_stream_test.tscn` and
+replicated map data. Review placement with `tests/unit/grass_stream.gd` and
 the `woodland` stage in `tests/fixtures/environment-views.gd` in both Forward+
 and Compatibility after changing a bake.
 

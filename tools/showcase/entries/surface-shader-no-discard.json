@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/surface-shader-no-discard.md",
+  "summary": "Only paving draws with the surface shader that can discard over craters and trenches; every other surface keeps Godot's depth-only draw in the depth prepass and shadow maps.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A GPU cost change with an unchanged picture, so a still would show nothing. The graphics card was shared with other running games throughout, and three in-game A/B runs (swapping every surface material between the two shaders) gave -1.2, +0.9 and -5.6 ms: no clean figure, so the entry states what changed rather than a number.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

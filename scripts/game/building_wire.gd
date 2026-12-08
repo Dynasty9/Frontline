@@ -64,14 +64,35 @@ const FINISHES := {"clean": "wire", "rust": "wire_rust", "military": "wire_milit
 ## A barbed strand from `a` to `b`, sagging `sag`, its barbs every `every`, in
 ## a `finish` (FINISHES). Rusted wire has lost its tension: it sags further.
 static func barbed(k: BuildingKit, a: Vector3, b: Vector3, sag := 0.02, every := 0.11, finish := "clean") -> void:
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(absf(a.x * 31.0 + a.z * 17.0 + b.y * 7.0) * 100.0)
-	var slack := sag * (1.5 if finish == "rust" else 1.0)
-	var pts := catenary(a, b, slack, maxi(4, int(a.distance_to(b) / 0.25)))
-	barbed_wire(v, n, pts, every, rng)
-	k.part(BuildingKit._commit(v, n), FINISHES.get(finish, "wire"), Transform3D.IDENTITY, null, false)
+	var d := b - a
+	var run := Vector2(d.x, d.z).length()
+	if run < 0.05:
+		return
+	# The strand of this length (to 5 cm) and sag (to a centimetre), made once
+	# along +x and laid onto the run: turned to it, stretched the last few
+	# millimetres and sheared up or down to its far end, which leaves the
+	# sagging line between the two ends exactly where it was. A fence's strands
+	# are the same few runs over and over, and making each one afresh (two
+	# twisted wires and a barb every few centimetres) was most of laying out a
+	# security fence: sixty milliseconds a bay.
+	var slack := snappedf(sag * (1.5 if finish == "rust" else 1.0), 0.01)
+	var lk := maxf(0.2, snappedf(run, 0.05))
+	var key := "%.2f|%.2f|%.3f" % [lk, slack, every]
+	var mesh: ArrayMesh = _strands.get(key)
+	if mesh == null:
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(key)
+		barbed_wire(v, n, catenary(Vector3.ZERO, Vector3(lk, 0, 0), slack, maxi(4, int(lk / 0.25))), every, rng)
+		mesh = BuildingKit._commit(v, n)
+		_strands[key] = mesh
+	var along := Vector3(d.x, 0, d.z) / run
+	var basis := Basis(Vector3(along.x, d.y / run, along.z) * (run / lk), Vector3.UP, along.cross(Vector3.UP))
+	k.part(mesh, FINISHES.get(finish, "wire"), Transform3D(basis, a), null, false)
+
+
+static var _strands := {}  # strand shape -> its mesh (see barbed)
 
 
 ## Barbed wire along `pts` as it's made: two 2.5 mm line wires twisted tight

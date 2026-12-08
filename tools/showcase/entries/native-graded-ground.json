@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/native-graded-ground.md",
+  "summary": "Landform.generate notes its road, river, pond and settlement discs (_note_path, _note_disc) and lays them at once (_reserve_noted): in LandformReserve in the Rust extension when it's loaded (f64 sums, f32 arrays, Vector2.length in f32, Godot's smoothstep and min), else as before.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: landform heights hashed identical script vs native (aivai seeds 3 and 7 at 1 km, seed 3 at 2 km); tests/unit/landform_reserve compares reserve and calm on a 1 km landform; Landform.generate went from 1.8-1.9 s to 0.57 s (1 km) and 4.7 s to 2.2 s (2 km).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

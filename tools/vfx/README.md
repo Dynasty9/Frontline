@@ -126,3 +126,19 @@ python3 tools/vfx/pack_ridge_fire.py /tmp/ridge-frames tests/fixtures/ridge-ligh
 ```
 
 The older volume contains 12 samples per second. Its ray marcher clips against the nearest ground or hull surface.
+
+## The sea's waves
+
+`assets/water/sea_waves.png` is a patch of wind-blown sea simulated from a wave
+spectrum (Tessendorf): 64 looping moments of its slopes, height and whitecaps.
+It needs only NumPy and Pillow, and the same seed gives the same file:
+
+```sh
+python tools/vfx/bake_sea_waves.py
+```
+
+The constants at the top of the script (patch size, loop length, the slope and
+height stored as 1.0) are mirrored in `WaterView` (`SEA_L`, `SEA_T`,
+`SEA_FRAMES`, `SEA_SLOPE`): change them together. The sheet is imported
+lossless and without mipmaps; the game cuts it into the layers of a texture
+array and gives each its own.

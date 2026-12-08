@@ -1,0 +1,76 @@
+"""Export the website's browser build as a small game and the packs it fetches when asked.
+
+A browser downloads a whole pack before the game starts, and nearly all of the
+game's is photographs: ground, town walls, foliage, explosion clouds, the sky,
+the soldiers. One vehicle on the Field Manual's stage shows none of them. So
+the website's build carries those folders' textures as thumbnails, which keeps
+every script loading as it does, and the real ones go beside it as packs of
+their own (tools/web_packs.gd) with the characters (infantry.zip). The page
+fetches the ones its address asks for before the game starts
+(viewer_manifest.py), and the game mounts them over the thumbnails
+(InfantryAssets).
+
+    python3 .github/scripts/viewer_build.py OUT [--godot PATH] [--keep]
+
+The project must be imported already. The thumbnails come from changing the
+textures' import settings for the length of the export; they're put back
+afterwards, and the project imported again unless --keep says not to bother
+(a build that throws the checkout away).
+"""
+import argparse
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+root = pathlib.Path(__file__).resolve().parents[2]
+# the packs, and the folder each one's textures come from (InfantryAssets.WEB_PACKS)
+PACKS = {"terrain": "assets/terrain", "town": "assets/town", "foliage": "assets/foliage", "vfx": "assets/vfx", "sky": "assets/sky"}
+# how wide a thumbnail is: enough to give a surface its colour
+THUMBNAIL = 64
+# a texture file this small (bytes) stays as it is
+SMALL = 65536
+
+parser = argparse.ArgumentParser()
+parser.add_argument("out", type=pathlib.Path)
+parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+parser.add_argument("--keep", action="store_true", help="leave the project with the thumbnails imported")
+options = parser.parse_args()
+out = options.out.resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+
+def godot(*arguments):
+    subprocess.run([options.godot, "--headless", "--path", str(root), *arguments], check=True, stdout=subprocess.DEVNULL)
+
+
+godot("-s", "tools/web_packs.gd", "--", str(out), *(f"{name}={folder}" for name, folder in PACKS.items()))
+shutil.copyfile(root / "assets/infantry/infantry.zip", out / "infantry.zip")
+
+changed = {}
+try:
+    for folder in PACKS.values():
+        for settings in (root / folder).rglob("*.import"):
+            text = settings.read_text()
+            # (a small one is left alone: some are tables a shader reads, not pictures)
+            if 'importer="texture"' in text and settings.with_suffix("").stat().st_size > SMALL:
+                assert "process/size_limit=0" in text, f"{settings} already limits its size"
+                changed[settings] = text
+                settings.write_text(text.replace("process/size_limit=0", f"process/size_limit={THUMBNAIL}"))
+    # the characters go beside the game, not in it
+    presets = root / "export_presets.cfg"
+    text = presets.read_text()
+    web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
+    assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
+    changed[presets] = text
+    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + text[web.end() :])
+    godot("--import")
+    godot("--export-release", "Web", str(out / "index.html"))
+finally:
+    for path, text in changed.items():
+        path.write_text(text)
+    if not options.keep:
+        godot("--import")
+subprocess.run([sys.executable, str(root / ".github/scripts/viewer_manifest.py"), str(out)], check=True)

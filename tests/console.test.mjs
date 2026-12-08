@@ -5,17 +5,11 @@
 // Headless, nothing is drawn, so the renderer's numbers are zeros; what's
 // checked is that each command runs and says what it should.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 const has = (out, re) => out.some((l) => re.test(l));
 

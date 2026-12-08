@@ -70,6 +70,30 @@ func clear_line(a: Vector3, b: Vector3, ex: Array = []) -> bool:
 	return not smoke_blocks(a, b)
 
 
+## The nearest hostile man standing in a sight line, nearer than `far`: a
+## soldier is no body the physics rays can strike, so a player's sight (his
+## rifle's, a vehicle's gun) asks this as well as `ray`. A man is "in" the line
+## when he is within `assist` of it, plus `spread` for every metre out (a
+## gunner's sight is magnified; a man far off is as easy to lay on as a near
+## one). [along the line (m), the soldier] or [] for nobody.
+func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: float, spread := 0.0, skip: Entity = null) -> Array:
+	var best := far
+	var what: Soldier = null
+	for o: Soldier in world.soldiers_near(from + dir * (far * 0.5), far * 0.5 + assist + spread * far + 1.0):
+		if o == skip or o.gone or not o.is_hostile_to(team) or o.life == Soldier.Life.DEAD or o.life == Soldier.Life.HIDDEN:
+			continue
+		if is_instance_valid(o.riding):
+			continue  # (a man aboard is behind his vehicle's plates: the hull is what's hit)
+		var c := o.center_point()
+		var along := (c - from).dot(dir)
+		if along < 0.5 or along >= best:
+			continue
+		if (from + dir * along).distance_to(c) <= assist + spread * along + (0.35 if o.posture == Soldier.Post.STAND else 0.0):
+			best = along
+			what = o
+	return [] if what == null else [best, what]
+
+
 func can_see(s: Soldier, e: Entity) -> bool:
 	return can_see_from(s.scan_eye(), e, s.get_exclude(), s._path_pending or not s.is_moving())
 
@@ -173,7 +197,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			# (enfilade); from the front the parapet takes most of it
 			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
 				p *= 0.45
-		if tgt is Vehicle and tgt.is_air() and not w.get("aa", false):
+		if Paradrop.flying(tgt) and not w.get("aa", false):
 			p *= 0.4
 		if tgt is Drone:
 			p = (0.08 if String(w.snd) == "hmg" else (0.045 if String(w.snd) == "mg" else 0.03)) * clampf(1.3 - dist / 40.0, 0.3, 1.0)
@@ -235,6 +259,14 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		elif tgt is Drone:
 			tgt.shot_down()
 			impact = 3
+		elif Paradrop.is_plane(tgt):
+			# a transport on its drop run: flak guns are made for it, anything else barely marks it
+			(tgt as Projectile).aircraft_hit(float(w.dmg) * (2.0 if w.get("aa", false) else (0.45 if w.get("ap", false) else 0.05)), shooter)
+			impact = 3
+		elif tgt is Projectile:
+			# cannon shells into a support aircraft overhead (AirDefence)
+			if (tgt as Projectile).air_hit(float(w.dmg), shooter):
+				world.stat("aa_gun_kill")
 	world.battle.shot(shooter, hit)
 	if world.settings.get("debug", false):
 		world.stat("t%d_shots" % shooter.team)
@@ -249,7 +281,9 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		if w.get("airburst", false) and tgt is Soldier and world.terrain.in_trench(tgt.position) and Defs.flat(end - tgt.position).length() < 3.0:
 			# programmed airburst: the round bursts right over the trench
 			hep = Vector3(tgt.position.x, world.terrain.landform.height(tgt.position) + 1.4, tgt.position.z) + Vector3(world.rng.randf_range(-0.8, 0.8), 0, world.rng.randf_range(-0.8, 0.8))
-		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1})
+		# (the burst is seen when the grenade the eye follows out gets there)
+		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
+		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen})
 	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
@@ -398,7 +432,8 @@ func land_cannon_rounds() -> void:
 
 
 ## d keys: dmg, radius, fling, at (anti-armour), src, team, size, track, dir, top,
-## by (who called it in, when no src fired it: fire support, a mine)
+## by (who called it in, when no src fired it: fire support, a mine), seen_after
+## (seconds before the burst is shown: a round still in flight to the eye)
 func explode(pos: Vector3, d: Dictionary) -> void:
 	var was: Array = world.battle.blame(int(d.get("by", 0)), int(d.get("team", -1))) if d.get("src") == null else []
 	_explode(pos, d)
@@ -457,6 +492,9 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			if st.skind in ["wire", "mines"]:
 				mult = 6.0
 			st.hit_from = pos
+			# (a round made to breach - a rocket, a shell - can hole masonry;
+			# a hand grenade only scars it)
+			st.hole_from = pos if float(d.get("struct_mult", 1.0)) >= 1.5 else Vector3.INF
 			st.take_damage(dmg * f2 * mult * float(d.get("struct_mult", 1.0)), src)
 	for dr in world.drones.duplicate():
 		if dr.position.distance_to(pos) < r and not dr.dead:
@@ -470,7 +508,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	# the flash and the burning fragments may set what's close alight
 	world.fires.blast(pos, bsize, r)
 	if not d.has("hull_normal"):
-		world.fx_event([Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he"))])
+		var later: float = d.get("seen_after", 0.0)
+		world.fx_event([Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he"))] if later <= 0.0 else [Fx.EXPLODE, pos, bsize, String(d.get("vfx", "he")), false, Vector3.ZERO, later])
 		world.terrain.add_crater(pos, bsize)
 
 

@@ -24,13 +24,45 @@ const SWAT := MIXAMO_BASE + "Swat.fbx"
 const SOLDIER := "res://assets/local_mocap/character/Soldier.glb"
 const MANNEQUIN := BASE + "MotusMan/MotusMan_v55.fbx"
 const Rifle := preload("res://scripts/game/rifle_asset.gd")
+## The texture packs the website serves beside its browser build (tools/web_packs.gd)
+const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky"]
 var gameplay_model := ""
+## The character and rifle scenes, held once loaded. A loaded resource stays in
+## Godot's cache only while something holds it, and an instance doesn't: every
+## soldier who came near enough to be drawn in full read his character (twice)
+## and his rifle back from disk, a fifth of a second and more of the frame.
+static var _held := {}
+
+
+static func scene(path: String) -> PackedScene:
+	var held: PackedScene = _held.get(path)
+	if held == null:
+		held = load(path) as PackedScene
+		if held != null:
+			_held[path] = held
+	return held
 
 
 func _init() -> void:
 	if "tests/mocap/pack_infantry.gd" in OS.get_cmdline_args():
 		return
-	if not ProjectSettings.load_resource_pack("res://assets/infantry/infantry.zip", false):
+	# The website's browser build leaves the characters out and carries the big
+	# texture folders as thumbnails, so one vehicle's model is a small download:
+	# its page fetches what the visitor's choice needs and puts it beside the
+	# game before it starts (.github/scripts/viewer_build.py). Whatever arrived
+	# is mounted here, before any script has loaded a texture.
+	var packs := OS.get_environment("FL_WEB_PACKS") if OS.has_environment("FL_WEB_PACKS") else ("." if OS.has_feature("web") else "")
+	if not packs.is_empty():
+		for pack: String in WEB_PACKS:
+			if FileAccess.file_exists(packs.path_join(pack + ".pck")):
+				ProjectSettings.load_resource_pack(packs.path_join(pack + ".pck"))
+	var characters := "res://assets/infantry/infantry.zip"
+	if not packs.is_empty() and not FileAccess.file_exists(characters):
+		characters = packs.path_join("infantry.zip")
+		if not FileAccess.file_exists(characters):
+			# (not asked for: the soldiers are the articulated ones)
+			return
+	if not ProjectSettings.load_resource_pack(characters, false):
 		push_error("Could not mount Frontline infantry assets")
 	# Apple’s native OpenGL driver drops the animated skin while still drawing its props.
 	# The original articulated soldiers remain visible on this backend.

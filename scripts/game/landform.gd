@@ -93,12 +93,25 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 		delta.resize(heights.size())
 		for z in range(1, n - 1):
 			for x in range(1, n - 1):
+				# (the lowest of the four neighbours, the first of those as low:
+				# west, east, north, south, each written out rather than listed
+				# in an array made for every cell of every pass)
 				var i := z * n + x
 				var low := i
-				for j in [i - 1, i + 1, i - n, i + n]:
-					if heights[j] < heights[low]:
-						low = j
-				var amount := maxf(0.0, heights[i] - heights[low] - STEP * 0.8) * 0.22
+				var floor_h := heights[i]
+				if heights[i - 1] < floor_h:
+					low = i - 1
+					floor_h = heights[low]
+				if heights[i + 1] < floor_h:
+					low = i + 1
+					floor_h = heights[low]
+				if heights[i - n] < floor_h:
+					low = i - n
+					floor_h = heights[low]
+				if heights[i + n] < floor_h:
+					low = i + n
+					floor_h = heights[low]
+				var amount := maxf(0.0, heights[i] - floor_h - STEP * 0.8) * 0.22
 				delta[i] -= amount
 				delta[low] += amount
 		for i in heights.size():
@@ -107,13 +120,14 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 		_aprons()
 	for group in roads:
 		for path in group:
-			reserve_path(path, 15.0, 110.0)
+			_note_path(path, 15.0, 110.0)
 	for river in water.rivers:
-		reserve_path(river.pts, float(river.w) * 0.5 + 18.0, 125.0, 125.0)
+		_note_path(river.pts, float(river.w) * 0.5 + 18.0, 125.0, 125.0)
 	for pond in water.ponds:
-		reserve_disc(pond.c, float(pond.r) + 12.0, 45.0, 110.0)
+		_note_disc(pond.c, float(pond.r) + 12.0, 45.0, 110.0)
 	for site in settlements:
-		reserve_disc(site[0], site[1], 100.0, 100.0)
+		_note_disc(site[0], site[1], 100.0, 100.0)
+	_reserve_noted()
 	# Till and old river terraces leave a valley floor rolling, not planed: a few
 	# metres over a few hundred, enough to fold a squad from view. Roads ride over
 	# it; water and settlements keep their level ground.
@@ -129,12 +143,14 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 	roll.fractal_type = FastNoiseLite.FRACTAL_FBM
 	roll.fractal_octaves = 2
 	roll.fractal_gain = 0.35
+	var seaside: bool = not water.coast.is_empty()
 	for z in n:
+		var wz := z * STEP - half
+		var coast_x: float = water.coast_x(wz) if seaside else 0.0  # (the shoreline at this row)
 		for x in n:
 			var i := z * n + x
 			var wx := x * STEP - half
-			var wz := z * STEP - half
-			var coast := 1.0 if water.coast.is_empty() else smoothstep(0.0, 85.0, water.coast_x(wz) - wx - 18.0)
+			var coast := 1.0 if not seaside else smoothstep(0.0, 85.0, coast_x - wx - 18.0)
 			# Blend the boundary into the distant ground ring without a vertical seam.
 			var edge := smoothstep(0.0, 36.0, half - maxf(absf(wx), absf(wz)))
 			# Keep the beach graded when runoff deposits sediment at the foot of the hills.
@@ -148,7 +164,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 			if fractured:
 				# (fading over a wider margin than the hills, so the floor never banks up steeply)
 				var margin := smoothstep(0.0, 140.0, half - maxf(absf(wx), absf(wz)))
-				var shore := 1.0 if water.coast.is_empty() else smoothstep(0.0, 140.0, water.coast_x(wz) - wx - 18.0)
+				var shore := 1.0 if not seaside else smoothstep(0.0, 140.0, coast_x - wx - 18.0)
 				var swell := ROLL_METRES * (1.0 + clampf(roll.get_noise_2d(wx, wz) * 1.5, -1.0, 1.0))
 				heights[i] += swell * calm[i] * shore * margin
 	# Rain cuts branching gullies and deposits scree at their feet. Do not clamp
@@ -290,6 +306,28 @@ func _erode(seed_value: int, branching := false) -> void:
 				total += weight
 	for i in weights.size():
 		weights[i] /= total
+	# (each brush cell as an offset in the height grid, for the inner loop)
+	var steps := PackedInt32Array()
+	for o in offsets:
+		steps.append(o.y * n + o.x)
+	var brush_cells := steps.size()
+	if ClassDB.class_exists("LandformErosion") and not OS.has_environment("FL_GD_EROSION"):
+		# The same rain in the native extension, where there is one (Windows and
+		# Linux): the same drops from the same generator and the same sums to
+		# the bit, in a twentieth of the time (ten seconds of laying out a 2 km
+		# map). FL_GD_EROSION keeps it here, to compare.
+		var starts := PackedFloat32Array()
+		starts.resize(int(n * n * 0.5) * 2)
+		for drop in int(n * n * 0.5):
+			var p := Vector2(rain.randf_range(3.0 + margin, n - 4.0 - margin), rain.randf_range(3.0 + margin, n - 4.0 - margin))
+			starts[drop * 2] = p.x
+			starts[drop * 2 + 1] = p.y
+		var eroded: PackedFloat32Array = ClassDB.instantiate("LandformErosion").erode(heights, reserve, n, starts, steps, weights, margin)
+		if eroded.size() == heights.size():
+			heights = eroded
+			return
+		push_error("Landform: the native erosion refused its inputs")
+		rain.seed = seed_value  # (the same drops again, here)
 	for drop in int(n * n * 0.5):
 		var p := Vector2(rain.randf_range(3.0 + margin, n - 4.0 - margin), rain.randf_range(3.0 + margin, n - 4.0 - margin))
 		var direction := Vector2.ZERO
@@ -297,7 +335,19 @@ func _erode(seed_value: int, branching := false) -> void:
 		var water := 1.0
 		var sediment := 0.0
 		for age in 45:
-			var old := _sample(p)
+			# (_sample and _deposit written out: a third of a million drops' steps,
+			# each two samples and often a deposit, were most of laying out the
+			# hills; the same sums, rounded alike, so the same hills)
+			var sx := clampi(int(p.x), 0, n - 2)
+			var sz := clampi(int(p.y), 0, n - 2)
+			var sfx := p.x - sx
+			var sfz := p.y - sz
+			var si := sz * n + sx
+			var ha := heights[si]
+			var hb := heights[si + 1]
+			var hc := heights[si + n]
+			var hd := heights[si + n + 1]
+			var old := Vector3(lerpf(hb - ha, hd - hc, sfz), lerpf(lerpf(ha, hb, sfx), lerpf(hc, hd, sfx), sfz), lerpf(hc - ha, hd - hb, sfx))
 			direction = direction * 0.25 - Vector2(old.x, old.z) * 0.75
 			if direction.length_squared() < 0.000001:
 				break
@@ -305,18 +355,35 @@ func _erode(seed_value: int, branching := false) -> void:
 			var next := p + direction
 			if next.x < 3.0 + margin or next.y < 3.0 + margin or next.x >= n - 4.0 - margin or next.y >= n - 4.0 - margin:
 				break
-			var delta := _sample(next).y - old.y
+			sx = clampi(int(next.x), 0, n - 2)
+			sz = clampi(int(next.y), 0, n - 2)
+			sfx = next.x - sx
+			sfz = next.y - sz
+			si = sz * n + sx
+			ha = heights[si]
+			hb = heights[si + 1]
+			hc = heights[si + n]
+			hd = heights[si + n + 1]
+			var delta := Vector3(0.0, lerpf(lerpf(ha, hb, sfx), lerpf(hc, hd, sfx), sfz), 0.0).y - old.y
 			var capacity := maxf(-delta, 0.02) * speed * water * 3.0
 			if sediment > capacity or delta > 0.0:
 				var deposit := minf(delta, sediment) if delta > 0.0 else (sediment - capacity) * 0.3
-				_deposit(p, deposit)
+				var dx := int(p.x)
+				var dz := int(p.y)
+				var dfx := p.x - dx
+				var dfz := p.y - dz
+				var di := dz * n + dx
+				heights[di] += deposit * (1.0 - dfx) * (1.0 - dfz) * reserve[di]
+				heights[di + 1] += deposit * dfx * (1.0 - dfz) * reserve[di + 1]
+				heights[di + n] += deposit * (1.0 - dfx) * dfz * reserve[di + n]
+				heights[di + n + 1] += deposit * dfx * dfz * reserve[di + n + 1]
 				sediment -= deposit
 			else:
 				var amount := minf((capacity - sediment) * 0.24, -delta)
 				var cell := Vector2i(p)
-				for j in offsets.size():
-					var q := cell + offsets[j]
-					var i := q.y * n + q.x
+				var at := cell.y * n + cell.x
+				for j in brush_cells:
+					var i := at + steps[j]
 					var removed := minf(heights[i], amount * weights[j]) * reserve[i]
 					heights[i] -= removed
 					sediment += removed
@@ -325,18 +392,49 @@ func _erode(seed_value: int, branching := false) -> void:
 			p = next
 
 
-func reserve_path(points: PackedVector3Array, width: float, blend: float, level := 0.0) -> void:
+func _note_path(points: PackedVector3Array, width: float, blend: float, level := 0.0) -> void:
 	for i in range(points.size() - 1):
 		var a := points[i]
 		var b := points[i + 1]
 		var steps := maxi(1, ceili(Defs.flat(b - a).length() / (STEP * 2.0)))
 		for j in steps + 1:
-			reserve_disc(a.lerp(b, float(j) / steps), width, blend, level)
+			_note_disc(a.lerp(b, float(j) / steps), width, blend, level)
 
 
 ## Hills give way to graded ground here, over `blend` metres; with a `level`
 ## margin the rolling valley floor flattens too, over that many metres.
 func reserve_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
+	_reserve_one(p, radius, blend, level)
+
+
+## (generate) A disc to reserve, noted to be laid with the rest (_reserve_noted).
+func _note_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
+	_discs.append_array([p.x, p.z, radius, blend, level])
+
+
+## The noted discs, laid on the ground: in the native extension when it's
+## loaded (Windows and Linux; a road is a chain of a couple of thousand
+## overlapping discs, each over thousands of cells, seconds of script), the
+## same sums to the bit; or here, in the order they came (each takes the
+## least of what it and the rest give a cell, so the order changes nothing).
+var _discs := PackedFloat64Array()
+
+
+func _reserve_noted() -> void:
+	# (the extension's bindings belong to the main thread)
+	if ClassDB.class_exists("LandformReserve") and not OS.has_environment("FL_GD_RESERVE") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		var out: Array = ClassDB.instantiate("LandformReserve").call("reserve_discs", reserve, calm, n, half, STEP, _discs)
+		if out.size() == 2:
+			reserve = out[0]
+			calm = out[1]
+			_discs.clear()
+			return
+	for k in range(0, _discs.size(), 5):
+		_reserve_one(Vector3(_discs[k], 0.0, _discs[k + 1]), _discs[k + 2], _discs[k + 3], _discs[k + 4])
+	_discs.clear()
+
+
+func _reserve_one(p: Vector3, radius: float, blend: float, level: float) -> void:
 	var reach := radius + maxf(blend, level)
 	var lo := Vector2i(floori((p.x - reach + half) / STEP), floori((p.z - reach + half) / STEP)).clamp(Vector2i.ZERO, Vector2i.ONE * (n - 1))
 	var hi := Vector2i(ceili((p.x + reach + half) / STEP), ceili((p.z + reach + half) / STEP)).clamp(Vector2i.ZERO, Vector2i.ONE * (n - 1))
@@ -442,11 +540,19 @@ func fits(p: Vector3, footprint: Vector2, yaw: float, tolerance := 0.35) -> bool
 
 ## Rain follows every downhill neighbour; accumulated flow marks weathered gullies.
 static func bake_drainage(samples: PackedFloat32Array, width: int, rainfall := 1.0) -> PackedFloat32Array:
-	var order: Array[int] = []
-	order.resize(samples.size())
-	for i in order.size():
-		order[i] = i
-	order.sort_custom(func(a: int, b: int) -> bool: return samples[a] > samples[b])
+	# The cells from the highest down. Sorted as whole numbers, a sample's
+	# bits above its index (a float's bits rise with it, a negative one's the
+	# other way): a comparison that called back into the script for every pair
+	# of a quarter of a million cells was a second and more of a battle's loading.
+	var bits := samples.to_byte_array().to_int32_array()
+	var keys := PackedInt64Array()
+	keys.resize(samples.size())
+	for i in keys.size():
+		var b := bits[i]
+		if b < 0:
+			b = -(b & 0x7FFFFFFF)
+		keys[i] = b * 4294967296 + i
+	keys.sort()
 	var flow := PackedFloat32Array()
 	flow.resize(samples.size())
 	flow.fill(rainfall)
@@ -456,7 +562,8 @@ static func bake_drainage(samples: PackedFloat32Array, width: int, rainfall := 1
 	weights.resize(8)
 	var targets := PackedInt32Array()
 	targets.resize(8)
-	for i in order:
+	for at in range(keys.size() - 1, -1, -1):
+		var i := keys[at] & 0xFFFFFFFF
 		var z := int(float(i) / width)
 		var x := i - z * width
 		var total := 0.0
@@ -492,45 +599,134 @@ static func bake_drainage(samples: PackedFloat32Array, width: int, rainfall := 1
 
 
 ## Bake sky visibility, concavity, sun occlusion and drainage; crater normals stay live.
-func bake_surface(sun_direction := Vector3.UP) -> Image:
+## Sixty-odd thousand cells of some fifty height samples each, seconds of a
+## battle's loading on one thread: the rows go out to the workers in bands
+## (SurfaceBand), and come back the same image.
+func bake_surface(sun_direction := Vector3.UP, threaded := true) -> Image:
 	var size := ceili(half * 2.0 / 8.0)
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	if drainage.is_empty() and not heights.is_empty():
 		drainage = bake_drainage(heights, n)
-	var toward_sun := Vector3(sun_direction.x, 0, sun_direction.z)
-	var sun_slope := sun_direction.y / maxf(toward_sun.length(), 0.001)
-	toward_sun = toward_sun.normalized()
-	var directions: Array[Vector3] = []
-	for i in 8:
-		directions.append(Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)))
-	for z in size:
-		for x in size:
-			var p := Vector3((x + 0.5) * 8.0 - half, 0, (z + 0.5) * 8.0 - half)
-			var h := height(p)
-			var occlusion := 0.0
-			var basin := 0.0
-			for direction in directions:
-				var horizon := 0.0
-				for distance in [8.0, 16.0, 32.0, 64.0, 128.0]:
-					var rise := height(p + direction * distance) - h
-					horizon = maxf(horizon, rise / distance)
-					if distance == 16.0:
-						basin += rise
-				occlusion += horizon / sqrt(1.0 + horizon * horizon)
-			var sunlight := _sunlight(p, h, toward_sun, sun_slope)
-			var flow := 0.0 if drainage.is_empty() else drainage[(z * 2 + 1) * n + x * 2 + 1]
-			img.set_pixel(x, z, Color(1.0 - occlusion / 8.0 * 0.75, clampf(0.5 + basin / 128.0, 0.0, 1.0), sunlight, flow))
+	var bands: Array[SurfaceBand] = []
+	for z0 in range(0, size, SurfaceBand.ROWS):
+		bands.append(SurfaceBand.new(self, size, z0, sun_direction))
+	if threaded and bands.size() > 1 and OS.get_thread_caller_id() == OS.get_main_thread_id() and not OS.has_feature("nothreads"):
+		var task := WorkerThreadPool.add_group_task(func(b: int) -> void: bands[b].run(), bands.size(), -1, true, "Baking the ground's light")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for band: SurfaceBand in bands:
+			band.run()
+	var pixels := PackedByteArray()
+	for band: SurfaceBand in bands:
+		pixels.append_array(band.pixels)
+	var img := Image.create_from_data(size, size, false, Image.FORMAT_RGBA8, pixels)
 	img.generate_mipmaps()
 	return img
+
+
+## A band of bake_surface's rows, one worker thread's share: it paints an
+## image of its own, and the bands are put together in order. Each is an
+## object to itself with the ground's samples to hand (threads calling into
+## the one Landform got in each other's way), and keeps to typed values (see
+## AGENTS.md on worker threads).
+class SurfaceBand:
+	const ROWS := 8
+	const REACHES: Array[float] = [8.0, 16.0, 32.0, 64.0, 128.0]
+	var size: int
+	var z0: int
+	var n: int
+	var half: float
+	var heights: PackedFloat32Array
+	var rocky: PackedFloat32Array
+	var crags: PackedFloat32Array
+	var drainage: PackedFloat32Array
+	var toward_sun: Vector3
+	var sun_slope: float
+	var directions := PackedVector3Array()
+	var pixels := PackedByteArray()
+
+	func _init(land: Landform, image_size: int, first_row: int, sun_direction: Vector3) -> void:
+		size = image_size
+		z0 = first_row
+		n = land.n
+		half = land.half
+		heights = land.heights
+		rocky = land.rocky
+		crags = Landform._crags
+		drainage = land.drainage
+		toward_sun = Vector3(sun_direction.x, 0, sun_direction.z)
+		sun_slope = sun_direction.y / maxf(toward_sun.length(), 0.001)
+		toward_sun = toward_sun.normalized()
+		for i in 8:
+			directions.append(Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)))
+
+	func run() -> void:
+		var rows := mini(ROWS, size - z0)
+		var img := Image.create(size, rows, false, Image.FORMAT_RGBA8)
+		var drained := not drainage.is_empty()
+		for row in rows:
+			var z := z0 + row
+			for x in size:
+				var p := Vector3((x + 0.5) * 8.0 - half, 0, (z + 0.5) * 8.0 - half)
+				var h := height(p)
+				var occlusion := 0.0
+				var basin := 0.0
+				for direction: Vector3 in directions:
+					var horizon := 0.0
+					for distance: float in REACHES:
+						var rise := height(p + direction * distance) - h
+						horizon = maxf(horizon, rise / distance)
+						if distance == 16.0:
+							basin += rise
+					occlusion += horizon / sqrt(1.0 + horizon * horizon)
+				var sun_horizon := 0.0
+				for distance: float in Landform.SUN_REACHES:
+					sun_horizon = maxf(sun_horizon, (height(p + toward_sun * distance) - h - 0.5) / distance)
+				var sunlight := 1.0 - smoothstep(sun_slope - 0.035, sun_slope + 0.035, sun_horizon)
+				var flow := drainage[(z * 2 + 1) * n + x * 2 + 1] if drained else 0.0
+				img.set_pixel(x, row, Color(1.0 - occlusion / 8.0 * 0.75, clampf(0.5 + basin / 128.0, 0.0, 1.0), sunlight, flow))
+		pixels = img.get_data()
+
+	## Landform.height, on this band's own samples.
+	func height(p: Vector3) -> float:
+		if heights.is_empty():
+			return 0.0
+		var fx := clampf((p.x + half) / Landform.STEP, 0.0, n - 1.0)
+		var fz := clampf((p.z + half) / Landform.STEP, 0.0, n - 1.0)
+		var x := mini(int(fx), n - 2)
+		var z := mini(int(fz), n - 2)
+		var i := z * n + x
+		var tx := fx - x
+		var tz := fz - z
+		var h := lerpf(lerpf(heights[i], heights[i + 1], tx), lerpf(heights[i + n], heights[i + n + 1], tx), tz)
+		if rocky.is_empty():
+			return h
+		var r := lerpf(lerpf(rocky[i], rocky[i + 1], tx), lerpf(rocky[i + n], rocky[i + n + 1], tx), tz)
+		if r <= 0.0:
+			return h
+		var u := p.x * 2.0
+		var v := p.z * 2.0
+		var x0 := floori(u)
+		var v0 := floori(v)
+		var cx := u - x0
+		var cz := v - v0
+		var mask := Landform.CRAG_CELLS - 1
+		var xa := x0 & mask
+		var xb := (x0 + 1) & mask
+		var za := (v0 & mask) * Landform.CRAG_CELLS
+		var zb := ((v0 + 1) & mask) * Landform.CRAG_CELLS
+		return h + r * Landform.CRAG_METRES * lerpf(lerpf(crags[za + xa], crags[za + xb], cx), lerpf(crags[zb + xa], crags[zb + xb], cx), cz)
 
 
 ## Whether the sun clears the hills between it and p (1) or not (0), soft
 ## over the sun's own width.
 func _sunlight(p: Vector3, h: float, toward_sun: Vector3, sun_slope: float) -> float:
 	var sun_horizon := 0.0
-	for distance in [8.0, 16.0, 32.0, 48.0, 64.0, 96.0, 128.0, 192.0, 256.0, 384.0, 512.0]:
+	for distance: float in SUN_REACHES:
 		sun_horizon = maxf(sun_horizon, (height(p + toward_sun * distance) - h - 0.5) / distance)
 	return 1.0 - smoothstep(sun_slope - 0.035, sun_slope + 0.035, sun_horizon)
+
+
+const SUN_REACHES: Array[float] = [8.0, 16.0, 32.0, 48.0, 64.0, 96.0, 128.0, 192.0, 256.0, 384.0, 512.0]
 
 
 ## bake_surface's sunlight (blue) again for cells [from, to) of its image, row

@@ -1,7 +1,11 @@
 use godot::prelude::*;
 use std::collections::HashMap;
 
+mod cluster_costs;
 mod formation_ground;
+mod landform_erosion;
+mod landform_reserve;
+mod landform_rows;
 mod route_graph;
 
 struct FrontlineSimulation;

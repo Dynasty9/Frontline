@@ -8,8 +8,8 @@ extends PanelContainer
 
 signal closed
 
-const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "snow"]
-const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Snow"]
+const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow"]
+const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Rain at dusk", "Rain at night", "Snow"]
 const RES_NAMES := ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]
 
 var _rows := {}  # key -> control
@@ -44,11 +44,21 @@ func _ready() -> void:
 	pr.add_child(ql)
 	_presets = UiSeg.make(["Low", "Medium", "High", "Ultra", "Cinematic"], -1)
 	_presets.set_tooltip("Cinematic is Ultra with all of the cinematic lighting on top: for a fast graphics card, screenshots and replays.")
-	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _sync())
+	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
 	pr.add_child(_presets)
 	var custom := UiKit.mono_label("", 11, UiKit.WARN)
 	custom.name = "Custom"
 	pr.add_child(custom)
+	# the preset this computer suggests, checked again in the next battle
+	var detect := UiKit.button("Detect", "secondary", 80, 26)
+	detect.focus_mode = Control.FOCUS_ALL
+	detect.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
+	detect.tooltip_text = "Pick the preset for this computer: a guess from its graphics chip and screen now, checked against the frame rate in your next battle."
+	detect.pressed.connect(func(): GraphicsTuner.detect(); _sync())
+	pr.add_child(detect)
+	var auto := UiKit.mono_label("", 11, UiKit.FAINT)
+	auto.name = "Auto"
+	pr.add_child(auto)
 	# tabs: capitals, the open one underlined in the accent
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 18)
@@ -91,7 +101,7 @@ func _ready() -> void:
 		["head", "", "Detail"],
 		["option", "shadows", "Shadow quality", Settings.LABELS.shadows, "Sun shadow resolution, cascades and softness."],
 		["check", "shadow_fit", "Adaptive shadows", null, "Fits the sun's shadows to the ground the camera can see, so close in they are several times sharper. Costs next to nothing."],
-		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. Each one costs a little."],
+		["option", "light_shadows", "Shadows from fire and flares", Settings.LABELS.light_shadows, "Explosions, burning wrecks, illumination flares and street lamps throw moving shadows: the two or six nearest the camera. By night the nearest lit windows throw their own shape onto the street, and the nearest headlights shadow the road. Each one costs a little."],
 		["option", "aniso", "Texture filtering", Settings.LABELS.aniso, "Anisotropic filtering keeps ground textures crisp at a glancing angle."],
 		["option", "lod", "View distance / detail", Settings.LABELS.lod, "How far away models keep their full detail. Near also hides distant scenery forests."],
 		["option", "grass", "Vegetation", Settings.LABELS.grass, "Swaying grass blades across the battlefield."],
@@ -109,15 +119,18 @@ func _ready() -> void:
 		["option", "ssgi", "Bounce light", Settings.LABELS.ssgi, "Sunlight thrown back off walls, roofs and roads lights what faces them in their colours: a sunlit brick wall warms the street, a white house brightens the alley beside it, light through a breach fills the room. High casts more rays, for less grain."],
 		["check", "gi", "Global illumination", null, "SDFGI: full bounced lighting. Expensive."],
 		["check", "phys_sky", "Physical sky", null, "At golden hour, dawn, dusk and in haze the sky is worked out from how sunlight scatters in the air: deep blue overhead, a reddened sun, the earth's shadow rising at dusk. The sky lights the battlefield too, so shade turns sky-blue while the sunlit side glows."],
+		["check", "vol_clouds", "Volumetric clouds", null, "Clouds with depth instead of a painted layer: cumulus heaped up a kilometre and more over the battle, bright on their sunlit tops, dark underneath and rimmed with silver against the sun, coloured by a low sun at golden hour and dusk, a dark ragged deck in the rain. Their shadows cross the field under them. Drawn at a quarter of the resolution: a fraction of a millisecond, and only while the sky is in view."],
 		["check", "terrain_reflections", "Mountain reflections", null, "Cached distant terrain reflected in water. Does not reflect moving units; approximate near shorelines."],
-		["check", "alpine_haze", "Alpine distance haze", null, "Stronger atmospheric depth between mountain ranges."],
+		["check", "alpine_haze", "Distance haze", null, "Stronger atmospheric depth toward the horizon, in the sky's colour."],
 		["check", "cloud_shadows", "Cloud shadows on everything", null, "The drifting shade of the clouds falls on soldiers, vehicles, buildings, trees and roads as well as the ground, taking their sunlight but not the sky's, so nothing stays sunlit in it. Off, only the ground, grass and bushes darken."],
+		["check", "contact_shadows", "Contact shadows", null, "Sharp little shadows where things meet the ground and each other, too fine for the sun's shadow map: under boots, bollards, kerbs, sandbags and tufts of grass, so nothing looks pasted on. Needs Cloud shadows on everything."],
 		["check", "ssr", "Screen-space reflections", null, "Puddles and wet ground reflect fire, flares and the sky."],
 		["check", "vol_fog", "Volumetric fog & smoke", null, "Light shafts, haze and smoke screens you can't see through."],
 		["head", "", "Anti-aliasing & upscaling"],
-		["option", "aa", "Anti-aliasing", Settings.LABELS.aa, "MSAA + SMAA keeps textures sharp and steady while the camera moves; TAA is smoother when still but smears in motion."],
+		["option", "aa", "Anti-aliasing", Settings.LABELS.aa, "MSAA + SMAA keeps textures sharp; TAA is smoother but smears in motion. Ultra leaves this off and lets FSR 2 (the upscaler, at 100%) do it: steadiest edges while the camera moves."],
 		["option", "upscaler", "Upscaler", Settings.LABELS.upscaler, "FSR 1 upscales when render scale is below 100%. FSR 2 is temporal: sharpest, with its own anti-aliasing."],
 		["slider", "scale", "Render scale", [0.5, 1.0, 0.05], "Below 100% renders fewer pixels and upscales them."],
+		["check", "dyn_res", "Dynamic resolution", null, "While the graphics card can't keep up with the frame rate, the scene is drawn at a lower render scale (down to 50%) and upscaled, and the scale climbs back to Render scale as it catches up. Only the graphics card's own time counts, so a busy battle on a slow processor isn't blurred for nothing."],
 		["slider", "sharpen", "Sharpening", [0.0, 1.0, 0.05], "FSR sharpening strength."],
 	])
 	_pages["lighting"] = _page(stack, [
@@ -154,7 +167,8 @@ func _ready() -> void:
 		["note", "ui_note", "", null, ""],
 		["check", "labels", "Unit activity labels", null, "Close up: each soldier's name and what he's doing. Further out: a status icon per man."],
 		["check", "bubbles", "Speech bubbles", null, "Shouts, radio calls and the men's banter."],
-		["check", "hud_calm", "Quiet side panels", null, "The order of battle and the fire missions step back while you look at the battle, and come up as the cursor goes to them."],
+		["check", "hud_hide", "Hide side lists", null, "The order of battle, fire missions and log stay out of sight while you look at the battle; move the cursor to the left or right edge to bring them up. The minimap, the status line and objectives are always shown, and warnings and squads that are newly pinned or broken still show."],
+		["check", "hud_calm", "Quiet side panels", null, "With panels shown: the order of battle and the fire missions step back while you look at the battle, and come up as the cursor goes to them."],
 		["check", "cover_preview", "Cover preview", null, "Pips under the cursor showing the cover each man will take (green heavy, yellow light, red exposed)."],
 		["check", "coop_show", "Co-commanders' views and cursors", null, "In co-op: where the other commanders on your side are looking, their cursors, what they've selected and what they're lining up, in their colours. (Pings and the Command Net show either way.)"],
 		["check", "reduce_motion", "Reduce motion", null, "Panels cut straight in instead of typing or counting on, and warnings don't flicker."],
@@ -165,6 +179,10 @@ func _ready() -> void:
 		["check", "edge_pan", "Edge scrolling", null, "Pan the camera with the mouse at the screen edge."],
 		["slider", "cam_speed", "Camera speed", [0.5, 2.0, 0.05], "Hold the pan-faster key (Shift to begin with, see Controls) to go two and a half times as fast."],
 		["check", "shake", "Camera shake", null, "Explosions shake the camera."],
+		["head", "", "At the controls and on foot"],
+		["slider", "fov_fps", "First-person field of view", [50.0, 90.0, 1.0], "How wide you see through your commander's eyes: up and down (62° is about 95° across a wide screen). Aiming and scopes narrow it from there.", "deg"],
+		["slider", "look_sens", "Mouse look sensitivity", [0.25, 3.0, 0.05], "How far the view turns for the mouse, on foot and at a vehicle's controls. It turns slower as a sight or scope magnifies, so a target stays as easy to hold."],
+		["check", "look_invert", "Invert mouse look", null, "Mouse forward looks down, as a pilot's stick."],
 		["head", "", "Minimap"],
 		["option", "minimap_size", "Minimap size", Settings.LABELS.minimap_size, ""],
 		["check", "minimap_rotate", "Turn with the camera", null, "The minimap turns so that the way the camera faces is always up. Off: north is always up."],
@@ -200,8 +218,8 @@ func _ready() -> void:
 ## the camera and lens passes; marching the physical sky and shadowing fires
 ## would cost a browser too much; and the page decides the game's size and
 ## when it draws.
-const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "sharpen", "dof", "resolution", "vsync",
-	"light_shadows", "phys_sky", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
+const NOT_ON_WEB := ["ssao", "ao_q", "ssil", "ssgi", "gi", "ssr", "vol_fog", "upscaler", "dyn_res", "sharpen", "dof", "resolution", "vsync",
+	"light_shadows", "contact_shadows", "phys_sky", "vol_clouds", "lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "motion_blur"]
 ## Settings only a Mac has a use for: elsewhere a trackpad scrolls like a wheel.
 const ONLY_ON_MAC := ["scroll_mode"]
 
@@ -354,6 +372,14 @@ func _apply(key: String, v) -> void:
 	if _syncing:
 		return
 	Settings.set_v(key, v)
+	if Settings.PRESETS.low.has(key):
+		_chose()
+
+
+## The player has chosen their graphics: the automatic check stands aside.
+func _chose() -> void:
+	if int(Settings.get_v("auto_graphics")) != GraphicsTuner.OFF:
+		Settings.set_v("auto_graphics", GraphicsTuner.OFF)
 
 
 func _sync() -> void:
@@ -362,6 +388,10 @@ func _sync() -> void:
 	var cl := find_child("Custom", true, false) as Label
 	if cl:
 		cl.text = "CUSTOM" if Settings.preset == "custom" else ""
+	var al := find_child("Auto", true, false) as Label
+	if al:
+		var st := int(Settings.get_v("auto_graphics"))
+		al.text = "CHECKED IN YOUR NEXT BATTLE" if st == GraphicsTuner.TUNE or st == GraphicsTuner.LOWER else ""
 	for key in _rows:
 		var c: Control = _rows[key]
 		var v = Settings.get_v(key)

@@ -1,0 +1,43 @@
+{
+  "entry": "changelog/unreleased/shade-lies-in-the-water.md",
+  "summary": "The shade of a boat, a pier or a bank is looked up below the water's surface: a soft, uneven darkening in the water instead of a hard shadow on it.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look), the naval scenario, seed 3, a fixed camera on the patrol boat at 17 s, in golden light and at dusk, matched before/after",
+  "rationale": "The change is the shape and softness of a shadow at one moment; matched crops of the same seeded frame show it.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "The commit before it on this branch (93240e06), same commands.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900 cropped to 900x600, --fixed-fps 30, shot at 17 s",
+    "view": "--scenario=naval --seed=3 --nohud --focus=403,-66 --zoom=18 --cam-yaw=0 --shot-at=17 --mood=golden|dusk"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests water_sea, water_deform pass",
+    "Off-screen renders at High (look) and Low (shot): the shade drawn, no shader errors; the browser's renderer (web) unchanged and without new errors",
+    "Wide view with the beach: no dark band along the bank"
+  ],
+  "limitations": [
+    "Stills only: the shade's shimmer with the ripples is not shown.",
+    "One shadow lookup a pixel at a varied depth, not a march through the water: the softness is grain, smoothed by the ripples' pattern.",
+    "Not in the browser build, which lights the water per vertex."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/shade-lies-in-the-water/golden-after.jpg",
+      "sha256": "cb3e48f17c36a8996dd84334d5dec3c1d4fee7dc3bf5fbf314141fabe4c801b5"
+    },
+    {
+      "file": "changelog/unreleased/shade-lies-in-the-water/golden-before.jpg",
+      "sha256": "c4f77f2c864a5d8cb08678576ff25db8543518adf7b2765b69a105421955e619"
+    },
+    {
+      "file": "changelog/unreleased/shade-lies-in-the-water/dusk-after.jpg",
+      "sha256": "4fb4650a74aada9b76544e147de3db72a88de4849eb0fc67c1f0082042228694"
+    },
+    {
+      "file": "changelog/unreleased/shade-lies-in-the-water/dusk-before.jpg",
+      "sha256": "5b934529d5b67f2af7ad476bf3a774fce5df485c4d2d9429635683f1b0cc413e"
+    }
+  ],
+  "output": null
+}

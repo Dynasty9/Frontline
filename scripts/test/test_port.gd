@@ -181,7 +181,7 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 			# a line typed into the console, and what it printed
 			return {"out": Array(main.console.run_captured(String(req.get("line", ""))))}
 	if not _world_ok():
-		return {"ok": false, "error": "no game loaded" if cmd in ["order", "query", "stats", "hash"] else "unknown command: %s" % cmd}
+		return {"ok": false, "error": "no game loaded" if cmd in ["order", "query", "stats", "hash", "hurt"] else "unknown command: %s" % cmd}
 	var w: World = main.world
 	match cmd:
 		"order":
@@ -197,6 +197,17 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 			return {"t": w.time}
 		"hash":
 			return {"t": w.time, "hash": _hash(w), "entities": w.entities.size()}
+		"hurt":
+			# damage done to a soldier or a vehicle outright: what no order can
+			# arrange on cue (a commander killed, the vehicle he's in knocked out)
+			var e: Entity = w.entities.get(int(req.get("entity", 0)))
+			if e is Soldier:
+				e.take_damage(float(req.get("amount", 9999.0)), null, Vector3.UP, "bullet")
+			elif e is Vehicle:
+				e.take_damage(float(req.get("amount", 99999.0)), null)
+			else:
+				return {"ok": false, "error": "hurt which soldier or vehicle? (entity)"}
+			return {"t": w.time, "hp": e.hp}
 	return {"ok": false, "error": "unknown command: %s" % cmd}
 
 
@@ -298,8 +309,8 @@ func _decode(v: Variant) -> Variant:
 	return v
 
 
-## What's on the field: "what" is world, squads, soldiers, vehicles or
-## structures, narrowed by "team", "kind" and "ids".
+## What's on the field: "what" is world, squads, soldiers, vehicles,
+## structures or decor, narrowed by "team", "kind" and "ids".
 func _query(w: World, req: Dictionary) -> Dictionary:
 	var what := String(req.get("what", "world"))
 	var team := int(req.get("team", -9))
@@ -314,7 +325,8 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 				"mission": String(w.settings.get("mission", "")), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
 				"structures": w.structures.size(), "squads": w.squads.size(), "supply": [w.rules.supply_total(0), w.rules.supply_total(1)],
 				"dark": w.dark, "flares": _flares(w),
-				"mission_info": _plain(w.mission_info), "ai": _ai(w)}
+				"mission_info": _plain(w.mission_info), "ai": _ai(w),
+				"key_points": w.key_points.map(func(k: Dictionary) -> Dictionary: return {"kind": k.kind, "pos": _xz(k.pos)})}
 		"squads":
 			for sq in w.squads.values():
 				if (team == -9 or sq.team == team) and (kind == "" or sq.kind == kind) and (ids.is_empty() or ids.has(sq.sid)):
@@ -328,6 +340,8 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"id": s.eid, "type": s.utype, "team": s.team, "squad": s.sid, "life": Soldier.Life.keys()[s.life],
 						"hp": snappedf(s.hp, 0.1), "pos": _xz(s.position), "posture": Soldier.Post.keys()[s.posture], "task": s.task,
 						"riding": s.riding.eid if is_instance_valid(s.riding) else 0, "stance": s.stance, "roe": s.roe,
+						"yaw": snappedf(wrapf(s.rotation.y, -PI, PI), 0.001), "height": snappedf(s.position.y - w.ground_y(s.position), 0.01),
+						"chute": s.chute >= 0.0, "ctl": s.ctl_peer, "mag": s.mag, "reserve": s.reserve, "frags": s.frags,
 						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)]})
 		"vehicles":
 			for v in w.vehicles:
@@ -335,15 +349,23 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"id": v.eid, "kind": v.vkind, "team": v.team, "owner": v.owner_peer, "hp": snappedf(v.hp, 0.1),
 						"max_hp": v.max_hp, "pos": _xz(v.position), "yaw": snappedf(wrapf(v.rotation.y, -PI, PI), 0.001),
 						"speed": snappedf(v.speed, 0.01), "vel": _xz(v.velocity), "passengers": v.passengers.size(),
-						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0})
+						"roe": v.roe, "prio": v.prio, "smoke": v.smoke_left, "aps": v.aps_left, "cram": v.cram_left, "pax": _plain(v.pax), "target": v.target.eid if is_instance_valid(v.target) else 0,
+						"piloted": v.pilot_peer if v.piloted else 0, "height": snappedf(v.position.y - w.ground_y(v.position), 0.01),
+						"turret": snappedf(wrapf(v.rotation.y + v.turret_yaw, -PI, PI), 0.001)})
 		"structures":
 			for st in w.structures:
 				if (team == -9 or st.team == team) and (st.skind == kind if kind != "" else not st.skind in SCENERY) and (ids.is_empty() or ids.has(st.eid)):
 					out.append({"id": st.eid, "kind": st.skind, "team": st.team, "built": st.built, "progress": snappedf(st.progress, 0.01),
 						"wrecked": st.wrecked, "hp": snappedf(st.hp, 0.1), "pos": _xz(st.position), "yaw": snappedf(st.yaw, 0.01),
 						"variant": st.variant, "size": [snappedf(st.size.x, 0.01), snappedf(st.size.y, 0.01), snappedf(st.size.z, 0.01)]})
+		"decor":
+			# (the scenery drawn on the map but not standing in it: lamps, zebras,
+			# parking bays... as World.decor has them, narrowed by "kind")
+			for e: Array in w.decor:
+				if kind == "" or String(e[0]) == kind:
+					out.append({"kind": String(e[0]), "pos": _xz(e[1]), "yaw": snappedf(float(e[2]), 0.01)})
 		_:
-			return {"ok": false, "error": "query what? world, squads, soldiers, vehicles or structures"}
+			return {"ok": false, "error": "query what? world, squads, soldiers, vehicles, structures or decor"}
 	return {"t": w.time, what: out}
 
 

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/grass-shared-vertices.md",
+  "summary": "The grass clump, reed and bush meshes are indexed, so the card transforms each shared corner once: 150 vertices a clump instead of 270, 4 a bush leaf instead of 6.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A GPU cost change with an unchanged picture: measured in one running game (1080p High, AI battle seed 3 over the town, RTX 3090) by swapping the grass meshes between indexed and unindexed in 60 alternating blocks, 15.71 to 15.38 ms for the fastest tenth of blocks. The figure goes in the entry's text; a still would show identical grass.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

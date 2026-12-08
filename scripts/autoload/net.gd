@@ -20,7 +20,7 @@ const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 8
 ## Bump when what host and client send each other changes, so the matchmaker
 ## only pairs players who can understand each other.
-const NET_VERSION := 15
+const NET_VERSION := 18
 ## Each commander's colour: his cursor, his view and his pings on his
 ## teammates' screens. Handed out in the lobby so it stays the same all battle
 ## (and "I'm the pink one" works over voice). Clear of the sides' blue and red.
@@ -709,13 +709,27 @@ func _lobby_msg(text: String, system: bool) -> void:
 	lobby_chat.emit(text, system)
 
 
+## What a battle's ground hangs on, completed in its settings as a battle
+## is started with them: its seed (`any_seed` unless the lobby fixed one) and
+## its time of day (the lobby's, if it picked one, else this player's
+## setting), or a mission's own of both. Who plays changes none of it, so a
+## simulation laying a battlefield out ahead of its battle (LocalServer)
+## completes its settings here too.
+func ground_settings(s: Dictionary, any_seed: int) -> void:
+	s["seed"] = int(s.get("fixed_seed", any_seed))
+	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	var mk := String(s.get("mission", ""))
+	if mk != "":
+		var md := MissionList.find(mk)
+		s["seed"] = int(s.fixed_seed) if s.has("fixed_seed") else int(md.get("seed", s.seed))
+		s["mood"] = String(md.get("mood", s.mood))
+
+
 func start_game() -> void:
 	if not multiplayer.is_server() or _closing or in_game:
 		return
 	var s: Dictionary = settings.duplicate(true)
-	s["seed"] = int(s.get("fixed_seed", randi()))
-	# the lobby's time of day, if it picked one, else this player's setting
-	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	ground_settings(s, randi())
 	if String(s.get("mode", "versus")) == "coop":
 		# co-op: the AI always commands the side nobody plays
 		s["ai_fill"] = true
@@ -736,8 +750,6 @@ func start_game() -> void:
 		# a mission: its own ground, weather and enemy (no AI commander), and
 		# every player on its side
 		var md := MissionList.find(mk)
-		s["seed"] = int(s.fixed_seed) if s.has("fixed_seed") else int(md.get("seed", s.seed))
-		s["mood"] = String(md.get("mood", s.mood))
 		s["ai_teams"] = []
 		for id in players:
 			if int(players[id].team) >= 0:

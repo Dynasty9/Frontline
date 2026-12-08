@@ -1151,7 +1151,7 @@ static func skin_material(m: StandardMaterial3D) -> ShaderMaterial:
 	if _skin_shader == null:
 		# (through CloudShadow, as the world's surfaces are: the sun cut in a room
 		# and the fill light shut out with the sky, as well as the clouds' shade)
-		_skin_shader = CloudShadow.make(SKIN_SHADER, CloudShadow.PROBES)
+		_skin_shader = CloudShadow.make(Mats.man_shader(SKIN_SHADER), CloudShadow.PROBES)
 	var s := ShaderMaterial.new()
 	s.shader = _skin_shader
 	s.set_shader_parameter("albedo", m.albedo_color)
@@ -1192,7 +1192,7 @@ static func _flat_twin(m: Material) -> ShaderMaterial:
 	if _flat.has(sm):
 		return _flat[sm]
 	if _flat_shader == null:
-		_flat_shader = CloudShadow.make(FLAT_SHADER, CloudShadow.PROBES)
+		_flat_shader = CloudShadow.make(Mats.man_shader(FLAT_SHADER), CloudShadow.PROBES)
 	var t := ShaderMaterial.new()
 	t.shader = _flat_shader
 	t.set_shader_parameter("albedo", sm.albedo_color)
@@ -1293,7 +1293,11 @@ global uniform vec4 probe_grid;  // map half-size, probe spacing, quality (0 off
 global uniform vec4 probe_mix;  // how far the sky is shut out, how much bounce comes back, debug view, wall test
 global uniform sampler2DArray probe_voxels : filter_nearest, repeat_disable;
 global uniform vec4 probe_ref;  // the light the bounce was kept relative to, now, and the sun's height (LightProbes._light_now)
+// (Compatibility does without the footprints: a texture fewer of the 16 a
+// shader has there, which the ground needs; ShaderBudget)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 global uniform sampler2D probe_occ : filter_linear, repeat_disable;  // vehicles' and men's footprints round the camera
+#endif
 global uniform vec4 probe_occ_rect;  // its centre (x, z), 1 / its span, on
 // the share of sky this pixel sees, for light() (CloudShadow.LIGHT, the ground's own):
 // the cool fill light opposite the sun stands for skylight too, so it's shut out
@@ -1458,6 +1462,7 @@ vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, o
 	// the vehicles and men round it: a soft pool of shade under each, fading
 	// out up their sides (the deck of a hull, a man's head see the sky)
 	float occ = 1.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	vec2 ouv = (wp.xz - probe_occ_rect.xy) * probe_occ_rect.z + 0.5;
 	if (probe_occ_rect.w > 0.5 && all(greaterThan(ouv, vec2(0.0))) && all(lessThan(ouv, vec2(1.0)))) {
 		float o = textureLod(probe_occ, ouv, 0.0).r;
@@ -1465,6 +1470,7 @@ vec4 probe_light(vec3 wp, vec3 wn, out float m0, out vec4 sh, out vec3 lb_raw, o
 		float of = (1.0 - smoothstep(0.0, PROBE_OCC_HEIGHT, wp.y - base - 0.1)) * (1.0 - smoothstep(0.85, 1.0, max(oe.x, oe.y)));
 		occ = mix(1.0, o, of * probe_mix.x);
 	}
+#endif
 	float floor_sky = mix(PROBE_MIN_SKY_DIM, PROBE_MIN_SKY, smoothstep(0.15, 0.45, probe_ref.w));
 	return vec4(mix(1.0, max(seen, floor_sky), k) * occ, (lb * (1.0 - seen) * probe_mix.y + ll * PROBE_LOCAL) * fade * occ);
 }

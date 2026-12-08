@@ -13,6 +13,7 @@ const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wa
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
 var world
+var _tm: TerrainMap  # the world's ground, typed: the queries below run for every man every tick
 var coast := {}  # {"x": mean shoreline x (the sea is east of it), "s": seed}
 var rivers: Array = []  # [{"pts": PackedVector3Array, "w": width}]
 var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
@@ -25,6 +26,7 @@ var version := 0
 
 func _init(w) -> void:
 	world = w
+	_tm = w.terrain
 
 
 func is_empty() -> bool:
@@ -490,9 +492,18 @@ func carve() -> void:
 	if img:
 		tm.deform_dirty.clear()
 		tm.deform_dirty.append(Rect2i(0, 0, TerrainMap.DN, TerrainMap.DN))
-	for i in tm.base.size():
-		if tm.base[i] >= TerrainMap.WATER:
-			tm._nav_refresh(i)
+	# (the wet cells, in the map's order as before: deep and shallow each found
+	# by the array's own search, whichever comes next, not a million cells read)
+	var kinds: PackedByteArray = tm.base
+	var deep := kinds.find(TerrainMap.WATER)
+	var ford := kinds.find(TerrainMap.SHALLOW)
+	while deep >= 0 or ford >= 0:
+		if ford < 0 or (deep >= 0 and deep < ford):
+			tm._nav_refresh(deep)
+			deep = kinds.find(TerrainMap.WATER, deep + 1)
+		else:
+			tm._nav_refresh(ford)
+			ford = kinds.find(TerrainMap.SHALLOW, ford + 1)
 	version += 1
 
 
@@ -500,17 +511,17 @@ func carve() -> void:
 
 ## Water a man would have to swim (a boat's water).
 func deep_at(p: Vector3) -> bool:
-	return world.terrain.base[world.terrain.idx_of(p)] == TerrainMap.WATER
+	return _tm.base[_tm.idx_of(p)] == TerrainMap.WATER
 
 
 ## Any water here (deep or shallow).
 func wet_at(p: Vector3) -> bool:
-	var b: int = world.terrain.base[world.terrain.idx_of(p)]
+	var b: int = _tm.base[_tm.idx_of(p)]
 	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
 
 
 func on_deck(p: Vector3) -> bool:
-	return not deck.is_empty() and deck[world.terrain.idx_of(p)] == 1
+	return not deck.is_empty() and deck[_tm.idx_of(p)] == 1
 
 
 func on_deck_i(i: int) -> bool:
@@ -518,17 +529,64 @@ func on_deck_i(i: int) -> bool:
 
 
 ## A dry bank or bridge is safe even where the underlying river is deep.
+## (Every man asks this of the ground under him several times a tick, so the
+## cell is found once.)
 func depth_at(p: Vector3) -> float:
-	if not wet_at(p) or on_deck(p):
+	var i := _tm.idx_of(p)
+	var b: int = _tm.base[i]
+	if (b != TerrainMap.WATER and b != TerrainMap.SHALLOW) or on_deck_i(i):
 		return 0.0
-	return maxf(0.0, LEVEL - world.terrain.deform_at(p))
+	return maxf(0.0, LEVEL - _tm.deform_at(p))
 
 
 func too_deep(p: Vector3) -> bool:
-	if on_deck(p):
+	var i := _tm.idx_of(p)
+	if on_deck_i(i):
 		return false
 	# Deep-labelled cells also stay blocked while a water layout is being carved.
-	return deep_at(p) or depth_at(p) > MAX_WADE_DEPTH + 0.001
+	var b: int = _tm.base[i]
+	if b == TerrainMap.WATER:
+		return true
+	return b == TerrainMap.SHALLOW and LEVEL - _tm.deform_at(p) > MAX_WADE_DEPTH + 0.001
+
+
+## The shallow cells cell_too_deep would call too deep, all of them at once:
+## its sums for a cell of shallows (the bed under its middle and its four
+## corners, TerrainMap.deform_at), read straight from the ground's heights
+## rather than through two dozen calls a cell. A map has fifteen thousand
+## cells of shallows, and laying it out asks about every one.
+func fords_too_deep() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var tm = world.terrain
+	var base: PackedByteArray = tm.base
+	var dh: PackedFloat32Array = tm.dh
+	var n: int = TerrainMap.N
+	var h: float = TerrainMap.H
+	var dn: int = TerrainMap.DN
+	var res: int = TerrainMap.DRES
+	var decked := not deck.is_empty()
+	var i := base.find(TerrainMap.SHALLOW)
+	while i >= 0:
+		if not (decked and deck[i] == 1):
+			var c := Vector3(i % n - h + 0.5, 0.0, i / n - h + 0.5)  # (TerrainMap.center)
+			for k in 5:
+				var p := c + _FORD_PROBES[k]
+				var fx := (p.x + h) * res - 0.5
+				var fz := (p.z + h) * res - 0.5
+				var x0 := clampi(floori(fx), 0, dn - 2)
+				var z0 := clampi(floori(fz), 0, dn - 2)
+				var tx := clampf(fx - x0, 0.0, 1.0)
+				var tz := clampf(fz - z0, 0.0, 1.0)
+				var j := z0 * dn + x0
+				var bed := lerpf(lerpf(dh[j], dh[j + 1], tx), lerpf(dh[j + dn], dh[j + dn + 1], tx), tz)
+				if maxf(0.0, LEVEL - bed) > MAX_WADE_DEPTH + 0.001:
+					out.append(i)
+					break
+		i = base.find(TerrainMap.SHALLOW, i + 1)
+	return out
+
+
+const _FORD_PROBES: Array[Vector3] = [Vector3.ZERO, Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]
 
 
 ## Shore cells must be safe at their edges too, or a route can hug a submerged bank.

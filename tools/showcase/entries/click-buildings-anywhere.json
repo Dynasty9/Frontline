@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/click-buildings-anywhere.md",
+  "summary": "Clicking a building's walls or roof selects it, and works inside other works can be picked out.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A click's precision does not show in a still or clip. The pull request has measured hit rates for 80 points on each building's walls and roof (seed 3, default camera), before and after the fix.",
+  "source_ref": "76138af8",
+  "sources": [],
+  "output": null
+}

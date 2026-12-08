@@ -125,7 +125,28 @@ const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.
 ## a strong silhouette - the Coalition as FOXHOUND operators in slate sneaking
 ## suits, the Rebels as Genome and Gurlukovich soldiers in balaclavas, berets
 ## and mismatched field jackets.
+## The clip files a rifleman's full model reads the first time one is built
+## (the source rig's own, MocapCharacter.build, and the packs', MixamoClips.install):
+## their libraries are kept, so only the first build reads them.
+static func clip_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if InfantryAssets.gameplay_model.is_empty():
+		return out
+	var swat: bool = InfantryAssets.gameplay_model == InfantryAssets.SWAT
+	var base: String = MocapCharacter.MIXAMO_BASE if swat else MocapCharacter.BASE
+	var clips: Dictionary = MocapCharacter.MIXAMO_CLIPS if swat else MocapCharacter.CLIPS
+	for file: String in clips.values():
+		out.append(base + file)
+	if swat:
+		for path: String in MixamoClips._paths_for(true).values():
+			out.append(path)
+	return out
+
+
 func build(utype: String, team: int, seed: int) -> void:
+	# (his parts take the men's copies of their materials, lifted from afar)
+	var was_man := Mats.for_man
+	Mats.for_man = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -184,11 +205,11 @@ func build(utype: String, team: int, seed: int) -> void:
 		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
-			_m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false)
+			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
 		"ak":
-			_akm(gun, dark, wood, steel)
+			akm(gun, dark, wood, steel)
 		"smg":
-			_m4(gun, dark, dark, steel, true)
+			m4(gun, dark, dark, steel, true, fore_z)
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -236,10 +257,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
 	nade.visible = false
 	is_mortar = int(u.get("mortar", 0)) > 0
-	if int(u.get("rockets", 0)) > 0 or is_mortar:
+	var is_aa := int(u.get("manpads", 0)) > 0
+	if int(u.get("rockets", 0)) > 0 or is_mortar or is_aa:
 		tube = _joint(torso, Vector3.ZERO)
 		var tcol := Color(0.29, 0.31, 0.22) if team == 0 else Color(0.27, 0.27, 0.22)
-		if is_mortar:
+		if is_aa:
+			# a shoulder-fired anti-aircraft missile (Titan AA / Igla): the long
+			# launch tube with the seeker's cover at its mouth, the gripstock and
+			# its battery under the front, the open sight on top
+			Res.mi(tube, Res.cyl(0.04, 0.04, 1.45, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.052, 0.052, 0.09, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, -0.7), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.046, 0.058, 0.1, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, 0.72), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.05, 0.11, 0.26)), Res.mat(dark), Vector3(0, -0.085, -0.3), Vector3.ZERO, false)
+			Res.mi(tube, Res.cyl(0.03, 0.03, 0.1, 10), Res.mat(dark), Vector3(0, -0.11, -0.5), Vector3(0.3, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.02, 0.09, 0.14)), Res.mat(dark), Vector3(-0.045, 0.07, -0.34), Vector3.ZERO, false)
+		elif is_mortar:
 			# a 60 mm mortar tube with its base cap and carrying handle
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.95, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.055, 0.055, 0.06, 12), Res.mat(dark), Vector3(0, 0, 0.47), Vector3(PI / 2, 0, 0), false)
@@ -332,7 +364,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
-
+	Mats.for_man = was_man
 
 
 ## Preserve the kit's authored position as the animated bone takes over.
@@ -929,7 +961,8 @@ func _soft_cap(c: Color, cross: bool) -> void:
 ## dot on the short one), quad-rail handguard with a vertical grip, A-frame
 ## front sight, barrel and flash hider, buffer tube and collapsible stock.
 ## Gun space: forward -z, the bore 2 cm above the receiver's centreline.
-func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void:
+## (static: the first-person view builds the commander's rifle with it too)
+static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z := -0.3) -> void:
 	var hg := 0.16 if short else 0.22  # handguard length
 	var bz := -0.4 if short else -0.52  # muzzle
 	Res.mi(g, Res.box(Vector3(0.032, 0.07, 0.2)), Res.mat(poly), Vector3(0, -0.02, -0.03), Vector3.ZERO, false)
@@ -970,7 +1003,7 @@ func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void
 ## An AKM: stamped receiver with its ribbed dust cover and rear sight block,
 ## wooden handguards round the barrel and gas tube, front sight block and
 ## slant brake, a curved 30-round steel magazine, wooden grip and stock.
-func _akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
+static func akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
 	Res.mi(g, Res.box(Vector3(0.04, 0.075, 0.25)), Res.mat(steel_dark), Vector3(0, 0.0, -0.02), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.042, 0.022, 0.23)), Res.mat(steel_dark), Vector3(0, 0.045, -0.01), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.03, 0.025, 0.05)), Res.mat(steel_dark), Vector3(0, 0.048, -0.16), Vector3.ZERO, false)
@@ -1097,7 +1130,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			Soldier.Act.CRAWL, Soldier.Act.CLIMB, Soldier.Act.DIVE, Soldier.Act.FLINCH, Soldier.Act.PICKUP, Soldier.Act.LIMP,
 			Soldier.Act.VAULT, Soldier.Act.DAZED, Soldier.Act.MELEE, Soldier.Act.HANDSUP, Soldier.Act.LAUNCH,
 			Soldier.Act.IDLE_CHAT, Soldier.Act.IDLE_LAUGH, Soldier.Act.IDLE_SMOKE, Soldier.Act.IDLE_SIT, Soldier.Act.IDLE_STRETCH, Soldier.Act.IDLE_LOOK,
-			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED]:
+			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE, Soldier.Act.ROPE]:
 		ik_l = false
 		ik_r = false
 	if act == Soldier.Act.IDLE_CHECK:
@@ -1246,6 +1279,40 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				t_head = Vector3(-0.15, 0, 0)
 				show_nade = true
 				k = 12.0
+			Soldier.Act.CHUTE:
+				# under the canopy: hands up on the risers, feet and knees together
+				# and a little bent for the landing, the rifle slung, looking down
+				# at where he's going
+				var swing := sin(act_time * 1.5 + seedf) * 0.06
+				_sling()
+				t_arl = Vector3(PI - 0.45, 0, -0.3)
+				t_arr = Vector3(PI - 0.45, 0, 0.3)
+				t_fal = Vector3(0.35, 0, 0)
+				t_far = Vector3(0.35, 0, 0)
+				t_thl = Vector3(0.3 + swing, 0, 0.04)
+				t_thr = Vector3(0.3 + swing, 0, -0.04)
+				t_shl = Vector3(-0.5, 0, 0)
+				t_shr = Vector3(-0.5, 0, 0)
+				t_torso = Vector3(-0.08, 0, swing)
+				t_head = Vector3(0.3, 0, 0)
+			Soldier.Act.ROPE:
+				# down the fast rope: no harness, just his gloves and his boots. Hands
+				# one over the other on the rope in front of his face, elbows in,
+				# knees up and feet clamped round it as the brake, the rifle slung
+				# across his back, looking down for the ground
+				var jig := sin(act_time * 7.0 + seedf) * 0.03
+				_sling()
+				t_arl = Vector3(2.05, 0, -0.38)
+				t_arr = Vector3(1.75, 0, 0.38)
+				t_fal = Vector3(1.15, 0, 0)
+				t_far = Vector3(1.35, 0, 0)
+				t_thl = Vector3(0.95 + jig, 0, 0.1)
+				t_thr = Vector3(0.8 - jig, 0, -0.1)
+				t_shl = Vector3(-1.25, 0, 0)
+				t_shr = Vector3(-1.05, 0, 0)
+				t_torso = Vector3(-0.14, 0, jig * 0.5)
+				t_head = Vector3(0.35, 0, 0)
+				k = 14.0
 			Soldier.Act.WINDED:
 				# blown: bent over, hands on his knees, his back heaving; the rifle
 				# hangs from its sling
@@ -1459,11 +1526,14 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
 			if revived: skinned.revive()
-			var captured_walk := not over_wall and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			# Firing over a wall is a pose for a man standing at it: once he moves off
+			# along it or away, he walks as anyone does.
+			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"
-				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_stumble_idle"
+				# Dazed, he reels where he stands and stumbles along when he moves.
+				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_stumble_idle"
 				elif act == Soldier.Act.IDLE_CHAT: activity = "mixamo_activities__Talking"
 				elif act == Soldier.Act.IDLE_LAUGH: activity = "mixamo_activities__Laughing"
 				elif act == Soldier.Act.IDLE_STRETCH: activity = "mixamo_activities__Arm_Stretching"
@@ -1476,9 +1546,26 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				activity = "mixamo_activities__Crouch_Throw_Grenade"
 			if trench_step != 0:
 				activity = MixamoClips.STEP_UP if trench_step > 0 else MixamoClips.STEP_DOWN
-			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
-			var captured_prone := rifle_driver != null and posture == Soldier.Post.PRONE and (speed < 0.1 or skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL] and not crew and not over_wall and skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)
-			if not captured_prone and not (posture == Soldier.Post.PRONE and captured_activity): _native_prone = false
+			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
+			# A man throwing himself flat goes down through the captured crouch-to-prone, so
+			# he lands in the prone pose he keeps rather than in a frozen dive that then
+			# kneels up and lies down a second time.
+			var diving := act == Soldier.Act.DIVE and rifle_driver != null and skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle")
+			# Prone, he keeps the captured body whatever he does with it: crawling, backing
+			# off a crest (WALK), pressing his face into the dirt (FLINCH), or crawling along
+			# a low wall. Only lying still behind the wall uses the propped-up firing pose.
+			var captured_prone := rifle_driver != null and (posture == Soldier.Post.PRONE or diving) and (speed < 0.1 or skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.FLINCH, Soldier.Act.DIVE] and not crew and not (over_wall and speed < 0.25 and not diving) and skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)
+			# He only goes down through the entry once: a spell in another prone pose
+			# (the wall, a grenade) comes back blended, not with a second lie-down.
+			if posture != Soldier.Post.PRONE and not diving: _native_prone = false
+			elif not captured_prone and rifle_driver != null and not captured_activity:
+				rifle_driver.prone_clip = ""
+				# Already down in another pose: the captured body joins him lying, past the entry.
+				if not _native_prone: rifle_driver.prone_time = 60.0
+				_native_prone = true
+			# Out of the crawl he squares up to where he faces again.
+			if not captured_prone and skinned.rotation.y != 0.0:
+				skinned.rotation.y = 0.0 if absf(skinned.rotation.y) < 0.01 else lerp_angle(skinned.rotation.y, 0.0, 1.0 - exp(-dt * 8.0))
 			if captured_activity:
 				_native_locomotion = false
 				if act in [Soldier.Act.LIMP, Soldier.Act.DAZED]: weapon_slung = true
@@ -1502,10 +1589,18 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				_native_locomotion = false
 				weapon_slung = false
 				if not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle"): skinned._begin_pose(10)
-				rifle_driver.advance_prone(dt, Vector3.FORWARD.rotated(Vector3.UP, move_yaw) * speed, act, act_time / float(Defs.WEAPONS["rifle"].reload))
+				# Nobody crawls sideways on his belly: to move off to a flank he swings his
+				# body round to point where he is going and crawls forward, then swings back
+				# to face the enemy when he stops. Straight back he still pushes himself back.
+				var crawl_turn := 0.0
+				var heading := wrapf(move_yaw, -PI, PI)
+				if speed > 0.25 and not diving and absf(heading) > 0.6 and absf(heading) < 2.3: crawl_turn = heading
+				skinned.rotation.y = lerp_angle(skinned.rotation.y, crawl_turn, 1.0 - exp(-dt * 5.0))
+				var crawl := Vector3.FORWARD.rotated(Vector3.UP, move_yaw - skinned.rotation.y) * speed
+				rifle_driver.advance_prone(dt, Vector3.ZERO if diving and posture != Soldier.Post.PRONE else crawl, act, act_time / float(Defs.WEAPONS["rifle"].reload))
 				if act == Soldier.Act.RELOAD and not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Reloading"):
 					rifle_driver.reload_in_place(act_time / float(Defs.WEAPONS["rifle"].reload))
-			elif rifle_driver != null and posture != Soldier.Post.PRONE and not crew and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not rifle_driver.prone_clip.is_empty() and rifle_driver.recover_prone(dt):
+			elif rifle_driver != null and posture != Soldier.Post.PRONE and not crew and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not rifle_driver.prone_clip.is_empty() and rifle_driver.recover_prone(dt, speed):
 				_native_locomotion = false
 				weapon_slung = false
 			elif captured_walk and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not crew and (act != Soldier.Act.RELOAD or rifle_driver != null):

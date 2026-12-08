@@ -152,6 +152,79 @@ static func look(kind: String, team: int, seed: int, is_burnt := false) -> Strin
 	return ""
 
 
+## Spare models of the vehicles a battle keeps sending (the supply trucks
+## every minute, the next tank of a kind), built ahead a piece a frame. A
+## side's vehicle can't share a model (its markings, its own kit), so each one
+## arriving built its own in the frame it came: a truck alone a tenth of a
+## second, and a convoy leaving a depot half a second, every minute. Now it
+## takes a finished spare (its kit laid out by the spare's seed rather than its
+## own number: the same standard kit, packed another way) and another is begun.
+static var _spares := {}  # "kind/team" -> Array of finished models, out of the tree
+static var _spare_jobs: Array = []  # [key, Build], the oldest first
+static var _spare_seed := 0
+const SPARES := {"truck": 3}  # how many to keep of a kind (others: one)
+
+
+## A finished spare for that kind and side (null if none is ready), and
+## another begun in its place.
+static func take_spare(kind: String, team: int) -> VehicleModels:
+	var key := "%s/%d" % [kind, team]
+	var ready: Array = _spares.get(key, [])
+	var k: VehicleModels = ready.pop_back() if not ready.is_empty() else null
+	want_spare(kind, team)
+	return k
+
+
+## Spares of that kind and side to be built, up to how many it keeps.
+static func want_spare(kind: String, team: int) -> void:
+	var key := "%s/%d" % [kind, team]
+	var have: int = (_spares.get(key, []) as Array).size()
+	for job: Array in _spare_jobs:
+		if job[0] == key:
+			have += 1
+	for i in int(SPARES.get(kind, 1)) - have:
+		_spare_seed += 1
+		_spare_jobs.append([key, start(kind, team, 7919 * _spare_seed + team)])
+
+
+## The spare being built gets on, for up to `budget_us`.
+static func step_spares(budget_us: int) -> void:
+	if _spare_jobs.is_empty():
+		return
+	var job: Array = _spare_jobs[0]
+	var build: Build = job[1]
+	if not build.step(budget_us):
+		return
+	_spare_jobs.pop_front()
+	if not _spares.has(job[0]):
+		_spares[job[0]] = []
+	(_spares[job[0]] as Array).append(build.k)
+
+
+## Whether every spare asked for is built.
+static func spares_ready() -> bool:
+	return _spare_jobs.is_empty()
+
+
+## Every spare asked for, built now (while a battle loads).
+static func finish_spares() -> void:
+	while not _spare_jobs.is_empty():
+		step_spares(-1)
+
+
+## The battle is over: the spares go (they were never in the tree).
+static func clear_spares() -> void:
+	for job: Array in _spare_jobs:
+		(job[1] as Build).abandon()
+	_spare_jobs.clear()
+	for ready: Array in _spares.values():
+		for k: VehicleModels in ready:
+			if is_instance_valid(k.root):
+				k.root.free()
+	_spares.clear()
+	_spare_seed = 0
+
+
 ## A copy of the model with that look, or null if none is kept yet.
 static func stocked(look_key: String) -> VehicleModels:
 	var kept: VehicleModels = _stock.get(look_key)
@@ -160,8 +233,8 @@ static func stocked(look_key: String) -> VehicleModels:
 
 ## Keeps a copy of a finished model to copy for its look.
 static func stock(look_key: String, k: VehicleModels) -> void:
-	if look_key == "" or _stock.has(look_key):
-		return
+	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
+		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
 		for kept: VehicleModels in _stock.values():
 			kept.root.free()
@@ -417,6 +490,12 @@ class Build:
 				else:
 					_stage = 1
 			1:
+				# The holder's merged meshes keep their triangles (Mats.keep_flat)
+				# until its distant mesh is gathered from them, next: read back
+				# from the graphics card, they were 5 to 30 ms a holder, on a
+				# frame of their own as a vehicle came into view.
+				var kept := Mats.keep_flat
+				Mats.keep_flat = not k.burnt
 				if k._parts.has(n):
 					k._parts.erase(n)
 					if _bake == null:
@@ -424,18 +503,20 @@ class Build:
 					_bake.commit(n)
 				_bake = null
 				k._merge_holder(n, _offs[_at])
+				Mats.keep_flat = kept
 				_stage = 2
 				if k.burnt:
 					_holder_done(true)
 			2:
 				_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
+				Mats.drop_flat(n)
 				if _lod.is_empty():
 					_holder_done(true)
 				elif now:
-					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0]))
+					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
 					_holder_done(true)
 				else:
-					_job = Mats.bake_groups_later(_lod[0])
+					_job = Mats.bake_groups_later(_lod[0], true)
 					_stage = 3
 			3:
 				if not Mats.bake_done(_job):

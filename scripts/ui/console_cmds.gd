@@ -48,6 +48,7 @@ const BENCH := [
 	["dof", false, "Depth of field off"],
 	["light_shadows", 0, "Shadows from fire and flares off"],
 	["phys_sky", false, "Physical sky off"],
+	["vol_clouds", false, "Volumetric clouds off"],
 	["lens", false, "Lens flare and glare off"],
 	["shafts", false, "Sun shafts off"],
 	["local_exp", false, "Local exposure off"],
@@ -712,6 +713,7 @@ func c_bench(a: PackedStringArray) -> void:
 	# uncapped, so a saving shows in the frame time and not only on the GPU
 	Settings.v.vsync = false
 	Settings.v.fps_cap = 0
+	Settings.v.dyn_res = false  # (and the render scale held where you set it, or it would move under each measure)
 	Settings.apply_global()
 	con.head("Benchmarking %d things, about %d seconds. Keep the camera still; bench stop ends it." % [tries.size(), roundi(steps.size() * (settle + measure))])
 	con.dim("  (vsync and the frame limit are off while it runs, so every saving shows)")

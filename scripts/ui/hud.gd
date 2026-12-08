@@ -90,11 +90,21 @@ var orders := {}
 var focus_sid := 0
 var focus_veh := 0
 const ACK_SECS := 2.5  # how long a new order stays drawn after it is given
-## The left column (the order of battle, the fire missions) steps back while
-## the commander's attention is on the battlefield and comes up as his hand
-## goes to it, so the picture is the battle rather than the lists.
-var calm := 0.0
+## What a commander needs at a glance stays up all the time: the minimap, the
+## status line (side, supply, units, the clock) and a mission's objectives.
+## The long lists are out of sight while his attention is on the battlefield,
+## and come up as his hand goes to their edge (docs/UI.md, Quiet by default):
+## the order of battle and fire missions (left), the log and the co-commanders
+## (right). The picture is the battle, not the lists. Urgent news still gets
+## through: a warning in the log, a squad newly pinned or broken (HudAlarms).
+## With "Hide side lists" off, the left column only steps back to half
+## strength ("Quiet side panels"), or stays up.
+var calm := 0.0  # how far the left column has stepped back (1 - reveal.left)
 const CALM_ALPHA := 0.5
+const REVEAL_HOLD := 6.0  # seconds everything stays up as a battle opens, to see what is there
+var reveal := {"left": 1.0, "right": 1.0}  # 1 up, 0 out of sight
+var _reveal_t := 0.0
+var alarms: HudAlarms
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
@@ -113,6 +123,7 @@ var _log_key: Label  # and, after it, the key that closes it
 var toasts: HudToasts
 var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
+var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
 var chat_edit: LineEdit
@@ -280,6 +291,14 @@ func _ready() -> void:
 	objectives.visible = false
 	root.add_child(objectives)
 
+	# the coach: a mission step's prompt, and what it points at (over everything)
+	coach = HudCoach.new()
+	coach.hud = self
+	coach.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.z_index = 5
+	root.add_child(coach)
+
 	# the command net: the other commanders on our side, under the objectives
 	coop_roster = HudCoopRoster.new()
 	coop_roster.hud = self
@@ -325,6 +344,11 @@ func _ready() -> void:
 	orbat.position = Vector2(14, 100)
 	orbat.size = Vector2(HudOrbat.W, 300)
 	root.add_child(orbat)
+	# ...and while it's out of sight, the squads that just came to need you
+	alarms = HudAlarms.new()
+	alarms.hud = self
+	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
+	root.add_child(alarms)
 
 	# off-map support: one button per power, stacked above the minimap
 	support_box = VBoxContainer.new()
@@ -615,6 +639,72 @@ func _center_panel(sz: Vector2) -> PanelContainer:
 	return p
 
 
+## Where a part of the HUD, or a thing in the world, is on the screen now, for
+## the coach to point at (HudCoach): "card:<a command-card button>",
+## "fires:<a support kind>", "top:supply", "minimap", "objectives", "select"
+## (the selection panel), "squad:<its id>", "struct:<an entity id>". An empty
+## rect when it isn't there to be pointed at (a button whose panel isn't up, a
+## squad that's gone or behind the camera).
+func rect_of(target: String) -> Rect2:
+	var arg := target.get_slice(":", 1)
+	match target.get_slice(":", 0):
+		"card":
+			if card_panel.visible:
+				for b in card.get_children():
+					if b is Control and b.visible and String(b.get_meta("order", "")) == arg:
+						return (b as Control).get_global_rect()
+		"fires":
+			var fb: Button = _support_btns.get(arg)
+			if fb != null and is_instance_valid(fb) and fb.is_visible_in_tree():
+				return fb.get_global_rect()
+		"top":
+			# the supply figure, or ("top:bar") the whole line it's on
+			return Rect2(top.global_position, Vector2(520.0, 46.0) if arg == "bar" else Vector2(250.0, 28.0))
+		"orbat":
+			return orbat.get_global_rect() if orbat.visible else Rect2()
+		"minimap":
+			return minimap_panel.get_global_rect() if minimap_panel.visible else Rect2()
+		"objectives":
+			return Rect2(root.size.x - 394.0, 8.0, 380.0, objectives.need_h) if objectives.visible else Rect2()
+		"select":
+			return sel_panel.get_global_rect() if sel_panel.visible else Rect2()
+		"squad":
+			var pts: Array[Vector3] = []
+			var sid := int(arg)
+			for s in world.soldiers:
+				if s.sid == sid and s.life == Soldier.Life.ALIVE:
+					pts.append(s.global_position + Vector3(0, 0.9, 0))
+			return _screen_box(pts, 26.0)
+		"struct":
+			var st = world.entities.get(int(arg))
+			if st is Structure and not st.gone:
+				var at: Array[Vector3] = [st.global_position + Vector3(0, 1.5, 0)]
+				return _screen_box(at, 54.0)
+	return Rect2()
+
+
+## A place on the ground, as the coach points at it: a box round where it
+## shows on the screen.
+func rect_at(pos: Vector3) -> Rect2:
+	var at: Array[Vector3] = [Vector3(pos.x, world.ground_y(pos), pos.z)]
+	return _screen_box(at, 34.0)
+
+
+## The box on the screen round some points in the world, `pad` outside them
+## (empty if none of them is in front of the camera).
+func _screen_box(pts: Array[Vector3], pad: float) -> Rect2:
+	var cam3: Camera3D = world.cam.cam
+	var box := Rect2()
+	var any := false
+	for p in pts:
+		if cam3.is_position_behind(p):
+			continue
+		var q := cam3.unproject_position(p)
+		box = box.expand(q) if any else Rect2(q, Vector2.ZERO)
+		any = true
+	return box.grow(pad) if any else Rect2()
+
+
 ## A key for the help text, as it's bound now ("unbound" if it isn't).
 func _k(id: String, both := false) -> String:
 	var s := Keys.label(id, both)
@@ -654,7 +744,8 @@ func _build_help() -> void:
 			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"], [_kk(["doctrine"]), "Doctrine tree (research)"]]]],
 		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
 			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
-			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"]]],
+			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
+			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
 		 ["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
 			[_kk(["coop_next"]), "Next commander's view"]]]],
 		[["Other", [[_kk(["chat"]), "Chat"], [_kk(["chat_team"]), "Team chat"], [_kk(["log"]), "Message history"], [_kk(["hide_hud"]), "Hide the interface"],
@@ -943,16 +1034,48 @@ func _track_orders() -> void:
 
 
 func _update_calm(rdt: float) -> void:
+	_reveal_t += rdt
 	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
-	var reach := orbat.global_position.x + HudOrbat.W + 60.0
-	var awake := mp.x < reach and mp.y < minimap_panel.global_position.y - 4.0
-	awake = awake or (_fires_open and support_box.get_child_count() > 0) or not Settings.get_v("hud_calm")
-	var want := 0.0 if awake else 1.0
-	if calm != want:
-		calm = move_toward(calm, want, rdt * (6.0 if awake else 2.0))
-		var a := lerpf(1.0, CALM_ALPHA, calm)
-		orbat.modulate.a = a
-		support_box.modulate.a = a
+	var vs := root.size
+	var hide := bool(Settings.get_v("hud_hide"))
+	# everything up: as the battle opens, on the tactical map, behind a dialog
+	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
+		or help_panel.visible or settings_panel.visible or over_panel.visible or stats_panel.visible or manual.visible
+	var mm_top := minimap_panel.global_position.y
+	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
+	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
+	var awake := {
+		"left": (mp.x < orbat.global_position.x + HudOrbat.W + 60.0 and mp.y < mm_top - 4.0) 			or (_fires_open and support_box.get_child_count() > 0),
+		"right": mp.x > vs.x - 480.0 and mp.y > obj_bottom - 40.0 and mp.y < card_top,
+	}
+	var changed := false
+	for k: String in reveal:
+		var want := 1.0
+		if not (all_up or bool(awake[k])):
+			if hide:
+				want = 0.0
+			elif k == "left" and Settings.get_v("hud_calm"):
+				want = CALM_ALPHA
+		var r: float = reveal[k]
+		if r != want:
+			# up at once as the hand arrives, away gently
+			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
+			changed = true
+	alarms.position = orbat.position
+	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.tick(rdt)
+	toasts.reveal = float(reveal["right"])
+	if not changed:
+		return
+	calm = 1.0 - float(reveal["left"])
+	var up_left: float = reveal["left"]
+	var up_right: float = reveal["right"]
+	orbat.modulate.a = up_left
+	support_box.modulate.a = up_left
+	coop_roster.modulate.a = up_right
+	# the edge's ink stays under what is always up (the minimap, objectives)
+	(_scrims["right"] as UiScrim).modulate.a = maxf(up_right, 1.0 if objectives.need_h > 0.0 else 0.0)
+	toasts.queue_redraw()
 
 
 ## How a squad answers an order on the net.
@@ -1326,6 +1449,15 @@ func show_game_over(w: int) -> void:
 	var facts := ""
 	if not world.mission_info.is_empty():
 		facts = _mission_head(hv)
+		if String(world.mission_info.get("key", "")) == "tutorial" and int(world.mission_info.get("over", 0)) == 1:
+			# the tutorial, played to the end: remembered, and a word on what
+			# it left out and where that's to be found
+			if world.local_team >= 0:
+				Settings.set_v("tutorial", Settings.TUTORIAL_DONE)
+			var more := UiKit.label(Keys.fill("Not covered here: vehicles, engineers and building, your XO, doctrine, control groups and the tactical map. The Field Manual ({manual}) has them all, and Play vs AI is the place to try them."), 14, UiKit.DIM)
+			more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			more.custom_minimum_size = Vector2(520, 0)
+			hv.add_child(more)
 	else:
 		hv.add_child(UiKit.caps("After-action report", 11, UiKit.FAINT, 600, 2))
 		var t := UiKit.caps("", 34, UiKit.TEXT, 600, 4)
@@ -1966,6 +2098,8 @@ func mode_text() -> String:
 		return "Attack-move: click where to push (drag to face)  -  they bound forward cover to cover and fight what they meet"
 	if inp.order_mode == "defend":
 		return "Defend: click the ground to hold, drag to set the facing  -  they spread out into the best cover there"
+	if inp.order_mode == "rope":
+		return "Fast-rope: click where the men go down the ropes  -  she hovers there until the last is off; right-click cancels"
 	if inp.order_mode.begins_with("intent:"):
 		var ik := inp.order_mode.trim_prefix("intent:")
 		return "Delegate · %s: %s  -  right-click cancels" % [String(INTENTS[ik][0]), String(INTENTS[ik][2]).get_slice(".", 0)]
@@ -2015,6 +2149,7 @@ func _update_card() -> void:
 				var sv := world.entity(int(id)) as Vehicle
 				if sv:
 					key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
+					key += ":%d,%d" % [sv.aps_left, sv.cram_left]
 	if st and Defs.BUILDINGS.get(st.skind, {}).has("produces") and world.local_team >= 0:
 		key += str(world.team_info[world.local_team].get("up", []))  # research unlocks vehicle tiers
 	if not key.begins_with("units:inf") and not (_card_page.begins_with("prod:") and key == _page_base) and not (_card_page == "intent" and key.begins_with("units:")):
@@ -2187,6 +2322,10 @@ func _infantry_standing(inp: PlayerInput) -> void:
 ## several aboard.
 func _vehicle_orders(inp: PlayerInput) -> void:
 	var smokes := -1
+	var aps := -1
+	var aps_of := 0
+	var cram := -1
+	var cram_of := 0
 	var pax: Array = []
 	var men := 0
 	var with_pax := 0
@@ -2196,6 +2335,12 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 			continue
 		if int(v.vdef.get("armor", 0)) >= 1 and not v.is_air():
 			smokes = maxi(smokes, v.smoke_left)
+		if v.vdef.has("aps"):
+			aps = maxi(aps, 0) + v.aps_left
+			aps_of += int(v.vdef.aps.n)
+		if v.vdef.has("cram"):
+			cram = maxi(cram, 0) + v.cram_left
+			cram_of += int(v.vdef.cram.n)
 		if not v.pax.is_empty():
 			with_pax += 1
 			pax = v.pax
@@ -2205,9 +2350,19 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 		var sb := _button("Smoke", Keys.label("smoke"), "Fire the smoke dischargers now: a wall of smoke towards the nearest threat (or the way the turret points). %d salvo%s left; the crew also fire them on their own at a missile launch." % [smokes, "" if smokes == 1 else "es"], func(): inp.pop_smoke())
 		sb.disabled = smokes <= 0
 		(sb.get_meta("name") as Label).text = "SMOKE %d" % smokes
+	# what is left to shoot rounds down with: a readout, not an order (the
+	# systems fire on their own)
+	if aps >= 0:
+		var ab := _button("APS", str(aps), "Active protection: %d of %d charges left. Each shoots down one rocket or guided missile a few metres off the hull, with a pause before the next - a volley, a missile diving on the roof or a tank gun gets through. Men standing by the tank are hurt by the burst. An ammo truck reloads it." % [aps, aps_of], func(): pass)
+		ab.disabled = true
+	if cram >= 0:
+		var cb := _button("C-RAM", str(cram), "Counter-rocket, artillery and mortar gun: %d of %d bursts left. Halted, it fires on enemy shells, rockets and missiles coming into the 60 m round it: it gets most of a mortar's or a gun's rounds, but a rocket salvo saturates it. An ammo truck refills it." % [cram, cram_of], func(): pass)
+		cb.disabled = true
 	if men == 0:
 		return
 	_button("Dismount", Keys.label("dismount"), "Drop the ramp: all %d inside get out and dig in." % men, func(): world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles}))
+	if inp.selection_can_rope():
+		_button("Fast-rope", Keys.label("fast_rope"), "Then click a spot: the helicopter hovers over it and the men slide down two ropes, a pair every second or so, and form up underneath. It needs no clear ground to land on - a street, a yard, a wood - but she is a still target until the last man is off. Order her away and whoever is still aboard stays aboard.", func(): inp.cancel_modes(); inp.order_mode = "rope")
 	if with_pax != 1:
 		return
 	if men >= 2:
@@ -2324,6 +2479,7 @@ func _card_active() -> void:
 	if inp == null:
 		return
 	var hand := {"Attack-move": inp.order_mode == "assault", "Defend": inp.order_mode == "defend", "Grenade": inp.ability == "frag",
+		"Fast-rope": inp.order_mode == "rope",
 		"Hold sector": inp.order_mode == "intent:hold", "Take objective": inp.order_mode == "intent:take", "Screen": inp.order_mode == "intent:screen",
 		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",

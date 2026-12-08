@@ -45,7 +45,13 @@ func request_path(unit: Entity, destination: Vector3, vehicle: bool, team: int, 
 	var hierarchy: HNav = hnav_t if tracks else (hnav_v if vehicle else hnav_i)
 	var from := cell_of(unit.position)
 	var to := cell_of(destination)
-	var local_policy := care <= 0.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
+	# (A careful move weighs the danger of whole 16 m clusters, so a short
+	# clear step needs none of it - a follower keeping his place, a dash into
+	# cover - unless it's a retreat, which keeps well clear of known fire.
+	# Sending every such step to the queue for want of being in one cluster
+	# had men standing waiting for a route a few metres long whenever a lot
+	# of them were moving at once.)
+	var local_policy := care < 1.0 or hierarchy.cluster_of(from) == hierarchy.cluster_of(to)
 	if local_policy and unit.position.distance_squared_to(destination) <= 16.0 * 16.0 and not grid.is_point_solid(from) and not grid.is_point_solid(to) and _line_free(unit.position, destination, vehicle, tracks):
 		cancel_path(id)
 		done.call(PackedVector3Array([Vector3(destination.x, 0, destination.z)]))
@@ -137,6 +143,9 @@ func build_boat_grid(w) -> void:
 	boat.update()
 	boat.fill_solid_region(boat.region, true)
 	var tb: PackedByteArray = terrain.base
+	var open := PackedByteArray()  # per boat cell: water all through (as the grid has it: not solid)
+	open.resize(boat_n * boat_n)
+	open.fill(0)
 	for bz in boat_n:
 		var row := bz * BR * N
 		for bx in boat_n:
@@ -155,6 +164,7 @@ func build_boat_grid(w) -> void:
 					elif k == TerrainMap.SHALLOW:
 						wet += 1
 			if wet == BR * BR:
+				open[bz * boat_n + bx] = 1
 				boat.set_point_solid(Vector2i(bx, bz), false)
 				if deep < BR * BR:
 					boat.set_point_weight_scale(Vector2i(bx, bz), 5.0)
@@ -162,25 +172,35 @@ func build_boat_grid(w) -> void:
 	# label the separate bodies of water (a boat can't get from one to another)
 	boat_body.resize(boat_n * boat_n)
 	boat_body.fill(-1)
+	# (each body takes the next number as its first cell is come to, row by
+	# row; the open cells are found by the array's own search and read from
+	# it, not asked of the grid a quarter of a million times)
 	var label := 0
-	for i in boat_n * boat_n:
-		if boat_body[i] >= 0 or boat.is_point_solid(Vector2i(i % boat_n, i / boat_n)):
-			continue
-		var stack := [i]
-		boat_body[i] = label
-		while not stack.is_empty():
-			var j: int = stack.pop_back()
-			var jx := j % boat_n
-			var jz := j / boat_n
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var q: Vector2i = Vector2i(jx, jz) + d
-				if q.x < 0 or q.y < 0 or q.x >= boat_n or q.y >= boat_n:
-					continue
-				var k: int = q.y * boat_n + q.x
-				if boat_body[k] < 0 and not boat.is_point_solid(q):
-					boat_body[k] = label
-					stack.append(k)
-		label += 1
+	var stack := PackedInt32Array()
+	var i := open.find(1)
+	while i >= 0:
+		if boat_body[i] < 0:
+			stack.append(i)
+			boat_body[i] = label
+			while not stack.is_empty():
+				var last := stack.size() - 1
+				var j := stack[last]
+				stack.resize(last)
+				var jx := j % boat_n
+				if jx < boat_n - 1 and open[j + 1] == 1 and boat_body[j + 1] < 0:
+					boat_body[j + 1] = label
+					stack.append(j + 1)
+				if jx > 0 and open[j - 1] == 1 and boat_body[j - 1] < 0:
+					boat_body[j - 1] = label
+					stack.append(j - 1)
+				if j + boat_n < open.size() and open[j + boat_n] == 1 and boat_body[j + boat_n] < 0:
+					boat_body[j + boat_n] = label
+					stack.append(j + boat_n)
+				if j >= boat_n and open[j - boat_n] == 1 and boat_body[j - boat_n] < 0:
+					boat_body[j - boat_n] = label
+					stack.append(j - boat_n)
+			label += 1
+		i = open.find(1, i + 1)
 
 
 ## Which body of water p is in (-1: none).
@@ -266,9 +286,18 @@ func find_boat_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 ## Builds the abstract graphs once the map is laid out.
 func finalize() -> void:
-	HNav.build_all([hnav_i, hnav_v, hnav_t])
-	for grid in [inf, veh, tracked]:
-		grid.build_regions()
+	# (the three grids' regions at once, each on a worker of its own, while the
+	# graphs are built: a region is read off its grid's cells alone, which
+	# nothing writes meanwhile, and nothing asks for one until both are done)
+	var grids: Array[NavRaster] = [inf, veh, tracked]
+	if OS.has_feature("nothreads"):
+		HNav.build_all([hnav_i, hnav_v, hnav_t])
+		for grid in grids:
+			grid.build_regions()
+	else:
+		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
+		HNav.build_all([hnav_i, hnav_v, hnav_t])
+		World.wait_group(task)
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
@@ -331,7 +360,10 @@ func remove_structure(st: Structure) -> void:
 				a.remove_at(i)
 		if a.is_empty():
 			cell_objs.erase(idx)
-		_recompute(idx)
+		if terrain != null and terrain._nav_hold:
+			terrain._nav_refresh(idx)  # (see _raster)
+		else:
+			_recompute(idx)
 
 
 func _raster(st: Structure, part: Dictionary) -> void:
@@ -351,11 +383,27 @@ func _raster(st: Structure, part: Dictionary) -> void:
 	var z1 := clampi(floori(c.y + ez + H), 0, N - 1)
 	var hi := h + Vector2(PAD_INF, PAD_INF)
 	var hv := h + Vector2(PAD_VEH, PAD_VEH)
+	# While a map is laid out its cells are weighed once, when it's done
+	# (TerrainMap.hold_nav): what stands in a cell is only noted till then,
+	# like the ground under it. A battle's map puts walls in sixty thousand
+	# cells, many of them several times over, and weighing each as it came was
+	# a second of a host's loading, all of it done again at the end.
+	var held: bool = terrain != null and terrain._nav_hold
+	# (Defs.point_in_obb for the two boxes, its sums written out with the
+	# part's axes worked out once: two calls a cell, and the axes made again
+	# in each, were most of what putting up a wall cost)
+	var axes: Array = Defs._axes(yaw)
+	var along: Vector2 = axes[0]
+	var across: Vector2 = axes[1]
+	var blocks_i := ik != FREE
+	var blocks_v := vk != FREE
 	for x in range(x0, x1 + 1):
 		for z in range(z0, z1 + 1):
-			var p := Vector2(x - H + 0.5, z - H + 0.5)
-			var in_i := ik != FREE and Defs.point_in_obb(p, c, hi, yaw)
-			var in_v := vk != FREE and Defs.point_in_obb(p, c, hv, yaw)
+			var d := Vector2(x - H + 0.5, z - H + 0.5) - c
+			var da := absf(d.dot(along))
+			var dc := absf(d.dot(across))
+			var in_i := blocks_i and da <= hi.x and dc <= hi.y
+			var in_v := blocks_v and da <= hv.x and dc <= hv.y
 			if not in_i and not in_v:
 				continue
 			var idx := z * N + x
@@ -365,7 +413,10 @@ func _raster(st: Structure, part: Dictionary) -> void:
 				cell_objs[idx] = a
 			a.append([st.eid, ik if in_i else FREE, vk if in_v else FREE])
 			st.nav_cells.append(idx)
-			_recompute(idx)
+			if held:
+				terrain._nav_refresh(idx)
+			else:
+				_recompute(idx)
 
 
 func _recompute(idx: int) -> void:
@@ -416,6 +467,77 @@ func terrain_changed(idx: int) -> void:
 	_recompute(idx)
 
 
+const _INF_COST: Array[float] = [1.0, 4.0, 7.0, 1.0]
+
+
+## Every cell worked out again, as _recompute does one: laying a map out holds
+## the navigation back and then releases every cell of it at once
+## (TerrainMap.release_nav). A million calls of _recompute, and of the five
+## helpers each one calls, were fifteen seconds of a host's loading; here the
+## same sums run once over the grid, written straight into the rasters (whose
+## regions and hierarchy aren't worked out yet, the hierarchy given the grids'
+## cells, as each mark_dirty would have mirrored them; if they are, cell by
+## cell as before).
+func recompute_all() -> void:
+	var n := N * N
+	var mirrors: Array = []
+	for h in [hnav_i, hnav_v, hnav_t]:
+		if h != null:
+			mirrors.append(h)
+	var settled := mirrors.any(func(h) -> bool: return h.built or not h._local.is_empty())
+	if not inf.regions.is_empty() or not veh.regions.is_empty() or not tracked.regions.is_empty() or settled:
+		for idx in n:
+			_recompute(idx)
+		return
+	# What the per-cell pass can't do on a worker (calls and untyped values, see
+	# AGENTS.md on worker threads): the objects standing in cells, and which wet
+	# cells are too deep, worked out here first.
+	var job := NavRows.new(self)
+	for idx in cell_objs:
+		var ik := 0
+		var vk := 0
+		for o in cell_objs[idx]:
+			ik = maxi(ik, o[1])
+			vk = maxi(vk, o[2])
+		job.obj_i[idx] = ik
+		job.obj_v[idx] = vk
+		job.has_obj[idx] = 1
+	# (only the wet cells are looked at, found by the array's own search: a
+	# million cells asked one by one was most of a second of a host's loading.
+	# Deep water off a deck is too deep whatever its bed, WaterMap.cell_too_deep's
+	# first answers; a ford's cell hangs on its bed: WaterMap.fords_too_deep.)
+	var water = terrain.world.water if terrain != null else null
+	if water != null and not job.base.is_empty():
+		var decked: bool = not water.deck.is_empty()
+		var idx := job.base.find(TerrainMap.WATER)
+		while idx >= 0:
+			if not (decked and water.deck[idx] == 1):
+				job.deep[idx] = 1
+			idx = job.base.find(TerrainMap.WATER, idx + 1)
+		for i: int in water.fords_too_deep():
+			job.deep[i] = 1
+	var bands := (N + NavRows.BAND - 1) >> 4
+	if OS.has_feature("nothreads"):
+		for b in bands:
+			job.band(b)
+	else:
+		var task := WorkerThreadPool.add_group_task(job.band, bands, -1, true, "Nav: cells")
+		World.wait_group(task)
+	ikind = job.iks
+	vkind = job.vks
+	tkind = job.tks
+	inf.solid = job.i_solid
+	inf.weight = job.i_weight
+	veh.solid = job.v_solid
+	veh.weight = job.v_weight
+	tracked.solid = job.t_solid
+	tracked.weight = job.t_weight
+	# (a hierarchy not built yet only mirrors its grid's cells: see HNav.mark_dirty)
+	for h in mirrors:
+		h._solid = (h.grid as NavRaster).solid
+		h._weight = (h.grid as NavRaster).weight
+
+
 ## A fire takes hold (d = 1) or goes out (d = -1) over the ground within r
 ## of p: routes planned from now on go round it.
 func stamp_heat(p: Vector3, r: float, d: int) -> void:
@@ -443,6 +565,28 @@ func _nearest_free(g: NavRaster, c: Vector2i, radius := 9) -> Vector2i:
 				if g.is_in_boundsv(b) and not g.is_point_solid(b) and (not terrain or not terrain.world.water or not terrain.world.water.too_deep(center(b))):
 					return b
 	return c
+
+
+## A man standing in a blocked cell: a wall's cell is solid, but the wall
+## is thinner than the cell, so a man at a window or in a doorway (or pressed
+## into a corner by a blast) can stand in it. The free cell nearest him that
+## he can step straight to, on his own side of the wall (c if there's none).
+func _free_start(g: NavRaster, c: Vector2i, from: Vector3, vehicle: bool, tracks: bool) -> Vector2i:
+	var best := c
+	var bd := INF
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			var n := Vector2i(c.x + dx, c.y + dz)
+			if not g.is_in_boundsv(n) or g.is_point_solid(n):
+				continue
+			var p := center(n)
+			var d := Vector2(p.x - from.x, p.z - from.z).length_squared()
+			if d >= bd or (terrain and terrain.world.water and terrain.world.water.too_deep(p)):
+				continue
+			if can_step(from, p, vehicle, tracks):
+				bd = d
+				best = n
+	return best
 
 
 func nearest_walkable(p: Vector3, vehicle := false, tracks := false) -> Vector3:
@@ -477,11 +621,32 @@ func find_path(from: Vector3, to: Vector3, vehicle := false, team := -1, care :=
 
 func _find_path(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, tracks: bool) -> PackedVector3Array:
 	var g := tracked if tracks else (veh if vehicle else inf)
-	var a := cell_of(from)
+	var c := cell_of(from)
+	if not g.is_point_solid(c):
+		return _route(from, to, vehicle, team, care, tracks, c)
+	# Standing in a blocked cell, the route sets off from the nearest free one.
+	# The nearest by the grid alone can be on the far side of the wall he's up
+	# against, and a route from there starts with a step through it he can
+	# never take: he'd ask for the same route again, every tick, and stand
+	# there for the rest of the battle. Then it sets off from the free cell he
+	# can step to, with that step first if the route doesn't start in reach.
+	var out := _route(from, to, vehicle, team, care, tracks, _nearest_free(g, c))
+	if not out.is_empty() and can_step(from, out[0], vehicle, tracks):
+		return out
+	var a := _free_start(g, c, from, vehicle, tracks)
+	if a == c:
+		return out
+	out = _route(from, to, vehicle, team, care, tracks, a)
+	if not out.is_empty() and not can_step(from, out[0], vehicle, tracks):
+		out.insert(0, center(a))
+	return out
+
+
+## The route from `from`, setting off from its free cell `a`.
+func _route(from: Vector3, to: Vector3, vehicle: bool, team: int, care: float, tracks: bool, a: Vector2i) -> PackedVector3Array:
+	var g := tracked if tracks else (veh if vehicle else inf)
 	var b := cell_of(to)
 	var end_exact := true
-	if g.is_point_solid(a):
-		a = _nearest_free(g, a)
 	if g.is_point_solid(b):
 		b = _nearest_free(g, b)
 		end_exact = false
@@ -522,6 +687,11 @@ func _find_path(from: Vector3, to: Vector3, vehicle: bool, team: int, care: floa
 	var pts: Array = []
 	for c in ids:
 		pts.append(center(c))
+	if ids[0] == a and cell_of(from) == a and pts.size() > 1:
+		# He sets off from where he stands, not from the middle of his cell:
+		# smooth from there, or the first leg is checked along a line he
+		# never walks, and can clip a corner the one he does walk can't
+		pts[0] = Vector3(from.x, 0.0, from.z)
 	if end_exact and ids[ids.size() - 1] == b:
 		pts[pts.size() - 1] = Vector3(to.x, 0.0, to.z)
 	elif not end_exact and ids[ids.size() - 1] == b and Defs.flat(center(b) - to).length() < 1.7 and can_step(center(b), to, vehicle, tracks):
@@ -566,6 +736,18 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 		if absi(p.x - q.x) <= 1 and absi(p.y - q.y) <= 1:
 			if g.is_point_solid(p) or g.is_point_solid(q):
 				return []
+			if p.x != q.x and p.y != q.y:
+				# A diagonal step runs through the corner between the two cells
+				# beside it, so both must be clear to take it (as on the cluster
+				# grids, and as can_step walks it); with one clear, go by it.
+				var sx := Vector2i(q.x, p.y)
+				var sz := Vector2i(p.x, q.y)
+				var ox := not g.is_point_solid(sx)
+				var oz := not g.is_point_solid(sz)
+				if not ox and not oz:
+					return []
+				if not (ox and oz):
+					out.append(sx if ox else sz)
 			out.append(q)
 			continue
 		var cp := h.cluster_of(p)
@@ -591,9 +773,25 @@ func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
 	# (nor climb out over the parapet where the route keeps to a trench: a
 	# man going along the line goes round the traverses, under cover)
 	var mind_trench: bool = not vehicle and terrain != null and terrain.trench[terrain.idx_of(a)] > 0 and terrain.trench[terrain.idx_of(b)] > 0
-	for s in range(1, steps):
-		var p := a + d * (float(s) / steps)
+	var previous := ca
+	var previous_point := a
+	# (the far end is checked only for the corner it's reached across: the
+	# end itself may be a cover spot inside a wall's padding)
+	for s in range(1, steps + 1):
+		var p := b if s == steps else a + d * (float(s) / steps)
 		var c := cell_of(p)
+		if c.x != previous.x and c.y != previous.y:
+			# across a cell corner: the side cell the line passes through must
+			# be clear too, by the same rule can_step walks it by
+			var side := _corner_side(previous_point, p, previous, c)
+			if side != 1 and arr[previous.y * N + c.x] != FREE:
+				return false
+			if side != 0 and arr[c.y * N + previous.x] != FREE:
+				return false
+		if s == steps:
+			break
+		previous = c
+		previous_point = p
 		if arr[c.y * N + c.x] != FREE:
 			return false
 		if terrain and terrain.world.water and terrain.world.water.too_deep(p):
@@ -650,6 +848,33 @@ func benchmark(rng: RandomNumberGenerator) -> void:
 			ratio += lh / maxf(lf, 1.0)
 			worst = maxf(worst, lh / maxf(lf, 1.0))
 		print("HPA %s: %d trips, length x%.3f avg (worst x%.2f), %d fails, flat %.2f ms/trip, hier %.2f ms/trip, %.0f%% of path on roads (roads are %.0f%% of the map)" % ["veh" if vehicle else "inf", n, ratio / maxf(n, 1), worst, fails, t_flat / 1000.0 / maxf(n, 1), t_hier / 1000.0 / maxf(n, 1), 100.0 * on_road / maxf(1, cells), 100.0 * road_total / float(N * N)])
+	# Every leg of a finished route must be one the unit can really take:
+	# a leg the planner allows and the walker or driver refuses strands him.
+	for mode in 3:
+		var vehicle := mode > 0
+		var tracks := mode == 2
+		var g := tracked if tracks else (veh if vehicle else inf)
+		var routes := 0
+		var bad := 0
+		for k in 300:
+			var a := Vector2i(rng.randi_range(4, N - 5), rng.randi_range(4, N - 5))
+			var b := Vector2i(rng.randi_range(4, N - 5), rng.randi_range(4, N - 5))
+			if g.is_point_solid(a) or g.is_point_solid(b):
+				continue
+			var from := center(a)
+			var p := find_path(from, center(b), vehicle, -1, 0.0, tracks)
+			if p.is_empty():
+				continue
+			routes += 1
+			var prev := from
+			for q in p:
+				if not can_step(prev, q, vehicle, tracks):
+					bad += 1
+					if bad <= 3:
+						print("  unwalkable leg %s -> %s" % [prev, q])
+					break
+				prev = q
+		print("ROUTES %s: %d routes, %d with a leg the unit can't take" % [["inf", "wheels", "tracks"][mode], routes, bad])
 
 
 func _plen(p: Array[Vector2i]) -> float:
@@ -675,16 +900,47 @@ func can_step(a: Vector3, b: Vector3, vehicle := false, tracks := false) -> bool
 		if (vkind_at(p, tracks) == SOLID) if vehicle else not _foot_clear(p):
 			return false
 		if c.x != previous.x and c.y != previous.y:
-			var x := center(Vector2i(c.x, previous.y))
-			var z := center(Vector2i(previous.x, c.y))
+			# Into a diagonal neighbour: the line passes through one of the two
+			# cells beside the corner on the way, and that one must be clear.
+			# (Testing both refused a step that only passed near a blocked
+			# cell: the planner's smoothing had already found that line clear,
+			# so a man asked for the same route again and stood there, and a
+			# vehicle ground against nothing. Two blocked cells meeting at a
+			# corner still can't be slipped between: the line enters one.)
+			var side := _corner_side(previous_point, p, previous, c)
 			if vehicle:
-				if vkind_at(x, tracks) == SOLID or vkind_at(z, tracks) == SOLID:
+				if side != 1 and vkind_at(center(Vector2i(c.x, previous.y)), tracks) == SOLID:
 					return false
-			elif not _foot_clear(Vector3(p.x, 0, previous_point.z)) or not _foot_clear(Vector3(previous_point.x, 0, p.z)):
+				if side != 0 and vkind_at(center(Vector2i(previous.x, c.y)), tracks) == SOLID:
+					return false
+			elif side == 2:
+				if not _foot_clear(Vector3(p.x, 0, previous_point.z)) or not _foot_clear(Vector3(previous_point.x, 0, p.z)):
+					return false
+			elif not _foot_clear(_corner_point(previous_point, p, previous, c)):
 				return false
 		previous = c
 		previous_point = p
 	return true
+
+
+## Where a line from p0 (in cell a) to p1 (in its diagonal neighbour b)
+## crosses the corner between them: 0 through the cell beside it in x first
+## (b.x, a.y), 1 through the one in z first (a.x, b.y), 2 exactly through the
+## corner point (both count).
+func _corner_side(p0: Vector3, p1: Vector3, a: Vector2i, b: Vector2i) -> int:
+	var tx := (float(maxi(a.x, b.x)) - H - p0.x) / (p1.x - p0.x)
+	var tz := (float(maxi(a.y, b.y)) - H - p0.z) / (p1.z - p0.z)
+	if absf(tx - tz) < 0.0001:
+		return 2
+	return 0 if tx < tz else 1
+
+
+## A point of the line p0-p1 inside the side cell it crosses the corner
+## through (halfway between the two cell edges it crosses).
+func _corner_point(p0: Vector3, p1: Vector3, a: Vector2i, b: Vector2i) -> Vector3:
+	var tx := (float(maxi(a.x, b.x)) - H - p0.x) / (p1.x - p0.x)
+	var tz := (float(maxi(a.y, b.y)) - H - p0.z) / (p1.z - p0.z)
+	return p0.lerp(p1, (tx + tz) * 0.5)
 
 
 ## Cover anchors may enter a wall's planning padding, but never the wall itself.
@@ -709,3 +965,122 @@ func _foot_clear(p: Vector3) -> bool:
 			if part.i == SOLID and Defs.point_in_obb(Vector2(p.x, p.z), part.c, part.h, part.yaw):
 				return false
 	return true
+
+
+## recompute_all's cells, a band of rows a task: _recompute's sums (and
+## TerrainMap.nav_weight's) over the grid, typed throughout and without
+## whole-number division, into arrays of its own (see AGENTS.md on workers).
+class NavRows:
+	const BAND := 16
+	var side: int
+	var has_slopes: bool
+	var slopes: PackedFloat32Array
+	var vslopes: PackedFloat32Array
+	var trench: PackedByteArray
+	var crater: PackedByteArray
+	var rubble: PackedByteArray
+	var base: PackedByteArray
+	var woods: PackedByteArray
+	var hot: PackedByteArray
+	var obj_i := PackedByteArray()
+	var obj_v := PackedByteArray()
+	var has_obj := PackedByteArray()
+	var deep := PackedByteArray()
+	var iks := PackedByteArray()
+	var vks := PackedByteArray()
+	var tks := PackedByteArray()
+	var i_solid := PackedByteArray()
+	var i_weight := PackedFloat32Array()
+	var v_solid := PackedByteArray()
+	var v_weight := PackedFloat32Array()
+	var t_solid := PackedByteArray()
+	var t_weight := PackedFloat32Array()
+
+	func _init(nav: Nav) -> void:
+		side = Nav.N
+		var t := nav.terrain
+		has_slopes = t != null and not t.slopes.is_empty()
+		slopes = t.slopes if t != null else PackedFloat32Array()
+		vslopes = t.vehicle_slopes if t != null and not t.vehicle_slopes.is_empty() else slopes
+		if t != null:
+			trench = t.trench
+			crater = t.crater
+			rubble = t.rubble
+			base = t.base
+			woods = t.woods
+		hot = nav.heat
+		var n := side * side
+		for a: PackedByteArray in [obj_i, obj_v, has_obj, deep, iks, vks, tks, i_solid, v_solid, t_solid]:
+			a.resize(n)
+			a.fill(0)
+		for a: PackedFloat32Array in [i_weight, v_weight, t_weight]:
+			a.resize(n)
+			a[0] = 0.0  # (its own buffer before the workers write to it)
+
+	func band(b: int) -> void:
+		var terrain_known := not base.is_empty()
+		for y in range(b * BAND, mini(side, (b + 1) * BAND)):
+			for x in side:
+				var idx := y * side + x
+				var ik := 0
+				var vk := 0
+				var tk := 0
+				if has_slopes:
+					var slope: float = slopes[idx]
+					ik = Nav.SOLID if slope > Nav.INF_SLOPE else Nav.FREE
+					var footprint: float = vslopes[idx]
+					vk = Nav.SOLID if footprint > Nav.WHEEL_SLOPE else Nav.FREE
+					tk = Nav.SOLID if footprint > Nav.TRACK_SLOPE else Nav.FREE
+				if has_obj[idx] != 0:
+					ik = maxi(ik, obj_i[idx])
+					vk = maxi(vk, obj_v[idx])
+					tk = maxi(tk, obj_v[idx])
+				if deep[idx] != 0:
+					ik = Nav.SOLID
+					vk = Nav.SOLID
+					tk = Nav.SOLID
+				iks[idx] = ik
+				vks[idx] = vk
+				tks[idx] = tk
+				var ti := 1.0
+				var tv := 1.0
+				if terrain_known:
+					# (TerrainMap.nav_weight and _surface_weight, written out)
+					var si := 1.0
+					var sv := 1.45
+					if trench[idx] > 0:
+						sv = 7.0
+						si = 0.7
+					elif crater[idx] > 0:
+						sv = 2.8
+						si = 1.2
+					elif rubble[idx] > 0:
+						sv = 2.2
+						si = 1.2
+					else:
+						var kind: int = base[idx]
+						if kind == TerrainMap.ROAD:
+							sv = 0.6
+							si = 0.85
+						elif kind == TerrainMap.MUD:
+							sv = 2.8
+							si = 1.25
+						elif kind == TerrainMap.SHALLOW:
+							sv = 4.0
+							si = 2.4
+						elif woods[idx] > 0:
+							sv = 2.6
+							si = 1.05
+					var ts: float = slopes[idx] if has_slopes else 0.0
+					ti = si * (1.0 + ts * 1.5)
+					tv = sv * (1.0 + ts * 3.0)
+				if hot[idx] > 0:
+					ti *= 8.0
+					tv *= 2.5
+				var rim := x < 3 or y < 3 or x >= side - 3 or y >= side - 3
+				i_solid[idx] = 1 if ik == Nav.SOLID else 0
+				i_weight[idx] = Nav._INF_COST[ik] * ti
+				v_solid[idx] = 1 if vk == Nav.SOLID or rim else 0
+				v_weight[idx] = (1.0 if vk == Nav.FREE else 9.0) * tv
+				t_solid[idx] = 1 if tk == Nav.SOLID or rim else 0
+				t_weight[idx] = (1.0 if tk == Nav.FREE else 9.0) * tv

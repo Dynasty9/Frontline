@@ -21,6 +21,41 @@ var _retries := 0
 var disconnected_peer := 0
 var _lease_value := ""
 var _lease_seen_ms := 0
+# A battle's simulation is a fresh process, and before it can lay out a map it
+# compiles every one of the game's scripts: seconds of waiting after the
+# player has pressed Start. So while the menu is up one is started ahead of
+# need, in standby: it compiles and waits for its battle (see want_standby).
+var _standby_wanted := false
+var _standby_pid := -1
+var _standby_session := ""
+var _standby_token := ""
+var _standby_failures := 0
+var _standby_beat_ms := 0
+var _waiting := false  # (the child) started in standby, its battle not yet chosen
+# A battle's simulation has compiled the game already. When its battle is
+# over it isn't stopped: it lets its world go and stands by for the next one
+# (release), which then waits for no compile at all. Not for ever: a process
+# that has fought several battles is replaced by a fresh one.
+const RECYCLE_MOST := 6
+## With this many processors the standby is started with the title, beside
+## the menu's own compile, and is ready that many seconds sooner.
+const STANDBY_AT_ONCE := 8
+var _recycles := 0  # (the launcher) how many battles this standby's process has fought
+var _standby_recycled := false  # (the launcher) the standby is a battle's simulation, kept
+var _perf := false  # (the launcher) the battle is a benchmark's, with a process of its own switches
+## (the child) Its battle is over and it stands by for the next: its world goes.
+signal recycled
+# A standby that has compiled goes on to lay out a battlefield, for the
+# battle the menu shows the player is about to start (hint): the seconds of
+# laying out a map, spent before Start is pressed. A battle started as hinted
+# takes it over, forces mustered and all; any other is laid out as before.
+var _hint := {}  # (the launcher) the options the menu would start a battle with
+var _hint_sent = null  # (the launcher) what the standby was last told (null: nothing yet)
+var _hint_seen := ""  # (the child) the hint it last acted on, as written
+var _ahead := {}  # (the child) the settings of the battlefield it has laid out ahead
+var _took_ahead := false  # (the child) its battle is fought on that battlefield
+## (the child) A battlefield to lay out ahead of its battle, with these settings.
+signal ahead_wanted(settings: Dictionary)
 
 
 func _ready() -> void:
@@ -40,11 +75,35 @@ func launch(options: Dictionary, team: int) -> int:
 	stop()
 	Net.leave()
 	_team = team
-	token = Crypto.new().generate_random_bytes(24).hex_encode()
-	var folder := "user://local_servers"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
-	session = ProjectSettings.globalize_path(folder.path_join(token))
 	var cfg := options.duplicate(true)
+	# (a benchmark's switches go on the command line: it starts its own)
+	_perf = options.has("perf_at")
+	if _standby_pid > 0 and OS.is_process_running(_standby_pid) and not _perf:
+		pid = _standby_pid
+		session = _standby_session
+		token = _standby_token
+		if not _standby_recycled:
+			_recycles = 0
+		_standby_recycled = false
+		_standby_pid = -1
+		_standby_session = ""
+		_standby_token = ""
+		cfg["parent_pid"] = OS.get_process_id()
+		cfg["token"] = token
+		cfg["version"] = Net.NET_VERSION
+		cfg["team"] = team
+		cfg["name"] = Net.my_name
+		cfg["child_pid"] = pid
+		_write(".json", cfg)  # (whole, under its final name at once: the child is polling for it)
+		_debug("battle handed to the standby pid=%d" % pid)
+		starting = true
+		connected = false
+		_started_ms = Time.get_ticks_msec()
+		return OK
+	_stop_standby()
+	_recycles = 0
+	token = Crypto.new().generate_random_bytes(24).hex_encode()
+	session = _new_session(token)
 	cfg["parent_pid"] = OS.get_process_id()
 	cfg["token"] = token
 	cfg["version"] = Net.NET_VERSION
@@ -79,18 +138,233 @@ func launch(options: Dictionary, team: int) -> int:
 	return OK
 
 
+func _new_session(key: String) -> String:
+	var folder := "user://local_servers"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	return ProjectSettings.globalize_path(folder.path_join(key))
+
+
+## (the menu) Keep a simulation started ahead of the next battle, from once
+## the menu's own compile is done (two compiles at once would slow the title
+## on a small machine; one with processors to spare starts it at once:
+## STANDBY_AT_ONCE) until a battle takes it.
+func want_standby() -> void:
+	if OS.has_feature("web") or child:
+		return
+	_standby_wanted = true
+
+
+## (the menu) The options it would start a battle with as it stands now (as
+## launch takes them): the standby lays that battle's map out ahead. An empty
+## one for none.
+func hint(options: Dictionary) -> void:
+	_hint = options.duplicate(true)
+
+
+## (the launcher, each poll) The standby told what to lay out, when that has
+## changed: the menu's battle, or nothing while a battle that isn't its own
+## is on (one hosted here or joined: a battlefield held ready is a gigabyte
+## and more of memory, which that battle may want).
+func _tend_hint() -> void:
+	var want := {} if Net.in_game else _hint
+	if _hint_sent is Dictionary and want == _hint_sent:
+		return
+	_hint_sent = want.duplicate(true)
+	_write_to(_standby_session, ".hint", want)
+
+
+## What a battle's simulation takes from the options it's started with (the
+## rest is the launcher's own), as its lobby's settings.
+func _battle_settings(cfg: Dictionary) -> Dictionary:
+	var out := cfg.duplicate(true)
+	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
+		out.erase(key)
+	out["local_server"] = true
+	out["drop_in"] = false
+	out["ai_fill"] = bool(cfg.get("ai_fill", true))
+	return out
+
+
+## What a battle may differ in from the battlefield laid out ahead of it:
+## who plays and who commands the rest. Nothing of the ground hangs on these.
+const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficulty", "ai_difficulty_teams", "fixed_seed"]
+
+
+## Whether a battlefield laid out with settings `mine` is the one a battle
+## started with `s` would lay out: every setting but AHEAD_FREE the same
+## (one neither knows, too: what the ground hangs on isn't listed anywhere,
+## so anything that differs is taken to matter).
+func fits(mine: Dictionary, s: Dictionary) -> bool:
+	if mine.is_empty():
+		return false
+	for key in mine:
+		if not key in AHEAD_FREE and (not s.has(key) or s[key] != mine[key]):
+			return false
+	for key in s:
+		if not key in AHEAD_FREE and not mine.has(key):
+			return false
+	return true
+
+
+## (the child, in standby, once the game has compiled) Lay out the battle the
+## launcher hints at, if it hasn't been: a skirmish's ground or a mission's (a
+## test setup's is laid out when it's started).
+func _tend_ahead() -> void:
+	if not ResourceLoader.has_cached(GameScripts.WORLD) and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) != ResourceLoader.THREAD_LOAD_LOADED:
+		return
+	if not FileAccess.file_exists(session + ".hint"):
+		return
+	var text := FileAccess.get_file_as_string(session + ".hint")
+	if text == _hint_seen:
+		return
+	var parsed = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		return  # (half written: next poll)
+	_hint_seen = text
+	var had := not _ahead.is_empty()
+	_ahead = {}
+	if FileAccess.file_exists(session + ".ahead"):
+		DirAccess.remove_absolute(session + ".ahead")
+	var cfg: Dictionary = parsed
+	if cfg.is_empty() or cfg.has("scenario") or cfg.has("perf_at"):
+		if had:
+			ahead_wanted.emit({})  # (none: the one laid out goes)
+		return
+	var s := _battle_settings(cfg)
+	Net.ground_settings(s, randi())  # (as Net.start_game sets them)
+	_ahead = s
+	_debug("laying out ahead seed=%d" % int(s.seed))
+	ahead_wanted.emit(s.duplicate(true))
+
+
+## (the child) The battlefield hinted at is laid out, and waits for its battle.
+func ahead_laid_out() -> void:
+	if child and _waiting:
+		_write(".ahead", {"seed": int(_ahead.get("seed", 0))})
+
+
+## (the launcher) Whether the standby has a battlefield laid out and waiting.
+func standby_laid_out() -> bool:
+	return _standby_pid > 0 and FileAccess.file_exists(_standby_session + ".ahead")
+
+
+## (the child, laying a battlefield out ahead: asked between the stages)
+## Whether it has stopped being wanted: the menu hints at another now, or a
+## battle it doesn't fit has been started. That battle would otherwise wait
+## for this one to be finished before its own was begun.
+func ahead_stale() -> bool:
+	if _ahead.is_empty():
+		return true
+	if FileAccess.file_exists(session + ".hint") and FileAccess.get_file_as_string(session + ".hint") != _hint_seen:
+		return true
+	if FileAccess.file_exists(session + ".json"):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
+		if parsed is Dictionary:
+			return not fits(_ahead, _as_started(_battle_settings(parsed)))
+	return false
+
+
+## A battle's settings as Net.start_game would complete them, on the seed of
+## the battlefield laid out ahead unless it fixes its own.
+func _as_started(s: Dictionary) -> Dictionary:
+	var out := s.duplicate(true)
+	Net.ground_settings(out, int(_ahead.seed))
+	return out
+
+
+func _start_standby() -> void:
+	_recycles = 0
+	_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
+	_standby_session = _new_session(_standby_token)
+	_write_to(_standby_session, ".heartbeat", {"sequence": Time.get_ticks_msec()})
+	_hint_sent = null
+	var argv := PackedStringArray(["--headless", "--log-file", _standby_session + ".log"])
+	if not OS.has_feature("template"):
+		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	argv.append_array(["--", "--managed-server=" + _standby_session, "--standby"])
+	_standby_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	_debug("standby launched pid=%d" % _standby_pid)
+	if _standby_pid <= 0:
+		_standby_failures += 1
+		_clear_standby()
+
+
+func _stop_standby() -> void:
+	if _standby_pid > 0 and OS.is_process_running(_standby_pid):
+		_write_to(_standby_session, ".stop", {})
+		OS.kill(_standby_pid)
+	_clear_standby()
+
+
+func _clear_standby() -> void:
+	if not _standby_session.is_empty():
+		for suffix in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead", ".recycle", ".ready", ".error", ".speed"]:
+			if FileAccess.file_exists(_standby_session + suffix):
+				DirAccess.remove_absolute(_standby_session + suffix)
+	_standby_pid = -1
+	_standby_session = ""
+	_standby_token = ""
+	_standby_recycled = false
+
+
+## (the launcher, each poll) Keep the standby alive, or start one when it's
+## wanted: not while a battle runs (its own simulation, or one hosted here),
+## and not over and over if it can't start.
+func _tend_standby(now: int) -> void:
+	if _standby_pid > 0:
+		if not OS.is_process_running(_standby_pid):
+			# (a battle then starts one of its own, as before)
+			_debug("standby exited")
+			if not _standby_recycled:
+				_standby_failures += 1  # (one kept from a battle may decline: a fresh one is started)
+			_clear_standby()
+		else:
+			if now >= _standby_beat_ms:
+				_standby_beat_ms = now + 1000
+				_write_to(_standby_session, ".heartbeat", {"sequence": now})
+			_tend_hint()
+		return
+	if not _standby_wanted or pid > 0 or Net.in_game or _standby_failures >= 2:
+		return
+	# (two compiles at once would slow the title on a small machine: there it
+	# waits for the menu's own to finish)
+	if OS.get_processor_count() < STANDBY_AT_ONCE and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	_start_standby()
+
+
+## (the child, --standby) Compile the game and wait for a battle: the
+## launcher writes its settings to <path>.json when the player starts one.
+func wait_child(path: String) -> void:
+	_debug("child in standby")
+	child = true
+	_waiting = true
+	Engine.max_fps = 10  # (nothing to do but look for its battle)
+	session = path
+	_compile()
+
+
+func _compile() -> void:
+	if not ResourceLoader.has_cached(GameScripts.WORLD) and ResourceLoader.load_threaded_get_status(GameScripts.WORLD) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(GameScripts.WORLD)
+
+
 func start_child(path: String) -> void:
 	_debug("child starting")
 	child = true
+	_waiting = false
 	# The headless process has no frames to draw. An uncapped idle loop would
 	# consume a core even while waiting for its client to finish loading.
 	Engine.max_fps = Engine.physics_ticks_per_second
 	session = path
+	# (compiling while the player's copy connects, rather than once it has)
+	_compile()
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
 	if not parsed is Dictionary or int(parsed.get("version", -1)) != Net.NET_VERSION:
 		_fail_child("Incompatible local server configuration")
 		return
 	_config = parsed
+	_took_ahead = false
 	token = String(_config.token)
 	parent_pid = int(_config.parent_pid)
 	var port := 20000 + int(Crypto.new().generate_random_bytes(2).decode_u16(0)) % 30000
@@ -103,14 +377,17 @@ func start_child(path: String) -> void:
 	if err != OK:
 		_fail_child("Could not bind a private server port")
 		return
-	Net.settings = _config.duplicate(true)
-	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
-		Net.settings.erase(key)
-	Net.settings["local_server"] = true
-	Net.settings["drop_in"] = false
-	Net.settings["ai_fill"] = bool(_config.get("ai_fill", true))
-	Net.lobby_updated.connect(_client_registered)
-	_write(".ready", {"port": port, "version": Net.NET_VERSION})
+	Net.settings = _battle_settings(_config)
+	if not _ahead.is_empty():
+		# the battlefield laid out ahead is this battle's, if the battle is
+		# the one it was laid out for: then it's fought on that one's seed
+		if fits(_ahead, _as_started(Net.settings)):
+			Net.settings["fixed_seed"] = int(_ahead.seed)
+			_took_ahead = true
+		_ahead = {}
+	if not Net.lobby_updated.is_connected(_client_registered):
+		Net.lobby_updated.connect(_client_registered)
+	_write(".ready", {"port": port, "version": Net.NET_VERSION, "ahead": _took_ahead})
 	_debug("child listening on %d" % port)
 	_started_ms = Time.get_ticks_msec()
 
@@ -159,15 +436,25 @@ func _process(_dt: float) -> void:
 		if lease != _lease_value or _lease_seen_ms == 0:
 			_lease_value = lease
 			_lease_seen_ms = now
-		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > 600000:
+		# (one in standby has nothing to lose: it goes as soon as its
+		# launcher stops writing, one that crashed or was killed)
+		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
 			_debug("child exit: launcher lease expired or stopped")
 			get_tree().quit()
+		elif FileAccess.file_exists(session + ".recycle"):
+			_stand_by_again()
+		elif _waiting:
+			if FileAccess.file_exists(session + ".json"):
+				start_child(session)
+			else:
+				_tend_ahead()
 		elif FileAccess.file_exists(session + ".speed"):
 			var speed = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
 			DirAccess.remove_absolute(session + ".speed")
 			if speed is Dictionary:
 				Engine.time_scale = clampf(float(speed.get("speed", 1.0)), 0.0, 4.0)
 		return
+	_tend_standby(now)
 	if pid <= 0:
 		return
 	if now >= _heartbeat_ms:
@@ -215,18 +502,22 @@ func _process(_dt: float) -> void:
 		Net.join_team = _team
 		_port = int(ready.port)
 		var err := Net.join_game("127.0.0.1", _port)
-		_debug("connecting port=%d result=%d" % [int(ready.port), err])
+		_debug("connecting port=%d result=%d%s" % [int(ready.port), err, " (its battlefield laid out ahead)" if ready.get("ahead", false) else ""])
 		if err != OK:
 			stop()
 			Net.net_error.emit("Could not connect to the local simulation.")
 
 
 func _write(suffix: String, value: Dictionary) -> void:
-	var file := FileAccess.open(session + suffix + ".tmp", FileAccess.WRITE)
+	_write_to(session, suffix, value)
+
+
+func _write_to(path: String, suffix: String, value: Dictionary) -> void:
+	var file := FileAccess.open(path + suffix + ".tmp", FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(value))
 		file.close()
-		var err := DirAccess.rename_absolute(session + suffix + ".tmp", session + suffix)
+		var err := DirAccess.rename_absolute(path + suffix + ".tmp", path + suffix)
 		if err != OK:
 			_debug("session write failed for %s: %d" % [suffix, err])
 
@@ -237,6 +528,50 @@ func _fail_child(message: String) -> void:
 	if file:
 		file.store_string(message)
 	get_tree().quit(1)
+
+
+## (the launcher) The battle is left. Its simulation is kept as the next
+## battle's standby if it can be (`reusable`: the battle was loaded and
+## running, so the simulation is whole and idle between ticks): it has
+## compiled the game, which a fresh one takes seconds over. Otherwise, and
+## where a standby is already kept or isn't wanted, it's stopped.
+func release(reusable: bool) -> void:
+	if child:
+		return
+	if reusable and _standby_wanted and pid > 0 and connected and not _perf and _standby_pid <= 0 and _recycles < RECYCLE_MOST and OS.is_process_running(pid):
+		for suffix in [".json", ".ready", ".error", ".speed", ".progress", ".hint", ".ahead"]:
+			if FileAccess.file_exists(session + suffix):
+				DirAccess.remove_absolute(session + suffix)
+		_write(".recycle", {})
+		_debug("battle's simulation kept as the standby pid=%d" % pid)
+		_standby_pid = pid
+		_standby_session = session
+		_standby_token = Crypto.new().generate_random_bytes(24).hex_encode()
+		_standby_recycled = true
+		_recycles += 1
+		_hint_sent = null
+		pid = -1
+		session = ""
+	stop()
+
+
+## (the child) Its battle is over, and the launcher keeps it for the next:
+## the world goes (main.gd), and it waits as a standby does.
+func _stand_by_again() -> void:
+	DirAccess.remove_absolute(session + ".recycle")
+	if _waiting:
+		return
+	_debug("child standing by again")
+	recycled.emit()
+	_waiting = true
+	_took_ahead = false
+	_ahead = {}
+	_hint_seen = ""
+	_config = {}
+	token = ""
+	disconnected_peer = 0
+	Engine.time_scale = 1.0
+	Engine.max_fps = 10
 
 
 func stop() -> void:
@@ -255,7 +590,7 @@ func stop() -> void:
 	_retry_ms = 0
 	_retries = 0
 	if not session.is_empty():
-		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress"]:
+		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead", ".recycle"]:
 			if FileAccess.file_exists(session + suffix):
 				DirAccess.remove_absolute(session + suffix)
 	token = ""
@@ -264,6 +599,7 @@ func stop() -> void:
 
 func _exit_tree() -> void:
 	stop()
+	_stop_standby()
 
 
 func _debug(message: String) -> void:

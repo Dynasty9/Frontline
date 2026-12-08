@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/distant-soldiers-ready-early.md",
+  "summary": "SoldierViewBatch.prime_kinds builds each unit kind's distant-pose prototype at load, keyed by kind and side, with Mats.keep_flat so collecting a pose never reads the parts back; the bake worker makes the kept normals unit length.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix with nothing new to see: measured in a solo Low-preset battle (distant-soldier hitches of 14 to 36 ms gone, none over 5 ms; collect 10-16 ms to under 1 ms; loading unchanged within noise), and the gathered triangles compared with and without keep_flat (vertices identical, colours within 1/255, normals the same directions).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

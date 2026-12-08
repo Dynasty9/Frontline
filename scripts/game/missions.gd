@@ -48,7 +48,16 @@ static func survey(world: World) -> Dictionary:
 	return f
 
 
+## Lays out the ground of a mission that has a small map of its own
+## (MissionList "arena") in place of the generated battlefield.
+static func ground(key: String, mg: MapGen) -> void:
+	match key:
+		"tutorial":
+			TutorialMission.ground(mg)
+
+
 var ctx := {}  # the mission's own state: its places and units
+var tutorial: TutorialMission  # the tutorial keeps its own (a file of its own)
 var _staged := {}  # (autopilot) squad / vehicle -> [the stage it was last ordered for, when]
 var _now := 0.0  # world time, for the above
 
@@ -59,6 +68,9 @@ func setup(d: MissionDirector) -> void:
 		if fb.team == d.side:
 			fb.supply = 0.0
 	match d.key:
+		"tutorial":
+			tutorial = TutorialMission.new()
+			tutorial.setup(d)
 		"bridgehead":
 			_bridgehead(d)
 		"beachhead":
@@ -80,6 +92,8 @@ func setup(d: MissionDirector) -> void:
 func drive(d: MissionDirector) -> void:
 	_now = d.world.time
 	match d.key:
+		"tutorial":
+			tutorial.drive(d)
 		"bridgehead":
 			_drive_bridgehead(d)
 		"beachhead":

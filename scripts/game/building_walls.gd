@@ -66,10 +66,12 @@ static func band(k: BuildingKit, length: float, y: float, material: String, col:
 
 
 ## Weatherboarding: each board laps over the one below, so every lap is a
-## shadow line across the face.
+## shadow line across the face. (A faint one: a lap is a pixel or two high
+## from any distance, and a dark one stepped along it in dots, a grid of
+## them over a whole wall.)
 static func boards(k: BuildingKit, length: float, height: float, from: float, material: String, col: Color, gaps: Array = []) -> void:
 	var pitch: float = BuildingMaterials.value(material, "boards", 0.24)
-	var c := col.darkened(0.22)
+	var c := col.darkened(0.09)
 	var y := from + pitch
 	while y < height - 0.05:
 		for run: Vector2 in runs(-length * 0.5, length * 0.5, y - 0.01, y + 0.01, gaps):
@@ -103,15 +105,94 @@ static func joints(k: BuildingKit, length: float, height: float, spacing: float,
 
 
 ## Dressed corner stones up a corner at `x`, long and short in turn, laid
-## inwards from it (`side` is the way out of the face).
-static func quoins(k: BuildingKit, x: float, height: float, side: float, col: Color) -> void:
-	var y := 0.0
-	var i := 0
-	while y + 0.26 < height:
-		var w := 0.44 if i % 2 == 0 else 0.28
-		k.box(Vector3(w, 0.26, 0.035), Vector3(x - side * w * 0.5, y + 0.15, 0.0175), "stone", col.lightened(0.1))
-		y += 0.3
-		i += 1
+## inwards from it (`side` is the way out of the face), from `y0` up to
+## `height`; `first` says whether the lowest is long (the faces either side of
+## a corner start opposite ways, so the stones bond round it). One cached
+## shape a height.
+static func quoins(k: BuildingKit, x: float, height: float, side: float, col: Color, y0 := 0.0, kind := "stone", first := true, depth := 0.035) -> void:
+	var mesh := BuildingKit.shape("quoins|%.2f|%d|%.3f" % [height - y0, int(first), depth], func() -> Array:
+		var out: Array = []
+		var y := 0.0
+		var i := 0 if first else 1
+		while y0 + y + 0.26 < height:
+			var w := 0.44 if i % 2 == 0 else 0.28
+			out.append(BuildingKit.piece(Vector3(w, 0.26, depth), Vector3(-w * 0.5, y + 0.15, depth * 0.5), Vector3.ZERO, true))
+			y += 0.3
+			i += 1
+		return out)
+	# (the shape is laid in from a corner on its right: turned round for one
+	# on its left, and brought forward onto the face again)
+	var b := Basis.IDENTITY if side > 0.0 else Basis(Vector3.UP, PI)
+	var at := Vector3(x, y0, 0.0 if side > 0.0 else depth)
+	k.part(mesh, kind, Transform3D(b, at), col.lightened(0.1) if kind == "stone" else col)
+
+
+## Which houses have their corners picked out: every stone house, two in three
+## rendered ones (by the house's colour, so its four corners and the storey
+## over them agree) in the pale paint their window surrounds are, and a brick
+## shade in three in a pale stone.
+static func quoined(material: String, col: Color) -> bool:
+	match BuildingMaterials.value(material, "finish", "render"):
+		"stone":
+			return true
+		"render":
+			return ((hash(col) >> 3) & 1) == 1
+		"brick":
+			return ((hash(col) >> 4) & 1) == 1
+	return false
+
+
+## The pale stone a brick house's corners are dressed in.
+const BRICK_DRESSING := Color(0.62, 0.59, 0.52)
+
+
+## A house's corner at this face's `side` end (-1 or +1), where the face's
+## wall, `length` long, runs on across the end wall's edge: the long walls
+## of a house run across its corners and the ends fit between them, which
+## leaves the corner itself (the end wall's thickness by this wall's) for
+## this wall to close. Fills it to `height` in the wall's surface, carries the
+## plinth (`plinth`, 0 for none) and the band (`band`, if any) round it, and
+## dresses it as the material is: dressed quoins on stone, quoins picked out
+## in paint on some rendered houses (`quoined`), a corner board on boards.
+static func corner(k: BuildingKit, length: float, side: float, height: float, material: String, col: Color, plinth_h := 0.34, band_y := -1.0) -> void:
+	var finish: String = BuildingMaterials.value(material, "finish", "render")
+	var surf := BuildingMaterials.surface(material)
+	var edge := side * (length * 0.5 + 0.2)
+	k.block(Vector3(0.2, height, 0.4), Vector3(side * (length * 0.5 + 0.1), height * 0.5, -0.2), surf, col)
+	# the end wall's outer face, seen from outside: x runs into the house
+	# from this corner (`side` turns it), z out of it
+	var end := k.on_face(Vector3(edge, 0, 0), Vector3(side, 0, 0))
+	var inward := side  # (along the end face's x)
+	if plinth_h > 0.0:
+		# (the plinth round it as the faces' own are made, in plain blocks)
+		var pk := BuildingMaterials.trim(material, "base")
+		var pc := BuildingMaterials.trim_color(material, col, BuildingMaterials.value(material, "base_tone", -0.3)) if pk == surf else Color(0.5, 0.49, 0.46)
+		k.block(Vector3(0.25, plinth_h, 0.05), Vector3(side * (length * 0.5 + 0.125), plinth_h * 0.5, 0.025), pk, pc)
+		end.block(Vector3(0.4, plinth_h, 0.05), Vector3(inward * 0.2, plinth_h * 0.5, 0.025), pk, pc)
+	if band_y > 0.0:
+		band(k.at_point(Vector3(side * (length * 0.5 + 0.12), 0, 0)), 0.24, band_y, material, col)
+		band(end.at_point(Vector3(inward * 0.2, 0, 0)), 0.4, band_y, material, col)
+	var top := band_y - 0.06 if band_y > 0.0 else height
+	match finish:
+		"stone":
+			quoins(k, edge, top, side, col, plinth_h)
+			quoins(end, 0.0, top, -inward, col, plinth_h, "stone", false)
+		"brick":
+			# (some brick houses are dressed in a pale stone at the corners)
+			if quoined(material, col):
+				quoins(k, edge, top, side, BRICK_DRESSING, plinth_h)
+				quoins(end, 0.0, top, -inward, BRICK_DRESSING, plinth_h, "stone", false)
+		"render":
+			if quoined(material, col):
+				var paint := col.lerp(BuildingOpenings.SURROUND, 0.65)
+				var kind := BuildingMaterials.trim(material, "head")
+				quoins(k, edge, top, side, paint, plinth_h, kind, true, 0.02)
+				quoins(end, 0.0, top, -inward, paint, plinth_h, kind, false, 0.02)
+		"boards":
+			var tk := BuildingMaterials.trim(material)
+			var tc := BuildingMaterials.trim_color(material, col, -0.18)
+			k.plate(Vector3(0.14, height - plinth_h, 0.03), Vector3(edge - side * 0.07, plinth_h + (height - plinth_h) * 0.5, 0.015), tk, tc, Vector3.ZERO, true)
+			end.plate(Vector3(0.14, height - plinth_h, 0.03), Vector3(inward * 0.07, plinth_h + (height - plinth_h) * 0.5, 0.015), tk, tc, Vector3.ZERO, true)
 
 
 ## The cap on top of a wall `width` thick whose top is at `y`, in `material`:
