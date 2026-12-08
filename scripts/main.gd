@@ -189,7 +189,7 @@ func _draw_census(path: String) -> void:
 		var surfaces := 0
 		var casters := 0
 		for n: Variant in nodes:
-			if not is_instance_valid(n):
+			if not is_instance_valid(n) or not (n as Node).is_inside_tree():
 				continue
 			var gi := n as GeometryInstance3D
 			var box := gi.global_transform * gi.get_aabb()
