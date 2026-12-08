@@ -513,6 +513,39 @@ shooting, sight checks themselves (now mostly the smoke test and per-call
 GDScript overhead rather than rays), `_sector_dir` walking every squad's known
 contacts, and the fixed per-man work every tick.
 
+## Client frame anatomy and the render thread (8 December 2026)
+
+Measured on the reference PC (RTX 3090, i9-11900K, Vulkan Forward+), `stress`
+480 soldiers + 20 vehicles, 2048 m, High, 2560x1440, local server, through
+`tools/benchmark_scaling.py --rendered --local-server`. The report now carries
+`anatomy_ms` (scripts/ui/frame_anatomy.gd), the main thread split by engine
+phase. `process_cpu` (Performance.TIME_PROCESS) includes RenderingServer sync
+and draw, so it is not script time.
+
+On `c0d01a3` (thread model Safe), a ~30 ms frame was physics 1.25, process 11.6,
+flush 5.9, draw 8.7 and between 0.4 ms. The GPU took 16.5 ms. Running physics at
+30 Hz instead of the skinned models' 120 Hz saved 0.7 ms, which is within the
+noise, so that change was not kept.
+
+With `--render-thread separate` alone, frames were 33% slower. The game read
+renderer state every frame (the probe's and dynamic resolution's timings,
+instance shader parameters, shader defaults, multimesh bounds), and each read
+waits for the render thread: about 6,000 sync warnings a run. With the timings
+read every 30th frame, alternating pairs (another session's benchmark ran
+alongside, so absolute numbers are inflated):
+
+| Run | Frame p50 / p95 ms | anatomy process / flush / draw / between ms |
+| --- | --- | --- |
+| Safe 1 | 36.5 / 51.1 | 14.1 / 7.6 / 11.1 / 0.5 |
+| Separate 1 | 22.6 / 41.5 | 13.5 / 10.0 / 3.5 / 2.9 |
+| Safe 2 | 38.2 / 53.5 | 14.5 / 8.2 / 11.7 / 0.5 |
+| Separate 2 | 20.2 / 36.7 | 14.1 / 6.3 / 3.8 / 2.9 |
+
+The Separate model is now the project default (Safe on the web). The remaining
+per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
+bounds), and textures refilled in place now get a fresh Image each update. A
+cloud run with Separate logs no per-frame sync warnings.
+
 ## Quiet soldiers: what is left (8 December 2026)
 
 After the quiet tier (#421), idle stress battle, 480 men: switching parts of a

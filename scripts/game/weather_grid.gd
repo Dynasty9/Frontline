@@ -408,7 +408,7 @@ func _upload_all() -> void:
 		_bytes[o + 1] = int(clampf(rain[i], 0.0, 1.0) * 255.0)
 		_bytes[o + 2] = int(clampf(dust[i], 0.0, 1.0) * 255.0)
 		_bytes[o + 3] = int(clampf(smoke[i], 0.0, 1.0) * 255.0)
-	_img.set_data(n, n, false, Image.FORMAT_RGBA8, _bytes)
+	_img = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _bytes)  # (new each time: the renderer's thread may still read the last)
 	tex.update(_img)
 
 

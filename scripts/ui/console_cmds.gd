@@ -239,9 +239,9 @@ func c_why(_a: PackedStringArray) -> void:
 					con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
 	# the battle's simulation, which has to keep up with the clock
 	if w and w.srv:
-		var share: float = w.tick_ms * Engine.physics_ticks_per_second / 1000.0
+		var share: float = w.tick_ms * w.sim_hz() / 1000.0
 		if share > 0.9:
-			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, Engine.physics_ticks_per_second, share * 100.0])
+			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
 		elif share > 0.4:
 			con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
 		if float(r.ticks) > 1.5:
@@ -282,7 +282,7 @@ func _sim_line(w: Node3D, r: Dictionary) -> String:
 		return "No battle running."
 	if not w.srv:
 		return "(The host runs the battle; this is your copy following it.)"
-	return "%.1f ms a tick at %d ticks a second, %.1f ticks a frame. Most of it: %s. %s" % [w.tick_ms, Engine.physics_ticks_per_second, r.ticks, _top_text(_no_total(w.prof), 4), _units(w)]
+	return "%.1f ms a tick at %d ticks a second, %.1f ticks a frame. Most of it: %s. %s" % [w.tick_ms, roundi(w.sim_hz()), r.ticks, _top_text(_no_total(w.prof), 4), _units(w)]
 
 
 func _units(w: Node3D) -> String:
@@ -331,7 +331,7 @@ func c_top(_a: PackedStringArray) -> void:
 	var w := p.world()
 	var worst := (" and the worst in the last %.0f s" % PerfProbe.PEAK_S) if not p.view_peaks.is_empty() else ""
 	if w and w.srv:
-		con.head("Game logic, ms per tick, on average%s (%d ticks a second: %.1f ms would be all of it)" % [worst, Engine.physics_ticks_per_second, 1000.0 / Engine.physics_ticks_per_second])
+		con.head("Game logic, ms per tick, on average%s (%d ticks a second: %.1f ms would be all of it)" % [worst, roundi(w.sim_hz()), 1000.0 / w.sim_hz()])
 		_table(_no_total(w.prof), p.sim_peaks, 1.0)
 		con.out("  %s %6.2f" % ["all of it".rpad(24), w.tick_ms])
 	elif w:
@@ -479,7 +479,7 @@ func c_sys(_a: PackedStringArray) -> void:
 			Settings.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
 	con.out("  Frame rate    vsync %s, limit %s, render scale %d%% (%s)" % ["on" if Settings.get_v("vsync") else "off",
 		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.LABELS.upscaler[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
-	con.out("  Simulation    %d ticks a second, up to %d a frame, battle speed %.2fx" % [Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
+	con.out("  Simulation    %d battle ticks a second (physics %d steps a second, up to %d a frame), battle speed %.2fx" % [roundi(Engine.time_scale * 30.0), Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
 	con.out("  Graphics      preset %s; shadows %s, grass %s, effects %s, water %s, anti-aliasing %s" % [Settings.preset, _lab("shadows"), _lab("grass"), _lab("effects"), _lab("water"), _lab("aa")])
 
 
