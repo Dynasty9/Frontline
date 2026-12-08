@@ -1534,6 +1534,10 @@ func apply_settings() -> void:
 	env.glow_enabled = s.get_v("glow")
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
+	# Blending the cascades filters the shadow in two of them for every pixel in
+	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
+	# below Ultra that hand-over is a line instead of a fade.
+	sun.directional_shadow_blend_splits = sh >= 3
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1820,11 +1824,15 @@ func _sun_specular() -> float:
 
 
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
+## Only Ultra widens it: a sun with a disc makes the engine search the shadow
+## map round every pixel for how far it is from its caster (PCSS), about 0.8 ms
+## a frame at 1080p on High, where the soft filter's blur alone already
+## softens the edges.
 func _sun_soft() -> float:
 	var sh := int(Settings.get_v("shadows"))
-	if sh <= 1:
+	if sh <= 2:
 		return 0.0
-	return minf(float(_d.soft), 1.0) if sh == 2 else float(_d.soft)
+	return float(_d.soft)
 
 
 ## The hills' long shadows follow the sun. When the light has moved REBAKE_DEG
@@ -3026,6 +3034,7 @@ func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
 
 var water_view: WaterView
 var water_tex: ImageTexture
+var riprap_view: RipRapView  # the stone armouring the banks
 
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
@@ -3048,6 +3057,11 @@ func build_water(w: WaterMap) -> void:
 		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
 		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
+	if riprap_view == null:
+		riprap_view = RipRapView.new()
+		riprap_view.name = "RipRap"
+		add_child(riprap_view)
+	riprap_view.build(world, w.riprap, deform_tex)
 	if air:
 		air.survey()
 	if grass:
@@ -3674,6 +3688,20 @@ vec4 surface_color(float layer, vec3 p, vec3 weights) {
 	return x * weights.x + y * weights.y + z * weights.z;
 }
 
+// The same, given the coordinate's screen derivatives: for reads inside a branch
+// that neighbouring pixels may not take, where dFdx would read a pixel that isn't
+// running and pick the wrong mip.
+vec4 surface_color_grad(float layer, vec3 p, vec3 weights, vec3 dx, vec3 dy) {
+	vec4 y = textureGrad(material_colors, vec3(p.xz, layer), dx.xz, dy.xz);
+	y.rgb = scan_linear(y.rgb);
+	if (top_projection(weights)) { return y; }
+	vec4 x = textureGrad(material_colors, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_colors, vec3(p.xy, layer), dx.xy, dy.xy);
+	x.rgb = scan_linear(x.rgb);
+	z.rgb = scan_linear(z.rgb);
+	return x * weights.x + y * weights.y + z * weights.z;
+}
+
 // A scan's relief: normal XY, baked crevice visibility and roughness, in one
 // linear-data texture (on Compatibility a flat, rough stand-in: see above).
 vec4 surface_scan(vec3 uv) {
@@ -3710,6 +3738,30 @@ vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 ma
 #endif
 }
 
+// (with the coordinate's screen derivatives: see surface_color_grad)
+vec2 surface_data_grad(float layer, vec3 p, vec3 weights, vec3 geometric, vec3 dx, vec3 dy, out vec3 mapped) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	mapped = geometric;
+	return vec2(0.8, 0.9);
+#else
+	vec4 y = textureGrad(material_surfaces, vec3(p.xz, layer), dx.xz, dy.xz);
+	vec2 ny = y.rg * 2.0 - 1.0;
+	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
+	if (top_projection(weights)) {
+		mapped = normalize(ty);
+		return y.ba;
+	}
+	vec4 x = textureGrad(material_surfaces, vec3(p.zy, layer), dx.zy, dy.zy);
+	vec4 z = textureGrad(material_surfaces, vec3(p.xy, layer), dx.xy, dy.xy);
+	vec2 nx = x.rg * 2.0 - 1.0;
+	vec2 nz = z.rg * 2.0 - 1.0;
+	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
+	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
+	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
+	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
+#endif
+}
+
 vec3 surface_relief(vec3 normal, float height, float strength) {
 	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
 	vec3 face = normalize(cross(dx, dy));
@@ -3718,6 +3770,14 @@ vec3 surface_relief(vec3 normal, float height, float strength) {
 	float det = dot(dx, r1);
 	vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
 	return normalize(normal - gradient * strength / max(abs(det), 0.000001));
+}
+
+// The scree scan, greyed towards the rock it broke from.
+vec4 debris_scan(vec3 uv, vec3 weights, vec3 dx, vec3 dy) {
+	vec4 debris = surface_color_grad(1.0, uv, weights, dx, dy);
+	float luma = dot(debris.rgb, vec3(0.2126, 0.7152, 0.0722));
+	debris.rgb = mix(vec3(luma), debris.rgb, 0.18) * vec3(0.90, 0.97, 1.03);
+	return debris;
 }
 
 float height_blend(float bed, float deposit, float coverage) {
@@ -3877,6 +3937,17 @@ void fragment() {
 	// water on it that sinks away before the next comes
 	float film = wm.b * dry_side * swash_film(p, wpos.y, surf_coast, water_time);
 	col *= 1.0 - film * 0.22;
+	// (and the froth along the wave's edge as it runs up and draws back,
+	// broken, never a ruled line)
+	// (a hand's breadth wide across the sand whatever its slope: where the
+	// beach lies dead flat a rim drawn by height alone floods whole squares
+	// of the height grid white. And the sand's grain moves it in and out.)
+	vec2 sw_edge = swash_edge(p, wpos.y + (d2 - 0.5) * 0.016 + (d3 - 0.5) * 0.008, surf_coast, water_time);
+	float sw_fall = length(vec2(dFdx(sw_edge.x), dFdy(sw_edge.x))) / max(length(fwidth(p)) * 0.7, 0.0001);
+	float sw_off = sw_edge.x / max(sw_fall, 0.008);
+	float sw_rim = max(1.0 - smoothstep(0.03, 0.13, abs(sw_off)), (1.0 - smoothstep(0.0, 0.6, -sw_off)) * step(sw_off, 0.0) * 0.3);
+	float sw_froth = wm.b * dry_side * sw_rim * sw_edge.y * smoothstep(0.25, 0.6, d2 * 0.6 + d3 * 0.4);
+	col = mix(col, vec3(0.72, 0.74, 0.74), sw_froth * 0.85);
 	// (the water over it darkens the sea's sand as it deepens: see WaterView)
 	// (the sea's by how deep the sand lies under it, so the change follows the
 	// waterline and not the map's squares)
@@ -3942,26 +4013,6 @@ void fragment() {
 	vec3 rock_uv = (wpos + fracture_warp * 22.0) / 48.0;
 	vec3 scree_uv = wpos / 16.0 + 0.37;
 	vec3 moss_uv = wpos / 18.0;
-	vec4 rock_sample = surface_color(0.0, rock_uv, weights);
-	vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
-	float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
-	if (terrain_detail) {
-		rock_sample = mix(rock_sample, surface_color(0.0, secondary_uv, weights), secondary_mix);
-	}
-	// Up close a third, finer pass of the same rock brings back the cracks and grain
-	// a 48 m scan blurs away; it fades out before it could shimmer at distance.
-	float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
-	vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
-	if (near_rock > 0.001) {
-		vec4 fine = surface_color(0.0, fine_uv, weights);
-		float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
-		float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
-		rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
-		rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
-	}
-	vec4 scree_sample = surface_color(1.0, scree_uv, weights);
-	float debris_luma = dot(scree_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	scree_sample.rgb = mix(vec3(debris_luma), scree_sample.rgb, 0.18) * vec3(0.90, 0.97, 1.03);
 	vec4 moss_sample = surface_color(2.0, moss_uv, weights);
 	float macro = texture(detail_tex, p / 190.0 + 0.19).r;
 	vec4 surface = texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__);
@@ -3972,19 +4023,57 @@ void fragment() {
 		habitat_bake = scenery;
 		flow = texture(backdrop_tex, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).g;
 	}
-	// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
-	float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
-	float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
 	float shelter = smoothstep(0.48, 0.68, habitat_bake.g);
-	float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
-	float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
-		+ shelter * patch * 0.35, 0.0, 1.0);
 	// Loose debris persists below rock walls, especially in concave sheltered ground.
 	float talus = smoothstep(0.12, 0.45, slope) * (1.0 - smoothstep(0.85, 1.5, slope));
 	talus *= smoothstep(4.0, 22.0, geology) * (1.0 - smoothstep(snow_line * 0.65, snow_line, geology));
 	talus *= smoothstep(0.25, 0.72, shelter * 0.55 + patch * 0.25 + macro * 0.2);
 	float drainage = texture(detail_tex, p / 310.0 + vec2(warp.y, warp.x) * 0.7).r;
 	talus *= smoothstep(0.40, 0.66, drainage + (macro - 0.5) * 0.32);
+	float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
+	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
+	// Most of a lowland battlefield is turf with no rock showing through it: there
+	// the rock and scree scans (eight reads of the texture array, and three times
+	// that on a slope) would be read only to be mixed away. Where even the
+	// highest-standing rock could not reach the cover below (cover under 0.04:
+	// no bare rock, no stones on the shoulders), no talus lies, no old snow can
+	// lie and no fresh snow has fallen, they are left unread. Those bounds are
+	// the formulas below at their extremes, so the ground looks exactly the same;
+	// the gate follows the land, so whole tiles of pixels take one side of it.
+	bool rocky = snow_cover > 0.0 || talus > 0.04 || geology > local_snow_line - 90.0
+		|| slope + smoothstep(0.0, snow_line, geology) * 0.32 + (0.5 - alpine_soil) * 0.32 + (patch - 0.5) * 0.24 > 0.1;
+	vec4 rock_sample = vec4(0.5);
+	vec4 scree_sample = vec4(0.5);
+	vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
+	float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
+	// Up close a third, finer pass of the same rock brings back the cracks and grain
+	// a 48 m scan blurs away; it fades out before it could shimmer at distance.
+	float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
+	vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
+	// (the reads' screen derivatives, taken where every pixel runs: the secondary
+	// and fine passes are the rock's own coordinate scaled)
+	vec3 rock_dx = dFdx(rock_uv), rock_dy = dFdy(rock_uv);
+	vec3 scree_dx = dFdx(scree_uv), scree_dy = dFdy(scree_uv);
+	if (rocky) {
+		rock_sample = surface_color_grad(0.0, rock_uv, weights, rock_dx, rock_dy);
+		if (terrain_detail) {
+			rock_sample = mix(rock_sample, surface_color_grad(0.0, secondary_uv, weights, rock_dx * 2.31, rock_dy * 2.31), secondary_mix);
+		}
+		if (near_rock > 0.001) {
+			vec4 fine = surface_color_grad(0.0, fine_uv, weights, rock_dx * 6.5, rock_dy * 6.5);
+			float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+			float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
+			rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
+			rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
+		}
+		scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
+	}
+	// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
+	float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
+	float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
+	float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
+	float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
+		+ shelter * patch * 0.35, 0.0, 1.0);
 	talus *= height_blend(rock_sample.a, scree_sample.a, 0.65);
 	scree = max(scree, talus);
 	float stone = dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -4006,7 +4095,6 @@ void fragment() {
 	rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
 	float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
 	float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
 	float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
 	vec3 moss = mix(vec3(0.05, 0.078, 0.025), vec3(0.115, 0.12, 0.06), alpine_dry) * (0.60 + grass_detail * 1.6);
 	// Broad soil pockets connect the meadow colours; fine noise only supplies texture.
@@ -4054,23 +4142,28 @@ void fragment() {
 		moss = mix(moss, sump_mud, height_blend(moss_sample.a, 1.0 - sump.a, hollow * 0.85));
 		puddle = max(puddle, wet * smoothstep(0.35, 0.8, hollow));
 	}
-	vec3 rock_n; vec3 scree_n; vec3 moss_n;
-	vec2 rock_data = surface_data(0.0, rock_uv, weights, geometric, rock_n);
-	if (terrain_detail) {
-		vec3 secondary_n;
-		vec2 secondary_data = surface_data(0.0, secondary_uv, weights, geometric, secondary_n);
-		rock_data = mix(rock_data, secondary_data, secondary_mix);
-		rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
-	}
-	if (near_rock > 0.001) {
-		vec3 fine_n;
-		surface_data(0.0, fine_uv, weights, geometric, fine_n);
-		rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
-	}
-	vec2 scree_data = surface_data(1.0, scree_uv, weights, geometric, scree_n);
+	vec3 moss_n;
 	vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
-	rock_data = mix(rock_data, scree_data, scree * 0.7);
-	rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
+	vec3 rock_n = geometric;
+	vec2 rock_data = vec2(1.0, 0.9);
+	if (rocky) {
+		vec3 scree_n;
+		rock_data = surface_data_grad(0.0, rock_uv, weights, geometric, rock_dx, rock_dy, rock_n);
+		if (terrain_detail) {
+			vec3 secondary_n;
+			vec2 secondary_data = surface_data_grad(0.0, secondary_uv, weights, geometric, rock_dx * 2.31, rock_dy * 2.31, secondary_n);
+			rock_data = mix(rock_data, secondary_data, secondary_mix);
+			rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
+		}
+		if (near_rock > 0.001) {
+			vec3 fine_n;
+			surface_data_grad(0.0, fine_uv, weights, geometric, rock_dx * 6.5, rock_dy * 6.5, fine_n);
+			rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
+		}
+		vec2 scree_data = surface_data_grad(1.0, scree_uv, weights, geometric, scree_dx, scree_dy, scree_n);
+		rock_data = mix(rock_data, scree_data, scree * 0.7);
+		rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
+	}
 	// Steep faces carry rain-cut gullies: an offline erosion bake whose channels run
 	// down the texture's v axis, which the side projections map to world up, so on
 	// any face they run downhill and branch as they gather, near and far.
@@ -4169,6 +4262,10 @@ void fragment() {
 	float foot = smoothstep(0.04, 0.25, wide - slope) * smoothstep(0.3, 0.7, wide) * smoothstep(0.0, 0.3, cavity) * smoothstep(5.0, 12.0, geology);
 	fan = max(fan, foot) * (1.0 - exposed);
 	if (terrain_detail && fan > 0.001) {
+		// (a fan can spread out below a crag onto turf the rock never reaches)
+		if (!rocky) {
+			scree_sample = debris_scan(scree_uv, weights, scree_dx, scree_dy);
+		}
 		vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
 		vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
 		moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
@@ -4436,7 +4533,6 @@ void fragment() {
 		col = mix(col, vec3(0.04, 0.034, 0.021) * (0.7 + 0.6 * d3), max(tide, storm) * mix(0.3, 0.9, fleck) * strand);
 	}
 	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
-	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
 	float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;
 	snow_field -= min(3.0, max(0.0, slope - 0.75)) * 0.18;
 	// Snow catches behind ribs and in surface depressions; exposed faces retain bare rock.

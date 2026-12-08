@@ -140,7 +140,17 @@ const SURGE := 0.32
 ## the sand, here a stride further than there, and no two waves' the same
 ## (`wave`: which breaker, counted as they come). The surface and the sand ask
 ## the same question.
+## How far through a breaker's cycle its run-up stands highest on the sand.
+const SWASH_PEAK := 0.12
 const SWASH_LOBES := """
+// how high the run-up stands s of the way through a breaker's cycle (0 as it
+// arrives, 1 at its height, draining after). It comes up the sand as a wedge
+// two strides deep, not a wall: a wall floods the beach in squares, as far
+// along as each tongue reaches and no further, where a wedge runs up it in
+// rounded tongues.
+float swash_rise(float s) {
+	return s / 0.12 * exp(1.0 - s / 0.12);
+}
 float swash_lobes(float along, float wave) {
 	return 0.76 + 0.24 * sin(along * 0.41 + wave * 2.4) * sin(along * 0.13 + wave * 1.3) + 0.1 * sin(along * 1.3 + wave * 4.1);
 }
@@ -157,6 +167,26 @@ float swash_film(vec2 p, float y, vec3 coast, float time) {
 	float reach = 0.320 * 0.82 * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
 	// (...wet from the moment it ran back, dull again before the next)
 	return (1.0 - smoothstep(reach - 0.06, reach + 0.02, y - (-0.450))) * smoothstep(0.03, 0.12, s) * (1.0 - smoothstep(0.3, 0.95, s));
+}
+
+// the swash's edge, for the rim of froth a wave pushes up the sand ahead of
+// it and drags back thinner as it drains: x, how far the sand at p stands
+// above the water just now (m; under it, below 0), and y, how much froth
+// the wave has left to leave (0 to 1). By the water's own height there
+// (surge_at, in the surface's shader), so the rim runs as the wave does and
+// not along the surface's facets.
+vec2 swash_edge(vec2 p, float y, vec3 coast, float time) {
+	if (coast.z < 0.5) {
+		return vec2(1.0, 0.0);
+	}
+	float into = p.x - (coast.x + 22.0 * sin(p.y * 0.0105 + coast.y) + 9.0 * sin(p.y * 0.031 + coast.y * 2.3) + 4.0 * sin(p.y * 0.077 + coast.y * 0.7));
+	float run = (into + 1.8 * sin(p.y * 0.043 + coast.y * 3.0) + 0.7 * sin(p.y * 0.13 + coast.y) + time * 2.10) / 15.00;
+	float s = fract(run);
+	float up = 0.320 * swash_rise(s) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	// (the froth is the run-up's and the first of the backwash's: by the time
+	// the water has drained to pools in the sand's hollows it has burst and
+	// gone, or every pool would wear a white ring)
+	return vec2(y - (-0.450) - up, (1.0 - smoothstep(0.16, 0.3, s)) * smoothstep(0.012, 0.05, up));
 }
 """
 
@@ -794,6 +824,27 @@ func height_at(p: Vector3) -> float:
 	return h * k
 
 
+## How high above the sea the swash stands at p just now (m): the film of
+## water a breaker's run-up sends up the beach and draws back, as the surface
+## draws it (surge_at in the shaders; a test holds the two together).
+func swash_at(p: Vector3) -> float:
+	if water == null or water.coast.is_empty():
+		return 0.0
+	return swash_height(p.x - water.coast_x(p.z), p.z, float(water.coast.s), t)
+
+
+## The same, `into` metres out from the shoreline (up the beach: below 0) at
+## z along it, on a coast of phase s at water_time `at`.
+static func swash_height(into: float, z: float, s: float, at: float) -> float:
+	if into < -11.0 or into > 9.0:
+		return 0.0
+	var run := (into + 1.8 * sin(z * 0.043 + s * 3.0) + 0.7 * sin(z * 0.13 + s) + at * SURF_C) / SURF_L
+	var wave := floorf(run)
+	var f := run - wave
+	var lobes := 0.76 + 0.24 * sin(z * 0.41 + wave * 2.4) * sin(z * 0.13 + wave * 1.3) + 0.1 * sin(z * 1.3 + wave * 4.1)
+	return f / SWASH_PEAK * exp(1.0 - f / SWASH_PEAK) * lobes * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into)) * SURGE
+
+
 # --- the deformation layer -------------------------------------------------------------
 
 ## The canvas the layer is drawn on: world metres (x, z) in, texels out. On the
@@ -1260,7 +1311,7 @@ float surf_phase(vec2 p, float into) {
 float surge_at(vec2 p, float into) {
 	float run = surf_run(p, into);
 	float s = fract(run);
-	return smoothstep(0.0, 0.05, s) * exp(-s * 4.0) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
+	return swash_rise(s) * swash_lobes(p.y, floor(run)) * smoothstep(-11.0, -2.0, into) * (1.0 - smoothstep(2.0, 9.0, into));
 }
 
 // a breaker rising as the water shoals under it, steepest just before it spills
@@ -1738,6 +1789,21 @@ void fragment() {
 		surf = (smoothstep(0.0, 0.02, s) * (exp(-s * 9.0) * 0.6 + exp(-s * 3.2) * 0.4) + exp(-s * 2.2) * 0.12) * strength * zone;
 		surf *= mix(0.65, 1.0, smoothstep(-4.0, 1.0, into));  // (thinning as it runs up the sand)
 	}
+	// the surface is a sheet of flat facets a pace or two across, and up a
+	// beach as flat as itself their corners reach past where the wave has
+	// really come: tongues with straight sides. So on the sand the water ends
+	// where its own height meets the sand's (as swash_edge has its rim drawn, in
+	// the ground shader), whatever the facet says.
+	float ashore = 1.0;
+#if WQ >= 1
+	if (coast.z > 0.5 && salt > 0.5 && into < 2.0) {
+		float sand_y = (INV_VIEW_MATRIX * vec4(vp.xyz, 1.0)).y;
+		float over_sand = __LEVEL__ + surge_at(p, into) * SURGE - sand_y;
+		// (only against the sand itself: a hull or a man stood in the swash is not the beach)
+		ashore = over_sand < -0.3 ? 1.0 : smoothstep(-0.008, 0.002, over_sand);
+		surf *= ashore;
+	}
+#endif
 	vec3 tint = mix(fresh_tint, mix(shoal_tint, sea_tint, smoothstep(1.0, 7.0, depth)), salt);
 	tint = mix(tint, surf_tint, zone * 0.25);
 	// water a screw or a shell has churned full of air: pale and milky, the
@@ -1758,16 +1824,12 @@ void fragment() {
 	// Beach wash breaks into patches; a continuous contact line outlines the rasterized bank.
 	contact *= mix(mix(0.0, 1.0, smoothstep(0.45, 0.8, l)), mix(0.12, 0.5, smoothstep(0.3, 0.75, l)), salt);
 #if WQ >= 1
-	// the swash's own edge: where a wave's run-up meets the sand it pushes a
-	// rim of foam ahead of it, white as it climbs, left as a line of lace
-	// that the backwash drags out thin
-	if (coast.z > 0.5 && salt > 0.5 && into < 4.0) {
-		float sw = fract(surf_run(p, into));
-		float climbing = 1.0 - smoothstep(0.1, 0.4, sw);
-		float rim = 1.0 - smoothstep(0.0, mix(0.02, 0.045, climbing), thick);
-		// (its very lip a soft line of froth, thinning to nothing as the wave draws back)
-		float lip = (1.0 - smoothstep(0.0, 0.03, thick)) * mix(0.12, 0.75, climbing) * mix(0.45, 1.0, smoothstep(0.2, 0.6, l));
-		contact = max(contact, max(lip, rim * mix(0.4, 0.85, climbing) * mix(0.55, 1.0, smoothstep(0.25, 0.7, l))) * (1.0 - smoothstep(1.0, 4.0, into)) * zone_edge(into));
+	// (the swash's own rim of froth is the sand's to draw - swash_edge, in the
+	// ground shader: the surface is a sheet of flat facets a pace or two
+	// across, and where it meets a beach as flat as itself a line drawn by its
+	// own depth is those facets' outlines, not a wave's edge)
+	if (coast.z > 0.5 && salt > 0.5) {
+		contact *= smoothstep(0.5, 4.0, into);
 	}
 #endif
 	// (whitecaps: the wind sea's crests breaking, the foam they leave trailing
@@ -1868,14 +1930,14 @@ void fragment() {
 		float sdrift = texture(detail_tex, p / 19.0 + vec2(0.31, 0.77)).r * 0.65 + texture(detail_tex, p / 4.3 + vec2(0.0, water_time * 0.002)).r * 0.35;
 		float shoal = 1.0 - smoothstep(0.03, 0.2, m.r);
 		scum = smoothstep(0.5, 0.6, sdrift + shoal * 0.2 - 0.08) * shoal * mix(0.5, 1.0, smoothstep(0.3, 0.6, texture(foam_tex, p / 0.9).r)) * (1.0 - foam);
-		vec3 weed = vec3(0.075, 0.13, 0.022) * mix(0.75, 1.15, l);
+		vec3 weed = vec3(0.055, 0.092, 0.02) * mix(0.75, 1.15, l);
 		ALBEDO = mix(ALBEDO, weed, scum);
 		EMISSION = EMISSION * (1.0 - scum) + weed * amb * scum * 0.5;
 	}
 	// (the water is all there from its very edge: it's what the bed's light
 	// loses on the way up that grows with the depth, not the surface that
 	// fades in. Only a finger's depth of it is thinned, to lap the bank softly)
-	ALPHA = clamp(max(smoothstep(0.0, 0.07, thick), scum) + foam, 0.0, 1.0);
+	ALPHA = clamp(max(smoothstep(0.0, 0.07, thick), scum) + foam, 0.0, 1.0) * ashore;
 #else
 	// (laid over the bed: the deeper, the less of it shows through)
 	// (with no bed to show through, the shallows' own colour stands in for it)

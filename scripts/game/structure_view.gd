@@ -105,6 +105,9 @@ const BATCH_BUDGET_US := 2000
 ## frame of it ran to this limit, so at 12 ms the wait was as much the frames
 ## drawn in between (164 of them for a town in view) as the building itself.
 const LOADING_BUDGET_US := 40000
+## (and whatever the frame's load step left of its own slice, World.load_spare_us:
+## with the entities all in, that step has little to do, and the frames were
+## half empty while a few hundred pieces still waited here)
 ## The most corners in one of a block's merged meshes or shadow proxies (so
 ## making one is a few milliseconds, not a frame's worth).
 const MESH_CAP := 65536
@@ -520,7 +523,8 @@ func _process(_dt: float) -> void:
 		_sort_waiting()
 	var count := 0
 	var loading := not world.loaded
-	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < (LOADING_BUDGET_US if loading else 2000):
+	var budget := LOADING_BUDGET_US + world.load_spare_us if loading else 2000
+	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget:
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
