@@ -4,51 +4,9 @@ summary = "A consistent tactical interface makes battle controls, menus, the Fie
 kind = "improved"
 headline = true
 
-
 [[screenshots]]
 file = "battle-hud.jpg"
 caption = "The battle's interface sits straight on the battlefield"
-
-[[screenshots]]
-file = "battle-hud-before.jpg"
-caption = "The same moment before"
-
-[[screenshots]]
-file = "main-menu.jpg"
-caption = "The main menu"
-
-[[screenshots]]
-file = "missions.jpg"
-caption = "Missions: each one on a line, the briefing under it"
-
-[[screenshots]]
-file = "host-a-battle.jpg"
-caption = "Hosting a battle: every choice on its own row"
-
-[[screenshots]]
-file = "field-manual.jpg"
-caption = "The Field Manual"
-
-[[screenshots]]
-file = "after-action-report.jpg"
-caption = "The after-action report"
-
-[[screenshots]]
-file = "settings.jpg"
-caption = "Settings: short choices as segments, amounts as counted bars"
-
-[[screenshots]]
-file = "key-reference.jpg"
-caption = "F1 is now a key reference you can take in at a glance"
-
-[[screenshots]]
-file = "pause-menu.jpg"
-caption = "The Esc menu"
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Every screen now reads like a battle management display: the battle's interface sits straight on the battlefield with no boxes, states are short codes, every figure lines up in mono, and one colour marks what's selected. The menus, the multiplayer screens, the Field Manual and the after-action report follow.

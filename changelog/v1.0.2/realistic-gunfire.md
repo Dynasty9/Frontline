@@ -3,27 +3,9 @@ title = "Gunfire that looks like the real thing"
 summary = "Gunfire uses quicker flashes, finer tracers and more natural smoke to make the action easier to read."
 kind = "improved"
 
-
 [[screenshots]]
 file = "rifles-before-after.jpg"
 caption = "Rifles firing over a wall: before, every round threw up a big white cloud; now a tight flash that lights the wall and a quick puff of stone dust"
-
-[[screenshots]]
-file = "tank-fireball.jpg"
-caption = "A tank's main gun: a fireball of burning gas that rolls into smoke"
-
-[[screenshots]]
-file = "tank-smoke-before-after.jpg"
-caption = "The smoke a tank's gun leaves: round puffs before, one billowing cloud now"
-
-[[screenshots]]
-file = "night.jpg"
-caption = "At night every shot lights up what's round it"
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Muzzle flashes, tracers, bullet impacts and gun smoke are now sized and timed to life: small, quick, bright flashes, thin tracers that glow at night, and smoke that billows and shades itself instead of hanging in round puffs.

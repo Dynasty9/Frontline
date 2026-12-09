@@ -3,26 +3,9 @@ title = "Watch battles and revisit the action"
 summary = "Watch public battles in the browser and revisit saved action with camera and timeline controls."
 kind = "new"
 
-
 [[screenshots]]
 file = "browser.jpg"
 caption = "A recorded test battle running in the browser, with the game's own camera and a seekable timeline."
-
-[[screenshots]]
-file = "mobile.jpg"
-caption = "Find recordings from the Battles page. The 3D viewer works best on a desktop."
-
-[[screenshots]]
-file = "loading.jpg"
-caption = "Saved replays load completely before playback, with progress and controls inside the game."
-[[screenshots]]
-file = "fitted.png"
-caption = "The fitted browser player keeps the FPS meter visible and integrates replay controls beside the desktop minimap."
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Watch public battles in the browser, or revisit saved battles with camera controls and a seekable timeline.

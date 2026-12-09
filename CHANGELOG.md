@@ -9136,23 +9136,6 @@ before this feature cannot be reconstructed from an old after-action report.
 
 The browser battlefield fills the available window, keeping the FPS meter clear of the site header. Replay controls use the desktop Signal interface and sit beside the minimap, with the director caption above the timeline.
 
-![Find recordings from the Battles page. The 3D viewer works best on a desktop.](changelog/v1.0.11/battle-viewer/mobile.jpg)
-
-![Saved replays load completely before playback, with progress and controls inside the game.](changelog/v1.0.11/battle-viewer/loading.jpg)
-
-![The fitted browser player keeps the FPS meter visible and integrates replay controls beside the desktop minimap.](changelog/v1.0.11/battle-viewer/fitted.png)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/battle-viewer/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/battle-viewer/layout-after.jpg)
-
 </details>
 
 #### Inspect vehicles on the website
@@ -9173,28 +9156,13 @@ Explore vehicles directly on the website, with an interactive model preview usin
 - Watch armed support aircraft perform their real gun run, bombing pass or orbit in the embedded training range. Replay resets the aircraft and targets without rebuilding the range; return to model inspection at any time.
 - Select a vehicle to inspect its 3D model directly beside the roster. Drag to turn it, scroll to zoom, or use the camera buttons with a keyboard. The page uses the site's familiar styling around the game's own model stage.
 
-![The in-game Field Manual shares the new slate survey bay and model lighting.](changelog/v1.0.11/website-field-manual/manual.jpg)
-
-![Watch the aircraft's actual attack sequence in a training range inside the page.](changelog/v1.0.11/website-field-manual/gun-run.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/website-field-manual/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/website-field-manual/layout-after.jpg)
-
 </details>
 
 ### Improved
 
-#### Less work during busy battles
+#### Smoother busy battles
 
-Busy battles spend less time maintaining routes and rebuilding animated combat markers.
+Busy battles spend less time on routes and combat markers, so they run more smoothly.
 
 <details>
 <summary>Explore this change</summary>
@@ -9208,22 +9176,9 @@ These changes reduce specific costs; they do not establish 60 FPS support for 50
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
+#### Large battles waste less effort
 
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/battle-hotpaths/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/battle-hotpaths/layout-after.jpg)
-
-</details>
-
-#### Less repeated work in large battles
-
-Large battles avoid repeated scenery and visibility work while keeping the battlefield responsive.
-
-![After: the same map and camera, with visibility-aware rendering and native routes. Combat evolves independently between runs.](changelog/v1.0.11/battle-work-budget/after.png)
+Large battles stop redoing the same scenery and sight checks, so they stay responsive.
 
 <details>
 <summary>Explore this change</summary>
@@ -9242,26 +9197,11 @@ Scenery follows the camera's view, and soldiers avoid repeating sight checks aga
 
 Large-map performance is still being measured. These changes do not establish 60 FPS support for 500-unit battles.
 
-![Before: the generated 3 km battlefield at command zoom.](changelog/v1.0.11/battle-work-budget/before.png)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/battle-work-budget/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/battle-work-budget/layout-after.jpg)
-
 </details>
 
 #### See the troops you command
 
 See troops and terrain more clearly through lighter haze and translucent battlefield markers.
-
-![After: thinner haze, transparent symbols and quieter commander markers leave the troops visible.](changelog/v1.0.11/clearer-battlefield/battlefield-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -9272,19 +9212,6 @@ Lighter atmospheric haze and translucent battlefield markers keep soldiers, vehi
 - Squad and vehicle symbols are translucent outlines over the battlefield. Solid counters remain in the tactical map, minimap and roster.
 - Squad symbols fade in with distance instead of stacking over nearby soldiers. Individual status icons lose their opaque backplates, and squad-strength pips replace overlapping per-soldier bars at squad zoom.
 - Teammate view frames and selection rings are thinner and quieter. A teammate's selection is a coordination hint, not an exclusive ownership badge.
-
-![Before: hazy weather and solid squad markers compete with the troops.](changelog/v1.0.11/clearer-battlefield/battlefield-before.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/clearer-battlefield/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/clearer-battlefield/layout-after.jpg)
 
 </details>
 
@@ -9305,21 +9232,6 @@ Rotorcraft carry momentum through turns, bank and pitch as they accelerate, and 
 - Stop holds a troop transport in the air, including with a vehicle on its sling. Give a new move order to carry on; new orders also interrupt an approach to land.
 - Flight remains controlled by the host, with the same bank and pitch sent to every player. Ground vehicles and drones keep their existing movement.
 
-![After: the same mid-flight order produces a banked turn while momentum carries through.](changelog/v1.0.11/helicopter-flight/after.jpg)
-
-![Before: a transport changes direction directly toward its new destination.](changelog/v1.0.11/helicopter-flight/before.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/helicopter-flight/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/helicopter-flight/layout-after.jpg)
-
 </details>
 
 #### A new introduction to Frontline
@@ -9337,26 +9249,11 @@ Discover the game through battlefield decisions, combined-arms footage and selec
 - Browse mission briefings one at a time, with the force details available on mobile as well as desktop.
 - Gameplay comes straight after the opening footage, without the repeating tickers and statistics grid.
 
-![Choose an operation to see its briefing and your starting force.](changelog/v1.0.11/homepage-story/after-missions.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/homepage-story/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/homepage-story/layout-after.jpg)
-
 </details>
 
 #### Smoother large battles
 
 Large battles draw scenery and squad symbols more efficiently while preserving combat behavior.
-
-![Combined scenery drawing preserves the buildings and their shadows during combat.](changelog/v1.0.11/large-battle-drawing/after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -9368,19 +9265,6 @@ Large battles draw buildings and squad symbols with less repeated work, while da
 - Squad counters keep a clear screen position as nearby units move, reducing clutter and repeated layout work.
 - Firing markers reuse their star geometry, and the minimap refreshes damaged buildings gradually while keeping the previous map visible.
 - Moving soldiers avoid recording sight checks they cannot reuse; soldiers standing still, including those waiting for a route, retain their obstruction cache.
-
-![The large-map battle before scenery drawing is combined.](changelog/v1.0.11/large-battle-drawing/before.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/large-battle-drawing/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/large-battle-drawing/layout-after.jpg)
 
 </details>
 
@@ -9400,22 +9284,9 @@ All commanders on a side can select and order every allied squad, vehicle and in
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
+#### Larger skirmishes run more smoothly
 
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/shared-allied-command/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/shared-allied-command/layout-after.jpg)
-
-</details>
-
-#### Large-battle simulation and rendering improvements
-
-Play larger skirmishes with less repeated simulation work and more efficient distant-unit drawing.
-
-![A full generated 3,072 metre battlefield, started with 480 soldiers and 20 vehicles. The 60 FPS target remains under validation.](changelog/v1.0.11/simulation-working-sets/after.png)
+Larger skirmishes do less repeated work, and distant units are cheaper to draw.
 
 <details>
 <summary>Explore this change</summary>
@@ -9459,23 +9330,6 @@ Desktop solo battles run simulation separately, share more AI work, and draw dis
 - The battle clock follows the simulation server, excluding loading time and stopping when the host pauses.
 - Large assault formations check only nearby squadmates when choosing cover, retaining the same positions with fewer comparisons.
 
-![The earlier 500-soldier rendering test on a 1,024 metre map.](changelog/v1.0.11/simulation-working-sets/before.png)
-
-![Detailed vehicle materials at distant camera range, magnified for comparison.](changelog/v1.0.11/simulation-working-sets/vehicle-before.png)
-
-![Distant vehicles share simpler material surfaces while retaining their silhouettes and moving turrets.](changelog/v1.0.11/simulation-working-sets/vehicle-after.png)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/simulation-working-sets/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/simulation-working-sets/layout-after.jpg)
-
 </details>
 
 #### A clearer way around Frontline
@@ -9495,28 +9349,11 @@ A simpler site menu, a returning-player home, and a dedicated rank guide make it
 - The rank guide explains experience and unlocks. Choose your personal insignia in your profile.
 - Signing in keeps your place, including a friend's battle invitation. An account remains optional to play.
 
-![New here: download the game and follow three steps to your first battle.](changelog/v1.0.11/site-journeys/guest-play.jpg)
-
-![Leaderboards and the rank guide now live together under Commanders.](changelog/v1.0.11/site-journeys/rank-guide.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/site-journeys/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/site-journeys/layout-after.jpg)
-
 </details>
 
 #### Squads stick together
 
 Squads stay closer together and choose cover on the same side of walls.
-
-![After: four soldiers take cover against the middle wall; the fifth stacks in a second row 1.5 metres behind them, with reduced protection. Same scenario, seed, time and camera as before.](changelog/v1.0.11/squad-cohesion/after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -9528,26 +9365,13 @@ Squads move in tighter groups and choose nearby cover on the same side of walls.
 - When a tall wall's front row is full, soldiers stack a pace behind it instead of lying farther out in the open. The rear row still benefits from the wall blocking fire, but lacks the close-cover protection of hugging it.
 - Travelling squads follow their leader through gaps, and the leader slows for stragglers.
 
-![Before: one squad spreads across all three walls while seeking cover. Enemies are beyond the walls, outside this view.](changelog/v1.0.11/squad-cohesion/before.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/squad-cohesion/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/squad-cohesion/layout-after.jpg)
-
 </details>
 
 ### Fixed
 
-#### Keep large interfaces within reach
+#### Menus stay within reach in small windows
 
-Keep menus, controls and multiplayer rosters reachable in small windows and at large interface scales.
+Menus, controls and multiplayer rosters stay on screen in small windows and at large interface sizes.
 
 ![After: the roster scrolls while Start and Close stay clearly in view.](changelog/v1.0.11/large-interface-layouts/lobby-after.jpg)
 
@@ -9560,23 +9384,6 @@ Pause menus, controls, lobby rosters and the server browser stay usable at maxim
 - Full eight-player lobby rosters scroll without pushing Join, Ready, Start or Leave out of reach.
 - Server-browser filters and direct-connect fields wrap instead of forcing the screen wider than the window.
 - Repeatedly opening a dialog no longer shifts its resting position. Resizing during its opening animation keeps it centered.
-
-![Before: a full co-op roster pushes the lobby actions into the bottom edge.](changelog/v1.0.11/large-interface-layouts/lobby-before.jpg)
-
-![Before: maximum interface scale pushes the Controls dialog beyond the window.](changelog/v1.0.11/large-interface-layouts/controls-before.jpg)
-
-![After: the dialog fits the window and its contents can be scrolled.](changelog/v1.0.11/large-interface-layouts/controls-after.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.11/large-interface-layouts/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.11/large-interface-layouts/layout-after.jpg)
 
 </details>
 
@@ -9605,17 +9412,6 @@ A scrollable command dropdown lists every command, then narrows to fuzzy matches
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.10/console-completion/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.10/console-completion/layout-after.jpg)
-
-</details>
-
 #### A console you can copy, search and save
 
 Copy, search and save console output, and paste commands using familiar shortcuts.
@@ -9636,17 +9432,6 @@ Select and copy console output, paste commands, search scrollback and save trans
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.10/text-console/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.10/text-console/layout-after.jpg)
-
-</details>
-
 ### Fixed
 
 #### Sign in to the game from your website login
@@ -9661,17 +9446,6 @@ Already signed into the website? Signing in from the game now uses that account 
 The website no longer asks you to sign in with GitHub again when you're already signed in.
 Your game and website keep separate sessions, so both stay signed in. If the browser blocks opening the game
 automatically, use **Open Frontline** to return.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.10/existing-website-login/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.10/existing-website-login/layout-after.jpg)
 
 </details>
 
@@ -9720,35 +9494,6 @@ Every screen now reads like a battle management display: the battle's interface 
 - **Fixed:** the sign-in panel could open as an empty strip down the screen, and the Missions and Insignia panels
   could run off the bottom of it.
 
-![The same moment before](changelog/v1.0.9/signal-interface/battle-hud-before.jpg)
-
-![The main menu](changelog/v1.0.9/signal-interface/main-menu.jpg)
-
-![Missions: each one on a line, the briefing under it](changelog/v1.0.9/signal-interface/missions.jpg)
-
-![Hosting a battle: every choice on its own row](changelog/v1.0.9/signal-interface/host-a-battle.jpg)
-
-![The Field Manual](changelog/v1.0.9/signal-interface/field-manual.jpg)
-
-![The after-action report](changelog/v1.0.9/signal-interface/after-action-report.jpg)
-
-![Settings: short choices as segments, amounts as counted bars](changelog/v1.0.9/signal-interface/settings.jpg)
-
-![F1 is now a key reference you can take in at a glance](changelog/v1.0.9/signal-interface/key-reference.jpg)
-
-![The Esc menu](changelog/v1.0.9/signal-interface/pause-menu.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.9/signal-interface/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.9/signal-interface/layout-after.jpg)
-
 </details>
 
 #### Battles load sooner, and without freezing
@@ -9766,17 +9511,6 @@ A battle no longer freezes for several seconds after it has loaded, it's ready t
 - **A window that answers:** the loading bar moves stage by stage, and Windows no longer calls the game "Not
   Responding" while a battle loads.
 - Everything looks and plays exactly as before.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.9/battle-loads-without-freezing/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.9/battle-loads-without-freezing/layout-after.jpg)
 
 </details>
 
@@ -9802,17 +9536,6 @@ When you join someone else's battle, the loading screen now stays up until the w
 - **The ground matches the host's**: the paving in the town squares and the ground under bridges and the harbour
   quay were open ground on a joining player's map, though they're road in the battle itself; they're road now.
 - Host and players must update together: a game with this change can't join a battle hosted by an older one.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.9/joining-loads-first/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.9/joining-loads-first/layout-after.jpg)
 
 </details>
 
@@ -9849,25 +9572,6 @@ The battle's interface now reads like a battle management display laid onto the 
 - **F1** is a key reference in three columns, using your own key bindings, instead of a page of paragraphs.
 - **The message history (L)** opens in place of the latest messages, only as tall as what's in it.
 
-![The same moment before](changelog/v1.0.8/signal-interface/battle-hud-before.jpg)
-
-![Settings: short choices as segments, amounts as counted bars](changelog/v1.0.8/signal-interface/settings.jpg)
-
-![F1 is now a key reference you can take in at a glance](changelog/v1.0.8/signal-interface/key-reference.jpg)
-
-![The Esc menu](changelog/v1.0.8/signal-interface/pause-menu.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.8/signal-interface/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.8/signal-interface/layout-after.jpg)
-
 </details>
 
 ### Fixed
@@ -9887,17 +9591,6 @@ If the links from the website were taken away (uninstalling another copy of Fron
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.8/links-claimed-again/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.8/links-claimed-again/layout-after.jpg)
-
-</details>
-
 ## v1.0.7: Small fixes
 
 *17 October 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v1.0.7)
@@ -9914,17 +9607,6 @@ Website sign-in and join links reach the running game instead of opening another
 Signing in on the website, or pressing Join or Find Match there, could start a second copy of the game instead of going to the one you had open. It happened after the game had updated itself. The link goes to the open game now.
 
 - The same happened to a game started while another copy of it was still running, once that other copy had closed.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.7/links-reach-the-open-game/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.7/links-reach-the-open-game/layout-after.jpg)
 
 </details>
 
@@ -9953,17 +9635,6 @@ The title and the menu come up seconds sooner after you launch the game. The res
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.6/faster-launch/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.6/faster-launch/layout-after.jpg)
-
-</details>
-
 #### Battlefields are laid out faster
 
 Spend less time preparing terrain, roads and cover before entering a battle.
@@ -9978,17 +9649,6 @@ Laying out a new battlefield - the rivers and the sea, the roads, the cover the 
   water and the cover are shared out over all your processor's cores.
 - **What didn't change:** the battlefield. Every river, road, house, hedge and tree is where it was, the cover and
   the routes are the same, and a replayed battle plays out the same.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.6/faster-map-generation/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.6/faster-map-generation/layout-after.jpg)
 
 </details>
 
@@ -10015,21 +9675,6 @@ The website ranks the commanders with the most experience, of all time, this mon
 - **Your picture**: your insignia, or the picture on your GitHub account, if you signed in with GitHub. Pick it on your profile.
 - **Sign out everywhere** on your profile signs your account out of every game and browser it's signed in to.
 - **A battle counts on your record** (battles fought and won) only if it earned experience: two minutes or more. A battle abandoned in its first minute no longer counts as fought, or won.
-
-![A commander's page: their rank and record, their career and their battles](changelog/v1.0.5/leaderboards-and-public-profiles/player.jpg)
-
-![A battle's after-action report on the website, every commander rated as the game rates them](changelog/v1.0.5/leaderboards-and-public-profiles/battle.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/leaderboards-and-public-profiles/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/leaderboards-and-public-profiles/layout-after.jpg)
 
 </details>
 
@@ -10062,19 +9707,6 @@ Press the key under Esc (` or ~) for a console. Type why and it works out what's
 - The compact performance overlay (F3) no longer draws its GPU bar over its first line, or its last line
   below the panel.
 
-![graph: every frame of the last few seconds, split into what its time went on, stutters marked in red](changelog/v1.0.5/in-game-console/frame-graph.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/in-game-console/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/in-game-console/layout-after.jpg)
-
 </details>
 
 #### Installers for Windows and the Mac
@@ -10095,17 +9727,6 @@ The game now comes with an installer on Windows and a disk image on the Mac, so 
   before you've even started the game.
 - The zips are still there, a link under each download button, to run the game from anywhere without installing it.
   Linux keeps its zip.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/installers/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/installers/layout-after.jpg)
 
 </details>
 
@@ -10139,22 +9760,9 @@ Boats no longer drive like cars on water. They slide through it, skid in a hard 
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/boats-handle-like-boats/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/boats-handle-like-boats/layout-after.jpg)
-
-</details>
-
 #### Wildlife caught in the fighting
 
 Wildlife flees nearby danger and can be caught in the fighting without changing combat outcomes.
-
-![Fish stunned by a shell in the water, floating up belly-up](changelog/v1.0.5/wildlife-in-the-fighting/stunned-fish.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -10173,17 +9781,6 @@ The animals run from more of the battle now, and can be killed by it: a round th
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/wildlife-in-the-fighting/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/wildlife-in-the-fighting/layout-after.jpg)
-
-</details>
-
 ### Fixed
 
 #### A rare crash at the start of a battle
@@ -10197,17 +9794,6 @@ Starting a battle could, once in a long while, crash the game while it worked ou
 
 - The crash came while the loading screen read "Plotting the routes", in the first battle after starting the game.
 - The same fault could, even more rarely, crash the game as it started up and made its sounds.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/battle-start-crash/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/battle-start-crash/layout-after.jpg)
 
 </details>
 
@@ -10234,17 +9820,6 @@ A patrol ship sent somewhere astern now turns the way it has room for and joins 
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/big-ships-come-about/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/big-ships-come-about/layout-after.jpg)
-
-</details>
-
 #### No more crash when an attack outlasts a squad it lost
 
 An attack continues safely when one of its squads is wiped out, instead of crashing later.
@@ -10255,17 +9830,6 @@ An attack continues safely when one of its squads is wiped out, instead of crash
 A battle could crash when a squad was wiped out partway through a planned attack and the attack dragged on for minutes after. The lost squad now drops out of the attack the moment it's gone.
 
 - The rest of the attack carries on exactly as before. When it ends, only the squads still in the field get their new orders.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/lost-squad-crash/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/lost-squad-crash/layout-after.jpg)
 
 </details>
 
@@ -10282,17 +9846,6 @@ Smoke, flames and dust from a blast on or near a road now cover the road like th
 
 - Smoke drifting over a road no longer stops in a sharp line at the road's edges.
 - Flames on a road now burn over the whole road, not just over the stripes of a zebra crossing.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/roads-under-smoke/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/roads-under-smoke/layout-after.jpg)
 
 </details>
 
@@ -10319,17 +9872,6 @@ On Windows the website's Launch, Join and Find Match buttons, and its sign-in fo
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.5/website-links-on-windows/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.5/website-links-on-windows/layout-after.jpg)
-
-</details>
-
 ## v1.0.4: Touchups
 
 *17 October 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v1.0.4)
@@ -10352,17 +9894,6 @@ Working out the routes across a new battlefield now takes about half the time an
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.4/sooner-battle-start/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.4/sooner-battle-start/layout-after.jpg)
-
-</details>
-
 #### Signing in on the website, in one click
 
 Sign in from any website page, then go straight to your profile and record.
@@ -10380,19 +9911,6 @@ Sign in, in the website's header, opens a sign-in window over whatever page you'
 - The front page shows the game off. The live battles, the ranks and insignia, the downloads and your profile each
   have a page of their own, in the header.
 - Old links still work: the game's Download button goes to the downloads, and `/account` to your profile.
-
-![The ranks and every insignia, on a page of their own](changelog/v1.0.4/website-sign-in-and-pages/ranks.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.4/website-sign-in-and-pages/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.4/website-sign-in-and-pages/layout-after.jpg)
 
 </details>
 
@@ -10415,17 +9933,6 @@ A shell landing in the water, a boat going down and rounds hitting the sea leave
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.4/foam-rings/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.4/foam-rings/layout-after.jpg)
-
-</details>
-
 ## v1.0.3: Just a little more
 
 *17 October 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v1.0.3)
@@ -10435,8 +9942,6 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 #### Wildlife: birds, rats, hares, fish, ducks and dolphins
 
 Birds, land animals and marine life inhabit the battlefield and react to nearby fighting.
-
-[Watch: Fish swim together beneath the river surface. Recorded in the current build, October 2026.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.3) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.3/wildlife/fish-swimming.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -10462,21 +9967,6 @@ The battlefield has life of its own now. Birds feed in the fields and burst up a
   more. **Settings > Graphics > Wildlife** sets it to Plenty, Some or Off, and the quality presets choose for you
   (Off on Low, Some on Medium, Plenty on High and Ultra).
 
-![Mallards on a pond, one upending to feed](changelog/v1.0.3/wildlife/ducks.jpg)
-
-[Watch: Dolphins surface and leap through the ocean swell. Recorded in the current build, October 2026.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.3) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.3/wildlife/dolphin-leap.webm))
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.3/wildlife/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.3/wildlife/layout-after.jpg)
-
 </details>
 
 ### Improved
@@ -10496,19 +9986,6 @@ The Frontline website is more than one long page now: Play opens the game on you
 - **Live battles** have their own page, and the header says how many are on. A friend's invite link from the game opens it, with their battle at the top.
 - **Your account** shows your rank and record, lets you change your callsign, and holds your insignia collection. The menu on your insignia in the header takes you there, or signs you out.
 - On a phone, the site's links fold into a menu, and the Play page tells you the game needs a computer.
-
-![Your account: your rank, your callsign and the insignia you wear](changelog/v1.0.3/website-pages/account.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.3/website-pages/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.3/website-pages/layout-after.jpg)
 
 </details>
 
@@ -10540,17 +10017,6 @@ Frontline now comes for macOS too, on Apple silicon and Intel Macs: the whole ga
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/mac-build/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/mac-build/layout-after.jpg)
-
-</details>
-
 #### Play in your browser
 
 Play solo Frontline in your browser without installing the game; multiplayer remains on desktop.
@@ -10577,19 +10043,6 @@ Frontline now comes as a browser build too: the same game, played alone, with no
   their surroundings, so nothing stalls the battle the first time it happens.
 - Each release comes with the browser build alongside the Windows, Mac and Linux downloads.
 
-![The menu in the browser: multiplayer points you to the desktop game](changelog/v1.0.2/play-in-a-browser/browser-menu.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/play-in-a-browser/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/play-in-a-browser/layout-after.jpg)
-
 </details>
 
 #### Sign in with GitHub
@@ -10608,17 +10061,6 @@ Sign in with your GitHub account: the game opens the Frontline website, you sign
 - **The website has it too**: sign in there with GitHub to see your rank and pick your insignia.
 - **The game and the website sign in separately**, so signing out of one leaves the other signed in.
 - **Closed the game while you were signing in?** The website starts it again, signed in.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/sign-in-with-github/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/sign-in-with-github/layout-after.jpg)
 
 </details>
 
@@ -10641,17 +10083,6 @@ When walls go up, buildings come down or fires take hold, the host now updates t
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/faster-route-repairs/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/faster-route-repairs/layout-after.jpg)
-
-</details>
-
 #### Battles use less memory
 
 Battles use less memory for route planning while units follow the same routes.
@@ -10664,17 +10095,6 @@ Route planning keeps much less of the map in memory at once, so a battle needs a
 - A battle now takes about 120 MB less memory, which matters most in the browser, where a page can't use more than
   2 GB.
 - Units take exactly the same routes as before.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/lighter-pathfinding/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/lighter-pathfinding/layout-after.jpg)
 
 </details>
 
@@ -10695,25 +10115,6 @@ Real waves roll in off the sea now: a long swell crossed by the wind's chop, whi
 - **Light on the shallows:** the ripples throw dancing light onto the sand under clear water.
 - **In the browser,** the sun glitters on the water as it does on the desktop.
 - **Water quality** (Settings > Graphics): Low skips the see-through water for speed, Medium is the full sea, High adds the light on the shallows and the wind's streaks, and Ultra a finer swell. The browser starts on Medium.
-
-![The patrol ship riding a sunlit swell, the sun's glitter broken up along the waves](changelog/v1.0.2/ocean-swell/swell.jpg)
-
-![A storm sea in the rain](changelog/v1.0.2/ocean-swell/storm.jpg)
-
-![Glassy water at dawn](changelog/v1.0.2/ocean-swell/calm-dawn.jpg)
-
-![Before and after: a sunny sea and an overcast one](changelog/v1.0.2/ocean-swell/before-after.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/ocean-swell/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/ocean-swell/layout-after.jpg)
 
 </details>
 
@@ -10739,30 +10140,11 @@ Muzzle flashes, tracers, bullet impacts and gun smoke are now sized and timed to
 - **Smoke billows:** gun smoke and dust are shaded as clouds, lit on the sun's side and in their own shadow on the
   other, and no two come out round.
 
-![A tank's main gun: a fireball of burning gas that rolls into smoke](changelog/v1.0.2/realistic-gunfire/tank-fireball.jpg)
-
-![The smoke a tank's gun leaves: round puffs before, one billowing cloud now](changelog/v1.0.2/realistic-gunfire/tank-smoke-before-after.jpg)
-
-![At night every shot lights up what's round it](changelog/v1.0.2/realistic-gunfire/night.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/realistic-gunfire/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/realistic-gunfire/layout-after.jpg)
-
 </details>
 
 #### A tactical survey map behind the menus
 
 Menus sit over a calmer tactical map with labelled contours, heights and a numbered grid.
-
-![The main menu in v1.0.0 (left) and now](changelog/v1.0.2/survey-map/before-and-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -10774,25 +10156,6 @@ The living map behind the title, menu and loading screen is now a tactical surve
 - **The view pans:** the map slides slowly by as the view moves east, new ground is surveyed in from the right, and clouds drift over it, casting soft shadows.
 - **It follows you:** instead of a hill rising under the cursor, the whole map leans a little after it. A click sends a faint ring across the map instead of a ripple.
 - **The map at work:** every few seconds a burst of interference flashes across the map, and what it passes turns up for a few seconds: an enemy contact with its grid reference, a unit moving off along its track, or an axis of advance pencilled in to an objective.
-
-![The main menu, after a survey has turned up a contact, a unit and an axis of advance](changelog/v1.0.2/survey-map/menu.jpg)
-
-![A burst of interference crossing the map](changelog/v1.0.2/survey-map/interference.jpg)
-
-![The title, just after the map wakes](changelog/v1.0.2/survey-map/title.jpg)
-
-![The loading screen](changelog/v1.0.2/survey-map/loading.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/survey-map/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/survey-map/layout-after.jpg)
 
 </details>
 
@@ -10815,17 +10178,6 @@ A boat sent somewhere straight behind it now turns round and goes there, instead
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/boats-come-about/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/boats-come-about/layout-after.jpg)
-
-</details>
-
 #### The Field Manual opens over the account card
 
 The Field Manual and Settings stay above the account card, keeping their controls accessible.
@@ -10839,17 +10191,6 @@ Opened from the menu, the Field Manual and Settings now cover everything behind 
 
 - The account card and the menu's notices sat on top of the Field Manual and Settings when they were open from the
   main menu. Both now come to the front as they open (a join invitation still shows over them).
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.2/field-manual-on-top/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.2/field-manual-on-top/layout-after.jpg)
 
 </details>
 
@@ -10876,21 +10217,6 @@ Sign in and every battle you fight earns XP. Climb 50 ranks from Recruit to Gene
 - **Wear one:** click the patch on the account card at the top right of the main menu to open your collection and pick one. Players in the lobby see it beside your name, and the after-action report shows what each battle earned.
 - **On the website:** the Insignia section shows the same collection, and lets you pick your insignia there too.
 
-![A promotion in the after-action report, and the patch that comes with it](changelog/v1.0.1/ranks-and-insignia/promotion.jpg)
-
-![All 160: starter and rank patches, then the awards and unit patches still locked](changelog/v1.0.1/ranks-and-insignia/all-insignia.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.1/ranks-and-insignia/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.1/ranks-and-insignia/layout-after.jpg)
-
 </details>
 
 #### Error reports
@@ -10910,17 +10236,6 @@ When something goes wrong in the game, or it crashes, it now tells the developer
   anything is sent.
 - **Crashes** are sent the next time you start the game.
 - **To turn it off:** Settings > Interface > Send error reports.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.1/error-reports/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.1/error-reports/layout-after.jpg)
 
 </details>
 
@@ -10947,22 +10262,9 @@ Lost your connection, crashed or left by mistake? The main menu now offers Rejoi
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.1/rejoin-a-battle/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.1/rejoin-a-battle/layout-after.jpg)
-
-</details>
-
 #### A server browser, and a lobby that shows who's coming
 
 Browse online and local battles, then see teams, available seats and player readiness before starting.
-
-![Joining a battle and the lobby, before and after](changelog/v1.0.1/server-browser/before-and-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -10985,23 +10287,6 @@ Find any battle being hosted, online or on your own network, in a proper server 
   if it can't get in.
 - Players with the same name get a number, so two "Commander"s can tell themselves apart.
 
-![The server browser: every battle being hosted, with its mode, players, status and connection](changelog/v1.0.1/server-browser/browser.jpg)
-
-![Hosting: co-op against the AI, versus or a mission, and who can join](changelog/v1.0.1/server-browser/host.jpg)
-
-![The lobby: both sides, the seats still open, who's ready, and an invite link](changelog/v1.0.1/server-browser/lobby.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.1/server-browser/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.1/server-browser/layout-after.jpg)
-
 </details>
 
 ### Improved
@@ -11019,17 +10304,6 @@ The host lays out a new battle about a second faster, and the game is ready abou
   processor's cores at once, instead of one.
 - **Launching the game:** its sounds are made in the background while the menu comes up, instead of holding it up.
   Each sound is now the same every time you play.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.1/faster-start/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.1/faster-start/layout-after.jpg)
 
 </details>
 
@@ -11059,25 +10333,6 @@ Hold Tab for your side's figures as the battle goes. When it ends, the result sl
 - Every tab comes in row by row: numbers count up, bars and dials fill, honours land one at a time, and the lines draw themselves.
 - Kills go to whoever did them, fire support and mines included, even when a wounded man bleeds out later.
 
-![The after-action report: head to head, honours and the soldiers who stood out](changelog/v1.0.0/after-action-report/report-summary.jpg)
-
-![Every commander rated, and what the rating is made of](changelog/v1.0.0/after-action-report/report-commanders.jpg)
-
-![How the battle swung](changelog/v1.0.0/after-action-report/report-timeline.jpg)
-
-![Hold Tab in a battle for your side's figures so far](changelog/v1.0.0/after-action-report/battle-statistics.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/after-action-report/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/after-action-report/layout-after.jpg)
-
 </details>
 
 #### A changelog for every release
@@ -11095,17 +10350,6 @@ Every release now comes with a changelog: what changed and why it matters, with 
 - **What's new in the game:** the update notice has a button that opens the changelog for the version it's installing.
 - **The release notes on GitHub** are the same changelog.
 - **Updates check the Frontline server first** for the latest version, so the game, the website and the server always agree on what's current.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/changelog/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/changelog/layout-after.jpg)
 
 </details>
 
@@ -11130,25 +10374,6 @@ Sandbags, wire, tank traps, minefields, walls, nests, pits, bunkers and towers a
 - **New: Ammo cache** (both sides): men within 7 m top up their rounds, grenades and rockets until it runs dry, and soldiers out of ammo head for it before the FOB. If it's destroyed, it explodes, and rounds keep going off for a few seconds.
 - The computer opponent builds all four.
 
-![Two new chest-high walls: the Coalition's HESCO barrier and the Rebels' barricade](changelog/v1.0.0/field-defences/hesco-and-barricade.jpg)
-
-![A camouflage net over a parked car](changelog/v1.0.0/field-defences/camouflage-net.jpg)
-
-![An ammo cache behind a minefield's marker tape, beside an MG nest](changelog/v1.0.0/field-defences/ammo-cache.jpg)
-
-![MG and .50 cal nests](changelog/v1.0.0/field-defences/gun-nests.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/field-defences/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/field-defences/layout-after.jpg)
-
 </details>
 
 #### Change any key
@@ -11171,17 +10396,6 @@ Every key the game uses can now be changed in Settings > Controls: grouped by ca
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/rebindable-controls/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/rebindable-controls/layout-after.jpg)
-
-</details>
-
 #### Interface themes, and the living map in battle
 
 Choose an interface palette that suits you, with matching menus and a tactical frame over the battlefield.
@@ -11197,23 +10411,6 @@ Pick a theme for the whole interface in Settings > Interface: Field Brass, Night
 - **Changes live:** the interface recolours as soon as you pick a theme, and the map's colours flow into the new ones.
 - **A tactical frame:** panels have accent brackets on their corners, like the crosses on the map's grid, and a faint glow. The button under the cursor glows too.
 - **The map in battle:** the Esc menu, the help, the settings and the end of the battle sit over a see-through version of the living map, with the battlefield showing through. At the end of a battle a wave wakes it from the middle of the screen.
-
-![The Esc menu in a battle, over the map (Night Vision)](changelog/v1.0.0/interface-themes/battle-menu.jpg)
-
-![The end of a battle (Thermal)](changelog/v1.0.0/interface-themes/victory.jpg)
-
-![Choosing a theme in Settings > Interface (Dusk)](changelog/v1.0.0/interface-themes/settings.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/interface-themes/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/interface-themes/layout-after.jpg)
 
 </details>
 
@@ -11235,21 +10432,6 @@ The title screen, the main menu and the loading screen now sit on a living topog
 - **The loading screen:** a survey beam sweeps the map and the view closes in on the ground, then dives into it as the battle fades in.
 - The menu's 3D gun position is gone; the map replaces it.
 
-![The main menu, with a hill rising under the cursor](changelog/v1.0.0/living-map/menu.jpg)
-
-![The loading screen, closing in on the ground](changelog/v1.0.0/living-map/loading.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/living-map/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/living-map/layout-after.jpg)
-
 </details>
 
 #### A service record, and a sign-in you can find
@@ -11267,21 +10449,6 @@ Sign in from the account card at the top right of the main menu. Signed in, ever
 - **Your service record** keeps every battle you fight as a commander: what it was, your side, the result and length, your rating, kills and losses.
 - **Service Record** on the main menu shows your career (battles, wins, kills, K/D, average rating and time in battle) and every battle, newest first. Click one for its after-action report.
 - **Battles fought signed out** or offline wait on your computer (the last ten) and go on your record when you sign in.
-
-![Your service record: your career, and every battle](changelog/v1.0.0/service-record/service-record.jpg)
-
-![Any battle's after-action report, opened again](changelog/v1.0.0/service-record/past-report.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/service-record/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/service-record/layout-after.jpg)
 
 </details>
 
@@ -11312,23 +10479,6 @@ Muzzle flashes, tracers, recoil and bullet impacts are rebuilt from scratch: eve
   off the ground. **Rockets** kick up a back-blast behind the launcher.
 - Heavy firefights run about as fast as they did before.
 
-![A tank's main gun by day](changelog/v1.0.0/gunfire-effects/tank-gun.jpg)
-
-![Rounds landing in a field: earth spurting up, grit flying, dust hanging](changelog/v1.0.0/gunfire-effects/rounds-landing.jpg)
-
-![The same moment before and after](changelog/v1.0.0/gunfire-effects/before-after-night.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/gunfire-effects/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/gunfire-effects/layout-after.jpg)
-
 </details>
 
 #### Water that looks like water, and sea battles to match
@@ -11349,25 +10499,6 @@ The sea rolls in and breaks on the beach, you can see the sand through the shall
 - **Sinking:** a boat that's sunk blows up, lists over and goes down by the bow or the stern, burning until the water closes over the fire. Foam boils up where she went, and an oil slick spreads with wreckage drifting in it.
 - **Fire on the water:** shells throw up a column of spray and leave a ring of foam, bullets kick up white spouts, and a shell that hits a boat bursts in flame instead of a splash.
 
-![Gunboats off the beach: their wakes, the swell, and the shallows going from turquoise to deep blue](changelog/v1.0.0/water-and-sea-battles/sea-battle.jpg)
-
-![The patrol ship lying off the beach while a boat burns in the surf](changelog/v1.0.0/water-and-sea-battles/patrol-ship.jpg)
-
-![The harbour: clear shallows over the sand, surf running up the beach](changelog/v1.0.0/water-and-sea-battles/harbour.jpg)
-
-![Before and after: the harbour and the river](changelog/v1.0.0/water-and-sea-battles/before-after.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/water-and-sea-battles/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/water-and-sea-battles/layout-after.jpg)
-
 </details>
 
 #### Towns in the help and loading tips
@@ -11381,17 +10512,6 @@ The in-game help (F1) now explains towns: how to take one, what holding it gives
 
 - **F1 help:** a new Towns line covers taking a town, what it gives you, and clicking its dump. The Supply line points at the income shown in the top bar.
 - **Loading screen:** two new tips point new players at the villages, and warn that a town shelled to ruins gives far less.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/towns-in-help/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/towns-in-help/layout-after.jpg)
 
 </details>
 
@@ -11409,17 +10529,6 @@ In a battle with three or more players, everyone else's game reported a network 
 - **More players:** a third or later player joining no longer sets off an error on the other players' games.
 - **Long map builds:** every player's connection to the host still waits patiently while the host lays out the map,
   so nobody is dropped before the battle starts.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.0/joins-with-more-players/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.0/joins-with-more-players/layout-after.jpg)
 
 </details>
 
@@ -11451,17 +10560,6 @@ Each commander on your side gets a colour, and you see where they're looking, th
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.8/co-commanders/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.8/co-commanders/layout-after.jpg)
-
-</details>
-
 #### Pings and map sketches
 
 Point out threats, request help and sketch plans directly on the shared battlefield and minimap.
@@ -11478,17 +10576,6 @@ Mark an enemy, a unit or a spot with a ping, pick a call from the ping wheel, or
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.8/pings/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.8/pings/layout-after.jpg)
-
-</details>
-
 ## v0.1.7: Window Size
 
 *16 October 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v0.1.7)
@@ -11501,8 +10588,6 @@ The game opens at the window size you chose, and the squad card fits even at the
 
 Frontline opens at your chosen window size, or maximizes when that size will not fit your screen.
 
-![A 4:3 screen at the default and largest scales](changelog/v0.1.7/window-size/four-three.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -11510,19 +10595,6 @@ Settings > Display > Window size was saved but ignored at launch, so the game al
 
 - The window opens at the size you picked, so the interface (which follows the window) is the size you expect from the start.
 - If the size doesn't fit your screen with its title bar, the window is maximised instead of being pushed off the top.
-
-![An ultrawide screen at the largest scale](changelog/v0.1.7/window-size/ultrawide.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.7/window-size/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.7/window-size/layout-after.jpg)
 
 </details>
 
@@ -11534,17 +10606,6 @@ Attack stages and squad orders remain readable together at the largest interface
 <summary>Explore this change</summary>
 
 At the largest interface scale, an attack's PLAN › MOVE › ASSAULT › SECURE steps were drawn over the squad's orders. Now they move to a line of their own when there's no room.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.7/squad-card/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.7/squad-card/layout-after.jpg)
 
 </details>
 
@@ -11574,21 +10635,6 @@ Each village and the town has a named supply dump. Hold the ground round it and 
 - **More reasons to hold them:** you can build a FOB near a town you hold, your men refill ammunition at its dump, and it gives you sight around it. Prisoners can tell you about towns and their trucks.
 - **The AI goes for them too:** it sends squads to take towns from the start, holds them, and counts enemy-held towns as targets.
 
-![Selecting a dump: who holds it, its stock, and its truck](changelog/v0.1.6/towns/village-selected.jpg)
-
-![The town square, before and after](changelog/v0.1.6/towns/town-square.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.6/towns/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.6/towns/layout-after.jpg)
-
 </details>
 
 ### Improved
@@ -11606,17 +10652,6 @@ The top bar shows your income per minute and how many towns you hold, and the or
 - **Town lines** beside the FOB lines show each town's stock and rate and where its truck is going. A town being taken, or whose truck was destroyed or blocked, gets a red line of its own.
 - **On the minimap** each town is a flag in its holder's colour inside its ring, and the ring fills with the colour of whoever is taking it.
 - **On the battlefield** each town has a name plate, its ring is drawn on the ground when the camera is near, and a capture bar shows over the dump.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.6/supply-picture/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.6/supply-picture/layout-after.jpg)
 
 </details>
 
@@ -11642,17 +10677,6 @@ Burning buildings had the same rolling-surf sound the wind used to have. Now a f
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.5/fire-sound/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.5/fire-sound/layout-after.jpg)
-
-</details>
-
 #### No more distortion when shells land together
 
 Overlapping explosions no longer overload the sound output and distort.
@@ -11661,17 +10685,6 @@ Overlapping explosions no longer overload the sound output and distort.
 <summary>Explore this change</summary>
 
 When several explosions went off at once the sound could clip. A limiter on the master volume now holds it just under the top, and everyday levels are unchanged.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.5/explosion-clipping/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.5/explosion-clipping/layout-after.jpg)
 
 </details>
 
@@ -11699,19 +10712,6 @@ Ground your side can't see right now is drawn darker on the battlefield and the 
 - **Last-known positions:** an enemy anyone on your side has seen stays marked where it was last seen for 90 seconds, with how long ago.
 - The new eye button in the map layers turns the fog off.
 
-![The same moment before: nothing showed where your vision ended](changelog/v0.1.4/fog-of-war/before.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.4/fog-of-war/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.4/fog-of-war/layout-after.jpg)
-
 </details>
 
 #### Aircraft that spot, recon flights and overwatch drones
@@ -11731,19 +10731,6 @@ Every aircraft now reveals the ground it flies over. New fire-support calls fly 
 - **Watchtowers** see further, and further still with a lookout up them. Placing one shows its reach.
 - **The Rebels get a drone too:** the AR-2 Tayran quadcopter, at the Helipad.
 - The enemy is warned when a recon flight or overwatch drone comes over, and the AI calls recon flights before it attacks ground it can't see.
-
-![The Caesar spotter plane](changelog/v0.1.4/recon-flights/spotter-plane.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.4/recon-flights/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.4/recon-flights/layout-after.jpg)
 
 </details>
 
@@ -11771,17 +10758,6 @@ Music, made in code like everything else: a theme for the menu, and a battle sco
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.3/soundtrack/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.3/soundtrack/layout-after.jpg)
-
-</details>
-
 ### Improved
 
 #### A volume slider for each kind of sound
@@ -11802,17 +10778,6 @@ Settings > Audio has separate sliders for music, effects, ambience and the inter
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.3/audio-settings/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.3/audio-settings/layout-after.jpg)
-
-</details>
-
 ### Fixed
 
 #### Wind that sounds like wind, not surf
@@ -11827,17 +10792,6 @@ The ambience used to sound like waves breaking. Now it's rushing air with gusts 
 - The wind no longer swells and fades on a fixed four-second cycle, or gets louder as you zoom out.
 - The distant battle is far-off thumps and bursts instead of a low rumble.
 - Wind, rain and the distant battle loop without a seam.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.3/wind/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.3/wind/layout-after.jpg)
 
 </details>
 
@@ -11865,19 +10819,6 @@ Shells, bombs and burning wrecks set things alight. Fires take hold, roar, sprea
 - **Grass fires:** a heavy round in long grass or undergrowth can start a ring of low flames creeping outward over blackened ground.
 - **Spreading:** at full blaze a fire jumps to what's nearby, so a hedgerow or a wood can go up one tree after another.
 
-![The same fires at night](changelog/v0.1.2/fire/fire-night.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.2/fire/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.2/fire/layout-after.jpg)
-
 </details>
 
 ### Improved
@@ -11886,8 +10827,6 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 See the force of an explosion in its fireball and debris, followed by a continuous column of drifting smoke.
 
-![Explosions before and after](changelog/v0.1.2/explosions-and-smoke/before-and-after.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -11895,17 +10834,6 @@ Explosions throw a proper fireball and debris, and smoke rises as one billowing 
 
 - Fireballs last long enough to see, and the bigger the round, the bigger the blast.
 - Smoke from fires and wrecks rises as a continuous column and drifts with the wind.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.2/explosions-and-smoke/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.2/explosions-and-smoke/layout-after.jpg)
 
 </details>
 
@@ -11921,8 +10849,6 @@ The interface grows with your window, stays sharp at any size, and can go much b
 
 Make the interface larger without blurring text or pushing essential controls into one another.
 
-![Before and after, at 1080p](changelog/v0.1.1/interface-scale/before-and-after.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -11933,19 +10859,6 @@ Interface scale now follows the size of your window, text and symbols stay crisp
 - **Goes bigger:** the slider reaches the largest scale your window has room for (2× at 1080p, 2.67× at 1440p).
 - **No collisions:** the minimap, selection panel and command card make room for each other, and the Field Manual and observer bar stay on screen.
 - It follows window resizes and fullscreen switches as they happen.
-
-![The largest scale, with Settings open](changelog/v0.1.1/interface-scale/largest.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.1/interface-scale/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.1/interface-scale/layout-after.jpg)
 
 </details>
 
@@ -11976,17 +10889,6 @@ Press Find Match to drop into an open battle, or host one for the next player to
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/online-play/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/online-play/layout-after.jpg)
-
-</details>
-
 #### Missions
 
 Play five objective-driven operations alone or with friends, with radio updates guiding the action.
@@ -12000,17 +10902,6 @@ Five short operations with objectives and radio traffic, to play alone or in co-
 
 - Each mission sets a side, a goal and a time of day, and ends in **Mission accomplished** or **Mission failed**.
 - Play them alone, or host one for friends to join in co-op.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/missions/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/missions/layout-after.jpg)
 
 </details>
 
@@ -12032,17 +10923,6 @@ When a new version comes out, the game downloads it in the background, checks it
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/self-updating/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/self-updating/layout-after.jpg)
-
-</details>
-
 #### The Frontline website
 
 Find live battles, join them in the game, and download Frontline from one website.
@@ -12055,17 +10935,6 @@ The battles being hosted right now, a Join button that opens the game and connec
 - **Join from the browser:** click Join on any battle and the game opens (or the one you have open takes over) and connects you.
 - **Downloads** for Windows and Linux, always the latest version.
 - Start the game once after downloading, so your computer knows how to open the site's Join links.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/website/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/website/layout-after.jpg)
 
 </details>
 
@@ -12089,19 +10958,6 @@ The mouse wheel zooms towards the cursor, middle-drag turns and tilts, and the m
 - Jumps to alerts, bases and groups glide instead of cutting.
 - The minimap's buttons moved off the map, so its top row and right-hand column are visible.
 
-![The minimap before and after](changelog/v0.1.0/camera-and-minimap/minimap.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/camera-and-minimap/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/camera-and-minimap/layout-after.jpg)
-
 </details>
 
 #### Restyled soldiers
@@ -12114,16 +10970,5 @@ Recognize soldiers and their roles more easily from the battle camera, with clea
 Soldiers have a new look, after the early Metal Gear Solid games: chunkier, clearer silhouettes that read well from the battle camera.
 
 - New proportions and gear for both sides, so riflemen, gunners and engineers are easier to tell apart at a glance.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v0.1.0/restyled-soldiers/layout-before.jpg)
-
-![After: new changelog layout](changelog/v0.1.0/restyled-soldiers/layout-after.jpg)
 
 </details>

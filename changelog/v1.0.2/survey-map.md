@@ -2,32 +2,6 @@
 title = "A tactical survey map behind the menus"
 summary = "Menus sit over a calmer tactical map with labelled contours, heights and a numbered grid."
 kind = "improved"
-
-
-[[screenshots]]
-file = "before-and-after.jpg"
-caption = "The main menu in v1.0.0 (left) and now"
-
-[[screenshots]]
-file = "menu.jpg"
-caption = "The main menu, after a survey has turned up a contact, a unit and an axis of advance"
-
-[[screenshots]]
-file = "interference.jpg"
-caption = "A burst of interference crossing the map"
-
-[[screenshots]]
-file = "title.jpg"
-caption = "The title, just after the map wakes"
-
-[[screenshots]]
-file = "loading.jpg"
-caption = "The loading screen"
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 The living map behind the title, menu and loading screen is now a tactical survey sheet with lettered contours, spot heights and a numbered grid. It's calmer, the view pans slowly as clouds drift over, and now and then a burst of interference turns up a contact or a plan.

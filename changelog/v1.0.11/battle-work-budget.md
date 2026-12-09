@@ -1,23 +1,7 @@
 +++
-title = "Less repeated work in large battles"
-summary = "Large battles avoid repeated scenery and visibility work while keeping the battlefield responsive."
+title = "Large battles waste less effort"
+summary = "Large battles stop redoing the same scenery and sight checks, so they stay responsive."
 kind = "improved"
-
-
-[[screenshots]]
-file = "after.png"
-caption = "After: the same map and camera, with visibility-aware rendering and native routes. Combat evolves independently between runs."
-
-[[screenshots]]
-file = "before.png"
-caption = "Before: the generated 3 km battlefield at command zoom."
-
-
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Scenery follows the camera's view, and soldiers avoid repeating sight checks against unchanged walls.

@@ -1,12 +1,7 @@
 +++
-title = "Less work during busy battles"
-summary = "Busy battles spend less time maintaining routes and rebuilding animated combat markers."
+title = "Smoother busy battles"
+summary = "Busy battles spend less time on routes and combat markers, so they run more smoothly."
 kind = "improved"
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Pathfinding spends less time maintaining its cache, and animated combat markers reuse their geometry.

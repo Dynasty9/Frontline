@@ -1,30 +1,7 @@
 +++
-title = "Large-battle simulation and rendering improvements"
-summary = "Play larger skirmishes with less repeated simulation work and more efficient distant-unit drawing."
+title = "Larger skirmishes run more smoothly"
+summary = "Larger skirmishes do less repeated work, and distant units are cheaper to draw."
 kind = "improved"
-
-
-[[screenshots]]
-file = "after.png"
-caption = "A full generated 3,072 metre battlefield, started with 480 soldiers and 20 vehicles. The 60 FPS target remains under validation."
-
-[[screenshots]]
-file = "before.png"
-caption = "The earlier 500-soldier rendering test on a 1,024 metre map."
-
-
-[[screenshots]]
-file = "vehicle-before.png"
-caption = "Detailed vehicle materials at distant camera range, magnified for comparison."
-
-[[screenshots]]
-file = "vehicle-after.png"
-caption = "Distant vehicles share simpler material surfaces while retaining their silhouettes and moving turrets."
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it."
 +++
 
 Desktop solo battles run simulation separately, share more AI work, and draw distant soldiers more efficiently. Skirmishes offer maps up to 3,072 metres across.
