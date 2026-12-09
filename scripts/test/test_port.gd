@@ -221,11 +221,11 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 ## "wreck": a FOB's id, wrecked as if shelled flat.
 func _rig(w: World, req: Dictionary) -> Dictionary:
 	if req.has("towns"):
-		for tn in w.rules.towns():
+		for tn: Structure in w.rules.towns():
 			if tn.team != int(req.towns):
 				w.rules.capture_town(tn, int(req.towns))
 	if req.has("resolve"):
-		for t in 2:
+		for t: int in 2:
 			w.rules.victory.points[t] = float(req.resolve[t])
 	if req.has("wreck"):
 		var f := w.entity(int(req.wreck)) as Structure
@@ -307,7 +307,7 @@ func _world_ok() -> bool:
 func _order(w: World, req: Dictionary) -> Dictionary:
 	var d: Dictionary = _decode(req)
 	var peer := int(d.get("peer", -1 - int(d.get("team", 0))))
-	for k in ["cmd", "id", "peer", "team"]:
+	for k: String in ["cmd", "id", "peer", "team"]:
 		d.erase(k)
 	# what the order reaches: enemy, neutral or unknown squads and vehicles are ignored
 	var sqs: int = w._command_squads(peer, d.get("squads", [])).size()

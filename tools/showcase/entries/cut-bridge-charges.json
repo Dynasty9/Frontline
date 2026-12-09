@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/cut-bridge-charges.md",
+  "summary": "Engineers of the other side on a rigged bridge's deck for four seconds cut the charges away; the rigging side can no longer fire it.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Nothing new to see: the bridge looks the same rigged or not, and the outcome is a bridge that stays up and a radio message. The bridge_seize scenario row and tests/bridge-demolish.test.mjs show engineers cut the charges on their way over, riflemen don't, and the enemy's word fires nothing afterwards.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

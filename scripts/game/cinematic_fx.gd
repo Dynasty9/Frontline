@@ -195,7 +195,7 @@ func _setup() -> void:
 	_push_h = PackedFloat32Array([1.0, 0.0, 1.0, 0.0]).to_byte_array()
 	_push_v = PackedFloat32Array([0.0, 1.0, 0.0, 0.0]).to_byte_array()
 	# the first streak pass takes only the hottest cores, so streaks stay lines
-	for stride in [1.0, 4.0, 16.0]:
+	for stride: float in [1.0, 4.0, 16.0]:
 		_push_streak.append(PackedFloat32Array([stride, 1.0 if stride == 1.0 else 0.0, 0.0, 0.0]).to_byte_array())
 	_push_gh = PackedFloat32Array([1.0, 0.0, 1.5, 0.0]).to_byte_array()
 	_push_gv = PackedFloat32Array([0.0, 1.0, 1.5, 0.0]).to_byte_array()
@@ -1033,8 +1033,18 @@ void main() {
 	vec4 was = M.prev_vp * (M.cam * vec4(view, 1.0));
 	vec2 cam = uv - (was.xy / max(was.w, 1e-6) * 0.5 + 0.5);
 	// the engine's movement is the camera's and the thing's own together
-	vec2 moved = texelFetch(vel_tex, p, 0).xy * VELOCITY_SCALE;
+	vec2 raw = texelFetch(vel_tex, p, 0).xy;
+	vec2 moved = raw * VELOCITY_SCALE;
 	vec2 own = sky ? vec2(0.0) : moved - cam;
+	// With FSR 2 (Ultra's and Cinematic's upscaler) the engine draws velocities in a pass of
+	// their own for the things that move, and clears the rest of the buffer to
+	// (-1, -1): "nothing of its own here, only the camera moved". Read as a
+	// velocity that is the whole screen's diagonal every frame (~2200 px at
+	// 1080p), which smeared every still house and field. Such a pixel has no
+	// movement of its own; real ones keep theirs.
+	if (all(lessThan(abs(raw + 1.0), vec2(1e-3)))) {
+		own = vec2(0.0);
+	}
 	vec2 b = (own + cam * M.info.y) * M.info.x * P.size.xy * 0.5;
 	if (P.film.w > 6.5) {
 		// debug view 7: red the engine's movement less the camera's (~0 on still ground), green plus it

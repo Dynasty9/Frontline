@@ -848,7 +848,7 @@ func _take_triangles(job: BatchJob, st) -> void:
 		else:
 			# (its lighter versions, where its corners now start)
 			Mats._add_lod(groups[key], own[material_key].get("lod", []), (groups[key].v as PackedVector3Array).size(), 1.0)
-			for attribute in ["v", "n", "c", "uv"]:
+			for attribute: String in ["v", "n", "c", "uv"]:
 				groups[key][attribute].append_array(own[material_key][attribute])
 	job.meshes.append_array(parts)
 	job.members[st.eid] = {"cell": job.cell, "meshes": parts, "ranges": ranges}

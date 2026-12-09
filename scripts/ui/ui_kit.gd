@@ -325,7 +325,7 @@ static func _style(t: Theme) -> void:
 	_pad(bd, 14.0, 6.0)
 	var bf := box(Color(0, 0, 0, 0), 0, ACCENT, 1, 0.0)
 	bf.draw_center = false
-	for cls in ["Button", "OptionButton", "MenuButton"]:
+	for cls: String in ["Button", "OptionButton", "MenuButton"]:
 		t.set_stylebox("normal", cls, bn)
 		t.set_stylebox("hover", cls, bh)
 		t.set_stylebox("pressed", cls, bp)
@@ -348,7 +348,7 @@ static func _style(t: Theme) -> void:
 	# fields: no box, a mono line of text over a rule that turns accent when focused
 	var le := underline(RULE2)
 	var lf := underline(ACCENT)
-	for cls in ["LineEdit", "SpinBox"]:
+	for cls: String in ["LineEdit", "SpinBox"]:
 		t.set_stylebox("normal", cls, le)
 		t.set_stylebox("focus", cls, lf)
 		t.set_stylebox("read_only", cls, underline(LINE))
@@ -383,7 +383,7 @@ static func _style(t: Theme) -> void:
 	t.set_font("font", "ProgressBar", mono(400))
 	t.set_font_size("font_size", "ProgressBar", 11)
 	# toggles: a square track with a square knob (CheckButton), a square box (CheckBox)
-	for cls in ["CheckButton", "CheckBox"]:
+	for cls: String in ["CheckButton", "CheckBox"]:
 		t.set_color("font_color", cls, TEXT)
 		t.set_color("font_hover_color", cls, TEXT)
 		t.set_color("font_pressed_color", cls, TEXT)
@@ -391,7 +391,7 @@ static func _style(t: Theme) -> void:
 		t.set_color("font_focus_color", cls, TEXT)
 		t.set_color("font_disabled_color", cls, FAINT)
 		t.set_font("font", cls, font(400))
-		for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		for st: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 			t.set_stylebox(st, cls, StyleBoxEmpty.new())
 	t.set_icon("checked", "CheckButton", _icon("switch_on", ACCENT))
 	t.set_icon("unchecked", "CheckButton", _icon("switch_off", RULE2))
@@ -404,7 +404,7 @@ static func _style(t: Theme) -> void:
 	t.set_icon("radio_checked", "CheckBox", _icon("check_on", ACCENT))
 	t.set_icon("radio_unchecked", "CheckBox", _icon("check_off", RULE2))
 	# scrolling: a thin bar, a rule at rest
-	for cls in ["VScrollBar", "HScrollBar"]:
+	for cls: String in ["VScrollBar", "HScrollBar"]:
 		var track := box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, 0.0)
 		track.content_margin_left = 2.0
 		track.content_margin_right = 2.0
@@ -552,7 +552,7 @@ static func button(text: String, kind := "secondary", w := 0.0, h := 32.0) -> Bu
 		"quiet":
 			var q := box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, 0.0)
 			_pad(q, 4.0, 6.0)
-			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			for st: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 				b.add_theme_stylebox_override(st, q)
 			b.add_theme_color_override("font_color", DIM)
 			b.add_theme_color_override("font_hover_color", TEXT)
@@ -800,7 +800,7 @@ static func fit_center(c: Control, want: Vector2, margin := 16.0) -> void:
 	var p := c.get_parent_control()
 	if p and not c.has_meta("fit_hooked"):
 		c.set_meta("fit_hooked", true)
-		p.resized.connect(func(): _fit(c))
+		p.resized.connect(func() -> void: _fit(c))
 	_fit(c)
 
 

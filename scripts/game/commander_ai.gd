@@ -894,7 +894,7 @@ func _max_fobs() -> int:
 ## barracks come before more digging.
 func _army_short(sqs: Array) -> bool:
 	var n := 0
-	for sq in sqs:
+	for sq: Squad in sqs:
 		if sq.has_alive_members() and not _is_engineer_squad(sq) and not sq.kind in ["crew", "r_crew"]:
 			n += 1
 	return n < 4 + int(world.time / 150.0) and world.rules.has_cap(team, 6)
@@ -1550,12 +1550,12 @@ func _military(sqs: Array) -> void:
 	# that never attacks); the rest are held by their wire and their guns
 	var near_first := fobs.duplicate()
 	var ed0 := _enemy_dir()
-	near_first.sort_custom(func(a, b): return a.position.dot(ed0) > b.position.dot(ed0))
+	near_first.sort_custom(func(a: Structure, b: Structure) -> bool: return a.position.dot(ed0) > b.position.dot(ed0))
 	var held_n := clampi(fighters.size() / 3, 1, near_first.size())
 	if t < 240.0 and fighters.size() < 4:
 		held_n = 0  # (the opening squads race for the town: the first threat to the base is a while off)
 	var held := {}
-	for i in held_n:
+	for i: int in held_n:
 		held[near_first[i].eid] = true
 	var defenders := {}
 	for sq in fighters:
@@ -1566,7 +1566,7 @@ func _military(sqs: Array) -> void:
 			else:
 				roles[sq.sid] = {"role": "idle", "t": t}
 				world.stat("ai_garrison_released")
-	for f in near_first:
+	for f: Structure in near_first:
 		if defenders.has(f.eid) or not held.has(f.eid):
 			continue
 		for sq in _by_distance(fighters, f.position):
@@ -1588,7 +1588,7 @@ func _military(sqs: Array) -> void:
 	if pressing:
 		# going for the kill: the men lying out in the villages and the woods
 		# join the attack (a town of ours the enemy is moving into still gets them)
-		for sq in fighters:
+		for sq: Squad in fighters:
 			if String(roles.get(sq.sid, {}).get("role", "")) == "outpost":
 				roles[sq.sid] = {"role": "idle", "t": t}
 				world.stat("ai_press_recall")
@@ -1824,7 +1824,7 @@ func _centroid(sqs: Array) -> Vector3:
 
 func _by_distance(sqs: Array, p: Vector3) -> Array:
 	var arr := sqs.duplicate()
-	arr.sort_custom(func(a, b): return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
+	arr.sort_custom(func(a, b) -> bool: return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
 	return arr
 
 
@@ -1911,14 +1911,14 @@ func _ambush_site() -> Array:
 			if not clear:
 				continue
 			var n := along.cross(Vector3.UP)
-			for sgn in [-1.0, 1.0]:
+			for sgn: float in [-1.0, 1.0]:
 				var side: Vector3 = n * sgn
 				var lp: Vector3 = p + side * AmbushPlan.STANDOFF
 				if not world.nav.walkable(lp):
 					continue
 				# concealment and cover along the line; our side of the road preferred
 				var s := 0.0
-				for k in [-12.0, 0.0, 12.0]:
+				for k: float in [-12.0, 0.0, 12.0]:
 					var q: Vector3 = lp + along * k
 					s += (1.0 - world.terrain.concealment(q)) * 3.0 + float(world.terrain.cov[world.terrain.idx_of(q)]) * 0.6
 				s += 2.0 if side.dot(-ed) > 0.0 else 0.0

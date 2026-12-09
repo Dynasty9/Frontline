@@ -255,7 +255,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 	_taken.fill(0)
 	var n := 0
 	var nf := 0
-	for pass_fog in [1, 0]:
+	for pass_fog: int in [1, 0]:
 		var cap: int = FOG if pass_fog == 1 else MAX
 		while n < MAX and (nf < cap if pass_fog == 1 else true):
 			var best := -1

@@ -172,7 +172,7 @@ func _local_checks() -> void:
 	# queued for replication through the existing reliable property path.
 	var sq: Squad = field.squads[3]
 	sq.owner = -1
-	sq.members = [field.entities[203]]
+	sq.members.assign([field.entities[203]])
 	field.entities[203].squad = sq
 	field.ready_peers = [2]
 	field.execute_cmd(2, {"t": "unit", "soldier": 203, "o": "stop"})
@@ -246,8 +246,8 @@ func _builder_checks() -> void:
 	var enemy: Soldier = field.entities[202]
 	ally.udef = {"engineer": true}
 	enemy.udef = {"engineer": true}
-	field.squads[1].members = [ally]
-	field.squads[2].members = [enemy]
+	field.squads[1].members.assign([ally])
+	field.squads[2].members.assign([enemy])
 	var placed := field.rules.try_place(2, 0, "sandbags", enemy.position, 0.0, [])
 	_check("another commander's engineer is auto-assigned", placed != null and field.squads[1].build_target == placed and ally.task == "build")
 	_check("enemy engineer is not assigned", field.squads[2].build_target == null and enemy.task != "build")

@@ -307,7 +307,7 @@ func _run() -> void:
 			_check("all four strap ends reach the Nyx body", joined)
 			world.input.sel_vehicles.append(vehicle.eid)
 			cam.cycle_mount(&"Cargo door")
-			for offset in [Vector3.ZERO, Vector3(-3, 0, 2)]:
+			for offset: Vector3 in [Vector3.ZERO, Vector3(-3, 0, 2)]:
 				load_vehicle.position += Vector3(offset)
 				cam._apply()
 				var center := load_vehicle.model.to_global(Vector3.UP * load_vehicle._hull_size().y * 0.55)

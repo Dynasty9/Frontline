@@ -58,8 +58,8 @@ func check_bases() -> bool:
 	if world.winner >= 0 or world.mission != null or world.time < 10.0:
 		return world.winner >= 0
 	var bases := [0, 0]
-	for t in 2:
-		for f in world.rules.fobs(t):
+	for t: int in 2:
+		for f: Structure in world.rules.fobs(t):
 			if f.wrecked:
 				if not _wrecked_at.has(f.eid):
 					_wrecked_at[f.eid] = world.time
@@ -68,7 +68,7 @@ func check_bases() -> bool:
 			else:
 				_wrecked_at.erase(f.eid)
 			bases[t] += 1
-	for t in 2:
+	for t: int in 2:
 		if bases[t] == 0:
 			world.stat("victory_no_base")
 			end_reason = "%s lost their last operational FOB." % Defs.TEAM_NAMES[t]
@@ -81,10 +81,10 @@ func check_bases() -> bool:
 func tick() -> void:
 	if check_bases() or not on or world.mission != null or world.time < 10.0:
 		return
-	for t in 2:
+	for t: int in 2:
 		held[t] = ground(t)
 	var ramp := 1.0 + maxf(0.0, world.time - RAMP_FROM) / RAMP_PER
-	for t in 2:
+	for t: int in 2:
 		var b := 0.0
 		if world.time >= bleed_from:
 			b = maxi(0, held[1 - t] - held[t]) * RATE * ramp
@@ -108,9 +108,9 @@ func tick() -> void:
 ## What the ground a side holds is worth.
 func ground(t: int) -> int:
 	var n := 0
-	for tn in world.rules.towns(t):
+	for tn: Structure in world.rules.towns(t):
 		n += TOWN_PTS if tn.variant == 1 else VILLAGE_PTS
-	for f in world.rules.fobs(t, false):
+	for f: Structure in world.rules.fobs(t, false):
 		n += FOB_PTS
 	return n
 

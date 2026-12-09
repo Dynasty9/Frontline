@@ -69,7 +69,7 @@ static func _teams(q: Squad) -> Array:
 	for m in q.members:
 		if m.can_take_orders() and not m.detached and m.task == "" and m.mounted == null:
 			mems.append(m)
-	mems.sort_custom(func(a, b): return a.eid < b.eid)
+	mems.sort_custom(func(a, b) -> bool: return a.eid < b.eid)
 	var a := []
 	var b := []
 	for i in mems.size():
@@ -285,7 +285,7 @@ static func can_clear(q: Squad) -> bool:
 				cands.append(m)
 		if cands.is_empty():
 			return false
-		cands.sort_custom(func(a, b): return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
+		cands.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
 		q.bt_clear = [st, door, cands[0], cands[1] if cands.size() > 1 else null]
 		return true
 	return false
