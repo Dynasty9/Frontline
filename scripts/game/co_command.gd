@@ -581,9 +581,16 @@ func _rpc_ping_req(kind: String, pos: Vector3, eid: int) -> void:
 
 ## (server) A ping from `from`: checked, then passed to his side.
 func _ping_from(from: int, kind: String, pos: Vector3, eid: int) -> void:
-	var team := world.team_of_peer(from)
 	if not kind in PING_KINDS or not (is_finite(pos.x) and is_finite(pos.z)) or not _mark_ok(from):
 		return
+	# (an AI ally answers it: kept with the battle's orders, once it's let through)
+	world.log_input(from, {"t": "@ping", "kind": kind, "pos": pos, "eid": eid})
+	take_ping(from, kind, pos, eid)
+
+
+## (server) A ping let through (OrderFeed gives one again from a battle's orders).
+func take_ping(from: int, kind: String, pos: Vector3, eid: int) -> void:
+	var team := world.team_of_peer(from)
 	pos = Vector3(clampf(pos.x, -MapDims.HALF, MapDims.HALF), 0.0, clampf(pos.z, -MapDims.HALF, MapDims.HALF))
 	# only something his side can see right now may be marked
 	var e: Entity = world.entity(eid) if eid != 0 else null

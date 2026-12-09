@@ -176,7 +176,8 @@ jobs:
     needs: plan
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # (every platform's game has the extension: a replay plays back exactly only where the same sums are done)
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -273,6 +274,7 @@ jobs:
           unzip -l build/Frontline-macos.zip | grep -E ' Frontline\.app/Contents/Resources/Frontline\.pck$'
           zipinfo build/Frontline-macos.zip Frontline.app/Contents/MacOS/Frontline | grep -E '^-rwx'
           test -s build/windows/frontline_sim.dll && test -s build/linux/libfrontline_sim.so
+          unzip -l build/Frontline-macos.zip | grep -E 'libfrontline_sim\.dylib$'
           chmod +x build/linux/Frontline.x86_64
           for d in windows linux web; do cp LICENSE build/$d/; (cd build/$d && zip -q -9 -r ../Frontline-$d.zip .); done
           zip -q -j build/Frontline-macos.zip LICENSE

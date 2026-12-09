@@ -177,7 +177,7 @@ func _tend_hint() -> void:
 ## rest is the launcher's own), as its lobby's settings.
 func _battle_settings(cfg: Dictionary) -> Dictionary:
 	var out := cfg.duplicate(true)
-	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
+	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output", "record_replay"]:
 		out.erase(key)
 	out["local_server"] = true
 	out["drop_in"] = false
@@ -364,6 +364,9 @@ func start_child(path: String) -> void:
 		_fail_child("Incompatible local server configuration")
 		return
 	_config = parsed
+	if _config.has("record_replay"):
+		# (a test: where the battle's recording and orders go, as --record-replay says)
+		get_tree().root.get_node("Main").get("args")["record-replay"] = String(_config.record_replay)
 	_took_ahead = false
 	token = String(_config.token)
 	parent_pid = int(_config.parent_pid)

@@ -1,69 +1,191 @@
 extends Node
-## Plays a benchmark battle again from its orders (--play-orders=FILE, the file
-## --record-orders kept). main.gd has already set the battle up from the file's
-## first line (its seed, map, sides and levels), so the same battle starts; this
-## gives the bot sides' orders at the ticks they were given then. Everything
-## else (the AI commanders, every soldier's and crew's own drills) follows from
-## the seed, so the battle comes out exactly as it was played, and a few KB of
-## orders stand in for a recording of hundreds of MB. Watched in a window it is
-## the battle itself; headless with --record-replay it makes the recording the
-## website's viewer plays, when one is wanted.
+## Plays a battle again from its orders (--play-orders=FILE: a .flr file
+## BattleOrders kept, or a benchmark battle's --record-orders file). main.gd has
+## already set the battle up from the file's first line (its start settings, or
+## for an older benchmark file the command line it was started with), so the
+## same battle starts; this gives every input a person or program gave, at the
+## ticks they were given. Everything else (the AI commanders, every soldier's
+## and crew's own drills) follows from the seed, so the battle comes out exactly
+## as it was played.
+##
+## A battle kept with its start settings is driven here, a tick a physics
+## frame (World.driven), each tick as long as the one it was played with (the
+## speed it was played at changes that). Headless with
+## --record-replay it makes the recording the replay viewer watches while it's
+## being made (main.watch_orders), and quits at the battle's end:
+##   ORDERFEED done t=612.0 ticks=18360 orders=211
 ##
 ## --check-replay=FOLDER compares every soldier and vehicle, at each of a
 ## recording's checkpoints, with what was recorded when the battle was played:
 ##   ORDERFEED checkpoint t=12.0 same=840 differ=0 missing=0
 ## and at the end ORDERFEED done checkpoints=N diverged_at=T|never (and quits).
 
+## How long a battle won is played on, so its recording shows the end.
+const AFTER_END_TICKS := 90
+
 var main: Node
-var orders: Array = []  # [tick, peer, order], in the order given
+var head := {}
+var orders: Array = []  # [tick, peer, input], in the order given
+var own: Array = []  # the host's own player's hands: given after the vehicles' (World.late_hook)
+var speeds: Array = []  # [tick, dt]: from that tick on, each tick covers dt
 var names: Array = []
+var idle := 0
+var idle_dt := 0.0
+var end_tick := -1
+var end_winner := -1
+var dt := 0.033333335
 var checkpoints: Dictionary = {}  # battle time in ticks -> {eid: snapshot bytes}
 var last_time := -1.0
 var next := 0
+var next_own := 0
+var next_speed := 0
 var checked := 0
 var diverged := -1.0
 var hooked := false
+var drive := false
+var done := false
+var won_at := -1
 
 
 func _ready() -> void:
 	var f := FileAccess.open(String(main.args.get("play-orders", "")), FileAccess.READ)
 	if f == null:
 		return
-	var head = JSON.parse_string(f.get_line())
-	names = head.get("names", []) if head is Dictionary else []
+	var parsed: Variant = JSON.parse_string(f.get_line())
+	head = parsed if parsed is Dictionary else {}
+	names = head.get("names", [])
+	drive = head.has("settings")
+	dt = World.SIMULATION_STEP
+	var last := 0
 	while not f.eof_reached():
 		var line := f.get_line()
 		if line.is_empty():
 			continue
-		var o = JSON.to_native(JSON.parse_string(line))
-		if o is Array and o.size() == 3 and o[2] is Dictionary:
-			orders.append(o)
+		var o: Array = BattleOrders.parse_line(line)
+		if o.is_empty():
+			continue
+		var d: Dictionary = o[2]
+		var at := int(o[0])
+		last = maxi(last, at)
+		match String(d.get("t", "")):
+			"@idle":
+				idle = int(d.n)
+				idle_dt = float(d.dt)
+			"@dt":
+				speeds.append([at, float(d.dt)])
+			"@at":
+				pass
+			"@end":
+				end_tick = at
+				end_winner = int(d.get("winner", -1))
+			"@pilot":
+				if bool(d.get("own", false)):
+					own.append(o)
+				else:
+					orders.append(o)
+			_:
+				orders.append(o)
+	if end_tick < 0:
+		# (the game stopped without saying how the battle ended: as far as it was played)
+		end_tick = last
 	if main.args.has("check-replay"):
 		_load_checkpoints(String(main.args["check-replay"]))
-	print("ORDERFEED orders=%d version=%s" % [orders.size(), head.get("version", "?") if head is Dictionary else "?"])
+	print("ORDERFEED orders=%d version=%s" % [orders.size() + own.size(), head.get("version", "?")])
 
 
 func _process(_dt: float) -> void:
-	var world = main.get("world")
+	var world: World = main.get("world")
 	if hooked and not (world and is_instance_valid(world)):
 		# (back at the menu: this battle is over)
 		queue_free()
 		return
-	if world and is_instance_valid(world) and not world.tick_hook.is_valid():
+	if not (world and is_instance_valid(world)) or not world.srv:
+		return
+	if not hooked:
 		hooked = true
 		world.tick_hook = _before_tick.bind(world)
+		world.late_hook = _late.bind(world)
+		world.driven = drive
+		world.child_rules = bool(head.get("child", false))
 		for t in mini(2, names.size()):
 			BotView.name_side(world, t, String(names[t]))
 
 
-## At the start of each tick: the orders given since the last one (an order is
+## One tick a physics frame, as the battle was played: the sim's rays see the
+## physics world as stepped since the last tick (one step a tick, more than
+## one and things moved in it can't be seen where they are). Headless with
+## --fixed-fps the frames come as fast as the computer goes.
+func _physics_process(_dt: float) -> void:
+	var world: World = main.get("world")
+	if not hooked or not drive or done or not (world and is_instance_valid(world)) or world.building or not world.loaded:
+		return
+	if idle > 0:
+		# (the ticks the battle's host ran holding the battle for its player to load)
+		world._local_loading = true
+		world._simulate(idle_dt)
+		world._local_loading = false
+		idle -= 1
+		return
+	while next_speed < speeds.size() and int(speeds[next_speed][0]) <= world.battle_ticks:
+		dt = float(speeds[next_speed][1])
+		next_speed += 1
+	world._simulate(dt)
+	if not is_instance_valid(world) or done:
+		return
+	if world.winner >= 0 and won_at < 0:
+		won_at = world.battle_ticks
+	if (won_at >= 0 and world.battle_ticks >= won_at + AFTER_END_TICKS) or (end_winner < 0 and world.battle_ticks >= end_tick and won_at < 0):
+		_finish(world)
+
+
+## At the start of each tick: the inputs given since the last one (an input is
 ## logged with the ticks done when it came), after checking the state they found.
 func _before_tick(world: World) -> void:
 	if not checkpoints.is_empty() or last_time >= 0.0:
 		_check(world)
 	while next < orders.size() and int(orders[next][0]) <= world.battle_ticks:
-		world.execute_cmd(int(orders[next][1]), (orders[next][2] as Dictionary).duplicate(true))
+		_give(world, int(orders[next][1]), (orders[next][2] as Dictionary).duplicate(true))
 		next += 1
+
+
+func _late(world: World) -> void:
+	while next_own < own.size() and int(own[next_own][0]) <= world.battle_ticks:
+		_give(world, int(own[next_own][1]), own[next_own][2])
+		next_own += 1
+
+
+func _give(world: World, peer: int, d: Dictionary) -> void:
+	match String(d.get("t", "")):
+		"@pilot":
+			world.pilot.take_input(peer, int(d.eid), d.data)
+		"@ping":
+			world.coop.take_ping(peer, String(d.kind), d.pos, int(d.eid))
+		"@joined":
+			Net.players[peer] = (d.get("player", {}) as Dictionary).duplicate(true)
+			world.player_joined(peer, int(d.team), String(d.name), int(d.get("reclaim", 0)))
+		"@left":
+			Net.players.erase(peer)
+			world.player_left(peer, int(d.team), String(d.name))
+		"@rejoined":
+			Net.players[peer] = (d.get("player", {}) as Dictionary).duplicate(true)
+			world.player_rejoined(peer, int(d.old), int(d.team), String(d.name))
+		"@name":
+			BotView.name_side(world, int(d.side), String(d.name))
+		_:
+			world.execute_cmd(peer, d)
+
+
+## The battle has been played to where it ended: its recording finished, and
+## (a process started to make it) the game quits.
+func _finish(world: World) -> void:
+	done = true
+	print("ORDERFEED done t=%.1f ticks=%d orders=%d" % [world.time, world.battle_ticks, next + next_own])
+	if world.recording:
+		world.recording.flush(true)
+	if main.args.has("check-replay"):
+		_report_check()
+	if DisplayServer.get_name() == "headless":
+		TestRun.quit(get_tree())
 
 
 func _check(world: World) -> void:
@@ -72,16 +194,22 @@ func _check(world: World) -> void:
 		_compare(world, checkpoints[key])
 		checkpoints.erase(key)
 	if world.time >= last_time + 0.01 or world.winner >= 0:
-		print("ORDERFEED done checkpoints=%d diverged_at=%s orders_given=%d/%d" % [checked, "never" if diverged < 0 else "%.1f" % diverged, next, orders.size()])
-		last_time = -1.0
-		checkpoints.clear()
+		_report_check()
 		TestRun.quit(get_tree())
 
 
+func _report_check() -> void:
+	if last_time < 0.0:
+		return
+	print("ORDERFEED done checkpoints=%d diverged_at=%s orders_given=%d/%d" % [checked, "never" if diverged < 0 else "%.1f" % diverged, next + next_own, orders.size() + own.size()])
+	last_time = -1.0
+	checkpoints.clear()
+
+
 func _load_checkpoints(folder: String) -> void:
-	var index = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("index.json")))
-	for entry in (index.get("chunks", []) if index is Dictionary else []):
-		var body = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % int(entry.sequence))))
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("index.json")))
+	for entry: Variant in (index.get("chunks", []) if index is Dictionary else []):
+		var body: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % int(entry.sequence))))
 		var chunk := _decode(body if body is Dictionary else {})
 		if chunk.is_empty():
 			push_error("ORDERFEED: unreadable part %d of %s" % [int(entry.sequence), folder])
@@ -92,7 +220,7 @@ func _load_checkpoints(folder: String) -> void:
 
 func _compare(world: World, recorded: Dictionary) -> void:
 	var live: Array = []
-	for e in world.soldiers + world.vehicles:
+	for e: Entity in world.soldiers + world.vehicles:
 		if not e.gone:
 			live.append(e)
 	var now := _records(world._build_snapshot(live, -1))
@@ -131,5 +259,5 @@ func _decode(body: Dictionary) -> Dictionary:
 		return {}
 	var raw := Marshalls.base64_to_raw(body.data).decompress(size, FileAccess.COMPRESSION_ZSTD)
 	# (data only: bytes_to_var never makes objects)
-	var value = bytes_to_var(raw)
+	var value: Variant = bytes_to_var(raw)
 	return value if value is Dictionary else {}

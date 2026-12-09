@@ -18,8 +18,19 @@ var battle_ticks := 0
 ## Called at the start of every battle tick on the host, before anything moves
 ## (OrderFeed: a battle played again from its orders).
 var tick_hook := Callable()
-## --record-orders: every order the bot sides give, one JSON line each (BotApi opens it).
-var order_log: FileAccess
+## Called on the host right after the players' vehicles have been given their
+## controls for the tick (OrderFeed: a host's own player's hands, played again).
+var late_hook := Callable()
+## The battle as its set-up and every player's input (BattleOrders): kept for
+## every battle the host records, from which it plays again exactly.
+var orders: BattleOrders
+## The battle's ticks are run by something else (OrderFeed, re-simulating a
+## battle from its orders as fast as it goes), not by the physics clock.
+var driven := false
+## A battle simulated for one player in a process of its own (LocalServer.child),
+## or one played again from such a battle's orders: a player who drops out
+## keeps his forces for when he's back.
+var child_rules := LocalServer.child
 var srv := false
 var has_view := true
 var local_peer := 1
@@ -561,6 +572,8 @@ func build() -> void:
 		recording = BattleRecording.new()
 		recording.world = self
 		add_child(recording)
+	if srv and main != null and not main.args.has("play-orders") and (recording or main.args.has("record-orders")):
+		orders = BattleOrders.open(self, String(main.args.get("record-orders", BattleOrders.path_for(self))))
 
 
 var _routed := false  # the cover and the routes are worked out (_ground_and_routes)
@@ -948,6 +961,8 @@ func _sweep_graveyard() -> void:
 
 
 func _exit_tree() -> void:
+	if orders:
+		orders.end(self, -1)  # (left before the end: the battle stops here)
 	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
@@ -1427,6 +1442,8 @@ func say(e: Entity, text: String) -> void:
 # --- server tick ------------------------------------------------------------------
 
 func _physics_process(dt: float) -> void:
+	if driven:
+		return
 	# Physical contacts need smaller steps than the battle AI and replication.
 	var step := SIMULATION_STEP * Engine.time_scale
 	if step <= 0.0: return
@@ -1471,6 +1488,8 @@ func _simulate(dt: float) -> void:
 		return
 	# A private battle begins once its renderer has built the initial world.
 	# Network flushing continues, so loading never advances combat unseen.
+	if orders:
+		orders.tick(self, dt, _local_loading)
 	if _local_loading:
 		_flush()
 		return
@@ -1491,6 +1510,8 @@ func _simulate(dt: float) -> void:
 	combat.land_cannon_rounds()
 	if pilot:
 		pilot.host_tick()
+		if late_hook.is_valid():
+			late_hook.call()
 		pilot.local_tick(dt)
 	for e in soldiers.duplicate():
 		if not e.gone:
@@ -2693,8 +2714,16 @@ func declare_winner(t: int) -> void:
 	report = battle.report(-1)
 	if recording and not recording.replay_id.is_empty():
 		report["replay"] = recording.replay_id
+	if orders:
+		orders.end(self, t)
+	# every player takes the battle's replay home with the report, as
+	# StarCraft's do (a local battle's player has it already: it's his computer)
+	var sent := report
+	if orders and not child_rules:
+		sent = report.duplicate()
+		sent["orders"] = orders.packed()
 	for p in ready_peers:
-		rpc_id(p, "_rpc_report", report)
+		rpc_id(p, "_rpc_report", sent)
 	game_ended.emit(t)
 	_record()
 	if hud:
@@ -2733,6 +2762,10 @@ func _rpc_report_req() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_report(d: Dictionary) -> void:
+	if d.has("orders"):
+		d = d.duplicate()
+		BattleOrders.keep(d.orders)
+		d.erase("orders")
 	report = d
 	report_updated.emit()
 
@@ -3044,6 +3077,7 @@ func send_cmd(d: Dictionary) -> void:
 	if hud and not (d.get("vehicles", []) as Array).is_empty() and (d.get("squads", []) as Array).is_empty():
 		hud.vehicle_ack(d)  # (squads answer when their order arrives back: Hud._track_orders)
 	if srv:
+		log_input(local_peer, d)
 		execute_cmd(local_peer, d)
 	else:
 		_rpc_cmd.rpc_id(1, d)
@@ -3053,7 +3087,17 @@ func send_cmd(d: Dictionary) -> void:
 func _rpc_cmd(d: Dictionary) -> void:
 	if not srv:
 		return
+	log_input(multiplayer.get_remote_sender_id(), d)
 	execute_cmd(multiplayer.get_remote_sender_id(), d)
+
+
+## (host) An input that reaches the battle from outside it, a player's or a
+## program's, kept with the battle's orders (BattleOrders) before anything
+## reads or changes it. Orders the battle gives itself (the AI commanders, a
+## mission's or the tutorial's autopilot) follow from the seed, so aren't kept.
+func log_input(peer: int, d: Dictionary) -> void:
+	if orders:
+		orders.input(self, peer, d)
 
 
 ## Human commanders share every unit on their side. The AI keeps its own
@@ -3102,10 +3146,6 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		return
 	if recording:
 		recording.order(peer, d)
-	if order_log and peer < 0 and (-1 - peer) in Net.settings.get("bot_sides", []):
-		# (before anything reads or changes it: the order exactly as it was given, at this tick)
-		order_log.store_line(JSON.stringify(JSON.from_native([battle_ticks, peer, d])))
-		order_log.flush()
 	if not srv:
 		return
 	if String(d.get("t", "")) in GodMode.ORDERS:
@@ -3478,11 +3518,21 @@ func _centroid(sqs: Array, vehs: Array) -> Vector3:
 
 
 func _on_player_joined(id: int, team: int, pname: String) -> void:
+	var reclaim := LocalServer.disconnected_peer if child_rules else 0
+	log_input(id, {"t": "@joined", "team": team, "name": pname, "reclaim": reclaim, "player": Net.players.get(id, {})})
+	if child_rules:
+		LocalServer.disconnected_peer = 0
+	player_joined(id, team, pname, reclaim)
+
+
+## A player has come into the battle; `reclaim`, a local battle's player back
+## under a new connection: what was his (peer `reclaim`) is his again.
+func player_joined(id: int, team: int, pname: String, reclaim: int) -> void:
 	if recording:
 		recording.order(id, {"t": "player_joined", "team": team, "name": pname})
 
-	if LocalServer.child and LocalServer.disconnected_peer != 0:
-		var old := LocalServer.disconnected_peer
+	if reclaim != 0:
+		var old := reclaim
 		for sq in squads.values():
 			if sq.owner == old:
 				sq.owner = id
@@ -3492,7 +3542,6 @@ func _on_player_joined(id: int, team: int, pname: String) -> void:
 				push_props(e, {"owner": id})
 		if mission:
 			mission.owner_changed(old, id)
-		LocalServer.disconnected_peer = 0
 		return
 	battle.joined(id, team)
 	if mission:
@@ -3562,13 +3611,18 @@ func give_vehicle(v: Vehicle, to: int) -> void:
 
 
 func _on_player_left(id: int, team: int, pname: String) -> void:
+	log_input(id, {"t": "@left", "team": team, "name": pname})
+	player_left(id, team, pname)
+
+
+func player_left(id: int, team: int, pname: String) -> void:
 	if recording:
 		recording.order(id, {"t": "player_left", "team": team, "name": pname})
 	ready_peers.erase(id)
 	pilot.peer_left(id)
 	known.erase(id)
 	_unrevealed.erase(id)
-	if LocalServer.child:
+	if child_rules:
 		return  # the authenticated launcher can reclaim exactly these forces
 	if team < 0:
 		send_msg(-1, "system", "%s left the game." % pname)
@@ -3606,9 +3660,14 @@ func _on_player_left(id: int, team: int, pname: String) -> void:
 ## an AI that only stood in for a side left without commanders hands back
 ## command too (with all it was holding).
 func _on_player_rejoined(id: int, old_id: int, team: int, pname: String) -> void:
-	if LocalServer.child:
+	if child_rules:
 		_on_player_joined(id, team, pname)
 		return
+	log_input(id, {"t": "@rejoined", "old": old_id, "team": team, "name": pname, "player": Net.players.get(id, {})})
+	player_rejoined(id, old_id, team, pname)
+
+
+func player_rejoined(id: int, old_id: int, team: int, pname: String) -> void:
 	var keep: Dictionary = away_forces.get(old_id, {})
 	away_forces.erase(old_id)
 	battle.rejoined(old_id, id, team)

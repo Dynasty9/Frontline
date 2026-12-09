@@ -186,6 +186,7 @@ static func act(w: World, team: int, orders: Array) -> Array:
 		var supply0 := w.rules.supply_total(team)
 		var n0 := w.structures.size()
 		var q0: int = st.queue.size() if st is Structure else 0
+		w.log_input(peer, d)
 		w.execute_cmd(peer, d)
 		match t:
 			"build":
