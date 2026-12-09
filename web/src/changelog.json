@@ -1,6 +1,849 @@
 {
   "releases": [
     {
+      "version": "2.5.0",
+      "tag": "v2.5.0",
+      "name": "The AI commander bridges rivers in its way",
+      "date": "2026-12-09",
+      "summary": "When a river with no standing bridge cuts the computer commander off from what it means to attack, its engineers throw a field bridge across from the nearest FOB.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.5.0",
+      "pull_requests": [
+        404,
+        423,
+        433,
+        434,
+        435,
+        436,
+        437,
+        439,
+        441,
+        442,
+        444,
+        445,
+        446,
+        447,
+        448,
+        449,
+        450,
+        451,
+        452,
+        453,
+        454,
+        455,
+        456,
+        457,
+        458,
+        459,
+        460,
+        461,
+        462,
+        467,
+        469,
+        472,
+        474,
+        475,
+        476,
+        480,
+        481,
+        482,
+        491,
+        493,
+        495,
+        497,
+        498,
+        499,
+        501,
+        506
+      ],
+      "entries": [
+        {
+          "slug": "ai-bridges-rivers",
+          "title": "The AI commander bridges rivers in its way",
+          "kind": "new",
+          "summary": "When a river with no standing bridge cuts the computer commander off from what it means to attack, its engineers throw a field bridge across from the nearest FOB.",
+          "body": "- The AI looks for a way to its target. If there's none, or only a long way round, its engineers put up a field bridge at the narrowest deep water near its front FOB, on the side facing the target.\n- It puts up one at a time, and only when it can spare the supply.\n- A field bridge now has to cross deep water somewhere along its length. Before, one could be laid along the river's shallow edge instead of across it.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "ai-holds-river-bridges",
+          "title": "The AI commander holds its river crossings",
+          "kind": "new",
+          "summary": "The computer commander rigs the bridges on its side of the map to blow, fires them when you come at them, and mends them once you've gone.",
+          "body": "- Once its base is up, the AI's engineers go out to the bridges on its side of the map, within 500 m of its bases, and rig them to blow one at a time. The charges stay armed and are not fired yet. Base building comes first, so with a single engineer team this waits until the base has nothing to build.\n- When your armour, or a few of your men, come at a rigged bridge from the far bank, the AI fires the charges and the middle drops into the river. It holds off while its own troops are still on the bridge.\n- If you reach a bridge it hasn't rigged yet, any free engineers try to blow it on the spot.\n- A bridge that's been dropped near its bases is mended once the bank has been quiet for half a minute, and then rigged again.\n- Recruit commanders don't do any of this.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "bridges-brought-down-and-built",
+          "title": "Bridges can be brought down, mended and built",
+          "kind": "new",
+          "summary": "Enough shells or bombs drop a bridge's middle into the river and cut the crossing until engineers mend it. Engineers can also throw a field bridge across a river themselves.",
+          "body": "- **Bringing a bridge down:** rifle fire and grenades only chip a bridge. Shells and bombs drop its middle spans into the river. A rope bridge goes to the first shell; an old stone arch takes the most.\n- **Whatever is on it falls too:** men go into the water and swim for the bank. A vehicle goes to the bottom, and its crew swims out.\n- **The crossing is gone** until it's mended. Troops and vehicles go round by the next bridge or ford, and boats can pass where it stood.\n- **Mending:** select engineers of either side and right-click a fallen bridge. They work from the banks, and a stone bridge takes longest.\n- **Field Bridge** (in the engineers' build menu, 180 supply): click on a river and it lies square across, up to 60 m. Coalition engineers launch a Bailey panel bridge and Rebel engineers float a pontoon bridge. It reaches further across as they work. Once it's up, anyone can cross it, and it can be brought down like any other bridge.\n- A harbour quay can't be brought down.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/bridge-down.jpg",
+              "caption": "A road bridge after a stick of bombs: a stub left on each bank, the middle spans down in the river"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-going-up.jpg",
+              "caption": "Coalition engineers launching a Bailey field bridge out from their bank"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-across.jpg",
+              "caption": "The field bridge across: a humvee has just driven over it, and the road bridge beyond is mended, its engineers still on it"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "engineers-blow-bridges",
+          "title": "Engineers can blow bridges",
+          "kind": "new",
+          "summary": "Select engineers, press Blow bridge and click a bridge. They lay charges under its middle, pull back up the road, and bring it down.",
+          "body": "- **Blow bridge** is on the engineers' command card (key V). Click any bridge, yours, the enemy's or one that belongs to nobody.\n- The engineers go out onto the middle spans and lay the charges. Three engineers rig a rope bridge in about ten seconds, a road bridge in about half a minute, and an old stone bridge in about forty. The rest of their squad waits up the road.\n- Once the charges are set, everyone pulls back past the end of the bridge. After a 10-second fuse the middle drops into the river. Anyone still on it is caught in the blast, and any vehicle on it goes in.\n- If enemy engineers start rigging the same bridge, the charges already laid are lost and the work starts over.\n- A bridge that's been blown can be mended like one that was bombed.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "facing-orders",
+          "title": "Tell vehicles which way to face",
+          "kind": "new",
+          "summary": "Drag out a move order and your tanks and armoured cars now end it facing that way too, keeping their front armour towards it: they back in, or drive in and turn, whichever shows the enemy less of their sides and rear. A ghost of each hull shows where it will stop and how it will get there.",
+          "body": "- **Facing for vehicles:** hold the right button where they're to go and drag the way they're to face, as for\n  infantry. Vehicles used to ignore the facing; now they finish the move turned that way, and their turrets watch\n  that way while they drive.\n- **Backing in or driving round:** the crew weighs the ways of getting there. For a short move with the enemy\n  behind where it's going, a tank backs away with its front plate towards the threat instead of turning its thin\n  rear to it; for a longer one it turns, drives there and swings round at the end. Wheeled vehicles, which can't\n  turn on the spot, line up their last stretch so they arrive the right way round.\n- **See it before you let go:** while you drag, a broad arrow on the ground shows the facing, each vehicle's ghost\n  sits where it will stop with its front plate marked, and a dashed route says **Drive in**, **Reverse in** or\n  **Turn in place**. The infantry's cover markers each show which way that man will face.\n- **Into the trench:** a move order on a trench now puts the squad down on its fire step, spread along the bays\n  that face the way you dragged, instead of in a ring round the spot with most of them on the open ground beside\n  it. A right-click on a trench that's been shelled moves them into it rather than setting them to repair it.\n  The cover markers show the fire-step places before you let go.\n- A tank halted with a facing (or watching a threat) now swings round on the spot at its proper speed; it used to\n  creep round a degree a second.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/facing-orders/reverse.jpg",
+              "caption": "A tank told to pull back past the riflemen while facing east: its ghost, the blue dashed route and REVERSE IN say it will back there, front plate towards the threat, while the rifle squad's men show the way each will face"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/facing-orders/drive.jpg",
+              "caption": "Sent forward to face west, the same tank will drive there nose first and turn on the spot when it arrives"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "god-mode",
+          "title": "God mode: set the scene yourself",
+          "kind": "new",
+          "summary": "Type god in the console and put soldiers, squads, vehicles and finished buildings of either side wherever you click, turned the way you like, or take them off the field again. New win, lose, supply and research commands end the battle, top up your FOBs or finish your research.",
+          "body": "- **Open it from the console:** press the key under Esc, type `god` and press Enter. `god` again, or Esc, closes it.\n- **Pick and place:** choose Coalition or Rebels, then Soldier, Squad, Vehicle or Building, then one from the list\n  (vehicles by type, buildings bases first, then defences). Each click on the ground puts one down, and the panel\n  says what it is. Your own side's units are yours to command; the other side's go to its\n  commander. A vehicle that carries troops arrives with them aboard, and boats only go on water.\n- **Buildings and defences go up finished,** no engineers, supply or nearby FOB needed. The ground still has to\n  take them: the footprint turns dark, and the panel says why, where it can't go (too steep, in the water, on top\n  of something). Trenches are still dug the usual way.\n- **Turn it first:** R (or Shift + the mouse wheel) turns what you're about to place, a sixteenth of a circle at\n  a time; Shift + R turns it back.\n- **Take units off:** right-click a soldier or vehicle, or point at it and press Delete. With nothing picked, a\n  left click removes too.\n- **Hold the battle still** with the panel's Pause button (or the usual pause key) while you set things up.\n- **See everything:** while god mode is on you see both sides, fog of war or not.\n- **Win, lose, supply, research:** `win` and `lose` end the battle there and then (a mission counts as\n  accomplished or failed), `supply 500` shares that much supply among your FOBs (1000 if you give no number), and\n  `research armor` finishes a step of the doctrine tree (and what it needs) while `research all` finishes the lot.\n  Add `rebels` or `coalition` to supply or research a particular side. The panel has **Research all** and\n  **+1000 supply** buttons for the side it's showing.\n- **Solo and multiplayer:** god mode and these commands work in any battle, multiplayer included (not a replay).\n  In multiplayer everyone is told when someone turns god mode on, ends the battle or hands out supply, and the\n  Pause button only works in a battle you're playing alone. Every key can be changed in Settings > Controls,\n  under God mode.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/god-mode/editor.jpg",
+              "caption": "God mode's panel on the right, a Rebel bunker picked: its footprint on the ground shows where it goes and which way it will face, and the panel what it is."
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "many-kinds-of-bridge",
+          "title": "Bridges of every kind, and footbridges for infantry",
+          "kind": "new",
+          "summary": "The river is crossed by stone arch, steel truss, timber trestle, Bailey and pontoon bridges, not one concrete design. A footbridge in each half gives infantry a crossing no vehicle can follow.",
+          "body": "- **The main road** crosses the river on a concrete girder bridge or a riveted steel truss.\n- **Each village lane** crosses on a different one of these: an old stone arch bridge with cutwaters and refuges, a farm's timber trestle, a Bailey panel bridge or a pontoon bridge. Every one of them carries a tank.\n- **Footbridges**: away from the roads and fords, each half of the map gets a steel footbridge or a rope-and-plank suspension bridge. Infantry cross them like any bridge. Vehicles can't, so they go round by a road bridge.\n- **Cover on the deck**: stone and concrete parapets, a truss's lower chords and a Bailey's panels stop bullets. Timber and rope rails don't.\n- Which kind each crossing gets changes from one map to the next.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/road-bridges.jpg",
+              "caption": "Road bridges: a stone arch, a steel through truss, a timber trestle and a Bailey panel bridge"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/more-bridges.jpg",
+              "caption": "A pontoon bridge, a steel footbridge with a squad crossing, a rope-and-plank suspension footbridge, and the concrete girder bridge"
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/lane-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/lane-after.jpg",
+              "caption": "A village lane's crossing on the same map: the concrete bridge every crossing used to have, now an old stone arch bridge."
+            }
+          ]
+        },
+        {
+          "slug": "rig-bridges",
+          "title": "Rig a bridge now, blow it later",
+          "kind": "new",
+          "summary": "Engineers can lay the charges on a bridge and leave them ready, then you fire them the moment the enemy comes.",
+          "body": "- **Rig bridge** (Shift+V) is on the engineers' command card. Click a bridge, and they lay the charges and pull back, but the bridge stays up.\n- When the enemy comes, select engineers, press **Blow bridge** and click the rigged bridge. It goes two seconds later.\n- Only your side knows the bridge is rigged, and only your side can fire it. The pointer shows RIGGED over it.\n- This is how the AI commander holds its own rivers.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "rip-rap-on-the-banks",
+          "title": "Rip rap on the river banks and the harbour",
+          "kind": "new",
+          "summary": "Banks where the water bites are armoured with loose quarry stone: the outside of the river's tight bends, round every bridge's ends, at the fords and along the shore by the harbour. It's rough going, and a man lying among the stones is harder to hit.",
+          "body": "- **Where:** the outer bank of every tight bend, both ends of every bridge, both approaches of each ford, and some\n  40 m of shore either side of the harbour quay - the places a real engineer would armour against the current and\n  the waves.\n- **What it looks like:** angular grey, ochre and dark stone, the biggest blocks at the waterline, dark and\n  weed-stained where the water laps them, with the odd lump of broken concrete. At a bridge the stone runs up to the\n  deck and on under it. Shell holes in the bank take the stones down with them, and no grass grows up through them.\n- **Moving:** men cross it at about two thirds of their pace, and vehicles slower still (wheels worse than tracks);\n  routes go round it where they can.\n- **Cover:** lying down among the stones a man is harder to hit, and men looking for cover will go to ground there.\n  Standing, they hide little. Hover over it to see \"Rip rap\" and its cover.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-browser.jpg",
+              "caption": "The same bend in the browser version of the game"
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-after.jpg",
+              "caption": "The outside of a bend in the river, armoured with stone from the water's edge up the bank"
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bridge-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bridge-after.jpg",
+              "caption": "Stone round a bridge's ends on both banks, up to the deck and on under it"
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/harbour-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/harbour-after.jpg",
+              "caption": "The shore either side of the harbour quay"
+            }
+          ]
+        },
+        {
+          "slug": "soldier-memories",
+          "title": "Men who remember the battle",
+          "kind": "new",
+          "summary": "Soldiers now make friends, remember what happened and talk about it later, harden or break over a fight, hesitate under fire, mourn their dead and sometimes show mercy, with a small mark over a man's head when he feels it.",
+          "body": "- **Buddies:** men who talk in a quiet spell can become friends. A man goes for his wounded buddy under heavier\n  fire, follows him through the door, shouts his name if he falls, and in the first quiet walks over and kneels\n  by him a moment.\n- **They remember:** first kills, men lost, rescues under fire, a grenade smothered, a negligent discharge, a shot\n  deer, a house cleared - and bring it up in later chats (\"Still can't believe Dorsey's gone.\" \"Don't. Not now.\").\n- **A fight changes a man:** come through whole and he's a little steadier; lose friends and come out worn to the\n  bone and something gives. Over a battle a nervous kid can harden into a steady soldier, and a steady one can\n  break.\n- **Small human moments:** a nervous man told to move out under heavy fire hesitates a beat (\"Wait... okay.\n  Going.\"), and a medic with a heart may patch up a wounded enemy once the shooting stops, who then holds his fire.\n- **You can see what they feel:** a small mark floats over a man's head for a few seconds - a tear for grief, a\n  start of fear, a chevron when he finds his nerve, a scribble when he's shaken, a cross for mercy.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "soldier-personalities",
+          "title": "Every soldier is his own man",
+          "kind": "new",
+          "summary": "Each soldier now has a background and a temper that shape what he says, how fear takes him, the risks he'll run and when he gives up, with hundreds of new lines for breaching, being hit, losing a friend and more.",
+          "body": "- **Backgrounds:** farm boys, city kids, college grads, career soldiers, tradesmen and reservists on the Coalition's\n  side; shepherds, street kids, students, old fighters, shopkeepers and villagers on the Rebels'. Each leans a man\n  towards a temper: steady, brave, reckless, cautious, nervous or cold. Select one of your men to see who he is.\n- **It shows in the fight:** steady men are slower to be pinned and shake it off sooner; nervous ones go to ground\n  faster and give up sooner when left alone; brave and caring men run out for the wounded under heavier fire and\n  are the ones who throw themselves on a grenade; cautious men take a longer breath before a door. Squads of\n  steady men hold together longer, and drilled ones rally sooner.\n- **A long fight wears men down:** being wounded and seeing friends killed beside them eats into their nerve until\n  things go quiet again. A man's first kill stays with him, unless he's a career soldier or a cold one.\n- **They talk like themselves:** new lines when stacking on a door, kicking it in, throwing the grenade in, going\n  through and calling the room, when hit, when down, under shellfire, when a mate falls and after a kill - a nervous\n  kid, a career sergeant and a cold-eyed one sound nothing alike, and the reservist thinks of his kids.\n- **The things that really happen:** in a quiet spell a careless man may let a round off by accident and catch it\n  from his sergeant, and a hunter, a reckless man or a cold one may take a shot at a deer, a hare, a rat or a bird\n  in front of him.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "village-pets",
+          "title": "Village dogs and cats",
+          "kind": "new",
+          "summary": "Villages and towns now have dogs and cats. Feed one and it starts to like you; feed it enough and it follows your man about, and stays by him if he falls.",
+          "body": "- **They live there:** two to four dogs and cats round every village and town, wandering about, running from\n  the shooting and from vehicles, and coming over to sit and look up at any man resting nearby.\n- **Feed them:** your soldiers sometimes share their rations with one, the soft-hearted and the farm boys most\n  of all. Playing as your own man, crouch beside one and hold still for a couple of seconds.\n- **A friend for the war:** feed one enough and it follows that man everywhere, bolts when the shooting starts\n  and comes back to him after. A heart shows over them both when it happens. If he's killed, it lies down by him.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "animated-men-in-every-role",
+          "title": "Every soldier moves like a rifleman",
+          "kind": "improved",
+          "summary": "Machine gunners, anti-tank and anti-aircraft men, engineers, medics, mortarmen and commanders on both sides now use the same fully animated soldier as the riflemen, each in his side's camouflage and holding his own weapon, with his launcher, mortar or spade on his back.",
+          "body": "- **What you'll notice:** a squad no longer mixes smoothly animated riflemen with stiffer, differently built\n  specialists. Every man on foot walks, crouches, goes prone, reloads and throws with the same captured motion.\n- **Each keeps his job's kit:** the machine gunners carry their M249 or PKM, the Rebels their AKs, the anti-tank\n  and anti-aircraft men their launchers on their backs (swung onto the shoulder to fire), the engineers their\n  spades and the medics their aid packs and armbands.\n- **Not yet:** vehicle crews, stretcher bearers and the drone operator keep their old models, and men far off in\n  the distance are still drawn from the simpler model.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-close.jpg",
+              "caption": "Closer: the Coalition (back) and Rebels (front), launchers and the spade on their backs, each with his own weapon."
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-after.jpg",
+              "caption": "Every kind of man on foot, Rebels in front and the Coalition behind."
+            }
+          ]
+        },
+        {
+          "slug": "autocannon-bursts",
+          "title": "IFV cannon rounds burst like 25 mm shells, not mortar bombs",
+          "kind": "improved",
+          "summary": "The high-explosive rounds of IFVs, attack helicopters, gunboats and the ZU-23 used to go off as little orange fireballs under tall clouds, so a burst looked like a mortar barrage. Each round is now a crack: a hard white flash, a black puff, fragments and a short fan of earth.",
+          "body": "- **Autocannon bursts:** the high-explosive rounds of the IFVs' 30 mm guns, the attack helicopter's chain gun, the gunboats' 25 mm and the twin 23 mm each\n  went off as a small shell burst with its own fireball and cauliflower cloud, far bigger than a few dozen grams of\n  explosive makes. Now each is a sharp crack with a flash too brief to see more than once, a tight black puff that\n  greys as it drifts, fragments spraying out low, a short fan of earth and a scorched scrape in the grass. A round\n  that bursts in the air (on a man, or programmed over a trench) is the black puff and its fragments alone. What the\n  rounds do is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/autocannon-bursts/bursts-before-after.jpg",
+              "caption": "A 25 mm burst walking across a field, as it lands (top) and a second later (bottom): orange fireballs and a wall of tall clouds before (left); white flashes, black puffs and thrown earth now (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "battlefield-terrain-and-water-cost",
+          "title": "Less rendering work on open ground and water",
+          "kind": "improved",
+          "summary": "Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen.",
+          "body": "On the seeded naval map, the mesh for sunlight on the shallows fell from 4,008 triangles to 264 while covering exactly the same shoreline cells. In a separate software-rendered test with three quarters of the screen showing level terrain, median terrain material rendering time fell from 35.42 ms to 32.99 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "cannon-run-strikes",
+          "title": "An attack plane's gun run tears up the ground",
+          "kind": "improved",
+          "summary": "The 30 mm rounds of an A-10 or Wipeout gun run no longer burst like a string of grenades. Each one throws a white spark and a spike of earth, the burst walks across the ground, and it leaves a long low wall of dust drifting off.",
+          "body": "- **Gun runs:** each 30 mm round from an attack plane's cannon used to go off as a little orange fireball with its own\n  round cloud. Real ones don't: a round goes into the ground and throws a thin spike of earth straight back up, with a\n  white spark from its incendiary or small charge, grit and clods flying, and now and then a round skipping away. A\n  burst now runs across the ground as a zipper of sparks and spikes, and its dust merges into one long, low brown wall\n  that hangs for ten seconds or more as the wind takes it. What the burst does to anything it hits is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/cannon-run-strikes/strafe-before-after.jpg",
+              "caption": "An A-10's burst as it lands (top) and four seconds later (bottom): orange fireballs and a row of round clouds before (left); a running line of sparks and earth spikes now, leaving a long low dust wall (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "cheaper-hud-and-scenery-draws",
+          "title": "Smoother frame rate on large maps",
+          "kind": "improved",
+          "summary": "The squad roster, unit symbols and minimap cost about half as much to draw, and late or ruined building pieces merge into fewer draw calls.",
+          "body": "In paired runs on a 2 km map with 500 units (RTX 3090, 1080p, High), the frame rate rose from 19.8 to about 25.8 FPS and median frame time fell from 45 ms to 35 ms. Draw calls fell from about 9,260 to about 7,200. On a 3 km map the frame rate rose from 20.8 to 22.7 FPS and the slowest 1% of frames fell from 120 ms to 81 ms.\n\nThe roster no longer scans every soldier for every squad, squad symbols and group pips are built without temporary arrays, and the minimap only rebakes when a building is added or removed instead of walking every structure every few seconds. Together these fell from about 3.9 ms to 2.2 ms per frame at 2 km. The minimap's view outline no longer traces four rays across the terrain every frame, which took its drawing from about 1.5 ms to 0.6 ms per frame. Wall and rubble pieces that arrive after their area has been merged now merge into a further block instead of drawing one by one. A wall holed in a fight used to stay out of its block for good, drawing fifteen to twenty parts on its own; once it has been left alone for 15 seconds it merges again, which in three further paired runs at 2 km (1080p) took draw calls from about 9,150 to 7,780 and the frame rate from 19.2 to 21.1 FPS.\n\nThe benchmark can now count draw calls by owner with `--draw-census`, and its report splits draw calls into scene, shadow and interface passes.\n\nMerged scenery and vehicle crews no longer copy their materials by asking the graphics driver for every setting's default. With rendering on its own thread, those questions stalled the game about 1,100 times in a 2 km battle. Wrecks and parked cars, copied from a stocked vehicle model, are now copied without those questions too.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-route-repairs-and-smoke-checks",
+          "title": "Smoother big battles when the ground changes",
+          "kind": "improved",
+          "summary": "When shells, wrecks, fires and new walls change the ground, the route planner now catches up a little each tick instead of all at once, so it no longer causes stutters. Men waiting for a route get one sooner, and sight lines through smoke are cheaper to check.",
+          "body": "- **No more repair stutters:** when the ground changes, the route planner works out again how to cross each 16 m patch\n  of the map that changed. It used to do a whole patch, and its four neighbours, in one go, with hundreds of small\n  searches. In a 500-unit battle on a 2 km map, that could take 20 ms in a single tick. Now one native search does the\n  work, and the repair is split into small steps spread over the following ticks. A patch that changes again partway\n  through just carries on from where it is. The worst tick spent on repairs drops from about 20 ms to about 4 ms, and\n  the average from about 1.2 ms to 0.8 ms. Routes still fit the ground exactly.\n- **Shorter waits for a route:** when lots of men are ordered off at once, the planner now works out up to 16 routes a\n  tick instead of 4. Time spent standing still waiting for a route is halved.\n- **Smoke:** in a smoky fight most sight lines are blocked by the same smoke screen, so that cloud is now checked\n  first. What each soldier can see is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fire-support-hud-refresh",
+          "title": "Reduce redraw work in the fire support panel",
+          "kind": "improved",
+          "summary": "The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown.",
+          "body": "With 14 missions split evenly between ready and cooling down, CPU time per\npanel update fell from 0.54 ms to 0.05 ms in a headless Godot 4.7.2 benchmark.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fortification-levels-of-detail",
+          "title": "Fortifications draw lighter from afar",
+          "kind": "improved",
+          "summary": "FOBs, gun nests, the AT post, sandbag walls and wire now switch to a lighter model in the distance, as vehicles and the town already did, so a line of works costs far less to draw.",
+          "body": "- A side's own works used to draw every sandbag and strand of wire at any distance: a FOB alone is about 250,000 triangles. From 120 m out they now draw as one simplified model, the sandbags have lighter versions of their own, and concertina wire fades out past 150 m.\n- Measured on the defensive works range at 1440p High: zoomed out, the frame drew 88% fewer triangles in view and 87% fewer in the shadows. Close in, 20% fewer in view and 43% fewer in the shadows.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "ground-shadow-pass",
+          "title": "Shadows cost a fraction of what they did",
+          "kind": "improved",
+          "summary": "The ground no longer works out its colour while drawing the sun's shadow map, about 4 ms less a frame on High: shadows went from 4.5 ms to 0.75 ms.",
+          "body": "- **Shadows look exactly the same.** The ground was colouring every pixel of itself again for each slice of the sun's shadow map, though a shadow map keeps only where the ground is. It now does only the trench cut there and skips the colour.\n- **About 4 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090: the whole cost of shadows fell from 4.5 ms to 0.75 ms. Medium, which draws the same four shadow slices, saves about as much.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "ground-skips-hidden-rock",
+          "title": "Lowland ground costs less to draw",
+          "kind": "improved",
+          "summary": "Where turf hides every stone, the ground no longer reads the rock and scree textures it would mix away, about 0.3-0.7 ms a frame over a lowland battle.",
+          "body": "- **The ground looks exactly the same.** On meadow and farmland where no rock can show through, no talus lies and no snow can settle, the ground shader now skips the eight texture reads (more on a slope) for the bare rock and scree it would mix away. Rocky hillsides, snow and the mountains draw as before.\n- **0.3 to 0.7 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090 (median 0.28 ms, fastest tenth 0.73 ms). Looking at the mountains it costs the same as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "high-detail-medium",
+          "title": "High graphics runs 3 ms a frame faster",
+          "kind": "improved",
+          "summary": "The High preset keeps models at full detail out to Medium distance instead of Far, which frees about 3 ms a frame for the same view.",
+          "body": "- **High now sets View distance / detail to Medium**, as Medium does. Ultra and Cinematic keep Far.\n- **3 ms less a frame** on the graphics card (23.4 to 20.3 ms), over the town in an AI battle at 1920x1080 on an RTX 3090.\n- Far models swap to their simpler shapes a little sooner, and the far range for wildlife is shorter. The ground's fine detail and the distant forests stay.\n- Already playing on High? Your saved settings keep Far. Pick the High preset again, or set View distance / detail to Medium, to get the saving.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/high-detail-medium/detail.jpg",
+              "caption": "The hills and the far side of the town at Medium: the ground keeps its fine detail"
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/high-detail-medium/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/high-detail-medium/after.jpg",
+              "caption": "The same view on High with View distance / detail at Far (before) and Medium (after)"
+            }
+          ]
+        },
+        {
+          "slug": "high-shadows-no-cascade-blend",
+          "title": "Medium and High shadows hand over without blending",
+          "kind": "improved",
+          "summary": "Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame.",
+          "body": "- **On Medium and High** the sun's shadows switch from one level of detail to the next at a line, instead of fading over a band where both were filtered. Ultra and Cinematic still blend.\n- **0.6 ms less a frame** on the graphics card (23.78 to 23.18 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "high-shadows-no-pcss",
+          "title": "Medium and High shadows cost less",
+          "kind": "improved",
+          "summary": "Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame.",
+          "body": "- **Shadows on Medium and High** keep the same soft edge all along, instead of sharpening at the foot of a wall or a soldier and spreading further out. Ultra and Cinematic still spread them.\n- **0.8 ms less a frame** on the graphics card (23.00 to 22.19 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "host-scenery-merges",
+          "title": "Hosted battles merge their scenery as quickly as joined ones",
+          "kind": "improved",
+          "summary": "The player hosting a battle no longer draws towns and woods piece by piece for the first minute or more: houses, walls and trees join their merged blocks almost at once, as they already did for everyone who joins.",
+          "body": "A host builds the whole battlefield before its view exists, so every house wall, floor and tree used to be read back from the graphics card before it could be merged into its block. Seed 3's town took the best part of a minute and a half of merging, a little each frame. Until a block was merged, every piece in it was drawn on its own, several times over for the shadows. Now a host keeps each piece's triangles while it builds it, as a joining player's game does, and the same merging takes about two seconds.\n\n- One minute into an AI-vs-AI battle seed 3, viewed low over the town: 68 to 72 blocks were still waiting to be merged before, and none are now.\n- Shadow draw calls fell from about 3,300 to about 1,900, and visible draw calls from about 3,800 to about 3,200.\n- Loading takes as long as before. A host holds about 200 MB more memory, for pieces it never merges.\n- Merged scenery read back from the graphics card no longer goes through a script loop over every corner.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "idle-soldiers-cost-less",
+          "title": "Idle soldiers cost less, and the tutorial's farm can be skipped",
+          "kind": "improved",
+          "summary": "Men with nothing happening round them do their between-shots work half as often, so big battles with quiet stretches of front run lighter. Anything at all puts them straight back to full speed.",
+          "body": "- A man at a halt with no enemy seen, no fire near him and his squad out of contact now does his posture, weapon and facing work every sixth tick, not every third. A round past him, his squad making contact, a target or a move order puts him back on every tick at once.\n- Measured with 480 soldiers holding their ground on a 2 km map: soldiers' time per tick fell from 11.1 to 10.2 ms (faster in 5 of 6 paired runs). In a full firefight few men are idle, so little changes there.\n- First Command: taking your squads on past the farm, leaving what's left of its picket behind you, now counts as clearing it, as going past the wall already counts as reaching it. Before, the tutorial could wait for the picket forever.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "large-battle-visibility",
+          "title": "Faster sight checks in large battles",
+          "kind": "improved",
+          "summary": "Large battles spend less time finding contacts and updating the fog of war as troops move.",
+          "body": "In a seeded 600-soldier battle using the GDScript simulation, the median simulation tick fell from 26.4 to 21.8 ms and the 95th percentile fell from 38.5 to 32.4 ms. The final unit states and battle reports matched. In a separate 256-observer test, refreshing the terrain fog mask as troops moved took 32 ms at the median, down from 62 ms, with identical visibility on all twelve snapshots. Both tests measured CPU work in headless Godot 4.7.2.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-shadows-and-scorch-marks",
+          "title": "Lighter shadows, scorch marks and distant ground on big maps",
+          "kind": "improved",
+          "summary": "Shadows of buildings and trees draw fewer triangles, scorched grass no longer re-sends the whole map's scorch marks to the graphics card after every blast, and far-off ground draws in larger pieces. 3 km battles run a little smoother.",
+          "body": "- **Shadows:** buildings, walls and trees cast their shadows from simpler shapes. That cuts about 1.7 to 2 million triangles a frame in a big battle, and the shadows look the same.\n- **Scorch marks:** blackened grass round shell holes is now updated only in the area each blast touches. Before, a 3 km map sent all 19 MB of its scorch marks to the graphics card on every frame a shell landed.\n- **Distant ground:** far-off terrain draws in blocks of sixteen pieces. Looking towards the horizon, that's about a tenth fewer draw calls.\n- Measured on an RTX 3090 at 1080p, with 480 soldiers and 20 vehicles fighting on a 3 km map: 16.4 to 17.2 frames a second on average, and the slowest 5% of frames went from 134 ms to 119 ms. On 2 km maps the frame rate is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-soldier-simulation",
+          "title": "Big firefights run lighter",
+          "kind": "improved",
+          "summary": "In a battle of five hundred men, the soldiers' share of each simulation tick is about a tenth smaller, and the worst hitches are shorter, so orders and reactions keep up better when the whole front is firing.",
+          "body": "- Men waiting in a fight, with nobody in their own sights, no enemy close by and nothing cracking past them, do their between-shots work every other tick. The moment a target shows, a round comes close or they are told to fire, they are back on every tick.\n- Sight lines through smoke are now recognised as closed before anything else is checked. In a big firefight most closed sight lines are smoke, so this saves a lot of work, and who can see whom is exactly as before.\n- Measured with 480 soldiers and 20 vehicles fighting on a 2 km map: soldiers' time per tick fell from 30.2 to 26.9 ms, and the median tick from 40.4 to 36.4 ms.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "lighter-vehicles-and-weather",
+          "title": "Vehicles and weather cost less in big battles",
+          "kind": "improved",
+          "summary": "Tanks and other vehicles spend less time picking targets and checking the way ahead. Vehicles off the screen stop animating parts nobody can see, and the drifting mist and smoke cost the same at any frame rate.",
+          "body": "- **Vehicle crews pick targets faster.** They check the likeliest targets first and only a handful at each look. A target that was hidden a moment ago gets checked again a second later.\n- **Driving checks are cheaper.** Checking whether the road ahead is clear now skips the water lookup on dry ground.\n- **Vehicles off the screen** (or hidden in the fog of war) stop moving their gun barrels, suspension, wheels and aerials until they come back into view. Their position, sound, dust and fire still update.\n- **Mist, rain, dust and smoke** used to update every few frames, so a faster computer did more of that work. They now update on a fixed schedule.\n\nIn a 480-soldier, 20-vehicle battle, measured as paired runs against the previous build on the same seed:\n\n| What | Before | After |\n| --- | --- | --- |\n| Vehicle simulation, per tick (3 pairs) | 3.8 ms | 2.7 ms |\n| Whole simulation tick, 95th percentile (3 pairs) | 67 ms | 60 ms |\n| Vehicle visuals, per frame (3 pairs, software-rendered) | 1.7 ms | 0.86 ms |\n| Weather and smoke, per frame at 60 FPS | 0.50 ms | 0.15 ms |\n| Weather and smoke, per frame at 144 FPS | 0.47 ms | 0.07 ms |",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "load-recorded-sounds-on-demand",
+          "title": "Load recorded vehicle sounds on first use",
+          "kind": "improved",
+          "summary": "The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "loading-frames-do-more",
+          "title": "The end of the loading screen wastes less of each frame",
+          "kind": "improved",
+          "summary": "While the last of the scenery in view was being built, each frame of the loading screen did about half the work it could. It now does a full frame's worth, and the Rebel headquarters' sandbag walls are made while you're in the menu.",
+          "body": "- A loading frame splits its time between bringing the battlefield in and building the scenery in view. Once\n  everything had arrived, the first half had nothing left to do, but the scenery still got only its own half.\n  It now takes both: on the computer measured, the last step of the load took 17 frames where it took 24.\n- The Rebels' headquarters is walled with runs of sandbags, some eighty bags joined into each. Making them\n  was an eighth of a second of the first battle's loading screen; the menu now makes them in the background.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "map-symbols-batched",
+          "title": "Squad and vehicle symbols drawn in fewer batches",
+          "kind": "improved",
+          "summary": "The map symbols over squads and vehicles, and the strength pips under them, are now drawn together in a few batches instead of one at a time, which trims the interface's draw calls a little on a big battle's tactical map.",
+          "body": "- Every symbol of a kind on screen goes to the graphics card in one batch, and every strength pip in another.\n- They look exactly as before. On a 480-soldier tactical map the interface's draw calls fell from 707 to 674.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "modern-coalition-kit",
+          "title": "Coalition gunners in modern kit",
+          "kind": "improved",
+          "summary": "The Coalition's machine gunners, engineers and anti-tank men now wear the same modern kit as their riflemen: a plate carrier over a slate combat uniform, knee pads and a helmet, instead of a padded armour suit with shoulder and shin guards.",
+          "body": "- **What you'll notice:** the support men in a Coalition squad now look like they belong with the riflemen: a\n  square-cut plate carrier with magazine pouches and a cummerbund, a belt with its pouches, a dump pouch on the\n  thigh and knee pads. The shoulder pads, shin guards, armoured belly and high collar are gone.\n- **Heads:** most wear a helmet with a radio headset; some have goggles on the helmet, and a few behind the line\n  have swapped it for a field cap.\n- The Rebels' look is unchanged.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-back.jpg",
+              "caption": "From behind: the plate carrier's back panel and cummerbund, the radio on the belt."
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-after.jpg",
+              "caption": "A machine gunner, an engineer and an anti-tank specialist in the Field Manual."
+            }
+          ]
+        },
+        {
+          "slug": "mountain-cloud-lighting-cost",
+          "title": "Mountain clouds take less time to draw",
+          "kind": "improved",
+          "summary": "Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.",
+          "body": "In a 640×360 software-rendered view of one Ultra-quality cloud bank, median render time went from 43.64 ms to 36.72 ms on Forward+ and 25.11 ms to 17.11 ms on Compatibility. Both images matched pixel for pixel.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "muted-sandbags",
+          "title": "Sandbags in earthy colours",
+          "kind": "improved",
+          "summary": "Sandbag walls no longer look like orange and white sweets: every side's bags are now in muted coyote, hessian, olive and faded sack colours, dusted with the earth they were filled from.",
+          "body": "- **What you'll notice:** sandbag walls sit with the stone walls and the ground round them instead of standing out\n  in bright orange, white and mint.\n- **Still a patchwork:** each side keeps its own mix (the Coalition's coyote and olive, the Rebels' hessian, feed\n  sacks and surplus), just weathered and close in tone.\n- **Dustier low down:** the lower courses carry more of the ground's dust than the top.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-view.jpg",
+              "caption": "The same wall in the whole view, with the Rebel cell manning the field wall beside it."
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-after.jpg",
+              "caption": "A Rebel sandbag wall beside a field wall, close up."
+            }
+          ]
+        },
+        {
+          "slug": "render-thread",
+          "title": "Smoother frames in big battles: drawing has a thread of its own",
+          "kind": "improved",
+          "summary": "The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K.",
+          "body": "Until now every frame ran the game's scripts and then drew the scene, one after the other, on the same thread. Drawing took about 9 ms of a 30 ms frame in a large battle. It now runs on a thread of its own and overlaps the next frame's work. Some places that read values back from the renderer, and so made the game wait for it, now keep those values themselves. In paired runs on the same PC (480 soldiers and 20 vehicles, 2 km map, High preset, 2560x1440), the median frame fell from about 37 ms to 21 ms. The browser version keeps drawing as before.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "riverless-water-texture",
+          "title": "Lighter water rendering on maps without rivers",
+          "kind": "improved",
+          "summary": "On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shade-under-men-and-vehicles",
+          "title": "Men and vehicles stand on the ground",
+          "kind": "improved",
+          "summary": "A soft shade now gathers on the ground round every soldier's boots and under every vehicle's hull, so from the command height a squad stands on the field instead of floating over it, and a tank sits in its own shade.",
+          "body": "- **What you'll notice:** from the usual command height, the ground darkens softly round each man's feet and round\n  a vehicle's hull, as the sky's light is shut out where something stands close over it. Men and vehicles read as\n  standing on the field, and a squad stands apart from the mottled grass and stones round it.\n- **Subtle up close:** it is strongest from the command height and fades as you zoom in, where a man's own shadow\n  is plenty. A man lying down casts a longer shade along his body.\n- **It's part of the ground**, on fields, roads and the town's streets and square, so nothing covers it and it\n  never flickers.\n- **It gives nothing away:** only men and vehicles you can see cast it. A soldier hidden by the fog of war, inside a\n  house or in a vehicle casts none.\n- Works the same in the browser version, and costs the graphics card nothing measurable.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/more-views.jpg",
+              "caption": "Without (left) and with (right): at dusk, close up (where it is faint and a man's own shadow does the work), and the browser version."
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/men-day-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/men-day-after.jpg",
+              "caption": "Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-after.jpg",
+              "caption": "Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/night-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/night-after.jpg",
+              "caption": "A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight."
+            }
+          ]
+        },
+        {
+          "slug": "shaders-ship-compiled",
+          "title": "Shorter first launch on Windows and Linux",
+          "kind": "improved",
+          "summary": "The game's shaders now ship ready-compiled with the Windows and Linux downloads, so the first launch after installing or updating spends less time preparing graphics before the menu.",
+          "body": "- The engine's own shaders and the game's shader files come compiled in the download, so the first start after\n  installing or updating is quicker.\n- Nothing changes in how the game looks or how fast it runs once loaded.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shorter-wait-after-start",
+          "title": "A second less on the loading screen",
+          "kind": "improved",
+          "summary": "A battle's loading screen was spending a second and more on work that could be done in bulk, on another processor core, or while you were still in the menu. It now is.",
+          "body": "On the computer measured, the same 1 km battle loaded four times each way took 11.3 to 12.1 seconds before and\n9.7 to 11.1 after: about a second and a half less on average.\n\n- The beds of the rivers and the sea were written into the ground's height map one point at a time, most of\n  a million of them, while the rest of the load waited: nine tenths of a second. They're now written in one go.\n- The town's streets and the stones along the river banks were each worked out in a single long frame, half\n  a second and four tenths. Both are now worked out on another core while the ground is being shaped.\n- Your copy of the game now answers the simulation every few milliseconds while it builds the battlefield's\n  buildings and trees, rather than once a frame, so they arrive as fast as they can be built.\n- The menu already prepares some of what every battle needs while you choose one. It now also puts together\n  the ground's materials and the streets', and builds the model each kind of soldier is drawn from at a\n  distance: six tenths of a second that used to come after you pressed Start.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "sides-read-from-afar",
+          "title": "Tell the sides apart from the command height",
+          "kind": "improved",
+          "summary": "From the usual command height each side's men now catch a little of one quiet colour, cool steel on the Coalition and warm sand on the Rebels, so you can tell whose squad is whose without reading the markers.",
+          "body": "- **What you'll notice:** zoomed out to the usual command height, Coalition men pick up a cool steel tone on their\n  helmets, shoulders and packs, and Rebels a warm sand one, as if a different light lay on each side.\n- **Only from afar:** it fades in between about 25 and 75 metres from the camera. Zoom in and every man is in his\n  own colours.\n- **Still their own kit:** the tone follows each man's light and shade, so straps and pouches stay darker than the\n  jacket under them, and nothing glows.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/field-after.jpg",
+              "caption": "The whole view at the default zoom: the Rebels behind their wall at the top, the Coalition squad at the bottom."
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/men-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/men-after.jpg",
+              "caption": "A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop)."
+            }
+          ]
+        },
+        {
+          "slug": "sound-travels",
+          "title": "Bangs arrive when their sound does, and rounds crack past you",
+          "kind": "improved",
+          "summary": "A shell bursting a few hundred metres away now flashes first and is heard most of a second later, big bangs still rumble in from a kilometre or two off, and rounds passing close by crack overhead before the shot is heard. Blasts shake the view smoothly, harder for a heavy shell, and the jolt arrives with the bang.",
+          "body": "- **Sound travels:** every bang used to be heard the instant it went off, however far away. Now it arrives at the\n  speed of sound, measured from the ground you're looking at: a shell 300 m off flashes, then thuds most of a second\n  later. Anything within 25 m is still immediate.\n- **Distant thunder:** heavy shells, bombs and cannon fell silent past 300 m. Now they roll in from a kilometre or\n  two away as a muffled thump that echoes off the hills, so you can hear a battle going on over the ridge.\n- **Near misses:** zoomed in close, or looking through a soldier's eyes, rifle and machine-gun rounds passing within\n  a few metres crack overhead before you hear the gun that fired them.\n- **Camera shake:** blasts rock the view smoothly with a little roll instead of making it flicker. A grenade nudges\n  it, a heavy shell close by throws it about, the jolt arrives with the bang rather than the flash, and it looks the\n  same at every zoom. The Camera shake setting still turns it off.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "star-shell-canopy",
+          "title": "Star shells hang under a real parachute",
+          "kind": "improved",
+          "summary": "An illumination flare's parachute no longer burns to a flat white disc, and its smoke no longer glows as one white rope: the canopy glows in the charge's light with its gores showing, and the smoke blazes beside the charge and dims up the column.",
+          "body": "- **Star shells:** the parachute over an illumination flare used to burn to a flat white disc in its own light, and\n  the smoke it trails glowed white all along as a thick rope. The canopy now glows as cloth lit from the charge\n  under it, brightest at the crown, with the seams between its gores showing; the smoke blazes beside the charge\n  and dims to grey up the column, as its light really falls away. Its shroud lines no longer flicker into dashes.\n- **Dust under a flare:** dust and smoke under a star shell no longer blaze pure white; they're lit like the\n  ground round them. The flare's own smoke hangs longer, a column standing over where it's come down.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/canopy-before-after.jpg",
+              "caption": "A star shell 25 m up, half a minute into its burn: a white disc and a white rope before (left); the sewn canopy and its shroud lines, the smoke lit from the charge, now (right)"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/flare-before-after.jpg",
+              "caption": "The same flare from further off: its smoke now stands over its path as a long column"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/flare-dust-before-after.jpg",
+              "caption": "A convoy under an illumination flare: its dust blazed pure white before (left), lit like the ground round it now (right)"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "waders-and-the-swash",
+          "title": "Waders and the swash",
+          "kind": "improved",
+          "summary": "Sanderlings work along the beach at the water's edge, running down the sand after each wave and up again ahead of the next. The waves themselves now run up the sand in rounded tongues behind a thin line of froth.",
+          "body": "- **Sanderlings:** where there is a beach, a small flock of pale wading birds keeps to the very edge of the\n  water. They follow each wave down the sand as it draws back, stab at what it uncovered, and run up again\n  just ahead of the next. Come near and they fly off like any other flock. They come with the Wildlife setting.\n- **The swash:** a wave used to flood the sand in blocks with straight sides, outlined in white. It now\n  comes up as a wedge, in rounded tongues, with a thin broken line of froth along its edge that fades as the\n  water drains away.\n- **The tide line:** its weed is tangles of straps thrown out over the sand, where it was flattened lumps.\n- Duckweed on ponds is a little darker.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/sanderlings.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/sanderlings.jpg",
+              "caption": "Sanderlings at the edge of the swash, with a crab or two higher up the sand"
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/swash-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/swash-after.jpg",
+              "caption": "A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/beach-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/beach-after.jpg",
+              "caption": "The tide line's weed lay in flat dark lumps, and is now tangles of straps."
+            }
+          ]
+        },
+        {
+          "slug": "website-footage-on-demand",
+          "title": "Homepage footage loads as you scroll",
+          "kind": "improved",
+          "summary": "The website now fetches posters as you approach each clip and pauses footage when you scroll past it.",
+          "body": "On a fresh 1280×720 desktop Chromium visit, the homepage requested two footage posters totaling 234 KB before scrolling. The previous version requested six totaling 569 KB. Returning to a clip keeps its place.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "wrecks-and-distant-men-off-the-frame",
+          "title": "No more stutter when a vehicle is knocked out",
+          "kind": "improved",
+          "summary": "A destroyed vehicle's wreck is now built over several frames instead of one, and distant soldiers are handed to the renderer in one batch. In a 480-man battle, the slowest 1% of frames fell from about 170 ms to about 90 ms.",
+          "body": "Each time a vehicle was knocked out, the game built the model of her wreck in a single frame: 75-160 ms on an i9-11900K, a visible stutter every time a tank or BTR went up. The wreck is now built a few milliseconds at a time over the following frames, and the vehicle's own model stands in for it meanwhile, under the explosion and the smoke. Distant soldiers are also sent to the renderer in one call for each group of men rather than one call for each man, which saves about 0.7 ms every frame in a big battle and removes an occasional wait on the render thread. The benchmark report now lists the slowest frames of a run and what each one spent its time on.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "air-defence-freed-aircraft",
+          "title": "Anti-aircraft guns no longer trip over aircraft that have left",
+          "kind": "fixed",
+          "summary": "A gun vehicle looking for a support aircraft overhead skips one that was just shot down or flew home, instead of stopping its search there.",
+          "body": "- When a support aircraft was shot down or left between the air defence's checks, an anti-aircraft gun scanning for targets could stop its search on it and miss the aircraft still overhead. It now drops the one that's gone and keeps looking.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "bridge-out-reroute",
+          "title": "Troops turn off when the bridge ahead is blown",
+          "kind": "fixed",
+          "summary": "Men and vehicles already on their way over a bridge that is brought down plan another way at once, instead of carrying on to the brink and getting stuck there.",
+          "body": "- When a bridge goes down, everyone whose route ran over it hears straight away and heads for the next crossing. If there isn't one, they stop where they are.\n- Before, a vehicle drove on to the end of the broken bridge and sat there for a few seconds before it worked out that the way was gone.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "browser-vehicle-dust",
+          "title": "Vehicle dust shows in the browser",
+          "kind": "fixed",
+          "summary": "In the browser a vehicle's dust plume now reads as clearly against the road as it does in the desktop game.",
+          "body": "- **Dust you can see in the browser:** the browser draws its graphics differently, and there the dust plume behind\n  a moving vehicle came out so thin it almost vanished against a dirt road. It's now given more body there, so a\n  column on the move leaves the same trail of dust as in the desktop game.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/browser-vehicle-dust/detail.jpg",
+              "caption": "Closer in: the dust thrown up behind each vehicle hangs over the road in the browser too"
+            }
+          ],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/browser-vehicle-dust/before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/browser-vehicle-dust/after.jpg",
+              "caption": "A convoy on a dirt road in the browser: a dust trail along the road behind it, where before it barely showed."
+            }
+          ]
+        },
+        {
+          "slug": "helicopter-takeoff-by-hand",
+          "title": "Helicopters you fly yourself can take off",
+          "kind": "fixed",
+          "summary": "At a helicopter's controls on the ground, the climb key now lifts her off. Before, the keys worked as a car's until she was already 3 m up, so she never left the ground.",
+          "body": "Sitting on a pad or in a field, a helicopter with a player at the controls now answers the flying keys from the start: hold Climb (Space or Shift) and, once the rotor is up to speed, she lifts straight off. The controls card, the speed readout and the hover-hold key treat her as an aircraft on the ground too, not only once she is flying.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "pick-whole-buildings",
+          "title": "Click anywhere on a building to select it",
+          "kind": "fixed",
+          "summary": "A building is now picked by everything drawn of it, roof, aerials and scaffolding included, not just its walls and footprint. Men standing behind a building no longer take the click meant for it.",
+          "body": "- **The whole building:** each building is picked by a plain box fitted round its model as it stands, rising with it\n  while it's being built. Clicks on a bunker's roof, a medic tent's canvas or the top of the HQ used to miss; on the\n  showroom's buildings every pixel drawn now selects the building, where a bunker took only two clicks in three.\n- **Men behind it:** a soldier or vehicle hidden behind the building the cursor is on no longer wins the click. Men\n  in front of it, or in its yard, still do.\n- The box is only for the cursor: it doesn't change cover, collisions or how vehicles drive round buildings.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "supply-trucks-stop-getting-stuck",
+          "title": "Trucks and vehicles stop getting stuck",
+          "kind": "fixed",
+          "summary": "Supply trucks are smaller and drive round FOBs instead of through them. Every vehicle that gets hung up now backs off and finds another way, and a route the planner used to lose is found.",
+          "body": "- **Smaller trucks:** the supply convoy now runs a seven-metre, canvas-covered M35 in each side's colours instead of\n  the ten-metre HEMTT and the eight-metre Zamak, and it collides at the size it's drawn.\n- **Round FOBs, not through them:** a truck bound for a FOB further up the chain used to drive straight through the\n  FOBs on the way. It now drives round them.\n- **No more wedged trucks:** a truck that gets nowhere for a few seconds backs off and finds its own way round to\n  where its road was going. One that pulls up against its FOB or depot counts as there.\n- **Blocked roads are reported:** when a wreck leaves no way through, you're told the road is blocked and where, so\n  you can clear it.\n- **Every vehicle keeps out of walls:** cars, trucks and APCs no longer drive partway into FOBs, depots, wrecks and\n  other buildings when they turn near them. A vehicle that a blast pushes up against a building can drive away again.\n- **No vehicle stays stuck:** one that keeps getting hung up in the same spot scrapes past what it's caught on. One\n  that shunts back and forth without getting any closer (a three-point turn that never comes out) backs off and\n  plans again. One that's told there's no way to where it's going keeps looking instead of giving the order up.\n- **Routes that went missing:** some moves (often from a factory in a walled corner) got no route at all, though a\n  way existed, so the vehicle never set off. Long moves across the map could be refused when a building had gone\n  up on the way. The planner now finds them. This also helps soldiers.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/supply-trucks-stop-getting-stuck/supply-truck.jpg",
+              "caption": "The new supply truck, in Coalition and Rebel colours"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "tank-guns-hit-what-you-aim-at",
+          "title": "Tank guns hit the men you put the sight on",
+          "kind": "fixed",
+          "summary": "Driving a tank by hand, the main gun and the machine gun now land where the crosshair is, from every view. Before, from the hatch or from outside they fired a metre or more under it and mostly missed men, above all men lying down.",
+          "body": "- **The gun is laid on what you're looking at.** Your eye isn't where the gun is: from the hatch it's a metre above\n  the barrel, from outside several metres above and behind it. The guns used to fire parallel to your line of\n  sight, so a round passed under what was in the middle of the screen and hit the ground short of a man lying down,\n  or under the knees of a man standing. Now, like a real tank's fire control, the gun is laid from its own muzzle\n  onto the point the crosshair is on, and its mark sits on the crosshair once the turret has come round.\n- **A shell bursts on the man it strikes**, for your shots and the crew's, instead of flying on through him and\n  bursting on the ground or wall behind. Lying flat still shelters a man from a burst nearby, but not from one\n  that lands on him.\n- **The coaxial machine gun hits more of the men you lay it on**, and reaches out as far as the sight shows them,\n  less surely the further they are.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "updates-and-sign-in",
+          "title": "Updates install themselves, and you stay signed in",
+          "kind": "fixed",
+          "summary": "A new version downloads when the game starts and the game restarts into it on its own; you're no longer signed out between launches; and signing in on the website hands the sign-in to the game you have open instead of starting another.",
+          "body": "- **Updates just happen.** The game looks for a new version as it starts (and every hour while it stays open), downloads it in the background and, once it's installed, restarts into it after a five-second countdown in the menu corner. It never restarts out of a battle, a lobby or a join: it waits until you're back in the menu. Press Later to hold it off until you next start the game, or Restart now to go straight away.\n- **You stay signed in.** The battle simulation the game starts in the background used to read your saved sign-in and use it up, which signed you out the next time you launched. It now leaves your sign-in alone, the game keeps it through restarts and updates, and the file it's saved in only works on this computer.\n- **Signing in on the website comes back to your game.** The browser's link now starts a hidden helper that passes the sign-in (or a Join or Find Match) to the game you have open and brings it to the front, rather than a second game window appearing. If the game isn't running, it starts normally.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "walking-sight-over-hills",
+          "title": "Soldiers on the move no longer see through hills",
+          "kind": "fixed",
+          "summary": "A soldier who was walking or running checked his sight lines against walls and vehicles but not the ground, so he could spot and call out enemies behind a hill or ridge. Moving men now lose sight behind the ground just as men standing still do.",
+          "body": "- **Hills and ridges** now hide men from soldiers on the move, not only from soldiers who are standing still.\n- Ambushes behind a crest and dead ground work the same whether the enemy is marching or halted.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "why-reads-battle-ticks",
+          "title": "The performance readout no longer blames a healthy simulation",
+          "kind": "fixed",
+          "summary": "The console's why, top and render reports count the battle's 30 ticks a second, not the engine's faster physics steps, so they stop saying the simulation can't keep up when it can.",
+          "body": "With the skinned soldier models, the engine's physics steps 120 times a second while the battle itself still ticks 30 times a second. The readout multiplied each battle tick's cost by 120, so a 9.6 ms tick was reported as 115% of real time and \"5.2 ticks a frame\". It now counts battle ticks: the same tick is about 29% of real time, and the advice points at what is actually slow.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.4.0",
       "tag": "v2.4.0",
       "name": "Take the controls of any vehicle",
