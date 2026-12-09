@@ -1777,8 +1777,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     unless that's on hot ground; the danger maps make every route avoid both zones. The AI commander researches it
     late (tier 4) and fires it only on a dozen or more enemies' worth (armour and strongpoints counting more) with
     none of its own men, vehicles or bases within 120 m (`CommanderAI._nuke`). The look: a flash that whites out
-    the screen for a blink and lights the field, the fireball swelling to 30 m and rising to 150 m as it cools from
-    white through orange to smoke, the stem, the rolling cap, the base surge of dust and the shock ring racing out,
+    the screen for a blink and lights the field, then one ray-marched volume (`nuke_volume.gdshader`): the fireball
+    swelling and lifting as it cools from white through orange to smoke, turning into a billowing cap that rolls
+    round itself over a glowing underside, the stem it draws up, the base surge of dust and the shock shell racing out,
     a crater and burnt grass, the long roll of the bang and the ground shaking when the sound arrives. Scenario
     `nuke`.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
