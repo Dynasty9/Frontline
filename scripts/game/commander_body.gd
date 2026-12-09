@@ -191,10 +191,10 @@ static func tick(s: Soldier, dt: float) -> void:
 		_throw(s, inp)
 		return
 	if inp.has(PilotInput.FIRE) and s.fire_t <= 0.0 and s.reload_t <= 0.0:
-		var seen := sight(s, inp, float(w.range))
+		var seen := fire_sight(s, inp, w)
 		var mark: Soldier = seen[1] as Soldier
 		var was := mark.hp if mark != null else 0.0
-		s._shoot(seen[0], seen[1], moved, false, steady(inp, s.posture))
+		s._shoot(seen[0], seen[1], moved, false, steady(inp, s.posture), true)
 		if mark != null and (mark.hp < was or mark.life != Soldier.Life.ALIVE):
 			s.ctl_hits += 1
 			world.stat("commander_hit")
@@ -299,6 +299,36 @@ static func sight(s: Soldier, inp: PilotInput, reach: float) -> Array:
 		what = man[1]
 		end = what.center_point()
 	return [end, what]
+
+
+## Where the round he fires goes, and who it finds: not straight down his
+## sight line but along the curve a round really flies with the sights at
+## their zero (Ballistics.arc) - a touch high short of the zero, dropping away
+## past it - out as far as the cartridge carries. Held on a man at 500 m it
+## goes under him; held over him, it comes down on him. Traced a chord at a
+## time (ARC_STEP apart), each the same ground-and-walls ray and the same
+## sight assist as `sight`.
+const ARC_STEP := 150.0
+static func fire_sight(s: Soldier, inp: PilotInput, w: Dictionary) -> Array:
+	var cart := Ballistics.of(w)
+	if cart.is_empty():
+		return sight(s, inp, float(w.range))
+	var world := s.world
+	var pts := Ballistics.arc(cart, s.eye_pos(), aim_dir(inp), float(cart[5]), ARC_STEP)
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var r: Dictionary = world.combat.ray(a, b)
+		var end: Vector3 = b if r.is_empty() else r.position
+		var man: Array = world.combat.man_on_line(a, (b - a).normalized(), a.distance_to(end), s.team, SIGHT_ASSIST, 0.0, s)
+		if not man.is_empty():
+			return [(man[1] as Entity).center_point(), man[1]]
+		if not r.is_empty():
+			var what: Entity = world.combat.ent_of(r.get("collider"))
+			if what != null and (what.gone or not what.is_hostile_to(s.team)):
+				what = null
+			return [end, what]
+	return [pts[pts.size() - 1], null]
 
 
 ## A grenade where he is looking, no nearer than is safe and no further than

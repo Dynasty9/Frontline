@@ -585,15 +585,58 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, _cam_d: f
 		var dark := darkness()
 		col.a *= lerpf(0.4, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
-		tracer(from, to, col, speed * 0.011 * lerpf(0.65, 1.0, dark) * randf_range(0.85, 1.15), float(m[10]), speed, 0.0, 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0)
+		var lit := 0.011 * lerpf(0.65, 1.0, dark) * randf_range(0.85, 1.15)
+		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
+		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
+		if cart.is_empty() or dist < ARC_MIN:
+			if not cart.is_empty():
+				speed = dist / maxf(Ballistics.time(cart, dist), 0.001)  # (its mean speed over the distance)
+			tracer(from, to, col, speed * lit, float(m[10]), speed, 0.0, ign)
+		else:
+			_tracer_arc(cart, from, to, col, lit, float(m[10]), ign)
 	return flight_time(kind, dist)
 
 
+## Past this far a tracer is drawn as the curve it flies, not a straight line.
+const ARC_MIN := 150.0
+const ARC_STEP := 150.0
+const ARC_MOST := 4
+
+
+## A tracer flown out along its real curve: up over the straight line
+## from muzzle to strike (the gunner held high for the range, and the round
+## rises and falls back onto it), slowing as the air takes its speed, and
+## dark once its compound has burned out (a 5.56 mm tracer at ~800 m, a .50's
+## at ~1.6 km: the round flies on unseen). A few straight pieces, each
+## leaving where and when the last one gets to.
+func _tracer_arc(cart: Array, from: Vector3, to: Vector3, col: Color, lit: float, width: float, ign: float) -> void:
+	var dist := from.distance_to(to)
+	var dir := (to - from) / dist
+	var burn: float = cart[3]
+	var seen := minf(dist, burn) if burn > 0.0 else dist
+	var n := clampi(ceili(seen / ARC_STEP), 1, ARC_MOST)
+	var top := Ballistics.height(cart, dist)
+	var a := from
+	var ta := 0.0
+	for i in n:
+		var x := seen * float(i + 1) / float(n)
+		var b := from + dir * x + Vector3.UP * (Ballistics.height(cart, x) - top * x / dist)
+		var tb := Ballistics.time(cart, x)
+		var v := a.distance_to(b) / maxf(tb - ta, 0.001)
+		tracer(a, b, col, v * lit, width, v, ta, ign if i == 0 else 0.0)
+		a = b
+		ta = tb
+
+
 ## How long a round of this gun's look takes to go `dist` metres (what the eye
-## is shown: its burst waits for it, see Combat).
+## is shown: its burst waits for it, see Combat): slowing as it goes
+## (Ballistics), a little over a second to a rifle's 800 m.
 static func flight_time(kind: String, dist: float) -> float:
+	var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
+	if not cart.is_empty():
+		return minf(Ballistics.time(cart, dist), 2.5)
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
-	return minf(dist / float(m[9]), 0.45)
+	return minf(dist / float(m[9]), 2.5)
 
 
 ## A 40 mm grenade from a grenade machine gun has no tracer, but it's slow and

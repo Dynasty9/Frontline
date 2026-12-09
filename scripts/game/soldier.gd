@@ -2687,7 +2687,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 ## `steady`: how much surer the shot is than a rifleman's on the move or at
 ## rest (a player's commander: his rifle up at his shoulder, or fired from the
 ## hip; standing, kneeling or lying down).
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0) -> void:
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0, aimed := false) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -2724,7 +2724,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
 	accm *= steady
-	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm)
+	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm, aimed)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds
 		# are cracking past him (that's what winning the firefight means)

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/bullet-drop-and-tracers.md",
+  "summary": "Rifles and machine guns fire real cartridges: rounds drop with range, lose damage with distance, and tracers fly the real curve and burn out.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The change is to how far rounds fly and how hard they hit; inside the usual firefight ranges nothing looks different, so a still would show nothing. The unit tests check the numbers against published range tables.",
+  "source_ref": "this branch's working tree at the commit that adds the entry",
+  "sources": [],
+  "output": null
+}

@@ -245,12 +245,22 @@ func sees_structure(eye: Vector3, st: Entity) -> bool:
 
 # --- shooting ------------------------------------------------------------------------
 
-func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0) -> void:
+## `aimed`: a player's own shot, his sights on what he means to hit and the
+## round's fall already in where he held (CommanderBody.sight traces it), so
+## the range tells against him only as it would a man at a rifle range, not
+## as it does a soldier snapping off rounds in a firefight.
+func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0, aimed := false) -> void:
 	var dist := muzzle.distance_to(aim)
 	var hit := false
+	var cart := Ballistics.of(w)
 	if tgt:
 		var p: float = float(w.acc) * accm
-		p *= clampf(1.25 - dist / float(w.range), 0.1, 1.0)
+		var reach: float = maxf(float(w.range), float(cart[4])) if aimed and not cart.is_empty() else float(w.range)
+		p *= clampf(1.25 - dist / reach, 0.1, 1.0)
+		if not aimed:
+			# set his sights or held over for a range he guessed: far enough
+			# out, the round falls short of a man or sails over him
+			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
 			p *= 1.0 - shooter.suppression * 0.0065
@@ -275,14 +285,19 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		var side := dir.cross(Vector3.UP).normalized()
 		var mr := world.rng.randf_range(0.5, 2.0) * (0.6 + dist / 60.0)
 		end = aim + side * world.rng.randf_range(-1.0, 1.0) * mr + Vector3.UP * world.rng.randf_range(-0.5, 0.9) * mr * 0.6
-		end = muzzle + (end - muzzle).normalized() * minf(dist * 1.5 + 6.0, float(w.range) * 1.4)
+		# it flies on past the mark (some way past a far one), dropping away
+		# under the line it was sent along
+		var on := minf(dist * 1.5 + 6.0, maxf(float(w.range) * 1.4, dist * 1.1 + 20.0))
+		end = Ballistics.past(cart, muzzle, end, on)
 	var r := ray(muzzle, end, shooter.get_exclude())
 	var impact := 0
 	var soft_tgt := tgt is Soldier or tgt is Drone
 	var dmg_k := 1.0
+	var spent := 1.0  # what the air has taken out of it by the time it gets there
 	if not r.is_empty():
 		var hp: Vector3 = r.position
 		var ent := ent_of(r.collider)
+		spent = Ballistics.dmg_k(cart, muzzle.distance_to(hp))
 		# what's in the way may not stop it: a hedge, a car door, a plaster wall
 		var through := false
 		var in_way := muzzle.distance_to(hp) < dist - 0.35
@@ -295,7 +310,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 				if world.settings.get("debug", false):
 					world.stat("t%d_pen" % shooter.team)
 				if not hit:
-					_through_hits(shooter, hp, end, w, dmg_k)
+					_through_hits(shooter, hp, end, w, dmg_k * spent)
 		if hit and soft_tgt and in_way and not through:
 			hit = false
 		if through and hit:
@@ -305,7 +320,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = Fx.HIT_DIRT
 			hit = false
 			if ent is Vehicle:
-				impact = ent.bullet_hit(hp, dir, w, shooter)
+				impact = ent.bullet_hit(hp, dir, w, shooter, spent)
 			elif ent is Structure:
 				ent.take_damage(float(w.dmg) * 0.05, shooter)
 				impact = Fx.surface_of(ent, hp)
@@ -316,7 +331,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = 1
 	if hit:
 		if tgt is Soldier:
-			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k
+			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k * Ballistics.dmg_k(cart, dist)
 			if world.rng.randf() < 0.08:
 				dmg *= 2.5
 			tgt.take_damage(dmg, shooter, dir, "bullet")
@@ -357,6 +372,19 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			if s.team != shooter.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
 				s.squad.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
+
+
+## How tall a mark is to a round coming in level: a man by how he holds
+## himself, a vehicle by its hull.
+func _tall(e: Entity) -> float:
+	if e is Soldier:
+		match (e as Soldier).posture:
+			Soldier.Post.PRONE:
+				return 0.45
+			Soldier.Post.CROUCH:
+				return 1.1
+		return 1.7
+	return 2.4 if e is Vehicle else 1.5
 
 
 ## A round that went through soft cover can still find someone sheltering
