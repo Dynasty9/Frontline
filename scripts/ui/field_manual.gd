@@ -207,7 +207,7 @@ static func create_overlay(parent: Node) -> FieldManual:
 func _ready() -> void:
 	theme = UiKit.theme()
 	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 14.0, 0.0, UiKit.TICK_ARM, 0.97))
-	_entries = _build_entries()
+	_entries = build_entries()
 	if embedded:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		add_child(_make_view())
@@ -1350,7 +1350,7 @@ void fragment() {
 
 # --- the entries -----------------------------------------------------------------------
 
-func _build_entries() -> Array:
+static func build_entries() -> Array:
 	var out := []
 	# who carries / mounts each weapon
 	var users := {}
@@ -1724,7 +1724,7 @@ static func _squad_fire(s: Dictionary) -> float:
 	return t
 
 
-func _unit_desc(k: String, u: Dictionary) -> String:
+static func _unit_desc(k: String, u: Dictionary) -> String:
 	if u.get("commander", false):
 		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):

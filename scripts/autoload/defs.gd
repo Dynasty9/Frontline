@@ -16,6 +16,10 @@ const CAP_PER_FOB := 20
 const BASE_CAP := 6
 const FOB_RADIUS := 16.0
 const BUILD_RADIUS := 70.0
+## Field defences: what engineers dig, fill or string out with what they carry,
+## so they go up anywhere, not only round a FOB (still paid for out of the
+## side's supply). Bunkers, nests, walls and the rest need a FOB's stores.
+const FIELD_DEFENCES := ["trench", "sandbags", "wire", "barricade", "tank_trap", "mines", "camo_net"]
 const FOB_EXPAND_RADIUS := 130.0
 const FOB_MIN_SPACING := 45.0
 const SUPPLY_PER_TRUCK := [115, 130]  # a lorry load from HQ: the Rebels' Zamak carries a little more than the HEMTT (both sides can also fly supply in: the Coalition's supply helicopters, the Rebels' Taru)

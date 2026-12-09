@@ -350,7 +350,13 @@ only: a battle with others in it never stops for one player).
 - **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
   supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
   count, and the editor works the same check out on the player's machine to darken the footprint and say why.
-  Trenches are left out: they're dug as a connected line.
+  Walls, wire, sandbags and trenches (`PlayerInput.LINE_KINDS`) are held and dragged out into a line laid out as
+  the build menu lays one (`PlayerInput.line_layout`), sent as one `god_line` order; each piece that fits goes
+  down finished.
+- **What a click will put down** shows at the cursor: the pick's own model (`GodMode.preview_model`: the man, the
+  squad in the rows `_men` puts it down in, the vehicle, the finished building), see-through in the side's colour
+  and dark where a building can't go, and a card beside it (`GodPanel.follow`) with the Field Manual's figures for
+  it (`FieldManual.build_entries`, cut down) and its heading, or how many pieces of a line fit.
 - **Research** (`research STEP | all [side]`, and the panel's Research all): a step and every step it needs, done
   at once through `Rules.apply_upgrade`, as the Research Post does it.
 - **Win, lose, supply.** The console's `win` and `lose` end the battle there and then for the player's side (a
@@ -1837,6 +1843,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   tunnel entrances (move squads through the network or bring them back out with "Exit here"): a shaft dug down,
   shored with timber round its mouth with a ladder into it, sandbagged, a sheet of corrugated iron propped over its
   back against eyes overhead, its spoil heaped behind.
+- **Where they go up:** within 70 m of a working FOB (`Defs.BUILD_RADIUS`), but for the field defences
+  (`Defs.FIELD_DEFENCES`: trenches, sandbags, barricades, wire, tank traps, mines and camo nets), which engineers
+  make from what they carry and can put up anywhere. All are paid for from the side's supply either way.
 
 **Base defenses**
 - **Build grid**: buildings and works sit on a 1 m grid at 45 degree headings; a building's walls land on grid

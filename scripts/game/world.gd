@@ -1206,7 +1206,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 				near_own = true
 		if not near_own:
 			return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
-	else:
+	elif not kind in Defs.FIELD_DEFENCES:
 		var ok := false
 		for st in structures:
 			if st.skind == "fob" and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:

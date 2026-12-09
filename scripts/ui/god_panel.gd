@@ -26,6 +26,21 @@ var _heading: Label
 var _pause: Button
 var _btns := {}  # key -> its button
 var _shown := ""
+## The card by the cursor: what the pick is, its figures, and whether it can
+## go there (the Field Manual's page for it, cut down).
+var _tip: PanelContainer
+var _tip_name: Label
+var _tip_side: Label
+var _tip_sub: Label
+var _tip_stats: GridContainer
+var _tip_foot: Label
+var _tip_of := ""
+## The Field Manual's pages, by what god mode calls them ("squad/rifle_squad"):
+## built once, the first time a pick needs one.
+static var _pages := {}
+## The most figures the card shows.
+const TIP_ROWS := 5
+const TIP_W := 250.0
 
 
 func _ready() -> void:
@@ -113,8 +128,9 @@ func _ready() -> void:
 	close.pressed.connect(func(): god.exit())
 	row.add_child(close)
 	vb.add_child(row)
-	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
+	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\nDRAG walls, wire, trenches in a line\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
 		Keys.label("god_remove").to_upper(), Keys.label("god_turn").to_upper(), Keys.label("god_side").to_upper()], 10, UiKit.FAINT))
+	_make_tip()
 	god.changed.connect(_sync)
 	_sync()
 
@@ -145,7 +161,8 @@ func _fill() -> void:
 		var b := UiKit.button(GodMode.label_of(god.cat, k), "quiet", 0.0, 24.0)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
-		b.tooltip_text = String(GodMode.def_of(god.cat, k).get("desc", ""))
+		var pg := page_of(god.cat, k)
+		b.tooltip_text = "\n".join([String(pg.get("sub", "")), String(GodMode.def_of(god.cat, k).get("desc", ""))]).strip_edges()
 		b.pressed.connect(func(): god.pick(k))
 		_list.add_child(b)
 		_btns[k] = b
@@ -176,8 +193,118 @@ func _sync() -> void:
 		var bad := god.cat == "building" and god.blocked != ""
 		_desc.text = god.blocked if bad else String(GodMode.def_of(god.cat, god.key).get("desc", ""))
 		_desc.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.DIM)
+	_fill_tip()
 	_status.text = "PAUSED" if god.held() else "LIVE"
 	_pause.text = "RESUME" if god.held() else "PAUSE"
 	# (a battle with others in it never stops for one player)
 	_pause.disabled = god.world.director == null or not god.world.director.can_control_time()
 	_pause.tooltip_text = "" if not _pause.disabled else "Only a battle you're playing alone can be paused."
+
+
+
+# --- the card by the cursor ---------------------------------------------------------------------
+
+## The Field Manual's page for a pick ({} if it has none).
+static func page_of(kind: String, k: String) -> Dictionary:
+	if _pages.is_empty():
+		for e in FieldManual.build_entries():
+			var c := String(e.cat)
+			var as_kind := "vehicle"
+			match c:
+				"infantry":
+					as_kind = "soldier"
+				"squads":
+					as_kind = "squad"
+				"bases", "defences":
+					as_kind = "building"
+				"weapons", "support", "cover", "drills", "upgrades", "model":
+					continue
+			_pages["%s/%s" % [as_kind, String(e.key)]] = e
+	return _pages.get("%s/%s" % [kind, k], {})
+
+
+func _make_tip() -> void:
+	_tip = PanelContainer.new()
+	_tip.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 9.0))
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	root.add_child(_tip)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	vb.custom_minimum_size = Vector2(TIP_W, 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(vb)
+	_tip_name = UiKit.caps("", 13, UiKit.ACCENT, 600, 1)
+	vb.add_child(_tip_name)
+	_tip_side = UiKit.caps("", 10, UiKit.DIM)
+	vb.add_child(_tip_side)
+	_tip_sub = UiKit.mono_label("", 11, UiKit.TEXT)
+	_tip_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_tip_sub)
+	_tip_stats = GridContainer.new()
+	_tip_stats.columns = 2
+	_tip_stats.add_theme_constant_override("h_separation", 10)
+	_tip_stats.add_theme_constant_override("v_separation", 1)
+	_tip_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_tip_stats)
+	_tip_foot = UiKit.mono_label("", 10, UiKit.FAINT)
+	_tip_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_tip_foot)
+
+
+## Fills the card for the pick (its figures only when the pick changes; its
+## heading, and whether it can go there, every time).
+func _fill_tip() -> void:
+	if god.key == "":
+		_tip.visible = false
+		return
+	var of := "%s/%s/%d" % [god.cat, god.key, god.team]
+	if of != _tip_of:
+		_tip_of = of
+		var pg := page_of(god.cat, god.key)
+		_tip_name.text = GodMode.label_of(god.cat, god.key).to_upper()
+		var role := String(pg.get("role", ""))
+		_tip_side.text = Defs.TEAM_NAMES[god.team] + (("  ·  " + role) if role != "" else "")
+		_tip_side.add_theme_color_override("font_color", (Defs.TEAM_COLORS[god.team] as Color).lerp(UiKit.TEXT, 0.35))
+		_tip_sub.text = String(pg.get("sub", ""))
+		_tip_sub.visible = _tip_sub.text != ""
+		for c in _tip_stats.get_children():
+			_tip_stats.remove_child(c)
+			c.queue_free()
+		var n := 0
+		for st in pg.get("stats", []):
+			var val := String(st[1])
+			if n >= TIP_ROWS or val == "-" or val == "":
+				continue
+			_tip_stats.add_child(UiKit.caps(String(st[0]), 10, UiKit.FAINT))
+			var v := UiKit.mono_label(val, 11, UiKit.TEXT)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.custom_minimum_size = Vector2(TIP_W * 0.5, 0)
+			_tip_stats.add_child(v)
+			n += 1
+		_tip_stats.visible = n > 0
+	var bad := god.cat == "building" and god.blocked != ""
+	# (a line being dragged: how many pieces, and how many of them fit)
+	var face := god.line_note if god.line_note != "" else "FACING %03d°" % wrapi(roundi(-rad_to_deg(god.yaw)), 0, 360)
+	_tip_foot.text = (god.blocked + "\n" + face) if bad else face
+	_tip_foot.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.FAINT)
+	# (it may have grown or shrunk: the size is the contents' again)
+	_tip.reset_size()
+
+
+## Puts the card beside the cursor, kept on the screen; hides it at INF.
+func follow(at: Vector2) -> void:
+	if at == Vector2.INF or god.key == "":
+		_tip.visible = false
+		return
+	_tip.visible = true
+	var vp := root.get_viewport_rect().size
+	var sz := _tip.get_combined_minimum_size()
+	_tip.size = sz
+	var p := at + Vector2(22, 22)
+	if p.x + sz.x > vp.x - 8.0:
+		p.x = at.x - 22.0 - sz.x
+	if p.y + sz.y > vp.y - 8.0:
+		p.y = at.y - 22.0 - sz.y
+	_tip.position = p.max(Vector2(8, 8))
