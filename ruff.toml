@@ -1,0 +1,12 @@
+# Python lint for the tools, CI scripts and skills (ruff, run by lint.yml).
+# Errors that are bugs or dead code only: pyflakes (F), syntax (E9) and
+# bugbear (B). Not formatting: the scripts keep their own layout.
+target-version = "py311"
+exclude = [".godot", "web/node_modules", "matchmaker/node_modules"]
+
+[lint]
+select = ["E9", "F", "B"]
+ignore = [
+  "B023", # closures over loop variables: every one here is called inside its loop
+  "B905", # zip() without strict=: the scripts zip lists they built the same length
+]
