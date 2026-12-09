@@ -451,6 +451,11 @@ func _start_relay() -> void:
 		_fail_child("Could not open the battle's line to the host's game")
 		return
 	multiplayer.multiplayer_peer = peer
+	# (the host's game gone, this battle has no-one to play it: not left
+	# running till the lease runs out)
+	peer.line_lost.connect(func() -> void:
+		_debug("child exit: the host's game is gone")
+		get_tree().quit())
 	Net._hosting(-1)
 	# (the simulation itself plays no side and isn't in the lobby: the host's
 	# game joins as the player hosting)

@@ -13,9 +13,13 @@ extends MultiplayerPeerExtension
 
 enum { CONNECT = 1, GONE = 2, PACKET = 3, CUT = 4 }
 
+## The host's game is gone (the line to it closed): the battle has no-one left.
+signal line_lost
+
 var _server := TCPServer.new()
 var _line: StreamPeerTCP = null
 var _buf := PackedByteArray()
+var _out := PackedByteArray()  # written as the line takes it (see _flush)
 var _in: Array = []  # [from, channel, mode, bytes]
 var _peers := {}
 var _target := 0
@@ -114,9 +118,27 @@ func _put_packet_script(data: PackedByteArray) -> Error:
 	head.encode_s32(5, _target)
 	head[9] = _channel
 	head[10] = _mode
-	_line.put_data(head)
-	_line.put_data(data)
+	_out.append_array(head)
+	_out.append_array(data)
+	_flush()
 	return OK
+
+
+## As much of what's waiting as the line takes now, never waiting on it. A
+## blocking write could wait for ever: the door writes to us on the same line
+## and stops reading while it waits for us to read, and we'd stopped reading
+## to write (a big battlefield sent while a joining game talks). Windows'
+## small socket buffers met that every time, the host's game left without its
+## battlefield until its connection timed out five minutes later.
+func _flush() -> void:
+	if _out.is_empty() or _line == null:
+		return
+	var put: Array = _line.put_partial_data(_out)
+	var sent := int(put[1]) if int(put[0]) == OK else 0
+	if sent >= _out.size():
+		_out = PackedByteArray()
+	elif sent > 0:
+		_out = _out.slice(sent)
 
 
 func _disconnect_peer(peer: int, force: bool) -> void:
@@ -127,7 +149,8 @@ func _disconnect_peer(peer: int, force: bool) -> void:
 		f[4] = CUT
 		f.encode_s32(5, peer)
 		f[9] = 1 if force else 0
-		_line.put_data(f)
+		_out.append_array(f)
+		_flush()
 	if force and _peers.erase(peer):
 		peer_disconnected.emit(peer)
 
@@ -156,7 +179,10 @@ func _poll() -> void:
 			peer_disconnected.emit(p)
 		_peers.clear()
 		_line = null
+		_out = PackedByteArray()
+		line_lost.emit()
 		return
+	_flush()
 	var n := _line.get_available_bytes()
 	if n > 0:
 		var got: Array = _line.get_partial_data(n)

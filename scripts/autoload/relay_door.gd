@@ -18,7 +18,7 @@ var _lock := Mutex.new()
 var _punches: Array = []  # [ip, port, bytes]: sent from the public socket (Online's hole punching)
 var _buf := PackedByteArray()
 var _out := PackedByteArray()
-var _known := {}
+var _known := {}  # (the door's thread) the players connected now, by id
 ## Bytes passed each way, for the console (`net`).
 var bytes_in := 0
 var bytes_out := 0
@@ -48,7 +48,9 @@ func open(tunnel_port: int) -> Error:
 		return ERR_CANT_CONNECT
 	_line.set_no_delay(true)
 	pub.peer_connected.connect(_on_connected)
-	pub.peer_disconnected.connect(func(id: int) -> void: _frame(RelayPeer.GONE, id))
+	pub.peer_disconnected.connect(func(id: int) -> void:
+		_known.erase(id)
+		_frame(RelayPeer.GONE, id))
 	_run = true
 	_thread = Thread.new()
 	_thread.start(_loop)
@@ -61,6 +63,7 @@ func open(tunnel_port: int) -> Error:
 ## host's own game is one of them: on the ordinary 30 s it was dropped while
 ## it built the battlefield's models, and came back to a battle without it.
 func _on_connected(id: int) -> void:
+	_known[id] = true
 	var pp := pub.get_peer(id)
 	if pp != null:
 		pp.set_timeout(64, 300000, 600000)
@@ -139,8 +142,14 @@ func _pump() -> bool:
 		_run = false
 		return false
 	if not _out.is_empty():
-		_line.put_data(_out)
-		_out = PackedByteArray()
+		# (never waiting on the line: see RelayPeer._flush)
+		var put: Array = _line.put_partial_data(_out)
+		var sent := int(put[1]) if int(put[0]) == OK else 0
+		if sent >= _out.size():
+			_out = PackedByteArray()
+		elif sent > 0:
+			_out = _out.slice(sent)
+			busy = true
 	var n := _line.get_available_bytes()
 	if n > 0:
 		var got: Array = _line.get_partial_data(n)
@@ -154,14 +163,14 @@ func _pump() -> bool:
 			break
 		var kind := _buf[at + 4]
 		var id := _buf.decode_s32(at + 5)
-		if kind == RelayPeer.PACKET:
+		if kind == RelayPeer.PACKET and (id <= 0 or _known.has(id)):
 			var data := _buf.slice(at + 11, at + 4 + size)
 			pub.set_transfer_channel(_buf[at + 9])
 			pub.set_transfer_mode(_buf[at + 10])
 			pub.set_target_peer(id)
 			pub.put_packet(data)
 			bytes_out += data.size()
-		elif kind == RelayPeer.CUT:
+		elif kind == RelayPeer.CUT and _known.has(id):
 			pub.disconnect_peer(id, _buf[at + 9] == 1)
 		at += 4 + size
 	if at > 0:

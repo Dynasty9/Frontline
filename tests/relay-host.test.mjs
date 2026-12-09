@@ -45,7 +45,9 @@ test("a hosted battle's simulation runs apart, and players join it through the h
     { FL_DEBUG_LOCAL_SERVER: "1" });
   t.after(() => host.proc.kill());
   assert.ok(await until(() => /relay door open on/.test(host.out()), 180_000), host.out());
-  assert.ok(await until(() => /registers as/.test(host.out()), 60_000), host.out());
+  // (the simulation's own words go to its log file on Windows, not here:
+  // what the host's game says is what's checked)
+  assert.ok(await until(() => /connected to the host, registering as/.test(host.out()), 60_000), host.out());
   const wrong = run([`--join=127.0.0.1`, `--port=${port}`, "--team=1", "--password=nope", "--quit-after=10"]);
   t.after(() => wrong.proc.kill());
   assert.ok(await until(() => /wants a password \(wrong: true\)/.test(wrong.out()), 60_000), wrong.out());
@@ -59,6 +61,10 @@ test("a hosted battle's simulation runs apart, and players join it through the h
   assert.ok(clientLine, c.output);
   assert.match(hostLine, / team=0 mine=[1-9]/);
   assert.match(clientLine, / team=1 mine=[1-9]/);
-  assert.match(h.output, /relay child listening/);
+  // the simulation goes once the host's game has: not left running
+  const pid = Number(h.output.match(/launched pid=(\d+)/)?.[1] ?? 0);
+  assert.ok(pid > 0, h.output);
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.ok(await until(() => !alive(), 20_000), `the battle's simulation (pid ${pid}) outlived the host's game`);
   assert.doesNotMatch(h.output + c.output, /SCRIPT ERROR/);
 });
