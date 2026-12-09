@@ -234,12 +234,12 @@ func _draw_content() -> void:
 		if teams.size() > 1:
 			y = _team_header(y, t, top, bottom)
 		if not mine_sqs.is_empty():
-			_add_section(y, mine_sqs, [])
+			_add_section(y, mine_sqs, [], by_sid)
 			y = _section(y, "Infantry", top, bottom, mine_sqs.size())
 			for sid in mine_sqs:
 				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
 		if not support.is_empty():
-			_add_section(y, support, [])
+			_add_section(y, support, [], by_sid)
 			y = _section(y, "Support", top, bottom, support.size())
 			for sid in support:
 				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
@@ -247,7 +247,7 @@ func _draw_content() -> void:
 			var dv: Array = by_dom[dom[0]]
 			if dv.is_empty():
 				continue
-			_add_section(y, [], dv)
+			_add_section(y, [], dv, by_sid)
 			y = _section(y, String(dom[1]), top, bottom, dv.size())
 			for v in dv:
 				y = _vehicle_row(y, v, top, bottom)
@@ -288,15 +288,15 @@ static func squad_alarm(st: Dictionary) -> String:
 
 
 ## A heading's hit box and the player's own units under it.
-func _add_section(y: float, sids: Array, vehs: Array) -> void:
+func _add_section(y: float, sids: Array, vehs: Array, by_sid: Dictionary) -> void:
 	var w := hud.world
 	var units := []
 	for sid in sids:
-		for s in w.soldiers:
-			if s.sid == int(sid):
-				if w.input.is_mine(s):
-					units.append(["sq", int(sid)])
-				break
+		# (its first man, as gathered: looking him up in the whole army for every
+		# squad was most of the list's drawing time in a big battle)
+		var mem: Array = by_sid.get(sid, [])
+		if not mem.is_empty() and w.input.is_mine(mem[0]):
+			units.append(["sq", int(sid)])
 	for v in vehs:
 		if w.input.is_mine(v):
 			units.append(["veh", v.eid])
