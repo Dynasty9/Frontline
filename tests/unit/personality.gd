@@ -152,7 +152,24 @@ func _unfilled(ex: Array, pool: Array) -> Array:
 
 
 func test_every_feeling_has_a_mark_and_every_moment_has_lines() -> void:
-	eq(HudOverlay.MOOD_COLS.size(), Personality.MOOD_MERCY + 1, "a colour for every feeling")
-	for t in [Personality.HESITATE_LINES, Personality.MOURN_LINES, Personality.MERCY_LINES, Personality.MERCY_THANKS, Personality.HARDEN_LINES, Personality.BREAK_LINES, Personality.FRIEND_LOST]:
+	eq(HudOverlay.MOOD_COLS.size(), Personality.MOOD_LOVE + 1, "a colour for every feeling")
+	for t in [Personality.HESITATE_LINES, Personality.MOURN_LINES, Personality.HARDEN_LINES, Personality.BREAK_LINES, Personality.FRIEND_LOST]:
 		check(not (t as Array).is_empty(), "lines to say")
 	check("{n}" in String(Personality.MOURN_LINES[0]), "he says his friend's name")
+
+
+func test_every_shouted_moment_has_many_ways_to_say_it() -> void:
+	var consts: Dictionary = (load("res://scripts/game/barks.gd") as GDScript).get_script_constant_map()
+	check(consts.size() >= 40, "barks listed (%d)" % consts.size())
+	for k in consts:
+		var v: Array = consts[k]
+		var sets: Array = v if v[0] is Array else [v]
+		for lines in sets:
+			check(lines.size() >= 6, "%s has %d lines" % [k, lines.size()])
+			var seen := {}
+			for t in lines:
+				check(t is String and t != "", "%s line %s" % [k, t])
+				check(not seen.has(t), "%s says '%s' twice" % [k, t])
+				seen[t] = true
+	for t in Barks.MOVE_TO:
+		check(t.count("%s") == 1, "MOVE_TO '%s' names the place once" % t)

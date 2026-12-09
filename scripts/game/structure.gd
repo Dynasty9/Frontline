@@ -22,7 +22,7 @@ const CACHE_REACH := 7.0
 const CACHE_STOCK := 160.0
 ## Kinds with work in sim(). Include unfinished and neutral buildings in the
 ## world's index: completion and capture change their eligibility in place.
-const SIM_KINDS := ["fob", "town", "barracks", "factory", "research", "helipad", "dock",
+const SIM_KINDS := ["fob", "depot", "town", "barracks", "factory", "research", "helipad", "dock",
 	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache", "bridge"]
 
 var skind := ""
@@ -57,6 +57,11 @@ var supply := 0.0
 var wrecked := false
 var cap_prog := 0.0
 var cap_team := -1
+## A wrecked FOB still being shelled: how far it has gone to being razed,
+## 0 to 1 (Defs.FOB_RAZE_HP of damage after it was wrecked). Engineers who
+## start repairing it clear the rubble back first. (The host's alone: its
+## side is warned by radio.)
+var raze := 0.0
 var completed_order := 0
 var supply_parent: Structure = null
 var road := PackedVector3Array()
@@ -1065,6 +1070,7 @@ func take_damage(amount: float, _source = null) -> void:
 	if indestructible or gone or not srv:
 		return
 	if skind == "fob" and wrecked:
+		_raze_hit(amount, _source)
 		return
 	if skind == "bridge" and (wrecked or not built or amount < BRIDGE_SCRATCH):
 		return  # (bullets and grenades chip a bridge; shells and bombs bring it down)
@@ -3850,8 +3856,12 @@ func add_work(amount: float) -> bool:
 			if wrecked and hp >= max_hp:
 				_bridge_up()
 			return true
+		if skind == "fob" and wrecked and raze > 0.0:
+			# (the rubble is cleared back as fast as the walls go up again)
+			raze = maxf(0.0, raze - amount * 2.0 / (t2 * 0.8))
 		if wrecked and hp >= max_hp * 0.5:
 			wrecked = false
+			raze = 0.0
 			world.send_msg(team, "info", "FOB %s is back in action." % sname, position)
 			world.rules.on_fob_changed(team)
 		return true
@@ -4196,6 +4206,8 @@ func sim(dt: float) -> void:
 	match skind:
 		"fob":
 			_fob_tick()
+		"depot":
+			_hq_tick()
 		"town":
 			_town_tick(dt)
 		"barracks", "factory", "research", "helipad", "dock":
@@ -4247,6 +4259,79 @@ func _fob_tick() -> void:
 		for s in world.soldiers_near(position, Defs.FOB_RADIUS + 2.0):
 			if s.team == team and s.life == Soldier.Life.ALIVE:
 				s.resupply(0.5)
+
+
+## A side's headquarters. It can't be knocked down (it's the whole army's
+## rear: signals, stores, the staff), but it can be overrun: enemy men in its
+## yard while none of ours are left there take it, slowly (Defs.HQ_PACE, a
+## last stand's pace and slower still), and a side whose HQ falls has lost
+## the battle, however many FOBs it still holds. Any man of ours in the yard
+## holds it; the clock runs back while they're there.
+func _hq_tick() -> void:
+	if _tick_t > 0.0:
+		return
+	_tick_t = 0.5
+	if world.mission != null or world.winner >= 0:
+		return
+	var counts := [0, 0]
+	for s in world.soldiers_near(position, Defs.HQ_RADIUS):
+		if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team <= 1 and not s.is_bearer():
+			counts[s.team] += 1
+	var enemy := 1 - team
+	var old := cap_prog
+	if counts[enemy] > 0 and counts[team] == 0:
+		if cap_team != enemy:
+			cap_team = enemy
+			cap_prog = 0.0
+			world.stat("hq_capture_started")
+			world.send_msg(team, "alert", "LAST STAND: the enemy is in our HQ! Lose it and we lose the battle.", position)
+			world.send_msg(enemy, "info", "We're taking the enemy HQ: hold the yard and the battle is ours.", position)
+			world.fx_event([Fx.SUPPORT, position, 20.0])
+		cap_prog += (2.0 + minf(counts[enemy], 6)) * Defs.HQ_PACE
+		if cap_prog >= 100.0:
+			cap_prog = 100.0
+			net_dirty = true
+			world.rules.capture_hq(self, enemy)
+			return
+	elif counts[team] > 0:
+		cap_prog = maxf(0.0, cap_prog - 8.0)
+	else:
+		cap_prog = maxf(0.0, cap_prog - 3.0)
+	if cap_prog <= 0.0:
+		cap_team = -1
+	if cap_prog != old:
+		net_dirty = true
+
+
+## (server) A wrecked FOB shelled on: what's left of it is being flattened.
+## Enough of that and there's nothing left to repair or to take: it's gone,
+## so armour alone can finish a base off once it's been knocked out (men on
+## the ground can still take it instead, as long as it stands).
+func _raze_hit(amount: float, src) -> void:
+	if not built or team < 0:
+		return
+	if world.battle:
+		world.battle.structure_hit(self, src)
+	var was := raze
+	raze = minf(1.0, raze + amount / Defs.FOB_RAZE_HP)
+	net_dirty = true
+	if was <= 0.0 or world.time > _alert_t:
+		_alert_t = world.time + 25.0
+		world.send_msg(team, "alert", "The ruins of FOB %s are being razed at %s! Repair it before nothing is left." % [sname, Defs.grid_ref(position)], position)
+	if raze >= 1.0:
+		_razed()
+
+
+## (server) Razed: the ruin comes down in a heap of rubble, its dump with it,
+## and the FOB is no more - its side has lost it as surely as if it were taken.
+func _razed() -> void:
+	var old := team
+	world.stat("fob_razed")
+	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 18])
+	_collapse_dust(Vector3(size.x, _vis_height(), size.z) * 0.5)
+	world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, size.z * 0.6)})
+	world.despawn(self)
+	world.rules.fob_razed(self, old)
 
 
 ## A town or village. Whoever has men on its ground while the other side has

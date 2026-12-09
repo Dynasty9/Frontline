@@ -35,7 +35,6 @@ var t0 := 0.0
 var fire_t := 0.0
 var quiet_t := 0.0
 var done := false
-var caught := 0  # enemies in the killing zone when it was sprung
 
 
 static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Vector3) -> AmbushPlan:
@@ -60,14 +59,10 @@ static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Ve
 	q.shown_order = "ambush"
 	var ld := q.get_leader()
 	if ld:
-		ld.say(["We hit them on the road. Move quiet.", "Ambush on the road - nobody fires till I do.", "Into the ambush position. Silence from here."][w.rng.randi() % 3]
-			if q.team == 0 else ["We wait for them by the road. Quiet now.", "We'll hit them on the road. Follow me."][w.rng.randi() % 2], true)
+		var lines: Array = Barks.AMBUSH[1 if q.team == 1 else 0]
+		ld.say(lines[w.rng.randi() % lines.size()], true)
 	w.stat("ambush_set_out")
 	return p
-
-
-func info() -> Array:
-	return [phase, kz, road, side]
 
 
 func tick() -> void:
@@ -95,7 +90,7 @@ func tick() -> void:
 		"wait":
 			_wait(alive)
 		"spring":
-			_fire(alive)
+			_fire()
 
 
 ## In a fight of its own on the way (not just gunfire somewhere): the ambush
@@ -153,7 +148,6 @@ func _post(m: Soldier, p: Vector3, face: Vector3) -> void:
 	m.leash = 3.0
 
 
-
 ## Lying in wait: sprung when they're in the killing zone, or the moment the
 ## ambush is found.
 func _wait(alive: Array) -> void:
@@ -178,7 +172,7 @@ func _wait(alive: Array) -> void:
 			if Defs.flat(e.position - m.position).length() < 14.0:
 				close = true  # walked right into one of us
 	if found or close or vehicle or inside >= 2 or (inside >= 1 and world.time - quiet_t > 4.0 and quiet_t > 0.0):
-		_spring(alive, inside)
+		_spring(inside)
 		return
 	if inside == 1 and quiet_t <= 0.0:
 		quiet_t = world.time  # let the rest of them come on into it
@@ -188,16 +182,15 @@ func _wait(alive: Array) -> void:
 		_give_up("nobody came")
 
 
-func _spring(alive: Array, inside: int) -> void:
+func _spring(inside: int) -> void:
 	phase = "spring"
-	caught = inside
 	fire_t = world.time
 	quiet_t = 0.0
 	sq.ambush = false
 	sq.ambush_t = world.time + 4.0  # the first volley, at men who didn't know they were there
 	sq.cover_fire_pos = kz
 	sq.cover_fire_until = world.time + 6.0
-	SquadBrain._say(sq, ["FIRE!", "Now! Open fire!", "Hit them!", "Light them up!"] if sq.team == 0 else ["NOW! Kill them!", "Allahu akbar! Fire!", "Fire, fire!"])
+	SquadBrain._say(sq, ["FIRE!", "Now! Open fire!", "Hit them!", "Light them up!", "Open up!", "Fire, fire, fire!", "Now! Hit them!", "Take them!"] if sq.team == 0 else ["NOW! Kill them!", "Allahu akbar! Fire!", "Fire, fire!", "Fire! Now!", "Shoot! Shoot!", "Kill them all!"])
 	world.send_msg(sq.team, "info", "%s sprang its ambush." % sq.display_name(), kz)
 	world.stat("ambush_sprung")
 	for i in inside:
@@ -206,7 +199,7 @@ func _spring(alive: Array, inside: int) -> void:
 
 ## A short, violent burst of fire into the killing zone; then away before
 ## they can bring their weight down.
-func _fire(alive: Array) -> void:
+func _fire() -> void:
 	var live := 0
 	for e in world.units_near(kz, KZ_HALF + 25.0):
 		if e.team != sq.team and e.team >= 0 and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and not (e is Vehicle and e.is_air()):
@@ -221,8 +214,8 @@ func _fire(alive: Array) -> void:
 		return
 	done = true
 	sq.ambush_plan = null
-	SquadBrain._say(sq, ["Cease fire! Pull back to the rally point!", "That's it - break contact, go!", "Done! Smoke, back by teams!"]
-		if sq.team == 0 else ["Enough! Go, go - scatter!", "Back! Back to the rally point!", "Melt away! Go!"])
+	SquadBrain._say(sq, ["Cease fire! Pull back to the rally point!", "That's it - break contact, go!", "Done! Smoke, back by teams!", "Stop firing! Back to the rally point!", "Enough! Break off, go!", "Cease fire! Out, out!", "Done here! Pull back!"]
+		if sq.team == 0 else ["Enough! Go, go - scatter!", "Back! Back to the rally point!", "Melt away! Go!", "Run! Back!", "Go! Before they come!", "Away! To the rally point!"])
 	if sq.team == Defs.REBELS:
 		# insurgents don't hang about: everyone back at a run
 		SquadBrain._smoke_screen(sq, -side)
