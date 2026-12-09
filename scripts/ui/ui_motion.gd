@@ -47,9 +47,9 @@ static func arrive(c: Control, from := Vector2(-1, 0), delay := 0.0, travel := T
 	tw.set_ignore_time_scale(true)
 	if delay > 0.0:
 		tw.tween_interval(delay)
-		tw.tween_callback(func(): c.modulate.a = 1.0)
+		tw.tween_callback(func() -> void: c.modulate.a = 1.0)
 	tw.tween_property(c, "position", base, dur).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(func(): c.remove_meta("ui_arrive"))
+	tw.tween_callback(func() -> void: c.remove_meta("ui_arrive"))
 
 
 ## Finish an arrival before another animation or a window resize lays it out.
@@ -82,7 +82,7 @@ static func leave(c: Control, to := Vector2(-1, 0), then := Callable()) -> void:
 	var tw := c.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(c, "position", base + to * TRAVEL_MD * 0.5, QUICK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	tw.tween_callback(func() -> void:
 		c.visible = false
 		c.position = base
 		if then.is_valid():

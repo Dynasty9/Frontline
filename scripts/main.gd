@@ -308,7 +308,7 @@ func _ready() -> void:
 		get_tree().root.content_scale_factor = 1.0
 		await get_tree().process_frame
 		if OS.has_feature("web"):
-			_model_callback = JavaScriptBridge.create_callback(func(values: Array):
+			_model_callback = JavaScriptBridge.create_callback(func(values: Array) -> void:
 				if values.is_empty() or not values[0] is String:
 					return
 				if values[0] == "select" and values.size() > 1 and values[1] is String:
@@ -327,7 +327,7 @@ func _ready() -> void:
 			JavaScriptBridge.eval("window.addEventListener('message', function(e) { if (e.origin === location.origin && e.source === parent && e.data && e.data.type === 'frontline-model') window.frontlineModelControl(e.data.action, e.data.key); });")
 			JavaScriptBridge.eval("const motion = matchMedia('(prefers-reduced-motion: reduce)'); const syncMotion = () => window.frontlineModelControl(motion.matches ? 'reduce-motion' : 'allow-motion'); motion.addEventListener('change', syncMotion); syncMotion();")
 			JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-loaded'}, location.origin)")
-			field_manual.demo_finished.connect(func(): JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
+			field_manual.demo_finished.connect(func() -> void: JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
 		else:
 			field_manual.open("entry", String(args["web-manual"]))
 		set_process(false)
@@ -809,7 +809,7 @@ func _on_game_start(s: Dictionary) -> void:
 		world.settings = s
 		add_child(world)
 	if cur:
-		world.build_stage.connect(func(text: String, frac: float):
+		world.build_stage.connect(func(text: String, frac: float) -> void:
 			if is_instance_valid(cur):
 				cur.set_stage(text, frac))
 	if OS.has_feature("web"):
@@ -829,7 +829,7 @@ func _on_game_start(s: Dictionary) -> void:
 	world.game_ended.connect(_on_game_ended)
 	# a headless client says which after-action report it was sent (multiplayer tests)
 	if not world.srv and DisplayServer.get_name() == "headless":
-		world.report_updated.connect(func():
+		world.report_updated.connect(func() -> void:
 			var r: Dictionary = world.report
 			var sd: Array = r.get("sides", [{}, {}])
 			print("CLIENT report t=%.0f full=%s commanders=%d units=%d samples=%d enemy_known=%s" % [float(r.get("t", 0.0)), str(r.get("full", false)),
@@ -1849,7 +1849,7 @@ func _process(_dt: float) -> void:
 	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
 	# down the one he's up), as the key does
 	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
-		var tower = world.pilot.cview.climbable()
+		var tower: Node3D = world.pilot.cview.climbable()
 		if tower != null:
 			world.set_meta("drop_climbed", true)
 			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
@@ -1995,7 +1995,7 @@ func _process(_dt: float) -> void:
 					world.photo.set_value("focus", from.distance_to(at))
 				elif pv.size() == 2:
 					world.photo.set_value(pv[0], pv[1])
-			world.photo.captured.connect(func(path: String, where: String):
+			world.photo.captured.connect(func(path: String, where: String) -> void:
 				print("PHOTO saved %s %s (%s)" % [path, str(world.photo.last_size), where])
 				set_meta("photo_saved", true))
 			print("PHOTO open t=%.2f held=%s pos:%.1f:%.1f:%.1f,yaw:%.1f,pitch:%.1f" % [world.time, world.photo.held, world.photo.pos.x, world.photo.pos.y,
@@ -2065,7 +2065,7 @@ func _process(_dt: float) -> void:
 			g.turn(PI * 0.25)
 			if g.lays_lines():
 				# (once the camera has settled, so the line starts on the screen)
-				get_tree().create_timer(3.0).timeout.connect(func(): g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
+				get_tree().create_timer(3.0).timeout.connect(func() -> void: g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
 			else:
 				g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 			# (and the cursor right of the centre: the next one's ghost and card there)

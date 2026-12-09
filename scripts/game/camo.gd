@@ -421,7 +421,7 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 		m.set_shader_parameter("gear", gear)
 	if pattern != "" and surface == 0:
 		var p := cloth_preset(pattern)
-		for k in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
+		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
 			m.set_shader_parameter(k, p[k])
 		# (UV runs about 2 m to the unit over this character)
 		m.set_shader_parameter("scale", float(p.scale) * 2.0)

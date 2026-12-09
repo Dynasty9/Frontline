@@ -178,9 +178,9 @@ static func light(start: String, t: float) -> Dictionary:
 	var da: Dictionary = moods[a]
 	var db: Dictionary = moods[b]
 	var d := {}
-	for key in ["zenith", "horizon", "fog"]:
+	for key: String in ["zenith", "horizon", "fog"]:
 		d[key] = _mix(da[key], db[key], k)
-	for key in ["fog_d", "ambient", "clouds", "exposure"]:
+	for key: String in ["fog_d", "ambient", "clouds", "exposure"]:
 		d[key] = _mixf(float(da[key]), float(db[key]), k)
 	# the sun takes its colour and strength from the daylight moods alone:
 	# nothing of the moonlight's blue in a sunset

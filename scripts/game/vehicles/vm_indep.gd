@@ -91,7 +91,7 @@ static func _block(key: String, bottom: Array, top: Array, y0: float, y1: float,
 ## `lift` moves it off the face (positive: away from the hull for a front face
 ## walked bottom to top, or a rear face walked top to bottom). Glass is a
 ## shared pane, sealed round its edges (VehicleGlazing).
-static func _plate(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, th: float, mat: String, col = null, lift := 0.0, shadow := true, ext := 0.0) -> Variant:
+static func _plate(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, th: float, mat: String, col: Variant = null, lift := 0.0, shadow := true, ext := 0.0) -> Variant:
 	var d := b - a
 	var l := d.length()
 	var n := Vector2(-d.y, d.x) / l
@@ -105,7 +105,7 @@ static func _plate(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, 
 ## Engine louvres on a glacis face of a side profile, w wide at x, from t0 to
 ## t1 of the way from a to b (each (z, y), the face walked bottom to top). The
 ## grille stands 3 cm off the plate so its recessed radiator core shows.
-static func _glacis_grille(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, t0: float, t1: float, mat: String, col, count: int) -> void:
+static func _glacis_grille(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, t0: float, t1: float, mat: String, col: Variant, count: int) -> void:
 	var d := b - a
 	var mid := a.lerp(b, (t0 + t1) * 0.5) + Vector2(-d.y, d.x).normalized() * 0.03
 	# Turned half a turn past the plate's own tilt, so the grille's +Z faces out.
@@ -114,7 +114,7 @@ static func _glacis_grille(k: VehicleModels, p: Node3D, x: float, w: float, a: V
 
 
 ## A cylinder placed in a local frame t (a part group turned as one).
-static func _tc(k: VehicleModels, p: Node3D, t: Transform3D, r0: float, r1: float, h: float, lp: Vector3, lr: Vector3, mat: String, col = null, segs := 12, shadow := true) -> Variant:
+static func _tc(k: VehicleModels, p: Node3D, t: Transform3D, r0: float, r1: float, h: float, lp: Vector3, lr: Vector3, mat: String, col: Variant = null, segs := 12, shadow := true) -> Variant:
 	return k._cyl(p, r0, r1, h, t * lp, (t.basis * Basis.from_euler(lr)).get_euler(), mat, col, segs, shadow)
 
 
@@ -161,17 +161,17 @@ static func _jerrycan(k: VehicleModels, p: Node3D, pos: Vector3, col: Color, yaw
 
 ## A rubber-tyred road wheel (twin discs with the guide gap between them) on
 ## a spinning pivot, the disc painted like the hull.
-static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null) -> Node3D:
+static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
 	return VehicleWheels.road(k, p, pos, r, w, mat, col)
 
 
 ## A steel idler (no tyre) on a spinning pivot.
-static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null) -> Node3D:
+static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
 	return VehicleWheels.road(k, p, pos, r, w, mat, col, 0, false)
 
 
 ## A toothed drive sprocket on a spinning pivot.
-static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null) -> Node3D:
+static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
 	return VehicleWheels.sprocket(k, p, pos, r, w, mat, col, 8, true)
 
 
@@ -332,7 +332,7 @@ static func _tow_eyes(k: VehicleModels, p: Node3D, z: float, y: float) -> void:
 
 ## An electro-optical sensor head: a box with a camera window, a thermal
 ## imager's round lens and the rangefinder's, facing -Z.
-static func _sensor_head(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col, sc := 1.0) -> void:
+static func _sensor_head(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col: Variant, sc := 1.0) -> void:
 	VehicleEquipment.sensor(k, p, pos, Vector3(0.5, 0.26, 0.3) * sc, cam, col)
 	k._box(p, Vector3(0.12, 0.2, 0.12) * sc, pos + Vector3(0, -0.2, 0.02) * sc, "gunmetal_w")
 
@@ -343,7 +343,7 @@ static func _sensor_head(k: VehicleModels, p: Node3D, pos: Vector3, cam: String,
 ## hung outboard on its left, the belt's chute arched over into the feed, and
 ## the sensor head (the day camera's window over the thermal imager's round
 ## lens) on its right, each on a stub of the shaft. Sets k.turret and k.mg_tip.
-static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gmg: bool, cam: String, col, sc := 1.0) -> void:
+static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gmg: bool, cam: String, col: Variant, sc := 1.0) -> void:
 	var t := k._pivot(p, pos)
 	k.turret = t
 	VehicleMounts.turret_ring(k, t, Vector3(0, 0.04, 0) * sc, 0.32 * sc, 0.35 * sc, 0.08 * sc, "gunmetal_w", null, 16)
@@ -380,7 +380,7 @@ static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gmg: bool, cam: Str
 
 ## A flat strip from a to b, `size` its width (along `across`) and
 ## thickness: a feed chute's run of links.
-static func _strip(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, size: Vector2, mat: String, col = null, across := Vector3.BACK) -> void:
+static func _strip(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, size: Vector2, mat: String, col: Variant = null, across := Vector3.BACK) -> void:
 	var y := (b - a).normalized()
 	var x := across
 	var z := x.cross(y).normalized()
@@ -398,7 +398,7 @@ static func _coax_port(k: VehicleModels, p: Node3D, at: Vector3, radius: float) 
 ## A slat cage panel: top and bottom rails, end posts and the vertical slats,
 ## centred at c; along X (a rear cage) or along Z (a side cage). The slats
 ## take `mat` / `col` (the hull's paint: a cage comes painted with the tank).
-static func _slats(k: VehicleModels, p: Node3D, c: Vector3, l: float, h: float, along_x: bool, gap := 0.17, mat := "gunmetal_w", col = null) -> void:
+static func _slats(k: VehicleModels, p: Node3D, c: Vector3, l: float, h: float, along_x: bool, gap := 0.17, mat := "gunmetal_w", col: Variant = null) -> void:
 	var axis := Vector3.RIGHT if along_x else Vector3.BACK
 	VehicleMounts.slats(k, p, c - axis * l * 0.5 - Vector3.UP * h * 0.5, c + axis * l * 0.5 - Vector3.UP * h * 0.5, h, gap, true, mat, col, mat, col)
 
@@ -407,7 +407,7 @@ static func _slats(k: VehicleModels, p: Node3D, c: Vector3, l: float, h: float, 
 ## A track set on one side: road wheels, sprocket, idler, return rollers and
 ## the belt round them all. side -1 / +1; rw the road wheels' z; sprocket and
 ## idler as (z, y, r).
-static func _running_gear(k: VehicleModels, side: float, x: float, tw: float, rw: Array, rr: float, sprocket: Vector3, idler: Vector3, rollers: Array, roller_y: float, th: float, cam: String, col) -> void:
+static func _running_gear(k: VehicleModels, side: float, x: float, tw: float, rw: Array, rr: float, sprocket: Vector3, idler: Vector3, rollers: Array, roller_y: float, th: float, cam: String, col: Variant) -> void:
 	var m := k.root
 	var wy := rr + th
 	var circles := []
@@ -687,7 +687,7 @@ static func _kuma(k: VehicleModels, team: int, seed := 0) -> void:
 ## or for about one module in eight a replacement from depot stock in its
 ## plain factory paint, not yet camouflaged (from the kit seed at the
 ## module's place; scenery and wrecks keep the builders' one look).
-static func _module_paint(k: VehicleModels, p: Node3D, at: Vector3, cam: String, col) -> Array:
+static func _module_paint(k: VehicleModels, p: Node3D, at: Vector3, cam: String, col: Variant) -> Array:
 	var rng := VehicleCargo.kit(k, p, at, 13)
 	if rng == null or rng.randf() >= 0.125:
 		return [cam, col]
@@ -835,7 +835,7 @@ static func _nyx(k: VehicleModels, team: int, kind: String, seed := 0) -> void:
 
 ## The Nyx's .50 cal, drawn a size down to suit the little tankette, on a
 ## small cradle with its ammunition box on the right. Sets k.mg_tip.
-static func _nyx_m2(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col) -> void:
+static func _nyx_m2(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col: Variant) -> void:
 	k._box(p, Vector3(0.18, 0.12, 0.4), pos + Vector3(0, -0.08, 0.05), cam, col)
 	VehicleWeapons.hmg(k, p, pos + Vector3(0, 0.04, 0.02), pos + Vector3(0, 0.04, -1.32), 0.8, 1.0, false, "gunmetal_w", Color(0.3, 0.33, 0.23))
 	k.mg_tip = k._tip(p, pos + Vector3(0, 0.04, -1.32))
@@ -1021,7 +1021,7 @@ static func _zamak(k: VehicleModels, team: int, kind: String, seed: int) -> void
 ## squared-off cab with a split windscreen, the spare wheel upright behind it.
 ## (`_kind` drew the roof's recognition panel apart for each variant; the
 ## roof carries none now.)
-static func _zamak_cab(k: VehicleModels, team: int, cam: String, col, _kind := "") -> void:
+static func _zamak_cab(k: VehicleModels, team: int, cam: String, col: Variant, _kind := "") -> void:
 	var m := k.root
 	# chassis rails and cross members, axles with their differentials, springs
 	for s: float in [-1.0, 1.0]:
@@ -1058,7 +1058,7 @@ static func _zamak_cab(k: VehicleModels, team: int, cam: String, col, _kind := "
 	VehicleMarkings.plate(k, m, Vector3(0, 0.96, -3.83), Vector2(0.5, 0.12), Vector3.FORWARD, 0.0, "", 0.02, Color(0.82, 0.8, 0.72), VehicleMarkings.PLATE_INK, false)
 	# the cab: vertical lower half, the glasshouse leaning in a little
 	k._add(m, VehicleModels.solid([_ring(_oct(-1.2, 1.2, -2.15, -0.72, 0.08), 1.22), _ring(_oct(-1.2, 1.2, -2.15, -0.72, 0.08), 2.0)], "indep_zk_open_cab"), cam, col, Vector3.ZERO)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		VehicleDoors.rectangle(k, m, Vector3(side * 1.21, 1.63, -1.59), Vector2(0.80, 0.48), Vector3(0, side * PI / 2, 0), cam, col)
 	VehicleCab.upper(k, Vector2(1.2, 1.12), Vector2(2.0, 2.72), Vector2(-2.15, -2.0), -0.76, cam, col)
 	var wa := Vector2(-2.15, 2.0)
@@ -1104,7 +1104,7 @@ static func _zamak_cab(k: VehicleModels, team: int, cam: String, col, _kind := "
 ## an armoured louvre bank pressed at 8 cm or less over a core in the paint's
 ## shade: on the truck's nose that read as a fine, muddy mesh where a truck's
 ## grille is a few bold bars with black between them. A wreck keeps it.)
-static func _zamak_grille(k: VehicleModels, p: Node3D, center: Vector3, size: Vector2, rotation: Vector3, material: String, col, bars: int) -> void:
+static func _zamak_grille(k: VehicleModels, p: Node3D, center: Vector3, size: Vector2, rotation: Vector3, material: String, col: Variant, bars: int) -> void:
 	if k.wreck:
 		VehicleFittings.grille(k, p, center, size, rotation, material, col, bars, true)
 		return
@@ -1127,7 +1127,7 @@ static func _zamak_grille(k: VehicleModels, p: Node3D, center: Vector3, size: Ve
 ## that high on five stake posts a side, a headboard and a tailgate (a flat
 ## deck keeps the posts' pockets). Tail lights, bumper and pintle under the back.
 ## `tilted`: the deck is under a canvas tilt, in its shade (see below).
-static func _zamak_bed(k: VehicleModels, cam: String, col, sides: float, tilted := false) -> void:
+static func _zamak_bed(k: VehicleModels, cam: String, col: Variant, sides: float, tilted := false) -> void:
 	var m := k.root
 	# (under a tilt the deck has the sky's light shut out as well as the
 	# sun's, which the renderer doesn't know: lit like an open deck it read
@@ -1261,14 +1261,14 @@ static func _zamak_ammo(k: VehicleModels, tarp: Color) -> void:
 ## rails, roof vents and clearance markers. The sides stay plain for each
 ## body's windows, doors and lockers; any rear door is the body's own.
 ## (`_key` named the old lofted body's mesh; the shelter keys its own.)
-static func _zamak_box(k: VehicleModels, cam: String, col, z0: float, z1: float, _key: String) -> void:
+static func _zamak_box(k: VehicleModels, cam: String, col: Variant, z0: float, z1: float, _key: String) -> void:
 	VehicleCargo.shelter(k, k.root, z0, z1, 2.48, 1.44, 2.98, cam, col, Rect2(), 0, 0, 0.06, 0.06)
 
 
 ## Workshop truck: the box body with windows and a side door, a ladder up
 ## the back, the knuckle crane, generator and gas bottles on the open deck
 ## behind it.
-static func _zamak_repair(k: VehicleModels, cam: String, col) -> void:
+static func _zamak_repair(k: VehicleModels, cam: String, col: Variant) -> void:
 	var m := k.root
 	_zamak_box(k, cam, col, -0.2, 2.85, "indep_zk_shop")
 	for s: float in [-1.0, 1.0]:
@@ -1303,7 +1303,7 @@ static func _zamak_repair(k: VehicleModels, cam: String, col) -> void:
 
 ## Field ambulance: the box body with red crosses on white on both sides,
 ## the back doors and the roof; frosted windows, a step, an awning rolled up.
-static func _zamak_medical(k: VehicleModels, cam: String, col) -> void:
+static func _zamak_medical(k: VehicleModels, cam: String, col: Variant) -> void:
 	var m := k.root
 	_zamak_box(k, cam, col, -0.2, 3.72, "indep_zk_med")
 	# The red crosses are painted on white panels on the body, and stay on a
@@ -1334,7 +1334,7 @@ static func _zamak_medical(k: VehicleModels, cam: String, col) -> void:
 ## Fuel tanker: the elliptical tank on its saddles with dished ends, manholes
 ## and a walkway on top, the pump cabinet behind with a hose reel, a ladder,
 ## hazard placards.
-static func _zamak_fuel(k: VehicleModels, cam: String, col) -> void:
+static func _zamak_fuel(k: VehicleModels, cam: String, col: Variant) -> void:
 	var m := k.root
 	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.16, 0.14, 4.0), Vector3(s * 0.48, 1.19, 1.775), "gunmetal_w")
@@ -1365,7 +1365,7 @@ static func _zamak_fuel(k: VehicleModels, cam: String, col) -> void:
 ## The MRL: a flat deck carrying the 12-cell launcher pod on a traversing
 ## turntable (k.turret), the pod hinged at its back (k.elev) and resting
 ## level, pointing forward over the cab; stabiliser jacks at the back.
-static func _zamak_mrl(k: VehicleModels, cam: String, col) -> void:
+static func _zamak_mrl(k: VehicleModels, cam: String, col: Variant) -> void:
 	var m := k.root
 	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.05, 0.14, 4.05), Vector3(s * 1.225, 1.51, 1.775), cam, col)
