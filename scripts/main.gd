@@ -1344,7 +1344,7 @@ func _process(_dt: float) -> void:
 			var mu := String(args["menu-update"]).split(",")
 			var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
 			Updater.pretend(mu[0], st)
-		# --menu-panel=browse|host|account|record|rename|settings|insignia|op: the server browser,
+		# --menu-panel=browse|host|account|record|rename|settings|insignia|op|perks: the server browser,
 		# the host setup, the sign-in panel, the service record (signed in; rename: the account
 		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
 		if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
@@ -1369,6 +1369,16 @@ func _process(_dt: float) -> void:
 					menu._open_insignia()
 				"op":
 					menu._open_op(0)
+				"perks":
+					# (--perk-demo: a made-up profile in a file of its own, some
+					# points earned and spent, for screenshots)
+					if args.has("perk-demo"):
+						HoldoutPerks.path = "user://holdout_demo.cfg"
+						DirAccess.remove_absolute(HoldoutPerks.path)
+						HoldoutPerks.bank(0, 140, 7, 2, false)
+						for id: String in ["supply", "convoys", "wire", "extra", "four"]:
+							HoldoutPerks.buy(0, id)
+					menu._open_perks()
 				_:
 					menu._open_browser()
 		# --browse-pick=TEXT: choose that battle in the server browser once it's listed

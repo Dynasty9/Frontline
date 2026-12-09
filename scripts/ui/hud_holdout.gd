@@ -45,7 +45,7 @@ func _ready() -> void:
 		Sfx.ui("click")
 		hud.world.send_cmd({"t": "holdout", "ready": true}))
 	add_child(_now_btn)
-	_redraw_btn = UiKit.button("Redraw offers", "quiet", 0, 28)
+	_redraw_btn = UiKit.button("Redraw offers", "secondary", 0, 28)
 	_redraw_btn.tooltip_text = "Turn these offers down and draw new ones (once a break)."
 	_redraw_btn.pressed.connect(func() -> void:
 		Sfx.ui("click")
@@ -78,7 +78,7 @@ func _process(_dt: float) -> void:
 	var brk := String(h.get("phase", "")) == "break"
 	var intel := brk and h.has("intel")
 	_now_btn.visible = brk and _left(h) > 5.0
-	_now_btn.position = Vector2((size.x - _now_btn.size.x) * 0.5, 104.0 if intel else 76.0)
+	_now_btn.position = Vector2((size.x - _now_btn.size.x) * 0.5, 116.0 if intel else 76.0)
 	_row.visible = not cards.is_empty()
 	_row.position = Vector2((size.x - _row.size.x) * 0.5, 232.0)
 	_redraw_btn.visible = _row.visible and bool(h.get("redraw", false))
@@ -172,7 +172,7 @@ func _draw() -> void:
 	var intel: Variant = h.get("intel") if brk else null
 	var boss: Variant = h.get("boss") if not brk else null
 	# the shade: darkest under the text, gone at its edges
-	var bottom := 128.0 if intel is Array else (96.0 if boss is Array else 72.0)
+	var bottom := 112.0 if intel is Array else (96.0 if boss is Array else 72.0)
 	_shade(Rect2(cx - 230.0, 10.0, 460.0, bottom - 10.0))
 	var title := "Wave %d" % maxi(1, wave + (1 if brk else 0))
 	if of > 0:
