@@ -691,14 +691,20 @@ func _lobby_test_actions() -> void:
 	if args.has("say"):
 		Net.send_lobby_chat(String(args.say))
 	if args.has("ready"):
-		Net.set_ready.rpc_id(1, true)
+		Net.press_ready(true)
 
 
 func _maybe_autostart() -> void:
-	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)):
+	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)) and not has_meta("pressed_start"):
+		if args.has("press-start"):
+			set_meta("pressed_start", true)  # (once: pressed again, Start doesn't wait)
 		await get_tree().create_timer(1.0).timeout
 		if not Net.in_game:
-			Net.start_game()
+			# --press-start: as the lobby's Start does (a countdown for anyone not ready)
+			if args.has("press-start"):
+				Net.request_start()
+			else:
+				Net.start_game()
 
 
 func _curtain(mode: String) -> Curtain:

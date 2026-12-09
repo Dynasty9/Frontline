@@ -123,7 +123,10 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 - **The lobby** shows the two sides as columns: each player with their ready state (and HOST and YOU tags), the AI
   commander where the AI will play, the open seats, players still connecting, and anyone watching. Players switch
   sides (where the mode allows), watch instead, press **Ready**, and chat; the host changes the settings, removes
-  players and starts when they like (it says who it's still waiting on). A player arriving gets a chime and their row
+  players and starts when they like. Pressing **Ready** shows at once and the chat tells everyone. If the host presses
+  Start while anyone isn't ready, the lobby names them to everyone and counts down 25 seconds (shown to all, beside
+  the header's figures): the battle starts when it runs out or as soon as everyone is ready, and the host's **Start
+  now** skips the wait. A player arriving gets a chime and their row
   lights up, and the host's taskbar flashes if the game isn't in front. Names are made unique (a second "Commander"
   becomes "Commander 2"). **Copy invite link** gives the website's page for a listed battle (`/?join=<id>`), which
   any player in the lobby can send a friend. Closing the lobby tells everyone in it why.
