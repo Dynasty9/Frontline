@@ -59,6 +59,9 @@ var _line: Array = []
 var _line_ghosts: Array = []
 var line_note := ""
 var _bad_mat: StandardMaterial3D = null
+# (--god test shots: where the cursor stands, since a window on a desktop of its
+# own has no cursor to warp; INF reads the real one)
+var test_mouse := Vector2.INF
 
 
 # --- what can be put down ------------------------------------------------------------------
@@ -856,7 +859,7 @@ func _process(_dt: float) -> void:
 		return
 	var over_ui := get_viewport().gui_get_hovered_control() != null
 	_ghost.visible = key != "" and not over_ui
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := test_mouse if test_mouse != Vector2.INF else get_viewport().get_mouse_position()
 	if panel:
 		panel.follow(mouse if _ghost.visible else Vector2.INF)
 	if not _ghost.visible:

@@ -2037,6 +2037,7 @@ func _process(_dt: float) -> void:
 				g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 			# (and the cursor right of the centre: the next one's ghost and card there)
 			Input.warp_mouse(get_viewport().get_visible_rect().size * Vector2(0.5, 0.5))
+			g.test_mouse = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:
