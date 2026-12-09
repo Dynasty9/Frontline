@@ -28,7 +28,10 @@ var _cards: Array[OfferCard] = []
 var _shown := ""  # the offers on show, as one string (rebuilt when they change)
 var _now_btn: Button
 var _redraw_btn: Button
-var _row: GridContainer  # the offers: three in a row, four as two pairs (clear of the panels at the sides)
+var _train_btn: Button
+var _hide_btn: Button
+var _open_btn: Button
+var _row: HBoxContainer  # the offers, in one row across the band
 var _seen_wave := -1  # the wave last announced
 var _seen_phase := ""
 var _title := ""  # the plate on show: its label, its title, its codes, when it began
@@ -38,26 +41,46 @@ var _sub_bad := ""
 var _title_t := -99.0
 var _title_big := true
 var _award: Dictionary = {}
+var _draft_t := -99.0  # when these offers came in (ticks, s)
+var _tucked := false  # the player has put the offers away for now
+var _band := Rect2()  # the draft's band, as laid out
+var _picked: Dictionary = {}  # the offer just taken: {"title", "code", "glyph", "t"}
 
 
 func _ready() -> void:
-	_row = GridContainer.new()
-	_row.add_theme_constant_override("h_separation", 14)
-	_row.add_theme_constant_override("v_separation", 14)
+	_row = HBoxContainer.new()
+	_row.add_theme_constant_override("separation", 16)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
-	_now_btn = UiKit.button("Next wave now", "secondary", 0, 30)
-	_now_btn.tooltip_text = "Bring the next wave on now, without waiting out the break."
-	_now_btn.pressed.connect(func() -> void:
-		Sfx.ui("click")
-		hud.world.send_cmd({"t": "holdout", "ready": true}))
-	add_child(_now_btn)
-	_redraw_btn = UiKit.button("Redraw offers", "secondary", 0, 30)
+	_train_btn = UiKit.button("Train at the Barracks", "secondary", 0, 32)
+	_train_btn.tooltip_text = "Go to the Barracks beside the HQ: spend supply on squads there."
+	_train_btn.pressed.connect(_to_barracks)
+	add_child(_train_btn)
+	_redraw_btn = UiKit.button("Redraw", "secondary", 0, 32)
 	_redraw_btn.tooltip_text = "Turn these offers down and draw new ones (once a break)."
 	_redraw_btn.pressed.connect(func() -> void:
 		Sfx.ui("click")
 		hud.world.send_cmd({"t": "holdout", "redraw": true}))
 	add_child(_redraw_btn)
+	_now_btn = UiKit.button("Next wave now", "secondary", 0, 32)
+	_now_btn.tooltip_text = "Bring the next wave on now, without waiting out the break."
+	_now_btn.pressed.connect(func() -> void:
+		Sfx.ui("click")
+		hud.world.send_cmd({"t": "holdout", "ready": true}))
+	add_child(_now_btn)
+	_hide_btn = UiKit.button("Later", "quiet", 0, 26)
+	_hide_btn.tooltip_text = "Put the offers away to see the field. They wait under the wave plate."
+	_hide_btn.pressed.connect(func() -> void:
+		Sfx.ui("click")
+		_tucked = true)
+	add_child(_hide_btn)
+	_open_btn = UiKit.button("Offers waiting", "secondary", 0, 28)
+	_open_btn.tooltip_text = "Bring the offers back."
+	_open_btn.pressed.connect(func() -> void:
+		Sfx.ui("click")
+		_tucked = false
+		_draft_t = _now_ticks() - 1.0)
+	add_child(_open_btn)
 
 
 func _hold() -> Dictionary:
@@ -69,6 +92,25 @@ func _hold() -> Dictionary:
 ## paused game as in play.
 func _now() -> float:
 	return hud.world.time
+
+
+## The draft's motion runs on the clock (it's the interface, not the battle).
+func _now_ticks() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Selects the side's Barracks and takes the camera there, with the offers put away.
+func _to_barracks() -> void:
+	Sfx.ui("click")
+	var w := hud.world
+	for st: Structure in w.structures:
+		if is_instance_valid(st) and st.skind == "barracks" and st.team == w.local_team:
+			if w.input != null:
+				w.input.clear_selection()
+				w.input.sel_structure = st.eid
+			w.cam.glide_to(st.position)
+			_tucked = true
+			return
 
 
 func _process(_dt: float) -> void:
@@ -85,20 +127,38 @@ func _process(_dt: float) -> void:
 		_shown = key
 		_build(cards)
 	var brk := String(h.get("phase", "")) == "break"
-	# the offers under the plate and its intel; the buttons under them (or
-	# where they were), clear of the objective cards that drop in under the strip
-	_row.visible = not cards.is_empty()
-	_row.columns = 2 if cards.size() == 4 else maxi(1, cards.size())
+	var drafting := not cards.is_empty() and not _tucked
+	# the band: centred on the screen, the offers in one row across it
+	var n := maxi(1, cards.size())
+	var cw := clampf((size.x - 760.0 - 16.0 * (n - 1)) / n, 196.0, 236.0)
+	for c: OfferCard in _cards:
+		c.custom_minimum_size.x = cw
+	var row_w := n * cw + 16.0 * (n - 1)
+	var top := roundf(size.y * 0.5 - 210.0)
+	_band = Rect2(0, top, size.x, 430.0)
+	_row.visible = drafting
 	_row.size = Vector2.ZERO
-	_row.position = Vector2(roundf((size.x - _row.size.x) * 0.5), 246.0)
+	_row.position = Vector2(roundf((size.x - row_w) * 0.5), top + 104.0)
+	_hide_btn.visible = drafting
+	_hide_btn.position = Vector2(_row.position.x + row_w - _hide_btn.size.x, top + 22.0)
+	_open_btn.visible = not cards.is_empty() and _tucked
+	_open_btn.text = "%d OFFERS WAITING  ›" % cards.size()
+	_open_btn.position = Vector2(roundf((size.x - _open_btn.size.x) * 0.5), 140.0)
+	# the buttons: under the offers in the band, or under the plate's intel
+	_train_btn.visible = brk
+	_redraw_btn.visible = drafting and bool(h.get("redraw", false))
 	_now_btn.visible = brk and _left(h) > 5.0
-	_redraw_btn.visible = _row.visible and bool(h.get("redraw", false))
-	var by := (_row.position.y + _row.size.y + 22.0) if _row.visible else 246.0
-	var bw := (_now_btn.size.x if _now_btn.visible else 0.0) + (_redraw_btn.size.x if _redraw_btn.visible else 0.0)
-	var gap := 12.0 if _now_btn.visible and _redraw_btn.visible else 0.0
-	var bx := roundf((size.x - bw - gap) * 0.5)
-	_redraw_btn.position = Vector2(bx, by)
-	_now_btn.position = Vector2(bx + (_redraw_btn.size.x + gap if _redraw_btn.visible else 0.0), by)
+	var by := (top + 104.0 + OfferCard.H + 26.0) if drafting else (178.0 if _open_btn.visible else 140.0)
+	var btns: Array[Button] = [_train_btn, _redraw_btn, _now_btn]
+	var bw := 0.0
+	for b: Button in btns:
+		if b.visible:
+			bw += b.size.x + 12.0
+	var bx := roundf((size.x - (bw - 12.0)) * 0.5)
+	for b: Button in btns:
+		if b.visible:
+			b.position = Vector2(bx, by)
+			bx += b.size.x + 12.0
 	queue_redraw()
 
 
@@ -151,18 +211,28 @@ func _build(cards: Array) -> void:
 	for c: OfferCard in _cards:
 		c.queue_free()
 	_cards.clear()
+	if cards.is_empty():
+		return
+	_tucked = false
+	_draft_t = _now_ticks()
+	var i := 0
 	for cd: Array in cards:
 		var b := OfferCard.new()
-		b.set_offer(cd)
+		# dealt one after another once the band is down
+		var delay := 0.32 + i * 0.11
+		b.set_offer(cd, delay)
 		var id := String(cd[0])
 		b.pressed.connect(func() -> void:
-			Sfx.ui("click")
+			b.picked = true
+			_picked = {"title": b.title, "code": b.code, "glyph": b.glyph, "t": _now_ticks()}
+			Sfx.ui("objective_done", -6.0)
 			hud.world.send_cmd({"t": "holdout", "pick": id}))
 		_row.add_child(b)
 		_cards.append(b)
-	UiMotion.stagger(_cards, Vector2(0, 1))
-	if not cards.is_empty():
-		Sfx.ui("objective")
+		if not UiMotion.reduced():
+			get_tree().create_timer(delay, true, false, true).timeout.connect(func() -> void: Sfx.ui("click", -12.0, 0.7))
+		i += 1
+	Sfx.ui("objective")
 
 
 func _draw() -> void:
@@ -171,17 +241,111 @@ func _draw() -> void:
 		return
 	var cx := roundf(size.x * 0.5)
 	var brk := String(h.get("phase", "")) == "break"
+	var cards: Array = h.get("cards", [])
+	var drafting := not cards.is_empty() and not _tucked
+	if drafting:
+		_draw_draft(h, cards)
 	_draw_plate(h, cx, brk)
 	var intel: Variant = h.get("intel") if brk else null
 	var boss: Variant = h.get("boss") if not brk else null
-	if intel is Array:
+	if intel is Array and not drafting:
 		_draw_intel(cx, 98.0, intel as Array)
 	elif boss is Array:
 		_draw_boss(cx, 98.0, boss as Array)
-	var cards: Array = h.get("cards", [])
-	if not cards.is_empty():
-		_header(cx, 226.0, "Reinforcements", "PICK 1 OF %d" % cards.size(), UiKit.ACCENT, 260.0)
+	if cards.is_empty():
+		_draw_picked()
 	_draw_title()
+
+
+## The draft: the field darkened in a band across the middle, a rule cut
+## across it from the centre out, REINFORCEMENTS and CHOOSE ONE typed on over
+## the offers, the clock to the next wave large on the right, and the intel on
+## that wave under it all in one line, so the choice is made knowing what's
+## coming.
+func _draw_draft(h: Dictionary, cards: Array) -> void:
+	var age := _now_ticks() - _draft_t
+	var calm := UiMotion.reduced()
+	var r := _band
+	# the scrim, deepest in the middle and stepped off at its edges
+	var steps := [0.18, 0.34, 0.5]
+	for i: int in steps.size():
+		var e := 14.0 * (steps.size() - i)
+		draw_rect(Rect2(r.position.x, r.position.y - e, r.size.x, e), UiKit.fa(UiKit.INK, float(steps[i]) * 0.6))
+		draw_rect(Rect2(r.position.x, r.end.y, r.size.x, e), UiKit.fa(UiKit.INK, float(steps[i]) * 0.6))
+	draw_rect(r, UiKit.fa(UiKit.INK, 0.62))
+	# the rule cut across from the centre, in four steps
+	var k := 1.0 if calm else clampf(floorf(age / 0.05) / 4.0, 0.0, 1.0)
+	var cx := r.get_center().x
+	var half := r.size.x * 0.5 * k
+	draw_rect(Rect2(cx - half, r.position.y, half * 2.0, 2.0), UiKit.ACCENT)
+	draw_rect(Rect2(cx - half, r.end.y - 1.0, half * 2.0, 1.0), UiKit.RULE2)
+	if age < 0.16 and not calm:
+		return
+	var left := _row.position.x
+	var right := _row.position.x + maxf(_row.size.x, 400.0)
+	var y := r.position.y + 34.0
+	var lab := "REINFORCEMENTS"
+	var lw := UiKit.caps_at(self, Vector2(left, y), lab, 12, UiKit.ACCENT, false)
+	UiKit.mono_at(self, Vector2(left + lw + 12.0, y), "PICK 1 OF %d" % cards.size(), 12, UiKit.DIM, false)
+	var head := "CHOOSE ONE"
+	var typed := 1.0 if calm else clampf((age - 0.16) / minf(UiMotion.TYPE_MAX, head.length() * UiMotion.TYPE), 0.0, 1.0)
+	UiKit.text_f(self, UiKit.cond(700, 2), Vector2(left, y + 40.0), head.substr(0, ceili(head.length() * typed)), 38, UiKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+	# the clock to contact, large, on the right (left of the Later button)
+	var t := _left(h)
+	var clock := "%d:%02d" % [int(t) / 60, int(t) % 60]
+	var ccol := UiKit.WARN if t < 10.0 else UiKit.TEXT
+	var cw := UiKit.mono_w(clock, 34)
+	var cxr := right - _hide_btn.size.x - 22.0 - cw
+	UiKit.text_f(self, UiKit.mono(700), Vector2(cxr, y + 40.0), clock, 34, ccol, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+	var tl := "WAVE %02d IN" % (int(h.get("wave", 0)) + 1)
+	UiKit.caps_at(self, Vector2(cxr + cw - UiKit.caps_w(tl, 11), y), tl, 11, UiKit.FAINT, false)
+	# the intel, in one line under the heading
+	var it: Variant = h.get("intel")
+	if it is Array:
+		_intel_line(Vector2(left, y + 58.0), it as Array)
+
+
+## The next wave in one line: NEXT WAVE [W][C][E]  INF 4  VEH 1  LEAD REAPER · E.
+func _intel_line(p: Vector2, it: Array) -> void:
+	var lanes: Array = it[0]
+	var x := p.x
+	x += UiKit.caps_at(self, Vector2(x, p.y + 12.0), "NEXT WAVE", 11, UiKit.INTEL, false) + 12.0
+	for l: String in ["West", "Centre", "East"]:
+		var on := l in lanes
+		var c := Rect2(x, p.y, 20.0, 15.0)
+		if on:
+			draw_rect(c, UiKit.fa(UiKit.INTEL, 0.22))
+		draw_rect(c, UiKit.INTEL if on else UiKit.RULE2, false, 1.0)
+		var tt := l.substr(0, 1)
+		UiKit.mono_at(self, Vector2(c.position.x + (20.0 - UiKit.mono_w(tt, 11)) * 0.5, p.y + 12.0), tt, 11, UiKit.INTEL if on else UiKit.FAINT, false)
+		x += 24.0
+	x += 10.0
+	x += UiKit.mono_at(self, Vector2(x, p.y + 12.0), "INF %d   VEH %d" % [int(it[1]), int(it[2])], 12, UiKit.TEXT, false) + 16.0
+	if String(it[3]) != "":
+		UiKit.caps_at(self, Vector2(x, p.y + 12.0), "LEAD " + String(it[3]).to_upper() + " · " + String(it[4]).substr(0, 1).to_upper(), 12, UiKit.BAD, false)
+
+
+## The offer just taken, stamped across the band for a moment: TAKEN, its name
+## and what it brings, in the GOOD colour.
+func _draw_picked() -> void:
+	if _picked.is_empty():
+		return
+	var age := _now_ticks() - float(_picked.t)
+	if age > 1.5:
+		_picked = {}
+		return
+	if not UiMotion.reduced() and age > 0.05 and age < 0.1:
+		return
+	var nm := String(_picked.title).to_upper()
+	var tw := UiKit.caps_w(nm, 34)
+	var w := maxf(tw + 140.0, 440.0)
+	var r := Rect2(roundf(size.x * 0.5 - w * 0.5), roundf(size.y * 0.5 - 70.0), w, 120.0)
+	draw_rect(r, UiKit.panel_shade(1.0, 0.86))
+	UiKit.ticks(self, r, UiKit.GOOD, 12.0, 6.0, 2.0)
+	_header(r.get_center().x, r.position.y + 28.0, "Reinforcements committed", "", UiKit.GOOD, w * 0.5 - 24.0)
+	UiKit.caps_at(self, Vector2(r.get_center().x - tw * 0.5, r.position.y + 72.0), nm, 34, UiKit.TEXT, false)
+	var code := String(_picked.code)
+	UiKit.mono_at(self, Vector2(r.get_center().x - UiKit.mono_w(code, 13) * 0.5, r.end.y - 18.0), code, 13, UiKit.GOOD, false)
 
 
 ## The wave plate: WAVE 03 /12 and the level, the state as a code, the waves

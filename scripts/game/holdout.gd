@@ -370,9 +370,11 @@ func setup(d: MissionDirector) -> void:
 	if d.side == 0:
 		_say(d, "Bastion, Overlord. They're massing up the valley. Dig in: wire, mines and guns on the lanes. First wave in a little over a minute.", HQ)
 		d.after(4.0, func() -> void: _say(d, "Three lanes, an outpost on each. Lose an outpost and you lose its gun and its pay. Lose Bastion and it's over."))
+		d.after(9.0, func() -> void: _say(d, "Every wave you hold pays supply. Spend it: squads from the Barracks beside Bastion, wire, mines and gun nests from your engineers.", BARRACKS))
 	else:
 		_say(d, "Brothers, the Coalition is forming up at the head of the valley. Barricades, mines and guns on the lanes. They come in a little over a minute.", HQ)
 		d.after(4.0, func() -> void: _say(d, "Three lanes, an outpost on each. An outpost lost is its gun and its pay lost. If the Redoubt falls, we all do."))
+		d.after(9.0, func() -> void: _say(d, "Every wave we hold brings supply. Spend it: fighters from the barracks beside the Redoubt, barricades, mines and gun nests from the diggers.", BARRACKS))
 	if level != HoldoutPerks.DEFAULT_LEVEL:
 		w.send_msg(d.side, "info", "Difficulty: %s. %s" % [String(lv.name), String(lv.text)], null)
 	# and a first pick before the first wave
