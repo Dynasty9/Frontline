@@ -33,6 +33,11 @@ void fragment() {
 	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
 	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
 	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
+	// (the grass just ahead of the front is singed brown before it goes up:
+	// without it the frayed edge let the pale ground show through, lit bright
+	// by the fire, a cream band where the hottest line should be)
+	float singe = (1.0 - smoothstep(f - 0.05, f + 0.55, d)) * 0.8;
+	col = mix(col, vec3(0.04, 0.028, 0.016), smoothstep(f - 0.1, f + 0.1, d));
 	// the fire line: a dull broken glow at the foot of the flames, not a tube;
 	// with no flames over it, a band of embers half a metre and more deep,
 	// hottest at its leading edge where the grass is just going up
@@ -43,7 +48,7 @@ void fragment() {
 	// (embers breathe as the air over them stirs, slow and patchy, where
 	// flames flicker fast; a fast flicker on embers reads as glitter)
 	float breath = texture(noise_tex, wp * 0.7 + vec2(TIME * 0.11, -TIME * 0.07)).r;
-	float flick = mix(0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0), 0.2 + 0.8 * smoothstep(0.25, 0.75, breath), bed);
+	float flick = mix(0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0), 0.45 + 0.55 * smoothstep(0.25, 0.75, breath), bed);
 	// embers behind it, dying out the further the front has gone on: grass
 	// is ash in moments, the stems and dead wood of brush glow on far longer
 	float speck = smoothstep(0.76 - 0.14 * fuel - 0.08 * bed, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel + 0.8 * bed, f - d));
@@ -69,11 +74,11 @@ void fragment() {
 	float pulse = 0.55 + 0.6 * smoothstep(0.2, 0.8, breath);
 	vec3 inner = (vec3(0.6, 0.07, 0.01) * spot * 0.4 + vec3(1.0, 0.3, 0.05) * heart * 0.35 + vec3(1.0, 0.28, 0.05) * coal * 0.3) * pulse * cool;
 	// (deep red in the cooling embers behind, orange where it's catching)
-	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.24, 0.035), bed), mix(1.0, lead, bed));
-	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.05 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
+	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.19, 0.025), bed), mix(1.0, lead, bed));
+	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.1 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
 	EMISSION = glow * step(0.001, front);
-	ALPHA = burnt * 0.95 * step(0.001, front);
+	ALPHA = max(burnt * 0.95, singe) * step(0.001, front);
 }

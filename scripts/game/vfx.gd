@@ -2531,7 +2531,7 @@ func _view_process(dt: float) -> void:
 			gf[4] = 1
 			set_fire(hg, 0.4)
 		if world and world.atmo and world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
-			world.atmo.grass.scar(hg.global_position, ring + 0.4, 1.0)
+			world.atmo.grass.scar(hg.global_position, ring + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
