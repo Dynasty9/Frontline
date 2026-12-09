@@ -101,6 +101,11 @@ var _road_meshes: Array = [null, null, null]
 var pings: Array = []  # [pos, expire, kind]
 var winner := -1
 var rng := RandomNumberGenerator.new()
+## When each side's men last struck up a conversation (Soldier._start_idle):
+## one new one a side every few seconds. (The battle's own, not a static: a
+## static outlived the battle, so the next one loaded in the same process
+## rolled its dice differently from a fresh start.)
+var last_chat := [-99.0, -99.0]
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
