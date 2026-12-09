@@ -148,3 +148,31 @@ test("sandbags go up far from a FOB, a bunker doesn't", async () => {
   assert.equal(await count("sandbags"), bags + 1, "the sandbags are laid out to fill");
   assert.equal(await count("bunker"), bunkers, "the bunker needs a FOB");
 });
+
+// The weather is the battle's, not a player's: god mode turns it on the host,
+// and the rules follow (sight at night, fires in the rain) for everyone.
+test("god mode turns the battle's weather, and night and rain change the rules with it", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, mood: "day" });
+  let w = await game.query("world");
+  assert.equal(w.mood, "day");
+  assert.equal(w.dark, false);
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "rain_night" });
+  w = await game.query("world");
+  assert.equal(w.mood, "rain_night", "the host's weather changed");
+  assert.equal(w.dark, true, "night: men see a fraction as far");
+  assert.equal(w.wet, true, "rain: fires damped");
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "no_such_weather" });
+  await game.order(1, "god_weather", { mood: "day" });
+  assert.equal((await game.query("world")).mood, "rain_night", "nor an unknown one, nor an AI commander's");
+  await game.step(1);
+  assert.equal((await game.stats()).counters.god_weather, 1);
+});
+
+test("weather typed into the console changes it for the battle", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true, mood: "day" });
+  assert.ok((await game.console("weather")).join(" ").includes("midday"), "says what it is");
+  const out = await game.console("weather snow");
+  assert.ok(out.join(" ").toLowerCase().includes("snow"), out.join("\n"));
+  assert.equal((await game.query("world")).mood, "snow");
+  assert.ok((await game.console("weather tornado")).join(" ").includes("No weather"), "an unknown one is refused");
+});

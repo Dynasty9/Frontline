@@ -60,8 +60,7 @@ static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Ve
 	q.shown_order = "ambush"
 	var ld := q.get_leader()
 	if ld:
-		ld.say(["We hit them on the road. Move quiet.", "Ambush on the road - nobody fires till I do.", "Into the ambush position. Silence from here."][w.rng.randi() % 3]
-			if q.team == 0 else ["We wait for them by the road. Quiet now.", "We'll hit them on the road. Follow me."][w.rng.randi() % 2], true)
+		ld.say(Barks.AMBUSH[1 if q.team == 1 else 0][w.rng.randi() % Barks.AMBUSH[1 if q.team == 1 else 0].size()], true)
 	w.stat("ambush_set_out")
 	return p
 
@@ -197,7 +196,7 @@ func _spring(alive: Array, inside: int) -> void:
 	sq.ambush_t = world.time + 4.0  # the first volley, at men who didn't know they were there
 	sq.cover_fire_pos = kz
 	sq.cover_fire_until = world.time + 6.0
-	SquadBrain._say(sq, ["FIRE!", "Now! Open fire!", "Hit them!", "Light them up!"] if sq.team == 0 else ["NOW! Kill them!", "Allahu akbar! Fire!", "Fire, fire!"])
+	SquadBrain._say(sq, ["FIRE!", "Now! Open fire!", "Hit them!", "Light them up!", "Open up!", "Fire, fire, fire!", "Now! Hit them!", "Take them!"] if sq.team == 0 else ["NOW! Kill them!", "Allahu akbar! Fire!", "Fire, fire!", "Fire! Now!", "Shoot! Shoot!", "Kill them all!"])
 	world.send_msg(sq.team, "info", "%s sprang its ambush." % sq.display_name(), kz)
 	world.stat("ambush_sprung")
 	for i in inside:
@@ -221,8 +220,8 @@ func _fire(alive: Array) -> void:
 		return
 	done = true
 	sq.ambush_plan = null
-	SquadBrain._say(sq, ["Cease fire! Pull back to the rally point!", "That's it - break contact, go!", "Done! Smoke, back by teams!"]
-		if sq.team == 0 else ["Enough! Go, go - scatter!", "Back! Back to the rally point!", "Melt away! Go!"])
+	SquadBrain._say(sq, ["Cease fire! Pull back to the rally point!", "That's it - break contact, go!", "Done! Smoke, back by teams!", "Stop firing! Back to the rally point!", "Enough! Break off, go!", "Cease fire! Out, out!", "Done here! Pull back!"]
+		if sq.team == 0 else ["Enough! Go, go - scatter!", "Back! Back to the rally point!", "Melt away! Go!", "Run! Back!", "Go! Before they come!", "Away! To the rally point!"])
 	if sq.team == Defs.REBELS:
 		# insurgents don't hang about: everyone back at a run
 		SquadBrain._smoke_screen(sq, -side)

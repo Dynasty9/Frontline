@@ -8,6 +8,9 @@ extends PanelContainer
 
 signal closed
 
+## The time of day and weather the host asks for in a new battle (the menu, the
+## lobby, host setup), and what each is called. Mid-battle only god mode and the
+## console's weather change it, for everyone (World.set_mood).
 const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow"]
 const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Rain at dusk", "Rain at night", "Snow"]
 const RES_NAMES := ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]
@@ -29,6 +32,16 @@ static func create_overlay(parent: Control) -> SettingsPanel:
 	parent.add_child(panel)
 	UiKit.fit_center(panel, Vector2(700, 600))
 	return panel
+
+
+## The weathers a battle can be turned to mid-battle (every mood but random).
+static func weathers() -> Array:
+	return MOODS.slice(1)
+
+
+static func weather_name(m: String) -> String:
+	var i := MOODS.find(m)
+	return String(MOOD_NAMES[i]) if i >= 0 else m.capitalize()
 
 
 func _ready() -> void:
@@ -156,7 +169,6 @@ func _tab_rows(key: String) -> Array:
 		"lighting":
 			return [
 				["head", "", "Look"],
-				["option", "mood", "Time of day & weather", MOOD_NAMES, "Lighting for the battle (applies immediately)."],
 				["check", "time_passes", "Time passes", null, "The light moves on as the battle goes: the sun crosses the sky and one time of day turns into the next, dawn into midday, golden hour into dusk and then night in about forty minutes. Rain, overcast and haze hold. Everyone in a battle who has it on sees the same sky."],
 				["option", "look", "Colour grading", Settings.LABELS.look, "The film look laid over the scene."],
 				["option", "tonemap", "Tonemapper", Settings.LABELS.tonemap, "How bright highlights (fire, sun) roll off."],
@@ -307,7 +319,7 @@ func _page(parent: Control, rows: Array) -> Control:
 		var c: Control
 		match kind:
 			"option":
-				var pick := func(i: int): _apply(key, MOODS[i] if key == "mood" else (UiKit.THEME_KEYS[i] if key == "ui_theme" else i))
+				var pick := func(i: int): _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
 				if _short(r[3]):
 					var sg := UiSeg.make(r[3], -1)
 					sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -421,10 +433,8 @@ func _sync() -> void:
 		var c: Control = _rows[key]
 		var v = Settings.get_v(key)
 		if c is OptionButton or (c is UiSeg and not c.has_meta("check")):
-			var i := int(v) if not (key in ["mood", "ui_theme"]) else 0
-			if key == "mood":
-				i = maxi(0, MOODS.find(String(v)))
-			elif key == "ui_theme":
+			var i := int(v) if key != "ui_theme" else 0
+			if key == "ui_theme":
 				i = maxi(0, UiKit.THEME_KEYS.find(String(v)))
 			if c is OptionButton:
 				(c as OptionButton).select(i)
