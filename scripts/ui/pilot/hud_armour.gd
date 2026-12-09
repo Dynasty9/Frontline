@@ -110,7 +110,7 @@ func gun_on_glass() -> Vector2:
 
 func locked() -> Entity:
 	var e: Entity = v.world.entities.get(int(t.get("lock", 0)))
-	return e if e != null and is_instance_valid(e) and not e.gone else null
+	return e if is_instance_valid(e) and not e.gone else null
 
 
 ## Whether the gun the sight serves has a round up.
