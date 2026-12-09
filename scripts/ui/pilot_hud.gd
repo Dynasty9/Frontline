@@ -60,7 +60,7 @@ func _on_draw() -> void:
 	if not is_instance_valid(v) or view == null or view.v != v:
 		return
 	k = face.size.y / 900.0
-	FieldMarks.draw(face, face.size, v.world, v.world.cam.cam, k)
+	FieldMarks.draw(face, face.size, v.world, k)
 	draw_hud(face, face.size)
 	draw_notices(face, face.size)
 	if view.card:

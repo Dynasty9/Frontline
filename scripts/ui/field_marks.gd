@@ -79,14 +79,15 @@ static func mark(world: World, cam: Camera3D, own: Array = []) -> Dictionary:
 	return m
 
 
-## Everyone's marks on the glass `ci` (sized `size`), seen through `cam` from
-## `eye`: a pin standing over each, its sign in the sender's colour, what it
+## Everyone's marks on the glass `ci` (sized `size`), seen through the
+## world's camera: a pin standing over each, its sign in the sender's colour, what it
 ## says and how far it is; one off the glass waits at its edge, pointing the
 ## way to turn. `k` scales it as the glass is scaled.
-static func draw(ci: CanvasItem, size: Vector2, world: World, cam: Camera3D, k := 1.0) -> void:
+static func draw(ci: CanvasItem, size: Vector2, world: World, k := 1.0) -> void:
 	var co := world.coop if world != null else null
-	if co == null or co.pings.is_empty():
+	if co == null or co.pings.is_empty() or world.cam == null:
 		return
+	var cam := world.cam.cam
 	var eye := cam.global_position
 	var now := Time.get_ticks_msec()
 	var mid := size * 0.5

@@ -74,7 +74,7 @@ func _on_draw() -> void:
 	if cv == null or cv.s == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
 		return
 	k = face.size.y / 900.0
-	FieldMarks.draw(face, face.size, cv.world, cv.world.cam.cam, k)
+	FieldMarks.draw(face, face.size, cv.world, k)
 	draw_hud(face, face.size)
 	if cv.card:
 		part_card(face, face.size, cv.s.sname, controls())
