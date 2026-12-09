@@ -1,3 +1,5 @@
+<!-- Title: what changes, in plain words a player (or, for tooling, a maintainer) follows. No code names or jargon (AGENTS.md, "Commits and pull requests"). -->
+
 ## What changed
 
 <!-- What does this change, and why? -->

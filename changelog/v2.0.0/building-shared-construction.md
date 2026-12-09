@@ -1,5 +1,5 @@
 +++
-title = "Buildings built from shared parts"
+title = "Better-built houses, huts and defences"
 summary = "Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones."
 kind = "improved"
 
