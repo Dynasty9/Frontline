@@ -92,7 +92,7 @@ func capture() -> Dictionary:
 	packets.append_array(world._build_snapshot(entities, -1))
 	var result := {"time": world.time, "entities": records, "snapshots": packets,
 		"team": world.team_info.duplicate(true), "mission": world.mission_info.duplicate(true), "winner": world.winner,
-		"report": world.report.duplicate(true), "roads": world.roads.duplicate(true)}
+		"report": world.report.duplicate(true), "roads": world.roads.duplicate(true), "mood": world.mood}
 	if world.measure_details:
 		world.detail("replay checkpoint", stamp)
 	return result
@@ -126,7 +126,7 @@ func after_tick() -> void:
 		packets.append_array(_static_state().snapshots)
 	frames.append({"time": world.time, "spawn": births, "despawn": deaths, "props": props,
 		"fx": events, "snapshots": packets, "team": world.team_info.duplicate(true),
-		"mission": world.mission_info.duplicate(true), "winner": world.winner, "report": world.report.duplicate(true)})
+		"mission": world.mission_info.duplicate(true), "winner": world.winner, "report": world.report.duplicate(true), "mood": world.mood})
 	if world.measure_details:
 		world.detail("replay sample", stamp)
 	births = []; deaths = []; props = {}; events = []

@@ -113,7 +113,6 @@ var window_lights: WindowLights  # (view) lamplight out of lit windows by dusk a
 var forest: DistantForest
 var wildlife: Wildlife
 var _d := {}
-var _mood_asked := ""  # the Time of day setting as the battle began: changing it mid-battle switches the mood live
 var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
 var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
 var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
@@ -133,12 +132,11 @@ var light_rev := 0
 
 func setup(w: World) -> void:
 	world = w
-	mood = pick_mood(w.settings)
+	mood = w.mood if MOODS.has(w.mood) else pick_mood(w.settings)
 	_d = MOODS[mood]
 	weights = {mood: 1.0}
 	_clock_start = mood
 	RenderingServer.global_shader_parameter_set("window_glow", lamplight(mood))
-	_mood_asked = String(Settings.get_v("mood"))
 	_make_noise()
 	CloudShadow.set_sky(biome_tex, float(_d.clouds))
 	_build_env()
@@ -1223,7 +1221,20 @@ func by_mood(table: Dictionary, other: float) -> float:
 	return v
 
 
-## Switches the lighting mood live (Settings > Time of day).
+## The battle's weather changed (World.take_mood: god mode, on the host): the
+## light turns to it, and with Time passes on the clock runs on from it, at its
+## own hour. Photo mode, open meanwhile, gives this one back as it closes.
+func set_battle_mood(m: String) -> void:
+	if not MOODS.has(m):
+		return
+	_clock_start = m
+	_clock_t0 = world.time if world else 0.0
+	if world and world.photo and world.photo.active:
+		return
+	apply_mood(m)
+
+
+## Switches the lighting mood live (the battle's weather, or photo mode's).
 func apply_mood(m: String) -> void:
 	if not MOODS.has(m):
 		return
@@ -1292,16 +1303,6 @@ func apply_settings() -> void:
 		light_probes.apply_settings()
 	if forest:
 		forest.apply_settings()
-	# the battle's own mood stands (the host's choice, or a mission's) until
-	# the player changes the setting while it's on
-	var want := String(s.get_v("mood"))
-	if want != _mood_asked:
-		_mood_asked = want
-		if MOODS.has(want) and (want != mood or _clock_on):
-			# the clock starts afresh from the mood picked, at its own hour
-			_clock_start = want
-			_clock_t0 = world.time if world else 0.0
-			apply_mood(want)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	_update_terrain_probe()
@@ -1374,7 +1375,7 @@ func apply_settings() -> void:
 
 var _clock_on := false  # the light is the clock's: Time passes on, a mood on the clock, photo mode shut
 var _clock_start := "golden"  # the mood the clock runs from ...
-var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the player picked another mood)
+var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the weather was changed: set_battle_mood)
 var _clock_step := -INF  # the step of battle time last lit
 var _clock := {}  # the light now (TimeOfDay.light), while the clock runs
 ## FL_DEBUG_TOD prints each step. FL_DEBUG_TOD_AT=S lights the battle as it

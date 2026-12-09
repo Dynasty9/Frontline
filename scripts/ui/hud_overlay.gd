@@ -168,7 +168,7 @@ func _draw() -> void:
 	for st in _team_structs:
 		if st.gone or (st.team < 0 and st.skind != "town") or not st.visible:
 			continue
-		var capturable: bool = st.skind == "fob" or st.skind == "town"
+		var capturable: bool = st.skind == "fob" or st.skind == "town" or st.skind == "depot"
 		var need: bool = (not st.built) or (capturable and st.cap_prog > 0.0) or (st.team == lt and st.hp < st.max_hp * 0.98 and st.is_player_building())
 		if not need:
 			continue
