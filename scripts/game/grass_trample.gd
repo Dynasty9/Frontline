@@ -194,7 +194,7 @@ static func footprint(size: Vector3) -> Vector2:
 ## the ground near it push it down: every vehicle, and a quarter of the men (a walking
 ## man moves under half a metre between his turns; the brush he presses is well
 ## over a metre across). Up high it does nothing at all.
-func update(world, at: Vector2, dt: float, near := true) -> void:
+func update(world: Variant, at: Vector2, dt: float, near := true) -> void:
 	if not near:
 		if _on:
 			_on = false
@@ -225,11 +225,11 @@ func update(world, at: Vector2, dt: float, near := true) -> void:
 		_vehicle(v)
 	# (vehicles gone from view or from the ground; and once in a while, the
 	# men and vehicles that have left the world altogether)
-	for unit in _last.keys():
+	for unit: Variant in _last.keys():
 		if is_instance_valid(unit) and unit is Vehicle and not _vehicles.has(unit):
 			_lost(unit)
 	if _frame % 30 == 0:
-		for unit in _last.keys():
+		for unit: Variant in _last.keys():
 			if not is_instance_valid(unit) or unit.gone:
 				_last.erase(unit)
 	var t_units := Time.get_ticks_usec()
@@ -275,7 +275,7 @@ func _inside(p: Vector3, margin: float) -> bool:
 
 ## A unit the player's lost sight of: the grass where it was stands up at
 ## once, so a flattened patch never marks where a hidden man lies.
-func _lost(unit) -> void:
+func _lost(unit: Variant) -> void:
 	var was: Array = _last.get(unit, [])
 	if was.is_empty():
 		return
@@ -284,8 +284,8 @@ func _lost(unit) -> void:
 		release(was[0], was[2], was[3], was[4])
 
 
-func _unit(unit, p: Vector3, radius: float, length: float, yaw: float, strength: float) -> void:
-	var was = _last.get(unit)
+func _unit(unit: Variant, p: Vector3, radius: float, length: float, yaw: float, strength: float) -> void:
+	var was: Variant = _last.get(unit)
 	if was != null:
 		var from: Vector3 = was[0]
 		var dx := p.x - from.x
