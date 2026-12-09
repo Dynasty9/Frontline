@@ -311,9 +311,11 @@ func finalize() -> void:
 		World.wait_group(task)
 
 
-## A tick's share of route repairs, in HNav.update's work points: a border
-## pass and a couple of clusters' links, about a millisecond at worst.
-const REPAIR_POINTS := 6
+## A tick's share of route repairs, in HNav.update's work points: a few
+## steps, at most ~4.5 ms where fire has made the ground dear to search
+## (a whole repair at once was up to 20). Less leaves a battle's repairs
+## always behind, and a route isn't reused while any are (find_path).
+const REPAIR_POINTS := 20
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
