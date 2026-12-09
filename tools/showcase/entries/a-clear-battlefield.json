@@ -3,14 +3,14 @@
   "summary": "The plain distance fog is depth fog that starts 300 m past the camera's focus instead of exponential fog from the eye, and the fog of war multiplies unseen ground by sRGB (0.8, 0.81, 0.85) instead of (0.6, 0.62, 0.68); together they took a pale blue-grey film off the battlefield at every preset and zoom.",
   "medium": "still",
   "stage": "Off-screen game renders (tools/launch.py look) in a player battle: --aivai --play --seed=3, the player's default camera, shot at 20 s; zoomed out with --zoom=220; matched before/after",
+  "rendered_on": "RTX 3090, Forward+, Medium",
   "rationale": "The fault is a veil over the whole view, so matched stills from the same seeded moment show it whole; the measured numbers (battlefield crop, rows 25-95%) back up what is visible.",
   "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, 1920x1080 downscaled to 1600x900",
   "before_ref": "origin/main c2e016c4 rendered with the same commands.",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, 1920x1080, --fixed-fps 30, shot at 20 s",
     "medium": "the player's saved settings (Medium preset, mood day): --aivai --play --seed=3 --nohud --shot-at=20",
-    "zoomed-out": "the same with --zoom=220",
-    "high-golden": "--preset high --mood=golden, the same camera"
+    "zoomed-out": "the same with --zoom=220"
   },
   "validation": [
     "Mean saturation of the battlefield crop, before -> after: Medium day default view 0.431 -> 0.501-0.508; Medium day zoomed out 0.410 -> 0.517; High day 0.451 -> 0.508; High day zoomed out 0.477 -> 0.523; High golden 0.568 -> 0.639; Medium golden 0.518 -> 0.578; Medium golden zoomed out 0.478 -> 0.676; Medium overcast 0.299 -> 0.337; Medium day at 3 min 0.433 -> 0.504",
@@ -23,14 +23,6 @@
     "Colour grading, the tonemapper (AgX) and the presets' lighting are unchanged."
   ],
   "sources": [
-    {
-      "file": "changelog/unreleased/a-clear-battlefield/high-golden-after.jpg",
-      "sha256": "24cc1b1746e9caf15b5455781d74ed9479043a7fbc2de3277c99a24a94765d82"
-    },
-    {
-      "file": "changelog/unreleased/a-clear-battlefield/high-golden-before.jpg",
-      "sha256": "a3346d0863589b1b58422a05e24007eb6d2e173dab6b77ae8c9ff499bb82a8aa"
-    },
     {
       "file": "changelog/unreleased/a-clear-battlefield/medium-after.jpg",
       "sha256": "e8157dbb7ba77f6f9e4c9ed7253f8fda2f06ceee79d4e2f562da80f88bb7c103"

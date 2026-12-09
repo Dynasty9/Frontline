@@ -3,12 +3,12 @@
   "summary": "Shell bursts throw earth and soot over the ground round them and it adds up, so a barrage leaves a torn-up field rather than separate craters.",
   "medium": "motion",
   "stage": "Off-screen game renders on the reference PC (tools/launch.py look, High, Forward+ on an RTX 3090): --scenario=shelling --seed=3, 220 shells walking across a meadow and a napalm drop on its flank",
+  "rendered_on": "RTX 3090, Forward+, High",
   "rationale": "The build-up is motion, so a sped-up clip of the barrage shows it; a matched before/after pair from the same moment shows the end state, and a low still shows the ground close up.",
   "source_ref": "claude/project-thread-u6imfj at 39ed6d55 (before: main at 6ba5a5b9 with only the scenario's mapgen.gd change applied)",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900",
     "wide": "--scenario=shelling --seed=3 --nohud --focus=0,-14 --zoom=60 --shot-at=75",
-    "low": "--scenario=shelling --seed=3 --nohud --focus=-2,-12 --zoom=12 --pitch=-35 --shot-at=75",
     "clip": "--write-movie, --scenario=shelling --seed=3 --nohud --focus=0,-14 --zoom=60, first 62 s at 30 fps; every 4th frame, 1280x720 VP9 crf 34; poster is its last frame"
   },
   "validation": [
@@ -28,10 +28,6 @@
     {
       "file": "changelog/unreleased/shelled-ground/after-wide.jpg",
       "sha256": "5f96b723c0e3722f3d455049e3dce44d91f9d365dd7bc2e9209a3338f6c034c5"
-    },
-    {
-      "file": "changelog/unreleased/shelled-ground/torn-up-ground.jpg",
-      "sha256": "1fe91147addcd4700945277223adc298d33e1b9d2da34ac017e6e9e95e84e30c"
     },
     {
       "file": "changelog/unreleased/shelled-ground/shelling-barrage.webm",
