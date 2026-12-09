@@ -50,7 +50,7 @@ const PATTERNS := {
 	# multi-terrain: a soft tan-to-green ground, brown shapes, thin dark
 	# branches and cream highlights
 	"multi": {"style": MULTI, "cols": ["9c8d68", "707350", "6a553e", "3a3127", "c0b18c"], "cover": [0.35, 0.3, 0.2, 0.08, 0.07], "scale": 3.6, "stretch": Vector3(1.0, 1.0, 1.0)},
-	# the Coalition's tonal slate: their sneaking suits' grey, broken up in
+	# the Coalition's tonal slate: their combat uniforms' grey, broken up in
 	# shades of itself
 	"slate": {"style": MULTI, "cols": ["4e524d", "414540", "343833", "232622", "5d615a"], "cover": [0.36, 0.3, 0.2, 0.08, 0.06], "scale": 3.6, "stretch": Vector3(1.0, 1.0, 1.0)},
 	"slate_digital": {"style": DIGITAL, "cols": ["474a45", "3c3f3a", "30332f", "252724", "252724"], "cover": [0.36, 0.3, 0.22, 0.12, 0.0], "scale": 5.5, "stretch": Vector3(1.0, 1.0, 1.0)},

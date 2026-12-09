@@ -537,8 +537,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
-- Kit: Coalition soldiers wear slate sneaking suits printed in a tonal slate camouflage under armour vests,
-  camouflage-covered helmets and goggles (or a bandana), codec headsets, shoulder, elbow, knee and shin pads, and
+- Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
+  camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
@@ -2631,14 +2631,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
   civilian paint, weathered concrete, subdued ID panels and faded flags).
-- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are styled after the early Metal Gear Solid games: heroic,
-  heavy-shouldered figures with a strong silhouette, sculpted from lofted cross-sections (a deep chest tapering
-  to the waist, muscle on the limbs, a squared jaw and a heavy brow over narrowed eyes, big gauntleted gloves and
-  boots). The Coalition are FOXHOUND operators: slate-grey sneaking suits with a segmented belly, armour vests with
-  a high padded collar, layered shoulder pads, elbow, knee and shin guards, black webbing, a pistol strapped to
-  the thigh, and a helmet with goggles, a Genome trooper's balaclava with goggles down, or Snake's bandana, whose
-  tails stream out behind him as he runs. The Rebels are Genome and Gurlukovich soldiers: balaclavas with goggles
-  pushed up, berets pulled down over balaclavas, ushankas, Soviet field caps, watch caps and shemaghs, field
+- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are sculpted from lofted cross-sections (a deep chest tapering
+  to the waist, muscle on the limbs, a squared jaw and brow, gloves and boots) and dressed in today's issue kit, to
+  sit beside the imported riflemen. The Coalition wear slate combat uniforms under square-cut plate carriers with a
+  cummerbund and magazine pouches, black webbing, a dump pouch on the thigh, knee pads, and a camouflage-covered
+  helmet with goggles and a radio headset (or a field cap). The Rebels are irregulars: balaclavas with goggles
+  pushed up, berets pulled down over balaclavas, ushankas, field caps, watch caps and shemaghs, field
   jackets worn long with turned-up collars and breast pockets, sleeves rolled on some, AK chest rigs or
   bandoliers. Each side reads at a glance from the camera: cool slate against warm olive and khaki. Kit worn
   over the body follows its shape (straps, pads and plates sit on the cross-sections they cover). Weapons at real
@@ -3093,7 +3091,7 @@ The detailed rifleman uses imported rifle locomotion, a captured kneel-to-prone 
 
 When the local Mixamo prone family is installed, forward/backward crawling, stops, idle, firing, reload and grenade throw use captured clips. The installed crouch-to-prone and prone-to-crouch transitions supply entry and recovery; the kneeling pair remains the fallback. A prone-specific captured flinch supplies frontal hit reactions while keeping the weapon grips. The shared controller preserves hand contacts during prone idle/fire and releases the hands for crawling, reloading and throwing. These local evaluation assets are not bundled automatically; missing clips retain the procedural fallback.
 
-Ordinary battles automatically use the bundled SWAT character for Coalition riflemen and medics. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. With only the original skinned pack installed, they use that character instead. Other units and missing-asset installations retain their procedural models. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
+Ordinary battles automatically use the bundled SWAT character for every man on foot of both sides, reprinted in his side's camouflage: riflemen keep the character's own carbine, and every other job holds his own weapon (M249, PKM, AKM, carbine) on the character's rifle grip and carries his launcher, mortar tube or spade on its back, the launcher still swinging to the shoulder to fire. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. Vehicle crews, stretcher bearers and the drone operator keep their procedural models, as do the distant men's baked poses (`SoldierViewBatch`) and missing-asset installations. With only the original skinned pack installed, riflemen use that character instead. `--scenario=lineup` stands every kind of man on foot of both sides in two rows. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
 
 Soldiers check space for the whole kneel-to-prone transition. If a wall blocks it, a stationary soldier can take a short backward step into clear space, settle the feet, and then lower into prone. The retreat is collision-swept, navigation-checked and bounded to 1.8 metres. New movement orders or a new obstruction cancel it. If no safe space exists, the soldier remains crouched. This authoritative movement is replicated normally.
 

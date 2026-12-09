@@ -44,6 +44,7 @@ p.add_argument("--exported", action="store_true")
 p.add_argument("--details", action="store_true", help="Time individual soldier methods; adds profiling overhead")
 p.add_argument("--rendered", action="store_true")
 p.add_argument("--nohud", action="store_true", help="Hide the HUD to isolate its rendering cost")
+p.add_argument("--draw-census", action="store_true", help="After the measurement, attribute draw calls to the scripts that own them (client.draws.json)")
 p.add_argument("--require-target", action="store_true", help="Require --rendered with measured frames at most 16.67 ms and simulation ticks at most 33.33 ms")
 p.add_argument("--local-server", action="store_true")
 p.add_argument("--generated", action="store_true")
@@ -80,7 +81,7 @@ cmd += ["--", "--novsync", "--set=fps_cap:0", "--scenario=stress", f"--units={a.
         f"--preset={a.preset}",
         f"--vehicles={a.vehicles}",
         f"--stress-mode={a.mode}", f"--seed={a.seed}", "--team=-1", f"--perf-at={a.warmup}",
-        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+15}", "--focus=0,0", f"--zoom={a.zoom}"]
+        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+(60 if a.draw_census else 15)}", "--focus=0,0", f"--zoom={a.zoom}"]
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as port_socket:
     port_socket.bind(("127.0.0.1", 0))
     cmd.append(f"--port={port_socket.getsockname()[1]}")
@@ -90,6 +91,8 @@ if a.details:
     cmd += ["--perf-details"]
 if a.nohud:
     cmd += ["--nohud"]
+if a.draw_census:
+    cmd += ["--draw-census"]
 if a.local_server:
     cmd += ["--local-server"]
 if a.generated:
@@ -141,6 +144,7 @@ result = {"arguments": vars(a), "wall_seconds": time.monotonic()-started,
           "memory": memory,
           "exit_code": proc.returncode, "timed_out": timed_out,
           "client": json.loads(report_path.read_text()) if report_path.exists() else None,
+          "draws": json.loads((out / "client.draws.json").read_text()) if (out / "client.draws.json").exists() else None,
           "server": json.loads((out / "server.json").read_text()) if (out / "server.json").exists() else None}
 result["errors"] = [f"{path.name}: {line}" for path in [out / "stdout.log", out / "server.log"] if path.exists()
                     for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
