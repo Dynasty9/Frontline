@@ -545,6 +545,13 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
+- **Squad veterancy** (`scripts/game/veterancy.gd`). A squad earns experience from what its men do (8 for an
+  enemy put down, 30 for a vehicle knocked out) and 12 for every firefight it comes through, and ranks up at 60,
+  160 and 320: Blooded, Veteran, Elite. Each rank: +5% accuracy, +4 suppression before a man is pinned, +3
+  resting morale and 10% slower morale drain. The rank is the squad's, so replacements share it. Its side is
+  told, the leader says a word, and gold chevrons show over the squad's symbol on the map (one a rank, for its own
+  side's squads), on the squad's card (with a bar to the next rank) and in the order of battle. Nothing in it is
+  random. The console's `vet RANK | mixed [side]` sets every squad of a side's rank (god mode's `god_vet` order).
 - **What men go through together** (`soldier.gd`, `World.remember`). Men who talk in a quiet spell may become
   buddies (one each, in the same squad): a buddy goes for his wounded friend under heavier fire, follows him
   through a door, and if he's killed shouts his name, grieves harder and, in the first real quiet, walks over to
@@ -553,11 +560,9 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
   little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
   so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
-  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
-  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). Feelings show as a small badge
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
-  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
-  cross (mercy).
+  a start (fear), a chevron (resolve), a scribble (shaken) and a heart (love, when a dog or cat takes to a man).
 - **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's

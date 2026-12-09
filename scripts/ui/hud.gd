@@ -1064,7 +1064,7 @@ func _track_orders() -> void:
 					var aw := ack_words(String(o[0]), o[1])
 					if aw != "" and t == world.local_team and world.input and id in world.input.sel_squads:
 						radio.ack(Squad.callsign_of(t, id), aw)
-			orders[id] = [String(o[0]), o[1], o[2], int(o[3]), t, came, o[4] if o.size() > 4 else null, int(o[5]) if o.size() > 5 else -1, String(o[6]) if o.size() > 6 else ""]
+			orders[id] = [String(o[0]), o[1], o[2], int(o[3]), t, came, o[4] if o.size() > 4 else null, int(o[5]) if o.size() > 5 else -1, String(o[6]) if o.size() > 6 else "", int(o[7]) if o.size() > 7 else 0, int(o[8]) if o.size() > 8 else 0]
 	for id in orders.keys():
 		if not seen.has(id):
 			orders.erase(id)
@@ -1234,7 +1234,7 @@ func show_intents() -> void:
 ## `code` is the same said the Signal way (docs/UI.md, Voice): MOV D8,
 ## PINNED · DEF E4.
 func squad_state(sid: int, mem: Array) -> Dictionary:
-	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0}
+	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0, "vet": 0, "vet_p": -1.0}
 	var alive := 0
 	var pinned := 0
 	var low := 0
@@ -1320,6 +1320,9 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 			out.text = plan_text(pl)
 			out.code = plan_code(pl)
 		out.morale = int(o[7])
+		if o.size() > 10:
+			out.vet = int(o[9])
+			out.vet_p = float(o[10]) / 100.0
 		out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
 	var xo := intent_of(sid)
 	out["xo"] = String(xo[1]) if not xo.is_empty() else ""

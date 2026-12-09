@@ -26,6 +26,7 @@ const LIST := [
 	["lose", "", "Loses the battle (or fails the mission) there and then."],
 	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
 	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
+	["vet", "RANK | mixed [coalition | rebels]", "Sets the veterancy of every squad of your side (or a side): 0 green, 1 blooded, 2 veteran, 3 elite, or mixed."],
 	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
@@ -131,6 +132,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["on", "off"]
 		"supply":
 			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
+		"vet":
+			return ["0", "1", "2", "3", "mixed"] if args.is_empty() else ["coalition", "rebels"]
 		"research":
 			if args.is_empty():
 				var keys: Array = ["all"]
@@ -634,6 +637,32 @@ func c_supply(args: PackedStringArray) -> void:
 		return
 	w.send_cmd({"t": "god_supply", "amount": amount, "side": side})
 	con.out("Sent %d supply to %s FOBs." % [amount, "your" if side < 0 else Defs.TEAM_NAMES[side] + "'"])
+
+
+func c_vet(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	var names := ["green", "blooded", "veteran", "elite"]
+	var rank := -2
+	if not a.is_empty():
+		var t := String(a[0]).to_lower()
+		if t == "mixed":
+			rank = -1
+		elif t.is_valid_int() and t.to_int() >= 0 and t.to_int() <= 3:
+			rank = t.to_int()
+		elif names.has(t):
+			rank = names.find(t)
+	if rank == -2:
+		con.bad("vet takes a rank: 0 to 3 (green, blooded, veteran, elite) or mixed, for example vet 2.")
+		return
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example vet 3 rebels.")
+		return
+	w.send_cmd({"t": "god_vet", "rank": rank, "side": side})
+	con.out("%s squads made %s." % ["Your" if side < 0 else Defs.TEAM_NAMES[side] + "'", "mixed ranks" if rank < 0 else names[rank]])
 
 
 func c_research(args: PackedStringArray) -> void:

@@ -4,6 +4,1035 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.5.0: The AI commander bridges rivers in its way
+
+*9 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.5.0)
+
+### New
+
+#### The AI commander bridges rivers in its way
+
+When a river with no standing bridge cuts the computer commander off from what it means to attack, its engineers throw a field bridge across from the nearest FOB.
+
+<details>
+<summary>Explore this change</summary>
+
+- The AI looks for a way to its target. If there's none, or only a long way round, its engineers put up a field bridge at the narrowest deep water near its front FOB, on the side facing the target.
+- It puts up one at a time, and only when it can spare the supply.
+- A field bridge now has to cross deep water somewhere along its length. Before, one could be laid along the river's shallow edge instead of across it.
+
+</details>
+
+#### The AI commander holds its river crossings
+
+The computer commander rigs the bridges on its side of the map to blow, fires them when you come at them, and mends them once you've gone.
+
+<details>
+<summary>Explore this change</summary>
+
+- Once its base is up, the AI's engineers go out to the bridges on its side of the map, within 500 m of its bases, and rig them to blow one at a time. The charges stay armed and are not fired yet. Base building comes first, so with a single engineer team this waits until the base has nothing to build.
+- When your armour, or a few of your men, come at a rigged bridge from the far bank, the AI fires the charges and the middle drops into the river. It holds off while its own troops are still on the bridge.
+- If you reach a bridge it hasn't rigged yet, any free engineers try to blow it on the spot.
+- A bridge that's been dropped near its bases is mended once the bank has been quiet for half a minute, and then rigged again.
+- Recruit commanders don't do any of this.
+
+</details>
+
+#### Bridges can be brought down, mended and built
+
+Enough shells or bombs drop a bridge's middle into the river and cut the crossing until engineers mend it. Engineers can also throw a field bridge across a river themselves.
+
+![A road bridge after a stick of bombs: a stub left on each bank, the middle spans down in the river](changelog/v2.5.0/bridges-brought-down-and-built/bridge-down.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Bringing a bridge down:** rifle fire and grenades only chip a bridge. Shells and bombs drop its middle spans into the river. A rope bridge goes to the first shell; an old stone arch takes the most.
+- **Whatever is on it falls too:** men go into the water and swim for the bank. A vehicle goes to the bottom, and its crew swims out.
+- **The crossing is gone** until it's mended. Troops and vehicles go round by the next bridge or ford, and boats can pass where it stood.
+- **Mending:** select engineers of either side and right-click a fallen bridge. They work from the banks, and a stone bridge takes longest.
+- **Field Bridge** (in the engineers' build menu, 180 supply): click on a river and it lies square across, up to 60 m. Coalition engineers launch a Bailey panel bridge and Rebel engineers float a pontoon bridge. It reaches further across as they work. Once it's up, anyone can cross it, and it can be brought down like any other bridge.
+- A harbour quay can't be brought down.
+
+![Coalition engineers launching a Bailey field bridge out from their bank](changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-going-up.jpg)
+
+![The field bridge across: a humvee has just driven over it, and the road bridge beyond is mended, its engineers still on it](changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-across.jpg)
+
+</details>
+
+#### Engineers can blow bridges
+
+Select engineers, press Blow bridge and click a bridge. They lay charges under its middle, pull back up the road, and bring it down.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Blow bridge** is on the engineers' command card (key V). Click any bridge, yours, the enemy's or one that belongs to nobody.
+- The engineers go out onto the middle spans and lay the charges. Three engineers rig a rope bridge in about ten seconds, a road bridge in about half a minute, and an old stone bridge in about forty. The rest of their squad waits up the road.
+- Once the charges are set, everyone pulls back past the end of the bridge. After a 10-second fuse the middle drops into the river. Anyone still on it is caught in the blast, and any vehicle on it goes in.
+- If enemy engineers start rigging the same bridge, the charges already laid are lost and the work starts over.
+- A bridge that's been blown can be mended like one that was bombed.
+
+</details>
+
+#### Tell vehicles which way to face
+
+Drag out a move order and your tanks and armoured cars now end it facing that way too, keeping their front armour towards it: they back in, or drive in and turn, whichever shows the enemy less of their sides and rear. A ghost of each hull shows where it will stop and how it will get there.
+
+![A tank told to pull back past the riflemen while facing east: its ghost, the blue dashed route and REVERSE IN say it will back there, front plate towards the threat, while the rifle squad's men show the way each will face](changelog/v2.5.0/facing-orders/reverse.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Facing for vehicles:** hold the right button where they're to go and drag the way they're to face, as for
+  infantry. Vehicles used to ignore the facing; now they finish the move turned that way, and their turrets watch
+  that way while they drive.
+- **Backing in or driving round:** the crew weighs the ways of getting there. For a short move with the enemy
+  behind where it's going, a tank backs away with its front plate towards the threat instead of turning its thin
+  rear to it; for a longer one it turns, drives there and swings round at the end. Wheeled vehicles, which can't
+  turn on the spot, line up their last stretch so they arrive the right way round.
+- **See it before you let go:** while you drag, a broad arrow on the ground shows the facing, each vehicle's ghost
+  sits where it will stop with its front plate marked, and a dashed route says **Drive in**, **Reverse in** or
+  **Turn in place**. The infantry's cover markers each show which way that man will face.
+- **Into the trench:** a move order on a trench now puts the squad down on its fire step, spread along the bays
+  that face the way you dragged, instead of in a ring round the spot with most of them on the open ground beside
+  it. A right-click on a trench that's been shelled moves them into it rather than setting them to repair it.
+  The cover markers show the fire-step places before you let go.
+- A tank halted with a facing (or watching a threat) now swings round on the spot at its proper speed; it used to
+  creep round a degree a second.
+
+![Sent forward to face west, the same tank will drive there nose first and turn on the spot when it arrives](changelog/v2.5.0/facing-orders/drive.jpg)
+
+</details>
+
+#### God mode: set the scene yourself
+
+Type god in the console and put soldiers, squads, vehicles and finished buildings of either side wherever you click, turned the way you like, or take them off the field again. New win, lose, supply and research commands end the battle, top up your FOBs or finish your research.
+
+![God mode's panel on the right, a Rebel bunker picked: its footprint on the ground shows where it goes and which way it will face, and the panel what it is.](changelog/v2.5.0/god-mode/editor.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Open it from the console:** press the key under Esc, type `god` and press Enter. `god` again, or Esc, closes it.
+- **Pick and place:** choose Coalition or Rebels, then Soldier, Squad, Vehicle or Building, then one from the list
+  (vehicles by type, buildings bases first, then defences). Each click on the ground puts one down, and the panel
+  says what it is. Your own side's units are yours to command; the other side's go to its
+  commander. A vehicle that carries troops arrives with them aboard, and boats only go on water.
+- **Buildings and defences go up finished,** no engineers, supply or nearby FOB needed. The ground still has to
+  take them: the footprint turns dark, and the panel says why, where it can't go (too steep, in the water, on top
+  of something). Trenches are still dug the usual way.
+- **Turn it first:** R (or Shift + the mouse wheel) turns what you're about to place, a sixteenth of a circle at
+  a time; Shift + R turns it back.
+- **Take units off:** right-click a soldier or vehicle, or point at it and press Delete. With nothing picked, a
+  left click removes too.
+- **Hold the battle still** with the panel's Pause button (or the usual pause key) while you set things up.
+- **See everything:** while god mode is on you see both sides, fog of war or not.
+- **Win, lose, supply, research:** `win` and `lose` end the battle there and then (a mission counts as
+  accomplished or failed), `supply 500` shares that much supply among your FOBs (1000 if you give no number), and
+  `research armor` finishes a step of the doctrine tree (and what it needs) while `research all` finishes the lot.
+  Add `rebels` or `coalition` to supply or research a particular side. The panel has **Research all** and
+  **+1000 supply** buttons for the side it's showing.
+- **Solo and multiplayer:** god mode and these commands work in any battle, multiplayer included (not a replay).
+  In multiplayer everyone is told when someone turns god mode on, ends the battle or hands out supply, and the
+  Pause button only works in a battle you're playing alone. Every key can be changed in Settings > Controls,
+  under God mode.
+
+</details>
+
+#### Bridges of every kind, and footbridges for infantry
+
+The river is crossed by stone arch, steel truss, timber trestle, Bailey and pontoon bridges, not one concrete design. A footbridge in each half gives infantry a crossing no vehicle can follow.
+
+![Road bridges: a stone arch, a steel through truss, a timber trestle and a Bailey panel bridge](changelog/v2.5.0/many-kinds-of-bridge/road-bridges.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A village lane's crossing on the same map: the concrete bridge every crossing used to have, now an old stone arch bridge.](changelog/v2.5.0/many-kinds-of-bridge/lane-before.jpg) | ![After: A village lane's crossing on the same map: the concrete bridge every crossing used to have, now an old stone arch bridge.](changelog/v2.5.0/many-kinds-of-bridge/lane-after.jpg) |
+
+*A village lane's crossing on the same map: the concrete bridge every crossing used to have, now an old stone arch bridge.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **The main road** crosses the river on a concrete girder bridge or a riveted steel truss.
+- **Each village lane** crosses on a different one of these: an old stone arch bridge with cutwaters and refuges, a farm's timber trestle, a Bailey panel bridge or a pontoon bridge. Every one of them carries a tank.
+- **Footbridges**: away from the roads and fords, each half of the map gets a steel footbridge or a rope-and-plank suspension bridge. Infantry cross them like any bridge. Vehicles can't, so they go round by a road bridge.
+- **Cover on the deck**: stone and concrete parapets, a truss's lower chords and a Bailey's panels stop bullets. Timber and rope rails don't.
+- Which kind each crossing gets changes from one map to the next.
+
+![A pontoon bridge, a steel footbridge with a squad crossing, a rope-and-plank suspension footbridge, and the concrete girder bridge](changelog/v2.5.0/many-kinds-of-bridge/more-bridges.jpg)
+
+</details>
+
+#### Rig a bridge now, blow it later
+
+Engineers can lay the charges on a bridge and leave them ready, then you fire them the moment the enemy comes.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Rig bridge** (Shift+V) is on the engineers' command card. Click a bridge, and they lay the charges and pull back, but the bridge stays up.
+- When the enemy comes, select engineers, press **Blow bridge** and click the rigged bridge. It goes two seconds later.
+- Only your side knows the bridge is rigged, and only your side can fire it. The pointer shows RIGGED over it.
+- This is how the AI commander holds its own rivers.
+
+</details>
+
+#### Rip rap on the river banks and the harbour
+
+Banks where the water bites are armoured with loose quarry stone: the outside of the river's tight bends, round every bridge's ends, at the fords and along the shore by the harbour. It's rough going, and a man lying among the stones is harder to hit.
+
+![The same bend in the browser version of the game](changelog/v2.5.0/rip-rap-on-the-banks/bend-browser.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: The outside of a bend in the river, armoured with stone from the water's edge up the bank](changelog/v2.5.0/rip-rap-on-the-banks/bend-before.jpg) | ![After: The outside of a bend in the river, armoured with stone from the water's edge up the bank](changelog/v2.5.0/rip-rap-on-the-banks/bend-after.jpg) |
+
+*The outside of a bend in the river, armoured with stone from the water's edge up the bank*
+
+| Before | After |
+| --- | --- |
+| ![Before: Stone round a bridge's ends on both banks, up to the deck and on under it](changelog/v2.5.0/rip-rap-on-the-banks/bridge-before.jpg) | ![After: Stone round a bridge's ends on both banks, up to the deck and on under it](changelog/v2.5.0/rip-rap-on-the-banks/bridge-after.jpg) |
+
+*Stone round a bridge's ends on both banks, up to the deck and on under it*
+
+| Before | After |
+| --- | --- |
+| ![Before: The shore either side of the harbour quay](changelog/v2.5.0/rip-rap-on-the-banks/harbour-before.jpg) | ![After: The shore either side of the harbour quay](changelog/v2.5.0/rip-rap-on-the-banks/harbour-after.jpg) |
+
+*The shore either side of the harbour quay*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Where:** the outer bank of every tight bend, both ends of every bridge, both approaches of each ford, and some
+  40 m of shore either side of the harbour quay - the places a real engineer would armour against the current and
+  the waves.
+- **What it looks like:** angular grey, ochre and dark stone, the biggest blocks at the waterline, dark and
+  weed-stained where the water laps them, with the odd lump of broken concrete. At a bridge the stone runs up to the
+  deck and on under it. Shell holes in the bank take the stones down with them, and no grass grows up through them.
+- **Moving:** men cross it at about two thirds of their pace, and vehicles slower still (wheels worse than tracks);
+  routes go round it where they can.
+- **Cover:** lying down among the stones a man is harder to hit, and men looking for cover will go to ground there.
+  Standing, they hide little. Hover over it to see "Rip rap" and its cover.
+
+</details>
+
+#### Men who remember the battle
+
+Soldiers now make friends, remember what happened and talk about it later, harden or break over a fight, hesitate under fire, mourn their dead and sometimes show mercy, with a small mark over a man's head when he feels it.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Buddies:** men who talk in a quiet spell can become friends. A man goes for his wounded buddy under heavier
+  fire, follows him through the door, shouts his name if he falls, and in the first quiet walks over and kneels
+  by him a moment.
+- **They remember:** first kills, men lost, rescues under fire, a grenade smothered, a negligent discharge, a shot
+  deer, a house cleared - and bring it up in later chats ("Still can't believe Dorsey's gone." "Don't. Not now.").
+- **A fight changes a man:** come through whole and he's a little steadier; lose friends and come out worn to the
+  bone and something gives. Over a battle a nervous kid can harden into a steady soldier, and a steady one can
+  break.
+- **Small human moments:** a nervous man told to move out under heavy fire hesitates a beat ("Wait... okay.
+  Going."), and a medic with a heart may patch up a wounded enemy once the shooting stops, who then holds his fire.
+- **You can see what they feel:** a small mark floats over a man's head for a few seconds - a tear for grief, a
+  start of fear, a chevron when he finds his nerve, a scribble when he's shaken, a cross for mercy.
+
+</details>
+
+#### Every soldier is his own man
+
+Each soldier now has a background and a temper that shape what he says, how fear takes him, the risks he'll run and when he gives up, with hundreds of new lines for breaching, being hit, losing a friend and more.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Backgrounds:** farm boys, city kids, college grads, career soldiers, tradesmen and reservists on the Coalition's
+  side; shepherds, street kids, students, old fighters, shopkeepers and villagers on the Rebels'. Each leans a man
+  towards a temper: steady, brave, reckless, cautious, nervous or cold. Select one of your men to see who he is.
+- **It shows in the fight:** steady men are slower to be pinned and shake it off sooner; nervous ones go to ground
+  faster and give up sooner when left alone; brave and caring men run out for the wounded under heavier fire and
+  are the ones who throw themselves on a grenade; cautious men take a longer breath before a door. Squads of
+  steady men hold together longer, and drilled ones rally sooner.
+- **A long fight wears men down:** being wounded and seeing friends killed beside them eats into their nerve until
+  things go quiet again. A man's first kill stays with him, unless he's a career soldier or a cold one.
+- **They talk like themselves:** new lines when stacking on a door, kicking it in, throwing the grenade in, going
+  through and calling the room, when hit, when down, under shellfire, when a mate falls and after a kill - a nervous
+  kid, a career sergeant and a cold-eyed one sound nothing alike, and the reservist thinks of his kids.
+- **The things that really happen:** in a quiet spell a careless man may let a round off by accident and catch it
+  from his sergeant, and a hunter, a reckless man or a cold one may take a shot at a deer, a hare, a rat or a bird
+  in front of him.
+
+</details>
+
+#### Village dogs and cats
+
+Villages and towns now have dogs and cats. Feed one and it starts to like you; feed it enough and it follows your man about, and stays by him if he falls.
+
+<details>
+<summary>Explore this change</summary>
+
+- **They live there:** two to four dogs and cats round every village and town, wandering about, running from
+  the shooting and from vehicles, and coming over to sit and look up at any man resting nearby.
+- **Feed them:** your soldiers sometimes share their rations with one, the soft-hearted and the farm boys most
+  of all. Playing as your own man, crouch beside one and hold still for a couple of seconds.
+- **A friend for the war:** feed one enough and it follows that man everywhere, bolts when the shooting starts
+  and comes back to him after. A heart shows over them both when it happens. If he's killed, it lies down by him.
+
+</details>
+
+### Improved
+
+#### Every soldier moves like a rifleman
+
+Machine gunners, anti-tank and anti-aircraft men, engineers, medics, mortarmen and commanders on both sides now use the same fully animated soldier as the riflemen, each in his side's camouflage and holding his own weapon, with his launcher, mortar or spade on his back.
+
+![Closer: the Coalition (back) and Rebels (front), launchers and the spade on their backs, each with his own weapon.](changelog/v2.5.0/animated-men-in-every-role/lineup-close.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: Every kind of man on foot, Rebels in front and the Coalition behind.](changelog/v2.5.0/animated-men-in-every-role/lineup-before.jpg) | ![After: Every kind of man on foot, Rebels in front and the Coalition behind.](changelog/v2.5.0/animated-men-in-every-role/lineup-after.jpg) |
+
+*Every kind of man on foot, Rebels in front and the Coalition behind.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What you'll notice:** a squad no longer mixes smoothly animated riflemen with stiffer, differently built
+  specialists. Every man on foot walks, crouches, goes prone, reloads and throws with the same captured motion.
+- **Each keeps his job's kit:** the machine gunners carry their M249 or PKM, the Rebels their AKs, the anti-tank
+  and anti-aircraft men their launchers on their backs (swung onto the shoulder to fire), the engineers their
+  spades and the medics their aid packs and armbands.
+- **Not yet:** vehicle crews, stretcher bearers and the drone operator keep their old models, and men far off in
+  the distance are still drawn from the simpler model.
+
+</details>
+
+#### IFV cannon rounds burst like 25 mm shells, not mortar bombs
+
+The high-explosive rounds of IFVs, attack helicopters, gunboats and the ZU-23 used to go off as little orange fireballs under tall clouds, so a burst looked like a mortar barrage. Each round is now a crack: a hard white flash, a black puff, fragments and a short fan of earth.
+
+![A 25 mm burst walking across a field, as it lands (top) and a second later (bottom): orange fireballs and a wall of tall clouds before (left); white flashes, black puffs and thrown earth now (right)](changelog/v2.5.0/autocannon-bursts/bursts-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Autocannon bursts:** the high-explosive rounds of the IFVs' 30 mm guns, the attack helicopter's chain gun, the gunboats' 25 mm and the twin 23 mm each
+  went off as a small shell burst with its own fireball and cauliflower cloud, far bigger than a few dozen grams of
+  explosive makes. Now each is a sharp crack with a flash too brief to see more than once, a tight black puff that
+  greys as it drifts, fragments spraying out low, a short fan of earth and a scorched scrape in the grass. A round
+  that bursts in the air (on a man, or programmed over a trench) is the black puff and its fragments alone. What the
+  rounds do is unchanged.
+
+</details>
+
+#### Less rendering work on open ground and water
+
+Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen.
+
+<details>
+<summary>Explore this change</summary>
+
+On the seeded naval map, the mesh for sunlight on the shallows fell from 4,008 triangles to 264 while covering exactly the same shoreline cells. In a separate software-rendered test with three quarters of the screen showing level terrain, median terrain material rendering time fell from 35.42 ms to 32.99 ms.
+
+</details>
+
+#### An attack plane's gun run tears up the ground
+
+The 30 mm rounds of an A-10 or Wipeout gun run no longer burst like a string of grenades. Each one throws a white spark and a spike of earth, the burst walks across the ground, and it leaves a long low wall of dust drifting off.
+
+![An A-10's burst as it lands (top) and four seconds later (bottom): orange fireballs and a row of round clouds before (left); a running line of sparks and earth spikes now, leaving a long low dust wall (right)](changelog/v2.5.0/cannon-run-strikes/strafe-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Gun runs:** each 30 mm round from an attack plane's cannon used to go off as a little orange fireball with its own
+  round cloud. Real ones don't: a round goes into the ground and throws a thin spike of earth straight back up, with a
+  white spark from its incendiary or small charge, grit and clods flying, and now and then a round skipping away. A
+  burst now runs across the ground as a zipper of sparks and spikes, and its dust merges into one long, low brown wall
+  that hangs for ten seconds or more as the wind takes it. What the burst does to anything it hits is unchanged.
+
+</details>
+
+#### Smoother frame rate on large maps
+
+The squad roster, unit symbols and minimap cost about half as much to draw, and late or ruined building pieces merge into fewer draw calls.
+
+<details>
+<summary>Explore this change</summary>
+
+In paired runs on a 2 km map with 500 units (RTX 3090, 1080p, High), the frame rate rose from 19.8 to about 25.8 FPS and median frame time fell from 45 ms to 35 ms. Draw calls fell from about 9,260 to about 7,200. On a 3 km map the frame rate rose from 20.8 to 22.7 FPS and the slowest 1% of frames fell from 120 ms to 81 ms.
+
+The roster no longer scans every soldier for every squad, squad symbols and group pips are built without temporary arrays, and the minimap only rebakes when a building is added or removed instead of walking every structure every few seconds. Together these fell from about 3.9 ms to 2.2 ms per frame at 2 km. The minimap's view outline no longer traces four rays across the terrain every frame, which took its drawing from about 1.5 ms to 0.6 ms per frame. Wall and rubble pieces that arrive after their area has been merged now merge into a further block instead of drawing one by one. A wall holed in a fight used to stay out of its block for good, drawing fifteen to twenty parts on its own; once it has been left alone for 15 seconds it merges again, which in three further paired runs at 2 km (1080p) took draw calls from about 9,150 to 7,780 and the frame rate from 19.2 to 21.1 FPS.
+
+The benchmark can now count draw calls by owner with `--draw-census`, and its report splits draw calls into scene, shadow and interface passes.
+
+Merged scenery and vehicle crews no longer copy their materials by asking the graphics driver for every setting's default. With rendering on its own thread, those questions stalled the game about 1,100 times in a 2 km battle. Wrecks and parked cars, copied from a stocked vehicle model, are now copied without those questions too.
+
+</details>
+
+#### Smoother big battles when the ground changes
+
+When shells, wrecks, fires and new walls change the ground, the route planner now catches up a little each tick instead of all at once, so it no longer causes stutters. Men waiting for a route get one sooner, and sight lines through smoke are cheaper to check.
+
+<details>
+<summary>Explore this change</summary>
+
+- **No more repair stutters:** when the ground changes, the route planner works out again how to cross each 16 m patch
+  of the map that changed. It used to do a whole patch, and its four neighbours, in one go, with hundreds of small
+  searches. In a 500-unit battle on a 2 km map, that could take 20 ms in a single tick. Now one native search does the
+  work, and the repair is split into small steps spread over the following ticks. A patch that changes again partway
+  through just carries on from where it is. The worst tick spent on repairs drops from about 20 ms to about 4 ms, and
+  the average from about 1.2 ms to 0.8 ms. Routes still fit the ground exactly.
+- **Shorter waits for a route:** when lots of men are ordered off at once, the planner now works out up to 16 routes a
+  tick instead of 4. Time spent standing still waiting for a route is halved.
+- **Smoke:** in a smoky fight most sight lines are blocked by the same smoke screen, so that cloud is now checked
+  first. What each soldier can see is unchanged.
+
+</details>
+
+#### Reduce redraw work in the fire support panel
+
+The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown.
+
+<details>
+<summary>Explore this change</summary>
+
+With 14 missions split evenly between ready and cooling down, CPU time per
+panel update fell from 0.54 ms to 0.05 ms in a headless Godot 4.7.2 benchmark.
+
+</details>
+
+#### Fortifications draw lighter from afar
+
+FOBs, gun nests, the AT post, sandbag walls and wire now switch to a lighter model in the distance, as vehicles and the town already did, so a line of works costs far less to draw.
+
+<details>
+<summary>Explore this change</summary>
+
+- A side's own works used to draw every sandbag and strand of wire at any distance: a FOB alone is about 250,000 triangles. From 120 m out they now draw as one simplified model, the sandbags have lighter versions of their own, and concertina wire fades out past 150 m.
+- Measured on the defensive works range at 1440p High: zoomed out, the frame drew 88% fewer triangles in view and 87% fewer in the shadows. Close in, 20% fewer in view and 43% fewer in the shadows.
+
+</details>
+
+#### Shadows cost a fraction of what they did
+
+The ground no longer works out its colour while drawing the sun's shadow map, about 4 ms less a frame on High: shadows went from 4.5 ms to 0.75 ms.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Shadows look exactly the same.** The ground was colouring every pixel of itself again for each slice of the sun's shadow map, though a shadow map keeps only where the ground is. It now does only the trench cut there and skips the colour.
+- **About 4 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090: the whole cost of shadows fell from 4.5 ms to 0.75 ms. Medium, which draws the same four shadow slices, saves about as much.
+
+</details>
+
+#### Lowland ground costs less to draw
+
+Where turf hides every stone, the ground no longer reads the rock and scree textures it would mix away, about 0.3-0.7 ms a frame over a lowland battle.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The ground looks exactly the same.** On meadow and farmland where no rock can show through, no talus lies and no snow can settle, the ground shader now skips the eight texture reads (more on a slope) for the bare rock and scree it would mix away. Rocky hillsides, snow and the mountains draw as before.
+- **0.3 to 0.7 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090 (median 0.28 ms, fastest tenth 0.73 ms). Looking at the mountains it costs the same as before.
+
+</details>
+
+#### High graphics runs 3 ms a frame faster
+
+The High preset keeps models at full detail out to Medium distance instead of Far, which frees about 3 ms a frame for the same view.
+
+![The hills and the far side of the town at Medium: the ground keeps its fine detail](changelog/v2.5.0/high-detail-medium/detail.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: The same view on High with View distance / detail at Far (before) and Medium (after)](changelog/v2.5.0/high-detail-medium/before.jpg) | ![After: The same view on High with View distance / detail at Far (before) and Medium (after)](changelog/v2.5.0/high-detail-medium/after.jpg) |
+
+*The same view on High with View distance / detail at Far (before) and Medium (after)*
+
+<details>
+<summary>Explore this change</summary>
+
+- **High now sets View distance / detail to Medium**, as Medium does. Ultra and Cinematic keep Far.
+- **3 ms less a frame** on the graphics card (23.4 to 20.3 ms), over the town in an AI battle at 1920x1080 on an RTX 3090.
+- Far models swap to their simpler shapes a little sooner, and the far range for wildlife is shorter. The ground's fine detail and the distant forests stay.
+- Already playing on High? Your saved settings keep Far. Pick the High preset again, or set View distance / detail to Medium, to get the saving.
+
+</details>
+
+#### Medium and High shadows hand over without blending
+
+Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame.
+
+<details>
+<summary>Explore this change</summary>
+
+- **On Medium and High** the sun's shadows switch from one level of detail to the next at a line, instead of fading over a band where both were filtered. Ultra and Cinematic still blend.
+- **0.6 ms less a frame** on the graphics card (23.78 to 23.18 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.
+
+</details>
+
+#### Medium and High shadows cost less
+
+Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Shadows on Medium and High** keep the same soft edge all along, instead of sharpening at the foot of a wall or a soldier and spreading further out. Ultra and Cinematic still spread them.
+- **0.8 ms less a frame** on the graphics card (23.00 to 22.19 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.
+
+</details>
+
+#### Hosted battles merge their scenery as quickly as joined ones
+
+The player hosting a battle no longer draws towns and woods piece by piece for the first minute or more: houses, walls and trees join their merged blocks almost at once, as they already did for everyone who joins.
+
+<details>
+<summary>Explore this change</summary>
+
+A host builds the whole battlefield before its view exists, so every house wall, floor and tree used to be read back from the graphics card before it could be merged into its block. Seed 3's town took the best part of a minute and a half of merging, a little each frame. Until a block was merged, every piece in it was drawn on its own, several times over for the shadows. Now a host keeps each piece's triangles while it builds it, as a joining player's game does, and the same merging takes about two seconds.
+
+- One minute into an AI-vs-AI battle seed 3, viewed low over the town: 68 to 72 blocks were still waiting to be merged before, and none are now.
+- Shadow draw calls fell from about 3,300 to about 1,900, and visible draw calls from about 3,800 to about 3,200.
+- Loading takes as long as before. A host holds about 200 MB more memory, for pieces it never merges.
+- Merged scenery read back from the graphics card no longer goes through a script loop over every corner.
+
+</details>
+
+#### Idle soldiers cost less, and the tutorial's farm can be skipped
+
+Men with nothing happening round them do their between-shots work half as often, so big battles with quiet stretches of front run lighter. Anything at all puts them straight back to full speed.
+
+<details>
+<summary>Explore this change</summary>
+
+- A man at a halt with no enemy seen, no fire near him and his squad out of contact now does his posture, weapon and facing work every sixth tick, not every third. A round past him, his squad making contact, a target or a move order puts him back on every tick at once.
+- Measured with 480 soldiers holding their ground on a 2 km map: soldiers' time per tick fell from 11.1 to 10.2 ms (faster in 5 of 6 paired runs). In a full firefight few men are idle, so little changes there.
+- First Command: taking your squads on past the farm, leaving what's left of its picket behind you, now counts as clearing it, as going past the wall already counts as reaching it. Before, the tutorial could wait for the picket forever.
+
+</details>
+
+#### Faster sight checks in large battles
+
+Large battles spend less time finding contacts and updating the fog of war as troops move.
+
+<details>
+<summary>Explore this change</summary>
+
+In a seeded 600-soldier battle using the GDScript simulation, the median simulation tick fell from 26.4 to 21.8 ms and the 95th percentile fell from 38.5 to 32.4 ms. The final unit states and battle reports matched. In a separate 256-observer test, refreshing the terrain fog mask as troops moved took 32 ms at the median, down from 62 ms, with identical visibility on all twelve snapshots. Both tests measured CPU work in headless Godot 4.7.2.
+
+</details>
+
+#### Lighter shadows, scorch marks and distant ground on big maps
+
+Shadows of buildings and trees draw fewer triangles, scorched grass no longer re-sends the whole map's scorch marks to the graphics card after every blast, and far-off ground draws in larger pieces. 3 km battles run a little smoother.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Shadows:** buildings, walls and trees cast their shadows from simpler shapes. That cuts about 1.7 to 2 million triangles a frame in a big battle, and the shadows look the same.
+- **Scorch marks:** blackened grass round shell holes is now updated only in the area each blast touches. Before, a 3 km map sent all 19 MB of its scorch marks to the graphics card on every frame a shell landed.
+- **Distant ground:** far-off terrain draws in blocks of sixteen pieces. Looking towards the horizon, that's about a tenth fewer draw calls.
+- Measured on an RTX 3090 at 1080p, with 480 soldiers and 20 vehicles fighting on a 3 km map: 16.4 to 17.2 frames a second on average, and the slowest 5% of frames went from 134 ms to 119 ms. On 2 km maps the frame rate is unchanged.
+
+</details>
+
+#### Big firefights run lighter
+
+In a battle of five hundred men, the soldiers' share of each simulation tick is about a tenth smaller, and the worst hitches are shorter, so orders and reactions keep up better when the whole front is firing.
+
+<details>
+<summary>Explore this change</summary>
+
+- Men waiting in a fight, with nobody in their own sights, no enemy close by and nothing cracking past them, do their between-shots work every other tick. The moment a target shows, a round comes close or they are told to fire, they are back on every tick.
+- Sight lines through smoke are now recognised as closed before anything else is checked. In a big firefight most closed sight lines are smoke, so this saves a lot of work, and who can see whom is exactly as before.
+- Measured with 480 soldiers and 20 vehicles fighting on a 2 km map: soldiers' time per tick fell from 30.2 to 26.9 ms, and the median tick from 40.4 to 36.4 ms.
+
+</details>
+
+#### Vehicles and weather cost less in big battles
+
+Tanks and other vehicles spend less time picking targets and checking the way ahead. Vehicles off the screen stop animating parts nobody can see, and the drifting mist and smoke cost the same at any frame rate.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Vehicle crews pick targets faster.** They check the likeliest targets first and only a handful at each look. A target that was hidden a moment ago gets checked again a second later.
+- **Driving checks are cheaper.** Checking whether the road ahead is clear now skips the water lookup on dry ground.
+- **Vehicles off the screen** (or hidden in the fog of war) stop moving their gun barrels, suspension, wheels and aerials until they come back into view. Their position, sound, dust and fire still update.
+- **Mist, rain, dust and smoke** used to update every few frames, so a faster computer did more of that work. They now update on a fixed schedule.
+
+In a 480-soldier, 20-vehicle battle, measured as paired runs against the previous build on the same seed:
+
+| What | Before | After |
+| --- | --- | --- |
+| Vehicle simulation, per tick (3 pairs) | 3.8 ms | 2.7 ms |
+| Whole simulation tick, 95th percentile (3 pairs) | 67 ms | 60 ms |
+| Vehicle visuals, per frame (3 pairs, software-rendered) | 1.7 ms | 0.86 ms |
+| Weather and smoke, per frame at 60 FPS | 0.50 ms | 0.15 ms |
+| Weather and smoke, per frame at 144 FPS | 0.47 ms | 0.07 ms |
+
+</details>
+
+#### Load recorded vehicle sounds on first use
+
+The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session.
+
+#### The end of the loading screen wastes less of each frame
+
+While the last of the scenery in view was being built, each frame of the loading screen did about half the work it could. It now does a full frame's worth, and the Rebel headquarters' sandbag walls are made while you're in the menu.
+
+<details>
+<summary>Explore this change</summary>
+
+- A loading frame splits its time between bringing the battlefield in and building the scenery in view. Once
+  everything had arrived, the first half had nothing left to do, but the scenery still got only its own half.
+  It now takes both: on the computer measured, the last step of the load took 17 frames where it took 24.
+- The Rebels' headquarters is walled with runs of sandbags, some eighty bags joined into each. Making them
+  was an eighth of a second of the first battle's loading screen; the menu now makes them in the background.
+
+</details>
+
+#### Squad and vehicle symbols drawn in fewer batches
+
+The map symbols over squads and vehicles, and the strength pips under them, are now drawn together in a few batches instead of one at a time, which trims the interface's draw calls a little on a big battle's tactical map.
+
+<details>
+<summary>Explore this change</summary>
+
+- Every symbol of a kind on screen goes to the graphics card in one batch, and every strength pip in another.
+- They look exactly as before. On a 480-soldier tactical map the interface's draw calls fell from 707 to 674.
+
+</details>
+
+#### Coalition gunners in modern kit
+
+The Coalition's machine gunners, engineers and anti-tank men now wear the same modern kit as their riflemen: a plate carrier over a slate combat uniform, knee pads and a helmet, instead of a padded armour suit with shoulder and shin guards.
+
+![From behind: the plate carrier's back panel and cummerbund, the radio on the belt.](changelog/v2.5.0/modern-coalition-kit/gunners-back.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A machine gunner, an engineer and an anti-tank specialist in the Field Manual.](changelog/v2.5.0/modern-coalition-kit/gunners-before.jpg) | ![After: A machine gunner, an engineer and an anti-tank specialist in the Field Manual.](changelog/v2.5.0/modern-coalition-kit/gunners-after.jpg) |
+
+*A machine gunner, an engineer and an anti-tank specialist in the Field Manual.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What you'll notice:** the support men in a Coalition squad now look like they belong with the riflemen: a
+  square-cut plate carrier with magazine pouches and a cummerbund, a belt with its pouches, a dump pouch on the
+  thigh and knee pads. The shoulder pads, shin guards, armoured belly and high collar are gone.
+- **Heads:** most wear a helmet with a radio headset; some have goggles on the helmet, and a few behind the line
+  have swapped it for a field cap.
+- The Rebels' look is unchanged.
+
+</details>
+
+#### Mountain clouds take less time to draw
+
+Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.
+
+<details>
+<summary>Explore this change</summary>
+
+In a 640×360 software-rendered view of one Ultra-quality cloud bank, median render time went from 43.64 ms to 36.72 ms on Forward+ and 25.11 ms to 17.11 ms on Compatibility. Both images matched pixel for pixel.
+
+</details>
+
+#### Sandbags in earthy colours
+
+Sandbag walls no longer look like orange and white sweets: every side's bags are now in muted coyote, hessian, olive and faded sack colours, dusted with the earth they were filled from.
+
+![The same wall in the whole view, with the Rebel cell manning the field wall beside it.](changelog/v2.5.0/muted-sandbags/sandbags-view.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A Rebel sandbag wall beside a field wall, close up.](changelog/v2.5.0/muted-sandbags/sandbags-before.jpg) | ![After: A Rebel sandbag wall beside a field wall, close up.](changelog/v2.5.0/muted-sandbags/sandbags-after.jpg) |
+
+*A Rebel sandbag wall beside a field wall, close up.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What you'll notice:** sandbag walls sit with the stone walls and the ground round them instead of standing out
+  in bright orange, white and mint.
+- **Still a patchwork:** each side keeps its own mix (the Coalition's coyote and olive, the Rebels' hessian, feed
+  sacks and surplus), just weathered and close in tone.
+- **Dustier low down:** the lower courses carry more of the ground's dust than the top.
+
+</details>
+
+#### Smoother frames in big battles: drawing has a thread of its own
+
+The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K.
+
+<details>
+<summary>Explore this change</summary>
+
+Until now every frame ran the game's scripts and then drew the scene, one after the other, on the same thread. Drawing took about 9 ms of a 30 ms frame in a large battle. It now runs on a thread of its own and overlaps the next frame's work. Some places that read values back from the renderer, and so made the game wait for it, now keep those values themselves. In paired runs on the same PC (480 soldiers and 20 vehicles, 2 km map, High preset, 2560x1440), the median frame fell from about 37 ms to 21 ms. The browser version keeps drawing as before.
+
+</details>
+
+#### Lighter water rendering on maps without rivers
+
+On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel.
+
+#### Men and vehicles stand on the ground
+
+A soft shade now gathers on the ground round every soldier's boots and under every vehicle's hull, so from the command height a squad stands on the field instead of floating over it, and a tank sits in its own shade.
+
+![Without (left) and with (right): at dusk, close up (where it is faint and a man's own shadow does the work), and the browser version.](changelog/v2.5.0/shade-under-men-and-vehicles/more-views.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade.](changelog/v2.5.0/shade-under-men-and-vehicles/men-day-before.jpg) | ![After: Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade.](changelog/v2.5.0/shade-under-men-and-vehicles/men-day-after.jpg) |
+
+*Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade.*
+
+| Before | After |
+| --- | --- |
+| ![Before: Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them.](changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-before.jpg) | ![After: Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them.](changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-after.jpg) |
+
+*Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them.*
+
+| Before | After |
+| --- | --- |
+| ![Before: A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight.](changelog/v2.5.0/shade-under-men-and-vehicles/night-before.jpg) | ![After: A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight.](changelog/v2.5.0/shade-under-men-and-vehicles/night-after.jpg) |
+
+*A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What you'll notice:** from the usual command height, the ground darkens softly round each man's feet and round
+  a vehicle's hull, as the sky's light is shut out where something stands close over it. Men and vehicles read as
+  standing on the field, and a squad stands apart from the mottled grass and stones round it.
+- **Subtle up close:** it is strongest from the command height and fades as you zoom in, where a man's own shadow
+  is plenty. A man lying down casts a longer shade along his body.
+- **It's part of the ground**, on fields, roads and the town's streets and square, so nothing covers it and it
+  never flickers.
+- **It gives nothing away:** only men and vehicles you can see cast it. A soldier hidden by the fog of war, inside a
+  house or in a vehicle casts none.
+- Works the same in the browser version, and costs the graphics card nothing measurable.
+
+</details>
+
+#### Shorter first launch on Windows and Linux
+
+The game's shaders now ship ready-compiled with the Windows and Linux downloads, so the first launch after installing or updating spends less time preparing graphics before the menu.
+
+<details>
+<summary>Explore this change</summary>
+
+- The engine's own shaders and the game's shader files come compiled in the download, so the first start after
+  installing or updating is quicker.
+- Nothing changes in how the game looks or how fast it runs once loaded.
+
+</details>
+
+#### A second less on the loading screen
+
+A battle's loading screen was spending a second and more on work that could be done in bulk, on another processor core, or while you were still in the menu. It now is.
+
+<details>
+<summary>Explore this change</summary>
+
+On the computer measured, the same 1 km battle loaded four times each way took 11.3 to 12.1 seconds before and
+9.7 to 11.1 after: about a second and a half less on average.
+
+- The beds of the rivers and the sea were written into the ground's height map one point at a time, most of
+  a million of them, while the rest of the load waited: nine tenths of a second. They're now written in one go.
+- The town's streets and the stones along the river banks were each worked out in a single long frame, half
+  a second and four tenths. Both are now worked out on another core while the ground is being shaped.
+- Your copy of the game now answers the simulation every few milliseconds while it builds the battlefield's
+  buildings and trees, rather than once a frame, so they arrive as fast as they can be built.
+- The menu already prepares some of what every battle needs while you choose one. It now also puts together
+  the ground's materials and the streets', and builds the model each kind of soldier is drawn from at a
+  distance: six tenths of a second that used to come after you pressed Start.
+
+</details>
+
+#### Tell the sides apart from the command height
+
+From the usual command height each side's men now catch a little of one quiet colour, cool steel on the Coalition and warm sand on the Rebels, so you can tell whose squad is whose without reading the markers.
+
+![The whole view at the default zoom: the Rebels behind their wall at the top, the Coalition squad at the bottom.](changelog/v2.5.0/sides-read-from-afar/field-after.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop).](changelog/v2.5.0/sides-read-from-afar/men-before.jpg) | ![After: A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop).](changelog/v2.5.0/sides-read-from-afar/men-after.jpg) |
+
+*A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop).*
+
+<details>
+<summary>Explore this change</summary>
+
+- **What you'll notice:** zoomed out to the usual command height, Coalition men pick up a cool steel tone on their
+  helmets, shoulders and packs, and Rebels a warm sand one, as if a different light lay on each side.
+- **Only from afar:** it fades in between about 25 and 75 metres from the camera. Zoom in and every man is in his
+  own colours.
+- **Still their own kit:** the tone follows each man's light and shade, so straps and pouches stay darker than the
+  jacket under them, and nothing glows.
+
+</details>
+
+#### Bangs arrive when their sound does, and rounds crack past you
+
+A shell bursting a few hundred metres away now flashes first and is heard most of a second later, big bangs still rumble in from a kilometre or two off, and rounds passing close by crack overhead before the shot is heard. Blasts shake the view smoothly, harder for a heavy shell, and the jolt arrives with the bang.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Sound travels:** every bang used to be heard the instant it went off, however far away. Now it arrives at the
+  speed of sound, measured from the ground you're looking at: a shell 300 m off flashes, then thuds most of a second
+  later. Anything within 25 m is still immediate.
+- **Distant thunder:** heavy shells, bombs and cannon fell silent past 300 m. Now they roll in from a kilometre or
+  two away as a muffled thump that echoes off the hills, so you can hear a battle going on over the ridge.
+- **Near misses:** zoomed in close, or looking through a soldier's eyes, rifle and machine-gun rounds passing within
+  a few metres crack overhead before you hear the gun that fired them.
+- **Camera shake:** blasts rock the view smoothly with a little roll instead of making it flicker. A grenade nudges
+  it, a heavy shell close by throws it about, the jolt arrives with the bang rather than the flash, and it looks the
+  same at every zoom. The Camera shake setting still turns it off.
+
+</details>
+
+#### Star shells hang under a real parachute
+
+An illumination flare's parachute no longer burns to a flat white disc, and its smoke no longer glows as one white rope: the canopy glows in the charge's light with its gores showing, and the smoke blazes beside the charge and dims up the column.
+
+![A star shell 25 m up, half a minute into its burn: a white disc and a white rope before (left); the sewn canopy and its shroud lines, the smoke lit from the charge, now (right)](changelog/v2.5.0/star-shell-canopy/canopy-before-after.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Star shells:** the parachute over an illumination flare used to burn to a flat white disc in its own light, and
+  the smoke it trails glowed white all along as a thick rope. The canopy now glows as cloth lit from the charge
+  under it, brightest at the crown, with the seams between its gores showing; the smoke blazes beside the charge
+  and dims to grey up the column, as its light really falls away. Its shroud lines no longer flicker into dashes.
+- **Dust under a flare:** dust and smoke under a star shell no longer blaze pure white; they're lit like the
+  ground round them. The flare's own smoke hangs longer, a column standing over where it's come down.
+
+![The same flare from further off: its smoke now stands over its path as a long column](changelog/v2.5.0/star-shell-canopy/flare-before-after.jpg)
+
+![A convoy under an illumination flare: its dust blazed pure white before (left), lit like the ground round it now (right)](changelog/v2.5.0/star-shell-canopy/flare-dust-before-after.jpg)
+
+</details>
+
+#### Waders and the swash
+
+Sanderlings work along the beach at the water's edge, running down the sand after each wave and up again ahead of the next. The waves themselves now run up the sand in rounded tongues behind a thin line of froth.
+
+[Watch: Sanderlings at the edge of the swash, with a crab or two higher up the sand](https://web-production-5a4c1.up.railway.app/changelog/#v2.5.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/sanderlings.webm))
+
+| Before | After |
+| --- | --- |
+| ![Before: A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water.](changelog/v2.5.0/waders-and-the-swash/swash-before.jpg) | ![After: A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water.](changelog/v2.5.0/waders-and-the-swash/swash-after.jpg) |
+
+*A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water.*
+
+| Before | After |
+| --- | --- |
+| ![Before: The tide line's weed lay in flat dark lumps, and is now tangles of straps.](changelog/v2.5.0/waders-and-the-swash/beach-before.jpg) | ![After: The tide line's weed lay in flat dark lumps, and is now tangles of straps.](changelog/v2.5.0/waders-and-the-swash/beach-after.jpg) |
+
+*The tide line's weed lay in flat dark lumps, and is now tangles of straps.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Sanderlings:** where there is a beach, a small flock of pale wading birds keeps to the very edge of the
+  water. They follow each wave down the sand as it draws back, stab at what it uncovered, and run up again
+  just ahead of the next. Come near and they fly off like any other flock. They come with the Wildlife setting.
+- **The swash:** a wave used to flood the sand in blocks with straight sides, outlined in white. It now
+  comes up as a wedge, in rounded tongues, with a thin broken line of froth along its edge that fades as the
+  water drains away.
+- **The tide line:** its weed is tangles of straps thrown out over the sand, where it was flattened lumps.
+- Duckweed on ponds is a little darker.
+
+</details>
+
+#### Homepage footage loads as you scroll
+
+The website now fetches posters as you approach each clip and pauses footage when you scroll past it.
+
+<details>
+<summary>Explore this change</summary>
+
+On a fresh 1280×720 desktop Chromium visit, the homepage requested two footage posters totaling 234 KB before scrolling. The previous version requested six totaling 569 KB. Returning to a clip keeps its place.
+
+</details>
+
+#### No more stutter when a vehicle is knocked out
+
+A destroyed vehicle's wreck is now built over several frames instead of one, and distant soldiers are handed to the renderer in one batch. In a 480-man battle, the slowest 1% of frames fell from about 170 ms to about 90 ms.
+
+<details>
+<summary>Explore this change</summary>
+
+Each time a vehicle was knocked out, the game built the model of her wreck in a single frame: 75-160 ms on an i9-11900K, a visible stutter every time a tank or BTR went up. The wreck is now built a few milliseconds at a time over the following frames, and the vehicle's own model stands in for it meanwhile, under the explosion and the smoke. Distant soldiers are also sent to the renderer in one call for each group of men rather than one call for each man, which saves about 0.7 ms every frame in a big battle and removes an occasional wait on the render thread. The benchmark report now lists the slowest frames of a run and what each one spent its time on.
+
+</details>
+
+### Fixed
+
+#### Anti-aircraft guns no longer trip over aircraft that have left
+
+A gun vehicle looking for a support aircraft overhead skips one that was just shot down or flew home, instead of stopping its search there.
+
+<details>
+<summary>Explore this change</summary>
+
+- When a support aircraft was shot down or left between the air defence's checks, an anti-aircraft gun scanning for targets could stop its search on it and miss the aircraft still overhead. It now drops the one that's gone and keeps looking.
+
+</details>
+
+#### Troops turn off when the bridge ahead is blown
+
+Men and vehicles already on their way over a bridge that is brought down plan another way at once, instead of carrying on to the brink and getting stuck there.
+
+<details>
+<summary>Explore this change</summary>
+
+- When a bridge goes down, everyone whose route ran over it hears straight away and heads for the next crossing. If there isn't one, they stop where they are.
+- Before, a vehicle drove on to the end of the broken bridge and sat there for a few seconds before it worked out that the way was gone.
+
+</details>
+
+#### Vehicle dust shows in the browser
+
+In the browser a vehicle's dust plume now reads as clearly against the road as it does in the desktop game.
+
+![Closer in: the dust thrown up behind each vehicle hangs over the road in the browser too](changelog/v2.5.0/browser-vehicle-dust/detail.jpg)
+
+| Before | After |
+| --- | --- |
+| ![Before: A convoy on a dirt road in the browser: a dust trail along the road behind it, where before it barely showed.](changelog/v2.5.0/browser-vehicle-dust/before.jpg) | ![After: A convoy on a dirt road in the browser: a dust trail along the road behind it, where before it barely showed.](changelog/v2.5.0/browser-vehicle-dust/after.jpg) |
+
+*A convoy on a dirt road in the browser: a dust trail along the road behind it, where before it barely showed.*
+
+<details>
+<summary>Explore this change</summary>
+
+- **Dust you can see in the browser:** the browser draws its graphics differently, and there the dust plume behind
+  a moving vehicle came out so thin it almost vanished against a dirt road. It's now given more body there, so a
+  column on the move leaves the same trail of dust as in the desktop game.
+
+</details>
+
+#### Helicopters you fly yourself can take off
+
+At a helicopter's controls on the ground, the climb key now lifts her off. Before, the keys worked as a car's until she was already 3 m up, so she never left the ground.
+
+<details>
+<summary>Explore this change</summary>
+
+Sitting on a pad or in a field, a helicopter with a player at the controls now answers the flying keys from the start: hold Climb (Space or Shift) and, once the rotor is up to speed, she lifts straight off. The controls card, the speed readout and the hover-hold key treat her as an aircraft on the ground too, not only once she is flying.
+
+</details>
+
+#### Click anywhere on a building to select it
+
+A building is now picked by everything drawn of it, roof, aerials and scaffolding included, not just its walls and footprint. Men standing behind a building no longer take the click meant for it.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The whole building:** each building is picked by a plain box fitted round its model as it stands, rising with it
+  while it's being built. Clicks on a bunker's roof, a medic tent's canvas or the top of the HQ used to miss; on the
+  showroom's buildings every pixel drawn now selects the building, where a bunker took only two clicks in three.
+- **Men behind it:** a soldier or vehicle hidden behind the building the cursor is on no longer wins the click. Men
+  in front of it, or in its yard, still do.
+- The box is only for the cursor: it doesn't change cover, collisions or how vehicles drive round buildings.
+
+</details>
+
+#### Trucks and vehicles stop getting stuck
+
+Supply trucks are smaller and drive round FOBs instead of through them. Every vehicle that gets hung up now backs off and finds another way, and a route the planner used to lose is found.
+
+![The new supply truck, in Coalition and Rebel colours](changelog/v2.5.0/supply-trucks-stop-getting-stuck/supply-truck.jpg)
+
+<details>
+<summary>Explore this change</summary>
+
+- **Smaller trucks:** the supply convoy now runs a seven-metre, canvas-covered M35 in each side's colours instead of
+  the ten-metre HEMTT and the eight-metre Zamak, and it collides at the size it's drawn.
+- **Round FOBs, not through them:** a truck bound for a FOB further up the chain used to drive straight through the
+  FOBs on the way. It now drives round them.
+- **No more wedged trucks:** a truck that gets nowhere for a few seconds backs off and finds its own way round to
+  where its road was going. One that pulls up against its FOB or depot counts as there.
+- **Blocked roads are reported:** when a wreck leaves no way through, you're told the road is blocked and where, so
+  you can clear it.
+- **Every vehicle keeps out of walls:** cars, trucks and APCs no longer drive partway into FOBs, depots, wrecks and
+  other buildings when they turn near them. A vehicle that a blast pushes up against a building can drive away again.
+- **No vehicle stays stuck:** one that keeps getting hung up in the same spot scrapes past what it's caught on. One
+  that shunts back and forth without getting any closer (a three-point turn that never comes out) backs off and
+  plans again. One that's told there's no way to where it's going keeps looking instead of giving the order up.
+- **Routes that went missing:** some moves (often from a factory in a walled corner) got no route at all, though a
+  way existed, so the vehicle never set off. Long moves across the map could be refused when a building had gone
+  up on the way. The planner now finds them. This also helps soldiers.
+
+</details>
+
+#### Tank guns hit the men you put the sight on
+
+Driving a tank by hand, the main gun and the machine gun now land where the crosshair is, from every view. Before, from the hatch or from outside they fired a metre or more under it and mostly missed men, above all men lying down.
+
+<details>
+<summary>Explore this change</summary>
+
+- **The gun is laid on what you're looking at.** Your eye isn't where the gun is: from the hatch it's a metre above
+  the barrel, from outside several metres above and behind it. The guns used to fire parallel to your line of
+  sight, so a round passed under what was in the middle of the screen and hit the ground short of a man lying down,
+  or under the knees of a man standing. Now, like a real tank's fire control, the gun is laid from its own muzzle
+  onto the point the crosshair is on, and its mark sits on the crosshair once the turret has come round.
+- **A shell bursts on the man it strikes**, for your shots and the crew's, instead of flying on through him and
+  bursting on the ground or wall behind. Lying flat still shelters a man from a burst nearby, but not from one
+  that lands on him.
+- **The coaxial machine gun hits more of the men you lay it on**, and reaches out as far as the sight shows them,
+  less surely the further they are.
+
+</details>
+
+#### Updates install themselves, and you stay signed in
+
+A new version downloads when the game starts and the game restarts into it on its own; you're no longer signed out between launches; and signing in on the website hands the sign-in to the game you have open instead of starting another.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Updates just happen.** The game looks for a new version as it starts (and every hour while it stays open), downloads it in the background and, once it's installed, restarts into it after a five-second countdown in the menu corner. It never restarts out of a battle, a lobby or a join: it waits until you're back in the menu. Press Later to hold it off until you next start the game, or Restart now to go straight away.
+- **You stay signed in.** The battle simulation the game starts in the background used to read your saved sign-in and use it up, which signed you out the next time you launched. It now leaves your sign-in alone, the game keeps it through restarts and updates, and the file it's saved in only works on this computer.
+- **Signing in on the website comes back to your game.** The browser's link now starts a hidden helper that passes the sign-in (or a Join or Find Match) to the game you have open and brings it to the front, rather than a second game window appearing. If the game isn't running, it starts normally.
+
+</details>
+
+#### Soldiers on the move no longer see through hills
+
+A soldier who was walking or running checked his sight lines against walls and vehicles but not the ground, so he could spot and call out enemies behind a hill or ridge. Moving men now lose sight behind the ground just as men standing still do.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Hills and ridges** now hide men from soldiers on the move, not only from soldiers who are standing still.
+- Ambushes behind a crest and dead ground work the same whether the enemy is marching or halted.
+
+</details>
+
+#### The performance readout no longer blames a healthy simulation
+
+The console's why, top and render reports count the battle's 30 ticks a second, not the engine's faster physics steps, so they stop saying the simulation can't keep up when it can.
+
+<details>
+<summary>Explore this change</summary>
+
+With the skinned soldier models, the engine's physics steps 120 times a second while the battle itself still ticks 30 times a second. The readout multiplied each battle tick's cost by 120, so a 9.6 ms tick was reported as 115% of real time and "5.2 ticks a frame". It now counts battle ticks: the same tick is about 29% of real time, and the advice points at what is actually slow.
+
+</details>
+
 ## v2.4.0: Take the controls of any vehicle
 
 *8 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.4.0)

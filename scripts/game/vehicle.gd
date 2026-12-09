@@ -3056,6 +3056,11 @@ func _destroyed() -> void:
 	world.stat("vehicle_destroyed")
 	if world.battle:
 		world.battle.vehicle_destroyed(self)
+	# the squad whose man knocked it out learns from it
+	if hit_by.size() > 3 and int(hit_by[1]) != team and int(hit_by[3]) > 0:
+		var killer := world.entity(int(hit_by[3]))
+		if killer is Soldier and killer.squad != null:
+			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
 		var load := sling_cargo
 		sling_cargo = null

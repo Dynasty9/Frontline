@@ -27,7 +27,7 @@ FL_DEBUG_LOAD=1 godot --headless --fixed-fps 30 --path . -- --aivai --seed=3 --s
 ```
 
 ```bash
-godot --headless --path . -- --scenario=stress --units=480 --vehicles=20 --mode=combat --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40
+godot --headless --path . -- --scenario=stress --units=480 --vehicles=20 --stress-mode=combat --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40
 ```
 
 Add `--perf-details` for the per-method soldier timers. Note that `--quit-after`
@@ -132,8 +132,41 @@ extra dice rolls before contact, against 1 of 8 for this change. Seeds 2–6 pas
 on both, so the row now uses seed 2. Every other unit, scenario and test-port
 test passes unchanged.
 
-Next in this track: the per-tick work outside `_fight_tick` for quiet men
-(`_update_flags`, ground settling, `_posture_sanity`), and an *alert* tier.
+**What a quiet man still costs.** After the quiet tier, in the idle stress
+battle, soldiers run about 12–13 ms a tick. Switching parts of the tick off one
+at a time (no `--perf-details`, whose per-call timers swamp the cheap
+functions) gives:
+
+| Switched off | Soldiers, ms/tick | So it costs |
+| --- | --- | --- |
+| nothing | 12.8–13.0 | |
+| `_fight_tick` (already one tick in three) | 7.5 | about 5.4 |
+| `_think` | 9.2 | about 3.7 |
+| `_update_flags`, `_posture_sanity`, `_update_doing`, fatigue or the water checks, each | 11–13 | inside the noise |
+
+Inside `_think`, `SoldierBrain.think` is about 2 ms of it and `_scan` about 1.2.
+Within the brain, the most expensive steps are `sector` (the watch direction),
+`_try_melee` (a spatial query for enemies within 1.9 m) and `hold`. A man in
+open ground with no cover nearby runs a full `find_cover` search every 3.5–6 s
+and finds nothing each time. None of these is large on its own: each is a few
+microseconds a call.
+
+The per-tick work outside `_fight_tick` (`_update_flags`, settling,
+`_posture_sanity`) turned out too small to matter. Two exact fixes went nowhere,
+both measured with `tools/perf_ab.py` over 6 rounds and both now removed:
+building `soldiers_near`'s list in one pass, and filtering `_try_melee`'s query to
+enemies. Soldiers went 12.25 → 12.49 ms, faster in 2 of 6 rounds, which is noise.
+
+What's left for quiet men is in two places, and each is a gameplay choice:
+
+- **Think less often when quiet.** Worth about 1.5–2 ms. The catch: a quiet man
+  would notice an enemy coming into view up to about 0.3 s later.
+- **Run quiet men's fight tick more rarely**, or skip it while nothing about
+  them changes. Worth up to a few ms. The catch: facing and idle animation
+  update in coarser steps.
+
+Either one changes the seeded dice again, as the quiet tier did. The other
+option left is an *alert* tier.
 
 **Done (second step: the alert tier, 8 December 2026).** In a big fight nearly
 every squad counts as in combat, so the quiet tier almost never applied there.
@@ -313,8 +346,14 @@ units react late.
 2. Write down the expected saving and how you'll measure it.
 3. Make the change behind nothing, or behind an `FL_*` environment switch while
    comparing.
-4. Run the paired benchmark: the stress case above, on and off, alternating, at
-   least 3 runs each. Report p50, p95, the worst tick and the system means.
+4. Run the paired benchmark: `python tools/perf_ab.py --base origin/main`
+   (`--mode idle|march|combat`, `--rounds N`). It runs the stress case on both
+   builds in alternation and reports medians, spread, and how many rounds the
+   change was faster in. A build compared against itself drifts by about
+   ±0.5 ms in soldiers between rounds, so a saving under about 1 ms needs 6 or
+   more rounds, and the change must win most of them. Add `--perf-details` to a
+   single run (after `--`) only to find where the time goes: its timers cost
+   more than the cheap functions they time.
 5. Run the scenario expectations and `determinism.test.mjs`.
 6. Keep the change only if it measurably helps. Log the result, including
    "no gain", in SCALING_PROGRESS.md.

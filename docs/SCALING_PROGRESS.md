@@ -513,8 +513,6 @@ shooting, sight checks themselves (now mostly the smoke test and per-call
 GDScript overhead rather than rays), `_sector_dir` walking every squad's known
 contacts, and the fixed per-man work every tick.
 
-
-
 ## Client frame anatomy and the render thread (8 December 2026)
 
 Measured on the reference PC (RTX 3090, i9-11900K, Vulkan Forward+), `stress`
@@ -667,3 +665,17 @@ touched one thread at a time. In the cloud the largest wreck step fell from
 soldiers' scan sight lines on worker threads (Combat.sees_pure) was tried and
 dropped: preparing the jobs on the main thread cost what the rays saved
 (soldiers + pre-pass 24.7 ms a tick against 23.4 without).
+
+## Quiet soldiers: what is left (8 December 2026)
+
+After the quiet tier (#421), idle stress battle, 480 men: switching parts of a
+quiet man's tick off one at a time shows `_fight_tick` about 5.4 ms a tick and
+`_think` about 3.7. `_update_flags`, `_posture_sanity`, `_update_doing`,
+fatigue and the water checks each fall inside the run-to-run noise. Two exact
+fixes were tried and removed: building `soldiers_near`'s list in one pass, and
+asking `_try_melee`'s query for enemies only. Over 6 paired rounds
+(`tools/perf_ab.py`) soldiers went 12.25 → 12.49 ms, faster in 2 of 6 rounds:
+no gain. A build compared against itself drifts by about ±0.5 ms between
+rounds. Keep the comparison checkout outside the project. In one 4-round check with
+the copy under `build/`, the project's own runs were about 7% slower. With the
+copy outside, the difference went away.
