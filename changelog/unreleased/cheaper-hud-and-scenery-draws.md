@@ -10,4 +10,4 @@ The roster no longer scans every soldier for every squad, squad symbols and grou
 
 The benchmark can now count draw calls by owner with `--draw-census`, and its report splits draw calls into scene, shadow and interface passes.
 
-Merged scenery and vehicle crews no longer copy their materials by asking the graphics driver for every setting's default. With rendering on its own thread, those questions stalled the game about 1,100 times in a 2 km battle.
+Merged scenery and vehicle crews no longer copy their materials by asking the graphics driver for every setting's default. With rendering on its own thread, those questions stalled the game about 1,100 times in a 2 km battle. Wrecks and parked cars, copied from a stocked vehicle model, are now copied without those questions too.

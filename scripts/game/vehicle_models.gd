@@ -247,7 +247,7 @@ static func stock(look_key: String, k: VehicleModels) -> void:
 ## gun, the rotor), not the wheels, skirts or plates a driven vehicle works.
 func copy() -> VehicleModels:
 	var c := VehicleModels.new()
-	c.root = root.duplicate() as Node3D
+	c.root = Mats.copy_tree(root)
 	c.burnt = burnt
 	c.wreck = wreck
 	c.surface_family = surface_family
