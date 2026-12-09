@@ -151,6 +151,7 @@ const PATTERN := {
 	"mines": "M15 / TM-62 anti-tank and M14 / PMN anti-personnel mines, marked on the friendly side",
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
 	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
+	"stone_ford": "quarry stone tipped into a ford and graded, with an apron up each bank",
 }
 
 ## The manual page for each vehicle category (see _vehicle_page).

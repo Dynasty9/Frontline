@@ -342,7 +342,7 @@ func dust_of(p: Vector3) -> float:
 	if t == null:
 		return 0.0
 	match int(t.kind_at(p)):
-		TerrainMap.WATER, TerrainMap.SHALLOW, TerrainMap.MUD, TerrainMap.TRENCH:
+		TerrainMap.WATER, TerrainMap.SHALLOW, TerrainMap.FORD, TerrainMap.MUD, TerrainMap.TRENCH:
 			return 0.0
 		TerrainMap.ROAD:
 			return 0.25 if world.town_rect.has_point(Vector2(p.x, p.z)) else 1.0
