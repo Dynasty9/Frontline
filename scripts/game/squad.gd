@@ -8,7 +8,7 @@ var sid := 0
 var team := 0
 var owner := 0
 var kind := ""
-var members: Array = []
+var members: Array[Soldier] = []
 var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
 var _combat_cache_t := -1.0
 var _combat_cache := false
@@ -147,8 +147,8 @@ func remove(s: Soldier) -> void:
 		s.sid = 0
 
 
-func alive_members() -> Array:
-	var out := []
+func alive_members() -> Array[Soldier]:
+	var out: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.life == Soldier.Life.ALIVE:
 			out.append(m)
@@ -1081,7 +1081,7 @@ func tick(dt: float) -> void:
 		return
 	think_t = 0.5
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	var keep := []
+	var keep: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.squad == self:
 			keep.append(m)

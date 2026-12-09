@@ -132,13 +132,13 @@ var atmo: Atmosphere
 var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
-var soldiers: Array = []
-var vehicles: Array = []
-var structures: Array = []
+var soldiers: Array[Soldier] = []
+var vehicles: Array[Vehicle] = []
+var structures: Array[Structure] = []
 var _dirty_static := {}
 var _static_cursor := 0
 var _unrevealed := {}  # peer -> entities not yet known to that peer
-var projectiles: Array = []
+var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
@@ -2792,8 +2792,8 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 	return out
 
 
-func soldiers_near(p: Vector3, r: float) -> Array:
-	var out := []
+func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
+	var out: Array[Soldier] = []
 	for e in units_near(p, r):
 		if e is Soldier:
 			out.append(e)
@@ -2840,8 +2840,8 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 	return null
 
 
-func vehicles_near(p: Vector3, r: float) -> Array:
-	var out := []
+func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
 	for v in vehicles:
 		if Defs.flat(v.position - p).length() <= r:
 			out.append(v)
