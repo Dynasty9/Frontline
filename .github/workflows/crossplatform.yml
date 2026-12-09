@@ -30,6 +30,7 @@ on:
       - tests/fixtures/xplat/**
       - tools/xplat/**
       - .github/workflows/crossplatform.yml
+      - .github/actions/godot/**
   schedule:
     - cron: "30 2 * * *"
   workflow_dispatch:
