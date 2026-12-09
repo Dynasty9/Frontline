@@ -1,5 +1,5 @@
 +++
-title = "Smoother frames in big battles: drawing has a thread of its own"
+title = "Smoother frames in big battles"
 summary = "The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K."
 kind = "improved"
 +++

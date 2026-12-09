@@ -1,5 +1,5 @@
 +++
-title = "Mountain clouds take less time to draw"
+title = "Mountain clouds are cheaper to draw"
 summary = "Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon."
 kind = "improved"
 +++

@@ -9,10 +9,6 @@ before = "before-wide.jpg"
 after = "after-wide.jpg"
 caption = "The same minute's barrage of 220 shells: separate craters on green grass before, one torn-up field of earth after"
 
-[[screenshots]]
-file = "torn-up-ground.jpg"
-caption = "Close to the ground: overlapping shell holes, thrown earth and clods, nothing left growing"
-
 [[videos]]
 file = "shelling-barrage.webm"
 poster = "shelling-barrage.jpg"
