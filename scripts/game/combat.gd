@@ -257,9 +257,10 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		var p: float = float(w.acc) * accm
 		var reach: float = maxf(float(w.range), float(cart[4])) if aimed and not cart.is_empty() else float(w.range)
 		p *= clampf(1.25 - dist / reach, 0.1, 1.0)
-		if not aimed:
+		if not aimed and not w.get("aa", false):
 			# set his sights or held over for a range he guessed: far enough
-			# out, the round falls short of a man or sails over him
+			# out, the round falls short of a man or sails over him (a flak
+			# gun's radar ranges its mark for it)
 			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
@@ -375,7 +376,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 
 
 ## How tall a mark is to a round coming in level: a man by how he holds
-## himself, a vehicle by its hull.
+## himself, a vehicle by its hull, an aircraft by its spread.
 func _tall(e: Entity) -> float:
 	if e is Soldier:
 		match (e as Soldier).posture:
@@ -384,7 +385,7 @@ func _tall(e: Entity) -> float:
 			Soldier.Post.CROUCH:
 				return 1.1
 		return 1.7
-	return 2.4 if e is Vehicle else 1.5
+	return 2.4 if e is Vehicle else 8.0
 
 
 ## A round that went through soft cover can still find someone sheltering
