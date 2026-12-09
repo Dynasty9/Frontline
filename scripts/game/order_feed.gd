@@ -157,6 +157,52 @@ func _before_tick(world: World) -> void:
 		next += 1
 	if sums.has(world.battle_ticks):
 		_check_sum(world, int(sums[world.battle_ticks]))
+	if OS.has_environment("FL_STATE_DUMP") and world.battle_ticks in [0, 1, 2, 3, 5, 10, 20, 30, 45, 60]:
+		_dump_state(world)
+
+
+func _dump_state(world: World) -> void:
+	var path := OS.get_environment("FL_STATE_DUMP")
+	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	f.seek_end()
+	var g := func(v: float) -> String:
+		var b := PackedByteArray()
+		b.resize(8)
+		b.encode_double(0, v)
+		return "%.6f/%s" % [v, b.hex_encode()]
+	var lines: PackedStringArray = []
+	lines.append("TICK %d time=%s rng=%d seed=%d" % [world.battle_ticks, g.call(world.time), world.rng.state, world.rng.seed])
+	if world.terrain:
+		var t := world.terrain
+		lines.append("terrain base=%s cov=%s solid=%s woods=%s slopes=%s vslopes=%s dh=%s" % [_md5(t.base), _md5(t.cov), _md5(t.solid), _md5(t.woods), _md5(t.slopes.to_byte_array()), _md5(t.vehicle_slopes.to_byte_array()), _md5(t.dh.to_byte_array())])
+		if t.landform:
+			lines.append("landform heights=%s" % _md5(t.landform.heights.to_byte_array()) if "heights" in t.landform else "landform ?")
+	var sp := PackedFloat64Array()
+	for s: Structure in world.structures:
+		if is_instance_valid(s):
+			sp.append_array([s.global_position.x, s.global_position.y, s.global_position.z])
+	lines.append("structures n=%d md5=%s" % [sp.size() / 3, _md5(sp.to_byte_array())])
+	for e: Entity in world.soldiers + world.vehicles:
+		if e.gone:
+			continue
+		var p := e.global_position
+		lines.append("E %d t=%d hp=%s pos=%s,%s,%s yaw=%s snap=%s" % [e.eid, e.team, g.call(e.hp), g.call(p.x), g.call(p.y), g.call(p.z), g.call(e.global_rotation.y), _md5(_snap(world, e))])
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
+
+
+func _snap(world: World, e: Entity) -> PackedByteArray:
+	var out := PackedByteArray()
+	for packet: PackedByteArray in world._build_snapshot([e], -1):
+		out.append_array(packet)
+	return out
+
+
+func _md5(b: PackedByteArray) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	ctx.update(b)
+	return ctx.finish().hex_encode()
 
 
 ## The battle as replayed against its fingerprint as played: the replay says
