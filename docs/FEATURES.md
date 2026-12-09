@@ -493,6 +493,24 @@ catalogue entry in `MissionList.LIST`, a setup function and an autopilot functio
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
 
+### The adviser (Play vs AI)
+
+The **adviser** (Play vs AI, `scripts/game/adviser.gd`) fills the objectives panel when there's no mission:
+up to two suggestions in the same lettered style ("Take the village of X", the nearest towns nobody holds,
+then the enemy's), ringed on the ground and marked on the minimap in the optional colour. Under them, now and
+then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no orders and nothing to shoot for
+two minutes, a FOB taking damage (with the key that jumps there).
+- It keeps out of the way: each word waits before it's said again (1 to 4 minutes) and is said at most three
+  or four times a battle, it never says two at once, and the suggestions stop once you hold four towns.
+- Under the towns, one build step at a time (`Adviser.STEPS`): a barracks, a squad trained from it, a factory, a
+  research post. Each is met by the world (a built one of ours standing, one squad more of his own than he
+  started with), shown ticked a moment, then the next; one met before it was ever shown is skipped.
+- It runs in the player's own view from what that player is sent, and changes nothing in the battle.
+- It's for new players: on by default, but off for anyone whose settings were saved before it existed. The
+  panel's × closes it for the battle (`Adviser.dismiss`); with the pointer over the panel, **Don't show
+  again** beside it switches the setting off. Only those two take the pointer: clicks anywhere else on the
+  panel go through to the battle. **Settings > Interface > Adviser** turns it back on.
+
 ## The systems
 
 **Soldier AI** (`scripts/game/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
