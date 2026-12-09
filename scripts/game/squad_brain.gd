@@ -119,7 +119,7 @@ static func _enemies_near(q: Squad, r: float) -> int:
 # --- morale --------------------------------------------------------------------------
 
 static func base_morale(q: Squad) -> float:
-	return 78.0 if q.team == 0 else 72.0
+	return (78.0 if q.team == 0 else 72.0) + Veterancy.morale_bonus(q.vet)
 
 
 static func state(morale: float, routed := false) -> int:
@@ -207,6 +207,7 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	# what the men are made of: steady men take the strain better, drilled
 	# men pull themselves together sooner
 	drain *= clampf(1.0 - 0.3 * nerve, 0.6, 1.5)
+	drain *= Veterancy.drain_mult(q.vet)  # it's been here before
 	rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
 	var b := base_morale(q)
 	var m2 := q.morale - drain * dt

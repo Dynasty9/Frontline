@@ -238,6 +238,27 @@ static func glyph_vec(ci: CanvasItem, kind: String, c: Vector2, r: float, col: C
 			ci.draw_line(c + Vector2(-0.9, 0.45) * s, c + Vector2(0.9, 0.45) * s, k, lw, true)
 
 
+## A squad's veterancy: one gold chevron per rank, stacked, its left edge at
+## x and centred on y; with the share of the next rank earned as a thin bar
+## under them (p < 0: none). Returns how wide it drew (0 for a green squad
+## with nothing yet).
+const VET_GOLD := Color(0.95, 0.78, 0.35)
+
+static func vet_chevrons(ci: CanvasItem, x: float, y: float, rank: int, p: float, a := 1.0) -> float:
+	if rank <= 0 and p <= 0.0:
+		return 0.0
+	var w := 10.0
+	var col := Color(VET_GOLD, a)
+	var dim := Color(VET_GOLD, 0.25 * a)
+	for i in Veterancy.TOP:
+		var cy := y + 3.5 - i * 3.6
+		ci.draw_polyline(PackedVector2Array([Vector2(x, cy + 1.6), Vector2(x + w * 0.5, cy - 1.4), Vector2(x + w, cy + 1.6)]), col if i < rank else dim, 1.6, true)
+	if p >= 0.0 and rank < Veterancy.TOP:
+		ci.draw_rect(Rect2(x, y + 7.0, w, 1.5), dim)
+		ci.draw_rect(Rect2(x, y + 7.0, w * clampf(p, 0.0, 1.0), 1.5), col)
+	return w
+
+
 ## A filled polygon, skipped when it has collapsed to nothing on screen (points
 ## projected on top of each other, or off at infinity) so it can't fail to triangulate.
 static func poly(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/squad-veterancy.md",
+  "summary": "Squad veterancy: experience from downs (8), vehicle kills (30) and firefights survived (12); ranks at 60/160/320 (Blooded, Veteran, Elite) give +5% accuracy, +4 pin threshold, +3 base morale and -10% morale drain per rank; chevrons on the squad card and order of battle.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A rank-up is a message and a small mark on the squad card; the effect is a few percent on accuracy and morale over a long battle, which one still can't show. Evidence: unit tests (tests/unit/veterancy.gd) and the vet_up counters in an AI battle (3 squads ranked up in 15 minutes).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

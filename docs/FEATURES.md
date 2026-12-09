@@ -545,6 +545,12 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
+- **Squad veterancy** (`scripts/game/veterancy.gd`). A squad earns experience from what its men do (8 for an
+  enemy put down, 30 for a vehicle knocked out) and 12 for every firefight it comes through, and ranks up at 60,
+  160 and 320: Blooded, Veteran, Elite. Each rank: +5% accuracy, +4 suppression before a man is pinned, +3
+  resting morale and 10% slower morale drain. The rank is the squad's, so replacements share it. Its side is
+  told, the leader says a word, and gold chevrons (with a bar to the next rank) show on the squad's card and in
+  the order of battle. Nothing in it is random.
 - Animation: two-bone arm IK puts both hands on the weapon whatever it's doing: low ready, shouldered with a
   cheek weld and recoil, port arms at the sprint, the weapon at the ready at a jog, compressed ready when
   crouch-walking, kneeling and prone aim, stepping out and tilting round a corner to lean and fire, a magazine
