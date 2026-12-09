@@ -126,6 +126,33 @@ test("a machine gun laid on men in the open hits them", async () => {
   assert.ok(hurt.length > 0, "and the rounds found the men it was laid on");
 });
 
+test("the main gun's round bursts on a man lying in its path", async () => {
+  // (a man is no body the ray strikes: the round used to fly on through him
+  // to the ground behind and burst there, and lying flat halved even a round
+  // bursting on him; the gunnery range's men are posed and never move)
+  await game.load({ scenario: "gunnery", seed: 3, static: true });
+  const tank = await one({ kind: "tank" });
+  await game.order(0, "pilot", { vehicle: tank.id });
+  await game.step(0.2);
+  const man = (await game.query("soldiers", { team: 1 })).soldiers.find((s) => s.posture === "PRONE" && Math.hypot(s.pos[0], s.pos[1]) > 40 && Math.hypot(s.pos[0], s.pos[1]) < 50);
+  assert.ok(man, "a man lies 45 m up the range");
+  // the sight laid on his middle from the gun's muzzle (1.8 m up, its 5 m of
+  // barrel out in front), as the player's view lays it (PilotView.lay)
+  const d = Math.hypot(man.pos[0] - tank.pos[0], man.pos[1] - tank.pos[1]);
+  const aim = { aim_yaw: Math.atan2(-(man.pos[0] - tank.pos[0]), -(man.pos[1] - tank.pos[1])), aim_pitch: Math.atan2(0.25 - 1.82, d - 5), brake: true };
+  await game.order(0, "pilot_input", aim);
+  await game.step(7);
+  await game.order(0, "pilot_input", { ...aim, fire: true });
+  await game.step(0.2);
+  await game.order(0, "pilot_input", aim);
+  await game.step(2);
+  const { counters } = await game.stats();
+  assert.equal(counters.pilot_cannon, 1, "one round");
+  assert.equal(counters.cannon_on_man, 1, "and it struck him");
+  const after = (await game.query("soldiers", { ids: [man.id] })).soldiers[0];
+  assert.ok(after.hp <= 0, `and killed him (${after.hp} hp left)`);
+});
+
 test("a self-propelled gun fired by hand", async () => {
   await game.load({ scenario: "roster", seed: 1, static: true });
   const gun = await one({ kind: "scorcher" });
