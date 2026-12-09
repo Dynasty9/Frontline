@@ -985,8 +985,8 @@ const SMOKE_LOOKS: Array[Dictionary] = [
 	{"c0": Color(0.11, 0.1, 0.09), "c1": Color(0.34, 0.32, 0.3), "cool": Color(0.5, 0.5, 0.5), "peak": 0.92, "soot": 0.45,
 		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
-	{"c0": Color(0.035, 0.032, 0.03), "c1": Color(0.08, 0.076, 0.072), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
-		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 7.5, "frames": Vector2(19.0, 52.0), "dens": 1.0, "count": 1.6,
+	{"c0": Color(0.033, 0.032, 0.031), "c1": Color(0.078, 0.077, 0.075), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
+		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 9.0, "frames": Vector2(19.0, 54.0), "dens": 1.0, "count": 1.8,
 		"plume": [Color(0.09, 0.085, 0.08), Color(0.24, 0.23, 0.22), 0.7, 1.35], "shade": 0.9},
 	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.45, "soot": 0.0,
 		"rise": 1.0, "lift": 1.3, "lean": 1.0, "grow": 1.3, "life": 9.5, "frames": Vector2(27.0, 60.0), "dens": 0.55, "count": 0.9,
@@ -1450,6 +1450,9 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 ## in flames: open grass (0.3) smoulders along a glowing line, scrub and
 ## undergrowth (0.55 up) and grass soaked in fuel (0.8 up) flame.
 const GRASS_FLAME_FUEL := 0.45
+## How much there is to burn (Fires.fuel_at) where a wreck's fuel has run out
+## over the ground (Fires.fuel_spill starts those at 0.8 up).
+const SPILL_FUEL := 0.78
 
 
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
@@ -1463,7 +1466,10 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		smoulder(old[0], 8.0, false)
 		if old[5] != null and is_instance_valid(old[5]):
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
-	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_GRASS, false, true)
+	# (burning fuel run out over the grass from a wreck smokes as black as
+	# the wreck does: Fires.fuel_spill)
+	var oily := fuel >= SPILL_FUEL
+	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_FUEL if oily else SMOKE_GRASS, false, true)
 	# Short open grass doesn't stand up in flames you'd see from above: it
 	# goes in a line of glowing, smoking embers creeping out through the
 	# stalks, a lick of flame here and there too small to pick out. Drawn as
@@ -1530,7 +1536,7 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
 	# (thin over open grass; brush and scrub, with more to burn and more of
 	# it green, put up more, and browner)
-	Mats.set_inst(sm, &"smoke_density", float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
+	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
 	# (its light from the height of the flames, not from the ground they burn
 	# on, where it only grazed the grass round it: a burning field lights the
 	# ground well out round it)
