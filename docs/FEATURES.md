@@ -545,6 +545,27 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
+- **What men go through together** (`soldier.gd`, `World.remember`). Men who talk in a quiet spell may become
+  buddies (one each, in the same squad): a buddy goes for his wounded friend under heavier fire, follows him
+  through a door, and if he's killed shouts his name, grieves harder and, in the first real quiet, walks over to
+  kneel by him a moment. Each side keeps a short memory of the battle (first kills, men lost, rescues, a grenade
+  smothered, a negligent discharge, a shot animal, a house cleared, a man who hardened or broke), and men bring
+  it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
+  little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
+  so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
+  over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
+  cross (mercy).
+- **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
+  They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
+  man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
+  own man crouched still beside one for two seconds does too. Three meals (four for a cat) from one man and it
+  follows him about, runs from the fighting and comes back to him; if he's killed it lies down by him. A heart
+  shows over both when it takes to him. Its choices come off its own random numbers and it takes eids from a
+  range of its own (`Pet.EID0`), so the rest of the battle plays the same; `FL_NO_PETS=1` leaves them out.
+  Drawn on the coyote's frame with a dog's or a tabby's coat (`beast.gdshaderinc` species 3 and 4).
 - Animation: two-bone arm IK puts both hands on the weapon whatever it's doing: low ready, shouldered with a
   cheek weld and recoil, port arms at the sprint, the weapon at the ready at a jog, compressed ready when
   crouch-walking, kneeling and prone aim, stepping out and tilting round a corner to lean and fire, a magazine

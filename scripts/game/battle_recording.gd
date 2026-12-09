@@ -84,7 +84,7 @@ func capture() -> Dictionary:
 	var scenery := _static_state()
 	var records: Array = scenery.entities
 	var entities: Array = []
-	for e in world.soldiers + world.vehicles + world.projectiles + world.drones:
+	for e in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
 		if not e.gone:
 			records.append([e.eid, e.ekind(), e.get_props().duplicate(true)])
 			entities.append(e)
@@ -118,7 +118,7 @@ func after_tick() -> void:
 	var include_static := world.time >= static_at
 	if include_static:
 		static_at = world.time + 1.0
-	for e in world.soldiers + world.vehicles + world.projectiles + world.drones:
+	for e in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
 		if not e.gone and (not e.is_static() or include_static):
 			moving.append(e)
 	var packets := world._build_snapshot(moving, -1)

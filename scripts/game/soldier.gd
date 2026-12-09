@@ -28,6 +28,7 @@ const DOING := [
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
 	["Coming down by parachute", "move"], ["Sliding down the rope", "move"], ["Laying charges", "work"],
+	["Kneeling by %s", "idle"], ["Patching up %s", "medic"], ["Feeding %s", "idle"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -114,6 +115,17 @@ var temper := 0
 var bg := 0
 var strain := 0.0  # (host) how much the fight has worn on him, 0..1: it eats into his nerve
 var kills := 0  # (host) men he has put down
+var buddy_id := -1  # (host) his friend in the squad (a man he's talked with in the quiet), -1 none
+var fights := 0  # (host) firefights he has come through
+var _fought := false  # (host) he's been in one since things were last quiet
+var _lost_in_fight := 0  # (host) friends killed beside him in it
+var _fear_t := 0.0  # (host) no fear mark over him again before then
+var _hesit_t := 0.0  # (host) a nervous man's beat of hesitation before he moves out under fire
+var _hesit_next := 0.0  # (host) no hesitating again before then
+var mourn_id := -1  # (host) a friend killed beside him he means to go and see in the first quiet
+var aid_by: Soldier = null  # (host) downed: an enemy medic patching him up (he holds his fire)
+var _mourn_order := 0  # (host) the squad's order count when he went to his friend
+var _mercy_done := false  # (host) a medic does it once a battle at most
 var _vs := 0  # (host) his own little stream of random numbers (what he says, his incidents), off the battle's
 
 # movement
@@ -399,6 +411,12 @@ func _update_doing_work() -> void:
 					d = 12
 				"demolish":
 					d = 55
+				"mourn":
+					d = 56
+				"aid":
+					d = 57
+				"feed":
+					d = 58
 				"man":
 					d = 13
 				"retreat":
@@ -1196,6 +1214,12 @@ func _alive(dt: float) -> void:
 			_build_tick(dt)
 		"demolish":
 			_demolish_tick(dt)
+		"mourn":
+			_mourn_tick(dt)
+		"aid":
+			_aid_tick(dt)
+		"feed":
+			_feed_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -1559,6 +1583,8 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	if not keep:
 		path = PackedVector3Array()
 		path_i = 0
+		if kind == "slot":
+			_maybe_hesitate()
 	_stuck_p = position
 	_stuck_t = 0.0
 	goal = p
@@ -1656,6 +1682,9 @@ func _move_tick(dt: float, speed: float) -> bool:
 
 
 func _move_tick_work(dt: float, speed: float) -> bool:
+	if _hesit_t > 0.0:
+		_hesit_t -= dt
+		return true
 	if _path_pending and path_i >= path.size():
 		world.stat("path_wait")  # (a tick stood still for want of a route)
 		return true  # callers must not finish a task while its route is queued
@@ -1954,6 +1983,8 @@ func _idle_tick(dt: float, moving: bool) -> void:
 			_end_idle()
 		return
 	calm_t += dt
+	if _fought and calm_t >= 20.0 and calm_t - dt < 20.0:
+		_after_fight()
 	if strain > 0.0:
 		strain = maxf(0.0, strain - dt * 0.004)  # only quiet takes the fight out of a man
 	if idle_act != 0:
@@ -1976,6 +2007,10 @@ func _idle_tick(dt: float, moving: bool) -> void:
 
 func _start_idle() -> void:
 	idle_next = world.time + world.rng.randf_range(6.0, 16.0)
+	if mourn_id >= 0 and _start_mourn():
+		return
+	if not _mercy_done and _start_aid():
+		return
 	var ti := 1 if team == 1 else 0
 	if world.rng.randf() < 0.35 and world.time - float(world.last_chat[ti]) > 8.0:
 		var mate := _chat_mate()
@@ -2031,6 +2066,7 @@ func _incident() -> void:
 	var ld: Soldier = squad.leader if squad and is_instance_valid(squad.leader) and not squad.leader.gone else null
 	var rebuker := ld.eid if ld != null and ld != self and ld.life == Life.ALIVE and ld.disc > -0.2 else -1
 	world.fx_event([Fx.QUARRY, eid, vrand(), rebuker])
+	world.remember(team, Personality.M_QUARRY, self)
 	world.stat("quarry_shot")
 
 
@@ -2047,6 +2083,7 @@ func _negligent_discharge() -> void:
 	var ld: Soldier = squad.leader if squad and is_instance_valid(squad.leader) and not squad.leader.gone else null
 	if ld != null and ld != self and ld.life == Life.ALIVE:
 		ld.say(String(Personality.ND_REBUKES[Personality.below(vrand(), Personality.ND_REBUKES.size())]), true)
+	world.remember(team, Personality.M_ND, self)
 	world.stat("negligent_discharge")
 
 
@@ -2059,6 +2096,8 @@ func on_kill() -> void:
 	if kills == 1 and bg != Personality.CAREER and temper != Personality.COLD:
 		strain = minf(1.0, strain + 0.08 + 0.15 * maxf(heart, 0.0))
 		remark(Personality.FIRST_KILL, [], true)
+		world.emote(self, Personality.MOOD_SHAKEN)
+		world.remember(team, Personality.M_FIRST_KILL, self)
 		world.stat("first_kill")
 		return
 	var odds := 70 if temper == Personality.COLD or temper == Personality.RECKLESS else 35
@@ -2071,12 +2110,234 @@ func on_kill() -> void:
 func on_buddy_killed(dead: Soldier, spoken: bool) -> bool:
 	if pers == Personality.NONE:
 		return false
+	var friend := dead.eid == buddy_id
 	if temper != Personality.COLD:
-		strain = minf(1.0, strain + 0.06 + 0.12 * maxf(heart, 0.0))
+		strain = minf(1.0, strain + 0.06 + 0.12 * maxf(heart, 0.0) + (0.15 if friend else 0.0))
+		_lost_in_fight += 1
+	if friend or (heart > 0.45 and mourn_id < 0 and (vrand() & 0xFF) < 90):
+		mourn_id = dead.eid  # he'll go to him when it's quiet
+	if friend:
+		buddy_id = -1
+		if temper != Personality.COLD:
+			# his mate: he says so whoever spoke first
+			say(Personality.named(String(Personality.FRIEND_LOST[Personality.below(vrand(), Personality.FRIEND_LOST.size())]), dead.sname), true)
+			world.emote(self, Personality.MOOD_GRIEF)
+			world.stat("friend_lost")
+			return true
 	if spoken:
 		return false
 	remark(Personality.BUDDY, [], true, dead.sname)
+	if heart > 0.2:
+		world.emote(self, Personality.MOOD_GRIEF)
 	return true
+
+
+## The first quiet after a fight he came through: it changes a man. Come
+## through it in one piece and he's steadier for it, and a little more of a
+## soldier; lose friends beside him and come out of it worn to the bone, and
+## something gives. His temper is read again off what he's become.
+func _after_fight() -> void:
+	_fought = false
+	fights += 1
+	if pers == Personality.NONE:
+		_lost_in_fight = 0
+		return
+	var was := temper
+	if _lost_in_fight > 0 and strain > 0.45 and heart > -0.45:
+		nerve = maxf(-1.0, nerve - 0.08 - 0.04 * _lost_in_fight)
+	elif strain < 0.5:
+		nerve = minf(1.0, nerve + 0.07 * (1.0 - nerve))
+		disc = minf(1.0, disc + 0.03 * (1.0 - disc))
+	_lost_in_fight = 0
+	pers = Personality.pack(bg, nerve, drive, heart, disc)
+	nerve = Personality.axis(pers, 0)
+	disc = Personality.axis(pers, 3)
+	temper = Personality.temper_of(nerve, drive, heart, disc)
+	world.push_props(self, {"pers": pers})
+	if temper == was:
+		return
+	var steadier := temper == Personality.STEADY or temper == Personality.BRAVE
+	var said: Array = Personality.HARDEN_LINES if steadier else Personality.BREAK_LINES
+	say(String(said[Personality.below(vrand(), said.size())]), true)
+	world.emote(self, Personality.MOOD_RESOLVE if steadier else Personality.MOOD_SHAKEN)
+	world.remember(team, Personality.M_HARDENED if steadier else Personality.M_BROKE, self)
+	world.stat("temper_hardened" if steadier else "temper_broke")
+
+
+## A nervous man told to move out under heavy fire: half a beat before he
+## goes, and you hear it. Not again for a while.
+func _maybe_hesitate() -> void:
+	if pers == Personality.NONE or ctl_peer != 0 or life != Life.ALIVE or suppression < 55.0 or world.time < _hesit_next:
+		return
+	if temper != Personality.NERVOUS and nerve_now() > -0.35:
+		return
+	_hesit_next = world.time + 20.0
+	var r := vrand()
+	_hesit_t = 0.3 + 0.2 * float(r & 0xFF) / 255.0
+	say(String(Personality.HESITATE_LINES[Personality.below(r >> 8, Personality.HESITATE_LINES.size())]), true)
+	world.emote(self, Personality.MOOD_FEAR)
+	world.stat("hesitate")
+
+
+## In the first real quiet he goes to a friend killed beside him, kneels a
+## moment and says goodbye. Anything at all (an order, a shot) and he's back
+## to it.
+func _start_mourn() -> bool:
+	var body := world.entity(mourn_id) as Soldier
+	if body == null or body.gone or body.life != Life.DEAD or ctl_peer != 0 or riding != null or mounted != null or squad == null \
+			or Defs.flat(body.position - position).length() > 35.0:
+		mourn_id = -1
+		return false
+	_clear_task()
+	task = "mourn"
+	task_ent = body
+	task_phase = 0
+	_mourn_order = squad.order_n
+	go_to(body.position, "task", 0)
+	return true
+
+
+func _mourn_tick(dt: float) -> void:
+	var body := task_ent as Soldier
+	if body == null or body.gone or _danger() or squad == null or squad.order_n != _mourn_order:
+		mourn_id = -1
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(body.position - position).length() < 1.3:
+			task_phase = 1
+			task_t = 6.0
+			stop_moving()
+			say(Personality.named(String(Personality.MOURN_LINES[Personality.below(vrand(), Personality.MOURN_LINES.size())]), body.sname), true)
+			world.emote(self, Personality.MOOD_GRIEF)
+			world.stat("mourn")
+		else:
+			if not is_moving():
+				go_to(body.position, "task", 0)
+			_move_tick(dt, _speed() * 0.7)
+			_choose_act(true)
+		return
+	act = Act.HEAL  # closes his eyes, pulls something over his face
+	posture = Post.CROUCH
+	_face(Defs.flat(body.position - position), dt, 4.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		mourn_id = -1
+		strain = maxf(0.0, strain - 0.05)  # it helps, a little
+		task = ""
+
+
+## A medic with a heart, once the shooting's stopped, goes over to a wounded
+## man of the other side and patches him up. The man stops bleeding out and
+## holds his fire; sometimes he thanks him.
+func _start_aid() -> bool:
+	if pers == Personality.NONE or ctl_peer != 0 or riding != null or mounted != null or not udef.get("medic", false) or heart < 0.0 or disc < -0.4:
+		return false
+	for o in world.soldiers_near(position, 30.0):
+		if o.team == team or o.team < 0 or o.life != Life.DOWNED or o.dragged_by != null or not o.carried_by.is_empty() or o.aid_by != null:
+			continue
+		if (vrand() & 0xFF) >= 170:
+			return false
+		_clear_task()
+		task = "aid"
+		task_ent = o
+		task_phase = 0
+		o.aid_by = self
+		go_to(o.position, "task", 0)
+		return true
+	return false
+
+
+func _aid_tick(dt: float) -> void:
+	var w := task_ent as Soldier
+	if w == null or w.gone or w.life != Life.DOWNED or w.aid_by != self or _danger():
+		if w != null and w.aid_by == self and task_phase < 2:
+			w.aid_by = null
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(w.position - position).length() < 1.4:
+			task_phase = 1
+			task_t = heal_time() * 0.8
+			stop_moving()
+			say(String(Personality.MERCY_LINES[Personality.below(vrand(), Personality.MERCY_LINES.size())]), true)
+			world.emote(self, Personality.MOOD_MERCY)
+		else:
+			if not is_moving():
+				go_to(w.position, "task", 0)
+			_move_tick(dt, _speed())
+			_choose_act(true)
+		return
+	act = Act.HEAL
+	posture = Post.CROUCH
+	_face(Defs.flat(w.position - position), dt, 8.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		task_phase = 2
+		w.bleed = w.bleed_max
+		_mercy_done = true
+		if (vrand() & 0xFF) < 150:
+			w.say(String(Personality.MERCY_THANKS[Personality.below(vrand(), Personality.MERCY_THANKS.size())]), true)
+		world.stat("mercy")
+		task = ""
+		task_ent = null
+
+
+## A dog or a cat sat at his feet in a quiet moment, looking up at him (Pet):
+## a man with any heart in him gives it something from his rations now and
+## then. Enough of that and it follows him about (Pet.fed_by).
+func maybe_feed(best: Pet) -> bool:
+	if pers == Personality.NONE or ctl_peer != 0 or riding != null or mounted != null or heart < -0.3 or task != "" or life != Life.ALIVE:
+		return false
+	if best.friend_id >= 0 and best.friend_id != eid:
+		return false
+	# the soft-hearted and the farm boys feed it; the rest now and then
+	var odds := 70 + int(80.0 * maxf(heart, 0.0)) + (40 if bg == Personality.FARM else 0) + (60 if best.friend_id == eid else 0)
+	if (vrand() & 0xFF) >= odds:
+		return false
+	_clear_task()
+	task = "feed"
+	task_ent = best
+	task_phase = 0
+	go_to(best.position, "task", 0)
+	return true
+
+
+func _feed_tick(dt: float) -> void:
+	var p := task_ent as Pet
+	if p == null or p.gone or p.st == Pet.ST_FLEE or _danger():
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(p.position - position).length() < 1.5:
+			task_phase = 1
+			task_t = 3.5
+			stop_moving()
+			var lines: Array = FEED_LINES[p.species]
+			say(String(lines[Personality.below(vrand(), lines.size())]), true)
+		else:
+			if not is_moving() or Defs.flat(p.position - goal).length() > 2.0:
+				go_to(p.position, "task", 0)
+			_move_tick(dt, _speed() * 0.6)
+			_choose_act(true)
+		return
+	act = Act.HEAL  # down on his heels, holding it out
+	posture = Post.CROUCH
+	_face(Defs.flat(p.position - position), dt, 4.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		p.fed_by(self)
+		task = ""
+		task_ent = null
+
+
+const FEED_LINES := [
+	["Here, boy. Easy.", "C'mere. You hungry?", "Here. Don't tell anyone.", "Sit. Good dog."],
+	["Psst psst psst. Here, kitty.", "Here, cat. Go on.", "There you go, puss.", "Don't scratch me, I'm being nice."],
+]
 
 
 func _chat_mate() -> Soldier:
@@ -2090,6 +2351,15 @@ func _chat_mate() -> Soldier:
 func _start_chat(mate: Soldier) -> void:
 	var lines: Array = BANTER[1 if team == 1 else 0]
 	var ex: Array = lines[world.rng.randi() % lines.size()]
+	# what's happened today comes up more than the old jokes do
+	var talk := _memory_talk(mate)
+	if not talk.is_empty():
+		ex = talk
+	# two men who talk in the quiet become mates
+	if buddy_id < 0 and mate.buddy_id < 0 and mate.squad == squad and squad != null and pers != Personality.NONE and (vrand() & 0xFF) < 128:
+		buddy_id = mate.eid
+		mate.buddy_id = eid
+		world.stat("buddies")
 	var dur := 3.5 + ex.size() * 2.8
 	for s in [self, mate]:
 		s.chat_with = mate if s == self else self
@@ -2109,6 +2379,26 @@ func _start_chat(mate: Soldier) -> void:
 	listener._banter.append([world.time + ex.size() * 2.8 - 0.6, "!laugh"])
 	world.stat("banter")
 	world.last_chat[1 if team == 1 else 0] = world.time
+
+
+## Something from today worth talking about: the newest thing his side
+## remembers that's had a moment to sink in and hasn't been talked to death.
+func _memory_talk(mate: Soldier) -> Array:
+	if pers == Personality.NONE or (vrand() & 0xFF) >= 110:
+		return []
+	var mem: Array = world.memories[1 if team == 1 else 0]
+	for i in range(mem.size() - 1, -1, -1):
+		var m: Array = mem[i]
+		var age: float = world.time - float(m[0])
+		if age < 20.0 or age > 900.0 or int(m[5]) >= 2:
+			continue
+		var ex := Personality.memory_talk(m, self, mate, vrand())
+		if ex.is_empty():
+			continue
+		m[5] = int(m[5]) + 1
+		world.stat("memory_talk")
+		return ex
+	return []
 
 
 func _banter_tick() -> void:
@@ -2142,6 +2432,8 @@ func _choose_act(moving: bool) -> void:
 
 
 func _choose_act_work(moving: bool) -> void:
+	if _hesit_t > 0.0:
+		moving = false
 	if door_wait > 0.0:
 		act = Act.KICK if door_kick else Act.IDLE
 	elif reload_t > 0.0:
@@ -3159,6 +3451,9 @@ func _clear_task() -> void:
 		"breach":
 			if squad and squad.breach_by == self:
 				squad.breach_by = null
+		"aid":
+			if task_ent is Soldier and task_ent.aid_by == self and task_phase < 2:
+				task_ent.aid_by = null
 	task = ""
 	task_ent = null
 	task_ent2 = null
@@ -3221,8 +3516,14 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	# the same fire rattles a nervous man more than a steady one, and a man
 	# the fight has worn down most of all
 	m *= clampf(1.0 - 0.15 * nerve_now(), 0.82, 1.25)
+	var was_supp := suppression
 	suppression = minf(maxf(cap, suppression), suppression + amount * m)
+	# a nervous man pinned for the first time in a while: you see him start
+	if was_supp < 60.0 and suppression >= 60.0 and temper == Personality.NERVOUS and world.time > _fear_t:
+		_fear_t = world.time + 30.0
+		world.emote(self, Personality.MOOD_FEAR)
 	_supp_t = world.time
+	_fought = true
 	_fired_on()
 	if squad and world.time > reveal_t:
 		reveal_t = world.time + 1.0
@@ -3274,6 +3575,7 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 		src.on_kill()
 	if life == Life.ALIVE and amount > 0.0:
 		strain = minf(1.0, strain + 0.12)  # being hit stays with a man
+		_fought = true
 	if hp <= 0.0:
 		if life == Life.SURRENDER or life == Life.CAPTIVE or is_bearer() and world.rng.randf() < 0.3:
 			_die()
@@ -3510,6 +3812,9 @@ func _downed(dt: float) -> void:
 		rate = 0.35
 	if world.rules.has_upgrade(team, "medicine"):
 		rate *= 0.67
+	var aided := aid_by != null and is_instance_valid(aid_by) and not aid_by.gone
+	if aided and aid_by.task != "aid":
+		rate *= 0.3  # patched up by the other side's medic
 	bleed -= dt * rate
 	if bleed <= 0.0:
 		_die()
@@ -3533,7 +3838,8 @@ func _downed(dt: float) -> void:
 	pistol_t -= dt
 	if pistol_t <= 0.0:
 		pistol_t = world.rng.randf_range(0.9, 1.7)
-		_pistol_fire()
+		if not aided:  # an enemy medic's hands on him: he's done fighting
+			_pistol_fire()
 	if dragged_by:
 		act = Act.DRAGGED
 		return
@@ -4875,7 +5181,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 
 
 # Sets the hot paths test against, built once rather than on every test.
-const _DOINGS_AT_ENTITY := [9, 10, 16]
+const _DOINGS_AT_ENTITY := [9, 10, 16, 56, 57, 58]
 const _LEANS := [Post.LEAN_L, Post.LEAN_R]
 const _MG_NESTS := ["mg_nest", "hmg_nest"]
 const _CREWED_POSTS := ["mg_nest", "hmg_nest", "mortar_pit", "at_post"]
