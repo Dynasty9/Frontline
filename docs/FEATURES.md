@@ -1201,8 +1201,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
-  swirling up on the heat, a smoke column leaning off downwind (charcoal off fuel and rubber, brown-grey off
-  wood, paler and thinner off grass and green leaves) lit orange from below, and a flickering light that matters most
+  swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
+  what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
+  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
+  burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
+  smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most
   at night. Every fire's smoke plays the baked fuel simulation (see the effects below): rolling billows that thin
   into rags as they climb, not a stack of round puffs. A burning roof's flames lick up out of its vents and here and
   there along the ridge, not in a row.
