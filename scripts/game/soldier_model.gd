@@ -491,11 +491,11 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 ## One mesh per joint (a surface per material), each with where on the bolt
 ## of cloth his uniform was cut from (`cut`).
 func _merge_joints(joints: Array, cut: Vector3) -> void:
-	for j in joints:
+	for j: Node3D in joints:
 		if j:
 			Mats.merge_static(j, [], false, false, true)
 			if not Mats.per_material:
-				for c in j.get_children():
+				for c: Node in j.get_children():
 					if c is MeshInstance3D:
 						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
 

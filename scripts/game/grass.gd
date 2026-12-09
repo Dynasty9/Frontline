@@ -1233,7 +1233,7 @@ func _finish(job: ChunkJob) -> void:
 func _free_stale(c: Vector2i) -> void:
 	if not _stale.has(c):
 		return
-	for node in _stale[c]:
+	for node: Node in _stale[c]:
 		node.hide()
 		node.queue_free()
 	_stale.erase(c)
