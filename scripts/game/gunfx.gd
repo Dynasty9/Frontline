@@ -16,8 +16,8 @@ const MUZZLE := {
 	"pistol": [0.07, 0.15, 0.07, 0.03, 0.4, 0.12, 0.75, 0.55, 0.0, 380.0, 0.025],
 	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
 	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
-	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.5, 780.0, 0.055],
-	"minigun": [0.17, 0.55, 0.16, 0.03, 1.0, 0.3, 0.9, 0.3, 0.5, 820.0, 0.05],
+	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.65, 780.0, 0.055],
+	"minigun": [0.17, 0.55, 0.16, 0.03, 1.0, 0.3, 0.9, 0.3, 0.8, 820.0, 0.05],
 	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.5, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
 	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.8, 950.0, 0.14],
@@ -618,12 +618,12 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		var dark := darkness()
 		# (by day a tracer is still plain to see, a hot orange-red dash going
 		# away; it's at dusk and after that it turns into a streak of light)
-		col.a *= lerpf(1.0, 0.6, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
+		col.a *= lerpf(1.0, 0.42, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		# (what the eye holds of it: the ground it covers in most of a frame, a dim
 		# fading trail behind the bright head, so it can be followed from the
 		# gun to where it strikes rather than jumping across the view)
-		var lit := 0.06 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
+		var lit := 0.06 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15) * (1.6 if kind == "minigun" else 1.0)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
@@ -1251,7 +1251,7 @@ void vertex() {
 		float sl = length(side);
 		side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
 		// wide at the head, narrowing to the tail
-		wp = p + side * (UV.x - 0.5) * w * mix(7.0, 2.0, UV.y);
+		wp = p + side * (UV.x - 0.5) * w * mix(4.0, 2.0, UV.y);
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
@@ -1261,14 +1261,17 @@ void fragment() {
 	// streak the eye keeps of where it was a moment ago, thinning and dimming
 	// to nothing: a comet, not a bar of light. Measured in widths, so the
 	// head stays round however long the streak.
-	float xw = (UV.x * 2.0 - 1.0) * mix(3.5, 1.0, UV.y);
+	float xw = (UV.x * 2.0 - 1.0) * mix(2.0, 1.0, UV.y);
 	float yw = UV.y * (v_lw.x + v_lw.y) - v_lw.y;  // widths behind the head (in front of it: negative)
 	float r2 = xw * xw + yw * yw;
 	float t = clamp(yw / max(v_lw.x, 0.001), 0.0, 1.0);
-	float trail = exp(-xw * xw / 0.25) * (1.0 - t) * (1.0 - t) * (1.0 - t) * step(0.0, yw);
-	float ball = exp(-r2 / 0.35);
-	float glow = exp(-r2 / 3.0);
-	vec3 c = v_col.rgb * (trail * 0.34 + ball + glow * 0.45) + vec3(1.0, 0.7, 0.4) * ball * ball * 0.2;
+	// (a hair-thin line, brightest just behind the head and gone by the tail;
+	// the head barely wider than the line, with only a breath of glow: a big
+	// ball on an even bar reads as a blaster bolt)
+	float trail = exp(-xw * xw / 0.1) * (1.0 - t) * (1.0 - t) * (1.0 - t) * step(0.0, yw);
+	float ball = exp(-r2 / 0.18);
+	float glow = exp(-r2 / 1.5);
+	vec3 c = v_col.rgb * (trail * 0.5 + ball + glow * 0.12) + vec3(1.0, 0.7, 0.4) * ball * ball * 0.2;
 	ALBEDO = c * v_col.a * v_k;
 	ALPHA = 1.0;
 }
