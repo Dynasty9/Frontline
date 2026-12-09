@@ -26,6 +26,7 @@ const LIST := [
 	["lose", "", "Loses the battle (or fails the mission) there and then."],
 	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
 	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
+	["weather", "[NAME]", "The battle's time of day and weather, for everyone in it: day, dawn, dusk, night, rain, snow... (Tab lists them). Alone, says what it is."],
 	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
@@ -129,6 +130,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["quick", "stop"]
 		"god":
 			return ["on", "off"]
+		"weather":
+			return SettingsPanel.weathers() if args.is_empty() else []
 		"supply":
 			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
 		"research":
@@ -655,6 +658,24 @@ func c_research(args: PackedStringArray) -> void:
 		return
 	w.send_cmd({"t": "god_research", "key": key, "side": side})
 	con.out("Research %s done for the %s." % ["all" if key == "all" else String(Defs.UPGRADES[key].name), Defs.TEAM_NAMES[mine]])
+
+
+func c_weather(a: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if a.is_empty():
+		con.out("The weather is %s. weather NAME changes it (Tab lists them)." % SettingsPanel.weather_name(String(w.mood)).to_lower())
+		return
+	var m := String(a[0]).to_lower()
+	if not m in SettingsPanel.weathers():
+		con.bad("No weather \"%s\". Tab lists them: %s." % [m, ", ".join(SettingsPanel.weathers())])
+		return
+	if m == String(w.mood):
+		con.out("It's %s already." % SettingsPanel.weather_name(m).to_lower())
+		return
+	w.send_cmd({"t": "god_weather", "mood": m})
+	con.out("Weather: %s, for everyone in the battle." % SettingsPanel.weather_name(m).to_lower())
 
 
 func c_god(a: PackedStringArray) -> void:

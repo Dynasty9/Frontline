@@ -347,6 +347,13 @@ only: a battle with others in it never stops for one player).
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
+- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the eleven moods) is picked on
+  the host as the battle starts (the host's or the mission's choice, or random from the seed) and is the same for
+  everyone; there is no per-player setting. God mode's Weather list, or the console's `weather NAME`, sends a
+  `god_weather` order: the host changes it (`World.set_mood`), night's short sight and rain's damp fires follow from
+  that tick, every player's light turns with it (`_rpc_mood`; a late joiner is told on joining), and the recording
+  keeps it so a replay changes at the same moment. Photo mode can still try another light for a shot and gives the
+  battle's back as it closes.
 - **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
   supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
   count, and the editor works the same check out on the player's machine to darken the footprint and say why.
