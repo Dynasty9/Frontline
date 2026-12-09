@@ -255,7 +255,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 	_taken.fill(0)
 	var n := 0
 	var nf := 0
-	for pass_fog in [1, 0]:
+	for pass_fog: int in [1, 0]:
 		var cap: int = FOG if pass_fog == 1 else MAX
 		while n < MAX and (nf < cap if pass_fog == 1 else true):
 			var best := -1
@@ -324,7 +324,7 @@ func _upload(n: int, nf: int) -> void:
 		return
 	_was = n > 0
 	if n > 0:
-		_img.set_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
+		_img = Image.create_from_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())  # (new each time: the renderer's thread may still read the last)
 		_tex.update(_img)
 	var vol: bool = Settings.get_v("vol_fog") and not Vfx.gl
 	RenderingServer.global_shader_parameter_set(&"air_light_info", Vector4(n, nf if vol else 0, FOG_K * (_debug_k if _debug_k > 0.0 else 1.0), SMOKE_K * _dark_k()))

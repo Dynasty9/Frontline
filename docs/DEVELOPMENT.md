@@ -321,9 +321,11 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
-                                                      solo: one squad against a stronger position)
+                                                      solo: one squad against a stronger position;
+                                                      gunnery: a tank and men frozen standing, kneeling and lying
+                                                      at 25-120 m, for its guns laid by hand: --pilot=tank)
 --play --select-first --tactical --nohud              command a scenario's Coalition side / select a squad /
                                                       open the tactical map / hide the HUD (perf tests)
 --focus-struct=kind[,n] [--select-struct]            camera on a structure of a kind (and select it: its info panel)
@@ -369,6 +371,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       gun and a rocket launch
   [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
+  --drag-from=X,Z                                     with --cursor: an order held at X,Z, dragged to the cursor (facing preview)
 --select-near=X,Z;X,Z --hover=squad|vehicle|enemy     select your squad or vehicle nearest each spot / rest the cursor on your
   [--hover-near=X,Z]                                  nearest squad (vehicle, or an enemy in sight) to the view's middle or that spot
 --scenario=marks --static --play                      the stage for the selection and hover marks (UnitMarks): three rifle squads
@@ -392,7 +395,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
                                                       of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
+--drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -455,6 +460,11 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
 --scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
+--scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_seize                               engineers rush a bridge the enemy has rigged and cut the charges away
+--scenario=stone_ford                                 a humvee wades a ford, engineers pave it with stone, and it drives back over far quicker
+--scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
+--scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
 FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
                                                       how often the host put it somewhere else and the furthest (0 on open ground)
@@ -467,6 +477,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
 --scenario=church                                     the parish church held by a fighter cell; two squads clear it by its west door and south porch
+--scenario=towers                                     a church tower, clock tower, water tower and radar mast; a squad sent up the clock tower sees a cell beyond the hedges
 --scenario=hidden                                     men and a tank behind houses and in a wood, a Rebel cell in sight past a
                                                       third house, all holding fire: the stage for the hidden-unit shapes
 --scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall
@@ -692,7 +703,7 @@ test, runs alongside everything else).
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
 | `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `yaw`, `height` over the ground, `mag`, `reserve` and `frags`, whether he's in the air under a parachute, `chute`, and `ctl`, the peer whose hands he's in); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
 | `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
-| `hurt` | `entity` (a soldier's or a vehicle's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
+| `hurt` | `entity` (a soldier's, a vehicle's or a structure's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
 | `errors` | | `count` and the `recent` script errors |
@@ -758,7 +769,8 @@ and the client when its world was laid out, built and covered (`JOIN loaded ...`
 
 The host's lobby takes `--battle-name=NAME`, `--coop` (everyone on `--team`'s side), `--max-players=N` and
 `--password=PW`; a joiner gives `--password=PW`, and `--ready` / `--say=TEXT` press Ready and chat once it's in the
-lobby. With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
+lobby. With `--players=N`, `--press-start` has the host press Start as the lobby's button does: anyone not ready gets
+the 25-second countdown (`tests/lobby-ready.test.mjs` checks it over ENet with a host and two players). With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
 a busy machine a host can take ten seconds or more to start listening: start the clients once its port is bound
 (`netstat -ano -p UDP`), or ENet gives up connecting first. `FL_DEBUG_NET=1` prints each side of the lobby handshake
 (connecting, registering, a password asked for, turned away, the battle starting).
@@ -1136,6 +1148,21 @@ tick measurements. It fails when either measurement is absent, any rendered fram
 unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
+
+## Levels of detail
+
+Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
+every vehicle, parked car, wreck and building kind as a battle would and fails if more than 5% of a model's triangles
+have none: no lighter versions of their own (`Mats.add_distance_lod`, the merged levels of `Mats.LOD_LADDER`, an
+imported mesh's generated LODs), no visibility range, and not a distant stand-in. The kinds that don't manage that yet
+(the player-built fortifications, which aren't merged into the scenery blocks) are listed in its `KNOWN` with the
+share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
+shared builders, which already give it levels.
+
+`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
+triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
+scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
+`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 

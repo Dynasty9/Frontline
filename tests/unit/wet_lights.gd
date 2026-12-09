@@ -68,7 +68,7 @@ func test_wet_ground_reflects_the_lights_in_view_and_dry_ground_none() -> void:
 	var car := FakeVehicle.new()
 	car.rotation.y = PI  # (facing +z, toward the camera)
 	add_child(car)
-	w.vehicles = [car]
+	w.vehicles.assign([car])
 	var hl := Headlights.new()
 	add_child(hl)
 	hl.setup(w)

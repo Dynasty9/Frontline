@@ -92,7 +92,7 @@ var v := {
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
 	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0,
 	"zoom_cursor": true, "mmb_mode": 0, "scroll_mode": 0, "minimap_size": 1, "minimap_rotate": false,
-	"coop_show": true, "ui_theme": "brass", "error_reports": true, "reduce_motion": false,
+	"coop_show": true, "ui_theme": "brass", "error_reports": true, "perf_reports": true, "reduce_motion": false,
 	"volume": 0.8, "vol_music": 0.6, "vol_effects": 1.0, "vol_ambience": 0.8, "vol_ui": 0.8, "battle_music": true, "mute_bg": false,
 	"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false,
 	"light_probes": 2,
@@ -235,10 +235,13 @@ func _process(dt: float) -> void:
 			_set_scale(vp, clampf(float(v.scale), 0.5, 1.0))  # (back to the player's own)
 	if not want:
 		return
-	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
-	if gpu <= 0.0:
+	# (read only now and then: each read waits for the renderer, PerfProbe.RENDER_TIME_EVERY)
+	if Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		if gpu > 0.0:
+			_dyn_gpu = gpu if _dyn_gpu <= 0.0 else lerpf(_dyn_gpu, gpu, 1.0 - pow(0.9, PerfProbe.RENDER_TIME_EVERY))
+	if _dyn_gpu <= 0.0:
 		return
-	_dyn_gpu = gpu if _dyn_gpu <= 0.0 else lerpf(_dyn_gpu, gpu, 0.1)
 	_dyn_t -= dt
 	if _dyn_t > 0.0:
 		return

@@ -93,7 +93,21 @@ func _init() -> void:
 	params.resize(PARAMS)
 	snap = Snap.new()
 	snap.of = weakref(self)
-	RenderingServer.call_on_render_thread(_setup)
+	_queue_setup(self)
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
 
 
 ## The world as drawn just before smoke, dust, flames and water are laid over
@@ -122,12 +136,23 @@ static func supported() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
+		var rids: Array[RID] = []
 		for k in _shaders:
-			if (_shaders[k] as RID).is_valid():
-				rd.free_rid(_shaders[k])
-		for r: RID in [_sampler, _nearest, _ubo, _cam_buf]:
+			rids.append(_shaders[k] as RID)
+		rids.append_array([_sampler, _nearest, _ubo, _cam_buf])
+		_free_rids(rd, rids)
+
+
+## Frees the effect's GPU objects on the render thread, which owns them: with
+## the renderer on a thread of its own, freeing them from the main thread is
+## refused (and they leak).
+static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
+	if RenderingServer.is_on_render_thread():
+		for r in rids:
 			if r.is_valid():
-				rd.free_rid(r)
+				device.free_rid(r)
+	else:
+		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:

@@ -5,7 +5,7 @@ func test_squad_overview_caches_live_wounded_and_lost_status_without() -> void:
 	hud.world = world
 	var overlay := HudOverlay.new()
 	overlay.hud = hud
-	var members := []
+	var members: Array[Soldier] = []
 	for i in 4:
 		var s := Soldier.new()
 		s.sid = 7
@@ -21,7 +21,7 @@ func test_squad_overview_caches_live_wounded_and_lost_status_without() -> void:
 	overlay._build_groups({"sel_squads": []})
 	var group: Dictionary = overlay._groups[7]
 	assert(group.n == 1 and group.firing == 1 and group.supp == 1)
-	assert(group.pips == [Color(0.92, 0.95, 0.9), Color(1, 0.32, 0.26), Color(0.32, 0.32, 0.3)])
+	assert(group.pips == PackedColorArray([Color(0.92, 0.95, 0.9), Color(1, 0.32, 0.26), Color(0.32, 0.32, 0.3)]))
 	assert(group.symbol == ["inf", ""] and group.callsign == Squad.callsign_of(0, 7).to_upper())
 	members[0].flags = 0
 	overlay._groups_at = -1000

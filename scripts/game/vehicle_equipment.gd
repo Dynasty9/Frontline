@@ -3,7 +3,7 @@ extends RefCounted
 ## Mounted service equipment, parameterized by real dimensions rather than
 ## separate small/large copies. Hardware sizes are clamped independently.
 
-static func storage(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col = null, rotation := Vector3.ZERO) -> void:
+static func storage(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var lip := minf(0.025, size.y * 0.09)
@@ -51,19 +51,19 @@ static func _cylinder(top: float, bottom: float, height: float, segments: int, c
 
 
 ## k._cyl with only the caps that show: `caps` 1 the bottom, 2 the top, 3 both.
-static func _cyl(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col, segments: int, shadow := true, caps := 3) -> void:
+static func _cyl(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col: Variant, segments: int, shadow := true, caps := 3) -> void:
 	k._add(parent, _cylinder(top, bottom, height, segments, (caps & 2) != 0, (caps & 1) != 0), mat, col, pos, rot, Vector3.ONE, shadow)
 
 
 ## VehicleFrames.tube's rod from `a` to `b`, with the end caps that show:
 ## `ends` 1 caps `a`, 2 caps `b`, 3 both and 0 neither (both buried).
-static func _rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col, segments: int, shadow: bool, ends: int, end_radius := -1.0) -> void:
+static func _rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col: Variant, segments: int, shadow: bool, ends: int, end_radius := -1.0) -> void:
 	if a.distance_squared_to(b) < 0.00000001:
 		return
 	var mesh := _cylinder(end_radius if end_radius >= 0.0 else radius, radius, a.distance_to(b), segments, (ends & 2) != 0, (ends & 1) != 0)
 	k._add(parent, mesh, mat, col, (a + b) * 0.5, VehicleFrames.aim(b - a).get_euler(), Vector3.ONE, shadow)
 
-static func skirt(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, rotation := Vector3.ZERO) -> void:
+static func skirt(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var cut := minf(0.06, minf(size.y, size.z) * 0.1)
 	var profile := [-size.z * 0.5 + cut, -size.y * 0.5, size.z * 0.5 - cut, -size.y * 0.5, size.z * 0.5, -size.y * 0.5 + cut, size.z * 0.5, size.y * 0.5, -size.z * 0.5, size.y * 0.5, -size.z * 0.5, -size.y * 0.5 + cut]
 	k._add(parent, VehicleModels.extrude_x("skirt_" + str(size), profile, -size.x * 0.5, size.x * 0.5), mat, col, center, rotation)
@@ -91,7 +91,7 @@ static func skirt(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 ## on its upper edge, with a grab handle near the leading end; its leading
 ## lower corner is rounded off to ride over obstacles, and a rubber wear strip
 ## is clamped along its lower edge. The plain panels behind it stay `skirt`.
-static func skirt_bow(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, rotation := Vector3.ZERO, lead := -1.0) -> void:
+static func skirt_bow(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, rotation := Vector3.ZERO, lead := -1.0) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var s := 1.0 if side >= 0.0 else -1.0
@@ -165,7 +165,7 @@ static func winch(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 ## window's glass radius in metres (a thermal sight's big objective, 5.5 cm on
 ## the Vorona's), the others keeping their size relative to it; 0 sizes them
 ## from the head.
-static func sensor(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col = null, style := "box", neck := Vector3.ZERO, windows := 2, rotation := Vector3.ZERO, lens := 0.0) -> void:
+static func sensor(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col: Variant = null, style := "box", neck := Vector3.ZERO, windows := 2, rotation := Vector3.ZERO, lens := 0.0) -> void:
 	if neck.z != 0.0:
 		_sensor_neck(k, parent, center, size, neck, mat, col)
 	var mount := k._pivot(parent, center)
@@ -215,7 +215,7 @@ static func sensor(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 
 
 ## The azimuth housing between a sensor head and the airframe (see sensor).
-static func _sensor_neck(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, neck: Vector3, mat: String, col) -> void:
+static func _sensor_neck(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, neck: Vector3, mat: String, col: Variant) -> void:
 	var up := Vector3.UP if neck.z > 0.0 else Vector3.DOWN
 	var reach := absf(neck.z)
 	var far := center + up * reach
@@ -237,7 +237,7 @@ static func _sensor_neck(k: VehicleModels, parent: Node3D, center: Vector3, size
 
 ## Dished cylindrical/oval vessel along local Z, with straps and optional
 ## saddles. Width, height and length are independent for different tank bodies.
-static func vessel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, straps: Array, mat: String, col = null, saddles := true) -> void:
+static func vessel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, straps: Array, mat: String, col: Variant = null, saddles := true) -> void:
 	var cap := minf(size.z * 0.12, size.y * 0.18)
 	var half := size.z * 0.5
 	var profile := [Vector2(0, -half), Vector2(0.7, -half + cap * 0.2), Vector2(1, -half + cap), Vector2(1, half - cap), Vector2(0.7, half - cap * 0.2), Vector2(0, half)]
@@ -283,7 +283,7 @@ static func vessel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 ## its length but for the ladder and 17 cm over the crown but for the rails;
 ## the pump cabinet behind the barrel is pump_cabinet, and hose reels and
 ## placards stay with the caller.
-static func tanker_top(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col, walkway: Vector3, manholes: Array, rails := Vector2.ZERO, manhole := 0.25, ladder := Vector3.INF, ladder_width := 0.4, fittings := "gunmetal_w") -> void:
+static func tanker_top(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col: Variant, walkway: Vector3, manholes: Array, rails := Vector2.ZERO, manhole := 0.25, ladder := Vector3.INF, ladder_width := 0.4, fittings := "gunmetal_w") -> void:
 	var hz := size.z * 0.5
 	var cap := minf(size.z * 0.12, size.y * 0.18)
 	var w := walkway.x
@@ -422,7 +422,7 @@ static func _grating(size: Vector2, depth: float) -> ArrayMesh:
 ## `outlets` capped hose couplings (0 for none) along the foot of the face, each
 ## with its lever valve. Stays within the box but for 6.5 cm in front of the
 ## face. Hose reels, placards, extinguishers and ladders stay with the caller.
-static func pump_cabinet(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, face: Vector3, mat: String, col = null, outlets := 2) -> void:
+static func pump_cabinet(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, face: Vector3, mat: String, col: Variant = null, outlets := 2) -> void:
 	var n := Vector3(face.x, 0, face.z).normalized()
 	if n.is_zero_approx():
 		n = Vector3.BACK
@@ -473,7 +473,7 @@ static func pump_cabinet(k: VehicleModels, parent: Node3D, center: Vector3, size
 ## with its handwheel and outlet, as on a set in use. Rack in `mat`/`col`.
 ## Stays within the cylinders but for the tops above, the tray's 3 cm round
 ## the row and 3 cm of back frame behind it.
-static func gas_bottle(k: VehicleModels, parent: Node3D, centers: Array, radius: float, height: float, colors: Array, back: Vector3, cap := true, mat := "gunmetal_w", col = null) -> void:
+static func gas_bottle(k: VehicleModels, parent: Node3D, centers: Array, radius: float, height: float, colors: Array, back: Vector3, cap := true, mat := "gunmetal_w", col: Variant = null) -> void:
 	if centers.is_empty():
 		return
 	var b := Vector3(back.x, 0, back.z).normalized()

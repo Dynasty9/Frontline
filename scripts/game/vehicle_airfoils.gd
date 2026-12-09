@@ -36,7 +36,7 @@ static func section(le: Vector3, chord: float, depth: float, up: Vector3, f0 := 
 			ring.append(le + along * q.x * chord - up * q.y * depth * 0.5)
 	return ring
 
-static func surface(k: VehicleModels, parent: Node3D, stations: Array, material: String, col, cuts := [], mirror := true, crease := 32.0, gap := 0.022) -> void:
+static func surface(k: VehicleModels, parent: Node3D, stations: Array, material: String, col: Variant, cuts := [], mirror := true, crease := 32.0, gap := 0.022) -> void:
 	for side: float in ([1.0, -1.0] if mirror else [1.0]):
 		for i in stations.size() - 1:
 			var a: Array = stations[i]

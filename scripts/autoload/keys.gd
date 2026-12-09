@@ -37,7 +37,7 @@ const HANDS := {"pilot": ["pilot", "drive", "fly"], "drive": ["drive", "pilot"],
 
 ## The categories in the order they're listed.
 const CATEGORIES := ["Camera", "Saved views", "Orders", "Abilities & fire support", "Building", "Control groups",
-	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "Observer"]
+	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "God mode", "Observer"]
 
 ## [id, label, category, context, default, default (second), what it does]
 const ACTIONS := [
@@ -95,6 +95,8 @@ const ACTIONS := [
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],
 	["smoke", "Throw smoke", "Abilities & fire support", "cmd", KEY_T, NONE, "Vehicles on their own: fire the smoke dischargers."],
 	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target."],
+	["demolish", "Blow a bridge", "Abilities & fire support", "cmd", KEY_V, NONE, "Engineers: then click a bridge. They lay charges under its middle and pull back before it goes."],
+	["rig_bridge", "Rig a bridge to blow", "Abilities & fire support", "cmd", KEY_V | KEY_MASK_SHIFT, NONE, "Engineers: then click a bridge. They lay the charges and leave them ready: Blow bridge on it fires them in a moment."],
 	["support", "Call fire support", "Abilities & fire support", "cmd", KEY_Z, NONE, "Arms the first air or artillery support that's ready."],
 	["rotate_build", "Turn the building 90°", "Building", "place", KEY_R, NONE, "While placing. (Shift + wheel turns it 45°.)"],
 	["group_1", "Select group 1", "Control groups", "cmd", KEY_1, NONE, "Press twice quickly to jump there."],
@@ -138,6 +140,7 @@ const ACTIONS := [
 	["pilot_fire2", "Fire the second weapon", "Vehicle weapons and view", "pilot", -MOUSE_BUTTON_RIGHT, NONE, "The coaxial machine gun; a gunship's rockets."],
 	["pilot_missile", "Launch a missile", "Vehicle weapons and view", "pilot", KEY_R, -MOUSE_BUTTON_MIDDLE, "At the vehicle, aircraft or bunker nearest the sight."],
 	["pilot_smoke", "Smoke dischargers", "Vehicle weapons and view", "pilot", KEY_G, NONE, ""],
+	["pilot_mark", "Mark what the sight is on", "Vehicle weapons and view", "pilot", KEY_T, NONE, "As on foot: an enemy in the sight is enemy spotted, for your whole side; anything else, look here."],
 	["pilot_view", "Next view", "Vehicle weapons and view", "pilot", KEY_V, NONE, "Outside, the driver's or pilot's seat, the gunner's sight, the commander's hatch."],
 	["pilot_zoom", "Sight magnification", "Vehicle weapons and view", "pilot", KEY_Z, NONE, "The mouse wheel does the same."],
 	["pilot_exit", "Get out / hand the vehicle back", "Vehicle weapons and view", "pilot", KEY_F, KEY_M, "Its crew take over again. (Escape does the same.) Your commander climbs out beside her."],
@@ -155,6 +158,7 @@ const ACTIONS := [
 	["foot_reload", "Reload", "On foot", "foot", KEY_R, NONE, ""],
 	["foot_melee", "Melee (rifle butt)", "On foot", "foot", KEY_Q, NONE, "At an enemy within arm's reach in front of you."],
 	["foot_grenade", "Throw a grenade", "On foot", "foot", KEY_G, NONE, "Where you're looking, as far as an arm can put it."],
+	["foot_mark", "Mark what you're looking at", "On foot", "foot", -MOUSE_BUTTON_MIDDLE, KEY_T, "An enemy in your sights: enemy spotted, for your whole side (and the mark follows him while he's seen). Anything else: look here."],
 	["foot_use", "Get in a vehicle", "On foot", "foot", KEY_F, KEY_M, "Any vehicle of your side beside you: you take its controls."],
 	["foot_view", "First / third person", "On foot", "foot", KEY_V, NONE, ""],
 	["foot_map", "Back to the map", "On foot", "foot", KEY_B, NONE, "He holds where he stands, his own man, until you come back to him. (Escape does the same.)"],
@@ -177,6 +181,9 @@ const ACTIONS := [
 	["photo_roll_right", "Roll right", "Photo mode", "photo", KEY_C, NONE, ""],
 	["photo_level", "Level the horizon", "Photo mode", "photo", KEY_BACKSPACE, NONE, ""],
 	["photo_slow", "Fly slower (hold)", "Photo mode", "photo", KEY_CTRL, NONE, "Held with a move key, for small steps. (The pan-faster key flies faster.)"],
+	["god_turn", "Turn what's placed", "God mode", "god", KEY_R, NONE, "While god mode is on (the console's god command). Shift turns it the other way; Shift + wheel turns it too."],
+	["god_side", "Switch side", "God mode", "god", KEY_T, NONE, "Lists the Coalition's units or the Rebels'."],
+	["god_remove", "Remove the unit under the cursor", "God mode", "god", KEY_DELETE, NONE, "So does a right click."],
 	["director", "Director camera", "Observer", "obs", KEY_C, NONE, "The camera follows the fighting by itself."],
 	["pause", "Pause", "Observer", "obs", KEY_P, NONE, ""],
 	["slower", "Slower", "Observer", "obs", KEY_BRACKETLEFT, NONE, ""],
@@ -487,7 +494,7 @@ func title(id: String) -> String:
 static func parse(s: String) -> int:
 	var t := s.strip_edges()
 	var low := t.to_lower().replace(" ", "")
-	for m in ["mouse4", "mouse5", "middlemouse"]:
+	for m: String in ["mouse4", "mouse5", "middlemouse"]:
 		if low.ends_with(m):
 			var btn: int = {"mouse4": MOUSE_BUTTON_XBUTTON1, "mouse5": MOUSE_BUTTON_XBUTTON2, "middlemouse": MOUSE_BUTTON_MIDDLE}[m]
 			var mods := (KEY_MASK_CTRL if "ctrl" in low else 0) | (KEY_MASK_SHIFT if "shift" in low else 0) | (KEY_MASK_ALT if "alt" in low else 0)

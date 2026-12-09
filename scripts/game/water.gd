@@ -407,7 +407,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		r.k_shallow = TerrainMap.SHALLOW
 		r.k_road = TerrainMap.ROAD
 		bands.append(r)
-	var task := WorkerThreadPool.add_group_task(func(b: int): (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
+	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var changed := PackedInt32Array()
 	for r: Raster in bands:
@@ -561,15 +561,10 @@ func carve() -> void:
 	if tm == null or is_empty():
 		return
 	var changed := _pass(TerrainMap.DRES, true, _decks(TerrainMap.DRES, 0.6), PackedByteArray())
-	var img: Image = tm.deform_img
-	if img:
-		# (view) the heights' texture, where they were lowered
-		var dh: PackedFloat32Array = tm.dh
-		for i in changed:
-			img.set_pixel(i % TerrainMap.DN, i / TerrainMap.DN, Color(dh[i], world.terrain.landform.height(Vector3((i % TerrainMap.DN + 0.5) / TerrainMap.DRES - MapDims.HALF, 0, (i / TerrainMap.DN + 0.5) / TerrainMap.DRES - MapDims.HALF)), 0))
-	if img:
-		tm.deform_dirty.clear()
-		tm.deform_dirty.append(Rect2i(0, 0, TerrainMap.DN, TerrainMap.DN))
+	if tm.deform_img:
+		_carved = changed
+		if OS.get_thread_caller_id() == OS.get_main_thread_id():
+			show_carved()
 	# (the wet cells, in the map's order as before: deep and shallow each found
 	# by the array's own search, whichever comes next, not a million cells read)
 	var kinds: PackedByteArray = tm.base
@@ -583,6 +578,33 @@ func carve() -> void:
 			tm._nav_refresh(ford)
 			ford = kinds.find(TerrainMap.SHALLOW, ford + 1)
 	version += 1
+
+
+## (view) The cells carve lowered that the heights' texture doesn't show yet.
+var _carved := PackedInt32Array()
+
+
+## (view) The heights' texture, where carve lowered them: all of them written
+## into its data at once and the data handed back whole. One pixel at a time
+## (most of a million of them on a map with a coast and a river) it was nine
+## tenths of a second of a joining player's loading screen. The texture's
+## other half, the undisturbed geology, stays as the landform wrote it. On
+## the main thread only, which reads the image as it draws: a carve on a
+## worker (World._ground_job) leaves this for whoever takes its work over.
+func show_carved() -> void:
+	var tm = world.terrain
+	var img: Image = tm.deform_img if tm != null else null
+	if img == null or _carved.is_empty():
+		_carved = PackedInt32Array()
+		return
+	var pixels := img.get_data().to_float32_array()
+	var dh: PackedFloat32Array = tm.dh
+	for i in _carved:
+		pixels[i + i] = dh[i]
+	img.set_data(TerrainMap.DN, TerrainMap.DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
+	_carved = PackedInt32Array()
+	tm.deform_dirty.clear()
+	tm.deform_dirty.append(Rect2i(0, 0, TerrainMap.DN, TerrainMap.DN))
 
 
 # --- queries -------------------------------------------------------------------------------
@@ -678,7 +700,7 @@ func cell_too_deep(p: Vector3) -> bool:
 		return true
 	if not wet_at(p):
 		return false
-	for offset in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
+	for offset: Vector3 in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
 		if too_deep(p + offset):
 			return true
 	return false

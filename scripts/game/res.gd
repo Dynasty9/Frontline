@@ -191,7 +191,7 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 		var normal := side.cross(along).normalized()
 		var quad := [center - side * width - along * length, center + side * width - along * length, center + side * width + along * length, center - side * width + along * length]
 		var coords := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		for j in [0, 2, 1, 0, 3, 2]:
+		for j: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(normal)
 			st.set_uv(coords[j])
 			st.add_vertex(quad[j])
@@ -227,7 +227,7 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 	# facet by facet, where smoothed normals made a pebble of every block)
 	st.set_smooth_group(-1)
 	for i in range(0, faces.size(), 3):
-		for j in [0, 2, 1]:
+		for j: int in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
 	st.generate_normals()
 	var mesh := st.commit()
@@ -266,6 +266,21 @@ static func quad(s: Vector2) -> QuadMesh:
 	m.size = s
 	_meshes[key] = m
 	return m
+
+
+## A mesh of loose triangles built in script: every three of `vs` a triangle,
+## `ns` the normal at each corner. It keeps its arrays (Mats.keep_arrays) so
+## merging it never reads it back from the graphics card. Not cached: callers
+## that build the same piece twice keep their own cache.
+static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays)
+	return mesh
 
 
 ## Creates a MeshInstance3D child of `parent`.

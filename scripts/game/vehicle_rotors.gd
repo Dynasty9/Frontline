@@ -105,7 +105,7 @@ void fragment() {
 }
 """
 
-static func _rbox(k: VehicleModels, p: Node3D, base: Basis, size: Vector3, pos: Vector3, mat: String, col = null, rot := Vector3.ZERO, shadow := true, origin := Vector3.ZERO) -> Variant:
+static func _rbox(k: VehicleModels, p: Node3D, base: Basis, size: Vector3, pos: Vector3, mat: String, col: Variant = null, rot := Vector3.ZERO, shadow := true, origin := Vector3.ZERO) -> Variant:
 	return k._box(p, size, origin + base * pos, mat, col, (base * Basis.from_euler(rot)).get_euler(), shadow)
 
 ## Local +Z is span, X chord, Y thickness. The root is thick and pitched;
@@ -168,7 +168,7 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		# (A rotor head is painted or dull titanium and its bearings are black
 		# elastomer: from above, bright steel forks and pin caps glinted as a
 		# white star on every helicopter in the sun.)
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			_rbox(k, rp, bs, Vector3(c * 0.12, 0.08, grip * 0.82), Vector3(side * c * 0.34, 0.10, hub + grip * 0.48), "gunmetal_w", Color(0.2, 0.2, 0.19))
 		var pin := bs * Vector3(0, 0.17, hub + grip * 0.65)
 		VehicleBody.cylinder(k, rp, c * 0.14, c * 0.14, 0.07, pin, Vector3.ZERO, "gunmetal_w", Color(0.24, 0.24, 0.23), 12, false)
@@ -280,7 +280,7 @@ static func mast(k: VehicleModels, parent: Node3D, center: Vector3, top_radius: 
 ## vibration absorber on the crown: that many arms reaching `reach` from the
 ## axis, the first `phase` radians from +Z toward +X (as main() counts its
 ## blades), each swinging a pendulum weight on its two pins.
-static func hub_cap(k: VehicleModels, rotor: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, segments := 10, mat := "gunmetal_w", col = null, dome := true, upper := Vector3.ZERO, arms := 0, reach := 0.0, phase := 0.0) -> void:
+static func hub_cap(k: VehicleModels, rotor: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, segments := 10, mat := "gunmetal_w", col: Variant = null, dome := true, upper := Vector3.ZERO, arms := 0, reach := 0.0, phase := 0.0) -> void:
 	var m := k._pivot(rotor, center)
 	var y0 := -height * 0.5
 	var y1 := height * 0.5

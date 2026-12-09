@@ -342,7 +342,7 @@ func dust_of(p: Vector3) -> float:
 	if t == null:
 		return 0.0
 	match int(t.kind_at(p)):
-		TerrainMap.WATER, TerrainMap.SHALLOW, TerrainMap.MUD, TerrainMap.TRENCH:
+		TerrainMap.WATER, TerrainMap.SHALLOW, TerrainMap.FORD, TerrainMap.MUD, TerrainMap.TRENCH:
 			return 0.0
 		TerrainMap.ROAD:
 			return 0.25 if world.town_rect.has_point(Vector2(p.x, p.z)) else 1.0
@@ -408,7 +408,7 @@ func _upload_all() -> void:
 		_bytes[o + 1] = int(clampf(rain[i], 0.0, 1.0) * 255.0)
 		_bytes[o + 2] = int(clampf(dust[i], 0.0, 1.0) * 255.0)
 		_bytes[o + 3] = int(clampf(smoke[i], 0.0, 1.0) * 255.0)
-	_img.set_data(n, n, false, Image.FORMAT_RGBA8, _bytes)
+	_img = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _bytes)  # (new each time: the renderer's thread may still read the last)
 	tex.update(_img)
 
 

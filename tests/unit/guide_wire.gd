@@ -55,3 +55,30 @@ func test_the_glint_lies_on_the_reflection_cone() -> void:
 	# (guide_wire's shader: lit where (to the sun + to the eye) is square to the wire)
 	check(GuideWire.SHADER.contains("dot(to_sun + v, v_tan)"), "the glint follows the wire's reflection cone")
 	check(GuideWire.SHADER.contains("unshaded"), "the wire lights nothing and takes no light but the sun's glint")
+
+
+func test_past_the_cap_the_oldest_wires_fade_early() -> void:
+	var wires: Array[GuideWire] = []
+	for i in GuideWire.MAX_LYING + 2:
+		var w := GuideWire.new()
+		w.start(null, Vector3(i * 5.0, 0, 0))
+		_fly(w, Vector3(i * 5.0, 0, 0), Vector3(i * 5.0, 0, 30), 0.3)
+		w.cut(Vector3(i * 5.0, 0, 31))
+		wires.append(w)
+	for w in wires:
+		w._process(GuideWire.FADE + 0.1)
+	check(wires[0].is_queued_for_deletion() and wires[1].is_queued_for_deletion(), "the two oldest are still lying past the cap")
+	check(not wires[2].is_queued_for_deletion(), "a wire inside the cap went early")
+	for w in wires:
+		w.free()
+
+
+func test_a_wire_never_cut_goes_in_the_end() -> void:
+	var w := GuideWire.new()
+	w.start(null, Vector3.ZERO)
+	_fly(w, Vector3.ZERO, Vector3(20, 0, 0), 0.5)
+	w._process(GuideWire.MAX_AGE)
+	check(w._cut_t < INF, "an uncut wire past its age was not cut")
+	w._process(GuideWire.LIE + 0.1)
+	check(w.is_queued_for_deletion(), "and is still there")
+	w.free()

@@ -86,6 +86,8 @@ var ladder_contacts := {}
 var camo_pattern := ""
 var camo_gear: Variant = null
 var camo_seed := Vector2.ZERO
+## His side's key colour from afar (Mats.man_key; a negative red: none).
+var side_key := Vector3(-1, -1, -1)
 
 
 func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, uniform_tint := Color.WHITE) -> bool:
@@ -113,12 +115,14 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 				if camo_pattern != "" or camo_gear != null:
 					# his uniform reprinted in his side's camouflage (Camo), lit
 					# by the light probes like the rest of him
-					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear))
+					mesh.set_surface_override_material(surface, Camo.swat_material(mesh.mesh.surface_get_material(surface), surface, camo_pattern, camo_gear, side_key))
 					if not Mats.per_material:
 						mesh.set_instance_shader_parameter(&"camo_seed", camo_seed)
 					continue
 				# (the same, reading the light probes: a man indoors or under trees takes their shade)
-				mesh.set_surface_override_material(surface, LightProbes.skin_material(material))
+				var skin := LightProbes.skin_material(material)
+				skin.set_shader_parameter("man_key", side_key)
+				mesh.set_surface_override_material(surface, skin)
 
 	skeleton = visual.find_children("*", "Skeleton3D", true, false)[0]
 	for player in visual.find_children("*", "AnimationPlayer", true, false):
@@ -302,7 +306,7 @@ func ground_kneel(dt: float, planted: bool, mounted := false) -> void:
 	kneel_weight = move_toward(kneel_weight, 1.0 if planted else 0.0, dt * 6.0)
 	var weight := kneel_weight * smoothstep(0.0, _transition_duration, _transition_time)
 	if weight <= 0.0: return
-	for prefix in ["Left", "Right"]:
+	for prefix: String in ["Left", "Right"]:
 		var ankle := joint(prefix + "Foot")
 		var knee := joint(prefix + "Leg").origin
 		var hip := joint(prefix + "UpLeg").origin
@@ -331,7 +335,7 @@ func ground_kneel(dt: float, planted: bool, mounted := false) -> void:
 func ground_cover(dt: float, planted: bool) -> void:
 	cover_weight = move_toward(cover_weight, 1.0 if planted else 0.0, dt * 6.0)
 	var weight := cover_weight * smoothstep(0.0, _transition_duration, _transition_time)
-	for prefix in ["Left", "Right"]:
+	for prefix: String in ["Left", "Right"]:
 		var ankle := joint(prefix + "Foot")
 		var hip := joint(prefix + "UpLeg").origin
 		var knee := joint(prefix + "Leg").origin
@@ -504,7 +508,7 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 	for state in feet: state.locked = false
 	# Contact IK leaves local counter-rotations on feet and spine. Clear those
 	# before transferring a crouch/prone pose, so the soles follow the shins.
-	for name in ["Spine", "Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
+	for name: String in ["Spine", "Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
 		if bones.has(name):
 			var index: int = bones[name]
 			skeleton.set_bone_pose_rotation(index, skeleton.get_bone_rest(index).basis.get_rotation_quaternion())
@@ -531,7 +535,7 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 	_apply_hit(dt)
 	_blend_pose(dt)
 	if model.last_act == Soldier.Act.CRAWL:
-		for side in ["Left", "Right"]:
+		for side: String in ["Left", "Right"]:
 			var sign := -1.0 if side == "Left" else 1.0
 			var shoulder := joint(side + "Arm").origin
 			var swing := sin(model.phase) * sign
@@ -556,7 +560,7 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 		spine.basis = Basis(global_basis.x.normalized(), -0.22) * spine.basis
 		set_world(int(bones["Spine"]), spine)
 		# Mounted grips belong to the gun; solve this skin's lengths after pose blending.
-		for side in ["Left", "Right"]:
+		for side: String in ["Left", "Right"]:
 			var hand := joint(side + "Hand")
 			hand.basis = global_basis * target_rest[int(bones[side + "Hand"])].basis
 			set_world(int(bones[side + "Hand"]), hand)
@@ -702,7 +706,7 @@ func _apply_hit(dt: float) -> void:
 			var delta: Quaternion = entry[2].inverse() * rotation
 			skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
 	if hit.is_zero_approx(): return
-	for name in ["Spine", "Spine1", "Spine2"]:
+	for name: String in ["Spine", "Spine1", "Spine2"]:
 		var index: int = bones[name]
 		var current := world_pose(index)
 		current.basis = Basis.from_euler(hit / 3.0) * current.basis
@@ -895,7 +899,7 @@ func _ladder_contacts(dt: float) -> void:
 	var root := frame.affine_inverse() * global_position
 	var transfer := clampf((root.y - 3.3) / 0.95, 0.0, 1.0)
 	var phase := fmod(_activity_clock / native_player.get_animation(_activity_clip).length, 1.0)
-	for name in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+	for name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
 		var hand: bool = name.ends_with("Hand")
 		var left: bool = name.begins_with("Left")
 		var side := "Left" if left else "Right"

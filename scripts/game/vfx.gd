@@ -39,6 +39,7 @@ var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
+var fleck_mat: ShaderMaterial  # (burning grass lifted off a grass fire: _grass_flecks)
 var tracer_mat: ShaderMaterial
 var wave_mat: ShaderMaterial
 var fragment_light := Color(1.0, 0.95, 0.9)
@@ -88,7 +89,7 @@ func _ready() -> void:
 func prewarm(at: Vector3) -> void:
 	var p := at + Vector3(0, -30.0, 0)
 	blasts.prewarm(p)
-	for cls in ["s", "m", "l"]:
+	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p
 		for key in rig.get_meta("layers"):
@@ -124,8 +125,8 @@ func prewarm(at: Vector3) -> void:
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
 	# drift up out of the ground as stray puffs
-	get_tree().create_timer(0.6).timeout.connect(func():
-		for cls in ["s", "m", "l"]:
+	get_tree().create_timer(0.6).timeout.connect(func() -> void:
+		for cls: String in ["s", "m", "l"]:
 			for r in _rigs[cls]:
 				if r.has_meta("shown"):
 					continue
@@ -137,7 +138,7 @@ func prewarm(at: Vector3) -> void:
 		for cls in _plumes:
 			for e in _plumes[cls]:
 				e[1] = 9999.0
-				for key in ["col", "haze"]:
+				for key: String in ["col", "haze"]:
 					var ps: GeometryInstance3D = (e[0] as Node3D).get_meta(key)
 					set_emitting(ps, false)
 					ps.visible = false
@@ -328,7 +329,7 @@ func _make_materials() -> void:
 	flare_smoke_mat.set_shader_parameter("motion_map", load("res://assets/vfx/fuel_motion.png"))
 	flare_smoke_mat.set_shader_parameter("bounds_map", load("res://assets/vfx/fuel_bounds.png"))
 	dust_smoke_mat = flare_smoke_mat.duplicate()
-	for suffix in ["positive", "negative", "motion", "bounds"]:
+	for suffix: String in ["positive", "negative", "motion", "bounds"]:
 		dust_smoke_mat.set_shader_parameter(suffix + "_map", load("res://assets/vfx/dust_%s.png" % suffix))
 	dust_smoke_mat.set_shader_parameter("albedo_gain", DUST_GAIN)
 	dust_haze_mat = _shader_mat(DUST_HAZE_SHADER)
@@ -340,6 +341,10 @@ func _make_materials() -> void:
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
 	flash_mat = _shader_mat(FLASH_SHADER)
 	spark_mat = _shader_mat(SPARK_SHADER)
+	# (a dull orange glow, not a white-hot spark)
+	fleck_mat = spark_mat.duplicate()
+	fleck_mat.set_shader_parameter("hot", Color(1.0, 0.36, 0.08))
+	fleck_mat.set_shader_parameter("intensity", 3.2)
 	tracer_mat = _shader_mat(TRACER_SHADER)
 	wave_mat = _shader_mat(WAVE_SHADER)
 	# Refraction samples the opaque scene. Composite it before transparent water
@@ -1038,8 +1043,9 @@ static func ember_flicker(t: float, seed_k: float) -> float:
 
 ## A fire filling the box `ext` (half extents) around the holder: flames,
 ## sparks, smoke, light and sound, all off until set_burning / set_fire.
-## Add it to the tree and place it where the fire is.
-func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -> Node3D:
+## Add it to the tree and place it where the fire is. `ground`: a grass fire
+## (ground_fire), which throws up flecks of burning grass, not sparks.
+func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
 	var h := Node3D.new()
 	var fuel := smoke_kind == SMOKE_FUEL
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
@@ -1069,34 +1075,11 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	Mats.set_inst(fl, &"seed", randf() * 100.0)
 	fl.name = "Fire"
 	h.add_child(part(fl))
-	# sparks and burning flecks carried up and swirled about on the heat
-	pm = _pm(Vector3.UP, 30.0, 1.2, 3.4, Vector3(0, 0.9, 0) + WIND * 0.9, 0.5, 1.0)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = ext * 0.8
-	pm.angle_min = 0.0
-	pm.angle_max = 0.0
-	pm.damping_min = 0.4
-	pm.damping_max = 0.9
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 2.5
-	pm.turbulence_noise_scale = 2.2
-	pm.turbulence_influence_min = 0.06
-	pm.turbulence_influence_max = 0.16
-	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
-	pm.color_ramp = _ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
-	var emq := QuadMesh.new()
-	emq.size = Vector2(0.035, 0.13)
-	var em := _sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, spark_mat, emq)
-	em.one_shot = false
-	em.explosiveness = 0.0
-	em.randomness = 0.7
-	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	em.visibility_aabb = aabb
-	em.name = "Embers"
-	h.add_child(part(em))
-	if k >= 1.0 and not engine_grille:
-		# a big fire lofts burning flecks high up its column, where the wind
+	if ground:
+		h.add_child(part(_grass_flecks(ext, aabb)))
+	else:
+		h.add_child(part(_sparks(ext, area, aabb)))
+	if k >= 1.0 and not engine_grille and not ground:		# a big fire lofts burning flecks high up its column, where the wind
 		# takes them: they float off downwind well beyond the flames, glowing
 		# and winking out, some still alight when they come down (the ones
 		# that start fires are Fires._brands')
@@ -1212,6 +1195,74 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	h.set_meta("ext", ext)  # (the heat haze over it: heat_sources)
 	_burners.append(h)
 	return h
+
+
+## Sparks and burning flecks a fire carries up and swirls about on its heat:
+## white-hot streaks off a burning wreck or house.
+func _sparks(ext: Vector3, area: float, aabb: AABB) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 30.0, 1.2, 3.4, Vector3(0, 0.9, 0) + WIND * 0.9, 0.5, 1.0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext * 0.8
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.4
+	pm.damping_max = 0.9
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 2.5
+	pm.turbulence_noise_scale = 2.2
+	pm.turbulence_influence_min = 0.06
+	pm.turbulence_influence_max = 0.16
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
+	var emq := QuadMesh.new()
+	emq.size = Vector2(0.035, 0.13)
+	var em := _sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, spark_mat, emq)
+	em.one_shot = false
+	em.explosiveness = 0.0
+	em.randomness = 0.7
+	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	em.visibility_aabb = aabb
+	em.name = "Embers"
+	return em
+
+
+## What a grass fire throws up instead of sparks: a few flecks of burning
+## grass lifted off the front on the warm air, glowing orange and dulling to
+## red as they drift a little way downwind and go out. Not streaks, and not
+## white: a stem of grass burns far cooler than a timber, and it is ash in a
+## moment. They lift off the front itself (ground_fire moves the ring with it).
+func _grass_flecks(ext: Vector3, aabb: AABB) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 35.0, 0.15, 0.6, Vector3(0, 0.25, 0) + WIND * 0.5, 0.6, 1.0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_height = 0.1
+	pm.emission_ring_radius = ext.x * 0.8
+	pm.emission_ring_inner_radius = ext.x * 0.5
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.6
+	pm.damping_max = 1.2
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.2
+	pm.turbulence_noise_scale = 2.0
+	pm.turbulence_influence_min = 0.03
+	pm.turbulence_influence_max = 0.08
+	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.15, 1.0), Vector2(0.75, 0.7), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.12, 0.6, 1.0], [Color(1, 0.45, 0.12, 0), Color(1, 0.42, 0.1, 1), Color(0.85, 0.18, 0.04, 0.7), Color(0.5, 0.06, 0.01, 0)])
+	var fq := QuadMesh.new()
+	fq.size = Vector2(0.03, 0.04)
+	# (a handful to the metre of front, however big it grows: a field alight
+	# is a few hundred of these at most, against a wreck's sparks)
+	var fl := _sys(clampi(int(ext.x * 6.0), 6, 28), 1.6, pm, fleck_mat, fq)
+	fl.one_shot = false
+	fl.explosiveness = 0.0
+	fl.randomness = 0.8
+	fl.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY  # (facing the camera: SPARK_SHADER has no billboard of its own)
+	fl.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	fl.visibility_aabb = aabb
+	fl.name = "Embers"
+	return fl
 
 
 ## (view) The hot air over every fire that's alight and in sight, for the heat
@@ -1342,6 +1393,12 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 		_tread_prints.visible_instance_count += 1
 
 
+## How much there must be to burn (Fires.fuel_at) for a grass fire to stand up
+## in flames: open grass (0.3) smoulders along a glowing line, scrub and
+## undergrowth (0.55 up) and grass soaked in fuel (0.8 up) flame.
+const GRASS_FLAME_FUEL := 0.45
+
+
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
 ## creeping outward over black ground, pale smoke, and the grass gone after.
 ## A grass fire (Fires.start_patch); `fuel` 0..1 how much there is to burn
@@ -1353,15 +1410,34 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		smoulder(old[0], 8.0, false)
 		if old[5] != null and is_instance_valid(old[5]):
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
-	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
+	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES, false, true)
+	# Short open grass doesn't stand up in flames you'd see from above: it
+	# goes in a line of glowing, smoking embers creeping out through the
+	# stalks, a lick of flame here and there too small to pick out. Drawn as
+	# a field of tiny flames it only glittered, so there the front is the
+	# glowing line on the ground (BURN_SHADER's "bed") and the flecks lifting
+	# off it, and only scrub and undergrowth, or grass soaked in fuel, burn
+	# with flames standing up out of them.
+	var flames := fuel >= GRASS_FLAME_FUEL
+	if not flames:
+		h.set_meta(&"no_flames", true)
 	add_child(h)
 	# (on the ground where it burns, which may be a hillside)
 	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
 	# the ground itself: a glowing line where the flames meet the grass and
 	# black, ember-flecked ground behind it (drawn on every setting: without
 	# it the flames stand on green grass)
-	var burn := _burn_disc(r * 1.12, h.global_position)
+	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
+	# the flames, flecks and the grass it clears lean that way with it)
+	var drive := _fire_drive(p)
+	var burn := _burn_disc(r * 1.4, h.global_position)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
+	h.set_meta(&"drive", drive)
+	# (and each at its own pace: some take hold at once and run, some smoulder
+	# a while before they get going; scrub and brush slower than dry grass)
+	h.set_meta(&"pace", randf_range(0.35, 0.75) + 0.25 * fuel)
 	h.add_child(burn)
 	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
@@ -1404,6 +1480,21 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## Which way a grass fire at p runs fastest, and how much faster than it
+## backs (BURN_SHADER's "drive"): with the wind, and up a slope, where the
+## flames lean over the grass ahead and dry it before they reach it. Looks
+## only: where it spreads to is Fires'.
+func _fire_drive(p: Vector3) -> Vector2:
+	var d := Vector2(Fires.WIND.x, Fires.WIND.z).normalized() * 0.22
+	if world:
+		var h := 2.0
+		var gx: float = world.ground_y(p + Vector3(h, 0, 0)) - world.ground_y(p - Vector3(h, 0, 0))
+		var gz: float = world.ground_y(p + Vector3(0, 0, h)) - world.ground_y(p - Vector3(0, 0, h))
+		# (a one-in-five slope about as much again as the wind)
+		d += Vector2(gx, gz) / (2.0 * h) * 1.1
+	return d.limit_length(0.4)
 
 
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
@@ -1642,7 +1733,7 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		ps.global_position = p
 		set_emitting(ps, true)
 		if ps.name == &"Jet":
-			get_tree().create_timer(jet).timeout.connect(func(): if is_instance_valid(ps): set_emitting(ps, false))
+			get_tree().create_timer(jet).timeout.connect(func() -> void: if is_instance_valid(ps): set_emitting(ps, false))
 		get_tree().create_timer(life).timeout.connect(ps.queue_free)
 
 
@@ -1883,7 +1974,7 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if grille:
 		smoke = maxf(fire, smoke)
 		Mats.set_inst(s, &"grille_heat", fire)
-	set_emitting(f, fire > 0.02 and not grille)
+	set_emitting(f, fire > 0.02 and not grille and not h.has_meta(&"no_flames"))
 	if is_emitting(f):
 		set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
 		# a fire dying down burns low
@@ -2404,7 +2495,7 @@ func _view_process(dt: float) -> void:
 		l.visible = f > 0.02 and not gl and not h.has_meta(&"unlit")  # (no fire light in the browser build: see Fx)
 		if h.has_meta("off_at") and t > float(h.get_meta("off_at")):
 			h.remove_meta("off_at")
-			for nm in ["Fire", "Embers", "Smoke"]:
+			for nm: String in ["Fire", "Embers", "Smoke"]:
 				(h.get_node(nm) as GeometryInstance3D).visible = false
 	for i in range(_smoulders.size() - 1, -1, -1):
 		var sm: Array = _smoulders[i]
@@ -2438,7 +2529,9 @@ func _view_process(dt: float) -> void:
 			continue
 		# the fire front creeps outward, leaving black ground and no grass
 		var gfl := hg.get_node("Fire") as GeometryInstance3D
-		var ring := r * (0.4 + 0.6 * sqrt(u))
+		var ring := r * (0.4 + 0.6 * pow(u, float(hg.get_meta(&"pace", 0.5))))
+		var lean: Vector2 = hg.get_meta(&"drive", Vector2.ZERO) * ring * 0.55
+		var lean3 := Vector3(lean.x, 0.0, lean.y)
 		if ember:
 			# the burnt ground behind the front glows, coming up as it's burnt over
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
@@ -2455,12 +2548,17 @@ func _view_process(dt: float) -> void:
 		# (the band the ragged front wanders through, BURN_SHADER)
 		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		gfl.position = lean3
+		var gem := hg.get_node("Embers") as GeometryInstance3D
+		gem.position = lean3
+		pm_set(gem, &"emission_ring_radius", ring * 1.1)
+		pm_set(gem, &"emission_ring_inner_radius", ring * 0.8)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
 			gf[4] = 1
 			set_fire(hg, 0.4)
 		if world and world.atmo and world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
-			world.atmo.grass.scar(hg.global_position, ring + 0.4, 1.0)
+			world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
@@ -2473,7 +2571,7 @@ func _view_process(dt: float) -> void:
 						(r.get_meta("layers")[key] as GeometryInstance3D).visible = false
 
 
-# --- shaders --------------------------------------------------------------------
+# --- shaders (the long ones are in scripts/shaders/vfx/*.gdshaderinc) ------------
 
 ## Spray is drops, not vapour: where smoke is a soft billow, thrown water is
 ## a ragged cloud of specks with the air showing between them, thinning as it
@@ -2488,221 +2586,12 @@ const SPRAY_GRAIN := """float drops_a = texture(noise_tex, nuv * 7.0 + vec2(age 
 ## where the sun is behind it, as fine dust scatters light forward. Each
 ## sprite is a wide low ellipse; many faint ones overlapping make one band.
 ## Two noise reads a pixel and no instance uniforms: cheap on any renderer.
-const DUST_HAZE_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define NDC_Z(d) ((d) * 2.0 - 1.0)
-#else
-#define NDC_Z(d) (d)
-#endif
-uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
-uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
-uniform float sun_energy = 1.5;
-uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
-uniform float amb_energy = 0.6;
-uniform float body = 1.0;  // more where the renderer lights it darker
-
-varying float age;
-varying float rnd;
-varying float soft_depth;
-varying float back;
-
-void vertex() {
-	// facing the camera, wide and low seen from low down, round from above
-	// (where an upright sprite would be squashed into a thin bar)
-	vec3 right = INV_VIEW_MATRIX[0].xyz;
-	vec3 up = INV_VIEW_MATRIX[1].xyz;
-	vec3 fwd = INV_VIEW_MATRIX[2].xyz;
-	float down = abs(fwd.y);
-	float bs = length(MODEL_MATRIX[0].xyz);
-	vec2 st = mix(vec2(1.7, 0.85), vec2(1.25, 1.25), smoothstep(0.25, 0.8, down));
-	mat4 mw = mat4(vec4(right * bs * st.x, 0.0), vec4(up * bs * st.y, 0.0), vec4(fwd * bs, 0.0), MODEL_MATRIX[3] + vec4(0.0, bs * 0.18, 0.0, 0.0));
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw;
-	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	soft_depth = clamp(bs * 0.45, 0.1, 2.5);
-	age = INSTANCE_CUSTOM.y;
-	rnd = fract(sin(float(INSTANCE_ID) * 12.9898) * 43758.5453);
-	// (light through it towards the camera: the sun behind the dust)
-	vec3 lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
-	back = pow(clamp(-lv.z, 0.0, 1.0), 3.0);
-}
-
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	p.y = -p.y;
-	vec2 o = vec2(rnd * 7.13, rnd * 3.71);
-	float drift = age * 0.08;
-	// a gentle, slow wobble to the outline, never a hard edge
-	float n1 = texture(noise_tex, UV * vec2(0.45, 0.3) + o + vec2(drift, drift * 0.4)).r;
-	// fine wisps, drawn out sideways as the air carries them
-	float n2 = texture(noise_tex, UV * vec2(0.9, 2.6) + o * 1.7 + vec2(-drift * 1.6, 0.0)).g;
-	float r = length(p * vec2(1.0, 1.15)) + (n1 - 0.5) * 0.45;
-	float a = 1.0 - smoothstep(0.15, 1.0, r);
-	a *= a;
-	a *= 0.7 + 0.45 * n2;
-	// thicker low down, thinning to the top
-	a *= mix(1.0, 0.45, smoothstep(-0.7, 0.9, p.y));
-	a *= COLOR.a * body;
-	float dz = texture(depth_tex, SCREEN_UV).r;
-	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
-	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
-	// lit through, not round: sky from above, sun soft all over, and a glow
-	// in its thin parts where the sun is behind it
-	float top = 0.75 + 0.25 * (p.y * 0.5 + 0.5);
-	vec3 col = COLOR.rgb * (amb_col * amb_energy * top + sun_col * sun_energy * (0.55 + 0.2 * n1));
-	col += COLOR.rgb * sun_col * sun_energy * back * (1.0 - a) * 0.9;
-	ALBEDO = col;
-	ALPHA = clamp(a, 0.0, 1.0);
-}
-"""
+static var DUST_HAZE_SHADER: String = preload("res://scripts/shaders/vfx/dust_haze.gdshaderinc").code
 
 
-const SMOKE_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+static var SMOKE_SHADER: String = preload("res://scripts/shaders/vfx/smoke.gdshaderinc").code
 
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-// a depth read back to clip space: OpenGL's (the browser build's) runs -1..1, Vulkan's 0..1
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define NDC_Z(d) ((d) * 2.0 - 1.0)
-#else
-#define NDC_Z(d) (d)
-#endif
-uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
-uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.85);
-uniform float sun_energy = 1.5;
-uniform vec3 amb_col : source_color = vec3(0.5, 0.55, 0.62);
-uniform float amb_energy = 0.6;
-uniform float softness = 1.4;
-instance uniform float heat = 0.0;
-instance uniform float heat_fade = 0.3;
-instance uniform float density = 1.0;
-instance uniform float seed = 0.0;
-instance uniform float erode = 1.0;
-instance uniform vec3 albedo_tint = vec3(1.0);
-instance uniform vec3 local_light = vec3(0.0);
-
-varying float age;
-varying float rnd;
-varying float soft_depth;
-varying vec3 lv;
-varying vec2 rcs;
-varying vec3 v_air;  // the battle's lights on this puff (AirLights)
-varying vec3 v_al;  // and where they come from (view space)
-#include "res://scripts/game/air_lights.gdshaderinc"
-
-void vertex() {
-	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
-	float ang = INSTANCE_CUSTOM.x;
-	mw = mw * mat4(vec4(cos(ang), -sin(ang), 0.0, 0.0), vec4(sin(ang), cos(ang), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	float bs = length(MODEL_MATRIX[0].xyz);
-	soft_depth = clamp(bs * 0.4, 0.035, softness);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	age = INSTANCE_CUSTOM.y;
-	rcs = vec2(cos(ang), sin(ang));
-	rnd = fract(sin(float(INSTANCE_ID) * 12.9898 + seed * 78.233) * 43758.5453);
-	lv = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz);
-	v_air = vec3(0.0);
-	v_al = vec3(0.0, 0.0, 1.0);
-	int nl = int(air_light_info.x);
-	if (nl > 0) {
-		vec3 ad;
-		v_air = air_light(MODEL_MATRIX[3].xyz, nl, ad) * air_light_info.w;
-		vec3 av = mat3(VIEW_MATRIX) * ad;
-		float al = length(av);
-		v_al = al > 1e-5 ? av / al : vec3(0.0, 0.0, 1.0);
-	}
-}
-
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	p.y = -p.y;
-	float r = length(p);
-	vec2 nuv = UV * 0.5 + vec2(rnd * 5.31, rnd * 9.17);
-	vec3 t1 = texture(noise_tex, nuv + vec2(age * 0.07, age * 0.05)).rgb;
-	vec3 t2 = texture(noise_tex, nuv * 2.03 + vec2(-age * 0.1, age * 0.08) + 0.37).rgb;
-	float billow = t1.g * 0.6 + t2.g * 0.4;
-	float fb = t1.r * 0.55 + t2.b * 0.45;
-	float n = mix(fb, billow, 0.5);
-	float edge = r + (0.5 - n) * (0.85 + age * 0.75 * erode);
-	float shape = 1.0 - smoothstep(0.34, 0.99, edge);
-	shape *= mix(1.0, smoothstep(0.15, 0.6, billow), clamp(age * 0.8, 0.0, 0.6));
-	float a = shape * COLOR.a * density;
-	// __SPRAY__
-	float dz = texture(depth_tex, SCREEN_UV).r;
-	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
-	float scene_z = -vp.z / vp.w;
-	a *= smoothstep(0.0, soft_depth, scene_z + VERTEX.z);
-	float nz = sqrt(max(0.0, 1.0 - min(r * r, 1.0)));
-	vec3 ns = normalize(vec3(p * 0.85 + vec2(t1.r - 0.5, t2.r - 0.5) * 0.9, nz + 0.3));
-	vec3 nv = vec3(rcs.x * ns.x + rcs.y * ns.y, -rcs.y * ns.x + rcs.x * ns.y, ns.z);
-	float diff = clamp(dot(nv, lv) * 0.62 + 0.38, 0.0, 1.0);
-	float occl = mix(0.38, 1.0, smoothstep(0.2, 0.8, n));
-	vec3 col = COLOR.rgb * albedo_tint * (sun_col * sun_energy * diff * occl + amb_col * amb_energy * (0.55 + 0.45 * n));
-	// The burning flare lights its freshest smoke, even under a dark sky.
-	col += COLOR.rgb * local_light * pow(1.0 - clamp(age, 0.0, 1.0), 1.5);
-	// a flash, a fire or a tracer close by (AirLights): lit from its side,
-	// the thick of it shading the far side
-	col += COLOR.rgb * albedo_tint * v_air * (clamp(dot(nv, v_al) * 0.6 + 0.4, 0.0, 1.0) * occl + 0.15);
-	float back = pow(clamp(-lv.z, 0.0, 1.0), 3.0) * (1.0 - shape) * shape * 2.0;
-	col += sun_col * sun_energy * back * 0.35 * COLOR.rgb;
-	float h = heat * pow(clamp(1.0 - age / max(heat_fade * (0.55 + 0.9 * rnd), 0.01), 0.0, 1.0), 1.4);
-	float hn = clamp(h * (n * 1.7 - 0.35) * (1.3 - r * 0.9), 0.0, 1.4);
-	vec3 fire = mix(vec3(0.22, 0.03, 0.005), vec3(0.95, 0.3, 0.04), smoothstep(0.08, 0.45, hn));
-	fire = mix(fire, vec3(1.0, 0.62, 0.22), smoothstep(0.45, 0.85, hn));
-	fire = mix(fire, vec3(1.0, 0.86, 0.6), smoothstep(1.0, 1.35, hn));
-	fire *= 0.7 + 3.2 * hn;
-	// soot: the cooling edge of the fire goes dark before it turns grey
-	col *= mix(1.0, 0.45, clamp(h * 1.5, 0.0, 1.0) * (1.0 - smoothstep(0.05, 0.3, hn)));
-	col = mix(col, fire, smoothstep(0.04, 0.3, hn));
-	ALBEDO = col;
-	ALPHA = clamp(a, 0.0, 1.0);
-}
-"""
-
-const FLASH_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-// a depth read back to clip space: OpenGL's (the browser build's) runs -1..1, Vulkan's 0..1
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define NDC_Z(d) ((d) * 2.0 - 1.0)
-#else
-#define NDC_Z(d) (d)
-#endif
-uniform vec3 col : source_color = vec3(1.0, 0.72, 0.38);
-uniform float intensity = 7.0;
-instance uniform float rot = 0.0;
-instance uniform float rays = 1.0;
-void vertex() {
-	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
-	float ang = INSTANCE_CUSTOM.x + rot;
-	mw = mw * mat4(vec4(cos(ang), -sin(ang), 0.0, 0.0), vec4(sin(ang), cos(ang), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	float bs = length(MODEL_MATRIX[0].xyz);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
-	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-}
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float a = atan(p.y, p.x);
-	float star = pow(abs(cos(a * 2.5)), 10.0) * rays;
-	float g = exp(-r * r * 10.0) * 1.4 + star * exp(-r * 3.2) * 0.8 + exp(-r * 4.0) * 0.25;
-	g *= 1.0 - smoothstep(0.75, 1.0, r);
-	vec3 c = mix(col, vec3(1.0, 0.95, 0.85), exp(-r * r * 25.0));
-	float dz = texture(depth_tex, SCREEN_UV).r;
-	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
-	float soft = clamp((-vp.z / vp.w + VERTEX.z) / 2.5, 0.0, 1.0);
-	ALBEDO = c * intensity * g * COLOR.a * soft;
-	ALPHA = clamp(g * COLOR.a * soft, 0.0, 1.0);
-}
-"""
+static var FLASH_SHADER: String = preload("res://scripts/shaders/vfx/flash.gdshaderinc").code
 
 const SPARK_SHADER := """
 shader_type spatial;
@@ -2749,223 +2638,23 @@ void fragment() {
 ## adds light, the cooler sooty edges darken what's behind). Round at the
 ## base, drawn up into a wavering point; hottest low down and early in its
 ## life, cooling to a dull red as it rises and fades.
-const FLAME_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-// a depth read back to clip space: OpenGL's (the browser build's) runs -1..1, Vulkan's 0..1
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-#define NDC_Z(d) ((d) * 2.0 - 1.0)
-#else
-#define NDC_Z(d) (d)
-#endif
-uniform float intensity = 2.4;
-uniform float stretch = 1.4;  // how much taller than wide a tongue stands
-uniform float opacity = 1.0;
-instance uniform float seed = 0.0;
-varying float age;
-varying float rnd;
-varying float soft_depth;
-
-void vertex() {
-	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
-	float bs = length(MODEL_MATRIX[0].xyz);
-	soft_depth = clamp(bs * 0.28, 0.025, 0.6);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mw * mat4(vec4(bs, 0.0, 0.0, 0.0), vec4(0.0, bs * stretch, 0.0, 0.0), vec4(0.0, 0.0, bs, 0.0), vec4(0.0, bs * 0.3, 0.0, 1.0));
-	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
-	age = INSTANCE_CUSTOM.y;
-	rnd = fract(sin(float(INSTANCE_ID) * 12.9898 + seed * 78.233) * 43758.5453);
-}
-
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	p.y = -p.y;
-	// (nothing may reach the quad's edges, however it wavers)
-	float frame = (1.0 - smoothstep(0.7, 0.98, abs(p.x))) * (1.0 - smoothstep(0.75, 0.98, abs(p.y)));
-	float up = p.y * 0.5 + 0.5;
-	// Noise travels from the base towards the tip. The particle's age
-	// anchors the flow to its own motion as the wind carries it away.
-	vec2 flow = vec2(rnd * 5.3, rnd * 3.1 + age * (0.45 + rnd * 0.35));
-	float bend = texture(noise_tex, vec2(up * 0.38, up * 0.24) + flow).b - 0.5;
-	p.x += bend * up * 0.88;
-	float taper = mix(0.88, 0.24, smoothstep(0.18, 1.0, up));
-	vec2 q = vec2(p.x / taper, (p.y + 0.24) * 0.82);
-	float n = texture(noise_tex, UV * vec2(0.78, 0.38) + flow).r;
-	float grain = texture(noise_tex, UV * vec2(1.48, 0.76) + flow * 1.64).b;
-	float edge = length(q) + (0.5 - n) * 0.85 + (0.5 - grain) * 0.30;
-	float body = (1.0 - smoothstep(0.32, 0.94, edge)) * frame;
-	float fade = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.52, 1.0, age));
-	float hot = clamp((1.0 - edge) * (1.0 - age * 0.8) + (grain - 0.5) * 0.44, 0.0, 1.0);
-	vec3 col = mix(vec3(0.43, 0.046, 0.006), vec3(1.55, 0.38, 0.035), smoothstep(0.16, 0.66, hot));
-	col = mix(col, vec3(2.45, 1.14, 0.27), smoothstep(0.65, 0.93, hot));
-	float a = body * fade;
-	float dz = texture(depth_tex, SCREEN_UV).r;
-	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(dz), 1.0);
-	// Preserve the thin flame at the lip of a panel. An opaque hull
-	// still occludes fragments behind it through the normal depth test.
-	a *= smoothstep(0.0, soft_depth, -vp.z / vp.w + VERTEX.z);
-	ALBEDO = col * intensity;
-	ALPHA = clamp(a * COLOR.a * opacity, 0.0, 1.0);
-}
-"""
+static var FLAME_SHADER: String = preload("res://scripts/shaders/vfx/flame.gdshaderinc").code
 
 
 ## The ground a grass fire has burnt over (Vfx._burn_disc). A real grass fire
 ## is a thin line of flame working out across the field, bright where the
 ## grass is going up, black ground behind it with embers winking out in the
 ## ash, the line itself ragged where the grass grew thicker or thinner.
-const BURN_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float front = 0.0;  // the fire front's radius
-uniform float heat = 1.0;  // dies away as the fire burns out
-uniform float seed = 0.0;
-uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
-varying vec2 lp;
-
-void vertex() {
-	lp = VERTEX.xz;
-}
-
-void fragment() {
-	float d = length(lp);
-	// direction round the fire, sampled without a seam
-	vec2 dir = lp / max(d, 1e-3);
-	vec2 wp = lp + vec2(seed * 3.1, seed * 1.3);
-	// (ragged: a few broad bulges and bays where the grass carried it better
-	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
-	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
-	float f = front * (1.0 + rag * 0.45);
-	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
-	d += fray * (0.35 + front * 0.12);
-	float n = texture(noise_tex, wp * 0.21).r;
-	float g = texture(noise_tex, wp * 0.9 + vec2(0.0, TIME * 0.05)).b;
-	float ash = texture(noise_tex, wp * 0.55).g;
-	// burnt: black, grey ash where it burnt out, browner scorched grass at the edge
-	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
-	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
-	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
-	// the fire line: a dull broken glow at the foot of the flames, not a tube
-	float line = smoothstep(f - 0.28, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
-	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
-	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
-	// embers behind it, dying out the further the front has gone on: grass
-	// is ash in moments, the stems and dead wood of brush glow on far longer
-	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
-	// (the line counts for more in light grass, where the flames are small)
-	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.55 - 0.2 * fuel) * flick + speck * 0.3 * flick) * heat;
-	ALBEDO = col;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.05;
-	EMISSION = glow * step(0.001, front);
-	ALPHA = burnt * 0.95 * step(0.001, front);
-}
-"""
+static var BURN_SHADER: String = preload("res://scripts/shaders/vfx/burn.gdshaderinc").code
 
 
 ## Char laid over a burning thing (as material_overlay): black creeping over
 ## it in blotches as `amount` rises, grey ash in places, cracked into blocks
 ## with embers glowing in the cracks while `glow` is up.
-const CHAR_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float amount = 0.0;
-uniform float glow = 0.0;
-varying vec3 wp;
-varying vec3 wn;
-
-void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-vec3 tri(vec3 p, vec3 n, float s) {
-	vec3 w = abs(n);
-	w /= (w.x + w.y + w.z + 1e-4);
-	return texture(noise_tex, p.zy * s).rgb * w.x + texture(noise_tex, p.xz * s).rgb * w.y + texture(noise_tex, p.xy * s).rgb * w.z;
-}
-
-void fragment() {
-	vec3 a = tri(wp, wn, 0.09);
-	vec3 b = tri(wp + 3.7, wn, 0.55);
-	float m = a.r * 0.6 + b.r * 0.4;
-	float t = 1.0 - amount * 1.35;
-	float cover = smoothstep(t, t + 0.2, m + 0.08);
-	float crack = smoothstep(0.7, 0.85, 1.0 - b.g);
-	vec3 c = vec3(0.007, 0.006, 0.005) * (0.7 + 0.6 * a.b);
-	c = mix(c, vec3(0.045, 0.043, 0.04), smoothstep(0.62, 0.85, b.b) * 0.45 * (1.0 - glow));
-	ALBEDO = c;
-	ROUGHNESS = 0.97;
-	SPECULAR = 0.08;
-	float flick = 0.55 + 0.45 * sin(TIME * 3.7 + wp.x * 2.3 + wp.z * 1.7 + a.g * 9.0);
-	EMISSION = vec3(1.0, 0.3, 0.04) * glow * (crack * 3.0 + 0.05) * flick * cover;
-	ALPHA = cover;
-}
-"""
+static var CHAR_SHADER: String = preload("res://scripts/shaders/vfx/char.gdshaderinc").code
 
 
-const ROOF_CHAR_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float amount = 0.0;
-uniform float glow = 0.0;
-uniform float eaves = 0.0;
-uniform float ridge = 1.0;
-uniform vec4 vents[4];
-varying vec3 wp;
-varying vec3 wn;
-
-void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-void fragment() {
-	vec3 big = texture(noise_tex, wp.xz * 0.21).rgb;
-	vec3 fine = texture(noise_tex, wp.xz * 1.7 + 0.37).rgb;
-	float up = clamp((wp.y - eaves) / max(ridge - eaves, 0.2), 0.0, 1.0);
-	// (the slopes only: gables, chimneys and the walls under it keep the ordinary soot)
-	float slope = smoothstep(0.2, 0.45, wn.y);
-	// soot through the tiles, in streaks up the slope (stretched along the fall line)
-	float streak = texture(noise_tex, vec2(wp.x * 1.3 + wp.z * 0.2, wp.y * 0.35 + wp.z * 1.3) * 0.5).g;
-	float soot = amount * (0.25 + 0.75 * up) * (0.45 + 0.55 * big.r) * (0.7 + 0.6 * streak);
-	float hole = 0.0;
-	float rim = 0.0;
-	for (int i = 0; i < 4; i++) {
-		vec4 v = vents[i];
-		if (v.w < 0.01) {
-			continue;
-		}
-		vec2 d = wp.xz - v.xz;
-		// (torn, not round: a few lobes where the battens gave way)
-		float a = atan(d.y, d.x);
-		float lobes = texture(noise_tex, vec2(cos(a), sin(a)) * 0.22 + v.xz * 0.05).r;
-		float r = length(d) / v.w * (0.7 + 0.6 * lobes) + (fine.g - 0.5) * 0.25;
-		hole = max(hole, 1.0 - smoothstep(0.9, 1.0, r));
-		rim = max(rim, smoothstep(0.82, 0.97, r) * (1.0 - smoothstep(1.0, 1.18, r)));
-		// blackened above it, up the slope, by the flames and smoke pouring out of it
-		float above = clamp((wp.y - v.y) * 1.2 + 0.4, 0.0, 1.0);
-		soot = max(soot, (1.0 - smoothstep(1.0, 1.8 + 1.6 * above, r)) * (0.75 + 0.2 * fine.r));
-	}
-	hole *= slope;
-	rim *= slope;
-	soot *= mix(0.45, 1.0, slope);
-	vec3 c = vec3(0.022, 0.02, 0.018) * (0.8 + 0.4 * fine.b);
-	ALBEDO = mix(c, vec3(0.006, 0.005, 0.004), hole);
-	ROUGHNESS = 0.96;
-	SPECULAR = 0.06;
-	float flick = 0.55 + 0.45 * sin(TIME * 3.9 + wp.x * 2.9 + wp.z * 2.1 + fine.r * 7.0);
-	// (in the hole: the dark of the loft, the odd coal of a fallen rafter;
-	// round it the charred batten ends, a dull red)
-	float coals = smoothstep(0.62, 0.85, texture(noise_tex, wp.xz * 0.6 + 0.81).r) * (0.5 + 0.5 * flick);
-	EMISSION = vec3(0.9, 0.17, 0.025) * glow * (hole * coals * 0.7 + rim * (0.25 + 0.3 * flick));
-	ALPHA = clamp(max(max(soot * 0.85, hole), rim), 0.0, 1.0);
-}
-"""
+static var ROOF_CHAR_SHADER: String = preload("res://scripts/shaders/vfx/roof_char.gdshaderinc").code
 
 
 # --- lingering plumes ------------------------------------------------------------------
@@ -3066,7 +2755,7 @@ func plume(p: Vector3, size: float) -> void:
 	pick[2] = emit * lerpf(0.65, 1.1, strength)
 	pick[3] = life
 	var fx := Settings.fx_mult()
-	for key in ["col", "haze"]:
+	for key: String in ["col", "haze"]:
 		var ps: GeometryInstance3D = node.get_meta(key)
 		ps.visible = true
 		if key == "col":

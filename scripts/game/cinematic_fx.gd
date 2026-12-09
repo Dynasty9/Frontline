@@ -124,7 +124,21 @@ func _init() -> void:
 	access_resolved_color = true
 	access_resolved_depth = true
 	params.resize(PARAMS)
-	RenderingServer.call_on_render_thread(_setup)
+	_queue_setup(self)
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
 
 
 ## Whether this renderer can run the passes at all (Forward+ with a device).
@@ -134,12 +148,23 @@ static func supported() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
+		var rids: Array[RID] = []
 		for k in _shaders:
-			if (_shaders[k] as RID).is_valid():
-				rd.free_rid(_shaders[k])  # (its pipeline and uniform sets go with it)
-		for r: RID in [_sampler, _ubo, _adapt, _heat_buf, _motion_buf]:
+			rids.append(_shaders[k] as RID)  # (its pipeline and uniform sets go with it)
+		rids.append_array([_sampler, _ubo, _adapt, _heat_buf, _motion_buf])
+		_free_rids(rd, rids)
+
+
+## Frees the effect's GPU objects on the render thread, which owns them: with
+## the renderer on a thread of its own, freeing them from the main thread is
+## refused (and they leak).
+static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
+	if RenderingServer.is_on_render_thread():
+		for r in rids:
 			if r.is_valid():
-				rd.free_rid(r)
+				device.free_rid(r)
+	else:
+		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:
@@ -170,7 +195,7 @@ func _setup() -> void:
 	_push_h = PackedFloat32Array([1.0, 0.0, 1.0, 0.0]).to_byte_array()
 	_push_v = PackedFloat32Array([0.0, 1.0, 0.0, 0.0]).to_byte_array()
 	# the first streak pass takes only the hottest cores, so streaks stay lines
-	for stride in [1.0, 4.0, 16.0]:
+	for stride: float in [1.0, 4.0, 16.0]:
 		_push_streak.append(PackedFloat32Array([stride, 1.0 if stride == 1.0 else 0.0, 0.0, 0.0]).to_byte_array())
 	_push_gh = PackedFloat32Array([1.0, 0.0, 1.5, 0.0]).to_byte_array()
 	_push_gv = PackedFloat32Array([0.0, 1.0, 1.5, 0.0]).to_byte_array()
@@ -1008,8 +1033,18 @@ void main() {
 	vec4 was = M.prev_vp * (M.cam * vec4(view, 1.0));
 	vec2 cam = uv - (was.xy / max(was.w, 1e-6) * 0.5 + 0.5);
 	// the engine's movement is the camera's and the thing's own together
-	vec2 moved = texelFetch(vel_tex, p, 0).xy * VELOCITY_SCALE;
+	vec2 raw = texelFetch(vel_tex, p, 0).xy;
+	vec2 moved = raw * VELOCITY_SCALE;
 	vec2 own = sky ? vec2(0.0) : moved - cam;
+	// With FSR 2 (Ultra's and Cinematic's upscaler) the engine draws velocities in a pass of
+	// their own for the things that move, and clears the rest of the buffer to
+	// (-1, -1): "nothing of its own here, only the camera moved". Read as a
+	// velocity that is the whole screen's diagonal every frame (~2200 px at
+	// 1080p), which smeared every still house and field. Such a pixel has no
+	// movement of its own; real ones keep theirs.
+	if (all(lessThan(abs(raw + 1.0), vec2(1e-3)))) {
+		own = vec2(0.0);
+	}
 	vec2 b = (own + cam * M.info.y) * M.info.x * P.size.xy * 0.5;
 	if (P.film.w > 6.5) {
 		// debug view 7: red the engine's movement less the camera's (~0 on still ground), green plus it

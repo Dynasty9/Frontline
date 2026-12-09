@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { run } from "./scene.mjs";
 
-export const SLOW = ["vehicle_materials", "gun_crews"];
+export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
 
 /** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`. */
 export async function unitTests(t, args) {
@@ -23,7 +23,7 @@ export async function unitTests(t, args) {
     if (m[1] === "run ") running = m[2];
     else if (m[1] === "!   ") results.at(-1)?.errors.push(m[2]);
     else {
-      const [, name, ms] = m[2].match(/^(\S+) (\d+) ms$/) ?? [, m[2], 0];
+      const [, name, ms] = m[2].match(/^(\S+) (\d+) ms$/) ?? [undefined, m[2], 0];
       results.push({ name, ok: m[1] === "ok  ", ms: Number(ms), errors: [] });
       running = null;
     }

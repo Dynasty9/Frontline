@@ -66,9 +66,20 @@ func cancel_path(id: int) -> void:
 	_path_jobs.erase(id)
 
 
-func process_paths(max_jobs := 4) -> void:
+## Routes planned a tick: a few as a rule, more while men stand waiting for
+## theirs (a whole army ordered off at once queues a couple of hundred), up to
+## a ceiling. Counted, not timed, so a battle plays out the same on any
+## computer. (A route is ~0.07 ms in a big battle: the ceiling costs ~1 ms.)
+const PATHS_PER_TICK := 4
+const PATHS_PER_TICK_MAX := 16
+const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
+
+
+func process_paths(max_jobs := -1) -> void:
 	# Fixed quotas keep command completion independent of machine speed.
 	# Each query uses bounded local grids and the abstract graph.
+	if max_jobs < 0:
+		max_jobs = mini(PATHS_PER_TICK_MAX, PATHS_PER_TICK + _path_jobs.size() / PATHS_BACKLOG_STEP)
 	var count := 0
 	var end := _path_order.size()
 	while _path_head < end and count < max_jobs:
@@ -295,9 +306,16 @@ func finalize() -> void:
 		for grid in grids:
 			grid.build_regions()
 	else:
-		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
+		var task := WorkerThreadPool.add_group_task(func(g: int) -> void: grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
 		HNav.build_all([hnav_i, hnav_v, hnav_t])
 		World.wait_group(task)
+
+
+## A tick's share of route repairs, in HNav.update's work points: a few
+## steps, at most ~4.5 ms where fire has made the ground dear to search
+## (a whole repair at once was up to 20). Less leaves a battle's repairs
+## always behind, and a route isn't reused while any are (find_path).
+const REPAIR_POINTS := 20
 
 
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
@@ -314,7 +332,7 @@ func update_hier(clusters := 1) -> void:
 			var h: HNav = hnav_i if _hier_next == 0 else (hnav_v if _hier_next == 1 else hnav_t)
 			_hier_next = (_hier_next + 1) % 3
 			if h.has_work():
-				h.update(1)
+				h.update(REPAIR_POINTS)
 				found = true
 				break
 		if not found:
@@ -603,6 +621,7 @@ var path_calls := 0
 var path_usec := 0
 var path_max_usec := 0
 var path_fallbacks := 0
+var path_window_fallbacks := 0  # legs the hierarchy couldn't refine, found on a wider patch (_window_path)
 
 
 ## `team` and `care` (0 = shortest, 1+ = keep well clear of known enemy fire)
@@ -728,15 +747,19 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 	if wps.size() < 2:
 		return out
 	out.append(wps[0])
-	for k in range(1, wps.size()):
-		var p := wps[k - 1]
+	var k := 1
+	while k < wps.size():
+		var p := out[out.size() - 1]
 		var q := wps[k]
+		k += 1
 		if p == q:
 			continue
+		var seg: Array[Vector2i] = []
+		var leg_ok := true
 		if absi(p.x - q.x) <= 1 and absi(p.y - q.y) <= 1:
 			if g.is_point_solid(p) or g.is_point_solid(q):
-				return []
-			if p.x != q.x and p.y != q.y:
+				leg_ok = false
+			elif p.x != q.x and p.y != q.y:
 				# A diagonal step runs through the corner between the two cells
 				# beside it, so both must be clear to take it (as on the cluster
 				# grids, and as can_step walks it); with one clear, go by it.
@@ -745,21 +768,81 @@ func _hier_path(h: HNav, g: NavRaster, a: Vector2i, b: Vector2i, team: int, care
 				var ox := not g.is_point_solid(sx)
 				var oz := not g.is_point_solid(sz)
 				if not ox and not oz:
-					return []
-				if not (ox and oz):
+					leg_ok = false
+				elif not (ox and oz):
 					out.append(sx if ox else sz)
-			out.append(q)
-			continue
-		var cp := h.cluster_of(p)
-		var seg: Array[Vector2i] = []
-		if cp == h.cluster_of(q):
-			seg = h.local_grid(cp).get_id_path(p, q)
+			if leg_ok:
+				out.append(q)
+				continue
+		else:
+			var cp := h.cluster_of(p)
+			if cp == h.cluster_of(q):
+				seg = h.local_grid(cp).get_id_path(p, q)
+				# (a cluster's grid not yet told of a building just put up
+				# would lead the route through it)
+				for c in seg:
+					if g.is_point_solid(c):
+						seg.clear()
+						break
+		if seg.is_empty():
+			# The graph's way and the grid's disagree here: the graph's costs
+			# across a cluster are worked out by a search that can slip
+			# between two blocked cells meeting at a corner, which the
+			# cluster's grid won't, and a crossing between clusters can be
+			# built over before the graph is told. Either way the route was
+			# thrown away whole (a car built at a factory in a walled corner,
+			# or sent across the map, was given none, asked again every two
+			# seconds, and never moved). The way on to the next open point
+			# of the route is looked for on a wider patch of the grid, and
+			# the clusters are marked to be linked afresh.
+			h.mark_dirty(p)
+			h.mark_dirty(q)
+			# set off again from the last open point of the route so far
+			while out.size() > 1 and g.is_point_solid(out[out.size() - 1]):
+				out.pop_back()
+			p = out[out.size() - 1]
+			while g.is_point_solid(q) and k < wps.size():
+				q = wps[k]
+				k += 1
+			if not g.is_point_solid(q):
+				seg = _window_path(g, p, q, 24)
 		if seg.is_empty():
 			out.clear()
 			return out
 		for j in range(1, seg.size()):
 			out.append(seg[j])
 	return out
+
+
+## A route from p to q on a patch of grid g reaching `margin` cells past
+## both (no wider than WINDOW_MAX a side): for a leg the hierarchy can't
+## refine. p is let be open (a route may start in a blocked cell, to get out
+## of it). Empty if there's none on the patch.
+const WINDOW_MAX := 160
+
+func _window_path(g: NavRaster, p: Vector2i, q: Vector2i, margin: int) -> Array[Vector2i]:
+	var lo := Vector2i(maxi(0, mini(p.x, q.x) - margin), maxi(0, mini(p.y, q.y) - margin))
+	var hi := Vector2i(mini(N - 1, maxi(p.x, q.x) + margin), mini(N - 1, maxi(p.y, q.y) + margin))
+	if hi.x - lo.x >= WINDOW_MAX or hi.y - lo.y >= WINDOW_MAX:
+		var none: Array[Vector2i] = []
+		return none
+	var lg := AStarGrid2D.new()
+	lg.region = Rect2i(lo, hi - lo + Vector2i.ONE)
+	lg.cell_size = Vector2(1, 1)
+	lg.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	lg.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	lg.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	lg.update()
+	for z in range(lo.y, hi.y + 1):
+		var row := z * N
+		for x in range(lo.x, hi.x + 1):
+			if g.solid[row + x] != 0 and Vector2i(x, z) != p:
+				lg.set_point_solid(Vector2i(x, z))
+			var w := g.weight[row + x]
+			if w != 1.0:
+				lg.set_point_weight_scale(Vector2i(x, z), w)
+	path_window_fallbacks += 1
+	return lg.get_id_path(p, q)
 
 
 func _line_free(a: Vector3, b: Vector3, vehicle: bool, tracks := false) -> bool:
@@ -988,6 +1071,7 @@ class NavRows:
 	var crater: PackedByteArray
 	var rubble: PackedByteArray
 	var riprap: PackedByteArray
+	var ford: PackedByteArray
 	var base: PackedByteArray
 	var woods: PackedByteArray
 	var hot: PackedByteArray
@@ -1016,6 +1100,7 @@ class NavRows:
 			crater = t.crater
 			rubble = t.rubble
 			riprap = t.riprap
+			ford = t.ford
 			base = t.base
 			woods = t.woods
 		hot = nav.heat
@@ -1067,6 +1152,9 @@ class NavRows:
 					elif rubble[idx] > 0:
 						sv = 2.2
 						si = 1.2
+					elif ford[idx] > 0:
+						sv = 1.15
+						si = 1.6
 					elif riprap[idx] > 0 and base[idx] != TerrainMap.ROAD:
 						sv = 3.2
 						si = 1.45

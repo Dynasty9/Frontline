@@ -937,7 +937,7 @@ static func bollard(k: BuildingKit, base: Vector3, col := Color(0.12, 0.12, 0.12
 		_chip(wear, rng, rng.randi_range(6, 11), rng.randf_range(0.02, 0.03), 0.112, rng.randf_range(0.007, 0.012), primer)
 	for key: String in wear:
 		var w: Array = wear[key]
-		p.part(_wear_mesh(w[2], w[3]), w[0], Transform3D.IDENTITY, w[1], false)
+		p.part(Res.triangles(w[2], w[3]), w[0], Transform3D.IDENTITY, w[1], false)
 	# the mortar it was set in, flush with the slabs
 	var at := Transform3D(Basis.IDENTITY, base + Vector3(0, BOLLARD_PAVING, 0))
 	var mix := rng.randf_range(0.85, 1.1)
@@ -958,19 +958,7 @@ static func _onto_faces(prof: Array, sides: int, crease: float) -> ArrayMesh:
 			var t := atan2(v.y, v.x)
 			var r := first.x * cos(step * 0.5) / cos(fposmod(t, step) - step * 0.5)
 			vs[i] = Vector3(cos(t) * r, sin(t) * r, v.z)
-	return _wear_mesh(vs, src[Mesh.ARRAY_NORMAL])
-
-
-## (for bollard: a mesh of `vs` and `ns`, kept for the bake)
-static func _wear_mesh(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
-	return am
+	return Res.triangles(vs, src[Mesh.ARRAY_NORMAL])
 
 
 ## (for bollard: the ring of mortar round its foot, from `rng`: flat, a hair
@@ -1006,7 +994,7 @@ static func _mortar(rng: RandomNumberGenerator) -> Mesh:
 		VehicleProfiles._tri(vs, ns, o0, o1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
 		VehicleProfiles._tri(vs, ns, o1, i1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
 		VehicleProfiles._tri(vs, ns, o1, o2, i1, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-	return _wear_mesh(vs, ns)
+	return Res.triangles(vs, ns)
 
 
 ## (for bollard: a chip on face `face` at height `y`, the casting's corners
@@ -1258,7 +1246,7 @@ static func _wrap_rows(rows: Array, r: float) -> ArrayMesh:
 			var f := _facet_out(posmod(i, BOLLARD_SIDES))
 			VehicleProfiles._tri(vs, ns, a, bb, c, na, nb, nc, f)
 			VehicleProfiles._tri(vs, ns, a, c, d, na, nc, nd, f)
-	return _wear_mesh(vs, ns)
+	return Res.triangles(vs, ns)
 
 
 ## (for the band: the point at lathe angle `t` on the faces whose corners are `r` out)
@@ -1300,12 +1288,6 @@ static func _band(key: String, spans: Array) -> ArrayMesh:
 			var f := (n0 + n1).normalized()
 			VehicleProfiles._tri(vs, ns, a, c, d, n0, n1, n1, f)
 			VehicleProfiles._tri(vs, ns, a, d, e, n0, n1, n0, f)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
+	var am := Res.triangles(vs, ns)
 	_bollard_bands[key] = am
 	return am
