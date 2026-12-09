@@ -34,6 +34,10 @@ var _flash: ColorRect
 var _flash_layer: CanvasLayer
 var _shook := false
 var _shake_at := 0.0
+var _rad_layer: CanvasLayer
+var _rad_mat: ShaderMaterial
+var _geiger_t := 0.0
+var rad := 0.0  # how hot the ground under the camera is, 0..1 (and the burst's own flash of it)
 
 
 static func burst(w: World, p: Vector3) -> NukeFx:
@@ -85,6 +89,8 @@ func _ready() -> void:
 			vfx.explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
 	if world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(gz, 70.0, 1.0)  # the grass burnt off round ground zero
+		world.atmo.grass.scar(gz, 160.0, 0.6)  # and scorched by the heat far beyond it
+	_build_radiation()
 	# the sound: the crack, then the long roll of it, when it gets here
 	var late := Sfx.travel_time(gz) if d < 400.0 else minf(d / Sfx.SOUND_SPEED, 8.0)
 	_play_later("nuke_boom", late, 8.0 - clampf(d / 120.0, 0.0, 14.0))
@@ -127,6 +133,70 @@ func _build_volume() -> void:
 	add_child(_volume)
 
 
+## Radiation is invisible: what shows it is what it does to a camera - white
+## specks snowing over the picture, as on film shot near Chernobyl, a storm of
+## them in the burst's first instant and a fine drizzle while the camera is
+## over hot ground - and a Geiger counter's ticking.
+const RAD_SHADER := """
+shader_type canvas_item;
+render_mode blend_add, unshaded;
+uniform float amount = 0.0;
+float h(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+void fragment() {
+	float f = floor(TIME * 30.0);
+	vec2 px = floor(FRAGCOORD.xy / 2.0);
+	float r = h(px + vec2(f * 17.13, f * 3.71));
+	// (now and then a short streak, where one crossed the sensor at a slant)
+	float s = h(vec2(floor(FRAGCOORD.y / 2.0) + f * 7.7, floor(FRAGCOORD.x / 7.0) + f));
+	float hit = step(1.0 - amount * 0.0035, r) + step(1.0 - amount * 0.00035, s) * 0.6;
+	COLOR = vec4(vec3(0.92, 0.95, 1.0) * hit * (0.55 + 0.45 * h(px * 1.37 + f)), 1.0);
+}
+"""
+
+
+func _build_radiation() -> void:
+	if Settings.get_v("reduce_motion"):
+		return
+	_rad_layer = CanvasLayer.new()
+	_rad_layer.layer = 89
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = RAD_SHADER
+	_rad_mat = ShaderMaterial.new()
+	_rad_mat.shader = sh
+	r.material = _rad_mat
+	_rad_layer.add_child(r)
+	add_child(_rad_layer)
+
+
+## How hot it is where the camera is: the burst's flash of gamma rays, then
+## the fallout on the ground under it, cooling as the minutes pass.
+func _radiation(t: float) -> void:
+	rad = 0.0
+	if world.cam:
+		var dz := Defs.flat(world.cam.focus_pos - gz).length()
+		var ground := (1.0 - smoothstep(Nuke.FALLOUT_R * 0.5, Nuke.FALLOUT_R * 2.0, dz)) * smoothstep(1.0, 6.0, t) * (1.0 - 0.75 * minf(1.0, t / Nuke.FALLOUT_T))
+		var near := clampf(1.5 - world.cam.global_position.distance_to(gz) / 700.0, 0.3, 1.0)
+		rad = ground * near * 0.5 + 3.0 * exp(-t * 2.5) * near
+	if _rad_mat:
+		_rad_mat.set_shader_parameter("amount", rad)
+
+
+func _geiger(dt: float) -> void:
+	if rad < 0.03:
+		return
+	_geiger_t -= dt
+	while _geiger_t <= 0.0:
+		Sfx.play_far("geiger", -10.0 + 6.0 * minf(rad, 1.0), randf_range(0.9, 1.15))
+		_geiger_t += -log(maxf(randf(), 0.001)) / (1.5 + 40.0 * minf(rad, 1.5))
+
+
 func _play_later(snd: String, after: float, vol: float) -> void:
 	if after <= 0.02:
 		Sfx.play_far(snd, vol, 0.8)
@@ -142,6 +212,7 @@ func _process(dt: float) -> void:
 		queue_free()
 		return
 	_step()
+	_geiger(dt)
 
 
 ## The cloud's shape at `tt`: the timings are those of film of low-yield
@@ -182,6 +253,20 @@ func _step() -> void:
 	# the shock wave over the ground: out past the dust in a second and a half
 	_mat.set_shader_parameter("shock_R", 370.0 * (1.0 - exp(-t / 0.8)))
 	_mat.set_shader_parameter("shock_a", smoothstep(0.03, 0.15, t) * (1.0 - smoothstep(1.6, 3.2, t)))
+	_mat.set_shader_parameter("surge_in", 1.0 - 0.85 * smoothstep(5.0, 16.0, t))
+	_mat.set_shader_parameter("surge_out", 1.0 - 0.7 * smoothstep(10.0, 35.0, t))
+	_mat.set_shader_parameter("ion", smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.5, 2.5, t)))
+	# the fallout coming down downwind, once the cloud's high enough to drop it
+	_mat.set_shader_parameter("fall_a", smoothstep(12.0, 30.0, t) * fade)
+	_mat.set_shader_parameter("fall_dir", Fires.WIND.normalized())
+	_radiation(t)
+	# FL_DEBUG_NUKE_CAM: the changelog clip's camera - on the hamlet for the
+	# flash, pulled back for the cloud, in again over the ruins
+	if world.cam and OS.has_environment("FL_DEBUG_NUKE_CAM"):
+		var cd := lerpf(lerpf(230.0, 650.0, smoothstep(2.5, 11.0, t)), 320.0, smoothstep(17.0, 28.0, t))
+		world.cam.dist = cd
+		world.cam.target_dist = cd
+		world.cam.pitch_deg = lerpf(lerpf(9.0, 7.0, smoothstep(2.5, 11.0, t)), -14.0, smoothstep(17.0, 28.0, t))
 	# (once it's gone, the box drawn in round the cloud: every pixel of it is marched)
 	var box := SHOCK_BOX if t < 3.3 else BOX
 	if not _volume.scale.is_equal_approx(box):

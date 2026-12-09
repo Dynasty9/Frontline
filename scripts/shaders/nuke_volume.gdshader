@@ -43,6 +43,15 @@ uniform float pileus_a = 0.0;
 // the shock wave running out over the ground ahead of the dust, kicking it up
 uniform float shock_R = 0.0;
 uniform float shock_a = 0.0;
+uniform float surge_in = 1.0; // the dust left inside the surge's ring, settling
+uniform float surge_out = 1.0; // and the ring itself, thinning as it spreads
+// the air round the fireball glowing violet for its first second or two: the
+// burst's gamma rays ionising it (on film of the tests, a purple halo)
+uniform float ion = 0.0;
+// fallout: the heavier dust coming back down out of the cloud, carried
+// downwind as it falls - a grey curtain trailing from the cap to the ground
+uniform float fall_a = 0.0;
+uniform vec3 fall_dir = vec3(1.0, 0.0, 0.0);
 
 uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.88);
@@ -86,19 +95,20 @@ vec3 shape(vec3 m, out vec3 nq, out float pa) {
 	// the stem: drawn in at its waist, flaring into the cap and into its skirt on the ground
 	float h01 = clamp(m.y / max(cap_h, 1.0), 0.0, 1.0);
 	vec2 sxz = m.xz - drift.xz * h01;
-	float rs = stem_r * (0.68 + 1.5 * smoothstep(0.55, 1.0, h01) * smoothstep(0.55, 1.0, h01) + 1.6 * (1.0 - smoothstep(0.0, 0.2, h01)));
+	float rs = stem_r * (0.68 + 1.5 * smoothstep(0.55, 1.0, h01) * smoothstep(0.55, 1.0, h01) + 1.0 * (1.0 - smoothstep(0.0, 0.2, h01)));
 	float stem = max(length(sxz) - rs, max(-m.y, m.y - cap_h));
 	if (stem_r <= 0.0) { stem = 1e5; }
 	// the base surge: a low rolling ring of dust, and the dust it leaves inside it
-	float surge = min(sd_torus(m - vec3(0.0, surge_r * 0.45, 0.0), surge_R, surge_r, 0.7),
-		sd_ellipsoid(m, vec3(surge_R * 0.9, surge_r * 0.55, surge_R * 0.9)));
+	float s_ring = sd_torus(m - vec3(0.0, surge_r * 0.45, 0.0), surge_R, surge_r, 0.7);
+	float s_in = sd_ellipsoid(m, vec3(surge_R * 0.9, surge_r * 0.55, surge_R * 0.9));
+	float surge = min(s_ring, s_in);
 	if (surge_R <= 0.0) { surge = 1e5; }
 	float body = smin(cap, stem, 22.0);
 	float part = 0.0;
 	if (stem < cap && stem < surge) { part = 1.0; }
 	if (surge < body) { part = 2.0; }
 	float d = min(body, surge);
-	pa = 1.0;
+	pa = part > 1.5 ? (s_in < s_ring ? surge_in : surge_out) : 1.0;
 	// the condensation: the collar a flat ring round the stem, the ice cap a
 	// thin smooth shell over the top of the cloud
 	if (collar_a > 0.0) {
@@ -117,9 +127,18 @@ vec3 shape(vec3 m, out vec3 nq, out float pa) {
 		float sk = sd_torus(m - vec3(0.0, 4.0, 0.0), shock_R, 9.0, 0.6);
 		if (sk < d) { d = sk; part = 4.0; pa = shock_a; }
 	}
+	if (fall_a > 0.0) {
+		float yb = cap_h - ring_r * 0.5;
+		float k = clamp(1.0 - m.y / max(yb, 1.0), 0.0, 1.0);  // 0 under the cap, 1 at the ground
+		vec2 fq = m.xz - drift.xz - fall_dir.xz * (ring_R * 0.5 + k * 150.0);
+		float fall = max(length(fq) - (ring_R * 0.8 + k * 45.0), max(-m.y, m.y - yb));
+		if (fall < d) { d = fall; part = 5.0; pa = fall_a; }
+	}
 	// what's hot: the core of the cap, the bottom of the ring where it's fed
 	float t = heat * clamp(1.0 - length(q * vec3(1.0, 1.5, 1.0)) / (ring_R + ring_r * 1.1), 0.0, 1.0);
 	nq = part < 0.5 ? q : (part < 1.5 ? vec3(sxz.x, m.y - age * 9.0, sxz.y) : m * vec3(1.0, 1.0, 1.0) - normalize(vec3(m.x, 0.0, m.z) + 0.001) * age * 6.0);
+	// (fallout falls in streaks: its pattern stretched up and down, sliding down)
+	if (part > 4.5) { nq = vec3(m.x * 1.8, m.y * 0.12 + age * 2.2, m.z * 1.8); }
 	if (part > 2.5) { t = 0.0; }
 	return vec3(d, t, part);
 }
@@ -162,7 +181,7 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	vec3 sh = shape(m, nq, pa);
 	dist = sh.x;
 	part = sh.z;
-	float soft = part > 3.5 ? 4.0 : (part > 2.5 ? 5.0 : (part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06)));
+	float soft = part > 4.5 ? 18.0 : part > 3.5 ? 4.0 : (part > 2.5 ? 5.0 : (part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06)));
 	if (sh.x > soft * 3.0) { return vec2(0.0, 0.0); }
 	float n;
 	float w = 1.0;
@@ -195,7 +214,7 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 		dens = clamp((base - e) / max(1.0 - e, 0.05) * 1.25, 0.0, 1.0);
 	}
 	dens = dens * dens * (3.0 - 2.0 * dens);
-	dens *= part > 3.5 ? 0.7 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 : 1.0));
+	dens *= part > 4.5 ? 0.05 * pa : part > 3.5 ? 0.5 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 * pa : 1.0));
 	// the shock front's shell: a thin white skin of condensed air racing out
 	if (shell_a > 0.0) {
 		float sd = abs(length(m - vec3(0.0, 6.0, 0.0)) - shell_r) - 3.0;
@@ -255,6 +274,15 @@ void fragment() {
 	float base_step = clamp(total / float(steps), 1.6, 3.5);
 	float travelled = base_step * ign(FRAGCOORD.xy);
 	vec3 sun_l = normalize(sun_dir);
+	// the violet halo: how close the ray comes to the fireball, and how much air it crosses there
+	vec3 halo = vec3(0.0);
+	if (ion > 0.0) {
+		vec3 oc = start_m - vec3(0.0, cap_h, 0.0);
+		float tc = clamp(-dot(oc, dir_m), 0.0, total);
+		float hr = ring_R + ring_r;
+		float dmin = length(oc + dir_m * tc);
+		halo = vec3(0.5, 0.36, 1.0) * ion * exp(-max(0.0, dmin - hr * 0.8) / (hr * 0.7)) * 2.0;
+	}
 	vec3 col = vec3(0.0);
 	float trans = 1.0;
 	for (int i = 0; i < 480; i++) {
@@ -292,6 +320,7 @@ void fragment() {
 			if (part > 0.5) { albedo = mix(dust_col * 0.95, smoke_col * 0.7, smoothstep(0.1, 0.9, m.y / max(cap_h, 1.0))); }
 			if (part > 1.5) { albedo = dust_col * (0.65 + 0.5 * smoothstep(0.2, 0.8, noise_at(m * 0.5))) * (0.75 + 0.35 * clamp(m.y / (surge_r * 1.5), 0.0, 1.0)); }
 			if (part > 2.5 && part < 3.5) { albedo = CONDENSED; }
+			if (part > 4.5) { albedo = vec3(0.34, 0.31, 0.28); }
 			vec3 lit = albedo * (sun_col * sun_energy * sun_t * mix(0.5, 1.5, powder) * 1.5 + amb_col * amb_energy * (0.25 + 0.75 * sky) * (0.35 + 0.45 * up));
 			// the fireball's light on the underside of its own smoke
 			float under = exp(-length(m - vec3(drift.x, cap_h, drift.z)) / (ring_R + ring_r + 40.0));
@@ -304,7 +333,9 @@ void fragment() {
 		}
 		travelled += stride;
 	}
-	float alpha = 1.0 - trans;
+	// (the halo is in the air round the fireball, seen through whatever cloud is in front)
+	col += halo * trans;
+	float alpha = 1.0 - trans * (1.0 - clamp(dot(halo, vec3(0.1)), 0.0, 0.4));
 	if (alpha < 0.003) { discard; }
 	ALBEDO = col / alpha;
 	ALPHA = alpha;

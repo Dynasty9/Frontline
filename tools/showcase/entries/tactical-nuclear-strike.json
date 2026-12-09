@@ -2,12 +2,12 @@
   "entry": "changelog/unreleased/tactical-nuclear-strike.md",
   "summary": "A researchable tactical nuclear strike: a ten-second warning for both sides, a fireball, blast and fallout, squads that run from it, and a mushroom cloud.",
   "medium": "motion",
-  "stage": "The nuke scenario (seed 1) on the developer PC, framed from a safe distance; stills at 0.15, 2, 5 and 8 s after the burst, a 30 s clip from just before it",
-  "rationale": "A new effect that is all motion: the clip shows the flash, the shock wave lifting dust off the ground, the fireball lifting into a rolling cap under its ice veil, the collar round the stem and the brown pall settling over the field; four stills pick out the moments for readers who do not play it. The gameplay is covered by tests and described in text.",
-  "source_ref": "claude/project-thread-v8c39j (third look pass); Godot 4.7.2 Forward+, High preset, RTX 3090",
+  "stage": "The nuke scenario (seed 1): a hamlet round ground zero. The clip's camera (FL_DEBUG_NUKE_CAM) starts 230 m out for the flash and shock, pulls back for the cloud and comes down over the ruins; stills from the clip at 0.15, 2, 5 and 12 s after the burst, and an aerial before/after pair",
+  "rationale": "A new effect that is all motion, and what it does to the things it hits: the clip shows the flash and violet ionisation glow, the shock wave over the hamlet, the cloud, the fallout and the ruins under it, with the camera-speckle that stands in for radiation; the before/after pair shows the destruction plainly.",
+  "source_ref": "claude/project-thread-v8c39j (fourth look pass: targets and radiation); Godot 4.7.2 Forward+, High preset, RTX 3090",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+ on an RTX 3090, High preset (tools/launch.py look), 1600x900 at 30 fps",
-    "scenario": "--scenario=nuke --seed=1 --nohud",
+    "scenario": "--scenario=nuke --seed=1 --nohud --focus=0,-40 --cam-yaw=0.6 (clip: FL_DEBUG_NUKE_CAM=1 --zoom=230 --pitch=9; before/after: --zoom=200 --pitch=-25 at 9.5 and 54.5 s)",
     "video": "Movie writer, 30 s, muted, VP9 at 1.5 Mbit/s"
   },
   "validation": [
@@ -17,37 +17,48 @@
   ],
   "limitations": [
     "The dust wall is a fairly even band; the billows are soft rather than sharply sculpted.",
-    "The collar of condensation is a smooth, thin ring rather than a torn sheet."
+    "The collar of condensation is a smooth, thin ring rather than a torn sheet.",
+    "The after shot is hazy: the settling dust and the fallout veil the ruins."
   ],
   "sources": [
     {
+      "file": "changelog/unreleased/tactical-nuclear-strike/before.jpg",
+      "sha256": "97534dac9bc63750454b2cc626d4cccfe9b818a608c12da1639fbe405a50cf1e",
+      "caption": "The hamlet before the strike."
+    },
+    {
+      "file": "changelog/unreleased/tactical-nuclear-strike/after.jpg",
+      "sha256": "f5a7a738e2b6acaa4ee429edd8bf824d66db6337c4cb808513ba9912ac76592a",
+      "caption": "The same view half a minute after."
+    },
+    {
       "file": "changelog/unreleased/tactical-nuclear-strike/flash.jpg",
-      "sha256": "6c673942c36a80f0067d913eccfbec0470002afe93cea8bfbf372e0b6d04526f",
-      "caption": "The first instant: the flash washes out the sky."
+      "sha256": "dae9d7737850dcebad6ff51c6432a3c5968287fc234ee43e074feb6ddb9a2b26",
+      "caption": "The first instant: the flash and the violet glow."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/shockwave.jpg",
-      "sha256": "22d5f6f129d8b086107a95a9c66b7f10d916357246a9b1ee2cd572fbb3ab0545",
+      "sha256": "4f30d377c289f62a30860c37b0f23b9e9ad79739f9dc68ba689d8f2e10791201",
       "caption": "Two seconds on: the shock wave's dust wall."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/fireball.jpg",
-      "sha256": "2b5e64057b601248c3cce375b6b6b22222a4f56de5b2de4bad062a6850c85fdb",
-      "caption": "Five seconds on: the fireball lifting over the dust wall."
+      "sha256": "5fb6d0d7ab3d3126bce280e8a5b80f8b5a1fdef39abf379fa23572370325f1f6",
+      "caption": "Five seconds on: the fireball lifting."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/mushroom.jpg",
-      "sha256": "4359206915e7b0ce277991aac92a3e6e2a84d55c3ea5ecef896cad81e798f49e",
-      "caption": "Eight seconds on: the cap over its stem."
+      "sha256": "a379a7c410a4a886cd5d7b287347108837efb8a111c415743ccd7bb40141fd7f",
+      "caption": "Twelve seconds on: the cap over its stem."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke.webm",
-      "sha256": "39eeba86eaf0bafcb2b2e781583a6735b90167249431b486abeb0bd5c1c6f4fa",
+      "sha256": "5fa5378f099897d44d61a4c29fb4d9ac396508434793d8a09b529cf378e43618",
       "caption": "Half a minute from just before the burst."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke-poster.jpg",
-      "sha256": "7d917ab6ec762d08e20716d02105bb8039126e2dd3357015a7554a00bb266d75",
+      "sha256": "5e897f38f40f9483bf9fd5c8e1043946544491a3e5523d3caef9652ca2390e15",
       "caption": "The clip's poster, six seconds after the burst."
     }
   ],

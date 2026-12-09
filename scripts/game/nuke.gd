@@ -26,7 +26,8 @@ const FALLOUT_R := 85.0  # the poisoned ground round ground zero
 const FALLOUT_T := 150.0  # how long it stays poisoned (s)
 const RAD_DPS := 6.0  # what a minute on ground zero takes out of a man, a second, at first
 const RAD_EVERY := 2.0  # (s) how often the dose is counted
-const LAUNCH_BACK := 900.0  # how far behind the lines the missile comes from
+const LAUNCH_BACK := 900.0
+const TREE_REACH := 1.6  # trees are blown down this much further out than the blast ring  # how far behind the lines the missile comes from
 
 ## What a burst batters but never brings down: a side's headquarters and the
 ## towns' dumps (a strike on the HQ would otherwise end a battle on its own),
@@ -99,10 +100,15 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 		else:
 			v.explosion_hit(p, {"dmg": 2200.0, "radius": BLAST_R, "veh_mult": 1.0, "size": 6.0, "team": team, "by": by})
 	# the buildings: flattened in the fireball, holed and burning in the blast ring
-	for st: Structure in world.structures_near(p, BLAST_R + 4.0):
+	for st: Structure in world.structures_near(p, BLAST_R * TREE_REACH + 4.0):
 		if st.gone:
 			continue
 		var sd: float = Defs.flat(st.position - p).length() - st.radius * 0.5
+		# (a tree is blown down well beyond where a house still stands)
+		if st.skind == "tree" and sd < BLAST_R * TREE_REACH:
+			st.hit_from = p
+			st.take_damage(st.max_hp * 2.0 + 500.0, null)
+			continue
 		if sd > BLAST_R:
 			continue
 		st.hit_from = p
@@ -115,7 +121,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			st.take_damage(sdmg, null)
 	for st: Structure in world.structures_near(p, BLAST_R):
 		if not st.gone and st.skind in ["car", "crates"]:
-			st.toss_from(p, 6.0)
+			st.toss_from(p, 22.0)  # (thrown as a shell's blast throws them a few metres off)
 	for dr: Drone in world.drones.duplicate():
 		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
 			dr.shot_down()

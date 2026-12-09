@@ -1816,10 +1816,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     the screen for a blink and lights the field, then one ray-marched volume (`nuke_volume.gdshader`): the fireball
     swelling and lifting as it cools from white through orange to smoke, turning into a billowing cap that rolls
     round itself over a glowing underside, the stem it draws up, the base surge of dust and the shock shell racing out,
+    a violet glow in the air round the fireball for its first second or two (the burst's gamma rays ionising it),
     a low wall of dust thrown up where the shock wave crosses the ground, a smooth veil of ice over the cap for its
-    first seconds and a ragged collar of condensation round the stem, then a brown pall of dust that hazes and dulls
-    the whole field for a minute or two (`Atmosphere.fallout_haze`), a crater and burnt grass, the long roll of the
-    bang and the ground shaking when the sound arrives. Scenario `nuke`.
+    first seconds and a ragged collar of condensation round the stem, the dust inside the surge settling out over
+    the next quarter-minute, a grey curtain of fallout trailing downwind out of the cap, then a brown pall of dust
+    that hazes and dulls the whole field for a minute or two (`Atmosphere.fallout_haze`), the grass burnt off round
+    ground zero and scorched far beyond it, trees blown down out to 1.6 times the blast ring, the long roll of the
+    bang and the ground shaking when the sound arrives. Radiation itself can't be seen, so it's shown as it shows
+    on a camera: white specks snowing over the picture, a storm of them at the burst and a drizzle while the
+    camera is over the poisoned ground, with a Geiger counter ticking faster the hotter it is (off with Reduce
+    Motion). Scenario `nuke`: a hamlet round ground zero (houses, parked cars, a few vehicles, trees) to show
+    what it does; `FL_DEBUG_NUKE_CAM=1` flies the changelog clip's camera.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.

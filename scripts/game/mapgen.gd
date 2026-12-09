@@ -659,6 +659,24 @@ func scenario(sname: String) -> void:
 			_spawn("mg_nest", Vector3(-10, 0, -22), PI, 1, {"built": true})
 			r.spawn_squad("rifle_squad", 0, a, Vector3(30, 0, 30)).order_defend(Vector3(30, 0, 30), Vector3(0, 0, -1))
 			r.spawn_squad("rifle_squad", 0, a, Vector3(-20, 0, 180)).order_defend(Vector3(-20, 0, 180), Vector3(0, 0, -1))
+			# and a hamlet round the spot to show what it does: houses, parked
+			# cars, a few vehicles and the trees about them, the near ones inside
+			# the blast ring (flattened, thrown, burning), the far ones outside
+			var gz := Vector3(0, 0, -40)
+			for i in 8:
+				var ha := TAU * (float(i) + 0.35) / 8.0
+				_house(gz + Vector3(cos(ha), 0, sin(ha)) * (50.0 if i % 2 == 0 else 64.0), 8.0, 6.0, 0.0, 1.0 if sin(ha) < 0.0 else -1.0, false, 0.0)
+			for i in 5:
+				var ha := TAU * (float(i) + 0.1) / 5.0
+				_house(gz + Vector3(cos(ha), 0, sin(ha)) * 112.0, 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			for i in 10:
+				var ca := TAU * (float(i) + 0.8) / 10.0
+				_spawn("car", gz + Vector3(cos(ca), 0, sin(ca)) * (36.0 + 7.0 * float(i % 4)), ca + 0.4 * float(i % 3), -1, {"variant": i % 4})
+			for i in 26:
+				var ta := TAU * (float(i) * 0.618)
+				_spawn("tree", gz + Vector3(cos(ta), 0, sin(ta)) * (42.0 + float(i) * 4.0), float(i) * 1.3, -1)
+			for vp: Array in [["humvee", Vector3(-44, 0, -12)], ["humvee", Vector3(40, 0, -70)], ["tank", Vector3(-30, 0, -95)]]:
+				world.spawn("vehicle", {"vkind": vp[0], "team": 1, "owner": b, "pos": vp[1], "yaw": 0.7}).order_stop()
 			r.upgrades[0]["c_nuke"] = true
 			if not world.settings.get("static", false):
 				r.call_support(-1, 0, "nuke", Vector3(0, 0, -40))

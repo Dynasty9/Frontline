@@ -34,7 +34,9 @@ scenarioTests([
       f.atLeast("nuke_burst", 1, "it burst");
       const rebels = await f.soldiers({ team: 1 });
       assert.ok(rebels.filter(out).length >= 12, `the cells were caught (${rebels.filter(out).length} of 18 out of the fight)`);
-      assert.deepEqual((await f.vehicles({ team: 1 })).filter((v) => v.kind !== "truck").map((v) => v.kind), [], "the technical is gone");
+      // (the tank 60 m out is only battered: armour outside the fireball can live through it)
+      const light = (await f.vehicles({ team: 1 })).filter((v) => v.kind !== "truck" && v.kind !== "tank");
+      assert.deepEqual(light.map((v) => v.kind), [], "the technical and the humvees in the blast ring are gone");
       const watchers = (await f.soldiers({ team: 0 })).filter((s) => s.pos[1] > 150);
       assert.ok(watchers.length >= 5 && watchers.every((s) => s.life === "ALIVE"), "the squad watching from 220 m is untouched");
     },

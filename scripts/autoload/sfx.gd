@@ -171,6 +171,7 @@ func _recipes() -> Array:
 		["launch", _whoosh],
 		["thud", _thud],
 		["click", _click],
+		["geiger", _geiger],
 		["squelch", _squelch],
 		["objective", _chime.bind([660.0, 880.0])],
 		["objective_done", _chime.bind([660.0, 880.0, 1320.0])],
@@ -1113,6 +1114,18 @@ func _click(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in n:
 		var t := float(i) / RATE
 		s[i] = sin(TAU * 1600.0 * t) * exp(-t * 120.0) * 0.5
+	return _wav(s)
+
+
+## A Geiger counter's tick: the tube discharging, a hard click with a little
+## ring to it - one for each particle it counts.
+func _geiger(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.012 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		s[i] = ((rng.randf() * 2.0 - 1.0) * 0.6 + sin(TAU * 3400.0 * t) * 0.4) * exp(-t * 900.0) * 0.8
 	return _wav(s)
 
 
