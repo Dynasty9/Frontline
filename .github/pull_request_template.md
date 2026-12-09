@@ -1,3 +1,5 @@
+<!-- Title: what changes, in plain words a player (or, for tooling, a maintainer) follows. No code names or jargon (AGENTS.md, "Commits and pull requests"). -->
+
 ## What changed
 
 <!-- What does this change, and why? -->
@@ -10,11 +12,11 @@
 
 ## Presentation
 
-<!-- One player-facing outcome, followed by the medium that actually demonstrates it.
-Use the changelog-presentation skill and tools/showcase stages. Stills for layout;
-WebM + poster for motion; user-started audio for sound; evidence or text for invisible changes.
-Record the source ref, scenario/seed and timing. Explain any current-build reenactment. -->
+<!-- What will a player notice? Lead with ONE piece of evidence (changelog/README.md, "Pictures and clips"):
+a WebM clip for anything that moves or plays differently, or a matched before and after for a change to how
+one view looks. Text for fixes and speed-ups nobody can see. Render it on the reference PC's GPU
+(RTX 3090, Forward+, High), never in the cloud or in software, and say so in rendered_on. -->
 
 - [ ] Changelog overview is understandable without opening the details
-- [ ] Media is legible at embedded size, with captions and a non-autoplay alternative
+- [ ] One clip or one before and after, rendered on a real GPU, legible at embedded size
 - [ ] Presentation inventory and changelog validation pass

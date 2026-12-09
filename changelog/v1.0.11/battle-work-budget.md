@@ -1,5 +1,5 @@
 +++
-title = "Less repeated work in large battles"
+title = "Large battles waste less effort"
 summary = "Large battles avoid repeated scenery and visibility work while keeping the battlefield responsive."
 kind = "improved"
 

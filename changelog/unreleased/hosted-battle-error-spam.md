@@ -1,6 +1,6 @@
 +++
-title = "No more warning spam and colour mix-ups in hosted battles"
-summary = "Netting, hedges and wire fences merged with other scenery no longer make the engine log a warning for every such object, which slowed hosted battles. Their colours are now right too, and vehicles are built without waiting on the graphics card."
+title = "Hosted battles run smoother"
+summary = "Hosting a battle no longer slows down under a flood of hidden warnings about hedges, camouflage netting and wire fences, and those now show their proper colours."
 kind = "fixed"
 +++
 

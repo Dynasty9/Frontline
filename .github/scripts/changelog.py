@@ -48,6 +48,10 @@ KIND_ORDER = list(KINDS)
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_IMAGE = 1_500_000
 MAX_VIDEO = 15_000_000
+# what one change may lead with (changelog/README.md, "Pictures and clips")
+MAX_VIDEOS = 1
+MAX_COMPARISONS = 2
+MAX_SCREENSHOTS = 1
 # what the game is made of: the same list as the release workflow's
 GAME = re.compile(r"^(scripts/|assets/|project\.godot$|main\.tscn$|export_presets\.cfg$|icon\.svg$)")
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -150,6 +154,9 @@ def read_entry(path: Path) -> dict:
         if not pair["caption"]:
             problems.append("comparisons need a caption saying what changed between the two pictures")
         entry["comparisons"].append(pair)
+    unreleased = path.parent.resolve() == UNRELEASED.resolve()
+    if unreleased and "layout_comparison" in meta:
+        problems.append("layout_comparison is no longer shown to players: put changelog layout reviews in the pull request")
     layout = meta.get("layout_comparison")
     if layout is not None:
         if not isinstance(layout, dict):
@@ -168,9 +175,32 @@ def read_entry(path: Path) -> dict:
             if not str(layout.get("caption", "")).strip():
                 problems.append("layout_comparison needs an explanatory caption")
             entry["layout_comparison"] = {key: str(layout.get(key, "")) for key in ["before", "after", "caption"]}
+    if unreleased:
+        problems += lead_problems(entry, unreleased)
     if problems:
         raise EntryError(f"{rel(path)}:\n  - " + "\n  - ".join(problems))
     return entry
+
+
+def lead_problems(entry: dict, unreleased: bool) -> list[str]:
+    """A change leads with one piece of evidence a player can follow (changelog/README.md, "Pictures and clips"):
+    one clip, or a before and after (two at most), or, for a still change with nothing to compare, one picture."""
+    problems = []
+    videos, comparisons, shots = entry["videos"], entry["comparisons"], entry["screenshots"]
+    if len(videos) > MAX_VIDEOS:
+        problems.append("one clip per change: keep the [[videos]] block that shows the change best and cut the rest")
+    if len(comparisons) > MAX_COMPARISONS:
+        problems.append(f"at most {MAX_COMPARISONS} [[comparisons]]: keep the before and after that teaches the change best")
+    if len(shots) > MAX_SCREENSHOTS:
+        problems.append("one picture per change: a gallery of screenshots doesn't show a player what changed; "
+                        "use a clip or a before and after instead")
+    if shots and (videos or comparisons):
+        problems.append("a [[screenshots]] picture is only for a change with no clip and no before and after: cut it")
+    if unreleased:
+        for v in videos:
+            if Path(v.get("file", "")).suffix.lower() != ".webm":
+                problems.append(f"{v.get('file')}: new clips are WebM (VP9), recorded on a real graphics card")
+    return problems
 
 
 def read_dir(d: Path) -> list[dict]:

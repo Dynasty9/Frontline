@@ -1,5 +1,5 @@
 +++
-title = "Less work before the main menu"
+title = "The main menu appears sooner"
 summary = "The operation, mission, service record and insignia panels are built the first time you open them and reused on later visits."
 kind = "improved"
 +++

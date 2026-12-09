@@ -554,8 +554,10 @@ func _ready() -> void:
 	elif args.has("scenario") or args.has("aivai") or (args.has("mission") and not args.has("host")):
 		start_local(args)
 	elif args.has("host"):
-		if args.has("list"):
-			await Online.host(port, int(args.get("team", 0)), false)
+		if args.has("list") or args.has("relay"):
+			# (--relay: the battle's simulation in a process of its own, as
+			# the menu hosts it)
+			await Online.host(port, int(args.get("team", 0)), false, Callable(), args.has("relay"))
 		else:
 			Net.host_game(port, int(args.get("team", 0)))
 		var cfg := {"ai_allies": args.has("ai-allies"), "verbose": args.has("verbose"), "debug_trucks": args.has("debug-trucks"),
@@ -571,7 +573,7 @@ func _ready() -> void:
 		if args.has("max-players"):
 			cfg["max_players"] = int(args["max-players"])
 		if args.has("password"):
-			Net.password = String(args.password)
+			Net.set_password(String(args.password))
 			cfg["locked"] = true
 		cfg["map_size"] = int(args.get("map-size", 1024))
 		Net.configure(cfg)

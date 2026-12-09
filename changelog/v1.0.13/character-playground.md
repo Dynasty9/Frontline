@@ -1,5 +1,5 @@
 +++
-title = "Playable character animation playground"
+title = "Walk a soldier yourself in the animation playground"
 summary = "Walk the SWAT preview over varied terrain, work, reload and inspect every available animation."
 kind = "new"
 

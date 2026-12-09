@@ -194,6 +194,7 @@ func _tab_rows(key: String) -> Array:
 				["option", "fps_cap", "Frame rate limit", Settings.LABELS.fps_cap, ""],
 				["slider", "fov", "Field of view", [35.0, 75.0, 1.0], "Camera lens angle.", "deg"],
 				["option", "perf", "Performance overlay", Settings.LABELS.perf, "From a simple FPS counter to a full breakdown of the frame. Its key (F3 to begin with) cycles it."],
+				["check", "ping", "Ping", null, "In a battle, the time a word takes to reach the host and come back, beside the frame rate. LOCAL is a solo battle's own simulation on this computer, HOST a battle you host. A lag warning and a notice if the host stops answering show whether or not this is on."],
 			]
 		"interface":
 			return [
@@ -205,6 +206,7 @@ func _tab_rows(key: String) -> Array:
 				["check", "hud_hide", "Hide side lists", null, "The order of battle, fire missions and log stay out of sight while you look at the battle; move the cursor to the left or right edge to bring them up. The minimap, the status line and objectives are always shown, and warnings and squads that are newly pinned or broken still show."],
 				["check", "hud_calm", "Quiet side panels", null, "With panels shown: the order of battle and the fire missions step back while you look at the battle, and come up as the cursor goes to them."],
 				["check", "cover_preview", "Cover preview", null, "Pips under the cursor showing the cover each man will take (green heavy, yellow light, red exposed)."],
+				["check", "adviser", "Adviser", null, "In Play vs AI: suggested objectives (the nearest towns to take) and a quiet word when supply sits unspent, squads stand idle or a FOB is under attack. It stops suggesting once you hold a few towns."],
 				["check", "coop_show", "Co-commanders' views and cursors", null, "In co-op: where the other commanders on your side are looking, their cursors, what they've selected and what they're lining up, in their colours. (Pings and the Command Net show either way.)"],
 				["check", "reduce_motion", "Reduce motion", null, "Panels cut straight in instead of typing or counting on, and warnings don't flicker."],
 				["head", "", "Camera"],

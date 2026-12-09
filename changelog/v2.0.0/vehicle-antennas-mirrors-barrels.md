@@ -1,5 +1,5 @@
 +++
-title = "Shared antennas, mirrors and hollow gun barrels"
+title = "Swaying antennas, real mirrors and hollow gun barrels"
 summary = "Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves."
 kind = "improved"
 
