@@ -70,9 +70,16 @@ func _sample_report(values: Array[float]) -> Dictionary:
 		return {"count": 0}
 	var sorted := values.duplicate()
 	sorted.sort()
+	# how many frames miss 60 FPS (and by how much): a steady frame rate is
+	# judged by its slow frames, not its median
+	var over := {"16.7": 0, "20": 0, "33.3": 0, "50": 0}
+	for v: float in sorted:
+		for limit: String in over:
+			if v > float(limit):
+				over[limit] += 1
 	return {"count": sorted.size(), "p50_ms": sorted[sorted.size() / 2],
 		"p95_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.95) - 1)],
-		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back()}
+		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
 
 
 ## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
@@ -1344,6 +1351,7 @@ func _process(_dt: float) -> void:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 				if _anatomy == null:
 					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					_anatomy.world = world
 					add_child(_anatomy)
 				_anatomy.clear()
 				_anatomy.recording = true
@@ -1376,6 +1384,7 @@ func _process(_dt: float) -> void:
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
 				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
+				"worst_frames": _anatomy.worst if _anatomy != null else [],
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
