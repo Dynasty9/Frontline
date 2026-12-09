@@ -1,0 +1,59 @@
+{
+  "entry": "changelog/unreleased/fire-smoke-kinds.md",
+  "summary": "Smoke now looks like what is burning: black off vehicles, grey-brown off houses, pale off trees and hedges, a thin tan haze off grass fires.",
+  "medium": "motion",
+  "stage": "Off-screen game recordings and stills on a real GPU (tools/launch.py look): fire scenario seed 3 at dusk, burn scenario seed 3 by day, fixed cameras, matched before/after stills",
+  "rationale": "The request was that each kind of fire smokes as it would in life: a clip shows the smoke moving and matched stills compare each kind against the old look.",
+  "source_ref": "this branch at 52e69ca (code) rendered at 71cfd6d; Godot 4.7.2 Forward+ (Vulkan), NVIDIA RTX 3090, High preset (look)",
+  "before_ref": "953001e (PR 522 head, the branch base) rendered with the same commands",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look), --fixed-fps 30",
+    "field": "--scenario=fire --seed=3 --focus=12,-30 --zoom=40 --shot-at=20 --nohud (1600x900)",
+    "grass": "--scenario=fire --seed=3 --focus=2,-24 --zoom=22 --shot-at=16 --nohud (1600x900)",
+    "vehicles": "--scenario=burn --seed=3 --mood=day --focus=0,-12 --zoom=34 --shot-at=14 --nohud (1600x900)",
+    "video": "movie writer: fire scenario wide framing 10-20 s, then burn --mood=day vehicles framing 6-16 s; VP9 CRF 38, 1280x720, no audio"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "typing, ground scenario and unit tests pass (two route_graph unit tests fail on the base branch too)",
+    "RTX 3090 renders: no SCRIPT, SHADER or Parse errors"
+  ],
+  "limitations": [
+    "Two review rounds: the first after-renders (pale vehicle smoke, clumpy grass smoke) were tuned before these were taken."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/field-after.jpg",
+      "sha256": "dfc7cac96178bce3e3151aa768a2b36c60fdd1119e8d5e9ec90099de10a5df3b"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/field-before.jpg",
+      "sha256": "d24a9a2c36070932c144915bcaab9aa2142c0c5e5a7f83064e3ec26bda00a72e"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/grass-after.jpg",
+      "sha256": "59825748165287f182d859e2d921b18d96a5cb3d427c20cbd344b2c6953fb0f6"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/grass-before.jpg",
+      "sha256": "837d6097ffebdae235cdbc1f8f28b0ddcd8ed26c91ddcf34a616e0213600d9ad"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/smoke-poster.jpg",
+      "sha256": "0f39c99dc161f75662c413fc4e3fe7d894ed1dbe0f017b7871272c99dcf38482"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/smoke.webm",
+      "sha256": "bf8cf77c4320733b0cf95e0f64b78a3a8c61626520845a9dccba4289256bbe80"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/vehicles-after.jpg",
+      "sha256": "47f30e4ddb130dcd93231ff0611f1491f0f08a7c142be73aeab7991e501cb61e"
+    },
+    {
+      "file": "changelog/unreleased/fire-smoke-kinds/vehicles-before.jpg",
+      "sha256": "b7fcd4925f865104c3b5574203fa197688be5aad1e716cd4f5e9facdf34e1767"
+    }
+  ],
+  "output": null
+}
