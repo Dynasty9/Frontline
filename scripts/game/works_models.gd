@@ -411,6 +411,12 @@ static func _wire(model: Node3D, L: float, rebel: bool, rng: RandomNumberGenerat
 	# the Coalition's dull issue wire; the Rebels' has been out in the rain for years
 	Mats.apply(coil, "wire_rust" if rebel else "wire_military")
 	coil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# (strands a few millimetres thick: past a hundred and fifty metres the
+	# whole coil is under a pixel, and simplified it would only tangle; the
+	# pickets' distant mesh carries on beyond)
+	coil.visibility_range_end = 150.0
+	coil.visibility_range_end_margin = 20.0
+	coil.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	# pickets along both rows, staggered: steel U-pickets (or cut stakes),
 	# driven in at a slight lean, the strand wired to their tops
 	for row in 2:
