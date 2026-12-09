@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/website-footage-on-demand.md",
+  "summary": "Homepage footage loads as you scroll.",
+  "medium": "text",
+  "stage": "web/src/components/footage.stories.tsx",
+  "rationale": "Compared poster requests on fresh Chromium visits to both production builds at 1280×720, without scrolling. The scrolling story also checks the poster, playback threshold and retained source.",
+  "source_ref": "c3b503e3",
+  "sources": [],
+  "output": null
+}

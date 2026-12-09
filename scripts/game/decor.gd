@@ -26,7 +26,7 @@ const BREAKABLE := {
 	"bins": [Vector3(1.3, 1.0, 0.75), 25.0], "pots": [Vector3(1.2, 0.5, 0.45), 15.0],
 	"bike": [Vector3(0.5, 1.0, 1.7), 15.0], "garden_set": [Vector3(1.7, 1.0, 1.7), 30.0], "kennel": [Vector3(0.75, 0.85, 0.95), 40.0],
 	"wares": [Vector3(1.6, 1.0, 1.0), 30.0], "graves": [Vector3(3.6, 1.1, 0.5), 120.0], "shed": [Vector3(2.4, 2.3, 1.9), 120.0], "trampoline": [Vector3(3.3, 0.9, 3.3), 40.0],
-	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.2, 0.85, 0.2), 60.0],
+	"planter": [Vector3(1.2, 1.1, 1.2), 400.0], "bollard": [Vector3(0.22, 1.05, 0.22), 60.0],
 	"stall": [Vector3(2.6, 2.3, 1.5), 80.0], "fence": [Vector3(2.0, 1.1, 0.15), 40.0],
 	"clothesline": [Vector3(4.0, 1.9, 0.9), 20.0], "flagpole": [Vector3(0.2, 8.0, 0.2), 60.0],
 	"transformer": [Vector3(1.2, 1.45, 0.7), 400.0], "hay": [Vector3(2.7, 1.3, 1.3), 200.0],
@@ -60,6 +60,13 @@ var _chunk_lights := {}  # key -> [positions]
 var _veh_t := 0.0
 var _vpos := {}  # vehicle -> where it was at the last check
 var rng := RandomNumberGenerator.new()
+
+
+## The seed of the `i`th piece's look (its generator is reseeded with it before
+## the piece is built, every time it is), so a piece looks the same every
+## rebuild, and a view can tell what a piece will look like.
+static func piece_seed(i: int) -> int:
+	return 90210 + i * 7919
 
 
 ## lazy: a joining player's (whose loading screen waits on it): only what the
@@ -202,7 +209,7 @@ func _chunk_run(until: int) -> bool:
 		h.rotation.y = e[2]
 		n.add_child(h)
 		_at = Transform3D.IDENTITY * h.transform
-		rng.seed = 90210 + i * 7919  # the same look every rebuild
+		rng.seed = piece_seed(i)  # the same look every rebuild
 		_make(h, e[0], e[3])
 	_cur_open = false
 	_cur_node = null
@@ -384,7 +391,7 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	if world.phys:
 		var h := Node3D.new()
 		add_child(h)
-		rng.seed = 90210 + i * 7919
+		rng.seed = piece_seed(i)
 		_glow = SurfaceTool.new()  # a fallen lamp is dark
 		_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_lights = []
@@ -474,7 +481,7 @@ var _at := Transform3D.IDENTITY
 ## One part with a procedural surface, optionally tinted to a colour, placed
 ## in the piece (`xf`, else at p turned by rot).
 ## cut: paving, holed where the ground under it is cratered or dug out.
-func _m(mesh: Mesh, kind: String, p: Vector3, col = null, rot := Vector3.ZERO, shadow := true, cut := false, xf: Variant = null) -> void:
+func _m(mesh: Mesh, kind: String, p: Vector3, col: Variant = null, rot := Vector3.ZERO, shadow := true, cut := false, xf: Variant = null) -> void:
 	var local: Transform3D = xf if xf is Transform3D else Mats.place(p, rot)
 	if cut and (mesh is BoxMesh or mesh is BevelMesh):
 		mesh = _paving_mesh(mesh, local)
@@ -577,14 +584,7 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 				quad = [[e0, top], [e1, 0.0], [e1, top], [e0, top], [e0, 0.0], [e1, 0.0]]
 			for q in quad:
 				lay.call(q[0], q[1], out)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(vertices)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(normals)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
-	return mesh
+	return Res.triangles(PackedVector3Array(vertices), PackedVector3Array(normals))
 
 
 ## A subdivided box's arrays, kept by its size and subdivisions: a primitive
@@ -728,7 +728,7 @@ func _leaf(r: float, p: Vector3, col: Color, shadow := true) -> void:
 
 
 ## A straight member between two local points (legs, braces, chains, rails).
-func _beam(a: Vector3, b: Vector3, t: float, kind: String, col = null, shadow := true) -> void:
+func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, shadow := true) -> void:
 	var d := b - a
 	var L := d.length()
 	if L < 0.001:
@@ -755,7 +755,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 		"road_marker":
 			_m(Res.box(Vector3(0.12, 0.95, 0.16)), "paint", Vector3(0, 0.475, 0), Color(0.73, 0.72, 0.65))
 			_m(Res.box(Vector3(0.125, 0.22, 0.165)), "metal_dark", Vector3(0, 0.73, 0), Color(0.06, 0.065, 0.06))
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
 			var scale := float(ex)
@@ -768,7 +768,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 				r *= scale
 				var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
 				p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
-				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.44, 0.43, 0.39), 0.20, rng), Vector3.ZERO, false, false,
+				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
 					Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
 			_bake = coarse
 		"alpine_scrub":
@@ -939,7 +939,8 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# (BuildingStreet)
 			BuildingStreet.planter(BuildingKit.baked(_bake, rng, _at), rng)
 		"bollard":
-			_m(Res.cyl(0.08, 0.1, 0.85, 8), "metal_dark", Vector3(0, 0.42, 0), Color(0.2, 0.2, 0.2), Vector3.ZERO, false)
+			# a cast-iron bollard where the square meets the streets (BuildingFittings)
+			BuildingFittings.bollard(BuildingKit.baked(_bake, rng, _at), Vector3.ZERO)
 		"fountain":
 			# the square's fountain (BuildingStreet), its water drawn on its own
 			BuildingStreet.fountain(BuildingKit.baked(_bake, rng, _at))
@@ -988,10 +989,10 @@ func _make(h: Node3D, kind: String, ex) -> void:
 					if rng.randf() < 0.85:
 						_leaf(rng.randf_range(0.15, 0.24), Vector3(-g.x * 0.5 + (k + 0.5) * g.x / per, 0.13, -g.z * 0.5 + (r + 0.5) * g.z / rows), leaf, false)
 		"clothesline":
-			for x in [-2.0, 2.0]:
+			for x: float in [-2.0, 2.0]:
 				_m(Res.box(Vector3(0.07, 1.9, 0.07)), "wood", Vector3(x, 0.95, 0))
 				_m(Res.box(Vector3(0.06, 0.06, 0.9)), "wood", Vector3(x, 1.85, 0))
-			for z in [-0.35, 0.35]:
+			for z: float in [-0.35, 0.35]:
 				_sag(h.transform * Vector3(-2.0, 1.85, z), h.transform * Vector3(2.0, 1.85, z), 0.15)
 				for i in rng.randi_range(2, 3):
 					_m(Res.box(Vector3(rng.randf_range(0.4, 0.7), rng.randf_range(0.5, 0.75), 0.02)), "fabric", Vector3(-1.4 + i * 1.1 + rng.randf_range(-0.2, 0.2), 1.45, z), CANVAS[rng.randi() % CANVAS.size()].lightened(0.25), Vector3.ZERO, false)
@@ -1121,7 +1122,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 
 
 func _bench(o: Vector3) -> void:
-	for x in [-0.8, 0.8]:
+	for x: float in [-0.8, 0.8]:
 		_m(Res.box(Vector3(0.06, 0.45, 0.42)), "metal_dark", o + Vector3(x, 0.225, 0), null, Vector3.ZERO, false)
 		_m(Res.box(Vector3(0.05, 0.45, 0.05)), "metal_dark", o + Vector3(x, 0.66, 0.21), null, Vector3.ZERO, false)
 	for k in 3:
@@ -1190,7 +1191,7 @@ func _wire(a: Vector3, yaw_a: float, ex) -> void:
 	var ba := Basis(Vector3.UP, yaw_a)
 	var bb := Basis(Vector3.UP, yaw_b)
 	var flip := -1.0 if (ba * Vector3.BACK).dot(bb * Vector3.BACK) < 0.0 else 1.0
-	for z in [-0.8, 0.0, 0.8]:
+	for z: float in [-0.8, 0.0, 0.8]:
 		_sag(a + ba * Vector3(0, 7.66, z), b + bb * Vector3(0, 7.66, z * flip), 0.15 + a.distance_to(b) * 0.018)
 
 
@@ -1211,11 +1212,40 @@ var _lit := 0.0  # how bright the street lights burn now (0: off)
 var _mood_t := 0.0
 ## How brightly the lamp lenses glow, and the street lights burn (none in
 ## daylight), by mood: blended while time passes, so they come on at dusk.
-const LENS_GLOW := {"night": 6.0, "dusk": 3.0, "dawn": 3.0}
-const STREET_LIGHT := {"night": 5.0, "dusk": 2.2, "dawn": 2.2}
+const LENS_GLOW := {"night": 6.0, "rain_night": 6.0, "dusk": 3.0, "rain_dusk": 4.0, "dawn": 3.0}
+const STREET_LIGHT := {"night": 5.0, "rain_night": 5.0, "dusk": 2.2, "rain_dusk": 2.8, "dawn": 2.2}
 ## The street lights go off and on at this strength, as one mood blends into
 ## the next while time passes: well into the dusk, not with the sun still high.
 const LIGHTS_ON := 1.8
+## How strongly a lamp glows in a halo of the wet air round it, by mood: the
+## rain after dark, when every drop near the bulb scatters its light (the dry
+## night's air is too clear for more than the volumetric fog's faint glow).
+const HALO := {"rain_dusk": 0.35, "rain_night": 0.5}
+const HALO_SIZE := 4.5  # (metres across)
+const HALO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float k = 0.0;
+uniform vec3 col : source_color = vec3(1.0, 0.8, 0.55);
+void vertex() {
+	// (always turned to the eye)
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	// a bright core falling off fast, then a wide faint skirt: the light the
+	// drops nearest the bulb scatter, and the rest further out
+	float r = length(UV * 2.0 - 1.0);
+	float g = (exp(-r * r * 30.0) * 0.5 + exp(-r * 5.0) * 0.12) * (1.0 - smoothstep(0.7, 1.0, r));
+	// (none right at the lens, where it would fog the whole view)
+	g *= smoothstep(1.5, 5.0, -VERTEX.z);
+	vec3 c = col * g * k;
+	if (OUTPUT_IS_SRGB) { c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+	ALBEDO = c;
+}
+"""
+var _halo_mat: ShaderMaterial
+var _halo_mesh: QuadMesh
+var _halo := 0.0
 
 
 func _apply_mood() -> void:
@@ -1225,8 +1255,12 @@ func _apply_mood() -> void:
 	if lit < LIGHTS_ON:
 		lit = 0.0
 	var was_on := _lit > 0.0
+	var had_halo := _halo > 0.0
 	_lit = lit
-	if was_on == (lit > 0.0):
+	_halo = (atmo.by_mood(HALO, 0.0) if atmo else 0.0) * lit / 5.0
+	if _halo_mat:
+		_halo_mat.set_shader_parameter("k", _halo)
+	if was_on == (lit > 0.0) and had_halo == (_halo > 0.0):
 		# (on still, or off still: only brighter or dimmer)
 		for key in _light_nodes:
 			for l: OmniLight3D in _light_nodes[key]:
@@ -1234,6 +1268,24 @@ func _apply_mood() -> void:
 		return
 	for key in _chunk_lights:
 		_apply_mood_chunk(key)
+
+
+## A halo for a lamp in the wet air (one shared mesh and material).
+func _halo_quad() -> MeshInstance3D:
+	if _halo_mat == null:
+		_halo_mat = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = HALO_SHADER
+		_halo_mat.shader = sh
+		_halo_mesh = QuadMesh.new()
+		_halo_mesh.size = Vector2(HALO_SIZE, HALO_SIZE)
+	_halo_mat.set_shader_parameter("k", _halo)
+	var q := MeshInstance3D.new()
+	q.mesh = _halo_mesh
+	q.material_override = _halo_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.extra_cull_margin = HALO_SIZE
+	return q
 
 
 func _apply_mood_chunk(key: Vector2i) -> void:
@@ -1255,3 +1307,5 @@ func _apply_mood_chunk(key: Vector2i) -> void:
 		l.add_to_group(&"probe_light")  # (its glow lights the probes round it: LightProbes)
 		add_child(l)
 		_light_nodes[key].append(l)
+		if _halo > 0.0 and world.get("has_view") == true:
+			l.add_child(_halo_quad())

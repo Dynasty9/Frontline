@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/lighter-vehicles-and-weather.md",
+  "summary": "Vehicles pick targets and check the way ahead more cheaply, off-screen vehicles stop animating unseen parts, and the weather grid costs the same at any frame rate.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "The change is invisible on screen; paired timings against main are the evidence.",
+  "source_ref": "5562661 (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "simulation": "Godot 4.7.2 headless, native extension built, 4-core Linux VM. --scenario=stress --units=480 --vehicles=20 --stress-mode=combat --map-size=2048 --seed=3 --perf-at=10 --perf-duration=20 --quit-after=40, alternating main and this build, 3 pairs. Vehicles+projectiles 3.83 -> 2.68 ms/tick mean, tick p95 66.6 -> 59.5 ms.",
+    "vehicle_view": "tools/benchmark_scaling.py --rendered --local-server, same case, 320x180, low preset, no HUD, Vulkan lavapipe on Xvfb, 3 alternating pairs. Vehicle view 1.70/1.60/1.74 -> 0.90/0.87/0.85 ms a frame.",
+    "weather": "WeatherGrid.tick alone on a 2 km map, 20 s of frames: 30 FPS 0.66 -> 0.28, 60 FPS 0.50 -> 0.15, 144 FPS 0.47 -> 0.07 ms a frame."
+  }
+}

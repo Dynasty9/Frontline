@@ -15,7 +15,7 @@ extends RefCounted
 ## helicopters at 0.65 (as the originals were), the rest at full scale.
 
 ## Every model key this file builds.
-## ("m35" is the fallback truck on its own, whoever's convoy it is.)
+## ("m35" is the supply convoy's truck, "truck", under its own name.)
 const KEYS: Array[String] = ["tank", "old_tank", "technical", "aa_tech", "humvee", "ifv", "btr", "apc", "gunship", "heli", "truck", "m35"]
 
 const X90 := Vector3(PI / 2, 0, 0)  # a cylinder lying along Z (barrels)
@@ -48,11 +48,12 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 			_apache(k, team)
 		"heli":
 			_blackhawk(k, team)
-		"truck":
-			# the convoy proper is the HEMTT or the Zamak (as the original did)
-			if not ((team == 0 and VmNato.build(k, "hemtt_cargo", team, seed)) or (team == 1 and VmIndep.build(k, "zamak_cargo", team, seed))):
-				_truck(k, team)
-		"m35":
+		"truck", "m35":
+			# The supply convoy runs the M35, under seven metres, in each side's
+			# colours. (It was the ten-metre HEMTT and the eight-metre Zamak,
+			# drawn round a hull a lorry's length shorter: their ends hung
+			# through the walls they passed, and FOB and village roads had no
+			# room to turn them.)
 			_truck(k, team)
 		_:
 			return false
@@ -71,7 +72,7 @@ static var _plain := {}
 ## k._box, but a small part (under 4 cm thick somewhere) gets a plain box:
 ## its chamfers wouldn't show, and a bevelled box costs four times the
 ## vertices - these models stand on the battlefield by the dozen.
-static func _bx(k: VehicleModels, p: Node3D, s: Vector3, pos: Vector3, mat: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+static func _bx(k: VehicleModels, p: Node3D, s: Vector3, pos: Vector3, mat: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	if minf(s.x, minf(s.y, s.z)) >= 0.04:
 		return k._box(p, s, pos, mat, col, rot, shadow)
 	var key := "%.3f,%.3f,%.3f" % [s.x, s.y, s.z]
@@ -93,24 +94,24 @@ static func _aim(d: Vector3) -> Vector3:
 
 
 ## A round bar from a to b (radius r, or r at a and rb at b).
-static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col = null, segs := 8, shadow := true, rb := -1.0) -> Variant:
+static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col: Variant = null, segs := 8, shadow := true, rb := -1.0) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, r, mat, col, segs, shadow, rb)
 
 
 ## A tube along a polyline, the joints rounded.
-static func _path(k: VehicleModels, p: Node3D, pts: Array, r: float, mat: String, col = null, segs := 8) -> void:
+static func _path(k: VehicleModels, p: Node3D, pts: Array, r: float, mat: String, col: Variant = null, segs := 8) -> void:
 	VehicleFrames.path(k, p, pts, r, mat, col, segs)
 
 
 ## A square-section bar from a to b, w across (kept level where it can be), t thick.
-static func _bar(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, w: float, t: float, mat: String, col = null, shadow := true) -> Variant:
+static func _bar(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, w: float, t: float, mat: String, col: Variant = null, shadow := true) -> Variant:
 	return VehicleFrames.beam(k, p, a, b, w, t, mat, col, shadow, true)
 
 
 ## A plate lying on a face seen side-on: its length from a to b ((z, y)
 ## points), centred on x, w wide, t thick, pushed `push` out along the face's
 ## normal (outward is up/forward when a -> b climbs a front face toward the back).
-static func _zy(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, t: float, push: float, mat: String, col = null, shadow := true) -> Variant:
+static func _zy(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: Vector2, t: float, push: float, mat: String, col: Variant = null, shadow := true) -> Variant:
 	var d := b - a
 	var dn := d.normalized()
 	var n := Vector2(-dn.y, dn.x)
@@ -120,7 +121,7 @@ static func _zy(k: VehicleModels, p: Node3D, x: float, w: float, a: Vector2, b: 
 
 ## A box lying flat on a face: local x along ex, y along ey (squared up), its
 ## thickness standing out of the face toward `out`; surf the point under its centre.
-static func _on_face(k: VehicleModels, p: Node3D, surf: Vector3, ex: Vector3, ey: Vector3, out: Vector3, size: Vector3, mat: String, col = null, shadow := true) -> Variant:
+static func _on_face(k: VehicleModels, p: Node3D, surf: Vector3, ex: Vector3, ey: Vector3, out: Vector3, size: Vector3, mat: String, col: Variant = null, shadow := true) -> Variant:
 	var x := ex.normalized()
 	var z := x.cross(ey).normalized()
 	if z.dot(out) < 0.0:
@@ -150,7 +151,7 @@ static func _rz(pairs: Array, z: float) -> PackedVector3Array:
 ## last). Armour plate is welded at its joints, and the bead's round section
 ## riding a lofted hull's sharp edge catches the light along it as a real
 ## welded, ground edge does, where a dead-sharp corner reads as CG.
-static func _weld(k: VehicleModels, p: Node3D, points: Array, mat: String, col = null, r := 0.016) -> void:
+static func _weld(k: VehicleModels, p: Node3D, points: Array, mat: String, col: Variant = null, r := 0.016) -> void:
 	VehicleBody.bead(k, p, points, r, mat, col, 6, false)
 
 
@@ -192,7 +193,7 @@ static func _seated(pairs: Array, y: float, inset := 0.008, drop := 0.01, first 
 ## plates over a tank's armour cavities and its blow-off panels are such
 ## plates; their raised edge and weld are what a turret roof's breakup reads
 ## as from above.
-static func _cover(k: VehicleModels, p: Node3D, key: String, outline: Array, y: float, t: float, mat: String, col = null) -> void:
+static func _cover(k: VehicleModels, p: Node3D, key: String, outline: Array, y: float, t: float, mat: String, col: Variant = null) -> void:
 	k._add(p, VehicleModels.loft(key, outline, outline, y - 0.004, y + t, 0.01), mat, col, Vector3.ZERO)
 	_weld(k, p, _loop_y(outline, y), mat, col, minf(0.012, t * 0.6))
 
@@ -299,7 +300,7 @@ static func _hollow_tyre() -> ArrayMesh:
 
 
 ## Twin tyres leave a passage for the guide horns between the wheels.
-static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null, spokes := 0) -> Node3D:
+static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null, spokes := 0) -> Node3D:
 	var pv := k._pivot(p, pos)
 	pv.set_meta(&"radius", r)
 	for sx: float in [-1.0, 1.0]:
@@ -325,7 +326,7 @@ static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: 
 
 
 ## A toothed drive sprocket spinning about x.
-static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null, teeth := 11) -> Node3D:
+static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null, teeth := 11) -> Node3D:
 	var pv := VehicleWheels.sprocket(k, p, pos, r, w, mat, col, teeth)
 	pv.set_meta(&"radius", r)
 	pv.set_meta(&"teeth", teeth)
@@ -337,7 +338,7 @@ static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: fl
 ## a road wheel is tyred, since the idler only tensions the track and runs on
 ## the links' inner faces. Built the road wheels' way, it reads as one of the
 ## set from the battle camera instead of a smooth drum of another make.
-static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col = null) -> Node3D:
+static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
 	var pv := VehicleWheels.road(k, p, pos, r, w, mat, col, 0, false)
 	pv.set_meta(&"radius", r)
 	return pv
@@ -413,7 +414,7 @@ static func _periscope(k: VehicleModels, p: Node3D, pos: Vector3, yaw := 0.0, pi
 
 
 ## A round hatch: the ring, the lid, its hinge and handle.
-static func _hatch(k: VehicleModels, p: Node3D, pos: Vector3, r: float, mat: String, col = null, hinge_z := 1.0) -> void:
+static func _hatch(k: VehicleModels, p: Node3D, pos: Vector3, r: float, mat: String, col: Variant = null, hinge_z := 1.0) -> void:
 	VehicleFittings.hatch(k, p, pos + Vector3(0, 0.085, 0), r, mat, col, hinge_z)
 
 
@@ -545,7 +546,7 @@ static func _cable_coil(k: VehicleModels, p: Node3D, at: Vector3, radius: float,
 ## fewer on a hull whose thin plate shows little of its arch. `liner_in` zero
 ## leaves the lining out, where the hull already has its own dark well over
 ## the tyres. A wreck stays as it was.
-static func wheel_wells(k: VehicleModels, p: Node3D, key: String, x_in: float, x_out: float, y0: float, y1: float, z0: float, z1: float, axles: Array, axle_y: float, r: float, liner_in: float, mat: String, col = null, chords := 6) -> void:
+static func wheel_wells(k: VehicleModels, p: Node3D, key: String, x_in: float, x_out: float, y0: float, y1: float, z0: float, z1: float, axles: Array, axle_y: float, r: float, liner_in: float, mat: String, col: Variant = null, chords := 6) -> void:
 	if k.wreck:
 		return
 	var arches := []
@@ -1465,7 +1466,7 @@ static func _hilux(k: VehicleModels, team: int, seed: int, aa: bool) -> void:
 	if not k.burnt:
 		VmCiv._pane(k, m, "core_hlx_ws", VmCiv._face(r0, r1, 0), inside, 0.03, 0.97, 0.05, 0.94, 0.0, 0.012, "glass")
 		VmCiv._pane(k, m, "core_hlx_bw", VmCiv._face(r0, r1, 2), inside, 0.14, 0.86, 0.2, 0.85, 0.0, 0.012, "glass")
-		for f in [1, 3]:
+		for f: int in [1, 3]:
 			var a := 0.0 if f == 1 else 0.48
 			VmCiv._pane(k, m, "core_hlx_sw%d" % f, VmCiv._face(r0, r1, f), inside, a + 0.03, a + 0.49, 0.07, 0.9, 0.0, 0.012, "glass")
 			VmCiv._pane(k, m, "core_hlx_sv%d" % f, VmCiv._face(r0, r1, f), inside, 0.52 - a, 0.97 - a, 0.07, 0.9, 0.0, 0.012, "glass")
@@ -1792,7 +1793,7 @@ static func _humvee(k: VehicleModels, team: int, seed := 0) -> void:
 		for e in [[0.05, 0.47], [0.53, 0.95]]:
 			VehicleMaterials.glaze(k, VmCiv._pane(k, m, "core_hmv_ws%d" % int(float(e[0]) * 100), VmCiv._face(r0, r1, 0), inside, float(e[0]), float(e[1]), 0.12, 0.88, 0.0, 0.02, "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
 		# the door windows, small and square; the cab's back window
-		for f in [1, 3]:
+		for f: int in [1, 3]:
 			for e in [[0.12, 0.36], [0.6, 0.84]]:
 				var u0 := float(e[0]) if f == 1 else 1.0 - float(e[1])
 				VehicleMaterials.glaze(k, VmCiv._pane(k, m, "core_hmv_sw%d_%d" % [f, int(u0 * 100)], VmCiv._face(r0, r1, f), inside, u0, u0 + 0.24, 0.2, 0.78, 0.0, 0.02, "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
@@ -1942,7 +1943,7 @@ static func _annulus(inner: float, outer: float, height: float, sides := 32) -> 
 ## thick block of ballistic glass in a bolted frame; the others stay open (a
 ## gun's slot). The top edge rolled; wrecks lose the glass. `col` tints the
 ## steel (a painted shield).
-static func _shield_face(k: VehicleModels, t: Node3D, yaw: float, apothem: float, width: float, y0: float, y1: float, holes: Array, glass: Array, mat: String, thick := 0.035, col = null) -> void:
+static func _shield_face(k: VehicleModels, t: Node3D, yaw: float, apothem: float, width: float, y0: float, y1: float, holes: Array, glass: Array, mat: String, thick := 0.035, col: Variant = null) -> void:
 	var p := k._pivot(t, Basis(Vector3.UP, yaw) * Vector3(0, 0, -apothem))
 	p.rotation.y = yaw
 	# the plate in columns between the holes' edges, each column's solid runs
@@ -2486,7 +2487,7 @@ static func _apache(k: VehicleModels, team: int) -> void:
 
 ## A 230-gallon external fuel tank along z, centred at pos: the barrel with
 ## its rounded ends, the filler cap, the adapter it hangs from.
-static func _fuel_tank(k: VehicleModels, p: Node3D, pos: Vector3, r: float, ln: float, mat: String, col) -> void:
+static func _fuel_tank(k: VehicleModels, p: Node3D, pos: Vector3, r: float, ln: float, mat: String, col: Variant) -> void:
 	VehicleAircraft.pod(k, p, pos, VehicleAircraft.tank_stations(-ln * 0.35, ln * 0.35, r, r * 1.68, r * 1.47), mat, col, [-ln * 0.35, ln * 0.35], VehicleAircraft.POD_TANK, 0, [], Vector3(0.06, 0.13, ln * 0.4))
 
 

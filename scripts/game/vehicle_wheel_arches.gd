@@ -90,7 +90,7 @@ static func _clip(p: PackedVector2Array, f: Array, nrm: Vector2, c: float, cut: 
 ## a hard line; the flat sides keep their own normal. Same vertices either way.
 ## `crown` > 0 (with `roll`) crowns the top as well (see _crowned); `span` is
 ## the whole body's (middle, half length) along z.
-static func _xprism(k: VehicleModels, parent: Node3D, key: String, p: PackedVector2Array, f: Array, x0: float, x1: float, ch: float, mat: String, col = null, rnd: Array = [], roll := 0.0, crown := 0.0, span := Vector2.ZERO) -> Variant:
+static func _xprism(k: VehicleModels, parent: Node3D, key: String, p: PackedVector2Array, f: Array, x0: float, x1: float, ch: float, mat: String, col: Variant = null, rnd: Array = [], roll := 0.0, crown := 0.0, span := Vector2.ZERO) -> Variant:
 	return k._add(parent, _xprism_mesh(p, f, x0, x1, ch, rnd, roll, crown, span, key), mat, col, Vector3.ZERO)
 
 
@@ -129,13 +129,7 @@ static func _crowned(mesh: ArrayMesh, xa: float, xb: float, rnd: Array, crown: f
 	var src: Array = mesh.get_meta(&"src")
 	var vs: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var ns := _crown_normals(vs, src[Mesh.ARRAY_NORMAL], xa, xb, rnd, crown, span)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(out, arrays)
+	var out := Res.triangles(vs, ns)
 	_crowns[key] = out
 	return out
 
@@ -207,7 +201,7 @@ static func _taper(z: float, rnd: Array) -> float:
 ## and crowns its top by `crown` (see _crowned; a wreck's top stays flat, as
 ## it always was). A live panel is one mesh per piece (_plate); a wreck keeps
 ## a mesh per strip.
-static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x0: float, x1: float, ch: float, arches: Array, mat: String, col = null, segs := 8, rnd: Array = [], roll := 0.0, crown := CROWN) -> void:
+static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x0: float, x1: float, ch: float, arches: Array, mat: String, col: Variant = null, segs := 8, rnd: Array = [], roll := 0.0, crown := CROWN) -> void:
 	var p := VehicleModels._v2(prof)
 	var zmin := INF
 	var zmax := -INF
@@ -227,7 +221,7 @@ static func _xbody(k: VehicleModels, parent: Node3D, key: String, prof: Array, x
 	var rr := []
 	if not rnd.is_empty():
 		rr = [zmin, zmax, rnd[0], rnd[1], rnd[2], rnd[3]]
-		for fr in [0.12, 0.3, 0.55, 1.0]:
+		for fr: float in [0.12, 0.3, 0.55, 1.0]:
 			if float(rnd[0]) > 0.0:
 				cuts.append(zmin + float(rnd[0]) * fr)
 			if float(rnd[2]) > 0.0:
@@ -592,20 +586,14 @@ static func _arc_band(zc: float, yc: float, r0: float, r1: float, a0: float, a1:
 		flags.append(ch > 0.0)
 	var st := _ccw([band, flags, 0.0, 0.0])
 	var arr := _extrude(st[0], st[1], x0, x1, ch, [], FLARE_ROLL)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = arr[0]
-	arrays[Mesh.ARRAY_NORMAL] = arr[1]
-	mesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	mesh = Res.triangles(arr[0], arr[1])
 	_plates[mk] = mesh
 	return mesh
 
 
 ## A wheel-arch flare: a band round the arch from angle a0 to a1 (0 is the
 ## rear, PI the front), r0 to r1 from the axle, x0 to x1 across.
-static func _flare(k: VehicleModels, parent: Node3D, key: String, zc: float, yc: float, r0: float, r1: float, x0: float, x1: float, a0: float, a1: float, mat: String, col = null, segs := 6) -> void:
+static func _flare(k: VehicleModels, parent: Node3D, key: String, zc: float, yc: float, r0: float, r1: float, x0: float, x1: float, a0: float, a1: float, mat: String, col: Variant = null, segs := 6) -> void:
 	liner(k, parent, zc, yc, r0, x0, x1, a0, a1, segs)
 	if not k.wreck and a0 >= 0.0 and a1 <= PI:
 		# An arch extension is moulded in one piece, a smooth curve round the
@@ -634,7 +622,7 @@ static func _flare(k: VehicleModels, parent: Node3D, key: String, zc: float, yc:
 ## a pair of wheels (a civilian frame's well block): a tub opens at each end
 ## and the middle between their walls stays empty. The arch-following band of
 ## a cut body or flare stays `liner`. Nothing is registered.
-static func tub(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side := 0.0, mat := "plain_dark", col = null, segments := 8) -> void:
+static func tub(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side := 0.0, mat := "plain_dark", col: Variant = null, segments := 8) -> void:
 	var mount := k._pivot(parent, center)
 	var hx := size.x * 0.5
 	var ends: Array = [-1.0, 1.0] if side == 0.0 else [signf(side)]

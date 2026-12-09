@@ -4,9 +4,10 @@ name: Database
 # matchmaker/supabase/migrations/ (see the matchmaker README's "The database").
 # This applies the ones the live Supabase project hasn't had yet:
 #
-#   - when a merge to main adds migrations, since Railway deploys the merged
-#     matchmaker at the same time and it needs them (it copes for the minute
-#     the two are out of step, either way round);
+#   - when a merge to main adds migrations, ahead of the release that deploys
+#     the matchmaker that needs them (Railway deploys it only from the
+#     `production` branch, which moves when a release is published; the
+#     running matchmaker copes with a schema that's ahead of it);
 #   - at the start of every release (release.yml calls it), so a release never
 #     ships ahead of the schema it needs, and a failed migration stops it;
 #   - by hand: Actions > Database > Run workflow.

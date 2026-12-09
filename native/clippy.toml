@@ -1,0 +1,3 @@
+# Functions the game calls (#[func]) take their grids and sizes as arguments,
+# so a handful need more than clippy's default of 7
+too-many-arguments-threshold = 10

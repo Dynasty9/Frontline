@@ -132,19 +132,19 @@ static func _aim_y(d: Vector3, xh := Vector3.RIGHT) -> Vector3:
 
 
 ## A round bar from a to b.
-static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col = null, segs := 8, shadow := true) -> Variant:
+static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col: Variant = null, segs := 8, shadow := true) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, r, mat, col, segs, shadow)
 
 
 ## A flat plate whose length runs from a to b, `w` wide (along x unless the
 ## plate runs along x) and `t` thick.
-static func _plate(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, w: float, t: float, mat: String, col = null, xh := Vector3.RIGHT, shadow := true) -> Variant:
+static func _plate(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, w: float, t: float, mat: String, col: Variant = null, xh := Vector3.RIGHT, shadow := true) -> Variant:
 	return k._add(p, Res.box(Vector3(w, (b - a).length(), t)), mat, col, (a + b) * 0.5, _aim_y(b - a, xh), Vector3.ONE, shadow)
 
 
 ## A pane (glass, a hatch, a grille) lying on a sloped face: centre c, `up`
 ## the in-face direction its height runs along, size (width along x, height).
-static func _pane(k: VehicleModels, p: Node3D, c: Vector3, up: Vector3, s: Vector2, mat: String, col = null, t := 0.03, xh := Vector3.RIGHT) -> Variant:
+static func _pane(k: VehicleModels, p: Node3D, c: Vector3, up: Vector3, s: Vector2, mat: String, col: Variant = null, t := 0.03, xh := Vector3.RIGHT) -> Variant:
 	if mat == "glass":
 		return VehicleGlazing.rectangle(k, p, s, c, _aim_y(up, xh), false, col, t)
 	var u := up.normalized() * s.y * 0.5
@@ -232,7 +232,7 @@ static func _jerrycan(k: VehicleModels, p: Node3D, pos: Vector3, col := OLIVE, r
 
 
 ## A round hatch with its hinge (a cupola lid).
-static func _hatch(k: VehicleModels, p: Node3D, pos: Vector3, r: float, mat := CAM, col = null) -> void:
+static func _hatch(k: VehicleModels, p: Node3D, pos: Vector3, r: float, mat := CAM, col: Variant = null) -> void:
 	VehicleFittings.hatch(k, p, pos + Vector3(0, 0.08, 0), r, mat, col)
 
 
@@ -387,7 +387,7 @@ static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gun: String, mat :=
 		k.mg_tip = k._tip(t, Vector3(0, y, -0.82 if gun == "gmg" else -1.7))
 		return t
 	# the trunnion arms either side of the cradle
-	for sx in [-0.17, 0.17]:
+	for sx: float in [-0.17, 0.17]:
 		VehicleMounts.mantlet(k, t, Vector3(0.05, 0.22, 0.24), Vector3(sx, 0.44, 0.0), mat)
 	match gun:
 		# The guns feed from the station's own box beside them, so none carries a can.
@@ -465,7 +465,7 @@ static func _ifrit(k: VehicleModels, team: int, arm: String) -> void:
 	var wu := Vector3(0, 0.75, 0.85)
 	var wn := Vector3(0, 0.85, -0.75).normalized() * 0.016
 	var live := not k.wreck
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		if live:
 			_pane(k, m, Vector3(s * 0.38, 2.14, -0.86) + wn * 1.4, wu, Vector2(0.66, 0.54), c, null, 0.07)
 			VehicleMaterials.glaze(k, _pane(k, m, Vector3(s * 0.38, 2.14, -0.86) + wn * 4.3, wu, Vector2(0.56, 0.44), "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
@@ -483,10 +483,10 @@ static func _ifrit(k: VehicleModels, team: int, arm: String) -> void:
 	else:
 		_pane(k, m, Vector3(0, 2.14, -0.86) + wn, wu, Vector2(0.12, 0.62), c, null, 0.05)
 	# side windows, door seams and lever handles, the doors' steps
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var up := Vector3(s * -0.4, 1.0, 0)
 		var on := Vector3(s * 0.928, 0.371, 0) * 0.014
-		for wz in [0.15, 1.3]:
+		for wz: float in [0.15, 1.3]:
 			if not live:
 				_pane(k, m, Vector3(s * 0.99, 2.02, wz) + on, up, Vector2(0.62, 0.36), "glass", null, 0.03, Vector3.BACK)
 				continue
@@ -498,18 +498,18 @@ static func _ifrit(k: VehicleModels, team: int, arm: String) -> void:
 			for bz: float in [-0.25, 0.25]:
 				VehicleBody.fastener(k, m, Vector3(s * 0.99, 2.02, wz + bz) - up.normalized() * 0.228 + on * 4.1, on.normalized(), 0.011, c, null)
 		# each door's gap runs up the body from the chine over the belt to the roof edge
-		for sz in [-0.4, 0.72, 1.86]:
+		for sz: float in [-0.4, 0.72, 1.86]:
 			VehicleBody.seam(k, m, [Vector3(s * 1.0, 1.03, sz), Vector3(s * 1.22, 1.5, sz), Vector3(s * 0.8, 2.5, sz)])
 		if live:
 			_ifrit_side(k, m, s, c)
-		for hz in [0.55, 1.7]:
+		for hz: float in [0.55, 1.7]:
 			VehicleDoors.lever(k, m, Vector3(s * 1.16, 1.38, hz - 0.045), Vector3(s, 0, 0), Vector3.BACK, 0.125, 0.04)
-		for sz in [0.15, 1.3]:
+		for sz: float in [0.15, 1.3]:
 			VehicleFrames.step(k, m, Vector3(s * 1.0, 0.62, sz - 0.2), Vector2(0.24, 0.42), Vector3.ZERO, "gunmetal_w", null)
 		# mirrors on stalks at the screen's base
 		VehicleFittings.mirror(k, m, Vector3(s * 1.35, 1.88, -1.26), Vector2(0.17, 0.26), -s * 0.3, [Vector3(s * 1.08, 1.62, -1.2)])
 		# angular arches over the wheels and mud flaps behind them
-		for wz in [-1.85, 1.9]:
+		for wz: float in [-1.85, 1.9]:
 			_arch(k, m, s * 1.14, wz, 0.56, 0.2, 1.16, CAM, 0.95)
 			k._wheel(m, Vector3(s * 0.97, 0.55, wz), 0.55, 0.42)
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.97, 0.42, 2.58), Vector2(0.4, 0.36))
@@ -527,7 +527,7 @@ static func _ifrit(k: VehicleModels, team: int, arm: String) -> void:
 	VehicleDoors.leaf(k, m, Vector3(0.8, 1.2, 0.04), Vector3(0.38, 1.66, 3.17), c, null, Vector3.ZERO, 2)
 	if not k.burnt:
 		VehicleMaterials.glaze(k, VehicleGlazing.rectangle(k, m, Vector2(0.36, 0.26), Vector3(0.38, 1.98, 3.195), Vector3.ZERO, false, null if k.wreck else ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
-	for hy in [1.25, 2.05]:
+	for hy: float in [1.25, 2.05]:
 		VehicleDoors.hinge(k, m, Vector3(0.78, hy, 3.19), Vector3.BACK, Vector3.UP, 0.02, "gunmetal_w")
 	VehicleDoors.pull(k, m, Vector3(0.05, 1.6, 3.19), Vector3.BACK, Vector3.UP, 0.16)
 	VehicleWheels.spare(k, m, Vector3(-0.5, 1.62, 3.38), 0.52, 0.36, Vector3(PI / 2, 0, 0), "gunmetal_w", null, "offroad", Vector3(-0.5, 1.62, 3.16))
@@ -651,7 +651,7 @@ static func _qilin(k: VehicleModels, team: int, arm: String) -> void:
 	VehicleFittings.grille(k, m, Vector3(0, 1.015, -1.45) + bn.normalized() * 0.025, Vector2(0.7, 0.36), _face_rot(bn, bu), c, null, 4)
 	# the open crew tub: floor and low side walls, the rear engine deck
 	k._box(m, Vector3(1.38, 0.1, 3.3), Vector3(0, 0.55, 0.75), c)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.06, 0.42, 1.6), Vector3(s * 0.69, 0.76, -0.15), c)
 	k._add(m, VehicleModels.loft("csat_qil_deck", [-0.72, 0.8, 0.72, 0.8, 0.72, 2.42, -0.72, 2.42], [-0.7, 0.85, 0.7, 0.85, 0.7, 2.36, -0.7, 2.36], 0.5, 0.96, 0.03), c, null, Vector3.ZERO)
 	# the dash under the screen frame, the steering wheel, the seats
@@ -660,16 +660,16 @@ static func _qilin(k: VehicleModels, team: int, arm: String) -> void:
 	VehicleCab.steering_wheel(k, m, Vector3(-0.36, 1.04, -0.56), 0.17, Vector3(-1.0, 0, 0), "plain_dark")
 	# (crew seats in a light vehicle's Cordura nylon covers, each with its
 	# four-point harness; a wreck's stay the canvas that burns away)
-	for sx in [-0.36, 0.36]:
+	for sx: float in [-0.36, 0.36]:
 		VehicleCab.seat(k, m, Vector3(sx, 0.7, -0.15), Vector3(0.44, 0.52, 0.44), Vector3.ZERO, Color(0.24, 0.24, 0.2), "canvas" if k.wreck else "nylon")
 		VehicleCloth.harness(k, m, Vector3(sx, 0.7, -0.15), Vector3(0.44, 0.52, 0.44), Vector3.ZERO)
 	# the passengers' benches over the engine, back to back, facing out, their
 	# backs meeting on the centre line
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleCab.bench(k, m, Vector3(s * 0.25, 1.0, 1.6), Vector3(0.4, 0.08, 1.2), Vector3(s, 0, 0), Vector3(-0.06, 0.36, 0.05), "canvas", Color(0.24, 0.24, 0.2))
 	# fenders: faceted mudguards over the wheels, steps between them
-	for s in [-1.0, 1.0]:
-		for wz in [-1.55, 1.5]:
+	for s: float in [-1.0, 1.0]:
+		for wz: float in [-1.55, 1.5]:
 			_arch(k, m, s * 0.87, wz, 0.43, 0.38, 0.98, CAM, 0.67)
 			k._wheel(m, Vector3(s * 0.86, 0.42, wz), 0.42, 0.3)
 		VehicleFrames.step(k, m, Vector3(s * 0.85, 0.62, 0.0), Vector2(1.7, 0.3), Vector3(0, PI / 2, 0), "gunmetal_w")
@@ -685,20 +685,20 @@ static func _qilin(k: VehicleModels, team: int, arm: String) -> void:
 	VehicleFittings.grille(k, m, Vector3(0, 0.7, -2.48), Vector2(0.6, 0.22), Vector3(0, PI, 0), c, null, 4)
 	var hoop := [Vector3(-0.32, 0.5, -2.45), Vector3(-0.32, 0.86, -2.6), Vector3(0.32, 0.86, -2.6), Vector3(0.32, 0.5, -2.45)]
 	VehicleFrames.bull_bar(k, m, [hoop, [Vector3(-0.66, 0.55, -2.58), Vector3(0.66, 0.55, -2.58), 0.04]], 0.03)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_tow(k, m, Vector3(s * 0.4, 0.45, -2.42), -1.0)
 	# the spare wheel upright on the tail, jerrycans beside it
 	VehicleWheels.spare(k, m, Vector3(0, 0.98, 2.56), 0.4, 0.28, Vector3(PI / 2, 0, 0), "gunmetal_w", null, "offroad", Vector3(0, 0.84, 2.376))
 	# its carrier bolted to the tail below the hub, rising from the deck's edge
 	VehicleWheels.carrier(k, m, Vector3(0, 0.98, 2.56), 0.4, 0.28, Vector3(PI / 2, 0, 0), "hub", Vector3(0, 0.84, 2.376))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_jerrycan(k, m, Vector3(s * 0.56, 1.2, 2.3), OLIVE, Vector3(0, PI / 2, 0))
 	# the roll cage: each side's A-pillar, roof rail and rear stay bent from one
 	# tube, the B and C hoops' legs and the cross bars welded to it, the dash
 	# bar across the front and a diagonal across the B hoop
 	var r := 0.036
 	var cage := []
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		cage.append([Vector3(s * 0.68, 1.0, -0.95), Vector3(s * 0.6, 1.66, -0.3), Vector3(s * 0.6, 1.72, 0.55), Vector3(s * 0.6, 1.4, 1.85), Vector3(s * 0.62, 0.96, 2.4)])
 		cage.append([Vector3(s * 0.69, 0.96, 0.55), Vector3(s * 0.6, 1.72, 0.55)])
 		cage.append([Vector3(s * 0.66, 0.96, 1.85), Vector3(s * 0.6, 1.4, 1.85)])
@@ -709,7 +709,7 @@ static func _qilin(k: VehicleModels, team: int, arm: String) -> void:
 	cage.append([Vector3(-0.6, 1.72, 0.55), Vector3(0.6, 0.96, 0.55), r * 0.8])
 	VehicleFrames.roll_bar(k, m, cage, r, c)
 	# braces from the B hoop's feet up toward the rear rails
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_tube(k, m, Vector3(s * 0.69, 0.96, 0.55), Vector3(s * 0.62, 1.42, 1.1), r * 0.8, c)
 	# the weapon ring on the cage over the gunner's station, braced out to the
 	# cage's sides; an armed Qilin's gun rides it on a carriage
@@ -755,7 +755,7 @@ static func _qilin(k: VehicleModels, team: int, arm: String) -> void:
 ## A box lying on a face: `n` the face's outward normal, `ay` the in-face
 ## direction its height runs along, size (width, height, thickness). It sits
 ## on the face (pushed out by half its thickness); `psi` turns it in the face.
-static func _onface(k: VehicleModels, p: Node3D, c: Vector3, n: Vector3, ay: Vector3, s: Vector3, mat: String, col = null, psi := 0.0, shadow := true) -> Variant:
+static func _onface(k: VehicleModels, p: Node3D, c: Vector3, n: Vector3, ay: Vector3, s: Vector3, mat: String, col: Variant = null, psi := 0.0, shadow := true) -> Variant:
 	var z := n.normalized()
 	var y := (ay - z * ay.dot(z)).normalized()
 	var x := y.cross(z).normalized()
@@ -811,7 +811,7 @@ static func _running_gear(k: VehicleModels, p: Node3D, x: float, w: float, f: Ve
 	for z in rollers:
 		tops.append(Vector3(z, top_y - 0.09, 0.09))
 	var outline := VehicleTracks.on_rollers(k, PackedVector2Array(pts), tops, t)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleTracks.shoes(k, p, s * x, w, outline, t, 0.20, false, false, t * 0.5)
 		for z in road:
 			_rwheel(k, p, Vector3(s * x, rr + t, z), rr, w * 0.72)
@@ -878,7 +878,7 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 	var gu := Vector3(0, 0.5, 0.85).normalized()
 	var gn := Vector3(0, 0.85, -0.5).normalized()
 	# the driver's windows at the top of the glacis, front left, and his hatch
-	for wx in [-0.88, -0.4]:
+	for wx: float in [-0.88, -0.4]:
 		VehicleMaterials.glaze(k, VehicleGlazing.rectangle(k, m, Vector2(0.4, 0.3), Vector3(wx, 1.97, -2.4) + gn * 0.015, _face_rot(gn, gu), false, null, 0.03), "armor_glass", ARMOR_GLASS)
 	_onface(k, m, Vector3(-0.64, 2.0, -2.35), gn, gu, Vector3(1.0, 0.42, 0.02), "gunmetal_w", null, 0.0, false)
 	_hatch(k, m, Vector3(-0.62, 2.2, -1.55), 0.3)
@@ -887,13 +887,13 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 	# the engine's louvres on the right of the glacis, exhaust on the right side
 	VehicleFittings.grille(k, m, Vector3(0.62, 1.72, -2.84) + gn * 0.02, Vector2(0.82, 0.66), _face_rot(gn, gu), c, null, 5)
 	# headlight clusters and tow hooks on the nose, smoke dischargers
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_headlight(k, m, Vector3(s * 1.0, 1.42, -3.36))
 		_tow(k, m, Vector3(s * 0.55, 1.0, -3.5), -1.0)
 		_smoke(k, m, Vector3(s * 1.0, 2.28, -1.85), s, 4, 0.5)
 	# the wheels on three evenly spaced axles, mud flaps
-	for s in [-1.0, 1.0]:
-		for wz in [-2.0, -0.2, 1.6]:
+	for s: float in [-1.0, 1.0]:
+		for wz: float in [-2.0, -0.2, 1.6]:
 			k._wheel(m, Vector3(s * 1.15, 0.6, wz), 0.6, 0.46)
 		VehicleFittings.mudflap(k, m, Vector3(s * 1.15, 0.5, 2.3), Vector2(0.44, 0.4))
 	# the lower side plates down from the belt line between the wheels, an
@@ -903,10 +903,10 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 	# the crease's side: vision blocks and firing ports along the troop
 	# compartment, stowage boxes, the exhaust
 	var su := Vector3(-0.3, 0.78, 0)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var sn := Vector3(s * 0.933, 0.359, 0)
 		var sup := Vector3(s * su.x, su.y, 0)
-		for vz in [0.35, 1.25, 2.15]:
+		for vz: float in [0.35, 1.25, 2.15]:
 			VehicleMaterials.glaze(k, VehicleGlazing.rectangle(k, m, Vector2(0.24, 0.2), Vector3(s * 1.285, 1.86, vz) + sn.normalized() * 0.015, _face_rot(sn, sup), false, null, 0.03), "armor_glass", VehicleMounts.BLOCK)
 			# each block's frame cast with the side and painted with it, an
 			# armoured brow over it against splinters and the rain (a bare
@@ -936,9 +936,9 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 	if not k.burnt:
 		VehicleMaterials.glaze(k, VehicleGlazing.rectangle(k, m, Vector2(0.22, 0.18), Vector3(0.38, 1.82, 3.555), Vector3.ZERO), "armor_glass", VehicleMounts.BLOCK)
 	VehicleDoors.pull(k, m, Vector3(0.12, 1.5, 3.55), Vector3.BACK, Vector3.UP, 0.16)
-	for hx in [-0.6, 0.6]:
+	for hx: float in [-0.6, 0.6]:
 		VehicleDoors.hinge(k, m, Vector3(hx, 0.7, 3.525), Vector3.BACK, Vector3.RIGHT, 0.05, "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._cyl(m, 0.17, 0.2, 0.18, Vector3(s * 1.08, 0.86, 3.44), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 12)
 		k._cyl(m, 0.12, 0.12, 0.2, Vector3(s * 1.08, 0.86, 3.46), Vector3(PI / 2, 0, 0), "rubber", null, 10, false)
 		_taillight(k, m, Vector3(s * 1.08, 1.9, 3.48))
@@ -946,7 +946,7 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 		_antenna(k, m, Vector3(s * 0.95, 2.2, 3.0), 2.2 if s < 0 else 1.7)
 		_jerrycan(k, m, Vector3(s * 1.08, 1.35, 3.62), OLIVE, Vector3(0, PI / 2, 0))
 	# roof: the troop compartment's hatches, a stowage basket
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFittings.panel_hatch(k, m, Vector3(s * 0.48, 2.23, 1.9), Vector3(0.62, 0.06, 0.8), c)
 	VehicleMounts.basket(k, m, Vector3(0, 2.23, 2.95), Vector3(1.4, .27, 0.7))
 	k._bag(m, Vector3(0.7, 0.26, 0.5), Vector3(-0.3, 2.37, 2.95), "canvas", Color(0.33, 0.33, 0.24), Vector3(0, 0.1, 0))
@@ -969,7 +969,7 @@ static func _marid(k: VehicleModels, team: int, seed := 0) -> void:
 	k._add(t, _chamfer_loft("csat_marid_rws", [-0.42, -0.36, 0.42, -0.36, 0.46, 0.3, -0.46, 0.3], [-0.36, -0.28, 0.36, -0.28, 0.4, 0.24, -0.4, 0.24], 0.1, 0.34, 0.04), c, null, Vector3.ZERO)
 	var y := 0.52
 	VehicleMounts.sight(k, t, Vector3(0, y + 0.02, -0.08), Vector3(0.26, 0.3, 0.36), [Rect2(Vector2(-0.06, 0.03), Vector2(0.09, 0.09)), Rect2(Vector2(0.07, 0.03), Vector2(0.07, 0.07))], c)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.05, 0.24, 0.3), Vector3(s * 0.15, y - 0.06, 0.0), c)
 	# the Kord on the left and the grenade launcher on the right, each on a
 	# cradle of its own on a stub shaft out of the arm beside it, its box hung
@@ -1009,7 +1009,7 @@ static func _stalker(k: VehicleModels, team: int, seed := 0) -> Vector3:
 	k._add(m, _hull(hull, "csat_stalker_hull", 0.05), c, null, Vector3.ZERO)
 	_running_gear(k, m, 1.36, 0.56, Vector3(-3.32, 0.58, 0.27), Vector3(3.3, 0.56, 0.27), [-2.45, -1.45, -0.45, 0.55, 1.55, 2.55], 0.33, true, [-1.95, 0.05, 2.05])
 	# side skirts in bolted sections, the front one angled up toward the sprocket
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 5:
 			VehicleEquipment.skirt(k, m, Vector3(s * 1.69, 0.84, -2.15 + i * 1.33), Vector3(0.06, 0.54, 1.3), s, c, null, Vector3(0, 0, s * -0.1))
 		VehicleEquipment.skirt_bow(k, m, Vector3(s * 1.66, 0.9, -3.15), Vector3(0.06, 0.4, 0.75), s, c, null, Vector3(-0.45, 0, s * -0.1))
@@ -1025,19 +1025,19 @@ static func _stalker(k: VehicleModels, team: int, seed := 0) -> Vector3:
 	# from the nose's knuckle)
 	VehicleTracks.spare_links(k, m, Vector3(-0.6, 1.469, -2.97), Vector3.RIGHT, gn, 4, Vector3(0.17, 0.5, 0.045), 0.19)
 	VehicleFittings.grille(k, m, Vector3(0.55, 1.4575, -3.0) + gn * 0.03, Vector2(1.0, 0.9), _face_rot(gn, gu), c, null, 6)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_headlight(k, m, Vector3(s * 1.28, 1.22, -3.42))
 		_tow(k, m, Vector3(s * 0.6, 0.86, -3.84), -1.0)
 	_onface(k, m, Vector3(0, 1.2, -3.55), gn, gu, Vector3(1.6, 0.16, 0.06), "gunmetal_w")
 	# upper sides: stowage boxes and vision blocks, the exhaust on the right
 	var su := Vector3(-0.46, 0.62, 0)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var sn := Vector3(s * 0.62, 0.46, 0).normalized()
 		var sup := Vector3(s * su.x, su.y, 0)
 		var bin := _face_rot(sn, sup, true)
 		VehicleEquipment.storage(k, m, Vector3(s * 1.47, 1.41, 1.8) + sn * 0.09, Vector3(1.6, 0.42, 0.18), c, null, bin)
 		VehicleEquipment.storage(k, m, Vector3(s * 1.47, 1.41, -0.9) + sn * 0.07, Vector3(0.7, 0.36, 0.14), c, null, bin)
-		for vz in [0.6, 1.2]:
+		for vz: float in [0.6, 1.2]:
 			VehicleGlazing.rectangle(k, m, Vector2(0.18, 0.14), Vector3(s * 1.43, 1.46, vz) + sn * 0.015, _face_rot(sn, sup), false, null, 0.03)
 			# the armoured brow welded over each block, its shadow on the glass
 			# (wrecks keep their old look)
@@ -1060,10 +1060,10 @@ static func _stalker(k: VehicleModels, team: int, seed := 0) -> Vector3:
 	VehicleDoors.leaf(k, m, Vector3(0.9, 0.95, 0.05), Vector3(0, 1.08, 3.84), c, null, Vector3.ZERO, 2)
 	if not k.burnt:
 		VehicleGlazing.rectangle(k, m, Vector2(0.2, 0.12), Vector3(0, 1.38, 3.87), Vector3.ZERO)
-	for hy in [0.78, 1.36]:
+	for hy: float in [0.78, 1.36]:
 		VehicleDoors.hinge(k, m, Vector3(-0.47, hy, 3.865), Vector3.BACK, Vector3.UP, 0.017, "gunmetal_w")
 	VehicleDoors.pull(k, m, Vector3(0.36, 1.1, 3.865), Vector3.BACK, Vector3.UP, 0.14)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_taillight(k, m, Vector3(s * 1.25, 1.35, 3.76))
 		_tow(k, m, Vector3(s * 0.75, 0.75, 3.86), 1.0)
 		# a stowage bin either side of the door, its catches on the outside,
@@ -1076,7 +1076,7 @@ static func _stalker(k: VehicleModels, team: int, seed := 0) -> Vector3:
 			VehicleEquipment.storage(k, m, Vector3(s * 1.0, 1.25, 3.95), Vector3(0.55, 0.5, 0.3), c, null, Vector3(0, PI, 0))
 		_antenna(k, m, Vector3(s * 0.95, 1.72, 3.3), 2.2 if s < 0 else 1.6)
 	# roof: the troop compartment's hatches behind the turret
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFittings.panel_hatch(k, m, Vector3(s * 0.48, 1.74, 2.4), Vector3(0.6, 0.05, 0.75), c)
 	# the section's camouflage net rolled and strapped across the roof behind them
 	VehicleCloth.roll(k, m, Vector3(0, 1.84, 2.95), 0.12, 1.3, Vector3(0, 0, PI / 2), Color(0.36, 0.35, 0.26))
@@ -1116,7 +1116,7 @@ static func _kamysh(k: VehicleModels, team: int, seed := 0) -> void:
 	VehicleMounts.sight(k, t, Vector3(-0.42, 0.77, -0.45), Vector3(0.34, 0.3, 0.42), [Rect2(Vector2(-0.06, 0.02), Vector2(0.12, 0.12)), Rect2(Vector2(0.09, 0.02), Vector2(0.08, 0.08))], c)
 	VehicleMounts.sight(k, t, Vector3(0.45, 1.02, 0.3), Vector3(0.3, 0.24, 0.3), [Rect2(Vector2(0, 0.01), Vector2(0.18, 0.1))], c, null, Vector3(0.1, 0.12, 0.4))
 	# the twin Titan launchers on arms either side, smoke dischargers behind
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.25, 0.14, 0.3), Vector3(s * 0.98, 0.42, 0.05), "gunmetal_w")
 		# (the launchers come painted in the turret's sand, as the turret's
 		# other fittings: olive boxes were the darkest thing on a sand hull;
@@ -1142,7 +1142,7 @@ static func _tigris(k: VehicleModels, team: int, seed := 0) -> void:
 	# out of the turret's flank, the ammunition feed's fairing behind it; on
 	# each barrel, behind the brake, the muzzle velocity sensor's coil, which
 	# times every round leaving so the fire control knows the barrel's wear
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var gx: float = s * 1.42
 		VehicleMounts.mantlet(k, t, Vector3(0.16, 0.3, 0.5), Vector3(s * 1.22, 0.6, -0.3), "gunmetal_w")
 		k._add(t, _chamfer_loft("csat_tig_house", [-0.15, -0.75, 0.15, -0.75, 0.15, 0.75, -0.15, 0.75], [-0.13, -0.57, 0.13, -0.57, 0.13, 0.73, -0.13, 0.73], -0.21, 0.22, 0.03), c, null, Vector3(gx, 0.6, -0.35))
@@ -1172,7 +1172,7 @@ static func _tigris(k: VehicleModels, team: int, seed := 0) -> void:
 	k._box(t, Vector3(0.3, 0.12, 0.3), Vector3(0, 1.58, 0.75), "gunmetal_w")
 	VehicleMounts.radar_array(k, t, Vector3(1.5, 0.55, 0.1), Vector3(0, 1.85, 0.78), "paint", Color(0.36, 0.35, 0.3), Vector3(-0.25, 0, 0))
 	# twin missile boxes either side of the mast
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.12, 0.2, 0.3), Vector3(s * 0.72, 1.15, 0.5), "gunmetal_w")
 		VehicleWeapons.missile_box(k, t, Vector3(s * 0.72, 1.4, 0.35), Vector3(0.36, 0.34, 1.15), 1, 2, 0.065, "paint", OLIVE if k.wreck else GUN_PAINT, Vector3.ZERO, false, Vector3.DOWN, Vector2(0.17, 0))
 	_hatch(k, t, Vector3(0.55, 1.05, 0.2), 0.25)
@@ -1208,7 +1208,7 @@ static func _t100(k: VehicleModels, team: int, lock := false) -> Vector3:
 	var gu := Vector3(0, 0.48, 1.55).normalized()
 	var gn := Vector3(0, 1.55, -0.48).normalized()
 	var g0 := Vector3(0, 1.02, -3.75)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		if k.wreck:
 			for i in 3:
 				var d := 0.28 + i * 0.44
@@ -1236,7 +1236,7 @@ static func _t100(k: VehicleModels, team: int, lock := false) -> Vector3:
 	_hatch(k, m, Vector3(0, 1.5, -2.02), 0.27)
 	_periscope(k, m, Vector3(0, 1.5, -2.36))
 	# side skirts: reactive armour on the front three sections, rubber behind
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 6:
 			var z := -2.95 + i * 1.12
 			if i < 3:
@@ -1282,7 +1282,7 @@ static func _t100(k: VehicleModels, team: int, lock := false) -> Vector3:
 	VehicleBody.soot(k, m, Vector3(0, 1.0, 3.75), Vector3.DOWN, Vector3.RIGHT, Vector3.BACK, 0.3, 1.5)
 	k._cyl(m, 0.13, 0.13, 2.8, Vector3(0, 1.62, 3.5), Vector3(0, 0, PI / 2), "bark")
 	VmCore._beam_fittings(k, m, Vector3(0, 1.62, 3.5), 1.4, 0.13, 0.13, [-1.15, 1.15])
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.08, 0.2, 0.2), Vector3(s * 1.45, 1.6, 3.5), "gunmetal_w")
 		_taillight(k, m, Vector3(s * 1.38, 1.12, 3.74))
 		_tow(k, m, Vector3(s * 0.75, 0.78, 3.76), 1.0)
@@ -1341,7 +1341,7 @@ static func _varsuk(k: VehicleModels, team: int, seed := 0) -> void:
 	# compartment's blow-off panels aft, each a chamfered plate bolted down
 	# round its edge in the turret's paint (bare dark plates read from above
 	# as holes in the roof)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleMounts.applique(k, t, Vector3(s * 0.5, 0.755, 2.4), Vector3(0.56, 0.4, 0.03), Vector3(-PI / 2, 0, 0), c, null, Vector2i(3, 2))
 		VehicleMounts.applique(k, t, Vector3(s * 0.45, 0.76, 1.55), Vector3(0.7, 0.5, 0.05), Vector3(-PI / 2, 0, 0), c, null, Vector2i(3, 2))
 	k._box(t, Vector3(0.6, 0.22, 0.04), Vector3(0.5, 0.45, 2.88), c)
@@ -1350,7 +1350,7 @@ static func _varsuk(k: VehicleModels, team: int, seed := 0) -> void:
 	# it and inside its chamfer (bricks hung over the edge would stand on
 	# nothing), two on the right and one on the left, where the gunner's sight
 	# takes the roof behind it
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var n := Vector3(s * 0.662, 0.2, -0.75).normalized()
 		_era(k, t, Vector3(s * 0.97, 0.42, -1.18), n, Vector3.UP, 2, 3, Vector3(0.26, 0.3, 0.14))
 		var along := Vector3(s * 0.753, 0, 0.659)
@@ -1368,7 +1368,7 @@ static func _varsuk(k: VehicleModels, team: int, seed := 0) -> void:
 	_hatch(k, t, Vector3(-0.55, 0.78, 0.35), 0.26)
 	# Drozd launchers on the flanks, forward by the cheeks where the real
 	# system's tubes cover the frontal arc, their radar heads on the cheeks, smoke
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.12, 0.16, 0.5), Vector3(s * 1.415, 0.4, -0.5), "gunmetal_w")
 		for i in 2:
 			VehicleWeapons.missile_box(k, t, Vector3(s * (1.555 + i * 0.03), 0.3 + i * 0.22, -0.57 - i * 0.04), Vector3(0.22, 0.2, 0.46), 1, 2, 0.065, "paint", OLIVE if k.wreck else GUN_PAINT, Vector3(-0.12, s * 0.25, 0), false, Vector3(-s, 0, 0))
@@ -1390,7 +1390,7 @@ static func _varsuk(k: VehicleModels, team: int, seed := 0) -> void:
 	k._team_mark(t, team, Vector3(-1.09, 0.45, 1.55), Vector3(0.03, 0.24, 0.7))
 	# spare track links hung on the bustle's flanks behind the panels, on the
 	# side plate (which leans in 5 cm up its height and narrows 5 cm aft)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleTracks.spare_links(k, t, Vector3(s * 1.036, 0.44, 2.5), Vector3.BACK, Vector3(s, 0.083, 0.026), 4, Vector3(0.17, 0.5, 0.045), 0.19)
 
 
@@ -1407,7 +1407,7 @@ static func _futura(k: VehicleModels, team: int, seed := 0) -> void:
 	k._add(t, _chamfer_loft("csat_fut_top", [-0.3, -1.55, 0.3, -1.55, 1.06, -0.5, 1.12, 1.25, 0.86, 2.05, -0.86, 2.05, -1.12, 1.25, -1.06, -0.5],
 		[-0.16, -0.95, 0.16, -0.95, 0.68, -0.25, 0.74, 1.0, 0.56, 1.7, -0.56, 1.7, -0.74, 1.0, -0.68, -0.25], 0.6, 0.86, 0.04), c, null, Vector3.ZERO)
 	# seams of the panels on the faceted roof
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_plate(k, t, Vector3(s * 0.46, 0.75, -1.2), Vector3(s * 0.9, 0.74, -0.3), 0.025, 0.02, "gunmetal_w", null, Vector3.UP, false)
 	# the railgun: a boxy shroud round the breech end, two flat rails ahead
 	# held by spacer bands, an open frame at the muzzle
@@ -1415,7 +1415,7 @@ static func _futura(k: VehicleModels, team: int, seed := 0) -> void:
 	k._box(t, Vector3(0.5, 0.46, 2.4), Vector3(0, gy, -2.6), c)
 	for i in 4:
 		k._box(t, Vector3(0.52, 0.03, 0.12), Vector3(0, gy + 0.24, -1.9 - i * 0.45), "gunmetal_w", null, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.07, 0.26, 4.0), Vector3(s * 0.085, gy, -5.75), "gunmetal_w")
 		k._box(t, Vector3(0.02, 0.2, 4.0), Vector3(s * 0.045, gy, -5.75), "steel", Color(0.45, 0.4, 0.33), Vector3.ZERO, false)
 	for i in 4:
@@ -1424,7 +1424,7 @@ static func _futura(k: VehicleModels, team: int, seed := 0) -> void:
 	k._box(t, Vector3(0.36, 0.06, 0.22), Vector3(0, gy - 0.16, -7.68), "gunmetal_w")
 	k.gun_tip = k._tip(t, Vector3(0, gy, -7.8))
 	# the capacitor bank and its cooling vents at the back
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.6, 0.36, 0.7), Vector3(s * 0.48, 0.42, 2.5), c)
 		VehicleFittings.grille(k, t, Vector3(s * 0.48, 0.45, 2.86), Vector2(0.5, 0.2), Vector3.ZERO, "gunmetal_w", null, 4)
 		_smoke(k, t, Vector3(s * 1.18, 0.55, 0.6), s, 4, 1.0)
@@ -1453,7 +1453,7 @@ static func _sochor(k: VehicleModels, team: int, seed := 0) -> void:
 	k._add(t, _chamfer_loft("csat_sch_tur", [-1.5, -2.0, 1.5, -2.0, 1.62, -1.5, 1.62, 2.75, -1.62, 2.75, -1.62, -1.5],
 		[-1.3, -1.45, 1.3, -1.45, 1.46, -1.1, 1.48, 2.62, -1.48, 2.62, -1.46, -1.1], 0.06, 1.28, 0.08), c, null, Vector3.ZERO)
 	# flat sides: a crew door, stowage boxes, vents; the ammunition door at the back
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		# each crew door's sealed face looks out of its own side
 		VehicleDoors.leaf(k, t, Vector3(0.03, 0.85, 0.7), Vector3(s * 1.565, 0.62, 0.4), c, null, Vector3(0, 0, s * 0.11), 0, s)
 		VehicleDoors.pull(k, t, Vector3(s * 1.58, 0.62, 0.15), Vector3(s * cos(0.11), sin(0.11), 0), Vector3.BACK, 0.14)
@@ -1466,7 +1466,7 @@ static func _sochor(k: VehicleModels, team: int, seed := 0) -> void:
 		_antenna(k, t, Vector3(s * 1.2, 1.28, 2.4), 2.0 if s < 0 else 1.5)
 	# grab handles along each flank's top, which the crew climb by and hold
 	# when riding on the roof, and the tarpaulin rolled across the roof's back
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for hz: float in [-0.25, 0.9, 1.7, 2.35]:
 			VehicleDoors.pull(k, t, Vector3(s * 1.497, 1.15, hz), Vector3(s * cos(0.11), sin(0.11), 0), Vector3.BACK, 0.3, 0.014)
 	VehicleCloth.roll(k, t, Vector3(-0.72, 1.41, 2.36), 0.13, 1.0, Vector3(0, 0, PI / 2), Color(0.36, 0.35, 0.26))
@@ -1492,7 +1492,7 @@ static func _sochor(k: VehicleModels, team: int, seed := 0) -> void:
 	var e := k._pivot(t, Vector3(0, 0.72, -1.5))
 	k.elev = e
 	VehicleMounts.mantlet(k, e, Vector3(0.82, 0.66, 0.6), Vector3(0, 0.0, -0.38), c)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFrames.ram(k, e, Vector3(s * 0.2, 0.22, -1.35), Vector3(s * 0.2, 0.22, -0.45), 0.07, "gunmetal_w", null, 0.35, Vector3.RIGHT, false, false)
 	k._cyl(e, 0.22, 0.2, 0.6, Vector3(0, 0, -0.95), Vector3(PI / 2, 0, 0), "paint", GUN_PAINT, 14)
 	VehicleFittings.barrel(k, e, Vector3(0, 0, -1.1), Vector3(0, 0, -6.8), 0.115, "paint", GUN_PAINT)
@@ -1539,7 +1539,7 @@ static func _t14(k: VehicleModels, team: int) -> Vector3:
 	var gn := Vector3(0, 1.6, -0.75).normalized()
 	var g0 := Vector3(0, 1.1, -4.35)
 	_era(k, m, g0 + gu * 0.79, gn, gu, 3, 6, Vector3(0.48, 0.44, 0.12), 0.0, c, Vector2(0.03, 0.03))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_headlight(k, m, Vector3(s * 1.45, 1.25, -3.95))
 		_tow(k, m, Vector3(s * 0.8, 0.88, -4.36), -1.0)
 		VehicleBody.track_guard(k, m, Vector3(s * 1.72, 1.12, 0.05), Vector3(0.24, 0.05, 8.3), s, c, null, 7, 0.0, Vector2(0.4, 0.3))
@@ -1556,7 +1556,7 @@ static func _t14(k: VehicleModels, team: int) -> Vector3:
 			_periscope(k, m, Vector3(hx + (j - 0.5) * 0.24, 1.87, -2.66), (j - 0.5) * 0.4)
 	# tall skirts: reactive armour forward, plain plates aft; slat cages round
 	# the engine bay
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 7:
 			var z := -3.55 + i * 1.08
 			VehicleEquipment.skirt(k, m, Vector3(s * 1.8, 0.8, z), Vector3(0.06, 0.66, 1.04), s, c)
@@ -1579,7 +1579,7 @@ static func _t14(k: VehicleModels, team: int) -> Vector3:
 	# the diesel's soot streaked back along the flank behind the cages from
 	# the outlet's after end
 	VehicleBody.soot(k, m, Vector3(-1.659, 1.5, 2.7), Vector3.BACK, Vector3(0.053, 0.9986, 0), Vector3(-0.9986, 0.053, 0), 1.0, 0.3)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleEquipment.storage(k, m, Vector3(s * 1.3, 2.03, 3.45), Vector3(0.5, 0.36, 1.2), c)
 		_taillight(k, m, Vector3(s * 1.35, 1.45, 4.36))
 		_tow(k, m, Vector3(s * 0.75, 0.9, 4.36), 1.0)
@@ -1611,7 +1611,7 @@ static func _angara(k: VehicleModels, team: int, command: bool, seed := 0) -> vo
 	VehicleWeapons.coax(k, t, Vector3(0.32, 0.3, -1.85), 0.3, 0.022)
 	k.mg_tip = k._tip(t, Vector3(0.32, 0.3, -2.0))
 	# Afghanit: five launch tubes in a housing low on each flank, firing out
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(t, Vector3(0.36, 0.3, 1.5), Vector3(s * 1.45, 0.2, -0.35), c, null, Vector3(0, s * -0.16, 0))
 		# each tube's mouth angled out of the housing and a little forward
 		for i in 5:
@@ -1681,7 +1681,7 @@ static func _typhoon(k: VehicleModels, team: int, _salt := 0) -> void:
 		_sec(-2.32, 1.04, 1.3, 1.24, 1.36, 1.27, 2.1, 1.27, 2.1),
 		_sec(-2.24, 1.0, 1.34, 1.2, 1.4, 1.23, 2.1, 1.23, 2.1)]
 	k._add(m, _hull(cab, "csat_typh_open_cab", 0.04, 0.03, 0.0), c, null, Vector3.ZERO)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		VehicleDoors.rectangle(k, m, Vector3(side * 1.275, 1.75, -3.24), Vector2(1.30, 0.44), Vector3(0, side * PI / 2, 0), c)
 	VehicleCab.upper(k, Vector2(1.27, 1.14), Vector2(2.1, 3.12), Vector2(-4.44, -4.15), -2.27, c)
 	# the bumper block under the cab's nose
@@ -1694,11 +1694,11 @@ static func _typhoon(k: VehicleModels, team: int, _salt := 0) -> void:
 	# a wiper parked along the foot of each pane, its spindle by the outer
 	# pillar (the panes lie in the cab's front face, 2.1 m up at -4.44 to
 	# 3.12 m at -4.15)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFittings.wiper(k, m, Vector3(s * 1.01, 2.161, -4.423) + wn * 0.004, Vector3(s * 0.622, 2.304, -4.382) + wn * 0.014, Vector3.RIGHT, wn, 0.62)
 	# the grille on the cab front, headlights and tow hooks in the bumper
 	VehicleFittings.grille(k, m, Vector3(0, 1.7, -4.51), Vector2(1.5, 0.48), Vector3(0, PI, 0), c, null, 5)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_headlight(k, m, Vector3(s * 0.88, 1.18, -4.68))
 		_tow(k, m, Vector3(s * 0.45, 0.8, -4.65), -1.0)
 		# the step ladder under the door, behind the front wheel
@@ -1770,7 +1770,7 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 		"repair":
 			_tempest_flatbed(k, 0.0)
 			_tempest_box(k, -2.05, 2.15, 3.05, "csat_typh_shop")
-			for s in [-1.0, 1.0]:
+			for s: float in [-1.0, 1.0]:
 				# roller shutters on the sides, toolboxes under the body
 				VehicleCargo.roller_shutter(k, m, Vector3(s * 1.25, 2.25, -0.95), Vector2(1.6, 1.15), Vector3(s, 0, 0), CAM, null, 8)
 				VehicleCargo.roller_shutter(k, m, Vector3(s * 1.25, 2.25, 1.05), Vector2(1.4, 1.15), Vector3(s, 0, 0), CAM)
@@ -1790,8 +1790,8 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 		"medical":
 			_tempest_flatbed(k, 0.0, false)
 			_tempest_box(k, -2.05, 4.42, 3.22, "csat_typh_med")
-			for s in [-1.0, 1.0]:
-				for wz in [-0.6, 0.5]:
+			for s: float in [-1.0, 1.0]:
+				for wz: float in [-0.6, 0.5]:
 					VehicleGlazing.rectangle(k, m, Vector2(0.5, 0.34), Vector3(s * 1.255, 2.55, wz), Vector3(0, PI / 2, 0), false, null, 0.03)
 				_cross(k, m, Vector3(s * 1.26, 2.4, 2.2), Vector3(s, 0, 0))
 				VehicleEquipment.storage(k, m, Vector3(s * 1.05, 1.15, 0.2), Vector3(1.2, 0.36, 0.3), "steel", Color(0.32, 0.31, 0.25), _locker(s))
@@ -1801,7 +1801,7 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 			if not k.burnt:
 				VehicleGlazing.rectangle(k, m, Vector2(0.36, 0.3), Vector3(-0.2, 2.7, 4.445), Vector3.ZERO)
 			_cross(k, m, Vector3(0.75, 2.6, 4.45), Vector3(0, 0, 1))
-			for sy in [0.95, 1.25]:
+			for sy: float in [0.95, 1.25]:
 				VehicleFrames.step(k, m, Vector3(-0.2, sy, 4.62), Vector2(0.9, 0.3), Vector3.ZERO, "gunmetal_w", null)
 			# (the treads carried by a stringer at each end, hung from the body's
 			# bottom rail and leaning out: alone they floated behind the bumper)
@@ -1821,7 +1821,7 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 			# the walkway along the crown over three manholes between folding
 			# handrails, the ladder up the barrel's back
 			VehicleEquipment.tanker_top(k, m, Vector3(0, 2.38, 0.9), Vector3(2.36, 1.72, 5.72), c, null, Vector3(0.7, 5.0, 0.0), [-0.8, 0.8, 2.4], Vector2(0.38, 0.31), 0.25, Vector3(0.62, 1.35, 3.78), 0.5)
-			for s in [-1.0, 1.0]:
+			for s: float in [-1.0, 1.0]:
 				VehicleEquipment.storage(k, m, Vector3(s * 1.05, 1.15, 0.0), Vector3(1.4, 0.36, 0.3), "steel", Color(0.32, 0.31, 0.25), _locker(s))
 			# the pump cabinet with its outlet and the hose reel at the back
 			VehicleEquipment.pump_cabinet(k, m, Vector3(-0.6, 1.85, 4.1), Vector3(1.0, 0.7, 0.6), Vector3.BACK, "gunmetal_w", null, 1)
@@ -1854,7 +1854,7 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 					VehicleCloth.strap(k, m, path, 0.06, strap, Vector3.BACK)
 					continue
 				k._box(m, Vector3(1.92, 0.03, 0.08), Vector3(0, 3.31, z), "canvas_white", strap, Vector3.ZERO, false)
-				for s in [-1.0, 1.0]:
+				for s: float in [-1.0, 1.0]:
 					_plate(k, m, Vector3(s * 1.262, 2.1, z), Vector3(s * 1.132, 3.2, z), 0.08, 0.03, "canvas_white", strap, Vector3.BACK, false)
 					_plate(k, m, Vector3(s * 1.135, 3.2, z), Vector3(s * 0.95, 3.31, z), 0.08, 0.03, "canvas_white", strap, Vector3.BACK, false)
 			# the back flap let half down from the rear bow, hung from the
@@ -1864,7 +1864,7 @@ static func _tempest(k: VehicleModels, team: int, kind: String) -> void:
 				k._box(m, Vector3(2.1, 0.9, 0.04), Vector3(0, 2.62, 4.4), "canvas_white", tilt.darkened(0.12))
 			else:
 				VehicleCloth.back_flap(k, m, section, 4.38, 2.7, tilt.darkened(0.06))
-			for s in [-1.0, 1.0]:
+			for s: float in [-1.0, 1.0]:
 				k._box(m, Vector3(0.06, 0.08, 0.02), Vector3(s * 0.7, 2.15, 4.43), "gunmetal_w", null, Vector3.ZERO, false)
 			# the boarding ladder hung on the tailgate, its stiles toward the truck
 			VehicleFrames.ladder(k, m, Vector3(0, 0.9, 4.55), 0.5, 0.3, 3, 0.05, Vector3(0, PI, 0), "gunmetal_w")
@@ -1886,7 +1886,7 @@ static func cram_mount(k: VehicleModels, at: Vector3, cam: String, twin: bool) -
 	# the pallet it's bolted to, the cabinet and the generator behind it
 	k._add(m, VehicleMounts._bevel(Vector3(2.1, 0.1, 2.4), 0.02), "gunmetal_w", null, at + Vector3(0, 0.05, 0))
 	k._add(m, VehicleMounts._bevel(Vector3(1.9, 0.95, 1.0), 0.03), cam, null, at + Vector3(0, 0.475, 2.35))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.5, 0.5, 0.03), at + Vector3(s * 0.5, 0.5, 2.86), "gunmetal_w", null, Vector3.ZERO, false)
 	k._add(m, VehicleMounts._bevel(Vector3(1.5, 0.7, 0.9), 0.03), cam, null, at + Vector3(0, 0.35, -1.75))
 	k._cyl(m, 0.05, 0.05, 0.5, at + Vector3(0.6, 0.95, -1.75), Vector3.ZERO, "gunmetal_w", null, 8)
@@ -1896,7 +1896,7 @@ static func cram_mount(k: VehicleModels, at: Vector3, cam: String, twin: bool) -
 	if not twin:
 		# the barbette, the yoke's two arms, the drum between them under the gun
 		k._cyl(t, 0.6, 0.72, 0.5, Vector3(0, 0.37, 0), Vector3.ZERO, cam, null, 16)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._add(t, VehicleMounts._bevel(Vector3(0.16, 0.95, 0.6), 0.03), cam, null, Vector3(s * 0.56, 1.05, 0.0))
 		k._cyl(t, 0.36, 0.36, 0.7, Vector3(0, 0.95, 0.05), Vector3(0, 0, PI / 2), "gunmetal_w", null, 14)
 		# the gun out of the yoke's face, its muzzle clamp ahead
@@ -1916,7 +1916,7 @@ static func cram_mount(k: VehicleModels, at: Vector3, cam: String, twin: bool) -
 	var b1 := [-0.62, -0.6, 0.62, -0.6, 0.78, -0.4, 0.78, 0.85, -0.78, 0.85, -0.78, -0.4]
 	k._add(t, _chamfer_loft("csat_cram_tur", b0, b1, 0.12, 1.1, 0.04), cam, null, Vector3.ZERO)
 	var gy2 := 0.62
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		# each gun's trunnion housing on the flank and the gun out of it
 		k._add(t, VehicleMounts._bevel(Vector3(0.3, 0.4, 0.9), 0.03), cam, null, Vector3(s * 1.08, gy2, -0.1))
 		var tip2 := VehicleWeapons.rotary(k, t, Vector3(s * 1.08, gy2, -0.55), Vector3(s * 1.08, gy2, -2.3), 6, 0.07, 0.022, [0.45, 0.9])

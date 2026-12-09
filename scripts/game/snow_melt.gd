@@ -263,7 +263,7 @@ func _paint_grass(grass: Grass, s: Array) -> void:
 			var cur := img.get_pixel(x, z)
 			if absf(cur.g - m) > 0.01:
 				img.set_pixel(x, z, Color(cur.r, m, 0.0))
-	grass.scar_changed()
+	grass.scar_changed(Rect2i(Vector2i(floori(lo.x + half), floori(lo.y + half)), Vector2i(ceili(hi.x - lo.x) + 1, ceili(hi.y - lo.y) + 1)))
 
 
 ## How far a thaw reaching `reach`, bare across `core`, and melted `melt` has

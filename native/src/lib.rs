@@ -1,6 +1,7 @@
 use godot::prelude::*;
 use std::collections::HashMap;
 
+mod cluster_costs;
 mod formation_ground;
 mod landform_erosion;
 mod landform_reserve;
@@ -39,7 +40,7 @@ impl PerceptionSearch {
         self.cells.clear();
         let m = meta.as_slice();
         let v = values.as_slice();
-        if m.len() % 3 != 0 || v.len() != m.len() {
+        if !m.len().is_multiple_of(3) || v.len() != m.len() {
             return false;
         }
         for (m, v) in m.chunks_exact(3).zip(v.chunks_exact(3)) {

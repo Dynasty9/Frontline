@@ -156,7 +156,7 @@ def write_markdown(result, directory):
         for key,value in sorted(result['roster'].items()): catalog += f"| `{key}` | `{value['model']}` |\n"
         catalog += '\n'
     catalog += '## Models\n\n'
-    for design,data in sorted(designs.items(),key=lambda kv:kv[1]['models'][0]):
+    for _design,data in sorted(designs.items(),key=lambda kv:kv[1]['models'][0]):
         catalog += '### '+', '.join(data['models'])+'\n\n'
         catalog += '**Shared:** '+', '.join('`'+s+'`' for s in data['shared'])+'.\n\n'
         catalog += '**Authored sections:**\n\n'

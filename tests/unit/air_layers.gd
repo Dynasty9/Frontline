@@ -44,6 +44,9 @@ class FakeAtmo:
 	func grass_amount(_p: Vector3) -> float:
 		return 1.0
 
+	func by_mood(_table: Dictionary, other: float) -> float:
+		return other
+
 
 class FakeVehicle:
 	extends Node3D
@@ -236,7 +239,7 @@ func _check_vehicle_dust() -> void:
 		var v := FakeVehicle.new()
 		v.eid = 7
 		v.position = case[0]
-		w.vehicles = [v]
+		w.vehicles.assign([v])
 		var before := g.totals().z
 		for i in 10:
 			v.position += Vector3(0, 0, -6)  # (12 m/s)
@@ -256,7 +259,7 @@ func _check_vehicle_dust() -> void:
 	var g2 := WeatherGrid.new(w2)
 	g2.mood = "day"
 	var v2 := FakeVehicle.new()
-	w2.vehicles = [v2]
+	w2.vehicles.assign([v2])
 	for i in 4:
 		g2._sources(0.5)
 	assert(g2.vehicle_dust.is_empty(), "a parked vehicle raises none")
@@ -304,7 +307,7 @@ func _check_headlights() -> void:
 	parked.position = Vector3(10, 0, 0)
 	add_child(moving)
 	add_child(parked)
-	w.vehicles = [moving, parked]
+	w.vehicles.assign([moving, parked])
 	var hl := Headlights.new()
 	add_child(hl)
 	hl.setup(w)

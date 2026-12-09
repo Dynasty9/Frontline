@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/battlefield-terrain-and-water-cost.md",
+  "summary": "Flat ground samples fewer textures and freshwater and shoreline lighting use fewer triangles.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "Geometry counts and isolated material timings demonstrate the rendering work saved.",
+  "source_ref": "3e26a4e0 (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "map": "Godot 4.7.2, naval scenario, seed 3, high water quality. Water surface triangles across the map fell from 902,928 to 816,996 on Forward+ and to 838,416 on Compatibility. On both renderers shoreline lighting went from 334 boxes to 22.",
+    "material": "Godot 4.7.2 Forward+, Mesa llvmpipe software renderer, six threads, 640x360, vsync off. A full-screen quad sampled four terrain layers with colour and relief. Three quarters sampled level ground and one quarter sampled slopes.",
+    "timing": "Two ABBA rounds, 12 warmup and 20 measured frames per block. Median of the four block medians was 35.42 ms before and 32.99 ms after. This measures terrain materials in isolation."
+  }
+}

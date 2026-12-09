@@ -65,9 +65,13 @@ func check_shadow_proxies(w: World, view: StructureView) -> void:
 	view.merge_ready_blocks()
 	assert(not view._draw_batches.has(cell), "A block with pieces still to build waits for them")
 	view._take(late.eid)
-	# (a few pieces a frame: a frame's time may run out before the last)
-	for frame in 10:
+	# (a few pieces a frame: a frame's time may run out before the last; then
+	# its meshes are made on a worker, and hung up in a frame after they're done)
+	for frame in 240:
 		view.merge_ready_blocks()
+		if view._draw_batches.has(cell):
+			break
+		await get_tree().process_frame
 	assert(view._draw_batches.has(cell), "A wholly built block merges within a few frames")
 	var block: Node3D = view._draw_batches[cell].node
 	assert(proxies(block).size() == 1, "A merged block casts one shadow")
@@ -194,6 +198,18 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	assert(forest.coverage.get_pixel(128, 128).r == 0.0, "Scenery understory must not paint the playable map")
 	assert(forest.coverage.get_data() != DistantForest.coverage_image(7919 * 2, MapDims.HALF + 1400.0).get_data(), "Different seeds grow different stands")
 	assert(forest.tree_count > 10000 and forest.get_child_count() < 300, "Dense forests share bounded spatial draw batches")
+	# A loading battle plants them on a worker: the same woods, tree for tree.
+	var planted := DistantForest.plant_later(int(w.settings.get("seed", 1)), false)
+	while not planted.done():
+		await get_tree().process_frame
+	var later := DistantForest.new()
+	later.setup(atmosphere, planted)
+	assert(later.tree_count == forest.tree_count and later.get_child_count() == forest.get_child_count(), "Woods planted on a worker are the woods planted on the spot")
+	for i in forest.get_child_count():
+		var here := forest.get_child(i) as MultiMeshInstance3D
+		var there := later.get_child(i) as MultiMeshInstance3D
+		assert(here.position == there.position and here.multimesh.buffer == there.multimesh.buffer, "Every stand has the same trees in the same places")
+	later.free()
 	# Round a flat field, the woods stand back from the boundary behind a ragged edge.
 	var reach := MapDims.HALF + 1400.0
 	var lowland := DistantForest.coverage_image(7919, reach, true)
@@ -228,3 +244,119 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 	Sfx._ensure()
 	while Music._task >= 0:
 		await get_tree().process_frame
+
+
+## A block's meshes are made on a worker. If a piece changes meanwhile the
+## block is given up and merged again from the start: the worker is seen out
+## (none may be left running), and what it made is never shown.
+func test_a_block_given_up_while_its_meshes_are_made_is_merged_again() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var a := wall(w, 1, Vector3(2, 0, 3))
+	var b := wall(w, 2, Vector3(5, 0, 3))
+	for st in [a, b]:
+		view._queue_draw_batch(st)
+	var job := view._begin_batch(Vector2i.ZERO)
+	view._step_batch(job, Time.get_ticks_usec())
+	# (a worker that had finished before the step looked would have the block
+	# merged already: then there's nothing to give up)
+	if view._batch_jobs.has(Vector2i.ZERO):
+		check(job.making != null and job.making.task >= 0, "the block's meshes are on a worker, not made in the frame")
+		check(not view._draw_batches.has(Vector2i.ZERO), "the block isn't drawn before its meshes are made")
+		view.unbatch(a)  # (a piece changes: Structure tells the view so)
+		view._step_batch(job, Time.get_ticks_usec())
+		check(not view._batch_jobs.has(Vector2i.ZERO), "the block is given up")
+		check((view._draw_waiting.get(Vector2i.ZERO, {}) as Dictionary).size() == 2, "its pieces wait to be merged again")
+		check(a.model.get_child(0).visible and b.model.get_child(0).visible, "and draw themselves meanwhile")
+		view._see_out_meshes(true)
+		check(view._stale_meshes.is_empty(), "the worker is seen out")
+	view._build_draw_batch(Vector2i.ZERO)
+	check(view._draw_batches.has(Vector2i.ZERO) and view._draw_members.size() == 2, "the block merges")
+	check(not a.model.get_child(0).visible and not b.model.get_child(0).visible, "and its pieces draw through it")
+	# a view going while a block's meshes are being made waits for the worker
+	var c := wall(w, 3, Vector3(70, 0, 3))
+	var d := wall(w, 4, Vector3(74, 0, 3))
+	for st in [c, d]:
+		view._queue_draw_batch(st)
+	view._step_batch(view._begin_batch(Vector2i(1, 0)), Time.get_ticks_usec())
+	view._exit_tree()
+	check(view._batch_jobs.is_empty() and view._stale_meshes.is_empty(), "nothing is left on a worker when the view goes")
+	w.free()
+
+
+## Pieces that come into view after their cell's block was merged gather into
+## a further block of that cell, rather than each drawing on its own for good.
+func test_late_pieces_merge_into_a_further_block() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	for id in [1, 2]:
+		view._queue_draw_batch(wall(w, id, Vector3(id * 4, 0, 3)))
+	view._build_draw_batch(Vector2i.ZERO)
+	assert(view._draw_members.size() == 2)
+	var late: Array[Structure] = []
+	for id in [3, 4, 5]:
+		var st := wall(w, id, Vector3(id * 4, 0, 9))
+		late.append(st)
+		view._queue_draw_batch(st)
+	var key := Vector3i(0, 0, 1)
+	assert((view._draw_waiting[key] as Dictionary).size() == 3, "Latecomers wait for a block of their own")
+	assert(not view.warming() or view.center == Vector2i(-999, -999), "Latecomers never hold the loading screen")
+	for frame in 240:
+		view.merge_ready_blocks()
+		if view._draw_batches.has(key):
+			break
+		await get_tree().process_frame
+	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Latecomers merge into a further block of the cell")
+	for st in late:
+		assert(not st.model.get_child(0).visible, "A merged latecomer does not draw twice")
+	view.unbatch(late[0])
+	assert(late[0].model.get_child(0).visible and not late[1].model.get_child(0).visible, "One latecomer leaving shows only its own meshes")
+	assert(view._draw_members.size() == 4 and view._draw_batches.has(Vector2i.ZERO) and view._draw_batches.has(key))
+	view._queue_draw_batch(late[0])
+	assert(not view._draw_waiting.has(Vector3i(0, 0, 2)), "A changed piece stays out, as in a first block")
+	var straggler := wall(w, 9, Vector3(30, 0, 30))
+	view._queue_draw_batch(straggler)
+	view.merge_ready_blocks()
+	assert(not view._draw_batches.has(Vector3i(0, 0, 2)) and straggler.model.get_child(0).visible, "A lone straggler is not worth a block")
+	w.free()
+
+
+func test_changed_pieces_merge_again_once_they_settle() -> void:
+	var w := World.new()
+	var view := StructureView.new()
+	view.world = w
+	w.structure_view = view
+	w.add_child(view)
+	var walls: Array[Structure] = []
+	for id in [1, 2, 3, 4, 5]:
+		var st := wall(w, id, Vector3(id * 4, 0, 3))
+		w.entities[id] = st
+		walls.append(st)
+		view._queue_draw_batch(st)
+	view._build_draw_batch(Vector2i.ZERO)
+	assert(view._draw_members.size() == 5)
+	for st in walls.slice(0, 3):
+		view.unbatch(st)  # (holed by a shell)
+	assert(view._draw_broken.size() == 3 and walls[0].model.get_child(0).visible)
+	view._requeue_settled()
+	assert(view._draw_broken.size() == 3, "A piece just changed stays out: it may change again")
+	for id: int in view._draw_broken:
+		view._draw_broken[id] = int(view._draw_broken[id]) - StructureView.SETTLE_MS
+	view._requeue_settled()
+	assert(view._draw_broken.is_empty())
+	var key := Vector3i(0, 0, 1)
+	for frame in 240:
+		view.merge_ready_blocks()
+		if view._draw_batches.has(key):
+			break
+		await get_tree().process_frame
+	assert(view._draw_batches.has(key) and view._draw_members.size() == 5, "Settled pieces merge into a further block of their cell")
+	for st in walls:
+		assert(not st.model.get_child(0).visible, "A merged piece does not draw twice")
+	w.free()

@@ -223,7 +223,7 @@ func _button(r: Rect2, kind: String, col: Color, hot: bool, on: bool) -> void:
 	if kind == "look":
 		# a viewfinder: corner brackets round a dot
 		var s := 6.5
-		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var k: Vector2 = c + q * s
 			draw_line(k, k - Vector2(q.x * 3.5, 0), ink, 1.6, true)
 			draw_line(k, k - Vector2(0, q.y * 3.5), ink, 1.6, true)

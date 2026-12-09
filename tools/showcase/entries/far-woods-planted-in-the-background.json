@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/far-woods-planted-in-the-background.md",
+  "summary": "DistantForest's scatter (a million candidate places against the seed) is split from its nodes as a Planting that a loading client runs on a worker thread; the atmosphere makes the forest when it is done and the loading screen waits for it.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: the woods are placed by the same sums in the same order, so they are the same woods. In a rendered --local-server --prewarm=ready run on seed 3 (software renderer, four cores) DistantForest.setup took 866 ms of one main-thread frame; that work is now on a worker. A scratch comparison against the old code gave identical trees for seeds 1, 3 and 11, with and without mountains; tests/unit/structure_batches.gd checks woods planted on a worker match woods planted on the spot, stand for stand. A horizon render before and after differs in 0.4% of pixels (the moving clouds).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

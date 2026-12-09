@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/distant-scenery-levels-of-detail.md",
+  "summary": "Merged scenery meshes carry levels of detail built from their parts' own (scan LODs, leaf cards thinned card by card, sub-pixel kit parts dropped), picked by the engine for the view and the shadow maps.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible performance change: measured by counting rendered triangles in one frame with the viewport's LOD threshold at 1 and at 0 (aivai seed 3, --focus-town=-300,200 --zoom=45 --pitch=-18: 11.7M to 8.9M visible, 19.1M to 15.4M shadow; --zoom=130 --pitch=-50: 6% and 14% fewer). Renders with and without FL_DEBUG_NO_LOD at both framings showed the same picture, so a still would show nothing new. GPU time could not be measured: other sessions shared the graphics card (bench spread over 30 ms).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -77,7 +77,8 @@ npm run dev
 
 It reads the live matchmaker by default. To use a local one, put `VITE_MATCHMAKER_URL=http://127.0.0.1:8787` in
 `.env.development.local`. The latest release (`src/release.json`) and the changelog (`src/changelog.json`) are built in:
-the release workflow rewrites both on the release's pull request, and merging that redeploys the site. Don't edit them
+the release workflow rewrites both on the release's pull request, and merging it publishes the release and deploys the
+site (Railway deploys it from the `production` branch, which only moves when a release is published). Don't edit them
 by hand; the changelog comes from `changelog/` at the top of the repo.
 
 ## Storybook
@@ -145,6 +146,8 @@ python3 .agents/skills/website-footage/scripts/record.py --render reel
 ```
 
 Pass `--render vehicles` for the silent vehicle roll call in the footage dialog, or `--render hero infantry squads armour fires sea` for the homepage loops. Add `--install` to update `web/public/media`. Each capture directory holds the original takes and their launch arguments, plus the finished videos under `build/`. Re-run `build.py reel --work DIR` to recut those exact frames. For the separate one-minute ridge film, open [the Godot scene](../tests/fixtures/ridge-duel.tscn) or use the [native movie command](../tools/showcase/README.md#record-the-two-ridge-abrams-film). The [footage guide](../.agents/skills/website-footage/SKILL.md) covers recording, editing and checking the site’s game-derived copy.
+
+To refresh every clip and still the site shows at once (and open a pull request with them), run `python3 .agents/skills/website-footage/scripts/site_media.py refresh --pr` on a machine with a GPU. The Release workflow won't start while the footage is older than the game.
 
 Run `check_intel.py` to check website copy against the game. Its `--fix` option updates counts. The [trailer comparison viewer](../tools/showcase/trailer-review/README.md) archives each reviewed cut, recipe and take manifest.
 

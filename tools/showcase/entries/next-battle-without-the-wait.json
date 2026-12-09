@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/next-battle-without-the-wait.md",
+  "summary": "A single-player battle's simulation process is kept when the battle is left and becomes the next battle's standby (it lets its world go and waits), so only the first battle of a session waits for a simulation to compile; with eight or more processors the first standby starts with the title.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. In headless --local-server runs on seed 3 with --rematch=3, the second battle was started in the first one's process (one process launched for both) and its state twelve seconds in was that of a battle in a fresh simulation; tests/local-server.test.mjs holds it to that. A fresh simulation takes about nine seconds to compile the game on the four-core computer measured.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

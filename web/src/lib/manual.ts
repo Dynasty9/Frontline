@@ -151,6 +151,7 @@ const UNITS = table("UNITS").map(({ id, body }) => ({
   engineer: flag(body, "engineer"),
   crew: flag(body, "crew"),
   bearer: flag(body, "bearer"),
+  commander: flag(body, "commander"),
 }))
 const unit = new Map(UNITS.map((u) => [u.id, u]))
 
@@ -324,6 +325,7 @@ function dps(w: (typeof WEAPONS)[number]) {
 }
 
 function unitRole(u: (typeof UNITS)[number]) {
+  if (u.commander) return "the player himself"
   if (u.crew) return "vehicle crew"
   if (u.medic) return "medic"
   if (u.engineer) return "engineer"
@@ -338,6 +340,8 @@ function unitRole(u: (typeof UNITS)[number]) {
 
 /** What he does, as the game's manual says it (FieldManual._unit_desc). */
 function unitDescription(u: (typeof UNITS)[number]) {
+  if (u.commander)
+    return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
   if (u.medic) return "Patches up the wounded under fire, drags them to cover and calls the stretcher bearers."
   if (u.engineer)
     return `Builds bases and defences, digs trenches${u.team === 1 ? " and tunnels" : ""} and repairs tracks.`

@@ -824,7 +824,7 @@ static func _bag_mesh() -> ArrayMesh:
 	for r in ths.size() - 1:
 		for sg in SEGS:
 			var q := [grid[r][sg], grid[r][sg + 1], grid[r + 1][sg + 1], grid[r + 1][sg]]
-			for idx in [0, 2, 1, 0, 3, 2]:
+			for idx: int in [0, 2, 1, 0, 3, 2]:
 				st.add_vertex(q[idx])
 	st.index()
 	st.generate_normals()
@@ -851,7 +851,7 @@ static func _bag_necks(bags: Array[Transform3D]) -> ArrayMesh:
 					var ring: Array = tuft[c.x]
 					var ang := TAU * float(c.y % AROUND) / AROUND
 					corners.append(Vector3(float(ring[0]), -0.1 + float(ring[0]) * 0.12 + sin(ang) * float(ring[2]), cos(ang) * float(ring[1])))
-				for idx in [0, 1, 2, 0, 2, 3]:
+				for idx: int in [0, 1, 2, 0, 2, 3]:
 					st.add_vertex(corners[idx])
 		st.generate_normals()
 		_meshes["neck"] = st.commit_to_arrays()
@@ -1152,11 +1152,4 @@ static func _tri_n(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: 
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
-	return m
+	return Res.triangles(v, n)

@@ -312,6 +312,17 @@ class SupabaseAuth {
 		return this.remember(token, { id: r.data.id, email: r.data.email, ...(await this.profile(r.data.id, token)) });
 	}
 
+	// A developer: listed in the admins table (supabase/migrations/), which
+	// only the secret key can read, and which only someone with the database
+	// itself can add to. No secret key, no admins.
+	async isAdmin(user) {
+		if (!this.secretKey || !user?.id) return false;
+		const r = await this.call(`/rest/v1/admins?select=user_id&user_id=eq.${encodeURIComponent(user.id)}`, {
+			headers: { apikey: this.secretKey, Authorization: `Bearer ${this.secretKey}` },
+		});
+		return r.ok && Array.isArray(r.data) && r.data.length > 0;
+	}
+
 	// {callsign, icon, avatar, hide_history}, any of them. The insignia goes
 	// through set_icon(), which checks it's been unlocked; the rest are the
 	// columns a player may write directly.
@@ -546,6 +557,11 @@ class MemoryAuth {
 		const e = this.access.get(token);
 		if (!e || e.until < Date.now()) return null;
 		return toUser(e.user);
+	}
+
+	// (the tests' admins, by account id)
+	async isAdmin(user) {
+		return !!user && (this.admins?.has(user.id) ?? false);
 	}
 
 	async updateProfile(token, user, { callsign, icon, avatar, hide_history }) {

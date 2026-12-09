@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/ground-shadow-pass.md",
+  "summary": "The ground shader skips its colour work in the shadow pass (IN_SHADOW_PASS); only the trench discard, which shapes the shadow, still runs there.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "An invisible saving: the shadow map depends only on the trench discard, which still runs. Captures with the skip on and off in one running game (on/off/on/off/on) show no coherent change, only scattered grass-sway pixels split evenly brighter and darker, so there is nothing to show. The entry states the measured saving: shadows and the ground's own shadow casting each switched off and on in 8 alternating blocks in one running game, before and after.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
