@@ -575,11 +575,11 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 
 
 ## How much bigger than life a flash or a strike is drawn at `cam_d` metres
-## from the camera: true size within 20 m, three times at the battle
-## camera's usual 50 m (four at most), or a rifle's flash and the dust of a round going
+## from the camera: true size within 22 m, three times at 45 m, the
+## battle camera's usual distance (four at most), or a rifle's flash and the dust of a round going
 ## in are a pixel or two and the firefight can't be seen.
 static func read_k(cam_d: float) -> float:
-	return clampf(1.0 + (cam_d - 20.0) / 15.0, 1.0, 4.0)
+	return clampf(1.0 + (cam_d - 22.0) / 11.0, 1.0, 4.0)
 
 
 ## 0 by day, 1 at night (from how much a fire lights up its surroundings).
@@ -1168,6 +1168,13 @@ void vertex() {
 	float head = min(total, run);
 	float ignition = INSTANCE_CUSTOM.y;
 	float tail = clamp(run - prm.x, min(ignition, total), total);
+	// in the first frames it's drawn, the whole way back to where it lit:
+	// what the eye holds of a round leaving the gun (a fast one is already
+	// tens of metres out by the first frame that shows it)
+	bool leaving = age < 0.1;
+	if (leaving) {
+		tail = min(ignition, head);
+	}
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	if (total > 0.05 && head > tail) {
 		// never longer on the screen than MAX_PX: a round crossing the view
@@ -1178,9 +1185,7 @@ void vertex() {
 		if (ch.w > 0.01 && ct.w > 0.01) {
 			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
 			float max_px = 0.16 * VIEWPORT_SIZE.y;
-			// (but not in its first frame or two: there it shows whole, from
-			// close by the muzzle, so the eye sees it leave the gun)
-			if (lpx > max_px && age > 0.045) {
+			if (lpx > max_px && !leaving) {
 				tail = head - (head - tail) * max_px / lpx;
 			}
 		}
