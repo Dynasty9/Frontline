@@ -1,5 +1,5 @@
 +++
-title = "Infantry animation and impact preview"
+title = "A motion-captured rifleman (preview)"
 summary = "An optional skinned rifleman preview adds captured movement, grounded feet, rifle grips and physical hit reactions. Soldiers make room before going prone beside walls."
 kind = "improved"
 

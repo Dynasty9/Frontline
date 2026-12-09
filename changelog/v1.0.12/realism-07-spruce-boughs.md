@@ -1,5 +1,5 @@
 +++
-title = "Replace cone-like spruce tiers with ragged boughs"
+title = "Spruces with ragged branches"
 summary = "Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow."
 kind = "improved"
 

@@ -106,7 +106,7 @@ func can_pause() -> bool:
 		return false
 	# a host with anyone else in the battle, even a player still loading it,
 	# never stops for a picture (a solo battle's private host is LocalServer's)
-	return LocalServer.connected or not world.srv or world.multiplayer.get_peers().is_empty()
+	return LocalServer.connected or LocalServer.relay_alone() or not world.srv or world.multiplayer.get_peers().is_empty()
 
 
 func _replay() -> Node:

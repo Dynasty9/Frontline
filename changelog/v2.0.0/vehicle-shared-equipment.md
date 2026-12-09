@@ -1,5 +1,5 @@
 +++
-title = "Shared vehicle equipment with more convincing construction"
+title = "Detailed cans, periscopes, hatches and lights on vehicles"
 summary = "Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them."
 kind = "improved"
 
