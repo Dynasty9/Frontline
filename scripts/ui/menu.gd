@@ -807,7 +807,7 @@ func _open_perks() -> void:
 	_close_panels()
 	if perk_panel == null:
 		perk_panel = HoldoutPerkPanel.new()
-		_attach_side_panel(perk_panel, 1260, -320, 330)
+		_attach_side_panel(perk_panel, 1260, -370, 360)
 		perk_panel.closed.connect(_open_missions)
 	perk_panel.open(HoldoutPerks.side())
 	_show_setup_panel(perk_panel)

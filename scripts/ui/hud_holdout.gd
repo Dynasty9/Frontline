@@ -42,8 +42,8 @@ var _award: Dictionary = {}
 
 func _ready() -> void:
 	_row = GridContainer.new()
-	_row.add_theme_constant_override("h_separation", 18)
-	_row.add_theme_constant_override("v_separation", 18)
+	_row.add_theme_constant_override("h_separation", 14)
+	_row.add_theme_constant_override("v_separation", 14)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_now_btn = UiKit.button("Next wave now", "secondary", 0, 30)
@@ -65,8 +65,10 @@ func _hold() -> Dictionary:
 	return info.get("hold", {}) if not info.is_empty() else {}
 
 
+## The plates run on battle time, so they hold as long in a recording or a
+## paused game as in play.
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return hud.world.time
 
 
 func _process(_dt: float) -> void:

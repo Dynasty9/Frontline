@@ -109,7 +109,7 @@ func refresh() -> void:
 	var have := HoldoutPerks.owned(side)
 	for br: Array in HoldoutPerks.BRANCHES[side]:
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 14)
+		col.add_theme_constant_override("separation", 12)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var perks := HoldoutPerks.PERKS.filter(func(p: Dictionary) -> bool: return String(p.branch) == String(br[0]))
 		perks.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return int(a.tier) < int(c.tier))
@@ -161,7 +161,7 @@ class PerkNode:
 	var _body: Label
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(196, 104)
+		custom_minimum_size = Vector2(196, 90)
 		focus_mode = Control.FOCUS_NONE
 		flat = true
 		for s: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
@@ -171,10 +171,10 @@ class PerkNode:
 		_body.add_theme_font_override("font", UiKit.font(400))
 		_body.add_theme_font_size_override("font_size", 11)
 		_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_body.max_lines_visible = 4
+		_body.max_lines_visible = 3
 		_body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_body.position = Vector2(14, 40)
-		_body.size = Vector2(168, 56)
+		_body.size = Vector2(168, 44)
 		add_child(_body)
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
@@ -188,7 +188,7 @@ class PerkNode:
 		_body.add_theme_color_override("font_color", UiKit.DIM if own or can else UiKit.FAINT)
 		if link > -2:
 			var lc := UiKit.GOOD if link == 1 else (UiKit.RULE2 if link == 0 else UiKit.LINE)
-			draw_line(Vector2(22, -14), Vector2(22, 0), lc, 1.0)
+			draw_line(Vector2(22, -12), Vector2(22, 0), lc, 1.0)
 		draw_rect(r, UiKit.panel_shade(1.0, 0.8 if own or can else 0.55))
 		if own:
 			draw_rect(r, UiKit.fa(UiKit.GOOD, 0.06))

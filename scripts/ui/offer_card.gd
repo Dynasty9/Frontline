@@ -5,7 +5,7 @@ extends Button
 ## a line of prose, and its cost or size as a mono code at the foot. Hovered,
 ## its ticks and name light in the accent and PICK shows.
 
-const W := 252.0
+const W := 232.0
 const H := 138.0
 const PAD := 14.0
 
