@@ -13,7 +13,8 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const nav = within(canvas.getByRole("navigation", { name: "Site" }))
-    await expect(nav.getAllByRole("link")).toHaveLength(5)
+    await expect(nav.getAllByRole("link")).toHaveLength(6)
+    await expect(nav.getByRole("link", { name: "Labs" })).toHaveAttribute("href", "/labs")
     await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/")
     await expect(nav.getByRole("link", { name: "Manual" })).toHaveAttribute("href", "/manual")
     await expect(nav.queryByRole("link", { name: "Ranks" })).toBeNull()

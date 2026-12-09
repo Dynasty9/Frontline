@@ -18,11 +18,11 @@ EXCLUDED = {
     "changelog/v1.0.13/realistic-armament-effects/presentation-review.json",
 }
 AGENT_DIRS = (".agents/", ".claude/", ".codex/")
-# The AI benchmark ranks models against each other, so its entrant list and the
-# entries themselves must say which model is which (docs/AI_BENCHMARK.md). Names
-# only: attribution is still checked there.
+# The AI benchmark ranks models against each other, so its entrant list, the
+# entries and the published results must say which model is which
+# (docs/AI_BENCHMARK.md). Names only: attribution is still checked there.
 BENCHMARK_NAMES = ("tools/arena/entrants.json",)
-BENCHMARK_DIRS = ("tools/arena/entries/",)
+BENCHMARK_DIRS = ("tools/arena/entries/", "tools/arena/results/")
 # shortcut: this is a maintained name list, extend it when new model families appear.
 NAMES = re.compile(
     r"(?<![a-z0-9])(?:chat[\s_-]*gpt|gpt(?:[\s_-]*\d+(?:\.\d+)*)?|"

@@ -15,6 +15,7 @@ const NAV = [
   { label: "Battles", to: "/battles", paths: ["/battles"] },
   { label: "Commanders", to: "/leaderboards", paths: ["/leaderboards", "/ranks", "/player/"] },
   { label: "Updates", to: "/changelog", paths: ["/changelog"] },
+  { label: "Labs", to: "/labs", paths: ["/labs"] },
 ]
 
 export function SiteHeader({

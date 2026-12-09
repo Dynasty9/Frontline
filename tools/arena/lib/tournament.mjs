@@ -85,6 +85,8 @@ export function writeBoard({ entrants, label, out, series, opts = {}, ratingsFil
   board.label = label;
   board.seeds = weekSeeds(label);
   board.settings = { ...opts, root: undefined, godot: undefined };
+  board.date = new Date().toISOString().slice(0, 10);
+  board.games = board.series.reduce((n, s) => n + s.games.length, 0);
   fs.writeFileSync(path.join(out, "leaderboard.json"), JSON.stringify(board, null, 2));
   fs.writeFileSync(path.join(out, "leaderboard.md"), markdown(board));
   fs.writeFileSync(path.join(out, "index.html"), html(board));
@@ -94,6 +96,30 @@ export function writeBoard({ entrants, label, out, series, opts = {}, ratingsFil
     fs.writeFileSync(ratingsFile, JSON.stringify(next, null, 2));
   }
   return board;
+}
+
+/**
+ * Files a round's leaderboard where the website reads it
+ * (tools/arena/results/<label>.json: the Labs page shows the latest and the
+ * history), without the machine's folders or the runner's own settings.
+ */
+export function publishBoard(board, dir = path.join(path.resolve(import.meta.dirname, "..", "results"))) {
+  fs.mkdirSync(dir, { recursive: true });
+  const { timeLimit, mapSize, speed } = board.settings ?? {};
+  const out = {
+    label: board.label,
+    date: board.date,
+    pilot: !!board.pilot,
+    games: board.games,
+    seeds: board.seeds,
+    settings: { timeLimit, mapSize, speed },
+    rows: board.rows,
+    series: board.series.map(({ dir: _dir, ...s }) => s),
+  };
+  if (!/^[A-Za-z0-9._-]+$/.test(String(out.label))) throw new Error(`a label is letters, digits, dots and dashes: ${out.label}`);
+  const file = path.join(dir, `${out.label}.json`);
+  fs.writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
+  return file;
 }
 
 const key = (a, b) => `${a.name}\u0000${b.name}`;
@@ -137,7 +163,9 @@ export function leaderboard(entrants, series, prior = {}) {
       B.elo += K * (1 - sa - (1 - ea));
     }
   }
-  const list = [...rows.values()].map((r) => ({ ...r, elo: Math.round(r.elo) }));
+  const games = ordered.flatMap((s) => s.games.map((g) => [s.a, s.b, g.winner === "a" ? 1 : g.winner === "b" ? 0 : 0.5]));
+  const ci = eloIntervals(entrants, games, prior);
+  const list = [...rows.values()].map((r) => ({ ...r, elo: Math.round(r.elo), elo_ci: ci.get(r.name), games: r.gw + r.gd + r.gl }));
   list.sort((x, y) => y.points - x.points || y.gw - y.gl - (x.gw - x.gl) || y.elo - x.elo || (x.name < y.name ? -1 : 1));
   list.forEach((r, i) => (r.rank = i + 1));
   return {
@@ -151,6 +179,41 @@ export function leaderboard(entrants, series, prior = {}) {
       games: s.games.map((g) => ({ game: g.game, seed: g.seed, a_team: g.a_team, winner: g.winner, how: g.how, t: g.t })),
     })),
   };
+}
+
+/**
+ * How sure each rating is: the round's games resampled with replacement
+ * (a bootstrap, 400 times, from a fixed seed so the same round always gives the
+ * same intervals), Elo worked out again on each sample, and the middle 95% of
+ * what came out. Few games make a wide interval: a lead inside it may be luck.
+ */
+export function eloIntervals(entrants, games, prior = {}, { samples = 400, K = 24 } = {}) {
+  const out = new Map(entrants.map((e) => [e.name, null]));
+  if (!games.length) return out;
+  let seed = 0x9e3779b9 ^ games.length;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const draws = new Map(entrants.map((e) => [e.name, []]));
+  for (let i = 0; i < samples; i++) {
+    const elo = new Map(entrants.map((e) => [e.name, prior[e.name] ?? 1500]));
+    for (let j = 0; j < games.length; j++) {
+      const [a, b, sa] = games[Math.floor(rand() * games.length)];
+      if (!elo.has(a) || !elo.has(b)) continue;
+      const ea = 1 / (1 + 10 ** ((elo.get(b) - elo.get(a)) / 400));
+      elo.set(a, elo.get(a) + K * (sa - ea));
+      elo.set(b, elo.get(b) - K * (sa - ea));
+    }
+    for (const [n, v] of elo) draws.get(n).push(v);
+  }
+  for (const [n, d] of draws) {
+    d.sort((x, y) => x - y);
+    out.set(n, [Math.round(d[Math.floor(0.025 * (d.length - 1))]), Math.round(d[Math.ceil(0.975 * (d.length - 1))])]);
+  }
+  return out;
 }
 
 export function markdown(board) {

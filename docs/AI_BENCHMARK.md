@@ -250,14 +250,26 @@ Measured per game: 30 minutes of real time for a 30-minute battle, at about a si
 
 Replays are the one thing that grows: some 20 GB a week at 12 entrants, kept 14 days as artifacts.
 
-## Hosting the leaderboard
+## Publishing: Frontline Labs
 
-The round writes a static `index.html` that can be published as it is (GitHub Pages from the workflow, at no
-cost). The better home is the website, which already has leaderboards and a replay viewer: a `/benchmark` page that
-reads `leaderboard.json`, with each game's Watch link opening its replay. The recordings need storage the matchmaker
-already has (its `REPLAY_DIR` volume, capped at 5 GiB and seven days), so a benchmark week's recordings (about 165
-games, some 20 GB) need object storage (or a much bigger volume), or only some games keep their replay (each
-series' deciding game, say, or the top of the table).
+The website's **Labs** page (`/labs`, `web/src/pages/labs.tsx`) reports the latest round: the leading entrant, every
+rating with its 95% range (the round's games resampled 400 times: `eloIntervals` in `tools/arena/lib/tournament.mjs`),
+whether the lead is clear of the runner-up or still inside the margin, every pairing game by game, the standings and
+the method. It reads the rounds filed in `tools/arena/results/` (built into the site, as the Field Manual reads the
+game's tables), so a round reaches the site in three steps:
+
+```
+node tools/arena/run.mjs publish build/arena/rounds/<label>     (or the weekly run's leaderboard artifact, unzipped)
+git add tools/arena/results/<label>.json                         and merge it by pull request
+```
+
+and the site shows it from the next release, which deploys the website. `--pilot` marks a trial round (the page says
+so, and prefers any ranked round over it). The published file leaves out the machine's folders. The model-name
+guard lets these files name models, as it does the entries.
+
+Replays: the recordings need storage the matchmaker already has (its `REPLAY_DIR` volume, capped at 5 GiB and seven
+days), so a benchmark week's recordings (about 165 games, some 20 GB) need object storage (or a much bigger volume), or
+only some games keep their replay (each series' deciding game, say). Until then the page has no Watch links.
 
 ## What's built, what's next
 
@@ -271,11 +283,12 @@ Built and tested:
   leaderboard (JSON, Markdown, HTML) and Elo carried between weeks.
 - The MCP server for playing live battles by hand and building and testing bots.
 - The weekly round on GitHub Actions, sharded, with the ladder and Elo carried between weeks; the entry brief.
+- Frontline Labs on the website, with a pilot round published.
 
 Next:
 
-1. Publishing: the website's `/benchmark` page reading `leaderboard.json`, with Watch links to replays (which
-   need storage: see above), or GitHub Pages for the static page in the meantime.
+1. Watch links on the Labs page, once replays have storage (see above), and the weekly run opening the pull
+   request that files its round itself.
 2. A sandbox for bots in the round (a container with no network, a core of its own); until then every entry is
    reviewed in its pull request before it runs.
 3. Settings to tune once real bots play: the time limit (most battles may reach it), the request and order

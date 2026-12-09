@@ -51,10 +51,10 @@ class ModelNames(unittest.TestCase):
                              list(findings(path, b"first line\nClaude")))
 
     def test_the_benchmark_may_name_models_but_not_claim_credit(self):
-        for path in ("tools/arena/entrants.json", "tools/arena/entries/example/bot.mjs"):
+        for path in ("tools/arena/entrants.json", "tools/arena/entries/example/bot.mjs", "tools/arena/results/2026-W50.json"):
             self.assertEqual([], list(findings(path, b"Claude, GPT-6 and Gemini")))
             self.assertTrue(any("unreviewed attribution" in item for item in findings(path, b"Made by Helper")))
-        for path in ("tools/arena/run.mjs", "tools/arena/BRIEF.md", "tools/arena/entries.md", "docs/AI_BENCHMARK.md"):
+        for path in ("tools/arena/run.mjs", "tools/arena/BRIEF.md", "tools/arena/entries.md", "docs/AI_BENCHMARK.md", "web/src/pages/labs.tsx"):
             self.assertTrue(list(findings(path, b"Claude")))
 
     def test_full_tracked_tree_and_exit_status(self):

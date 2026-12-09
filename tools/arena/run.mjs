@@ -5,6 +5,7 @@
 //   node tools/arena/run.mjs series --a starter --b idle
 //   node tools/arena/run.mjs round  [--entrants tools/arena/entrants.json] [--label 2026-W50] [--jobs 2] [--shard 1/4]
 //   node tools/arena/run.mjs board  --label 2026-W50 --out DIR [--ratings FILE] SHARD_DIR...
+//   node tools/arena/run.mjs publish [--pilot] ROUND_DIR   (its leaderboard into tools/arena/results/, for the website)
 //
 // A round split with --shard I/N plays every N-th pairing from the I-th (on N
 // machines at once); board puts the shards' series together into one ladder.
@@ -27,7 +28,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { ROOT } from "./lib/game.mjs";
 import { playGame, playSeries, slug } from "./lib/match.mjs";
-import { runTournament, gatherSeries, writeBoard } from "./lib/tournament.mjs";
+import { runTournament, gatherSeries, writeBoard, publishBoard } from "./lib/tournament.mjs";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -45,6 +46,7 @@ const { positionals, values } = parseArgs({
     out: { type: "string" },
     ratings: { type: "string" },
     shard: { type: "string" },
+    pilot: { type: "boolean", default: false },
   },
 });
 
@@ -118,7 +120,15 @@ if (cmd === "game") {
   if (!dirs.length) throw new Error("board: name the shards' folders");
   writeBoard({ entrants: listed.filter((e) => e.enabled !== false), label, out, series: gatherSeries(dirs), opts, ratingsFile: values.ratings ?? "" });
   console.log(fs.readFileSync(path.join(out, "leaderboard.md"), "utf8"));
+} else if (cmd === "publish") {
+  const dir = positionals[1];
+  if (!dir) throw new Error("publish: name the round's folder (the one with leaderboard.json)");
+  const board = JSON.parse(fs.readFileSync(path.join(dir, "leaderboard.json"), "utf8"));
+  // --pilot: a trial round (short battles, no models yet), shown as one
+  if (values.pilot) board.pilot = true;
+  const file = publishBoard(board);
+  console.log(`published ${path.relative(ROOT, file)}`);
 } else {
-  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 27).join("\n").replace(/^\/\/ ?/gm, ""));
+  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 28).join("\n").replace(/^\/\/ ?/gm, ""));
   process.exit(cmd ? 1 : 0);
 }
