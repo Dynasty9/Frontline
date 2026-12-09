@@ -163,14 +163,32 @@ export function leaderboard(entrants, series, prior = {}) {
     const A = rows.get(s.a);
     const B = rows.get(s.b);
     if (!A || !B) continue;
-    if (s.winner === "a") (A.sw++, B.sl++, (A.points += 3));
-    else if (s.winner === "b") (B.sw++, A.sl++, (B.points += 3));
-    else (A.sd++, B.sd++, A.points++, B.points++);
+    if (s.winner === "a") {
+      A.sw++;
+      B.sl++;
+      A.points += 3;
+    } else if (s.winner === "b") {
+      B.sw++;
+      A.sl++;
+      B.points += 3;
+    } else {
+      A.sd++;
+      B.sd++;
+      A.points++;
+      B.points++;
+    }
     for (const g of s.games) {
       const sa = g.winner === "a" ? 1 : g.winner === "b" ? 0 : 0.5;
-      if (sa === 1) (A.gw++, B.gl++);
-      else if (sa === 0) (B.gw++, A.gl++);
-      else (A.gd++, B.gd++);
+      if (sa === 1) {
+        A.gw++;
+        B.gl++;
+      } else if (sa === 0) {
+        B.gw++;
+        A.gl++;
+      } else {
+        A.gd++;
+        B.gd++;
+      }
       const ea = 1 / (1 + 10 ** ((B.elo - A.elo) / 400));
       A.elo += K * (sa - ea);
       B.elo += K * (1 - sa - (1 - ea));
