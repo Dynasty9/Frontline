@@ -104,7 +104,9 @@ func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
 		return
 	var saved: RefCounted = HNav.native_costs()
 	var per_step := HNav.SEARCHES_PER_STEP
-	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs take several steps)
+	var links_per_step := HNav.LINKS_PER_STEP
+	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs and links take several steps)
+	HNav.LINKS_PER_STEP = 4
 	var graphs: Array[HNav] = []
 	var repaired := 0
 	for native in [false, true]:
@@ -131,6 +133,7 @@ func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
 		graphs.append(h)
 	HNav._native_costs = saved
 	HNav.SEARCHES_PER_STEP = per_step
+	HNav.LINKS_PER_STEP = links_per_step
 	var scripted := graphs[0]
 	var native := graphs[1]
 	check(repaired > 30, "the changes had clusters repaired: %d" % repaired)
@@ -150,7 +153,9 @@ func test_repairs_spread_over_ticks_and_interrupted_end_fitting_the_ground() -> 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
 	var per_step := HNav.SEARCHES_PER_STEP
-	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs take several steps too)
+	var links_per_step := HNav.LINKS_PER_STEP
+	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs and links take several steps too)
+	HNav.LINKS_PER_STEP = 4
 	var h := _graph(true, false)
 	var grid: AStarGrid2D = h.grid
 	var interrupted := 0
@@ -173,6 +178,7 @@ func test_repairs_spread_over_ticks_and_interrupted_end_fitting_the_ground() -> 
 		h.update(1)
 		steps += 1
 	HNav.SEARCHES_PER_STEP = per_step
+	HNav.LINKS_PER_STEP = links_per_step
 	check(interrupted > 20, "repairs were cut short by new changes: %d" % interrupted)
 	check(steps > 50, "and finished a step at a time: %d" % steps)
 	eq(_misfits(h), [], "links and entrances that don't fit the ground")

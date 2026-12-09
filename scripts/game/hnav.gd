@@ -68,6 +68,8 @@ var dirty := {}
 var _relink_q := {}  # cluster -> its entrances as listed when its links were last worked out: links to bring up to date (update)
 var _searched := 0  # pairs the last _relink costed afresh (update's work points)
 var _unfinished := false  # the last _cost_unknown left pairs for another step
+var _linked := 0  # pairs the last _relink linked (update's work points)
+var _link_at := {}  # cluster -> [i, j, ver, entrances]: where its unfinished linking stopped
 var terrain_revision := 0
 var danger_revision := [0, 0]
 var built := false
@@ -478,9 +480,11 @@ func _fill(g, weights: PackedFloat64Array, whole: bool) -> void:
 ## Until the queue is empty, has_work says so and a search that finds no way
 ## is tried again a tick later (Nav.process_paths).
 const STEP_BORDERS := 4  # a border pass's points (laying out four borders)
-const STEP_LINKS := 1  # a cluster's links: this, plus one per SEARCHES_PER_POINT searched
-const SEARCHES_PER_POINT := 32
-static var SEARCHES_PER_STEP := 64  # a step's most searches (~1 ms where fire has made the ground dear to cross)
+const STEP_LINKS := 1  # a cluster's links: this, plus one per SEARCHES_PER_POINT searched and LINKS_PER_POINT linked
+const SEARCHES_PER_POINT := 8
+const LINKS_PER_POINT := 16
+static var LINKS_PER_STEP := 48  # a step's most links made or reweighed
+static var SEARCHES_PER_STEP := 16  # a step's most searches (one can take 50 us where fire has made the ground dear to cross)
 
 
 func update(budget := 3) -> void:
@@ -497,9 +501,10 @@ func update(budget := 3) -> void:
 			var before: Array = _relink_q[k]
 			_relink_q.erase(k)
 			_searched = 0
+			_linked = 0
 			if not _relink(k, before):
-				_relink_q[k] = before  # (its costs part done: the rest in a later step)
-			left -= STEP_LINKS + _searched / SEARCHES_PER_POINT
+				_relink_q[k] = before  # (part done: the rest in a later step)
+			left -= STEP_LINKS + _searched / SEARCHES_PER_POINT + _linked / LINKS_PER_POINT
 		elif not dirty.is_empty():
 			var ci := 0
 			for k: int in dirty:
@@ -593,7 +598,7 @@ func _relink(k: int, before: Array) -> bool:
 	_fresh_danger(k)
 	var nodes: Array = cl_nodes[k]
 	var regrid := link_ver[k] != ver[k]
-	if not regrid and nodes == before:
+	if not regrid and nodes == before and not _link_at.has(k):
 		return true
 	# (costs worked out on today's ground in an earlier step of this repair
 	# are kept: only the links wait for them all)
@@ -642,12 +647,23 @@ func _relink(k: int, before: Array) -> bool:
 			costs[k] = cm
 			return false
 	var lg: AStarGrid2D = null  # (made only if something needs searching)
-	for i in n:
+	# A big cluster's links are made over several steps too: where the last
+	# step stopped, if the cluster's ground and entrances are as they were then
+	# (linking a pair again sets it as it already is, so starting over is safe).
+	var from_i := 0
+	var from_j := -1
+	var cursor: Array = _link_at.get(k, [])
+	_link_at.erase(k)
+	if not cursor.is_empty() and cursor[2] == ver[k] and cursor[3] == nodes:
+		from_i = cursor[0]
+		from_j = cursor[1]
+	var made := 0
+	for i in range(from_i, n):
 		var oi := at[i]
 		var row := bp[i] * nbas
 		var a: int = nodes[i]
 		var ca: Vector2i = node_cell[a]
-		for j in range(i + 1, n):
+		for j in range(from_j if i == from_i and from_j > i else i + 1, n):
 			var oj := at[j]
 			if oi >= 0 and oj > oi:
 				continue  # (linked at this cost already)
@@ -662,7 +678,14 @@ func _relink(k: int, before: Array) -> bool:
 				cm[row + bp[j]] = c
 			if oi >= 0 and oj >= 0 and c == cm[bp[j] * nbas + bp[i]]:
 				continue  # (turned round, but linked at this cost the other way)
+			if made >= LINKS_PER_STEP:
+				_link_at[k] = [i, j, ver[k], nodes.duplicate()]
+				costs[k] = cm
+				_linked += made
+				return false
 			_set_link(a, b, ca, cb, c, k)
+			made += 1
+	_linked += made
 	costs[k] = cm
 	link_ver[k] = ver[k]
 	return true

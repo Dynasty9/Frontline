@@ -1,13 +1,13 @@
 {
   "entry": "changelog/unreleased/faster-route-repairs-and-smoke-checks.md",
-  "summary": "Route repairs are spread over ticks in small steps: their worst tick drops from ~20 ms to ~5 ms, and men wait half as long for routes.",
+  "summary": "Route repairs are spread over ticks in small steps: their worst tick drops from ~20 ms to ~4 ms, and men wait half as long for routes.",
   "medium": "text",
   "stage": "Headless stress benchmark, 480 soldiers + 20 vehicles, 2048 m",
   "rationale": "An invisible performance change: the measured numbers say more than a screenshot of an unchanged battle.",
   "source_ref": "claude/project-thread-w7zq57",
   "capture": {
     "baseline": "f6f7945",
-    "method": "tools/benchmark_scaling.py --units 480 --vehicles 20 --map-size 2048 --duration 15 on a 4-core cloud VM, alternating base/new: navigation rebuild 1.18/1.18/1.13 -> 0.76/0.79/0.77 ms a tick; its worst single tick (--details) 19.9 -> 5.2 ms; ticks men stood waiting for a route 1,514 -> 766 with the larger path quota."
+    "method": "tools/benchmark_scaling.py --units 480 --vehicles 20 --map-size 2048 --duration 15 --details on a 4-core cloud VM against the PR's earlier head: navigation rebuild 1.17 -> 0.80 ms a tick, its largest single tick 19.2 -> 4.4 ms; ticks men stood waiting for a route 1,514 -> 766 with the larger path quota."
   },
   "sources": [],
   "output": null
