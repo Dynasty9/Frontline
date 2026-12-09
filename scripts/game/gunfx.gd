@@ -22,9 +22,11 @@ const MUZZLE := {
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
 	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.5, 950.0, 0.07],
 }
-## Tracer colours: red for the Coalition's rounds, green for the Rebels'
-## (the Soviet-pattern ammunition), a hot orange for anyone else's.
-const TRACER_COLS := [Color(1.0, 0.2, 0.07, 9.0), Color(0.28, 1.0, 0.2, 8.0)]
+## Tracer colours: a burning red for the Coalition's rounds, a hotter orange
+## for the Rebels' (green Soviet-pattern tracer read as a laser on screen),
+## a hot orange for anyone else's. Kept below white: blown out, a streak
+## loses its hot head and reads as a beam.
+const TRACER_COLS := [Color(1.0, 0.26, 0.06, 5.0), Color(1.0, 0.5, 0.1, 4.5)]
 const TRACER_HOT := Color(1.0, 0.45, 0.14, 8.5)
 const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close by
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
@@ -606,9 +608,9 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		# away; it's at dusk and after that it turns into a streak of light)
 		col.a *= lerpf(0.75, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
-		# (what the eye holds of it: the ground it covers in a frame and a half,
+		# (what the eye holds of it: the ground it covers in about half a frame,
 		# the head bright, the rest a fading tail)
-		var lit := 0.045 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
+		var lit := 0.02 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
@@ -814,7 +816,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			for i in 2:
 				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sc, 0.03 * cal, randf_range(0.1, 0.16) * cal, randf_range(0.35, 0.55), Color(SOIL.r * 0.8, SOIL.g * 0.8, SOIL.b * 0.8, 0.8), 9.0, 0.0, 3.0, 0.2, delay)
 			# and the dust it leaves hanging, drifting off on the wind
-			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.12 * cal, randf_range(0.55, 0.85) * cal, randf_range(2.6, 4.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.24), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
+			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.12 * cal, randf_range(0.55, 0.85) * cal, randf_range(2.6, 4.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.38), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sc, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
@@ -826,7 +828,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			var d := (back + up * 0.2).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
 				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sc, 0.03 * cal, randf_range(0.14, 0.24) * cal, randf_range(0.5, 0.9), Color(0.58, 0.57, 0.54, 0.58), 8.0, 0.05, 0.6, 0.4, delay)
-			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.5, 0.75) * cal, randf_range(2.2, 3.2), Color(0.57, 0.56, 0.54, 0.2), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
+			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.5, 0.75) * cal, randf_range(2.2, 3.2), Color(0.57, 0.56, 0.54, 0.34), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sc, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
@@ -841,7 +843,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			var d := (back * 0.8 + up * 0.6).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
 				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
-			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.22), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
+			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.36), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sc, randf_range(0.45, 0.75), Color(0.45, 0.38, 0.27, 0.85), 0.011 * sc, 0.02, 2.0, gy, delay)
 		Fx.HIT_WOOD:
@@ -1187,9 +1189,10 @@ void fragment() {
 	float h = 1.0 - a;
 	float along = h * h * h;
 	float headk = h * h * h * h * h * h * h * h;
-	float core = exp(-x * x * mix(140.0, 50.0, h));
-	float halo = exp(-x * x * 9.0);
-	vec3 c = v_col.rgb * (core + halo * (0.08 + 0.55 * headk)) + vec3(1.0, 0.92, 0.82) * core * core * headk * 0.9;
+	float hk4 = h * h * h * h;
+	float core = exp(-x * x * mix(700.0, 40.0, hk4));  // a hair at the tail, fat at the head
+	float halo = exp(-x * x * 7.0);
+	vec3 c = v_col.rgb * (core + halo * (0.03 + 0.9 * headk)) + vec3(1.0, 0.8, 0.55) * core * core * headk * 0.5;
 	ALBEDO = c * v_col.a * v_k * mix(0.015, 1.0, along) * smoothstep(0.0, 0.03, h + 0.01);
 	ALPHA = 1.0;
 }

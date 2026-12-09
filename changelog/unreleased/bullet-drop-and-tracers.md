@@ -1,6 +1,6 @@
 +++
-title = "Rounds drop, lose their punch and trace their curve"
-summary = "Every rifle and machine gun fires a real cartridge now: its rounds drop over distance, hit softer the further they fly, and its tracers arc down their true path and burn out at range."
+title = "Gunfire that looks and flies like the real thing"
+summary = "Tracers burn like comets you can follow from the gun to the target, rounds kick up earth and leave holes and chipped walls behind, and every gun fires a real cartridge that drops and loses its punch with range."
 kind = "improved"
 +++
 
@@ -14,6 +14,13 @@ kind = "improved"
   a third of its punch at 500 m, while a .50 still hits hard a kilometre out.
 - Soldiers firing far out sometimes misjudge the range and send rounds over or under; vehicle gunners, with their
   sights, much less. Inside the usual firefight distances this makes no difference.
+- **Tracers you can see:** a hot head with a glowing halo and a tail that fades out, in warm red (Coalition) and
+  orange (Rebels), readable by day from the battle camera, not only at night. A third of a machine gun's belt is
+  tracer, and close by the rounds without one still flick past, so you can see where every burst goes.
+- **Strikes that land:** a round into the earth throws up a jet of soil and leaves dust hanging for a few seconds,
+  and every round leaves a mark: a hole in the ground with the thrown-out earth round it, pale chips in stone,
+  splintered wood, torn sandbags. The marks fade after two minutes. Muzzle flashes and strikes are drawn bigger the
+  further out the camera is, so a firefight reads at the battle camera's distance.
 - **Tracers** fly at their round's real, slowing speed and bend along its arc on long shots, go dark where the
   tracer compound burns out (about 800 m for a rifle, 1.6 km for a .50), and missed rounds fly on and drop instead
   of stopping in mid-air.
