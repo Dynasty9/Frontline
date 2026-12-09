@@ -244,10 +244,15 @@ func _draw_census(path: String) -> void:
 		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
 			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
 			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
-			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives)})
+			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
+			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives)})
 		for i in 2:
 			await get_tree().process_frame
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
+	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if by_shadow:
+			return int(a.shadow_primitives) > int(b.shadow_primitives)
+		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		var sv: Object = world.get("structure_view")
