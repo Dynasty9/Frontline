@@ -74,6 +74,13 @@ static func _say(q: Squad, arr: Array) -> void:
 		s.say(_pick(q, arr), true)
 
 
+## The same, in his own words for the moment (Personality).
+static func _say_as(q: Squad, moment: int, arr: Array) -> void:
+	var s := _speaker(q)
+	if s:
+		s.say(s.line(moment, arr), true)
+
+
 static func avg_supp(alive: Array) -> float:
 	if alive.is_empty():
 		return 0.0
@@ -163,9 +170,15 @@ static func morale_tick(q: Squad, dt: float) -> void:
 		return
 	var supp := avg_supp(alive)
 	var dug := 0
+	var nerve := 0.0
+	var disc := 0.0
 	for m in alive:
 		if m._gy < -0.6 or (m.at_cover and m.cover_mat >= Cover.HARD):
 			dug += 1
+		nerve += m.nerve_now()
+		disc += m.disc
+	nerve /= alive.size()
+	disc /= alive.size()
 	var contact := q.in_combat()
 	var drain := 0.0
 	if supp > 30.0:
@@ -191,6 +204,10 @@ static func morale_tick(q: Squad, dt: float) -> void:
 	if led:
 		rec *= 1.25
 	rec += 0.2 * mini(friends, 3)
+	# what the men are made of: steady men take the strain better, drilled
+	# men pull themselves together sooner
+	drain *= clampf(1.0 - 0.3 * nerve, 0.6, 1.5)
+	rec *= clampf(1.0 + 0.25 * disc, 0.7, 1.4)
 	var b := base_morale(q)
 	var m2 := q.morale - drain * dt
 	if m2 < b:
@@ -227,7 +244,7 @@ static func start_rout(q: Squad) -> int:
 	q.drill = "rout"
 	q.drill_t = q.world.time
 	q.shown_order = "rout"
-	_say(q, ["Run! Get out of here!", "We can't hold! Go, go!", "Leave it! Run!", "Fall back! Fall back!"])
+	_say_as(q, Personality.ROUT, ["Run! Get out of here!", "We can't hold! Go, go!", "Leave it! Run!", "Fall back! Fall back!"])
 	q.world.send_msg(q.team, "alert", "%s is routing!" % q.display_name(), q.centroid())
 	q.world.stat("squad_rout")
 	return BT.OK

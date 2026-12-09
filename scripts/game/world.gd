@@ -1237,8 +1237,14 @@ func fx_event(ev: Array) -> void:
 		_pend_fx.append(ev)
 
 
+static var _debug_say := OS.has_environment("FL_DEBUG_SAY")
+
+
 func say(e: Entity, text: String) -> void:
 	fx_event([Fx.SAY, e.eid, text])
+	if _debug_say and e is Soldier:
+		var s: Soldier = e
+		print("SAY t=%.1f %s [%s] %s" % [time, s.sname, Personality.describe(s.pers, s.team), text])
 
 
 # --- server tick ------------------------------------------------------------------

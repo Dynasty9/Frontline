@@ -529,6 +529,22 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
 - FPV drones: soldiers hear them coming, shout, try to shoot them down, and dive at the last second.
 - Downtime: after a quiet spell men get bored. They chat in pairs and rib each other (two-way banter, then a
   laugh), have a smoke, sit down, stretch, check their rifles or scan the horizon. Anything at all ends it.
+- **Who each man is** (`scripts/game/personality.gd`). Every man has a background (Coalition: farm boy, city
+  kid, college grad, career soldier, tradesman, reservist; Rebels: shepherd, street kid, student, old fighter,
+  shopkeeper, villager) that sets where four inclinations start: *nerve* (how fast fire pins him and he shakes
+  it off, when he gives up alone), *drive* (popping up under fire, the breath he takes at a door, running out
+  for a wounded man), *heart* (going for the wounded, smothering a grenade, how a friend's death and his first
+  kill hit him) and *discipline* (fire control, how fast his squad rallies). His temper (steady, brave,
+  reckless, cautious, nervous or cold) is read off those, never rolled, so what he says and does agree. A squad's
+  morale drains slower when its men are steady and rallies sooner when they're drilled. A long fight wears
+  on a man (*strain*, from wounds and friends killed beside him) and only quiet takes it off; meanwhile it
+  eats into his nerve. What he says (being hit, pinned, stacking on a door, going in, calling a room clear, a
+  mate down, his first kill) comes from the moment's usual lines and his own temper's and background's. In a
+  quiet spell an undisciplined man may let a round go by accident (and hear about it from his sergeant), and a
+  hunter (game only), a cold man (anything) or a reckless one may take a shot at an animal in front of him -
+  the animals are each player's own, so it happens where one is there to be shot. The personality is one int
+  per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
+  detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
 - Animation: two-bone arm IK puts both hands on the weapon whatever it's doing: low ready, shouldered with a
   cheek weld and recoil, port arms at the sprint, the weapon at the ready at a jog, compressed ready when
   crouch-walking, kneeling and prone aim, stepping out and tilting round a corner to lean and fire, a magazine
