@@ -109,11 +109,7 @@ func setup(d: MissionDirector) -> void:
 		elif st.skind == "town":
 			ctx["town"] = st
 	# the picket in the farm: three men, enough to pin a squad, not to stop two
-	var picket := w.new_squad(d.foe, d.ai_owner(d.foe), "fighter_cell")
-	for i in 3:
-		var man: Soldier = w.spawn("soldier", {"utype": "fighter", "team": d.foe, "owner": d.ai_owner(d.foe),
-			"pos": w.nav.nearest_walkable(FARM + Vector3(i * 3.0 - 2.0, 0, 4.0)), "squad": picket.sid, "name": w.rules.random_name(d.foe)})
-		picket.add(man)
+	var picket := _fighter_cell(d, 3, FARM, Vector3(-2.0, 0, 4.0), 3.0)
 	picket.order_defend(FARM + Vector3(1, 0, 4.0), -NORTH)
 	ctx["picket"] = picket
 	# the gun behind its baskets
@@ -121,11 +117,7 @@ func setup(d: MissionDirector) -> void:
 	var gunner: Soldier = w.spawn("soldier", {"utype": "pkm", "team": d.foe, "owner": d.ai_owner(d.foe), "pos": nest.mount_pos() * Vector3(1, 0, 1), "yaw": nest.yaw})
 	gunner.start_man(nest)
 	# and a pair on the village itself
-	var watch := w.new_squad(d.foe, d.ai_owner(d.foe), "fighter_cell")
-	for i in 2:
-		var man: Soldier = w.spawn("soldier", {"utype": "fighter", "team": d.foe, "owner": d.ai_owner(d.foe),
-			"pos": w.nav.nearest_walkable(VILLAGE + Vector3(i * 4.0 - 2.0, 0, 6.0)), "squad": watch.sid, "name": w.rules.random_name(d.foe)})
-		watch.add(man)
+	var watch := _fighter_cell(d, 2, VILLAGE, Vector3(-2.0, 0, 6.0), 4.0)
 	watch.order_defend(VILLAGE + Vector3(0, 0, 6.0), -NORTH)
 
 	d.add("look", TEXT.look, "do", {"want": "", "also": func() -> bool: return _looked(d)})
@@ -214,9 +206,8 @@ func _defend(d: MissionDirector) -> void:
 			s.hp = s.max_hp
 			s.suppression = 0.0
 			s.resupply(10.0)
-	for sq in w.squads.values():
-		if sq.team == d.side and sq.owner in d.owners:
-			sq.morale = 100.0
+	for sq: Squad in _my_squads(d):
+		sq.morale = 100.0
 	d.radio("Mercer: They're coming back for it. Get the squads on the north edge and dug in. Hold ninety seconds and the company's here.", DEFENCE)
 	d.start("defend", func(): d.win("Aldern held. The squad's yours, sir."))
 	d.after(10.0, func(): _raiders(d, ENEMY_START + Vector3(-20, 0, 0), 4))
@@ -227,13 +218,28 @@ func _defend(d: MissionDirector) -> void:
 ## The counterattack comes in two small parties: enough to make a fight of
 ## it to the end, not to overrun three squads on their first day.
 func _raiders(d: MissionDirector, from: Vector3, n: int) -> void:
+	_fighter_cell(d, n, from, Vector3.ZERO, 2.0).order_assault(VILLAGE, -NORTH)
+
+
+## A cell of n enemy riflemen in a line across the lane: the first at around,
+## offset by first (its x and z), and each next one gap metres further east.
+func _fighter_cell(d: MissionDirector, n: int, around: Vector3, first: Vector3, gap: float) -> Squad:
 	var w := d.world
 	var sq := w.new_squad(d.foe, d.ai_owner(d.foe), "fighter_cell")
 	for i in n:
 		var man: Soldier = w.spawn("soldier", {"utype": "fighter", "team": d.foe, "owner": d.ai_owner(d.foe),
-			"pos": w.nav.nearest_walkable(from + Vector3(i * 2.0, 0, 0)), "squad": sq.sid, "name": w.rules.random_name(d.foe)})
+			"pos": w.nav.nearest_walkable(around + Vector3(i * gap + first.x, 0, first.z)), "squad": sq.sid, "name": w.rules.random_name(d.foe)})
 		sq.add(man)
-	sq.order_assault(VILLAGE, -NORTH)
+	return sq
+
+
+## The player's own squads (his and any co-commander's), in the world's order.
+func _my_squads(d: MissionDirector) -> Array:
+	var out := []
+	for sq in d.world.squads.values():
+		if sq.team == d.side and sq.owner in d.owners:
+			out.append(sq)
+	return out
 
 
 ## The defence can't be lost: down to its last few men, a relief squad comes
@@ -344,8 +350,8 @@ func _past_wall(d: MissionDirector) -> bool:
 ## He's taken his squads on past the farm and left what's left of the picket
 ## behind him: the step it was teaching is behind him too.
 func _past_farm(d: MissionDirector) -> bool:
-	for sq in d.world.squads.values():
-		if sq.team == d.side and sq.owner in d.owners and not sq.members.is_empty() and sq.centroid().z < FARM.z - 30.0:
+	for sq: Squad in _my_squads(d):
+		if not sq.members.is_empty() and sq.centroid().z < FARM.z - 30.0:
 			return true
 	return false
 
@@ -366,11 +372,7 @@ func _reinforced(d: MissionDirector) -> bool:
 		return true  # (nothing left to train at: don't hang on it)
 	if not bk.queue.is_empty():
 		return true
-	var n := 0
-	for sq in d.world.squads.values():
-		if sq.team == d.side and sq.owner in d.owners:
-			n += 1
-	return n >= 3
+	return _my_squads(d).size() >= 3
 
 
 # --- the autopilot: what a player would do, step by step --------------------------------
@@ -393,9 +395,8 @@ func drive(d: MissionDirector) -> void:
 	if not again:
 		_did[step] = w.time
 	var all := []
-	for sq in w.squads.values():
-		if sq.team == d.side and sq.owner in d.owners:
-			all.append(sq.sid)
+	for sq: Squad in _my_squads(d):
+		all.append(sq.sid)
 	match step:
 		"look":
 			for what: String in ["pan", "turn", "zoom"]:
