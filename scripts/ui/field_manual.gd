@@ -150,9 +150,15 @@ const PATTERN := {
 	"wire": "triple-strand concertina on steel pickets (Rebels: wooden stakes)", "tank_trap": "Czech hedgehog: steel angle (Rebels: old rails)",
 	"mines": "M15 / TM-62 anti-tank and M14 / PMN anti-personnel mines, marked on the friendly side",
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
+	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
+	"stone_ford": "quarry stone tipped into a ford and graded, with an apron up each bank",
 }
 
-var _cat := "infantry"
+## The manual page for each vehicle category (see _vehicle_page).
+const VEHICLE_PAGE := {"light": "veh_light", "armour": "veh_armour", "support": "veh_support",
+	"logistics": "veh_support", "air": "veh_air", "naval": "boats"}
+
+var _cat := ""
 var _side := -1  # -1 both
 var _query := ""
 var _sel := ""
@@ -185,10 +191,24 @@ var _drag := false
 var _idle_t := 0.0
 
 
+## The full-screen manual shared by the title menu and the battle HUD.
+static func create_overlay(parent: Node) -> FieldManual:
+	var panel := FieldManual.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 40
+	panel.offset_right = -40
+	panel.offset_top = 36
+	panel.offset_bottom = -36
+	panel.hide()
+	panel.closed.connect(panel.hide)
+	parent.add_child(panel)
+	return panel
+
+
 func _ready() -> void:
 	theme = UiKit.theme()
 	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 14.0, 0.0, UiKit.TICK_ARM, 0.97))
-	_entries = _build_entries()
+	_entries = build_entries()
 	if embedded:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		add_child(_make_view())
@@ -217,16 +237,16 @@ func _ready() -> void:
 	for s in [[-1, "Both sides"], [0, "Coalition"], [1, "Rebels"]]:
 		var b := _tab(String(s[1]))
 		var sv: int = s[0]
-		b.pressed.connect(func(): _set_side(sv))
+		b.pressed.connect(func() -> void: _show_page(_cat, sv, _sel))
 		sides.add_child(b)
 		_side_btns[sv] = b
 	var search := LineEdit.new()
 	search.placeholder_text = "Search"
 	search.custom_minimum_size = Vector2(170, 32)
-	search.text_changed.connect(func(t: String): _query = t.strip_edges().to_lower(); _fill_list())
+	search.text_changed.connect(func(t: String) -> void: _query = t.strip_edges().to_lower(); _fill_list(_sel))
 	top.add_child(search)
 	var close := UiKit.button("Close", "secondary", 84, 32)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	# body: categories | list | detail
 	var body := HBoxContainer.new()
@@ -259,7 +279,7 @@ func _ready() -> void:
 		b2.set_meta("name", cl)
 		b2.set_meta("count", cn)
 		var ck: String = c[0]
-		b2.pressed.connect(func(): _set_cat(ck))
+		b2.pressed.connect(func() -> void: _show_page(ck, _side))
 		cats.add_child(b2)
 		_cat_btns[ck] = b2
 	var lc := VBoxContainer.new()
@@ -315,19 +335,23 @@ func _ready() -> void:
 	_rel = UiKit.label("", 13, UiKit.DIM)
 	_rel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(_rel)
-	_set_side(-1)
-	_set_cat("infantry")
-	visibility_changed.connect(func(): set_process(is_visible_in_tree()))
+	if visible:
+		_show_page("infantry", _side)
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	# the model view and the list take what the page can spare (a small screen,
 	# or a big interface scale, keeps room for the text)
-	resized.connect(func():
+	resized.connect(func() -> void:
 		_svc.custom_minimum_size.y = clampf(size.y * 0.5, 180.0, 420.0)
 		_list_sc.custom_minimum_size.x = clampf(size.x * 0.25, 220.0, 300.0))
 
 
 ## Opens on a page: a category, optionally an entry, optionally one side.
-func open(cat: String, key := "", side := -1) -> void:
+func open(cat := "", key := "", side := -1) -> void:
 	visible = true
+	if cat == "":
+		if not embedded and _cat == "":
+			_show_page("infantry", _side)
+		return
 	if embedded:
 		for e in _entries:
 			if e.key == key:
@@ -357,60 +381,44 @@ func open(cat: String, key := "", side := -1) -> void:
 				have = true
 		if not have:
 			_entries.append({"cat": "model", "key": key, "name": key, "team": side, "both": side < 0, "sub": "", "desc": "", "stats": [], "rel": []})
-	_set_side(side)
-	_set_cat(cat)
-	if key != "":
-		_select(key)
+	_show_page(cat, side, key)
 
 
-func _set_cat(c: String) -> void:
-	_cat = c
+func _show_page(category: String, side: int, key := "") -> void:
+	if _cat != category or _side != side:
+		_sel = ""
+	_cat = category
+	_side = side
 	for k in _cat_btns:
-		var b: Button = _cat_btns[k]
-		b.set_pressed_no_signal(k == c)
-		_paint(b)
-	_sel = ""
-	_fill_list()
-
-
-func _set_side(s: int) -> void:
-	_side = s
+		(_cat_btns[k] as Button).set_pressed_no_signal(k == category)
 	for k in _side_btns:
-		(_side_btns[k] as Button).set_pressed_no_signal(k == s)
-	_fill_list()
+		(_side_btns[k] as Button).set_pressed_no_signal(k == side)
+	_fill_list(key)
 
 
-func _visible_entries() -> Array:
-	return _entries_in(_cat)
-
-
-## A category's entries through the side filter and the search.
-func _entries_in(cat: String) -> Array:
-	var out := []
-	for e in _entries:
-		if e.cat != cat:
-			continue
-		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not (e.get("both", false)):
-			continue
-		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
-			continue
-		out.append(e)
-	return out
-
-
-func _fill_list() -> void:
-	if _list == null:
-		return
+func _fill_list(preferred: String) -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
+	var counts := {}
+	var vis: Array[Dictionary] = []
+	var selected: Dictionary = {}
+	for e: Dictionary in _entries:
+		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not e.get("both", false):
+			continue
+		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
+			continue
+		counts[e.cat] = int(counts.get(e.cat, 0)) + 1
+		if e.cat == _cat:
+			vis.append(e)
+			if e.key == preferred:
+				selected = e
 	for k in _cat_btns:
 		var cb: Button = _cat_btns[k]
-		var cn := _entries_in(String(k)).size()
+		var cn: int = counts.get(k, 0)
 		cb.set_meta("n", cn)
 		(cb.get_meta("count") as Label).text = "%d" % cn
 		_paint(cb)
-	var vis := _visible_entries()
 	var cname := _cat
 	for c in CATS:
 		if c[0] == _cat:
@@ -452,24 +460,21 @@ func _fill_list() -> void:
 		b.set_meta("rest", UiKit.TEXT)
 		b.set_pressed_no_signal(e.key == _sel)
 		_paint(b)
-		b.pressed.connect(func(): _select(k))
+		b.pressed.connect(_select.bind(e))
 		_list.add_child(b)
-	if _sel == "" and not vis.is_empty():
-		_select(String(vis[0].key))
+	if not vis.is_empty():
+		if selected.is_empty():
+			selected = vis[0]
+		if selected.key != _sel:
+			_select(selected)
 
 
-func _select(key: String) -> void:
-	_sel = key
+func _select(e: Dictionary) -> void:
+	_sel = String(e.key)
 	for b in _list.get_children():
 		if b is Button:
-			b.set_pressed_no_signal(String(b.get_meta("key", "")) == key)
+			b.set_pressed_no_signal(String(b.get_meta("key", "")) == _sel)
 			_paint(b)
-	var e: Dictionary = {}
-	for x in _visible_entries():
-		if x.key == key:
-			e = x
-	if e.is_empty():
-		return
 	_title.text = String(e.name)
 	for c in _chips.get_children():
 		_chips.remove_child(c)
@@ -574,7 +579,7 @@ func _tab(text: String) -> Button:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for st in ["normal", "hover", "disabled", "focus"]:
+	for st: String in ["normal", "hover", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, off)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
@@ -602,7 +607,7 @@ func _row_button(h: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, h)
 	b.text = ""
-	for st in ["normal", "disabled"]:
+	for st: String in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(st, _row_sb[0])
 	b.add_theme_stylebox_override("hover", _row_sb[1])
 	b.add_theme_stylebox_override("pressed", _row_sb[2])
@@ -851,7 +856,7 @@ func play_support(kind: String) -> bool:
 	_demo.set("settings", {"map_size": 1024, "seed": 7, "scenario": "support_preview", "mood": "day"})
 	_demo.process_mode = Node.PROCESS_MODE_DISABLED
 	_view.add_child(_demo)
-	_demo.connect("finished", func(): demo_finished.emit())
+	_demo.connect("finished", func() -> void: demo_finished.emit())
 	await _demo.prepare(kind)
 	_demo_building = false
 	return not _demo_cancelled
@@ -947,7 +952,7 @@ func _make_model(e: Dictionary) -> Node3D:
 func _star_shell() -> Node3D:
 	var g := Node3D.new()
 	var chute := MeshInstance3D.new()
-	chute.mesh = Atmosphere._flare_canopy()
+	chute.mesh = FlareViews.canopy()
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_color = Color(0.70, 0.68, 0.61)
 	cloth.roughness = 0.95
@@ -1247,7 +1252,7 @@ func _trench_diorama() -> Node3D:
 	var L := 6.0
 	var hw := TrenchNet.HALF_W
 	var d := -TrenchNet.FLOOR_Y
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var blk := MeshInstance3D.new()
 		blk.mesh = Res.box(Vector3(L, d, 2.0))
 		blk.position = Vector3(0, -d * 0.5, s * (hw + 1.0))
@@ -1346,7 +1351,7 @@ void fragment() {
 
 # --- the entries -----------------------------------------------------------------------
 
-func _build_entries() -> Array:
+static func build_entries() -> Array:
 	var out := []
 	# who carries / mounts each weapon
 	var users := {}
@@ -1400,9 +1405,11 @@ func _build_entries() -> Array:
 			if Defs.VEHICLES[v].get("mg", "") == k:
 				sides[int(Defs.VEHICLES[v].team)] = true
 		var wt := -1 if sides.size() != 1 else int(sides.keys()[0])
-		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or k in ["mmg", "m2"],
+		var crew_served: bool = k in ["mmg", "m2"]
+		var wrole := "crew-served" if crew_served else ("small arm" if k in ["rifle", "ak", "smg", "lmg", "pistol"] else "vehicle weapon")
+		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or crew_served,
 			"sub": "%d dmg · %d m · %d rpm" % [int(w.dmg), int(w.range), int(rpm)], "pattern": PATTERN.get(k, ""),
-			"role": "crew-served" if k in ["mmg", "m2"] else ("vehicle weapon" if not k in ["rifle", "ak", "smg", "lmg", "pistol"] else "small arm"),
+			"role": wrole,
 			"desc": ", ".join(flags).capitalize() + ("." if not flags.is_empty() else "Bursts of %d-%d rounds." % [bmin, bmax]),
 			"stats": [
 				["Damage per hit", "%d" % int(w.dmg), float(w.dmg) / wmax.dmg],
@@ -1436,25 +1443,7 @@ func _build_entries() -> Array:
 			kit.append("%d mortar bombs" % int(u.mortar))
 		if int(u.get("drones", 0)) > 0:
 			kit.append("%d FPV drones" % int(u.drones))
-		var role := "rifleman"
-		if u.get("crew", false):
-			role = "vehicle crew"
-		elif u.get("medic", false):
-			role = "medic"
-		elif u.get("engineer", false):
-			role = "engineer"
-		elif int(u.get("rockets", 0)) > 0:
-			role = "anti-tank"
-		elif int(u.get("manpads", 0)) > 0:
-			role = "anti-aircraft"
-		elif int(u.get("mortar", 0)) > 0:
-			role = "indirect fire"
-		elif int(u.get("drones", 0)) > 0:
-			role = "drone operator"
-		elif wk == "lmg":
-			role = "automatic rifleman"
-		elif u.get("bearer", false):
-			role = "casualty evacuation"
+		var role := _unit_role(u, wk)
 		var st := [
 			["Health", "%d" % int(u.hp), float(u.hp) / hmax],
 			["Weapon", (String(wd.get("name", "unarmed")) + ("  (%d dmg, %d m)" % [int(wd.dmg), int(wd.range)] if not wd.is_empty() else "")), -1.0],
@@ -1546,8 +1535,7 @@ func _build_entries() -> Array:
 		if by != "":
 			var br := String(Defs.UPGRADES[by].get("branch", "land"))
 			st2.append(["Unlocked by", "%s (%s doctrine)" % [String(Defs.UPGRADES[by].name), br], -1.0])
-		var vpage: String = "veh_air" if v.get("air", false) else {"light": "veh_light", "armour": "veh_armour", "support": "veh_support", "logistics": "veh_support", "air": "veh_air", "naval": "boats"}.get(
-			String(v.get("cat", "")), "veh_armour" if String(v.get("base", "")) in ["tank", "afv"] else ("veh_support" if String(v.get("base", "")) in ["spaa", "supply", "util", "arty"] else "veh_light"))
+		var vpage := _vehicle_page(v)
 		var rel := ["Built at " + where] if int(v.cost) > 0 else ["Drives supply from your depot to the FOBs"]
 		if v.has("faction"):
 			rel.append("%s - %s" % [String(v.faction), String(v.get("role", ""))])
@@ -1678,6 +1666,47 @@ func _build_entries() -> Array:
 	return out
 
 
+## A man's job on his entry's role line: the first of these that fits him.
+static func _unit_role(u: Dictionary, wk: String) -> String:
+	if u.get("commander", false):
+		return "the player himself"
+	if u.get("crew", false):
+		return "vehicle crew"
+	if u.get("medic", false):
+		return "medic"
+	if u.get("engineer", false):
+		return "engineer"
+	if int(u.get("rockets", 0)) > 0:
+		return "anti-tank"
+	if int(u.get("manpads", 0)) > 0:
+		return "anti-aircraft"
+	if int(u.get("mortar", 0)) > 0:
+		return "indirect fire"
+	if int(u.get("drones", 0)) > 0:
+		return "drone operator"
+	if wk == "lmg":
+		return "automatic rifleman"
+	if u.get("bearer", false):
+		return "casualty evacuation"
+	return "rifleman"
+
+
+## Which manual page a vehicle goes on: aircraft always on the air page, then
+## its own category, else a guess from the kind of hull it is built on.
+static func _vehicle_page(v: Dictionary) -> String:
+	if v.get("air", false):
+		return "veh_air"
+	var cat := String(v.get("cat", ""))
+	if VEHICLE_PAGE.has(cat):
+		return String(VEHICLE_PAGE[cat])
+	var base := String(v.get("base", ""))
+	if base in ["tank", "afv"]:
+		return "veh_armour"
+	if base in ["spaa", "supply", "util", "arty"]:
+		return "veh_support"
+	return "veh_light"
+
+
 ## Damage per second over a long fight: bursts with the pauses between them,
 ## times the chance a round hits.
 static func _dps(w: Dictionary) -> float:
@@ -1696,7 +1725,9 @@ static func _squad_fire(s: Dictionary) -> float:
 	return t
 
 
-func _unit_desc(k: String, u: Dictionary) -> String:
+static func _unit_desc(k: String, u: Dictionary) -> String:
+	if u.get("commander", false):
+		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):
 		return "Patches up the wounded under fire, drags them to cover and calls the stretcher bearers."
 	if u.get("engineer", false):

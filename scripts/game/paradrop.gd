@@ -200,7 +200,17 @@ static func fall(s: Soldier, dt: float) -> void:
 		if s.life == Soldier.Life.ALIVE:
 			# where the wind alone would put him, and the slip that puts him on his spot instead
 			var left := maxf((s.position.y - w.ground_y(s.position)) / float(pd.fall), 0.6)
-			hv += (Defs.flat(s.chute_land - s.position - wind * left) / left).limit_length(float(pd.steer))
+			var slip := (Defs.flat(s.chute_land - s.position - wind * left) / left).limit_length(float(pd.steer))
+			if s.ctl_peer != 0:
+				# a commander in his player's hands (CommanderBody) slips his
+				# canopy the way the player pushes, as hard as any man can slip
+				# one; with the hands off him, or pushing him off the edge of
+				# the map, he makes for his spot like the rest
+				s._ctl_starve += dt
+				var push := CommanderBody.wish(CommanderBody.hands(s))
+				if push.length_squared() > 0.0001 and Defs.in_map(s.position, 6.0):
+					slip = push * float(pd.steer)
+			hv += slip
 		var e := 1.0 - exp(-dt * 2.5)
 		s.chute_v.x = lerpf(s.chute_v.x, hv.x, e)
 		s.chute_v.z = lerpf(s.chute_v.z, hv.z, e)
@@ -348,7 +358,7 @@ class Canopy extends Node3D:
 		c._hang = Node3D.new()
 		c.add_child(c._hang)
 		c._silk = MeshInstance3D.new()
-		c._silk.mesh = Atmosphere._flare_canopy()
+		c._silk.mesh = FlareViews.canopy()
 		c._silk.material_override = Paradrop.cloth(s.team)
 		c._silk.position = Vector3(0, Paradrop.LINE, 0)
 		c._hang.add_child(c._silk)

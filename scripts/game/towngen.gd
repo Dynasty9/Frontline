@@ -168,8 +168,8 @@ func plan_town(c: Vector3) -> void:
 		for i in 4:
 			pieces.append([c + ax * stops[i], c + ax * stops[i + 1], true])
 	var ring := []
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
+	for sx: int in [-1, 1]:
+		for sz: int in [-1, 1]:
 			ring.append([Vector3(0, 0, sz), Vector3(sx, 0, sz)])
 			ring.append([Vector3(sx, 0, 0), Vector3(sx, 0, sz)])
 	for i in range(ring.size() - 1, 0, -1):
@@ -206,7 +206,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var vs := TrenchNet.snap_pos((south.back() as Vector3).lerp(s_end + Vector3(0, 0, 14), 0.5))
 		hamlets.append({"c": vs, "d": Vector3.FORWARD})
 		mg._wobble(south, south.back(), vs + Vector3(0, 0, 20))
-		for o in [20.0, 7.0, -7.0, -20.0]:
+		for o: float in [20.0, 7.0, -7.0, -20.0]:
 			south.append(vs + Vector3(0, 0, o))
 	mg._wobble(south, south.back(), s_end + Vector3(0, 0, 14))
 	south.append(s_end + Vector3(0, 0, 14))
@@ -216,7 +216,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var vn := TrenchNet.snap_pos((north.back() as Vector3).lerp(hq1 + Vector3(-14.0, 0, 12.0), 0.5))
 		hamlets.append({"c": vn, "d": Vector3.FORWARD})
 		mg._wobble(north, north.back(), vn + Vector3(0, 0, 20))
-		for o in [20.0, 7.0, -7.0, -20.0]:
+		for o: float in [20.0, 7.0, -7.0, -20.0]:
 			north.append(vn + Vector3(0, 0, o))
 	mg._wobble(north, north.back(), hq1 + Vector3(-14.0, 0, 12.0))
 	north.append(hq1 + Vector3(-14.0, 0, 12.0))
@@ -234,7 +234,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var h := TrenchNet.snap_pos(Vector3(hx, 0, lerpf((west[0] as Vector3).z, c.z, 0.55)))
 		hamlets.append({"c": h, "d": Vector3.RIGHT})
 		mg._wobble(west, west[0], h - Vector3(20, 0, 0))
-		for o in [-20.0, -7.0, 7.0, 20.0]:
+		for o: float in [-20.0, -7.0, 7.0, 20.0]:
 			west.append(h + Vector3(o, 0, 0))
 		mg._wobble(west, west.back(), w_end - Vector3(14, 0, 0))
 	else:
@@ -246,7 +246,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var h2 := TrenchNet.snap_pos(Vector3(hx2, 0, lerpf(c.z, east_far.z, 0.45)))
 		hamlets.append({"c": h2, "d": Vector3.RIGHT})
 		mg._wobble(east, east.back(), h2 - Vector3(20, 0, 0))
-		for o in [-20.0, -7.0, 7.0, 20.0]:
+		for o: float in [-20.0, -7.0, 7.0, 20.0]:
 			east.append(h2 + Vector3(o, 0, 0))
 		mg._wobble(east, east.back(), east_far)
 	else:
@@ -482,7 +482,7 @@ func lots() -> void:
 	_square(pc_, q)
 	# then every street's lots, main streets first so the corner houses face them
 	var order := pieces.duplicate()
-	order.sort_custom(func(x, y): return int(x[2]) > int(y[2]))
+	order.sort_custom(func(x, y) -> bool: return int(x[2]) > int(y[2]))
 	# the middle of town first: the main streets' inner stretches built up
 	# as a high street, shop by shop shoulder to shoulder; the yards behind
 	# them once they all stand, so none runs into the next street's backs
@@ -958,7 +958,7 @@ func _curb_crossing(front: Vector3, n: Vector3, d: Vector3, width: float) -> boo
 		var crossing := Defs.flat(p + along * middle)
 		crossing.y = world.terrain.landform.height(crossing)
 		decor[i] = [entry[0] + "_crossing", crossing, entry[2], [Vector3(end - start, size.y, size.z), low - Vector2.ONE * middle]]
-		for interval in [Vector2(-size.x * 0.5, start), Vector2(end, size.x * 0.5)]:
+		for interval: Vector2 in [Vector2(-size.x * 0.5, start), Vector2(end, size.x * 0.5)]:
 			if interval.y - interval.x > 0.01:
 				_d(entry[0], Defs.flat(p + along * (interval.x + interval.y) * 0.5), entry[2], Vector3(interval.y - interval.x, size.y, size.z))
 		cut = true
@@ -1029,12 +1029,25 @@ func _square(c: Vector3, q: Vector3) -> void:
 	var size := Vector3(20.0, 0.1, 20.0)
 	_d("pave", c, 0.0, size)
 	_pave(c, 0.0, size)
-	if rng.randf() < 0.55:
-		_d("fountain", c)
+	# a clock tower in the middle of the square more often than not, where
+	# the fountain or the statue would stand (Vantage); its own generator, so
+	# the rest of the town lies as it did
+	var cr := RandomNumberGenerator.new()
+	cr.seed = int(absf(c.x) * 13.0) * 7919 + int(absf(c.z) * 13.0) * 31 + 977
+	var clock := String(world.settings.get("mission", "")) == "" and cr.randf() < 0.6
+	if clock:
+		# (its door toward the main street the square's corner is on)
+		mg._spawn("clocktower", c, q.x * PI * 0.5, -1, {"size": Vector3(Vantage.CLOCK_W + 0.3, 21.0, Vantage.CLOCK_W + 0.3), "variant": cr.randi() % 10})
 		_reserve(c, Vector2(2.6, 2.6), 0.0)
+	if rng.randf() < 0.55:
+		if not clock:
+			_d("fountain", c)
+			_reserve(c, Vector2(2.6, 2.6), 0.0)
 	else:
-		_d("statue", c, rng.randf() * TAU)
-		_reserve(c, Vector2(1.2, 1.2), 0.0)
+		var sy := rng.randf() * TAU
+		if not clock:
+			_d("statue", c, sy)
+			_reserve(c, Vector2(1.2, 1.2), 0.0)
 	for i in 4:
 		var a := PI * 0.25 + i * PI * 0.5
 		var off := Vector3(cos(a), 0, sin(a)) * 5.2
@@ -1060,9 +1073,10 @@ func _square(c: Vector3, q: Vector3) -> void:
 	# market stalls along one side, bollards where it meets the streets
 	for i in 3:
 		_d("stall", c + Vector3(q.x * (1.8 - i * 3.0), 0, q.z * 7.6), PI if q.z > 0 else 0.0, rng.randi() % 4)
+	# (each with its carriageway side, its +z, to the street: see square_posts)
 	for i in 6:
-		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2))
-		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6))
+		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2), Defs.yaw_of(Vector3(q.x, 0, 0)))
+		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6), Defs.yaw_of(Vector3(0, 0, q.z)))
 	_d("transformer", c + Vector3(q.x * 9.0, 0, q.z * 9.0), 0.0)
 
 
@@ -1356,7 +1370,8 @@ func _water_tower() -> void:
 		var a := rng.randf() * TAU
 		var p := TrenchNet.snap_pos(center + Vector3(cos(a), 0, sin(a)) * rng.randf_range(REACH - 6.0, REACH + 10.0))
 		if mg._is_free(p, Vector2(3.2, 3.2), 0.0, 0.5) and _road_dist(p, 9.0) > 8.0:
-			_d("water_tower", p, TrenchNet.snap_yaw(a))
+			# (a structure, not street furniture: men climb it, Vantage)
+			mg._spawn("water_tower", p, TrenchNet.snap_yaw(a), -1, {"size": Vector3(5.6, 13.7, 5.6)})
 			_reserve(p, Vector2(3.0, 3.0), 0.0)
 			return
 
@@ -1746,6 +1761,38 @@ static func _scenery_points(e: Array) -> Array:
 		var sz: Vector3 = Decor.BREAKABLE[kind][0]
 		return [[p, minf(maxf(sz.x, sz.z) * 0.5, 2.0)]]
 	return [[p, 0.6]]
+
+
+## The posts between the square's first bollards (_square stands those 3.2 m
+## apart), so its rows along the streets end up 1.6 m apart as a highway
+## authority sets them: too close for a car to get between, wide enough for a
+## pram. After the rest of the decor, so every older piece keeps its place and
+## its look, and only where nothing stands already.
+func square_posts() -> void:
+	if square == Vector3.INF:
+		return
+	for i in 5:
+		var t := -6.4 + i * 3.2
+		var row_x := square + Vector3(-square_q.x * 9.6, 0, t)
+		if _post_room(row_x):
+			_d("bollard", row_x, Defs.yaw_of(Vector3(square_q.x, 0, 0)))
+		var row_z := square + Vector3(t, 0, -square_q.z * 9.6)
+		if _post_room(row_z):
+			_d("bollard", row_z, Defs.yaw_of(Vector3(0, 0, square_q.z)))
+
+
+## (for square_posts: room for a post at `p`, clear of what's built and of the
+## scenery standing round it)
+func _post_room(p: Vector3) -> bool:
+	for st in world.structures_near(p, 8.0):
+		var half := Vector2(st.size.x, st.size.z) * 0.5 + Vector2(0.3, 0.3)
+		if Defs.point_in_obb(Vector2(p.x, p.z), Vector2(st.position.x, st.position.z), half, float(st.yaw)):
+			return false
+	for e: Array in decor:
+		for pt: Array in _scenery_points(e):
+			if Defs.flat((pt[0] as Vector3) - p).length() < float(pt[1]) + 0.3:
+				return false
+	return true
 
 
 ## A power line along each country road on the verge, pole every ~34 m.
@@ -2170,7 +2217,7 @@ func _road_verges() -> void:
 			var direction := Defs.flat(poly[i] - start) / length
 			while next < along + length:
 				var centerline := start + direction * (next - along)
-				for side in [-1.0, 1.0]:
+				for side: float in [-1.0, 1.0]:
 					var p: Vector3 = centerline + _perp(direction) * side * scatter.randf_range(3.7, 4.1)
 					if rect.grow(8.0).has_point(Vector2(p.x, p.z)) or _road_dist(p, 3.4) < 3.4:
 						continue

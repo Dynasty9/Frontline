@@ -15,8 +15,17 @@ class CaptureGrass extends Grass:
 func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> void:
 	var grass := CaptureGrass.new()
 	var blades := grass._make_clump().surface_get_arrays(0)
-	var vertices: PackedVector3Array = blades[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = blades[Mesh.ARRAY_TEX_UV]
+	var shared: PackedVector3Array = blades[Mesh.ARRAY_VERTEX]
+	var shared_uv: PackedVector2Array = blades[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = blades[Mesh.ARRAY_INDEX]
+	# Each blade's corners are shared by its triangles: five a blade, not nine.
+	check(shared.size() == 150, "Grass clumps share each blade's corners between its triangles")
+	# (the triangles as drawn, nine corners a blade: base, base, middle, ... tip)
+	var vertices := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in index:
+		vertices.append(shared[i])
+		uv.append(shared_uv[i])
 	check(vertices.size() == 270, "Fine grass retains the 90-triangle clump budget")
 	for i in range(0, vertices.size(), 9):
 		check(vertices[i].y == 0.0 and vertices[i + 1].y == 0.0 and uv[i].y == 0.0, "Grass roots stay on the terrain with zero wind weight")
@@ -374,3 +383,33 @@ func woodland_build(grass: Grass, nodes: Array) -> void:
 	var job := grass._job_for(Vector2i.ZERO)
 	Woodland.place(job, grass.woodland.aabbs)
 	grass.woodland.add_nodes(grass, job, nodes)
+
+
+func test_a_changed_road_rebuilds_only_the_grass_chunks_it_touched() -> void:
+	# Two maps 64 texels across that differ in one texel: only a square over it differs.
+	var a := PackedByteArray()
+	a.resize(64 * 64)
+	var b := a.duplicate()
+	b[40 * 64 + 10] = 1
+	check(Grass.region_differs(a, b, 64, 1, 0, 32, 32), "A square over the changed texel differs")
+	check(not Grass.region_differs(a, b, 64, 1, 32, 32, 32), "A square beside it doesn't")
+	check(not Grass.region_differs(a, b, 64, 1, -40, 0, 32), "A square off the map has nothing to differ")
+	# The job compares the standing chunks' ground and names those that changed.
+	var job := Grass.BlockedJob.new()
+	var n := MapDims.N
+	job.blocked.resize(n * n)
+	job.wear.resize(n * n * 4)
+	job.canopy.resize((n >> 1) * (n >> 1))
+	job.biome = Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	job.old_blocked = job.blocked.duplicate()
+	job.old_wear = job.wear.duplicate()
+	job.old_canopy = job.canopy.duplicate()
+	job.old_roads = job.biome.get_data()
+	job.blocked[(n >> 1) * n + (n >> 1) + 5] = 1  # (5 m east of the middle: chunk (0, 0))
+	job.cells.assign([Vector2i(0, 0), Vector2i(3, 3), Vector2i(-2, 1)])
+	job._compare()
+	check(job.compared and job.dirty.keys() == [Vector2i(0, 0)], "Only the chunk on the changed ground is made again")
+	# Field tracks laid out from the walls read on the main thread come out as before.
+	var walls := {Vector2i(0, 5): [[-30.0, -10.0, 20.0], [-9.0, 12.0, 20.0]]}
+	var tracks := Grass.lay_field_tracks(walls, Rect2(), [])
+	check(tracks.size() == 1, "A line of field walls gets its headland track")

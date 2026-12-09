@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/autocannon-bursts.md",
+  "title": "IFV cannon rounds burst like 25 mm shells, not mortar bombs",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "The high-explosive rounds of IFVs, attack helicopters, gunboats and the ZU-23 used to go off as little orange fireballs under tall clouds, so a burst looked like a mortar barrage. Each round is now a crack: a hard white flash, a black puff, fragments and a short fan of earth.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=convoy --seed=3 by day, FL_DEBUG_ROCKETS=0.25 FL_DEBUG_ROCKETS_KIND=autocannon FL_DEBUG_ROCKETS_AT=4 (a 25 mm round from 60 m off every 0.25 s, landing across the camera's focus). Before with FL_DEBUG_AC_VFX=he (the old look, which every round used), after with the new one; the run is otherwise the same.",
+  "rationale": "The change is the size and make-up of each burst, which a matched still pair shows; two moments show the burst landing and what it leaves.",
+  "source_ref": "dines/projectiles-round10 (Godot 4.7.2, Windows). Frames from a --screenshot series, composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/autocannon-bursts/bursts-before-after.jpg",
+      "sha256": "48af325cc0c70291d5915ffff96cbe07c2a98fb0624936f5db9ea735ab02e54f",
+      "caption": "Before | after, two rows: crops x8-98% y30-95% of the frames at 6.7 s and 8.1 s, scaled to 800 wide each: tools/launch.py shot --scenario=convoy --seed=3 --nohud --focus=-12,0 --zoom=10 --pitch=-18 --shot-at=6 --shots=4 --shot-every=0.7."
+    }
+  ],
+  "output": null
+}

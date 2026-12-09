@@ -17,12 +17,6 @@ static func out_expo(t: float) -> float:
 	return 1.0 if t >= 1.0 else 1.0 - pow(2.0, -10.0 * t)
 
 
-## Once an overshoot ("things that land"); Signal lets nothing overshoot, so
-## it arrives exactly (the `s` is kept for the callers that pass it).
-static func out_back(t: float, _s := 1.70158) -> float:
-	return out_expo(t)
-
-
 static func in_out(t: float) -> float:
 	t = clampf(t, 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
@@ -56,29 +50,17 @@ static func fade(c: Color, a: float) -> Color:
 
 # --- panels ----------------------------------------------------------------------------------
 
-## The outline of a rect (once with two corners cut; Signal is square).
-static func chamfer(r: Rect2, _cut: float) -> PackedVector2Array:
-	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-
-
-## A sheet: flat ink and corner ticks. `top`'s alpha sets the ink's opacity;
-## the other parameters are kept for the callers that pass them.
-static func panel(ci: CanvasItem, r: Rect2, a := 1.0, _cut := 16.0, top := UiKit.panel_shade(1.0, 0.92), _bot := Color(), _accent := Color()) -> void:
+## A sheet: flat ink and corner ticks, `a` its opacity.
+static func panel(ci: CanvasItem, r: Rect2, a := 1.0) -> void:
 	if r.size.x <= 0.0 or r.size.y <= 0.0 or a <= 0.0:
 		return
-	ci.draw_rect(r, fade(Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, top.a), a))
+	ci.draw_rect(r, fade(UiKit.panel_shade(1.0, 0.92), a))
 	UiKit.ticks(ci, r, fade(UiKit.RULE2, a), UiKit.TICK_ARM, UiKit.TICK_GAP * 0.5)
-
-
-## A corner tick: `dir` points into the region.
-static func bracket(ci: CanvasItem, corner: Vector2, dir: Vector2, l: float, col: Color, w := 1.0) -> void:
-	ci.draw_line(corner, corner + Vector2(dir.x * l, 0), col, w)
-	ci.draw_line(corner, corner + Vector2(0, dir.y * l), col, w)
 
 
 ## A card inside a sheet: a lighter ink and a rule under it; `hot` marks it
 ## (the selected or the newest) with accent ticks.
-static func card(ci: CanvasItem, r: Rect2, a := 1.0, hot := 0.0, _edge := Color()) -> void:
+static func card(ci: CanvasItem, r: Rect2, a := 1.0, hot := 0.0) -> void:
 	ci.draw_rect(r, fade(Color(UiKit.TEXT.r, UiKit.TEXT.g, UiKit.TEXT.b, 0.035), a))
 	ci.draw_line(Vector2(r.position.x, r.end.y), r.end, fade(UiKit.LINE, a), 1.0)
 	if hot > 0.01:
@@ -111,11 +93,6 @@ static func ring(ci: CanvasItem, c: Vector2, rad: float, w: float, frac: float, 
 	ci.draw_arc(c, rad, a0, a0 + TAU * frac, maxi(8, int(64 * frac)), fade(col, a), w, true)
 
 
-## Once a band of light sweeping a card; Signal doesn't glint.
-static func shine(_ci: CanvasItem, _r: Rect2, _t: float, _a := 1.0) -> void:
-	pass
-
-
 # --- insignia ------------------------------------------------------------------------------
 
 ## A hexagonal badge with an emblem in it, for the honours: a hairline hexagon
@@ -145,7 +122,7 @@ static func insignia(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Co
 				ci.draw_polyline(PackedVector2Array([Vector2(c.x - u, y), Vector2(c.x, y - u * 0.5), Vector2(c.x + u, y)]), ic, maxf(2.0, s * 0.09), true)
 		"reticle":
 			ci.draw_arc(c, u * 0.9, 0.0, TAU, 32, ic, lw, true)
-			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				ci.draw_line(c + d * u * 0.45, c + d * u * 1.3, ic, lw)
 			ci.draw_circle(c, lw, ic)
 		"tank":
@@ -171,13 +148,8 @@ static func insignia(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Co
 
 # --- the same finish and motion for ordinary Controls ------------------------------------------
 
-## Gives a PanelContainer the sheet's look (ink and ticks) with `pad` round its children.
-static func glass(c: PanelContainer, _cut := 14.0, pad := 18.0) -> void:
-	c.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), pad, 0.0, UiKit.TICK_ARM, 0.92))
-
-
 ## A panel arriving (see UiMotion).
-static func pop(c: Control, _from_scale := 0.96, _dur := 0.22) -> void:
+static func pop(c: Control) -> void:
 	UiMotion.arrive(c, Vector2(0, 1))
 
 

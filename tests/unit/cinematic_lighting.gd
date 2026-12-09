@@ -78,6 +78,7 @@ func _check_snow() -> void:
 	assert(Atmosphere.pick_mood({"mood": "snow", "seed": 5}) == "snow")
 	var old_bag := ["golden", "golden", "day", "day", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
 	var snowy := 0
+	var wet_dark := 0
 	for seed in range(1, 801):
 		var picked := Atmosphere.pick_mood({"mood": "random", "seed": seed})
 		assert(picked == Atmosphere.pick_mood({"mood": "random", "seed": seed}), "the weather comes from the seed")
@@ -87,8 +88,13 @@ func _check_snow() -> void:
 		if picked == "snow":
 			snowy += 1
 			assert(before != "rain", "seed %d rained, and snow mustn't take the rain's place" % seed)
+		elif Atmosphere.RAINY.has(picked):
+			# (and some dusks and nights are wet ones: the same time of day)
+			wet_dark += 1
+			assert(before == Atmosphere.RAINY[picked], "seed %d's %s became %s" % [seed, before, picked])
 		else:
 			assert(picked == before, "seed %d's weather changed from %s to %s" % [seed, before, picked])
+	assert(wet_dark > 800 * 0.2 * Atmosphere.DARK_RAIN_CHANCE * 0.5 and wet_dark < 800 * 0.2 * Atmosphere.DARK_RAIN_CHANCE * 1.6, "rain after dark came %d times in 800" % wet_dark)
 	assert(snowy > 800 * Atmosphere.SNOW_CHANCE * 0.5 and snowy < 800 * Atmosphere.SNOW_CHANCE * 1.6, "snow came %d times in 800" % snowy)
 	# the cover ramps
 	var atmo := Atmosphere.new()
@@ -291,7 +297,7 @@ func _check_snow_melt() -> void:
 		assert(String(code).contains("uniform vec4 melt_spots[") and String(code).contains("snow_melted("))
 	assert(not SnowMelt.GLSL.contains("sampler"))
 	assert(Grass.GRASS_SHADER.contains("thawed"), "the grass stands up where it's thawed")
-	assert(Grass.BUSH_SHADER.contains("uniform sampler2D scar") and Grass.BUSH_SHADER.contains("(1.0 - lies)"), "and the snow melts off the bushes")
+	assert(Grass.BUSH_SHADER.contains("uniform sampler2DArray scar") and Grass.BUSH_SHADER.contains("(1.0 - lies)"), "and the snow melts off the bushes")
 	var melt := SnowMelt.new()
 	var fire: Array = []
 	for i in int(SnowMelt.FIRE_MELT * 2.0 / SnowMelt.STEP):

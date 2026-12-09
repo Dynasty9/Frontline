@@ -63,7 +63,21 @@ var _old: Array = []  # [rid, frames left] of images given up, freed once no fra
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 	access_resolved_depth = true
-	RenderingServer.call_on_render_thread(_setup)
+	_queue_setup(self)
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
 
 
 static func supported() -> bool:
@@ -77,12 +91,22 @@ func _notification(what: int) -> void:
 		if live:
 			RenderingServer.global_shader_parameter_set(&"contact_shadow_on", Vector4.ZERO)
 			tex.texture_rd_rid = RID()
-		for r: RID in [_mask, _ubo, _nearest, _shader]:
-			if r.is_valid():
-				rd.free_rid(r)
+		var rids: Array[RID] = [_mask, _ubo, _nearest, _shader]
 		for o: Array in _old:
-			if (o[0] as RID).is_valid():
-				rd.free_rid(o[0])
+			rids.append(o[0] as RID)
+		_free_rids(rd, rids)
+
+
+## Frees the effect's GPU objects on the render thread, which owns them: with
+## the renderer on a thread of its own, freeing them from the main thread is
+## refused (and they leak).
+static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
+	if RenderingServer.is_on_render_thread():
+		for r in rids:
+			if r.is_valid():
+				device.free_rid(r)
+	else:
+		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:

@@ -42,6 +42,13 @@ func _spot_changes(info: Dictionary) -> void:
 		_states[key] = st
 		if st == MissionDirector.DONE or st == MissionDirector.FAILED:
 			_settled[key] = hud.world.time if was >= 0 else -1e9
+		# a step with a prompt of its own (HudCoach) says what's wanted there:
+		# a banner across the top as well would only be in its way, and a run
+		# of quick steps would leave the banners a step or two behind
+		if o.size() > 8 and not (o[8] as Dictionary).is_empty():
+			if st == MissionDirector.DONE:
+				Sfx.ui("objective_done")
+			continue
 		match st:
 			MissionDirector.ACTIVE:
 				_banner("NEW OBJECTIVE" if not bool(o[7]) else "OPTIONAL OBJECTIVE", key, UiKit.ACCENT, "objective")

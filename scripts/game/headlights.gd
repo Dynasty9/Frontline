@@ -179,6 +179,24 @@ func _process(dt: float) -> void:
 		glow.visible = true
 
 
+## The lamps lit now, for the wet road to reflect (WetLights): each headlamp
+## seen from in front of it (its glare carries well off the beam's axis), and
+## the tail lights from behind.
+func wet_sources(wet: WetLights, cam: Vector3, fwd: Vector3) -> void:
+	var white := COLOR.srgb_to_linear()
+	var red := TAIL_COLOR.srgb_to_linear()
+	for i in SLOTS:
+		for side in 2:
+			var l := _lights[i * 2 + side]
+			if not l.visible or l.light_energy <= 0.05:
+				continue
+			var ahead := -l.global_basis.z.normalized()
+			wet.offer(l.global_position, white * l.light_energy, 0.15, ahead, 0.35, cam, fwd)
+			var tail := _tails[i * 2 + side]
+			if tail.visible:
+				wet.offer(tail.global_position, red * (l.light_energy * 0.12), 0.12, -ahead, -0.1, cam, fwd)
+
+
 ## How much a beam shows at p, by what the weather grid holds there (AirLayers).
 func _air_k(p: Vector3) -> float:
 	var air = world.atmo.air if world.get("atmo") and world.atmo else null
@@ -213,7 +231,7 @@ func _pick(on: bool) -> void:
 		if not seen.has(eid):
 			_last.erase(eid)
 			_moved.erase(eid)
-	near.sort_custom(func(a, b): return a[0] < b[0])
+	near.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for i in SLOTS:
 		_on[i] = near[i][1] if i < near.size() else null
 

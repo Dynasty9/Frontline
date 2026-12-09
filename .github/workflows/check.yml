@@ -5,8 +5,9 @@ name: Check
 # unit.test.mjs), the tables of scenes that check themselves (scenes-*.test.mjs:
 # the fixtures, the engine regressions, the infantry animation, the updater and
 # the game's own command line), and the tests that drive the game through its
-# test port. One runner, `node --test`, runs them all, here as
-# locally, split into shards that run side by side.
+# test port. Each file runs in `node --test`, here as locally, split into
+# shards that run side by side (tests/run.mjs: shards of about equal length,
+# by the times in tests/timings.json, longest files first).
 #
 # Changes that can't reach the game (the website, the matchmaker, docs,
 # changelog entries, artwork, the installers) don't run it: the website and the
@@ -54,8 +55,9 @@ permissions:
   contents: read
 
 jobs:
-  # Node's --test-shard deals the test files out between the shards in turn.
-  # Add a shard if they creep up.
+  # tests/run.mjs splits the files by how long they took last time; refresh
+  # tests/timings.json (node run.mjs --write-times) when a file grows or a
+  # new one arrives, and add a shard if they all creep up.
   tests:
     name: Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -65,7 +67,19 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
+      # Not the changelog's screenshots and clips, the docs, the website or
+      # the artwork: two thirds of the repository, which no test reads
       - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/changelog/
+            !/docs/
+            !/web/
+            !/design/
+            !/installer/
       - uses: ./.github/actions/godot
 
       - uses: actions/setup-node@v7
@@ -74,4 +88,4 @@ jobs:
 
       - name: Tests
         working-directory: tests
-        run: GODOT=~/godot/godot node --test --test-shard=${{ matrix.shard }}/4
+        run: GODOT=~/godot/godot node run.mjs --shard=${{ matrix.shard }}/4

@@ -105,8 +105,8 @@ func _ready() -> void:
 				field.flares.add(1, Vector3(0, 36, 0), field.time, 26.0, 0.0, -1)
 			field.time += 1.0 / CAPTURE_FPS
 			atmo._flares_tick()
-			if atmo._flare_views.has(1):
-				var chute: Node3D = atmo._flare_views[1][0]
+			if atmo.flare_views.views.has(1):
+				var chute: Node3D = atmo.flare_views.views[1][0]
 				camera.position = chute.position + Vector3(5, -1, 8)
 				camera.look_at(chute.position + Vector3.DOWN * 1.9)
 		elif impacts:

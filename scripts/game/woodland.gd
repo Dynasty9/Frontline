@@ -125,10 +125,10 @@ static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
 			colors[kind + 1].append(colors[kind].back())
 	# Plants root beside solid deadwood and stones, rather than through their tops.
 	var obstacles := []
-	for kind in [1, 6, 9, 10]:
+	for kind: int in [1, 6, 9, 10]:
 		for pose: Transform3D in transforms[kind]:
 			obstacles.append([pose.affine_inverse(), aabbs[kind]])
-	for kind in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
+	for kind: int in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
 		for index in range(transforms[kind].size() - 1, -1, -1):
 			var pose: Transform3D = transforms[kind][index]
 			for obstacle: Array in obstacles:
@@ -190,7 +190,7 @@ static func _well() -> ArrayMesh:
 			var a0 := TAU * i / 20.0
 			var a1 := TAU * (i + 1) / 20.0
 			var quad := [Vector3(cos(a0), 0, sin(a0)) * rings[r], Vector3(cos(a1), 0, sin(a1)) * rings[r], Vector3(cos(a1), 0, sin(a1)) * rings[r + 1], Vector3(cos(a0), 0, sin(a0)) * rings[r + 1]]
-			for index in [0, 2, 1, 0, 3, 2]:
+			for index: int in [0, 2, 1, 0, 3, 2]:
 				var p: Vector3 = quad[index]
 				st.set_normal(Vector3.UP)
 				st.set_color(Color(p.length(), 0, 0))
@@ -199,7 +199,7 @@ static func _well() -> ArrayMesh:
 	return st.commit()
 
 static func _quad(st: SurfaceTool, points: Array, uv: Array, color := Color.WHITE) -> void:
-	for index in [0, 2, 1, 0, 3, 2]:
+	for index: int in [0, 2, 1, 0, 3, 2]:
 		st.set_normal(Vector3.UP)
 		st.set_color(color)
 		st.set_uv(uv[index])
@@ -256,7 +256,7 @@ static func _butterfly() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Trace the photographed wing; texture coordinates retain the real markings.
 	var outline := [Vector2(208, 327), Vector2(207, 280), Vector2(207, 213), Vector2(211, 150), Vector2(218, 94), Vector2(237, 83), Vector2(268, 111), Vector2(290, 145), Vector2(315, 174), Vector2(344, 180), Vector2(365, 197), Vector2(389, 207), Vector2(413, 215), Vector2(418, 244), Vector2(420, 273), Vector2(431, 297), Vector2(436, 324), Vector2(417, 339), Vector2(389, 352), Vector2(350, 361), Vector2(305, 360), Vector2(257, 348)]
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in range(1, outline.size() - 1):
 			var triangle := [outline[0], outline[i], outline[i + 1]]
 			if side < 0.0:
@@ -279,7 +279,7 @@ static func _butterfly() -> ArrayMesh:
 				st.set_color(Color(0, 0, 0))
 				st.set_uv(Vector2.ZERO)
 				st.add_vertex(Vector3(cos(angle) * section.y, sin(angle) * section.y + 0.001, section.x))
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var base := Vector3(side * 0.001, 0.002, -0.013)
 		var tip := Vector3(side * 0.005, 0.005, -0.025)
 		_quad(st, [base - Vector3(0.00015, 0, 0), base + Vector3(0.00015, 0, 0), tip + Vector3(0.0003, 0, 0), tip - Vector3(0.0003, 0, 0)], UVS, Color(0, 0, 0))
@@ -292,7 +292,7 @@ uniform sampler2D surface : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D surface_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform int kind = 0;
 uniform bool evergreen = false;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
@@ -342,7 +342,7 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = (wpos.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float height = terrain_height(deform_tex, uv);
-	vec2 marks = textureLod(scar, uv, 0.0).rg;
+	vec2 marks = terrain_heights(scar, uv);
 	burnt = marks.r;
 	thawed = marks.g;
 	rise = VERTEX.y * scale;

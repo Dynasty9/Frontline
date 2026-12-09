@@ -423,11 +423,4 @@ static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Ve
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
-	return m
+	return Res.triangles(v, n)

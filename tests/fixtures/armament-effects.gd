@@ -140,6 +140,29 @@ func _ready() -> void:
 	check(field.fx.gunfx._pf.i == puff_index, "Airbursts do not emit ground dust")
 	field.fx.gunfx.blast_fragments(p, 1.4, "he", true, 1.0)
 	check(field.fx.gunfx._pf.i != puff_index, "Ground bursts emit pooled dust")
+	# an attack plane's 30 mm round: a spark and a spike of earth from the
+	# pooled layers, never a shell burst of its own
+	puff_index = field.fx.gunfx._pf.i
+	flash_index = field.fx.gunfx._fl.i
+	field.fx.gunfx.cannon_strike(p, 60.0)
+	check(field.fx.gunfx._pf.i != puff_index and field.fx.gunfx._fl.i != flash_index, "A cannon strike throws pooled earth and a spark")
+	var rigs: Array = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	field.fx._explode(p, 0.68, "gau8")
+	check(v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "A cannon strike in the ground raises no shell burst")
+	# an IFV's 25 mm HE: the black puff and its fragments from the pooled
+	# layers, earth only when it bursts on the ground
+	puff_index = field.fx.gunfx._pf.i
+	var spark_index: int = field.fx.gunfx._sp.i
+	field.fx.gunfx.autocannon_burst(p + Vector3.UP * 3.0, 60.0, true)
+	var air_puffs: int = posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count)
+	check(air_puffs > 0 and field.fx.gunfx._sp.i != spark_index, "An autocannon airburst is a pooled puff and fragments")
+	puff_index = field.fx.gunfx._pf.i
+	field.fx.gunfx.autocannon_burst(p, 60.0, false)
+	check(posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count) > air_puffs, "An autocannon round on the ground kicks up earth as well")
+	rigs = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	var small_rigs: Array = v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	field.fx._explode(p, 0.38, "ac")
+	check(v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == small_rigs and v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "An autocannon round raises no shell burst")
 	var panel := p + Vector3.UP * 0.8
 	field.fx.play(Fx.tank_knockout(panel))
 	var mounted: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
@@ -245,7 +268,7 @@ func _ready() -> void:
 	field.flares = Flares.new(field)
 	field.flares.add(1, p + Vector3(0, 36, 0), field.time, 26.0, 0.0, -1)
 	atmo._flares_tick()
-	var f: Array = atmo._flare_views[1]
+	var f: Array = atmo.flare_views.views[1]
 	var start: Vector3 = (f[0] as Node3D).position
 	var swing0: Quaternion = (f[1] as Node3D).quaternion
 	field.time += 1.0
@@ -262,7 +285,7 @@ func _ready() -> void:
 		check(not Vfx.is_emitting(emitter), "Flare emitters stop when the charge burns out")
 	field.time += 7.0
 	atmo._flares_tick()
-	check(atmo._flare_views.is_empty(), "Spent flares drain their smoke and are removed")
+	check(atmo.flare_views.views.is_empty(), "Spent flares drain their smoke and are removed")
 	# A light HE scorch must stay light while fading and after a pool reuse.
 	while v._decals.size() < 70:
 		v.scorch(p, 1.0)

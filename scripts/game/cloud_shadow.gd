@@ -51,6 +51,7 @@ static var _on := false  # what the shaders were last coded for
 static var _offset := Vector2.ZERO
 static var _strength := 0.0
 static var _scale := 1.0 / (1024.0 * STRETCH)  # pattern widths a metre (set_sky)
+static var _spread := 1.0  # how much wider than STRETCH the pattern is spread (set_spread)
 
 
 ## Whether surfaces other than the ground take the shadows (Settings > Graphics).
@@ -146,9 +147,20 @@ static func refresh() -> void:
 static func set_sky(pattern: Texture2D, strength: float) -> void:
 	if pattern:
 		RenderingServer.global_shader_parameter_set("cloud_noise", pattern)
-	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH)
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
 	_offset = Vector2.ZERO
 	set_strength(strength)
+
+
+## Spreads the pattern wider (1: as it was). Seen from below as clouds with
+## depth (VolumetricClouds), clouds a few hundred metres across are a sky of
+## cotton wool: there the clouds, and so their shadows, are a kilometre or so.
+static func set_spread(spread: float) -> void:
+	if is_equal_approx(spread, _spread):
+		return
+	_spread = spread
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
+	set_strength(_strength)
 
 
 static func set_strength(strength: float) -> void:

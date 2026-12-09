@@ -18,9 +18,12 @@ signal password_needed(wrong: bool)
 
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 8
+## The host pressed Start with players still getting set: they get this long
+## to ready up, the battle starting when it runs out or once everyone is ready.
+const READY_COUNTDOWN_S := 25.0
 ## Bump when what host and client send each other changes, so the matchmaker
 ## only pairs players who can understand each other.
-const NET_VERSION := 16
+const NET_VERSION := 19
 ## Each commander's colour: his cursor, his view and his pings on his
 ## teammates' screens. Handed out in the lobby so it stays the same all battle
 ## (and "I'm the pink one" works over voice). Clear of the sides' blue and red.
@@ -57,6 +60,12 @@ var _arriving := {}
 var arriving := 0
 var _turned_away := {}  # host: peers refused (full, closed, kicked), whatever they send next
 var _closing := false  # the host is closing the lobby: no starting now
+## The countdown to the battle (the host pressed Start before everyone was
+## ready): the host's own clock reading when it runs out, and on every copy
+## when the one shown does (0: none). It travels in the lobby's settings as
+## the seconds left when sent ("countdown"), so it needs no message of its own.
+var _count_end := 0
+var _count_until := 0
 var _debug := OS.has_environment("FL_DEBUG_NET")  # print the lobby handshake
 
 ## Who we are to a host: a random token each copy of the game makes for
@@ -139,6 +148,7 @@ func _hosting(team: int) -> void:
 	players.clear()
 	players[1] = {"name": my_name, "team": team, "ready": true, "col": 0, "icon": my_icon, "rank": my_rank}
 	in_game = false
+	_stop_countdown()
 	settings = DEFAULT_SETTINGS.duplicate()
 	password = ""
 	_turned_away.clear()
@@ -160,6 +170,7 @@ func join_game(ip: String, port := DEFAULT_PORT, local_port := 0, lobby := "") -
 	multiplayer.multiplayer_peer = peer
 	players.clear()
 	in_game = false
+	_stop_countdown()
 	_target = {"ip": ip, "port": port, "lobby": lobby}
 	return OK
 
@@ -172,6 +183,7 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	players.clear()
 	in_game = false
+	_stop_countdown()
 	password = ""
 	_arriving.clear()
 	arriving = 0
@@ -249,6 +261,8 @@ func _touch_rejoin() -> void:
 
 
 func _process(_dt: float) -> void:
+	if _count_end > 0 and not in_game and multiplayer.is_server() and (Time.get_ticks_msec() >= _count_end or unready().is_empty()):
+		start_game()
 	if in_game and not rejoin.is_empty() and Time.get_ticks_msec() >= _rejoin_t and not multiplayer.is_server():
 		_touch_rejoin()
 
@@ -279,7 +293,7 @@ func player_name(id: int) -> String:
 ## The first colour nobody has yet.
 func _free_color() -> int:
 	var used := {}
-	for id in players:
+	for id: int in players:
 		used[int(players[id].get("col", -1))] = true
 	for i in PLAYER_COLORS.size():
 		if not used.has(i):
@@ -314,7 +328,7 @@ func _on_peer_connected(id: int) -> void:
 		_arriving[id] = true
 		if not in_game:
 			_broadcast_lobby()
-		get_tree().create_timer(30.0, true, false, true).timeout.connect(func():
+		get_tree().create_timer(30.0, true, false, true).timeout.connect(func() -> void:
 			# still hasn't said who they are: not a player of this game
 			if _arriving.erase(id) and multiplayer.is_server():
 				_drop_later(id)
@@ -592,6 +606,10 @@ func _broadcast_lobby() -> void:
 
 
 func _sync_to_players(skip: int) -> void:
+	if _count_end > 0:
+		settings["countdown"] = maxf(0.0, (_count_end - Time.get_ticks_msec()) / 1000.0)
+	else:
+		settings.erase("countdown")
 	var n := _arriving.size()
 	for pid in players:
 		if pid != 1 and pid != skip:
@@ -605,6 +623,7 @@ func _sync_lobby(p: Dictionary, s: Dictionary, n_arriving: int, running := false
 	players = p
 	settings = s
 	arriving = n_arriving
+	_count_until = Time.get_ticks_msec() + int(float(s.countdown) * 1000.0) if s.has("countdown") and not running else 0
 	if _rejoining and not running:
 		# we went back for a battle, but its host is in a lobby now: it's over
 		forget_rejoin()
@@ -633,9 +652,70 @@ func set_ready(on: bool) -> void:
 	if not multiplayer.is_server() or in_game:
 		return
 	var id := _sender()
-	if players.has(id):
+	_dbg("%d is %s" % [id, "ready" if on else "not ready"])
+	if players.has(id) and bool(players[id].get("ready", false)) != on:
 		players[id].ready = on
 		_broadcast_lobby()
+		_announce("%s is ready." % String(players[id].name) if on else "%s isn't ready any more." % String(players[id].name), true)
+
+
+## This player pressed Ready (or pressed it again): their own lobby shows it at
+## once, and the host is told, who tells everyone.
+func press_ready(on: bool) -> void:
+	var me := multiplayer.get_unique_id()
+	if in_game or not players.has(me):
+		return
+	players[me].ready = on
+	set_ready.rpc_id(1, on)
+	lobby_updated.emit()
+
+
+## The players the battle is waiting on: everyone but the host who hasn't
+## pressed Ready, by id.
+func unready() -> Array:
+	var ids: Array = []
+	for id: int in players:
+		if int(id) != 1 and not bool(players[id].get("ready", false)):
+			ids.append(int(id))
+	ids.sort()
+	return ids
+
+
+func unready_names() -> Array:
+	var names: Array = []
+	for id: int in unready():
+		names.append(String(players[id].name))
+	return names
+
+
+## Seconds left before the battle starts on its own (-1: no countdown).
+func countdown_left() -> float:
+	if _count_until <= 0 or in_game:
+		return -1.0
+	return maxf(0.0, (_count_until - Time.get_ticks_msec()) / 1000.0)
+
+
+func _stop_countdown() -> void:
+	_count_end = 0
+	_count_until = 0
+	settings.erase("countdown")
+
+
+## The host pressed Start. Everyone ready: the battle starts. Anyone not: the
+## host (and everyone) is told who, and they get READY_COUNTDOWN_S to get
+## set, the battle starting when it runs out or as soon as they all are
+## (_process). Pressed again while it counts down: the battle starts now.
+func request_start() -> void:
+	if not multiplayer.is_server() or _closing or in_game:
+		return
+	var waiting := unready_names()
+	if waiting.is_empty() or _count_end > 0:
+		start_game()
+		return
+	_count_end = Time.get_ticks_msec() + int(READY_COUNTDOWN_S * 1000.0)
+	_dbg("countdown: waiting on %s" % ", ".join(waiting))
+	_broadcast_lobby()
+	_announce("Not ready: %s. The battle starts in %d seconds, or as soon as everyone is ready." % [", ".join(waiting), int(READY_COUNTDOWN_S)], true)
 
 
 ## The host removes a player from the lobby.
@@ -657,7 +737,7 @@ func _herd_to_locked_side() -> void:
 	var t := locked_side()
 	if t < 0:
 		return
-	for id in players:
+	for id: int in players:
 		if int(players[id].team) >= 0:
 			players[id].team = t
 
@@ -709,18 +789,33 @@ func _lobby_msg(text: String, system: bool) -> void:
 	lobby_chat.emit(text, system)
 
 
+## What a battle's ground hangs on, completed in its settings as a battle
+## is started with them: its seed (`any_seed` unless the lobby fixed one) and
+## its time of day (the lobby's, if it picked one, else this player's
+## setting), or a mission's own of both. Who plays changes none of it, so a
+## simulation laying a battlefield out ahead of its battle (LocalServer)
+## completes its settings here too.
+func ground_settings(s: Dictionary, any_seed: int) -> void:
+	s["seed"] = int(s.get("fixed_seed", any_seed))
+	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	var mk := String(s.get("mission", ""))
+	if mk != "":
+		var md := MissionList.find(mk)
+		s["seed"] = int(s.fixed_seed) if s.has("fixed_seed") else int(md.get("seed", s.seed))
+		s["mood"] = String(md.get("mood", s.mood))
+
+
 func start_game() -> void:
 	if not multiplayer.is_server() or _closing or in_game:
 		return
+	_stop_countdown()
 	var s: Dictionary = settings.duplicate(true)
-	s["seed"] = int(s.get("fixed_seed", randi()))
-	# the lobby's time of day, if it picked one, else this player's setting
-	s["mood"] = String(s.get("mood", Settings.get_v("mood")))
+	ground_settings(s, randi())
 	if String(s.get("mode", "versus")) == "coop":
 		# co-op: the AI always commands the side nobody plays
 		s["ai_fill"] = true
 	var humans := [false, false]
-	for id in players:
+	for id: int in players:
 		var t := int(players[id].team)
 		if t >= 0:
 			humans[t] = true
@@ -736,10 +831,8 @@ func start_game() -> void:
 		# a mission: its own ground, weather and enemy (no AI commander), and
 		# every player on its side
 		var md := MissionList.find(mk)
-		s["seed"] = int(s.fixed_seed) if s.has("fixed_seed") else int(md.get("seed", s.seed))
-		s["mood"] = String(md.get("mood", s.mood))
 		s["ai_teams"] = []
-		for id in players:
+		for id: int in players:
 			if int(players[id].team) >= 0:
 				players[id].team = int(md.get("side", 0))
 	s["players"] = players.duplicate(true)
@@ -755,6 +848,7 @@ func start_game() -> void:
 func _start(s: Dictionary) -> void:
 	_dbg("battle starting")
 	in_game = true
+	_count_until = 0
 	settings = s
 	players = s.players
 	if not multiplayer.is_server() and not _target.is_empty():

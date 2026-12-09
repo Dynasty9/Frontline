@@ -34,17 +34,17 @@ static func run() -> void:
 # --- releases --------------------------------------------------------------------------------
 
 static func _releases() -> void:
-	for p in ["windows", "linux", "macos"]:
+	for p: String in ["windows", "linux", "macos"]:
 		_check("%s installs a newer release" % p, Updater.needs_update("1.0.14", "1.0.13", p, true))
 		_check("%s never downgrades for a missing library" % p, not Updater.needs_update("1.0.12", "1.0.13", p, true))
 		_check("%s repairs only a library it ships" % p, Updater.needs_update("1.0.13", "1.0.13", p, true) == (p != "macos"))
 		_check("%s leaves a healthy current install alone" % p, not Updater.needs_update("1.0.13", "1.0.13", p, false))
 	var ours := {"version": "9.9.9", "assets": {}}
 	var github := {"tag_name": "v9.9.9", "assets": []}
-	for p in ["windows", "macos", "linux"]:
+	for p: String in ["windows", "macos", "linux"]:
 		ours.assets[p] = {"url": "https://x/%s.zip" % p, "sha256": p, "size": 1}
 		github.assets.append({"name": "Frontline-%s.zip" % p, "browser_download_url": "https://x/%s.zip" % p, "digest": "sha256:" + p, "size": 1})
-	for p in ["windows", "macos", "linux"]:
+	for p: String in ["windows", "macos", "linux"]:
 		var a: Dictionary = Updater.parse_release(ours, p).asset
 		var b: Dictionary = Updater.parse_release(github, p).asset
 		_check("a release names the %s download" % p, String(a.get("url")) == "https://x/%s.zip" % p and String(b.get("url")) == "https://x/%s.zip" % p
@@ -85,17 +85,19 @@ static func _claimed() -> void:
 		bytes.append_array(text.to_utf16_buffer())
 		return bytes
 	var exe := "C:/Users/José Ñoño/Downloads/Frontline.exe"  # as Godot gives it
-	var ours: PackedByteArray = exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" \"%1\""')
+	var ours: PackedByteArray = exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" --headless -- \"%1\""')
 	_check("Windows: the links still open this copy, whatever letters its path has", Links.windows_claimed(ours, exe))
 	_check("Windows: the installer's folder, in other capitals, is still this copy",
-		Links.windows_claimed(exported.call(r'@="\"c:\\users\\josé ñoño\\downloads\\frontline.exe\" \"%1\""'), exe))
+		Links.windows_claimed(exported.call(r'@="\"c:\\users\\josé ñoño\\downloads\\frontline.exe\" --headless -- \"%1\""'), exe))
 	_check("Windows: links that open another copy aren't this one's",
-		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\AppData\\Local\\Programs\\Frontline\\Frontline.exe\" \"%1\""'), exe))
+		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\AppData\\Local\\Programs\\Frontline\\Frontline.exe\" --headless -- \"%1\""'), exe))
+	_check("Windows: the old windowed command is claimed again, headless",
+		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" \"%1\""'), exe))
 	_check("Windows: a command that doesn't pass the link on doesn't count",
 		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\""'), exe))
 	_check("Windows: no key at all (an uninstall took it) is claimed again", not Links.windows_claimed(PackedByteArray(), exe))
 	var bin := "/home/sam/Games/Frontline.x86_64"
-	var desktop := "[Desktop Entry]\nType=Application\nName=Frontline\nExec=\"/home/sam/Games/Frontline.x86_64\" %u\nNoDisplay=true\nMimeType=x-scheme-handler/frontline;\n"
+	var desktop := "[Desktop Entry]\nType=Application\nName=Frontline\nExec=\"/home/sam/Games/Frontline.x86_64\" --headless -- %u\nNoDisplay=true\nMimeType=x-scheme-handler/frontline;\n"
 	_check("Linux: the links still open this copy", Links.linux_claimed("frontline-links.desktop\n", desktop, bin))
 	_check("Linux: another program has the links", not Links.linux_claimed("firefox.desktop\n", desktop, bin))
 	_check("Linux: nothing has the links", not Links.linux_claimed("", desktop, bin))

@@ -39,7 +39,7 @@ const TIPS := [
 const OP_A := ["IRON", "SILENT", "BROKEN", "AMBER", "COLD", "GRANITE", "HOLLOW", "NORTHERN", "PALE", "SCARLET", "STEEL", "WINTER", "DUSTY", "BLACK", "LONG"]
 const OP_B := ["VEIL", "ANVIL", "HARVEST", "LANTERN", "SPEAR", "CROSSING", "RIDGE", "TIDE", "FALCON", "ORCHARD", "WATCH", "HAMMER", "CANAL", "GATE", "MERIDIAN"]
 const MOOD_TEXT := {"day": "Midday, clear", "golden": "Golden hour, long shadows", "dawn": "Dawn, low sun", "dusk": "Dusk, failing light",
-	"overcast": "Overcast, flat light", "hazy": "Hazy, poor visibility", "night": "Night, street lights and flares", "rain": "Rain and thunder", "snow": "Snow, cold flat light", "random": "Unknown"}
+	"overcast": "Overcast, flat light", "hazy": "Hazy, poor visibility", "night": "Night, street lights and flares", "rain": "Rain and thunder", "rain_dusk": "Rain at dusk, wet streets", "rain_night": "Rain at night, wet streets and lamps", "snow": "Snow, cold flat light", "random": "Unknown"}
 
 const WAKE_AT := 0.35  # the title: when the wave goes out (seconds in)
 const TITLE_HOLD := 1.9  # and when the menu may take over
@@ -113,7 +113,7 @@ func brief(seed: int, what: String, lines: Array, op := "", story := "") -> void
 
 ## A tip with {action} put back as the key it's bound to now.
 static func _with_keys(t: String) -> String:
-	for id in ["attack_move", "smoke", "tactical", "manual"]:
+	for id: String in ["attack_move", "smoke", "tactical", "manual"]:
 		var k := Keys.label(id)
 		t = t.replace("{%s}" % id, k if k != "" else "Its key")
 	return t
@@ -245,7 +245,7 @@ func _draw_title(vs: Vector2) -> void:
 	var dy := ry - dot.y
 	if ring > 0.02 and front > absf(dy):
 		var gx := sqrt(front * front - dy * dy)
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			var x: float = vs.x * 0.5 + side * gx
 			if x > rx and x < rx + rw:
 				for i in 6:

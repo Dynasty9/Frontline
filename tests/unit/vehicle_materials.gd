@@ -129,3 +129,36 @@ func _audit(node: Node, wreck: bool) -> void:
 					assert(material.get_shader_parameter("rough") > 0.9)
 	for child in node.get_children():
 		_audit(child, wreck)
+
+
+## A wreck's or parked car's model is a copy of a stocked one, built part by part
+## (Mats.copy_tree): every part, where it sits, what it's drawn with and its
+## per-object shader values must come across, in the same order (the turret,
+## gun and rotor are found again by their place among their siblings).
+func test_copied_models_keep_their_parts_and_values() -> void:
+	var root := Node3D.new()
+	var hull := Node3D.new()
+	hull.position = Vector3(0, 1, 0)
+	hull.set_meta(&"part", "hull")
+	root.add_child(hull)
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	mi.material_override = Mats.get_mat("concrete")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 300.0
+	mi.rotation = Vector3(0, 0.5, 0)
+	hull.add_child(mi)
+	Mats.set_inst(mi, &"tint", Color(0.4, 0.5, 0.3))
+	var hidden := Node3D.new()
+	hidden.visible = false
+	root.add_child(hidden)
+	var copy := Mats.copy_tree(root)
+	assert(copy.get_child_count() == 2 and not (copy.get_child(1) as Node3D).visible)
+	var h := copy.get_child(0) as Node3D
+	assert(h.position == hull.position and h.get_meta(&"part") == "hull")
+	var m := h.get_child(0) as MeshInstance3D
+	assert(m.mesh == mi.mesh and m.material_override == mi.material_override and m.transform == mi.transform)
+	assert(m.cast_shadow == mi.cast_shadow and m.visibility_range_end == 300.0)
+	assert(Mats.get_inst(m, &"tint") == Color(0.4, 0.5, 0.3), "Per-object values come across")
+	root.free()
+	copy.free()

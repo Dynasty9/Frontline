@@ -19,11 +19,15 @@ name: Release
 # branch that says what's in the release: its version, what it was built from,
 # its downloads and checksums, and the release notes. Merging that pull request
 # runs Publish release (publish.yml), which tags the release's commit and
-# publishes it, while Railway puts it on the website and tells the matchmaker,
-# and through it every copy of the game, that it's out. (main only takes pull
+# publishes it, then moves the `production` branch to it, from which Railway
+# puts it on the website and tells the matchmaker, and through it every copy
+# of the game, that it's out. (main only takes pull
 # requests, so the workflow can't commit there itself.)
 #
 #   - The version is the newest vX.Y.Z tag plus the step you chose.
+#   - A daily scheduled run (.github/scripts/daily_release.py) presses this
+#     when entries are waiting (minor when one is a new feature, else patch),
+#     and merges and publishes it.
 #   - Running it again while the release's pull request is open rebuilds the
 #     release from main as it is then (another step, another name, or what has
 #     merged since) and updates the pull request, or replaces it with a new one
@@ -36,6 +40,12 @@ name: Release
 #     ends with a link to open it yourself.
 #   - Pull requests that change the build itself export without releasing, and
 #     keep the downloads as workflow artifacts.
+#   - It won't start while the website's footage or copy is older than the game:
+#     the clips and stills on the front page must have been re-rendered (on a
+#     machine with a GPU: `site_media.py refresh --pr` in
+#     .agents/skills/website-footage/) since the last change to the game, and the
+#     counts, missions and radio lines it quotes must match. Tick "Release with
+#     out-of-date website footage" to release anyway (a hotfix, say).
 #   - First it applies any database migrations the live Supabase project
 #     hasn't had (database.yml, which also runs as they merge): the release's
 #     matchmaker and game may need them, and a failed migration stops it.
@@ -55,6 +65,10 @@ on:
         description: What to call the release (leave empty to name it after its headline change)
         type: string
         required: false
+      stale_footage:
+        description: Release with out-of-date website footage (skip the footage check, for a hotfix)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - export_presets.cfg
@@ -90,6 +104,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_BUMP: ${{ inputs.bump }}
+          STALE_FOOTAGE: ${{ inputs.stale_footage }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           release=false
@@ -110,6 +125,20 @@ jobs:
             if [ -n "$filed" ] && ! git rev-parse -q --verify "refs/tags/$filed" > /dev/null; then
               echo "::error::$filed has merged but isn't published yet. Wait for its Publish release run, or if that failed, run it again (Actions > Publish release)."
               exit 1
+            fi
+            # the website shows the game as it is: footage rendered since the
+            # game last changed, and copy that matches it (site_media.py,
+            # check_intel.py). Rendering needs a GPU, so it's done before
+            # pressing Release, not here.
+            if [ "$STALE_FOOTAGE" != true ]; then
+              if ! python3 .agents/skills/website-footage/scripts/site_media.py status --strict --summary "$GITHUB_STEP_SUMMARY"; then
+                echo "::error::The website's footage is older than the game. Run site_media.py refresh --pr on a machine with a GPU and merge its pull request, or run Release again with 'Release with out-of-date website footage' ticked."
+                exit 1
+              fi
+              if ! python3 .agents/skills/website-footage/scripts/check_intel.py; then
+                echo "::error::The website's copy (web/src/lib/intel.ts) no longer matches the game: see check_intel.py's output above."
+                exit 1
+              fi
             fi
             pending=$(python3 .github/scripts/changelog.py pending)
             if [ -z "$pending" ]; then
@@ -227,8 +256,15 @@ jobs:
       - name: Export
         run: |
           mkdir -p build/windows build/linux build/web
-          ~/godot/godot --headless --path . --export-release "Windows" build/windows/Frontline.exe 2>&1 | tee export.log
-          ~/godot/godot --headless --path . --export-release "Linux" build/linux/Frontline.x86_64 2>&1 | tee -a export.log
+          # Windows and Linux ship their shaders compiled (the presets' shader
+          # baker), which a first launch would otherwise spend compiling. The
+          # baker needs a renderer, which --headless has none of: so these two
+          # export with a software Vulkan device (lavapipe) on a virtual screen.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
+          xvfb-run -a ~/godot/godot --path . --rendering-driver vulkan --audio-driver Dummy --export-release "Windows" build/windows/Frontline.exe 2>&1 | tee export.log
+          xvfb-run -a ~/godot/godot --path . --rendering-driver vulkan --audio-driver Dummy --export-release "Linux" build/linux/Frontline.x86_64 2>&1 | tee -a export.log
+          test "$(grep -c 'Baking shaders' export.log)" -ge 2
           ~/godot/godot --headless --path . --export-release "Web" build/web/index.html 2>&1 | tee -a export.log
           ~/godot/godot --headless --path . --export-release "macOS" build/Frontline-macos.zip 2>&1 | tee -a export.log
           test -s build/windows/Frontline.exe && test -s build/linux/Frontline.x86_64

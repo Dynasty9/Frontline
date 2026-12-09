@@ -7,7 +7,8 @@ extends Node3D
 ## at the edge of the woods, a coyote goes by, and deep in the forest, once in a
 ## while, there's a bear. Fish swim in
 ## the rivers and ponds and now and then jump, ducks paddle on fresh water and
-## dolphins roll through the swell out at sea.
+## dolphins roll through the swell out at sea; crabs scuttle sideways about
+## the beach and make for the water when anyone comes near.
 ##
 ## None of it is simulated on the server or sent to anyone: each player's game
 ## makes up its own, round its own camera, and it never touches the battle's
@@ -22,17 +23,13 @@ extends Node3D
 ## Wildlife sets how much there is, or turns it off.
 
 ## The meshes, one MultiMesh each, and how many each can draw.
-enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, DEER, COYOTE, BEAR}
-const CAPS := [160, 16, 24, 32, 12, 112, 16, 16, 8, 6]  # (the living and the dead)
+enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR}
+const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
-enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON}
+enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING}
 ## The critter shader's palette rows.
-enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH}
-## Parts of a body (the palette's columns): a bird's back, belly, wing, wing
-## tip and tail, head, bill and feet; a critter's back, belly, fins and tail,
-## dark (eyes, ear tips), pink (nose, ears, a rat's tail), white.
-enum {P_BACK, P_BELLY, P_WING, P_TIP, P_HEAD, P_BILL}
+enum {C_RAT, C_HARE, C_FISH, C_DOLPHIN, C_SEAFISH, C_CRAB}
 
 ## How much life the camera's surroundings hold, at Some and at Plenty.
 const FLOCKS := [3, 6]
@@ -44,6 +41,7 @@ const HARES := [2, 4]
 const SCHOOLS := [3, 6]
 const PODS := [1, 2]
 const DUCKS := [1, 2]
+const CRABS := [10, 22]
 
 ## How near (m) a man or a vehicle the player can see comes before each takes
 ## fright: small birds, ducks, rats, hares.
@@ -51,6 +49,7 @@ const SHY_BIRD := Vector2(13.0, 32.0)
 const SHY_DUCK := Vector2(16.0, 34.0)
 const SHY_RAT := Vector2(4.5, 12.0)
 const SHY_HARE := Vector2(22.0, 45.0)
+const SHY_CRAB := Vector2(6.0, 16.0)
 
 ## How big each soaring bird (and bat) is against its mesh.
 const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25]
@@ -58,22 +57,23 @@ const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25]
 ## How close a round has to pass to hit one (m, at its own size): a small
 ## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
 ## (three along the body) a deer, a coyote, a bear.
-const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.22, 0.14, 0.32]
+const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32]
 ## How high above its origin each lies when it's down on its side (m, at its
 ## own size), and how it lies: on its side, or (fish, dolphins) belly up.
-const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.17, 0.11, 0.3]
-const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI * 0.5, PI * 0.5, PI * 0.5]
+const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3]
+const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5]
 ## How many dead lie about at most (the oldest out of sight go first), and for how long.
 const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
 ## Feathers knocked out of a bird hit, by its palette row.
 const FEATHER := [Color(0.5, 0.38, 0.26), Color(0.12, 0.12, 0.12), Color(0.08, 0.08, 0.09), Color(0.92, 0.93, 0.94),
-	Color(0.42, 0.3, 0.2), Color(0.0, 0.0, 0.0, 0.0), Color(0.55, 0.52, 0.46), Color(0.5, 0.4, 0.28), Color(0.6, 0.62, 0.66)]
+	Color(0.42, 0.3, 0.2), Color(0.0, 0.0, 0.0, 0.0), Color(0.55, 0.52, 0.46), Color(0.5, 0.4, 0.28), Color(0.6, 0.62, 0.66), Color(0.8, 0.8, 0.78)]
 
 ## Beyond this far from the camera each is too small to make out, so isn't drawn.
 const SEE_SMALL := 150.0  # small birds
 const SEE_RAT := 90.0
 const SEE_FISH := 110.0
+const SEE_CRAB := 70.0
 
 ## Herds of deer about at once, at Some and at Plenty (and a coyote or two, and a bear).
 const DEER_HERDS := [1, 2]
@@ -102,11 +102,9 @@ const BEAST_NAME := ["deer", "coyote", "bear"]
 ## a few metres off and a deer a hundred - times Batch.reach (the Detail
 ## distance setting).
 const LEVELS := 3
-const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 1.8, 1.1, 1.6]
+const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6]
 const LOD_NEAR := 50.0
 const LOD_MID := 160.0
-## (while the meshes are built: the level being built, 0 the finest)
-static var _lod := 0
 ## They're big: made out from further off.
 const SEE_BEAST := 220.0
 ## The points round a place that are looked at for trees.
@@ -128,6 +126,7 @@ var _ducks: Array = []
 var _soarers: Array = []
 var _bats: Array = []
 var _runners: Array = []
+var _crabs: Array = []
 var _schools: Array = []
 var _pods: Array = []
 var _herds: Array = []
@@ -156,12 +155,12 @@ func _ready() -> void:
 	var by_level: Array = []
 	var mats: Array = []
 	for lv in LEVELS:
-		_lod = lv
+		WildlifeModels.lod = lv
 		by_level.append([
-			_bird_mesh(0.15, 0.03, 0.24, 0.06, 0.021, 0.014, Vector2(0.0, 0.012), 0.05, 0.0, 0.02),
-			_bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0, 0.045),
-			_bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
-			_rat_mesh(), _hare_mesh(), _fish_mesh(), _dolphin_mesh(), _deer_mesh(), _coyote_mesh(), _bear_mesh()])
+			WildlifeModels.bird_mesh(0.15, 0.03, 0.24, 0.06, 0.021, 0.014, Vector2(0.0, 0.012), 0.05, 0.0, 0.02),
+			WildlifeModels.bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0, 0.045),
+			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
+			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh()])
 		var m: Array = []
 		for sh in shaders:
 			var mat := ShaderMaterial.new()
@@ -169,13 +168,13 @@ func _ready() -> void:
 			mat.set_shader_parameter("detail", LEVELS - 1 - lv)
 			m.append(mat)
 		mats.append(m)
-	_lod = 0
+	WildlifeModels.lod = 0
 	for k in CAPS.size():
 		var ms: Array = []
 		var mt: Array = []
 		for lv in LEVELS:
 			ms.append(by_level[lv][k])
-			mt.append(mats[lv][0 if k <= DUCK else (1 if k <= DOLPHIN else 2)])
+			mt.append(mats[lv][0 if k <= DUCK else (1 if k <= CRAB else 2)])
 		var b := Batch.new(ms, mt, CAPS[k], LOD_LEN[k])
 		for mi in b.mi:
 			add_child(mi)
@@ -207,6 +206,7 @@ func apply_settings() -> void:
 	_soarers.clear()
 	_bats.clear()
 	_runners.clear()
+	_crabs.clear()
 	_schools.clear()
 	_pods.clear()
 	_herds.clear()
@@ -232,6 +232,8 @@ func apply_settings() -> void:
 		_runners.append(Runner.new(false))
 	for i in HARES[li]:
 		_runners.append(Runner.new(true))
+	for i in CRABS[li]:
+		_crabs.append(Crab.new())
 	for i in SCHOOLS[li]:
 		_schools.append(School.new())
 	for i in PODS[li]:
@@ -251,7 +253,7 @@ func _process(dt: float) -> void:
 	world.vp("wildlife", t0)
 	if _dbg:
 		_debug_report(t0, dt)
-	# FL_WILDLIFE_FOLLOW=dolphins (birds, ducks, soarer, bat, rat, hare, fish, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
+	# FL_WILDLIFE_FOLLOW=dolphins (birds, waders, ducks, soarer, bat, rat, hare, fish, crab, deer, coyote, bear, dead): the camera keeps on one (for a look at it)
 	if OS.has_environment("FL_WILDLIFE_FOLLOW"):
 		var q := _one_of(OS.get_environment("FL_WILDLIFE_FOLLOW"))
 		if q.x != INF:
@@ -270,10 +272,10 @@ func _debug_report(t0: int, dt: float) -> void:
 	var drawn: Array = []
 	for b in _b:
 		drawn.append((b as Batch).drawn())
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
+	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "deer", "coyote", "bear"]:
+	for k: String in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -286,6 +288,13 @@ func _debug_report(t0: int, dt: float) -> void:
 			else:
 				down += 1
 	print("WILDLIFE at" + at + "  (flocks down %d, up %d)" % [down, up])
+	for f: Flock in _flocks:
+		if f.on and f.shore and not f.air:
+			# (sanderlings: how far each stands up the sand from the water's edge just now, m)
+			var from_edge := ""
+			for i in f.n:
+				from_edge += " %.1f" % (_swash_edge(f.p[i].z) - f.p[i].x)
+			print("WILDLIFE waders %d at %d,%d from the water's edge:%s" % [f.n, int(f.c.x), int(f.c.z), from_edge])
 	if t < 6.0:  # (the first report: where the water is, to look at the fish and ducks)
 		var wat := ""
 		for r in world.water.rivers:
@@ -305,14 +314,18 @@ func _one_of(kind: String) -> Vector3:
 	if kind == "dead":
 		return (_dead[0] as Carcass).p if not _dead.is_empty() else Vector3.INF
 	var groups: Array = {"birds": _flocks, "ducks": _ducks, "soarer": _soarers, "bat": _bats, "rat": _runners, "hare": _runners,
-		"fish": _schools, "dolphins": _pods, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
+		"fish": _schools, "dolphins": _pods, "crab": _crabs, "deer": _herds, "coyote": _herds, "bear": _herds}.get(kind, [])
 	var flying := Vector3.INF
+	if kind == "waders":
+		for f: Flock in _flocks:
+			if f.on and f.shore:
+				return f.c
 	for e in groups:
 		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
 			continue
 		if e is Herd:
 			return e.c
-		if e is Runner or e is Soarer:
+		if e is Runner or e is Soarer or e is Crab:
 			return e.p
 		if e is Flock and e.air:
 			if flying.x == INF:
@@ -352,6 +365,8 @@ func _tick(dt: float) -> void:
 		_soar(s, dt)
 	for r in _runners:
 		_run(r, dt)
+	for c in _crabs:
+		_crab(c, dt)
 	for s in _schools:
 		_swim(s, dt)
 	for p in _pods:
@@ -375,8 +390,8 @@ func _tick(dt: float) -> void:
 ## soaring ones at night (bats instead, and more rats), fewer in the rain or snow.
 func _plan() -> void:
 	var mood: String = world.atmo.mood if world.atmo else "day"
-	var night := mood == "night"
-	var rain := mood in ["rain", "snow"]
+	var night := Atmosphere.is_night(mood)
+	var rain := Atmosphere.is_rain(mood) or mood == "snow"
 	var li := level - 1
 	var all: int = FLOCKS[li]
 	var nf: int = 0 if night else (ceili(all * 0.5) if rain else all)
@@ -395,6 +410,8 @@ func _plan() -> void:
 		else:
 			r.want = rats < int(RATS[li] * (1.5 if night else 1.0))
 			rats += 1
+	for c in _crabs:
+		c.want = true
 	for s in _schools:
 		s.want = true
 	for p in _pods:
@@ -467,6 +484,10 @@ func startle(p: Vector3, r: float) -> void:
 		if ru.on and ru.state != Runner.FLEE and _d2(ru.p, p) < r2 * (0.5 if ru.hare else 0.3):
 			_fright("hare" if ru.hare else "rat", "fire")
 			_flee(ru, p)
+	for cr: Crab in _crabs:
+		if cr.on and cr.state != Crab.FLEE and _d2(cr.p, p) < r2 * 0.3:
+			_fright("crab", "fire")
+			_crab_flee(cr)
 	for sc in _schools:
 		if sc.on and _d2(sc.c, p) < r2 * 0.2:
 			_dart(sc, p)
@@ -489,7 +510,9 @@ func startle(p: Vector3, r: float) -> void:
 ## moment apart from the next.
 class Flock:
 	var duck := false
-	var kind := SPARROW  # SPARROW, STARLING, PIGEON (ducks: DRAKE)
+	var kind := SPARROW  # SPARROW, STARLING, PIGEON, SANDERLING (ducks: DRAKE)
+	var shore := false  # sanderlings: they keep to a beach, at the water's edge
+	var along := 1.0  # (which way along it they're working)
 	var on := false
 	var want := false
 	var wait := 0.0  # until it next looks for somewhere to appear
@@ -614,7 +637,16 @@ func _feed(f: Flock, dt: float) -> void:
 	if f.duck:
 		f.gy = _surf(f.c)
 	var vis := _seen(f.c, 6.0, SEE_SMALL)
-	if vis and landed and not f.duck:
+	if landed and f.shore:
+		# sanderlings work along the beach at the swash's edge, down the sand
+		# after each wave as it draws back and up again ahead of the next
+		f.c.z += f.along * 0.4 * dt
+		if _scanned:
+			f.c.x = _swash_edge(f.c.z) - 0.6
+			var on := f.c.z + f.along * 5.0
+			if not _crab_sand(Vector3(world.water.coast_x(on) - 1.5, 0.0, on)):
+				f.along = -f.along
+	elif vis and landed and not f.duck:
 		# a feeding flock works its way slowly across the field, all one way
 		# (starlings steadily, pigeons less so, sparrows hardly at all), and turns
 		# when the good ground runs out
@@ -629,6 +661,8 @@ func _feed(f: Flock, dt: float) -> void:
 		if landed:
 			if f.duck:
 				_paddle(f, i, dt)
+			elif f.shore:
+				_scurry(f, i, dt)
 			else:
 				_hop(f, i, dt)
 		var q := f.p[i]
@@ -653,7 +687,8 @@ func _feed(f: Flock, dt: float) -> void:
 				3:
 					pitch = stand + sin(PI * h) * 0.3  # head up, looking round
 				_:
-					q.y += sin(PI * h) * 0.05
+					# (a hop; a sanderling runs, its legs a blur under it)
+					q.y += absf(sin(t * 26.0 + i * 1.7)) * 0.01 if f.shore else sin(PI * h) * 0.05
 		if f.duck:
 			q.y += 0.012 * sin(t * 2.1 + i)
 		if landed:
@@ -672,7 +707,7 @@ func _feed(f: Flock, dt: float) -> void:
 	f.song -= dt
 	if f.song <= 0.0:
 		f.song = rng.randf_range(4.0, 11.0)
-		if not f.duck and landed and cam_pos.distance_to(f.c) < 75.0:
+		if not f.duck and not f.shore and landed and cam_pos.distance_to(f.c) < 75.0:
 			var song := "coo" if f.kind == PIGEON else ("birdsong" if rng.randf() < 0.5 else "birdsong2")
 			_call(song, f.p[rng.randi() % f.n], -9.0, rng.randf_range(0.92, 1.12))
 
@@ -723,6 +758,91 @@ func _hop(f: Flock, i: int, dt: float) -> void:
 			f.yaw[i] = lerp_angle(f.yaw[i] + rng.randf_range(-1.3, 1.3), _upwind(), 0.3)
 	else:
 		f.peck[i] = 1
+
+
+## A sanderling at the water's edge: it never hops. It runs, stops dead,
+## stabs at the wet sand, runs again - down the beach after the backwash to
+## what it has uncovered, and up again just ahead of the next wave, which
+## never quite wets its feet.
+func _scurry(f: Flock, i: int, dt: float) -> void:
+	var here := f.p[i]
+	if f.hop[i] < 1.0:
+		if f.peck[i] != 0:
+			f.hop[i] = minf(1.0, f.hop[i] + dt / (0.22 if f.peck[i] == 1 else 0.6))
+		else:
+			var to := f.dst[i] - here
+			to.y = 0.0
+			var step := f.lag[i] * dt
+			var far := to.length()
+			if far <= step:
+				f.p[i] = f.dst[i]
+				f.hop[i] = 1.0
+			else:
+				f.p[i] = here + to * (step / far)
+				f.yaw[i] = atan2(-to.x, -to.z)
+			return
+	if _awash(here, 0.0) and (f.peck[i] != 0 or f.hop[i] >= 1.0):
+		# the wave's on it: up the beach (the sea's to the east), smartly
+		_run_to(f, i, here + Vector3(-rng.randf_range(0.7, 1.6), 0.0, rng.randf_range(-0.6, 0.6)), 3.6)
+		return
+	if f.hop[i] < 1.0:
+		return
+	f.act[i] -= dt
+	if f.act[i] > 0.0:
+		return
+	f.act[i] = rng.randf_range(0.1, 0.6)
+	var roll := rng.randf()
+	# (left behind by the backwash, or by the rest of them: after it at once)
+	var behind := _swash_edge(here.z) - here.x > 1.6
+	var strayed := absf(here.z - f.c.z) > 3.5 * sqrt(f.sz)
+	if behind or strayed or roll < 0.4:
+		var z := here.z + rng.randf_range(-1.5, 1.5)
+		if strayed or (roll < 0.15 and not behind):
+			z = f.c.z + rng.randf_range(-3.0, 3.0) * sqrt(f.sz)
+		_run_to(f, i, Vector3(_swash_edge(z) - rng.randf_range(0.3, 1.1), 0.0, z), rng.randf_range(2.0, 3.0))
+	else:
+		f.hop[i] = 0.0
+		f.peck[i] = 1 if roll < 0.92 else 3
+
+
+func _run_to(f: Flock, i: int, q: Vector3, speed: float) -> void:
+	if not _in_map(q) or _solid(q) or world.water.on_deck(q):
+		return
+	f.dst[i] = q
+	f.lag[i] = speed  # (on the ground a sanderling's `lag` is how fast it's running)
+	f.peck[i] = 0
+	f.hop[i] = 0.5
+
+
+## The water is over the sand at p just now (or within `near` m of its top):
+## the sea itself, or the swash's film.
+func _awash(p: Vector3, near := 0.005) -> bool:
+	var wv := _wv()
+	return WaterMap.LEVEL + (wv.swash_at(p) if wv != null else 0.0) > _gy(p) - near
+
+
+## Where along the beach at z the water's edge is just now (x): the sea's
+## own, or as far up the sand as the last wave has run.
+func _swash_edge(z: float) -> float:
+	# (from out in the first of the water: between waves the sea draws back below its own line)
+	var x: float = world.water.coast_x(z) + 3.0
+	for k in 32:
+		if not _awash(Vector3(x, 0.0, z)):
+			break
+		x -= 0.4
+	return x
+
+
+## A stretch of beach near `near` for sanderlings to come down on.
+func _shore_spot(near: Vector3, spread: float) -> Vector3:
+	if world.water.coast.is_empty():
+		return Vector3.INF
+	for k in 8:
+		var z := near.z + rng.randf_range(-spread, spread)
+		var q := Vector3(world.water.coast_x(z) - 1.5, 0.0, z)
+		if _d2(q, focus) < pow(reach * 0.95, 2.0) and _crab_sand(q) and _threat(q, 30.0, 60.0) < 0:
+			return q
+	return Vector3.INF
 
 
 ## A duck afloat: paddling slowly about, keeping near the others and off the
@@ -925,6 +1045,8 @@ func _alarm(g: Flock, f: Flock, from_p: Vector3) -> void:
 ## Somewhere to come down near `near`: bare ground (fresh water for ducks)
 ## inside the camera's surroundings, with nobody about. INF if there's none.
 func _landing(f: Flock, near: Vector3) -> Vector3:
+	if f.shore:
+		return _shore_spot(near, 45.0)
 	for k in 12:
 		var q := near + Vector3(rng.randf_range(-24, 24), 0, rng.randf_range(-24, 24))
 		if _d2(q, focus) > pow(reach * 0.95, 2.0):
@@ -956,6 +1078,12 @@ func _land(f: Flock) -> void:
 		f.act[i] = rng.randf_range(0.5, 2.0)
 		f.hop[i] = 1.0
 		f.peck[i] = 0
+		if f.shore:
+			# (strung out along the water's edge, not in a knot)
+			q.z = f.goal.z + rng.randf_range(-3.0, 3.0) * sqrt(f.sz)
+			q.x = _swash_edge(q.z) - rng.randf_range(0.3, 1.6)
+			f.p[i] = q
+			f.act[i] = rng.randf_range(0.0, 0.6)
 		if f.duck and cam_pos.distance_to(q) < 80.0 and _wv() != null:
 			_wv().foam(q, 0.7, 1.4, WaterView.RING)
 	f.c = f.goal
@@ -964,7 +1092,17 @@ func _land(f: Flock) -> void:
 
 func _spawn_flock(f: Flock) -> void:
 	var spot := Vector3.INF
-	for k in 12:
+	f.shore = false
+	if not f.duck:
+		# where there's a beach about, the first flock is its sanderlings (and now and then another)
+		var others := 0
+		for o: Flock in _flocks:
+			if o.on and o.shore:
+				others += 1
+		if others == 0 or (others == 1 and rng.randf() < 0.3):
+			spot = _shore_spot(focus, reach * 0.9)
+			f.shore = spot.x != INF
+	for k in (0 if f.shore else 12):
 		var q := _around(0.1, 0.9)
 		if (_fresh(q) if f.duck else _feeding(q)) and _threat(q, 30.0, 60.0) < 0:
 			spot = q
@@ -976,13 +1114,17 @@ func _spawn_flock(f: Flock) -> void:
 	if f.duck:
 		f.kind = DRAKE
 		f.resize(rng.randi_range(3, 6))
+	elif f.shore:
+		f.kind = SANDERLING
+		f.along = 1.0 if rng.randf() < 0.5 else -1.0
+		f.resize(rng.randi_range(5, 9))
 	else:
 		# pigeons about the town, sparrows anywhere, starlings out on the fields
 		var town := world.town_rect.size.x > 0.0 and world.town_rect.grow(15.0).has_point(Vector2(spot.x, spot.z))
 		var r := rng.randf()
 		f.kind = (PIGEON if r < 0.55 else SPARROW) if town else (STARLING if r < 0.45 else SPARROW)
 		f.resize(fs + rng.randi_range(-2, 3) - (3 if f.kind == PIGEON else 0))
-	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING else 1.0)
+	f.sz = 1.9 if f.kind == PIGEON else (1.25 if f.kind == STARLING or f.shore else 1.0)
 	f.cruise = rng.randf_range(5.0, 8.0) if f.duck else rng.randf_range(5.0, 12.0)
 	f.speed = rng.randf_range(13.0, 16.0) if f.duck else rng.randf_range(9.0, 12.0)
 	# a loose cloud, wider than it is tall and longer than it is wide, thicker
@@ -1473,6 +1615,122 @@ func _run(r: Runner, dt: float) -> void:
 		_b[RAT].put(q, bas, 1.0, Color(fmod(r.tail / TAU, 1.0), C_RAT / 8.0, 0.03 if r.state != Runner.SIT else 0.015, 0.0))
 
 
+## A shore crab: it lives on the sand between the turf and the water's edge,
+## sits a while, then goes a few quick paces sideways (a crab's legs only bend
+## that way); when a man comes near it runs for the sea and is gone under it.
+class Crab:
+	enum {SIT, GO, FLEE}
+	var on := false
+	var want := false
+	var wait := 0.0
+	var p := Vector3.ZERO
+	var yaw := 0.0
+	var side := 1.0  # which way it's going: to its right, or its left
+	var state := SIT
+	var timer := 0.0
+	var speed := 0.0
+	var ph := 0.0  # its legs
+	var size := 1.0
+	var slot := 0  # (which frames it's looked at, sitting off the screen)
+	var shown := true
+	var owed := 0.0
+
+
+func _crab(c: Crab, dt: float) -> void:
+	if not c.on:
+		# (only where there's a beach about)
+		if not world.water.coast.is_empty() and absf(world.water.coast_x(focus.z) - focus.x) < reach + 12.0:
+			_appear(c, _spawn_crab, dt)
+		return
+	if not c.shown and c.state == Crab.SIT and not _scanned and (_frame + c.slot) % 4 != 0:
+		c.owed += dt
+		return
+	dt += c.owed
+	c.owed = 0.0
+	if (_d2(c.p, focus) > pow(reach * 1.15, 2.0) or not c.want) and _unseen(c.p, SEE_CRAB):
+		c.on = false
+		return
+	if _scanned and c.state != Crab.FLEE and _threat(c.p, SHY_CRAB.x, SHY_CRAB.y) >= 0:
+		_fright("crab", "near")
+		_crab_flee(c)
+	c.timer -= dt
+	var moving := c.state != Crab.SIT
+	if c.state == Crab.SIT:
+		if c.timer <= 0.0:
+			c.state = Crab.GO
+			c.speed = rng.randf_range(0.5, 1.3)
+			c.timer = rng.randf_range(0.3, 1.6)
+			c.side = 1.0 if rng.randf() < 0.5 else -1.0
+			c.yaw += rng.randf_range(-0.9, 0.9)
+	else:
+		var fleeing := c.state == Crab.FLEE
+		var way := Vector3(cos(c.yaw), 0.0, -sin(c.yaw)) * c.side
+		var nx := c.p + way * c.speed * dt
+		var wet: bool = _in_map(nx) and world.water.wet_at(nx)
+		if fleeing:
+			if not _in_map(nx):
+				c.on = false
+				return
+			c.p = nx
+			# (a pace or two into the water and it's under)
+			if not wet:
+				c.timer = maxf(c.timer, 0.5)
+			elif c.timer <= 0.0:
+				c.on = false
+				return
+		elif wet or not _crab_sand(nx):
+			c.side = -c.side
+			c.timer = minf(c.timer, 0.4)
+		else:
+			c.p = nx
+		c.ph += dt * TAU * (4.0 + 5.0 * c.speed)
+		if not fleeing and c.timer <= 0.0:
+			c.state = Crab.SIT
+			c.timer = rng.randf_range(0.6, 5.0)
+	c.shown = _seen(c.p, 0.5, SEE_CRAB)
+	if not c.shown:
+		return
+	var q := c.p
+	q.y = _gy(q)
+	_b[CRAB].put(q, Basis(Vector3.UP, c.yaw), c.size, Color(fmod(c.ph / TAU, 1.0), C_CRAB / 8.0, 0.007 if moving else 0.0, 1.0))
+
+
+## Sideways down the beach to the sea, as fast as it goes.
+func _crab_flee(c: Crab) -> void:
+	c.state = Crab.FLEE
+	c.speed = rng.randf_range(2.4, 3.6)
+	c.timer = 0.5
+	# (the sea's to the east: whichever flank is nearer to it leads)
+	c.side = 1.0 if cos(c.yaw) >= 0.0 else -1.0
+	var bear := rng.randf_range(-0.35, 0.35)  # (off straight down the beach)
+	c.yaw = bear if c.side > 0.0 else PI + bear
+
+
+func _spawn_crab(c: Crab) -> void:
+	for k in 8:
+		var z := focus.z + rng.randf_range(-0.9, 0.9) * reach
+		var q := Vector3(world.water.coast_x(z) - rng.randf_range(0.6, 9.0), 0.0, z)
+		if absf(q.x - focus.x) > reach or not _crab_sand(q) or not _unseen(q, SEE_CRAB) or _threat(q, 8.0, 20.0) >= 0:
+			continue
+		c.p = q
+		c.yaw = rng.randf() * TAU
+		c.state = Crab.SIT
+		c.timer = rng.randf_range(0.3, 4.0)
+		c.size = rng.randf_range(1.3, 2.1)
+		c.slot = rng.randi() % 4
+		c.ph = rng.randf() * TAU
+		c.on = true
+		return
+
+
+## The beach's sand, above the water: a crab's ground.
+func _crab_sand(q: Vector3) -> bool:
+	if not _in_map(q) or _solid(q) or world.water.wet_at(q) or world.water.on_deck(q):
+		return false
+	var cx: float = world.water.coast_x(q.z)
+	return q.x < cx and q.x > cx - 11.0 and world.terrain.kind_at(q) == TerrainMap.GROUND
+
+
 func _flee(r: Runner, from_p: Vector3) -> void:
 	r.state = Runner.FLEE
 	r.away = from_p
@@ -1488,7 +1746,7 @@ func _flee(r: Runner, from_p: Vector3) -> void:
 		r.hole = Vector3.INF
 		for k in 16:
 			var a := TAU * k / 16.0
-			for d in [1.5, 3.0, 5.0]:
+			for d: float in [1.5, 3.0, 5.0]:
 				var q := r.p + Vector3(cos(a), 0, sin(a)) * float(d)
 				if _solid(q) and _d2(q, from_p) > _d2(r.p, from_p) * 0.6:
 					if r.hole.x == INF or _d2(q, r.p) < _d2(r.hole, r.p):
@@ -1513,7 +1771,7 @@ func _passable(p: Vector3, hare: bool) -> bool:
 	if not _in_map(p) or _solid(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
+	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.FORD and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
 
 
 func _spawn_runner(r: Runner) -> void:
@@ -2494,6 +2752,56 @@ func shot(a: Vector3, b: Vector3) -> void:
 	_cost(t0)
 
 
+## Something a bored man by `from`, facing `fwd`, might take a shot at: the
+## nearest animal in his arc within `range_m` that's out where he can see it
+## (sitting, feeding, grazing, not already running), as [where a round would
+## hit it, Personality.Q_*], or [] if there's none. A hunter only looks at
+## game: deer, hares, ducks and the coyote after the scraps.
+func quarry(from: Vector3, fwd: Vector3, range_m: float, game_only: bool) -> Array:
+	if level <= 0:
+		return []
+	var best: Array = []
+	var bd := range_m * range_m
+	for r: Runner in _runners:
+		if not r.on or r.state == Runner.FLEE or (game_only and not r.hare):
+			continue
+		var mesh := HARE if r.hare else RAT
+		var d := _in_arc(from, fwd, r.p, bd)
+		if d >= 0.0:
+			bd = d
+			best = [r.p + Vector3(0.0, REST_Y[mesh], 0.0), Personality.Q_HARE if r.hare else Personality.Q_RAT]
+	for h: Herd in _herds:
+		if not h.on or h.kind == BEAR or h.mode == Herd.FLEE:
+			continue
+		var by: float = BACK_Y[h.kind - DEER]
+		for i in h.n:
+			var d := _in_arc(from, fwd, h.p[i], bd)
+			if d >= 0.0:
+				bd = d
+				best = [Vector3(h.p[i].x, _gy(h.p[i]) + by * h.sz[i] * 0.8, h.p[i].z), Personality.Q_DEER if h.kind == DEER else Personality.Q_COYOTE]
+	for g in 2:
+		for f: Flock in (_flocks if g == 0 else _ducks):
+			if not f.on or f.air or f.n <= 0 or (game_only and not f.duck):
+				continue
+			var mesh := DUCK if f.duck else SONG
+			var q := Vector3(f.p[0].x, f.gy + REST_Y[mesh] * f.sz, f.p[0].z)
+			var d := _in_arc(from, fwd, q, bd)
+			if d >= 0.0:
+				bd = d
+				best = [q, Personality.Q_DUCK if f.duck else Personality.Q_BIRD]
+	return best
+
+
+## How far (squared) `q` is from `from` if it's in front of him (within 50
+## degrees), past arm's length and nearer than `bd`; else -1.
+static func _in_arc(from: Vector3, fwd: Vector3, q: Vector3, bd: float) -> float:
+	var to := Vector3(q.x - from.x, 0.0, q.z - from.z)
+	var d := to.length_squared()
+	if d >= bd or d < 64.0:
+		return -1.0
+	return d if to.dot(fwd) > 0.64 * sqrt(d) else -1.0
+
+
 ## What it costs goes in the performance overlay (and FL_DEBUG_WILDLIFE's report).
 func _cost(t0: int) -> void:
 	world.vp("wildlife", t0)
@@ -2548,6 +2856,17 @@ func _shot(a: Vector3, b: Vector3) -> void:
 		elif r.state != Runner.FLEE and (d2 < 6.0 * 6.0 or _d2(b, r.p) < 8.0 * 8.0):
 			_fright("hare" if r.hare else "rat", "round")
 			_flee(r, b)
+	for c: Crab in _crabs:
+		if not c.on:
+			continue
+		var cq := c.p + Vector3(0.0, REST_Y[CRAB], 0.0)
+		var cd2 := _seg_d2(a, ab, ll, cq)
+		if cd2 < HIT_R[CRAB] * HIT_R[CRAB] * c.size * c.size:
+			_kill(CRAB, cq, dir * 1.5 + Vector3(0.0, 1.5, 0.0), c.yaw, c.size, Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
+			c.on = false
+		elif c.state != Crab.FLEE and (cd2 < 4.0 * 4.0 or _d2(b, c.p) < 6.0 * 6.0):
+			_fright("crab", "round")
+			_crab_flee(c)
 	for h: Herd in _herds:
 		if not h.on or _seg_d2(a, ab, ll, h.c) > 30.0 * 30.0 and _d2(b, h.c) > 30.0 * 30.0:
 			continue
@@ -2632,6 +2951,13 @@ func _blast(p: Vector3, size: float) -> void:
 			_kill(mesh, r.p + Vector3(0.0, REST_Y[mesh], 0.0), away.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), r.yaw, 1.0,
 				Color(0.0, (C_HARE if r.hare else C_RAT) / 8.0, 0.0, 0.0))
 			r.on = false
+	for c: Crab in _crabs:
+		if c.on and _d2(c.p, p) < kr2:
+			var flung := c.p - p
+			flung.y = 0.0
+			_kill(CRAB, c.p + Vector3(0.0, REST_Y[CRAB], 0.0), flung.normalized() * (3.0 + 4.0 * size) + Vector3(0.0, 3.0 + 2.0 * size, 0.0), c.yaw, c.size,
+				Color(0.0, C_CRAB / 8.0, 0.0, 1.0))
+			c.on = false
 	for h: Herd in _herds:
 		if not h.on or _d2(h.c, p) > pow(kr + 15.0, 2.0):
 			continue
@@ -2895,7 +3221,7 @@ func _feeding(p: Vector3) -> bool:
 	if not _in_map(p) or _solid(p) or world.water.on_deck(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.TRENCH:
+	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.FORD or k == TerrainMap.TRENCH:
 		return false
 	if k == TerrainMap.ROAD or k == TerrainMap.MUD or k == TerrainMap.CRATER or k == TerrainMap.RUBBLE:
 		return true
@@ -3047,807 +3373,22 @@ class Level:
 		mm.visible_instance_count = 0
 
 
-# --- the models (forward is -z, up +y). UV2 carries x: how much that point
-# moves (1 on a wing; how far down the tail), y: the part (/ 8); UV x how far
-# out along a wing from the shoulder. (Not the vertex colour: the browser
-# build's renderer multiplies that by an instance colour these MultiMeshes
-# don't have, and it comes out black.) ---------------------------------------------------
-
-## A body lofted along z through cross-sections [z, half width, half height,
-## middle's height], each an ellipse `seg` points round (front to back, a
-## section of size 0 closing each end). Above the middle is `top`, below it
-## `under`; from z = bend.x back to bend.y the bend weight grows 0 -> 1.
-static func _loft(st: SurfaceTool, secs: Array, seg: int, top: int, under: int, bend := Vector2(INF, INF), flag := 0.0, uvx := 0.0) -> void:
-	seg = maxi(4, int(seg * [1.0, 0.75, 0.5][_lod]))
-	var rings: Array = []
-	for si in secs.size():
-		var s: Array = secs[si]
-		var prv: Array = secs[maxi(si - 1, 0)]
-		var nxt: Array = secs[mini(si + 1, secs.size() - 1)]
-		var dz := float(nxt[0]) - float(prv[0])
-		var slope := ((float(nxt[1]) + float(nxt[2])) - (float(prv[1]) + float(prv[2]))) * 0.5 / dz if absf(dz) > 1e-5 else 0.0
-		var z := float(s[0])
-		var w := 0.0
-		if bend.x != INF:
-			w = pow(clampf((z - bend.x) / (bend.y - bend.x), 0.0, 1.0), 1.6)
-		var ring: Array = []
-		for k in seg:
-			var a := TAU * k / seg
-			var ca := cos(a)
-			var sa := sin(a)
-			var v := Vector3(ca * float(s[1]), float(s[3]) + sa * float(s[2]), z)
-			var nrm := Vector3(ca * maxf(float(s[2]), 1e-4), sa * maxf(float(s[1]), 1e-4), 0.0).normalized()
-			nrm.z = -slope
-			ring.append([v, nrm.normalized(), Vector2(w if flag == 0.0 else flag, float(top if sa >= -0.15 else under) / 8.0)])
-		rings.append(ring)
-	for si in rings.size() - 1:
-		var r0: Array = rings[si]
-		var r1: Array = rings[si + 1]
-		for k in seg:
-			var k2 := (k + 1) % seg
-			for v in [r0[k], r1[k], r1[k2], r0[k], r1[k2], r0[k2]]:
-				st.set_uv(Vector2(uvx, 0.0))
-				st.set_uv2(v[2])
-				st.set_normal(v[1])
-				st.add_vertex(v[0])
-
-
-## A flat triangle (both sides drawn), each corner [point, part, weight]. A
-## wing's (shoulder >= 0) carries how far out from the shoulder each corner
-## is, which folding it draws in by.
-static func _flat(st: SurfaceTool, pts: Array, nrm: Vector3, shoulder := -1.0) -> void:
-	for v in pts:
-		st.set_uv(Vector2(maxf(absf((v[0] as Vector3).x) - shoulder, 0.0) if shoulder >= 0.0 else 0.0, 0.0))
-		st.set_uv2(Vector2(float(v[2]), float(v[1]) / 8.0))
-		st.set_normal(nrm)
-		st.add_vertex(v[0])
-
-
-## A tapered round stick from a to b (legs, necks, ears), with a UV at each
-## end: six-sided but smooth-shaded, so it reads as round, each end closed
-## with a shallow dome.
-static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, pa: int, pb: int, w := 0.0, ua := Vector2.ZERO, ub := Vector2.ZERO) -> void:
-	var ax := (b - a).normalized()
-	var side := ax.cross(Vector3.FORWARD if absf(ax.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var up := side.cross(ax).normalized()
-	var sides: int = [6, 4, 3][_lod]
-	var dirs: Array[Vector3] = []
-	for k in sides:
-		var ang := TAU * k / sides
-		dirs.append(side * cos(ang) + up * sin(ang))
-	for k in sides:
-		var d0 := dirs[k]
-		var d1 := dirs[(k + 1) % sides]
-		var quad := [[a + d0 * r0, pa, ua, d0], [b + d0 * r1, pb, ub, d0], [b + d1 * r1, pb, ub, d1], [a + d0 * r0, pa, ua, d0], [b + d1 * r1, pb, ub, d1], [a + d1 * r0, pa, ua, d1]]
-		for q in quad:
-			st.set_uv(q[2])
-			st.set_uv2(Vector2(w, float(q[1]) / 8.0))
-			st.set_normal(q[3])
-			st.add_vertex(q[0])
-	# the ends
-	for e in [[b, r1, pb, ax, ub], [a, r0, pa, -ax, ua]]:
-		var c: Vector3 = e[0]
-		var r: float = e[1]
-		var out: Vector3 = e[3]
-		var tip := c + out * r * 0.45
-		for k in sides:
-			for v in [[c + dirs[k] * r, dirs[k]], [c + dirs[(k + 1) % sides] * r, dirs[(k + 1) % sides]], [tip, out]]:
-				st.set_uv(e[4])
-				st.set_uv2(Vector2(w, float(e[2]) / 8.0))
-				st.set_normal(((v[1] as Vector3) + out).normalized())
-				st.add_vertex(v[0])
-
-
-## A bird: its length, body half-width, wingspan and the wing's chord, the
-## head's radius, the bill's length, where the head sits (forward of the
-## breast, above the middle), the tail's length, and how high the body rides
-## (a duck sits in the water), and how long its legs show (it stands on them,
-## the body that much off the ground; in the air the shader draws them up).
-static func _bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := ln * 0.5
-	var y := lift + (bw * 0.9 + legs if legs > 0.0 else 0.0)
-	if legs > 0.0:
-		# the legs, just behind the middle, and the toes forward along the ground
-		# (UV y: how far each point draws up into the body in the air)
-		for sx in [1.0, -1.0]:
-			var top := Vector3(sx * bw * 0.32, y - bw * 0.6, h * 0.08)
-			var ft := Vector3(sx * bw * 0.36, 0.0, h * 0.02)
-			var up := Vector2(0.0, legs + bw * 0.3)
-			_stick(st, top, ft + Vector3(0.0, bw * 0.06, 0.0), bw * 0.1, bw * 0.08, P_BILL, P_BILL, 0.0, Vector2.ZERO, up)
-			if _lod == 0:
-				_stick(st, ft + Vector3(0.0, bw * 0.06, 0.0), ft + Vector3(0.0, bw * 0.05, -bw * 0.75), bw * 0.07, bw * 0.05, P_BILL, P_BILL, 0.0, up, up)
-	_loft(st, [[-h * 0.62, 0.0, 0.0, y], [-h * 0.52, bw * 0.7, bw * 0.7, y], [-h * 0.22, bw, bw * 0.95, y - bw * 0.05],
-		[h * 0.2, bw * 0.86, bw * 0.8, y], [h * 0.55, bw * 0.42, bw * 0.36, y + bw * 0.1], [h * 0.72, 0.0, 0.0, y + bw * 0.16]], 8, P_BACK, P_BELLY)
-	var hz := -h * 0.6 - head * 0.4 - neck.x
-	var hy := y + neck.y
-	if neck.y > head:
-		_stick(st, Vector3(0.0, y + bw * 0.4, -h * 0.4), Vector3(0.0, hy - head * 0.3, hz + head * 0.2), bw * 0.42, head * 0.6, P_HEAD, P_HEAD)
-	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.68, hy], [hz, head, head, hy],
-		[hz + head * 0.7, head * 0.72, head * 0.72, hy], [hz + head, 0.0, 0.0, hy]], 7, P_HEAD, P_HEAD)
-	for sx in ([1.0, -1.0] if _lod == 0 else []):
-		var e := Vector3(sx * head * 0.8, hy + head * 0.2, hz - head * 0.38)
-		_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.2, head * 0.17, P_TIP, P_TIP)
-	var bz := hz - head * 0.75
-	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
-	# the tail
-	var ty := y + bw * 0.15
-	for sx in [1.0, -1.0]:
-		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.85, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
-	# the wings: inner half and outer, swept back to the tip
-	var wy := y + bw * 0.45
-	for sx in [1.0, -1.0]:
-		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
-		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
-		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
-		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
-		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
-		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
-		for tri in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
-				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
-			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
-	return st.commit()
-
-
-## A brown rat: a long low body, a pointed snout, round ears and a long bare
-## tail that swings as it runs.
-static func _rat_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# (up off the ground on its legs: the pointed head, a neck, the body widest
-	# over the haunches)
-	_loft(st, [[-0.15, 0.0, 0.0, 0.04], [-0.14, 0.01, 0.01, 0.04], [-0.115, 0.02, 0.021, 0.046], [-0.085, 0.027, 0.029, 0.053],
-		[-0.06, 0.03, 0.032, 0.056], [-0.03, 0.04, 0.04, 0.06], [0.03, 0.05, 0.048, 0.064], [0.08, 0.048, 0.044, 0.06],
-		[0.11, 0.028, 0.028, 0.05], [0.125, 0.0, 0.0, 0.046]], 8, P_BACK, P_BELLY)
-	_loft(st, [[-0.158, 0.0, 0.0, 0.04], [-0.15, 0.007, 0.007, 0.04], [-0.143, 0.0, 0.0, 0.04]], 4, P_HEAD, P_HEAD)
-	for sx in [1.0, -1.0]:
-		_flat(st, [[Vector3(sx * 0.013, 0.07, -0.09), P_HEAD, 0.0], [Vector3(sx * 0.03, 0.092, -0.085), P_HEAD, 0.0], [Vector3(sx * 0.026, 0.068, -0.075), P_HEAD, 0.0]], Vector3(sx, 0.4, 0.0).normalized())
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.017, 0.058, -0.112), Vector3(sx * 0.02, 0.058, -0.115), 0.005, 0.0045, P_TIP, P_TIP)
-		# the little legs, pink feet forward
-		for z in ([-0.06, 0.06] if _lod < 2 else []):
-			_stick(st, Vector3(sx * 0.026, 0.04, z), Vector3(sx * 0.03, 0.006, z - 0.012), 0.009, 0.006, P_BACK, P_HEAD)
-			_stick(st, Vector3(sx * 0.03, 0.006, z - 0.012), Vector3(sx * 0.031, 0.004, z - 0.03), 0.006, 0.004, P_HEAD, P_HEAD)
-	# the tail, as a thin strip
-	var n := 7
-	for k in n:
-		var z0 := 0.11 + 0.2 * k / n
-		var z1 := 0.11 + 0.2 * (k + 1) / n
-		var w0 := lerpf(0.007, 0.002, float(k) / n)
-		var w1 := lerpf(0.007, 0.002, float(k + 1) / n)
-		var y0 := lerpf(0.046, 0.008, float(k) / n)
-		var y1 := lerpf(0.046, 0.008, float(k + 1) / n)
-		var a := float(k) / n
-		var b := float(k + 1) / n
-		_flat(st, [[Vector3(-w0, y0, z0), P_HEAD, a], [Vector3(w0, y0, z0), P_HEAD, a], [Vector3(w1, y1, z1), P_HEAD, b]], Vector3.UP)
-		_flat(st, [[Vector3(-w0, y0, z0), P_HEAD, a], [Vector3(w1, y1, z1), P_HEAD, b], [Vector3(-w1, y1, z1), P_HEAD, b]], Vector3.UP)
-	return st.commit()
-
-
-## A brown hare: a long back, big haunches, long black-tipped ears up and a
-## white scut.
-static func _hare_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_loft(st, [[-0.15, 0.0, 0.0, 0.18], [-0.12, 0.05, 0.06, 0.175], [-0.05, 0.075, 0.085, 0.16], [0.05, 0.095, 0.105, 0.155],
-		[0.14, 0.1, 0.11, 0.15], [0.2, 0.07, 0.08, 0.14], [0.23, 0.0, 0.0, 0.14]], 8, P_BACK, P_BELLY)
-	_loft(st, [[-0.29, 0.0, 0.0, 0.2], [-0.27, 0.025, 0.025, 0.205], [-0.22, 0.05, 0.055, 0.22], [-0.16, 0.05, 0.055, 0.22], [-0.12, 0.044, 0.05, 0.205], [-0.08, 0.0, 0.0, 0.19]], 7, P_BACK, P_BELLY)
-	for sx in [1.0, -1.0]:
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.045, 0.24, -0.215), Vector3(sx * 0.052, 0.24, -0.225), 0.012, 0.011, P_TIP, P_TIP)
-		# the long ears, flat leaves up and back, black at the tips
-		var en := Vector3(sx, 0.1, -0.3).normalized()
-		var b1 := Vector3(sx * 0.015, 0.25, -0.195)
-		var b2 := Vector3(sx * 0.025, 0.26, -0.16)
-		var m1 := Vector3(sx * 0.03, 0.37, -0.17)
-		var m2 := Vector3(sx * 0.04, 0.36, -0.125)
-		var tip := Vector3(sx * 0.045, 0.43, -0.12)
-		_flat(st, [[b1, P_BACK, 0.0], [m1, P_BACK, 0.0], [m2, P_BACK, 0.0]], en)
-		_flat(st, [[b1, P_BACK, 0.0], [m2, P_BACK, 0.0], [b2, P_BACK, 0.0]], en)
-		_flat(st, [[m1, P_TIP, 0.0], [tip, P_TIP, 0.0], [m2, P_TIP, 0.0]], en)
-		_stick(st, Vector3(sx * 0.035, 0.12, -0.07), Vector3(sx * 0.03, 0.0, -0.09), 0.014, 0.01, P_BELLY, P_BELLY)
-		# the long hind feet along the ground, under the haunch
-		_stick(st, Vector3(sx * 0.06, 0.08, 0.14), Vector3(sx * 0.055, 0.01, 0.0), 0.022, 0.014, P_BACK, P_BELLY)
-	_loft(st, [[0.2, 0.0, 0.0, 0.17], [0.225, 0.032, 0.03, 0.175], [0.26, 0.0, 0.0, 0.175]], 6, P_BILL, P_BILL)
-	return st.commit()
-
-
-## A fish a third of a metre long: a perch in the rivers, a mackerel at sea
-## (the shader paints which). Deepest behind the head, narrowing to the tail
-## stock; a big eye, spiny and soft dorsal fins, a pair of fins under the
-## chest and behind the gills, an anal fin, and a deep-forked tail.
-static func _fish_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bend := Vector2(-0.08, 0.22)
-	_loft(st, [[-0.172, 0.0, 0.0, -0.004], [-0.165, 0.01, 0.012, -0.003], [-0.148, 0.018, 0.026, 0.0], [-0.12, 0.025, 0.04, 0.004],
-		[-0.085, 0.029, 0.05, 0.007], [-0.04, 0.03, 0.054, 0.008], [0.01, 0.027, 0.049, 0.007], [0.055, 0.02, 0.036, 0.005],
-		[0.09, 0.012, 0.022, 0.003], [0.115, 0.007, 0.012, 0.001], [0.13, 0.0, 0.0, 0.0]], 10, P_BACK, P_BELLY, bend)
-	var side := Vector3.RIGHT
-	for sx in [1.0, -1.0]:
-		# the eye: a gold ring flush with the head, the black pupil standing proud of it
-		if _lod > 0:
-			continue
-		var ec := Vector3(sx * 0.02, 0.012, -0.132)
-		_stick(st, ec - Vector3(sx * 0.004, 0.0, 0.0), ec, 0.0098, 0.0094, P_HEAD, P_HEAD)
-		_stick(st, ec, ec + Vector3(sx * 0.0042, 0.0, 0.0), 0.0058, 0.0052, P_TIP, P_TIP)
-		# the fins behind the gills, and under the chest, laid back along the body
-		var sn := Vector3(sx * 0.3, 1.0, 0.0).normalized()
-		_flat(st, [[Vector3(sx * 0.026, -0.008, -0.098), P_WING, 0.1], [Vector3(sx * 0.044, -0.02, -0.052), P_WING, 0.2], [Vector3(sx * 0.03, -0.022, -0.075), P_WING, 0.15]], sn)
-		_flat(st, [[Vector3(sx * 0.01, -0.043, -0.078), P_WING, 0.1], [Vector3(sx * 0.02, -0.07, -0.04), P_WING, 0.2], [Vector3(sx * 0.008, -0.047, -0.045), P_WING, 0.15]], Vector3(sx, -0.3, 0.0).normalized())
-	# the tail: two pointed lobes and the fork between
-	var rt := Vector3(0.0, 0.011, 0.122)
-	var rb := Vector3(0.0, -0.011, 0.122)
-	var ut := Vector3(0.0, 0.072, 0.232)
-	var lt := Vector3(0.0, -0.072, 0.232)
-	var fk := Vector3(0.0, 0.0, 0.192)
-	_flat(st, [[rt, P_WING, 0.85], [Vector3(0.0, 0.045, 0.16), P_WING, 0.92], [ut, P_WING, 1.0]], side)
-	_flat(st, [[rt, P_WING, 0.85], [ut, P_WING, 1.0], [fk, P_WING, 1.0]], side)
-	_flat(st, [[rt, P_WING, 0.85], [fk, P_WING, 1.0], [rb, P_WING, 0.85]], side)
-	_flat(st, [[rb, P_WING, 0.85], [fk, P_WING, 1.0], [lt, P_WING, 1.0]], side)
-	_flat(st, [[rb, P_WING, 0.85], [lt, P_WING, 1.0], [Vector3(0.0, -0.045, 0.16), P_WING, 0.92]], side)
-	# the spiny first dorsal fin (tall at the front) and the soft second, and the anal fin
-	var d0 := Vector3(0.0, 0.056, -0.075)
-	var d1 := Vector3(0.0, 0.098, -0.05)
-	var d2 := Vector3(0.0, 0.088, -0.02)
-	var d3 := Vector3(0.0, 0.07, 0.012)
-	var d4 := Vector3(0.0, 0.052, 0.018)
-	_flat(st, [[d0, P_WING, 0.05], [d1, P_WING, 0.08], [Vector3(0.0, 0.06, -0.03), P_WING, 0.1]], side)
-	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d1, P_WING, 0.08], [d2, P_WING, 0.12]], side)
-	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d2, P_WING, 0.12], [d3, P_WING, 0.2]], side)
-	_flat(st, [[Vector3(0.0, 0.06, -0.03), P_WING, 0.1], [d3, P_WING, 0.2], [d4, P_WING, 0.22]], side)
-	_flat(st, [[Vector3(0.0, 0.047, 0.022), P_WING, 0.25], [Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
-	_flat(st, [[Vector3(0.0, 0.074, 0.04), P_WING, 0.3], [Vector3(0.0, 0.05, 0.078), P_WING, 0.45], [Vector3(0.0, 0.03, 0.07), P_WING, 0.4]], side)
-	_flat(st, [[Vector3(0.0, -0.032, 0.035), P_WING, 0.3], [Vector3(0.0, -0.064, 0.055), P_WING, 0.38], [Vector3(0.0, -0.022, 0.078), P_WING, 0.45]], side)
-	return st.commit()
-
-
-## A bottlenose dolphin, 2.2 m: the short beak, the rounded melon, a tall
-## curved dorsal fin, flippers, and flukes that beat up and down.
-static func _dolphin_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bend := Vector2(-0.2, 1.15)
-	# (slim from above: the beak, the melon rising behind it, the widest at the
-	# flippers, then the tail stock narrowing and deepening to the flukes)
-	_loft(st, [[-1.1, 0.0, 0.0, -0.03], [-1.06, 0.028, 0.024, -0.03], [-0.97, 0.042, 0.04, -0.025], [-0.92, 0.065, 0.075, 0.0],
-		[-0.85, 0.11, 0.125, 0.03], [-0.7, 0.15, 0.165, 0.04], [-0.45, 0.185, 0.205, 0.03], [-0.15, 0.2, 0.215, 0.02], [0.15, 0.175, 0.2, 0.02],
-		[0.45, 0.12, 0.15, 0.03], [0.7, 0.06, 0.1, 0.04], [0.88, 0.032, 0.06, 0.04], [0.98, 0.018, 0.03, 0.035], [1.02, 0.0, 0.0, 0.035]], 12, P_BACK, P_BELLY, bend)
-	var side := Vector3.RIGHT
-	# the dorsal fin, curving back
-	_flat(st, [[Vector3(0, 0.2, -0.12), P_WING, 0.0], [Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
-	_flat(st, [[Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.47, 0.27), P_WING, 0.1], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
-	for sx in [1.0, -1.0]:
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.118, 0.04, -0.8), Vector3(sx * 0.13, 0.04, -0.805), 0.016, 0.013, P_TIP, P_TIP)
-		# the flukes
-		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.3, 0.035, 1.12), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0]], Vector3.UP)
-		_flat(st, [[Vector3(0, 0.035, 0.92), P_WING, 1.0], [Vector3(sx * 0.1, 0.035, 1.17), P_WING, 1.0], [Vector3(0, 0.035, 1.09), P_WING, 1.0]], Vector3.UP)
-		# a flipper
-		_flat(st, [[Vector3(sx * 0.15, -0.1, -0.5), P_WING, 0.0], [Vector3(sx * 0.36, -0.2, -0.3), P_WING, 0.0], [Vector3(sx * 0.15, -0.1, -0.36), P_WING, 0.0]], Vector3(0, 1, 0))
-	return st.commit()
-
-
-## A leg from the hip down: the thigh, the shank, and a hoof or paw. UV x is
-## which leg it is (1 fore left, 2 fore right, 3 hind left, 4 hind right), UV
-## y how far down it (0 at the hip, 1 at the foot): the shader swings it from
-## the hip and lifts the foot as it comes forward.
-static func _leg(st: SurfaceTool, leg: int, hip: Vector3, knee: Vector3, foot: Vector3, r: Vector3, paw: int) -> void:
-	var u := float(leg + 1)
-	var hy := hip.y
-	var ank := foot + Vector3(0.0, r.z * 1.8, 0.0)
-	var kd := 1.0 - knee.y / hy
-	var ad := 1.0 - ank.y / hy
-	_stick(st, hip, knee, r.x, r.y, P_WING, P_WING, 0.0, Vector2(u, 0.0), Vector2(u, kd))
-	_stick(st, knee, ank, r.y, r.z, P_WING, P_WING, 0.0, Vector2(u, kd), Vector2(u, ad))
-	# the hoof or paw, set forward under the ankle
-	_stick(st, ank, foot + Vector3(0.0, r.z * 0.7, -r.z * 1.1), r.z * 1.0, r.z * 0.75, paw, paw, 0.0, Vector2(u, ad), Vector2(u, 1.0))
-
-
-## Four legs, a pair at each hip (left is -x: it faces -z).
-static func _legs(st: SurfaceTool, fore: Array, hind: Array, rf: Vector3, rh: Vector3, paw: int) -> void:
-	for leg in 4:
-		var sx := -1.0 if leg % 2 == 0 else 1.0
-		var pts: Array = fore if leg < 2 else hind
-		var a: Vector3 = pts[0]
-		var b: Vector3 = pts[1]
-		var c: Vector3 = pts[2]
-		_leg(st, leg, Vector3(a.x * sx, a.y, a.z), Vector3(b.x * sx, b.y, b.z), Vector3(c.x * sx, c.y, c.z), rf if leg < 2 else rh, paw)
-
-
-## A white-tailed deer, a doe of 1.6 m: a deep chest and slim legs, a long
-## neck, big ears, and the tail brown on top and white under (it goes up when
-## she runs).
-static func _deer_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var no := Vector2(INF, INF)
-	# the deep chest behind the shoulders, the flank tucked up, the round haunch,
-	# and the rump falling away to the tail
-	_loft(st, [[-0.68, 0.0, 0.0, 0.88], [-0.63, 0.09, 0.12, 0.88], [-0.54, 0.145, 0.2, 0.84], [-0.4, 0.165, 0.225, 0.8], [-0.2, 0.16, 0.2, 0.81],
-		[0.02, 0.148, 0.172, 0.84], [0.22, 0.165, 0.19, 0.84], [0.38, 0.16, 0.18, 0.85], [0.5, 0.125, 0.14, 0.87], [0.57, 0.06, 0.07, 0.89],
-		[0.6, 0.0, 0.0, 0.9]], 10, P_BACK, P_BELLY)
-	# the neck, up and forward, and the long head: they come down together to graze
-	_stick(st, Vector3(0.0, 0.86, -0.48), Vector3(0.0, 1.22, -0.8), 0.145, 0.082, P_BACK, P_BACK, 1.0)
-	_loft(st, [[-1.08, 0.0, 0.0, 1.19], [-1.05, 0.026, 0.03, 1.19], [-0.98, 0.04, 0.05, 1.21], [-0.9, 0.055, 0.065, 1.25],
-		[-0.82, 0.068, 0.078, 1.28], [-0.76, 0.06, 0.065, 1.3], [-0.72, 0.0, 0.0, 1.3]], 8, P_BACK, P_HEAD, no, 1.0)
-	# the black nose, and the white band behind it
-	_loft(st, [[-1.1, 0.0, 0.0, 1.19], [-1.085, 0.022, 0.022, 1.19], [-1.06, 0.0, 0.0, 1.19]], 5, P_TIP, P_TIP, no, 1.0)
-	if _lod == 0:
-		_loft(st, [[-1.065, 0.0, 0.0, 1.19], [-1.045, 0.031, 0.035, 1.192], [-1.02, 0.0, 0.0, 1.195]], 6, P_BILL, P_BILL, no, 1.0)
-	for sx in [1.0, -1.0]:
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.052, 1.3, -0.87), Vector3(sx * 0.06, 1.3, -0.885), 0.014, 0.012, P_TIP, P_TIP, 1.0)
-		# the big ears, a leaf each, held out and turned to listen
-		var bf := Vector3(sx * 0.04, 1.33, -0.8)
-		var bb := Vector3(sx * 0.05, 1.35, -0.75)
-		var mf := Vector3(sx * 0.12, 1.43, -0.8)
-		var mb := Vector3(sx * 0.14, 1.39, -0.72)
-		var tip := Vector3(sx * 0.2, 1.45, -0.75)
-		var en := Vector3(0.0, 0.3, -1.0).normalized()
-		_flat(st, [[bf, P_BACK, 1.0], [mf, P_BACK, 1.0], [mb, P_BACK, 1.0]], en)
-		_flat(st, [[bf, P_BACK, 1.0], [mb, P_BACK, 1.0], [bb, P_BACK, 1.0]], en)
-		_flat(st, [[mf, P_BACK, 1.0], [tip, P_TIP, 1.0], [mb, P_BACK, 1.0]], en)
-		# a buck's antlers (UV x -2: a doe's are folded away): the main beam
-		# back, out and round forward, a brow tine and two points up off it
-		var ua := Vector2(-2.0, 0.0)
-		var b0 := Vector3(sx * 0.04, 1.34, -0.82)
-		var b1 := Vector3(sx * 0.13, 1.45, -0.78)
-		var b2 := Vector3(sx * 0.18, 1.5, -0.86)
-		var b3 := Vector3(sx * 0.13, 1.53, -0.97)
-		_stick(st, b0, b1, 0.018, 0.015, P_HEAD, P_HEAD, 1.0, ua, ua)
-		_stick(st, b1, b2, 0.015, 0.012, P_HEAD, P_HEAD, 1.0, ua, ua)
-		_stick(st, b2, b3, 0.012, 0.008, P_HEAD, P_HEAD, 1.0, ua, ua)
-		if _lod < 2:
-			_stick(st, b1.lerp(b2, 0.5), Vector3(sx * 0.16, 1.62, -0.82), 0.011, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
-			_stick(st, b2.lerp(b3, 0.5), Vector3(sx * 0.16, 1.63, -0.93), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.07, 1.38, -0.81), Vector3(sx * 0.075, 1.47, -0.86), 0.01, 0.006, P_HEAD, P_HEAD, 1.0, ua, ua)
-	_loft(st, [[0.55, 0.0, 0.0, 0.88], [0.58, 0.045, 0.022, 0.88], [0.68, 0.055, 0.024, 0.84], [0.77, 0.0, 0.0, 0.8]], 6, P_BACK, P_BILL, no, 0.0, -1.0)
-	_legs(st, [Vector3(0.1, 0.78, -0.42), Vector3(0.09, 0.42, -0.4), Vector3(0.08, 0.0, -0.42)],
-		[Vector3(0.11, 0.8, 0.38), Vector3(0.09, 0.4, 0.47), Vector3(0.08, 0.0, 0.4)], Vector3(0.065, 0.034, 0.022), Vector3(0.095, 0.036, 0.022), P_TIP)
-	return st.commit()
-
-
-## A coyote, 0.85 m and long-legged: grizzled grey-brown, tawny legs, a narrow
-## muzzle, tall ears, and a bushy tail carried low.
-static func _coyote_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var no := Vector2(INF, INF)
-	# (a deep chest, the belly tucked up behind it, lean haunches)
-	_loft(st, [[-0.43, 0.0, 0.0, 0.5], [-0.39, 0.065, 0.1, 0.49], [-0.3, 0.1, 0.145, 0.47], [-0.16, 0.095, 0.13, 0.48],
-		[0.02, 0.078, 0.095, 0.5], [0.18, 0.085, 0.1, 0.5], [0.32, 0.075, 0.085, 0.51], [0.39, 0.0, 0.0, 0.52]], 10, P_BACK, P_BELLY)
-	# (the ruff makes the neck thick)
-	_stick(st, Vector3(0.0, 0.5, -0.3), Vector3(0.0, 0.62, -0.44), 0.1, 0.07, P_BACK, P_BACK, 1.0)
-	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
-		[-0.46, 0.068, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
-	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
-	for sx in [1.0, -1.0]:
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.042, 0.66, -0.555), Vector3(sx * 0.05, 0.662, -0.565), 0.01, 0.009, P_TIP, P_TIP, 1.0)
-		# tall pointed ears, dark at the back
-		var en := Vector3(0.0, 0.2, -1.0).normalized()
-		_flat(st, [[Vector3(sx * 0.02, 0.69, -0.5), P_BACK, 1.0], [Vector3(sx * 0.065, 0.81, -0.475), P_TIP, 1.0], [Vector3(sx * 0.075, 0.68, -0.45), P_BACK, 1.0]], en)
-	# the bushy tail carried low, black at the tip
-	_loft(st, [[0.36, 0.0, 0.0, 0.49], [0.4, 0.035, 0.04, 0.46], [0.5, 0.05, 0.055, 0.38], [0.58, 0.044, 0.047, 0.29], [0.64, 0.0, 0.0, 0.22]], 7, P_BACK, P_BELLY, no, 0.0, -1.0)
-	_loft(st, [[0.59, 0.0, 0.0, 0.28], [0.61, 0.036, 0.038, 0.255], [0.66, 0.0, 0.0, 0.2]], 6, P_TIP, P_TIP, no, 0.0, -1.0)
-	_legs(st, [Vector3(0.06, 0.47, -0.27), Vector3(0.055, 0.24, -0.27), Vector3(0.05, 0.0, -0.29)],
-		[Vector3(0.07, 0.47, 0.25), Vector3(0.055, 0.2, 0.3), Vector3(0.05, 0.0, 0.26)], Vector3(0.05, 0.024, 0.016), Vector3(0.075, 0.025, 0.016), P_TIP)
-	return st.commit()
-
-
-## A black bear, 1.6 m: a heavy body higher at the rump, thick legs, a short
-## neck, small round ears and a pale muzzle.
-static func _bear_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var no := Vector2(INF, INF)
-	# (a hump of muscle over the shoulders, the back sagging behind it, the rump high)
-	_loft(st, [[-0.68, 0.0, 0.0, 0.6], [-0.62, 0.16, 0.19, 0.6], [-0.5, 0.25, 0.29, 0.61], [-0.36, 0.28, 0.33, 0.63], [-0.12, 0.29, 0.3, 0.6],
-		[0.18, 0.3, 0.31, 0.61], [0.4, 0.27, 0.285, 0.63], [0.54, 0.17, 0.18, 0.63], [0.62, 0.0, 0.0, 0.6]], 10, P_BACK, P_BELLY)
-	_stick(st, Vector3(0.0, 0.68, -0.55), Vector3(0.0, 0.72, -0.74), 0.2, 0.16, P_BACK, P_BACK, 1.0)
-	# the big round head, and the pale muzzle out in front of it
-	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.1, 0.09, 0.73], [-0.8, 0.15, 0.135, 0.74], [-0.73, 0.145, 0.13, 0.735], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
-	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.056, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
-	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
-	for sx in [1.0, -1.0]:
-		if _lod == 0:
-			_stick(st, Vector3(sx * 0.07, 0.79, -0.85), Vector3(sx * 0.078, 0.79, -0.866), 0.013, 0.011, P_TIP, P_TIP, 1.0)
-		# small round ears, well apart
-		_stick(st, Vector3(sx * 0.095, 0.83, -0.76), Vector3(sx * 0.11, 0.885, -0.755), 0.042, 0.036, P_BACK, P_BACK, 1.0)
-	_legs(st, [Vector3(0.15, 0.55, -0.38), Vector3(0.14, 0.28, -0.37), Vector3(0.14, 0.0, -0.42)],
-		[Vector3(0.16, 0.58, 0.36), Vector3(0.15, 0.28, 0.4), Vector3(0.14, 0.0, 0.34)], Vector3(0.12, 0.085, 0.07), Vector3(0.14, 0.09, 0.075), P_TIP)
-	return st.commit()
-
+# --- shaders (their bodies are in scripts/shaders/wildlife/*.gdshaderinc) -----------------
 
 ## Deer, coyotes and bears. INSTANCE_CUSTOM: r how far through a stride, g the
 ## species (/ 8) plus a tenth of how far up on its hind legs (a bear) or of
 ## whether he has antlers (a deer), b how far
 ## the legs swing (rad), a the gait (0 walk, 1 trot, 2 gallop) twice over plus
 ## how far the head is down (0..1).
-const BEAST_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-
-// deer, coyote, black bear (sRGB): back, belly, legs, dark (nose, hooves, eyes), muzzle (and antler), white
-const vec3 PAL[18] = {
-	vec3(0.45, 0.36, 0.27), vec3(0.72, 0.64, 0.54), vec3(0.44, 0.35, 0.27), vec3(0.06, 0.05, 0.045), vec3(0.62, 0.56, 0.47), vec3(0.93, 0.92, 0.89),
-	vec3(0.5, 0.46, 0.4), vec3(0.82, 0.77, 0.69), vec3(0.6, 0.51, 0.41), vec3(0.08, 0.07, 0.065), vec3(0.72, 0.6, 0.45), vec3(0.9, 0.88, 0.84),
-	vec3(0.31, 0.25, 0.2), vec3(0.2, 0.165, 0.135), vec3(0.17, 0.14, 0.115), vec3(0.05, 0.045, 0.04), vec3(0.47, 0.39, 0.31), vec3(0.85, 0.83, 0.8)
-};
-// where each one's legs hang from (y, z): fore, hind
-const vec2 HIP[6] = {vec2(0.78, -0.42), vec2(0.8, 0.38), vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.55, -0.38), vec2(0.58, 0.36)};
-// where the neck bends from (y, z), and how far it comes down (rad)
-const vec3 NECK[3] = {vec3(0.88, -0.5, 1.85), vec3(0.52, -0.3, 1.45), vec3(0.66, -0.55, 1.2)};
-// where the tail hinges (y, z), and how far it comes up at the gallop
-const vec3 TAIL[3] = {vec3(0.88, 0.56, 1.5), vec3(0.49, 0.37, 0.9), vec3(0.6, 0.6, 0.0)};
-// each leg's place in the stride (fore left, fore right, hind left, hind right):
-// walking (one foot after another round the body), trotting (diagonal pairs), galloping
-const float OFF[12] = {0.25, 0.75, 0.0, 0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.58, 0.0, 0.08};
-// how far the body rears back on its hind legs, up all the way (matches the script)
-const float RISE = 1.2;
-// how coarse the coat's grain is (per metre): a deer's short summer coat, a coyote's, a bear's shaggy one
-const float GRAIN[3] = {55.0, 45.0, 26.0};
-
-// the level of detail this material draws (2 near: fur and feathers' grain and
-// markings; 1 further: markings, no grain; 0 far: plain colours)
-uniform int detail = 2;
-
-varying vec3 col;
-varying vec3 lp;  // where on the body, as modelled (for the coat's grain)
-varying float low;
-varying float fur;
-
-vec2 turn(vec2 yz, vec2 piv, float a) {
-	vec2 d = yz - piv;
-	float c = cos(a);
-	float s = sin(a);
-	return piv + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
-}
-
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-
-float vnoise(vec3 x) {
-	vec3 i = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-void vertex() {
-	float g8 = INSTANCE_CUSTOM.g * 8.0;
-	int sp = clamp(int(floor(g8 + 0.01)), 0, 2);
-	// (the tenth past the species: a bear up on its hind legs, or a deer that's a buck)
-	float extra = clamp((g8 - float(sp)) * 1.25, 0.0, 1.0);
-	float rise = sp == 2 ? extra : 0.0;
-	int gait = clamp(int(floor(INSTANCE_CUSTOM.a * 0.5 + 0.001)), 0, 2);
-	float head = clamp(INSTANCE_CUSTOM.a - float(gait) * 2.0, 0.0, 1.0);
-	float amp = INSTANCE_CUSTOM.b;
-	lp = VERTEX;
-	low = smoothstep(0.0, HIP[sp * 2].x, VERTEX.y);
-	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	// countershaded: dark along the back, shading to the pale belly round the flanks
-	if (part <= 1) {
-		col = mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.6, 0.3, NORMAL.y));
-		col *= mix(1.0, 0.86, smoothstep(0.8, 1.0, NORMAL.y));
-	} else if (part == 2) {
-		// a leg is the coat where it leaves the body, darkening down to the foot
-		col = mix(mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.6, 0.3, NORMAL.y)), PAL[sp * 6 + 2], smoothstep(0.1, 0.65, UV.y));
-	} else {
-		col = PAL[sp * 6 + part];
-	}
-	// (hooves and claws are hard and dark, but a bear's paw is fur all round)
-	fur = part == 3 && (UV.x < 0.5 || sp == 0) ? 0.0 : 1.0;
-	if (UV.x > 0.5) {
-		// a leg swings from the hip; the foot comes up and tucks under as it goes forward
-		int leg = clamp(int(UV.x - 0.5), 0, 3);
-		vec2 hip = HIP[sp * 2 + (leg < 2 ? 0 : 1)];
-		float ph = (INSTANCE_CUSTOM.r + OFF[gait * 4 + leg]) * TAU;
-		// (reared up, the hind legs stay straight under it and the forelegs hang)
-		float a = amp * sin(ph) - rise * RISE * (leg < 2 ? 0.7 : 1.0);
-		VERTEX.yz = turn(VERTEX.yz, hip, a);
-		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), a);
-		float lift = max(0.0, cos(ph)) * amp * UV.y * hip.x;
-		VERTEX.y += lift * 0.55;
-		VERTEX.z += lift * 0.3;
-	} else if (UV.x < -1.5) {
-		// antlers: a buck's (a doe has none, so they're folded away inside the head)
-		if (extra < 0.5) {
-			VERTEX = vec3(0.0, 1.26, -0.86);
-		}
-		fur = 0.0;
-	} else if (UV.x < -0.5) {
-		// the tail, up at the gallop (a deer's white flag)
-		vec3 tl = TAIL[sp];
-		float up = gait == 2 ? tl.z : (gait == 1 ? tl.z * 0.25 : 0.0);
-		VERTEX.yz = turn(VERTEX.yz, tl.xy, -up);
-		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), -up);
-	}
-	if (UV2.x > 0.5) {
-		// the neck and head come down to graze (and stay level when it rears up)
-		vec3 nk = NECK[sp];
-		float a = -head * nk.z - rise * RISE * 0.8;
-		VERTEX.yz = turn(VERTEX.yz, nk.xy, a);
-		NORMAL.yz = turn(NORMAL.yz, vec2(0.0), a);
-	}
-	lp *= GRAIN[sp];
-}
-
-void fragment() {
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
-	// the coat's grain: fine, a little longer along the body than across it
-	float n = 0.5;
-	if (detail >= 2) {
-		n = vnoise(vec3(lp.x, lp.y, lp.z * 0.45)) * 0.6 + vnoise(lp * 2.3) * 0.4;
-	}
-	float grain = mix(1.0, 0.84 + 0.3 * n, fur);
-	// (clamped: see the bird shader) a little darker low down, under the body and down the legs
-	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2)) * grain * mix(0.62, 1.0, clamp(low, 0.0, 1.0));
-	ROUGHNESS = mix(0.6, 0.88, fur);
-	SPECULAR = mix(0.3, 0.22, fur);
-	// fur catches the light at the edge of the body
-	RIM = 0.45 * fur;
-	RIM_TINT = 0.6;
-}
-"""
+static var BEAST_SHADER: String = preload("res://scripts/shaders/wildlife/beast.gdshaderinc").code
 
 
 ## Small birds, soaring birds, bats and ducks. INSTANCE_CUSTOM: r the wings'
 ## beat (0 down, 0.5 level, 1 up), g the species, b how far they're folded,
 ## a how far through an upstroke (a small bird half-folds its wings coming up).
-const BIRD_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-
-// each species' colours (as picked: sRGB): back, belly, wing, wing tip and tail, head, bill and feet.
-// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon
-const vec3 PAL[54] = {
-	vec3(0.47, 0.34, 0.22), vec3(0.72, 0.66, 0.56), vec3(0.44, 0.31, 0.2), vec3(0.22, 0.17, 0.13), vec3(0.42, 0.38, 0.35), vec3(0.3, 0.26, 0.22),
-	vec3(0.1, 0.11, 0.1), vec3(0.16, 0.15, 0.14), vec3(0.13, 0.13, 0.12), vec3(0.08, 0.08, 0.08), vec3(0.09, 0.12, 0.1), vec3(0.78, 0.64, 0.22),
-	vec3(0.07, 0.07, 0.08), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.09), vec3(0.05, 0.05, 0.06), vec3(0.07, 0.07, 0.08), vec3(0.05, 0.05, 0.05),
-	vec3(0.66, 0.69, 0.72), vec3(0.93, 0.94, 0.95), vec3(0.64, 0.67, 0.71), vec3(0.1, 0.1, 0.11), vec3(0.94, 0.95, 0.96), vec3(0.88, 0.72, 0.22),
-	vec3(0.38, 0.26, 0.16), vec3(0.66, 0.56, 0.44), vec3(0.36, 0.25, 0.16), vec3(0.14, 0.11, 0.09), vec3(0.44, 0.33, 0.22), vec3(0.22, 0.2, 0.16),
-	vec3(0.17, 0.13, 0.11), vec3(0.21, 0.17, 0.14), vec3(0.12, 0.1, 0.09), vec3(0.09, 0.07, 0.06), vec3(0.16, 0.13, 0.11), vec3(0.1, 0.08, 0.07),
-	vec3(0.52, 0.48, 0.42), vec3(0.76, 0.75, 0.71), vec3(0.47, 0.44, 0.4), vec3(0.24, 0.22, 0.2), vec3(0.06, 0.32, 0.16), vec3(0.88, 0.76, 0.22),
-	vec3(0.5, 0.38, 0.25), vec3(0.6, 0.48, 0.34), vec3(0.46, 0.35, 0.23), vec3(0.28, 0.22, 0.16), vec3(0.48, 0.37, 0.26), vec3(0.78, 0.5, 0.18),
-	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42)
-};
-
-// the level of detail this material draws (2 near: fur and feathers' grain and
-// markings; 1 further: markings, no grain; 0 far: plain colours)
-uniform int detail = 2;
-
-varying vec3 col;
-varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
-varying vec3 mp;  // (the same, unscaled and unfolded: for a drake's markings)
-varying float pt;  // the part
-varying float spf;  // the species
-
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-
-float vnoise(vec3 x) {
-	vec3 i = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-void vertex() {
-	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
-	mp = VERTEX;
-	// the legs: stood on, on the ground; drawn up into the feathers in the air
-	VERTEX.y += UV.y * (1.0 - INSTANCE_CUSTOM.b);
-	if (UV2.x > 0.5) {
-		// folded, the wings lie back along the body (UV.x: how far out from the
-		// shoulder), tucked down against the flanks with the long feathers over
-		// the tail; spread, they beat about its long axis
-		float fold = INSTANCE_CUSTOM.b;
-		float out_ = UV.x * (fold + INSTANCE_CUSTOM.a * 0.45 * (1.0 - fold));
-		VERTEX.x -= sign(VERTEX.x) * out_ * 0.93;
-		VERTEX.z = VERTEX.z * (1.0 - 0.45 * fold) + out_ * 0.32;
-		VERTEX.y -= out_ * 0.05 * fold;
-		float a = (INSTANCE_CUSTOM.r * 2.0 - 1.0) * 1.05 * (1.0 - fold);
-		// (a wing isn't a board: the hand sweeps further than the arm, so it bends through the beat)
-		float th = a * (0.6 + 0.6 * UV.x) * sign(VERTEX.x);
-		float c = cos(th);
-		float s = sin(th);
-		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
-		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
-	}
-	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 8);
-	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	// (the back shades into the breast round the sides, not at a line)
-	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
-	pt = float(part);
-	spf = float(sp);
-}
-
-void fragment() {
-	// the normal as modelled (the engine turns a back face's round); a wing or a
-	// tail is a single sheet, seen from either side, so it faces the eye
-	// whichever way its triangle winds
-	bool sheet = pt > 1.5 && pt < 3.5;
-	if (sheet ? dot(NORMAL, VIEW) < 0.0 : !FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
-	vec3 c = col;
-	if (detail >= 1 && spf > 5.5 && spf < 6.5) {
-		// a mallard drake: the white collar under the green head, the chestnut
-		// breast, the black curl over his tail and the blue patch on each wing
-		if (pt > 3.5 && pt < 4.5) {
-			c = mix(c, vec3(0.92), 1.0 - smoothstep(0.004, 0.008, abs(mp.y - 0.142)));
-			c = mix(c, vec3(0.4, 0.22, 0.13), smoothstep(0.138, 0.132, mp.y));
-		} else if (pt < 1.5) {
-			c = mix(c, vec3(0.42, 0.24, 0.14), smoothstep(-0.07, -0.11, mp.z) * smoothstep(0.03, 0.07, mp.y));
-			c = mix(c, vec3(0.05, 0.05, 0.06), smoothstep(0.12, 0.15, mp.z) * smoothstep(0.08, 0.1, mp.y));
-		} else if (pt > 1.5 && pt < 2.5) {
-			float patch = smoothstep(0.015, 0.03, mp.z) * smoothstep(0.1, 0.13, abs(mp.x)) * smoothstep(0.3, 0.26, abs(mp.x));
-			c = mix(c, vec3(0.16, 0.2, 0.58), patch);
-		}
-	}
-	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is
-	// shaded at its middle, outside the triangle, where the colour runs past its
-	// range - and a power of a negative number is NaN, a black blot spreading)
-	// feathers: a soft mottle, and a sheen at the edge where they catch the light
-	float n = 0.5;
-	if (detail >= 2) {
-		n = vnoise(lp) * 0.6 + vnoise(lp * 2.7) * 0.4;
-	}
-	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * (0.88 + 0.24 * n);
-	ROUGHNESS = 0.7;
-	SPECULAR = 0.35;
-	RIM = 0.3;
-	RIM_TINT = 0.5;
-}
-"""
+static var BIRD_SHADER: String = preload("res://scripts/shaders/wildlife/bird.gdshaderinc").code
 
 ## Rats, hares, fish and dolphins. INSTANCE_CUSTOM: r how far through a beat
 ## of the tail (or flukes), g the species, b how hard it beats (m), a 1 when
 ## it beats up and down (a dolphin) rather than side to side.
-const CRITTER_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-
-// rat, hare, river fish (a perch), dolphin, sea fish (a mackerel) (sRGB): back, belly, fins and tail, dark, pink, white
-const vec3 PAL[30] = {
-	vec3(0.4, 0.34, 0.28), vec3(0.6, 0.55, 0.49), vec3(0.4, 0.33, 0.28), vec3(0.06, 0.05, 0.05), vec3(0.68, 0.5, 0.47), vec3(0.85, 0.83, 0.8),
-	vec3(0.52, 0.41, 0.28), vec3(0.82, 0.77, 0.68), vec3(0.5, 0.4, 0.28), vec3(0.08, 0.07, 0.06), vec3(0.62, 0.46, 0.4), vec3(0.95, 0.95, 0.93),
-	vec3(0.38, 0.44, 0.26), vec3(0.82, 0.78, 0.6), vec3(0.78, 0.42, 0.22), vec3(0.06, 0.06, 0.05), vec3(0.78, 0.62, 0.3), vec3(0.85, 0.85, 0.82),
-	vec3(0.24, 0.27, 0.31), vec3(0.74, 0.76, 0.78), vec3(0.21, 0.23, 0.27), vec3(0.06, 0.06, 0.07), vec3(0.62, 0.62, 0.64), vec3(0.9, 0.9, 0.9),
-	vec3(0.22, 0.42, 0.42), vec3(0.88, 0.9, 0.9), vec3(0.42, 0.48, 0.5), vec3(0.06, 0.06, 0.07), vec3(0.6, 0.6, 0.62), vec3(0.9, 0.9, 0.9)
-};
-// how many waves to the metre run down each one's body
-const float WAVE[5] = {28.0, 8.0, 15.0, 2.6, 15.0};
-
-// the level of detail this material draws (2 near: fur and feathers' grain and
-// markings; 1 further: markings, no grain; 0 far: plain colours)
-uniform int detail = 2;
-
-varying vec3 col;
-varying float wet;
-varying vec3 lp;  // where on the body, as modelled (for fur and scales)
-varying vec3 mp;  // (the same, unscaled and unbent: for a fish's markings)
-varying float up;  // how far the surface faces up, on the body as modelled
-varying float fin;
-
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-
-float vnoise(vec3 x) {
-	vec3 i = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-void vertex() {
-	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 4);
-	lp = VERTEX * (sp >= 2 ? (sp == 3 ? 6.0 : 90.0) : 70.0);
-	mp = VERTEX;
-	up = NORMAL.y;
-	float bend = sin(INSTANCE_CUSTOM.r * TAU - VERTEX.z * WAVE[sp]) * INSTANCE_CUSTOM.b * UV2.x;
-	if (INSTANCE_CUSTOM.a > 0.5) {
-		VERTEX.y += bend;
-	} else {
-		VERTEX.x += bend;
-	}
-	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
-	// countershaded, as nearly every animal is: dark above, pale beneath, the
-	// two blending round the flanks (a fish's line sits a little higher)
-	if (part <= 1) {
-		col = mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(sp >= 2 ? -0.35 : -0.6, sp >= 2 ? 0.45 : 0.3, NORMAL.y));
-	} else {
-		col = PAL[sp * 6 + part];
-	}
-	wet = sp >= 2 ? (sp == 3 ? 0.6 : 1.0) : 0.0;
-	// (a fish's fins and eyes aren't silvered like its sides; the code for a
-	// perch's or a mackerel's markings rides in the fourth place)
-	fin = sp >= 2 && part >= 2 ? 1.0 : 0.0;
-	wet += sp == 4 ? 2.0 : (sp == 2 ? 1.0 : 0.0);
-}
-
-void fragment() {
-	// (a fin is a single sheet, seen from either side: it faces the eye
-	// whichever way its triangle happens to wind)
-	if (fin > 0.5 ? dot(NORMAL, VIEW) < 0.0 : !FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
-	// fur has a grain, a fish's scales a fine glint; a dolphin's skin is smooth
-	float n = 0.5;
-	if (detail >= 2) {
-		n = vnoise(lp) * 0.6 + vnoise(lp * 2.4) * 0.4;
-	}
-	float w = clamp(wet, 0.0, 1.0);
-	float fish = wet > 2.5 ? 2.0 : (wet > 1.5 ? 1.0 : 0.0);  // 1 a perch, 2 a mackerel
-	vec3 c = col;
-	float silver = 0.0;
-	if (detail < 1 && fin < 0.5) {
-		silver = fish > 0.5 ? 0.35 : 0.0;  // (far off: plain colours, no markings)
-	} else if (fish > 0.5 && fin < 0.5) {
-		// above the belly, the markings: a perch's dark bars down the flanks, a
-		// mackerel's wavy black stripes across its back; a line along each side,
-		// and the gill cover's edge
-		float flank = smoothstep(-0.55, 0.1, up);
-		float mark = 0.0;
-		if (fish < 1.5) {
-			float bars = smoothstep(0.45, 0.85, sin((mp.z + 0.06) * 165.0 + mp.y * 20.0) * 0.5 + 0.5);
-			mark = bars * flank * smoothstep(-0.11, -0.07, mp.z) * smoothstep(0.1, 0.06, mp.z) * 0.75;
-		} else {
-			float wave = sin((mp.z + sin(mp.y * 260.0) * 0.006) * 330.0);
-			mark = smoothstep(0.55, 0.9, wave) * smoothstep(0.15, 0.55, up) * smoothstep(-0.12, -0.08, mp.z) * 0.85;
-		}
-		mark = max(mark, (1.0 - smoothstep(0.0, 0.0018, abs(mp.y - 0.012 + mp.z * 0.06))) * smoothstep(-0.6, -0.2, up) * smoothstep(0.1, 0.05, mp.z) * 0.35);
-		mark = max(mark, (1.0 - smoothstep(0.0, 0.003, abs(mp.z + 0.108 - mp.y * 0.25))) * 0.4);
-		// the mouth, a dark cut back from the snout
-		mark = max(mark, (1.0 - smoothstep(0.0, 0.0016, abs(mp.y + 0.0045))) * (1.0 - smoothstep(-0.158, -0.148, mp.z)) * 0.8);
-		c = mix(c, PAL[int(fish) == 1 ? 15 : 27], mark);
-		// the scales: silver under the colour, brightest on the belly
-		silver = mix(0.55, 0.25, smoothstep(-0.4, 0.5, up)) * (1.0 - mark);
-	} else if (fish > 0.5 && mp.x * mp.x < 0.0001) {
-		// the fins down the middle: a perch's dorsals are grey-green (the first
-		// with a black spot at its back), only the fins below bright orange, the
-		// tail between; each fin's rays show as fine lines
-		if (fish < 1.5 && mp.y > 0.04 && mp.z < 0.1) {
-			c = mix(PAL[12], PAL[15], 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.012, length(mp.yz - vec2(0.068, -0.005)))));
-		} else if (mp.z > 0.11) {
-			c = mix(c, PAL[fish < 1.5 ? 12 : 24], 0.4);
-		}
-		if (detail >= 1) {
-			float ray = mp.z > 0.11 ? atan(mp.y, mp.z - 0.11) * 70.0 : mp.z * 900.0;
-			c *= 0.86 + 0.14 * sin(ray);
-		}
-	}
-	if (wet > 0.5 && wet < 0.7 && fin < 0.5) {
-		// a bottlenose: a dark cape along the back, a paler grey down the flanks
-		// sweeping up behind the flipper, the belly palest
-		float cape = smoothstep(0.35, 0.6, up + 0.18 * sin(mp.z * 2.6 + 0.6));
-		c = mix(mix(PAL[19], PAL[18], 0.55), PAL[18] * 0.8, cape);
-		c = mix(PAL[19], c, smoothstep(-0.75, -0.35, up));
-	}
-	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2)) * mix(0.82 + 0.34 * n, 0.94 + 0.12 * n, w);  // (clamped: see the bird shader)
-	// fur is matte and catches the light at the edge; a fish is silvered, a dolphin wet
-	ROUGHNESS = fish > 0.5 ? mix(0.3 + 0.15 * n, 0.55, fin) : mix(0.9, 0.28, w);
-	SPECULAR = mix(0.18, 0.55, w);
-	METALLIC = fish > 0.5 ? silver * (1.0 - fin) : 0.0;
-	RIM = fish > 0.5 ? 0.25 * (1.0 - fin) : 0.4 * (1.0 - w);
-	RIM_TINT = 0.6;
-}
-"""
+static var CRITTER_SHADER: String = preload("res://scripts/shaders/wildlife/critter.gdshaderinc").code

@@ -38,6 +38,14 @@ const EXTRA := [
 	["alpine_haze", false, "Distance haze off"],
 	["decals", false, "Scorch marks off"],
 ]
+## Parts of the picture with no setting of their own, priced the same way by
+## switching them off and on in place: [key, what that is] (a key names one
+## only with --gpu-bench-only, so the usual run stays the settings').
+const PROBES := [
+	["wet_lights", "Wet-road reflections off"],  # (WetLights: the lights smeared down wet roads)
+	["unit_shade", "Shade under men and vehicles off"],  # (UnitShade: the ground's shade round what stands on it)
+	["mesh_lod", "Levels of detail off"],  # (every mesh drawn whole: the viewport's LOD threshold at 0)
+]
 const CONTROL := "scale"
 ## Do not toggle these in a frozen scene and mistake the settled frames for
 ## their running cost. Keep the reason in both the console and JSON report.
@@ -93,6 +101,10 @@ func _ready() -> void:
 				_plan.append(b)
 		elif cur != b[1]:
 			_plan.append(b)
+	for pr in PROBES:
+		if String(pr[0]) in only and _probe(pr[0]) != null:
+			_orig[pr[0]] = true
+			_plan.append([pr[0], false, pr[1]])
 	# hold the battle: no simulation, no moving camera, no interface
 	var director: Node = world.get("director")
 	if director and director.can_control_time():
@@ -146,9 +158,7 @@ func _next_setting() -> void:
 ## off (the bench value) or on (as it was).
 func _switch(on: bool) -> void:
 	var step: Array = _plan[_i]
-	Settings.v[step[0]] = _orig[step[0]] if on else step[1]
-	Settings.apply_global()
-	Settings.changed.emit()
+	_put(step[0], _orig[step[0]] if on else step[1])
 	_take.clear()
 	# (as long as the slower of this setting and the one just put back needs)
 	_wait = _settle * maxi(int(SLOW.get(step[0], 1)), _carry)
@@ -166,9 +176,7 @@ func _finish_setting() -> void:
 		diffs.append(_blocks[k] - (_blocks[k - 1] + _blocks[k + 1]) * 0.5)
 	offs.append(_blocks[_blocks.size() - 1])
 	# (the run ended on an off block: the setting goes back as it was)
-	Settings.v[step[0]] = _orig[step[0]]
-	Settings.apply_global()
-	Settings.changed.emit()
+	_put(step[0], _orig[step[0]])
 	_carry = int(SLOW.get(step[0], 1))
 	diffs.sort()
 	var n := diffs.size()
@@ -181,7 +189,52 @@ func _finish_setting() -> void:
 		"" if absf(cost) > maxf(spread, 0.05) else "  within noise"])
 
 
+## Puts a setting (or a probe) to a value.
+func _put(key: String, v: Variant) -> void:
+	var probe: Object = _probe(key)
+	if probe:
+		probe.set("on", bool(v))
+		return
+	Settings.v[key] = v
+	Settings.apply_global()
+	Settings.changed.emit()
+
+
+## The object a probe switches, or null (a setting, or nothing to switch here).
+## The levels of detail switched for the whole view, as a probe.
+class LodSwitch:
+	var vp: Viewport
+	var keep := 1.0
+	var on := true:
+		set(v):
+			on = v
+			vp.mesh_lod_threshold = keep if v else 0.0
+
+var _lod_switch: LodSwitch
+
+
+func _probe(key: String) -> Object:
+	match key:
+		"mesh_lod":
+			if _lod_switch == null:
+				_lod_switch = LodSwitch.new()
+				_lod_switch.vp = get_viewport()
+				_lod_switch.keep = get_viewport().mesh_lod_threshold
+			return _lod_switch
+		"wet_lights":
+			var atmo: Object = world.get("atmo")
+			var air: Object = atmo.get("air") if atmo else null
+			return air.get("wet_lights") if air else null
+		"unit_shade":
+			return world.get("unit_shade")
+	return null
+
+
 func _done() -> void:
+	for pr in PROBES:
+		if _orig.has(pr[0]):
+			_put(pr[0], true)
+			_orig.erase(pr[0])
 	Settings.v = _orig.duplicate()
 	Settings.apply_global()
 	Settings.changed.emit()
