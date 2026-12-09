@@ -14,10 +14,14 @@ const DAZED := ["...my ears...", "What... what happened?", "Ugh...", "Can't hear
 	"Wh- who's that? Who's there?", "Huh? HUH?", "Give me a second... just a second...", "My ears are bleeding, are my ears bleeding?"]
 ## Covering a mate who's moving.
 ## Up a tower (Vantage): at the foot of the stairs or the ladder, and up top. [Coalition, Rebels]
-const GOING_UP := [["Going up!", "Getting up top!", "Up the tower!", "Heading up!", "Climbing!", "I'll get eyes up there!"],
-	["Up! Get up there!", "I'm going up!", "I'll see them from up there!", "Climbing!", "Up I go!"]]
-const UP_TOP := [["In position up top.", "Eyes up here.", "I can see for miles.", "Up. Good view from here.", "Overwatch set!"],
-	["I'm up!", "I see everything from here!", "Up! I can see them all!", "I'm on top!", "Good place to shoot from!"]]
+const GOING_UP := [["Going up!", "Getting up top!", "Up the tower!", "Heading up!", "Climbing!", "I'll get eyes up there!",
+	"Taking the high ground!", "Moving up the ladder!", "On my way up!"],
+	["Up! Get up there!", "I'm going up!", "I'll see them from up there!", "Climbing!", "Up I go!", "Going to the top!",
+	"Watch me climb!", "I take the high place!", "Up, up!"]]
+const UP_TOP := [["In position up top.", "Eyes up here.", "I can see for miles.", "Up. Good view from here.", "Overwatch set!",
+	"Set up top, scanning.", "On the roof, watching.", "Up and covering.", "Glassing the ground now."],
+	["I'm up!", "I see everything from here!", "Up! I can see them all!", "I'm on top!", "Good place to shoot from!",
+	"Nobody hides from me now!", "I'm high, I see them!", "From up here they're mine!", "I'm watching!"]]
 const COVERING := ["Covering!", "Got you covered!", "I'm up!", "Go, I've got you!", "Move, I'm on it!", "Covering, go!",
 	"I've got eyes, move!", "Go! Go! I've got you!", "Watching your back!", "Got the window, move!", "Moving fire, go!", "I'm on them, go!"]
 const KICK := ["Breaching!", "Door!", "Kicking it in!", "Door's coming in!", "Breach, breach, breach!", "Opening it up!",
@@ -120,7 +124,8 @@ const BLOW := ["Fire in the hole!", "Charges set, get back!", "Clear the bridge!
 const MOUNT := ["Mount up!", "Everybody in!", "Load up, let's go!", "In the vehicle!", "Get in, get in!", "Saddle up!",
 	"All aboard!", "In! Move it!", "Load up!", "Let's roll!"]
 ## Sending men up a tower (Vantage).
-const TOWER := ["Get up that tower!", "Up top, eyes out!", "Get some men up there!", "Get up high!", "Overwatch on that tower!"]
+const TOWER := ["Get up that tower!", "Up top, eyes out!", "Get some men up there!", "Get up high!", "Overwatch on that tower!",
+	"Gunner, get up there!", "Take the high ground!", "I want eyes up top!"]
 const BUNKER := ["Into the bunker!", "Get inside!", "Man the slits!", "In! Take the firing ports!", "Into cover, inside!",
 	"Occupy the bunker!", "Get in there!", "Take your posts!"]
 const HOLD := ["Dig in here!", "Hold this line!", "Find cover, watch your front!", "We hold here.", "Nobody gets past us.",

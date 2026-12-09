@@ -4511,7 +4511,7 @@ func release_mount(fall := false) -> void:
 			# he comes down the way he went up, as long as that took (_descend_tick)
 			_down = st
 			_down_i = perch
-			_down_t = Vantage.climb_time(st) if task_phase == 2 else task_t
+			_down_t = (Vantage.climb_time(st) if task_phase == 2 else task_t) / Vantage.DOWN_FASTER
 		elif base_y > 0.0:
 			position = world.nav.nearest_walkable(Vantage.foot(st))
 			base_y = 0.0
@@ -4670,7 +4670,7 @@ func _descend_tick(dt: float) -> bool:
 		position.y = world.ground_y(position)
 		return false
 	_down_t -= dt
-	var T := Vantage.climb_time(st)
+	var T := Vantage.climb_time(st) / Vantage.DOWN_FASTER
 	if _down_t > 0.0:
 		_climb_pose(st, _down_t / T, _down_i)
 		return true

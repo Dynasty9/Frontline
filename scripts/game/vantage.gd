@@ -136,6 +136,11 @@ static func foot(st: Structure) -> Vector3:
 	return p
 
 
+## Coming down goes this much quicker than going up (sliding the rails,
+## taking the stairs two at a time).
+const DOWN_FASTER := 2.0
+
+
 ## How long the climb takes, s.
 static func climb_time(st: Structure) -> float:
 	return floor_h(st) / CLIMB_RATE + 1.0
