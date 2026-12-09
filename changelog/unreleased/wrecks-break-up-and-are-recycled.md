@@ -14,7 +14,7 @@ caption = "From left: a burnt-out wreck, one shot up again, one gutted, the scat
 
 [[screenshots]]
 file = "close.jpg"
-caption = "A battered wreck: the turret torn off its ring and thrown, road wheels strewn round it"
+caption = "Shot up again: the turrets torn off their rings and thrown, road wheels strewn round the hulls"
 +++
 
 - **Wrecks take more punishment, then give way.** Heavy fire on a wreck tears its turret off and throws its wheels and
