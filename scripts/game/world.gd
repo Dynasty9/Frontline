@@ -2560,6 +2560,14 @@ func _load_done() -> void:
 		for k in keys.slice(0, 40):
 			print("LOAD view cost: %-40s %7.1f ms  x%d" % [k, int(load_us[k]) / 1000.0, int(load_n.get(k, 0))])
 		load_prof = false
+		var bands := {}
+		var focus: Vector3 = cam.focus_pos if cam else Vector3.ZERO
+		for st: Structure in structures:
+			if st.model != null:
+				var band := mini(int(Defs.flat(st.position - focus).length() / 100.0), 10)
+				bands[band] = int(bands.get(band, 0)) + 1
+		print("LOAD view: built pieces by 100 m from the camera's focus: %s (camera height %.0f)" % [bands, cam.global_position.y if cam else 0.0])
+		ModelBench.run(self)
 		print("LOAD view: %d entities built %d ms and %d frames after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, Engine.get_frames_drawn() - _load_frame0, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])

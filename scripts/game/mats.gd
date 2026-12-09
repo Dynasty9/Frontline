@@ -892,6 +892,15 @@ static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 ## Bakes every static part under `root` that uses one of our shaders into a single
 ## mesh per material, carrying each part's tint as vertex colour. A ruined house
 ## or a tree goes from a dozen render objects to one or two.
+## (ModelBench) Meshes made meanwhile note a hash of what went into them, so
+## the bench can compare builds without reading meshes back from the renderer.
+static var bench := false
+
+
+static func _bench_note(am: ArrayMesh, arrays: Array, lods: Dictionary) -> void:
+	am.set_meta(&"bench_h", hash([int(am.get_meta(&"bench_h", 0)), arrays, lods]))
+
+
 static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge := false, single := false) -> void:
 	var groups := {}
 	var victims: Array = []
@@ -919,7 +928,10 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], _lods_of(arrays2, g2))
+			var lods2 := _lods_of(arrays2, g2)
+			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], lods2)
+			if bench:
+				_bench_note(am2, arrays2, lods2)
 			_remember_lods(am2, am2.get_surface_count() - 1, g2)
 			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if uses_vcolor(g2.mat) else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
@@ -949,7 +961,10 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		if not g.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = g.uv
 		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods_of(arrays, g))
+		var lods := _lods_of(arrays, g)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+		if bench:
+			_bench_note(am, arrays, lods)
 		_remember_lods(am, 0, g)
 		if keep_flat:
 			am.set_meta(&"flat", {0: _flat_of(g)})
@@ -1084,6 +1099,8 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 		lods = lod_surface(arrays, lod, v.size(), _iota)
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	if bench:
+		_bench_note(am, arrays, lods)
 	return shadow_proxy_of(am)
 
 
