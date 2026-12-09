@@ -376,6 +376,25 @@ static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int
 		UiKit.text(ci, c + Vector2(-UiKit.text_width(tag, 9, 600) * 0.5, -w * 0.34 - 3.0), tag, 9, Color(1, 1, 1, 0.9 * alpha), 600)
 
 
+## The atlas cell of a symbol, for drawing it in a batch (SymbolBatch), and
+## its key; an empty Rect2 while there's no atlas yet (draw it with nato then).
+static func nato_cell(friendly: bool, team: int, glyph_kind: String, subtle := false) -> Array:
+	var key := _nato_key(friendly, team, glyph_kind, subtle)
+	var r = _cells.get(key) if atlas else null
+	return [key, r if r != null else Rect2()]
+
+
+## The square a symbol `w` wide fills, its cell's margin included.
+static func nato_quad(w: float) -> float:
+	return CELL * w / NATO_W
+
+
+## A symbol's tag (MORT, AT...) above it, as nato draws it.
+static func nato_tag(ci: CanvasItem, c: Vector2, w: float, tag: String, alpha: float) -> void:
+	if tag != "":
+		UiKit.text(ci, c + Vector2(-UiKit.text_width(tag, 9, 600) * 0.5, -w * 0.34 - 3.0), tag, 9, Color(1, 1, 1, 0.9 * alpha), 600)
+
+
 static func glyph(ci: CanvasItem, kind: String, c: Vector2, r: float, col: Color, a := 1.0, badge := true) -> void:
 	if a <= 0.01:
 		return

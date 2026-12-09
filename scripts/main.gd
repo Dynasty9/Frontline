@@ -1231,7 +1231,8 @@ var _ms_t := 0.0
 
 
 ## --model-sheet=key1,key2,... (or a family: nato, csat, indep, civ, heli,
-## plane, boat, all) --sheet-dir=DIR [--side=0|1] [--sheet-yaw=radians]:
+## plane, boat, all) --sheet-dir=DIR [--side=0|1] [--sheet-yaw=radians]
+## [--sheet-cat=infantry] (another Field Manual category's pages: men by unit key):
 ## puts each model on the Field Manual's turntable in turn and saves the
 ## preview as DIR/KEY.png, then quits. For checking models as they're built.
 func _model_sheet_tick() -> void:
@@ -1261,7 +1262,7 @@ func _model_sheet_tick() -> void:
 	if _ms_i >= keys.size():
 		TestRun.quit(get_tree())
 		return
-	menu.open_manual("model", keys[_ms_i], int(args.get("side", 0)))
+	menu.open_manual(String(args.get("sheet-cat", "model")), keys[_ms_i], int(args.get("side", 0)))
 	if args.has("sheet-yaw"):
 		menu.manual._yaw = float(args["sheet-yaw"])
 		menu.manual._idle_t = 99.0

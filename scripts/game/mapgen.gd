@@ -952,6 +952,19 @@ func scenario(sname: String) -> void:
 			var sq2 := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30))
 			if not world.settings.get("static", false):
 				world.execute_cmd(a, {"t": "assault", "squads": [sq2.sid], "pos": Vector3(-2, 0, -37), "face": Vector3(0, 0, -1)})
+		"lineup":
+			# every kind of man on foot, side by side and standing easy: the
+			# Coalition's in a row in front, the Rebels' behind (how each job
+			# is dressed and what he carries, for screenshots)
+			var P2 := Soldier.Post
+			var A2 := Soldier.Act
+			var rows2 := [["rifleman", "mg_gunner", "at_soldier", "aa_soldier", "engineer", "medic", "mortar_gunner", "commander"],
+				["fighter", "pkm", "rpg", "igla", "digger", "r_medic", "r_mortar", "fpv_op"]]
+			for team in 2:
+				var row: Array = rows2[team]
+				for i in row.size():
+					world.spawn("soldier", {"utype": row[i], "team": team, "owner": a if team == 0 else b, "pos": Vector3(-8.75 + i * 2.5, 0, 4.0 - team * 4.0),
+						"yaw": 0.0, "name": "L%d%d" % [team, i], "dpose": [P2.STAND, A2.IDLE, 0, 0.0]})
 		"poses":
 			# animation gallery: every stance frozen in a row, three-quarter view
 			var P := Soldier.Post
