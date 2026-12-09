@@ -135,7 +135,7 @@ prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 
   Forward+ only).
 - **Display:** window mode (windowed / borderless / exclusive fullscreen), window size (applied at launch; a
   size too big for the screen maximises the window instead; test runs keep the project's window or the size
-  `--resolution` asks for), VSync, frame-rate cap, field of view, performance overlay.
+  `--resolution` asks for), VSync, frame-rate cap, field of view, performance overlay, ping.
 - **Interface:** interface scale (relative to the window: `Settings.ui_factor()` is what the window's 2D is
   drawn at), unit activity labels, speech bubbles, cover preview, edge scrolling, camera speed, camera shake.
 - **Audio:** master, music, effects, ambience and interface volumes (each its own mixer bus, set up in
@@ -492,6 +492,8 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       cooks off, a technical spills burning fuel, a burning roof throws brands at the
                                                       house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
                                                       fuel_spill_fire, collapse_dust)
+--scenario=shelling                                   a minute's barrage (220 shells and a napalm drop) on a meadow, to see the
+                                                      ground it leaves: earth turned over, holes running together, soot (shell_landed)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
                                                       coming down, a technical brewing up and a smoke grenade's screen
@@ -520,6 +522,8 @@ FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutori
                                                       shows what each game sent and took in
 --cursor=X,Y --ping-wheel                             hold the ping wheel open by the faked cursor (screenshots)
 FL_DEBUG_COOP=1 (env)                                 the co-commander layer's cost by part, in the performance overlay
+FL_DEBUG_NET_WATCH=1 (env)                            print the line to the host once a second (ping, loss, the host's speed, gaps, silence)
+FL_NET_HUSH=A,B (env)                                 (a client) take nothing from the host from A s into the battle until B, to see the not-responding notice
 FL_DEBUG_MISSION=1 (env)                              print the map's features (bridges, villages, harbour) and the mission's setup
 --model-sheet=KEYS|FAMILY --sheet-dir=DIR [--side=1] [--sheet-yaw=R]   turntable shots of models (nato, csat, indep, civ, heli, plane, boat, all)
 --soldier-sheet=PATH [--sheet-team=0|1] [--sheet-view=front|back|rts] [--sheet-pose=idle|shoot|run|mix]

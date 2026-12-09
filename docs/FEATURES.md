@@ -103,6 +103,15 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 ## Multiplayer in detail
 
 - The host is the authoritative server and runs the entire simulation, including the AI.
+- **The line to the host** (`scripts/ui/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
+  Display, off to begin with) shows the round trip beside the frame rate with four signal bars: LOCAL for a solo
+  battle's own simulation on this computer, HOST in a battle you host in this window. Whatever the settings, a **LAG**
+  warning comes up on the same line while the battle lags, saying why: the host's simulation running behind real time,
+  updates arriving far apart, packets lost, or a slow or swinging round trip (a solo battle's line never leaves the
+  computer, so only the first two count there). When the host sends nothing for 3 seconds while the battle runs (or,
+  paused, its connection goes quiet), **HOST NOT RESPONDING** (**SIMULATION NOT RESPONDING** in a solo battle)
+  appears across the top with how long it has been, and **CONNECTION RESTORED** when it answers again. A frame this
+  copy spent stalled isn't counted against the host.
 - **Hosting.** **Host a Battle** sets up the lobby: a name, the mode (**Co-op vs AI**: every player on one side and
   the AI commanding the other; **Versus**: players pick sides, and the AI can take an empty one; or a **Mission**
   played together), the seats (2 to 8), the time of day, drop-in, an AI commander alongside the players, and who
@@ -587,9 +596,11 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
   little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
   so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
-  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). Feelings show as a small badge
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
-  a start (fear), a chevron (resolve), a scribble (shaken) and a heart (love, when a dog or cat takes to a man).
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
+  cross (mercy).
 - **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
@@ -729,8 +740,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   watchtower), a man down 22 m, a vehicle what its optics give it (most 50 m, scout cars 75-85 m, the Nyx Recon
   110 m, drones 70-75 m), a FOB or HQ its perimeter, other positions their sentries, an FPV drone its camera. The
   host works out the fog from them two and a half times a second; enemies outside every circle aren't sent.
-- **You see the fog.** Ground your side can't see right now is drawn darker and cooler, on the battlefield and on the
-  minimap, so the edge of what you know is plain. Every eye is drawn as a soft disc into a small map of the
+- **You see the fog.** Ground your side can't see right now is drawn darker and a little cooler (about two thirds of
+  its light, its colour kept), on the battlefield and on the minimap, so the edge of what you know is plain. Every eye is drawn as a soft disc into a small map of the
   battlefield (about 5 m to the pixel, fifteen times a second); a full-screen pass finds where each pixel lies on the
   ground from the depth buffer and darkens it there. Aircraft high overhead aren't darkened; at night the fog is
   lighter, because everything is dark already. The "Fog of war" map layer (the eye) turns it off.
@@ -838,6 +849,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   outside the playable map: nothing in the simulation, pathing or line of sight sees it.
 - The far land's haze takes the colour of the sky just above the horizon (warm gold at golden hour, rose at dusk)
   rather than the grey of the fog, on lowland and mountain maps alike.
+- The battlefield itself is clear. The distance fog is depth fog that starts 300 m past the camera's focus (closer in
+  rain, snow and haze) and thickens over the next 2.5 km, so it fades the far scenery and never veils the ground in
+  view: the fog is the sky's bright light, and even a thin layer of it over the fight paled and greyed everything.
 - Distant scenery composes surveyed Mont Blanc, Matterhorn and Jungfrau ridge shapes into seeded fictional mountain groups and low passes, with floating-point heights and a finer indexed mesh at Medium/Far detail. Coastal scenery continues into an irregular shoreline and a coarse ocean surface beyond the detailed battlefield water. Boundary rivers extend into curved scenery pools with matching beds and banks; these extensions leave authoritative water shapes and navigation unchanged. Reusable cliff forms have uneven shoulders and irregular drainage cuts before erosion.
 - Coastal scenery continues through a broad water channel to outer islands, with gentler foothills and a coarse ocean horizon beyond the terrain. The channel is entirely outside the playable boundary; inland maps keep their land backdrop. Shared shoreline masks, seed phase and beach/seabed profiles keep scenery ground and water continuous across the playable edge.
 - Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail. Localized 3D cloud banks and thin trailing ridge mist sit beyond the playable boundary, with shaded bases, soft edges and lighting matched to the weather. A baked 64³ R8 noise volume avoids runtime generation; scene-depth termination prevents clouds behind mountains showing through them. Stronger aerial perspective is masked to distant scenery, preserving foreground contrast. Mountain clouds have independent Off/Low/Medium/High/Ultra settings (8/12/20/32 samples), work in Compatibility, and stop drifting with reduced motion. They do not affect visibility rules.
@@ -1211,6 +1225,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (`wreck_recycle_start`, `wreck_recycled`). The map's own hulks stay. A wire-guided missile's wires lie about
   14 s, ten at most at once, a minute at the outside (`GuideWire`); bodies go after five minutes, the longest dead
   first past 120 (`body_cleared`). `--scenario=wrecks` shows every stage of a wreck side by side.
+- Shelled ground builds up (`battle_scars.gd`): each burst throws a skin of earth and clods out round its hole,
+  in rays, and leaves soot (black and ashy where fuel burnt; grass fires and burnt-out buildings leave theirs too).
+  It adds up in two channels of the grass's metre-a-texel scar map, not a decal a shell, so a barrage of hundreds
+  costs what one shell does: where bursts overlap the field is turned right over to raw earth, the grass buried,
+  the holes running together and filling first in the rain; fresh earth thrown over old soot buries it. On the
+  browser's renderer soot stays a fading decal.
 
 **Fire** (`fires.gd`; the look in `vfx.gd`)
 - Whatever is made of wood, cloth or fuel can catch alight: trees, hedges, crates, watchtowers, log dugouts,

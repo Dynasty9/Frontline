@@ -45,7 +45,10 @@ uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_d
 // (the browser's renderer has no texture unit to spare for it: no field tracks or debris there)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
+// (the grass's scar map: blue the earth shelling has turned over, alpha its soot, BattleScars)
+uniform sampler2DArray battle_scars : filter_linear, repeat_disable;
 #endif
+uniform bool scars_ready = false;
 uniform float sea_x = 1e9;
 uniform vec3 surf_coast = vec3(0.0);  // the sea's shore: where it runs, its seed, whether there is one (WaterMap.coast)
 global uniform float water_time;

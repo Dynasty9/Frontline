@@ -58,6 +58,9 @@ var net_out_bps := 0.0
 var net_in_bps := 0.0
 var _net_out := 0.0
 var _net_in := 0.0
+## (client) Snapshots taken so far: the connection watch (NetWatch) counts
+## the host's silence from the last.
+var snaps_in := 0
 var _net_in_t := 0.0
 var _pend_spawn: Array = []
 var _pend_despawn: Array = []
@@ -1995,6 +1998,7 @@ func _rpc_snap(data: PackedByteArray) -> void:
 		return
 	_snapshot_time = snapshot_time
 	time = _snapshot_time
+	snaps_in += 1
 	while b.get_position() + 5 <= n:
 		var id := b.get_u32()
 		var ln := b.get_u8()
