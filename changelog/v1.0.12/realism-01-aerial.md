@@ -1,5 +1,5 @@
 +++
-title = "Separate ranges with distance-based scattering"
+title = "Distant ranges fade into haze"
 summary = "Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail."
 kind = "improved"
 

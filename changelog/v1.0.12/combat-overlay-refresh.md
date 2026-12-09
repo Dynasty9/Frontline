@@ -1,5 +1,5 @@
 +++
-title = "Smoother large battles"
+title = "Smoother orders for large formations"
 summary = "Large formation orders take less work, and pointer feedback updates independently of squad counters."
 kind = "improved"
 
