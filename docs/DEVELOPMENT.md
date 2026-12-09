@@ -1140,6 +1140,21 @@ unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
 
+## Levels of detail
+
+Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
+every vehicle, parked car, wreck and building kind as a battle would and fails if more than 5% of a model's triangles
+have none: no lighter versions of their own (`Mats.add_distance_lod`, the merged levels of `Mats.LOD_LADDER`, an
+imported mesh's generated LODs), no visibility range, and not a distant stand-in. The kinds that don't manage that yet
+(the player-built fortifications, which aren't merged into the scenery blocks) are listed in its `KNOWN` with the
+share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
+shared builders, which already give it levels.
+
+`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
+triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
+scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
+`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
+
 ## Generated elevation
 
 `Landform` produces immutable 4 m geology samples using seeded, domain-warped ridged simplex noise,
