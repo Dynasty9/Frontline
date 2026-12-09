@@ -18,7 +18,7 @@ var items: Array = []  # [tone, text, pos, age, count]
 var _rects: Array = []  # [Rect2, pos]: each line as drawn, to click
 
 
-func push(tone: String, text: String, pos) -> void:
+func push(tone: String, text: String, pos: Variant) -> void:
 	for i in items.size():
 		var it: Array = items[i]
 		if it[0] == tone and it[1] == text:
@@ -50,7 +50,7 @@ func tick(dt: float) -> void:
 
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		for r in _rects:
+		for r: Array in _rects:
 			if (r[0] as Rect2).has_point(ev.position) and r[1] is Vector3 and hud.world.cam:
 				hud.world.cam.glide_to(r[1])
 				accept_event()
@@ -59,7 +59,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 ## A point is on a line (the rest of the strip lets clicks through to the battlefield).
 func _has_point(p: Vector2) -> bool:
-	for r in _rects:
+	for r: Array in _rects:
 		if (r[0] as Rect2).has_point(p):
 			return true
 	return false

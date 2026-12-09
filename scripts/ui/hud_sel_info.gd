@@ -29,7 +29,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 ## Hovering a man's cell says in full what its code says short.
 func _get_tooltip(at: Vector2) -> String:
-	for t in _tips:
+	for t: Array in _tips:
 		if (t[0] as Rect2).has_point(at):
 			return String(t[1])
 	return ""

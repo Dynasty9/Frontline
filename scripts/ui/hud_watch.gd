@@ -54,7 +54,7 @@ func _look() -> void:
 	var now := w.time
 	var was := idle.duplicate()
 	idle.clear()
-	for sid in by_sid:
+	for sid: Variant in by_sid:
 		var mem: Array = by_sid[sid]
 		if _is_idle(int(sid), mem):
 			if not _idle_since.has(sid):
@@ -64,13 +64,13 @@ func _look() -> void:
 		else:
 			_idle_since.erase(sid)
 		_under_fire(int(sid), mem)
-	for sid in _idle_since.keys():
+	for sid: Variant in _idle_since.keys():
 		if not by_sid.has(sid):
 			_idle_since.erase(sid)
-	for sid in _seen.keys():
+	for sid: Variant in _seen.keys():
 		if not by_sid.has(sid):
 			_seen.erase(sid)
-	idle.sort_custom(func(a, b): return float(_idle_since[a]) < float(_idle_since[b]))
+	idle.sort_custom(func(a: int, b: int) -> bool: return float(_idle_since[a]) < float(_idle_since[b]))
 	visible = not idle.is_empty()
 	if idle != was:
 		queue_redraw()
@@ -87,7 +87,7 @@ func _is_idle(sid: int, mem: Array) -> bool:
 		return false
 	var c := Vector3.ZERO
 	var n := 0
-	for s in mem:
+	for s: Soldier in mem:
 		if s.life != Soldier.Life.ALIVE:
 			continue
 		if s.riding != null or (s.flags & (Soldier.F_SHOOTING | Soldier.F_PINNED)) != 0:
@@ -114,7 +114,7 @@ func _under_fire(sid: int, mem: Array) -> void:
 	var supp := 0.0
 	var pinned := 0
 	var c := Vector3.ZERO
-	for s in mem:
+	for s: Soldier in mem:
 		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN:
 			up += 1
 			supp += s.supp_value()
