@@ -21,14 +21,17 @@ on:
       - tools/xplat/**
       - .github/workflows/crossplatform.yml
       - .github/actions/godot/**
+  # (pull requests only where they change the check or the exact maths: a
+  # Windows runner on every game change is too much while it only reports)
   pull_request:
     paths:
-      - scripts/**
-      - native/**
+      - scripts/game/xmath.gd
+      - scripts/game/state_dump.gd
       - tests/fixtures/xplat/**
       - tools/xplat/**
       - .github/workflows/crossplatform.yml
-      - .github/actions/godot/**
+  schedule:
+    - cron: "30 2 * * *"
   workflow_dispatch:
 
 concurrency:
