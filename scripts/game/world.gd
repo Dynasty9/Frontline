@@ -1008,6 +1008,62 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 	return best
 
 
+const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be taken as into it (m)
+
+
+## A squad told to hold a trench line mans it: a man to every pace and a half
+## of fire step along the bays that face `face` near `pos`, nearest first, in
+## the trench rather than spread in a ring on the ground round it. Clear of a
+## gun bay's own crew. Fewer than n when the line there is short.
+func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
+	var found := []
+	for st in structures_near(pos, 12.0):
+		if st.skind != "trench" or st.trench_depth() < 0.85:
+			continue
+		var sg := TrenchNet.seg_of(st)
+		var a := Defs.flat(sg[0])
+		var ab := Defs.flat(sg[1]) - a
+		var length := ab.length()
+		if length < 2.4:
+			continue
+		var dir := ab / length
+		var side := Vector3(-dir.z, 0, dir.x)
+		if absf(side.dot(face)) < 0.7:
+			continue  # running towards the enemy: nobody fires over its side
+		if side.dot(face) < 0.0:
+			side = -side
+		var guns := TrenchFittings.gun_bays(st)
+		var k := 0
+		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
+			var t := 0.8 + k * Cover.SPACING * 1.2
+			k += 1
+			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
+			var local := t - length * 0.5
+			var clear := true
+			for span in guns:
+				if local > span[0] - 0.4 and local < span[1] + 0.4:
+					clear = false
+			if clear and Defs.flat(q - pos).length() < 10.0 and trench_depth(q) >= 0.6:
+				found.append([Defs.flat(q - pos).length(), q])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out := []
+	for f in found:
+		if out.size() >= n:
+			break
+		out.append(f[1])
+	return out
+
+
+## A move order given at a trench: its fire-step spots (trench_spots), if
+## the spot clicked is in the trench or right at its edge; none otherwise
+## (an order to the field beside one doesn't pull the squad into it).
+func trench_spots_at(pos: Vector3, face: Vector3, n: int) -> Array:
+	var spots := trench_spots(pos, face, n)
+	if spots.is_empty() or Defs.flat((spots[0] as Vector3) - pos).length() > TRENCH_ORDER_REACH:
+		return []
+	return spots
+
+
 ## The nearest dugout within r of p with room left in it, or null.
 func dugout_for(p: Vector3, r: float) -> Structure:
 	var best: Structure = null
@@ -2982,6 +3038,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var pos: Vector3 = d.pos
 			var face: Vector3 = d.get("face", Vector3.ZERO)
 			var mode: int = int(d.get("mode", 0))
+			# dragged out by the player ("faced"): the vehicles are to end up
+			# facing that way too, not just the men (see Vehicle.order_face)
+			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
 				var c := _centroid(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
@@ -3009,13 +3068,13 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				var order := range(m)
 				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
-				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):
-					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end, vface)
 				stat("convoy")
 			else:
 				for i in m:
-					vehs[i].order_move(vslots[i], foot_mode)
+					vehs[i].order_move(vslots[i], foot_mode, vface)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos
