@@ -1,7 +1,7 @@
 +++
 title = "Record what each stutter was made of"
 summary = "The console's new trace command, or --trace-spikes, saves the seconds around any slow frame as a timeline you can open as a flame chart, with the battle's simulation beside the game."
-kind = "added"
+kind = "new"
 +++
 
 - **trace on [MS]** in the console records every frame piece by piece: each view, each part of a battle tick, and
