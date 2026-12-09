@@ -57,6 +57,16 @@ var hitch_ms := 0.0  # 0: judged against the frames round it; else a fixed thres
 
 var errors := ErrorCount.new()
 
+## (--hitch-log=PATH) Every stutter of the battle, one JSON line each, plus a
+## line a second with that second's frames and pipeline compiles: the opening
+## minutes' hitches laid out in time, for finding what loads on first use.
+var log_file: FileAccess = null
+var _log_s := 0.0
+var _log_frames := 0
+var _log_worst := 0.0
+var _log_compiles := 0
+var _log_ms := 0.0
+
 ## Asking the renderer for its times makes the main thread wait for it to
 ## finish the frame. With the renderer on a thread of its own (project.godot's
 ## thread model) that wait would throw away the overlap that thread is for, so
@@ -235,6 +245,8 @@ func _process(_dt: float) -> void:
 	var comp := _compiles()
 	var errs := errors.total()
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	if log_file != null and w:
+		_log_second(w, ms, comp - _compiles0)
 	if hitch:
 		_hitch(w, ms, sim, view, rcpu, gpu, ticks, comp - _compiles0, errs - _errors0, nodes - _nodes0)
 		_fview.clear()
@@ -360,9 +372,29 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 	var h := {"n": frames - 1, "at": _now_ms, "t": w.time, "ms": ms, "median": median_ms, "sim": sim, "view": view, "rcpu": rcpu,
 		"gpu": gpu, "ticks": ticks, "compiles": compiles, "errors": errs, "nodes": nodes, "views": _top(_fview, 0.001), "sims": _top(_fsim, 1.0)}
 	h.cause = cause_of(h)
+	if log_file != null:
+		log_file.store_line(JSON.stringify(h))
+		log_file.flush()
 	hitches.append(h)
 	if hitches.size() > HITCH_KEEP:
 		hitches.pop_front()
+
+
+## (--hitch-log) Sums a second of frames into one line: battle time, frames,
+## mean and worst ms, pipelines compiled.
+func _log_second(w: Node3D, ms: float, compiles: int) -> void:
+	_log_frames += 1
+	_log_ms += ms
+	_log_worst = maxf(_log_worst, ms)
+	_log_compiles += compiles
+	if _log_ms < 1000.0:
+		return
+	log_file.store_line(JSON.stringify({"second": float(w.time), "frames": _log_frames, "mean": _log_ms / _log_frames,
+		"worst": _log_worst, "compiles": _log_compiles, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))}))
+	_log_frames = 0
+	_log_ms = 0.0
+	_log_worst = 0.0
+	_log_compiles = 0
 
 
 ## The biggest three of {key: amount}, as [[key, ms]...] (amount * scale = ms).
