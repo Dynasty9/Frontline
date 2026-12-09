@@ -7,10 +7,6 @@ kind = "improved"
 file = "native-tour.webm"
 poster = "native-tour.jpg"
 caption = "A fixed wide view across the valley in daylight, golden hour, rain and night. Native captures joined with short dissolves; these compare existing lighting moods."
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched wide view before and after the shoreline repair: the near coast continues into the scenery without the projecting shelf or straight colour boundary."
 +++
 
 Cloud banks sit beyond the playable boundary, adding depth around distant peaks without changing spotting or movement. Their shaded billows and trailing mist follow the scene lighting, including rain and night. Mountains correctly hide clouds behind them, while stronger distant haze leaves the playable foreground clear.

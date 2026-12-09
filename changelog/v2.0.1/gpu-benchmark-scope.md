@@ -1,6 +1,6 @@
 +++
-title = "Make the GPU benchmark clear about Time passes"
-summary = "The stationary GPU benchmark now marks Time passes as unmeasured instead of implying that it can price a moving sky while the battle clock is held."
+title = "The graphics benchmark is clear about Time passes"
+summary = "The graphics benchmark now marks Time passes as not measured, instead of suggesting the moving sky costs nothing."
 kind = "fixed"
 +++
 

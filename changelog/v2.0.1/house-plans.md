@@ -2,10 +2,6 @@
 title = "Bigger houses, on two floors, with wings"
 summary = "Towns and farms have houses of more shapes and sizes: many of the bigger ones and most shops near the middle are on two floors, some have a wing out of the back, and farmhouses are big again."
 kind = "new"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same houses before and after, from the front and from behind, and the town from above"
 +++
 
 - **Two floors**: many of the bigger houses, most shops near the middle of town (with flats over them) and most farmhouses have a floor above, with its own windows, curtains and a lamp on in some rooms.

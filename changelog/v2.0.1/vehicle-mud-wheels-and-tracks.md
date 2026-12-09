@@ -2,10 +2,6 @@
 title = "Mud, stencils, car wheels and real track links"
 summary = "Armour carries mud and dust low on its hull and running gear and stencilled numbers that change from vehicle to vehicle; US vehicles wear bumper codes; cars roll on alloys and plastic trims; Russian-style tracks have single-pin links; glass reflects the sky; helicopter rotors blur into a disc."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched close-ups: before on the left, after on the right. The Kuma, Abrams, Bradley, Kamysh, Merkava, Marshall, an SUV and a minibus."
 +++
 
 - Armour and trucks carry wet mud low on the hull, wheels and tracks, with a ragged splash line and paler

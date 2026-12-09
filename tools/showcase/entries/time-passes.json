@@ -19,10 +19,6 @@
     {
       "file": "changelog/unreleased/time-passes/time-passes.jpg",
       "sha256": "64a1d6f81f29d06af0909ab3fdb347ae64fceeff17ebb66b73077137bd8ef9b3"
-    },
-    {
-      "file": "changelog/unreleased/time-passes/golden-to-night.jpg",
-      "sha256": "d94525f016c96bc6bd43678a510b56ba86ac14e44eaf7c7a3a09d69b95767a4f"
     }
   ],
   "output": null

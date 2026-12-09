@@ -1,11 +1,7 @@
 +++
 title = "Better-built decks, truck bodies, launchers, lamps and aircraft stores"
-summary = "Twenty more vehicle parts now share one detailed design across the roster: engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles, pods and engine intakes."
+summary = "Engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles and pods are more detailed across the roster."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched close-ups: before on the left, after on the right. The A-10's engine fan, the T-55's glacis, the Bradley's TOW launcher, HEMTT and Zamak repair bodies, the Humvee's front, an offroad gun mount and an F-16's underwing stores."
 +++
 
 - Engine decks, radiators and exhausts have recessed grilles with proper slats; tank tracks have rubber-tyred

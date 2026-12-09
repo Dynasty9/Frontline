@@ -7,32 +7,6 @@ kind = "improved"
 file = "impact-comparison.webm"
 poster = "impact-comparison.jpg"
 caption = "Same gun run, camera and instant. The previous take is above and the revised take below. Listen to the gun report decay. At 2 seconds grass shows between the revised bursts. At 5 seconds the center wreck is burning low while smoke still rises from the outer vehicles."
-
-[[videos]]
-file = "wreck-landing.webm"
-poster = "wreck-landing.jpg"
-caption = "Rightmost A-10 target at the same game time. The lower wreck lands once and stays beside its impact mark."
-
-[[videos]]
-file = "cover.webm"
-poster = "cover.jpg"
-caption = "Sandbag-height view. Compare the low dust behind the middle of the wall at 2 s and 10 s. The upper cloud rises over the bags in both takes."
-
-[[videos]]
-file = "world.webm"
-poster = "world.jpg"
-caption = "A shell lands beside a sandbag position. Watch the darker soil spread at ground level and the upper dust drift with the wind. Recorded in the game at 24 fps with sound."
-
-[[videos]]
-file = "after.webm"
-poster = "after.jpg"
-caption = "After, with sound: grenade at 1 second, HE at 5 seconds and fuel at 9 seconds. Unmute to hear the actual game mix. Controlled range, 30 fps, normal speed."
-
-[[videos]]
-file = "before.webm"
-poster = "before.jpg"
-caption = "Before this refinement, with sound: the same range, camera, seed and event timing at PR revision 3fced130. Unmute to compare the original reports."
-
 +++
 
 - Neighbouring impacts have different widths, heights and rolling edges. Fuel fires show brighter cores through darker soot.

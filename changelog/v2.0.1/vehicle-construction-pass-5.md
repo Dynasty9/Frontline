@@ -1,6 +1,6 @@
 +++
-title = "Lighter vehicle models"
-summary = "Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same."
+title = "Vehicles get ready faster"
+summary = "Vehicle models are about 45% lighter and are ready about 38% sooner, and look the same."
 kind = "improved"
 +++
 

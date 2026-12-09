@@ -6,11 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "reader.jpg"
 caption = "One change open, with its lead image, a position in the release, and Previous/Next controls. Detailed notes stay optional."
-
-[layout_comparison]
-before = "before.jpg"
-after = "overview.jpg"
-caption = "Website layout comparison at 1440 x 1000. Before: the live website on 11 November 2026. After: the revised local page using the same v1.0.13 release content. Viewport captures, not gameplay comparisons."
 +++
 
 - Choose a release from the archive, then scan its compact titles and one-line summaries.

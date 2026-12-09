@@ -9,10 +9,6 @@
     {
       "file": "changelog/unreleased/command-by-intent/take-objective.jpg",
       "sha256": "25c5a46ab4ea8a32937285b163779fa694d5cd1e40f23ba1e48075cd204365b0"
-    },
-    {
-      "file": "changelog/unreleased/command-by-intent/hold-sector.jpg",
-      "sha256": "824adb8abf33ac13d6ccfd6d252b198f52c9a55a83a4bd530f7984274b34ce58"
     }
   ],
   "output": null

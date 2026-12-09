@@ -6,14 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "zamak-after.jpg"
 caption = "After: more distinct camouflage, worn panel edges and cloth fitted between the canopy supports."
-
-[[screenshots]]
-file = "zamak-before.jpg"
-caption = "Before: the same truck with low-contrast mottling and a rigid canopy shell."
-
-[[screenshots]]
-file = "panels.jpg"
-caption = "Shared construction examples: folded metal, sewn fabric, moulded rubber and plastic, wood and sealed glass."
 +++
 
 - Military paint has broken edge rubs, small primer chips and restrained runoff streaks. Aircraft exterior paint is more matte.

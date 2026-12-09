@@ -1,27 +1,11 @@
 +++
 title = "Recessed grilles, open exhausts and sewn vehicle stowage"
-summary = "Military trucks gain deeper radiator grilles and hollow exhaust outlets. Shared rubber mudflaps and strapped canvas bags replace simple blocks across vehicle families."
+summary = "Military trucks have deeper radiator grilles and open exhausts, and rubber mudflaps and strapped canvas bags replace plain blocks."
 kind = "improved"
 
 [[screenshots]]
 file = "hemtt-after.jpg"
 caption = "After: a recessed radiator core behind angled slats, and a soot-lined open exhaust above the cab."
-
-[[screenshots]]
-file = "hemtt-before.jpg"
-caption = "Before: the same HEMTT cab, camera and lighting on main before this change."
-
-[[screenshots]]
-file = "slammer-after.jpg"
-caption = "After: padded bags and straps are visible on shallow storage trays."
-
-[[screenshots]]
-file = "slammer-before.jpg"
-caption = "Before: solid storage blocks conceal the Slammer’s bags."
-
-[[screenshots]]
-file = "fittings.jpg"
-caption = "Shared builders: framed radiator grille, hollow exhaust, clamped rubber mudflap and padded canvas stowage."
 +++
 
 - HEMTT, Tempest, Zamak and Hunter share radiator construction while retaining their own grille proportions and slat layout.

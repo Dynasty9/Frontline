@@ -3,22 +3,6 @@ title = "Rain you can see falling, and lightning you can see"
 summary = "In the rain, drops ring the puddles and burst on roofs, decks and helmets, while walls under a roof stay dry. Lightning now strikes visibly on the horizon, lights the clouds and the field from its side, and its thunder arrives as late as the bolt is far."
 kind = "improved"
 
-[[screenshots]]
-file = "rings.jpg"
-caption = "Rain rings running out across a puddle beside a tank, each drop's ring its own size"
-
-[[screenshots]]
-file = "deck.jpg"
-caption = "Drops bursting on a tank's deck, the puddles round it ringed by the rain"
-
-[[screenshots]]
-file = "house.jpg"
-caption = "A house in the rain: its roof running wet, its walls and gables dry under it"
-
-[[screenshots]]
-file = "lightning.jpg"
-caption = "A strike half a kilometre off, forking as it comes down, with rain on the lens (Cinematic)"
-
 [[videos]]
 file = "rain-and-lightning.webm"
 poster = "rain-and-lightning.jpg"

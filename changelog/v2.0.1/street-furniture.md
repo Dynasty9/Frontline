@@ -2,10 +2,6 @@
 title = "Streets with their furniture"
 summary = "The town's streets have traffic lights (dark, with the power off), a telephone box, post boxes, an advertising column, hoardings, street names, and belongings dropped by people fleeing the fighting."
 kind = "new"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The crossroads, the square and a street corner, before and after, and the new pieces close up"
 +++
 
 - **The crossroads** has traffic lights on all four corners, dark now the power's off; now and then one hangs askew or its pole leans where something hit it.

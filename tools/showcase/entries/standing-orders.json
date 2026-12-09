@@ -9,10 +9,6 @@
     {
       "file": "changelog/unreleased/standing-orders/squad-orders.jpg",
       "sha256": "9e80d11011be9ffa3aa055daee9901a9c3e706bab1224ba948809ddc372b660d"
-    },
-    {
-      "file": "changelog/unreleased/standing-orders/vehicle-orders.jpg",
-      "sha256": "7bd489f8f442735c3ace71492e3e6194a54e02b09dab02d84ef93dde5021d16b"
     }
   ],
   "output": null

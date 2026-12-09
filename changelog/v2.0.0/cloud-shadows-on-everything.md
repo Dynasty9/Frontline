@@ -3,10 +3,6 @@ title = "Cloud shadows fall on everything"
 summary = "The drifting shade of the clouds now darkens soldiers, vehicles, buildings, trees and roads along with the ground, so a tank parked in it no longer stands out sunlit."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same moment with the new setting off (as before) and on: in the cloud's shade, the tank and the walls of the house now darken with the ground around them."
-
 [[videos]]
 file = "drift.webm"
 poster = "drift.jpg"

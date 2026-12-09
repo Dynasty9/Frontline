@@ -2,11 +2,6 @@
 title = "Helicopters fly like helicopters"
 summary = "Helicopters tilt into every change of speed, bank round turns, climb away from the pad and come down a glide path into a low hover, throwing up dust as they land."
 kind = "improved"
-
-[[videos]]
-file = "flight.webm"
-poster = "flight.jpg"
-caption = "The same transport flight from a helipad beside a base, with a change of destination eight seconds in, before (top) and after (bottom), at normal speed. The yellow line traces the flight path, with a drop line to the ground every second."
 +++
 
 - **Tilt first, then speed:** the nose dips before a helicopter picks up speed and comes up into a flare before it

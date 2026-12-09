@@ -1,17 +1,7 @@
 +++
-title = "Captured injury motion and safer prone practice"
-summary = "The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall."
+title = "Wounded soldiers limp and stagger"
+summary = "The SWAT soldier limps and staggers with motion-captured animation, and makes room before lying down beside a wall."
 kind = "improved"
-
-[[videos]]
-file = "injured.webm"
-poster = "injured.jpg"
-caption = "SWAT limping, dazed recovery and return to armed idle in the shared animation test scene."
-
-[[videos]]
-file = "prone-wall.webm"
-poster = "prone-wall.jpg"
-caption = "The playground backs away from a wall, settles, then lowers into prone."
 +++
 
 - With the local injured animation pack installed, wounded soldiers limp and stagger with their rifles slung, then return to an armed idle.

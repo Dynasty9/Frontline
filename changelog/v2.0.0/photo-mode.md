@@ -7,10 +7,6 @@ headline = true
 [[screenshots]]
 file = "panel.jpg"
 caption = "Photo mode over a held moment at Beachhead: the lens focused on the stone house at 22 m, flare, sun shafts, film look and heat haze on"
-
-[[screenshots]]
-file = "picture.jpg"
-caption = "The picture it saved: no panel, drawn at twice the resolution and scaled down"
 +++
 
 - **The action holds still** in a solo battle or a replay. In multiplayer the fighting goes on: only your camera

@@ -6,10 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "squad-orders.jpg"
 caption = "A squad behind a wall told to keep low and only return fire: the command card shows both orders in force"
-
-[[screenshots]]
-file = "vehicle-orders.jpg"
-caption = "An IFV carrying two squads: smoke salvoes left, dismount everyone, half, or one squad, and its fire and target orders"
 +++
 
 - **Stance** (K): auto, prone, crouch or stand, for a whole squad or one soldier you've picked out (Alt + click).

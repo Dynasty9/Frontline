@@ -1,6 +1,6 @@
 +++
 title = "Follow the battlefield as it loads"
-summary = "Desktop battles now show map-generation stages instead of waiting silently for the host. Joining also skips a redundant vehicle pathfinding grid."
+summary = "Desktop battles now show each stage of laying out the map instead of waiting silently for the host."
 kind = "improved"
 +++
 

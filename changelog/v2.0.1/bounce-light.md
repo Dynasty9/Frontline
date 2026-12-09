@@ -3,39 +3,10 @@ title = "Bounce light: sunlit walls and streets light each other"
 summary = "Sunlight thrown back off walls, roofs and roads now lights what faces them, in their colours: a sunlit wall warms the pavement, a plaza lights the statue in it, the floor of a roofless ruin picks up its walls. A new Bounce light setting, on from High."
 kind = "new"
 
-[[screenshots]]
-file = "midday.jpg"
-caption = "Midday, inside a roofless ruin: the foot of the shaded wall glows warm with light off the sunlit floor, fading up the wall (off above, on below)"
-
-[[screenshots]]
-file = "midday-light.jpg"
-caption = "The same, bounce light only (on minus off, four times brighter): it climbs the walls from the floor"
-
-[[screenshots]]
-file = "golden.jpg"
-caption = "Golden hour, from 30 m: the shaded floor and the far wall of a ruin lift"
-
-[[screenshots]]
-file = "golden-light.jpg"
-caption = "Golden hour, bounce light only (four times brighter)"
-
-[[screenshots]]
-file = "overcast.jpg"
-caption = "Overcast, from 30 m: the floor and the walls' feet lift, lit by the paler ground round them"
-
-[[screenshots]]
-file = "overcast-light.jpg"
-caption = "Overcast, bounce light only (four times brighter)"
-
 [[videos]]
 file = "flicker.webm"
 poster = "flicker.jpg"
 caption = "Off and on in turn, a second each, on the same frozen frames: midday, golden hour and overcast (the last view, from the usual command height, shows how faint it is from up there)."
-
-[[videos]]
-file = "pan.webm"
-poster = "pan.jpg"
-caption = "The bounce light alone (brightened) while the camera pans fast: it stays on what it lights, with no smears or trails."
 +++
 
 - **What you'll see:** shaded walls facing a sunlit street glow with its colour, plinths, benches and kerbs

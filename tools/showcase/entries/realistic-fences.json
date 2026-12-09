@@ -10,30 +10,6 @@
     {
       "file": "changelog/unreleased/realistic-fences/street-fences.jpg",
       "sha256": "668a77d0e68678d52b9c34af980f40bdb97262a241a7bc6d150e42ddbb1b6ade"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/street-fences-before.jpg",
-      "sha256": "611a04f2fad8ade3511efbdcf973c951f2b6ae12dfd5d12580eeebb066f0181f"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/hq-perimeter.jpg",
-      "sha256": "51dd18c1fbe7b2492427c3ab702b15f334dffe0680ec464539351ca6f6ab2dbe"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/barbed-wire.jpg",
-      "sha256": "d4d55c1327b27b0928d777aceb347076d749ca3f75a7f26fe5ae1eb5f8770bcc"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/wire-and-military.jpg",
-      "sha256": "35b8b15bf1ff596ffe2263b00704a24cfb837d633b53fb2cfe7e0f121cb0ca33"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/supply-dump-screen.jpg",
-      "sha256": "cd4f625613820d0e6db3d01bf1dd5ce6bf441da6c4a6ea488163a7a2df8cfb0c"
-    },
-    {
-      "file": "changelog/unreleased/realistic-fences/fence-kinds.jpg",
-      "sha256": "1640db652336868df46362ea9102d1495eaf405cf47abd318bc1c2501b789a83"
     }
   ],
   "output": null

@@ -6,18 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "heli-after.jpg"
 caption = "After: smoother curved skin with fitted panel joins. Camera and lighting match the before view."
-
-[[screenshots]]
-file = "heli-before.jpg"
-caption = "Before: broad flat shading across the same helicopter body."
-
-[[screenshots]]
-file = "zamak-after.jpg"
-caption = "After: pressed door panels, fasteners and shaped bonnet louvres, with more textured canvas."
-
-[[screenshots]]
-file = "zamak-before.jpg"
-caption = "Before: flat door inserts and simple bonnet vent bars."
 +++
 
 - Curved helicopter fuselages share smoother shading, skin joins and flush fasteners; deliberately angular stealth bodies keep their creases.

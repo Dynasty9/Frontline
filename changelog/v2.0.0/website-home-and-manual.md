@@ -6,15 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "manual.jpg"
 caption = "The Field Manual: how the game fights, chapter by chapter, and a way into every catalogue."
-
-[[screenshots]]
-file = "buildings.jpg"
-caption = "Buildings, squads, soldiers, weapons and fire missions have the game's own figures and 3D model, as vehicles do."
-
-[layout_comparison]
-before = "before.jpg"
-after = "after.jpg"
-caption = "Website layout comparison at 1600 x 900, the rank guide. Before: the live website on 11 November 2026, on a still picture of the map. After: the same page on the living map, quieter behind the text. Viewport captures, not gameplay comparisons."
 +++
 
 - **Home** replaces The game in the header, and its tour greets everyone. Signed in, your rank, progress and Play sit just under the footage.

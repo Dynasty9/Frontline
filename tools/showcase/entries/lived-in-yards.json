@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/lived-in-yards/comparison.jpg",
       "sha256": "b9a31c4af14c445caf27ed7801b6c597c32c8d1ec5c6d46be3ada7dd138acc59"
-    },
-    {
-      "file": "changelog/unreleased/lived-in-yards/capture.json",
-      "sha256": "a141e90bf20785dc422c4dcc0dc2e8e860be3975446145b210d1ac3fac9e4e15"
     }
   ],
   "output": null

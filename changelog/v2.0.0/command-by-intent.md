@@ -6,10 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "take-objective.jpg"
 caption = "Three squads told to take the farmyard: the XO plans a deliberate attack, a base of fire and a flanking assault. The order of battle and the squad card read XO TAKE."
-
-[[screenshots]]
-file = "hold-sector.jpg"
-caption = "The same platoon told to hold a sector: dug in across it, the sector's forward edge drawn on the ground, and the Delegate page of the orders open."
 +++
 
 You don't have to run every squad yourself any more. **I** opens the Delegate page of the orders; pick an intent,

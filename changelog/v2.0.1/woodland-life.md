@@ -3,14 +3,6 @@ title = "Layered woodland"
 summary = "Scanned trees, shrubs and undergrowth give woods a more natural shape, with leaf-covered soil, deadwood and small butterflies."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before above, after below: a generated woodland at eye level (left) and the forest floor (right). Each pair uses the same seed and camera, captured from the parent revision and the updated game."
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Weathered wood, bracken and forest soil, young pines and shrubs, and the canopy in golden-hour light."
-
 [[videos]]
 file = "butterflies.mp4"
 poster = "butterflies.jpg"

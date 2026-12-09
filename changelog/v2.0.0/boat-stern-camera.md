@@ -7,9 +7,4 @@ kind = "improved"
 file = "harbour.webm"
 poster = "harbour.jpg"
 caption = "The same harbour pass from Waterline on the left and Stern quarter on the right. Watch where the first splash breaks above the cabin."
-
-[[videos]]
-file = "bridge.webm"
-poster = "bridge.jpg"
-caption = "One pass at the same moment. The bow view on the left shows the patrol ship. From the bridge roof on the right, the smaller boat and its wake pass below the rail."
 +++

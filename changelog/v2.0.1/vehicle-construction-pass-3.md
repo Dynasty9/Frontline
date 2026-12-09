@@ -1,11 +1,7 @@
 +++
 title = "Better-built running gear, crew fittings, cranes and aircraft details"
-summary = "Forty more vehicle parts now share one detailed design: track guards, tow cables, suspension, exhausts, searchlights, light bars, benches, tanker walkways, cranes, gun mounts, muzzle brakes, aircraft landing gear, bombs and more."
+summary = "Track guards, tow cables, suspension, exhausts, searchlights, benches, cranes, gun mounts and muzzle brakes are more detailed across the roster."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched close-ups: before on the left, after on the right."
 +++
 
 - Tanks have bolted track guards with brackets and hinged mudguards, spare track links on retaining bars,

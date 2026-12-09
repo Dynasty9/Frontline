@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/garden-sheds/comparison.jpg",
       "sha256": "d5148853a359fd430693eacd74094f5190dedaf074cb4f6ed52d4095f15c3d7c"
-    },
-    {
-      "file": "changelog/unreleased/garden-sheds/capture.json",
-      "sha256": "89c87d5a90f6d1d0e86c098904ae4a1b88758c3ca65497f9cad7f55f908437de"
     }
   ],
   "output": null

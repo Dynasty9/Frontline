@@ -7,20 +7,12 @@
   "source_ref": "d23d03a2",
   "sources": [
     {
-      "file": "changelog/unreleased/gun-crews/comparison.jpg",
-      "sha256": "57938b7010b52c005c5b548ea706600550a439bdb5ba73cce0500468a34b6351"
-    },
-    {
       "file": "changelog/unreleased/gun-crews/gun-crews.webm",
       "sha256": "64cad98cc40c3d9f2cdcc95d36a803054e04ba4986b834cd9f800afb89f57712"
     },
     {
       "file": "changelog/unreleased/gun-crews/gun-crews.jpg",
       "sha256": "a86840fed31c98fdde5dc0d9b7067142f0dd7335abebaf7f5587c7fedcd26904"
-    },
-    {
-      "file": "changelog/unreleased/gun-crews/capture.json",
-      "sha256": "4293013abc908b0577d6ae976c4a3a2fd560bd656222d9028c2775573c7435e1"
     }
   ],
   "output": null

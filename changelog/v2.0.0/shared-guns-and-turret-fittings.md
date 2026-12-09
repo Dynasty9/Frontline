@@ -1,11 +1,7 @@
 +++
 title = "Better-built guns, sights, hatches and lights across the roster"
-summary = "Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights now share one detailed design per part, used by every vehicle that carries them."
+summary = "Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights are more detailed on every vehicle that carries them."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched close-ups: before on the left, after on the right. Abrams and Bradley turrets, Varsuk reactive armour, the Hunter's weapon station, HEMTT fenders and fuel tank, and the Kajman's rotor mast and exhausts."
 +++
 
 - Machine guns have proper receivers, perforated barrel jackets, carrying handles, spade grips and sealed

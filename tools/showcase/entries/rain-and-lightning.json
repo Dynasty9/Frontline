@@ -14,21 +14,6 @@
   "source_ref": "working tree after 86d03432 (rain cover under roofs, sparser rivulets)",
   "sources": [
     {
-      "file": "changelog/unreleased/rain-and-lightning/deck.jpg",
-      "sha256": "b9a14d1df65c9045cdf8d59ef58acac8b00eb4e0663146ac768555a3ad598017",
-      "caption": "Drops bursting on a tank's deck, the puddles round it ringed by the rain"
-    },
-    {
-      "file": "changelog/unreleased/rain-and-lightning/house.jpg",
-      "sha256": "9bf3c2f4c48931b0c56ad2c82084925b18b57e5d7f093aebc1de7002b6228640",
-      "caption": "A house in the rain: its roof running wet, its walls and gables dry under it"
-    },
-    {
-      "file": "changelog/unreleased/rain-and-lightning/lightning.jpg",
-      "sha256": "35382e551f316b5827147b2ebd332dd2c6a9c9fc96b462435587a9ef5b558a55",
-      "caption": "A strike half a kilometre off, forking as it comes down, with rain on the lens (Cinematic)"
-    },
-    {
       "file": "changelog/unreleased/rain-and-lightning/rain-and-lightning.jpg",
       "sha256": "b222116efc2cabebf3ef173fc4de664c736a1c5dc36dc88a6ff514ae7b86b674",
       "caption": "Poster for rain-and-lightning.webm."
@@ -37,11 +22,6 @@
       "file": "changelog/unreleased/rain-and-lightning/rain-and-lightning.webm",
       "sha256": "ad0e574485530990134657e871ce5fa953b434c745807302747c4c11df7a163b",
       "caption": "Rings in a puddle, drops on a tank's deck, a hut dry under its eaves, then two strikes seen from low down: one 1.1 km away, its thunder 3.4 s later; one 550 m away, its thunder 1.6 s later (the clip is silent)."
-    },
-    {
-      "file": "changelog/unreleased/rain-and-lightning/rings.jpg",
-      "sha256": "5f3df64f222def12956b1415b49cf5ea08eae8dbc8d4b2858c88b46052da0de9",
-      "caption": "Rain rings running out across a puddle beside a tank, each drop's ring its own size"
     }
   ],
   "output": null

@@ -4,41 +4,23 @@
     {
       "entry": "changelog/unreleased/vehicle-detail-40.md",
       "summary": "Forty construction refinements across twenty shared vehicle assemblies.",
-      "medium": "still",
+      "medium": "text",
       "stage": "tools/showcase/vehicle-surfaces.tscn",
       "rationale": "One compact matched component sheet shows the visible construction changes. All twenty assemblies and nineteen vehicle comparisons were reviewed outside Git.",
       "source_ref": "28722899f676ab074f13998c1bc3da2edb1a6d0c",
       "before_ref": "7a96dd4",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-detail-40/details.jpg",
-          "sha256": "b96a468f9fbc9cccb26876d3154cdaeedc7f7c3abeff5688a29c8b2562bf6219"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-detail-40/capture.json",
-          "sha256": "104b117fb30d1b620fcca890a238dc98245c702ca0ec18a59438bdb2870ec119"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/shared-vehicle-construction.md",
       "summary": "Fitted cabins, tanker bodies and shared equipment construction across vehicle families.",
-      "medium": "still",
+      "medium": "text",
       "stage": "tools/showcase/vehicle-surfaces.tscn",
       "rationale": "One compact matched comparison of six representative details; broad raw roster review stays outside Git. Loft extraction is enabling work, not a new silhouette.",
       "source_ref": "c00c9072084e7ac3c93bc82a29d3f7ecc3164477",
       "before_ref": "a6d3708",
-      "sources": [
-        {
-          "file": "changelog/unreleased/shared-vehicle-construction/construction.jpg",
-          "sha256": "aa30af14a38461aa87284ff959d3e52d4a324ee7d07913c95a0c52cd786cc9c6"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-construction/capture.json",
-          "sha256": "436654847cb3484cd6fafddfa0a46f2c7730174cef0895c62ce485d5c1172ca2"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
@@ -56,10 +38,6 @@
         {
           "file": "changelog/unreleased/strike-direction/drag-to-aim.jpg",
           "sha256": "0312c6453450af8e8ff06580edc935a12ec144805d183c1a1ca598a9826feb83"
-        },
-        {
-          "file": "changelog/unreleased/strike-direction/capture.json",
-          "sha256": "bfa1f0b9cb1cf65d0232e96691c4626f0698a2ad69ec512ae789a39794207ad8"
         }
       ],
       "output": null
@@ -2778,101 +2756,51 @@
     {
       "entry": "changelog/unreleased/animation-review.md",
       "summary": "Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes.",
-      "medium": "still",
+      "medium": "text",
       "stage": "local-character-preview",
       "rationale": "Stills document the UI or sampled pose/hand placement; continuity is checked by focused tests, not certified by stills alone.",
       "source_ref": "PR #98; 969ba00",
-      "sources": [
-        {
-          "file": "changelog/unreleased/animation-review/review.jpg",
-          "sha256": "95f0b0a4c59da2b82fa44d580837eb4d9d0fb88e9dbf8bcc5dc3e0697aafeefa",
-          "caption": "Source clips and gameplay cases have separate saved approval decisions."
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/character-motion-grips.md",
       "summary": "Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt.",
-      "medium": "still",
+      "medium": "text",
       "stage": "local-character-preview",
       "rationale": "Stills document the UI or sampled pose/hand placement; continuity is checked by focused tests, not certified by stills alone.",
       "source_ref": "PR #98; de6420a",
-      "sources": [
-        {
-          "file": "changelog/unreleased/character-motion-grips/winded-before.png",
-          "sha256": "db5805cc93df8c9f6f22cd3a241b0669ffc89659f51ac1a5143dcaef620b9d95",
-          "caption": "Before: support-hand placement breaks during winded recovery"
-        },
-        {
-          "file": "changelog/unreleased/character-motion-grips/winded-after.jpg",
-          "sha256": "246f30f9f41234808f586a6b81ebe4ba51013e1fe07ba7b0db41d6956fdaedf1",
-          "caption": "Walking, winded recovery and return to firing with the support hand seated on the rifle"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/character-playground.md",
       "summary": "Walk the SWAT preview over varied terrain, work, reload and inspect every available animation.",
-      "medium": "still",
+      "medium": "text",
       "stage": "local-character-preview",
       "rationale": "Stills document the UI or sampled pose/hand placement; continuity is checked by focused tests, not certified by stills alone.",
       "source_ref": "PR #98; 969ba00",
-      "sources": [
-        {
-          "file": "changelog/unreleased/character-playground/playground.png",
-          "sha256": "5fdcb97048b180f3786f2bd1e9913d61a124736553a71dc0ae350bf1fe884380",
-          "caption": "Work with the rifle slung on the playable terrain course"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/cover-firing-animation.md",
       "summary": "Skinned infantry use the correct firing pose over barriers, keeping their rifles above the wall and both hands on the weapon.",
-      "medium": "still",
+      "medium": "text",
       "stage": "gameplay-and-controlled-preview",
       "rationale": "Stills document the UI or sampled pose/hand placement; continuity is checked by focused tests, not certified by stills alone.",
       "source_ref": "PR #98; 969ba00",
-      "sources": [
-        {
-          "file": "changelog/unreleased/cover-firing-animation/before.jpg",
-          "sha256": "01e1f13bbf2fe1ad410f9b7e53d81ae5bedfd15795d6d4fdc45327f1b06a56d2",
-          "caption": "Before: the standing animation put the barrel inside a 1.5 metre wall."
-        },
-        {
-          "file": "changelog/unreleased/cover-firing-animation/after.jpg",
-          "sha256": "7b2f80b6e511e159932c0dafb1de96d659fa3e245b2b7f68356c76117cd264de",
-          "caption": "After: the cover pose lifts the barrel above the wall while retaining both hand grips."
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/infantry-animation-transitions.md",
       "summary": "The optional SWAT preview keeps its rifle through free-hand actions and improves reloads, cover aim and low-wall crossings.",
-      "medium": "still",
+      "medium": "text",
       "stage": "local-character-preview",
       "rationale": "Stills document the UI or sampled pose/hand placement; continuity is checked by focused tests, not certified by stills alone.",
       "source_ref": "PR #98; 969ba00",
-      "sources": [
-        {
-          "file": "changelog/unreleased/infantry-animation-transitions/before.jpg",
-          "sha256": "0cec45aef7d99f2e6247f5ab3317163a4ea0146ee36a63515b56dd49698b7a3c",
-          "caption": "Before: grenade handling carried the rifle with the throwing hand"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation-transitions/after.jpg",
-          "sha256": "2b4c05a0f4e432305e404eabb9270b6ff47ebd31fc56259273bd14ecb4b24fdf",
-          "caption": "After: grenade handling frees the working hand and returns to rifle aim"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation-transitions/vault.jpg",
-          "sha256": "94ea5f1f91c6ebc1adefa4be77953ec42d963e69b897be9f758b4fd91449d196",
-          "caption": "The actual soldier renderer keeps the knees tucked across a low wall"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
@@ -2884,39 +2812,9 @@
       "source_ref": "PR #98; 969ba00; WebM source revision and encoding in tools/showcase/pr98-webm-review.json",
       "sources": [
         {
-          "file": "changelog/unreleased/infantry-animation/before.jpg",
-          "sha256": "f68e86456c9a8192e8cbd097a968477f1f14c79a79e3aceae751c11f1f0b789e",
-          "caption": "The earlier procedural rifleman"
-        },
-        {
           "file": "changelog/unreleased/infantry-animation/after.jpg",
           "sha256": "f0a91c6cd3ec2d0c265578be0f2f238554bc9195a003013cbf143dc417671b4b",
           "caption": "The optional imported rifleman after stepping back to clear the wall"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation/movement.jpg",
-          "sha256": "a90464f655c1e9c00198053b14342b3269099170aa198740b79a717b928ac7d8",
-          "caption": "The optional riflemen moving into cover in an actual battle"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation/digging-game.jpg",
-          "sha256": "6bfd5126d9e7984a53a56f9fcb3fea984211d818ce43eeba97b0fd291877e8b1",
-          "caption": "A rifleman digs during a sandbag construction order"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation/smoking-game.jpg",
-          "sha256": "c513f36ede81a87aa10ddbd3c0ee88c718ca9fdf001eb93ed00e18659839ace1",
-          "caption": "A quiet-sector smoking idle, with the rifle slung"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation/ragdoll.jpg",
-          "sha256": "affd1b40673eec8dd6f963716cb72a62ea4ae7d4aee4db2e6e56a64c51c0e54a",
-          "caption": "A staged blast demonstrates physical falls and dropped weapons"
-        },
-        {
-          "file": "changelog/unreleased/infantry-animation/mixamo-crouch.png",
-          "sha256": "68115c72efd5ca142c706dc0362cecd2aa90893f087f0d05b6bc69190ca170ca",
-          "caption": "The SWAT rifleman settles into cover using the Mixamo crouch cycle and baked rifle"
         },
         {
           "file": "changelog/unreleased/infantry-animation/wall-to-prone.webm",
@@ -2929,84 +2827,31 @@
     {
       "entry": "changelog/unreleased/crawl-throw-recovery.md",
       "summary": "Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "controlled-character-preview",
       "rationale": "Fixed-step shared renderer capture with translation; focused regression checks cover stance recovery. Not a battle performance benchmark.",
       "source_ref": "PR #98; recovery_states and controlled recovery sequence",
-      "sources": [
-        {
-          "file": "changelog/unreleased/crawl-throw-recovery/before.jpg",
-          "sha256": "6c7322b582d9126512ae79e5d58205922be62100536e3c11852c3d5fc40471b8",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/crawl-throw-recovery/after.jpg",
-          "sha256": "054eff20fad6921fec5da35979157ab44d6817e4a103ad626eb24c9d1361bd4d",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/crawl-throw-recovery/recovery.mp4",
-          "sha256": "63b238b1d24690b471caa3eeb54cc19956531e52a197ee3e8c5c7985d0e0f079",
-          "caption": "recovery"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/captured-prone.md",
       "summary": "The optional imported rifleman uses captured crawling, stops and prone actions.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "controlled-character-preview",
       "rationale": "Fixed-step shared actor: crouch/prone transitions, forward/backward crawl, backward start and stops, prone hit, firing, reload, throw and recovery. Local assets only; magazine timing and varied terrain remain unvalidated.",
       "source_ref": "PR #98; tests/mocap/prone_sequence.tscn, captured_prone and native_grip regressions",
-      "sources": [
-        {
-          "file": "changelog/unreleased/captured-prone/prone.mp4",
-          "sha256": "059697b1987d9846464f803dc543a97ecd1717adf6d98a747804086285041f1e",
-          "caption": "prone"
-        },
-        {
-          "file": "changelog/unreleased/captured-prone/prone.jpg",
-          "sha256": "89cb77b5b0be1a79c94f670bbe3e85160892ade31bbca7f13ecbefb740db1549",
-          "caption": "prone"
-        },
-        {
-          "file": "changelog/unreleased/captured-prone/actions.mp4",
-          "sha256": "fc3aa4417b08a9685fbbc2aca12d8b79b08b58068d525d5b08147c624fbbd8e9",
-          "caption": "actions"
-        },
-        {
-          "file": "changelog/unreleased/captured-prone/actions.jpg",
-          "sha256": "6d39b0329e34ccef00241b2c30eccbd858a907c89bc288cf410e46981e5bc639",
-          "caption": "actions"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/captured-kneel.md",
       "summary": "Captured stationary kneeling and crouched grenade throws for the optional rifleman.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Show stance changes, throw recovery and crouch movement through the shared game controller.",
       "source_ref": "PR98 shared controller local Mixamo evaluation; crouch_sequence.tscn fixed 30 fps; baseline disables the three new stance/throw clips.",
-      "sources": [
-        {
-          "file": "changelog/unreleased/captured-kneel/actions.mp4",
-          "sha256": "db0704dadc998b73805d28c28e1a26cb373159faa9abeacb340f8dd0c4e94adf",
-          "caption": "Controlled shared-controller sequence, not battlefield performance."
-        },
-        {
-          "file": "changelog/unreleased/captured-kneel/before.jpg",
-          "sha256": "7370fc0dcc90ef78b58cf38a65317fc792159afa07432246c293d44d825f79b5",
-          "caption": "Prior crouch base pose without the new stance clips."
-        },
-        {
-          "file": "changelog/unreleased/captured-kneel/after.jpg",
-          "sha256": "5d3c38805dc8489a6c02f0f2738a10733485139c5bc4107e985ef6b13e51355b",
-          "caption": "Captured stationary kneeling with contacts."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Captured kneeling and crouched grenade throws",
       "version": "unreleased",
@@ -3016,27 +2861,11 @@
     {
       "entry": "changelog/unreleased/jump-landing.md",
       "summary": "Captured jump flight follows vertical movement and recovers after ground contact.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Before and after frames expose the early return to locomotion; the recording shows the corrected level-ground jump.",
       "source_ref": "PR98 shared controller jump-preview fixture; fixed 30 fps, level ground. Before: 78b36be; after: physical landing synchronization.",
-      "sources": [
-        {
-          "file": "changelog/unreleased/jump-landing/jump.mp4",
-          "sha256": "4e3160d5d381ec59c73b5a43d708c045fec31def05f47ef6a615a6fa43c24fd1",
-          "caption": "Controlled level-ground jump, not battlefield performance."
-        },
-        {
-          "file": "changelog/unreleased/jump-landing/before.jpg",
-          "sha256": "bc75417e69e8a33091023845e9146a6ce05aa20aae8a0e9e897726bb436ced00",
-          "caption": "Before: early fade to locomotion in flight."
-        },
-        {
-          "file": "changelog/unreleased/jump-landing/after.jpg",
-          "sha256": "d6181093507c7a3e5b3db3fe28d1088dca76b3458a98982cc4a5eb5e471b8dc4",
-          "caption": "After: flight pose persists until landing."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Jump animation follows the landing",
       "version": "unreleased",
@@ -3046,119 +2875,40 @@
     {
       "entry": "changelog/unreleased/foot-plants-and-rifle-hop.md",
       "summary": "The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "controlled-character-preview",
       "rationale": "Real fixed-step character fixtures show the action and armed recovery at an inspectable scale. Local imported assets only; no broad gameplay or performance certification.",
       "source_ref": "PR #98; committed MP4 source revisions and encoding in tools/showcase/pr98-webm-review.json",
-      "sources": [
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/backstep.webm",
-          "sha256": "cceffcc0ba1bc9019baea249e4d7b6f2a941fd9bcfdd1f073d3f335a0ae7cb18",
-          "caption": "Controlled wall fixture: back away at 1 s, plant both boots, then lower into prone. Local SWAT assets; captured at 36b6f0b."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/jump.webm",
-          "sha256": "f898b964570934cc68d93ca8e402b3ca9c13cffb425ec479576b972825b7075a",
-          "caption": "Three-second playground hop: watch the rifle grips through takeoff and landing. This is not a new battlefield ability."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/idles.webm",
-          "sha256": "34f6524ca0b21c7b2e51b7e657f69c7a6c5d06fc78249f2728f357ba9f779957",
-          "caption": "Chat 0-7 s, laugh 7-14 s, stretch 14-21 s and armed lookout 21-28 s; each returns to rifle idle."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/after.jpg",
-          "sha256": "6ddc5fb41d256147224cf3fa4142b607cb585997426df4932ef0df0968166263",
-          "caption": "Poster: Controlled wall fixture: back away at 1 s, plant both boots, then lower into prone. Local SWAT assets; captured at 36b6f0b."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/jump.jpg",
-          "sha256": "7ef088472183da64394f1c9c1fd0ea71c9b41f99931e4dbd2953717410ebab6e",
-          "caption": "Poster: Three-second playground hop: watch the rifle grips through takeoff and landing. This is not a new battlefield ability."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/idles.jpg",
-          "sha256": "2a2d46b8e64e6a0c874f2c80f3696facd992189ecb7303e1b531687e632830f1",
-          "caption": "Poster: Chat 0-7 s, laugh 7-14 s, stretch 14-21 s and armed lookout 21-28 s; each returns to rifle idle."
-        },
-        {
-          "file": "changelog/unreleased/foot-plants-and-rifle-hop/before.jpg",
-          "sha256": "16661b4fd9e8c027117f9add9a598770a3375f96cd8ff81e17230594872007e9",
-          "caption": "Before: acquiring foot contact pulls the corrected boot toward the source animation."
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/captured-injury-motion.md",
       "summary": "The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "controlled-character-preview",
       "rationale": "Real fixed-step character fixtures show the action and armed recovery at an inspectable scale. Local imported assets only; no broad gameplay or performance certification.",
       "source_ref": "PR #98; committed MP4 source revisions and encoding in tools/showcase/pr98-webm-review.json",
-      "sources": [
-        {
-          "file": "changelog/unreleased/captured-injury-motion/injured.webm",
-          "sha256": "93d219ac2cd546e090d7960435d0a0f4698842d33bfb70c954050d590ea17f94",
-          "caption": "SWAT limping, dazed recovery and return to armed idle in the shared animation test scene."
-        },
-        {
-          "file": "changelog/unreleased/captured-injury-motion/prone-wall.webm",
-          "sha256": "e5f47e2cd5b45a0189ccb69f8b34126e457f0040771c621677e989c94f5de4df",
-          "caption": "The playground backs away from a wall, settles, then lowers into prone."
-        },
-        {
-          "file": "changelog/unreleased/captured-injury-motion/injured.jpg",
-          "sha256": "c2edd92d270ea0bef957d72043017f9849b61cfb277bb40d8ab7c249a752c38c",
-          "caption": "Poster: SWAT limping, dazed recovery and return to armed idle in the shared animation test scene."
-        },
-        {
-          "file": "changelog/unreleased/captured-injury-motion/prone-wall.jpg",
-          "sha256": "4c911cc329efcdbaedb0dc694ede6237b29d0a636713b24de3c77339f4950c39",
-          "caption": "Poster: The playground backs away from a wall, settles, then lowers into prone."
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/bundled-infantry.md",
-      "medium": "still",
+      "medium": "text",
       "rationale": "A clean-checkout render verifies packaged character, textures and rifle; packaging does not change motion.",
       "stage": "Clean checkout with runtime pack only, skinned_demo at two seconds",
       "source_ref": "91f1b8ef",
-      "sources": [
-        {
-          "file": "changelog/unreleased/bundled-infantry/runtime.jpg",
-          "sha256": "36b85e219f453e1bad2a87fa478755501d7a942d4ad52d3b20c3866931cfbe58"
-        }
-      ],
-      "output": "changelog/unreleased/bundled-infantry/runtime.jpg"
+      "sources": [],
+      "output": null
     },
     {
       "entry": "changelog/unreleased/captured-infantry-actions.md",
-      "medium": "motion",
+      "medium": "text",
       "rationale": "Rendered shared gameplay action entry and recovery plus actual watchtower traversal; before shows the prior centre ascent.",
       "stage": "captured_actions.tscn SWAT; ladder_traversal.tscn motion seed 3, yaw 0.7; Compatibility 1280x900. Before climb sampled at 0.9 s, after at 2.2 s due slower ascent. Baseline fixture has no terrain textures.",
       "source_ref": "c89c8754",
-      "sources": [
-        {
-          "file": "changelog/unreleased/captured-infantry-actions/ladder.jpg",
-          "sha256": "7b7293de56cb66dafd4a3b07a519ff0a941de776afa5d7a298a9fcb82be050a5"
-        },
-        {
-          "file": "changelog/unreleased/captured-infantry-actions/ladder-before.jpg",
-          "sha256": "2f2367412b27e7ed33fd2cc4b8a1e41aa2811c10656f983b46cf57b229115c08"
-        },
-        {
-          "file": "changelog/unreleased/captured-infantry-actions/melee.jpg",
-          "sha256": "cb77b52b8721c5bc20b5adc72752e3f27a1e21d813c29162768315cb034f955a"
-        },
-        {
-          "file": "changelog/unreleased/captured-infantry-actions/actions.mp4",
-          "sha256": "bc6c29b585d47efb10ddbe9ffb60e617777b3a64595325b69a1b6e1293379a43"
-        }
-      ],
-      "output": "changelog/unreleased/captured-infantry-actions/melee.jpg"
+      "sources": [],
+      "output": null
     },
     {
       "entry": "changelog/unreleased/ladder-contacts.md",
@@ -3167,10 +2917,6 @@
       "stage": "tests/mocap/ladder_traversal.tscn; motion scenario seed 3, tower yaw 0.7; Compatibility, 30 fps, follow camera; video encoded at 1280x720.",
       "source_ref": "a27e9d28; before still from bbdec3bc",
       "sources": [
-        {
-          "file": "changelog/unreleased/ladder-contacts/before.jpg",
-          "sha256": "7b7293de56cb66dafd4a3b07a519ff0a941de776afa5d7a298a9fcb82be050a5"
-        },
         {
           "file": "changelog/unreleased/ladder-contacts/ladder.mp4",
           "sha256": "35a72540d4e5b2258d55d7fae4a0789e95227dc8ef594d2ac7b6c445ab629683"
@@ -3191,131 +2937,6 @@
       "source_ref": "b3ec8594ef59488cdfa36e5b12fcdf40b9cac791 (baseline game); 2252c93a87a54cc6a6b7498017d6f3cf5b2f6835 (implementation and capture fixtures); 3818d50 (terrain showcase); 84d242c (resumed stone/metal/flare capture); a7f3fb3 (occlusion fix and matched close-up stage); ee782db (historical cloud shader only); af36b0414fad1db50cf4a71fa15bc079a6a9965d (ground marks, flash/dust and current shared capture fixture); 5aad51e744b6b6ab4ec7879014b2f37d4646e5f4 (previous runtime with current capture fixture); 0e221360901dab0e48f020c0a2861a04f06fcbc4 (local ground bounds restore nearby crater geometry)",
       "sources": [
         {
-          "file": "changelog/unreleased/realistic-armament-effects/after.jpg",
-          "sha256": "8ce1bf15c6a35104388bd2c94c46574fe57418c89071920f36f19c640af2ed66",
-          "caption": "after.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/armaments.jpg",
-          "sha256": "91710cb7d05be67a1bcfa61731354cc493f915822aa893eb40fb141f4eb5f16d",
-          "caption": "armaments.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/armaments.webm",
-          "sha256": "430b5036ac1fbb221c8a2e9949393c6a28d0ceef944d0af15463274b7f7479cd",
-          "caption": "armaments.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/before-range.jpg",
-          "sha256": "3eb0242f28a1c0f879055181ceb5b343a612cda8f22b483577943522b1f0b278",
-          "caption": "before-range.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/before.jpg",
-          "sha256": "a2c39a63b9929dfa445d6e20fa6e881da923b2b3003cd2b1cca3b2e1c9b1f19d",
-          "caption": "before.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/before.webm",
-          "sha256": "b84f6d949d0596733b72b0481367e5bbc75203896ea8e7576a16e185ac8fa03e",
-          "caption": "before.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/capture.json",
-          "sha256": "8b714e1cceba86e52b54542f9aeb02796161c975d6349a341c03f6a9793e8cbb",
-          "caption": "capture.json"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/flares.jpg",
-          "sha256": "b0bba241e5b4186b8f63a1c5db492f5032608b2429ff0eb4d46523e85c9cd5f8",
-          "caption": "flares.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/flares.webm",
-          "sha256": "aaa1fe56c4c3b070822d6b22861a8c13ba74027e54f7fe64d4851d92372ce9f7",
-          "caption": "flares.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/rts.jpg",
-          "sha256": "47a042eb5915f0e357ae216f29e4a97e3fc4ce8ee7b7fe182865f6e6545a7c5b",
-          "caption": "rts.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/rts.webm",
-          "sha256": "d71b25a49737eb48255ee0639856837464f91a0d4bb338b3f36d0f0249443084",
-          "caption": "rts.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/world-before.webm",
-          "sha256": "a9a3eb65a88ce665532d15a79598a741335ec28b8efad5ecb8c899301d65abe4",
-          "caption": "world-before.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/world.webm",
-          "sha256": "bf891c7b78bac1039d30fcd0ff680fca7cd53581ce8b412d1b50a7117dafa84e",
-          "caption": "world.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/impacts-close.webm",
-          "sha256": "fb1a465c8f67d4db8c35c39dac7dda8b28971743c665fcfb238a068976452ec7",
-          "caption": "impacts-close.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/impacts-close.jpg",
-          "sha256": "c157ce4f332714aa23060858264cc46e0055f2535b354b18b2860b1ba4b00941",
-          "caption": "impacts-close.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/flares-close.webm",
-          "sha256": "f05bd23d4d2fa3e1d8e103e0297b3b6803fcf538f11bfa252d3d14c86d037b77",
-          "caption": "flares-close.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/flares-close.jpg",
-          "sha256": "f124cc31d160168b49c148e6f6781526c29a505e80a163523a9b3bcefe87c167",
-          "caption": "flares-close.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/battlefield.webm",
-          "sha256": "2802ab1d78a97ac6b0fea7b293d82aca5544a323a267f3d1d83dab76f22106b5",
-          "caption": "battlefield.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/battlefield.jpg",
-          "sha256": "d36e91f7bccc59718585d8c690d68e583572517e5ef517a181013f5b39280837",
-          "caption": "battlefield.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/battlefield-capture.json",
-          "sha256": "624f56a06d4843da7a561e4f7f6cd0803849f1b940af98565ecbfb16465cf765",
-          "caption": "battlefield-capture.json"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/cover.webm",
-          "sha256": "51ca6e751a203b8eacfd3601379025b9505a07c9a23644d6164ba87702678b67",
-          "caption": "cover.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/cover.jpg",
-          "sha256": "5219524271b31b1e4ca0f7f21cb5d8282c7856557a0a284e313b8c3c44ac91c2",
-          "caption": "cover.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/cover-before.webm",
-          "sha256": "4ba4b5e018c9ec153db3c7708e34316c34b9694d7a23eef43ce74e37cd041145",
-          "caption": "cover-before.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/cover-before.jpg",
-          "sha256": "79041008442b682c75e80218d4ed8c6aaff2ebc908ababa98ee06de8b80edebe",
-          "caption": "cover-before.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/cover-capture.json",
-          "sha256": "b3ca1649c5cad65619540fa3d93fe3b969aeed3f836d86297abd7416ea52f406",
-          "caption": "cover-capture.json"
-        },
-        {
           "file": "changelog/unreleased/realistic-armament-effects/ground.webm",
           "sha256": "5de0f0b9b5d51f34f6070c423aa12e81b743d57facfd1c29d4278798f4799bb0",
           "caption": "ground.webm"
@@ -3324,26 +2945,6 @@
           "file": "changelog/unreleased/realistic-armament-effects/ground.jpg",
           "sha256": "253a0fcf46ebc511bbfc0efa9d9afceaf6e9bcef145359106c9f3d74271c2922",
           "caption": "ground.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/ground-before.webm",
-          "sha256": "5eec2a03c16891dfc9db2f3fc4e2ba46f24f8a72f0154d891938bcdb5aead683",
-          "caption": "ground-before.webm"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/ground-before.jpg",
-          "sha256": "69f60e28e6fe161a92882b322e3dc11c6f2a4260acbfba0440ef41306b0c5efd",
-          "caption": "ground-before.jpg"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/ground-capture.json",
-          "sha256": "eb91953d1ddd41ffe024c559df1a889ff59df5a836776e1d500406af11e23d47",
-          "caption": "ground-capture.json"
-        },
-        {
-          "file": "changelog/unreleased/realistic-armament-effects/ground-crater.jpg",
-          "caption": "Visible crater bowl after the dust clears",
-          "sha256": "2ffefea91272a3fe6640af88039a985db44b2271c77fb7b1a0eb395f5bd0bcaa"
         }
       ],
       "output": null,
@@ -3359,51 +2960,6 @@
       "source_ref": "3fced13071295fcbbf592f79cd94b1eb479ac3f5 baseline; after source hashes and review in capture.json",
       "sources": [
         {
-          "file": "changelog/unreleased/blast-impact-and-sound/after.jpg",
-          "sha256": "9ecb0a7681115d889911e1a75dadb05bc21e2879c07b30d8f44b3f1d8f8c2898",
-          "caption": "after.jpg"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/after.webm",
-          "sha256": "3e963fad2c89c60f20ac8ec8d4c7ed0e534933f986f5f31b47c2bf5f83c98514",
-          "caption": "after.webm"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/before.jpg",
-          "sha256": "e0768f971bae36c409be5aeede086321d4f03959581acfd89d349a171a57eed7",
-          "caption": "before.jpg"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/before.webm",
-          "sha256": "071baf4791b62c4c85d67ff25b9689d982c61a94273be801a5d3dbbf2e9779fc",
-          "caption": "before.webm"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/world.jpg",
-          "sha256": "e620049452bebf3e91f73b64839574bdceb4ac345910fce531303b7b04a72648",
-          "caption": "world.jpg"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/world.webm",
-          "sha256": "c1065e79cfdcc16efac05be4d77fb80039c4f14a70b696197455e82ecf632f76",
-          "caption": "world.webm"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/capture.json",
-          "sha256": "a63aa21ed0178b702b916b7e54105ddf2305d9b632b7a2dff5df8a6a0a2e579f",
-          "caption": "capture.json"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/cover.jpg",
-          "sha256": "ba822164eb307b9c62bebfcdf7569a130b2b4b883fa327a7a8bb86a2039c1673",
-          "caption": "cover.jpg"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/cover.webm",
-          "sha256": "99a78dbfb2537155d3616dd8b816983343563239a0f279b22117349cf7ed664c",
-          "caption": "cover.webm"
-        },
-        {
           "file": "changelog/unreleased/blast-impact-and-sound/impact-comparison.webm",
           "caption": "impact-comparison.webm",
           "sha256": "3f6e2c69e3b666c9249356179d764e9d43c99609ac475b7cf2e50466bf94dc36"
@@ -3412,16 +2968,6 @@
           "file": "changelog/unreleased/blast-impact-and-sound/impact-comparison.jpg",
           "caption": "impact-comparison.jpg",
           "sha256": "ef2fce9d33dab065d5391864b9e56b292fafabbb22df40c0479aec5593de45e4"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/wreck-landing.webm",
-          "caption": "Rightmost wreck landing comparison",
-          "sha256": "a97670279fee1ab68116b3baec1d380a31d0cba7e4b8eb98ede87b7cdb850011"
-        },
-        {
-          "file": "changelog/unreleased/blast-impact-and-sound/wreck-landing.jpg",
-          "caption": "Rightmost wreck landing comparison",
-          "sha256": "d6522f8f7b81bc60d9bf79169bc3ad7ffe8c06ed0d8b7448a5f0f24c785d63c5"
         }
       ],
       "output": null,
@@ -3437,26 +2983,6 @@
       "source_ref": "a986faddd3ce7513482bc964faccfe4ec84c6e2a baseline; capture.json records the updated source and timing.",
       "sources": [
         {
-          "file": "changelog/unreleased/support-callin-previews/a10.jpg",
-          "sha256": "41b2b54ee13b5524c639399ea5c391b1f421492a8ad11e9d0851890d3f246035",
-          "caption": "a10.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/a10.webm",
-          "sha256": "e849481ebcb34e4a8ae761c4117a7be1f575452616abfd4e319f844f9a102c7a",
-          "caption": "a10.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/ac130.jpg",
-          "sha256": "4201d624ecc5643f3939eac635db62032834c40488c85e0bad96698a8b6a81d3",
-          "caption": "ac130.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/ac130.webm",
-          "sha256": "234dc69dc7f6377165e09d18ce71fbf10d42323732e298db54bfb2e9c4d98907",
-          "caption": "ac130.webm"
-        },
-        {
           "file": "changelog/unreleased/support-callin-previews/airstrike.jpg",
           "sha256": "16a8bcadf002f691aa64c5dffa79de9944b635a46e3c81b0ffc977539a9b9329",
           "caption": "airstrike.jpg"
@@ -3465,181 +2991,6 @@
           "file": "changelog/unreleased/support-callin-previews/airstrike.webm",
           "sha256": "0065d49ab0603470d4f506807527c917ca7f78cf472b84d74ada9e6c32c93d30",
           "caption": "airstrike.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/artillery.jpg",
-          "sha256": "f598627a11a652a76559d22048e971c7ac8042cad1f7a7ce5d2b2a4f6e7993b6",
-          "caption": "artillery.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/artillery.webm",
-          "sha256": "f802144ad88564d41754c5dd77ff7120708dbbf1e9b68f991e445fba3288964c",
-          "caption": "artillery.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/barrage.jpg",
-          "sha256": "2d185c2e0e1e36811bb68b8bbd83634f9f69e9bf5cd7448fd4b73ec211845436",
-          "caption": "barrage.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/barrage.webm",
-          "sha256": "98f87ef7255b0c444592723d8a755733082e77bc425118c409d970e3d98d7c6d",
-          "caption": "barrage.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/blackfish.jpg",
-          "sha256": "0a19a55dc0921e33ea45d8e95a82bdce6aea756161544b4d7b4a0c7ae784a906",
-          "caption": "blackfish.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/blackfish.webm",
-          "sha256": "0b2f897fd5b06a5d8fec462f0f13cf164048ae137519cb0589e3a723d1c83e33",
-          "caption": "blackfish.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/buzzard.jpg",
-          "sha256": "2596f89b7e2e3d8755cd693623eb9f51a90060c8b3729709a6486691d72e9cd8",
-          "caption": "buzzard.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/buzzard.webm",
-          "sha256": "816c004ca1eba87e49b3119b7b6f6d01df665aaa0289392fa0512edbc283371a",
-          "caption": "buzzard.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/caesar_spotter.jpg",
-          "sha256": "41b1b20f312ae2bc936e3135195b2b72dd3607a91406880531badca3eff879d3",
-          "caption": "caesar_spotter.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/caesar_spotter.webm",
-          "sha256": "5530ef408589359ad13d1c3fe8f5ab567af594fb4cecf9d4193d84c7fa64f323",
-          "caption": "caesar_spotter.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/capture.json",
-          "sha256": "be9c4875b688a724461f60ad1d4c64078ed4869b4648047aebc28e7c070d6040",
-          "caption": "capture.json"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/fenghuang_watch.jpg",
-          "sha256": "dcd0c70f9e4401adf83a28bf6a75c5e9f24bae1637dad8fa69e44720289f8a91",
-          "caption": "fenghuang_watch.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/fenghuang_watch.webm",
-          "sha256": "fa26990bcc1b10ceef3e6dd999d1ab0f6de47408581a6925d2ce23974c399ec8",
-          "caption": "fenghuang_watch.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/greyhawk.jpg",
-          "sha256": "205851945e6ad0cc4161935a01dad54185689359da9eca7db64926aa38b991a2",
-          "caption": "greyhawk.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/greyhawk.webm",
-          "sha256": "c95295e7823b7b7a48ad9408bc034180558adeb0daf977240f13f7f4de1dea27",
-          "caption": "greyhawk.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/greyhawk_watch.jpg",
-          "sha256": "06c9f8b542393346c7ea0a998821d66c781b9967e5031be29ef6fa9d601b766d",
-          "caption": "greyhawk_watch.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/greyhawk_watch.webm",
-          "sha256": "8840e2d49af0d6bbd2ce424017c0d464e6d257001477ef591e41b0c5a6031c5c",
-          "caption": "greyhawk_watch.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/gryphon.jpg",
-          "sha256": "2a402386a6ced6d2b0b9ee4c75e0fa23cc49dad76034db0b94307e0b8bda5dc7",
-          "caption": "gryphon.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/gryphon.webm",
-          "sha256": "18309d8d830b9ba6abf8c9b239fcb7a76a2d0b696f5edcd60561635abc5c03a9",
-          "caption": "gryphon.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/gryphon_recon.jpg",
-          "sha256": "8675e01ecdbefe6218665a3233e30257bb3b2dec2e48f03f8e130cfa9e9edc56",
-          "caption": "gryphon_recon.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/gryphon_recon.webm",
-          "sha256": "bea05bd083988ba707249ca1ab674944f5d3e767466af7815eb53e39eefe6612",
-          "caption": "gryphon_recon.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/mortars.jpg",
-          "sha256": "b55a48123acf7f746a574bb09f0e2cfe2f3f39e8a328b2142add6d561af46ff2",
-          "caption": "mortars.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/mortars.webm",
-          "sha256": "d8f21361b76fd27347f90b29e33708c6ff55091c825584b3010034da9b65f8ef",
-          "caption": "mortars.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/neophron.jpg",
-          "sha256": "704febd81252a1e2055eeb911660a92492305f5e84ee3f33e6e9656ddc38cb85",
-          "caption": "neophron.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/neophron.webm",
-          "sha256": "415fe99d9ac147aff9bc0e9dee27ee87f9d39e30c0f871a41d46cfb708c4ee5b",
-          "caption": "neophron.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/sentinel.jpg",
-          "sha256": "a472ea0cfb0e2e55160fa72d565de47037e5466415882ebf4b6c349745f96a5a",
-          "caption": "sentinel.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/sentinel.webm",
-          "sha256": "b337f34de32cf020002623e85d8cdd1f53e6e3597093c0b82763fb78736d65e0",
-          "caption": "sentinel.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/shikra.jpg",
-          "sha256": "c723f787c0c625c8677ceecdc461ef875bd14879f20c7d52d8bc2c8f34ff3098",
-          "caption": "shikra.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/shikra.webm",
-          "sha256": "3d34a53986d174bf6d78f81ade87a8923589a87149dbbb680059ef103c6bcaa1",
-          "caption": "shikra.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/smoke.jpg",
-          "sha256": "9fc663187d961f3b0afc592e89d07c9a18f628c4407a8f31727861e87ba006f5",
-          "caption": "smoke.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/smoke.webm",
-          "sha256": "21312c70e1ae5023a683dee41365b102401058d4fbf3dccd33a7d8b1b077cfa7",
-          "caption": "smoke.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/wipeout.jpg",
-          "sha256": "9a76f3087011eaed77b17a84af933aa9c6aaf2ce632ace38e0bc3711603f2cbd",
-          "caption": "wipeout.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/wipeout.webm",
-          "sha256": "09d6ed5ce31f33148cfc31a7a7c615bc0c03b8992b7c14074aade022b7b5be4c",
-          "caption": "wipeout.webm"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/xian.jpg",
-          "sha256": "e6f488546ae1853e0532449612da0a450d19f23da0c6b08b6c898e0542a69019",
-          "caption": "xian.jpg"
-        },
-        {
-          "file": "changelog/unreleased/support-callin-previews/xian.webm",
-          "sha256": "fc2e805e90210079bb121e4b400a8f5d283c10b3a4bc30064989e517647ea52d",
-          "caption": "xian.webm"
         }
       ],
       "capture_review": "changelog/unreleased/support-callin-previews/capture.json",
@@ -3654,479 +3005,9 @@
       "source_ref": "70519054f7bec00757c35744891eb663ee6ebc80 before; 1c66227dda12d09d88ee614792efa6288ffc830e after",
       "sources": [
         {
-          "file": "docs/vehicle-component-review/before-front-00.jpg",
-          "sha256": "4aa7777aef79df1e1ced01c27da6f562d2da9c28a75c4b70029cc289c14ce9ae",
-          "caption": "before-front roster-00"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-01.jpg",
-          "sha256": "fa6599a256eb568d797689ac29d70f744ba22d3f1d4757e13d0856a86493e971",
-          "caption": "before-front roster-01"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-02.jpg",
-          "sha256": "8b96da166d9fc6edccf33dcad1718d61024f418750ea181e4d2f2612aa67a819",
-          "caption": "before-front roster-02"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-03.jpg",
-          "sha256": "fdc1594eb9b3424454d35b1df4ce3d1b15d291016976e1e02dd8b7324af160b0",
-          "caption": "before-front roster-03"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-04.jpg",
-          "sha256": "6581d18b5c97d91a8dc453f9785723023392356d83eacab2ca0dbefeb949fcdb",
-          "caption": "before-front roster-04"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-05.jpg",
-          "sha256": "01cbf22acc74db83ab6f8f9d24dfb941f3db76a966fd3c6b3c3763f178231265",
-          "caption": "before-front roster-05"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-06.jpg",
-          "sha256": "dac9a4779845234e13f06685005f69c9f703c861df5504a048bda9270fecaecb",
-          "caption": "before-front roster-06"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-07.jpg",
-          "sha256": "e4ed138aef91fbfa5a0fb0a61d7334b9b00e103159e9a9afd22f22d6bf3ca0c8",
-          "caption": "before-front roster-07"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-08.jpg",
-          "sha256": "8b6bbb6ad35477848ff01980f1b3f4436881054cd2fe0af791842c14a678c1f2",
-          "caption": "before-front roster-08"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-09.jpg",
-          "sha256": "2e91cf2bab548d8b9e8202c6993a49651eb873775a1762dbc4128b95d07518ef",
-          "caption": "before-front roster-09"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-10.jpg",
-          "sha256": "54ffb5f3684cb1d304ad1b4d53e5dc50053ae6ab6545ed35583a57da7e3302c7",
-          "caption": "before-front roster-10"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-front-11.jpg",
-          "sha256": "f41507971f30ef80f5e60562a1cb775335cc49ba42f543a5d07a0c6d68ad81e0",
-          "caption": "before-front roster-11"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-00.jpg",
-          "sha256": "1f19f9173da66df1f6869ebdfa31a86b97ce912d5cef87f13e5bb08785f7bb86",
-          "caption": "before-rear roster-00"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-01.jpg",
-          "sha256": "218d3f42a30c86577261ad29eecec647f481cd53ade69b78d8610528e1ea8ca5",
-          "caption": "before-rear roster-01"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-02.jpg",
-          "sha256": "9c434a5cdf0ee0322adf409f8c2c68744dc1b4f0c32c02e1130f01052894f1f8",
-          "caption": "before-rear roster-02"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-03.jpg",
-          "sha256": "54aa3b5c8bb57e5bf717a9ac448c0ed348ec7e2f2b19f346d1046acf4e9870ac",
-          "caption": "before-rear roster-03"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-04.jpg",
-          "sha256": "10bfb47c3284ac414d2dd014ee2134cd82806722caad9762546c49c2a9f8db0f",
-          "caption": "before-rear roster-04"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-05.jpg",
-          "sha256": "d2430906996b6340120d72081b62c1f61f0fc418a7443765bde16ed55ef8c7cf",
-          "caption": "before-rear roster-05"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-06.jpg",
-          "sha256": "b1b26c42504343aeb7e3d6ba465a58a5a19ef7badc2990a5deef7c71946e7e56",
-          "caption": "before-rear roster-06"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-07.jpg",
-          "sha256": "570db92156dd091597055e55f7a92edba61db5bd4c320c64b5954ebd2b56971e",
-          "caption": "before-rear roster-07"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-08.jpg",
-          "sha256": "afd8fd68a3af82930d707af1ed04a537aa41c5641658b433f0ac3512f1e89019",
-          "caption": "before-rear roster-08"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-09.jpg",
-          "sha256": "1ed7ea7185ceca582db6f7c97dfb67554d4ef56a1ce7772d4aecddd3d5c669d8",
-          "caption": "before-rear roster-09"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-10.jpg",
-          "sha256": "3a74f0e81ee2a28aaf926d04c4a7136e0153cedf4269d7c781088f7168f6b363",
-          "caption": "before-rear roster-10"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-rear-11.jpg",
-          "sha256": "7cf740e942df717f778e2eb0808eab3d74b4e164049c6c558682244e14c589c1",
-          "caption": "before-rear roster-11"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-00.jpg",
-          "sha256": "0d49330e296e467c9f2a3181132976340f20338d51a17b006fd2f24e41ae7376",
-          "caption": "after-front roster-00"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-01.jpg",
-          "sha256": "a197dd3cead68ec59110453321cd6e2b6daa5411919938c5a27c8c8a37af509f",
-          "caption": "after-front roster-01"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-02.jpg",
-          "sha256": "523f3cc554597488633061247ebb70ee746f32713cfa867f4f7d5cc36604b317",
-          "caption": "after-front roster-02"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-03.jpg",
-          "sha256": "fd9d6f8869fd9d31e797a74ba48d1533e63b771185411804faec43f47aaed572",
-          "caption": "after-front roster-03"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-04.jpg",
-          "sha256": "c1c896e141237290dc1bfd99acafad3ec81128e9c1a540ed38545759c75c89d9",
-          "caption": "after-front roster-04"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-05.jpg",
-          "sha256": "347562d0e5347fef0b8c31a7d7b97a4706d7e288a4bd828176610c86dc45b31e",
-          "caption": "after-front roster-05"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-06.jpg",
-          "sha256": "8688ef5635cd7aded98ba2d055327e13209abc086a4941cedf36d5c1daf858d2",
-          "caption": "after-front roster-06"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-07.jpg",
-          "sha256": "fcd5f985cf53700bfeb7e145fa2e660c51848d7078a7705c38f24b2acfc1b20e",
-          "caption": "after-front roster-07"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-08.jpg",
-          "sha256": "d5db21c22e6747f2d16abc612dfdfd94398673df4dea7f139b37da0f07be43ef",
-          "caption": "after-front roster-08"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-09.jpg",
-          "sha256": "63e29c7b072aaf04f6bd8d1f4560be16649efc1d9f806629bfb6a93d636bcaba",
-          "caption": "after-front roster-09"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-10.jpg",
-          "sha256": "d92b3b15b531feaf585df4027ed283a1ba8e15279af5a240a7711443283cea90",
-          "caption": "after-front roster-10"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-front-11.jpg",
-          "sha256": "1520be886adbc1bdef591e894beb508138ed95994fad6e8cfd3a7e3f592205e6",
-          "caption": "after-front roster-11"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-00.jpg",
-          "sha256": "10f74cbbf940b6b8ca24ca7e28dd62f8a7636dde3f08f11924286ca61956ddf7",
-          "caption": "after-rear roster-00"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-01.jpg",
-          "sha256": "a8040bc6d62043e7258dec70a9f8c2be89fbdfd4fcea85d068f726e63246c83d",
-          "caption": "after-rear roster-01"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-02.jpg",
-          "sha256": "3321d1c5a33e270ee383038cb776b06ffdac673b70f4a299b2a3b0b9453708aa",
-          "caption": "after-rear roster-02"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-03.jpg",
-          "sha256": "77a716d0827d4586067950313eca362d5d1afc7eefb2c43d64ec07113f3a683d",
-          "caption": "after-rear roster-03"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-04.jpg",
-          "sha256": "1702bdfc46f4e8948ea2ef1d79574c41cf2c3b34f098be2f01ed4262c83bbbeb",
-          "caption": "after-rear roster-04"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-05.jpg",
-          "sha256": "279d3952c9f28b116a8a00c6edd74000daa3a95cff32e3df234637e493efa87d",
-          "caption": "after-rear roster-05"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-06.jpg",
-          "sha256": "0d190ac92ea2070abc26a5f760b835271600eaf34290b17637fda9a45a6adcfd",
-          "caption": "after-rear roster-06"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-07.jpg",
-          "sha256": "ef9af14f25b5bb517fd5a4f4013a90fb20ef435513275f225931133d894a5d69",
-          "caption": "after-rear roster-07"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-08.jpg",
-          "sha256": "7595371b01826ddf4c6a1e0ec4897debf594bb4208d66a78086aeb48718d2159",
-          "caption": "after-rear roster-08"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-09.jpg",
-          "sha256": "327477a8862819f9b20dd6bf48d25d2daa5dce169ca76f762bb04310f1d90724",
-          "caption": "after-rear roster-09"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-10.jpg",
-          "sha256": "f32cc9487c6ca648be9272e60b20068b963e466d4a84af3677ddb2372a127cf3",
-          "caption": "after-rear roster-10"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-rear-11.jpg",
-          "sha256": "68b480905de0d80b88029bde8bf4e243eadda68fae334cf7bb929d6441380aa3",
-          "caption": "after-rear roster-11"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-00.jpg",
-          "sha256": "92b027e5ecd2307d2c23d078dd109c51a440603a870506f55c9c6df367a37584",
-          "caption": "after-team1 roster-00"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-01.jpg",
-          "sha256": "28783c23f741d1a6a1e49628217f027cc416ca5cde7bf69ce5724d63964331fc",
-          "caption": "after-team1 roster-01"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-02.jpg",
-          "sha256": "d77d63175508990d679395e2f6aa4d934f5ccf07ef7b78a4623e42b473525f1c",
-          "caption": "after-team1 roster-02"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-03.jpg",
-          "sha256": "5750b2cdaac0ca2d9429e018616e4d047335efe22481af1c3c30f16f649e163d",
-          "caption": "after-team1 roster-03"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-04.jpg",
-          "sha256": "1f2c92d881b08c7b444e6901c79dc25b132ebf6fcb04a8fff78d5b6323ea611b",
-          "caption": "after-team1 roster-04"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-05.jpg",
-          "sha256": "a9c1175891e224c039517dde577a38580250271a53485faca4276681e8778e4a",
-          "caption": "after-team1 roster-05"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-06.jpg",
-          "sha256": "17b0e94f1881f0796955af7eb665ceacca84f1f525098086378dbf8211c544bf",
-          "caption": "after-team1 roster-06"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-07.jpg",
-          "sha256": "4d0cae8cba9bcdfb20ecc276baf57f7194a536b4ea6b21430d77ef410a4daa2c",
-          "caption": "after-team1 roster-07"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-08.jpg",
-          "sha256": "b0bcea899dfb172d8532cb71c514487fe74fc76733c02a4ed2f3948fc5897f91",
-          "caption": "after-team1 roster-08"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-09.jpg",
-          "sha256": "8e7bebc91d78c8fe653495eaf18f5f60a8cb0b1b3c82e2ad26d72886c3f732c1",
-          "caption": "after-team1 roster-09"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-10.jpg",
-          "sha256": "1ed2bb4fcc1c004fd967fb5643b26c4dc24d44da7cbef40238dff481142df36a",
-          "caption": "after-team1 roster-10"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-team1-11.jpg",
-          "sha256": "7c8cf7de255d64e51380cdb19c07e462845cf58388ad0ea3b84470f938496f1b",
-          "caption": "after-team1 roster-11"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-caesar.jpg",
-          "sha256": "f1683cacb89228fc37efd6c1e3c7aa076975e6c1fadb55fb13adace993a62693",
-          "caption": "before-close caesar"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-civilian_0.jpg",
-          "sha256": "fe3ccd1dc61ac8d3418cffb0b4327e8df9f550c28e04761b722635fd501a497c",
-          "caption": "before-close civilian_0"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-ed1.jpg",
-          "sha256": "e14463950996261573f6dfbe9817f65b911d0bdadd55ee921b5b650062a0b1bb",
-          "caption": "before-close ed1"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-hunter.jpg",
-          "sha256": "1c91af04706ccd77af093b0bfacdbc4a84c56018b0ab3a058b2758da0027f0ee",
-          "caption": "before-close hunter"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-nyx_ac.jpg",
-          "sha256": "f8e21d1f0444f5a4dd941e8e978451687fc536b0d565cccbc8cd32169e78b29e",
-          "caption": "before-close nyx_ac"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-offroad.jpg",
-          "sha256": "0dc54896a6c44f447b1e9bff8cdaf8b5e5b8e8eadac3c2959e8ad6cadbf5c2b0",
-          "caption": "before-close offroad"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-old_tank.jpg",
-          "sha256": "597887fd28a65afbc73345406827ccb8a70ef286d292ef5cb19adb3ad3137758",
-          "caption": "before-close old_tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-patrol_ship.jpg",
-          "sha256": "f4f43163695771375fe186eea75802204f9bddd10b5292b66d89ec292dc4aebd",
-          "caption": "before-close patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-tank.jpg",
-          "sha256": "cb20d2832947c1564d98eb62560302e417b387ebd43abac8b3c34bae9973020c",
-          "caption": "before-close tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/before-close-varsuk.jpg",
-          "sha256": "e54e62c2aef247ef29a032e747069db7aeeec20e3b846a46bc6113b22249c591",
-          "caption": "before-close varsuk"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-caesar.jpg",
-          "sha256": "1d294c892c2cd8a4806dcf6c7809de2a514a63c9f6fd8b8ad693fee576068aa2",
-          "caption": "after-close caesar"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-civilian_0.jpg",
-          "sha256": "3ce481d6a654f5979b3de0bd05ebde981086191dc92a540ee187a58e0de7ff89",
-          "caption": "after-close civilian_0"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-ed1.jpg",
-          "sha256": "008d4526e0dae2d94c79ca6eb4e1d2178fce180e7bc85c65cab57cebac14c52f",
-          "caption": "after-close ed1"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-hunter.jpg",
-          "sha256": "fda27df65d2b6f693c056d20e37115f68a6e66ca72337f316a678aebe385d1be",
-          "caption": "after-close hunter"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-nyx_ac.jpg",
-          "sha256": "78797d5b0ec71428cbd7d2242ed83000dcff489c231e543e831c01477f94a1c6",
-          "caption": "after-close nyx_ac"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-offroad.jpg",
-          "sha256": "590c7911595066abe8fb2e19f5d3b1c0010dcb226eef95710fe80ae06f7c5169",
-          "caption": "after-close offroad"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-old_tank.jpg",
-          "sha256": "017c803693af0caa1242d31e9cbcc30875cbbf3e1b9d9b52a1895189edac19b3",
-          "caption": "after-close old_tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-patrol_ship.jpg",
-          "sha256": "837ad394f1710bf13f40a74c095d57691f65d38b4e5cd34e0908224982f5f22d",
-          "caption": "after-close patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-tank.jpg",
-          "sha256": "bf6f3c528d6830e71ee7df932a4147e1c30752f1ee25911c6a4af2af90def0af",
-          "caption": "after-close tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-close-varsuk.jpg",
-          "sha256": "b5bd8c5b132ab556f692a48939e341d06740ccc09561792469bd1818b6e603da",
-          "caption": "after-close varsuk"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-caesar.jpg",
-          "sha256": "ef2784e16bfd48be1e35f40cd363ec4c31881fa6a2ced93082a9e62b03bd6e71",
-          "caption": "after-forward caesar"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-civilian_0.jpg",
-          "sha256": "f2b036eadecbc819f48c24498884fc8f3cb15f3e0a4f8b105a9b952d92e2907c",
-          "caption": "after-forward civilian_0"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-ed1.jpg",
-          "sha256": "0da97e253d35f2fd70e4cfdea61ab1538fb7f60784ad8c4b8a4d05cdeed08f57",
-          "caption": "after-forward ed1"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-hunter.jpg",
-          "sha256": "b66e67f388eb41d7c1ea634cfe9556db099446a930e05acf24b923926ad04373",
-          "caption": "after-forward hunter"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-nyx_ac.jpg",
-          "sha256": "65b703064661d2491fa3bde0fcbf17e5cdbf808eecfa1dcd4da86023f2a56c1d",
-          "caption": "after-forward nyx_ac"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-offroad.jpg",
-          "sha256": "470efd73da2fc9dede2d39e2877a7e00cc646470538fa7523de1684b2e2963d3",
-          "caption": "after-forward offroad"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-old_tank.jpg",
-          "sha256": "540166414268dc27a9f242077c595024f255487fbf38cb9988e684820e69de36",
-          "caption": "after-forward old_tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-patrol_ship.jpg",
-          "sha256": "e3edf72350b435b8d9adac88caee34b8e63b9c014485beedb42f1adb2bc3f1be",
-          "caption": "after-forward patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-tank.jpg",
-          "sha256": "b487fcbdb78b002cd2f547b21a4eab3bb8da00bfb51c47d13254b7509d6c223d",
-          "caption": "after-forward tank"
-        },
-        {
-          "file": "docs/vehicle-component-review/after-forward-varsuk.jpg",
-          "sha256": "706088e24302cd7494766a3139f00a6128137d7d7abbfc31de3f937392c2cafb",
-          "caption": "after-forward varsuk"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-components/ed1-before.jpg",
-          "sha256": "e14463950996261573f6dfbe9817f65b911d0bdadd55ee921b5b650062a0b1bb",
-          "caption": "ed1 before"
-        },
-        {
           "file": "changelog/unreleased/shared-vehicle-components/ed1-after.jpg",
           "sha256": "008d4526e0dae2d94c79ca6eb4e1d2178fce180e7bc85c65cab57cebac14c52f",
           "caption": "ed1 after"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-components/civilian_0-before.jpg",
-          "sha256": "fe3ccd1dc61ac8d3418cffb0b4327e8df9f550c28e04761b722635fd501a497c",
-          "caption": "civilian_0 before"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-components/civilian_0-after.jpg",
-          "sha256": "3ce481d6a654f5979b3de0bd05ebde981086191dc92a540ee187a58e0de7ff89",
-          "caption": "civilian_0 after"
-        },
-        {
-          "file": "docs/vehicle-component-review/merged-check.jpg",
-          "sha256": "7fcc7e127faf91a137462fe36a0d4bef89e96f830a1ac35096de093bced362ea",
-          "caption": "Post-merge Compatibility spot check at 953e6fa; includes upstream material-colour calibration."
         }
       ],
       "output": null,
@@ -4152,101 +3033,6 @@
       "rationale": "Matched hub closeups show the new fittings clearly; full aircraft pairs show blade taper, sweep and matte coating without implying a whole-airframe rebuild.",
       "source_ref": "b1a20ef before; a149298 after",
       "sources": [
-        {
-          "file": "docs/vehicle-rotor-review/before-heli.jpg",
-          "sha256": "e8944b842c9eb6fc250119624c7dbbb7521d7701c1ce0b4df185c5144303507d",
-          "caption": "before heli"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/before-hummingbird.jpg",
-          "sha256": "ffa21954d43aa5773b9476474a01f67b0f3818a8eb3e7458c13ab6310dc0f739",
-          "caption": "before hummingbird"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/before-huron.jpg",
-          "sha256": "f8031554d7ecaa3cd9634733b77f5cf63bff5430355171f5f8cd274063617709",
-          "caption": "before huron"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/before-kajman.jpg",
-          "sha256": "395c9b7f46221baeec6ee766ab5320f2ee99a3aa2a93349f78ae136136634de2",
-          "caption": "before kajman"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/before-mohawk.jpg",
-          "sha256": "d99288e0bb642c35826b98a3066288398ec83ef50ebb1d9845665a10f6465d49",
-          "caption": "before mohawk"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/after-heli.jpg",
-          "sha256": "d48938f2d53f17cd915b9ad8cca8c3599517f740f3e2d51f7fdf2b49676dc45a",
-          "caption": "after heli"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/after-hummingbird.jpg",
-          "sha256": "0929eaa286f7baee42831f21bfede07e7bd2b5e085aae9719caf530c59b2087d",
-          "caption": "after hummingbird"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/after-huron.jpg",
-          "sha256": "3fbe3ca9ea8fcca3ed438fbbaaf5ec0b820fef1f349baa0dc5396c6e32a87062",
-          "caption": "after huron"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/after-kajman.jpg",
-          "sha256": "c32adf60a3731b3763092597a0e9daf261549e6c90be6fca4939f16cc2b66eef",
-          "caption": "after kajman"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/after-mohawk.jpg",
-          "sha256": "b5cf18cc5e57072b1f9c8bf3fe5c4878a0b400cdbcdaea44cf7e3d389d8d28f5",
-          "caption": "after mohawk"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/hub-before-heli.jpg",
-          "sha256": "aebc4443fc05a4a06dd818f241619caa2105bd69d739b25adc90f40c31dae2fe",
-          "caption": "hub-before heli"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/hub-before-mohawk.jpg",
-          "sha256": "c191becf314dd64b26217747ac881678704b6d9400992100f0a773d6634ee033",
-          "caption": "hub-before mohawk"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/hub-after-heli.jpg",
-          "sha256": "6ac428a8abdec5e8f281c08f4c261fdd2a60cd5932ccfc0a2cbc31890f3e0ccb",
-          "caption": "hub-after heli"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/hub-after-mohawk.jpg",
-          "sha256": "5ed8b0647fd848226182f3b0dde2fe763854c210f99228342e81e985277b5875",
-          "caption": "hub-after mohawk"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/family-roster-00.jpg",
-          "sha256": "a30fe4e34ff0d2bb43269130f90c3ade07758a25f21a364283a794dff15e39cf",
-          "caption": "family roster-00"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/family-roster-01.jpg",
-          "sha256": "91bea88b62bc8e85887a2055f72c22de510b68ffac729cdd97e735ec60e3e953",
-          "caption": "family roster-01"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/forward-heli.jpg",
-          "sha256": "bcea1d42a811ba64c784f11ba6c2f0e265746bbf01d094ea74710ab391a54632",
-          "caption": "forward heli"
-        },
-        {
-          "file": "docs/vehicle-rotor-review/forward-mohawk.jpg",
-          "sha256": "cbdc5a2ff38f5a05303f4e8e3583a8f3ed8151a15af6a0da60d646f3d5fcf045",
-          "caption": "forward mohawk"
-        },
-        {
-          "file": "changelog/unreleased/shared-helicopter-rotors/hub-before.jpg",
-          "sha256": "aebc4443fc05a4a06dd818f241619caa2105bd69d739b25adc90f40c31dae2fe",
-          "caption": "Rotor head before"
-        },
         {
           "file": "changelog/unreleased/shared-helicopter-rotors/hub-after.jpg",
           "sha256": "6ac428a8abdec5e8f281c08f4c261fdd2a60cd5932ccfc0a2cbc31890f3e0ccb",
@@ -4277,269 +3063,9 @@
       "source_ref": "649e896 before; 7ca2504 after",
       "sources": [
         {
-          "file": "docs/vehicle-surface-review/after-gun_trawler.jpg",
-          "sha256": "bd0b86595e6963a29b2d1177520405f9294d08a018c7a68f212b45854922b551",
-          "caption": "after gun_trawler"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-heli.jpg",
-          "sha256": "1693403bb5e1f93927b408eb9c5d07740a45d4d4d41443ffe46286f7d6aace38",
-          "caption": "after heli"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-hunter.jpg",
-          "sha256": "cd445f23a930bc315bdc6367099bc9c7bf1e46dc7ae95826d18cb96b61c4b27a",
-          "caption": "after hunter"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-offroad.jpg",
-          "sha256": "523add29bc8907b75c6a1dde934486ac1d9ef572d8d0984a86389e43fc1849fa",
-          "caption": "after offroad"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-old_tank.jpg",
-          "sha256": "ab73a790d143d26e9ff67f4bc8b946f868e9199272e0af522bcd6c95cbe30378",
-          "caption": "after old_tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-patrol_ship.jpg",
-          "sha256": "d3acad24ec420c9d0539fd0e697d22c0356ea9f7d077eda4f6d57604ba0e9739",
-          "caption": "after patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-rhib.jpg",
-          "sha256": "473fe71e6bf2b17a2bcd55c565d19d18c4bf6836e9052740695d7fcd6eeb1ed6",
-          "caption": "after rhib"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-tank.jpg",
-          "sha256": "413d2f22dff48ee569f445330a26f63bd9a203f9eeae4b862eb80e4b33ee1388",
-          "caption": "after tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-wreck_tank.jpg",
-          "sha256": "5e7725de924ddae3ea76358f619ed9d9a0ba6175c92f46bdf5425c3f78135baf",
-          "caption": "after wreck_tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/after-zamak.jpg",
-          "sha256": "36db88dd86d56010c6dfdc0075c7e6df2b4df597de2aca0070cd2928dad49320",
-          "caption": "after zamak"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-gun_trawler.jpg",
-          "sha256": "2c8139f3e0ab4ff165691f2b3594af84d499785abd54c406f88084a518889446",
-          "caption": "before gun_trawler"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-heli.jpg",
-          "sha256": "a03311988a6c999683fc187c56fedea6d8e9fd6f9484f03488db9b29f04ca9d2",
-          "caption": "before heli"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-hunter.jpg",
-          "sha256": "1ca46f2be628a7b63a1cf38f4bdf7fef518027c46685eb033ffc6d13883b7811",
-          "caption": "before hunter"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-offroad.jpg",
-          "sha256": "4a64d35a498fc9854d39f46b719e43a59efc1d9695efcfa2575fdc72bebb58c5",
-          "caption": "before offroad"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-old_tank.jpg",
-          "sha256": "14af559bb2af67c41699e4ae0630818731106ea9779668f8876a0bd99ab49f34",
-          "caption": "before old_tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-patrol_ship.jpg",
-          "sha256": "08623d7133f875fe7f268ec19e24df10c3e174d8a296bb97b79f5e9d8cd881e8",
-          "caption": "before patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-rhib.jpg",
-          "sha256": "462543534519ed9fa77a3aa3ffc168347b40acc6a70332f8de90cfabf6d76591",
-          "caption": "before rhib"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-tank.jpg",
-          "sha256": "c752bea455c6ec3404acca3e725b6569ed5e09d6f069d41a798956e98b07d68e",
-          "caption": "before tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-wreck_tank.jpg",
-          "sha256": "f0275827b097c611334860dc97972a082d7168e2b3b50b8bf649eabadc98e928",
-          "caption": "before wreck_tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/before-zamak.jpg",
-          "sha256": "c6902cf6dfb21c2e696b888d8ae9fb290a1eddfbf3e992d95cf0a44cf8a764d1",
-          "caption": "before zamak"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-heli-after.jpg",
-          "sha256": "c5708b3bb47a7103a3db2d9f03208cf5a6a336cb7de58ec283ad435cdfedd9e2",
-          "caption": "body heli after"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-heli-before.jpg",
-          "sha256": "71ff1f3d092c89b89e914c2517e0ab001f3e89961460932988784b09dbddfcad",
-          "caption": "body heli before"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-hemtt-after.jpg",
-          "sha256": "f8f82bff7f6ce3a6551a95c32656bfb22232cf5b8a9eb479314060fb57ebf328",
-          "caption": "body hemtt after"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-hemtt-before.jpg",
-          "sha256": "4b36b88978b29f7f604cade42b290642bfb0eb34003a73e4f2193d8a2666505d",
-          "caption": "body hemtt before"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-tempest-after.jpg",
-          "sha256": "c7dae0bf5fc9a31763923b8c110f6e3771fe7a7bf6b88d5f7f5bf2c78d68b14e",
-          "caption": "body tempest after"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-tempest-before.jpg",
-          "sha256": "bc3af5cea1fa50815c1b5c0281b363203775785f2241e75aca0c44e4be5be020",
-          "caption": "body tempest before"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-zamak-after.jpg",
-          "sha256": "b4fef1fef48cd8a9b17c4b5f5588fe7228a4dea9faa274ff64af2da5fb1ff175",
-          "caption": "body zamak after"
-        },
-        {
-          "file": "docs/vehicle-surface-review/body-zamak-before.jpg",
-          "sha256": "3891a83d24f75daaa41d184561132fb7f7a011b60489296022475ee890ef029f",
-          "caption": "body zamak before"
-        },
-        {
-          "file": "docs/vehicle-surface-review/forward-heli.jpg",
-          "sha256": "d37898dc189c622b449a33a2237227f979102c49a566499d840aca25cd44f5b1",
-          "caption": "forward heli"
-        },
-        {
-          "file": "docs/vehicle-surface-review/forward-patrol_ship.jpg",
-          "sha256": "2351cd7006672d6f25b567d738649cdc505db1c402aba94cbd527f72a4dba61e",
-          "caption": "forward patrol_ship"
-        },
-        {
-          "file": "docs/vehicle-surface-review/forward-tank.jpg",
-          "sha256": "45a34b7ffaaf85af8f78119f35a9f3fd3212a79309dbcfb0545b0379d7cc5ae6",
-          "caption": "forward tank"
-        },
-        {
-          "file": "docs/vehicle-surface-review/forward-zamak.jpg",
-          "sha256": "5966c8fd99cd8df2785279db91e1884c0118cde5e1f13f6f5537dea1a9888231",
-          "caption": "forward zamak"
-        },
-        {
-          "file": "docs/vehicle-surface-review/rear-team1-roster-00.jpg",
-          "sha256": "8b0a642e0ea9c8d30e4edc816c3be095c5d70f48d847f3e2a9134bb60401bc4a",
-          "caption": "rear team1 roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-00.jpg",
-          "sha256": "8cc7e0aa30470cac1f3d169f71b875d78a409ee0300e6e481a2f2a999d4b6b2e",
-          "caption": "roster after roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-01.jpg",
-          "sha256": "ebbc1d7df01f07727be0342a9d1b96f76a23075e2e2d25b72350c5c30d055287",
-          "caption": "roster after roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-02.jpg",
-          "sha256": "94a3389ce68c8a88d43c0cf08a9370e2ebebd3e394d7e503f7bb90f28574d0b8",
-          "caption": "roster after roster 02"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-03.jpg",
-          "sha256": "eee5c8c612163ec08e61acff79b07e2e78447ced997c4801c4ba99f208f35ab1",
-          "caption": "roster after roster 03"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-04.jpg",
-          "sha256": "a67966ea55d954764ca721bf3897ff5bb869393d7e1124a453f4401308d135f0",
-          "caption": "roster after roster 04"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-05.jpg",
-          "sha256": "70cfa30ff3dc1cc45aabd539831d1fa4caf9e0bdfd13359f6565a9d5b0938be9",
-          "caption": "roster after roster 05"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-06.jpg",
-          "sha256": "1dfb807b3feebbc2d5c7eed084cbc7a0116a9824a88e267423dc9744b57469a8",
-          "caption": "roster after roster 06"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-07.jpg",
-          "sha256": "fa2d58f3f0da1aabe2d9b36b2dc9146750d952b1ece2791b506e7b36570fca69",
-          "caption": "roster after roster 07"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-08.jpg",
-          "sha256": "99c7ae4ee0a77b941da9bac08c13b61dcb091c5ca2a1fe312d6af607256e2f44",
-          "caption": "roster after roster 08"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-09.jpg",
-          "sha256": "ffbed973730597d61783cd3fa0af7bde7b25d1e85d6715834154609e0e435447",
-          "caption": "roster after roster 09"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-10.jpg",
-          "sha256": "4f433e5c7137a5c9087497149439c32ed0ee11a0cb6c7c6902ec94a6603e5373",
-          "caption": "roster after roster 10"
-        },
-        {
-          "file": "docs/vehicle-surface-review/roster-after-roster-11.jpg",
-          "sha256": "da542ad6666ad90d33be03d999014c097de58bf7246863fb878751babae58eab",
-          "caption": "roster after roster 11"
-        },
-        {
-          "file": "docs/vehicle-surface-review/swatches-after-roster-00.jpg",
-          "sha256": "d07876b10379b7a5f89afb1dea1cf9757eb17f1fd566cc9d35b414f26535b5dd",
-          "caption": "swatches after roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-review/swatches-after-roster-01.jpg",
-          "sha256": "e762678535d050f2aac9cadbdc6d73cae165d0560885cc3fa006176df9329dc0",
-          "caption": "swatches after roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-review/swatches-before-roster-00.jpg",
-          "sha256": "a141123703c871333ec58e0e0a21fefd68fbef0f9f27aee362632196a090c712",
-          "caption": "swatches before roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-review/swatches-before-roster-01.jpg",
-          "sha256": "a190cb631904d1751cb7f4c0dd73f9557fb934fdb2646246be9de4e060abe20e",
-          "caption": "swatches before roster 01"
-        },
-        {
           "file": "changelog/unreleased/shared-vehicle-exteriors/heli-after.jpg",
           "sha256": "c5708b3bb47a7103a3db2d9f03208cf5a6a336cb7de58ec283ad435cdfedd9e2",
           "caption": "heli after"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-exteriors/heli-before.jpg",
-          "sha256": "71ff1f3d092c89b89e914c2517e0ab001f3e89961460932988784b09dbddfcad",
-          "caption": "heli before"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-exteriors/zamak-after.jpg",
-          "sha256": "b4fef1fef48cd8a9b17c4b5f5588fe7228a4dea9faa274ff64af2da5fb1ff175",
-          "caption": "zamak after"
-        },
-        {
-          "file": "changelog/unreleased/shared-vehicle-exteriors/zamak-before.jpg",
-          "sha256": "3891a83d24f75daaa41d184561132fb7f7a011b60489296022475ee890ef029f",
-          "caption": "zamak before"
         }
       ],
       "output": null,
@@ -4565,174 +3091,9 @@
       "source_ref": "b1db5f4 before; 25a2c2b final pairs; 00d74c5 roster and renderer checks",
       "sources": [
         {
-          "file": "docs/military-exterior-review/before-heli.jpg",
-          "sha256": "b01fe3827aad1009e4502a10289829e91dc73c3623af80829885a6ddfe735553",
-          "caption": "before heli (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-hemtt.jpg",
-          "sha256": "5d9da57117592e893a58141412da55075ee1742784dcb39b297925a9ddfd02ed",
-          "caption": "before hemtt (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-hunter.jpg",
-          "sha256": "cd445f23a930bc315bdc6367099bc9c7bf1e46dc7ae95826d18cb96b61c4b27a",
-          "caption": "before hunter (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-offroad.jpg",
-          "sha256": "be782da869d1cb1a0450d9991ca206244a65ecea4c6a01cf951c625fe383cd49",
-          "caption": "before offroad (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-patrol_ship.jpg",
-          "sha256": "ebbb12997623a0ff4aaff24586e5c1f2d31ad873f6114cd23256668b885bf6b6",
-          "caption": "before patrol_ship (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-tank.jpg",
-          "sha256": "413d2f22dff48ee569f445330a26f63bd9a203f9eeae4b862eb80e4b33ee1388",
-          "caption": "before tank (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-tempest.jpg",
-          "sha256": "353b8ab50cb8188f3f74da06896e0edff6e20ad8520719bfe4ab3719b0a334ac",
-          "caption": "before tempest (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/before-zamak.jpg",
-          "sha256": "36db88dd86d56010c6dfdc0075c7e6df2b4df597de2aca0070cd2928dad49320",
-          "caption": "before zamak (b1db5f4)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-heli.jpg",
-          "sha256": "b4927b837b7b2da74c0523703f3ae4753e53aedf96b90d087b35c7b5bdcfb9af",
-          "caption": "after heli (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-hemtt.jpg",
-          "sha256": "c917277a00d62d21f44a0f2dea78e315350a858d2b211e92427d607d06942521",
-          "caption": "after hemtt (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-hunter.jpg",
-          "sha256": "4f77fa8995024868c1aec18c09be4edc34ee1ba386672dc1880543ab29262956",
-          "caption": "after hunter (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-offroad.jpg",
-          "sha256": "6a1b1dcf6e51dc6510ef933d98eadd2aff1f4e58bd8ced7a7cf4fd52d6dd0497",
-          "caption": "after offroad (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-patrol_ship.jpg",
-          "sha256": "85a3de6f9a02476a89b30e35baf095cbeb5ec423d37b48c7d44556d502a18de3",
-          "caption": "after patrol_ship (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-tank.jpg",
-          "sha256": "66c6c0b4ac7e312f4443bd92d5bf4d536219053a595a76e1e7c4286171667536",
-          "caption": "after tank (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-tempest.jpg",
-          "sha256": "11f608fd7cb6086d38d3ca7114b1358be0545a4baaa97c67bd0f5d2ca422709a",
-          "caption": "after tempest (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/after-zamak.jpg",
-          "sha256": "b92edf4180cced009accdb5774709b04ff40269c5eaf31fd2c6c51bb28f4a60b",
-          "caption": "after zamak (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/panels-roster-00.jpg",
-          "sha256": "b29d2abb9606945d90bde98ca21c7c0e6a9d8c9036fc3d71e1123cde68cf3bc2",
-          "caption": "panels roster-00 (25a2c2b)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-00.jpg",
-          "sha256": "6717843b5cfd70286fa76c58958550b6483e53446f0a96ab84b47a6de03e5530",
-          "caption": "roster roster-00 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-01.jpg",
-          "sha256": "2577ca314e2067d81ca9f05483b8444017197b646cbf4c948559778eeff733ae",
-          "caption": "roster roster-01 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-02.jpg",
-          "sha256": "e07bc527f49e144d9e998ceec048cc547a33ec895bc6e6105f1379ae3250202a",
-          "caption": "roster roster-02 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-03.jpg",
-          "sha256": "c01ceb4c42137fc348b1654d6c5f2d5c99b970a11d6c87ce5707602bc2b766d9",
-          "caption": "roster roster-03 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-04.jpg",
-          "sha256": "e5643cd8a4e6f4c88140afcdfa8fd99191c2dedc1a3823c674e86f1398548f58",
-          "caption": "roster roster-04 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-05.jpg",
-          "sha256": "be2b0119595c7893e3432ddf90f996e268b59a0f292746a9993c9b29f6d4bdb2",
-          "caption": "roster roster-05 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-06.jpg",
-          "sha256": "90dc1210ee900834383e00584d2129c442042582fd6a4abc5d12135b92dab07c",
-          "caption": "roster roster-06 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-07.jpg",
-          "sha256": "b9e2747195ab875ec26671b87d1bf8136ea1af76c39189e378e8360d82e2bbaa",
-          "caption": "roster roster-07 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-08.jpg",
-          "sha256": "5bb06889cc2c9dab8aab3f25c0182c3c5954f11666ab2e769680e585b3e6302f",
-          "caption": "roster roster-08 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-09.jpg",
-          "sha256": "05961f8f1547db6cc007d51e153888d949b9ad8e55ddbff369b1e6005e30e573",
-          "caption": "roster roster-09 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-10.jpg",
-          "sha256": "46a56e544ada9a4afdf37e0df0a474e6d2a57276cd0638ea87da50311e02d1a8",
-          "caption": "roster roster-10 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/roster-roster-11.jpg",
-          "sha256": "25d0057167a3d5a3db5d8c643c1295065fc58c978570adfb6178eb1244583d00",
-          "caption": "roster roster-11 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/forward-roster-00.jpg",
-          "sha256": "0bde0a1ce213a4cacfd67d0982b0bad37fdab77125d38ba9cf8f1464559da6df",
-          "caption": "forward roster-00 (00d74c5)"
-        },
-        {
-          "file": "docs/military-exterior-review/team1-roster-00.jpg",
-          "sha256": "9cc9f942001b298632d1a450d05824d8c1b0a4eda77895f8afcf9eaca9a32e43",
-          "caption": "team1 roster-00 (00d74c5)"
-        },
-        {
-          "file": "changelog/unreleased/military-body-panels/zamak-before.jpg",
-          "sha256": "36db88dd86d56010c6dfdc0075c7e6df2b4df597de2aca0070cd2928dad49320",
-          "caption": "zamak-before"
-        },
-        {
           "file": "changelog/unreleased/military-body-panels/zamak-after.jpg",
           "sha256": "b92edf4180cced009accdb5774709b04ff40269c5eaf31fd2c6c51bb28f4a60b",
           "caption": "zamak-after"
-        },
-        {
-          "file": "changelog/unreleased/military-body-panels/panels.jpg",
-          "sha256": "b29d2abb9606945d90bde98ca21c7c0e6a9d8c9036fc3d71e1123cde68cf3bc2",
-          "caption": "panels"
         }
       ],
       "output": null,
@@ -4758,314 +3119,9 @@
       "source_ref": "d5cea3d before; fdfdf1f after",
       "sources": [
         {
-          "file": "docs/vehicle-fittings-review/before-hemtt.jpg",
-          "sha256": "e02210ce156e4ed319d9acc7907d0d849e72232f585c89306306e0e3637ecc8f",
-          "caption": "before hemtt (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-zamak.jpg",
-          "sha256": "97f180adeda887d3b20b5ea78a81cda8e25570fc848c82fdd2d17b061961eda9",
-          "caption": "before zamak (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-tempest.jpg",
-          "sha256": "b12ea08e58ef29838233694f9eef90becb28ec6a71928f7952bae284611286c4",
-          "caption": "before tempest (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-hunter.jpg",
-          "sha256": "7c2d5b8bd980ab400a1c471710ece3f82e9f115fdf9f0fbcce6492366cf5f01f",
-          "caption": "before hunter (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-ifrit.jpg",
-          "sha256": "74ead4aa8fd720983a7b707aff85c3cfbbb2d1ac4a17ed50a688ae770d33a7db",
-          "caption": "before ifrit (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-strider.jpg",
-          "sha256": "98ee222cb1abd89750fcb00f4913973cccadf9eae2221ae512d988bb339107df",
-          "caption": "before strider (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-prowler.jpg",
-          "sha256": "f5fb77a9a4a68f0b428c18a33b9d2cc3157407309189c54bd83aca0c3d4ba9f4",
-          "caption": "before prowler (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-marshall.jpg",
-          "sha256": "f617892983afdbc5d0608dfdd07ea2817dee3d427e27825abf581b61e024c70d",
-          "caption": "before marshall (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-rhino.jpg",
-          "sha256": "5d6875caeee6a91481dc8ddb155f0f2ba4d07a330ef6b96498caedf41f093528",
-          "caption": "before rhino (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-slammer.jpg",
-          "sha256": "9efe125c406b7b3eb996d3eff59c12a101f4c5e537fa6efe0f02708164d63976",
-          "caption": "before slammer (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-scorcher.jpg",
-          "sha256": "04ce163f4e4859706d50fc62611a9ad1d04ba105590a4dbc1162a3c3c766d104",
-          "caption": "before scorcher (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-sandstorm.jpg",
-          "sha256": "4fbe7e290ac6a7f7bb7b199b97cd24fe56955053f2061214d737089bb7c46220",
-          "caption": "before sandstorm (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-panther.jpg",
-          "sha256": "599dedb927b44b8a51ee2d5c97a652ad808a243e581a83f125092242a04258ce",
-          "caption": "before panther (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-bobcat.jpg",
-          "sha256": "43a721f94ddfe18448c0661237f0580228332c3d23523c0a77b3c1208f748227",
-          "caption": "before bobcat (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-cheetah.jpg",
-          "sha256": "1ee8f644c4777f9f9ca09b1d44cf19534df59e12eef018f4ad2ca0dfc1f2ca95",
-          "caption": "before cheetah (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-marid.jpg",
-          "sha256": "cf457d3df0212ebafed41d9336aadda024c3cc93fc307b570e77bf8a78cab3eb",
-          "caption": "before marid (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-varsuk.jpg",
-          "sha256": "fd146702c7a830595589f42195e941523b6e3c379c286506e2606bb33fa2539f",
-          "caption": "before varsuk (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-mora.jpg",
-          "sha256": "8bb8f905e2a87bca535d9cfa51c5796de2474702beb6ed1e978d441730fb7886",
-          "caption": "before mora (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-kuma.jpg",
-          "sha256": "6c7232bf442d8741095e9656470950838455782abc78018c3333e097a591195d",
-          "caption": "before kuma (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/before-gorgon.jpg",
-          "sha256": "60719ae1b3b5484a57dc79acc6d461664391261e98f12ba181d0ca67fb8e4418",
-          "caption": "before gorgon (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-hemtt.jpg",
-          "sha256": "7b0a05268dbe988fc47461610c246803d358c9c3c6297e2b9c51b7c8d2fc5f1e",
-          "caption": "after hemtt (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-zamak.jpg",
-          "sha256": "c5703d751a4bb5b8b258fa7ac6a213016031dcf40568aa47ee6559395c3b0bbf",
-          "caption": "after zamak (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-tempest.jpg",
-          "sha256": "8546ebaa5cafc8c8ba2e6b32f251db3315249cfb066156036457313ec402236f",
-          "caption": "after tempest (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-hunter.jpg",
-          "sha256": "c8b2109ca9b727cbf1fc66ec3c6a7b8e5d95632d47db8e43ef18d007bc4bdf9d",
-          "caption": "after hunter (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-ifrit.jpg",
-          "sha256": "c780fba8184668836c745b0ea89ebfe21242758b9a87a7d2260badb116c648df",
-          "caption": "after ifrit (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-strider.jpg",
-          "sha256": "434c17cb37b180c79685fae35fe4070aff52e39b970c1dd322de18605d0ad218",
-          "caption": "after strider (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-prowler.jpg",
-          "sha256": "57b07316a9ee12680e7d6a5bb4907e80620563e330a09fd1f8a420fb706e0bb4",
-          "caption": "after prowler (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-marshall.jpg",
-          "sha256": "930277cd355c679dfbc5b6542cacb2c8f37b0699eb282d4035f04b39135403f1",
-          "caption": "after marshall (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-rhino.jpg",
-          "sha256": "b934e3fc9c23ffbc1d478d41fe21ad7c4bba5b82df3b5d23bf98728b2c7e4d8c",
-          "caption": "after rhino (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-slammer.jpg",
-          "sha256": "5f133f5a7dcd5639a919783e78d7a985f4ab2bf9de8fcc7e521501505febab7d",
-          "caption": "after slammer (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-scorcher.jpg",
-          "sha256": "7215ad82ec24cb0e74a875438241436e365a28a8bb5a685ab42c0674fd8483b7",
-          "caption": "after scorcher (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-sandstorm.jpg",
-          "sha256": "bf18d9c3d7f371bb35264183dbed959eab00b5372ef645f3694de4bb27babab8",
-          "caption": "after sandstorm (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-panther.jpg",
-          "sha256": "7e495c87b7d6521e1ceef0018ccab8cceedca4e414c463efaa2523765a05e855",
-          "caption": "after panther (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-bobcat.jpg",
-          "sha256": "43a721f94ddfe18448c0661237f0580228332c3d23523c0a77b3c1208f748227",
-          "caption": "after bobcat (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-cheetah.jpg",
-          "sha256": "1ee8f644c4777f9f9ca09b1d44cf19534df59e12eef018f4ad2ca0dfc1f2ca95",
-          "caption": "after cheetah (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-marid.jpg",
-          "sha256": "2338faed379442c829e36b55761f99083b322a53884f4bc9c6412975b553b988",
-          "caption": "after marid (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-varsuk.jpg",
-          "sha256": "184e469dc9137949b06b894632f657156c3f7f6b1949e5a72b67dea2fd9d5883",
-          "caption": "after varsuk (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-mora.jpg",
-          "sha256": "b79e113bd6fb00f1934e1d623064468c541c748895a94ca50fa838fb2b7c9358",
-          "caption": "after mora (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-kuma.jpg",
-          "sha256": "96d51183ef20acf193175065999584a505c5b981804d60f11157cdbc08ec7bee",
-          "caption": "after kuma (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/after-gorgon.jpg",
-          "sha256": "c8a3fdde7ea1ab08560d38acd59a04465cbad3ab41532dd1421e2347d3c92a31",
-          "caption": "after gorgon (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-before-hemtt.jpg",
-          "sha256": "12c8d431d77c73d1740de9e7fea38aa1c143909f83484ef43f3e620ec4123e6c",
-          "caption": "close-before hemtt (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-before-zamak.jpg",
-          "sha256": "09f94164a6103e210bcac38505bd3481c4eb362f65268333bfb07c76b302d621",
-          "caption": "close-before zamak (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-before-tempest.jpg",
-          "sha256": "e87f22238062f72ef8a6383163b063c3dc68b57b4a7a2330f6d38b447ee21034",
-          "caption": "close-before tempest (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-after-hemtt.jpg",
-          "sha256": "b933e63fc06eeebbe418e35644d4fb5a14f54e8b414ae98b9ac85f931e8df16c",
-          "caption": "close-after hemtt (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-after-zamak.jpg",
-          "sha256": "e40a1322e3d1517a8db344b40900d880fa6039a62d91c186d6e2ef97226da7ef",
-          "caption": "close-after zamak (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/close-after-tempest.jpg",
-          "sha256": "15078c0a0cba9a341b031a091057a764794f4f41e9e0871a79a357ed45709335",
-          "caption": "close-after tempest (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-before-marshall.jpg",
-          "sha256": "1481968d97777cc0cb9438a7bfcf7550b5c8d1256fe5c45d5556fbc9410f1ee9",
-          "caption": "rear-before marshall (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-before-slammer.jpg",
-          "sha256": "7d203547d4d381a6d0bc592995ad5f81dab13429ed88e7f89e0d4c550d3086ac",
-          "caption": "rear-before slammer (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-before-ifrit.jpg",
-          "sha256": "c8878e9e3985ebf884b832c8afe635cfa8b5fb34f670cd0096f4f9d807f90031",
-          "caption": "rear-before ifrit (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-before-scorcher.jpg",
-          "sha256": "dc9e8a0f2dd20aa6b79d42d4472ee0f4e19aaacb48546ba1270a7020f6185b4a",
-          "caption": "rear-before scorcher (d5cea3d)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-after-marshall.jpg",
-          "sha256": "a12a7f8845720ecf6b249dffd5a0a78bcf5beef0aee56993620d95b34d242e49",
-          "caption": "rear-after marshall (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-after-slammer.jpg",
-          "sha256": "571036c134759947dff42e66e159f746bc4009ca0eaad92366b95e6de35bbc76",
-          "caption": "rear-after slammer (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-after-ifrit.jpg",
-          "sha256": "a7ffc5cdaa98a710f07e14d069aae7b9f9a26702b44c8d2a9bfa9e8108f7d5c6",
-          "caption": "rear-after ifrit (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/rear-after-scorcher.jpg",
-          "sha256": "d6bf60355cb03e5244d6154b23b8fd85af55be0e8fa57149875f1a32e6c35a7d",
-          "caption": "rear-after scorcher (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/forward-roster-00.jpg",
-          "sha256": "8a00cf362196086c09c2900ad249533d8d7a468174f64e793db2db33b949f09d",
-          "caption": "forward roster-00 (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/forward-roster-01.jpg",
-          "sha256": "2f511b361adf01ee62feddebd34b9a85b12d3ea3d647322d6f72cdb1ea79a661",
-          "caption": "forward roster-01 (fdfdf1f)"
-        },
-        {
-          "file": "docs/vehicle-fittings-review/construction-roster-00.jpg",
-          "sha256": "bf1aecb53e9f06228c820929407ab4ff5c5b5c34b5013e04df21a53f0f4e38e7",
-          "caption": "construction roster-00 (fdfdf1f)"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-service-fittings/hemtt-before.jpg",
-          "sha256": "12c8d431d77c73d1740de9e7fea38aa1c143909f83484ef43f3e620ec4123e6c",
-          "caption": "hemtt-before"
-        },
-        {
           "file": "changelog/unreleased/vehicle-service-fittings/hemtt-after.jpg",
           "sha256": "b933e63fc06eeebbe418e35644d4fb5a14f54e8b414ae98b9ac85f931e8df16c",
           "caption": "hemtt-after"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-service-fittings/fittings.jpg",
-          "sha256": "bf1aecb53e9f06228c820929407ab4ff5c5b5c34b5013e04df21a53f0f4e38e7",
-          "caption": "fittings"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-service-fittings/slammer-before.jpg",
-          "sha256": "7d203547d4d381a6d0bc592995ad5f81dab13429ed88e7f89e0d4c550d3086ac",
-          "caption": "slammer-before"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-service-fittings/slammer-after.jpg",
-          "sha256": "571036c134759947dff42e66e159f746bc4009ca0eaad92366b95e6de35bbc76",
-          "caption": "slammer-after"
         }
       ],
       "output": null,
@@ -5086,37 +3142,11 @@
     {
       "entry": "changelog/unreleased/vehicle-antennas-mirrors-barrels.md",
       "summary": "Shared vehicle accessories and cheap movement-responsive antenna whips.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "Three combined stills replace individual vehicle screenshots; a paired controlled motion clip demonstrates travel response and settling.",
       "source_ref": "37085ab static before; 21ed5c4 static after; 0206a22 motion rig",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-antennas-mirrors-barrels/antenna-motion.jpg",
-          "sha256": "ed7ddb0c86f60a3ec2d4e7ed4b073793ff71d107c24c8f366fbeebdd974ef54d",
-          "caption": "antenna-motion"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-antennas-mirrors-barrels/antenna-motion.webm",
-          "sha256": "e95b60dfd886352c8895f1878b623f90717cde2a10f0182f62192bdf144c9594",
-          "caption": "antenna-motion"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-antennas-mirrors-barrels/components.jpg",
-          "sha256": "b8fd6a305cb7226d78efd1bd16625d156cd43990348840e5c592a06124190004",
-          "caption": "components"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-antennas-mirrors-barrels/details.jpg",
-          "sha256": "b5972a6455df44f47a09be0fae298cabec49f27ca4d2779f66804b7ff86f3d2d",
-          "caption": "details"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-antennas-mirrors-barrels/vehicles.jpg",
-          "sha256": "f2ea7db5f0b0189a888085029383428c1982d1ed84e0e20980fa85a69c900c41",
-          "caption": "vehicles"
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "37085ab",
@@ -5137,17 +3167,11 @@
     {
       "entry": "changelog/unreleased/vehicle-round-headlights.md",
       "summary": "Round headlights gain a fitted rim, reflector and ribbed optical detail across 19 vehicle families.",
-      "medium": "still",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "One compact matched sheet shows three housing styles; raw captures and full coverage renders stay outside Git.",
       "source_ref": "054ae66",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-round-headlights/comparison.jpg",
-          "sha256": "aa45f457245804343e76e5999e0a337977748dc8b1d96a4eb29357ebd8b2ff60",
-          "caption": "Hunter, Zamak and Qilin; before left, after right."
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "a89bd75",
@@ -5172,27 +3196,11 @@
     {
       "entry": "changelog/unreleased/vehicle-shared-equipment.md",
       "summary": "Shared detailed construction for stowage, recovery fittings, smoke tubes, periscopes, hatches and lamps.",
-      "medium": "still",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "Three compact combined sheets show all nine additional features without committing per-vehicle captures. Isolated rigs expose small construction details; full models were separately rendered locally.",
       "source_ref": "629bb59",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-shared-equipment/stowage-recovery.jpg",
-          "sha256": "2d72175e0834b7317f8c74b7cbdfb5104ac1d087fa883f340c0f20ef28dbaed8",
-          "caption": "jerrycan, ammo_can, tow_shackle: matched component rigs, before left / after right."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-shared-equipment/armour-equipment.jpg",
-          "sha256": "da7793f2af80554dc9ea596523c1140fb47470ba7af564fa57656099e747e025",
-          "caption": "smoke_tubes, periscope, hatch: matched component rigs, before left / after right."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-shared-equipment/lights-lifting.jpg",
-          "sha256": "dcb61ad4146314a2d100e7b28599aa3f1945537a82f102f9ea19b85aee102fc4",
-          "caption": "tail_lights, lifting_eye, rectangular_lights: matched component rigs, before left / after right."
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "acc0430",
@@ -5229,11 +3237,6 @@
       "rationale": "A matched full-frame comparison shows the earthwork; real builder orders show excavation and repair at normal simulation speed.",
       "source_ref": "codex/trench-realism working tree based on a89bd759bee003ee208f65ad4b8e418158994254; baseline comparison uses that exact origin/main commit",
       "sources": [
-        {
-          "file": "changelog/unreleased/trench-realism/comparison.jpg",
-          "sha256": "35e17a4463f4a7708fbee7f6ef2ec7e461c138f75f00af737bfd56e587a573fa",
-          "caption": "Matched network at seed 3, time 2 s; complete frames scaled from 1600x900 to 1280x720."
-        },
         {
           "file": "changelog/unreleased/trench-realism/digging.webm",
           "sha256": "cf115bbc6fe8bbcd994bdc71144c234919b486dec4ab5c17416bb155f0cc5e3b",
@@ -5307,21 +3310,6 @@
           "file": "changelog/unreleased/mountain-clouds/native-tour.jpg",
           "sha256": "69b29314285d321ae26b5058f8bc150c84e9bb541ae5bc5d7e0a26ed6e0c0038",
           "caption": "Daylight poster from the encoded clip."
-        },
-        {
-          "file": "changelog/unreleased/mountain-clouds/native-tour.json",
-          "sha256": "1c0ffeeadbab7aae0983ab117adf9da58aebf87122e26f3974ff4a375922feef",
-          "caption": "Capture camera, timing, settings, source revision and encoding provenance."
-        },
-        {
-          "file": "changelog/unreleased/mountain-clouds/comparison.jpg",
-          "sha256": "7df1d3b270fa6cac4787d62ecd79b79a0ece89ab71622ad44a188956c4ef41dc",
-          "caption": "Matched seed 3, daylight, Forward+, High, FOV 55, focus 0,80,0, distance 1250, pitch -10, yaw 0.7; opening native motion frames. Before b88b49d8 has a projecting shelf; after a5933f2c joins shoreline, seabed and shading. Uncropped 1280x720 frames resized side by side."
-        },
-        {
-          "file": "changelog/unreleased/mountain-clouds/performance.json",
-          "sha256": "2f919c6bd2a03a2b5387adfbd6edc2f134c8d3aaea2c996ce395e2d037b84d25",
-          "caption": "Earlier cloud-only interleaved measurements, before the coastal buffer and reframing; inconclusive under competing graphics load."
         }
       ],
       "output": "changelog/unreleased/mountain-clouds/native-tour.jpg",

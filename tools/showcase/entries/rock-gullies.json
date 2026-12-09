@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/rock-gullies/comparison.jpg",
       "sha256": "652b3089c1b9d8117056b2ee6cd307d2cc891e1830442cfe0e69c8f404caa365"
-    },
-    {
-      "file": "changelog/unreleased/rock-gullies/capture.json",
-      "sha256": "dc698084ce53614e1c1c273ae2be727718fbdb7c5b37c20b9fc0fe79f51c170a"
     }
   ],
   "output": null

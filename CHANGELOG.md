@@ -5737,27 +5737,11 @@ Sunlight thrown back off walls, roofs and roads now lights what faces them, in t
   on a fast graphics card (at 1600x900 on an RTX 3090, about a third of a millisecond on High; Medium less).
 - The browser version draws without it.
 
-![Midday, inside a roofless ruin: the foot of the shaded wall glows warm with light off the sunlit floor, fading up the wall (off above, on below)](changelog/v2.0.1/bounce-light/midday.jpg)
-
-![The same, bounce light only (on minus off, four times brighter): it climbs the walls from the floor](changelog/v2.0.1/bounce-light/midday-light.jpg)
-
-![Golden hour, from 30 m: the shaded floor and the far wall of a ruin lift](changelog/v2.0.1/bounce-light/golden.jpg)
-
-![Golden hour, bounce light only (four times brighter)](changelog/v2.0.1/bounce-light/golden-light.jpg)
-
-![Overcast, from 30 m: the floor and the walls' feet lift, lit by the paler ground round them](changelog/v2.0.1/bounce-light/overcast.jpg)
-
-![Overcast, bounce light only (four times brighter)](changelog/v2.0.1/bounce-light/overcast-light.jpg)
-
-[Watch: The bounce light alone (brightened) while the camera pans fast: it stays on what it lights, with no smears or trails.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.1) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/pan.webm))
-
 </details>
 
 #### Furnished houses
 
 When your men go into a house and the roof lifts, the rooms are lived in: wardrobes, bookcases, kitchens, settees, desks, and a table with its chairs.
-
-![Three houses with the roof off, before and after, then each room closer](changelog/v2.0.1/furnished-houses/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5771,8 +5755,6 @@ When your men go into a house and the roof lifts, the rooms are lived in: wardro
 #### Bigger houses, on two floors, with wings
 
 Towns and farms have houses of more shapes and sizes: many of the bigger ones and most shops near the middle are on two floors, some have a wing out of the back, and farmhouses are big again.
-
-![The same houses before and after, from the front and from behind, and the town from above](changelog/v2.0.1/house-plans/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5802,8 +5784,6 @@ Rotor blades, flung bodies and flying debris smear as they would through a camer
 #### Streets with their furniture
 
 The town's streets have traffic lights (dark, with the power off), a telephone box, post boxes, an advertising column, hoardings, street names, and belongings dropped by people fleeing the fighting.
-
-![The crossroads, the square and a street corner, before and after, and the new pieces close up](changelog/v2.0.1/street-furniture/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5840,15 +5820,13 @@ A new Time passes setting lets a battle's light move on as it's fought. The sun 
   moment, and a replay shows it again exactly. Night still only changes how the battle looks: soldiers see as far
   as they did.
 
-![The same view as the clock runs: golden hour, sunset, blue hour and night.](changelog/v2.0.1/time-passes/golden-to-night.jpg)
-
 </details>
 
 ### Improved
 
 #### Follow the battlefield as it loads
 
-Desktop battles now show map-generation stages instead of waiting silently for the host. Joining also skips a redundant vehicle pathfinding grid.
+Desktop battles now show each stage of laying out the map instead of waiting silently for the host.
 
 <details>
 <summary>Explore this change</summary>
@@ -5881,8 +5859,6 @@ Bridgehead gives you time to reorganise, warns of armour and mortars, and ends w
 
 A farmstead's barn is no longer just a big house: it's weatherboarded in barn red, grey or green under a corrugated sheet roof, with a braced loft door in each gable and straw on its floor.
 
-![A farm's barn and a farmstead in the game, before and after](changelog/v2.0.1/farm-barns/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5907,12 +5883,6 @@ Trenches mix exposed soil, torn turf, damp ground and patched timber, with rough
 - Dark topsoil gives way to lighter subsoil and stony pockets, with roots, damp patches and leaf litter. Scanned dirt has close-up grain and relief; rain darkens it and spreads puddles.
 - Ragged spoil, worn firing-step edges and physical retaining boards break up the cuts. Weathered duckboards rest on bearers above the mud, and timber roofs shelter the resting bays. Joined cuts clear unsupported boards and bags from the passage.
 - Bunkers have continuous earth banks that meet the hillside and uneven soil over their roof logs. Newly placed banks clear existing grass and shrubs. The trench assault scenario now includes a rear communication route, ammunition under cord-backed camouflage netting, sandbags and anti-tank obstacles, using the existing buildable defenses.
-
-![Before and after: layered earth, broken-up timber lining and uneven spoil. Same trench, seed and camera.](changelog/v2.0.1/field-fortifications/comparison.jpg)
-
-![At trench height: dark topsoil over lighter subsoil, retaining boards and raised duckboards.](changelog/v2.0.1/field-fortifications/inside.jpg)
-
-![The trench scenario's log bunker, rear communication trench and covered ammunition position.](changelog/v2.0.1/field-fortifications/bunker.jpg)
 
 </details>
 
@@ -5979,8 +5949,6 @@ Technicals, Humvees, light strike vehicles, armed boats and Ghost Hawks now have
   - The 7.62s have a slotted flash hider and front sight.
   - The DShK has its belt rising out of its box, its rear sight, charging handle and trigger.
 - **Barrel smoke:** a gun hot from a burst goes on smoking when it stops. Thin wisps curl off the muzzle and drift away, thicker after a long burst and from a cannon.
-
-![Before and now: a technical side-on, its DShK now on a tall pedestal and firing over the cab, its gunner on the bed floor behind it; the same gun close up; the Humvee's turret, now an O-GPK with the .50 out through its front slot, from the front and from behind with the gunner in the hatch; and the technical's gun swung to the left, its gunner gone round the pedestal with it.](changelog/v2.0.1/gun-crews/comparison.jpg)
 
 </details>
 
@@ -6058,8 +6026,6 @@ Vehicle machine guns, autocannon and AA guns now elevate onto what they're shoot
 
 - **Older recordings:** battles recorded in v2.0.0 remain playable. They use their original gun direction because those recordings did not include an aim target.
 
-![Before and now, the same moments: a technical's ZU-23 firing at a helicopter overhead, a Ghost Hawk's door gun firing at a truck off to its side, a Bradley's 25 mm, and the armed motorboat, which had no gun on it at all.](changelog/v2.0.1/mounted-guns/comparison.jpg)
-
 </details>
 
 #### Rain you can see falling, and lightning you can see
@@ -6078,14 +6044,6 @@ In the rain, drops ring the puddles and burst on roofs, decks and helmets, while
 - **Lightning you can see**: every half a minute or so a forked bolt strikes somewhere ahead of you, a few hundred metres to a couple of kilometres off, flickering for a moment. The clouds around it light up and the field flashes from its side; a near strike lights it far more than a distant one. Some flashes stay inside the cloud.
 - **Thunder by its distance**: the thunder now comes as late as the bolt is far, about three seconds per kilometre, from its direction: a sharp crack close by, a low rumble from far off.
 - **Rain on the lens** (Cinematic, or with Lens flare on): when the camera looks out across the field rather than down at it, drops gather on the glass, sit and dry, and now and then one runs down, each showing the scene behind it upside down.
-
-![Rain rings running out across a puddle beside a tank, each drop's ring its own size](changelog/v2.0.1/rain-and-lightning/rings.jpg)
-
-![Drops bursting on a tank's deck, the puddles round it ringed by the rain](changelog/v2.0.1/rain-and-lightning/deck.jpg)
-
-![A house in the rain: its roof running wet, its walls and gables dry under it](changelog/v2.0.1/rain-and-lightning/house.jpg)
-
-![A strike half a kilometre off, forking as it comes down, with rain on the lens (Cinematic)](changelog/v2.0.1/rain-and-lightning/lightning.jpg)
 
 </details>
 
@@ -6115,25 +6073,11 @@ Gardens, farms, playgrounds and the armies' compounds are fenced with real kinds
   there, and they follow the ground where it slopes.
 - Chain-link and mesh are see-through and fade to a grey veil at a distance, as the real thing does.
 
-![The same street before](changelog/v2.0.1/realistic-fences/street-fences-before.jpg)
-
-![The security fence behind an HQ: chain-link on posts set in concrete, barbed wire and a razor coil on Y-arms, floodlights](changelog/v2.0.1/realistic-fences/hq-perimeter.jpg)
-
-![Barbed wire up close (four times life size): the armies' issue wire, rusted wire, new galvanised](changelog/v2.0.1/realistic-fences/barbed-wire.jpg)
-
-![The three wire finishes, strung on posts and along a farm's rails; the Rebels' improvised HQ fence; concertina obstacles, the Coalition's and the Rebels'](changelog/v2.0.1/realistic-fences/wire-and-military.jpg)
-
-![Mesh panels hung with olive scrim screen the town's supply dump](changelog/v2.0.1/realistic-fences/supply-dump-screen.jpg)
-
-![Six of the garden and field fences, each with its gate](changelog/v2.0.1/realistic-fences/fence-kinds.jpg)
-
 </details>
 
 #### Roofs that differ like a real town's
 
 House roofs are no longer all the same gable: they're pitched differently, about a third are hipped (pyramids over square houses), and some are mended with a tarp, holed, or have a skylight.
-
-![Four houses from the street, from behind and after dark, a tarp close up, a ruin after dark, and the town from above, before and after](changelog/v2.0.1/roofscapes/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6167,8 +6111,6 @@ Where a wall has come down, the rubble is a heap of broken masonry with bricks, 
 
 The shops by the town square look like shops: a painted fascia with the shop's name, a striped awning, a hanging sign, and their wares out on the pavement.
 
-![A parade of shops and a shop in town, before and after](changelog/v2.0.1/shop-fronts/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -6196,8 +6138,6 @@ Panning across a town froze the picture for a tenth to a quarter of a second eac
 #### Smoother frame rate over towns, fewer stutters
 
 Looking over the town draws about a third as much as before, so the frame rate there roughly doubles, and panning or jumping the camera seldom stalls while scenery and grass are built.
-
-![The same town views before and after: the picture is unchanged, drawn in well under half the draws](changelog/v2.0.1/smoother-towns/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6244,9 +6184,7 @@ The existing clip preserves the original framing and playback speed. Foliage par
 
 #### Better-built decks, truck bodies, launchers, lamps and aircraft stores
 
-Twenty more vehicle parts now share one detailed design across the roster: engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles, pods and engine intakes.
-
-![Matched close-ups: before on the left, after on the right. The A-10's engine fan, the T-55's glacis, the Bradley's TOW launcher, HEMTT and Zamak repair bodies, the Humvee's front, an offroad gun mount and an F-16's underwing stores.](changelog/v2.0.1/vehicle-construction-pass-2/comparison.jpg)
+Engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles and pods are more detailed across the roster.
 
 <details>
 <summary>Explore this change</summary>
@@ -6267,9 +6205,7 @@ Twenty more vehicle parts now share one detailed design across the roster: engin
 
 #### Better-built running gear, crew fittings, cranes and aircraft details
 
-Forty more vehicle parts now share one detailed design: track guards, tow cables, suspension, exhausts, searchlights, light bars, benches, tanker walkways, cranes, gun mounts, muzzle brakes, aircraft landing gear, bombs and more.
-
-![Matched close-ups: before on the left, after on the right.](changelog/v2.0.1/vehicle-construction-pass-3/comparison.jpg)
+Track guards, tow cables, suspension, exhausts, searchlights, benches, cranes, gun mounts and muzzle brakes are more detailed across the roster.
 
 <details>
 <summary>Explore this change</summary>
@@ -6292,9 +6228,7 @@ Forty more vehicle parts now share one detailed design: track guards, tow cables
 
 #### Oil drums, spare-wheel carriers and fitted windows, doors and hatches
 
-Vehicles carry proper 200-litre drums and hang their spare wheels on real carriers, and hundreds of windows, doors, hatches, sights, fuel tanks and gun mounts that were drawn by hand now use the shared, detailed versions.
-
-![Matched close-ups: before on the left, after on the right.](changelog/v2.0.1/vehicle-construction-pass-4/comparison.jpg)
+Vehicles carry proper 200-litre drums and hang their spare wheels on real carriers, and their windows, doors, hatches and fuel tanks fit properly.
 
 <details>
 <summary>Explore this change</summary>
@@ -6310,9 +6244,9 @@ Vehicles carry proper 200-litre drums and hang their spare wheels on real carrie
 
 </details>
 
-#### Lighter vehicle models
+#### Vehicles get ready faster
 
-Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same.
+Vehicle models are about 45% lighter and are ready about 38% sooner, and look the same.
 
 <details>
 <summary>Explore this change</summary>
@@ -6332,8 +6266,6 @@ Every vehicle model now has about 45% less geometry and builds about 38% faster,
 #### Tactical numbers, insignia, welds and glass
 
 Tanks and armoured vehicles carry tactical numbers and welded, chamfered armour; aircraft wear national insignia, bort numbers and exhaust soot; cars get tinted glass, pressed-metal bonnets and trim.
-
-![Matched close-ups: before on the left, after on the right. The Varsuk, Kuma, Namer, Merkava, a hatchback, a minibus, the Shikra and the Kajman.](changelog/v2.0.1/vehicle-markings-and-finish/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6355,8 +6287,6 @@ Tanks and armoured vehicles carry tactical numbers and welded, chamfered armour;
 #### Mud, stencils, car wheels and real track links
 
 Armour carries mud and dust low on its hull and running gear and stencilled numbers that change from vehicle to vehicle; US vehicles wear bumper codes; cars roll on alloys and plastic trims; Russian-style tracks have single-pin links; glass reflects the sky; helicopter rotors blur into a disc.
-
-![Matched close-ups: before on the left, after on the right. The Kuma, Abrams, Bradley, Kamysh, Merkava, Marshall, an SUV and a minibus.](changelog/v2.0.1/vehicle-mud-wheels-and-tracks/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6382,8 +6312,6 @@ Armour carries mud and dust low on its hull and running gear and stencilled numb
 #### Rotor discs, rusted wrecks and each crew's own kit
 
 A helicopter's rotor reads from above as a soft disc instead of a pale ring; burnt-out hulks and gutted cars turn to rust, ash and soot instead of black shapes; trucks and armour carry their own crew's load and tarps; hulls, bonnets and cabins get edges that catch the light.
-
-![Matched studio views: before on the left, after on the right. A supply helicopter and the Blackfish in flight, a Marshall wreck, a burnt-out car, the Hunter's bonnet, and two Zamak ammo trucks.](changelog/v2.0.1/vehicle-rotors-wrecks-and-kit/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6422,15 +6350,11 @@ A destroyed vehicle now burns out properly: the fire spreads over the whole hull
   the dirt, some flung clear, and the tail rotor is usually gone. A helicopter that spun in lies rolled onto its side
   with its nose dug in; one that autorotated to a heavy landing sits slumped on its belly.
 
-![The same two shoot-downs before (top) and after (bottom): a spin-in and a heavy landing, close up and from the commander's camera.](changelog/v2.0.1/vehicle-wrecks/helicopter-crash.jpg)
-
 </details>
 
 #### Meter boxes, air conditioners and house numbers on the walls
 
 House walls now carry the things real ones do: meter boxes, outside taps, air conditioners, satellite dishes, and by the front door a number, a letterbox and a mat.
-
-![A house from the front corner and a street of houses, before and after](changelog/v2.0.1/wall-fittings/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6444,8 +6368,6 @@ House walls now carry the things real ones do: meter boxes, outside taps, air co
 #### Walls that have seen the war
 
 Town walls carry the marks of the fighting and the weather: bullet strikes, shell hits blown through to the brick, soot over burned-out windows, rain streaks, and windows taped, boarded or sandbagged.
-
-![The same house and street from the same cameras, before and after](changelog/v2.0.1/war-worn-walls/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6462,8 +6384,6 @@ Town walls carry the marks of the fighting and the weather: bullet strikes, shel
 #### Roofs that have weathered
 
 Tiled roofs grow moss and lichen, and flat roofs carry rain stains, patched membrane, moss along their parapets and vent pipes, so the town from above looks lived under for years.
-
-![Tiled and flat roofs, and the town from above, before and after](changelog/v2.0.1/weathered-roofs/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6487,10 +6407,6 @@ Broadleaf trees and two mature fir shapes use scanned trunks and branches, with 
 
 Small tortoiseshell butterflies flutter near the undergrowth in daylight and golden-hour weather. Rain and the Wildlife setting hide them without rearranging the surrounding plants. The new ground details follow the terrain and avoid roads, buildings, water and barren slopes. They add no obstacles or cover, and follow grass quality; the forest soil remains with grass disabled.
 
-![Before above, after below: a generated woodland at eye level (left) and the forest floor (right). Each pair uses the same seed and camera, captured from the parent revision and the updated game.](changelog/v2.0.1/woodland-life/comparison.jpg)
-
-![Weathered wood, bracken and forest soil, young pines and shrubs, and the canopy in golden-hour light.](changelog/v2.0.1/woodland-life/details.jpg)
-
 </details>
 
 ### Fixed
@@ -6507,9 +6423,9 @@ The Windows installer unpacks the game in seconds instead of sitting on a stuck 
 
 </details>
 
-#### Make the GPU benchmark clear about Time passes
+#### The graphics benchmark is clear about Time passes
 
-The stationary GPU benchmark now marks Time passes as unmeasured instead of implying that it can price a moving sky while the battle clock is held.
+The graphics benchmark now marks Time passes as not measured, instead of suggesting the moving sky costs nothing.
 
 <details>
 <summary>Explore this change</summary>
@@ -6584,8 +6500,6 @@ Helicopter gear hangs from the fuselage, every gun shows a dark bore, armoured c
 
 A new Cinematic graphics preset: a sky worked out from real sunlight scattering, shadows from fires and flares, sun shafts, lens flare, eye adaptation and a film look. Close-up shadows are sharper on every preset from Medium up.
 
-![The same camera, seed and moment on Ultra (left) and Cinematic (right): looking into a dawn sun, a night battle round burning wrecks, golden hour; and a tank barrel's shadow close in on High, with adaptive shadows off and on.](changelog/v2.0.0/cinematic-lighting/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -6630,8 +6544,6 @@ F9 holds a solo battle or a replay still, puts the interface away and frees the 
   never touched.
 - Every key is in **Settings → Controls**, under Photo mode.
 
-![The picture it saved: no panel, drawn at twice the resolution and scaled down](changelog/v2.0.0/photo-mode/picture.jpg)
-
 </details>
 
 #### Command by intent: hand squads to your XO
@@ -6663,8 +6575,6 @@ click the place (drag toward the enemy to set the front), and the squads are you
   free).
 - Co-commanders delegate and take back the same way, and every allied player sees the XO's tasks.
 
-![The same platoon told to hold a sector: dug in across it, the sector's forward edge drawn on the ground, and the Delegate page of the orders open.](changelog/v2.0.0/command-by-intent/hold-sector.jpg)
-
 </details>
 
 #### Heat haze
@@ -6690,8 +6600,6 @@ Turn it on by itself under **Settings > Lighting & Look > Camera and lens > Heat
 
 A helicopter shot down in the air no longer vanishes into a pile of rubble below: it spins in or autorotates to a crash, and its burning wreck lies where it hit.
 
-[Watch: Two Ghost Hawks shot down at 16 m, before (top) and after (bottom), at normal speed. The near one loses its tail rotor and spins in; the far one autorotates to a heavy landing. The yellow lines trace their paths.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-crashes/crash.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -6709,8 +6617,6 @@ A helicopter shot down in the air no longer vanishes into a pile of rubble below
 #### Houses that look lived in, and lamplight at night
 
 Curtains, blinds and nets hang in the windows, flowers sit on sills, lanterns hang by front doors and aerials stand on roofs. Inside are painted walls, pictures, shelves and rugs, and at dusk and at night lamps glow behind a third of the windows.
-
-![Matched before and after: a house under the same studio camera by day, with its roof off as when your men are inside, and by night; then a house in the town on the same seed and camera.](changelog/v2.0.0/lived-in-houses/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6744,10 +6650,6 @@ The waterline view follows the wake from the stern quarter. It keeps the horizon
 
 From the cargo door, look down past the landing gear and watch the sling load separate from its shadow. Wheels stop throwing dust once clear of the ground. Spinning rotors show a soft sweep for each blade. On the RHIB, the starboard camera looks past the console toward the other boats.
 
-![Six positions on the ridge. The low track view follows the suspension, the barrel view looks back toward the turret, and the roof camera stays beside the mounted gun.](changelog/v2.0.0/object-cameras/views.jpg)
-
-[Watch: The same lift in both views. On the right the rotor turns against the sky and the Humvee clears its shadow below.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/sling-sky.webm))
-
 </details>
 
 #### Standing orders for squads, soldiers and vehicles
@@ -6774,8 +6676,6 @@ Tell a squad or one soldier to get down or hold their fire, tell a tank what to 
   dismount them (U) or the vehicle moves on and stops again; if it's badly hit, everyone bails out.
 - Every order sticks until you change it, through moves and attacks, and the command card shows what's in force.
 
-![An IFV carrying two squads: smoke salvoes left, dismount everyone, half, or one squad, and its fire and target orders](changelog/v2.0.0/standing-orders/vehicle-orders.jpg)
-
 </details>
 
 #### A Field Manual on the website, over the menus' living map
@@ -6795,19 +6695,6 @@ The website sits on the menus' topographic map now. Home always shows the game o
 - Fixed: a page you hadn't opened yet, such as your profile, could fail to load in a tab left open across a website update. That tab now reloads onto the new version.
 - Old Vehicles links open the Manual's Vehicles.
 
-![Buildings, squads, soldiers, weapons and fire missions have the game's own figures and 3D model, as vehicles do.](changelog/v2.0.0/website-home-and-manual/buildings.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Website layout comparison at 1600 x 900, the rank guide. Before: the live website on 11 November 2026, on a still picture of the map. After: the same page on the living map, quieter behind the text. Viewport captures, not gameplay comparisons.
-
-![Before: old changelog layout](changelog/v2.0.0/website-home-and-manual/before.jpg)
-
-![After: new changelog layout](changelog/v2.0.0/website-home-and-manual/after.jpg)
-
 </details>
 
 ### Improved
@@ -6822,10 +6709,6 @@ Ride beside the tracks, look down the barrel or watch through the periscope in a
 <summary>Explore this change</summary>
 
 A glancing round rings against the hull. The barrel recoils when the gun fires, and individual tread pads leave prints on soft ground. Select a tank and press F10 to cycle its views.
-
-![The same turn before (left) and after (right), with the ground enlarged below. Separate tread pads press into the soil.](changelog/v2.0.0/abrams-on-the-ridge/track-prints.jpg)
-
-[Watch: The same 2.5 seconds of the knockout in both cuts. On the right, hot folds rise through the engine grille and darken into the plume.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/grille-fire.mp4))
 
 </details>
 
@@ -6859,8 +6742,6 @@ Listen from the harbour and the engine grows louder as the aircraft passes, then
 
 The log, fire missions and squad names on the map stay legible over sunlit grass, sand and smoke, and the log no longer slides under the observer's bar.
 
-![The same moments before and after: the message log, the order of battle and the fire missions over bright ground](changelog/v2.0.0/battlefield-legibility/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -6891,20 +6772,9 @@ Select a boat and press F10 to reach Stern quarter. The horizon stays level as t
 
 [Watch: The same harbour pass from Waterline on the left and Stern quarter on the right. Watch where the first splash breaks above the cabin.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/harbour.webm))
 
-<details>
-<summary>Explore this change</summary>
-
-
-
-[Watch: One pass at the same moment. The bow view on the left shows the patrol ship. From the bridge roof on the right, the smaller boat and its wake pass below the rail.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/bridge.webm))
-
-</details>
-
-#### Buildings built from shared parts
+#### Better-built houses, huts and defences
 
 Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones.
-
-![Matched before and after: a house in the town on the same seed and camera, then a house, the barracks and the factory under the same studio camera.](changelog/v2.0.0/building-shared-construction/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -6927,8 +6797,6 @@ Houses, huts, sheds and defences now share one set of walls, roofs, windows, doo
 - None of this changes cover, collision or sight lines. House walls build in about the same time as before
   with fewer meshes.
 
-![The shared parts on their own: wall finishes, roofs, windows, doors, shutters, rainwater goods, plant, masts, stores and wire.](changelog/v2.0.0/building-shared-construction/components.jpg)
-
 </details>
 
 #### Cloud shadows fall on everything
@@ -6948,8 +6816,6 @@ The drifting shade of the clouds now darkens soldiers, vehicles, buildings, tree
 - **In the browser** the clouds now shade the ground too (they never did there before), and everything on it.
 - **Graphics setting:** *Cloud shadows on everything*, on from the High preset up. Off, only the ground, grass and
   bushes darken, as before.
-
-![The same moment with the new setting off (as before) and on: in the cloud's shade, the tank and the walls of the house now darken with the ground around them.](changelog/v2.0.0/cloud-shadows-on-everything/comparison.jpg)
 
 </details>
 
@@ -6972,15 +6838,6 @@ Close-up riflemen now use the character and animations included with Frontline a
 
 ![Coalition riflemen in the casualty drill with the bundled SWAT kit](changelog/v2.0.0/default-swat-riflemen/after.jpg)
 
-<details>
-<summary>Explore this change</summary>
-
-
-
-![The same drill previously used the procedural infantry models](changelog/v2.0.0/default-swat-riflemen/before.jpg)
-
-</details>
-
 #### Water impacts fall back into the harbour
 
 Tall sheets of spray rise beside boats and fall back into the spreading foam.
@@ -6994,17 +6851,11 @@ The slower spray stays near the surface while the faster sheets rise above it. W
 
 Fast boats leave a widening patch of churned water behind their motors. The bow wave starts close to the hull as the boat turns.
 
-[Watch: Watch the stern of the boat crossing the bow. The earlier wake on the left leaves two thin trails. On the right the motors turn up a broadening patch of foam.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/wake.webm))
-
-[Watch: The same boat from the bridge roof. On the left a straight foam edge leads the bow and a brown disc flashes over the water. On the right the wake builds along the hull and the sea stays visible through the flash.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/bow-foam.webm))
-
 </details>
 
 #### Helicopters fly like helicopters
 
 Helicopters tilt into every change of speed, bank round turns, climb away from the pad and come down a glide path into a low hover, throwing up dust as they land.
-
-[Watch: The same transport flight from a helipad beside a base, with a change of destination eight seconds in, before (top) and after (bottom), at normal speed. The yellow line traces the flight path, with a drop line to the ground every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-flight-realism/flight.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -7040,10 +6891,6 @@ Military bodies gain clearer camouflage and worn panel edges. Truck canopies now
 - HEMTT, Zamak and Tempest troop canopies share draped cloth bays with sewn hems. Tied cargo covers also gain perimeter hems.
 - Panel construction follows the material: folded edges and fasteners for metal, hems and stitching for fabric, moulded edges for rubber and plastic, and seals for glass.
 - These are shared construction and finish improvements; unique vehicle silhouettes remain authored separately.
-
-![Before: the same truck with low-contrast mottling and a rigid canopy shell.](changelog/v2.0.0/military-body-panels/zamak-before.jpg)
-
-![Shared construction examples: folded metal, sewn fabric, moulded rubber and plastic, wood and sealed glass.](changelog/v2.0.0/military-body-panels/panels.jpg)
 
 </details>
 
@@ -7090,8 +6937,6 @@ Coastal maps continue through a broad water channel to the distant ranges. The s
 
 Choose **Mountain clouds** in Graphics: Off, Low, Medium, High or Ultra. Standard presets select matching detail levels; browsers start at Low. Reduced motion stops the clouds drifting. Higher settings take more samples through each cloud; performance depends on the view and graphics card.
 
-![Matched wide view before and after the shoreline repair: the near coast continues into the scenery without the projecting shelf or straight colour boundary.](changelog/v2.0.0/mountain-clouds/comparison.jpg)
-
 </details>
 
 #### Burning pickups keep their paint beyond the bonnet
@@ -7125,17 +6970,6 @@ Scan a compact release overview, open a change for its lead image or clip, then 
 
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Website layout comparison at 1440 x 1000. Before: the live website on 11 November 2026. After: the revised local page using the same v1.0.13 release content. Viewport captures, not gameplay comparisons.
-
-![Before: old changelog layout](changelog/v2.0.0/readable-release-notes/before.jpg)
-
-![After: new changelog layout](changelog/v2.0.0/readable-release-notes/overview.jpg)
-
-</details>
-
 #### Ride behind the RHIB’s helmsman
 
 Both launches have a driver at the controls. Press F10 on a selected RHIB to look over the helmsman’s right shoulder.
@@ -7161,10 +6995,6 @@ Individual shoes wrap around the road wheels as the Abrams, T-55 and Bradley cro
 The inner and outer tracks travel different distances through a turn. On both tanks, the main barrel slides back into its mount when it fires, while the suspension absorbs the kick. The T-55’s upper run sags between the wheels, and the two tanks have distinct engine notes.
 
 Tracked vehicles stir a low trail of dust as the shoes lift off the road.
-
-![The previous wheel faces and track shoes on the same slope.](changelog/v2.0.0/ridge-duel/before.jpg)
-
-![Stamped road wheels and hinged tread shoes in the same climb.](changelog/v2.0.0/ridge-duel/after.jpg)
 
 </details>
 
@@ -7205,8 +7035,6 @@ Steep rock faces, on the hills and the distant mountains, are cut by gullies tha
 
 Battlefield valleys roll instead of lying flat, hills climb out of the ground through stony shoulders and branching gullies, and meadows change with the land: lush in hollows and by the water, dry on crests.
 
-![The same views before and after (seed 3, day): the whole valley, a hill above the river, and a rock knob by a pond.](changelog/v2.0.0/rolling-valleys-and-meadows/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -7222,9 +7050,7 @@ Battlefield valleys roll instead of lying flat, hills climb out of the ground th
 
 #### Better-built guns, sights, hatches and lights across the roster
 
-Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights now share one detailed design per part, used by every vehicle that carries them.
-
-![Matched close-ups: before on the left, after on the right. Abrams and Bradley turrets, Varsuk reactive armour, the Hunter's weapon station, HEMTT fenders and fuel tank, and the Kajman's rotor mast and exhausts.](changelog/v2.0.0/shared-guns-and-turret-fittings/comparison.jpg)
+Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights are more detailed on every vehicle that carries them.
 
 <details>
 <summary>Explore this change</summary>
@@ -7245,9 +7071,7 @@ Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, ex
 
 #### More convincing vehicle construction
 
-Truck cabins, tanker bodies, windows, steps and recovery equipment have more fitted detail, with shared construction carrying improvements across related vehicles.
-
-![Matched close-ups: before on the left, after on the right. Cab frames, tanker ends, recovery winches, helicopter glazing and rocket tubes, aircraft intakes, and boat seating.](changelog/v2.0.0/shared-vehicle-construction/construction.jpg)
+Truck cabs, tanker bodies, windows, steps and recovery gear have more fitted detail.
 
 <details>
 <summary>Explore this change</summary>
@@ -7271,8 +7095,6 @@ The cable moves with the helicopter’s belly as it banks. The straps have width
 
 The cargo-door view follows the vehicle through the helicopter’s turns. When the straps come off, the camera looks back along its original sightline.
 
-[Watch: Watch the Nyx as it swings across the bridge. The older door camera is on the left. The new view follows the hull on the right.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/sling-load-straps/cargo-door.webm))
-
 </details>
 
 #### Trenches dug, used and repaired
@@ -7293,15 +7115,11 @@ Crews dig usable trenches in stages, with sloped entrances, fire steps and rear 
 
 The defensive-battle scenario now carries its trench line across both flank emplacements.
 
-![The same trench network before and after: irregular earthwork, fire steps and recessed rear bays.](changelog/v2.0.0/trench-realism/comparison.jpg)
-
 </details>
 
-#### Shared antennas, mirrors and hollow gun barrels
+#### Swaying antennas, real mirrors and hollow gun barrels
 
-Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves.
-
-[Watch: Controlled motion comparison: rigid reference on the left, movement-responsive antenna on the right. Forward, lateral and reverse inputs are followed by settling.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/antenna-motion.webm))
+Radio whips sway on spring mounts, mirrors have housings and reflect, and the big tank and artillery guns have open muzzles and segmented sleeves.
 
 <details>
 <summary>Explore this change</summary>
@@ -7313,19 +7131,11 @@ Vehicle radio whips gain spring mounts, mirrors gain housings and reflective fac
 
 - Nearby visible antennas trail travel and react to acceleration and braking, then settle when stopped. Distant/hidden antennas skip motion updates.
 
-![Combined before/after: hollow barrel, rear-view mirror and spring-mounted antenna.](changelog/v2.0.0/vehicle-antennas-mirrors-barrels/details.jpg)
-
-![Combined comparison of 19 representative vehicles; before is left and after is right within each pair.](changelog/v2.0.0/vehicle-antennas-mirrors-barrels/vehicles.jpg)
-
-![Shared construction: antenna, mirror face and back, and hollow barrel.](changelog/v2.0.0/vehicle-antennas-mirrors-barrels/components.jpg)
-
 </details>
 
-#### Better-built vehicle equipment
+#### Better-built vehicle gear
 
-Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware.
-
-![Matched component close-ups: before on the left, after on the right. These shared builders supply the equipment on multiple vehicle designs.](changelog/v2.0.0/vehicle-detail-40/details.jpg)
+Containers, chassis rails, pallets, winches and the fixings that hold them are more convincing.
 
 <details>
 <summary>Explore this change</summary>
@@ -7336,11 +7146,9 @@ Shared vehicle equipment gains formed container shoulders, open chassis rails, f
 
 </details>
 
-#### Round headlights with fitted optical detail
+#### Round headlights with a real lens
 
-Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards.
-
-![Hunter, Zamak and Qilin close-ups: before on the left, shared headlight detail on the right. Matched camera and lighting.](changelog/v2.0.0/vehicle-round-headlights/comparison.jpg)
+Round headlights have a fitted rim, a shallow reflector and a ribbed lens on 19 kinds of vehicle.
 
 <details>
 <summary>Explore this change</summary>
@@ -7353,7 +7161,7 @@ Round headlights now have a fitted rim, shallow reflector and ribbed lens detail
 
 #### Recessed grilles, open exhausts and sewn vehicle stowage
 
-Military trucks gain deeper radiator grilles and hollow exhaust outlets. Shared rubber mudflaps and strapped canvas bags replace simple blocks across vehicle families.
+Military trucks have deeper radiator grilles and open exhausts, and rubber mudflaps and strapped canvas bags replace plain blocks.
 
 ![After: a recessed radiator core behind angled slats, and a soot-lined open exhaust above the cab.](changelog/v2.0.0/vehicle-service-fittings/hemtt-after.jpg)
 
@@ -7366,21 +7174,11 @@ Military trucks gain deeper radiator grilles and hollow exhaust outlets. Shared 
 - Padded stowage across NATO, CSAT and independent vehicles shares softened canvas shells, sewn welts, straps and buckles. Slammer and Scorcher storage supports become shallow trays so the bags are visible.
 - The shared parts join existing material batches and keep their vehicle's animation pivots.
 
-![Before: the same HEMTT cab, camera and lighting on main before this change.](changelog/v2.0.0/vehicle-service-fittings/hemtt-before.jpg)
-
-![After: padded bags and straps are visible on shallow storage trays.](changelog/v2.0.0/vehicle-service-fittings/slammer-after.jpg)
-
-![Before: solid storage blocks conceal the Slammer’s bags.](changelog/v2.0.0/vehicle-service-fittings/slammer-before.jpg)
-
-![Shared builders: framed radiator grille, hollow exhaust, clamped rubber mudflap and padded canvas stowage.](changelog/v2.0.0/vehicle-service-fittings/fittings.jpg)
-
 </details>
 
-#### Shared vehicle baskets, guards and equipment
+#### Stowage baskets, sprockets and guards on vehicles
 
-Vehicle equipment gains open stowage baskets, toothed sprockets, fitted panels and shared construction for aircraft, truck and marine fittings.
-
-![Matched close-ups, before left and after right: Abrams basket and storage, Hunter bumper and light guards, Tigris radar and gun mounts. Small hardware is most visible up close.](changelog/v2.0.0/vehicle-shared-assemblies/comparison.jpg)
+Vehicles carry open stowage baskets, toothed sprockets and fitted panels and guards.
 
 <details>
 <summary>Explore this change</summary>
@@ -7391,11 +7189,9 @@ The pass also moves more doors, windows, grilles, bins, steps, seats and exhaust
 
 </details>
 
-#### Shared vehicle equipment with more convincing construction
+#### Detailed cans, periscopes, hatches and lights on vehicles
 
-Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them.
-
-![Jerrycans, sealed ammo cans and tow shackles. Matched construction rigs: before left, after right.](changelog/v2.0.0/vehicle-shared-equipment/stowage-recovery.jpg)
+Fuel and ammo cans, shackles, smoke launchers, periscopes, hatches, tail lights and headlights are more detailed on every vehicle that carries them.
 
 <details>
 <summary>Explore this change</summary>
@@ -7405,10 +7201,6 @@ Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, l
 - Periscopes gain sealed glass and protective lips; closed round hatches gain gaskets, hinge pins and open handles.
 - Tail lights and rectangular headlights gain ribbed optical detail. Matching civilian round and fog lamps also use the shared round-headlight construction.
 - Vehicle-specific silhouettes, guards, mounts and special equipment are retained. These details are most visible up close; lamps remain unlit, and wrecks lose intact optical surfaces.
-
-![Smoke tubes, periscope heads and closed round hatches. Matched construction rigs: before left, after right.](changelog/v2.0.0/vehicle-shared-equipment/armour-equipment.jpg)
-
-![Tail lights, lifting eyes and rectangular headlights. Matched construction rigs: before left, after right.](changelog/v2.0.0/vehicle-shared-equipment/lights-lifting.jpg)
 
 </details>
 
@@ -7453,8 +7245,6 @@ The website downloads far less: the 3D models wait to be asked for, phones skip 
 #### Ground cover is ready when the camera arrives
 
 Camera cuts and turns show nearby grass, shrubs and scenery on the first frame. The game prepares neighbouring terrain outside the view as you play.
-
-[Watch: The same helicopter pickup from the same camera. Previously (left), bushes filled in during liftoff. The updated view (right) opens with the meadow in place.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/camera-visible-scenery/comparison.webm))
 
 #### Landing boats stay visible at the beach
 
@@ -7507,7 +7297,7 @@ On Mac, move Frontline out of the disk image into a writable Applications folder
 
 #### Steadier gameplay recordings
 
-Movie recordings now hold their framing when the pointer rests at the edge of the screen. New battles also respect your edge-scrolling preference from the first frame.
+Recordings hold their framing when the pointer rests at the edge of the screen, and new battles respect your edge-scrolling setting from the start.
 
 #### See which vehicle the helicopter will lift
 
@@ -7541,11 +7331,9 @@ The initial click stays the centre of the strike. A click without dragging keeps
 
 ### New
 
-#### Playable character animation playground
+#### Walk a soldier yourself in the animation playground
 
 Walk the SWAT preview over varied terrain, work, reload and inspect every available animation.
-
-![Work with the rifle slung on the playable terrain course](changelog/v1.0.13/character-playground/playground.png)
 
 <details>
 <summary>Explore this change</summary>
@@ -7558,11 +7346,9 @@ Double-click `Character Playground.cmd` in the checkout. This local tool require
 
 ### Improved
 
-#### Animation review queue
+#### Review soldier animations in a viewer
 
-Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes.
-
-![Source clips and gameplay cases have separate saved approval decisions.](changelog/v1.0.13/animation-review/review.jpg)
+A viewer for every soldier animation clip, where each can be approved or noted.
 
 <details>
 <summary>Explore this change</summary>
@@ -7591,23 +7377,11 @@ Explosions strike with a brief flash, a low rush of dust and a layered crack, ru
 
 These clips contain real engine audio recorded with the picture. They are controlled effect demonstrations, not combat performance benchmarks. The original PR's other recordings remain available in its rolling-dust entry.
 
-[Watch: Rightmost A-10 target at the same game time. The lower wreck lands once and stays beside its impact mark.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/wreck-landing.webm))
-
-[Watch: Sandbag-height view. Compare the low dust behind the middle of the wall at 2 s and 10 s. The upper cloud rises over the bags in both takes.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/cover.webm))
-
-[Watch: A shell lands beside a sandbag position. Watch the darker soil spread at ground level and the upper dust drift with the wind. Recorded in the game at 24 fps with sound.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/world.webm))
-
-[Watch: After, with sound: grenade at 1 second, HE at 5 seconds and fuel at 9 seconds. Unmute to hear the actual game mix. Controlled range, 30 fps, normal speed.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/after.webm))
-
-[Watch: Before this refinement, with sound: the same range, camera, seed and event timing at PR revision 3fced130. Unmute to compare the original reports.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/before.webm))
-
 </details>
 
-#### Bundled infantry character and animations
+#### The SWAT soldier comes with the game
 
-The optional SWAT character and its animations now travel with Frontline instead of requiring local asset downloads.
-
-![SWAT and rifle rendered from the runtime bundle in a checkout with no source assets.](changelog/v1.0.13/bundled-infantry/runtime.jpg)
+The optional SWAT soldier and his animations now ship with Frontline, with no extra download.
 
 <details>
 <summary>Explore this change</summary>
@@ -7616,11 +7390,9 @@ The SWAT character, 262 animation scenes, textures and rifle are bundled as comp
 
 </details>
 
-#### Captured rifle strikes and ladder climbing
+#### Soldiers strike with the rifle and climb ladders
 
-SWAT rifle strikes and watchtower climbing use captured motion, with smoother activity and weapon transitions.
-
-[Watch: Shared gameplay renderer: armed idle, captured rifle strike, recovery, ladder cycle and drawing the rifle again.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-infantry-actions/actions.mp4))
+Rifle-butt strikes and watchtower climbing use motion-captured animation and blend smoothly into other actions.
 
 <details>
 <summary>Explore this change</summary>
@@ -7631,17 +7403,11 @@ Activities blend from the previous pose, and the support hand returns gradually 
 
 Eleven additional animation clips are bundled with the optional SWAT character. The single-person carrying family and turning door kick are available in the inspector; they do not replace the game's two-person stretcher or low grenade kicks.
 
-![A soldier follows the watchtower's rear ladder and steps through its platform opening.](changelog/v1.0.13/captured-infantry-actions/ladder.jpg)
-
-![Before: the soldier ascended inside the tower instead of following the ladder. Baseline fixture omits terrain textures.](changelog/v1.0.13/captured-infantry-actions/ladder-before.jpg)
-
 </details>
 
-#### Captured injury motion and safer prone practice
+#### Wounded soldiers limp and stagger
 
-The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall.
-
-[Watch: SWAT limping, dazed recovery and return to armed idle in the shared animation test scene.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/injured.webm))
+The SWAT soldier limps and staggers with motion-captured animation, and makes room before lying down beside a wall.
 
 <details>
 <summary>Explore this change</summary>
@@ -7653,15 +7419,11 @@ The optional infantry preview uses captured limping and dazed motion, and the pl
 
 These archived fixture recordings predate the later foot-plant correction. The separate steadier-foot-plants entry shows that correction. They demonstrate motion and recovery, not multiplayer or frame-rate performance.
 
-[Watch: The playground backs away from a wall, settles, then lowers into prone.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/prone-wall.webm))
-
 </details>
 
-#### Captured kneeling and crouched grenade throws
+#### Realistic kneeling and crouched grenade throws
 
-The optional imported rifleman uses captured stationary stance changes and a crouched throw.
-
-[Watch: Controlled preview: kneeling, crouched throw, standing, crouched movement and stopping.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-kneel/actions.mp4))
+The SWAT soldier kneels, stands and throws grenades from a crouch with motion-captured animation.
 
 <details>
 <summary>Explore this change</summary>
@@ -7670,17 +7432,11 @@ Locally installed rifle stand/kneel clips now supply stationary stance changes. 
 
 These optional source assets remain local. The recording uses the shared game controller in a controlled fixture; it does not demonstrate battlefield performance, uneven-terrain or multiplayer validation.
 
-![Before: crouched idle using the captured walk phase and contact correction, without the new stance pair.](changelog/v1.0.13/captured-kneel/before.jpg)
-
-![After: stationary captured kneeling pose with rifle grips and foot contacts.](changelog/v1.0.13/captured-kneel/after.jpg)
-
 </details>
 
-#### Captured rifle crawl and prone actions
+#### Realistic crawling and prone actions
 
-The optional imported rifleman uses captured crawling, stops and prone actions.
-
-[Watch: Controlled preview: prone entry, forward and backward crawl, and stops.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/prone.mp4))
+The SWAT soldier crawls, stops and acts lying down with motion-captured animation.
 
 <details>
 <summary>Explore this change</summary>
@@ -7689,15 +7445,11 @@ Locally installed Mixamo prone clips replace procedural crawling and the frozen 
 
 The optional assets remain local; installations without them retain the fallback. Prone magazine timing still needs clip-specific calibration. These fixed-step recordings show a controlled animation fixture, not battlefield performance or uneven-terrain validation.
 
-[Watch: Controlled preview: prone firing, reload, grenade throw and kneeling recovery.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/actions.mp4))
-
 </details>
 
-#### Steadier foot plants and a restrained rifle hop
+#### Steadier feet and a calmer rifle
 
-The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles.
-
-[Watch: Controlled wall fixture: back away at 1 s, plant both boots, then lower into prone. Local SWAT assets; captured at 36b6f0b.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/backstep.webm))
+The SWAT soldier's boots stay planted, his rifle bobs less as he moves, and he has relaxed idle poses.
 
 <details>
 <summary>Explore this change</summary>
@@ -7708,19 +7460,11 @@ With the new local Mixamo clips installed, the playground uses a lower rifle hop
 
 These recordings show controlled local fixtures. The source assets remain local evaluation files; this does not bundle them for other installations or certify paired casualty handling, vehicle interactions or every battlefield transition.
 
-![Before: acquiring foot contact pulls the corrected boot toward the source animation.](changelog/v1.0.13/foot-plants-and-rifle-hop/before.jpg)
-
-![After: contact anchors at the corrected boot position. Matched wall-backstep fixture.](changelog/v1.0.13/foot-plants-and-rifle-hop/after.jpg)
-
-[Watch: Three-second playground hop: watch the rifle grips through takeoff and landing. This is not a new battlefield ability.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/jump.webm))
-
-[Watch: Chat 0-7 s, laugh 7-14 s, stretch 14-21 s and armed lookout 21-28 s; each returns to rifle idle.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/idles.webm))
-
 </details>
 
-#### Infantry animation and impact preview
+#### A motion-captured rifleman (preview)
 
-An optional skinned rifleman preview adds captured movement, grounded feet, rifle grips and physical hit reactions. Soldiers make room before going prone beside walls.
+An optional rifleman with motion-captured movement, planted feet, a two-handed rifle grip and real hit reactions. Soldiers make room before going prone beside walls.
 
 [Watch: Archived battle fixture: a server-controlled soldier backs clear of the wall, settles, then lowers into prone. Local imported assets; recorded before the later foot-plant correction.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/wall-to-prone.webm))
 
@@ -7737,27 +7481,11 @@ An optional skinned rifleman preview adds captured movement, grounded feet, rifl
 - The local rifle can be baked into a binary game resource with its textures embedded, preserving weapon grips and magazine handling without loading the original rifle FBX at runtime.
 - The SWAT preview now uses a Mixamo source rig and crouch-walk cycle. Its animation viewer also discovers locally installed Rifle 8-Way Locomotion and Pro Rifle packs, plus the prone-to-kneel transition.
 
-![The earlier procedural rifleman](changelog/v1.0.13/infantry-animation/before.jpg)
-
-![The optional imported rifleman after stepping back to clear the wall](changelog/v1.0.13/infantry-animation/after.jpg)
-
-![The optional riflemen moving into cover in an actual battle](changelog/v1.0.13/infantry-animation/movement.jpg)
-
-![A rifleman digs during a sandbag construction order](changelog/v1.0.13/infantry-animation/digging-game.jpg)
-
-![A quiet-sector smoking idle, with the rifle slung](changelog/v1.0.13/infantry-animation/smoking-game.jpg)
-
-![A staged blast demonstrates physical falls and dropped weapons](changelog/v1.0.13/infantry-animation/ragdoll.jpg)
-
-![The SWAT rifleman settles into cover using the Mixamo crouch cycle and baked rifle](changelog/v1.0.13/infantry-animation/mixamo-crouch.png)
-
 </details>
 
 #### Smoother rifle handling between infantry actions
 
 The optional SWAT preview keeps its rifle through free-hand actions and improves reloads, cover aim and low-wall crossings.
-
-![Before: grenade handling carried the rifle with the throwing hand](changelog/v1.0.13/infantry-animation-transitions/before.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -7769,10 +7497,6 @@ The optional SWAT preview keeps its rifle through free-hand actions and improves
 - Low-wall crossings retain the visual vault until the character clears the obstacle without changing simulation movement timing.
 
 This remains the optional local-asset preview. The procedural vault is not a hand-planted authored vault; vehicle boarding and mounted-weapon reloads are outside this update.
-
-![After: grenade handling frees the working hand and returns to rifle aim](changelog/v1.0.13/infantry-animation-transitions/after.jpg)
-
-![The actual soldier renderer keeps the knees tucked across a low wall](changelog/v1.0.13/infantry-animation-transitions/vault.jpg)
 
 </details>
 
@@ -7802,36 +7526,6 @@ The following pair shows the earlier cloud-intersection fix at a tank and wall. 
 
 The cloud animations come from licensed CC0 fluid simulations, with credits and rebuild instructions in the repository. The roughly 110 mm scale is an artistic reference, not a calibrated blast prediction. These silent clips show actual engine output at fixed simulation timing.
 
-![After the dust clears: the detailed terrain mesh shows the dug bowl and raised rim, with a restrained scorch stain.](changelog/v1.0.13/realistic-armament-effects/ground-crater.jpg)
-
-![Before: the shell uses a fiery explosion profile.](changelog/v1.0.13/realistic-armament-effects/before.jpg)
-
-![After: the same shell throws earth and a turbulent dust cloud.](changelog/v1.0.13/realistic-armament-effects/after.jpg)
-
-[Watch: Before: revision 5aad51e with the same current capture fixture, camera, seed and real terrain stamps. Dense dust obscures the flash, the coarse ground mesh flattens the crater, and dark ground marks project onto cover. This is a fresh capture of the previous build.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground-before.webm))
-
-[Watch: Earlier intersection fix, before the dust and ground-mark correction: fuel smoke meets tank armor and HE dust meets stone cover without a flat cut through the cloud. Actual battlefield, two matched four-second shots; Forward+, fixed 24 fps, normal speed, silent.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover.webm))
-
-[Watch: Before the intersection fix: the cloud is sharply sliced by the tank hull and wall. Same terrain, camera, seed, effects and timing; only the cloud shader is from ee782db.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover-before.webm))
-
-[Watch: Full armament showcase, recorded before the cloud-intersection correction: grenade, HE and fuel explosions, tracers striking dirt, stone and a vehicle, then a descending night flare. Real terrain, vegetation and cover throughout. Forward+, 28 seconds, fixed 24 fps, normal speed; silent.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/battlefield.webm))
-
-[Watch: After: a roughly 110 mm HE ground burst in the battlefield, with earth fans, falling clods and a rolling dust cloud. Fixed 24 fps, normal simulation speed.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/world.webm))
-
-[Watch: Before: the same battlefield, seed, camera, lighting and explosion size at revision b3ec859. The former effect starts with a sustained fireball.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/world-before.webm))
-
-[Watch: Close-up: dirt, stone and metal impacts, four seconds each. Real machine-gun flight and impact code at normal speed, without fuel smoke hiding the debris.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/impacts-close.webm))
-
-[Watch: Moonlit controlled close-up: the actual cloth canopy, suspension lines, descent and drifting trail. Fixed 30 fps, Forward+, normal simulation speed.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares-close.webm))
-
-[Watch: Earlier effect demonstration, left to right: grenade, HE and fuel. The second half shows machine-gun rounds striking dirt, stone and metal. Ground marks are 10 m apart. Fixed 30 fps.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/armaments.webm))
-
-[Watch: Before: the same controlled range at revision b3ec859, using the former shared explosion effect. Fixed 30 fps.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/before.webm))
-
-[Watch: Earlier effect demonstration, Forward+: a following camera shows the flare's open cloth canopy, suspension lines, sparks and lingering smoke at night.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares.webm))
-
-[Watch: Earlier effect demonstration: the same HE burst from a higher RTS camera, with the cloud following the scene's lighting and depth.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/rts.webm))
-
 </details>
 
 #### Shaped rotor blades and detailed helicopter hubs
@@ -7847,8 +7541,6 @@ Helicopter rotors gain tapered airfoils, matte blades, shaped tips and visible m
 - Leading-edge protection follows the blade shape. Muted tip markings and a dedicated nonmetallic matte finish distinguish blades from metal fittings.
 - Exposed tail rotors use the same airfoil construction. Existing blade counts, hub caps, rotor placement and animation pivots remain aircraft-specific.
 - The added detail is clearest while stopped or turning slowly. The existing high-speed rotor blur remains in use; enclosed fans and drone propellers keep their specialised construction.
-
-![Before: the same rotor head, camera and lighting, with rectangular blades and simpler root blocks.](changelog/v1.0.13/shared-helicopter-rotors/hub-before.jpg)
 
 </details>
 
@@ -7866,12 +7558,6 @@ Tanks and the ED-1 gain separate track shoes, spare tyres match their running wh
 - Window seals, roll cages, frame bars, struts and boat fittings now use common builders, making improvements easier to carry across vehicle variants.
 - Existing interiors, faction colours, weapon mounts and distant model fallbacks are retained. Track belts remain static geometry.
 
-![Before: the same ED-1 with solid track shapes, using the same studio and camera settings.](changelog/v1.0.13/shared-vehicle-components/ed1-before.jpg)
-
-![After: the parked saloon has fitted, sealed windows, divided side panes and mirrors.](changelog/v1.0.13/shared-vehicle-components/civilian_0-after.jpg)
-
-![Before: the windscreen tilted away from the body. All five parked-car shapes receive the fitting correction.](changelog/v1.0.13/shared-vehicle-components/civilian_0-before.jpg)
-
 </details>
 
 #### Smoother helicopter skins and detailed truck bodywork
@@ -7888,12 +7574,6 @@ Curved helicopter bodies gain smoother painted skins, while truck families gain 
 - Shared surface finishes add photographic relief, weathering and material-specific grain across paint, metal, rubber, plastic, canvas, decks, wood and wrecks. Glass is less rough, with clearer transparent cab panes.
 - Fine detail is clearest at close range. Vehicle silhouettes and family-specific parts remain in place.
 
-![Before: broad flat shading across the same helicopter body.](changelog/v1.0.13/shared-vehicle-exteriors/heli-before.jpg)
-
-![After: pressed door panels, fasteners and shaped bonnet louvres, with more textured canvas.](changelog/v1.0.13/shared-vehicle-exteriors/zamak-after.jpg)
-
-![Before: flat door inserts and simple bonnet vent bars.](changelog/v1.0.13/shared-vehicle-exteriors/zamak-before.jpg)
-
 </details>
 
 #### Every support call-in on the range
@@ -7909,53 +7589,13 @@ Each video plays the same call-in twice with its game audio. The seed, range, ve
 
 The aircraft preview previously applied the camera position in the tilted RTS rig’s local coordinates. The corrected camera follows the aircraft in world coordinates. Bombing passes stay with the drop, gun runs and gunships cut to the ground, and reconnaissance flights stay in view.
 
-[Watch: A-149 Gryphon Precision Strike. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon.webm))
-
-[Watch: UCAV Sentinel Strike. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/sentinel.webm))
-
-[Watch: To-201 Shikra Bomb Run. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/shikra.webm))
-
-[Watch: A-10C Thunderbolt II Gun Run. Before from 0 s, after from 12 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/a10.webm))
-
-[Watch: A-164 Wipeout Gun Run. Before from 0 s, after from 12 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/wipeout.webm))
-
-[Watch: A-143 Buzzard Strafe. Before from 0 s, after from 12 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/buzzard.webm))
-
-[Watch: To-199 Neophron Strafe. Before from 0 s, after from 12 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/neophron.webm))
-
-[Watch: AC-130U Spooky Gunship. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/ac130.webm))
-
-[Watch: V-44X Blackfish Gunship. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/blackfish.webm))
-
-[Watch: MQ-4A Greyhawk Drone. Before from 0 s, after from 16 s. The longer take follows the second arrival.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk.webm))
-
-[Watch: Y-32 Xi'an Gunship. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/xian.webm))
-
-[Watch: 155 mm artillery. Before from 0 s, after from 8 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/artillery.webm))
-
-[Watch: Rocket Barrage. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/barrage.webm))
-
-[Watch: Mortar Barrage. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/mortars.webm))
-
-[Watch: Smoke Screen. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/smoke.webm))
-
-[Watch: A-149 Gryphon Recon Pass. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon_recon.webm))
-
-[Watch: MQ-4A Greyhawk Overwatch. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk_watch.webm))
-
-[Watch: Caesar BTT Spotter Flight. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/caesar_spotter.webm))
-
-[Watch: KH-3A Fenghuang Overwatch. Before from 0 s, after from 10 s.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/fenghuang_watch.webm))
-
 </details>
 
 ### Fixed
 
-#### Steadier rifle grips and directional crouching
+#### Steadier rifle grips and crouching
 
-Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt.
-
-![Before: support-hand placement breaks during winded recovery](changelog/v1.0.13/character-motion-grips/winded-before.png)
+Soldiers keep both hands on the rifle as they change actions, and crouch-walk the right way.
 
 <details>
 <summary>Explore this change</summary>
@@ -7966,30 +7606,22 @@ Rifle recovery keeps both hands within reach and seats the support palm after po
 
 In the local Character Playground, hold Alt and move the mouse to inspect the character from another angle without changing aim or movement direction. The viewing offset remains when Alt is released; Home resets it. Right-drag still turns the character. This preview requires the locally installed evaluation assets.
 
-![Walking, winded recovery and return to firing with the support hand seated on the rifle](changelog/v1.0.13/character-motion-grips/winded-after.jpg)
-
 </details>
 
 #### Rifles clear cover when firing
 
-Skinned infantry use the correct firing pose over barriers, keeping their rifles above the wall and both hands on the weapon.
-
-![Before: the standing animation put the barrel inside a 1.5 metre wall.](changelog/v1.0.13/cover-firing-animation/before.jpg)
+Soldiers firing over a barrier keep their rifle above the wall and both hands on it.
 
 <details>
 <summary>Explore this change</summary>
 
 Standing and kneeling infantry now retain their cover firing pose instead of reverting to a standing rifle animation. Weapon placement also accounts for the skinned character's arm proportions.
 
-![After: the cover pose lifts the barrel above the wall while retaining both hand grips.](changelog/v1.0.13/cover-firing-animation/after.jpg)
-
 </details>
 
-#### Crawl, throw and crouch recovery fixes
+#### Smoother crawling, throwing and crouching
 
-Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes.
-
-[Watch: Controlled shared-renderer sequence: crawl, recover, throw, crouch walk and stop.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/crawl-throw-recovery/recovery.mp4))
+Soldiers reach forward as they crawl, keep their feet down when throwing, and crouch without twisted toes.
 
 <details>
 <summary>Explore this change</summary>
@@ -8000,17 +7632,11 @@ Grenade throws use the installed Mixamo toss with the current stance underneath 
 
 The video uses fixed-step capture in a controlled preview with actual character translation. It demonstrates these transitions, not full battle performance or every terrain combination.
 
-![Before: the crawl fallback folds the hands behind the shoulders.](changelog/v1.0.13/crawl-throw-recovery/before.jpg)
-
-![After: forward-reaching crawl arms with palms facing the ground.](changelog/v1.0.13/crawl-throw-recovery/after.jpg)
-
 </details>
 
-#### Jump animation follows the landing
+#### Jumps land when the feet touch down
 
-The character playground keeps the captured jump pose airborne until the character touches down.
-
-[Watch: Controlled playground jump with the shared controller; fixed 30 fps capture.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/jump-landing/jump.mp4))
+A jumping soldier stays in the air pose until he actually lands.
 
 <details>
 <summary>Explore this change</summary>
@@ -8019,15 +7645,11 @@ The installed rifle jump was shorter than the physical jump. Its pose now follow
 
 Early, normal and delayed landing timing and the playground controls were checked. The recording shows a level-ground playground jump, not a battlefield or multiplayer test.
 
-![Before: the clip fades to standing while the character is still airborne. Frames are 0.1 seconds apart.](changelog/v1.0.13/jump-landing/before.jpg)
-
-![After: the captured pose follows ascent and descent, then blends out after ground contact.](changelog/v1.0.13/jump-landing/after.jpg)
-
 </details>
 
-#### Ladder contacts and platform exit
+#### Soldiers climb ladders hand over hand
 
-SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing.
+Climbers grip the rungs, step onto the platform and then stand up.
 
 [Watch: In-game watchtower traversal with rung contacts, upper handholds and a platform transfer.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.13) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/ladder-contacts/ladder.mp4))
 
@@ -8037,10 +7659,6 @@ SWAT climbers plant hands and boots on the tower ladder and step onto the platfo
 Climbing now uses the watchtower's rung positions for hand and boot contacts. The final step keeps the climbing pose while transferring onto the platform, then blends into walking once the character is safely inside the opening.
 
 Upper handholds support the final step, and the rifle is drawn more gradually after climbing.
-
-![The climber steps through the platform opening before switching to walking.](changelog/v1.0.13/ladder-contacts/platform.jpg)
-
-![Before: the climb had no rung contact constraints or upper handholds.](changelog/v1.0.13/ladder-contacts/before.jpg)
 
 </details>
 

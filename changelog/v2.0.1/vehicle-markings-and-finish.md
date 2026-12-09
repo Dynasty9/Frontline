@@ -2,10 +2,6 @@
 title = "Tactical numbers, insignia, welds and glass"
 summary = "Tanks and armoured vehicles carry tactical numbers and welded, chamfered armour; aircraft wear national insignia, bort numbers and exhaust soot; cars get tinted glass, pressed-metal bonnets and trim."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched close-ups: before on the left, after on the right. The Varsuk, Kuma, Namer, Merkava, a hatchback, a minibus, the Shikra and the Kajman."
 +++
 
 - Tanks, infantry fighting vehicles and APCs carry tactical numbers on their turrets or hull sides. On CSAT

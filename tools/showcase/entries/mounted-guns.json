@@ -7,20 +7,12 @@
   "source_ref": "739341dc",
   "sources": [
     {
-      "file": "changelog/unreleased/mounted-guns/comparison.jpg",
-      "sha256": "1fc3ae19f95ac11bbdc042c2f13a62e0f50771575b7c210828009d2419c16de1"
-    },
-    {
       "file": "changelog/unreleased/mounted-guns/mounted-guns.webm",
       "sha256": "5c12611743c07f9e942f2d6561d09cdf3a19c1ed242ec8628612db8762218e1d"
     },
     {
       "file": "changelog/unreleased/mounted-guns/mounted-guns.jpg",
       "sha256": "89c67a003a6fefc5547d48328a97b824e5e202d7259a94b0a6bd78b6f331001a"
-    },
-    {
-      "file": "changelog/unreleased/mounted-guns/capture.json",
-      "sha256": "4bbf69cd30b95cc8977696210e37969bfba8bc942e2cbd03c08ed52b7cd5bf26"
     }
   ],
   "output": null

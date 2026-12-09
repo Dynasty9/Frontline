@@ -2,10 +2,6 @@
 title = "Roofs that differ like a real town's"
 summary = "House roofs are no longer all the same gable: they're pitched differently, about a third are hipped (pyramids over square houses), and some are mended with a tarp, holed, or have a skylight."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Four houses from the street, from behind and after dark, a tarp close up, a ruin after dark, and the town from above, before and after"
 +++
 
 - **Pitch**: roofs rise anywhere from shallow to steep instead of all at one angle.

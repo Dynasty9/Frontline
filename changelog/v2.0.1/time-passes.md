@@ -7,10 +7,6 @@ kind = "new"
 file = "time-passes.webm"
 poster = "time-passes.jpg"
 caption = "Forty minutes of battle in fifteen seconds: golden hour, sunset, a blue dusk with the street lights coming on, and moonlit night over the town."
-
-[[screenshots]]
-file = "golden-to-night.jpg"
-caption = "The same view as the clock runs: golden hour, sunset, blue hour and night."
 +++
 
 - **Settings > Lighting & Look > Time passes.** It's off by default and on in the Cinematic preset. With it off,

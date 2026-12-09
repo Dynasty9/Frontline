@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "hub-after.jpg"
 caption = "After: separate hinge pins, forked blade grips, pitch links and a stepped swashplate, with matte airfoil blades."
-
-[[screenshots]]
-file = "hub-before.jpg"
-caption = "Before: the same rotor head, camera and lighting, with rectangular blades and simpler root blocks."
 +++
 
 - Conventional, tandem and coaxial helicopter families share shaped blade sections with taper, twist, droop and model-specific swept or paddle tips.

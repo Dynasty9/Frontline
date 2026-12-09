@@ -3,10 +3,6 @@ title = "Trenches dug, used and repaired"
 summary = "Crews dig usable trenches in stages, with sloped entrances, fire steps and rear bays. Bombardment collapses individual sections that engineers can clear again."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same trench network before and after: irregular earthwork, fire steps and recessed rear bays."
-
 [[videos]]
 file = "digging.webm"
 poster = "digging.jpg"

@@ -6,18 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "ed1-after.jpg"
 caption = "After: individual shoes and hinge pins follow the ED-1's main belts and front flippers."
-
-[[screenshots]]
-file = "ed1-before.jpg"
-caption = "Before: the same ED-1 with solid track shapes, using the same studio and camera settings."
-
-[[screenshots]]
-file = "civilian_0-after.jpg"
-caption = "After: the parked saloon has fitted, sealed windows, divided side panes and mirrors."
-
-[[screenshots]]
-file = "civilian_0-before.jpg"
-caption = "Before: the windscreen tilted away from the body. All five parked-car shapes receive the fitting correction."
 +++
 
 - Tracked families share individual shoes, hinge pins and more detailed road wheels while keeping their own suspension layouts, sprockets and hulls. Steel and rubber-padded tracks remain distinct.

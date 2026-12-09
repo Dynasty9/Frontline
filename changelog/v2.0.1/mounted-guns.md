@@ -3,10 +3,6 @@ title = "Mounted guns that aim, kick and look the part"
 summary = "Vehicle machine guns, autocannon and AA guns now elevate onto what they're shooting at, door gunners swing their guns out of the door, every round kicks the gun back on its mount, and 25 and 30 mm cannon fire like cannon."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before and now, the same moments: a technical's ZU-23 firing at a helicopter overhead, a Ghost Hawk's door gun firing at a truck off to its side, a Bradley's 25 mm, and the armed motorboat, which had no gun on it at all."
-
 [[videos]]
 file = "mounted-guns.webm"
 poster = "mounted-guns.jpg"

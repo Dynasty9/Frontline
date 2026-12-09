@@ -1,25 +1,7 @@
 +++
-title = "Shared antennas, mirrors and hollow gun barrels"
-summary = "Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves."
+title = "Swaying antennas, real mirrors and hollow gun barrels"
+summary = "Radio whips sway on spring mounts, mirrors have housings and reflect, and the big tank and artillery guns have open muzzles and segmented sleeves."
 kind = "improved"
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Combined before/after: hollow barrel, rear-view mirror and spring-mounted antenna."
-
-[[screenshots]]
-file = "vehicles.jpg"
-caption = "Combined comparison of 19 representative vehicles; before is left and after is right within each pair."
-
-[[screenshots]]
-file = "components.jpg"
-caption = "Shared construction: antenna, mirror face and back, and hollow barrel."
-
-[[videos]]
-file = "antenna-motion.webm"
-poster = "antenna-motion.jpg"
-caption = "Controlled motion comparison: rigid reference on the left, movement-responsive antenna on the right. Forward, lateral and reverse inputs are followed by settling."
-
 +++
 
 - The core, NATO, CSAT and independent vehicle builders share tapered radio whips with bolted bases, rubber boots and helical springs.

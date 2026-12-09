@@ -1,20 +1,7 @@
 +++
-title = "Crawl, throw and crouch recovery fixes"
-summary = "Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes."
+title = "Smoother crawling, throwing and crouching"
+summary = "Soldiers reach forward as they crawl, keep their feet down when throwing, and crouch without twisted toes."
 kind = "fixed"
-
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: the crawl fallback folds the hands behind the shoulders."
-
-[[screenshots]]
-file = "after.jpg"
-caption = "After: forward-reaching crawl arms with palms facing the ground."
-
-[[videos]]
-file = "recovery.mp4"
-poster = "after.jpg"
-caption = "Controlled shared-renderer sequence: crawl, recover, throw, crouch walk and stop."
 +++
 
 The optional imported rifleman now reaches forward with alternating crawl arms and ground-facing palms. Crawling remains procedural; it is not a new captured animation.

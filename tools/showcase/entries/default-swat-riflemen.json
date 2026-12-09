@@ -8,10 +8,6 @@
     {
       "file": "changelog/unreleased/default-swat-riflemen/after.jpg",
       "sha256": "b1685ae10ed0a0606b3b0fd6863808afcebb3945164dfb724a5a9de6c84895c0"
-    },
-    {
-      "file": "changelog/unreleased/default-swat-riflemen/before.jpg",
-      "sha256": "c5ff169648f07ea705c68f4b1988e992f44b00be926042b13daa453e5a365ea6"
     }
   ],
   "output": null

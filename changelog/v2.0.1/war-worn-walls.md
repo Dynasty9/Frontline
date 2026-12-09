@@ -2,10 +2,6 @@
 title = "Walls that have seen the war"
 summary = "Town walls carry the marks of the fighting and the weather: bullet strikes, shell hits blown through to the brick, soot over burned-out windows, rain streaks, and windows taped, boarded or sandbagged."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same house and street from the same cameras, before and after"
 +++
 
 - **Bullet strikes**: about one wall in five has taken a burst of fire, flakes of render knocked off round dark holes.

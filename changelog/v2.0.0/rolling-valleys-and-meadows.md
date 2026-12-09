@@ -2,10 +2,6 @@
 title = "Rolling valleys, carved hills and living meadows"
 summary = "Battlefield valleys roll instead of lying flat, hills climb out of the ground through stony shoulders and branching gullies, and meadows change with the land: lush in hollows and by the water, dry on crests."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same views before and after (seed 3, day): the whole valley, a hill above the river, and a rock knob by a pond."
 +++
 
 - **The valley floor rolls.** Gentle rises and dips a few metres high run across the open ground, enough to hide a squad from a distant gun. Roads ride over them; towns, bases, rivers and ponds keep their level ground.

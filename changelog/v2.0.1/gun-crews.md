@@ -3,10 +3,6 @@ title = "Gunners on the guns, and guns that look real up close"
 summary = "Technicals, Humvees, light strike vehicles, armed boats and Ghost Hawks now have a gunner on the gun, hands on its grips. Pickup guns stand tall over the cab, the Humvee has a real gunner's turret that turns with its .50, and mounted guns get a phosphated finish, their real details and barrels that smoke after a burst."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before and now: a technical side-on, its DShK now on a tall pedestal and firing over the cab, its gunner on the bed floor behind it; the same gun close up; the Humvee's turret, now an O-GPK with the .50 out through its front slot, from the front and from behind with the gunner in the hatch; and the technical's gun swung to the left, its gunner gone round the pedestal with it."
-
 [[videos]]
 file = "gun-crews.webm"
 poster = "gun-crews.jpg"

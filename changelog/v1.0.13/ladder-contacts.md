@@ -1,13 +1,8 @@
 +++
-title = "Ladder contacts and platform exit"
-summary = "SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing."
+title = "Soldiers climb ladders hand over hand"
+summary = "Climbers grip the rungs, step onto the platform and then stand up."
 kind = "fixed"
-[[screenshots]]
-file = "platform.jpg"
-caption = "The climber steps through the platform opening before switching to walking."
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: the climb had no rung contact constraints or upper handholds."
+
 [[videos]]
 file = "ladder.mp4"
 poster = "platform.jpg"

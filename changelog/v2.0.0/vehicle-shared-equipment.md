@@ -1,19 +1,7 @@
 +++
-title = "Shared vehicle equipment with more convincing construction"
-summary = "Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them."
+title = "Detailed cans, periscopes, hatches and lights on vehicles"
+summary = "Fuel and ammo cans, shackles, smoke launchers, periscopes, hatches, tail lights and headlights are more detailed on every vehicle that carries them."
 kind = "improved"
-
-[[screenshots]]
-file = "stowage-recovery.jpg"
-caption = "Jerrycans, sealed ammo cans and tow shackles. Matched construction rigs: before left, after right."
-
-[[screenshots]]
-file = "armour-equipment.jpg"
-caption = "Smoke tubes, periscope heads and closed round hatches. Matched construction rigs: before left, after right."
-
-[[screenshots]]
-file = "lights-lifting.jpg"
-caption = "Tail lights, lifting eyes and rectangular headlights. Matched construction rigs: before left, after right."
 +++
 
 - Fuel cans gain pressed ribs, filler caps and open handles. Sealed ammunition cans gain fitted lids, latches and handles that stay attached when rotated.

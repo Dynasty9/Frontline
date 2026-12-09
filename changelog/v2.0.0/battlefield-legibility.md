@@ -2,10 +2,6 @@
 title = "Battle readouts that read over any ground"
 summary = "The log, fire missions and squad names on the map stay legible over sunlit grass, sand and smoke, and the log no longer slides under the observer's bar."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same moments before and after: the message log, the order of battle and the fire missions over bright ground"
 +++
 
 - **Darker outlines** round every readout on the battlefield, so small text holds up over bright terrain and smoke.

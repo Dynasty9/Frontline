@@ -2,11 +2,6 @@
 title = "Shot-down helicopters fall out of the sky"
 summary = "A helicopter shot down in the air no longer vanishes into a pile of rubble below: it spins in or autorotates to a crash, and its burning wreck lies where it hit."
 kind = "new"
-
-[[videos]]
-file = "crash.webm"
-poster = "crash.jpg"
-caption = "Two Ghost Hawks shot down at 16 m, before (top) and after (bottom), at normal speed. The near one loses its tail rotor and spins in; the far one autorotates to a heavy landing. The yellow lines trace their paths."
 +++
 
 - **Spinning in:** with the tail rotor or the controls shot away, the helicopter winds up into a spin, rolling and

@@ -1,23 +1,11 @@
 {
   "entry": "changelog/unreleased/field-fortifications.md",
   "summary": "Layered soil and patched timber make trenches and bunker earthworks less uniform.",
-  "medium": "still",
+  "medium": "motion",
   "stage": "tests/fixtures/environment-views.gd --capture-set=fortifications",
   "rationale": "Matched uncropped before/after stills show material and silhouette changes; the silent orbit exposes surface detail, with a separate bunker view for the defensive layout.",
   "source_ref": "5b77d902f64fb25bb3862a4f1c214c2181577d29",
   "sources": [
-    {
-      "file": "changelog/unreleased/field-fortifications/comparison.jpg",
-      "sha256": "55d491bb96c0fc0a287a92e0c0123ca2f72edb0074d97c5e16c0bbc059ba6374"
-    },
-    {
-      "file": "changelog/unreleased/field-fortifications/inside.jpg",
-      "sha256": "f5b509e3ad245e40475ff99fab33cfecf53e99dc7eae7188456797c333a648dd"
-    },
-    {
-      "file": "changelog/unreleased/field-fortifications/bunker.jpg",
-      "sha256": "df29ed7750827a741580ae1cedf6acfdbe7abfbaabae49c54418ea76440471b0"
-    },
     {
       "file": "changelog/unreleased/field-fortifications/earthworks.webm",
       "sha256": "d1839c5804c7aaf2301d327a3341626f9802a40236775cbe6b31208f1d07f744"
@@ -27,7 +15,7 @@
       "sha256": "3ef76d22edf80a7e3b0bc8c6f93db644967271fc0724c917d25b912515f6ef97"
     }
   ],
-  "output": "changelog/unreleased/field-fortifications/comparison.jpg",
+  "output": "changelog/unreleased/field-fortifications/poster.jpg",
   "capture": {
     "before_ref": "bd4f1b598ae80c6543cd4816e3f49a6ead730876",
     "scenario": "trenches",

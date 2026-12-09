@@ -1,15 +1,7 @@
 +++
-title = "Steadier rifle grips and directional crouching"
-summary = "Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt."
+title = "Steadier rifle grips and crouching"
+summary = "Soldiers keep both hands on the rifle as they change actions, and crouch-walk the right way."
 kind = "fixed"
-
-[[screenshots]]
-file = "winded-before.png"
-caption = "Before: support-hand placement breaks during winded recovery"
-
-[[screenshots]]
-file = "winded-after.jpg"
-caption = "Walking, winded recovery and return to firing with the support hand seated on the rifle"
 +++
 
 The imported-character preview now uses all eight matching crouch directions from the installed Rifle 8-Way Locomotion pack. Direction changes blend gait phases, and planted feet release before a reversing leg overextends. Existing installations without that pack retain the previous crouch cycle.

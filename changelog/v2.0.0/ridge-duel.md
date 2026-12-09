@@ -3,14 +3,6 @@ title = "Tank tracks follow the crest"
 summary = "Individual shoes wrap around the road wheels as the Abrams, T-55 and Bradley cross uneven ground. Their engines stay audible at idle and the running gear grows louder as the tracks pick up speed."
 kind = "improved"
 
-[[screenshots]]
-file = "before.jpg"
-caption = "The previous wheel faces and track shoes on the same slope."
-
-[[screenshots]]
-file = "after.jpg"
-caption = "Stamped road wheels and hinged tread shoes in the same climb."
-
 [[videos]]
 file = "track-dust.webm"
 poster = "track-dust.jpg"

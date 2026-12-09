@@ -2,18 +2,6 @@
 title = "Smoother rifle handling between infantry actions"
 summary = "The optional SWAT preview keeps its rifle through free-hand actions and improves reloads, cover aim and low-wall crossings."
 kind = "improved"
-
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: grenade handling carried the rifle with the throwing hand"
-
-[[screenshots]]
-file = "after.jpg"
-caption = "After: grenade handling frees the working hand and returns to rifle aim"
-
-[[screenshots]]
-file = "vault.jpg"
-caption = "The actual soldier renderer keeps the knees tucked across a low wall"
 +++
 
 - Rifle stow and draw blend through the existing Mixamo back-reach clip; free-hand actions keep the rifle on the sling instead of hiding it.

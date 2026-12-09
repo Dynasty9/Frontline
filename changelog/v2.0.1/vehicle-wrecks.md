@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "burnt-out.jpg"
 caption = "The same tank, technical and helicopter, two minutes after they were knocked out, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "helicopter-crash.jpg"
-caption = "The same two shoot-downs before (top) and after (bottom): a spin-in and a heavy landing, close up and from the commander's camera."
 +++
 
 - **Burnt out, end to end:** every wreck, from tanks and APCs to trucks, technicals and helicopters, burns out from

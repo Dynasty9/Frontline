@@ -4971,42 +4971,12 @@
           "summary": "Sunlight thrown back off walls, roofs and roads now lights what faces them, in their colours: a sunlit wall warms the pavement, a plaza lights the statue in it, the floor of a roofless ruin picks up its walls. A new Bounce light setting, on from High.",
           "body": "- **What you'll see:** shaded walls facing a sunlit street glow with its colour, plinths, benches and kerbs\n  standing on sunlit paving catch its warmth from below, and rooms open to the sky fill with light off their\n  own walls, and light carries on from there, so shadows beside furniture and rubble are lifted rather than\n  black. Sunlit floors light the foot of the walls above them, fading up the wall, and a coloured wall tints\n  what lies beside it. Open ground, lit by the sky alone, looks as before, and sunlit surfaces aren't veiled.\n- **It holds still while you pan and zoom:** the light is kept from frame to frame and moves with the world,\n  and nothing moving drags a smear behind it.\n- **Settings > Graphics > Lighting > Bounce light:** Off, Medium or High (High casts more rays, for less grain).\n  It's on Medium in the High preset and on High in Ultra and Cinematic, and costs well under a millisecond a frame\n  on a fast graphics card (at 1600x900 on an RTX 3090, about a third of a millisecond on High; Medium less).\n- The browser version draws without it.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/midday.jpg",
-              "caption": "Midday, inside a roofless ruin: the foot of the shaded wall glows warm with light off the sunlit floor, fading up the wall (off above, on below)"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/midday-light.jpg",
-              "caption": "The same, bounce light only (on minus off, four times brighter): it climbs the walls from the floor"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/golden.jpg",
-              "caption": "Golden hour, from 30 m: the shaded floor and the far wall of a ruin lift"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/golden-light.jpg",
-              "caption": "Golden hour, bounce light only (four times brighter)"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/overcast.jpg",
-              "caption": "Overcast, from 30 m: the floor and the walls' feet lift, lit by the paler ground round them"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/overcast-light.jpg",
-              "caption": "Overcast, bounce light only (four times brighter)"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/flicker.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/flicker.jpg",
               "caption": "Off and on in turn, a second each, on the same frozen frames: midday, golden hour and overcast (the last view, from the usual command height, shows how faint it is from up there)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/pan.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/bounce-light/pan.jpg",
-              "caption": "The bounce light alone (brightened) while the camera pans fast: it stays on what it lights, with no smears or trails."
             }
           ]
         },
@@ -5017,12 +4987,7 @@
           "summary": "When your men go into a house and the roof lifts, the rooms are lived in: wardrobes, bookcases, kitchens, settees, desks, and a table with its chairs.",
           "body": "- **Against the walls** without a window or door: a wardrobe (a suitcase on top of some), a bookcase full of books, a dresser with the television or a lamp on it, a settee, a kitchen with its sink, cooker and wall cupboards, or a desk with its chair pushed in. Pictures and shelves hang over the low pieces.\n- **In the middle** of a big enough room: a table with its chairs, a cloth and plates on some, a chair knocked over now and then.\n- Furniture is scenery: it doesn't block your men or give them cover.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/furnished-houses/comparison.jpg",
-              "caption": "Three houses with the roof off, before and after, then each room closer"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5032,12 +4997,7 @@
           "summary": "Towns and farms have houses of more shapes and sizes: many of the bigger ones and most shops near the middle are on two floors, some have a wing out of the back, and farmhouses are big again.",
           "body": "- **Two floors**: many of the bigger houses, most shops near the middle of town (with flats over them) and most farmhouses have a floor above, with its own windows, curtains and a lamp on in some rooms.\n- **Wings**: a wide house with a long garden may have a wing out of the back, at one end (an L) or in the middle (a T), its roof matching the house's.\n- **The fighting is on the ground floor**: the floor above lifts off with the roof when your men go in, and if a wall under it is blown in, the floor above comes down with its roof.\n- Streets and lots are laid out as before; gardens keep clear of the wings.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/house-plans/comparison.jpg",
-              "caption": "The same houses before and after, from the front and from behind, and the town from above"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5062,12 +5022,7 @@
           "summary": "The town's streets have traffic lights (dark, with the power off), a telephone box, post boxes, an advertising column, hoardings, street names, and belongings dropped by people fleeing the fighting.",
           "body": "- **The crossroads** has traffic lights on all four corners, dark now the power's off; now and then one hangs askew or its pole leans where something hit it.\n- **The main street** has a telephone box (a pane or two shot out) and pillar post boxes; **the square** an advertising column pasted round with posters.\n- **Hoardings** stand over car parks and bombed-out lots, their posters half torn away on some.\n- **Street names** stand on posts at the junctions.\n- **On the pavements**, what people running from the fighting dropped: suitcases, a holdall, a bundle, now and then a pram or a bike on its side, papers blown about.\n- Tanks and blasts knock them down like the rest of the street furniture.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/street-furniture/comparison.jpg",
-              "caption": "The crossroads, the square and a street corner, before and after, and the new pieces close up"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5077,12 +5032,7 @@
           "summary": "A new Time passes setting lets a battle's light move on as it's fought. The sun crosses the sky and golden hour fades through dusk into a moonlit night in about forty minutes. Everyone who has it on sees the same sky.",
           "body": "- **Settings > Lighting & Look > Time passes.** It's off by default and on in the Cinematic preset. With it off,\n  nothing changes.\n- A battle opens at its time of day and the clock runs on from there, six times as fast as life. Dawn brightens\n  into midday, midday turns to golden hour, and golden hour goes on through sunset and dusk into night. A night\n  battle sees the sky pale towards dawn after about an hour and a half.\n- The sun moves steadily and shadows lengthen and swing round. After sunset the sky glows on, the blue deepens and\n  the stars come out. The moonlight takes over only once the sun has gone.\n- Lamps come on in windows and street lights light up at dusk. The night's flares go up once it's dark. The hills'\n  long shadows, the water, smoke, fire light and the clouds over the mountains all follow the light.\n- Rain, overcast and haze are weather, not a time of day, so they hold.\n- The light comes from the battle's own clock. Every player who has the setting on sees the same sky at the same\n  moment, and a replay shows it again exactly. Night still only changes how the battle looks: soldiers see as far\n  as they did.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/time-passes/golden-to-night.jpg",
-              "caption": "The same view as the clock runs: golden hour, sunset, blue hour and night."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/time-passes/time-passes.webm",
@@ -5095,7 +5045,7 @@
           "slug": "battle-loading-progress",
           "title": "Follow the battlefield as it loads",
           "kind": "improved",
-          "summary": "Desktop battles now show map-generation stages instead of waiting silently for the host. Joining also skips a redundant vehicle pathfinding grid.",
+          "summary": "Desktop battles now show each stage of laying out the map instead of waiting silently for the host.",
           "body": "The loading bar follows generation, building your view, and final rendering in order. Ground preparation reports completed rows instead of advancing on a four-second timer and then stopping. Starting a battle while scripts are still compiling keeps the loading screen responsive. Progress represents completed stages, not an estimate of seconds remaining.\n\nClients still build the same ground heights and slopes; vehicle pathfinding preparation stays with the host that runs the battle.",
           "layoutComparison": null,
           "screenshots": [],
@@ -5124,12 +5074,7 @@
           "summary": "A farmstead's barn is no longer just a big house: it's weatherboarded in barn red, grey or green under a corrugated sheet roof, with a braced loft door in each gable and straw on its floor.",
           "body": "- **Weatherboarded walls** in barn red, weathered grey or dark green, white-trimmed.\n- **Corrugated sheet roof**, rusted, galvanised or painted red, a little steeper than a house's, with no chimney or aerial.\n- **A loft door** high in each gable end, framed and braced in white, under a hoist beam.\n- **Ledged board doors**, no curtains or lamps in the windows, no paint or pictures inside, and straw strewn over a bare concrete floor.\n- **Houses on sloping ground** stand level on a concrete foundation, so their walls no longer poke up through the roof on the uphill side.\n- Barns stand where they did and give the same cover as before.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/farm-barns/comparison.jpg",
-              "caption": "A farm's barn and a farmstead in the game, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5139,20 +5084,7 @@
           "summary": "Trenches mix exposed soil, torn turf, damp ground and patched timber, with rougher banks and a more complete defensive position.",
           "body": "- Dark topsoil gives way to lighter subsoil and stony pockets, with roots, damp patches and leaf litter. Scanned dirt has close-up grain and relief; rain darkens it and spreads puddles.\n- Ragged spoil, worn firing-step edges and physical retaining boards break up the cuts. Weathered duckboards rest on bearers above the mud, and timber roofs shelter the resting bays. Joined cuts clear unsupported boards and bags from the passage.\n- Bunkers have continuous earth banks that meet the hillside and uneven soil over their roof logs. Newly placed banks clear existing grass and shrubs. The trench assault scenario now includes a rear communication route, ammunition under cord-backed camouflage netting, sandbags and anti-tank obstacles, using the existing buildable defenses.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/field-fortifications/comparison.jpg",
-              "caption": "Before and after: layered earth, broken-up timber lining and uneven spoil. Same trench, seed and camera."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/field-fortifications/inside.jpg",
-              "caption": "At trench height: dark topsoil over lighter subsoil, retaining boards and raised duckboards."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/field-fortifications/bunker.jpg",
-              "caption": "The trench scenario's log bunker, rear communication trench and covered ammunition position."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/field-fortifications/earthworks.webm",
@@ -5193,12 +5125,7 @@
           "summary": "Technicals, Humvees, light strike vehicles, armed boats and Ghost Hawks now have a gunner on the gun, hands on its grips. Pickup guns stand tall over the cab, the Humvee has a real gunner's turret that turns with its .50, and mounted guns get a phosphated finish, their real details and barrels that smoke after a burst.",
           "body": "- **Gunners:** every crew-served gun has its gunner now: a technical's DShK or .50, a Humvee's .50, the Prowler's .50 on its roof ring, the MB 4WD's light machine gun, the armed motorboat's PKM and a Ghost Hawk's two door guns. Remote weapon stations and turret guns are worked from inside, as before.\n  - In a pickup he stands on the bed floor behind the gun, the grips at his chest. As it swings he walks round the pedestal to stay behind them, and never steps off the bed.\n  - In a Humvee he stands in the hatch, chest and head inside the turret's shields.\n  - In the Prowler he stands in the roof ring; at a boat's bow he kneels, and in a helicopter's door he crouches.\n- **The Humvee's turret** is an O-GPK, and the whole turret turns with the gun.\n  - Steel shields in facets round the hatch, each with a thick ballistic window at the gunner's eye level, open at the back.\n  - The .50 sits on its cradle at the front of the ring, its ammo can on a tray at its side, and its barrel runs out through the front shield's slot.\n- **Pickup guns stand tall:** the technical's DShK and the Offroad's .50 sit on tall pedestals with their bores half a metre over the cab roof, so they fire forward over the cab. Their shields are smaller and cleaner.\n- **Door guns** rest pointing out of their doors, the gunner inside behind them, and swing out to what they shoot at.\n- **Up close:** the guns are phosphated steel, near black and matte, worn where hands and belts rub them.\n  - The .50 has the cooling holes through its barrel support, its trunnion block, rivets and a flaring flash hider.\n  - The 7.62s have a slotted flash hider and front sight.\n  - The DShK has its belt rising out of its box, its rear sight, charging handle and trigger.\n- **Barrel smoke:** a gun hot from a burst goes on smoking when it stops. Thin wisps curl off the muzzle and drift away, thicker after a long burst and from a cannon.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/gun-crews/comparison.jpg",
-              "caption": "Before and now: a technical side-on, its DShK now on a tall pedestal and firing over the cab, its gunner on the bed floor behind it; the same gun close up; the Humvee's turret, now an O-GPK with the .50 out through its front slot, from the front and from behind with the gunner in the hatch; and the technical's gun swung to the left, its gunner gone round the pedestal with it."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/gun-crews/gun-crews.webm",
@@ -5264,12 +5191,7 @@
           "summary": "Vehicle machine guns, autocannon and AA guns now elevate onto what they're shooting at, door gunners swing their guns out of the door, every round kicks the gun back on its mount, and 25 and 30 mm cannon fire like cannon.",
           "body": "- **Laid on the target:** machine guns, autocannon and twin AA guns elevate onto what they're firing at. A ZU-23 or an AA tank climbs after a helicopter, a remote weapon station tilts up, a helicopter's guns depress onto the ground below. Until now only tank main guns moved.\n- **Door gunners:** a Ghost Hawk's door gun swings out of its own door to whatever it's shooting at, instead of firing from its stowed position along the fuselage. Pintle guns on hulls swing the same way.\n- **Recoil:** each round runs the gun back on its mount with a little jump at the muzzle, a 40 mm far more than a machine gun. An IFV's cannon no longer jolts its whole turret.\n- **Cannon fire:** the Bradley's 25 mm Bushmaster, the attack helicopters' 30 mm chain guns and the ZU-23 now flash and bark like the cannon they are, not like a .50.\n- **Brass and links** fly from the gun's receiver, not from beside the muzzle; a coaxial gun keeps its cases inside the turret.\n- **Details:** autocannon barrels step down from a thick chamber end and carry a clamp and a ported muzzle brake; ammunition belts show their rounds; the .50 has its feed-cover latch and charging handle. The armed motorboat finally carries the PKM it fires.\n- **In solo play and multiplayer** guns now lay on their targets on your screen too, tank main guns included: before, only the host's view moved them.\n\n- **Older recordings:** battles recorded in v2.0.0 remain playable. They use their original gun direction because those recordings did not include an aim target.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/mounted-guns/comparison.jpg",
-              "caption": "Before and now, the same moments: a technical's ZU-23 firing at a helicopter overhead, a Ghost Hawk's door gun firing at a truck off to its side, a Bradley's 25 mm, and the armed motorboat, which had no gun on it at all."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/mounted-guns/mounted-guns.webm",
@@ -5285,24 +5207,7 @@
           "summary": "In the rain, drops ring the puddles and burst on roofs, decks and helmets, while walls under a roof stay dry. Lightning now strikes visibly on the horizon, lights the clouds and the field from its side, and its thunder arrives as late as the bolt is far.",
           "body": "- **Rings in the puddles**: while the rain is falling, every drop that lands in a puddle, rut or gutter sends a ring out across it; wet soil and asphalt ring faintly too.\n- **Drops on everything standing in it**: roofs, vehicle decks and helmets near the camera spark with tiny bursts of spray, and on High effects the odd rivulet runs down a hull's side or a wall out in the open.\n- **Dry under a roof**: the walls of houses, huts and sheds stay dry up to the eaves, all but a ragged band at the foot that the drops splash back onto, and nothing inside gets rained on. A ruin with its roof fallen in takes the rain like the street.\n- From the usual command camera height these settle into a softer, rain-roughened sheen instead of flickering. Effects Low has none of it, Medium the rings and drops, High all of it. The browser version has the drops on surfaces.\n- **Lightning you can see**: every half a minute or so a forked bolt strikes somewhere ahead of you, a few hundred metres to a couple of kilometres off, flickering for a moment. The clouds around it light up and the field flashes from its side; a near strike lights it far more than a distant one. Some flashes stay inside the cloud.\n- **Thunder by its distance**: the thunder now comes as late as the bolt is far, about three seconds per kilometre, from its direction: a sharp crack close by, a low rumble from far off.\n- **Rain on the lens** (Cinematic, or with Lens flare on): when the camera looks out across the field rather than down at it, drops gather on the glass, sit and dry, and now and then one runs down, each showing the scene behind it upside down.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/rain-and-lightning/rings.jpg",
-              "caption": "Rain rings running out across a puddle beside a tank, each drop's ring its own size"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/rain-and-lightning/deck.jpg",
-              "caption": "Drops bursting on a tank's deck, the puddles round it ringed by the rain"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/rain-and-lightning/house.jpg",
-              "caption": "A house in the rain: its roof running wet, its walls and gables dry under it"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/rain-and-lightning/lightning.jpg",
-              "caption": "A strike half a kilometre off, forking as it comes down, with rain on the lens (Cinematic)"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/rain-and-lightning/rain-and-lightning.webm",
@@ -5322,30 +5227,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/street-fences.jpg",
               "caption": "A street now: bow-top railings round the playground, chestnut paling next door, iron railings on a brick wall opposite"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/street-fences-before.jpg",
-              "caption": "The same street before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/hq-perimeter.jpg",
-              "caption": "The security fence behind an HQ: chain-link on posts set in concrete, barbed wire and a razor coil on Y-arms, floodlights"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/barbed-wire.jpg",
-              "caption": "Barbed wire up close (four times life size): the armies' issue wire, rusted wire, new galvanised"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/wire-and-military.jpg",
-              "caption": "The three wire finishes, strung on posts and along a farm's rails; the Rebels' improvised HQ fence; concertina obstacles, the Coalition's and the Rebels'"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/supply-dump-screen.jpg",
-              "caption": "Mesh panels hung with olive scrim screen the town's supply dump"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/realistic-fences/fence-kinds.jpg",
-              "caption": "Six of the garden and field fences, each with its gate"
             }
           ],
           "videos": []
@@ -5357,12 +5238,7 @@
           "summary": "House roofs are no longer all the same gable: they're pitched differently, about a third are hipped (pyramids over square houses), and some are mended with a tarp, holed, or have a skylight.",
           "body": "- **Pitch**: roofs rise anywhere from shallow to steep instead of all at one angle.\n- **Hipped roofs**: about a third slope down on all four sides, with tiles over the hips and gutters all round; over a square house they make a pyramid.\n- **Mending and damage**: here and there a roof has a tarpaulin pulled over it, heaped over the broken tiles and creased where old tyres and a sandbag weigh it down, its corners tied to the gutter; or a hole with the battens showing.\n- **Skylights** are let into some roofs, and a few of them are lit after dark.\n- **Lamplight after dark** is softer: a lit window or skylight gleams instead of flaring.\n- **Lamps go out** in a ruined house, and in a house once it's shelled, loses a wall or its roof catches fire.\n- Chimneys sit properly on whatever slope is under them. Roofs are still scenery only, so cover and movement are unchanged.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/roofscapes/comparison.jpg",
-              "caption": "Four houses from the street, from behind and after dark, a tarp close up, a ruin after dark, and the town from above, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5387,12 +5263,7 @@
           "summary": "The shops by the town square look like shops: a painted fascia with the shop's name, a striped awning, a hanging sign, and their wares out on the pavement.",
           "body": "- **Fascias**: each shop has a painted board over its windows with its name in raised letters, and about half have a sign standing out from the wall on a bracket.\n- **Awnings**: striped canvas on metal arms with a scalloped edge, in the shop's colours, high enough to walk under.\n- **On the pavement**, clear of the door: a **greengrocer's** crates of fruit and vegetables on a stand, a **cafe's** tables and chairs, a **baker's** sandwich board and tubs of flowers, a **hardware shop's** sacks, gas bottles and buckets, a **newsagent's** paper rack and board.\n- The wares are scenery: no cover, and a shell or a passing truck knocks them over.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/shop-fronts/comparison.jpg",
-              "caption": "A parade of shops and a shop in town, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5412,12 +5283,7 @@
           "summary": "Looking over the town draws about a third as much as before, so the frame rate there roughly doubles, and panning or jumping the camera seldom stalls while scenery and grass are built.",
           "body": "- **Towns draw far less.** Houses, garden walls and trees are merged block by block as soon as a block is built (in a town that used to wait for the whole neighbourhood, so it hardly ever happened), and each model casts its shadow from one shape instead of one per material. Over the town, the draws a frame fell from about 8,000 to about 2,000, and the time the processor spends preparing the picture from 17 ms to under 6.\n- **Far fewer freezes on camera moves.** Scenery and grass coming into view are built nearest first, a few milliseconds' worth each frame, instead of all in one frame (up to most of a second over a street of houses). A parked car or wreck seen for the first time still costs a short hitch.\n- **Vehicles appear faster.** Their distant-view meshes are made once for each kind and shared, so a tank's model builds in about a third of the time.\n- **Solo battles' connection readout** (in the console's `why` and `net`) now says that the host is your own computer and its round trip follows your frame rate, instead of blaming the network.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/smoother-towns/comparison.jpg",
-              "caption": "The same town views before and after: the picture is unchanged, drawn in well under half the draws"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5455,52 +5321,37 @@
           "slug": "vehicle-construction-pass-2",
           "title": "Better-built decks, truck bodies, launchers, lamps and aircraft stores",
           "kind": "improved",
-          "summary": "Twenty more vehicle parts now share one detailed design across the roster: engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles, pods and engine intakes.",
+          "summary": "Engine grilles, track running gear, truck beds and box bodies, missile launchers, lamps, gun mounts, missiles and pods are more detailed across the roster.",
           "body": "- Engine decks, radiators and exhausts have recessed grilles with proper slats; tank tracks have rubber-tyred\n  return rollers and hinged, raked skirt panels; smoke dischargers sit on bolted brackets with their firing\n  cables.\n- Truck beds have rails, stake posts, hinged dropsides and tailgates. Workshop and medical bodies have framed\n  doors, roller shutters and ladders. Pickup gun mounts stand on braced posts behind proper shields, with\n  welded roll cages and bull bars.\n- Missile launch boxes show their tube mouths. Lamps sit in housings with guards and indicators.\n- Missiles have real noses, seekers and thin fins, and pods carry their lugs and seams. The A-10's engine fans\n  are finally visible in its intakes, and helicopters gain detailed hub caps, pylons and sensor mounts.\n- The T-55's splash board and the BTR-80's window frames, which were hidden inside the hull, now show.\n- Every gun still fires from exactly the same point.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-construction-pass-2/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right. The A-10's engine fan, the T-55's glacis, the Bradley's TOW launcher, HEMTT and Zamak repair bodies, the Humvee's front, an offroad gun mount and an F-16's underwing stores."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-construction-pass-3",
           "title": "Better-built running gear, crew fittings, cranes and aircraft details",
           "kind": "improved",
-          "summary": "Forty more vehicle parts now share one detailed design: track guards, tow cables, suspension, exhausts, searchlights, light bars, benches, tanker walkways, cranes, gun mounts, muzzle brakes, aircraft landing gear, bombs and more.",
+          "summary": "Track guards, tow cables, suspension, exhausts, searchlights, benches, cranes, gun mounts and muzzle brakes are more detailed across the roster.",
           "body": "- Tanks have bolted track guards with brackets and hinged mudguards, spare track links on retaining bars,\n  stowed tow cables with thimble eyes, muzzle brakes, muzzle sensors and proper pintle mounts for their\n  machine guns. Self-propelled guns rest on travel locks and recoil on real hydraulic cylinders.\n- Wheeled vehicles have suspension arms with coil-over dampers, routed exhausts with silencers, air-cleaner\n  stacks, searchlights, light bars and beacons, number plates, and lever handles on armoured doors.\n- Trucks gain benches, tanker walkways with manholes and handrails, pump cabinets, gas bottle racks, roof\n  racks, stacked and strapped crates, and cranes with slewing rings, rams and hook blocks.\n- Helicopters stand on trailing-arm gear and tail wheels with real struts; aircraft carry detailed bombs,\n  flare dispensers, formation lights, refuelling receptacles and chin-gun housings. Boats have bow eyes and\n  hung fenders.\n- Seat backs lean back rather than toward the people sitting in them, and the Merkava loader's machine gun\n  stands on its mount instead of floating above the roof.\n- Every gun still fires from exactly the same point.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-construction-pass-3/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-construction-pass-4",
           "title": "Oil drums, spare-wheel carriers and fitted windows, doors and hatches",
           "kind": "improved",
-          "summary": "Vehicles carry proper 200-litre drums and hang their spare wheels on real carriers, and hundreds of windows, doors, hatches, sights, fuel tanks and gun mounts that were drawn by hand now use the shared, detailed versions.",
+          "summary": "Vehicles carry proper 200-litre drums and hang their spare wheels on real carriers, and their windows, doors, hatches and fuel tanks fit properly.",
           "body": "- 200-litre drums on the T-55's rear plate and in the trucks' cargo loads have rolled rims, rolling hoops,\n  filler bungs and steel straps.\n- Spare wheels hang on real carriers: hub plates on doors and cab backs, the Hunter's swing-out arm, cradles\n  with U-bolts behind cabs and on platforms, and a ratchet strap in the technical's bed. No spare floats any more.\n- Vision blocks and door windows sit in rubber seals; doors, gear doors and hatches have hinges and handles;\n  sights, radar panels, fuel tanks, bumpers, gun pintles and cannon barrels match across every army.\n- Fixed along the way: the HEMTT repair truck's tool lockers no longer sit inside its rear wheels, and door\n  seams on the Xian and Caesar lie on the skin instead of standing off it.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-construction-pass-4/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-construction-pass-5",
-          "title": "Lighter vehicle models",
+          "title": "Vehicles get ready faster",
           "kind": "improved",
-          "summary": "Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same.",
+          "summary": "Vehicle models are about 45% lighter and are ready about 38% sooner, and look the same.",
           "body": "- The parts every vehicle shares (tyres, bolts, hinges, lamps, shackles, smoke dischargers, lockers and dozens\n  more) were rebuilt to draw only what can be seen: hidden caps and inner faces are gone, small parts use fewer\n  segments, and bends no longer carry a ball at every joint. Side-by-side renders of every vehicle family differ\n  on at most 0.03% of pixels.\n- Measured across all 135 vehicle models on one machine (Godot 4.7.2, team 0, seed 3, two runs each): geometry\n  fell from 33.1 million to 18.5 million vertices, and building every model from cold took 16.3 seconds instead\n  of 26.4. GPU time per frame on the vehicle roster scenario barely moved (13.8 to 13.1 ms at the median, within\n  run-to-run noise), so expect smoother vehicle spawns rather than a higher frame rate on that scene.\n- Searchlights show their lens: a solid collar used to hide it.",
           "layoutComparison": null,
           "screenshots": [],
@@ -5513,12 +5364,7 @@
           "summary": "Tanks and armoured vehicles carry tactical numbers and welded, chamfered armour; aircraft wear national insignia, bort numbers and exhaust soot; cars get tinted glass, pressed-metal bonnets and trim.",
           "body": "- Tanks, infantry fighting vehicles and APCs carry tactical numbers on their turrets or hull sides. On CSAT\n  and independent armour the number changes from vehicle to vehicle, and it burns off a wreck.\n- Hull and turret edges are chamfered or welded, so they catch the light instead of ending in a knife edge.\n  The Namer family carries rows of bolted armour modules, the Merkava's wedge turret shows its plate seams,\n  and tanks get tow cables along their guards, rolled tarps on their decks and soot behind their exhausts.\n- Aircraft wear national insignia on wings, fins and booms, with serials, bort numbers or civil\n  registrations, panel joints and exhaust soot. CSAT's jets now wear camouflage instead of flat sand.\n- Car glass is tinted and glossy, with seats and a dark cabin behind it, instead of reading as an open\n  frame. Bonnets and roofs catch light like pressed metal, with shut lines, black trim, B-pillars and proper\n  tail-lamp clusters. Van and truck windows reflect the sky, and boat hulls are smoothly faired.\n- Armoured glass on the Humvee and Hunter has a green tint.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-markings-and-finish/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right. The Varsuk, Kuma, Namer, Merkava, a hatchback, a minibus, the Shikra and the Kajman."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5528,12 +5374,7 @@
           "summary": "Armour carries mud and dust low on its hull and running gear and stencilled numbers that change from vehicle to vehicle; US vehicles wear bumper codes; cars roll on alloys and plastic trims; Russian-style tracks have single-pin links; glass reflects the sky; helicopter rotors blur into a disc.",
           "body": "- Armour and trucks carry wet mud low on the hull, wheels and tracks, with a ragged splash line and paler\n  dust above it that settles on the upper faces. Cars pick up road dust along their sills and boats a\n  waterline stain. The mud stays put on a turning wheel and moves with a traversing turret.\n- Tactical numbers are stencilled in heavy bars in a worn army paint instead of bright white. Every NATO,\n  CSAT and independent vehicle carries its own number. US Army vehicles also wear bumper codes for their\n  battalion and company (\"2-34 AR\", \"B24\"), front and back.\n- Cars roll on car wheels: low-profile tyres on five- or six-spoke alloys, or domed plastic trims on small\n  cars and vans, instead of truck rims. Parked cars show their wheels under black arch trims.\n- Russian-style tracks (CSAT's armour and the T-55) have cast single-pin links with a guide horn on every\n  link, running between twin-ringed sprockets. Western tracks have rubber pads and end connectors, with\n  centre guides on the Leopard 2, Warrior and Wiesel.\n- Vehicle glass reflects the sky and the sun instead of reading as a flat black panel from above.\n- A helicopter's rotor blurs into a soft disc in flight, with a faint ring at its tips and ghost blades\n  that no longer flicker. Jets and gunships carry gun-gas and exhaust soot. The NATO Blackfish now wears\n  its insignia and serials.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-mud-wheels-and-tracks/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right. The Kuma, Abrams, Bradley, Kamysh, Merkava, Marshall, an SUV and a minibus."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5543,12 +5384,7 @@
           "summary": "A helicopter's rotor reads from above as a soft disc instead of a pale ring; burnt-out hulks and gutted cars turn to rust, ash and soot instead of black shapes; trucks and armour carry their own crew's load and tarps; hulls, bonnets and cabins get edges that catch the light.",
           "body": "- A helicopter's main rotor blurs into a soft, darker disc that you can see from the battle camera, with faint\n  blade streaks and a soft edge, instead of a thin pale ring that looked like a selection circle. Tail rotors,\n  the Blackfoot's and Orca's ducted fans, drones' rotors and aircraft propellers blur too instead of strobing.\n- Burnt-out hulks on the map and gutted cars turn rust-brown with grey ash on their upper faces, scorched\n  paint low down, and soot streaking up their sides, instead of featureless black shapes. A gutted car's\n  tyres burn down to the wire, and the windows are sooty empty frames. A hulk that catches fire again only\n  blackens in patches.\n- Each crew stows its own load. Trucks of one kind carry different tarps and stacks of crates, with some\n  ammunition already issued. Bags, bedrolls, jerrycans and ammo cans come in mixed colours. Canvas tilts\n  differ in shade from truck to truck.\n- Roofs, bonnets, consoles and superstructures have chamfered edges that catch the light: the Hunter's and\n  Prowler's bonnets, the HEMTT's nose, boat consoles and the patrol ship's and trawler's deckhouses.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-rotors-wrecks-and-kit/comparison.jpg",
-              "caption": "Matched studio views: before on the left, after on the right. A supply helicopter and the Blackfish in flight, a Marshall wreck, a burnt-out car, the Hunter's bonnet, and two Zamak ammo trucks."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5562,10 +5398,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-wrecks/burnt-out.jpg",
               "caption": "The same tank, technical and helicopter, two minutes after they were knocked out, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/vehicle-wrecks/helicopter-crash.jpg",
-              "caption": "The same two shoot-downs before (top) and after (bottom): a spin-in and a heavy landing, close up and from the commander's camera."
             }
           ],
           "videos": []
@@ -5577,12 +5409,7 @@
           "summary": "House walls now carry the things real ones do: meter boxes, outside taps, air conditioners, satellite dishes, and by the front door a number, a letterbox and a mat.",
           "body": "- **Services**: about one plain wall in four has a meter cabinet (with the duct its cable comes up in, or a gas box on the ground), an outside tap with a hose coiled beside it, an air conditioner on wall brackets or on a pad at the foot of the wall, or a satellite dish on an arm.\n- **At the front door**: most houses have their number on a plate beside the door, many a letterbox, and half a mat on the step.\n- Barns get only a meter and a tap. It's all part of the wall it's fixed to, with no collision of its own, so cover and movement are unchanged.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/wall-fittings/comparison.jpg",
-              "caption": "A house from the front corner and a street of houses, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5592,12 +5419,7 @@
           "summary": "Town walls carry the marks of the fighting and the weather: bullet strikes, shell hits blown through to the brick, soot over burned-out windows, rain streaks, and windows taped, boarded or sandbagged.",
           "body": "- **Bullet strikes**: about one wall in five has taken a burst of fire, flakes of render knocked off round dark holes.\n- **Shell hits**: now and then the render is blown off a wall to the brick behind it, scorched round and spattered with strikes.\n- **Soot** climbs the wall above the odd window or door where a fire burned inside, fading into the paint.\n- **Rain streaks** run down from the ends of many window sills.\n- **Windows**: some lived-in houses have taped their glass in crosses, some windows are boarded across, and some have sandbags laid along the sill.\n- It's all on the face of the wall: cover, movement and lines of fire are unchanged, and a boarded window still has gaps to see and shoot through.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/war-worn-walls/comparison.jpg",
-              "caption": "The same house and street from the same cameras, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5607,12 +5429,7 @@
           "summary": "Tiled roofs grow moss and lichen, and flat roofs carry rain stains, patched membrane, moss along their parapets and vent pipes, so the town from above looks lived under for years.",
           "body": "- **Moss and lichen** grow in mottled patches on tiled roofs, mostly on the back slope: dark green where it stays damp, pale yellow-grey where it's dry.\n- **Flat roofs** have dark rings where rain stood in the hollows (some green with algae), patches of newer membrane over old leaks, moss along the foot of a parapet, and a vent pipe or two.\n- It's all on the roof's surface and fades into it, and roofs are still scenery only.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/weathered-roofs/comparison.jpg",
-              "caption": "Tiled and flat roofs, and the town from above, before and after"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5622,16 +5439,7 @@
           "summary": "Scanned trees, shrubs and undergrowth give woods a more natural shape, with leaf-covered soil, deadwood and small butterflies.",
           "body": "Broadleaf trees and two mature fir shapes use scanned trunks and branches, with irregular crowns and rooted bases. Shrubs, bracken, nettles and young pines form patches beneath them. Leaf-and-moss soil connects the stand, interrupted by fallen trunks, stumps, stones, loose leaves and small brown mushrooms.\n\nSmall tortoiseshell butterflies flutter near the undergrowth in daylight and golden-hour weather. Rain and the Wildlife setting hide them without rearranging the surrounding plants. The new ground details follow the terrain and avoid roads, buildings, water and barren slopes. They add no obstacles or cover, and follow grass quality; the forest soil remains with grass disabled.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/woodland-life/comparison.jpg",
-              "caption": "Before above, after below: a generated woodland at eye level (left) and the forest floor (right). Each pair uses the same seed and camera, captured from the parent revision and the updated game."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/woodland-life/details.jpg",
-              "caption": "Weathered wood, bracken and forest soil, young pines and shrubs, and the canopy in golden-hour light."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.1/woodland-life/butterflies.mp4",
@@ -5652,9 +5460,9 @@
         },
         {
           "slug": "gpu-benchmark-scope",
-          "title": "Make the GPU benchmark clear about Time passes",
+          "title": "The graphics benchmark is clear about Time passes",
           "kind": "fixed",
-          "summary": "The stationary GPU benchmark now marks Time passes as unmeasured instead of implying that it can price a moving sky while the battle clock is held.",
+          "summary": "The graphics benchmark now marks Time passes as not measured, instead of suggesting the moving sky costs nothing.",
           "body": "The report still compares the other graphics settings and restores every setting without saving. Time passes is listed separately, with an explanation that its sky relighting, terrain-shadow rebakes and reflection recaptures need an advancing battle clock. This fixes the benchmark's Cinematic coverage check without claiming a zero cost or a new performance measurement.",
           "layoutComparison": null,
           "screenshots": [],
@@ -5760,12 +5568,7 @@
           "summary": "A new Cinematic graphics preset: a sky worked out from real sunlight scattering, shadows from fires and flares, sun shafts, lens flare, eye adaptation and a film look. Close-up shadows are sharper on every preset from Medium up.",
           "body": "Pick **Cinematic** at the top of Settings, or turn each part on by itself. Cinematic is everything Ultra has, plus all of this; it's meant for a fast graphics card, screenshots and replays. None of it changes the battle itself: spotting, cover and fire work as before.\n\n- **Adaptive shadows** (Graphics, on from Medium up): the sun's shadows are fitted to the ground the camera can see instead of always reaching 800 m out, so close in they're several times sharper. Costs next to nothing.\n- **Shadows from fire and flares** (Graphics): explosions, burning wrecks, illumination flares and street lamps throw moving shadows, the two or six nearest the camera.\n- **Physical sky** (Graphics): at golden hour, dawn, dusk and in haze, the sky is worked out from how sunlight scatters in the air: deep blue overhead, a small reddened sun, pink-lit clouds, the earth's shadow rising at dusk. It lights the battlefield too, so shade turns sky-blue while the sunlit side glows.\n- **Camera and lens** (Lighting & Look):\n  - **Lens flare and glare**: bright lights throw ghosts and a halo through the lens, the hottest ones a thin streak, and light up dust on the glass.\n  - **Sun shafts**: light streaming past trees, ridges and smoke that stand against a low sun.\n  - **Local exposure**: keeps the detail in deep shade and in bright fire at the same time, as the eye does.\n  - **Eye adaptation**: the view dims for a flash and recovers after it, and in the dark colour drains towards a cool grey as night vision takes over.\n  - **Film look**: highlights bleed red into the film, and fine detail is sharpened without halos.\n- The camera and lens effects and the physical sky aren't in the browser version, whose graphics can't draw them.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/cinematic-lighting/comparison.jpg",
-              "caption": "The same camera, seed and moment on Ultra (left) and Cinematic (right): looking into a dawn sun, a night battle round burning wrecks, golden hour; and a tank barrel's shadow close in on High, with adaptive shadows off and on."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5779,10 +5582,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/photo-mode/panel.jpg",
               "caption": "Photo mode over a held moment at Beachhead: the lens focused on the stone house at 22 m, flare, sun shafts, film look and heat haze on"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/photo-mode/picture.jpg",
-              "caption": "The picture it saved: no panel, drawn at twice the resolution and scaled down"
             }
           ],
           "videos": []
@@ -5798,10 +5597,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/command-by-intent/take-objective.jpg",
               "caption": "Three squads told to take the farmyard: the XO plans a deliberate attack, a base of fire and a flanking assault. The order of battle and the squad card read XO TAKE."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/command-by-intent/hold-sector.jpg",
-              "caption": "The same platoon told to hold a sector: dug in across it, the sector's forward edge drawn on the ground, and the Delegate page of the orders open."
             }
           ],
           "videos": []
@@ -5830,13 +5625,7 @@
           "body": "- **Spinning in:** with the tail rotor or the controls shot away, the helicopter winds up into a spin, rolling and\n  pitching as it corkscrews down, and hits hard, still carrying its speed.\n- **Autorotation:** with only the engines gone, the pilot glides it down steeply, nose low, then flares just above\n  the ground for a heavy landing. More of the troops aboard walk away from this kind of crash.\n- **The impact** is a fuel explosion that hurts whoever is underneath and can set the area alight. The burnt-out\n  helicopter is left lying where it hit, on its side after a spin-in. Over deep water it ditches and sinks, and the\n  survivors swim for shore.\n- On the way down it burns and trails smoke, and its rotor runs down.",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-crashes/crash.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-crashes/crash.jpg",
-              "caption": "Two Ghost Hawks shot down at 16 m, before (top) and after (bottom), at normal speed. The near one loses its tail rotor and spins in; the far one autorotates to a heavy landing. The yellow lines trace their paths."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "lived-in-houses",
@@ -5845,12 +5634,7 @@
           "summary": "Curtains, blinds and nets hang in the windows, flowers sit on sills, lanterns hang by front doors and aerials stand on roofs. Inside are painted walls, pictures, shelves and rugs, and at dusk and at night lamps glow behind a third of the windows.",
           "body": "- **Windows:** drapes drawn to the sides, a blind half down, or nets across the lower panes. Some windows have\n  flowers in a box on the sill. Houses still lived in keep their glass.\n- **Doors and roofs:** a lantern beside about half the front doors, and a TV aerial on half the pitched roofs,\n  lashed to the chimney or standing on the ridge.\n- **Inside:** you see the rooms when a roof lifts for the men inside, and in every roofless ruin. They have\n  painted walls with a skirting, a radiator under each window, and pictures, a mirror, a clock or a shelf of\n  books on the plain walls. Most floors have a rug. Everything hangs flat on the walls or lies flat on the\n  floor, so nothing stands where your men take cover.\n- **At dusk and at night** a lamp is on behind about a third of the windows. The barracks and research post\n  windows glow, and so do the factory's north lights and the door lanterns. Brightest at night, a glimmer on an\n  overcast or rainy day, nothing in sunshine. The light changes with Settings > Time of day.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/lived-in-houses/comparison.jpg",
-              "caption": "Matched before and after: a house under the same studio camera by day, with its roof off as when your men are inside, and by night; then a house in the town on the same seed and camera."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -5860,22 +5644,12 @@
           "summary": "Select one vehicle, building or individual soldier and press F10 to cycle through its camera positions. Escape returns to command with the selection intact.",
           "body": "Every subject offers a rear and aerial view. Vehicles with tracks or wheels have a low running-gear view. Models can also carry cameras on the barrel, beside the roof gun and over the engine deck. Rotorcraft add a cabin-side view. On sling-capable helicopters the sling-load view keeps the aircraft and its cargo in frame. Boats have bow and waterline views. The tanks use the same mounts used in the one-minute ridge film. Change the key in Settings under Controls.\n\nThe waterline view follows the wake from the stern quarter. It keeps the horizon level as the boat turns. The sling camera frames the rotor against the sky, with the suspended vehicle and its shadow visible below.\n\nFrom the cargo door, look down past the landing gear and watch the sling load separate from its shadow. Wheels stop throwing dust once clear of the ground. Spinning rotors show a soft sweep for each blade. On the RHIB, the starboard camera looks past the console toward the other boats.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/views.jpg",
-              "caption": "Six positions on the ridge. The low track view follows the suspension, the barrel view looks back toward the turret, and the roof camera stays beside the mounted gun."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/vehicle-quarters.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/vehicle-quarters.jpg",
               "caption": "The same lift and boat turn from both camera positions. The new views on the right show the gap below the cargo and the wake behind the stern."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/sling-sky.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/object-cameras/sling-sky.jpg",
-              "caption": "The same lift in both views. On the right the rotor turns against the sky and the Humvee clears its shadow below."
             }
           ]
         },
@@ -5890,10 +5664,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/standing-orders/squad-orders.jpg",
               "caption": "A squad behind a wall told to keep low and only return fire: the command card shows both orders in force"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/standing-orders/vehicle-orders.jpg",
-              "caption": "An IFV carrying two squads: smoke salvoes left, dismount everyone, half, or one squad, and its fire and target orders"
             }
           ],
           "videos": []
@@ -5904,19 +5674,11 @@
           "kind": "new",
           "summary": "The website sits on the menus' topographic map now. Home always shows the game off, and the new Manual covers every soldier, squad, weapon, vehicle, building, fire mission and upgrade, with the game's figures and 3D models.",
           "body": "- **Home** replaces The game in the header, and its tour greets everyone. Signed in, your rank, progress and Play sit just under the footage.\n- **Manual** replaces Vehicles. Its overview explains how the game fights: command, drills, the two sides, combined arms, building, supply, fire support and the battlefield. Infantry, Vehicles, Buildings, Fire support and Research follow.\n- Filter a chapter by kind and by side, search it, and share a link to any entry. The figures are the game's own, with the in-game manual's counted bars.\n- Turn over the 3D model of any building, squad, soldier, weapon or fire mission, as well as vehicles. Fire support plays an aircraft's sortie too.\n- Every page sits on the menus' living topographic map. It drifts, leans a little after the cursor and ripples where you click. It holds still if you prefer reduced motion.\n- Fixed: a page you hadn't opened yet, such as your profile, could fail to load in a tab left open across a website update. That tab now reloads onto the new version.\n- Old Vehicles links open the Manual's Vehicles.",
-          "layoutComparison": {
-            "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/website-home-and-manual/before.jpg",
-            "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/website-home-and-manual/after.jpg",
-            "caption": "Website layout comparison at 1600 x 900, the rank guide. Before: the live website on 11 November 2026, on a still picture of the map. After: the same page on the living map, quieter behind the text. Viewport captures, not gameplay comparisons."
-          },
+          "layoutComparison": null,
           "screenshots": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/website-home-and-manual/manual.jpg",
               "caption": "The Field Manual: how the game fights, chapter by chapter, and a way into every catalogue."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/website-home-and-manual/buildings.jpg",
-              "caption": "Buildings, squads, soldiers, weapons and fire missions have the game's own figures and 3D model, as vehicles do."
             }
           ],
           "videos": []
@@ -5928,22 +5690,12 @@
           "summary": "Ride beside the tracks, look down the barrel or watch through the periscope in a match. Disabled tanks keep their paint and turret bearing as smoke rises from the engine deck.",
           "body": "A glancing round rings against the hull. The barrel recoils when the gun fires, and individual tread pads leave prints on soft ground. Select a tank and press F10 to cycle its views.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/track-prints.jpg",
-              "caption": "The same turn before (left) and after (right), with the ground enlarged below. Separate tread pads press into the soil."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/live-match.mp4",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/live-match.jpg",
               "caption": "The playable Abrams in an ordinary match. Three in-game F10 mounts show the tracks, periscope and barrel during the same seeded encounter."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/grille-fire.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/abrams-on-the-ridge/grille-fire.jpg",
-              "caption": "The same 2.5 seconds of the knockout in both cuts. On the right, hot folds rise through the engine grille and darken into the plume."
             }
           ]
         },
@@ -5986,12 +5738,7 @@
           "summary": "The log, fire missions and squad names on the map stay legible over sunlit grass, sand and smoke, and the log no longer slides under the observer's bar.",
           "body": "- **Darker outlines** round every readout on the battlefield, so small text holds up over bright terrain and smoke.\n- **Message times** and **fire mission cooldowns** are drawn a step brighter; cooldowns could all but vanish on grass.\n- **Squad names on the map** are a size larger and brighter.\n- **Watching a battle**, the message log starts below the observer's bar instead of running underneath it.\n- The order of battle's key is shown in a key box, like every other key on screen.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/battlefield-legibility/comparison.jpg",
-              "caption": "The same moments before and after: the message log, the order of battle and the fire missions over bright ground"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6022,31 +5769,17 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/harbour.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/harbour.jpg",
               "caption": "The same harbour pass from Waterline on the left and Stern quarter on the right. Watch where the first splash breaks above the cabin."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/bridge.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/boat-stern-camera/bridge.jpg",
-              "caption": "One pass at the same moment. The bow view on the left shows the patrol ship. From the bridge roof on the right, the smaller boat and its wake pass below the rail."
             }
           ]
         },
         {
           "slug": "building-shared-construction",
-          "title": "Buildings built from shared parts",
+          "title": "Better-built houses, huts and defences",
           "kind": "improved",
           "summary": "Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones.",
           "body": "- **Roofs sit on the walls.** The eave walls no longer show through the tiles, and the gable ends no longer\n  show along the verges. Pitched roofs have fascias, barge boards, a round ridge, gutters and swan-necked\n  downpipes; chimneys have an oversailing course and their pots.\n- **Brick and stone houses** stand among the rendered ones. Each house is dressed in its own material:\n  concrete sills and lintels on brick, a keystone over stone windows, darker plinths, a band under the eaves.\n- **Windows and doors:** framed windows with panes whole, cracked to shards or gone, louvred or boarded\n  shutters, door steps, the odd hood over a front door, ledged doors on the barracks, steel doors on bunkers\n  and the research post.\n- **Military buildings:** the barracks in lapped weatherboard under lapped sheeting, the factory with real\n  north lights, a roller shutter and pipes on brackets, the research post in jointed panels with ribbon glazing.\n  Masts are guyed, and the factory's flag has a pole.\n- **Common things are shared:** flat roofs have coped parapets, scuppers and downpipes. Garden walls have\n  saddleback or brick-on-edge copings. The same drums, crates and pallets turn up at FOBs, dumps, barricades,\n  caches and the dock. Tents, tarps and nets are pegged out, utility poles carry insulators, and compound\n  walls carry barbed wire.\n- None of this changes cover, collision or sight lines. House walls build in about the same time as before\n  with fewer meshes.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/building-shared-construction/comparison.jpg",
-              "caption": "Matched before and after: a house in the town on the same seed and camera, then a house, the barracks and the factory under the same studio camera."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/building-shared-construction/components.jpg",
-              "caption": "The shared parts on their own: wall finishes, roofs, windows, doors, shutters, rainwater goods, plant, masts, stores and wire."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6056,12 +5789,7 @@
           "summary": "The drifting shade of the clouds now darkens soldiers, vehicles, buildings, trees and roads along with the ground, so a tank parked in it no longer stands out sunlit.",
           "body": "- **Everything in the shade darkens:** soldiers, tanks and every other vehicle, houses and works, trees, hedges,\n  grass, stones, roads and trenches, by as much as the ground beneath them.\n- **Only the sunlight goes:** the sky still lights what stands in the shade, so the side of a house that was already\n  in its own shadow stays as it was.\n- **It moves with the wind**, the same way as the smoke.\n- **In the browser** the clouds now shade the ground too (they never did there before), and everything on it.\n- **Graphics setting:** *Cloud shadows on everything*, on from the High preset up. Off, only the ground, grass and\n  bushes darken, as before.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/cloud-shadows-on-everything/comparison.jpg",
-              "caption": "The same moment with the new setting off (as before) and on: in the cloud's shade, the tank and the walls of the house now darken with the ground around them."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/cloud-shadows-on-everything/drift.webm",
@@ -6097,10 +5825,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/default-swat-riflemen/after.jpg",
               "caption": "Coalition riflemen in the casualty drill with the bundled SWAT kit"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/default-swat-riflemen/before.jpg",
-              "caption": "The same drill previously used the procedural infantry models"
             }
           ],
           "videos": []
@@ -6118,16 +5842,6 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/spray.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/spray.jpg",
               "caption": "The same harbour pass in both views. On the left the plumes drift out of frame. On the right their tips break apart and fall back around the ship."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/wake.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/wake.jpg",
-              "caption": "Watch the stern of the boat crossing the bow. The earlier wake on the left leaves two thin trails. On the right the motors turn up a broadening patch of foam."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/bow-foam.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/harbour-spray/bow-foam.jpg",
-              "caption": "The same boat from the bridge roof. On the left a straight foam edge leads the bow and a brown disc flashes over the water. On the right the wake builds along the hull and the sea stays visible through the flash."
             }
           ]
         },
@@ -6139,13 +5853,7 @@
           "body": "- **Tilt first, then speed:** the nose dips before a helicopter picks up speed and comes up into a flare before it\n  slows, so you can read what it is about to do. Big transports answer the controls slowly; light scouts snap round.\n- **Banked turns:** at speed the nose stays on the flight path and the helicopter banks round the turn. A sharp\n  change of course is flown as a tight, slowing turn, not a stop and a pivot in mid-air.\n- **Take-off:** the rotor winds up to speed first, then the helicopter lifts into a low hover, noses over and climbs\n  away as it gathers speed, instead of rising straight up like a lift.\n- **Landing:** it comes down a glide path, slowing all the way, into a low hover over the spot and sets down gently,\n  instead of stopping high over the landing zone and sinking straight down.\n- **Hovering:** a hovering helicopter hangs slightly nose-up with one side low and drifts gently as the pilot holds\n  it, and its downwash throws a ring of dust (or spray over water) when it is low.\n- **Sound:** the rotor's beat follows its speed as it winds up, and gets heavier in a hard flare or a steep bank.\n- **Sling loads** swing on the cable: they lag behind as the helicopter accelerates and swing forward as it slows.\n  The load is lowered from a hover and let go only once it has stopped swinging.\n- **Gunships** fly to their firing position nose first, then swing round to face the target.",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-flight-realism/flight.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/helicopter-flight-realism/flight.jpg",
-              "caption": "The same transport flight from a helipad beside a base, with a change of destination eight seconds in, before (top) and after (bottom), at normal speed. The yellow line traces the flight path, with a drop line to the ground every second."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "military-body-panels",
@@ -6158,14 +5866,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/military-body-panels/zamak-after.jpg",
               "caption": "After: more distinct camouflage, worn panel edges and cloth fitted between the canopy supports."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/military-body-panels/zamak-before.jpg",
-              "caption": "Before: the same truck with low-contrast mottling and a rigid canopy shell."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/military-body-panels/panels.jpg",
-              "caption": "Shared construction examples: folded metal, sewn fabric, moulded rubber and plastic, wood and sealed glass."
             }
           ],
           "videos": []
@@ -6209,12 +5909,7 @@
           "summary": "Open valleys and lower playable hills lead through coastal water to towering distant ranges, cloud banks and ridge mist.",
           "body": "Cloud banks sit beyond the playable boundary, adding depth around distant peaks without changing spotting or movement. Their shaded billows and trailing mist follow the scene lighting, including rain and night. Mountains correctly hide clouds behind them, while stronger distant haze leaves the playable foreground clear.\n\nGenerated skirmish maps now occupy lower foothills, keeping the valley, roads and settlements visible instead of hiding them behind giant nearby peaks. The really tall mountain range stays in the distance. Mission terrain keeps its existing heights.\n\nCoastal maps continue through a broad water channel to the distant ranges. The seeded shoreline and shallow seabed continue across the map edge without a projecting shelf or straight colour seam, and the ocean continues beyond the terrain backdrop. Inland maps retain their land backdrop.\n\nChoose **Mountain clouds** in Graphics: Off, Low, Medium, High or Ultra. Standard presets select matching detail levels; browsers start at Low. Reduced motion stops the clouds drifting. Higher settings take more samples through each cloud; performance depends on the view and graphics card.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/mountain-clouds/comparison.jpg",
-              "caption": "Matched wide view before and after the shoreline repair: the near coast continues into the scenery without the projecting shelf or straight colour boundary."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/mountain-clouds/native-tour.webm",
@@ -6245,11 +5940,7 @@
           "kind": "improved",
           "summary": "Scan a compact release overview, open a change for its lead image or clip, then use Previous and Next to explore the release.",
           "body": "- Choose a release from the archive, then scan its compact titles and one-line summaries.\n- Open any change to see its lead image or clip. Thumbnail galleries keep the remaining evidence close without playing every clip at once.\n- Previous and Next move through the changes, with keyboard focus following the selection. Open the full details when you want the deeper explanation.\n- Existing release and change links continue to work, including links opened from the game.\n- Vehicle previews now explain startup failures, including unavailable WebGL, instead of hiding the error behind a loading message. Retry is available without leaving the roster.\n- Release download instructions point to the Windows installer and Mac disk image and explain automatic updates.",
-          "layoutComparison": {
-            "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/readable-release-notes/before.jpg",
-            "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/readable-release-notes/overview.jpg",
-            "caption": "Website layout comparison at 1440 x 1000. Before: the live website on 11 November 2026. After: the revised local page using the same v1.0.13 release content. Viewport captures, not gameplay comparisons."
-          },
+          "layoutComparison": null,
           "screenshots": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/readable-release-notes/reader.jpg",
@@ -6281,16 +5972,7 @@
           "summary": "Individual shoes wrap around the road wheels as the Abrams, T-55 and Bradley cross uneven ground. Their engines stay audible at idle and the running gear grows louder as the tracks pick up speed.",
           "body": "The inner and outer tracks travel different distances through a turn. On both tanks, the main barrel slides back into its mount when it fires, while the suspension absorbs the kick. The T-55’s upper run sags between the wheels, and the two tanks have distinct engine notes.\n\nTracked vehicles stir a low trail of dust as the shoes lift off the road.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/ridge-duel/before.jpg",
-              "caption": "The previous wheel faces and track shoes on the same slope."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/ridge-duel/after.jpg",
-              "caption": "Stamped road wheels and hinged tread shoes in the same climb."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/ridge-duel/track-dust.webm",
@@ -6336,42 +6018,27 @@
           "summary": "Battlefield valleys roll instead of lying flat, hills climb out of the ground through stony shoulders and branching gullies, and meadows change with the land: lush in hollows and by the water, dry on crests.",
           "body": "- **The valley floor rolls.** Gentle rises and dips a few metres high run across the open ground, enough to hide a squad from a distant gun. Roads ride over them; towns, bases, rivers and ponds keep their level ground.\n- **Hills look carved, not stamped.** They rise out of the plain on soft aprons, break into spurs and gullies where they meet a road or the shore, and lose the evenly combed flanks they used to have. Rock near and far now shares the same grey stone.\n- **Meadows follow the land.** Grass stays lush in hollows, along drainage lines and beside rivers and ponds, and dries to straw on crests and slopes facing the sun. Pastures differ from one field to the next, and the grass tufts grow thicker and greener on damp ground.\n- **Stony ground** lies between meadow and crag on hill shoulders, pale talus gathers at the foot of the crags, and rock seen close up keeps its cracks and grain. The muddy patches that slow men down now look like dark rutted soil.\n- **Cloud shadows** are cloud-sized now, drifting slowly over the ground, grass and bushes, instead of small dark blotches that spotted every field.\n- **Distant woods** grow in broad, ragged stands that climb the mountain gullies and fade into the haze with the slopes they stand on, instead of dark stripes along the far shore.\n- Mission maps keep their terrain exactly as before.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/rolling-valleys-and-meadows/comparison.jpg",
-              "caption": "The same views before and after (seed 3, day): the whole valley, a hill above the river, and a rock knob by a pond."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "shared-guns-and-turret-fittings",
           "title": "Better-built guns, sights, hatches and lights across the roster",
           "kind": "improved",
-          "summary": "Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights now share one detailed design per part, used by every vehicle that carries them.",
+          "summary": "Machine guns, cannon, sights, cupolas, hatches, reactive armour, rotor masts, exhausts and lights are more detailed on every vehicle that carries them.",
           "body": "- Machine guns have proper receivers, perforated barrel jackets, carrying handles, spade grips and sealed\n  ammunition cans with their belts; cannon have ported muzzle brakes, and miniguns and the A-10's GAU-8\n  clamped barrel clusters. Missile tubes have end collars and covers.\n- Turret rings are bolted, sight heads have framed windows under armoured visors, commander's cupolas have\n  hooded vision blocks, and roof hatches sit on seals with hinges and handles. Reactive armour bricks have\n  bolted covers, and tank guns' fume extractors taper onto the barrel.\n- Helicopter rotor masts have bolted collars and their turbine exhausts are open, sooty pipes. Aircraft and\n  boats show red to port and green to starboard in proper sidelights, with glossy beacons and masthead lights.\n- Trucks have beaded, bolted fenders and strapped fuel tanks with filler caps; rolled tarps are strapped.\n- Every gun still fires from exactly the same point. Twenty parts are now shared across more than a hundred\n  vehicle models, so future improvements to any of them reach the whole roster at once.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/shared-guns-and-turret-fittings/comparison.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right. Abrams and Bradley turrets, Varsuk reactive armour, the Hunter's weapon station, HEMTT fenders and fuel tank, and the Kajman's rotor mast and exhausts."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "shared-vehicle-construction",
           "title": "More convincing vehicle construction",
           "kind": "improved",
-          "summary": "Truck cabins, tanker bodies, windows, steps and recovery equipment have more fitted detail, with shared construction carrying improvements across related vehicles.",
+          "summary": "Truck cabs, tanker bodies, windows, steps and recovery gear have more fitted detail.",
           "body": "- Truck cabs gain fitted window surrounds, joined door hardware, raised wipers and gripped boarding treads. Tankers have rounded dished ends, straps and mounting saddles.\n- Storage lids, armour skirt attachments, cargo restraints and recovery winches have more distinct construction. Aircraft gain recessed duct faces, hollow rocket tubes and detailed landing struts; boats share improved seats and mooring fittings.\n- Thirty construction techniques now share builders across multiple vehicle designs. Some changes are subtle at normal camera distances; shared loft and profile code preserves the existing silhouettes while making later improvements easier.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/shared-vehicle-construction/construction.jpg",
-              "caption": "Matched close-ups: before on the left, after on the right. Cab frames, tanker ends, recovery winches, helicopter glazing and rocket tubes, aircraft intakes, and boat seating."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6387,11 +6054,6 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/sling-load-straps/bridge.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/sling-load-straps/bridge.jpg",
               "caption": "The same Sky Hook crossing, before on the left and after on the right. Watch the gap above the tracked vehicle as it passes over the bridge camera."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/sling-load-straps/cargo-door.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/sling-load-straps/cargo-door.jpg",
-              "caption": "Watch the Nyx as it swings across the bridge. The older door camera is on the left. The new view follows the hull on the right."
             }
           ]
         },
@@ -6402,12 +6064,7 @@
           "summary": "Crews dig usable trenches in stages, with sloped entrances, fire steps and rear bays. Bombardment collapses individual sections that engineers can clear again.",
           "body": "- Construction leaves a shallow, usable ditch before the finished trench. Work remains when crews are interrupted; more workers help only while there is space to dig.\n- Open ends slope to the surface, junctions stay connected, and duckboards follow the terrain. Fire steps and occasional supply or resting bays keep the passage clear.\n- Uneven spoil, exposed soil and roots, muddy boot marks, supplies and broken timber give the works a lived-in appearance. Shovels lift and throw soil.\n- Troops step aside in narrow passages and slow down to climb a high lip. Trench protection also works on elevated terrain.\n- Shell damage fills individual sections with earth instead of deleting the trench. Engineers clear them using the existing repair order.\n- Digging takes longer than before, scales with length, and is slower through compacted roads. Timber shelters offer modest physical cover, not bunker protection.\n\nThe defensive-battle scenario now carries its trench line across both flank emplacements.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/trench-realism/comparison.jpg",
-              "caption": "The same trench network before and after: irregular earthwork, fire steps and recessed rear bays."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/trench-realism/digging.webm",
@@ -6418,130 +6075,67 @@
         },
         {
           "slug": "vehicle-antennas-mirrors-barrels",
-          "title": "Shared antennas, mirrors and hollow gun barrels",
+          "title": "Swaying antennas, real mirrors and hollow gun barrels",
           "kind": "improved",
-          "summary": "Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves.",
+          "summary": "Radio whips sway on spring mounts, mirrors have housings and reflect, and the big tank and artillery guns have open muzzles and segmented sleeves.",
           "body": "- The core, NATO, CSAT and independent vehicle builders share tapered radio whips with bolted bases, rubber boots and helical springs.\n- Ten vehicle families share rear-view mirror construction, including trucks, MRAPs, Humvees and technicals. Mirror glass uses its own reflective finish.\n- Nine tank and artillery families share open gun tubes. Family-specific extractors, muzzle sensors and animation pivots remain authored separately; the T-55 retains its unsleeved barrel.\n- Small attachments are most visible close up. Fixed fittings reuse the existing material batches. Each moving whip uses one pivot and one material batch, driven by one spring per vehicle; no physics bodies or mirror camera are added.\n\n- Nearby visible antennas trail travel and react to acceleration and braking, then settle when stopped. Distant/hidden antennas skip motion updates.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/details.jpg",
-              "caption": "Combined before/after: hollow barrel, rear-view mirror and spring-mounted antenna."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/vehicles.jpg",
-              "caption": "Combined comparison of 19 representative vehicles; before is left and after is right within each pair."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/components.jpg",
-              "caption": "Shared construction: antenna, mirror face and back, and hollow barrel."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/antenna-motion.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-antennas-mirrors-barrels/antenna-motion.jpg",
-              "caption": "Controlled motion comparison: rigid reference on the left, movement-responsive antenna on the right. Forward, lateral and reverse inputs are followed by settling."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "vehicle-detail-40",
-          "title": "Better-built vehicle equipment",
+          "title": "Better-built vehicle gear",
           "kind": "improved",
-          "summary": "Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware.",
+          "summary": "Containers, chassis rails, pallets, winches and the fixings that hold them are more convincing.",
           "body": "- Forty refinements improve twenty existing shared assemblies, including seats, storage, mirrors, armour skirts, aircraft gear, rocket pods and marine fittings. Most are close-up details rather than silhouette changes.\n- Fuel cans support different body dimensions while keeping their caps, carrying bars and ribs together. Truck frames have open channel sections, and pallets have real gaps for lifting forks.\n- Tempest ammunition loads use shared pallets with clearance beneath the folded crane. The tractor shares the hollow exhaust stack while retaining its silencer and rain cap.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-detail-40/details.jpg",
-              "caption": "Matched component close-ups: before on the left, after on the right. These shared builders supply the equipment on multiple vehicle designs."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-round-headlights",
-          "title": "Round headlights with fitted optical detail",
+          "title": "Round headlights with a real lens",
           "kind": "improved",
-          "summary": "Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards.",
+          "summary": "Round headlights have a fitted rim, a shallow reflector and a ribbed lens on 19 kinds of vehicle.",
           "body": "- Extends from the Hunter to matching round lamps on trucks, light vehicles and armour, including their variants.\n- Preserves protective cages, indicators and older vehicle details such as the T-55's missing infrared lens.\n- Most visible up close. These are unlit lamps; this change does not add headlight beams. Wrecks lose the intact optical detail.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-round-headlights/comparison.jpg",
-              "caption": "Hunter, Zamak and Qilin close-ups: before on the left, shared headlight detail on the right. Matched camera and lighting."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-service-fittings",
           "title": "Recessed grilles, open exhausts and sewn vehicle stowage",
           "kind": "improved",
-          "summary": "Military trucks gain deeper radiator grilles and hollow exhaust outlets. Shared rubber mudflaps and strapped canvas bags replace simple blocks across vehicle families.",
+          "summary": "Military trucks have deeper radiator grilles and open exhausts, and rubber mudflaps and strapped canvas bags replace plain blocks.",
           "body": "- HEMTT, Tempest, Zamak and Hunter share radiator construction while retaining their own grille proportions and slat layout.\n- HEMTT and Tempest exhausts have rolled rims, soot-lined interiors and lower heat shields.\n- HEMTT, Tempest, Hunter, Ifrit and Strider mudflaps gain a curved lower edge, reinforcing ribs and mounting clamps.\n- Padded stowage across NATO, CSAT and independent vehicles shares softened canvas shells, sewn welts, straps and buckles. Slammer and Scorcher storage supports become shallow trays so the bags are visible.\n- The shared parts join existing material batches and keep their vehicle's animation pivots.",
           "layoutComparison": null,
           "screenshots": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-service-fittings/hemtt-after.jpg",
               "caption": "After: a recessed radiator core behind angled slats, and a soot-lined open exhaust above the cab."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-service-fittings/hemtt-before.jpg",
-              "caption": "Before: the same HEMTT cab, camera and lighting on main before this change."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-service-fittings/slammer-after.jpg",
-              "caption": "After: padded bags and straps are visible on shallow storage trays."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-service-fittings/slammer-before.jpg",
-              "caption": "Before: solid storage blocks conceal the Slammer’s bags."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-service-fittings/fittings.jpg",
-              "caption": "Shared builders: framed radiator grille, hollow exhaust, clamped rubber mudflap and padded canvas stowage."
             }
           ],
           "videos": []
         },
         {
           "slug": "vehicle-shared-assemblies",
-          "title": "Shared vehicle baskets, guards and equipment",
+          "title": "Stowage baskets, sprockets and guards on vehicles",
           "kind": "improved",
-          "summary": "Vehicle equipment gains open stowage baskets, toothed sprockets, fitted panels and shared construction for aircraft, truck and marine fittings.",
+          "summary": "Vehicles carry open stowage baskets, toothed sprockets and fitted panels and guards.",
           "body": "Open baskets replace solid walls, radar arrays gain framed apertures, and equipment receives formed edges and attachment hardware. Twenty-two shared construction groups now supply compatible parts across multiple vehicle designs, so later improvements can reach them together.\n\nThe pass also moves more doors, windows, grilles, bins, steps, seats and exhausts onto existing shared builders. Specialized shapes retain their own construction; vehicle silhouettes and animation ownership are preserved.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-shared-assemblies/comparison.jpg",
-              "caption": "Matched close-ups, before left and after right: Abrams basket and storage, Hunter bumper and light guards, Tigris radar and gun mounts. Small hardware is most visible up close."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "vehicle-shared-equipment",
-          "title": "Shared vehicle equipment with more convincing construction",
+          "title": "Detailed cans, periscopes, hatches and lights on vehicles",
           "kind": "improved",
-          "summary": "Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them.",
+          "summary": "Fuel and ammo cans, shackles, smoke launchers, periscopes, hatches, tail lights and headlights are more detailed on every vehicle that carries them.",
           "body": "- Fuel cans gain pressed ribs, filler caps and open handles. Sealed ammunition cans gain fitted lids, latches and handles that stay attached when rotated.\n- Tow shackles and lifting eyes now have open holes, pins and mounting feet. Smoke tubes have hollow mouths while retaining each vehicle's bank layout.\n- Periscopes gain sealed glass and protective lips; closed round hatches gain gaskets, hinge pins and open handles.\n- Tail lights and rectangular headlights gain ribbed optical detail. Matching civilian round and fog lamps also use the shared round-headlight construction.\n- Vehicle-specific silhouettes, guards, mounts and special equipment are retained. These details are most visible up close; lamps remain unlit, and wrecks lose intact optical surfaces.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-shared-equipment/stowage-recovery.jpg",
-              "caption": "Jerrycans, sealed ammo cans and tow shackles. Matched construction rigs: before left, after right."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-shared-equipment/armour-equipment.jpg",
-              "caption": "Smoke tubes, periscope heads and closed round hatches. Matched construction rigs: before left, after right."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/vehicle-shared-equipment/lights-lifting.jpg",
-              "caption": "Tail lights, lifting eyes and rectangular headlights. Matched construction rigs: before left, after right."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6582,13 +6176,7 @@
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/camera-visible-scenery/comparison.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.0/camera-visible-scenery/comparison.jpg",
-              "caption": "The same helicopter pickup from the same camera. Previously (left), bushes filled in during liftoff. The updated view (right) opens with the meadow in place."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "coastal-landings",
@@ -6630,7 +6218,7 @@
           "slug": "offscreen-camera",
           "title": "Steadier gameplay recordings",
           "kind": "fixed",
-          "summary": "Movie recordings now hold their framing when the pointer rests at the edge of the screen. New battles also respect your edge-scrolling preference from the first frame.",
+          "summary": "Recordings hold their framing when the pointer rests at the edge of the screen, and new battles respect your edge-scrolling setting from the start.",
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
@@ -6684,32 +6272,22 @@
       "entries": [
         {
           "slug": "character-playground",
-          "title": "Playable character animation playground",
+          "title": "Walk a soldier yourself in the animation playground",
           "kind": "new",
           "summary": "Walk the SWAT preview over varied terrain, work, reload and inspect every available animation.",
           "body": "The local character playground adds WASD movement, running, jump, crouch, prone, firing, reload, grenade throw, F-key work and hit/ragdoll controls. A dropdown previews gameplay actions. The full source-clip and gameplay review screen remains available with saved comments and approval decisions, plus a return button.\n\nDouble-click `Character Playground.cmd` in the checkout. This local tool requires the installed SWAT/Mixamo evaluation assets and Godot; it is not included in public game exports. Firing and work exercise animation presentation, not multiplayer combat or construction rules. Vehicle/partner actions in the dropdown are pose previews.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/character-playground/playground.png",
-              "caption": "Work with the rifle slung on the playable terrain course"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "animation-review",
-          "title": "Animation review queue",
+          "title": "Review soldier animations in a viewer",
           "kind": "improved",
-          "summary": "Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes.",
+          "summary": "A viewer for every soldier animation clip, where each can be approved or noted.",
           "body": "The motion review scene includes slow playback, bone and mesh inspection, projectile hits, and a queue of unreviewed animations. Review feedback persists between sessions; changed animation assets need a fresh review.\n\nComments can also be saved independently, without approving or rejecting an animation.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/animation-review/review.jpg",
-              "caption": "Source clips and gameplay cases have separate saved approval decisions."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6725,213 +6303,77 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/impact-comparison.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/impact-comparison.jpg",
               "caption": "Same gun run, camera and instant. The previous take is above and the revised take below. Listen to the gun report decay. At 2 seconds grass shows between the revised bursts. At 5 seconds the center wreck is burning low while smoke still rises from the outer vehicles."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/wreck-landing.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/wreck-landing.jpg",
-              "caption": "Rightmost A-10 target at the same game time. The lower wreck lands once and stays beside its impact mark."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/cover.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/cover.jpg",
-              "caption": "Sandbag-height view. Compare the low dust behind the middle of the wall at 2 s and 10 s. The upper cloud rises over the bags in both takes."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/world.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/world.jpg",
-              "caption": "A shell lands beside a sandbag position. Watch the darker soil spread at ground level and the upper dust drift with the wind. Recorded in the game at 24 fps with sound."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/after.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/after.jpg",
-              "caption": "After, with sound: grenade at 1 second, HE at 5 seconds and fuel at 9 seconds. Unmute to hear the actual game mix. Controlled range, 30 fps, normal speed."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/before.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/blast-impact-and-sound/before.jpg",
-              "caption": "Before this refinement, with sound: the same range, camera, seed and event timing at PR revision 3fced130. Unmute to compare the original reports."
             }
           ]
         },
         {
           "slug": "bundled-infantry",
-          "title": "Bundled infantry character and animations",
+          "title": "The SWAT soldier comes with the game",
           "kind": "improved",
-          "summary": "The optional SWAT character and its animations now travel with Frontline instead of requiring local asset downloads.",
+          "summary": "The optional SWAT soldier and his animations now ship with Frontline, with no extra download.",
           "body": "The SWAT character, 262 animation scenes, textures and rifle are bundled as compiled runtime resources. The game and character playground load the same package. Duplicate meshes have been removed from animation clips, and character textures are limited to 2K to keep the download manageable.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/bundled-infantry/runtime.jpg",
-              "caption": "SWAT and rifle rendered from the runtime bundle in a checkout with no source assets."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "captured-infantry-actions",
-          "title": "Captured rifle strikes and ladder climbing",
+          "title": "Soldiers strike with the rifle and climb ladders",
           "kind": "improved",
-          "summary": "SWAT rifle strikes and watchtower climbing use captured motion, with smoother activity and weapon transitions.",
+          "summary": "Rifle-butt strikes and watchtower climbing use motion-captured animation and blend smoothly into other actions.",
           "body": "Rifle melee now uses a captured strike timed to the existing hit. Climbing follows the watchtower's ladder over four seconds, followed by a short step onto the platform. The rear railing has an opening for the climber.\n\nActivities blend from the previous pose, and the support hand returns gradually as the rifle leaves its sling.\n\nEleven additional animation clips are bundled with the optional SWAT character. The single-person carrying family and turning door kick are available in the inspector; they do not replace the game's two-person stretcher or low grenade kicks.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-infantry-actions/ladder.jpg",
-              "caption": "A soldier follows the watchtower's rear ladder and steps through its platform opening."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-infantry-actions/ladder-before.jpg",
-              "caption": "Before: the soldier ascended inside the tower instead of following the ladder. Baseline fixture omits terrain textures."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-infantry-actions/actions.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-infantry-actions/melee.jpg",
-              "caption": "Shared gameplay renderer: armed idle, captured rifle strike, recovery, ladder cycle and drawing the rifle again."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "captured-injury-motion",
-          "title": "Captured injury motion and safer prone practice",
+          "title": "Wounded soldiers limp and stagger",
           "kind": "improved",
-          "summary": "The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall.",
+          "summary": "The SWAT soldier limps and staggers with motion-captured animation, and makes room before lying down beside a wall.",
           "body": "- With the local injured animation pack installed, wounded soldiers limp and stagger with their rifles slung, then return to an armed idle.\n- Activity animations keep progressing while the rifle moves to its sling.\n- The playground checks the space needed to go prone and takes a short backward step when a wall is too close. Movement cancels the pending adjustment.\n- Imported animation assets remain a local preview requirement.\n\nThese archived fixture recordings predate the later foot-plant correction. The separate steadier-foot-plants entry shows that correction. They demonstrate motion and recovery, not multiplayer or frame-rate performance.",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/injured.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/injured.jpg",
-              "caption": "SWAT limping, dazed recovery and return to armed idle in the shared animation test scene."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/prone-wall.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-injury-motion/prone-wall.jpg",
-              "caption": "The playground backs away from a wall, settles, then lowers into prone."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "captured-kneel",
-          "title": "Captured kneeling and crouched grenade throws",
+          "title": "Realistic kneeling and crouched grenade throws",
           "kind": "improved",
-          "summary": "The optional imported rifleman uses captured stationary stance changes and a crouched throw.",
+          "summary": "The SWAT soldier kneels, stands and throws grenades from a crouch with motion-captured animation.",
           "body": "Locally installed rifle stand/kneel clips now supply stationary stance changes. Changes blend from the current pose, including when standing back up. Crouched grenade throws use the captured throwing section while preserving stance legs, the slung rifle and existing grenade visibility timing.\n\nThese optional source assets remain local. The recording uses the shared game controller in a controlled fixture; it does not demonstrate battlefield performance, uneven-terrain or multiplayer validation.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-kneel/before.jpg",
-              "caption": "Before: crouched idle using the captured walk phase and contact correction, without the new stance pair."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-kneel/after.jpg",
-              "caption": "After: stationary captured kneeling pose with rifle grips and foot contacts."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-kneel/actions.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-kneel/after.jpg",
-              "caption": "Controlled preview: kneeling, crouched throw, standing, crouched movement and stopping."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "captured-prone",
-          "title": "Captured rifle crawl and prone actions",
+          "title": "Realistic crawling and prone actions",
           "kind": "improved",
-          "summary": "The optional imported rifleman uses captured crawling, stops and prone actions.",
+          "summary": "The SWAT soldier crawls, stops and acts lying down with motion-captured animation.",
           "body": "Locally installed Mixamo prone clips replace procedural crawling and the frozen prone idle. Crawl playback follows movement speed, backward crawl uses its captured start, stops settle into idle, and a captured recovery returns the rifleman to crouched movement. The new crouch/prone transitions supply entry and recovery. Prone hits use their stance-specific captured reaction; idle and firing keep the support hand on the rifle while it recovers.\n\nThe optional assets remain local; installations without them retain the fallback. Prone magazine timing still needs clip-specific calibration. These fixed-step recordings show a controlled animation fixture, not battlefield performance or uneven-terrain validation.",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/prone.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/prone.jpg",
-              "caption": "Controlled preview: prone entry, forward and backward crawl, and stops."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/actions.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/captured-prone/actions.jpg",
-              "caption": "Controlled preview: prone firing, reload, grenade throw and kneeling recovery."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "foot-plants-and-rifle-hop",
-          "title": "Steadier foot plants and a restrained rifle hop",
+          "title": "Steadier feet and a calmer rifle",
           "kind": "improved",
-          "summary": "The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles.",
+          "summary": "The SWAT soldier's boots stay planted, his rifle bobs less as he moves, and he has relaxed idle poses.",
           "body": "The optional skinned soldier no longer slides its boot toward a new anchor while acquiring a foot plant. Crouch and backstep contacts retain their existing terrain corrections.\n\nWith the new local Mixamo clips installed, the playground uses a lower rifle hop with a restrained leg pose, maintained grips and physical landing timing. Standing chat, laugh and arm-stretch idles use captured motion and recover to armed idle. The armed lookout keeps its rifle grips.\n\nThese recordings show controlled local fixtures. The source assets remain local evaluation files; this does not bundle them for other installations or certify paired casualty handling, vehicle interactions or every battlefield transition.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/before.jpg",
-              "caption": "Before: acquiring foot contact pulls the corrected boot toward the source animation."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/after.jpg",
-              "caption": "After: contact anchors at the corrected boot position. Matched wall-backstep fixture."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/backstep.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/after.jpg",
-              "caption": "Controlled wall fixture: back away at 1 s, plant both boots, then lower into prone. Local SWAT assets; captured at 36b6f0b."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/jump.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/jump.jpg",
-              "caption": "Three-second playground hop: watch the rifle grips through takeoff and landing. This is not a new battlefield ability."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/idles.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/foot-plants-and-rifle-hop/idles.jpg",
-              "caption": "Chat 0-7 s, laugh 7-14 s, stretch 14-21 s and armed lookout 21-28 s; each returns to rifle idle."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "infantry-animation",
-          "title": "Infantry animation and impact preview",
+          "title": "A motion-captured rifleman (preview)",
           "kind": "improved",
-          "summary": "An optional skinned rifleman preview adds captured movement, grounded feet, rifle grips and physical hit reactions. Soldiers make room before going prone beside walls.",
+          "summary": "An optional rifleman with motion-captured movement, planted feet, a two-handed rifle grip and real hit reactions. Soldiers make room before going prone beside walls.",
           "body": "- Soldiers check the space needed to go prone, take a short backward step when possible, settle their feet, then lower themselves. If the rear path is blocked, they stay crouched.\n- The optional rifleman preview shares captured movement, terrain foot contacts, rifle grips, reload magazine handling, directional hit reactions and constrained skeletal ragdolls.\n- A playable controller and animation inspector support terrain, skeleton inspection and projectile impacts. Tank recoil and impact motion are included in the battle preview.\n- Imported characters and animations require separately installed local assets; they are not included in downloads. Other units keep their procedural appearance. This remains a preview, with unfinished activity animations and vehicle interactions.\n- With local activity clips installed, riflemen use captured digging and smoking poses, keep their rifle slung, and drop the shovel physically when killed while digging.\n- Recorded battles accept the new hit-reaction events, so combat recordings can load and seek correctly.\n\n- The local rifle can be baked into a binary game resource with its textures embedded, preserving weapon grips and magazine handling without loading the original rifle FBX at runtime.\n- The SWAT preview now uses a Mixamo source rig and crouch-walk cycle. Its animation viewer also discovers locally installed Rifle 8-Way Locomotion and Pro Rifle packs, plus the prone-to-kneel transition.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/before.jpg",
-              "caption": "The earlier procedural rifleman"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/after.jpg",
-              "caption": "The optional imported rifleman after stepping back to clear the wall"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/movement.jpg",
-              "caption": "The optional riflemen moving into cover in an actual battle"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/digging-game.jpg",
-              "caption": "A rifleman digs during a sandbag construction order"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/smoking-game.jpg",
-              "caption": "A quiet-sector smoking idle, with the rifle slung"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/ragdoll.jpg",
-              "caption": "A staged blast demonstrates physical falls and dropped weapons"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/mixamo-crouch.png",
-              "caption": "The SWAT rifleman settles into cover using the Mixamo crouch cycle and baked rifle"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation/wall-to-prone.webm",
@@ -6947,20 +6389,7 @@
           "summary": "The optional SWAT preview keeps its rifle through free-hand actions and improves reloads, cover aim and low-wall crossings.",
           "body": "- Rifle stow and draw blend through the existing Mixamo back-reach clip; free-hand actions keep the rifle on the sling instead of hiding it.\n- Prone and leaning reloads release the support hand to handle the magazine while preserving the body pose.\n- Dive and flinch poses keep the rifle lower, and tall-wall aiming places the visible muzzle farther around the corner.\n- Occupied cover positions are excluded from new cover choices.\n- Low-wall crossings retain the visual vault until the character clears the obstacle without changing simulation movement timing.\n\nThis remains the optional local-asset preview. The procedural vault is not a hand-planted authored vault; vehicle boarding and mounted-weapon reloads are outside this update.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation-transitions/before.jpg",
-              "caption": "Before: grenade handling carried the rifle with the throwing hand"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation-transitions/after.jpg",
-              "caption": "After: grenade handling frees the working hand and returns to rifle aim"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/infantry-animation-transitions/vault.jpg",
-              "caption": "The actual soldier renderer keeps the knees tucked across a low wall"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -6970,85 +6399,12 @@
           "summary": "Explosion clouds roll and disperse, with sunlight catching their billows. HE throws dark earth; fuel burns through rising smoke. Flares descend under cloth parachutes and leave drifting trails.",
           "body": "The first two clips compare the flash, dust and crater on open ground and beside a stone wall. The camera moves closer after the dust clears. Terrain data already contained craters, but the close-up mesh could stay too coarse to show them. The corrected terrain detail now reveals the bowl and rim. These recordings also perform the terrain-stamping step that earlier visual-only demonstrations omitted.\n\nThe following pair shows the earlier cloud-intersection fix at a tank and wall. The full armament showcase below moves from grenade (0:00) to HE (0:04), fuel (0:09), dirt/stone/metal impacts (0:14–0:20), then the night flare (0:20). These are controlled effect demonstrations in the actual battlefield; the matched before/after clips and focused close-ups remain below.\n\n- Grenades have a small, brief flash and fast dark fragments. HE shells throw widening fans of earth, falling clods and dust. Fuel burns through a rising cloud of darker smoke.\n- Animated clouds retain their billows as they roll and disperse. Sunlight and sky light shape them, roads produce greyer dust, and wet ground produces a darker, thinner cloud.\n- Dust, landing debris and crater marks follow the ground height. Airbursts retain their flash and smoke without throwing earth from midair.\n- Explosion clouds meet tank armor and nearby cover with soft intersections instead of revealing a flat, sharply cut sheet. Solid cover in front of the cloud still hides it.\n- Scorch and crater marks stay on the ground instead of projecting onto walls or smoke. HE leaves a smaller, lighter stain so the dug bowl and thrown-up rim remain visible.\n- Nearby ground now keeps its detailed mesh, restoring visible crater bowls and rims instead of flattening them into distant terrain detail.\n- The opening flash appears immediately, followed by thinner dust that disperses sooner. The ground showcase now stamps real craters and holds the aftermath after the cloud clears.\n- Illumination flares sway beneath open cloth parachutes, descend with the wind, and leave smoke behind. Their trails stop emitting when the charge burns out and then disperse.\n- Tracers light beyond the muzzle and dim with distance. Metal impacts shed small chips alongside sparks; dirt and stone produce their own debris.\n- Effects reuse bounded pools and shared debris batches. Transparent areas are trimmed before drawing, and lower effects settings reduce animation work and particle counts.\n\nThe cloud animations come from licensed CC0 fluid simulations, with credits and rebuild instructions in the repository. The roughly 110 mm scale is an artistic reference, not a calibrated blast prediction. These silent clips show actual engine output at fixed simulation timing.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground-crater.jpg",
-              "caption": "After the dust clears: the detailed terrain mesh shows the dug bowl and raised rim, with a restrained scorch stain."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/before.jpg",
-              "caption": "Before: the shell uses a fiery explosion profile."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/after.jpg",
-              "caption": "After: the same shell throws earth and a turbulent dust cloud."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground.jpg",
               "caption": "After: a brief HE flash, thrown earth and thinner dust, followed by a closer view of the real crater. The second shot checks ground marks beside stone cover. Actual terrain, Forward+, 12 seconds, fixed 24 fps, normal speed; silent."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground-before.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/ground-before.jpg",
-              "caption": "Before: revision 5aad51e with the same current capture fixture, camera, seed and real terrain stamps. Dense dust obscures the flash, the coarse ground mesh flattens the crater, and dark ground marks project onto cover. This is a fresh capture of the previous build."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover.jpg",
-              "caption": "Earlier intersection fix, before the dust and ground-mark correction: fuel smoke meets tank armor and HE dust meets stone cover without a flat cut through the cloud. Actual battlefield, two matched four-second shots; Forward+, fixed 24 fps, normal speed, silent."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover-before.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/cover-before.jpg",
-              "caption": "Before the intersection fix: the cloud is sharply sliced by the tank hull and wall. Same terrain, camera, seed, effects and timing; only the cloud shader is from ee782db."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/battlefield.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/battlefield.jpg",
-              "caption": "Full armament showcase, recorded before the cloud-intersection correction: grenade, HE and fuel explosions, tracers striking dirt, stone and a vehicle, then a descending night flare. Real terrain, vegetation and cover throughout. Forward+, 28 seconds, fixed 24 fps, normal speed; silent."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/world.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/after.jpg",
-              "caption": "After: a roughly 110 mm HE ground burst in the battlefield, with earth fans, falling clods and a rolling dust cloud. Fixed 24 fps, normal simulation speed."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/world-before.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/before.jpg",
-              "caption": "Before: the same battlefield, seed, camera, lighting and explosion size at revision b3ec859. The former effect starts with a sustained fireball."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/impacts-close.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/impacts-close.jpg",
-              "caption": "Close-up: dirt, stone and metal impacts, four seconds each. Real machine-gun flight and impact code at normal speed, without fuel smoke hiding the debris."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares-close.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares-close.jpg",
-              "caption": "Moonlit controlled close-up: the actual cloth canopy, suspension lines, descent and drifting trail. Fixed 30 fps, Forward+, normal simulation speed."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/armaments.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/armaments.jpg",
-              "caption": "Earlier effect demonstration, left to right: grenade, HE and fuel. The second half shows machine-gun rounds striking dirt, stone and metal. Ground marks are 10 m apart. Fixed 30 fps."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/before.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/before-range.jpg",
-              "caption": "Before: the same controlled range at revision b3ec859, using the former shared explosion effect. Fixed 30 fps."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/flares.jpg",
-              "caption": "Earlier effect demonstration, Forward+: a following camera shows the flare's open cloth canopy, suspension lines, sparks and lingering smoke at night."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/rts.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/realistic-armament-effects/rts.jpg",
-              "caption": "Earlier effect demonstration: the same HE burst from a higher RTS camera, with the cloud following the scene's lighting and depth."
             }
           ]
         },
@@ -7063,10 +6419,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-helicopter-rotors/hub-after.jpg",
               "caption": "After: separate hinge pins, forked blade grips, pitch links and a stepped swashplate, with matte airfoil blades."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-helicopter-rotors/hub-before.jpg",
-              "caption": "Before: the same rotor head, camera and lighting, with rectangular blades and simpler root blocks."
             }
           ],
           "videos": []
@@ -7082,18 +6434,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-components/ed1-after.jpg",
               "caption": "After: individual shoes and hinge pins follow the ED-1's main belts and front flippers."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-components/ed1-before.jpg",
-              "caption": "Before: the same ED-1 with solid track shapes, using the same studio and camera settings."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-components/civilian_0-after.jpg",
-              "caption": "After: the parked saloon has fitted, sealed windows, divided side panes and mirrors."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-components/civilian_0-before.jpg",
-              "caption": "Before: the windscreen tilted away from the body. All five parked-car shapes receive the fitting correction."
             }
           ],
           "videos": []
@@ -7109,18 +6449,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-exteriors/heli-after.jpg",
               "caption": "After: smoother curved skin with fitted panel joins. Camera and lighting match the before view."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-exteriors/heli-before.jpg",
-              "caption": "Before: broad flat shading across the same helicopter body."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-exteriors/zamak-after.jpg",
-              "caption": "After: pressed door panels, fasteners and shaped bonnet louvres, with more textured canvas."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/shared-vehicle-exteriors/zamak-before.jpg",
-              "caption": "Before: flat door inserts and simple bonnet vent bars."
             }
           ],
           "videos": []
@@ -7138,209 +6466,57 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/airstrike.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/airstrike.jpg",
               "caption": "F/A-181 Black Wasp II Strike. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon.jpg",
-              "caption": "A-149 Gryphon Precision Strike. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/sentinel.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/sentinel.jpg",
-              "caption": "UCAV Sentinel Strike. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/shikra.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/shikra.jpg",
-              "caption": "To-201 Shikra Bomb Run. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/a10.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/a10.jpg",
-              "caption": "A-10C Thunderbolt II Gun Run. Before from 0 s, after from 12 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/wipeout.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/wipeout.jpg",
-              "caption": "A-164 Wipeout Gun Run. Before from 0 s, after from 12 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/buzzard.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/buzzard.jpg",
-              "caption": "A-143 Buzzard Strafe. Before from 0 s, after from 12 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/neophron.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/neophron.jpg",
-              "caption": "To-199 Neophron Strafe. Before from 0 s, after from 12 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/ac130.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/ac130.jpg",
-              "caption": "AC-130U Spooky Gunship. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/blackfish.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/blackfish.jpg",
-              "caption": "V-44X Blackfish Gunship. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk.jpg",
-              "caption": "MQ-4A Greyhawk Drone. Before from 0 s, after from 16 s. The longer take follows the second arrival."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/xian.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/xian.jpg",
-              "caption": "Y-32 Xi'an Gunship. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/artillery.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/artillery.jpg",
-              "caption": "155 mm artillery. Before from 0 s, after from 8 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/barrage.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/barrage.jpg",
-              "caption": "Rocket Barrage. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/mortars.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/mortars.jpg",
-              "caption": "Mortar Barrage. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/smoke.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/smoke.jpg",
-              "caption": "Smoke Screen. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon_recon.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/gryphon_recon.jpg",
-              "caption": "A-149 Gryphon Recon Pass. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk_watch.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/greyhawk_watch.jpg",
-              "caption": "MQ-4A Greyhawk Overwatch. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/caesar_spotter.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/caesar_spotter.jpg",
-              "caption": "Caesar BTT Spotter Flight. Before from 0 s, after from 10 s."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/fenghuang_watch.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/support-callin-previews/fenghuang_watch.jpg",
-              "caption": "KH-3A Fenghuang Overwatch. Before from 0 s, after from 10 s."
             }
           ]
         },
         {
           "slug": "character-motion-grips",
-          "title": "Steadier rifle grips and directional crouching",
+          "title": "Steadier rifle grips and crouching",
           "kind": "fixed",
-          "summary": "Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt.",
+          "summary": "Soldiers keep both hands on the rifle as they change actions, and crouch-walk the right way.",
           "body": "The imported-character preview now uses all eight matching crouch directions from the installed Rifle 8-Way Locomotion pack. Direction changes blend gait phases, and planted feet release before a reversing leg overextends. Existing installations without that pack retain the previous crouch cycle.\n\nRifle recovery keeps both hands within reach and seats the support palm after pose blending, including cook, winded, smother, kick and idle-look transitions. Getting up from prone still releases the supporting hand naturally.\n\nIn the local Character Playground, hold Alt and move the mouse to inspect the character from another angle without changing aim or movement direction. The viewing offset remains when Alt is released; Home resets it. Right-drag still turns the character. This preview requires the locally installed evaluation assets.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/character-motion-grips/winded-before.png",
-              "caption": "Before: support-hand placement breaks during winded recovery"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/character-motion-grips/winded-after.jpg",
-              "caption": "Walking, winded recovery and return to firing with the support hand seated on the rifle"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "cover-firing-animation",
           "title": "Rifles clear cover when firing",
           "kind": "fixed",
-          "summary": "Skinned infantry use the correct firing pose over barriers, keeping their rifles above the wall and both hands on the weapon.",
+          "summary": "Soldiers firing over a barrier keep their rifle above the wall and both hands on it.",
           "body": "Standing and kneeling infantry now retain their cover firing pose instead of reverting to a standing rifle animation. Weapon placement also accounts for the skinned character's arm proportions.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/cover-firing-animation/before.jpg",
-              "caption": "Before: the standing animation put the barrel inside a 1.5 metre wall."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/cover-firing-animation/after.jpg",
-              "caption": "After: the cover pose lifts the barrel above the wall while retaining both hand grips."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "crawl-throw-recovery",
-          "title": "Crawl, throw and crouch recovery fixes",
+          "title": "Smoother crawling, throwing and crouching",
           "kind": "fixed",
-          "summary": "Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes.",
+          "summary": "Soldiers reach forward as they crawl, keep their feet down when throwing, and crouch without twisted toes.",
           "body": "The optional imported rifleman now reaches forward with alternating crawl arms and ground-facing palms. Crawling remains procedural; it is not a new captured animation.\n\nGrenade throws use the installed Mixamo toss with the current stance underneath it, and the grenade follows the throwing hand until release. Crouch stops settle the toes and keep knees bending forward. Getting up releases old prone foot anchors.\n\nThe video uses fixed-step capture in a controlled preview with actual character translation. It demonstrates these transitions, not full battle performance or every terrain combination.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/crawl-throw-recovery/before.jpg",
-              "caption": "Before: the crawl fallback folds the hands behind the shoulders."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/crawl-throw-recovery/after.jpg",
-              "caption": "After: forward-reaching crawl arms with palms facing the ground."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/crawl-throw-recovery/recovery.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/crawl-throw-recovery/after.jpg",
-              "caption": "Controlled shared-renderer sequence: crawl, recover, throw, crouch walk and stop."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "jump-landing",
-          "title": "Jump animation follows the landing",
+          "title": "Jumps land when the feet touch down",
           "kind": "fixed",
-          "summary": "The character playground keeps the captured jump pose airborne until the character touches down.",
+          "summary": "A jumping soldier stays in the air pose until he actually lands.",
           "body": "The installed rifle jump was shorter than the physical jump. Its pose now follows vertical movement, holds through longer falls, and recovers after actual ground contact. This fixes the early return to a walking or standing pose in midair.\n\nEarly, normal and delayed landing timing and the playground controls were checked. The recording shows a level-ground playground jump, not a battlefield or multiplayer test.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/jump-landing/before.jpg",
-              "caption": "Before: the clip fades to standing while the character is still airborne. Frames are 0.1 seconds apart."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/jump-landing/after.jpg",
-              "caption": "After: the captured pose follows ascent and descent, then blends out after ground contact."
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/jump-landing/jump.mp4",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/jump-landing/after.jpg",
-              "caption": "Controlled playground jump with the shared controller; fixed 30 fps capture."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "ladder-contacts",
-          "title": "Ladder contacts and platform exit",
+          "title": "Soldiers climb ladders hand over hand",
           "kind": "fixed",
-          "summary": "SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing.",
+          "summary": "Climbers grip the rungs, step onto the platform and then stand up.",
           "body": "Climbing now uses the watchtower's rung positions for hand and boot contacts. The final step keeps the climbing pose while transferring onto the platform, then blends into walking once the character is safely inside the opening.\n\nUpper handholds support the final step, and the rifle is drawn more gradually after climbing.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/ladder-contacts/platform.jpg",
-              "caption": "The climber steps through the platform opening before switching to walking."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/ladder-contacts/before.jpg",
-              "caption": "Before: the climb had no rung contact constraints or upper handholds."
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.13/ladder-contacts/ladder.mp4",

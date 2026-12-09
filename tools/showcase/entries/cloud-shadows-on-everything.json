@@ -8,10 +8,6 @@
   "before_ref": "the same build with Cloud shadows on everything off",
   "sources": [
     {
-      "file": "changelog/unreleased/cloud-shadows-on-everything/comparison.jpg",
-      "sha256": "2a01cefe7fcda7fc54f91410916a095ba29f179be32f564da2584be0547bf0c5"
-    },
-    {
       "file": "changelog/unreleased/cloud-shadows-on-everything/drift.webm",
       "sha256": "cb835e0ecd7a1ea1aaf7178ef675a9f65758f904cc20acc96cfd1edae6c7a798"
     },

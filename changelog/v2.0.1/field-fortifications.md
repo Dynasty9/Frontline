@@ -3,18 +3,6 @@ title = "Earthworks with character"
 summary = "Trenches mix exposed soil, torn turf, damp ground and patched timber, with rougher banks and a more complete defensive position."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before and after: layered earth, broken-up timber lining and uneven spoil. Same trench, seed and camera."
-
-[[screenshots]]
-file = "inside.jpg"
-caption = "At trench height: dark topsoil over lighter subsoil, retaining boards and raised duckboards."
-
-[[screenshots]]
-file = "bunker.jpg"
-caption = "The trench scenario's log bunker, rear communication trench and covered ammunition position."
-
 [[videos]]
 file = "earthworks.webm"
 poster = "poster.jpg"

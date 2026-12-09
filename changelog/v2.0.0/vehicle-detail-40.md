@@ -1,11 +1,7 @@
 +++
-title = "Better-built vehicle equipment"
-summary = "Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware."
+title = "Better-built vehicle gear"
+summary = "Containers, chassis rails, pallets, winches and the fixings that hold them are more convincing."
 kind = "improved"
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Matched component close-ups: before on the left, after on the right. These shared builders supply the equipment on multiple vehicle designs."
 +++
 
 - Forty refinements improve twenty existing shared assemblies, including seats, storage, mirrors, armour skirts, aircraft gear, rocket pods and marine fittings. Most are close-up details rather than silhouette changes.

@@ -1,15 +1,7 @@
 +++
-title = "Buildings built from shared parts"
+title = "Better-built houses, huts and defences"
 summary = "Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched before and after: a house in the town on the same seed and camera, then a house, the barracks and the factory under the same studio camera."
-
-[[screenshots]]
-file = "components.jpg"
-caption = "The shared parts on their own: wall finishes, roofs, windows, doors, shutters, rainwater goods, plant, masts, stores and wire."
 +++
 
 - **Roofs sit on the walls.** The eave walls no longer show through the tiles, and the gable ends no longer

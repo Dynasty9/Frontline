@@ -2,10 +2,6 @@
 title = "Rotor discs, rusted wrecks and each crew's own kit"
 summary = "A helicopter's rotor reads from above as a soft disc instead of a pale ring; burnt-out hulks and gutted cars turn to rust, ash and soot instead of black shapes; trucks and armour carry their own crew's load and tarps; hulls, bonnets and cabins get edges that catch the light."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. A supply helicopter and the Blackfish in flight, a Marshall wreck, a burnt-out car, the Hunter's bonnet, and two Zamak ammo trucks."
 +++
 
 - A helicopter's main rotor blurs into a soft, darker disc that you can see from the battle camera, with faint

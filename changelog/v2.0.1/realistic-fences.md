@@ -6,30 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "street-fences.jpg"
 caption = "A street now: bow-top railings round the playground, chestnut paling next door, iron railings on a brick wall opposite"
-
-[[screenshots]]
-file = "street-fences-before.jpg"
-caption = "The same street before"
-
-[[screenshots]]
-file = "hq-perimeter.jpg"
-caption = "The security fence behind an HQ: chain-link on posts set in concrete, barbed wire and a razor coil on Y-arms, floodlights"
-
-[[screenshots]]
-file = "barbed-wire.jpg"
-caption = "Barbed wire up close (four times life size): the armies' issue wire, rusted wire, new galvanised"
-
-[[screenshots]]
-file = "wire-and-military.jpg"
-caption = "The three wire finishes, strung on posts and along a farm's rails; the Rebels' improvised HQ fence; concertina obstacles, the Coalition's and the Rebels'"
-
-[[screenshots]]
-file = "supply-dump-screen.jpg"
-caption = "Mesh panels hung with olive scrim screen the town's supply dump"
-
-[[screenshots]]
-file = "fence-kinds.jpg"
-caption = "Six of the garden and field fences, each with its gate"
 +++
 
 - **Gardens:** painted picket fences with pointed tops, iron railings with spear heads on a low brick wall,

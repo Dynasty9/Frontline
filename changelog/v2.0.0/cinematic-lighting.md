@@ -3,10 +3,6 @@ title = "Cinematic lighting"
 summary = "A new Cinematic graphics preset: a sky worked out from real sunlight scattering, shadows from fires and flares, sun shafts, lens flare, eye adaptation and a film look. Close-up shadows are sharper on every preset from Medium up."
 kind = "new"
 headline = true
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same camera, seed and moment on Ultra (left) and Cinematic (right): looking into a dawn sun, a night battle round burning wrecks, golden hour; and a tank barrel's shadow close in on High, with adaptive shadows off and on."
 +++
 
 Pick **Cinematic** at the top of Settings, or turn each part on by itself. Cinematic is everything Ultra has, plus all of this; it's meant for a fast graphics card, screenshots and replays. None of it changes the battle itself: spotting, cover and fire work as before.

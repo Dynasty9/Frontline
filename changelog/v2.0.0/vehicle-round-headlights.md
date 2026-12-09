@@ -1,11 +1,7 @@
 +++
-title = "Round headlights with fitted optical detail"
-summary = "Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards."
+title = "Round headlights with a real lens"
+summary = "Round headlights have a fitted rim, a shallow reflector and a ribbed lens on 19 kinds of vehicle."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Hunter, Zamak and Qilin close-ups: before on the left, shared headlight detail on the right. Matched camera and lighting."
 +++
 
 - Extends from the Hunter to matching round lamps on trucks, light vehicles and armour, including their variants.

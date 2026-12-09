@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/woodland-life.md",
   "summary": "Scanned trees and layered undergrowth connect woods with leaf-covered soil, deadwood and small butterflies.",
-  "medium": "still",
+  "medium": "motion",
   "stage": "tests/fixtures/environment-views.gd --capture-set=woodland; parent-revision comparison, detail stills and a six-second butterfly clip",
   "rationale": "Matched generated-map and attack-scene views show the changed canopy, understory and forest floor. Close-ups show material and ground contact; the silent clip shows wing and flight motion.",
   "source_ref": "bd4f1b598ae80c6543cd4816e3f49a6ead730876 + codex/woodland-life working tree",
@@ -48,14 +48,6 @@
     "Browser visual validation precedes the final culling-margin-only adjustment; native grass and rendering checks cover that adjustment."
   ],
   "sources": [
-    {
-      "file": "changelog/unreleased/woodland-life/comparison.jpg",
-      "sha256": "824efe9120d54ccbaadd333e672eb265789bd578a3cebcfaa6888bd16132fd61"
-    },
-    {
-      "file": "changelog/unreleased/woodland-life/details.jpg",
-      "sha256": "91ec98571d8c1a633b2d75e73d194354931f6e770e44c8d0e40df8c9a9a7f0cf"
-    },
     {
       "file": "changelog/unreleased/woodland-life/butterflies.jpg",
       "sha256": "f85d317e6347b81f7948ccead9ad9dff38d2f01e67991041fc147da704eb39e6"

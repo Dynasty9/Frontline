@@ -1,11 +1,7 @@
 +++
 title = "More convincing vehicle construction"
-summary = "Truck cabins, tanker bodies, windows, steps and recovery equipment have more fitted detail, with shared construction carrying improvements across related vehicles."
+summary = "Truck cabs, tanker bodies, windows, steps and recovery gear have more fitted detail."
 kind = "improved"
-
-[[screenshots]]
-file = "construction.jpg"
-caption = "Matched close-ups: before on the left, after on the right. Cab frames, tanker ends, recovery winches, helicopter glazing and rocket tubes, aircraft intakes, and boat seating."
 +++
 
 - Truck cabs gain fitted window surrounds, joined door hardware, raised wipers and gripped boarding treads. Tankers have rounded dished ends, straps and mounting saddles.

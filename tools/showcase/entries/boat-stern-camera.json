@@ -18,16 +18,6 @@
       "file": "changelog/unreleased/boat-stern-camera/harbour.jpg",
       "sha256": "227363e5187c36c1c9cf1accf7661616299af9df5926294dc64f824507d256e6",
       "caption": "The first spray rises behind the cabin."
-    },
-    {
-      "file": "changelog/unreleased/boat-stern-camera/bridge.webm",
-      "sha256": "5364af82cc24b908ea5de43a123ea11b90d30f80d7bfd8d7bd34a4c0dfcb7455",
-      "caption": "The patrol ship bow and bridge roof during the same pass."
-    },
-    {
-      "file": "changelog/unreleased/boat-stern-camera/bridge.jpg",
-      "sha256": "6ddfc95f16f1968f2db1da2825676764d5faca44f9c5a61cf0ca364ff9877cfd",
-      "caption": "The smaller boat approaching the port rail."
     }
   ]
 }
