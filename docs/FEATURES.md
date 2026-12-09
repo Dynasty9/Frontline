@@ -719,8 +719,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   watchtower), a man down 22 m, a vehicle what its optics give it (most 50 m, scout cars 75-85 m, the Nyx Recon
   110 m, drones 70-75 m), a FOB or HQ its perimeter, other positions their sentries, an FPV drone its camera. The
   host works out the fog from them two and a half times a second; enemies outside every circle aren't sent.
-- **You see the fog.** Ground your side can't see right now is drawn darker and cooler, on the battlefield and on the
-  minimap, so the edge of what you know is plain. Every eye is drawn as a soft disc into a small map of the
+- **You see the fog.** Ground your side can't see right now is drawn darker and a little cooler (about two thirds of
+  its light, its colour kept), on the battlefield and on the minimap, so the edge of what you know is plain. Every eye is drawn as a soft disc into a small map of the
   battlefield (about 5 m to the pixel, fifteen times a second); a full-screen pass finds where each pixel lies on the
   ground from the depth buffer and darkens it there. Aircraft high overhead aren't darkened; at night the fog is
   lighter, because everything is dark already. The "Fog of war" map layer (the eye) turns it off.
@@ -828,6 +828,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   outside the playable map: nothing in the simulation, pathing or line of sight sees it.
 - The far land's haze takes the colour of the sky just above the horizon (warm gold at golden hour, rose at dusk)
   rather than the grey of the fog, on lowland and mountain maps alike.
+- The battlefield itself is clear. The distance fog is depth fog that starts 300 m past the camera's focus (closer in
+  rain, snow and haze) and thickens over the next 2.5 km, so it fades the far scenery and never veils the ground in
+  view: the fog is the sky's bright light, and even a thin layer of it over the fight paled and greyed everything.
 - Distant scenery composes surveyed Mont Blanc, Matterhorn and Jungfrau ridge shapes into seeded fictional mountain groups and low passes, with floating-point heights and a finer indexed mesh at Medium/Far detail. Coastal scenery continues into an irregular shoreline and a coarse ocean surface beyond the detailed battlefield water. Boundary rivers extend into curved scenery pools with matching beds and banks; these extensions leave authoritative water shapes and navigation unchanged. Reusable cliff forms have uneven shoulders and irregular drainage cuts before erosion.
 - Coastal scenery continues through a broad water channel to outer islands, with gentler foothills and a coarse ocean horizon beyond the terrain. The channel is entirely outside the playable boundary; inland maps keep their land backdrop. Shared shoreline masks, seed phase and beach/seabed profiles keep scenery ground and water continuous across the playable edge.
 - Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail. Localized 3D cloud banks and thin trailing ridge mist sit beyond the playable boundary, with shaded bases, soft edges and lighting matched to the weather. A baked 64³ R8 noise volume avoids runtime generation; scene-depth termination prevents clouds behind mountains showing through them. Stronger aerial perspective is masked to distant scenery, preserving foreground contrast. Mountain clouds have independent Off/Low/Medium/High/Ultra settings (8/12/20/32 samples), work in Compatibility, and stop drifting with reduced motion. They do not affect visibility rules.
