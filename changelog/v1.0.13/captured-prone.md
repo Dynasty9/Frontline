@@ -1,5 +1,5 @@
 +++
-title = "Captured rifle crawl and prone actions"
+title = "Realistic crawling and prone actions"
 summary = "The optional imported rifleman uses captured crawling, stops and prone actions."
 kind = "improved"
 

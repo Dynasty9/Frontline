@@ -1,5 +1,5 @@
 +++
-title = "Large-battle simulation and rendering improvements"
+title = "Larger skirmishes run more smoothly"
 summary = "Play larger skirmishes with less repeated simulation work and more efficient distant-unit drawing."
 kind = "improved"
 

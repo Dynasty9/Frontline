@@ -1,5 +1,5 @@
 +++
-title = "Captured rifle strikes and ladder climbing"
+title = "Soldiers strike with the rifle and climb ladders"
 summary = "SWAT rifle strikes and watchtower climbing use captured motion, with smoother activity and weapon transitions."
 kind = "improved"
 [[screenshots]]

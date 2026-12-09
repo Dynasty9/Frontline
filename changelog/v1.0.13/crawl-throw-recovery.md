@@ -1,5 +1,5 @@
 +++
-title = "Crawl, throw and crouch recovery fixes"
+title = "Smoother crawling, throwing and crouching"
 summary = "Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes."
 kind = "fixed"
 
