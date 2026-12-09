@@ -338,7 +338,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	gunfx.impact(impact, to, -dir, float(CAL.get(snd, 1.0)), cd_to, t)
 	# now and then a round skips off: off steel or stone, or off the ground
 	# when it came in low (not a grenade, which bursts where it strikes)
-	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.1 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
+	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.04 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
 	if rk > 0.0 and randf() < rk:
 		var n := Vector3.UP if impact == HIT_DIRT else Defs.flat(-dir).normalized()
 		var r := (dir.bounce(n) + GunFx._jit(0.35) + Vector3(0, 0.25, 0)).normalized()
