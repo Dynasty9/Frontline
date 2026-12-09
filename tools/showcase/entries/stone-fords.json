@@ -1,10 +1,23 @@
 {
   "entry": "changelog/unreleased/stone-fords.md",
   "summary": "Engineers pave a natural ford with stone; vehicles cross it at 0.8 of their pace instead of 0.45, men still wade, and it can't be destroyed.",
-  "medium": "measurement",
-  "stage": "tests/stone-ford.test.mjs on --scenario=stone_ford, seed 1: a humvee's time in the river crossing the ford, before and after paving",
-  "rationale": "The change a player feels is how fast vehicles get over the river at a ford: the test measures it (4.5 s wading, 2.5 s paved across the same 24 m), and the stone_ford scenario row shows the humvee wade over, the engineers pave it, and the humvee drive back.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "medium": "still",
+  "stage": "Off-screen game renders: --scenario=stone_ford, seed 1, one camera over the ford (tools/launch.py shot, Low, 1280x720, render thread safe), at 7 s (wading) and 104 s at --timescale=4 (paved); and tests/stone-ford.test.mjs for the crossing times",
+  "rationale": "What a player sees is the ford turned into a stone bed across the river, and what they feel is vehicles crossing it quicker: two stills from one camera show the ford before and after, and the test measures the crossing (4.5 s wading, 2.5 s paved). Not a matched before/after pair: the frames are at different times, the humvee in a different place.",
+  "source_ref": "branch claude/stone-ford-1796807008; Godot 4.7.2, Compatibility fallback on a software GPU",
+  "sources": [
+    {
+      "file": "changelog/unreleased/stone-fords/ford-wading.jpg",
+      "sha256": "b0ebd8acc9d2a41208ce8d5ea1715bcdd078c756a5c92e950ff8e51346e1db98"
+    },
+    {
+      "file": "changelog/unreleased/stone-fords/ford-paved.jpg",
+      "sha256": "ba34b7201bff6a2a444526acb1e24453dbf532d064dca9ce40ccbc0d355ead9f"
+    }
+  ],
+  "output": null,
+  "capture": "shot --engine=--render-thread --engine=safe -- --scenario=stone_ford --seed=1 --nohud --focus=-40,0 --zoom=30 --pitch=-35 --cam-yaw=0.6 --shot-at=7 (and --timescale=4 --shot-at=104)",
+  "limitations": [
+    "Low graphics on a software GPU; the after frame was stepped at 4x for time, which changes nothing drawn."
+  ]
 }
