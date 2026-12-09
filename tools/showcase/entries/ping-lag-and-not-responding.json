@@ -1,10 +1,31 @@
 {
   "entry": "changelog/unreleased/ping-lag-and-not-responding.md",
   "summary": "The performance overlay carries the line to the host (NetWatch): a ping readout behind a setting, a lag warning and a not-responding notice that are always on.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "Checked end to end in a solo battle (--local-server) with FL_DEBUG_NET_WATCH: freezing the background simulation for 6 s raised the not-responding state after 3 s and cleared it on recovery; FL_NET_HUSH does the same without touching the process. A still of the readout and the notice is to be rendered on a real GPU.",
-  "source_ref": "HEAD",
-  "sources": [],
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look) of a solo battle with its background simulation (--local-server), seed 3, shot at 20 s",
+  "rationale": "What changed is a readout and a notice on the interface: two stills show the ping beside the frame rate and the notice across the top with the ping blanked.",
+  "source_ref": "this branch at dd22750e; Godot 4.7.2 Forward+, High preset, RTX 3090",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset (look profile), 1600x900",
+    "ping": "--local-server --seed=3 --team=0 --perf=1 --console=\"set ping on;close\" --shot-at=20",
+    "not-responding": "FL_NET_HUSH=12,40 (env) with the same switches"
+  },
+  "validation": [
+    "Unit tests tests/unit/net_watch.gd pass; full unit suite, typing and gdlint pass",
+    "Solo battle with FL_DEBUG_NET_WATCH and the background simulation frozen for 6 s: not responding at 3.3 s, cleared on resume"
+  ],
+  "limitations": [
+    "The not-responding still fakes the silence with FL_NET_HUSH; the side lists hide themselves (Hide side lists) in that shot."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/ping-lag-and-not-responding/ping.jpg",
+      "sha256": "87aa07f3d68f8afe5c5d7d7be4eddcc3ad8efd952eb28f92969cd80b2b8dbc65"
+    },
+    {
+      "file": "changelog/unreleased/ping-lag-and-not-responding/not-responding.jpg",
+      "sha256": "6baded01dc8ade237457b08829aed3ce45bd5bd300b5e7f2f25b475a5cdfe9fe"
+    }
+  ],
   "output": null
 }
