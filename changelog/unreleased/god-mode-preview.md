@@ -9,7 +9,7 @@ caption = "A Battle Tank picked in god mode: its see-through model where it will
 
 [[screenshots]]
 file = "trench-line.jpg"
-caption = "A trench dragged out in god mode, zigzag and all"
+caption = "A trench dragged out in god mode, jogging along the build grid"
 +++
 
 - **See it before you place it:** soldiers, squads (in the rows they're put down in), vehicles and buildings show

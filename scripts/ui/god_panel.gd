@@ -98,6 +98,13 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 1)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
+	# a hairline under the list, so a row cut off by its edge reads as more to
+	# scroll, not as one under the pick's name
+	var under := Control.new()
+	under.custom_minimum_size = Vector2(0, 9)
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.draw.connect(func(): UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
+	vb.add_child(under)
 	# the pick: its name and heading, what it is, or why it can't go there
 	var pick_row := HBoxContainer.new()
 	_pick = UiKit.caps("", 12, UiKit.ACCENT, 600)
