@@ -183,7 +183,7 @@ static func _skin(st: Array, y0: float, y1: float, out: float, inn: float, s: fl
 	return PackedVector3Array([Vector3(s * (wa + out), a, z), Vector3(s * (wb + out), b, z), Vector3(s * (wb - inn), b, z), Vector3(s * (wa - inn), a, z)])
 
 
-static func _band_mesh(key: String, sts: Array, y0: float, y1: float, crown := 0.0, inset := 0.0) -> ArrayMesh:
+static func _band_mesh(sts: Array, y0: float, y1: float, crown := 0.0, inset := 0.0) -> ArrayMesh:
 	var rings := []
 	for st in sts:
 		rings.append(_band(st, y0, y1, crown, inset))
@@ -725,8 +725,8 @@ static func _motorboat(k: VehicleModels, seed: int, team := -1) -> void:
 	var aft := _hull(p, 0.0, uf)
 	var fwd := _hull(p, uf, 1.0)
 	var all := _hull(p)
-	k._add(m, _band_mesh("boat_mb_bottom", aft, -9.0, sole), hm, white, Vector3.ZERO)
-	k._add(m, _band_mesh("boat_mb_fore", fwd, -9.0, 9.0, 0.05), hm, white, Vector3.ZERO)
+	k._add(m, _band_mesh(aft, -9.0, sole), hm, white, Vector3.ZERO)
+	k._add(m, _band_mesh(fwd, -9.0, 9.0, 0.05), hm, white, Vector3.ZERO)
 	for s: float in [-1.0, 1.0]:
 		# topsides round the cockpit, in two runs so they keep the chine
 		var lo := []
@@ -901,7 +901,7 @@ static func _rhib(k: VehicleModels, team: int) -> void:
 	var zt: float = p["z0"]
 	var r := 0.28
 	var all := _hull(p)
-	k._add(m, _band_mesh("boat_rhib_hull", all, -9.0, 9.0, 0.0), hm, hc, Vector3.ZERO)
+	k._add(m, _band_mesh(all, -9.0, 9.0, 0.0), hm, hc, Vector3.ZERO)
 	k._add(m, _deck_mesh("boat_rhib_deck", _hull(p, 0.0, 0.93), 0.09, 0.012), "tread", Color(0.22, 0.23, 0.24), Vector3.ZERO)
 	# spray rails along the bottom
 	for s: float in [-1.0, 1.0]:
@@ -1143,7 +1143,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 	var dc := Color(0.33, 0.3, 0.23) if csat else Color(0.27, 0.28, 0.29)
 	var zt: float = p["z0"]
 	var all := _hull(p)
-	k._add(m, _band_mesh("boat_surc_hull", all, -9.0, 9.0, 0.0), hm, hc, Vector3.ZERO)
+	k._add(m, _band_mesh(all, -9.0, 9.0, 0.0), hm, hc, Vector3.ZERO)
 	# the fendering strake along the knuckle, spray rails on the bottom
 	for s: float in [-1.0, 1.0]:
 		var kn := []
@@ -1386,7 +1386,7 @@ static func _scooter(k: VehicleModels, seed: int) -> void:
 	var white := Color(0.84, 0.84, 0.82)
 	var dark := Color(0.13, 0.13, 0.14)
 	var all := _hull(p)
-	k._add(m, _band_mesh("boat_pwc_hull", all, -9.0, 9.0, 0.0), hm, white, Vector3.ZERO)
+	k._add(m, _band_mesh(all, -9.0, 9.0, 0.0), hm, white, Vector3.ZERO)
 	# the bumper strake round the sheer and a livery band along each side
 	for s: float in [-1.0, 1.0]:
 		var rail := []

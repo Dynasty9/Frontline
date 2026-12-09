@@ -190,7 +190,7 @@ static func _hull(p: Dictionary, u0 := 0.0, u1 := 1.0) -> Array:
 
 ## The hull in its three painted bands, and the bulwark on it from the deck
 ## up (inn thick), from station u = bu forward; faired (VmBoat._faired).
-static func _hull_bands(k: VehicleModels, m: Node3D, p: Dictionary, key: String, cols: Array, bkind: String, bcol: Color, inn: float, bu := 0.0) -> void:
+static func _hull_bands(k: VehicleModels, m: Node3D, p: Dictionary, cols: Array, bkind: String, bcol: Color, inn: float, bu := 0.0) -> void:
 	var lo := []
 	var bt := []
 	var hi := []
@@ -784,7 +784,7 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	var blk := Color(0.07, 0.07, 0.075)
 	var zt: float = p["z0"]
 	var zs: float = zt - float(p["len"])
-	_hull_bands(k, m, p, "ship_pb", ["plain", Color(0.3, 0.13, 0.11), "plain", blk, "plain", grey], "plain", grey, 0.07, 0.56)
+	_hull_bands(k, m, p, ["plain", Color(0.3, 0.13, 0.11), "plain", blk, "plain", grey], "plain", grey, 0.07, 0.56)
 	var all := _hull(p)
 	# The deck runs out under the forward bulwark's inner face (0.07 in), as
 	# on the trawler: 9 cm in, the grey of the hull's top showed as a pale
@@ -1116,7 +1116,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var rust := RUST
 	var zt: float = p["z0"]
 	var zs: float = zt - float(p["len"])
-	_hull_bands(k, m, p, "ship_tr", ["paint", Color(0.42, 0.17, 0.11), "paint", Color(0.14, 0.13, 0.12), "steel", blue], "plain", white, 0.06)
+	_hull_bands(k, m, p, ["paint", Color(0.42, 0.17, 0.11), "paint", Color(0.14, 0.13, 0.12), "steel", blue], "plain", white, 0.06)
 	var all := _hull(p)
 	# The deck plating runs out under the bulwark's inner face (0.06 in from
 	# the shell), as it's welded to the shell plate: stopped short of it, the
