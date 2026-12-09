@@ -919,14 +919,16 @@ void fragment() {
 				// thrown earth is dull brown, a little paler where it's dried on top;
 				// ground turned right over is dark moist subsoil, darker still where
 				// it lies wet, and darkest in the bottoms of the holes
-				vec3 thrown = mix(earth_hue * 0.068, vec3(0.072, 0.058, 0.042), 0.45) * pow(earth_light, 0.75);
-				vec3 turned = mix(earth_hue * 0.042, vec3(0.044, 0.034, 0.024), 0.5) * pow(earth_light, 0.9);
+				vec3 thrown = mix(earth_hue * 0.056, vec3(0.062, 0.047, 0.032), 0.5) * pow(earth_light, 0.8);
+				vec3 turned = mix(earth_hue * 0.036, vec3(0.04, 0.029, 0.019), 0.55) * pow(earth_light, 0.9);
 				float deep = smoothstep(0.4, 1.0, scars.b) * (0.6 + 0.4 * clods);
 				float hole = smoothstep(-0.15, -0.8, hd);
 				vec3 scar_col = mix(thrown, turned, max(deep, hole * 0.8));
 				// patches of it lie wet and dark (the subsoil came up damp), most of all low down
-				float damp = smoothstep(0.42, 0.7, texture(detail_tex, p / 6.5 + 0.21).r * 0.7 + hole * 0.5 + d2 * 0.15) * deep;
-				scar_col *= 1.0 - 0.38 * damp;
+				float damp = smoothstep(0.38, 0.68, texture(detail_tex, p / 6.5 + 0.21).r * 0.7 + hole * 0.5 + d2 * 0.15) * deep;
+				scar_col *= 1.0 - 0.42 * damp;
+				// (and broad swathes lighter and darker, as one burst brought up clay and the next loam)
+				scar_col *= 0.82 + 0.36 * texture(detail_tex, p / 17.0 + 0.66).r;
 				// clods: lit on top, shadowed between
 				float clod = smoothstep(0.42, 0.72, clods) * scar_churn;
 				scar_col *= 0.8 + 0.38 * clod;
@@ -940,10 +942,8 @@ void fragment() {
 				// (wet earth and the holes' bottoms have a sheen; dry thrown soil none)
 				float sheen = max(damp * 0.6, hole * 0.7) + wet * 0.5;
 				moss_data = mix(moss_data, vec2(earth_data.x, mix(0.93, 0.5, clamp(sheen, 0.0, 1.0))), scar_cover);
-				moss_n = normalize(mix(moss_n, earth_n, scar_cover * 0.9));
-				// (a clod's relief, coarser than the scan's)
-				vec2 clod_g = vec2(texture(detail_tex, (p + vec2(0.06, 0.0)) / 0.9 + 0.13).r - clods, texture(detail_tex, (p + vec2(0.0, 0.06)) / 0.9 + 0.13).r - clods) / 0.06;
-				moss_n = normalize(moss_n - vec3(clod_g.x, 0.0, clod_g.y) * 0.09 * scar_cover);
+				// (all the soil's own relief: the turf's blades left in it read as fur)
+				moss_n = normalize(mix(moss_n, earth_n, scar_cover));
 				exposed *= 1.0 - scar_cover;
 				// the soot: a brown-grey smudge fading out well round a burst, black
 				// where it burnt hottest, fine grey ash on it in flecks (washed into
