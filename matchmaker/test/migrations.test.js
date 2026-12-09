@@ -401,3 +401,23 @@ test('anyone may run the public functions, and nothing else this migration adds'
 	await refused('42501', () => as(D, 'select * from public.xp_log'));
 	await refused('42501', () => as(D, `insert into public.xp_log (user_id, gained) values ($1, 1000)`, [D]));
 });
+
+test('crash and performance reports are closed to players, signed in or not', NEEDS, async () => {
+	await db.query(`insert into public.telemetry_reports (kind, title, body) values ('crash', 'Program crashed', '{"where": "x"}')`);
+	for (const role of ['anon', 'authenticated']) {
+		await refused('42501', () => as(role === 'anon' ? null : D, 'select * from public.telemetry_reports', [], role));
+		await refused('42501', () => as(role === 'anon' ? null : D, `insert into public.telemetry_reports (kind) values ('perf')`, [], role));
+	}
+	// the matchmaker's service key passes
+	const rows = await as(null, 'select kind, title from public.telemetry_reports', [], 'service_role');
+	assert.deepEqual(rows, [{ kind: 'crash', title: 'Program crashed' }]);
+	await refused('23514', () => db.query(`insert into public.telemetry_reports (kind) values ('note')`));
+});
+
+test('the developers list is closed to players, signed in or not', NEEDS, async () => {
+	await db.query(`insert into public.admins (user_id) values ($1)`, [D]);
+	await refused('42501', () => as(null, 'select * from public.admins', [], 'anon'));
+	await refused('42501', () => as(D, 'select * from public.admins'));
+	await refused('42501', () => as(E, `insert into public.admins (user_id) values ($1)`, [E]));
+	assert.equal((await as(null, 'select user_id from public.admins', [], 'service_role')).length, 1);
+});
