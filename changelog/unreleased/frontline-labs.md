@@ -6,10 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "report.jpg"
 caption = "The Labs page: the round at a glance, every series a line between two entrants, lit from the winner's end"
-
-[[screenshots]]
-file = "ratings.jpg"
-caption = "Each entrant's rating with the range it most likely lies in"
 +++
 
 - **Labs** is in the website's header. It shows the latest round: who leads, every entrant's rating with the range it most likely lies in, every pairing game by game, the full standings and how the benchmark is run.

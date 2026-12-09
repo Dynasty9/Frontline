@@ -3,19 +3,16 @@
   "summary": "A new Labs page on the website reports the AI benchmark's rounds.",
   "medium": "still",
   "stage": "web: vite build + vite preview, /labs at 1440x900, device scale 2 (Playwright Chromium), the published pilot round",
-  "rationale": "A new page: stills of its opening and its main figure show what it is and how it reads.",
+  "rendered_on": "Website page in a Chromium browser screenshot; no game rendering involved",
+  "rationale": "A new page: a still of its opening shows what it is and how it reads.",
   "source_ref": "claude/project-thread-lxnnwx",
   "capture": {
-    "method": "Hero clip y64-824 of the page at 1440 wide; Fig. 2 element shot after scrolling it into view, padded 40 px. Both scaled to 1600 wide."
+    "method": "Hero clip y64-824 of the page at 1440 wide, scaled to 1600 wide."
   },
   "sources": [
     {
       "file": "changelog/unreleased/frontline-labs/report.jpg",
       "sha256": "a57c69dc8f400e9d3dc9a73b9452ce5cfc391eafb4dbad4b582f13afad16e153"
-    },
-    {
-      "file": "changelog/unreleased/frontline-labs/ratings.jpg",
-      "sha256": "77716b6c214bc18090704ff141e254757cc4102c4e6b2ccc9ef34ff52b594720"
     }
   ],
   "output": null
