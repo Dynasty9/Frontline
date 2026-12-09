@@ -2,6 +2,15 @@ class_name HudPointerOverlay
 extends HudOverlay
 ## Cursor feedback redraws independently of the army's cached status counters.
 
+## The cursor label for each targeted ability; anything not listed is a grenade.
+const ABILITY_LABELS := {
+	"smoke": "Smoke",
+	"mortar_he": "Mortar HE", "pit_he": "Mortar HE",
+	"mortar_smoke": "Mortar smoke", "pit_smoke": "Mortar smoke",
+	"mortar_illum": "Mortar illum", "pit_illum": "Mortar illum",
+	"arty_he": "Artillery salvo",
+}
+
 func _draw() -> void:
 	var w := hud.world
 	var inp := w.input
@@ -24,26 +33,10 @@ func _draw() -> void:
 		UiKit.caps_at(self, mp + Vector2(18, 26), inp.ghost_err, 12, UiKit.BAD)
 	elif inp.ability.begins_with("support:") or inp.ability.begins_with("demo:"):
 		_support_preview(inp, mp)
+	elif inp.ability == "blow_bridge" or inp.ability == "rig_bridge":
+		_bridge_hint(inp, mp)
 	elif inp.ability != "":
-		var lbl := "Grenade"
-		match inp.ability:
-			"smoke":
-				lbl = "Smoke"
-			"mortar_he", "pit_he":
-				lbl = "Mortar HE"
-			"arty_he":
-				lbl = "Artillery salvo"
-			"blow_bridge", "rig_bridge":
-				var br: Structure = inp.bridge_at(w.cam.ground_point(mp))
-				var rigged := br != null and br.armed_for(lt)
-				var what := "Fire charges" if rigged else ("Rig bridge" if inp.ability == "rig_bridge" else "Blow bridge")
-				_hint(mp, what, (("RIGGED " if rigged else "") + br.display_name()) if br else "CLICK A BRIDGE", UiKit.BAD if br else UiKit.WARN)
-				return
-			"mortar_smoke", "pit_smoke":
-				lbl = "Mortar smoke"
-			"mortar_illum", "pit_illum":
-				lbl = "Mortar illum"
-		_hint(mp, lbl, _grid_at(inp, mp), UiKit.WARN)
+		_hint(mp, ABILITY_LABELS.get(inp.ability, "Grenade"), _grid_at(inp, mp), UiKit.WARN)
 	elif inp.place_drag and not inp.line_items.is_empty():
 		var ok := 0
 		for it in inp.line_items:
@@ -64,6 +57,15 @@ func _draw() -> void:
 	elif inp.hover and inp.hover.visible and inp.hover is Soldier:
 		_hover_card(inp.hover as Soldier, mp)
 
+
+
+## Rigging or blowing a bridge: what a click will do to the bridge under the cursor.
+func _bridge_hint(inp, mp: Vector2) -> void:
+	var lt := hud.world.local_team
+	var br: Structure = inp.bridge_at(hud.world.cam.ground_point(mp))
+	var rigged := br != null and br.armed_for(lt)
+	var what := "Fire charges" if rigged else ("Rig bridge" if inp.ability == "rig_bridge" else "Blow bridge")
+	_hint(mp, what, (("RIGGED " if rigged else "") + br.display_name()) if br else "CLICK A BRIDGE", UiKit.BAD if br else UiKit.WARN)
 
 ## Company of Heroes style cover pips where each man will end up, a facing
 ## arrow while dragging, and what the ground under the cursor is worth.
