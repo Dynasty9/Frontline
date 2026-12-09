@@ -1,5 +1,5 @@
 +++
-title = "Lighter vehicle models"
+title = "Vehicles get ready faster"
 summary = "Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same."
 kind = "improved"
 +++
