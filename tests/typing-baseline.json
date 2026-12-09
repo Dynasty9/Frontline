@@ -183,7 +183,7 @@
   "scripts/ui/hud_objectives.gd": 3,
   "scripts/ui/hud_orbat.gd": 20,
   "scripts/ui/hud_overlay.gd": 49,
-  "scripts/ui/hud_pointer_overlay.gd": 10,
+  "scripts/ui/hud_pointer_overlay.gd": 9,
   "scripts/ui/hud_radio.gd": 2,
   "scripts/ui/hud_sel_info.gd": 13,
   "scripts/ui/hud_toasts.gd": 4,
