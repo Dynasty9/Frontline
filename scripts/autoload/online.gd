@@ -199,10 +199,10 @@ func _ready() -> void:
 		refresh_me.call_deferred()
 	Net.session_closed.connect(_on_session_closed)
 	Net.lobby_updated.connect(_changed)
-	Net.game_start.connect(func(_s): _changed())
-	Net.player_left.connect(func(_i, _t, _n): _changed())
-	Net.player_joined.connect(func(_i, _t, _n): _changed())
-	Net.player_rejoined.connect(func(_i, _o, _t, _n): _changed())
+	Net.game_start.connect(func(_s) -> void: _changed())
+	Net.player_left.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_joined.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_rejoined.connect(func(_i, _o, _t, _n) -> void: _changed())
 
 
 ## The battle we host changed: tell the matchmaker and the LAN soon.
@@ -775,7 +775,8 @@ func _stun_servers() -> Array:
 ## to STUN first, before ENet takes it, so players can be punched through to
 ## it. Returns Net.host_game's error (ERR_SKIP if `still_wanted` says the
 ## player gave up while the router was being checked).
-func host(port: int, team := 0, listed := true, still_wanted := Callable()) -> int:
+## `relay`: the battle's simulation in a process of its own (LocalServer.host_relayed).
+func host(port: int, team := 0, listed := true, still_wanted := Callable(), relay := false) -> int:
 	var me: Dictionary = await probe(port)
 	if still_wanted.is_valid() and not still_wanted.call():
 		return ERR_SKIP
@@ -783,7 +784,7 @@ func host(port: int, team := 0, listed := true, still_wanted := Callable()) -> i
 	_stun_ep = {"ip": me.ip, "port": me.port} if me.ok else {}
 	if OS.has_environment("FL_DEBUG_ONLINE"):
 		print("ONLINE host port %d: stun %s, nat %s" % [port, str(_stun_ep), nat])
-	var err := Net.host_game(port, team)
+	var err := LocalServer.host_relayed(port, team) if relay else Net.host_game(port, team)
 	if err != OK:
 		return err
 	_port = port
@@ -794,6 +795,8 @@ func host(port: int, team := 0, listed := true, still_wanted := Callable()) -> i
 
 
 func hosting() -> bool:
+	if _port > 0 and LocalServer.relaying:
+		return LocalServer.door != null and LocalServer.door.is_open()
 	return _port > 0 and multiplayer.multiplayer_peer is ENetMultiplayerPeer and multiplayer.is_server()
 
 
@@ -987,20 +990,30 @@ func _process(_dt: float) -> void:
 		_lan_t = now + LAN_EVERY_S
 		_lan_dirty = false
 		_lan_beacon()
-	var enet: ENetConnection = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
-	if enet == null:
+	var door: RelayDoor = LocalServer.door if LocalServer.relaying else null
+	var enet: ENetConnection = null if door else (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
+	if enet == null and door == null:
 		return
 	if not _stun_ep.is_empty() and now >= _ka_t:
 		_ka_t = now + KEEPALIVE_S
 		for s in _stun_ips:
-			enet.socket_send(String(s[0]), int(s[1]), _punch_pkt)
+			_send_from_port(door, enet, String(s[0]), int(s[1]))
 	for i in range(_punches.size() - 1, -1, -1):
 		var p: Array = _punches[i]
 		if now > float(p[2]):
 			_punches.remove_at(i)
 		elif now >= float(p[3]):
 			p[3] = now + PUNCH_EVERY_S
-			enet.socket_send(String(p[0]), int(p[1]), _punch_pkt)
+			_send_from_port(door, enet, String(p[0]), int(p[1]))
+
+
+## A punch (or keepalive) from the port we host on: our ENet server's, or the
+## door's when the battle's simulation is a process of its own.
+func _send_from_port(door: RelayDoor, enet: ENetConnection, ip: String, port: int) -> void:
+	if door:
+		door.punch(ip, port, _punch_pkt)
+	else:
+		enet.socket_send(ip, port, _punch_pkt)
 
 
 # --- joining a listed battle --------------------------------------------------------------
@@ -1094,10 +1107,10 @@ func _lan_beacon() -> void:
 	b["v"] = Net.NET_VERSION
 	b["n"] = _lan_nonce
 	b["port"] = _port
-	b["host"] = String(Net.players[1].name) if Net.players.has(1) else Net.my_name
+	b["host"] = String(Net.players[Net.host_id()].name) if Net.players.has(Net.host_id()) else Net.my_name
 	b["id"] = lobby_id
 	var pkt := (LAN_MAGIC + JSON.stringify(b)).to_utf8_buffer()
-	for to in ["255.255.255.255", "127.0.0.1"]:
+	for to: String in ["255.255.255.255", "127.0.0.1"]:
 		_lan_tx.set_dest_address(to, LAN_PORT)
 		_lan_tx.put_packet(pkt)
 
@@ -1151,7 +1164,7 @@ func _lan_hear(now: float) -> void:
 
 
 func _beacon_differs(a: Dictionary, b: Dictionary) -> bool:
-	for k in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
+	for k: String in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
 		if str(a.get(k)) != str(b.get(k)):
 			return true
 	return false

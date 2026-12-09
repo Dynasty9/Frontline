@@ -83,7 +83,7 @@ func _ready() -> void:
 		var again := Timer.new()
 		again.wait_time = RECHECK_S
 		again.autostart = true
-		again.timeout.connect(func():
+		again.timeout.connect(func() -> void:
 			if state == State.NONE:
 				check())
 		add_child(again)
@@ -426,7 +426,7 @@ func _clean_up() -> void:
 	elif _target != "" and FileAccess.file_exists(_target + ".old"):
 		DirAccess.remove_absolute(_target + ".old")
 	if _target != "":
-		for library in ["frontline_sim.dll", "libfrontline_sim.so"]:
+		for library: String in ["frontline_sim.dll", "libfrontline_sim.so"]:
 			var old := _target.get_base_dir().path_join(library + ".old")
 			if FileAccess.file_exists(old):
 				DirAccess.remove_absolute(old)

@@ -51,6 +51,8 @@ var _leave_btn: Button
 var _wait_note: Label
 var _ready_btn: Button
 var _start_btn: Button
+var _count_val: Label  # the countdown to the battle, in the header (null: none)
+var _count_shown := -1  # the whole seconds it last showed
 
 
 func _ready() -> void:
@@ -123,7 +125,7 @@ func _ready() -> void:
 	_arr_box.add_child(_arr_label)
 	strip.add_child(_arr_box)
 	_spec_btn = UiKit.button("", "secondary", 0, 28)
-	_spec_btn.pressed.connect(func(): Sfx.ui("click"); Net.request_team.rpc_id(1, -1 if _my_team() >= 0 else _default_side()))
+	_spec_btn.pressed.connect(func() -> void: Sfx.ui("click"); Net.request_team.rpc_id(1, -1 if _my_team() >= 0 else _default_side()))
 	strip.add_child(_spec_btn)
 
 	# the chat, as a log: the time, who, what they said, and a line to type on
@@ -144,7 +146,7 @@ func _ready() -> void:
 	_chat_edit.placeholder_text = "Say something to the lobby (Enter to send)"
 	_chat_edit.max_length = 200
 	_chat_edit.custom_minimum_size = Vector2(0, 30)
-	_chat_edit.text_submitted.connect(func(t: String):
+	_chat_edit.text_submitted.connect(func(t: String) -> void:
 		Net.send_lobby_chat(t)
 		_chat_edit.text = "")
 	cv.add_child(_chat_edit)
@@ -162,7 +164,7 @@ func _ready() -> void:
 	bot.add_theme_constant_override("separation", 14)
 	v.add_child(bot)
 	_leave_btn = UiKit.button("", "secondary", 140, 40)
-	_leave_btn.pressed.connect(func():
+	_leave_btn.pressed.connect(func() -> void:
 		for b: Button in [_leave_btn, _start_btn, _ready_btn]:
 			b.disabled = true
 		leave_requested.emit())
@@ -182,10 +184,14 @@ func _ready() -> void:
 	_ready_btn.add_theme_stylebox_override("hover_pressed", rp)
 	_ready_btn.add_theme_color_override("font_pressed_color", UiKit.GOOD)
 	_ready_btn.add_theme_color_override("font_hover_pressed_color", UiKit.GOOD)
-	_ready_btn.toggled.connect(func(on: bool): Sfx.ui("click"); Net.set_ready.rpc_id(1, on))
+	_ready_btn.toggled.connect(func(on: bool) -> void:
+		Net.press_ready(on)
+		Sfx.ui("click"))
 	bot.add_child(_ready_btn)
 	_start_btn = UiKit.primary_button("Start battle", 240, 40, 15)
-	_start_btn.pressed.connect(func(): Sfx.ui("click"); Net.start_game())
+	_start_btn.pressed.connect(func() -> void:
+		Net.request_start()
+		Sfx.ui("click"))
 	bot.add_child(_start_btn)
 
 	Net.lobby_updated.connect(refresh)
@@ -237,7 +243,7 @@ func _side_column(t: int) -> Control:
 	v.add_child(jm)
 	var join := UiKit.button("Join the %s" % Defs.TEAM_NAMES[t], "secondary", 200, 30)
 	join.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	join.pressed.connect(func(): Sfx.ui("click"); Net.request_team.rpc_id(1, t))
+	join.pressed.connect(func() -> void: Sfx.ui("click"); Net.request_team.rpc_id(1, t))
 	jm.add_child(join)
 	_cols.append({"rows": rows, "count": count, "note": note, "join": join})
 	return v
@@ -255,38 +261,38 @@ func _settings_panel() -> Control:
 	hd.custom_minimum_size = Vector2(0, 26)
 	v.add_child(hd)
 	_mode_seg = UiSeg.make(["Co-op vs AI", "Versus"], 1)
-	_mode_seg.changed.connect(func(i: int): Net.set_setting("mode", "coop" if i == 0 else "versus"))
+	_mode_seg.changed.connect(func(i: int) -> void: Net.set_setting("mode", "coop" if i == 0 else "versus"))
 	_set_row(v, "mode", "Mode", _mode_seg)
 	_mission_label = UiKit.mono_label("", 12, UiKit.TEXT)
 	_set_row(v, "mission", "Mission", _mission_label)
 	_side_seg = UiSeg.make([Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]], 0)
-	_side_seg.changed.connect(func(i: int): Net.set_setting("coop_side", i))
+	_side_seg.changed.connect(func(i: int) -> void: Net.set_setting("coop_side", i))
 	_set_row(v, "side", "Players' side", _side_seg)
 	_mood_opt = OptionButton.new()
 	for i in SettingsPanel.MOODS.size():
 		_mood_opt.add_item(SettingsPanel.MOOD_NAMES[i], i)
 	_mood_opt.custom_minimum_size = Vector2(200, 26)
-	_mood_opt.item_selected.connect(func(i: int): Net.set_setting("mood", SettingsPanel.MOODS[i]))
+	_mood_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("mood", SettingsPanel.MOODS[i]))
 	_set_row(v, "mood", "Time of day", _mood_opt)
 	var seats: Array = []
 	for n in range(2, Net.MAX_PLAYERS + 1):
 		seats.append(str(n))
 	_seats_seg = UiSeg.make(seats, seats.size() - 1)
-	_seats_seg.changed.connect(func(i: int): Net.set_setting("max_players", 2 + i))
+	_seats_seg.changed.connect(func(i: int) -> void: Net.set_setting("max_players", 2 + i))
 	_set_row(v, "seats", "Seats", _seats_seg)
-	_fill_seg = _switch(v, "fill", "AI fills empty side", "The AI takes a side nobody plays.", func(on: bool): Net.set_setting("ai_fill", on))
-	_ally_seg = _switch(v, "ally", "AI with the players", "An AI commander fights alongside the players too.", func(on: bool): Net.set_setting("ai_allies", on))
+	_fill_seg = _switch(v, "fill", "AI fills empty side", "The AI takes a side nobody plays.", func(on: bool) -> void: Net.set_setting("ai_fill", on))
+	_ally_seg = _switch(v, "ally", "AI with the players", "An AI commander fights alongside the players too.", func(on: bool) -> void: Net.set_setting("ai_allies", on))
 	var lv := []
 	for k in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
 	_ai_seg = UiSeg.make(lv, 1)
 	for i in Defs.AI_LEVEL_KEYS.size():
 		(_ai_seg.get_child(i) as Button).tooltip_text = String(Defs.AI_LEVELS[Defs.AI_LEVEL_KEYS[i]].blurb)
-	_ai_seg.changed.connect(func(i: int): Net.set_setting("ai_difficulty", String(Defs.AI_LEVEL_KEYS[i])))
+	_ai_seg.changed.connect(func(i: int) -> void: Net.set_setting("ai_difficulty", String(Defs.AI_LEVEL_KEYS[i])))
 	_set_row(v, "ai", "AI difficulty", _ai_seg)
 	(_set_rows.ai as Control).tooltip_text = "How good the AI commanders are, the enemy's and any fighting beside you."
-	_drop_seg = _switch(v, "drop", "Join mid-battle", "Players can join a battle that's already under way.", func(on: bool): Net.set_setting("drop_in", on))
-	_list_seg = _switch(v, "list", "Listed online", "In the server browser, for anyone to find.", func(on: bool):
+	_drop_seg = _switch(v, "drop", "Join mid-battle", "Players can join a battle that's already under way.", func(on: bool) -> void: Net.set_setting("drop_in", on))
+	_list_seg = _switch(v, "list", "Listed online", "In the server browser, for anyone to find.", func(on: bool) -> void:
 		if on:
 			Online.list_game()
 		else:
@@ -341,7 +347,7 @@ func _set_row(v: VBoxContainer, key: String, label: String, w: Control) -> void:
 func _switch(v: VBoxContainer, key: String, label: String, tip: String, cb: Callable) -> UiSeg:
 	var s := UiSeg.make(["Off", "On"], 0)
 	s.set_tooltip(tip)
-	s.changed.connect(func(i: int): cb.call(i == 1))
+	s.changed.connect(func(i: int) -> void: cb.call(i == 1))
 	_set_row(v, key, label, s)
 	(_set_rows[key] as Control).tooltip_text = tip
 	return s
@@ -380,7 +386,7 @@ func _default_side() -> int:
 func refresh() -> void:
 	if not is_visible_in_tree() or Net.in_game:
 		return
-	var host := multiplayer.is_server()
+	var host := Net.is_host()
 	var me := multiplayer.get_unique_id()
 	var s := Net.settings
 	var mk := String(s.get("mission", ""))
@@ -398,7 +404,7 @@ func refresh() -> void:
 		_:
 			_tag.text = "Versus"
 	_title.text = Net.battle_name()
-	var host_name := String(Net.players[1].name) if Net.players.has(1) else "the host"
+	var host_name := String(Net.players[Net.host_id()].name) if Net.players.has(Net.host_id()) else "the host"
 	_sub.text = "You are hosting this battle" if host else "Hosted by %s  ·  waiting in the lobby" % host_name
 	for c in _figs.get_children():
 		c.queue_free()
@@ -412,6 +418,10 @@ func refresh() -> void:
 	if host and Online.hosting():
 		var ls: Array = Online.listing_status()
 		_fig("", String(ls[0]), UiKit.INTEL if bool(ls[2]) else UiKit.BAD)
+	_count_val = null
+	if Net.countdown_left() >= 0.0:
+		_count_val = _fig("Starts in", "", UiKit.WARN)
+	_count_shown = -1
 
 	# the sides
 	var on_side := [[], []]
@@ -474,39 +484,65 @@ func refresh() -> void:
 	_refresh_invite(host)
 
 	# ready, start, leave
-	var waiting: Array = []
-	var others := 0
-	for id in Net.players:
-		if int(id) == 1:
-			continue
-		others += 1
-		if not bool(Net.players[id].get("ready", false)):
-			waiting.append(String(Net.players[id].name))
 	_start_btn.visible = host
 	_ready_btn.visible = not host
-	_start_btn.text = "START MISSION" if mode == "mission" else "START BATTLE"
 	_leave_btn.text = "CLOSE LOBBY" if host else "LEAVE"
 	_leave_btn.tooltip_text = "Closes the battle for everyone in it." if host else ""
 	var mine: Dictionary = Net.players.get(me, {})
 	_ready_btn.set_pressed_no_signal(bool(mine.get("ready", false)))
 	_ready_btn.text = "READY  ✓" if _ready_btn.button_pressed else "I'M READY"
+	_tick_countdown()
+
+
+## While the battle counts down, the seconds left and who it waits for tick
+## along every frame; the rest of the lobby only changes when the host says so.
+func _process(_dt: float) -> void:
+	if Net.countdown_left() >= 0.0 and is_visible_in_tree() and not Net.in_game:
+		_tick_countdown()
+
+
+## The line along the foot: who the battle is waiting on and, once the host
+## has pressed Start, how long until it starts anyway; and what Start does.
+func _tick_countdown() -> void:
+	var left := Net.countdown_left()
+	var secs := ceili(left) if left >= 0.0 else -1
+	if secs == _count_shown and left >= 0.0:
+		return
+	_count_shown = secs
+	if _count_val:
+		_count_val.text = "0:%02d" % maxi(secs, 0)
+	var host := Net.is_host()
+	var mode := "mission" if String(Net.settings.get("mission", "")) != "" else ""
+	var waiting := Net.unready_names()
+	var others := Net.players.size() - (1 if Net.players.has(Net.host_id()) else 0)
+	var host_name := String(Net.players[Net.host_id()].name) if Net.players.has(Net.host_id()) else "the host"
+	var col := UiKit.DIM
 	if host:
+		var what := "MISSION" if mode == "mission" else "BATTLE"
+		_start_btn.text = "START NOW" if left >= 0.0 and not waiting.is_empty() else "START %s" % what
+		_start_btn.tooltip_text = "Start without waiting for the rest." if left >= 0.0 else \
+			("Not everyone is ready: they get %d seconds to get set." % int(Net.READY_COUNTDOWN_S) if not waiting.is_empty() else "")
 		if others == 0:
 			_wait_note.text = "Just you so far. Invite friends, or start now: the AI fills in."
 		elif waiting.is_empty():
 			_wait_note.text = "Everyone's ready."
-			_wait_note.add_theme_color_override("font_color", UiKit.GOOD)
+			col = UiKit.GOOD
+		elif left >= 0.0:
+			_wait_note.text = "Not ready: %s. Starting in %d s, or once they're ready." % [", ".join(waiting), secs]
+			col = UiKit.WARN
 		else:
-			_wait_note.text = "Waiting on %s (you can start anyway)." % ", ".join(waiting)
-		if others == 0 or not waiting.is_empty():
-			_wait_note.add_theme_color_override("font_color", UiKit.DIM)
+			_wait_note.text = "Not ready: %s. Start gives them %d seconds." % [", ".join(waiting), int(Net.READY_COUNTDOWN_S)]
 	else:
-		_wait_note.text = "Waiting for %s to start the battle." % host_name if _ready_btn.button_pressed else "Press Ready when you're set."
-		_wait_note.add_theme_color_override("font_color", UiKit.DIM)
+		if left >= 0.0:
+			_wait_note.text = "The battle starts in %d s." % secs if _ready_btn.button_pressed else "The battle starts in %d s: press Ready." % secs
+			col = UiKit.WARN
+		else:
+			_wait_note.text = "Waiting for %s to start the battle." % host_name if _ready_btn.button_pressed else "Press Ready when you're set."
+	_wait_note.add_theme_color_override("font_color", col)
 
 
 ## A figure in the header: its name in faint capitals, its value as a code.
-func _fig(label: String, val: String, col: Color) -> void:
+func _fig(label: String, val: String, col: Color) -> Label:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	if label != "":
@@ -517,6 +553,7 @@ func _fig(label: String, val: String, col: Color) -> void:
 	vl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(vl)
 	_figs.add_child(h)
+	return vl
 
 
 ## Which sides the AI will command once the battle starts (the host's rules
@@ -577,21 +614,21 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 	nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(nm)
 	# who they are and whether they're set, as codes (the host is always set)
-	if id == 1:
+	if id == Net.host_id():
 		_code(h, "HOST", UiKit.DIM)
 	if me:
 		_code(h, "YOU", UiKit.ACCENT)
-	if id != 1:
+	if id != Net.host_id():
 		var ready := bool(p.get("ready", false))
 		_code(h, "READY" if ready else "NOT READY", UiKit.GOOD if ready else UiKit.FAINT)
-	if host and id != 1:
+	if host and id != Net.host_id():
 		var k := UiKit.button("×", "quiet", 22, 22)
 		k.tooltip_text = "Remove %s from the battle" % String(p.name)
 		k.add_theme_font_override("font", UiKit.mono(400))
 		k.add_theme_font_size_override("font_size", 15)
 		k.add_theme_color_override("font_hover_color", UiKit.BAD)
 		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		k.pressed.connect(func(): Net.kick(id))
+		k.pressed.connect(func() -> void: Net.kick(id))
 		h.add_child(k)
 	# just arrived: the row lit (flickering on), then cut back
 	var t0 := float(_arrived.get(id, -100.0))
@@ -599,7 +636,7 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 		row.add_theme_stylebox_override("panel", _rule_box(UiKit.fa(UiKit.GOOD, 0.14)))
 		var tw := row.create_tween()
 		tw.tween_interval(FLASH_S - (now - t0))
-		tw.tween_callback(func(): row.add_theme_stylebox_override("panel", bg))
+		tw.tween_callback(func() -> void: row.add_theme_stylebox_override("panel", bg))
 		if now - t0 < 0.1:
 			UiMotion.flicker(row, 2)
 	return row
@@ -750,7 +787,7 @@ func _refresh_invite(host: bool) -> void:
 ## The website's page for this battle ("" while it isn't listed). The host
 ## knows its listing; everyone else hears its id in the lobby settings.
 func _invite_link() -> String:
-	if multiplayer.is_server():
+	if Net.is_host():
 		return Online.invite_link()
 	var id := String(Net.settings.get("invite", ""))
 	return "" if id == "" else "%s/?join=%s" % [Updater.WEBSITE_URL, id]
@@ -763,7 +800,7 @@ func _copy_invite() -> void:
 	DisplayServer.clipboard_set(link)
 	Sfx.ui("click")
 	_invite_btn.text = "COPIED: PASTE IT TO A FRIEND"
-	get_tree().create_timer(2.5).timeout.connect(func():
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
 		if is_instance_valid(_invite_btn):
 			_invite_btn.text = "COPY INVITE LINK")
 

@@ -22,6 +22,7 @@ boot_splash/use_filter=true
 
 [autoload]
 
+RenderThreadGuard="*res://scripts/autoload/render_thread_guard.gd"
 InfantryAssets="*res://scripts/autoload/infantry_assets.gd"
 Errors="*res://scripts/autoload/errors.gd"
 Links="*res://scripts/autoload/links.gd"
@@ -38,6 +39,7 @@ LocalServer="*res://scripts/autoload/local_server.gd"
 [debug]
 
 settings/gdscript/always_track_call_stacks=true
+gdscript/warnings/untyped_declaration=1
 
 [display]
 

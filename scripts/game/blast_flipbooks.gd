@@ -92,7 +92,7 @@ func _ready() -> void:
 	_shader = load("res://scripts/shaders/blast_flipbook.gdshader")
 	for kind in CAPACITY:
 		var maps := []
-		for suffix in ["positive", "negative", "motion", "bounds"]:
+		for suffix: String in ["positive", "negative", "motion", "bounds"]:
 			# Low/medium effects never sample optical flow. Leave those two
 			# large maps unloaded unless the player later raises the setting.
 			maps.append(null if suffix == "motion" and Settings.fx_mult() <= 0.65 else load("res://assets/vfx/%s_%s.png" % [kind, suffix]))
@@ -285,10 +285,10 @@ func clouds() -> Array:
 	return out
 
 func prewarm(at: Vector3) -> void:
-	for kind in ["he", "fuel"]:
+	for kind: String in ["he", "fuel"]:
 		var b := burst(at, 1.4, kind, 1.0)
 		var generation := b.generation
-		get_tree().create_timer(0.6).timeout.connect(func():
+		get_tree().create_timer(0.6).timeout.connect(func() -> void:
 			if is_instance_valid(b.mesh) and b.generation == generation:
 				b.mesh.visible = false
 				b.start = -1000.0
@@ -297,7 +297,7 @@ func prewarm(at: Vector3) -> void:
 func copy_light(material: ShaderMaterial) -> void:
 	if vfx == null or vfx.smoke_mat == null:
 		return
-	for key in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
+	for key: String in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
 		var value: Variant = vfx.smoke_mat.get_shader_parameter(key)
 		if value != null:
 			material.set_shader_parameter(key, value)

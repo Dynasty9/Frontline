@@ -29,8 +29,8 @@ static func think(v: Vehicle) -> void:
 static func _build() -> BT.Branch:
 	return BT.sel("crew", [
 		BT.seq("pull back", [BT.cond("badly damaged", func(v): return should_withdraw(v)), BT.act("back to a FOB for repairs", func(v): return withdraw(v))]),
-		BT.seq("pulling back", [BT.cond("pulling back", func(v): return v.brain_state == "withdraw"), BT.act("get there, get fixed", func(v): return withdraw_tick(v))]),
-		BT.seq("evading", [BT.cond("evading", func(v): return v.brain_state == "evade"), BT.act("back out of the line of fire", func(v): return evade_tick(v))]),
+		BT.seq("pulling back", [BT.cond("pulling back", func(v) -> bool: return v.brain_state == "withdraw"), BT.act("get there, get fixed", func(v): return withdraw_tick(v))]),
+		BT.seq("evading", [BT.cond("evading", func(v) -> bool: return v.brain_state == "evade"), BT.act("back out of the line of fire", func(v): return evade_tick(v))]),
 		BT.seq("wait for the infantry", [BT.cond("anti-tank ahead, alone", func(v): return should_wait(v)), BT.act("hold back and overwatch", func(v): return hold(v))]),
 		BT.act("carry on", func(v): return carry_on(v)),
 	])

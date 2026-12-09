@@ -1,0 +1,18 @@
+{
+  "entry": "changelog/unreleased/fewer-draw-calls-for-debris.md",
+  "summary": "Clods of earth and splinters thrown by shells and wrecks are drawn together now, not one by one, which saves about 250 draw calls a frame in a big battle on High.",
+  "medium": "measurement",
+  "stage": "tools/benchmark_scaling.py --rendered --local-server --draw-census --units 480 --vehicles 20 --map-size 2048 --preset high --width 2560 --height 1440 --warmup 20 --duration 15, alternating main and this branch",
+  "rationale": "Nothing looks different: the debris is the same shape and colour. What a player gets is less rendering work, so the evidence is the measured draw-call count before and after.",
+  "source_ref": "before: main c2e016c; after: this branch at a2a2582. Godot 4.7.2 Forward+, High, RTX 3090.",
+  "validation": [
+    "Scene + shadow draw calls, two runs each: main 2682 and 2544, this branch 2381 and 2314 (mean -265)",
+    "A fixed-camera blast render (--scenario=attack --seed=3 --focus=0,0 --zoom=16 --pitch=-35) on both builds: the clods show with the same colour, size and spread"
+  ],
+  "limitations": [
+    "How much this saves depends on how much debris is lying about.",
+    "Frame times aren't comparable, because other renders were running on the PC at the same time."
+  ],
+  "sources": [],
+  "output": null
+}

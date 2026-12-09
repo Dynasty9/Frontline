@@ -1,0 +1,37 @@
+{
+  "entry": "changelog/unreleased/wrecks-break-up-and-are-recycled.md",
+  "summary": "Battle wrecks break up under further fire (battered, gutted, blown apart) and settle into the ground once old; guide wires and bodies are capped.",
+  "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, High",
+  "stage": "Off-screen game renders on the reference PC (tools/launch.py look, High, Forward+ on an RTX 3090): --scenario=wrecks --seed=1, five tanks knocked out side by side at every stage",
+  "rationale": "The stages are best seen side by side in a still; the settling into the ground is motion, so a short clip shows it.",
+  "source_ref": "claude/project-thread-abni38 at d625a423",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
+    "stages": "--scenario=wrecks --seed=1 --nohud --focus=0,6 --zoom=36 --pitch=-30 --shot-at=8",
+    "close": "--scenario=wrecks --seed=1 --nohud --focus=-6,2 --zoom=16 --pitch=-28 --shot-at=8",
+    "clip": "--write-movie, --scenario=wrecks --seed=1 --nohud --focus=4,4 --zoom=26 --pitch=-28 --quit-after=14; H.264 6 Mbps, faststart"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests leftovers and guide_wire pass; full unit suites pass",
+    "scenarios-armour (with the new wrecks expectation), determinism and replay tests pass",
+    "AI-vs-AI seed 3, 1200 s at timescale 4: 23 vehicles destroyed, 12 wrecks recycled, no script errors"
+  ],
+  "limitations": [
+    "The scenario breaks the wrecks up seconds after they are knocked out, so the burn has not yet spread over the thrown turrets; a wreck shot up later is charred all over first.",
+    "The stills and clip come from one seeded scenario, not a live battle."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/clip-poster.jpg",
+      "sha256": "c6c64b79bfc4a33cea8a9d11d076d44894afe066f9f03fe5b1e61ee9cbb66eac"
+    },
+    {
+      "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/clip.webm",
+      "sha256": "b3811fbdce398d3cb46a3b88005ea647f02e7192c3ba7c202ae8a8fbb97f48d2"
+    }
+  ],
+  "output": null,
+  "transcode": "clip.webm is the PC recording's MP4 re-encoded to VP9 (ffmpeg libvpx-vp9 -crf 34), no new render"
+}

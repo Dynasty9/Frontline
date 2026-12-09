@@ -19,13 +19,17 @@ func _ready() -> void:
 		atmo.mood = mood
 		atmo._d = Atmosphere.MOODS[mood]
 		var previous := INF
-		for distance in [10.0, 22.0, 32.0, 45.0, 120.0, 260.0, 600.0, 1200.0]:
+		for distance: float in [10.0, 22.0, 32.0, 45.0, 120.0, 260.0, 600.0, 1200.0]:
 			atmo._apply_haze(distance)
-			var density := atmo.env.fog_density + atmo.env.volumetric_fog_density
-			check(density > 0.0, "%s retains its atmosphere at %s m" % [mood, distance])
-			check(density <= previous, "%s haze cannot grow as the camera pulls back" % mood)
-			check(density * distance <= 0.0481, "%s haze obscures too much at %s m" % [mood, distance])
-			previous = density
+			var env := atmo.env
+			check(env.fog_density > 0.0, "%s retains its atmosphere at %s m" % [mood, distance])
+			check(env.fog_density < 1.0, "%s far scenery keeps its shape at %s m" % [mood, distance])
+			# the plain fog is depth fog that starts past the battlefield: none over the ground in view
+			check(env.fog_mode == Environment.FOG_MODE_DEPTH and env.fog_depth_begin >= distance + 40.0, "%s haze lies over the battlefield at %s m" % [mood, distance])
+			var volume := env.volumetric_fog_density
+			check(volume <= previous, "%s haze cannot grow as the camera pulls back" % mood)
+			check(volume * distance <= 0.0481, "%s haze obscures too much at %s m" % [mood, distance])
+			previous = volume
 	# Switching from haze to another mood must also reset the volume density.
 	atmo.mood = "day"
 	atmo._d = Atmosphere.MOODS.day
@@ -41,7 +45,7 @@ func _ready() -> void:
 	var light := Basis.from_euler(Vector3(deg_to_rad(-52.0), deg_to_rad(-35.0), 0)).z
 	var photo := rotation * light
 	check(absf(acos(photo.y) / PI - 239.5 / 1024.0) < 0.001, "photographed sun aligns with the directional light elevation")
-	for other in ["night", "rain", "golden", "day"]:
+	for other: String in ["night", "rain", "golden", "day"]:
 		atmo.mood = other
 		atmo._d = Atmosphere.MOODS[other]
 		atmo._apply_sky()
@@ -68,7 +72,7 @@ func _ready() -> void:
 	atmo.free()
 	MapSymbols.build_atlas(self)
 	for friendly in [true, false]:
-		for team in [0, 1, -1]:
+		for team: int in [0, 1, -1]:
 			for glyph in MapSymbols.NATO_GLYPHS:
 				var solid := MapSymbols._nato_key(friendly, team, glyph)
 				var subtle := MapSymbols._nato_key(friendly, team, glyph, true)

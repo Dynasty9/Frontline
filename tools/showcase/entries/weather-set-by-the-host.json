@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/weather-set-by-the-host.md",
+  "summary": "God mode's new Weather list on a golden-hour battle turned to night, with the panel showing Night.",
+  "medium": "text",
+  "stage": "game capture at 1280x720 upscaled to 1600x900 (tools/launch.py shot, Low, off-screen, lavapipe): --local-server --scenario=attack --play --seed=3 --map-size=512 --console='god;weather night;close' --console-at=1 --screenshot=build/night.png --shot-at=25 --quit-after=30, JPEG quality 80",
+  "rationale": "The change is a choice in the god mode panel and a relit battle, so one still shows both: the Weather list reading Night and the battlefield lit by night. The rule changes (shorter sight, damped fires) and the removed Settings option have no picture of their own, so text describes them.",
+  "source_ref": "claude/project-thread-j0ppn1",
+  "sources": [],
+  "output": null
+}

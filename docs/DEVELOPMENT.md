@@ -135,7 +135,7 @@ prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 
   Forward+ only).
 - **Display:** window mode (windowed / borderless / exclusive fullscreen), window size (applied at launch; a
   size too big for the screen maximises the window instead; test runs keep the project's window or the size
-  `--resolution` asks for), VSync, frame-rate cap, field of view, performance overlay.
+  `--resolution` asks for), VSync, frame-rate cap, field of view, performance overlay, ping.
 - **Interface:** interface scale (relative to the window: `Settings.ui_factor()` is what the window's 2D is
   drawn at), unit activity labels, speech bubbles, cover preview, edge scrolling, camera speed, camera shake.
 - **Audio:** master, music, effects, ambience and interface volumes (each its own mixer bus, set up in
@@ -321,7 +321,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
                                                       solo: one squad against a stronger position;
                                                       gunnery: a tank and men frozen standing, kneeling and lying
@@ -395,7 +395,9 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
                                                       of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
+--drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -459,6 +461,8 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
 --scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_seize                               engineers rush a bridge the enemy has rigged and cut the charges away
+--scenario=stone_ford                                 a humvee wades a ford, engineers pave it with stone, and it drives back over far quicker
 --scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
 --scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
@@ -473,6 +477,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
 --scenario=church                                     the parish church held by a fighter cell; two squads clear it by its west door and south porch
+--scenario=towers                                     a church tower, clock tower, water tower and radar mast; a squad sent up the clock tower sees a cell beyond the hedges
 --scenario=hidden                                     men and a tank behind houses and in a wood, a Rebel cell in sight past a
                                                       third house, all holding fire: the stage for the hidden-unit shapes
 --scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall
@@ -487,6 +492,8 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       cooks off, a technical spills burning fuel, a burning roof throws brands at the
                                                       house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
                                                       fuel_spill_fire, collapse_dust)
+--scenario=shelling                                   a minute's barrage (220 shells and a napalm drop) on a meadow, to see the
+                                                      ground it leaves: earth turned over, holes running together, soot (shell_landed)
 --scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
                                                       coming down, a technical brewing up and a smoke grenade's screen
@@ -515,6 +522,8 @@ FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutori
                                                       shows what each game sent and took in
 --cursor=X,Y --ping-wheel                             hold the ping wheel open by the faked cursor (screenshots)
 FL_DEBUG_COOP=1 (env)                                 the co-commander layer's cost by part, in the performance overlay
+FL_DEBUG_NET_WATCH=1 (env)                            print the line to the host once a second (ping, loss, the host's speed, gaps, silence)
+FL_NET_HUSH=A,B (env)                                 (a client) take nothing from the host from A s into the battle until B, to see the not-responding notice
 FL_DEBUG_MISSION=1 (env)                              print the map's features (bridges, villages, harbour) and the mission's setup
 --model-sheet=KEYS|FAMILY --sheet-dir=DIR [--side=1] [--sheet-yaw=R]   turntable shots of models (nato, csat, indep, civ, heli, plane, boat, all)
 --soldier-sheet=PATH [--sheet-team=0|1] [--sheet-view=front|back|rts] [--sheet-pose=idle|shoot|run|mix]
@@ -764,7 +773,8 @@ and the client when its world was laid out, built and covered (`JOIN loaded ...`
 
 The host's lobby takes `--battle-name=NAME`, `--coop` (everyone on `--team`'s side), `--max-players=N` and
 `--password=PW`; a joiner gives `--password=PW`, and `--ready` / `--say=TEXT` press Ready and chat once it's in the
-lobby. With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
+lobby. With `--players=N`, `--press-start` has the host press Start as the lobby's button does: anyone not ready gets
+the 25-second countdown (`tests/lobby-ready.test.mjs` checks it over ENet with a host and two players). With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
 a busy machine a host can take ten seconds or more to start listening: start the clients once its port is bound
 (`netstat -ano -p UDP`), or ENet gives up connecting first. `FL_DEBUG_NET=1` prints each side of the lobby handshake
 (connecting, registering, a password asked for, turned away, the battle starting).

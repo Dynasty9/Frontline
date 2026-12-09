@@ -44,6 +44,20 @@ const MOODS := {
 # the command camera's focus, even when the player zooms all the way out.
 # Fog of war and combat smoke have their own, unchanged gameplay rules.
 const HAZE_STRENGTH := 0.25
+## The plain fog is depth fog: none at all on the ground round the camera's
+## focus, out to CLEAR_REACH past it, then thickening over HAZE_SPAN metres
+## to what HAZE_STRENGTH's air would lay over that much distance. The fog's
+## colour is the sky's light, far brighter than lit grass, so even the thin
+## haze the old distance fog laid over the battlefield (about 2% of the light
+## at the default view) paled every shadow and greyed every colour on it, more
+## the further out the camera was zoomed: a grey film over a clear day. The
+## battlefield is clear; only the scenery beyond it fades.
+const HAZE_SPAN := 2500.0
+## How far past the camera's focus the ground stays clear (m), by mood
+## (otherwise CLEAR_REACH_ELSE): in rain, snow and haze the weather itself
+## is in the air close by.
+const CLEAR_REACH := {"rain": 40.0, "rain_dusk": 40.0, "rain_night": 40.0, "snow": 80.0, "hazy": 120.0}
+const CLEAR_REACH_ELSE := 300.0
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
 ## How often a random battle's weather is snow (see pick_mood).
@@ -113,7 +127,6 @@ var window_lights: WindowLights  # (view) lamplight out of lit windows by dusk a
 var forest: DistantForest
 var wildlife: Wildlife
 var _d := {}
-var _mood_asked := ""  # the Time of day setting as the battle began: changing it mid-battle switches the mood live
 var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
 var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
 var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
@@ -133,12 +146,11 @@ var light_rev := 0
 
 func setup(w: World) -> void:
 	world = w
-	mood = pick_mood(w.settings)
+	mood = w.mood if MOODS.has(w.mood) else pick_mood(w.settings)
 	_d = MOODS[mood]
 	weights = {mood: 1.0}
 	_clock_start = mood
 	RenderingServer.global_shader_parameter_set("window_glow", lamplight(mood))
-	_mood_asked = String(Settings.get_v("mood"))
 	_make_noise()
 	CloudShadow.set_sky(biome_tex, float(_d.clouds))
 	_build_env()
@@ -161,6 +173,8 @@ func setup(w: World) -> void:
 	grass.atmo = self
 	add_child(grass)
 	grass.set_deform(deform_tex)
+	ground_mat.set_shader_parameter("battle_scars", grass.scar_tex)
+	ground_mat.set_shader_parameter("scars_ready", true)
 	wildlife = Wildlife.new()
 	wildlife.name = "Wildlife"
 	wildlife.world = world
@@ -613,11 +627,10 @@ func _build_env() -> void:
 	env.set_glow_level(4, 0.6)
 	env.set_glow_level(5, 0.4)
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _d.fog
 	env.fog_light_energy = 1.0
 	env.fog_sun_scatter = FOG_SCATTER_K
-	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH
+	env.fog_density = haze_amount(float(_d.fog_d) * HAZE_STRENGTH)
 	env.fog_sky_affect = 0.35
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.2
@@ -1020,7 +1033,7 @@ func _rain_tick(dt: float) -> void:
 	if _bolt_t <= 0.0:
 		var every := float(OS.get_environment("FL_LIGHTNING_EVERY")) if OS.has_environment("FL_LIGHTNING_EVERY") else 0.0
 		_bolt_t = every if every > 0.0 else randf_range(14.0, 38.0)
-		lightning.haze = env.fog_density * 0.6
+		lightning.haze = haze_extinction(env.fog_density) * 0.6
 		lightning.strike_somewhere()
 	lightning.tick(dt)
 	_flash_light(lightning.flash)
@@ -1223,7 +1236,20 @@ func by_mood(table: Dictionary, other: float) -> float:
 	return v
 
 
-## Switches the lighting mood live (Settings > Time of day).
+## The battle's weather changed (World.take_mood: god mode, on the host): the
+## light turns to it, and with Time passes on the clock runs on from it, at its
+## own hour. Photo mode, open meanwhile, gives this one back as it closes.
+func set_battle_mood(m: String) -> void:
+	if not MOODS.has(m):
+		return
+	_clock_start = m
+	_clock_t0 = world.time if world else 0.0
+	if world and world.photo and world.photo.active:
+		return
+	apply_mood(m)
+
+
+## Switches the lighting mood live (the battle's weather, or photo mode's).
 func apply_mood(m: String) -> void:
 	if not MOODS.has(m):
 		return
@@ -1292,16 +1318,6 @@ func apply_settings() -> void:
 		light_probes.apply_settings()
 	if forest:
 		forest.apply_settings()
-	# the battle's own mood stands (the host's choice, or a mission's) until
-	# the player changes the setting while it's on
-	var want := String(s.get_v("mood"))
-	if want != _mood_asked:
-		_mood_asked = want
-		if MOODS.has(want) and (want != mood or _clock_on):
-			# the clock starts afresh from the mood picked, at its own hour
-			_clock_start = want
-			_clock_t0 = world.time if world else 0.0
-			apply_mood(want)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	_update_terrain_probe()
@@ -1374,7 +1390,7 @@ func apply_settings() -> void:
 
 var _clock_on := false  # the light is the clock's: Time passes on, a mood on the clock, photo mode shut
 var _clock_start := "golden"  # the mood the clock runs from ...
-var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the player picked another mood)
+var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the weather was changed: set_battle_mood)
 var _clock_step := -INF  # the step of battle time last lit
 var _clock := {}  # the light now (TimeOfDay.light), while the clock runs
 ## FL_DEBUG_TOD prints each step. FL_DEBUG_TOD_AT=S lights the battle as it
@@ -1433,7 +1449,7 @@ func _debug_gpu() -> void:
 		_gpu_ms[k].append(ms)
 	if k == 1 and _gpu_after_step == 4 and int(_clock_step / TimeOfDay.STEP) % 30 == 0 and _gpu_ms[0].size() > 10:
 		var out := []
-		for i in [1, 2, 0]:
+		for i: int in [1, 2, 0]:
 			var a := _gpu_ms[i].duplicate()
 			a.sort()
 			if a.is_empty():
@@ -2591,6 +2607,17 @@ static func haze_distance_factor(distance: float) -> float:
 	return minf(1.0, HAZE_DISTANCE / maxf(1.0, distance))
 
 
+## The depth fog's full amount (Environment.fog_density in FOG_MODE_DEPTH)
+## for air of this extinction (per metre) over HAZE_SPAN ...
+static func haze_amount(extinction: float) -> float:
+	return 1.0 - exp(-maxf(extinction, 0.0) * HAZE_SPAN)
+
+
+## ... and back: the extinction that lays that amount over HAZE_SPAN.
+static func haze_extinction(amount: float) -> float:
+	return -log(maxf(1.0 - clampf(amount, 0.0, 0.999), 0.001)) / HAZE_SPAN
+
+
 ## Capture immutable terrain once; moving units and water never enter the capture.
 func _update_terrain_probe(refresh := false) -> void:
 	var enabled := bool(Settings.get_v("terrain_reflections"))
@@ -2650,15 +2677,15 @@ const FOG_SCATTER_K := 0.12
 
 
 func _apply_haze(distance: float) -> void:
-	var k := haze_distance_factor(distance)
-	var volume_k := k
+	var volume_k := haze_distance_factor(distance)
+	var k := 1.0
 	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
 	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
 	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
-		k = maxf(k, 0.3 * pow(1.0 - downward, 2.0))
+		k += 1.5 * pow(1.0 - downward, 2.0)
 		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
 		# (light enough that the far crags, snow and woods keep their detail)
 		env.fog_aerial_perspective = 0.26 * (1.0 - downward)
@@ -2677,7 +2704,13 @@ func _apply_haze(distance: float) -> void:
 			forest.material.set_shader_parameter("air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
-	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH * k
+	# (the mode first: switching it resets the density)
+	if env.fog_mode != Environment.FOG_MODE_DEPTH:
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_curve = 1.0
+	env.fog_density = haze_amount(float(_d.fog_d) * HAZE_STRENGTH * k)
+	env.fog_depth_begin = distance + by_mood(CLEAR_REACH, CLEAR_REACH_ELSE)
+	env.fog_depth_end = env.fog_depth_begin + HAZE_SPAN
 	# (in the rain after dark the far sky is the same murk as the far hills:
 	# with the sky clear of the fog they stood out against it, lit paler)
 	env.fog_sky_affect = by_mood(FOG_SKY, 0.35)

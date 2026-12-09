@@ -18,7 +18,7 @@ static func _mount(k: VehicleModels, parent: Node3D, center: Vector3, rotation: 
 ## turret rather than as a tube stuck on a box. It runs along -Z from the
 ## casting's front face on its centre line, so a gun passed through the
 ## mantlet's centre (as every main gun is) goes through it.
-static func mantlet(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO, boot := Vector2.ZERO) -> void:
+static func mantlet(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO, boot := Vector2.ZERO) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	k._add(mount, BevelMesh.make(size, minf(size.x, minf(size.y, size.z)) * 0.12), mat, col, Vector3.ZERO)
 	if boot.x > 0.0 and boot.y > 0.0:
@@ -161,7 +161,7 @@ static func gun_boot(k: VehicleModels, mount: Node3D, face: float, radius: float
 ## the same hardware so a rear bumper needs no reversed coordinate convention,
 ## except that a bumper clearly fore or aft of the parent's middle leaves out
 ## the bolts on its face toward the vehicle, which stand behind it unseen.
-static func bumper(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO, moulded := false) -> void:
+static func bumper(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO, moulded := false) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	var bevel := minf(size.y, size.z) * 0.18
 	k._add(mount, BevelMesh.make(size, bevel), mat, col, Vector3.ZERO)
@@ -224,7 +224,7 @@ static func light_guard(k: VehicleModels, parent: Node3D, center: Vector3, size:
 		VehicleFrames.tube(k, parent, front + Vector3(x, -size.y * 0.5, 0), front + Vector3(x, size.y * 0.5, 0), radius * 0.75, "gunmetal_w", null, 6, false)
 
 ## Open basket around a supplied floor centre. Cargo remains caller-owned.
-static func basket(k: VehicleModels, parent: Node3D, floor_center: Vector3, size: Vector3, mat := "gunmetal_w", col = null, rotation := Vector3.ZERO) -> void:
+static func basket(k: VehicleModels, parent: Node3D, floor_center: Vector3, size: Vector3, mat := "gunmetal_w", col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var mount := _mount(k, parent, floor_center, rotation)
 	var wire := minf(0.014, minf(size.x, size.z) * 0.035)
 	var xs := maxi(2, ceili(size.x / 0.28))
@@ -239,7 +239,7 @@ static func basket(k: VehicleModels, parent: Node3D, floor_center: Vector3, size
 	k._fold(mount)
 
 ## Rectangular radar aperture or marine scanner bar; no new rotation pivot.
-static func radar_array(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO) -> void:
+static func radar_array(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	k._add(mount, BevelMesh.make(size, minf(size.y, size.z) * 0.14), mat, col, Vector3.ZERO)
 	var lip := minf(size.y, size.x) * 0.07
@@ -251,7 +251,7 @@ static func radar_array(k: VehicleModels, parent: Node3D, size: Vector3, center:
 
 ## Box-section boom with end pin bosses and a wear collar. The caller owns its
 ## folded pose and hydraulic ram endpoints, so crane clearances stay authored.
-static func boom(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, depth: float, mat: String, col = null) -> void:
+static func boom(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, depth: float, mat: String, col: Variant = null) -> void:
 	var direction := (b - a).normalized()
 	var basis := VehicleFrames.aim(direction)
 	var center := (a + b) * 0.5
@@ -261,7 +261,7 @@ static func boom(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width
 	for end: Vector3 in [a.lerp(b, 0.04), a.lerp(b, 0.97)]:
 		VehicleFrames.tube(k, parent, end - basis.x * width * 0.58, end + basis.x * width * 0.58, depth * 0.18, "steel", null, 10, false)
 
-static func boom_box(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO) -> void:
+static func boom_box(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var axis := Basis.from_euler(rotation).z * size.z * 0.5
 	boom(k, parent, center - axis, center + axis, size.x, size.y, mat, col)
 
@@ -270,7 +270,7 @@ static func boom_box(k: VehicleModels, parent: Node3D, size: Vector3, center: Ve
 ## `frame_mat` / `frame_col` finish the posts and rails: a cage bolted on in
 ## the field is painted with the tank, frame and all, so a family passes its
 ## paint there too (the default is the bare dark steel it has always been).
-static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical := false, mat := "gunmetal_w", col = null, frame_mat := "gunmetal_w", frame_col = null) -> void:
+static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical := false, mat := "gunmetal_w", col: Variant = null, frame_mat := "gunmetal_w", frame_col = null) -> void:
 	# (a wreck's cage keeps the bare frame it has always had: wrecks are drawn
 	# on their own)
 	if k.wreck:
@@ -315,14 +315,14 @@ static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, heig
 
 
 ## A flat bar from `from` to `to`, `thick` across and `deep` along `normal`.
-static func _flat_bar(k: VehicleModels, parent: Node3D, from: Vector3, to: Vector3, thick: float, deep: float, normal: Vector3, mat: String, col, shadow: bool) -> void:
+static func _flat_bar(k: VehicleModels, parent: Node3D, from: Vector3, to: Vector3, thick: float, deep: float, normal: Vector3, mat: String, col: Variant, shadow: bool) -> void:
 	var y := (to - from).normalized()
 	var z := (normal - y * normal.dot(y)).normalized()
 	k._box(parent, Vector3(thick, from.distance_to(to), deep), (from + to) * 0.5, mat, col, Basis(y.cross(z), y, z).get_euler(), shadow)
 
 
 ## A wreck's slat cage, as it has always been drawn (see slats).
-static func _wreck_slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical: bool, mat: String, col) -> void:
+static func _wreck_slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical: bool, mat: String, col: Variant) -> void:
 	var frame_mat := "gunmetal_w"
 	var frame_col = null
 	var along := (b - a).normalized()
@@ -351,7 +351,7 @@ static func _wreck_slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector
 ## `rake` leans it: the top end stands that far (horizontally) from straight
 ## over the bottom, the segment still centred on `center` and rising `height`
 ## (a mast raked forward over a nose); zero stands it upright.
-static func mast_segment(k: VehicleModels, parent: Node3D, center: Vector3, height: float, radius: float, mat := "gunmetal_w", col = null, rake := Vector3.ZERO) -> void:
+static func mast_segment(k: VehicleModels, parent: Node3D, center: Vector3, height: float, radius: float, mat := "gunmetal_w", col: Variant = null, rake := Vector3.ZERO) -> void:
 	var half := (Vector3.UP * height + Vector3(rake.x, 0, rake.z)) * 0.5
 	var axis := half.normalized()
 	# The tube's ends are flush with its collars' outer faces.
@@ -366,7 +366,7 @@ const COVER := Color(0.07, 0.072, 0.068)
 
 ## Receiver body with a feed-cover seam and charging handle. Barrel, feed box,
 ## grips and muzzle socket remain with the weapon builder.
-static func receiver(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat := "gunmetal_w", col = null, rotation := Vector3.ZERO) -> void:
+static func receiver(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat := "gunmetal_w", col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	k._add(mount, BevelMesh.make(size, minf(size.x, size.y) * 0.08), mat, col, Vector3.ZERO)
 	# The feed cover is the receiver's own blackened steel: a shade darker
@@ -381,7 +381,7 @@ static func receiver(k: VehicleModels, parent: Node3D, size: Vector3, center: Ve
 
 ## Sealed ellipsoidal radio cover. Size describes full diameters, not a radius;
 ## its mould seam follows the same ellipse as the shell.
-static func radome(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col = null) -> void:
+static func radome(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat: String, col: Variant = null) -> void:
 	k._add(parent, Res.sphere(0.5, 24), mat, col, center, Vector3.ZERO, size)
 	var points := []
 	for i in 25:
@@ -401,7 +401,7 @@ static func _bevel(size: Vector3, bevel: float) -> Mesh:
 ## Turret race ring: the old cylinder's centre, radii and height. A splash
 ## guard lip round the foot and the race's bolt circle on its outer face. No
 ## pivot is added; the ring stays on the turret that traverses with it.
-static func turret_ring(k: VehicleModels, parent: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, mat: String, col = null, segments := 20) -> void:
+static func turret_ring(k: VehicleModels, parent: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, mat: String, col: Variant = null, segments := 20) -> void:
 	# The race and its lip stand on the roof: their undersides never show.
 	k._add(parent, VehicleEquipment._cylinder(top_radius, bottom_radius, height, segments, true, false), mat, col, center)
 	var lip := bottom_radius + minf(0.018, height * 0.22)
@@ -435,7 +435,7 @@ const BLOCK := Color(0.2, 0.27, 0.25)
 ## one centred window. `stem` = (top radius, bottom radius, drop) adds the
 ## panoramic head's column, reaching `drop` below the head's centre. Wrecks
 ## keep the frames and lose the glass.
-static func sight(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, windows: Array, mat: String, col = null, stem := Vector3.ZERO, rotation := Vector3.ZERO) -> void:
+static func sight(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, windows: Array, mat: String, col: Variant = null, stem := Vector3.ZERO, rotation := Vector3.ZERO) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	k._add(mount, BevelMesh.make(size, minf(0.018, minf(size.x, minf(size.y, size.z)) * 0.1)), mat, col, Vector3.ZERO)
 	var panes := windows
@@ -482,7 +482,7 @@ static func sight(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 ## `first_angle` radians from forward and `step` apart (0 faces -Z, positive
 ## toward +X). Each block has an armoured housing, a rain hood and glass.
 ## The hatch stays with the caller.
-static func cupola(k: VehicleModels, parent: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, blocks: int, first_angle: float, step: float, mat: String, col = null, block := Vector3(0.11, 0.07, 0.05)) -> void:
+static func cupola(k: VehicleModels, parent: Node3D, center: Vector3, top_radius: float, bottom_radius: float, height: float, blocks: int, first_angle: float, step: float, mat: String, col: Variant = null, block := Vector3(0.11, 0.07, 0.05)) -> void:
 	# The ring and its flange stand on the roof: their undersides never show.
 	VehicleEquipment._cyl(k, parent, top_radius, bottom_radius, height, center, Vector3.ZERO, mat, col, 18, true, 2)
 	var foot := bottom_radius + 0.022
@@ -516,7 +516,7 @@ static func cupola(k: VehicleModels, parent: Node3D, center: Vector3, top_radius
 ## `yoke` = (cheek half-spacing, cheek height, cheek depth) cradle cheeks with
 ## the elevation pin across their tops and an elevation lock. The gun, its
 ## muzzle marker, any shield (gun_shield) and ammunition stay with the caller.
-static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vector3, head: Node3D = null, mat := "gunmetal_w", col = null, plate := 0.5, post := Vector2(0.07, 0.08), braces := 4, yoke := Vector3(0.1, 0.3, 0.16), clamp := 0.0) -> void:
+static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vector3, head: Node3D = null, mat := "gunmetal_w", col: Variant = null, plate := 0.5, post := Vector2(0.07, 0.08), braces := 4, yoke := Vector3(0.1, 0.3, 0.16), clamp := 0.0) -> void:
 	var foot := base.y
 	if plate > 0.0:
 		k._box(parent, Vector3(plate, 0.03, plate), base + Vector3(0, 0.015, 0), mat, col)
@@ -577,7 +577,7 @@ static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vec
 ## (`slot` wide and high) over the barrel and a vision slit cut in the plate,
 ## a rolled top edge, hinge knuckles at the wings and two bolted arms back to
 ## the yoke at the head's axis.
-static func gun_shield(k: VehicleModels, head: Node3D, center: Vector3, size: Vector2, mat: String, col = null, tilt := 0.08, wing := Vector2(0.32, 0.55), slot := Vector2(0.12, 0.06), thickness := 0.025) -> void:
+static func gun_shield(k: VehicleModels, head: Node3D, center: Vector3, size: Vector2, mat: String, col: Variant = null, tilt := 0.08, wing := Vector2(0.32, 0.55), slot := Vector2(0.12, 0.06), thickness := 0.025) -> void:
 	var m := _mount(k, head, center, Vector3(tilt, 0, 0))
 	k._add(m, BevelMesh.make(Vector3(size.x, size.y, thickness), minf(0.006, thickness * 0.3)), mat, col, Vector3.ZERO)
 	var face := -thickness * 0.5 - 0.003
@@ -617,7 +617,7 @@ static func gun_shield(k: VehicleModels, head: Node3D, center: Vector3, size: Ve
 ## a bar across the ring along local X, `bar` off its centre along Z, roller
 ## blocks riding the ring at its ends and a seat for the gun's post in its
 ## middle. The post (pedestal) and gun stay with the caller.
-static func ring_mount(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, tube := 0.03, mat := "gunmetal_w", col = null, spokes: Array = [], carriage: Node3D = null, bar := 0.0) -> void:
+static func ring_mount(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, tube := 0.03, mat := "gunmetal_w", col: Variant = null, spokes: Array = [], carriage: Node3D = null, bar := 0.0) -> void:
 	k._add(parent, Res.torus(radius - tube, radius + tube), mat, col, center)
 	for spoke: Vector3 in spokes:
 		var out := Vector3(spoke.x - center.x, 0, spoke.z - center.z).normalized()
@@ -647,7 +647,7 @@ static func ring_mount(k: VehicleModels, parent: Node3D, center: Vector3, radius
 ## One explosive reactive armour brick: the old box's centre, size and
 ## rotation, local +Z outward. A pressed cover plate over the insert and two
 ## diagonal bolts. Grids and face frames stay with the family helpers.
-static func era_brick(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, mat: String, col = null) -> void:
+static func era_brick(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, mat: String, col: Variant = null) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	var bevel := minf(0.012, minf(size.x, size.y) * 0.06)
 	k._add(mount, _bevel(Vector3(size.x, size.y, size.z * 0.8), bevel), mat, col, Vector3(0, 0, -size.z * 0.1))
@@ -670,7 +670,7 @@ static func era_brick(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 ## none, as on a welded cover plate); `lugs` welds that many lifting lugs
 ## along its top edge (+Y) for the crane that hangs it. Grids, seams and gaps
 ## between modules stay with the family.
-static func applique(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, mat: String, col = null, bolts := Vector2i(2, 2), lugs := 0) -> void:
+static func applique(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, mat: String, col: Variant = null, bolts := Vector2i(2, 2), lugs := 0) -> void:
 	var mount := _mount(k, parent, center, rotation)
 	var bevel := clampf(minf(size.x, size.y) * 0.05, 0.006, minf(0.025, size.z * 0.45))
 	k._add(mount, _bevel(size, bevel), mat, col, Vector3.ZERO)
@@ -713,7 +713,7 @@ static func applique(k: VehicleModels, parent: Node3D, center: Vector3, size: Ve
 ## the block hangs below, the block's cheek plates, pulley and pin, and the
 ## hook in safety yellow. A knuckle or telescoping second boom, stabiliser
 ## legs and boom rests stay with the caller (further boom calls).
-static func crane(k: VehicleModels, parent: Node3D, base: Vector3, heel: Vector3, tip: Vector3, boom_size: Vector2, mat: String, col = null, ring := Vector3.ZERO, post := Vector3.ZERO, column := Vector3.ZERO, ram: Array = [], hook := Vector3.INF, sheave := Vector3.INF, hook_size := Vector3(0.1, 0.22, 0.12), hook_col := Color(0.62, 0.5, 0.12)) -> void:
+static func crane(k: VehicleModels, parent: Node3D, base: Vector3, heel: Vector3, tip: Vector3, boom_size: Vector2, mat: String, col: Variant = null, ring := Vector3.ZERO, post := Vector3.ZERO, column := Vector3.ZERO, ram: Array = [], hook := Vector3.INF, sheave := Vector3.INF, hook_size := Vector3(0.1, 0.22, 0.12), hook_col := Color(0.62, 0.5, 0.12)) -> void:
 	var axis := Vector3(base.x, 0, base.z)
 	var y := base.y
 	if ring.z > 0.0:
@@ -798,7 +798,7 @@ static func crane(k: VehicleModels, parent: Node3D, base: Vector3, heel: Vector3
 ## A fixed launcher rest is the same construction standing up: its posts rise
 ## along `normal` from the deck at `foot` to the bar's centre at `cradle`, the
 ## bar as the saddle, and their plates lie on the deck.
-static func travel_lock(k: VehicleModels, parent: Node3D, foot: Vector3, cradle: Vector3, normal: Vector3, mat := "gunmetal_w", col = null, spread := Vector2(0.3, 0.08), arm := Vector2(0.04, 0.0), saddle := Vector3(0.36, 0.1, 0.16)) -> void:
+static func travel_lock(k: VehicleModels, parent: Node3D, foot: Vector3, cradle: Vector3, normal: Vector3, mat := "gunmetal_w", col: Variant = null, spread := Vector2(0.3, 0.08), arm := Vector2(0.04, 0.0), saddle := Vector3(0.36, 0.1, 0.16)) -> void:
 	var n := normal.normalized()
 	var run := cradle - foot
 	var along := run - n * run.dot(n)
@@ -874,7 +874,7 @@ static func travel_lock(k: VehicleModels, parent: Node3D, foot: Vector3, cradle:
 ## the elevation lock's T-handle under the tray's back. The cradle sits over
 ## the post, squared to `forward` (the gun's direction); the gun, its muzzle
 ## marker and its ammunition stay with the family.
-static func pintle(k: VehicleModels, parent: Node3D, base: Vector3, receiver: Vector3, mat := "gunmetal_w", col = null, post := Vector2(0.03, 0.04), gun := Vector2(0.16, 0.19), forward := Vector3.FORWARD) -> void:
+static func pintle(k: VehicleModels, parent: Node3D, base: Vector3, receiver: Vector3, mat := "gunmetal_w", col: Variant = null, post := Vector2(0.03, 0.04), gun := Vector2(0.16, 0.19), forward := Vector3.FORWARD) -> void:
 	var f := Vector3(forward.x, 0, forward.z)
 	f = f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
 	var m := _mount(k, parent, base, Vector3.ZERO)
@@ -924,7 +924,7 @@ static func pintle(k: VehicleModels, parent: Node3D, base: Vector3, receiver: Ve
 ## lower edge, their straps reaching 1.1 thicknesses either side of it; and
 ## the two latches on the face above its top corners that hold it folded,
 ## reaching 6 cm past `top` and standing half a thickness proud of the vane.
-static func trim_vane(k: VehicleModels, parent: Node3D, hinge: Vector3, top: Vector3, width: float, thickness: float, normal: Vector3, mat: String, col = null, ribs := 2, hinges := 2) -> void:
+static func trim_vane(k: VehicleModels, parent: Node3D, hinge: Vector3, top: Vector3, width: float, thickness: float, normal: Vector3, mat: String, col: Variant = null, ribs := 2, hinges := 2) -> void:
 	var length := hinge.distance_to(top)
 	if length < 0.05:
 		return

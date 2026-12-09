@@ -82,7 +82,7 @@ func _init(w) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
-	wet = Atmosphere.is_rain(Atmosphere.pick_mood(w.settings))
+	wet = Atmosphere.is_rain(w.mood if w.mood != "" else Atmosphere.pick_mood(w.settings))  # (and World.take_mood, as it changes)
 
 
 ## Sets st alight, if it will burn and isn't burning already. heat: how hard
@@ -533,7 +533,8 @@ func _grass_at(p: Vector3) -> bool:
 		return false
 	var tm: TerrainMap = world.terrain
 	var i := tm.idx_of(p)
-	if tm.trench[i] > 0 or tm.solid[i] > 0:
+	# (nor a shell hole: the turf there is blown away and buried, bare earth that won't carry a fire)
+	if tm.trench[i] > 0 or tm.solid[i] > 0 or tm.crater[i] > 0:
 		return false
 	if world.water and not world.water.is_empty() and world.water.wet_at(p):
 		return false

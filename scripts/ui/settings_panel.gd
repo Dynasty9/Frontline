@@ -8,6 +8,9 @@ extends PanelContainer
 
 signal closed
 
+## The time of day and weather the host asks for in a new battle (the menu, the
+## lobby, host setup), and what each is called. Mid-battle only god mode and the
+## console's weather change it, for everyone (World.set_mood).
 const MOODS := ["random", "day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow"]
 const MOOD_NAMES := ["Random each battle", "Midday", "Golden hour", "Dawn", "Dusk", "Overcast", "Hazy", "Night", "Rain & thunder", "Rain at dusk", "Rain at night", "Snow"]
 const RES_NAMES := ["1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160"]
@@ -31,6 +34,16 @@ static func create_overlay(parent: Control) -> SettingsPanel:
 	return panel
 
 
+## The weathers a battle can be turned to mid-battle (every mood but random).
+static func weathers() -> Array:
+	return MOODS.slice(1)
+
+
+static func weather_name(m: String) -> String:
+	var i := MOODS.find(m)
+	return String(MOOD_NAMES[i]) if i >= 0 else m.capitalize()
+
+
 func _ready() -> void:
 	theme = UiKit.theme()
 	var vb := VBoxContainer.new()
@@ -42,7 +55,7 @@ func _ready() -> void:
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(tl)
 	var close := UiKit.button("Done", "secondary", 90, 30)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	title.add_child(close)
 	# quality presets
 	var pr := HBoxContainer.new()
@@ -54,7 +67,7 @@ func _ready() -> void:
 	pr.add_child(ql)
 	_presets = UiSeg.make(["Low", "Medium", "High", "Ultra", "Cinematic"], -1)
 	_presets.set_tooltip("Cinematic is Ultra with all of the cinematic lighting on top: for a fast graphics card, screenshots and replays.")
-	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
+	_presets.changed.connect(func(i: int) -> void: Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
 	pr.add_child(_presets)
 	var custom := UiKit.mono_label("", 11, UiKit.WARN)
 	custom.name = "Custom"
@@ -64,7 +77,7 @@ func _ready() -> void:
 	detect.focus_mode = Control.FOCUS_ALL
 	detect.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
 	detect.tooltip_text = "Pick the preset for this computer: a guess from its graphics chip and screen now, checked against the frame rate in your next battle."
-	detect.pressed.connect(func(): GraphicsTuner.detect(); _sync())
+	detect.pressed.connect(func() -> void: GraphicsTuner.detect(); _sync())
 	pr.add_child(detect)
 	var auto := UiKit.mono_label("", 11, UiKit.FAINT)
 	auto.name = "Auto"
@@ -86,7 +99,7 @@ func _ready() -> void:
 		b2.focus_mode = Control.FOCUS_NONE
 		b2.add_theme_font_override("font", UiKit.cond(600, 1))
 		b2.add_theme_font_size_override("font_size", 12)
-		for st in ["normal", "hover", "disabled", "focus"]:
+		for st: String in ["normal", "hover", "disabled", "focus"]:
 			b2.add_theme_stylebox_override(st, off)
 		b2.add_theme_stylebox_override("pressed", on)
 		b2.add_theme_stylebox_override("hover_pressed", on)
@@ -95,7 +108,7 @@ func _ready() -> void:
 		b2.add_theme_color_override("font_pressed_color", UiKit.ACCENT)
 		b2.add_theme_color_override("font_hover_pressed_color", UiKit.ACCENT)
 		var key: String = t[0]
-		b2.pressed.connect(func(): _show_tab(key))
+		b2.pressed.connect(func() -> void: _show_tab(key))
 		tabs.add_child(b2)
 		_tab_btns[key] = b2
 	var sep := ColorRect.new()
@@ -111,7 +124,7 @@ func _ready() -> void:
 	Settings.changed.connect(_sync)
 	# a new window size changes how far the interface can grow
 	get_viewport().size_changed.connect(_sync)
-	visibility_changed.connect(func(): if visible: _sync())
+	visibility_changed.connect(func() -> void: if visible: _sync())
 
 
 func _tab_rows(key: String) -> Array:
@@ -156,7 +169,6 @@ func _tab_rows(key: String) -> Array:
 		"lighting":
 			return [
 				["head", "", "Look"],
-				["option", "mood", "Time of day & weather", MOOD_NAMES, "Lighting for the battle (applies immediately)."],
 				["check", "time_passes", "Time passes", null, "The light moves on as the battle goes: the sun crosses the sky and one time of day turns into the next, dawn into midday, golden hour into dusk and then night in about forty minutes. Rain, overcast and haze hold. Everyone in a battle who has it on sees the same sky."],
 				["option", "look", "Colour grading", Settings.LABELS.look, "The film look laid over the scene."],
 				["option", "tonemap", "Tonemapper", Settings.LABELS.tonemap, "How bright highlights (fire, sun) roll off."],
@@ -182,6 +194,7 @@ func _tab_rows(key: String) -> Array:
 				["option", "fps_cap", "Frame rate limit", Settings.LABELS.fps_cap, ""],
 				["slider", "fov", "Field of view", [35.0, 75.0, 1.0], "Camera lens angle.", "deg"],
 				["option", "perf", "Performance overlay", Settings.LABELS.perf, "From a simple FPS counter to a full breakdown of the frame. Its key (F3 to begin with) cycles it."],
+				["check", "ping", "Ping", null, "In a battle, the time a word takes to reach the host and come back, beside the frame rate. LOCAL is a solo battle's own simulation on this computer, HOST a battle you host. A lag warning and a notice if the host stops answering show whether or not this is on."],
 			]
 		"interface":
 			return [
@@ -210,7 +223,8 @@ func _tab_rows(key: String) -> Array:
 				["option", "minimap_size", "Minimap size", Settings.LABELS.minimap_size, ""],
 				["check", "minimap_rotate", "Turn with the camera", null, "The minimap turns so that the way the camera faces is always up. Off: north is always up."],
 				["head", "", "Online"],
-				["check", "error_reports", "Send error reports", null, "When something goes wrong in the game, or it crashes, tell the developers what failed and where: the game's version, your system and graphics card. Never your name, account, files or address."],
+				["check", "error_reports", "Send error reports", null, "When something goes wrong in the game, or it crashes, tell the developers what failed and where: the game's version, your system and graphics card, and how smoothly the game ran in the minutes before. Never your name, account, files or address."],
+				["check", "perf_reports", "Send performance reports", null, "After each battle, tell the developers how smoothly it ran: frame times, stutters and what caused them, your graphics settings, screen size, processor and graphics card. Never your name, account, files or address."],
 			]
 		"audio":
 			return [
@@ -307,7 +321,7 @@ func _page(parent: Control, rows: Array) -> Control:
 		var c: Control
 		match kind:
 			"option":
-				var pick := func(i: int): _apply(key, MOODS[i] if key == "mood" else (UiKit.THEME_KEYS[i] if key == "ui_theme" else i))
+				var pick := func(i: int) -> void: _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
 				if _short(r[3]):
 					var sg := UiSeg.make(r[3], -1)
 					sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -324,7 +338,7 @@ func _page(parent: Control, rows: Array) -> Control:
 			"check":
 				var cb := UiSeg.make(["Off", "On"], -1)
 				cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				cb.changed.connect(func(i: int): _apply(key, i == 1))
+				cb.changed.connect(func(i: int) -> void: _apply(key, i == 1))
 				cb.set_meta("check", true)
 				c = cb
 			"slider":
@@ -339,15 +353,15 @@ func _page(parent: Control, rows: Array) -> Control:
 				vl.custom_minimum_size = Vector2(46, 0)
 				var deg: bool = r.size() > 5 and r[5] == "deg"
 				hb.set_meta("deg", deg)
-				sl.value_changed.connect(func(v):
+				sl.value_changed.connect(func(v) -> void:
 					vl.text = ("%d°" % int(v)) if deg else "%d%%" % int(round(v * 100.0))
 					if not sl.has_meta("held"):
 						_apply(key, v))
 				if key == "ui_scale":
 					# this panel is redrawn at the new scale too: apply it when the
 					# slider is let go, or it would slide out from under the mouse
-					sl.drag_started.connect(func(): sl.set_meta("held", true))
-					sl.drag_ended.connect(func(_changed: bool): sl.remove_meta("held"); _apply(key, sl.value))
+					sl.drag_started.connect(func() -> void: sl.set_meta("held", true))
+					sl.drag_ended.connect(func(_changed: bool) -> void: sl.remove_meta("held"); _apply(key, sl.value))
 				hb.add_child(sl)
 				hb.add_child(vl)
 				hb.set_meta("slider", sl)
@@ -421,10 +435,8 @@ func _sync() -> void:
 		var c: Control = _rows[key]
 		var v = Settings.get_v(key)
 		if c is OptionButton or (c is UiSeg and not c.has_meta("check")):
-			var i := int(v) if not (key in ["mood", "ui_theme"]) else 0
-			if key == "mood":
-				i = maxi(0, MOODS.find(String(v)))
-			elif key == "ui_theme":
+			var i := int(v) if key != "ui_theme" else 0
+			if key == "ui_theme":
 				i = maxi(0, UiKit.THEME_KEYS.find(String(v)))
 			if c is OptionButton:
 				(c as OptionButton).select(i)
