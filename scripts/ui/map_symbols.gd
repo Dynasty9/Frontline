@@ -245,15 +245,20 @@ static func glyph_vec(ci: CanvasItem, kind: String, c: Vector2, r: float, col: C
 const VET_GOLD := Color(0.95, 0.78, 0.35)
 const VET_TOP := 3  # (Veterancy.TOP: this file is loaded before the game's classes are)
 
-static func vet_chevrons(ci: CanvasItem, x: float, y: float, rank: int, p: float, a := 1.0) -> float:
+static func vet_chevrons(ci: CanvasItem, x: float, y: float, rank: int, p: float, a := 1.0, edge := false, k := 1.0) -> float:
 	if rank <= 0 and p <= 0.0:
 		return 0.0
-	var w := 10.0
+	var w := 10.0 * k
 	var col := Color(VET_GOLD, a)
 	var dim := Color(VET_GOLD, 0.25 * a)
 	for i in VET_TOP:
-		var cy := y + 3.5 - i * 3.6
-		ci.draw_polyline(PackedVector2Array([Vector2(x, cy + 1.6), Vector2(x + w * 0.5, cy - 1.4), Vector2(x + w, cy + 1.6)]), col if i < rank else dim, 1.6, true)
+		var cy := y + (3.5 - i * 3.6) * k
+		if edge and i < rank:
+			# (over the battlefield: a dark edge so it reads on sand and snow alike)
+			ci.draw_polyline(PackedVector2Array([Vector2(x - 0.6, cy + 1.6 * k + 0.4), Vector2(x + w * 0.5, cy - 1.4 * k - 0.5), Vector2(x + w + 0.6, cy + 1.6 * k + 0.4)]), Color(0, 0, 0, 0.7 * a), 1.6 * k + 1.8, true)
+		elif edge:
+			continue  # (only the ranks it has, over the battlefield)
+		ci.draw_polyline(PackedVector2Array([Vector2(x, cy + 1.6 * k), Vector2(x + w * 0.5, cy - 1.4 * k), Vector2(x + w, cy + 1.6 * k)]), col if i < rank else dim, 1.6 * k, true)
 	if p >= 0.0 and rank < VET_TOP:
 		ci.draw_rect(Rect2(x, y + 7.0, w, 1.5), dim)
 		ci.draw_rect(Rect2(x, y + 7.0, w * clampf(p, 0.0, 1.0), 1.5), col)
