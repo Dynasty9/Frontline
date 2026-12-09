@@ -398,7 +398,18 @@ func _ready() -> void:
 	probe = PerfProbe.new()
 	probe.name = "PerfProbe"
 	probe.main = self
+	if args.has("hitch-log"):
+		# every stutter, each with the view systems it went on (docs/DEVELOPMENT.md)
+		probe.log_file = FileAccess.open(String(args["hitch-log"]), FileAccess.WRITE)
+		probe.detail = true
+		probe.hitch_ms = float(args.get("hitch-ms", 50.0))
 	add_child(probe)
+	# the last minutes of that, kept on disk for a crash report (and sent after a battle)
+	var record: Node = preload("res://scripts/ui/run_record.gd").new()
+	record.name = "RunRecord"
+	record.probe = probe
+	record.main = self
+	add_child(record)
 	var tuner := GraphicsTuner.new()
 	tuner.name = "GraphicsTuner"
 	tuner.probe = probe
@@ -680,14 +691,20 @@ func _lobby_test_actions() -> void:
 	if args.has("say"):
 		Net.send_lobby_chat(String(args.say))
 	if args.has("ready"):
-		Net.set_ready.rpc_id(1, true)
+		Net.press_ready(true)
 
 
 func _maybe_autostart() -> void:
-	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)):
+	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)) and not has_meta("pressed_start"):
+		if args.has("press-start"):
+			set_meta("pressed_start", true)  # (once: pressed again, Start doesn't wait)
 		await get_tree().create_timer(1.0).timeout
 		if not Net.in_game:
-			Net.start_game()
+			# --press-start: as the lobby's Start does (a countdown for anyone not ready)
+			if args.has("press-start"):
+				Net.request_start()
+			else:
+				Net.start_game()
 
 
 func _curtain(mode: String) -> Curtain:
@@ -1820,6 +1837,13 @@ func _process(_dt: float) -> void:
 		if beside != null:
 			world.set_meta("drop_boarded", true)
 			world.pilot.request(beside)
+	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
+	# down the one he's up), as the key does
+	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
+		var tower = world.pilot.cview.climbable()
+		if tower != null:
+			world.set_meta("drop_climbed", true)
+			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()
@@ -2017,8 +2041,8 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
-	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
-	# one put down, a second in (for a picture of the editor)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked, one
+	# put down and the cursor moved on, a second in (for a picture of the editor)
 	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
 		_god_opened = true
 		var g: Node = world.god
@@ -2027,9 +2051,17 @@ func _process(_dt: float) -> void:
 			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
 			g.set_cat(pick[0])
 			g.pick(pick[1])
-			# (and one put down left of the centre, as a click there would)
+			# (and one put down left of the centre, as a click there would; a
+			# wall or a trench dragged out from there instead)
 			g.turn(PI * 0.25)
-			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
+			if g.lays_lines():
+				# (once the camera has settled, so the line starts on the screen)
+				get_tree().create_timer(3.0).timeout.connect(func(): g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
+			else:
+				g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
+			# (and the cursor right of the centre: the next one's ghost and card there)
+			Input.warp_mouse(get_viewport().get_visible_rect().size * Vector2(0.5, 0.5))
+			g.test_mouse = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:

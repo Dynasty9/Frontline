@@ -27,6 +27,28 @@ var _pause: Button
 var _weather: OptionButton
 var _btns := {}  # key -> its button
 var _shown := ""
+## The card by the cursor: what the pick is, its figures, and whether it can
+## go there (the Field Manual's page for it, cut down).
+var _tip: PanelContainer
+var _tip_name: Label
+var _tip_side: Label
+var _tip_sub: Label
+var _tip_stats: GridContainer
+var _tip_foot: Label
+var _tip_of := ""
+## The pick itself, lit and turning slowly at the top of the card (a stage of
+## its own, as the Field Manual's turntable), drawn only while the card shows.
+var _tip_view: SubViewport
+var _tip_svc: SubViewportContainer
+var _tip_turn: Node3D
+var _tip_cam: Camera3D
+const VIEW_H := 130.0
+## The Field Manual's pages, by what god mode calls them ("squad/rifle_squad"):
+## built once, the first time a pick needs one.
+static var _pages := {}
+## The most figures the card shows.
+const TIP_ROWS := 5
+const TIP_W := 250.0
 
 
 func _ready() -> void:
@@ -76,6 +98,13 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 1)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_list)
+	# a hairline under the list, so a row cut off by its edge reads as more to
+	# scroll, not as one under the pick's name
+	var under := Control.new()
+	under.custom_minimum_size = Vector2(0, 9)
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.draw.connect(func(): UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
+	vb.add_child(under)
 	# the pick: its name and heading, what it is, or why it can't go there
 	var pick_row := HBoxContainer.new()
 	_pick = UiKit.caps("", 12, UiKit.ACCENT, 600)
@@ -131,8 +160,9 @@ func _ready() -> void:
 	close.pressed.connect(func(): god.exit())
 	row.add_child(close)
 	vb.add_child(row)
-	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
+	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\nDRAG walls, wire, trenches in a line\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
 		Keys.label("god_remove").to_upper(), Keys.label("god_turn").to_upper(), Keys.label("god_side").to_upper()], 10, UiKit.FAINT))
+	_make_tip()
 	god.changed.connect(_sync)
 	_sync()
 
@@ -163,7 +193,8 @@ func _fill() -> void:
 		var b := UiKit.button(GodMode.label_of(god.cat, k), "quiet", 0.0, 24.0)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
-		b.tooltip_text = String(GodMode.def_of(god.cat, k).get("desc", ""))
+		var pg := page_of(god.cat, k)
+		b.tooltip_text = "\n".join([String(pg.get("sub", "")), String(GodMode.def_of(god.cat, k).get("desc", ""))]).strip_edges()
 		b.pressed.connect(func(): god.pick(k))
 		_list.add_child(b)
 		_btns[k] = b
@@ -202,8 +233,207 @@ func _sync() -> void:
 		var bad := god.cat == "building" and god.blocked != ""
 		_desc.text = god.blocked if bad else String(GodMode.def_of(god.cat, god.key).get("desc", ""))
 		_desc.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.DIM)
+	_fill_tip()
 	_status.text = "PAUSED" if god.held() else "LIVE"
 	_pause.text = "RESUME" if god.held() else "PAUSE"
 	# (a battle with others in it never stops for one player)
 	_pause.disabled = god.world.director == null or not god.world.director.can_control_time()
 	_pause.tooltip_text = "" if not _pause.disabled else "Only a battle you're playing alone can be paused."
+
+
+
+# --- the card by the cursor ---------------------------------------------------------------------
+
+## The Field Manual's page for a pick ({} if it has none).
+static func page_of(kind: String, k: String) -> Dictionary:
+	if _pages.is_empty():
+		for e in FieldManual.build_entries():
+			var c := String(e.cat)
+			var as_kind := "vehicle"
+			match c:
+				"infantry":
+					as_kind = "soldier"
+				"squads":
+					as_kind = "squad"
+				"bases", "defences":
+					as_kind = "building"
+				"weapons", "support", "cover", "drills", "upgrades", "model":
+					continue
+			_pages["%s/%s" % [as_kind, String(e.key)]] = e
+	return _pages.get("%s/%s" % [kind, k], {})
+
+
+func _make_tip() -> void:
+	_tip = PanelContainer.new()
+	_tip.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 9.0))
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	root.add_child(_tip)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	vb.custom_minimum_size = Vector2(TIP_W, 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(vb)
+	_make_tip_view(vb)
+	_tip_name = UiKit.caps("", 13, UiKit.ACCENT, 600, 1)
+	vb.add_child(_tip_name)
+	_tip_side = UiKit.caps("", 10, UiKit.DIM)
+	vb.add_child(_tip_side)
+	_tip_sub = UiKit.mono_label("", 11, UiKit.TEXT)
+	_tip_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_tip_sub)
+	_tip_stats = GridContainer.new()
+	_tip_stats.columns = 2
+	_tip_stats.add_theme_constant_override("h_separation", 10)
+	_tip_stats.add_theme_constant_override("v_separation", 1)
+	_tip_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_tip_stats)
+	_tip_foot = UiKit.mono_label("", 10, UiKit.FAINT)
+	_tip_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_tip_foot)
+
+
+## Fills the card for the pick (its figures only when the pick changes; its
+## heading, and whether it can go there, every time).
+func _fill_tip() -> void:
+	if god.key == "":
+		_tip.visible = false
+		return
+	var of := "%s/%s/%d" % [god.cat, god.key, god.team]
+	if of != _tip_of:
+		_tip_of = of
+		var pg := page_of(god.cat, god.key)
+		_tip_name.text = GodMode.label_of(god.cat, god.key).to_upper()
+		var role := String(pg.get("role", ""))
+		_tip_side.text = Defs.TEAM_NAMES[god.team] + (("  ·  " + role) if role != "" else "")
+		_tip_side.add_theme_color_override("font_color", (Defs.TEAM_COLORS[god.team] as Color).lerp(UiKit.TEXT, 0.35))
+		_tip_sub.text = String(pg.get("sub", ""))
+		_tip_sub.visible = _tip_sub.text != ""
+		for c in _tip_stats.get_children():
+			_tip_stats.remove_child(c)
+			c.queue_free()
+		var n := 0
+		for st in pg.get("stats", []):
+			var val := String(st[1])
+			if n >= TIP_ROWS or val == "-" or val == "":
+				continue
+			_tip_stats.add_child(UiKit.caps(String(st[0]), 10, UiKit.FAINT))
+			var v := UiKit.mono_label(val, 11, UiKit.TEXT)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.custom_minimum_size = Vector2(TIP_W * 0.5, 0)
+			_tip_stats.add_child(v)
+			n += 1
+		_tip_stats.visible = n > 0
+		_show_tip_model()
+	var bad := god.cat == "building" and god.blocked != ""
+	# (a line being dragged: how many pieces, and how many of them fit)
+	var face := god.line_note if god.line_note != "" else "FACING %03d°" % wrapi(roundi(-rad_to_deg(god.yaw)), 0, 360)
+	_tip_foot.text = (god.blocked + "\n" + face) if bad else face
+	_tip_foot.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.FAINT)
+	# (it faces the way it will be put down, then turns slowly to show its sides)
+	# (it may have grown or shrunk: the size is the contents' again)
+	_tip.reset_size()
+
+
+## Puts the card beside the cursor, kept on the screen; hides it at INF.
+func follow(at: Vector2) -> void:
+	if at == Vector2.INF or god.key == "":
+		_tip.visible = false
+		return
+	_tip.visible = true
+	if _tip_svc.visible:
+		_turn_tip_model(get_process_delta_time())
+	var vp := root.get_viewport_rect().size
+	var sz := _tip.get_combined_minimum_size()
+	_tip.size = sz
+	var p := at + Vector2(22, 22)
+	if p.x + sz.x > vp.x - 8.0:
+		p.x = at.x - 22.0 - sz.x
+	if p.y + sz.y > vp.y - 8.0:
+		p.y = at.y - 22.0 - sz.y
+	_tip.position = p.max(Vector2(8, 8))
+
+
+
+## The card's little stage: its own world, a key and a fill light, a sky to
+## light it by, and a camera that looks down on the model from a little above.
+func _make_tip_view(vb: VBoxContainer) -> void:
+	_tip_svc = SubViewportContainer.new()
+	_tip_svc.stretch = true
+	_tip_svc.custom_minimum_size = Vector2(TIP_W, VIEW_H)
+	_tip_svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_tip_svc)
+	_tip_view = SubViewport.new()
+	_tip_view.own_world_3d = true
+	_tip_view.transparent_bg = true
+	_tip_view.msaa_3d = Viewport.MSAA_4X
+	_tip_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_tip_svc.add_child(_tip_view)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.66, 0.65, 0.62)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX  # as in the game
+	env.tonemap_exposure = 0.9
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_tip_view.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
+	key.light_energy = 1.4
+	key.light_color = Color(1.0, 0.93, 0.82)
+	_tip_view.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation = Vector3(deg_to_rad(-14), deg_to_rad(150), 0)
+	fill.light_energy = 0.9
+	fill.light_color = Color(0.8, 0.87, 1.0)
+	_tip_view.add_child(fill)
+	_tip_turn = Node3D.new()
+	_tip_view.add_child(_tip_turn)
+	_tip_cam = Camera3D.new()
+	_tip_cam.fov = 28.0
+	_tip_view.add_child(_tip_cam)
+
+
+## The pick's own model on the card's stage, in its own colours, framed whole.
+func _show_tip_model() -> void:
+	for c in _tip_turn.get_children():
+		c.queue_free()
+	var m := GodMode.preview_model(god.cat, god.key, god.team)
+	_tip_svc.visible = m != null
+	if m == null:
+		return
+	_tip_turn.add_child(m)
+	_tip_turn.rotation = Vector3(0, god.yaw, 0)
+	var ab := AABB()
+	var first := true
+	for vi in _visuals(m):
+		var b: AABB = (m.global_transform.affine_inverse() * vi.global_transform) * vi.get_aabb()
+		ab = b if first else ab.merge(b)
+		first = false
+	if first:
+		ab = AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	# fit the cylinder it turns through into the view, seen from a little above
+	var rxz := Vector2(maxf(absf(ab.position.x), absf(ab.end.x)), maxf(absf(ab.position.z), absf(ab.end.z))).length()
+	var r := maxf(Vector2(rxz, ab.size.y * 0.5).length(), 0.5)
+	var half_v := deg_to_rad(_tip_cam.fov * 0.5)
+	var dist := r / sin(minf(half_v, atan(tan(half_v) * TIP_W / VIEW_H))) * 0.62
+	var focus := Vector3(0, ab.get_center().y, 0)
+	_tip_cam.position = focus + Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -0.38) * Vector3(0, 0, dist)
+	_tip_cam.look_at(focus, Vector3.UP)
+
+
+func _turn_tip_model(dt: float) -> void:
+	if not Settings.v.reduce_motion:
+		_tip_turn.rotation.y += dt * 0.5
+
+
+static func _visuals(n: Node) -> Array[VisualInstance3D]:
+	var out: Array[VisualInstance3D] = []
+	for c in n.get_children():
+		if c is VisualInstance3D and (c as VisualInstance3D).visible and not c is Light3D:
+			out.append(c)
+		out.append_array(_visuals(c))
+	return out
