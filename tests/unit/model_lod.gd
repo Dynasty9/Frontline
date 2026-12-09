@@ -8,27 +8,13 @@ extends UnitTest
 
 const BARE_MAX := 0.05
 
-## The kinds still drawn mostly without levels of detail, and the share of
-## their triangles that is (December 2026): the player-built fortifications,
-## which don't go into the merged scenery blocks. Lower a share as one gets
-## better, and take a kind off once it's under BARE_MAX.
+## The kinds still drawn partly without levels of detail, and the share of
+## their triangles that is (December 2026). Lower a share as one gets better,
+## and take a kind off once it's under BARE_MAX.
 const KNOWN := {
-	"bld/fob": 0.94,
-	"bld/helipad": 0.13,
-	"bld/sandbags": 1.0,
-	"bld/hesco": 0.84,
-	"bld/barricade": 0.72,
-	"bld/trench": 0.92,
-	"bld/wire": 0.99,
-	"bld/camo_net": 0.65,
-	"bld/ammo_cache": 0.31,
-	"bld/mg_nest": 0.93,
-	"bld/hmg_nest": 0.93,
-	"bld/mortar_pit": 0.86,
-	"bld/bunker": 0.16,
-	"bld/at_post": 0.95,
-	"bld/watchtower": 0.36,
-	"bld/tunnel": 0.07,
+	"bld/helipad": 0.06,  # (its edge lights and markings, in their own materials)
+	"bld/bunker": 0.10,
+	"bld/camo_net": 0.48,  # (the net itself: a cloth of its own)
 }
 
 
@@ -59,8 +45,10 @@ func test_every_vehicle_car_and_wreck_has_levels_of_detail() -> void:
 
 func test_every_building_kind_has_levels_of_detail() -> void:
 	var seen := {}
+	ModelLod.bake_now = true  # (the distant meshes a side's works get, made at once)
 	for kind: String in Defs.BUILDINGS:
 		_check("bld/" + kind, Structure.preview_model(kind, 0), seen)
+	ModelLod.bake_now = false
 	for kind: String in KNOWN:
 		if seen.has(kind):
 			check(float(seen[kind]) > BARE_MAX, "%s has levels of detail now (%.0f%% without): take it off KNOWN" % [kind, float(seen[kind]) * 100.0])
