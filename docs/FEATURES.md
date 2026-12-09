@@ -554,6 +554,24 @@ catalogue entry in `MissionList.LIST`, a setup function and an autopilot functio
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
 
+### The adviser (Play vs AI)
+
+The **adviser** (Play vs AI, `scripts/game/adviser.gd`) fills the objectives panel when there's no mission:
+up to two suggestions in the same lettered style ("Take the village of X", the nearest towns nobody holds,
+then the enemy's), ringed on the ground and marked on the minimap in the optional colour. Under them, now and
+then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no orders and nothing to shoot for
+two minutes, a FOB taking damage (with the key that jumps there).
+- It keeps out of the way: each word waits before it's said again (1 to 4 minutes) and is said at most three
+  or four times a battle, it never says two at once, and the suggestions stop once you hold four towns.
+- Under the towns, one build step at a time (`Adviser.STEPS`): a barracks, a squad trained from it, a factory, a
+  research post. Each is met by the world (a built one of ours standing, one squad more of his own than he
+  started with), shown ticked a moment, then the next; one met before it was ever shown is skipped.
+- It runs in the player's own view from what that player is sent, and changes nothing in the battle.
+- It's for new players: on by default, but off for anyone whose settings were saved before it existed. The
+  panel's × closes it for the battle (`Adviser.dismiss`); with the pointer over the panel, **Don't show
+  again** beside it switches the setting off. Only those two take the pointer: clicks anywhere else on the
+  panel go through to the battle. **Settings > Interface > Adviser** turns it back on.
+
 ## The systems
 
 **Soldier AI** (`scripts/game/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
@@ -1339,8 +1357,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
-  swirling up on the heat, a smoke column leaning off downwind (charcoal off fuel and rubber, brown-grey off
-  wood, paler and thinner off grass and green leaves) lit orange from below, and a flickering light that matters most
+  swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
+  what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
+  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
+  burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
+  smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most
   at night. Every fire's smoke plays the baked fuel simulation (see the effects below): rolling billows that thin
   into rags as they climb, not a stack of round puffs. A burning roof's flames lick up out of its vents and here and
   there along the ridge, not in a row.
@@ -2244,6 +2266,29 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
+- **Rooms behind the windows** (`window_rooms.gd`, the glass in Mats `SURFACE_SHADER`): a house's or shop's window
+  shows the room behind it by interior mapping (van Dongen, "Interior Mapping", 2008, as Spider-Man and The Matrix
+  Awakens fill their cities' windows). There is no room, only the pane: the glass shader carries the eye's ray on
+  through it into a box behind the window (a little wider and taller than the window, as deep as the builder says:
+  half the house for an upper storey, 3.75 m for a ground-floor room, 5 m for a shop) and shows what it meets there.
+  On desktops that is a painted room: `tools/rooms/bake_rooms.gd` builds sixteen furnished rooms (parlours with a
+  fireplace, kitchens, bedrooms, dining rooms, a study, a nursery, two the war has been through, two shops) and
+  photographs each by day and by night with its lamps lit, from as far out as the room is deep, into one picture
+  (`assets/rooms/rooms.jpg`, after Ben Golus's single-texture interior mapping); the shader lands the ray's point on
+  the box on that picture. A window picks its room, which way round it is and a cast to its colours from a hash of
+  its middle's half-metre cell (`WindowRooms.room_hash`, the shader's bit for bit), so a window keeps its room on every
+  screen and a street has 16 x 2 x 8 of them; shop windows look into shops. The browser's renderer has no texture to
+  spare (ShaderBudget), so there the box is coloured face by face instead, the floor, ceiling, back and side walls,
+  with a card for a table, a dresser or a sofa. Either way a curtain may hang half drawn just inside the glass. What
+  the shader needs to know rides on each pane's UVs (`WindowRooms.pack`: the point's place on the window, the
+  window's size, the room's depth), kept through merging for the `interior_rooms` surfaces (`glass`, `window_lit`);
+  other glass (lanterns, vehicles) has UVs under 16 and shows no room. A pane blown in shows the same room through
+  the hole (`WindowRooms.opening`: one face toward the street, `glass_open` / `window_open_lit`, the room with no
+  glass sheen over it), and the shards left in its putty carry the room as a whole pane does (`WindowRooms.glass`). By day a room takes the light in at the
+  window (`room_day`, a shader global from `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by
+  the mood), darker toward the back; by night a room with its lamp lit shows as its lamps light it, as bright as the
+  glass's own glow (so a hearth's flicker too), and the rest stay dark, as does every room in a house gone dark. A
+  Fresnel term hands a pane seen at a grazing angle back to its reflection. The only mesh added is the hole's one face.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it

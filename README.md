@@ -69,6 +69,8 @@ When you're ready, choose **Play vs AI**, pick a side and an opponent (**Recruit
 
 The screen stays quiet so you can watch the battle: an order shows for a moment as you give it and the squad answers over the radio, then it's out of sight. Rest the cursor on a squad (on the ground, its map symbol or its line in the order of battle) to see how it's doing and what it was told.
 
+New to it? In **Play vs AI** an adviser suggests the nearest towns to take and what to build next, and says a quiet word if supply piles up or squads stand idle. Close it with its ×, or turn it off for good from the panel or in **Settings → Interface**.
+
 Press **F1** at any time for help, and **F4** for the Field Manual. Hold **Tab** to see how the battle is going: kills, losses, supply and how well each commander is doing. When it's over, the **after-action report** shows both sides' figures, who fought best and why, every squad's record and how the battle swung.
 
 ## Missions

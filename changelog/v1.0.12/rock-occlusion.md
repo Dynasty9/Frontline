@@ -1,5 +1,5 @@
 +++
-title = "Give rock crevices more depth"
+title = "Deeper shadows in rock crevices"
 summary = "Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light."
 kind = "improved"
 

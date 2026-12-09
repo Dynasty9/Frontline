@@ -1,5 +1,5 @@
 +++
-title = "Make meadow colour follow broad soil pockets"
+title = "Meadows in patches of dry and lush grass"
 summary = "Connected dry grass and richer moss patches replace evenly green valley floors."
 kind = "improved"
 

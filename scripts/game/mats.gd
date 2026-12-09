@@ -569,6 +569,8 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	if finish.begins_with("abrams_"):
 		m.set_shader_parameter("armour_field", load("res://assets/vehicles/abrams-weathering.png"))
 	var p := _preset(kind)
+	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
 	for k in p:
 		m.set_shader_parameter(k, p[k])
 	if _crater_tex:
@@ -2155,6 +2157,15 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		elif sm.get_shader_parameter("leaf_cards") == true:
 			assert(fa[3] != null, "Photographed foliage keeps its card coordinates through batching")
 			g.uv.append_array(fa[3])
+		elif sm.get_shader_parameter("interior_rooms") == true:
+			# (a window's pane carries the room behind it on its UVs: WindowRooms;
+			# any other glass has none, and shows no room)
+			if fa[3] != null:
+				g.uv.append_array(fa[3])
+			else:
+				var none := PackedVector2Array()
+				none.resize(verts.size())
+				g.uv.append_array(none)
 		if vc and fa[2] != null and (fa[2] as PackedColorArray).size() == verts.size():
 			g.c.append_array(fa[2])
 			if vehicle:
@@ -2604,7 +2615,16 @@ static func _preset(kind: String) -> Dictionary:
 			# stretched plastic film (silage wrap): smooth, a soft sheen
 			return {"pattern": PLAIN, "col_a": Color(0.08, 0.08, 0.08), "rough": 0.38, "bump": 0.1, "grime": 0.35}
 		"glass":
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0, "interior_rooms": true}
+		"glass_open", "window_open_lit":
+			# where a pane has gone: the room behind it, with no glass between
+			# to darken it or mirror the street (WindowRooms.opening); lit, the
+			# lamp in the room shows through the hole as through the glass
+			var open := {"pattern": PLAIN, "col_a": Color(0, 0, 0), "rough": 1.0, "metal": 0.0, "bump": 0.0, "grime": 0.0, "snow_hold": 0.0, "fire_glass": 1.0, "interior_rooms": true, "room_open": true}
+			if kind == "window_open_lit":
+				open["col_c"] = Color(1.1, 0.66, 0.3)
+				open["lit"] = 1.0
+			return open
 		"glass_blind":
 			# a window with a venetian blind let down behind it: the glass's
 			# sheen lying over the slats, a couple of inches apart (the wood
@@ -2624,7 +2644,7 @@ static func _preset(kind: String) -> Dictionary:
 			# (a room lamp seen through glass and curtains: warm, and at its
 			# brightest only just over the glow threshold, so a window gleams
 			# rather than flares)
-			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0, "fire_glass": 1.0}
+			return {"pattern": PLAIN, "col_a": Color(0.08, 0.1, 0.12), "col_c": Color(1.1, 0.66, 0.3), "rough": 0.08, "metal": 0.4, "bump": 0.0, "grime": 0.0, "lit": 1.0, "snow_hold": 0.0, "fire_glass": 1.0, "interior_rooms": true}
 		"track":
 			return {"pattern": TRACK, "col_a": Color(0.13, 0.12, 0.11), "col_b": Color(0.3, 0.27, 0.23), "rough": 0.7, "metal": 0.5, "bump": 2.0, "grime": 0.5, "local_space": true}
 		"camo_army":
@@ -2854,6 +2874,12 @@ uniform float patches = 0.0;  // render made good in patches
 uniform float lit = 0.0;  // lamplight behind it (a window, a lantern): glows as the light goes
 uniform float fire_glass = 0.0;  // glass: glows with a fire burning behind it (the fires' glows: AirLights)
 global uniform float window_glow;  // how much lamplight shows: the time of day (Atmosphere.lamplight)
+uniform bool interior_rooms = false;  // a house's glass: shows the room behind it (WindowRooms)
+uniform bool room_open = false;  // where the pane has gone: the room alone, no glass over it (WindowRooms.opening)
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D room_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;  // the rooms as painted (WindowRooms.ATLAS)
+#endif
+global uniform vec3 room_day;  // the daylight that comes in at a window (Atmosphere.room_daylight)
 uniform bool local_space = false;
 // Shared vehicle maps are linear data, projected in metres without mesh UVs.
 uniform bool vehicle_surface = false;
@@ -4636,6 +4662,235 @@ void fragment() {
 		if ((hh & 1023u) < 140u) {
 			float ph = float((hh >> 10u) & 255u) / 255.0 * 6.2832;
 			EMISSION *= vec3(1.0, 0.8, 0.6) * (0.8 + 0.12 * sin(TIME * 7.3 + ph) + 0.08 * sin(TIME * 17.9 + ph * 3.0));
+		}
+	}
+	// The room behind a house's window (interior mapping: van Dongen 2008; see
+	// WindowRooms). The pane's UV says where on the window this point is and
+	// how big the window and the room are; the eye's ray carries on through
+	// the glass into a box that size, and whatever face of it the ray meets
+	// first (floor, ceiling, back or side wall), or a piece of furniture or a
+	// curtain standing in it, is what shows. By day the room takes the light
+	// in at the window, dimmer toward the back; by night a room with its lamp
+	// lit (the glow above, flicker and all) is lit from under its ceiling and
+	// the rest stay dark. The glass mirrors the street over it as glass does,
+	// more the flatter it's seen (Fresnel), so a window seen along the street
+	// is still a pane of glass.
+	if (interior_rooms && !vehicle_surface && UV.y >= 16.0) {
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		if (abs(nw.y) < 0.5) {
+			vec3 ax = normalize(cross(vec3(0.0, 1.0, 0.0), nw));
+			vec3 ay = cross(nw, ax);
+			vec3 eye = normalize(wpos - CAMERA_POSITION_WORLD);
+			vec3 rd = vec3(dot(eye, ax), dot(eye, ay), dot(eye, nw));
+			if (rd.z < -0.02) {
+				// what the UV packs (WindowRooms.pack)
+				float kx = floor(UV.x / 16.0);
+				float ky = floor(UV.y / 16.0);
+				float qd = floor(kx / 32.0);
+				vec2 at = vec2(UV.x - 16.0 * kx - 8.0, UV.y - 16.0 * ky - 8.0);
+				float ww = (kx - 32.0 * qd) * 0.5;
+				float wh = ky * 0.1;
+				float depth = qd * 0.5;
+				// which room: a hash of the window's middle (WindowRooms.room_hash)
+				vec3 mid = wpos - ax * at.x - ay * at.y;
+				uvec3 hc = uvec3(ivec3(floor(mid * 2.0 + 0.5)) + 65536);
+				uint rh = (hc.x * 1597334677u) ^ (hc.y * 2654435761u) ^ (hc.z * 3812015801u);
+				rh = (rh ^ (rh >> 16u)) * 2246822519u;
+				rh ^= rh >> 13u;
+				rh *= 3266489917u;
+				rh ^= rh >> 16u;
+				int wall_i = int(rh & 7u);
+				bool stripes = ((rh >> 3u) & 1u) == 1u;
+				int prop = int((rh >> 4u) & 3u);
+				uint cur = (rh >> 6u) & 3u;
+				float cur_k = cur < 2u ? 0.15 + 0.3 * float((rh >> 8u) & 15u) / 15.0 : 0.0;
+				float shift = float((rh >> 12u) & 15u) / 15.0 - 0.5;
+				// the box: wider than the window, its floor a sill's height
+				// under it and its ceiling a little over the head
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+				// (a painted room is drawn a little smaller than life, so the whole of
+				// it, its furniture and its fireplace, is framed by the window, as a
+				// room is seen from the street at a glance)
+				float hw = ww * 0.5 + 0.55;
+				float sx = shift * 0.3;
+				float yf = -wh * 0.5 - 0.75;
+				vec3 lo = vec3(sx - hw, yf, -depth);
+				vec3 hi = vec3(sx + hw, wh * 0.5 + 0.3, 0.0);
+#else
+				float hw = max(ww * 0.5 + 0.8, 1.7);
+				float sx = shift * (hw - ww * 0.5 - 0.2);
+				float yf = -wh * 0.5 - clamp(2.3 - wh, 0.3, 1.0);
+				vec3 lo = vec3(sx - hw, yf, -depth);
+				vec3 hi = vec3(sx + hw, max(yf + 2.6, wh * 0.5 + 0.15), 0.0);
+#endif
+				vec3 p0 = vec3(at, 0.0);
+				vec3 rs = vec3(rd.x >= 0.0 ? max(rd.x, 1e-4) : min(rd.x, -1e-4), rd.y >= 0.0 ? max(rd.y, 1e-4) : min(rd.y, -1e-4), rd.z);
+				vec3 tb = (mix(lo, hi, step(0.0, rs)) - p0) / rs;
+				float t = min(tb.x, min(tb.y, tb.z));
+				vec3 q = p0 + rd * t;
+				// (muted, as plaster and old paper are: linear albedos)
+				vec3 room_walls[8] = vec3[8](vec3(0.5, 0.44, 0.34), vec3(0.32, 0.37, 0.41), vec3(0.33, 0.37, 0.28), vec3(0.46, 0.32, 0.3),
+					vec3(0.56, 0.51, 0.42), vec3(0.36, 0.36, 0.35), vec3(0.46, 0.36, 0.2), vec3(0.2, 0.28, 0.21));
+				vec3 wall = room_walls[wall_i];
+				// the lamp (the glass's own glow above, so its colour and flicker)
+				vec3 lamp = EMISSION;
+				if (OUTPUT_IS_SRGB) { lamp = pow(max(lamp, vec3(0.0)), vec3(2.2)); }
+				// (a bulb's light is whiter than the glow it makes through the
+				// glass: the room under it pales toward warm white)
+				lamp = mix(lamp, vec3(dot(lamp, vec3(0.3, 0.55, 0.15))), 0.45) * 2.2;
+				vec3 room;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+				// The room as painted (WindowRooms, tools/rooms/bake_rooms.gd): one of
+				// the baked rooms, photographed from as far out as it is deep, so a
+				// point on the box's faces lands on its picture at its place across
+				// and up, drawn in toward the middle the deeper it is. A window picks
+				// its room, which way round it is and a cast to its colours from its
+				// hash; shop windows look into shops.
+				vec2 bn = (q.xy - (lo.xy + hi.xy) * 0.5) / ((hi.xy - lo.xy) * 0.5);
+				float zt = clamp(-q.z / depth, 0.0, 1.0);
+				uint tile = depth > 4.9 ? 14u + ((rh >> 20u) & 1u) : ((rh >> 20u) & 15u) % 14u;
+				if (((rh >> 24u) & 1u) == 1u) { bn.x = -bn.x; }
+				vec2 tuv = clamp(vec2(0.5) + vec2(0.5, -0.5) * bn / (1.0 + zt), vec2(0.004), vec2(0.996));
+				vec2 duv = (vec2(float(tile & 3u), float(tile >> 2u)) + tuv) * vec2(0.25, 0.125);
+				// (the grain of the picture as this pixel covers it, not the seam's)
+				vec2 gx = dFdx(duv);
+				vec2 gy = dFdy(duv);
+				vec3 by_day = textureGrad(room_atlas, duv, gx, gy).rgb;
+				vec3 by_night = textureGrad(room_atlas, duv + vec2(0.0, 0.5), gx, gy).rgb;
+				vec3 casts[8] = vec3[8](vec3(1.0), vec3(1.08, 1.0, 0.88), vec3(0.9, 0.97, 1.08), vec3(1.06, 0.94, 0.94),
+					vec3(0.93, 1.04, 0.92), vec3(0.86), vec3(1.1, 1.04, 0.94), vec3(0.97, 0.95, 1.04));
+				// daylight from the window, dimmer the further back (the picture
+				// already has the room's own shade); by night the room as its lamp
+				// lights it, as bright as this window's glow and flickering with it
+				room = by_day * room_day * 4.5 * mix(1.0, 0.45, pow(zt, 0.7));
+				room += by_night * dot(lamp, vec3(0.3, 0.55, 0.15)) * 3.0;
+				room *= casts[(rh >> 25u) & 7u];
+#else
+				vec3 alb;
+				float edge;
+				bool upright = true;
+				if (tb.z <= min(tb.x, tb.y)) {
+					// the back wall
+					alb = wall;
+					edge = min(min(q.x - lo.x, hi.x - q.x), min(q.y - lo.y, hi.y - q.y));
+					if (stripes) {
+						float sw2 = max(fwidth(q.x) * 9.0, 1e-3);
+						alb *= mix(0.84 + 0.16 * clamp(sin(q.x * 9.0) / sw2 + 0.5, 0.0, 1.0), 0.92, clamp(sw2 - 0.5, 0.0, 1.0));
+					}
+					// in half the rooms a doorway near one corner, open on a dark
+					// hall: the thing the eye catches sliding across the back
+					// wall as you pass, and what says the room goes back
+					float door_x = sx + (((rh >> 17u) & 1u) == 1u ? 1.0 : -1.0) * (hw - 0.75);
+					if (((rh >> 18u) & 1u) == 1u && abs(q.x - door_x) < 0.4 && q.y - lo.y < 2.05) {
+						alb = wall * 0.3;  // (the hall beyond, lit only through the room)
+						edge = 0.25;
+					}
+					// a picture hung on the back wall, in its frame (what the eye finds
+					// first looking straight in, and sees slide as it moves)
+					vec2 pic = vec2(q.x - sx + (door_x - sx) * 0.15, q.y - lo.y - 1.55);
+					if (abs(pic.x) < 0.38 && abs(pic.y) < 0.27) {
+						// (a landscape, dark with old varnish: a pale sky over a dark field)
+						vec3 scene = mix(room_walls[(wall_i + 2) & 7] * 0.35, vec3(0.42, 0.42, 0.36), smoothstep(-0.06, 0.08, pic.y + 0.04 * sin(pic.x * 11.0)));
+						alb = abs(pic.x) > 0.33 || abs(pic.y) > 0.22 ? vec3(0.08, 0.05, 0.03) : scene;
+					}
+				} else if (tb.x <= tb.y) {
+					// a side wall, darker: the window's light skims across it
+					alb = wall * 0.72;
+					edge = min(min(q.y - lo.y, hi.y - q.y), q.z - lo.z);
+					if (stripes) {
+						float sw3 = max(fwidth(q.z) * 9.0, 1e-3);
+						alb *= mix(0.84 + 0.16 * clamp(sin(q.z * 9.0) / sw3 + 0.5, 0.0, 1.0), 0.92, clamp(sw3 - 0.5, 0.0, 1.0));
+					}
+				} else if (rd.y < 0.0) {
+					// the floor: boards, or a rug in the middle of it
+					alb = ((rh >> 16u) & 1u) == 1u ? vec3(0.3, 0.18, 0.09) : vec3(0.32, 0.14, 0.1);
+					// boards running back from the window, each its own shade
+					float board = floor(q.x * 6.5);
+					alb *= 0.7 + 0.4 * fract(sin(board * 12.9898 + float(rh & 255u)) * 43758.5453);
+					alb *= 0.85 + 0.3 * tnoise(vec2(board * 3.1, q.z * 2.0));
+					// and in half the rooms a rug in the middle of them
+					vec2 rug = vec2(q.x - sx, q.z + depth * 0.5);
+					float rw = min(hw * 0.55, 1.1);
+					if (((rh >> 19u) & 1u) == 1u && abs(rug.x) < rw && abs(rug.y) < depth * 0.25) {
+						bool border = abs(rug.x) > rw - 0.1 || abs(rug.y) > depth * 0.25 - 0.1;
+						alb = room_walls[(wall_i + 5) & 7] * (border ? 0.35 : 0.6);
+					}
+					upright = false;
+					edge = min(min(q.x - lo.x, hi.x - q.x), q.z - lo.z);
+				} else {
+					alb = vec3(0.66, 0.64, 0.6);
+					upright = false;
+					edge = min(min(q.x - lo.x, hi.x - q.x), q.z - lo.z);
+				}
+				// (skirting along the foot of the walls)
+				alb *= upright && q.y - lo.y < 0.12 ? 0.55 : 1.0;
+				// no wall is one flat colour: old plaster and paper are mottled,
+				// faded where the light has been on them, grubby where hands go
+				if (upright) {
+					alb *= 0.78 + 0.44 * tnoise(vec2(q.x + q.z * 1.7, q.y * 1.3) * 7.0);
+				}
+				// a piece of furniture: a card standing in the room
+				float fz = prop == 1 ? -depth * 0.55 : (prop == 2 ? -depth + 0.3 : -depth + 0.55);
+				float tf = fz / rd.z;
+				if (prop > 0 && tf < t) {
+					vec3 f = p0 + rd * tf;
+					float fx = f.x - sx - (prop == 1 ? 0.0 : hw * 0.3);
+					float fy = f.y - yf;
+					bool hit = false;
+					vec3 fc = vec3(0.07, 0.04, 0.022);
+					if (prop == 1) {
+						// a table, a chair pushed in at it
+						hit = (abs(fx) < 0.6 && fy > 0.7 && fy < 0.77) || (abs(abs(fx) - 0.54) < 0.035 && fy < 0.7)
+							|| (abs(fx - 0.25) < 0.2 && fy < 0.95 && fy > 0.45);
+					} else if (prop == 2) {
+						// a dresser or a bookcase, things on its shelves
+						hit = abs(fx) < 0.5 && fy < 1.85;
+						float shelf = fract(fy * 2.6);
+						fc = shelf < 0.12 || abs(fx) > 0.45 ? fc : mix(vec3(0.03, 0.025, 0.02), wall * 0.6, step(0.5, fract(f.x * 7.0)) * 0.6);
+					} else {
+						// a sofa: its back, its arms, its seat
+						hit = (abs(fx) < 0.95 && fy < 0.85 && (fy < 0.45 || abs(fx) < 0.8 || fy < 0.62));
+						fc = room_walls[(wall_i + 5) & 7] * 0.45;
+					}
+					if (hit) {
+						q = f;
+						alb = fc;
+						edge = 1.0;
+					}
+				}
+				float dd = clamp(-q.z / depth, 0.0, 1.0);
+				float ao = mix(0.3, 1.0, smoothstep(0.0, 0.7, edge));
+				// daylight in at the window, falling off toward the back, the
+				// ceiling taking only what the floor throws back up
+				// (and from the sill down onto the floor: the walls dim upward)
+				float up = clamp((q.y - lo.y) / (hi.y - lo.y), 0.0, 1.0);
+				// (a room is far darker than the street: the eye that sees the
+				// sunlit wall outside sees only the near part of the room well)
+				vec3 light = room_day * 0.8 * mix(1.0, 0.16, pow(dd, 0.6)) * mix(1.0, 0.6, up) * (q.y > hi.y - 0.01 ? 0.55 : 1.0);
+				vec3 lp = vec3(sx, hi.y - 0.45, -depth * 0.5);
+				vec3 lv = q - lp;
+				light += lamp * (0.12 + 2.6 / (1.0 + 1.4 * dot(lv, lv)));
+				room = alb * light * ao;
+#endif
+				// a curtain half drawn across, just inside the glass: the light
+				// through it from outside by day, from the lamp behind by night
+				float tc = -0.1 / rd.z;
+				vec3 cp = p0 + rd * tc;
+				float cedge = (cur == 0u ? -ww * 0.5 + cur_k * ww - cp.x : cp.x - ww * 0.5 + cur_k * ww);
+				if (cur_k > 0.0 && cedge > 0.0 && abs(cp.y) < wh * 0.5 + 0.1) {
+					vec3 cloth = room_walls[(wall_i + 3) & 7] * (0.78 + 0.22 * sin(cp.x * 38.0));
+					room = cloth * (room_day * 0.6 + lamp * 0.9);
+				}
+				float cosv = -rd.z;
+				float fres = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
+				float through = room_open ? 1.0 : (1.0 - fres) * 0.75;
+				room *= through;
+				EMISSION = OUTPUT_IS_SRGB ? pow(room, vec3(1.0 / 2.2)) : room;
+				// (the dull sheen of old glass gives way to what's behind it;
+				// through a hole there is no glass, and nothing on it to light)
+				ALBEDO *= mix(1.0, 0.55, through);
+				if (room_open) { ALBEDO = vec3(0.0); SPECULAR = 0.0; }
+			}
 		}
 	}
 	// A room on fire seen through its windows: the glass glows with the flames
