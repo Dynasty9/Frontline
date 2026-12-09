@@ -2563,13 +2563,13 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		# pinned flat in the open he mostly hugs the ground: now and then he
 		# lifts his head and fires a burst
 		shoot_ok = not pinned or fmod(world.time + float(eid % 13) * 0.37, 4.0) < 1.3
-	if pinned and want == Post.STAND and mode != "escort" and mode != "crew":
+	if pinned and want == Post.STAND and mode != FireMode.ESCORT and mode != FireMode.CREW:
 		want = Post.CROUCH
 	if stance != Stance.AUTO and mode == FireMode.NORMAL and not _crawling():
 		var r := _stance_post(want, pinned)
 		want = r[0]
 		shoot_ok = shoot_ok and r[1]
-	if hit_dirt_t > 0.0 and mode != "escort" and not moving:
+	if hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
 	if world.water and world.water.depth_at(position) > 0.15:
@@ -2585,7 +2585,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	posture = want
 	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
 		return
-	if suppression >= 88.0 and mode != "escort":
+	if suppression >= 88.0 and mode != FireMode.ESCORT:
 		return
 	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null:
 		return  # holding fire till the leader springs it
@@ -2610,7 +2610,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	var aim_dir := Defs.flat(aim_pt - position).normalized()
 	if mode == FireMode.CREW and mounted and not mounted.mg_covers(aim_dir):
 		return  # outside the gun's arc
-	if mode != "escort" and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
+	if mode != FireMode.ESCORT and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
 		if blind and cover_n != Vector3.ZERO and aim_dir.dot(cover_n) < 0.5:
 			return  # he can't hold it over the wall that far round
 		if crew_mount() != null:
