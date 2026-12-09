@@ -64,6 +64,8 @@ Enough shells or bombs drop a bridge's middle into the river and cut the crossin
 
 Select engineers, press Blow bridge and click a bridge. They lay charges under its middle, pull back up the road, and bring it down.
 
+![Engineers out on a road bridge, laying charges under its middle span](changelog/v2.5.0/engineers-blow-bridges/laying-charges.jpg)
+
 <details>
 <summary>Explore this change</summary>
 
@@ -72,6 +74,8 @@ Select engineers, press Blow bridge and click a bridge. They lay charges under i
 - Once the charges are set, everyone pulls back past the end of the bridge. After a 10-second fuse the middle drops into the river. Anyone still on it is caught in the blast, and any vehicle on it goes in.
 - If enemy engineers start rigging the same bridge, the charges already laid are lost and the work starts over.
 - A bridge that's been blown can be mended like one that was bombed.
+
+![The same bridge after the fuse: the middle span gone into the river, the ends left standing](changelog/v2.5.0/engineers-blow-bridges/blown.jpg)
 
 </details>
 
