@@ -1254,24 +1254,15 @@ func _clear_line() -> void:
 ## Click-and-drag a line of walls / trenches / wire / tank traps.
 func _update_line(gp: Vector3) -> void:
 	var def: Dictionary = Defs.BUILDINGS[place_kind]
-	var seg: float = def.size.x + (1.2 if place_kind == "tank_trap" else 0.0)
-	var to := Defs.flat(gp - place_a)
 	line_items.clear()
-	if to.length() < seg * 0.6:
+	var lay := line_layout(place_kind, place_a, gp, not Input.is_key_pressed(KEY_ALT))
+	if lay.is_empty():
 		for g in _line_ghosts:
 			g.visible = false
 		ghost.visible = true
 		return
 	ghost.visible = false
-	# lines run along the build grid: 45 degree headings from a whole-metre start
-	var dir := TrenchNet.snap_dir(to)
-	var yaw := atan2(-dir.z, dir.x)
-	var zig := place_kind == "trench" and not Input.is_key_pressed(KEY_ALT)
-	var lay: Array = []
-	var n := clampi(int(round(to.dot(dir) / seg)), 1, 24)
-	if place_kind == "trench":
-		lay = TrenchNet.layout(place_a, gp, zig, def.size.x, 24)
-		n = lay.size()
+	var n := lay.size()
 	var cost := int(def.cost)
 	var info: Dictionary = world.team_info[world.local_team] if world.local_team >= 0 else {}
 	var budget := int(info.get("supply", 0))
@@ -1286,13 +1277,9 @@ func _update_line(gp: Vector3) -> void:
 		if i >= n:
 			g.visible = false
 			continue
-		var p := place_a + dir * seg * (i + 0.5)
-		var y := yaw
-		var ln: float = def.size.x
-		if not lay.is_empty():
-			p = lay[i][0]
-			y = lay[i][1]
-			ln = lay[i][2]
+		var p: Vector3 = lay[i][0]
+		var y: float = lay[i][1]
+		var ln: float = lay[i][2]
 		var ok := world.placement_error(world.local_team, place_kind, p, y) == "" and budget >= cost
 		if ok:
 			budget -= cost
@@ -1307,6 +1294,27 @@ func _update_line(gp: Vector3) -> void:
 		if it[2]:
 			good += 1
 	ghost_err = "" if good > 0 else "Can't build any of these here."
+
+
+## The pieces of a line of `kind` dragged from `a` (already on the build
+## grid) to `b`: [[middle, yaw, length], ...]. Lines run along the build grid,
+## 45 degree headings from a whole-metre start, at most 24 pieces; a trench
+## zigzags (TrenchNet.layout) unless `zig` is off. [] if the drag is too short
+## for one. (God mode lays its lines out the same way.)
+static func line_layout(kind: String, a: Vector3, b: Vector3, zig := true) -> Array:
+	var def: Dictionary = Defs.BUILDINGS[kind]
+	var seg: float = def.size.x + (1.2 if kind == "tank_trap" else 0.0)
+	var to := Defs.flat(b - a)
+	if to.length() < seg * 0.6:
+		return []
+	if kind == "trench":
+		return TrenchNet.layout(a, b, zig, def.size.x, 24)
+	var dir := TrenchNet.snap_dir(to)
+	var yaw := atan2(-dir.z, dir.x)
+	var out := []
+	for i in clampi(int(round(to.dot(dir) / seg)), 1, 24):
+		out.append([a + dir * seg * (i + 0.5), yaw, float(def.size.x)])
+	return out
 
 
 func _confirm_line(keep: bool) -> void:
