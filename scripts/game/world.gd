@@ -1144,6 +1144,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		half.y = maxf(half.y, 2.0)
 	if kind == "field_bridge":
 		return _field_bridge_error(team, pos, yaw)
+	if kind == "stone_ford":
+		return _stone_ford_error(team, pos)
 	if not terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
 	var c := Vector2(pos.x, pos.z)
@@ -1303,6 +1305,57 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
 					return ""
 	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
+
+
+## How far from a ford a click still means that ford.
+const FORD_REACH := 18.0
+
+
+## The natural ford nearest `pos` (within FORD_REACH), and the stone ford
+## engineers would lay on it: [its middle, its yaw (square across the
+## stream), its length from bank to bank with an apron up each], or [] if
+## there's no ford here.
+func stone_ford_at(pos: Vector3) -> Array:
+	if water.is_empty():
+		return []
+	var best := Vector3.INF
+	var bd := FORD_REACH
+	for f: Vector3 in water.fords:
+		var d := Defs.flat(f - pos).length()
+		if d < bd:
+			bd = d
+			best = f
+	if best == Vector3.INF:
+		return []
+	var y := field_bridge_yaw(best)
+	if y == INF:
+		return []
+	var sp := field_bridge_span(best, y)
+	return [sp[0], y, float(sp[1]) + 4.0]
+
+
+func _stone_ford_error(team: int, pos: Vector3) -> String:
+	var sf := stone_ford_at(pos)
+	if sf.is_empty():
+		return "A stone ford is laid on a ford: click where the river is shallow enough to wade."
+	var mid: Vector3 = sf[0]
+	var yaw: float = sf[1]
+	var half := Vector2(float(Defs.BUILDINGS.stone_ford.size.x) * 0.5, float(sf[2]) * 0.5)
+	if not Defs.in_map(mid, 8.0 + half.y):
+		return "Too close to the map edge."
+	var c := Vector2(mid.x, mid.z)
+	for st in structures_near(mid, half.y + 16.0):
+		if st.skind == "floor":
+			continue
+		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
+			return "This ford is paved already." if st.built else "This ford is being paved already."
+		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
+			return "Blocked by %s." % st.display_name()
+	for st in structures:
+		if st.skind == "fob" and st.team == team and st.built and not st.wrecked \
+				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
+			return ""
+	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
 
 
 func push_props(e: Entity, d: Dictionary) -> void:

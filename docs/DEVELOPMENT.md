@@ -460,6 +460,7 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
 --scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
 --scenario=bridge_seize                               engineers rush a bridge the enemy has rigged and cut the charges away
+--scenario=stone_ford                                 a humvee wades a ford, engineers pave it with stone, and it drives back over far quicker
 --scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
 --scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding

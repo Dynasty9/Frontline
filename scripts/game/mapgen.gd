@@ -459,7 +459,7 @@ const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "
 ## (the bridge scenarios) The river down x = -40 with a gentle bend, 20 m
 ## wide and no ford, and (unless not `with_bridge`) one road bridge over it at
 ## z = 0: where the bridge's middle is (x).
-func _bridge_river(with_bridge := true) -> float:
+func _bridge_river(with_bridge := true, ford_z := INF) -> float:
 	var w: WaterMap = world.water
 	var pts := PackedVector3Array()
 	var rz := -MapDims.HALF - 24.0
@@ -467,6 +467,8 @@ func _bridge_river(with_bridge := true) -> float:
 		pts.append(Vector3(_bridge_river_x(rz), 0, rz))
 		rz += 10.0
 	w.rivers = [{"pts": pts, "w": 20.0}]
+	if is_finite(ford_z):
+		w.fords = [Vector3(_bridge_river_x(ford_z), 0, ford_z)]
 	var cx := _bridge_river_x(0.0)
 	if with_bridge:
 		w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
@@ -1245,6 +1247,23 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
 					eng.order_move(Vector3(-70, 0, -2), Vector3(-1, 0, 0))
 					sq.order_move(Vector3(-76, 0, 6), Vector3(-1, 0, 0)))
+		"stone_ford":
+			# the river with no bridge, only a ford: a humvee splashes across
+			# it at a wader's pace, then Coalition engineers pave it with stone
+			# from the FOB by the bank, and the humvee comes back over at
+			# nearly its pace on the road
+			var cx := _bridge_river(false, 0.0)
+			_spawn("fob", Vector3(10, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, -8))
+			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx + 30.0, 0, 0), "yaw": -PI * 0.5})
+			hv.order_stop()
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					hv.order_move(Vector3(cx - 30.0, 0, 0)))
+				world.get_tree().create_timer(30.0, true, true).timeout.connect(func():
+					r.try_place(a, 0, "stone_ford", Vector3(cx, 0, 0), 0.0, [eng]))
+				world.get_tree().create_timer(100.0, true, true).timeout.connect(func():
+					hv.order_move(Vector3(cx + 30.0, 0, 0)))
 		"bridge_ai":
 			# the Coalition's commander holding the river: his engineers rig the
 			# road bridge to blow while it's quiet, and when a Rebel cell comes
