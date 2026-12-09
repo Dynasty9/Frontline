@@ -3,12 +3,37 @@ from pathlib import Path
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('changelog', ROOT / '.github/scripts/changelog.py')
 changelog = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(changelog)
+
+
+# Footage for players is rendered on a real graphics card at High, never on a software rasterizer (llvmpipe,
+# lavapipe, SwiftShader) or a cloud machine without a GPU, and not with the Compatibility renderer unless the
+# change only shows there (the browser build, OpenGL machines): see changelog/README.md, "Pictures and clips".
+SOFTWARE = re.compile(r'llvmpipe|lavapipe|swiftshader|software|mesa|xvfb|no gpu|cloud|headless', re.I)
+COMPATIBILITY = re.compile(r'compatibility|opengl|gl_compat|webgl', re.I)
+
+
+def render_problems(key, item, entry):
+    """New entries' clips and pictures say which graphics card rendered them, and it is a real one."""
+    if not key.startswith('changelog/unreleased/'):
+        return []
+    if not (entry['videos'] or entry['comparisons'] or entry['screenshots']):
+        return []
+    rendered_on = item.get('rendered_on')
+    if not isinstance(rendered_on, str) or not rendered_on.strip():
+        return [f'Say which graphics card rendered the media in "rendered_on" (e.g. "RTX 3090, Forward+, High"): {key}']
+    if SOFTWARE.search(rendered_on):
+        return [f'Media rendered in software or in the cloud; re-record it on a real graphics card: {key}']
+    if COMPATIBILITY.search(rendered_on) and not str(item.get('compatibility_reason', '')).strip():
+        return [f'Media rendered with the Compatibility renderer; record it with Forward+, or say in '
+                f'"compatibility_reason" why the change only shows there: {key}']
+    return []
 
 
 def load_catalog(root):
@@ -41,8 +66,9 @@ def audit():
             errors.append(f'Missing editorial decision or provenance: {key}')
         if item['medium'] == 'motion' and not entry['videos']:
             errors.append(f'Motion entry has no clip: {key}')
-        if item['medium'] == 'still' and not entry['screenshots']:
-            errors.append(f'Still entry has no image: {key}')
+        if item['medium'] == 'still' and not (entry['screenshots'] or entry['comparisons']):
+            errors.append(f'Still entry has no picture or before and after: {key}')
+        errors += render_problems(key, item, entry)
         def asset_path(value):
             # Filing a release moves the entry and its adjacent asset directory.
             old_folder = Path(item['entry']).with_suffix('').as_posix() + '/'

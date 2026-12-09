@@ -33,7 +33,7 @@ const DOING := [
 	["Stacking on the door", "fight", "STACKED"], ["Cooking a grenade", "fight", "COOKING"], ["Hitting the dirt", "stress", "PRONE"],
 	["Catching his breath", "idle", "WINDED"], ["Holding fire", "fight", "HOLDING"],
 	["Coming down by parachute", "move", "CHUTE"], ["Sliding down the rope", "move", "ROPE"], ["Laying charges", "work", "CHARGES"],
-	["Kneeling by %s", "idle", "KNEELING"], ["Feeding %s", "idle", "FEEDING"],
+	["Kneeling by %s", "idle", "KNEELING"], ["Feeding %s", "idle", "FEEDING"], ["Patching up %s", "medic", "PATCHING"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -130,7 +130,9 @@ var _fear_t := 0.0  # (host) no fear mark over him again before then
 var _hesit_t := 0.0  # (host) a nervous man's beat of hesitation before he moves out under fire
 var _hesit_next := 0.0  # (host) no hesitating again before then
 var mourn_id := -1  # (host) a friend killed beside him he means to go and see in the first quiet
+var aid_by: Soldier = null  # (host) downed: an enemy medic patching him up (he holds his fire)
 var _mourn_order := 0  # (host) the squad's order count when he went to his friend
+var _mercy_done := false  # (host) a medic does it once a battle at most
 var _vs := 0  # (host) his own little stream of random numbers (what he says, his incidents), off the battle's
 
 # movement
@@ -427,6 +429,8 @@ func _update_doing_work() -> void:
 					d = 56
 				"feed":
 					d = 57
+				"aid":
+					d = 58
 				"man":
 					d = 13
 				"retreat":
@@ -1240,6 +1244,8 @@ func _alive(dt: float) -> void:
 			_mourn_tick(dt)
 		"feed":
 			_feed_tick(dt)
+		"aid":
+			_aid_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -2029,6 +2035,8 @@ func _start_idle() -> void:
 	idle_next = world.time + world.rng.randf_range(6.0, 16.0)
 	if mourn_id >= 0 and _start_mourn():
 		return
+	if not _mercy_done and _start_aid():
+		return
 	var ti := 1 if team == 1 else 0
 	if world.rng.randf() < 0.35 and world.time - float(world.last_chat[ti]) > 8.0:
 		var mate := _chat_mate()
@@ -2299,6 +2307,63 @@ const FEED_LINES := [
 	["Here, boy. Easy.", "C'mere. You hungry?", "Here. Don't tell anyone.", "Sit. Good dog."],
 	["Psst psst psst. Here, kitty.", "Here, cat. Go on.", "There you go, puss.", "Don't scratch me, I'm being nice."],
 ]
+
+
+## A medic with a heart, once the shooting's stopped, goes over to a wounded
+## man of the other side and patches him up. The man stops bleeding out and
+## holds his fire; sometimes he thanks him.
+func _start_aid() -> bool:
+	if pers == Personality.NONE or ctl_peer != 0 or riding != null or mounted != null or not udef.get("medic", false) or heart < 0.0 or disc < -0.4:
+		return false
+	for o in world.soldiers_near(position, 30.0):
+		if o.team == team or o.team < 0 or o.life != Life.DOWNED or o.dragged_by != null or not o.carried_by.is_empty() or o.aid_by != null:
+			continue
+		if (vrand() & 0xFF) >= 170:
+			return false
+		_clear_task()
+		task = "aid"
+		task_ent = o
+		task_phase = 0
+		o.aid_by = self
+		go_to(o.position, "task", 0)
+		return true
+	return false
+
+
+func _aid_tick(dt: float) -> void:
+	var w := task_ent as Soldier
+	if w == null or w.gone or w.life != Life.DOWNED or w.aid_by != self or _danger():
+		if w != null and w.aid_by == self and task_phase < 2:
+			w.aid_by = null
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(w.position - position).length() < 1.4:
+			task_phase = 1
+			task_t = heal_time() * 0.8
+			stop_moving()
+			say(String(Personality.MERCY_LINES[Personality.below(vrand(), Personality.MERCY_LINES.size())]), true)
+			world.emote(self, Personality.MOOD_MERCY)
+		else:
+			if not is_moving():
+				go_to(w.position, "task", 0)
+			_move_tick(dt, _speed())
+			_choose_act(true)
+		return
+	act = Act.HEAL
+	posture = Post.CROUCH
+	_face(Defs.flat(w.position - position), dt, 8.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		task_phase = 2
+		w.bleed = w.bleed_max
+		_mercy_done = true
+		if (vrand() & 0xFF) < 150:
+			w.say(String(Personality.MERCY_THANKS[Personality.below(vrand(), Personality.MERCY_THANKS.size())]), true)
+		world.stat("mercy")
+		task = ""
+		task_ent = null
 
 
 func _chat_mate() -> Soldier:
@@ -2648,7 +2713,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 ## `steady`: how much surer the shot is than a rifleman's on the move or at
 ## rest (a player's commander: his rifle up at his shoulder, or fired from the
 ## hip; standing, kneeling or lying down).
-func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0) -> void:
+func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, steady := 1.0, aimed := false) -> void:
 	var w := cur_weapon()
 	var infinite := int(w.ammo) >= 9000
 	if mag <= 0 and not infinite:
@@ -2685,7 +2750,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 			accm *= 1.3  # the first volley of an ambush, at men who didn't know they were there
 	accm *= 0.75 + 0.25 * clampf(stamina / 0.5, 0.0, 1.0)  # the muzzle heaving with his breathing
 	accm *= steady
-	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm)
+	world.combat.fire_bullet(self, muzzle, aim_pt, aim_ent, w, accm, aimed)
 	if burst_left <= 0:
 		# a man under fire shoots less: longer between bursts the more rounds
 		# are cracking past him (that's what winning the firefight means)
@@ -3414,6 +3479,9 @@ func _clear_task() -> void:
 		"breach":
 			if squad and squad.breach_by == self:
 				squad.breach_by = null
+		"aid":
+			if task_ent is Soldier and task_ent.aid_by == self and task_phase < 2:
+				task_ent.aid_by = null
 	task = ""
 	task_ent = null
 	task_ent2 = null
@@ -3779,6 +3847,9 @@ func _downed(dt: float) -> void:
 		rate = 0.35
 	if world.rules.has_upgrade(team, "medicine"):
 		rate *= 0.67
+	var aided := aid_by != null and is_instance_valid(aid_by) and not aid_by.gone
+	if aided and aid_by.task != "aid":
+		rate *= 0.3  # patched up by the other side's medic
 	bleed -= dt * rate
 	if bleed <= 0.0:
 		_die()
@@ -3802,7 +3873,8 @@ func _downed(dt: float) -> void:
 	pistol_t -= dt
 	if pistol_t <= 0.0:
 		pistol_t = world.rng.randf_range(0.9, 1.7)
-		_pistol_fire()
+		if not aided:  # an enemy medic's hands on him: he's done fighting
+			_pistol_fire()
 	if dragged_by:
 		act = Act.DRAGGED
 		return

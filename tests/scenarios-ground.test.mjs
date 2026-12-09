@@ -88,6 +88,16 @@ scenarioTests([
     },
   },
   {
+    scenario: "shelling",
+    seed: 3,
+    secs: 60,
+    does: "a barrage of 220 shells walks across a meadow and a napalm drop sets its corner alight",
+    check: async (f) => {
+      f.atLeast("shell_landed", 220, "every shell of the barrage landed");
+      f.atLeast("grass_fire_lit", 1, "the napalm set the grass alight");
+    },
+  },
+  {
     scenario: "smoke",
     seed: 1,
     secs: 12,

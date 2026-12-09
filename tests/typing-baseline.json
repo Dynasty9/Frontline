@@ -93,7 +93,7 @@
   "scripts/game/squad_brain.gd": 55,
   "scripts/game/ssgi_fx.gd": 2,
   "scripts/game/stress_battle.gd": 2,
-  "scripts/game/structure.gd": 41,
+  "scripts/game/structure.gd": 40,
   "scripts/game/structure_view.gd": 21,
   "scripts/game/tactics.gd": 18,
   "scripts/game/terrain.gd": 18,

@@ -1,11 +1,7 @@
 +++
-title = "The weather belongs to the battle, and god mode can change it"
-summary = "Time of day and weather are no longer a personal setting that only changed your own screen. The battle has one weather that everyone shares, and god mode (or the console's weather command) changes it for everyone at once, replays included."
+title = "Everyone in a battle shares the same weather"
+summary = "Time of day and weather now belong to the battle, so every player sees the same sky. God mode, or the console's weather command, changes it for everyone at once, replays included."
 kind = "improved"
-
-[[screenshots]]
-file = "god-mode-night.jpg"
-caption = "God mode's new Weather list, a golden-hour battle turned to night"
 +++
 
 - **One weather per battle:** the host's choice (or the mission's, or a random one) holds for every player. The
