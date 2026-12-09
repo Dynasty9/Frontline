@@ -202,6 +202,7 @@ var players := 1  # humans on the side
 var wave := 0  # the wave being fought, or the last one fought (0 before the first)
 var phase := "break"  # "break" (between waves) or "fight"
 var phase_end := 0.0  # world time the break ends (or the wave runs out of time)
+var phase_len := 0.0  # how long this break is (the HUD drains a bar over it)
 var cards: Array = []  # the offers on the table (empty: none, or taken)
 var taken := {}  # card id -> how often
 var kills := 0
@@ -478,6 +479,7 @@ func _on_call(d: MissionDirector, kind: String) -> void:
 func _begin_break(d: MissionDirector, secs: float, offer: bool) -> void:
 	phase = "break"
 	phase_end = d.world.time + secs
+	phase_len = secs
 	redraws = 1 if has_perk("redraw") else 0
 	if offer:
 		_deal(d)
@@ -1120,12 +1122,38 @@ func _boss_health(d: MissionDirector) -> float:
 	return hp / top if top > 0.0 else 0.0
 
 
+## An offer's figure, as the card's foot shows it: what it brings, in a code.
+func _card_code(c: Dictionary) -> String:
+	var sq: Array = c.get("squads", [])
+	var vh: Array = c.get("vehicles", [])
+	if not sq.is_empty():
+		return "+%d SQUAD%s%s" % [sq.size(), "" if sq.size() == 1 else "S", (" · +%d SUP" % int(c.supply)) if c.has("supply") else ""]
+	if not vh.is_empty():
+		return "+%d VEH · CREWED" % vh.size()
+	match String(c.kind):
+		"fires":
+			var sd: Dictionary = Defs.SUPPORT.get(String(c.get("support", "")), {})
+			return "ON CALL · %d SUP" % int(sd.get("cost", 0)) if not sd.is_empty() else "ON CALL"
+		"supply":
+			return "+300 SUP"
+	return "UPGRADE" if c.has("upgrade") else "STANDING ORDER"
+
+
+## The kind of mark an offer's card wears: men, vehicles, kit, fires, supply.
+func _card_glyph(c: Dictionary) -> String:
+	if not (c.get("vehicles", []) as Array).is_empty():
+		return "armour"
+	if not (c.get("squads", []) as Array).is_empty():
+		return "infantry"
+	return String(c.kind)
+
+
 ## What the players' HUD shows of it (HudHoldout).
 func info(d: MissionDirector) -> Dictionary:
 	var cl := []
 	for c: Dictionary in cards:
-		cl.append([String(c.id), String(c.kind), String(c.title), String(c.text)])
-	var out := {"wave": wave, "of": 0 if endless else WAVES, "phase": phase, "end": phase_end, "left": _foes.size(), "cards": cl, "kills": kills,
+		cl.append([String(c.id), String(c.kind), String(c.title), String(c.text), _card_code(c), _card_glyph(c)])
+	var out := {"wave": wave, "of": 0 if endless else WAVES, "phase": phase, "end": phase_end, "brk": phase_len, "left": _foes.size(), "cards": cl, "kills": kills,
 		"held": held_waves(), "bosses": bosses_down, "level": level, "side": d.side, "endless": endless, "redraw": redraws > 0 and not cl.is_empty(),
 		"lanes": _lanes_now, "hq": _hq_name(true)}
 	if not _boss.is_empty():

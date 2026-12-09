@@ -14,7 +14,7 @@ var _seg: UiSeg
 
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", UiKit.frame_hot(26.0, 0.9))
+	add_theme_stylebox_override("panel", UiKit.frame_hot(28.0, 0.94))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	add_child(v)
@@ -73,73 +73,149 @@ func refresh() -> void:
 	var pts := HoldoutPerks.points(side)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
-	head.add_child(UiKit.caps("%d" % pts, 26, UiKit.ACCENT, 700, 1))
-	var pl := UiKit.caps("command points to spend", 11, UiKit.FAINT)
+	var big := Label.new()
+	big.text = "%03d" % pts
+	big.add_theme_font_override("font", UiKit.mono(700))
+	big.add_theme_font_size_override("font_size", 34)
+	big.add_theme_color_override("font_color", UiKit.ACCENT if pts > 0 else UiKit.DIM)
+	head.add_child(big)
+	var pl := VBoxContainer.new()
+	pl.add_theme_constant_override("separation", 0)
 	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pl.add_child(UiKit.caps("Command points", 11, UiKit.DIM))
+	pl.add_child(UiKit.caps("to spend", 11, UiKit.FAINT))
 	head.add_child(pl)
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(fill)
 	var b := HoldoutPerks.best(side, false)
 	var be := HoldoutPerks.best(side, true)
-	var bl := UiKit.mono_label("BEST  %d/12%s  ·  ENDLESS %d" % [int(b[0]), (" " + String((HoldoutPerks.LEVELS[int(b[1])] as Dictionary).name).to_upper()) if int(b[0]) > 0 else "", int(be[0])], 11, UiKit.DIM)
-	bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(bl)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 0)
+	bv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var lvl := (" " + String((HoldoutPerks.LEVELS[int(b[1])] as Dictionary).name).to_upper()) if int(b[0]) > 0 else ""
+	var r1 := UiKit.mono_label("BEST %02d/12%s" % [int(b[0]), lvl], 11, UiKit.TEXT if int(b[0]) > 0 else UiKit.FAINT)
+	r1.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bv.add_child(r1)
+	var r2 := UiKit.mono_label("ENDLESS %02d" % int(be[0]), 11, UiKit.DIM if int(be[0]) > 0 else UiKit.FAINT)
+	r2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bv.add_child(r2)
+	head.add_child(bv)
 	_body.add_child(head)
+	_body.add_child(_gap(4))
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 12)
+	cols.add_theme_constant_override("separation", 22)
 	_body.add_child(cols)
 	var have := HoldoutPerks.owned(side)
 	for br: Array in HoldoutPerks.BRANCHES[side]:
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 8)
+		col.add_theme_constant_override("separation", 14)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UiKit.caps(String(br[1]), 12, UiKit.TEXT, 700, 2))
 		var perks := HoldoutPerks.PERKS.filter(func(p: Dictionary) -> bool: return String(p.branch) == String(br[0]))
 		perks.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return int(a.tier) < int(c.tier))
+		var n := perks.filter(func(p: Dictionary) -> bool: return String(p.id) in have).size()
+		col.add_child(UiKit.header(String(br[1]), "%d/%d" % [n, perks.size()]))
+		var prev := true
 		for p: Dictionary in perks:
-			col.add_child(_perk(p, have))
+			var node := _perk(p, have)
+			node.link = 1 if prev and node.own else (0 if prev or node.own else -1)
+			if col.get_child_count() == 1:
+				node.link = -2
+			prev = node.own
+			col.add_child(node)
 		cols.add_child(col)
+	UiMotion.stagger(cols.get_children(), Vector2(0, 1))
 
 
-func _perk(p: Dictionary, have: Array) -> Button:
+func _perk(p: Dictionary, have: Array) -> PerkNode:
 	var id := String(p.id)
-	var own := id in have
 	var why := HoldoutPerks.cannot(side, id)
-	var can := why == ""
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(176, 104)
-	var fill := UiKit.fa(UiKit.ACCENT, 0.16) if own else UiKit.PANEL
-	var edge := UiKit.ACCENT if own or can else UiKit.LINE
-	b.add_theme_stylebox_override("normal", UiKit.box(fill, 0, edge, 1, 10.0))
-	b.add_theme_stylebox_override("disabled", UiKit.box(fill, 0, edge, 1, 10.0))
-	var hot := UiKit.box(UiKit.fa(UiKit.ACCENT, 0.1), 0, UiKit.ACCENT, 1, 10.0)
-	for st: String in ["hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, hot)
-	b.disabled = not can
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 3)
-	v.position = Vector2(10, 8)
-	v.size = b.custom_minimum_size - Vector2(20, 16)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := UiKit.caps(HoldoutPerks.title(id, side), 12, UiKit.ACCENT if own else (UiKit.TEXT if can else UiKit.DIM), 700)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	top.add_child(UiKit.mono_label("OWNED" if own else "%d" % int(p.cost), 11, UiKit.GOOD if own else (UiKit.ACCENT if can else UiKit.FAINT)))
-	v.add_child(top)
-	var body := UiKit.label(HoldoutPerks.text(id, side), 11, UiKit.DIM if own or can else UiKit.FAINT)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(156, 0)
-	v.add_child(body)
-	for l: Control in [top, t, body]:
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(v)
-	b.tooltip_text = "Owned." if own else ("Buy for %d points." % int(p.cost) if can else why)
+	var b := PerkNode.new()
+	b.own = id in have
+	b.can = why == ""
+	b.title = HoldoutPerks.title(id, side)
+	b.cost = int(p.cost)
+	b.tier = int(p.tier)
+	b.set_body(HoldoutPerks.text(id, side))
+	b.disabled = b.own or not b.can
+	b.tooltip_text = "Owned." if b.own else ("Buy for %d points." % b.cost if b.can else why)
 	b.pressed.connect(func() -> void:
 		if HoldoutPerks.buy(side, id):
 			Sfx.ui("objective_done")
 			refresh())
 	return b
+
+
+## One perk in a tree, drawn in Signal: owned ones carry a GOOD edge down
+## their left and OWNED; the one that can be bought now has accent ticks and
+## its price; the rest are faint, with a lock. A hairline joins each to the
+## one above it, lit once both are owned.
+class PerkNode:
+	extends Button
+	var own := false
+	var can := false
+	var title := ""
+	var cost := 0
+	var tier := 1
+	var link := 0  # -2 none (the first), 1 lit, 0 resting, -1 faint
+	var _body: Label
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(196, 104)
+		focus_mode = Control.FOCUS_NONE
+		flat = true
+		for s: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		_body = Label.new()
+		_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_theme_font_override("font", UiKit.font(400))
+		_body.add_theme_font_size_override("font_size", 11)
+		_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_body.max_lines_visible = 4
+		_body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_body.position = Vector2(14, 40)
+		_body.size = Vector2(168, 56)
+		add_child(_body)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func set_body(t: String) -> void:
+		_body.text = t
+
+	func _draw() -> void:
+		var hot := is_hovered() and can and not own
+		var r := Rect2(Vector2.ZERO, size)
+		_body.add_theme_color_override("font_color", UiKit.DIM if own or can else UiKit.FAINT)
+		if link > -2:
+			var lc := UiKit.GOOD if link == 1 else (UiKit.RULE2 if link == 0 else UiKit.LINE)
+			draw_line(Vector2(22, -14), Vector2(22, 0), lc, 1.0)
+		draw_rect(r, UiKit.panel_shade(1.0, 0.8 if own or can else 0.55))
+		if own:
+			draw_rect(r, UiKit.fa(UiKit.GOOD, 0.06))
+			draw_rect(Rect2(0, 0, 2, size.y), UiKit.GOOD)
+		elif hot:
+			draw_rect(r, UiKit.fa(UiKit.ACCENT, 0.07))
+		if own:
+			UiKit.ticks(self, r, UiKit.fa(UiKit.GOOD, 0.6), UiKit.TICK_ARM, 0.0)
+		elif can:
+			UiKit.ticks(self, r, UiKit.ACCENT, UiKit.TICK_ARM, 0.0, 2.0 if hot else 1.0)
+		else:
+			UiKit.ticks(self, r, UiKit.LINE, UiKit.TICK_ARM, 0.0)
+		# tier, name, and on the right what it costs or that it's owned
+		UiKit.mono_at(self, Vector2(14, 22), "T%d" % tier, 10, UiKit.FAINT, false)
+		var tc := UiKit.GOOD if own else (UiKit.ACCENT if hot else (UiKit.TEXT if can else UiKit.DIM))
+		var tf := UiKit.cond(700, 1)
+		var tt := title.to_upper()
+		var ts := 13
+		while ts > 10 and tf.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > size.x - 100.0:
+			ts -= 1
+		UiKit.text_f(self, tf, Vector2(36, 22), tt, ts, tc, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+		var tag := "OWNED" if own else "%d CP" % cost
+		var col := UiKit.GOOD if own else (UiKit.ACCENT if can else UiKit.FAINT)
+		var w := UiKit.mono_w(tag, 11)
+		UiKit.mono_at(self, Vector2(size.x - 12.0 - w, 22), tag, 11, col, false)
+		if not own and not can:
+			var lx := size.x - 24.0 - w
+			draw_arc(Vector2(lx + 4.0, 14.0), 3.0, PI, TAU, 10, UiKit.FAINT, 1.0, true)
+			draw_rect(Rect2(lx, 14.0, 8.0, 7.0), UiKit.FAINT)
+		draw_line(Vector2(14, 30), Vector2(size.x - 12.0, 30), UiKit.LINE, 1.0)
