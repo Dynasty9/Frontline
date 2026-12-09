@@ -796,8 +796,9 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 	cal *= 1.1 * read_k(cam_d)  # (over life size, to read from where the camera is)
 	var gy := ground_y(p)
 	var sc := sqrt(cal)
+	var sv := sqrt(mark_cal * 1.1)  # (what's thrown out flies at its real speed, however big it's drawn)
 	var up := Vector3.UP
-	var ng := maxi(2, int(9.0 * q * sc))  # grains
+	var ng := maxi(2, int(9.0 * q * sv))  # grains
 	if kind == Fx.HIT_STONE or kind == Fx.HIT_SAND or kind == Fx.HIT_WOOD:
 		# (a wall stands upright: its face looks back level the way the round came)
 		var fn := Vector3(back.x, 0.0, back.z)
@@ -810,30 +811,30 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			# the way the round came, falling back as it spreads
 			var d := (up + back * 0.4).normalized()
 			for i in maxi(3, int(6.0 * q * sc + 0.5)):
-				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.1), Color(SOIL.r, SOIL.g, SOIL.b, 0.7), 7.0, 0.05, 1.2, 0.4, delay)
+				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sv, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.1), Color(SOIL.r, SOIL.g, SOIL.b, 0.7), 7.0, 0.05, 1.2, 0.4, delay)
 			# the spike: a thin jet of earth straight up out of the hole, the
 			# first thing the eye catches of a round going in
 			for i in 3:
-				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sc, 0.04 * cal, randf_range(0.16, 0.24) * cal, randf_range(0.45, 0.7), Color(SOIL.r * 0.62, SOIL.g * 0.62, SOIL.b * 0.62, 0.92), 9.0, 0.0, 3.0, 0.2, delay)
+				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sv, 0.04 * cal, randf_range(0.16, 0.24) * cal, randf_range(0.45, 0.7), Color(SOIL.r * 0.62, SOIL.g * 0.62, SOIL.b * 0.62, 0.92), 9.0, 0.0, 3.0, 0.2, delay)
 			# and the dust it leaves hanging, drifting off on the wind
 			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.12 * cal, randf_range(0.55, 0.85) * cal, randf_range(2.6, 4.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.38), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
 			for i in ng:
-				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sc, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
+				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sv, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
 				var ce := randf_range(0.025, 0.045) * sc
-				chunk(p + Vector3(0, 0.03, 0), (d + _jit(0.5)) * randf_range(2.0, 4.5) * sc, Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4, delay)
+				chunk(p + Vector3(0, 0.03, 0), (d + _jit(0.5)) * randf_range(2.0, 4.5) * sv, Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4, delay)
 		Fx.HIT_STONE:
 			# grit and stone dust blown hard back off the face, chips flying, now
 			# and then a spark struck off it
 			var d := (back + up * 0.2).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
-				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sc, 0.03 * cal, randf_range(0.14, 0.24) * cal, randf_range(0.5, 0.9), Color(0.58, 0.57, 0.54, 0.58), 8.0, 0.05, 0.6, 0.4, delay)
+				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sv, 0.03 * cal, randf_range(0.14, 0.24) * cal, randf_range(0.5, 0.9), Color(0.58, 0.57, 0.54, 0.58), 8.0, 0.05, 0.6, 0.4, delay)
 			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.5, 0.75) * cal, randf_range(2.2, 3.2), Color(0.57, 0.56, 0.54, 0.34), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
 			for i in ng:
-				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sc, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
+				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sv, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
 				var ce := randf_range(0.02, 0.04) * sc
-				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sc, Vector3(ce, ce * 0.6, ce * 0.9), randf_range(5.0, 8.0), Color(0.5, 0.49, 0.46) * randf_range(0.8, 1.2), gy, 18.0, 0.35, delay)
+				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sv, Vector3(ce, ce * 0.6, ce * 0.9), randf_range(5.0, 8.0), Color(0.5, 0.49, 0.46) * randf_range(0.8, 1.2), gy, 18.0, 0.35, delay)
 			if randf() < 0.2 + 0.15 * cal:
 				flash(p + back * 0.04, 0.07 * sc, 0.03, Color(1.0, 0.82, 0.55, 0.8), delay)
 				for i in randi_range(2, 3):
@@ -842,19 +843,19 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			# sandbags and packed earth: a dry burst of sand and dust, no chips
 			var d := (back * 0.8 + up * 0.6).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
-				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
+				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sv, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
 			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.36), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
-				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sc, randf_range(0.45, 0.75), Color(0.3, 0.25, 0.17, 0.9), 0.011 * sc, 0.02, 2.0, gy, delay)
+				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sv, randf_range(0.45, 0.75), Color(0.3, 0.25, 0.17, 0.9), 0.011 * sc, 0.02, 2.0, gy, delay)
 		Fx.HIT_WOOD:
 			# splinters torn out and a puff of pale sawdust
 			var d := (back + up * 0.3).normalized()
 			for i in maxi(2, ng / 2):
-				grit(p + back * 0.03, (d + _jit(0.6)).normalized() * randf_range(3.0, 7.0) * sc, randf_range(0.45, 0.8), Color(0.62, 0.5, 0.33, 0.9), 0.011 * sc, 0.025, 1.5, gy, delay)
-			puff(p + back * 0.06, (d + _jit(0.3)).normalized() * randf_range(1.5, 3.5) * sc, 0.03 * cal, randf_range(0.18, 0.28) * cal, randf_range(0.8, 1.2), Color(0.6, 0.5, 0.36, 0.42), 6.0, 0.08, 0.4, 0.6, delay)
+				grit(p + back * 0.03, (d + _jit(0.6)).normalized() * randf_range(3.0, 7.0) * sv, randf_range(0.45, 0.8), Color(0.62, 0.5, 0.33, 0.9), 0.011 * sc, 0.025, 1.5, gy, delay)
+			puff(p + back * 0.06, (d + _jit(0.3)).normalized() * randf_range(1.5, 3.5) * sv, 0.03 * cal, randf_range(0.18, 0.28) * cal, randf_range(0.8, 1.2), Color(0.6, 0.5, 0.36, 0.42), 6.0, 0.08, 0.4, 0.6, delay)
 			for i in int(3.0 * q * cal + 1.0):
 				var ln := randf_range(0.06, 0.14) * sc
-				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sc, Vector3(ln * 0.18, ln * 0.18, ln), randf_range(6.0, 10.0), Color(0.62, 0.47, 0.29) * randf_range(0.75, 1.15), gy, 16.0, 0.5, delay)
+				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sv, Vector3(ln * 0.18, ln * 0.18, ln), randf_range(6.0, 10.0), Color(0.62, 0.47, 0.29) * randf_range(0.75, 1.15), gy, 16.0, 0.5, delay)
 		Fx.HIT_LEAVES:
 			# leaves and twigs shot off, fluttering down; a puff of green dust
 			for i in maxi(2, ng / 2):
@@ -869,16 +870,16 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			var rd := (back + _jit(0.5)).normalized()
 			flash(p + back * 0.04, 0.1 * sc, 0.03, Color(1.0, 0.82, 0.55, 1.0), delay)
 			for i in maxi(3, int(8.0 * q * sc + 0.5)):
-				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 12.0) * sc, randf_range(0.12, 0.4), HOT, 0.009, 0.02, 1.6, 9.8, gy, delay)
+				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 12.0) * sv, randf_range(0.12, 0.4), HOT, 0.009, 0.02, 1.6, 9.8, gy, delay)
 			puff(p + back * 0.08, back * 0.5 + _jit(0.25), 0.03, randf_range(0.18, 0.28) * cal, randf_range(0.8, 1.2), Color(0.42, 0.41, 0.4, 0.22), 3.5, 0.25, 0.0, 0.8, delay)
 			if cam_d < 100.0:
 				for i in int(2.0 * q * sc):
 					var chip := randf_range(0.008, 0.02) * sc
-					chunk(p + back * 0.04, (rd + _jit(0.6)).normalized() * randf_range(3.0, 7.0) * sc, Vector3(chip, chip * 0.3, chip * 1.6), 2.0, Color(0.25, 0.26, 0.27), gy, 25.0, 0.7, delay)
+					chunk(p + back * 0.04, (rd + _jit(0.6)).normalized() * randf_range(3.0, 7.0) * sv, Vector3(chip, chip * 0.3, chip * 1.6), 2.0, Color(0.25, 0.26, 0.27), gy, 25.0, 0.7, delay)
 		Fx.HIT_FLESH:
 			# a quick dark mist, most of it out the far side
-			puff(p, (-back * randf_range(1.5, 3.0) + _jit(0.3)) * sc, 0.03, randf_range(0.16, 0.24) * sc, randf_range(0.25, 0.35), Color(0.3, 0.03, 0.02, 0.65), 8.0, 0.0, 2.0, 0.2, delay)
-			puff(p, back * randf_range(0.5, 1.0) + _jit(0.2), 0.02, randf_range(0.1, 0.14) * sc, randf_range(0.2, 0.3), Color(0.34, 0.04, 0.03, 0.5), 8.0, 0.0, 1.0, 0.2, delay)
+			puff(p, (-back * randf_range(1.5, 3.0) + _jit(0.3)) * sc, 0.03, randf_range(0.16, 0.24) * sv, randf_range(0.25, 0.35), Color(0.3, 0.03, 0.02, 0.65), 8.0, 0.0, 2.0, 0.2, delay)
+			puff(p, back * randf_range(0.5, 1.0) + _jit(0.2), 0.02, randf_range(0.1, 0.14) * sv, randf_range(0.2, 0.3), Color(0.34, 0.04, 0.03, 0.5), 8.0, 0.0, 1.0, 0.2, delay)
 			for i in int(3.0 * q + 1.0):
 				grit(p, (-back + _jit(0.6)).normalized() * randf_range(2.0, 4.0), randf_range(0.25, 0.5), Color(0.26, 0.02, 0.015, 0.85), 0.01, 0.02, 1.0, gy, delay)
 
