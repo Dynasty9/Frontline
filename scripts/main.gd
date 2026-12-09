@@ -22,6 +22,7 @@ extends Node
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
 ##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
+##   --lod-audit           at --shot-at: print what each script's models draw and how much has a level of detail (ModelLod)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
 ##   --insignia-sheet=PATH the whole collection of insignia on one image, then quit
@@ -137,17 +138,112 @@ func _scenery_triangles() -> Dictionary:
 	return out
 
 
-## The last frame's objects, triangles and draw calls, for the scene and for
-## the shadow maps apart: which of the two a scenery change saves on.
+## The last frame's objects, triangles and draw calls, for the scene, the
+## shadow maps and the interface apart: which of them a change saves on.
 func _render_passes() -> Dictionary:
 	var rid := get_viewport().get_viewport_rid()
 	var passes := {}
-	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]:
+	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
+			["canvas", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]]:
 		passes[row[0]] = {
 			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
 			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
 	return passes
+
+
+## --draw-census: which parts of the scene the draw calls go on. After the
+## benchmark's report, hides the drawn instances of one owner (the nearest
+## script above them: soldier batches, trees, buildings...) at a time for a few
+## frames and writes how many scene and shadow draw calls each was worth.
+## Diagnostic only: the battle carries on underneath, so it is approximate.
+func _draw_census(path: String) -> void:
+	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
+	if world == null:
+		return
+	var by_owner := {}
+	var stack: Array[Node] = [world]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree():
+			var o: Node = n.get_parent()
+			while o and o.get_script() == null:
+				o = o.get_parent()
+			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
+			if o and key == "structure.gd":
+				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
+			if not by_owner.has(key):
+				by_owner[key] = []
+			(by_owner[key] as Array).append(n)
+		for c in n.get_children():
+			stack.append(c)
+	for i in 3:
+		await get_tree().process_frame
+	var all := _render_passes()
+	var rows := []
+	# (and what each owner would draw by our own reckoning: the surfaces of its
+	# instances inside the camera's view and visibility range, for a renderer
+	# that counts nothing, such as a dummy one)
+	var cam := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam else []
+	var eye := cam.global_position if cam else Vector3.ZERO
+	for key: String in by_owner:
+		var nodes: Array = by_owner[key]
+		var in_view := 0
+		var surfaces := 0
+		var casters := 0
+		for n: Variant in nodes:
+			if not is_instance_valid(n):
+				continue
+			var gi := n as GeometryInstance3D
+			var box := gi.global_transform * gi.get_aabb()
+			var seen := true
+			for plane: Plane in planes:
+				var c := box.get_center()
+				if plane.distance_to(c) > plane.normal.abs().dot(box.size * 0.5):
+					seen = false
+					break
+			if seen and gi.visibility_range_end > 0.0 and eye.distance_to(box.get_center()) > gi.visibility_range_end + gi.visibility_range_end_margin:
+				seen = false
+			if not seen:
+				continue
+			in_view += 1
+			var mesh: Mesh = null
+			if gi is MeshInstance3D:
+				mesh = (gi as MeshInstance3D).mesh
+			elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+				mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+			var k := mesh.get_surface_count() if mesh else 1
+			surfaces += k
+			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				casters += k
+		for n: Variant in nodes:
+			if is_instance_valid(n):
+				(n as Node3D).visible = false
+		for i in 3:
+			await get_tree().process_frame
+		var without := _render_passes()
+		for n: Variant in nodes:
+			if is_instance_valid(n):
+				(n as Node3D).visible = true
+		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
+			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
+			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
+			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives)})
+		for i in 2:
+			await get_tree().process_frame
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		var sv: Object = world.get("structure_view")
+		var merging := {}
+		if sv:
+			for k: String in ["_draw_batches", "_draw_broken", "_draw_waiting", "_batch_jobs", "_draw_members", "pending", "_pending_cells"]:
+				merging[k] = (sv.get(k) as Dictionary).size()
+			if sv.has_method("unmerged_reasons"):
+				merging["unmerged"] = sv.call("unmerged_reasons")
+		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
+	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
 
 
 func _frame_change_report(values: Array[float]) -> Dictionary:
@@ -1288,6 +1384,10 @@ func _process(_dt: float) -> void:
 	if args.has("sampler-audit") and not has_meta("sampler_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
 		set_meta("sampler_audit", true)
 		GameScripts.load_script("res://scripts/game/shader_budget.gd").print_audit(get_tree().root)
+	# --lod-audit: what every script's models draw, and how much has a level of detail
+	if args.has("lod-audit") and not has_meta("lod_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
+		set_meta("lod_audit", true)
+		GameScripts.load_script("res://scripts/game/model_lod.gd").print_audit(get_tree().root)
 	if args.has("screenshot") and not _shot_done and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)) + _shot_i * float(args.get("shot-every", 0.5)):
 		var path := String(args.screenshot)
 		var count := int(args.get("shots", 1))
@@ -1395,6 +1495,8 @@ func _process(_dt: float) -> void:
 				var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
 				if report_file:
 					report_file.store_string(JSON.stringify(report, "\t"))
+				if args.has("draw-census") and world.has_view:
+					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
 			var samples: Array[float] = world.measured_ticks
 			if not samples.is_empty():
 				samples.sort()
@@ -1538,6 +1640,15 @@ func _process(_dt: float) -> void:
 			world.input.pinging = true
 			world.input.ping_at = world.input.debug_mouse + Vector2(-48, 46)
 			world.input._ping_ms = 0
+		# --drag-from=x,z: an order held down at that spot and dragged out to
+		# the cursor (its facing): the arrow, the ghosts, the cover they'd take
+		if args.has("drag-from") and world.input.has_units():
+			var df := String(args["drag-from"]).split(",")
+			var dg := Vector3(float(df[0]), 0, float(df[1]))
+			dg.y = world.ground_y(dg)
+			world.input.rmb = true
+			world.input.rmb_gp = dg
+			world.input.rmb_start = world.cam.cam.unproject_position(dg)
 		# --place=trench [--place-from=x,z]: preview building (a line) at the cursor
 		if args.has("place") and world.input.place_kind == "" and not world.input.sel_squads.is_empty():
 			world.input.start_place(String(args.place))

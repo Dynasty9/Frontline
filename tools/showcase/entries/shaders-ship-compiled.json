@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shaders-ship-compiled.md",
+  "summary": "Windows and Linux builds ship with their shaders already compiled, so the first launch after installing or updating spends less time preparing graphics.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A build-pipeline change: the picture is identical and the saving is a one-off stall on first launch, which a still or clip cannot show.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

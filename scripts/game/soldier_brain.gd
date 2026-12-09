@@ -118,7 +118,7 @@ static func grenade_close(s: Soldier) -> bool:
 		if s.seen_grenades.size() > 24:
 			s.seen_grenades.clear()  # old rounds are long gone
 		s.seen_grenades[g.eid] = true
-		s.say(_pick(s, ["GRENADE!", "Grenade! Get down!", "Frag!"]), true)
+		s.say(s.line(Personality.GRENADE, ["GRENADE!", "Grenade! Get down!", "Frag!"]), true)
 		s.bt_g = g
 		return true
 	return false
@@ -159,6 +159,7 @@ static func can_smother(s: Soldier) -> bool:
 	if helpless == 0 and at_risk < 3:
 		return false
 	var p := 0.06 * at_risk + 0.22 * helpless
+	p *= clampf(1.0 + 0.6 * s.heart + 0.3 * s.drive, 0.3, 1.8)  # who'd do it is the man who cares most
 	if g.fuse > 1.8:
 		p *= 0.5  # there may still be time to get it out
 	return s.world.rng.randf() < minf(p, 0.55)
@@ -453,7 +454,7 @@ static func breach(s: Soldier, clear := false) -> int:
 	s.go_to(s.task_pos, "task", 2 if s._danger() else 1)
 	if clear:
 		return BT.OK
-	s.say(_pick(s, ["They're in the house! Stacking on the door!", "Enemy inside! I'll frag the room!", "Cover me, grenade through the door!", "Got one in the building! Moving to the door!"]), true)
+	s.say(s.line(Personality.STACK, ["They're in the house! Stacking on the door!", "Enemy inside! I'll frag the room!", "Cover me, grenade through the door!", "Got one in the building! Moving to the door!"]), true)
 	s.world.stat("breach")
 	return BT.OK
 
@@ -463,7 +464,7 @@ static func breach(s: Soldier, clear := false) -> int:
 static func start_clearing(s: Soldier, h: Structure, o: Array, buddy: Soldier) -> void:
 	s.bt_breach = [h, o, null]
 	breach(s, true)
-	s.say(_pick(s, ["Clearing that house!", "I'll take the door - on me!", "Stack up, we clear it!", "Checking the building!"]), true)
+	s.say(s.line(Personality.STACK, ["Clearing that house!", "I'll take the door - on me!", "Stack up, we clear it!", "Checking the building!"]), true)
 	if buddy and buddy != s and buddy.can_take_orders() and buddy.task == "":
 		# his buddy stacks behind him
 		var c: Vector3 = o[1]
@@ -531,7 +532,8 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 			if near:
 				s.stop_moving()
 				s.task_phase = 1
-				s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9)
+				# the breath before the door: a cautious man takes a longer one
+				s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9) * (1.0 - 0.35 * s.drive)
 		1:
 			# stacked beside the door, back to the wall: a breath, pin out
 			s.posture = Soldier.Post.CROUCH
@@ -575,7 +577,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				s.task_phase = 3
 				s.bt_wait = s.world.time + 4.5
 				s._begin_action("throw_in", 0.4, {"pos": _room_target(s, h), "kind": "frag", "fuse": fuse})
-				s.say(_pick(s, ["Frag out!", "Fire in the hole!", "Grenade in!"]), true)
+				s.say(s.line(Personality.FRAG_IN, ["Frag out!", "Fire in the hole!", "Grenade in!"]), true)
 		3:
 			# back against the wall beside the door till it goes off
 			var back := Defs.flat(s.position - s.task_pos).length()
@@ -602,7 +604,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				s.go_to(s.hold_pos, "slot", 1)
 				return
 			var inside := s.world.nav.nearest_walkable(c - n * 2.2)
-			s.say(_pick(s, ["Go! Go! Go!", "Moving in!", "In! In!", "Clear the room!"]), true)
+			s.say(s.line(Personality.ENTER, ["Go! Go! Go!", "Moving in!", "In! In!", "Clear the room!"]), true)
 			if s.squad:
 				# (whether he went in after a man seen inside or to check it)
 				s.squad.clear_call = [s, s.world.time + 2.5, h]
@@ -633,7 +635,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				buddy.at_cover = false
 				buddy.next_cover_eval = 0.0
 				buddy.go_to(p2, "slot", 2)
-				buddy.say(_pick(s, ["Right behind you!", "With you!", "Going in!"]), true)
+				buddy.say(buddy.line(Personality.FOLLOW, ["Right behind you!", "With you!", "Going in!"]), true)
 
 
 # Sets the hot paths test against, built once rather than on every test.
