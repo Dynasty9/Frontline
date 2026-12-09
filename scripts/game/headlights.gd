@@ -231,7 +231,7 @@ func _pick(on: bool) -> void:
 		if not seen.has(eid):
 			_last.erase(eid)
 			_moved.erase(eid)
-	near.sort_custom(func(a, b): return a[0] < b[0])
+	near.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for i in SLOTS:
 		_on[i] = near[i][1] if i < near.size() else null
 

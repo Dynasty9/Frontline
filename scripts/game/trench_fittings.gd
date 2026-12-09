@@ -115,7 +115,7 @@ static func _panels(st) -> Array:
 	var out := []
 	var count := maxi(1, floori(st.size.x / PANEL))
 	var rear: float = -st._enemy_side()
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in count - 1:
 			var middle: float = -st.size.x * 0.5 + 0.7 + i * PANEL + PANEL * 0.5
 			if TrenchNet.has_recess(st) and side == rear and absf(middle) < 1.55:
@@ -142,7 +142,7 @@ static func _iron(st, done: Node3D, rng: RandomNumberGenerator) -> void:
 			# leaning back into the cut (the wall is battered), each a little out of true
 			WorksModels._mk(done, Res.box(Vector3(0.95, 1.06, 0.018)), "corrugated", Vector3(x, g - 0.66, side * (edge + 0.05 - k * 0.012)),
 				Vector3(side * rng.randf_range(0.05, 0.1), rng.randf_range(-0.04, 0.04), rng.randf_range(-0.025, 0.025)), col, false)
-		for e in [-1.0, 1.0]:
+		for e: float in [-1.0, 1.0]:
 			var px: float = middle + e * PANEL * 0.5
 			if absf(px) > st.size.x * 0.5 - 0.3:
 				continue
@@ -205,7 +205,7 @@ static func _ladder(st, done: Node3D, rng: RandomNumberGenerator, x: float, fsgn
 	var up := (head - foot).normalized()
 	var across := Vector3.RIGHT
 	var wood := Color(0.42, 0.33, 0.22)
-	for e in [-0.21, 0.21]:
+	for e: float in [-0.21, 0.21]:
 		WorksModels._beam(done, (foot + head) * 0.5 + across * e, up, across, Vector3(0.05, 0.07, foot.distance_to(head)), "wood", wood)
 	for r in 6:
 		var p := foot.lerp(head, (r + 0.6) / 6.6)
@@ -243,7 +243,7 @@ static func _dugout(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -
 	var g := grade(st, Vector3(0, 0, rear * 1.5))
 	var wood := Color(0.36, 0.28, 0.19)
 	var door_z := rear * 1.76
-	for x in [-0.56, 0.56]:
+	for x: float in [-0.56, 0.56]:
 		WorksModels._mk(done, Res.box(Vector3(0.15, 1.36, 0.15)), "wood_dark", Vector3(x, g - 0.54, door_z), Vector3(0, 0, rng.randf_range(-0.02, 0.02)), wood, false)
 	WorksModels._mk(done, Res.cyl(0.1, 0.1, 1.5, 8), "bark", Vector3(0, g + 0.1, door_z), Vector3(0, 0, PI * 0.5), wood.darkened(0.15))
 	# the stairway: dark beyond the frame, a step catching the light at the door
@@ -260,11 +260,11 @@ static func _funk_hole(st, done: Node3D, rng: RandomNumberGenerator, rear: float
 	var g := grade(st, Vector3(0, 0, rear * 1.4))
 	var wood := Res.mat(Structure.C_WOOD.darkened(0.25))
 	Res.mi(done, Res.box(Vector3(1.2, 0.1, 0.48)), wood, Vector3(0, g - 0.7, rear * 1.55), Vector3.ZERO, false)
-	for x in [-0.66, 0.66]:
+	for x: float in [-0.66, 0.66]:
 		Res.mi(done, Res.box(Vector3(0.09, 1.35, 0.09)), wood, Vector3(x, g - 0.42, rear * 1.7), Vector3.ZERO, false)
 	for board in 8:
 		Res.mi(done, Res.box(Vector3(0.18, 0.1, 1.1)), Mats.get_mat("wood"), Vector3(-0.66 + board * 0.19, g + 0.3 + rng.randf_range(-0.018, 0.018), rear * 1.4), Vector3(0, rng.randf_range(-0.025, 0.025), 0.04), false)
-	for x in [-0.55, 0.55]:
+	for x: float in [-0.55, 0.55]:
 		Res.mi(done, Res.box(Vector3(0.12, 0.13, 1.18)), wood, Vector3(x, g + 0.18, rear * 1.4), Vector3.ZERO, false)
 	Res.mi(done, Res.box(Vector3(0.9, 0.12, 0.4)), Res.mat(Color(0.29, 0.31, 0.23)), Vector3(0, g - 0.59, rear * 1.55), Vector3.ZERO, false)
 	_litter(st, done, rng, rear)
@@ -275,7 +275,7 @@ static func _shelf(st, done: Node3D, rng: RandomNumberGenerator, rear: float) ->
 	var g := grade(st, Vector3(0, 0, rear * 1.4))
 	var wood := Res.mat(Structure.C_WOOD.darkened(0.25))
 	Res.mi(done, Res.box(Vector3(1.2, 0.1, 0.48)), wood, Vector3(0, g - 0.7, rear * 1.55), Vector3.ZERO, false)
-	for x in [-0.33, 0.3]:
+	for x: float in [-0.33, 0.3]:
 		Res.mi(done, Res.box(Vector3(0.45, 0.26, 0.3)), Res.mat(Color(0.25, 0.28, 0.2)), Vector3(x, g - 0.52, rear * 1.55), Vector3.ZERO, false)
 	WorksModels._mk(done, Res.box(Vector3(0.17, 0.34, 0.26)), "paint", Vector3(0.45, g - 1.03, rear * 1.6), Vector3(0, 0.3, 0), CAN, false)
 	_litter(st, done, rng, rear)

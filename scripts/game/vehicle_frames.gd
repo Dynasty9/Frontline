@@ -13,7 +13,7 @@ static func aim(direction: Vector3) -> Basis:
 ## A round bar from `a` to `b`, `radius` at a and `end_radius` at b (-1: the
 ## same). `caps` closes its ends: 1 the end at b, 2 the end at a, 3 both, 0
 ## neither (a bar whose ends are buried in what it joins).
-static func tube(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col = null, segments := 8, shadow := true, end_radius := -1.0, caps := 3) -> Variant:
+static func tube(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col: Variant = null, segments := 8, shadow := true, end_radius := -1.0, caps := 3) -> Variant:
 	if a.distance_squared_to(b) < 0.00000001:
 		return null
 	return k._add(parent, rod_mesh(end_radius if end_radius >= 0 else radius, radius, a.distance_to(b), segments, caps), mat, col, (a + b) * 0.5, aim(b - a).get_euler(), Vector3.ONE, shadow)
@@ -31,11 +31,11 @@ static func rod_mesh(top: float, bottom: float, height: float, segments := 8, ca
 
 ## k._cyl on a rod_mesh: the same part, without the hidden middle ring and with
 ## only the caps (as rod_mesh takes them) that can show.
-static func cyl(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, position: Vector3, rotation: Vector3, mat: String, col = null, segments := 12, shadow := true, caps := 3) -> Variant:
+static func cyl(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, position: Vector3, rotation: Vector3, mat: String, col: Variant = null, segments := 12, shadow := true, caps := 3) -> Variant:
 	return k._add(parent, rod_mesh(top, bottom, height, segments, caps), mat, col, position, rotation, Vector3.ONE, shadow)
 
 
-static func beam(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, depth: float, mat: String, col = null, shadow := true, level := false) -> Variant:
+static func beam(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, depth: float, mat: String, col: Variant = null, shadow := true, level := false) -> Variant:
 	if a.distance_squared_to(b) < 0.00000001:
 		return null
 	var basis := aim(b - a)
@@ -58,7 +58,7 @@ static func beam(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width
 ## in it. `caps` closes the path's own ends as tube's does: 1 the last point's,
 ## 2 the first's, 3 both, 0 neither (ends sunk in what they join). A path whose
 ## last point is its first closes on itself. `shadow` false casts none.
-static func path(k: VehicleModels, parent: Node3D, route: Array, radius: float, mat: String, col = null, segments := 8, shadow := true, caps := 3) -> void:
+static func path(k: VehicleModels, parent: Node3D, route: Array, radius: float, mat: String, col: Variant = null, segments := 8, shadow := true, caps := 3) -> void:
 	if route.size() < 2:
 		return
 	var closed := route.size() > 3 and (route[0] as Vector3).distance_to(route[route.size() - 1]) < radius * 0.05
@@ -161,7 +161,7 @@ static func _bent(points: Array, radius: float, closed: bool) -> Array:
 
 
 ## A boarding tread with a rolled front lip and sparse grip ribs.
-static func step(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation := Vector3.ZERO, mat := "metal_dark", col = null) -> void:
+static func step(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation := Vector3.ZERO, mat := "metal_dark", col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	k._box(mount, Vector3(size.x, 0.035, size.y), Vector3.ZERO, mat, col)
@@ -181,7 +181,7 @@ static func step(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector
 		k._box(mount, Vector3(size.x * 0.9, 0.006, 0.009), Vector3(0, 0.020, lerpf(-size.y * 0.38, size.y * 0.38, float(i) / (ribs - 1))), "steel", Color(0.22, 0.23, 0.21), Vector3.ZERO, false)
 	k._fold(mount)
 
-static func ladder(k: VehicleModels, parent: Node3D, bottom: Vector3, width: float, pitch: float, count: int, depth := 0.24, rotation := Vector3.ZERO, mat := "metal_dark", col = null) -> void:
+static func ladder(k: VehicleModels, parent: Node3D, bottom: Vector3, width: float, pitch: float, count: int, depth := 0.24, rotation := Vector3.ZERO, mat := "metal_dark", col: Variant = null) -> void:
 	var mount := k._pivot(parent, bottom)
 	mount.rotation = rotation
 	for i in count:
@@ -200,7 +200,7 @@ static func ladder(k: VehicleModels, parent: Node3D, bottom: Vector3, width: flo
 ## backrest: each post's top stands `lean` off the point `height` above its
 ## foot (one Vector3 for every post, or an Array of one per foot), and the rails
 ## run through the tops (the middle one halfway up the posts).
-static func railing(k: VehicleModels, parent: Node3D, feet: Array, height: float, radius := 0.018, mat := "metal_dark", col = null, middle := false, lean: Variant = Vector3.ZERO) -> void:
+static func railing(k: VehicleModels, parent: Node3D, feet: Array, height: float, radius := 0.018, mat := "metal_dark", col: Variant = null, middle := false, lean: Variant = Vector3.ZERO) -> void:
 	var tops: Array[Vector3] = []
 	for i in feet.size():
 		var off: Vector3 = Vector3.ZERO
@@ -226,7 +226,7 @@ static func railing(k: VehicleModels, parent: Node3D, feet: Array, height: float
 ## Static routed hose/cable: authored supports, sag between them, and optional
 ## end collars. Sampling happens only during model construction. The run is
 ## one bent hose (path), so its sagging pieces need no caps between them.
-static func cable(k: VehicleModels, parent: Node3D, supports: Array, radius: float, slack := 0.0, mat := "rubber", col = null, collars := true) -> void:
+static func cable(k: VehicleModels, parent: Node3D, supports: Array, radius: float, slack := 0.0, mat := "rubber", col: Variant = null, collars := true) -> void:
 	if supports.size() < 2:
 		return
 	var line: Array = [supports[0]]
@@ -258,7 +258,7 @@ static func cable(k: VehicleModels, parent: Node3D, supports: Array, radius: flo
 ## lies flat under a foot that comes down onto it and stands upright across a
 ## tube that ends against a wall; it reaches 2.2 radii round the foot. Pads,
 ## seats and lamps stay with the caller.
-static func roll_bar(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat := "gunmetal_w", col = null, segments := 8) -> void:
+static func roll_bar(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat := "gunmetal_w", col: Variant = null, segments := 8) -> void:
 	_tubework(k, parent, members, radius, mat, col, segments, 3.0)
 
 
@@ -267,7 +267,7 @@ static func roll_bar(k: VehicleModels, parent: Node3D, members: Array, radius: f
 ## further members, any of them with its own radius), bent at a tighter
 ## radius, its feet bolted to the bumper or chassis on base plates. `tabs`
 ## lamp tabs stand on the hoop's highest level run (a spotlight's bracket).
-static func bull_bar(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat := "gunmetal_w", col = null, tabs := 0, segments := 8) -> void:
+static func bull_bar(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat := "gunmetal_w", col: Variant = null, tabs := 0, segments := 8) -> void:
 	var runs := _tubework(k, parent, members, radius, mat, col, segments, 2.5)
 	if tabs <= 0 or runs.is_empty():
 		return
@@ -351,7 +351,7 @@ static func _fin(size: float, t: float) -> ArrayMesh:
 
 ## The kernel of roll_bar and bull_bar: bent members, their welded joints,
 ## clamps and footings. Returns the parsed [points, radius] members.
-static func _tubework(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat: String, col, segments: int, bend: float) -> Array:
+static func _tubework(k: VehicleModels, parent: Node3D, members: Array, radius: float, mat: String, col: Variant, segments: int, bend: float) -> Array:
 	var runs := _runs(members, radius)
 	var nodes: Array[Vector3] = []
 	var feet: Array[Vector3] = []
@@ -449,7 +449,7 @@ static func _tubework(k: VehicleModels, parent: Node3D, members: Array, radius: 
 
 ## A base plate under a tube's free end, bolted down, with two gusset fins
 ## welded between it and the tube.
-static func _foot(k: VehicleModels, parent: Node3D, tip: Vector3, into: Vector3, r: float, mat: String, col) -> void:
+static func _foot(k: VehicleModels, parent: Node3D, tip: Vector3, into: Vector3, r: float, mat: String, col: Variant) -> void:
 	var n := Vector3.UP if into.y < 0.0 else Vector3.DOWN
 	if absf(into.y) < 0.5:
 		n = Vector3(-into.x, 0, -into.z).normalized()
@@ -501,7 +501,7 @@ static func hose_reel(k: VehicleModels, parent: Node3D, center: Vector3, radius:
 ## hose leaving the base end. `eyes` false makes a cylinder held in a cradle
 ## (recoil and buffer cylinders): a bolted flange at the foot and a nut on the
 ## rod's end, no pins, all between the two endpoints.
-static func ram(k: VehicleModels, parent: Node3D, foot: Vector3, end: Vector3, radius: float, mat := "gunmetal_w", col = null, stroke := 0.4, pin := Vector3.RIGHT, hose := true, eyes := true) -> void:
+static func ram(k: VehicleModels, parent: Node3D, foot: Vector3, end: Vector3, radius: float, mat := "gunmetal_w", col: Variant = null, stroke := 0.4, pin := Vector3.RIGHT, hose := true, eyes := true) -> void:
 	var length := foot.distance_to(end)
 	if length < radius * 4.0:
 		return

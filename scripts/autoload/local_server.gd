@@ -75,16 +75,16 @@ var relay_pending := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Net.game_start.connect(func(_s):
+	Net.game_start.connect(func(_s) -> void:
 		if pid > 0 and not relaying:
 			starting = false
 			connected = true
 			_retries = 0
 			_retry_ms = 0)
-	Net.net_error.connect(func(message): _debug("network error: " + message))
+	Net.net_error.connect(func(message) -> void: _debug("network error: " + message))
 	# (a hosted battle's simulation: someone joining finds it at its own pace,
 	# whatever the host had it at alone)
-	Net.player_joined.connect(func(_id, _team, _name):
+	Net.player_joined.connect(func(_id: int, _team: int, _name: String) -> void:
 		if relay:
 			Engine.time_scale = 1.0)
 
@@ -220,7 +220,7 @@ func _tend_hint() -> void:
 ## rest is the launcher's own), as its lobby's settings.
 func _battle_settings(cfg: Dictionary) -> Dictionary:
 	var out := cfg.duplicate(true)
-	for key in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
+	for key: String in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
 		out.erase(key)
 	out["local_server"] = true
 	out["drop_in"] = false
@@ -341,7 +341,7 @@ func _stop_standby() -> void:
 
 func _clear_standby() -> void:
 	if not _standby_session.is_empty():
-		for suffix in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead", ".recycle", ".ready", ".error", ".speed"]:
+		for suffix: String in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead", ".recycle", ".ready", ".error", ".speed"]:
 			if FileAccess.file_exists(_standby_session + suffix):
 				DirAccess.remove_absolute(_standby_session + suffix)
 	_standby_pid = -1
@@ -636,7 +636,7 @@ func release(reusable: bool) -> void:
 	if child:
 		return
 	if reusable and _standby_wanted and pid > 0 and connected and not _perf and _standby_pid <= 0 and _recycles < RECYCLE_MOST and OS.is_process_running(pid):
-		for suffix in [".json", ".ready", ".error", ".speed", ".progress", ".hint", ".ahead"]:
+		for suffix: String in [".json", ".ready", ".error", ".speed", ".progress", ".hint", ".ahead"]:
 			if FileAccess.file_exists(session + suffix):
 				DirAccess.remove_absolute(session + suffix)
 		_write(".recycle", {})
@@ -692,7 +692,7 @@ func stop() -> void:
 	_retry_ms = 0
 	_retries = 0
 	if not session.is_empty():
-		for suffix in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead", ".recycle"]:
+		for suffix: String in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead", ".recycle"]:
 			if FileAccess.file_exists(session + suffix):
 				DirAccess.remove_absolute(session + suffix)
 	token = ""

@@ -133,13 +133,13 @@ var atmo: Atmosphere
 var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the ground
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
-var soldiers: Array = []
-var vehicles: Array = []
-var structures: Array = []
+var soldiers: Array[Soldier] = []
+var vehicles: Array[Vehicle] = []
+var structures: Array[Structure] = []
 var _dirty_static := {}
 var _static_cursor := 0
 var _unrevealed := {}  # peer -> entities not yet known to that peer
-var projectiles: Array = []
+var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
 var pets: Array = []  # village dogs and cats (Pet)
@@ -1155,7 +1155,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 	var c := Vector2(pos.x, pos.z)
 	if not water.is_empty():
 		var b := Basis(Vector3.UP, yaw)
-		for o in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
 			var q: Vector3 = pos + b * o
 			if water.wet_at(q) or water.on_deck(q):
 				return "Can't build in the water." if kind != "dock" else "A dock stands on the shore, its jetty out over the water."
@@ -1297,7 +1297,7 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
-	for st in structures_near(mid, half.y + 16.0):
+	for st: Structure in structures_near(mid, half.y + 16.0):
 		if st.skind == "floor":
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
@@ -1348,7 +1348,7 @@ func _stone_ford_error(team: int, pos: Vector3) -> String:
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
-	for st in structures_near(mid, half.y + 16.0):
+	for st: Structure in structures_near(mid, half.y + 16.0):
 		if st.skind == "floor":
 			continue
 		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
@@ -2597,7 +2597,7 @@ func _load_done() -> void:
 # --- messages / roads / end of game ------------------------------------------------
 
 ## team = -1 sends to everyone. ping: Vector3 or null (shows a marker for 30 s).
-func send_msg(team: int, kind: String, text: String, ping = null) -> void:
+func send_msg(team: int, kind: String, text: String, ping: Variant = null) -> void:
 	var m := [team, kind, text, ping]
 	_show_msg(m)
 	for p in ready_peers:
@@ -2733,7 +2733,7 @@ func _rebuild_uhash() -> void:
 		for x in range(-8, 9):
 			for z in range(-8, 9):
 				perception_cells.append(Vector2i(x, z))
-		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i): return a.length_squared() < b.length_squared())
+		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
 		# The closest two points in cells one cell apart can touch. Keep the
 		# shortest possible distance among all cells still to visit at each step.
 		perception_min_d2.resize(perception_cells.size())
@@ -2849,8 +2849,8 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 	return out
 
 
-func soldiers_near(p: Vector3, r: float) -> Array:
-	var out := []
+func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
+	var out: Array[Soldier] = []
 	for e in units_near(p, r):
 		if e is Soldier:
 			out.append(e)
@@ -2897,10 +2897,14 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 	return null
 
 
-func vehicles_near(p: Vector3, r: float) -> Array:
-	var out := []
-	for v in vehicles:
-		if Defs.flat(v.position - p).length() <= r:
+func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
+	var r2 := r * r
+	for v: Vehicle in vehicles:
+		var vp := v.position
+		var dx := vp.x - p.x
+		var dz := vp.z - p.z
+		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
 
@@ -3148,7 +3152,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			# target) down it again (Vantage, CommanderBody)
 			var me := pilot.in_hand(peer)
 			if me != null:
-				var tw = entities.get(int(d.get("target", 0)))
+				var tw: Variant = entities.get(int(d.get("target", 0)))
 				if me.perch >= 0 or me._down != null:
 					if me.perch >= 0:
 						me.release_mount()
@@ -3201,21 +3205,21 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var foot_mode := -1
 			if not vehs.is_empty():
 				for sq: Squad in sqs:
-					if sq.members.any(func(m: Soldier): return m.riding == null and m.can_take_orders()):
+					if sq.members.any(func(m: Soldier) -> bool: return m.riding == null and m.can_take_orders()):
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
 			var vslots := []
 			for i in m:
 				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
-			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			var ground := vehs.filter(func(v: Vehicle) -> bool: return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
 			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
 				# a long drive: a column, in order of march (the one furthest
 				# on leads), fanning out at the end from the outside in (see
 				# Vehicle.order_column)
-				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				ground.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return (a.position - pos).dot(face) > (b.position - pos).dot(face))
 				var order := range(m)
-				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				order.sort_custom(func(a: int, b: int) -> bool: return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
 				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):

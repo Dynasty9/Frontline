@@ -131,7 +131,7 @@ static func _box(verts: PackedVector3Array, uv: PackedVector2Array, uv2: PackedV
 		Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]
 	# (each face's corners, wound so it faces out; the shader draws the inside)
 	for f in [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]:
-		for i in [0, 1, 2, 0, 2, 3]:
+		for i: int in [0, 1, 2, 0, 2, 3]:
 			verts.append(c[f[i]])
 			uv.append(Vector2(lo.x, lo.z))
 			uv2.append(Vector2(hi.x, hi.z))

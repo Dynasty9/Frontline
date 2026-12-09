@@ -31,7 +31,7 @@ static func _aimed(k: VehicleModels, parent: Node3D, from: Vector3, to: Vector3)
 ## both metres along the gun's axis, -Z forward), centred on `at` across it.
 ## `rear_cap` and `front_cap` close its ends: a section whose end is inside
 ## the receiver, a jacket or the next section leaves it open.
-static func _z(k: VehicleModels, m: Node3D, rear: float, front: float, rear_r: float, front_r: float, mat: String, col = null, segments := 10, shadow := true, at := Vector2.ZERO, rear_cap := true, front_cap := true) -> void:
+static func _z(k: VehicleModels, m: Node3D, rear: float, front: float, rear_r: float, front_r: float, mat: String, col: Variant = null, segments := 10, shadow := true, at := Vector2.ZERO, rear_cap := true, front_cap := true) -> void:
 	if rear - front < 0.0005:
 		return
 	VehicleBody.cylinder(k, m, rear_r, front_r, rear - front, Vector3(at.x, at.y, (rear + front) * 0.5), X90, mat, col, segments, shadow, rear_cap, front_cap)
@@ -112,7 +112,7 @@ static func coax(k: VehicleModels, parent: Node3D, center: Vector3, length: floa
 ## `barrel` the tube's (rear, front) radii, `brake` the muzzle brake's (radius,
 ## length). `bands` adds evenly spaced clamp bands along the tube; with none,
 ## one barrel clamp still stands where the tube's rear third ends.
-static func autocannon(k: VehicleModels, parent: Node3D, breech: Vector3, muzzle: Vector3, root: Vector2, barrel: Vector2, brake: Vector2, mat := "gunmetal_w", col = null, bands := 0) -> Vector3:
+static func autocannon(k: VehicleModels, parent: Node3D, breech: Vector3, muzzle: Vector3, root: Vector2, barrel: Vector2, brake: Vector2, mat := "gunmetal_w", col: Variant = null, bands := 0) -> Vector3:
 	mat = _steel(mat)
 	var m := _aimed(k, parent, breech, muzzle)
 	var length := breech.distance_to(muzzle)
@@ -482,7 +482,7 @@ static func rotary(k: VehicleModels, parent: Node3D, rear: Vector3, muzzle: Vect
 ## The box keeps within its old size but for the lugs and connector, which
 ## stand at most 5 cm off the mounting face, and covers 7 mm proud of the
 ## front. Arms, elevation pivots and the launch marker stay with the caller.
-static func missile_box(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rows: int, cols: int, mouth: float, mat := "paint", col = null, rotation := Vector3.ZERO, covers := false, mount := Vector3.DOWN, spacing := Vector2.ZERO) -> void:
+static func missile_box(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rows: int, cols: int, mouth: float, mat := "paint", col: Variant = null, rotation := Vector3.ZERO, covers := false, mount := Vector3.DOWN, spacing := Vector2.ZERO) -> void:
 	var m := k._pivot(parent, center)
 	m.rotation = rotation
 	var lip := minf(0.03, minf(size.x, size.y) * 0.08)
@@ -530,7 +530,7 @@ static func missile_box(k: VehicleModels, parent: Node3D, center: Vector3, size:
 ## dark bore, or round a frangible cover when `covers` is set. `plate` adds a
 ## pod end plate that thick behind the face, so a pod's face stands proud of
 ## the box it is mounted in.
-static func missile_face(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rows: int, cols: int, mouth: float, mat := "paint", col = null, rotation := Vector3.ZERO, covers := false, spacing := Vector2.ZERO, plate := 0.0) -> void:
+static func missile_face(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rows: int, cols: int, mouth: float, mat := "paint", col: Variant = null, rotation := Vector3.ZERO, covers := false, spacing := Vector2.ZERO, plate := 0.0) -> void:
 	var m := k._pivot(parent, center)
 	m.rotation = rotation
 	var lip := minf(0.03, minf(size.x, size.y) * 0.08)
@@ -575,7 +575,7 @@ static func _mouth(pitch: Vector2, mouth: float) -> float:
 ## `forward` is the way its mouth (the front cover) looks, -Z by default; a
 ## tube angled out of its mount (the Afghanit's) passes its own, and `up`
 ## the side its umbilical runs along (squared to the tube).
-static func launch_tube(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, mat := "paint", col = null, collar_col = null, forward := Vector3.FORWARD, up := Vector3.UP) -> void:
+static func launch_tube(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, mat := "paint", col: Variant = null, collar_col = null, forward := Vector3.FORWARD, up := Vector3.UP) -> void:
 	var aimed := not forward.normalized().is_equal_approx(Vector3.FORWARD) or not up.normalized().is_equal_approx(Vector3.UP)
 	var m := _framed(k, parent, center, center + forward, up) if aimed else k._pivot(parent, center)
 	var half := length * 0.5
@@ -635,7 +635,7 @@ static func _framed(k: VehicleModels, parent: Node3D, from: Vector3, to: Vector3
 ## face stands 3.5 mm proud of the front). Stop the tube inside the sleeve
 ## (within 0.3 of the way to `front`, 0.13 for "box") so the windows stay
 ## open. Muzzle markers stay with the caller. Returns `front`.
-static func muzzle_brake(k: VehicleModels, parent: Node3D, rear: Vector3, front: Vector3, size: Vector2, style := "double", mat := "gunmetal_w", col = null, tube := 0.0, up := Vector3.UP) -> Vector3:
+static func muzzle_brake(k: VehicleModels, parent: Node3D, rear: Vector3, front: Vector3, size: Vector2, style := "double", mat := "gunmetal_w", col: Variant = null, tube := 0.0, up := Vector3.UP) -> Vector3:
 	var length := rear.distance_to(front)
 	if length < 0.01:
 		return front
@@ -721,7 +721,7 @@ static func muzzle_brake(k: VehicleModels, parent: Node3D, rear: Vector3, front:
 ## turret under a rain lip (the glass is gone on wrecks). The band reaches
 ## 6 mm and its lugs 2.2 cm round the tube; the window and lip stand at most
 ## 1.4 cm behind the old box.
-static func muzzle_sensor(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, bore: Vector3, radius: float, mat := "gunmetal_w", col = null, forward := Vector3.FORWARD) -> void:
+static func muzzle_sensor(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, bore: Vector3, radius: float, mat := "gunmetal_w", col: Variant = null, forward := Vector3.FORWARD) -> void:
 	var m := _framed(k, parent, bore, bore + forward, center - bore)
 	var at: Vector3 = m.basis.inverse() * (center - bore)
 	var band := minf(size.z * 0.6, 0.08)

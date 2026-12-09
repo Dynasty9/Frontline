@@ -271,7 +271,7 @@ func _send(items: Array, version := "") -> void:
 				_crash = {}
 	else:
 		# unreachable, or too many at once: try again later
-		var live: Array = items.filter(func(it): return int(it[0]) >= 0)
+		var live: Array = items.filter(func(it) -> bool: return int(it[0]) >= 0)
 		_catcher.give_back(live)  # (and the crash, if it was one, stays in _crash)
 		_next_send = up + RETRY_S
 

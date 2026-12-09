@@ -3,6 +3,9 @@ extends Entity
 ## A thinking infantryman. The server runs the brain in sim(); clients only
 ## receive position/posture/action and animate the model.
 
+## How a man works his weapon this tick: as he fights on his own or with his
+## squad, escorting someone (he keeps on his feet), or behind a mounted gun.
+enum FireMode { NORMAL, ESCORT, CREW }
 enum Life {ALIVE, DOWNED, DEAD, SURRENDER, CAPTIVE, HIDDEN}
 enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
@@ -1599,7 +1602,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	goal = p
 	goal_kind = kind
 	move_mode = mode
-	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array):
+	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array) -> void:
 		if revision != _path_revision:
 			return
 		_path_pending = false
@@ -1972,7 +1975,7 @@ func _fight_tick_work(dt: float) -> void:
 			_face(_sector, dt, 3.0)
 	else:
 		_shuffle = false
-	_weapon_tick(dt, moving, "normal")
+	_weapon_tick(dt, moving, FireMode.NORMAL)
 	_choose_act(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
@@ -2490,14 +2493,14 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 		world.stat("t%d_peek" % team)
 
 
-func _weapon_tick(dt: float, moving: bool, mode: String) -> void:
+func _weapon_tick(dt: float, moving: bool, mode: FireMode) -> void:
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
 	_weapon_tick_work(dt, moving, mode)
 	if stamp:
 		world.detail("_weapon_tick", stamp)
 
 
-func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
+func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	fire_t -= dt
 	if reload_t > 0.0:
 		reload_t -= dt
@@ -2517,10 +2520,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	var want_fire := target_ok or (cf and fire_free)
 	var want := Post.STAND
 	var shoot_ok := false
-	if mode == "escort":
+	if mode == FireMode.ESCORT:
 		want = Post.STAND
 		shoot_ok = true
-	elif mode == "crew":
+	elif mode == FireMode.CREW:
 		# behind the gun: kneeling in a nest, standing on the fire step of a
 		# trench bay; under fire too heavy to work the gun he gets down
 		var bay: bool = mounted != null and mounted.variant == 1
@@ -2573,19 +2576,19 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 		# pinned flat in the open he mostly hugs the ground: now and then he
 		# lifts his head and fires a burst
 		shoot_ok = not pinned or fmod(world.time + float(eid % 13) * 0.37, 4.0) < 1.3
-	if pinned and want == Post.STAND and mode != "escort" and mode != "crew":
+	if pinned and want == Post.STAND and mode != FireMode.ESCORT and mode != FireMode.CREW:
 		want = Post.CROUCH
-	if stance != Stance.AUTO and mode == "normal" and not _crawling():
+	if stance != Stance.AUTO and mode == FireMode.NORMAL and not _crawling():
 		var r := _stance_post(want, pinned)
 		want = r[0]
 		shoot_ok = shoot_ok and r[1]
-	if hit_dirt_t > 0.0 and mode != "escort" and not moving:
+	if hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
 	if world.water and world.water.depth_at(position) > 0.15:
 		want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
-	if want == Post.PRONE and not moving and mode == "normal" and (not at_cover or pinned):
+	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
 		if not _prepare_prone(dt):
 			want = Post.CROUCH
 			if _prone_back_goal != Vector3.INF or _prone_settle > 0.0: shoot_ok = false
@@ -2595,9 +2598,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	posture = want
 	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
 		return
-	if suppression >= 88.0 and mode != "escort":
+	if suppression >= 88.0 and mode != FireMode.ESCORT:
 		return
-	if squad and squad.ambush and mode == "normal" and forced_target == null:
+	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null:
 		return  # holding fire till the leader springs it
 	var aim_ent: Entity = null
 	var aim_pt := Vector3.INF
@@ -2618,9 +2621,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	if aim_pt == Vector3.INF:
 		return
 	var aim_dir := Defs.flat(aim_pt - position).normalized()
-	if mode == "crew" and mounted and not mounted.mg_covers(aim_dir):
+	if mode == FireMode.CREW and mounted and not mounted.mg_covers(aim_dir):
 		return  # outside the gun's arc
-	if mode != "escort" and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
+	if mode != FireMode.ESCORT and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
 		if blind and cover_n != Vector3.ZERO and aim_dir.dot(cover_n) < 0.5:
 			return  # he can't hold it over the wall that far round
 		if crew_mount() != null:
@@ -4127,7 +4130,7 @@ func _escort_tick(dt: float) -> void:
 		position = np
 	backwards = to.length() > 0.2 and to.normalized().dot(thr) < 0.0
 	_face(thr, dt, 8.0)
-	_weapon_tick(dt, false, "escort")
+	_weapon_tick(dt, false, FireMode.ESCORT)
 	if world.time - last_shot_t < 0.35:
 		act = Act.SHOOT
 	else:
@@ -4185,7 +4188,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var best_dist := INF
 		var workers: Array = world.soldiers  # reservations include crews still walking to the site
 		for i in count:
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				var p: Vector3 = st.position + basis * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
 				if not world.nav.walkable(p):
 					continue
@@ -4205,7 +4208,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var arr := []
 		for p in st.cover_pts:
 			arr.append([Defs.flat(p - position).length(), p])
-		arr.sort_custom(func(a, b): return a[0] < b[0])
+		arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 		var n := mini(5, arr.size())
 		return arr[world.rng.randi() % n][1]
 	var r: float = st.radius + 0.8 if st is Structure else 2.6
@@ -4242,7 +4245,7 @@ func _build_tick(dt: float) -> void:
 	if suppression > 55.0:
 		posture = Post.CROUCH
 		act = Act.IDLE
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		return
 	if is_moving():
 		_move_tick(dt, _speed())
@@ -4252,7 +4255,7 @@ func _build_tick(dt: float) -> void:
 		go_to(task_pos, "task", 1)
 		return
 	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		_choose_act(false)
 		return
 	_settle_y(dt)
@@ -4294,7 +4297,7 @@ func _demolish_tick(dt: float) -> void:
 	if suppression > 55.0:
 		posture = Post.CROUCH
 		act = Act.IDLE
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		return
 	if is_moving():
 		_move_tick(dt, _speed())
@@ -4304,7 +4307,7 @@ func _demolish_tick(dt: float) -> void:
 		go_to(task_pos, "task", 1)
 		return
 	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		_choose_act(false)
 		return
 	_settle_y(dt)
@@ -4590,13 +4593,13 @@ func _man_tick(dt: float) -> void:
 			at_cover = true
 			cover_type = Cov.LOW
 			cover_threat = _threat_dir(_threats())
-			_weapon_tick(dt, false, "crew")
+			_weapon_tick(dt, false, FireMode.CREW)
 			_choose_act(false)
 			return
 	at_cover = true
 	cover_type = Cov.LOW
 	cover_threat = _threat_dir(_threats())
-	_weapon_tick(dt, false, "normal")
+	_weapon_tick(dt, false, FireMode.NORMAL)
 	_choose_act(false)
 
 
@@ -4639,7 +4642,7 @@ func _perch_tick(dt: float, st: Structure) -> void:
 	cover_threat = _threat_dir(_threats())
 	if not _target_valid(target):
 		_face(Vantage.facing(st, perch), dt, 3.0)
-	_weapon_tick(dt, false, "normal")
+	_weapon_tick(dt, false, FireMode.NORMAL)
 	_choose_act(false)
 
 

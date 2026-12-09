@@ -237,16 +237,16 @@ func _ready() -> void:
 	for s in [[-1, "Both sides"], [0, "Coalition"], [1, "Rebels"]]:
 		var b := _tab(String(s[1]))
 		var sv: int = s[0]
-		b.pressed.connect(func(): _show_page(_cat, sv, _sel))
+		b.pressed.connect(func() -> void: _show_page(_cat, sv, _sel))
 		sides.add_child(b)
 		_side_btns[sv] = b
 	var search := LineEdit.new()
 	search.placeholder_text = "Search"
 	search.custom_minimum_size = Vector2(170, 32)
-	search.text_changed.connect(func(t: String): _query = t.strip_edges().to_lower(); _fill_list(_sel))
+	search.text_changed.connect(func(t: String) -> void: _query = t.strip_edges().to_lower(); _fill_list(_sel))
 	top.add_child(search)
 	var close := UiKit.button("Close", "secondary", 84, 32)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	# body: categories | list | detail
 	var body := HBoxContainer.new()
@@ -279,7 +279,7 @@ func _ready() -> void:
 		b2.set_meta("name", cl)
 		b2.set_meta("count", cn)
 		var ck: String = c[0]
-		b2.pressed.connect(func(): _show_page(ck, _side))
+		b2.pressed.connect(func() -> void: _show_page(ck, _side))
 		cats.add_child(b2)
 		_cat_btns[ck] = b2
 	var lc := VBoxContainer.new()
@@ -337,10 +337,10 @@ func _ready() -> void:
 	dv.add_child(_rel)
 	if visible:
 		_show_page("infantry", _side)
-	visibility_changed.connect(func(): set_process(is_visible_in_tree()))
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	# the model view and the list take what the page can spare (a small screen,
 	# or a big interface scale, keeps room for the text)
-	resized.connect(func():
+	resized.connect(func() -> void:
 		_svc.custom_minimum_size.y = clampf(size.y * 0.5, 180.0, 420.0)
 		_list_sc.custom_minimum_size.x = clampf(size.x * 0.25, 220.0, 300.0))
 
@@ -579,7 +579,7 @@ func _tab(text: String) -> Button:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for st in ["normal", "hover", "disabled", "focus"]:
+	for st: String in ["normal", "hover", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, off)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
@@ -607,7 +607,7 @@ func _row_button(h: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, h)
 	b.text = ""
-	for st in ["normal", "disabled"]:
+	for st: String in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(st, _row_sb[0])
 	b.add_theme_stylebox_override("hover", _row_sb[1])
 	b.add_theme_stylebox_override("pressed", _row_sb[2])
@@ -856,7 +856,7 @@ func play_support(kind: String) -> bool:
 	_demo.set("settings", {"map_size": 1024, "seed": 7, "scenario": "support_preview", "mood": "day"})
 	_demo.process_mode = Node.PROCESS_MODE_DISABLED
 	_view.add_child(_demo)
-	_demo.connect("finished", func(): demo_finished.emit())
+	_demo.connect("finished", func() -> void: demo_finished.emit())
 	await _demo.prepare(kind)
 	_demo_building = false
 	return not _demo_cancelled
@@ -1252,7 +1252,7 @@ func _trench_diorama() -> Node3D:
 	var L := 6.0
 	var hw := TrenchNet.HALF_W
 	var d := -TrenchNet.FLOOR_Y
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var blk := MeshInstance3D.new()
 		blk.mesh = Res.box(Vector3(L, d, 2.0))
 		blk.position = Vector3(0, -d * 0.5, s * (hw + 1.0))

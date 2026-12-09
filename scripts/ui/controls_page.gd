@@ -35,7 +35,7 @@ func _ready() -> void:
 	_search.clear_button_enabled = true
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.custom_minimum_size = Vector2(0, 32)
-	_search.text_changed.connect(func(_t): _filter())
+	_search.text_changed.connect(func(_t) -> void: _filter())
 	top.add_child(_search)
 	_reset_all = Button.new()
 	_reset_all.text = "RESET ALL"
@@ -70,7 +70,7 @@ func _ready() -> void:
 	sc.add_child(_list)
 	_build()
 	Keys.changed.connect(_refresh)
-	visibility_changed.connect(func(): if not is_visible_in_tree(): _stop_capture())
+	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): _stop_capture())
 	_refresh()
 
 
@@ -179,8 +179,8 @@ func _action_row(a: Array) -> Control:
 		b.add_theme_font_override("font", UiKit.mono(400))
 		b.add_theme_font_size_override("font_size", 12)
 		var s: int = slot
-		b.pressed.connect(func(): _start_capture(id, s))
-		b.gui_input.connect(func(ev: InputEvent):
+		b.pressed.connect(func() -> void: _start_capture(id, s))
+		b.gui_input.connect(func(ev: InputEvent) -> void:
 			if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 				_clear(id, s)
 				accept_event())
@@ -192,7 +192,7 @@ func _action_row(a: Array) -> Control:
 	rs.custom_minimum_size = Vector2(64, 28)
 	rs.focus_mode = Control.FOCUS_NONE
 	rs.add_theme_font_size_override("font_size", 11)
-	rs.pressed.connect(func(): _snap(); Keys.reset(id); _say("“%s” is back to its default." % Keys.title(id), false))
+	rs.pressed.connect(func() -> void: _snap(); Keys.reset(id); _say("“%s” is back to its default." % Keys.title(id), false))
 	r.add_child(rs)
 	var w := _band(r)
 	_rows[id] = {"row": w, "btns": btns, "reset": rs, "cat": String(a[2])}
@@ -356,7 +356,7 @@ func _on_reset_all() -> void:
 		# a second press within three seconds does it
 		_reset_armed = now
 		_reset_all.text = "CLICK AGAIN TO RESET"
-		get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(_reset_all): _reset_all.text = "RESET ALL")
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: if is_instance_valid(_reset_all): _reset_all.text = "RESET ALL")
 		return
 	_reset_armed = 0
 	_reset_all.text = "RESET ALL"

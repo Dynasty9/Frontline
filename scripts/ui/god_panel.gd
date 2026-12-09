@@ -85,10 +85,10 @@ func _ready() -> void:
 	vb.add_child(head)
 	_side = UiSeg.make(Defs.TEAM_NAMES, god.team)
 	_side.set_tooltip("Whose units are listed (%s switches)." % Keys.label("god_side"))
-	_side.changed.connect(func(i: int): god.set_team(i))
+	_side.changed.connect(func(i: int) -> void: god.set_team(i))
 	vb.add_child(_side)
 	_cat = UiSeg.make(GodMode.CAT_NAMES, GodMode.CATS.find(god.cat), 10)
-	_cat.changed.connect(func(i: int): god.set_cat(GodMode.CATS[i]))
+	_cat.changed.connect(func(i: int) -> void: god.set_cat(GodMode.CATS[i]))
 	vb.add_child(_cat)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -103,7 +103,7 @@ func _ready() -> void:
 	var under := Control.new()
 	under.custom_minimum_size = Vector2(0, 9)
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	under.draw.connect(func(): UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
+	under.draw.connect(func() -> void: UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
 	vb.add_child(under)
 	# the pick: its name and heading, what it is, or why it can't go there
 	var pick_row := HBoxContainer.new()
@@ -128,9 +128,9 @@ func _ready() -> void:
 	_weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_weather.custom_minimum_size = Vector2(0, 26)
 	_weather.tooltip_text = "The time of day and weather, for everyone in the battle: night shortens sight, rain damps fires (console: weather NAME)."
-	for m in SettingsPanel.weathers():
+	for m: String in SettingsPanel.weathers():
 		_weather.add_item(SettingsPanel.weather_name(m))
-	_weather.item_selected.connect(func(i: int): god.set_weather(String(SettingsPanel.weathers()[i])))
+	_weather.item_selected.connect(func(i: int) -> void: god.set_weather(String(SettingsPanel.weathers()[i])))
 	wx_row.add_child(_weather)
 	vb.add_child(wx_row)
 	god.world.mood_changed.connect(_sync_weather)
@@ -141,23 +141,23 @@ func _ready() -> void:
 	var res := UiKit.button("Research all", "secondary", 0.0, 26.0)
 	res.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	res.tooltip_text = "Every step of this side's doctrine tree, done at once (console: research all)."
-	res.pressed.connect(func(): god.research_all())
+	res.pressed.connect(func() -> void: god.research_all())
 	side_row.add_child(res)
 	var sup := UiKit.button("+%d supply" % GodMode.SUPPLY_DEFAULT, "secondary", 0.0, 26.0)
 	sup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sup.tooltip_text = "Shared out among this side's FOBs (console: supply AMOUNT)."
-	sup.pressed.connect(func(): god.supply_side())
+	sup.pressed.connect(func() -> void: god.supply_side())
 	side_row.add_child(sup)
 	vb.add_child(side_row)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	_pause = UiKit.button("Pause", "secondary", 0.0, 26.0)
 	_pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pause.pressed.connect(func(): god.toggle_pause())
+	_pause.pressed.connect(func() -> void: god.toggle_pause())
 	row.add_child(_pause)
 	var close := UiKit.button("Close", "quiet", 0.0, 26.0)
 	close.tooltip_text = "Esc, or god in the console, closes it too."
-	close.pressed.connect(func(): god.exit())
+	close.pressed.connect(func() -> void: god.exit())
 	row.add_child(close)
 	vb.add_child(row)
 	vb.add_child(UiKit.mono_label("CLICK place   R-CLICK / %s remove\nDRAG walls, wire, trenches in a line\n%s / SHIFT+WHEEL turn   %s side   ESC drop" % [
@@ -195,7 +195,7 @@ func _fill() -> void:
 		b.toggle_mode = true
 		var pg := page_of(god.cat, k)
 		b.tooltip_text = "\n".join([String(pg.get("sub", "")), String(GodMode.def_of(god.cat, k).get("desc", ""))]).strip_edges()
-		b.pressed.connect(func(): god.pick(k))
+		b.pressed.connect(func() -> void: god.pick(k))
 		_list.add_child(b)
 		_btns[k] = b
 	_scroll.scroll_vertical = 0
@@ -247,7 +247,7 @@ func _sync() -> void:
 ## The Field Manual's page for a pick ({} if it has none).
 static func page_of(kind: String, k: String) -> Dictionary:
 	if _pages.is_empty():
-		for e in FieldManual.build_entries():
+		for e: Dictionary in FieldManual.build_entries():
 			var c := String(e.cat)
 			var as_kind := "vehicle"
 			match c:
@@ -313,7 +313,7 @@ func _fill_tip() -> void:
 			_tip_stats.remove_child(c)
 			c.queue_free()
 		var n := 0
-		for st in pg.get("stats", []):
+		for st: Array in pg.get("stats", []):
 			var val := String(st[1])
 			if n >= TIP_ROWS or val == "-" or val == "":
 				continue

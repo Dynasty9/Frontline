@@ -88,7 +88,7 @@ func current() -> Array:
 		var age := (now - int(_since[k][1])) / 1000.0
 		if age < SHOW_S:
 			out.append([String(k), String(_since[k][0]), age])
-	out.sort_custom(func(a, b): return float(a[2]) < float(b[2]))
+	out.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
 	return out.slice(0, MAX_ROWS)
 
 

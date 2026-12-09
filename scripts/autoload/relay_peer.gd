@@ -133,7 +133,7 @@ func _disconnect_peer(peer: int, force: bool) -> void:
 
 
 func _close() -> void:
-	for p in _peers.keys():
+	for p: int in _peers.keys():
 		peer_disconnected.emit(p)
 	_peers.clear()
 	if _line != null:
@@ -152,7 +152,7 @@ func _poll() -> void:
 	_line.poll()
 	if _line.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		# the host's game is gone: so is everyone it let in
-		for p in _peers.keys():
+		for p: int in _peers.keys():
 			peer_disconnected.emit(p)
 		_peers.clear()
 		_line = null
