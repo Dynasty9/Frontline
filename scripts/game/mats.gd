@@ -940,6 +940,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
+			am2.set_meta(&"flat_kept", true)
 		var mi2 := MeshInstance3D.new()
 		mi2.mesh = am2
 		mi2.cast_shadow = shadow
@@ -967,6 +968,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		_remember_lods(am, 0, g)
 		if keep_flat:
 			am.set_meta(&"flat", {0: _flat_of(g)})
+			am.set_meta(&"flat_kept", true)
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
 		mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
@@ -1476,8 +1478,13 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 static func drop_flat(node: Node) -> void:
 	for child in node.get_children():
 		var mi := child as MeshInstance3D
-		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
+		# (only a merged mesh's, kept for this: a part's own mesh, shared by
+		# every model of its kind, keeps the copy _flat made of it, its source
+		# arrays gone, or the next model to merge it would read it back from
+		# the renderer, and get its normals as the renderer packs them)
+		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat_kept"):
 			mi.mesh.remove_meta(&"flat")
+			mi.mesh.remove_meta(&"flat_kept")
 
 
 # --- levels of detail through merges ----------------------------------------------------
