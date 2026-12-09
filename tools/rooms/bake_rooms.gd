@@ -598,7 +598,7 @@ func _panelled(wood: Color, paper: Color) -> Material:
 	return m
 
 
-func _tiles(c: Color, half: bool) -> Material:
+func _tiles(c: Color, _half: bool) -> Material:
 	var img := Image.create(256, 256, true, Image.FORMAT_RGB8)
 	for y in 256:
 		for x in 256:
