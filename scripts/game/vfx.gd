@@ -952,18 +952,48 @@ func make_burner(size: float, engine_grille := false) -> Node3D:
 # A fire is tongues of flame (FLAME_SHADER) licking up out of whatever is
 # burning - each one narrows and cools from yellow-white through orange to a
 # sooty red as it rises - with sparks swirling up on the heat, a column of
-# smoke leaning off downwind (black off fuel and rubber, brown-grey off wood,
-# paler and thicker off green leaves) whose underside the flames light up,
-# a light flickering on everything round it, and the crackle of it close to.
+# smoke leaning off downwind whose look and movement depend on what's burning
+# (SMOKE_LOOKS) and whose underside the flames light up, a light flickering on
+# everything round it, and the crackle of it close to.
 
 const SMOKE_WOOD := 0
 const SMOKE_FUEL := 1
 const SMOKE_LEAVES := 2
-## Smoke colours as it leaves the fire and as it thins out, per kind.
-const SMOKE_COLS := [
-	[Color(0.14, 0.125, 0.11), Color(0.36, 0.35, 0.33)],
-	[Color(0.1, 0.095, 0.09), Color(0.32, 0.31, 0.3)],  # (darker reads as a hole in the ground from above)
-	[Color(0.22, 0.215, 0.2), Color(0.42, 0.42, 0.41)],
+const SMOKE_GRASS := 3
+## What each kind of fire's smoke looks like and how it moves, from what
+## burns in it:
+## - WOOD (timber, crates, a house and its furniture): grey-brown billows
+##   rolling up well above the roof, sooty while it roars, paler as it dies.
+## - FUEL (a vehicle: diesel, oil, tyres, upholstery): a dense, oily black
+##   column that shoots up hot and fast and leans little, going grey only
+##   once there is nothing left but the hulk.
+## - LEAVES (a tree or a hedge alight): green wood and leaves boil their
+##   water off with the smoke: thick, soft, pale grey-white billows.
+## - GRASS (a grass fire): fine dry stems burn clean and fast: thin, pale
+##   tan-grey smoke that the wind lays over low across the field, ragged and
+##   see-through, rising off the front where the grass is burning, not off
+##   the black ground behind it.
+## c0 the smoke as it leaves the fire, c1 as it thins; cool what it pales to
+## as the fire dies down and it smoulders (SMOKE_SHADER's "smoulder");
+## rise / lift / lean scale how fast it leaves the fire, its buoyancy and how
+## far the wind bends it; grow its puffs' size; life (s) how long a puff
+## lasts; frames the stretch of the bake it plays; dens and peak its opacity;
+## soot how black and solid it is (SMOKE_SHADER's "soot": contrast and density);
+## count its share of puffs. plume: the pall over it (SmokePlumes) as
+## [shade, lit, thickness, height], shade its share of SmokeShadow's dark.
+const SMOKE_LOOKS: Array[Dictionary] = [
+	{"c0": Color(0.11, 0.1, 0.09), "c1": Color(0.34, 0.32, 0.3), "cool": Color(0.5, 0.5, 0.5), "peak": 0.92, "soot": 0.45,
+		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
+		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
+	{"c0": Color(0.03, 0.031, 0.034), "c1": Color(0.075, 0.077, 0.082), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
+		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 9.0, "frames": Vector2(19.0, 54.0), "dens": 1.0, "count": 1.8,
+		"plume": [Color(0.09, 0.088, 0.088), Color(0.24, 0.235, 0.235), 1.0, 1.35], "shade": 0.9},
+	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.45, "soot": 0.0,
+		"rise": 1.0, "lift": 1.3, "lean": 1.0, "grow": 1.3, "life": 9.5, "frames": Vector2(27.0, 60.0), "dens": 0.55, "count": 0.9,
+		"plume": [Color(0.5, 0.51, 0.53), Color(0.96, 0.96, 0.95), 0.9, 0.9], "shade": 0.75},
+	{"c0": Color(0.8, 0.76, 0.62), "c1": Color(0.86, 0.85, 0.82), "cool": Color(0.8, 0.8, 0.8), "peak": 0.3, "soot": 0.0,
+		"rise": 0.45, "lift": 0.3, "lean": 1.9, "grow": 1.0, "life": 9.0, "frames": Vector2(DUST_F0 + 6.0, DUST_F1 + 6.0), "dens": 0.45, "count": 1.0,
+		"plume": [Color(0.48, 0.45, 0.4), Color(0.92, 0.88, 0.8), 0.5, 0.6], "shade": 0.45},
 ]
 const WIND := Fires.WIND
 var flame_mat: ShaderMaterial
@@ -1119,19 +1149,22 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 		br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
 		br.name = "Brands"
 		h.add_child(part(br))
-	# smoke: thick where it boils off the top of the flames, which light it from below
-	var sc: Array = SMOKE_COLS[smoke_kind]
-	var c0: Color = sc[0]
-	var c1: Color = sc[1]
+	# smoke: thick where it boils off the top of the flames, which light it from
+	# below, and moving and coloured as what's burning makes it (SMOKE_LOOKS)
+	var look: Dictionary = SMOKE_LOOKS[smoke_kind]
+	var c0: Color = look.c0
+	var c1: Color = look.c1
+	var rise: float = look.rise
 	# (it hangs low and rolls off downwind before it climbs: that pall is what
 	# blocks sight, see Fires.smokes)
 	# Fuel smoke begins wide enough for successive puffs to join above
 	# a small engine fire. Reuse the same particle budget as it rises.
-	var width := maxf(1.0, k) * 1.36 if fuel else k
+	var width := (maxf(1.0, k) * 1.36 if fuel else k) * float(look.grow)
 	# (a small fire's smoke rises slower: its puffs crowd into a plume
 	# instead of rising one by one like balls of wool)
 	var slow := clampf(k, 0.5, 1.0)
-	pm = _pm(Vector3.UP, 14.0, 0.8 * slow, 2.0 * slow, Vector3(WIND.x * 1.15, 0.38, WIND.z * 1.15), 1.5 * width, 2.6 * width)
+	var lean := 1.15 * float(look.lean)
+	pm = _pm(Vector3.UP, 14.0, 0.8 * slow * rise, 2.0 * slow * rise, Vector3(WIND.x * lean, 0.38 * float(look.lift), WIND.z * lean), 1.5 * width, 2.6 * width)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	if fuel:
 		# A steady updraft keeps the youngest smoke moving together.
@@ -1155,14 +1188,20 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	pm.turbulence_influence_min = 0.02
 	pm.turbulence_influence_max = 0.06
 	pm.scale_curve = _curve([Vector2(0, 0.65 if fuel else 0.35), Vector2(0.3, 0.9), Vector2(1, 1.9)])
-	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0.r, c0.g, c0.b, 0.0), Color(c0.r, c0.g, c0.b, 0.88), Color(c0.lerp(c1, 0.6).r, c0.lerp(c1, 0.6).g, c0.lerp(c1, 0.6).b, 0.5), Color(c1.r, c1.g, c1.b, 0.0)])
+	var cm := c0.lerp(c1, 0.6)
+	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0, 0.0), Color(c0, float(look.peak)), Color(cm, float(look.peak) * 0.57), Color(c1, 0.0)])
 	pm.color_initial_ramp = _ramp([0.0, 1.0], [Color(0.85, 0.85, 0.85), Color(1.12, 1.1, 1.08)])
 	# (burning fuel and rubber put up a far thicker column than wood)
 	if not fuel:
 		# (the baked billows fill less of their square than a round puff did)
 		pm.scale_min *= FUEL_GROW
 		pm.scale_max *= FUEL_GROW
-	var smk := _sys(int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) / slow), 4.2 if fuel else 8.5, pm, flare_smoke_mat)
+	var puffs := int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) * float(look.count) / slow)
+	# (a grass fire's thin smoke plays the dust bake: a smooth haze thinning
+	# into wisps, where the fuel bake's dense billows came out as balls of
+	# cotton wool strung along the front)
+	var grass := smoke_kind == SMOKE_GRASS
+	var smk := _sys(puffs, float(look.life), pm, dust_smoke_mat if grass else flare_smoke_mat)
 	smk.one_shot = false
 	smk.explosiveness = 0.0
 	smk.randomness = 0.12 if fuel else 0.5
@@ -1172,17 +1211,20 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 		h.set_meta(&"engine_grille", true)
 	smk.visibility_aabb = aabb
 	smk.name = "Smoke"
+	var frames: Vector2 = look.frames
 	if fuel:
 		smk.set_meta(&"fuel_smoke", true)
 		Mats.set_inst(smk, &"local_light", Vector3(0.95, 0.28, 0.06))
 	else:
 		# (wood smoke plays on through the bake as it thins, where a fuel
-		# fire's quick dense column stops at its billows)
-		# (and the thin pale smoke of grass and leaves softer still)
-		if smoke_kind == SMOKE_LEAVES:
-			baked(smk, 28.0, 60.0, 0.75)
-		else:
-			baked(smk, 19.0, 56.0, 0.9)
+		# fire's quick dense column stops at its billows; the thin smoke off
+		# leaves and grass plays later still, from its wisps)
+		baked(smk, frames.x, frames.y, float(look.dens))
+	# (and as the fire dies it pales: set_burning)
+	var cool: Color = look.cool
+	Mats.set_inst(smk, &"smoulder_col", Vector4(cool.r, cool.g, cool.b, 0.0))
+	Mats.set_inst(smk, &"soot", float(look.soot))
+	h.set_meta(&"smoke_kind", smoke_kind)
 	h.add_child(part(smk))
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.52, 0.18)
@@ -1297,15 +1339,16 @@ func burning() -> Array:
 
 
 ## (view) Every fire that's alight, seen or not, as [where, how hard (0..1),
-## how big (make_fire's k, 0.45 a small one to 2.6 a house)]: the smoke it
-## pours into the air (WeatherGrid, SmokePlumes).
+## how big (make_fire's k, 0.45 a small one to 2.6 a house), what's burning
+## (SMOKE_WOOD..SMOKE_GRASS)]: the smoke it pours into the air (WeatherGrid,
+## SmokePlumes, SmokeShadow).
 func fire_sources() -> Array:
 	var out := []
 	for b in _burners:
 		if is_instance_valid(b) and (b as Node3D).is_inside_tree():
 			var f := float(b.get_meta("fire", 0.0))
 			if f > 0.02:
-				out.append([(b as Node3D).global_position, f, float(b.get_meta("k", 1.0))])
+				out.append([(b as Node3D).global_position, f, float(b.get_meta("k", 1.0)), int(b.get_meta(&"smoke_kind", SMOKE_WOOD))])
 	return out
 
 
@@ -1407,6 +1450,9 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 ## in flames: open grass (0.3) smoulders along a glowing line, scrub and
 ## undergrowth (0.55 up) and grass soaked in fuel (0.8 up) flame.
 const GRASS_FLAME_FUEL := 0.45
+## How much there is to burn (Fires.fuel_at) where a wreck's fuel has run out
+## over the ground (Fires.fuel_spill starts those at 0.8 up).
+const SPILL_FUEL := 0.78
 
 
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
@@ -1420,7 +1466,10 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		smoulder(old[0], 8.0, false)
 		if old[5] != null and is_instance_valid(old[5]):
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
-	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES, false, true)
+	# (burning fuel run out over the grass from a wreck smokes as black as
+	# the wreck does: Fires.fuel_spill)
+	var oily := fuel >= SPILL_FUEL
+	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_FUEL if oily else SMOKE_GRASS, false, true)
 	# Short open grass doesn't stand up in flames you'd see from above: it
 	# goes in a line of glowing, smoking embers creeping out through the
 	# stalks, a lick of flame here and there too small to pick out. Drawn as
@@ -1473,11 +1522,30 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	fl.set(&"lifetime", 0.3 + 0.3 * fuel)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
-	pm_set(sm, &"emission_sphere_radius", r * 0.6)
-	pm_set(sm, &"scale_min", 1.8 * FUEL_GROW)
-	pm_set(sm, &"scale_max", 3.0 * FUEL_GROW)
-	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.4), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
-	Mats.set_inst(sm, &"smoke_density", 0.35 + 0.35 * fuel)
+	# (off the burning front, not the black ground inside it: _process moves
+	# the ring out with the front)
+	pm_set(sm, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
+	pm_set(sm, &"emission_ring_axis", Vector3.UP)
+	pm_set(sm, &"emission_ring_height", 0.2)
+	pm_set(sm, &"emission_ring_radius", r * 0.4)
+	pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
+	# (spilt fuel's black smoke climbs off it in a column, as the wreck's does,
+	# and is no broader than the burning pool: the wreck still shows under it)
+	pm_set(sm, &"scale_min", (1.9 if oily else 2.4) * DUST_GROW)
+	pm_set(sm, &"scale_max", (2.8 if oily else 4.0) * DUST_GROW)
+	if oily:
+		# (few and broad, ragged wisps drawn in towards the wreck's column,
+		# not a scatter of small black balls round it)
+		sm.set(&"amount", maxi(8, int(int(sm.get(&"amount")) * 0.45)))
+		sm.set_meta(&"amount", sm.get(&"amount"))
+		pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
+	else:
+		# (small where it leaves the grass, opening out into a broad drifting
+		# haze as the wind lays it over: the puffs overlap into one veil)
+		pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
+	# (thin over open grass; brush and scrub, with more to burn and more of
+	# it green, put up more, and browner)
+	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
 	# (its light from the height of the flames, not from the ground they burn
 	# on, where it only grazed the grass round it: a burning field lights the
 	# ground well out round it)
@@ -1999,12 +2067,26 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 			set_ratio(br, clampf((fire - 0.5) * 2.0 * fx, 0.05, 1.0))
 		br.visible = fire > 0.6
 	set_emitting(s, smoke > 0.02)
+	if is_emitting(s) and h.has_meta(&"smoke_kind"):
+		# a fire going out stops pouring soot: what smoulders on after it is
+		# thin pale smoke, grey-white off wood and even off a burnt-out hulk
+		# (in eighths, so the browser build's copies of the material stay few)
+		# (only once the flames are all but out: while anything still burns
+		# a wreck pours black)
+		var pale := snappedf(clampf(1.0 - fire / 0.15, 0.0, 1.0) * 0.8, 0.125)
+		var sc: Variant = Mats.get_inst(s, &"smoulder_col")
+		if sc is Vector4 and not is_equal_approx((sc as Vector4).w, pale):
+			var v: Vector4 = sc
+			v.w = pale
+			Mats.set_inst(s, &"smoulder_col", v)
 	if is_emitting(s):
 		# A smouldering vent still emits continuously. Modulate its density
 		# so adjacent billows overlap even before the flames take hold.
 		if s.has_meta(&"fuel_smoke"):
 			set_ratio(s, fx)
-			Mats.set_inst(s, &"smoke_density", clampf(smoke, 0.0, 1.0))
+			# (a wreck burning low still pours thick black smoke: it thins
+			# only once there's little left alight)
+			Mats.set_inst(s, &"smoke_density", clampf(smoke * 1.8, 0.0, 1.0))
 		else:
 			set_ratio(s, clampf(smoke * fx, 0.05, 1.0))
 	var snd := h.get_node_or_null("Snd") as AudioStreamPlayer3D
@@ -2560,6 +2642,10 @@ func _view_process(dt: float) -> void:
 		gfl.position = lean3
 		var gem := hg.get_node("Embers") as GeometryInstance3D
 		gem.position = lean3
+		var gsm := hg.get_node("Smoke") as GeometryInstance3D
+		gsm.position = Vector3(lean3.x, gsm.position.y, lean3.z)
+		pm_set(gsm, &"emission_ring_radius", ring * 1.05)
+		pm_set(gsm, &"emission_ring_inner_radius", ring * 0.75)
 		pm_set(gem, &"emission_ring_radius", ring * 1.1)
 		pm_set(gem, &"emission_ring_inner_radius", ring * 0.8)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
