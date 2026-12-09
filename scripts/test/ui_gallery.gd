@@ -115,7 +115,7 @@ func _ready() -> void:
 	g.add_child(le)
 	g.add_child(UiKit.caps("Map", 11, UiKit.DIM))
 	var ob := OptionButton.new()
-	for it in ["Crossroads", "River town", "Coast"]:
+	for it: String in ["Crossroads", "River town", "Coast"]:
 		ob.add_item(it)
 	g.add_child(ob)
 	g.add_child(UiKit.caps("Switch", 11, UiKit.DIM))

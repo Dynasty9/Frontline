@@ -224,12 +224,11 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		add_child(magazine_body)
 		magazine_body.global_transform = Transform3D(mesh.global_basis.orthonormalized(), mesh.global_position)
 		var local := magazine_body.global_transform.affine_inverse() * mesh.global_transform
-		var arrays := mesh.mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var bounds := AABB(local * vertices[indices[0]], Vector3.ZERO)
-		# The split mesh retains unused rifle vertices; only indexed vertices belong to the magazine.
-		for index in indices: bounds = bounds.expand(local * vertices[index])
+		# (the magazine's own corners, as RifleMagazine split them off: never the
+		# mesh read back from the renderer, which waits on its thread)
+		var points: PackedVector3Array = actor.magazine.points()
+		var bounds := AABB(local * points[0], Vector3.ZERO)
+		for p in points: bounds = bounds.expand(local * p)
 		var magazine_shape := CollisionShape3D.new()
 		var magazine_box := BoxShape3D.new()
 		magazine_box.size = bounds.size.max(Vector3.ONE * 0.005)

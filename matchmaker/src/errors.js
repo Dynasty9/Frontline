@@ -16,7 +16,7 @@ export const MAX_REPORTS = 24; // in one request
 export const MAX_FRAMES = 24;
 export const MAX_LINES = 40; // a crash's last log lines
 export const MAX_ENTRIES = 500;
-export const MAX_BODY = 48 * 1024;
+export const MAX_BODY = 160 * 1024; // (a crash carries the frame times before it)
 // how many different values of a field (versions, GPUs) an entry keeps count of
 const MAX_TALLY = 20;
 // an entry's sessions, counted up to this many (one session is one launch of the game)

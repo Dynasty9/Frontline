@@ -275,7 +275,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
+	for k: String in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -1746,7 +1746,7 @@ func _flee(r: Runner, from_p: Vector3) -> void:
 		r.hole = Vector3.INF
 		for k in 16:
 			var a := TAU * k / 16.0
-			for d in [1.5, 3.0, 5.0]:
+			for d: float in [1.5, 3.0, 5.0]:
 				var q := r.p + Vector3(cos(a), 0, sin(a)) * float(d)
 				if _solid(q) and _d2(q, from_p) > _d2(r.p, from_p) * 0.6:
 					if r.hole.x == INF or _d2(q, r.p) < _d2(r.hole, r.p):
@@ -1771,7 +1771,7 @@ func _passable(p: Vector3, hare: bool) -> bool:
 	if not _in_map(p) or _solid(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
+	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.FORD and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
 
 
 func _spawn_runner(r: Runner) -> void:
@@ -3221,7 +3221,7 @@ func _feeding(p: Vector3) -> bool:
 	if not _in_map(p) or _solid(p) or world.water.on_deck(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.TRENCH:
+	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.FORD or k == TerrainMap.TRENCH:
 		return false
 	if k == TerrainMap.ROAD or k == TerrainMap.MUD or k == TerrainMap.CRATER or k == TerrainMap.RUBBLE:
 		return true

@@ -3,7 +3,7 @@ extends RefCounted
 ## Surface-projected paint, lettering and wear patches. Family adapters own
 ## projection and symbols; this owns triangulation and consistent facing.
 
-static func polygons(k: VehicleModels, parent: Node3D, outlines: Array, project: Callable, outward: Vector3, col, material := "paint", omit_wreck := true, divisions := 1) -> void:
+static func polygons(k: VehicleModels, parent: Node3D, outlines: Array, project: Callable, outward: Vector3, col: Variant, material := "paint", omit_wreck := true, divisions := 1) -> void:
 	if omit_wreck and k.wreck:
 		return
 	var surface := VehicleSurface.new(project, outward)
@@ -249,7 +249,7 @@ static func stroke_rects(strokes: Array, width: float, extend := 0.0) -> Array[R
 ## onto the skin (2D metres, x along the line, y up), facing `outward`. Every
 ## family's numbers come from the one segment table, so they all delegate here
 ## and keep their own sizes and spacing. Gone with the paint on a wreck.
-static func digits(k: VehicleModels, parent: Node3D, text: String, height: float, project: Callable, outward: Vector3, col, center := Vector2.ZERO, style := "stencil", material := "paint", omit_wreck := true, divisions := 1) -> void:
+static func digits(k: VehicleModels, parent: Node3D, text: String, height: float, project: Callable, outward: Vector3, col: Variant, center := Vector2.ZERO, style := "stencil", material := "paint", omit_wreck := true, divisions := 1) -> void:
 	polygons(k, parent, digit_quads(text, height, center, style), project, outward, col, material, omit_wreck, divisions)
 
 

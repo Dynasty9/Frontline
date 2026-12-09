@@ -88,7 +88,7 @@ func _ready() -> void:
 func prewarm(at: Vector3) -> void:
 	var p := at + Vector3(0, -30.0, 0)
 	blasts.prewarm(p)
-	for cls in ["s", "m", "l"]:
+	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p
 		for key in rig.get_meta("layers"):
@@ -124,8 +124,8 @@ func prewarm(at: Vector3) -> void:
 	scorch(p, 1.0)
 	# hide everything again once compiled: the prewarm smoke would otherwise
 	# drift up out of the ground as stray puffs
-	get_tree().create_timer(0.6).timeout.connect(func():
-		for cls in ["s", "m", "l"]:
+	get_tree().create_timer(0.6).timeout.connect(func() -> void:
+		for cls: String in ["s", "m", "l"]:
 			for r in _rigs[cls]:
 				if r.has_meta("shown"):
 					continue
@@ -137,7 +137,7 @@ func prewarm(at: Vector3) -> void:
 		for cls in _plumes:
 			for e in _plumes[cls]:
 				e[1] = 9999.0
-				for key in ["col", "haze"]:
+				for key: String in ["col", "haze"]:
 					var ps: GeometryInstance3D = (e[0] as Node3D).get_meta(key)
 					set_emitting(ps, false)
 					ps.visible = false
@@ -328,7 +328,7 @@ func _make_materials() -> void:
 	flare_smoke_mat.set_shader_parameter("motion_map", load("res://assets/vfx/fuel_motion.png"))
 	flare_smoke_mat.set_shader_parameter("bounds_map", load("res://assets/vfx/fuel_bounds.png"))
 	dust_smoke_mat = flare_smoke_mat.duplicate()
-	for suffix in ["positive", "negative", "motion", "bounds"]:
+	for suffix: String in ["positive", "negative", "motion", "bounds"]:
 		dust_smoke_mat.set_shader_parameter(suffix + "_map", load("res://assets/vfx/dust_%s.png" % suffix))
 	dust_smoke_mat.set_shader_parameter("albedo_gain", DUST_GAIN)
 	dust_haze_mat = _shader_mat(DUST_HAZE_SHADER)
@@ -1642,7 +1642,7 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		ps.global_position = p
 		set_emitting(ps, true)
 		if ps.name == &"Jet":
-			get_tree().create_timer(jet).timeout.connect(func(): if is_instance_valid(ps): set_emitting(ps, false))
+			get_tree().create_timer(jet).timeout.connect(func() -> void: if is_instance_valid(ps): set_emitting(ps, false))
 		get_tree().create_timer(life).timeout.connect(ps.queue_free)
 
 
@@ -2404,7 +2404,7 @@ func _view_process(dt: float) -> void:
 		l.visible = f > 0.02 and not gl and not h.has_meta(&"unlit")  # (no fire light in the browser build: see Fx)
 		if h.has_meta("off_at") and t > float(h.get_meta("off_at")):
 			h.remove_meta("off_at")
-			for nm in ["Fire", "Embers", "Smoke"]:
+			for nm: String in ["Fire", "Embers", "Smoke"]:
 				(h.get_node(nm) as GeometryInstance3D).visible = false
 	for i in range(_smoulders.size() - 1, -1, -1):
 		var sm: Array = _smoulders[i]
@@ -2657,7 +2657,7 @@ func plume(p: Vector3, size: float) -> void:
 	pick[2] = emit * lerpf(0.65, 1.1, strength)
 	pick[3] = life
 	var fx := Settings.fx_mult()
-	for key in ["col", "haze"]:
+	for key: String in ["col", "haze"]:
 		var ps: GeometryInstance3D = node.get_meta(key)
 		ps.visible = true
 		if key == "col":

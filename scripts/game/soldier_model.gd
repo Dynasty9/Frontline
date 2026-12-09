@@ -7,6 +7,10 @@ extends Node3D
 
 const H0 := 0.95
 
+## (the skinned man's feet find the ground with this, unless he's standing
+## higher than ALOFT over it: then they stand where he stands)
+var _ground_fn: Callable
+const ALOFT := 0.6
 var skinned: SkinnedRifleman
 ## The battle a model belongs to when no Soldier carries it (a vehicle's
 ## gunner): set before build() and it may wear the skinned character too.
@@ -238,7 +242,7 @@ func build(utype: String, team: int, seed: int) -> void:
 				Res.mi(gun, Res.box(Vector3(0.035, 0.1, 0.045)), Res.mat(dark), Vector3(0, -0.085, 0.04), Vector3(-0.3, 0, 0), false)
 				Res.mi(gun, Res.box(Vector3(0.1, 0.11, 0.13)), Res.mat(pack), Vector3(-0.02, -0.11, -0.1), Vector3.ZERO, false)
 				Res.mi(gun, Res.box(Vector3(0.025, 0.06, 0.12)), Res.mat(dark), Vector3(0.04, 0.04, -0.3), Vector3.ZERO, false)
-			for sx in [-0.02, 0.02]:  # bipod, folded under the barrel
+			for sx: float in [-0.02, 0.02]:  # bipod, folded under the barrel
 				Res.mi(gun, Res.box(Vector3(0.011, 0.011, 0.3)), Res.mat(dark), Vector3(sx, -0.04, -0.5), Vector3.ZERO, false)
 		"pistol":
 			look = "op"
@@ -278,7 +282,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		elif team == 0:
 			# AT4: the fibreglass tube, its shock-absorbing end caps, sight and trigger
 			Res.mi(tube, Res.cyl(0.042, 0.042, 1.0, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-			for z in [-0.48, 0.48]:
+			for z: float in [-0.48, 0.48]:
 				Res.mi(tube, Res.cyl(0.05, 0.05, 0.07, 12), Res.mat(tcol.darkened(0.25)), Vector3(0, 0, z), Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.box(Vector3(0.025, 0.05, 0.06)), Res.mat(dark), Vector3(0, 0.06, -0.12), Vector3.ZERO, false)
 			Res.mi(tube, Res.box(Vector3(0.03, 0.06, 0.04)), Res.mat(dark), Vector3(0, -0.065, 0.02), Vector3.ZERO, false)
@@ -288,7 +292,7 @@ func build(utype: String, team: int, seed: int) -> void:
 			Res.mi(tube, Res.cyl(0.026, 0.026, 0.95, 10), Res.mat(dark), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.036, 0.036, 0.24, 10), Res.mat(wood), Vector3(0, 0, -0.04), Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.05, 0.03, 0.14, 10), Res.mat(dark), Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0), false)
-			for z in [-0.12, 0.08]:
+			for z: float in [-0.12, 0.08]:
 				Res.mi(tube, Res.box(Vector3(0.025, 0.08, 0.035)), Res.mat(wood), Vector3(0, -0.06, z), Vector3(-0.2, 0, 0), false)
 			Res.mi(tube, Res.box(Vector3(0.025, 0.04, 0.08)), Res.mat(dark), Vector3(-0.04, 0.04, -0.06), Vector3.ZERO, false)
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.12, 10), Res.mat(Color(0.3, 0.33, 0.24)), Vector3(0, 0, -0.54), Vector3(PI / 2, 0, 0), false)
@@ -302,7 +306,7 @@ func build(utype: String, team: int, seed: int) -> void:
 	stretcher = Node3D.new()
 	root.add_child(stretcher)
 	Res.mi(stretcher, Res.box(Vector3(0.62, 0.04, 2.0)), Res.mat(Color(0.35, 0.38, 0.28)), Vector3.ZERO)
-	for x in [-0.33, 0.33]:
+	for x: float in [-0.33, 0.33]:
 		Res.mi(stretcher, Res.box(Vector3(0.04, 0.04, 2.5)), Res.mat(Color(0.5, 0.45, 0.35)), Vector3(x, 0, 0), Vector3.ZERO, false)
 	stretcher.visible = false
 	# the weapons and carried kit go from flat colours onto the shared surfaces
@@ -312,13 +316,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	# (and where on the bolt of cloth his uniform was cut from: each man's
 	# camouflage falls differently on him)
 	var cut := Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
-	for j in [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, gun, pistol, tube, back_item, stretcher, medical_pack, medical_band]:
-		if j:
-			Mats.merge_static(j, [], false, false, true)
-			if not Mats.per_material:
-				for c in j.get_children():
-					if c is MeshInstance3D:
-						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
+	# (a man who'll wear the animated character keeps none of the body built
+	# here but its joints, and the kit carried over onto the character: only
+	# that kit is merged. Merging the rest only to throw it away was half of
+	# what bringing a man up close cost, a stutter of its own as each squad
+	# came near the camera.)
+	var skin_role := not is_crew and not bearer and has_gun and look != "op"
+	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
+	var will_skin := use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
+	var body_joints := [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, pistol, stretcher]
+	var kit_joints := [gun, tube, back_item, medical_pack, medical_band]
+	if will_skin and utype == "rifleman":
+		body_joints.append(gun)  # (he keeps the character's own carbine)
+		kit_joints.erase(gun)
+	_merge_joints(kit_joints if will_skin else body_joints + kit_joints, cut)
 	# the flat colours left (the uniform, the face, the kit not on the shared
 	# surfaces) read the light probes too: a man in a room, an alley or a wood
 	# takes its dim, tinted ambient, not the open sky's (the distant men's baked
@@ -331,10 +343,7 @@ func build(utype: String, team: int, seed: int) -> void:
 	# its back. Crews (in their vehicles' hatches and seats), stretcher
 	# bearers (no weapon to hold) and the drone operator (a pistol and a
 	# tablet) stay as they're built here.
-	var skin_role := not is_crew and not bearer and has_gun and look != "op"
-	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
-	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
-	if use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty():
+	if will_skin:
 		skinned = SkinnedRifleman.new()
 		skinned.model_asset = InfantryAssets.gameplay_model
 		add_child(skinned)
@@ -345,7 +354,8 @@ func build(utype: String, team: int, seed: int) -> void:
 		skinned.side_key = Mats.man_key(team)
 		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
-			skinned.ground_height = skin_world.ground_y
+			_ground_fn = skin_world.ground_y
+			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
 				var driver := load("res://scripts/game/rifle_animation_controller.gd")
@@ -375,6 +385,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
+			_merge_joints(body_joints, cut)  # (drawn as built after all)
 	Mats.for_man = was_man
 	Mats.for_team = was_team
 
@@ -482,6 +493,18 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 	return k
 
 
+## One mesh per joint (a surface per material), each with where on the bolt
+## of cloth his uniform was cut from (`cut`).
+func _merge_joints(joints: Array, cut: Vector3) -> void:
+	for j: Node3D in joints:
+		if j:
+			Mats.merge_static(j, [], false, false, true)
+			if not Mats.per_material:
+				for c: Node in j.get_children():
+					if c is MeshInstance3D:
+						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
+
+
 ## A part of the model on one of the shared surfaces, tinted to `col`.
 func _p(parent: Node3D, mesh: Mesh, kind: String, col: Color, pos := Vector3.ZERO, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -559,7 +582,7 @@ func _body(k: Dictionary) -> void:
 	var pk: String = k.pants_kind
 	_p(hips, BodyMesh.loft(_rings(PELVIS, 0.0, 2.4), 12), pk, pants)
 	_p(torso, BodyMesh.loft(_rings(TORSO, 0.0, 2.3), 12), tk, top)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var th: Node3D = thigh_l if side < 0.0 else thigh_r
 		var sh: Node3D = shin_l if side < 0.0 else shin_r
 		_p(th, Res.sphere(0.094, 10), pk, pants)
@@ -625,10 +648,10 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 	# the cummerbund: a soft band round his ribs under the plates
 	_p(torso, BodyMesh.loft([_at(TORSO, 0.2, 0.026, 2.4), _at(TORSO, 0.3, 0.03, 2.4)], 14), "canvas_l", ar.darkened(0.08))
 	# webbing: shoulder straps over the vest, magazine pouches, an admin pouch
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(torso, Res.box(Vector3(0.05, 0.026, 0.27)), "webbing", web, Vector3(sx * 0.115, 0.578, 0.0))
 		_p(torso, Res.box(Vector3(0.045, 0.2, 0.016)), "webbing", web, Vector3(sx * 0.112, 0.47, -0.158), Vector3(-0.12, 0, 0))
-	for x in [-0.1, 0.0, 0.1]:
+	for x: float in [-0.1, 0.0, 0.1]:
 		_p(torso, Res.box(Vector3(0.082, 0.12, 0.05)), "canvas_l", pouch, Vector3(x, 0.3, -0.17))
 		_p(torso, Res.box(Vector3(0.088, 0.03, 0.058)), "canvas_l", pouch.darkened(0.15), Vector3(x, 0.365, -0.172))
 	_p(torso, Res.box(Vector3(0.15, 0.07, 0.035)), "canvas_l", pouch, Vector3(0, 0.45, -0.177), Vector3(0.12, 0, 0))
@@ -641,7 +664,7 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 			pack_root = medical_pack
 		_p(pack_root, Res.box(Vector3(0.27, 0.3, 0.11)), "canvas_l", pouch, Vector3(0, 0.37, 0.192))
 		_p(pack_root, Res.box(Vector3(0.26, 0.06, 0.12)), "canvas_l", pouch.darkened(0.1), Vector3(0, 0.535, 0.192), Vector3(-0.1, 0, 0))
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_p(pack_root, Res.box(Vector3(0.04, 0.16, 0.08)), "canvas_l", pouch.darkened(0.1), Vector3(sx * 0.155, 0.33, 0.2))
 		if medic:
 			_p(pack_root, Res.box(Vector3(0.1, 0.1, 0.012)), "plain", Color(0.8, 0.79, 0.74), Vector3(0, 0.38, 0.25))
@@ -654,7 +677,7 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 	# the belt and its buckle, pouches round it
 	_p(hips, BodyMesh.loft([_rg(0.03, 0.177, 0.115, 0.122, 2.4), _rg(0.09, 0.169, 0.109, 0.114, 2.4)], 14), "webbing", web)
 	_p(hips, Res.box(Vector3(0.07, 0.052, 0.02)), "gunmetal", Color(0.32, 0.32, 0.3), Vector3(0, 0.06, -0.118))
-	for a in [-1.2, 1.2, 2.45, -2.45]:
+	for a: float in [-1.2, 1.2, 2.45, -2.45]:
 		_p(hips, Res.box(Vector3(0.07, 0.09, 0.045)), "canvas_l", pouch, Vector3(sin(a) * 0.185, 0.045, cos(a) * 0.13), Vector3(0, a, 0))
 	# a dump pouch hanging off the belt on the right thigh
 	_p(thigh_r, Res.box(Vector3(0.05, 0.13, 0.11)), "canvas_l", pouch.darkened(0.05), Vector3(0.105, -0.1, 0.01), Vector3(0, 0, 0.05))
@@ -685,16 +708,16 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 	else:
 		# a chest rig: a panel across the front with four AK magazine pouches
 		_p(torso, BodyMesh.plate([_at(TORSO, 0.22, 0.03, 2.3), _at(TORSO, 0.4, 0.03, 2.3)], -PI * 0.86, -PI * 0.14, 10, 0.03), "canvas_l", rig)
-		for x in [-0.12, -0.04, 0.04, 0.12]:
+		for x: float in [-0.12, -0.04, 0.04, 0.12]:
 			var z := _front(_at(TORSO, 0.32, 0.03, 2.3), x) - 0.022
 			_p(torso, Res.box(Vector3(0.07, 0.14, 0.05)), "canvas_l", pouch, Vector3(x, 0.32, z), Vector3(0, x * 1.4, 0))
 			_p(torso, Res.box(Vector3(0.074, 0.028, 0.056)), "canvas_l", pouch.darkened(0.12), Vector3(x, 0.39, z - 0.002), Vector3(0, x * 1.4, 0))
 		# its straps over the shoulders, crossing at the back
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_p(torso, Res.box(Vector3(0.045, 0.024, 0.26)), "webbing", web, Vector3(sx * 0.105, 0.592, 0))
 			_p(torso, Res.box(Vector3(0.04, 0.42, 0.02)), "webbing", web, Vector3(0, 0.4, 0.124), Vector3(0, 0, sx * 0.6))
 	# breast pockets with button-down flaps
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * 0.09
 		var z := _front(_at(TORSO, 0.47, 0.0, 2.3), x)
 		_p(torso, Res.box(Vector3(0.08, 0.09, 0.02)), tk, top.darkened(0.04), Vector3(x, 0.465, z - 0.004), Vector3(0.12, sx * 0.35, 0))
@@ -732,7 +755,7 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 func _kit_crew(k: Dictionary) -> void:
 	var vest: Color = (k.armor as Color).darkened(0.1)
 	_p(torso, BodyMesh.loft([_at(TORSO, 0.2, 0.02, 2.5), _at(TORSO, 0.36, 0.024, 2.5), _at(TORSO, 0.47, 0.022, 2.5), _rg(0.54, 0.18, 0.13, 0.126, 2.5)], 12), "canvas_l", vest)
-	for x in [-0.08, 0.08]:
+	for x: float in [-0.08, 0.08]:
 		_p(torso, Res.box(Vector3(0.08, 0.1, 0.04)), "canvas_l", vest.darkened(0.1), Vector3(x, 0.3, _front(_at(TORSO, 0.3, 0.022, 2.5), x) - 0.012))
 	_p(hips, BodyMesh.loft([_rg(0.03, 0.176, 0.115, 0.122, 2.4), _rg(0.085, 0.168, 0.109, 0.114, 2.4)], 14), "webbing", k.web)
 	_p(thigh_r, Res.box(Vector3(0.05, 0.16, 0.1)), "webbing", k.web, Vector3(0.106, -0.17, 0.01), Vector3(0, 0, 0.05))
@@ -812,12 +835,12 @@ func _face(k: Dictionary, mask := false, mask_col := Color.BLACK) -> void:
 	_p(head, BodyMesh.loft([_rg(-0.05, 0.054, 0.05, 0.054, 2.0, 0.0, 0.008), _rg(0.05, 0.05, 0.048, 0.05, 2.0, 0.0, 0.008)], 10), kind, col)
 	_p(head, BodyMesh.loft(_rings(HEAD, 0.0, 2.15), 14), kind, col)
 	_p(head, Res.box(Vector3(0.024, 0.05, 0.03)), kind, col, Vector3(0, 0.11, -0.097), Vector3(-0.32, 0, 0))
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.sphere(0.028, 6), kind, col, Vector3(sx * 0.086, 0.122, 0.012), Vector3.ZERO, Vector3(0.5, 1.0, 0.8))
 	if mask:
 		_p(head, BodyMesh.plate([_at(HEAD, 0.122, 0.005, 2.15), _at(HEAD, 0.153, 0.005, 2.15)], -PI * 0.78, -PI * 0.22, 8, 0.012), "skin", skin)
 	var brow := mask_col.lightened(0.04) if mask else skin.darkened(0.12)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		# the brow juts over the eyes and draws down to the nose: the squint
 		_p(head, Res.box(Vector3(0.062, 0.02, 0.026)), kind, brow, Vector3(sx * 0.036, 0.156, -0.089), Vector3(0, -sx * 0.32, sx * 0.14))
 		_p(head, Res.box(Vector3(0.03, 0.011, 0.01)), "plain_dark", Color(0.05, 0.045, 0.04), Vector3(sx * 0.036, 0.137, -0.087), Vector3(0, -sx * 0.32, -sx * 0.08))
@@ -844,7 +867,7 @@ func _headset() -> void:
 func _goggles(xf: Transform3D, strap: bool) -> void:
 	var d := Color(0.08, 0.08, 0.08)
 	var b := xf.basis
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var c := xf * Vector3(sx * 0.04, 0, -0.004)
 		var mi := _p(head, Res.cyl(0.033, 0.033, 0.03, 10), "rubber", d, c)
 		mi.basis = b * Basis(Vector3.RIGHT, PI / 2)
@@ -880,7 +903,7 @@ func _helmet(k: Dictionary, goggles_up: bool) -> void:
 	_p(head, BodyMesh.loft([_rg(0.168, 0.112, 0.12, 0.128, 2.1, 0, 0.008), _rg(0.19, 0.109, 0.117, 0.125, 2.1, 0, 0.008)], 16), "webbing", k.web, off, rot)
 	if goggles_up:
 		_goggles(Transform3D(b, off + b * Vector3(0, 0.2, -0.112)), false)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.box(Vector3(0.012, 0.024, 0.11)), "armor", hc.darkened(0.12), off + b * Vector3(sx * 0.113, 0.165, 0.01), rot)
 
 
@@ -891,7 +914,7 @@ func _cvc(team: int) -> void:
 	_p(head, BodyMesh.loft([_rg(0.105, 0.102, 0.112, 0.124, 2.1, 0, 0.01), _rg(0.18, 0.104, 0.112, 0.124, 2.1, 0, 0.01), _rg(0.24, 0.084, 0.09, 0.102, 2.0, 0, 0.01),
 		_rg(0.272, 0.046, 0.05, 0.056, 2.0, 0, 0.01)], 14), "suit", c)
 	_p(head, BodyMesh.loft([_rg(0.15, 0.108, 0.118, 0.128, 2.1, 0, 0.01), _rg(0.18, 0.108, 0.118, 0.128, 2.1, 0, 0.01)], 14), "suit", c.darkened(0.25))
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.cyl(0.055, 0.055, 0.05, 10), "suit", c.darkened(0.15), Vector3(sx * 0.105, 0.115, 0.01), Vector3(0, 0, PI / 2))
 	_p(head, Res.box(Vector3(0.01, 0.01, 0.11)), "plain_dark", Color(0.09, 0.09, 0.09), Vector3(-0.098, 0.075, -0.06), Vector3(0.3, 0.5, 0))
 	_p(head, Res.sphere(0.014, 6), "plain_dark", Color(0.09, 0.09, 0.09), Vector3(-0.05, 0.066, -0.095))
@@ -924,7 +947,7 @@ func _watch_cap(c: Color) -> void:
 func _ushanka(c: Color) -> void:
 	_p(head, BodyMesh.loft([_at(HEAD, 0.17, 0.016, 2.2), _rg(0.24, 0.098, 0.104, 0.11, 2.4, 0, 0.01), _rg(0.282, 0.092, 0.098, 0.104, 2.6, 0, 0.01)], 14), "suit", c.darkened(0.25))
 	_p(head, BodyMesh.loft([_at(HEAD, 0.14, 0.036, 2.2), _at(HEAD, 0.2, 0.04, 2.2), _rg(0.215, 0.112, 0.124, 0.132, 2.2, 0, 0.006)], 14), "suit", c)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.box(Vector3(0.026, 0.075, 0.1)), "suit", c, Vector3(sx * 0.108, 0.24, 0.012), Vector3(0, 0, -sx * 0.18))
 
 
@@ -979,7 +1002,7 @@ static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, f
 	var hz := -0.15 - hg * 0.5
 	Res.mi(g, Res.box(Vector3(0.046, 0.046, hg)), Res.mat(furn), Vector3(0, 0.02, hz), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.02, 0.012, hg)), Res.mat(steel), Vector3(0, 0.049, hz), Vector3.ZERO, false)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		Res.mi(g, Res.box(Vector3(0.012, 0.02, hg * 0.8)), Res.mat(steel), Vector3(sx * 0.028, 0.02, hz), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.026, 0.075, 0.03)), Res.mat(furn), Vector3(0, -0.04, fore_z), Vector3(0.1, 0, 0), false)
 	if not short:
@@ -1511,6 +1534,12 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 	_apply(dt, k)
 	if skinned:
 		skinned.ground_y = global_position.y
+		# Up on a tower's gallery, a catwalk, a roof or an upper floor, the
+		# ground his feet look for is under him, not the earth far below: reaching
+		# for it sank him through the floor. (One ground read a frame, near men only.)
+		if _ground_fn.is_valid():
+			var aloft := global_position.y - float(_ground_fn.call(global_position)) > ALOFT
+			skinned.ground_height = Callable() if aloft else _ground_fn
 		if posture != Soldier.Post.CROUCH: skinned.kneel_weight = 0.0
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.

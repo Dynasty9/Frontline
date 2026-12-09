@@ -7,7 +7,9 @@ extends MeshInstance3D
 ## the missile's end is still in the air. The wire is a quarter of a millimetre
 ## thick and invisible but where it catches the sun: a glint that runs along it
 ## as the eye moves, the way a spider's thread shows. Cut when the missile
-## goes, it lies across the field for a while after.
+## goes, it lies across the field for a few seconds after and is gone: no
+## more than MAX_LYING of them at once (the oldest go early), and none outlives
+## MAX_AGE even if its missile was never seen to go.
 ##
 ## Drawn as two lines through points laid down where the tail was, each one
 ## falling from where it was laid at the speed a wire that light falls through
@@ -18,8 +20,10 @@ extends MeshInstance3D
 const STEP := 0.75  # m of flight between points laid
 const FALL := 1.4  # m/s: how fast a loose length of it drifts down
 const SLACK := 0.2  # s it hangs where it was laid before it starts down (paid out with a little tension)
-const LIE := 28.0  # s it lies there once cut
-const FADE := 6.0  # s over which it goes, at the end of that
+const LIE := 14.0  # s it lies there once cut
+const FADE := 4.0  # s over which it goes, at the end of that
+const MAX_LYING := 10  # cut wires lying about at once: past that the oldest fades out early
+const MAX_AGE := 60.0  # s: no wire is left out longer, cut or not (a missile lost from view never cuts its own)
 const GAP := 0.035  # m between the two wires as they leave the bobbins
 const KINK := 0.22  # how far each length of it turns off the line (radians, about)
 
@@ -55,6 +59,7 @@ void fragment() {
 """
 
 static var _mat: ShaderMaterial
+static var _lying: Array[GuideWire] = []  # cut wires still out, oldest first
 
 var world: World
 var _laid := PackedVector3Array()  # where each point was laid
@@ -64,7 +69,7 @@ var _side := PackedVector3Array()  # which way the two wires part there
 var _kink := PackedVector3Array()  # how the crinkled wire turns off its line there
 var _tail := Vector3.INF  # the missile's tail, the live end, while it flies
 var _t := 0.0
-var _cut_t := -1.0
+var _cut_t := INF  # when it was cut (INF: still paying out)
 var _im := ImmediateMesh.new()
 var _still := false  # (all of it down and the missile gone: nothing left to move)
 
@@ -90,7 +95,7 @@ func start(w: World, at: Vector3) -> void:
 
 ## The missile's tail is at `tail`: lay another point if it has come far enough.
 func pay_out(tail: Vector3) -> void:
-	if _cut_t >= 0.0:
+	if _cut_t < INF:
 		return
 	_tail = tail
 	# (however far a frame carries it: a point every STEP along the way it came)
@@ -104,12 +109,24 @@ func pay_out(tail: Vector3) -> void:
 
 ## The missile has gone at `at`: the wire parts there and lies where it falls.
 func cut(at: Vector3) -> void:
-	if _cut_t >= 0.0:
+	if _cut_t < INF:
 		return
 	if at.distance_to(_laid[_laid.size() - 1]) > 0.3:
 		_lay(at)
 	_tail = Vector3.INF
 	_cut_t = _t
+	_lying.append(self)
+	# (a long fight with missiles going all the time: the oldest still lying fade now)
+	var over := _lying.size() - MAX_LYING
+	for i in _lying.size():
+		if over <= 0:
+			break
+		var old := _lying[i]
+		if old == self:
+			continue
+		if old._t - old._cut_t < LIE - FADE:
+			old._cut_t = old._t - (LIE - FADE)
+		over -= 1  # (fading already, or from now)
 
 
 func _lay(p: Vector3) -> void:
@@ -142,9 +159,12 @@ func _point(i: int) -> Vector3:
 func _process(dt: float) -> void:
 	_t += dt
 	var a := 1.0
-	if _cut_t >= 0.0:
+	if _t > MAX_AGE and _cut_t == INF:
+		cut(_laid[_laid.size() - 1])
+	if _cut_t < INF:
 		var gone := _t - _cut_t
 		if gone > LIE:
+			_lying.erase(self)
 			queue_free()
 			return
 		a = clampf((LIE - gone) / FADE, 0.0, 1.0)
@@ -152,7 +172,7 @@ func _process(dt: float) -> void:
 	if _still and a >= 1.0:
 		return
 	_build(a)
-	if _cut_t >= 0.0:
+	if _cut_t < INF:
 		_still = _t - _born[_born.size() - 1] - SLACK > _max_drop() / FALL
 
 
@@ -213,3 +233,8 @@ func _build(a: float) -> void:
 			prev = p
 			prev_k = k
 	_im.surface_end()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_lying.erase(self)

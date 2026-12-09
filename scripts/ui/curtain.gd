@@ -113,7 +113,7 @@ func brief(seed: int, what: String, lines: Array, op := "", story := "") -> void
 
 ## A tip with {action} put back as the key it's bound to now.
 static func _with_keys(t: String) -> String:
-	for id in ["attack_move", "smoke", "tactical", "manual"]:
+	for id: String in ["attack_move", "smoke", "tactical", "manual"]:
 		var k := Keys.label(id)
 		t = t.replace("{%s}" % id, k if k != "" else "Its key")
 	return t
@@ -245,7 +245,7 @@ func _draw_title(vs: Vector2) -> void:
 	var dy := ry - dot.y
 	if ring > 0.02 and front > absf(dy):
 		var gx := sqrt(front * front - dy * dy)
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			var x: float = vs.x * 0.5 + side * gx
 			if x > rx and x < rx + rw:
 				for i in 6:

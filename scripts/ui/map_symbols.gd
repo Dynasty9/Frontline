@@ -132,7 +132,7 @@ static func glyph_vec(ci: CanvasItem, kind: String, c: Vector2, r: float, col: C
 	match kind:
 		"fire":
 			ci.draw_arc(c, s * 0.55, 0.0, TAU, 16, k, lw, true)
-			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 				ci.draw_line(c + d * s * 0.3, c + d * s * 1.0, k, lw, true)
 		"supp", "pinned":
 			var n := 2 if kind == "supp" else 3
@@ -202,7 +202,7 @@ static func glyph_vec(ci: CanvasItem, kind: String, c: Vector2, r: float, col: C
 		"drone":
 			ci.draw_line(c + Vector2(-0.7, -0.7) * s, c + Vector2(0.7, 0.7) * s, k, lw, true)
 			ci.draw_line(c + Vector2(-0.7, 0.7) * s, c + Vector2(0.7, -0.7) * s, k, lw, true)
-			for d3 in [Vector2(-0.7, -0.7), Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7)]:
+			for d3: Vector2 in [Vector2(-0.7, -0.7), Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7)]:
 				ci.draw_arc(c + d3 * s, s * 0.3, 0.0, TAU, 10, k, lw * 0.8, true)
 		"melee":
 			MapSymbols.poly(ci, PackedVector2Array([c + Vector2(0.85, -0.85) * s, c + Vector2(0.15, 0.05) * s, c + Vector2(-0.05, -0.15) * s]), k)
@@ -344,7 +344,7 @@ static func build_atlas(parent: Node, k := 1) -> void:
 	atlas_k = k
 	var keys := []
 	for f in [true, false]:
-		for t in [0, 1, -1]:
+		for t: int in [0, 1, -1]:
 			for g in NATO_GLYPHS:
 				for subtle in [false, true]:
 					keys.append(["n", f, t, g, subtle])
@@ -372,7 +372,7 @@ static func build_atlas(parent: Node, k := 1) -> void:
 		else:
 			_cells[_glyph_key(it[1], it[2])] = r
 	# the texture is ready once the viewport has drawn
-	parent.get_tree().process_frame.connect(func():
+	parent.get_tree().process_frame.connect(func() -> void:
 		if is_instance_valid(vp) and vp == _atlas_vp:
 			atlas = vp.get_texture(), CONNECT_ONE_SHOT)
 

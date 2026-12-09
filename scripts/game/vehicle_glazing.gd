@@ -9,7 +9,7 @@ static var _panes := {}
 ## The rubber seal round the pane is one moulded frame, chamfered front and
 ## back along its edges as its four separate strips were. The pane's own
 ## edges sit inside it, so an opaque pane is just its two faces.
-static func rectangle(k: VehicleModels, parent: Node3D, size: Vector2, pos: Vector3, rot: Vector3, clear := false, col = null, thickness := 0.02) -> Variant:
+static func rectangle(k: VehicleModels, parent: Node3D, size: Vector2, pos: Vector3, rot: Vector3, clear := false, col: Variant = null, thickness := 0.02) -> Variant:
 	var border := minf(0.025, minf(size.x, size.y) * 0.08)
 	k._add(parent, _frame(size, border, thickness + 0.015), "rubber", null, pos, rot, Vector3.ONE, false)
 	if clear:
@@ -137,7 +137,7 @@ static func _quad(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b:
 	VehicleProfiles._tri(vs, ns, a, c, d, normal, normal, normal, normal)
 
 
-static func quad(k: VehicleModels, parent: Node3D, _key: String, corners: Array, inside: Vector3, region: Rect2, lift: float, thickness: float, mat: String, col = null, clear := false) -> Variant:
+static func quad(k: VehicleModels, parent: Node3D, _key: String, corners: Array, inside: Vector3, region: Rect2, lift: float, thickness: float, mat: String, col: Variant = null, clear := false) -> Variant:
 	var surface := VehicleSurface.quad(corners, inside)
 	var outline := PackedVector2Array([region.position, Vector2(region.end.x, region.position.y), region.end, Vector2(region.position.x, region.end.y)])
 	if mat == "glass":
@@ -147,7 +147,7 @@ static func quad(k: VehicleModels, parent: Node3D, _key: String, corners: Array,
 
 ## Arbitrary fitted pane: the seal and retaining lip follow its actual outline.
 ## Clear is still opt-in, and uses the existing wreck/near/far glass contract.
-static func polygon(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, clear := false, col = null, thickness := 0.02, divisions := 0, lift := 0.0, authored_mesh: Mesh = null) -> Variant:
+static func polygon(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, clear := false, col: Variant = null, thickness := 0.02, divisions := 0, lift := 0.0, authored_mesh: Mesh = null) -> Variant:
 	var shortest := INF
 	for i in outline.size():
 		shortest = minf(shortest, surface.point(outline[i]).distance_to(surface.point(outline[(i + 1) % outline.size()])))

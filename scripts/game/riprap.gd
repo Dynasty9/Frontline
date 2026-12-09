@@ -141,7 +141,7 @@ func _fords() -> void:
 			var b := pts[mini(near + 1, pts.size() - 1)]
 			var along := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 			var across := Vector3(along.z, 0.0, -along.x)
-			for s in [-1.0, 1.0]:
+			for s: float in [-1.0, 1.0]:
 				_add(f + across * hw * s, 7.0, FORD)
 
 
@@ -169,7 +169,7 @@ func _bridges() -> void:
 			var end: Vector3 = a if k == 0 else b
 			var out := along if k == 0 else -along  # (from the end out over the water)
 			_add(end + out * 2.0, hw + 5.0, ABUTMENT)
-			for s in [-1.0, 1.0]:
+			for s: float in [-1.0, 1.0]:
 				_add(end + out * 3.0 + across * (hw + 6.0) * s, 8.0, ABUTMENT)
 
 

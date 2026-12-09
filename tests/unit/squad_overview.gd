@@ -5,7 +5,7 @@ func test_squad_overview_caches_live_wounded_and_lost_status_without() -> void:
 	hud.world = world
 	var overlay := HudOverlay.new()
 	overlay.hud = hud
-	var members := []
+	var members: Array[Soldier] = []
 	for i in 4:
 		var s := Soldier.new()
 		s.sid = 7
