@@ -49,6 +49,7 @@ var _blocked := PackedByteArray()
 var _wash := PackedFloat32Array()  # the helipads, for the grass round them (wash_at)
 var _bounds := {}  # local terrain heights for chunks still waiting to be built
 var _built := {}  # Vector2i -> Array of nodes
+var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
 
@@ -206,6 +207,8 @@ func _exit_tree() -> void:
 
 
 func _start_rebuild() -> void:
+	var was_level := level
+	var was_wildlife := _wildlife_level
 	level = int(Settings.get_v("grass"))
 	_wildlife_level = int(Settings.get_v("wildlife"))
 	_shrub_noise.seed = int(atmo.world.settings.get("seed", 1)) + 219
@@ -215,6 +218,15 @@ func _start_rebuild() -> void:
 		_task = -1
 	# The forest floor remains visible with grass disabled.
 	_job = _blocked_job()
+	if level > 0 and level == was_level and _wildlife_level == was_wildlife and not _built.is_empty() and _roads_img != null:
+		# (the same grass on ground that changed here and there, a supply
+		# route's or a new building's worth: the job finds which of the
+		# chunks standing it changed, and only those are made again)
+		_job.old_blocked = _blocked
+		_job.old_wear = _wear
+		_job.old_canopy = canopy_img.get_data() if canopy_img != null else PackedByteArray()
+		_job.old_roads = _roads_img.get_data()
+		_job.cells.assign(_built.keys())
 	# (the first view's too: on the main thread its quarter of a second was
 	# the battle's worst stutter, five seconds in; the grass comes up a few
 	# frames later instead)
@@ -226,26 +238,50 @@ func _start_rebuild() -> void:
 
 
 ## Where grass can't grow is worked out: the old chunks go and the new ones
-## queue up, the nearest the camera first.
+## queue up, the nearest the camera first. (Worked out again for ground that
+## changed, the chunks it didn't touch stay, and the ones it did stand till
+## their new grass is made: the whole field thrown away at once was a
+## thousand nodes freed in a frame, and bare ground for a second or two.)
 func _lay_out() -> void:
+	var partial := _job.compared
+	var dirty := _job.dirty
 	_blocked = _job.blocked
 	_water = _job.water
 	_wash = _job.pads
 	canopy_img = Image.create_from_data(MapDims.N >> 1, MapDims.N >> 1, false, Image.FORMAT_R8, _job.canopy)
 	if is_instance_valid(_job.biome):
-		atmo.biome_tex.set_image(_job.biome)
+		# (after the first, the same kind of map: updated in place)
+		if _roads_img != null and _roads_img.get_width() == _job.biome.get_width() and _roads_img.get_format() == _job.biome.get_format() and _roads_img.has_mipmaps() == _job.biome.has_mipmaps():
+			atmo.biome_tex.update(_job.biome)
+		else:
+			atmo.biome_tex.set_image(_job.biome)
 		_roads_img = _job.biome
 	_wear = _job.wear
 	var wear_img := Image.create_from_data(MapDims.N, MapDims.N, false, Image.FORMAT_RGBA8, _wear)
 	if wear_tex == null:
 		wear_tex = ImageTexture.create_from_image(wear_img)
+		atmo.ground_mat.set_shader_parameter("ground_wear", wear_tex)
+		Mats.set_ground_wear(wear_tex)  # (the yards and pavements show it too)
+	elif wear_tex.get_width() == wear_img.get_width() and wear_tex.get_format() == wear_img.get_format():
+		wear_tex.update(wear_img)  # (the same texture: everything drawing it has it already)
 	else:
 		wear_tex.set_image(wear_img)
-	atmo.ground_mat.set_shader_parameter("ground_wear", wear_tex)
-	Mats.set_ground_wear(wear_tex)  # (the yards and pavements show it too)
 	atmo.ground_mat.set_shader_parameter("woodland_ready", woodland != null)
 	_job = null
-	_clear()
+	if not partial:
+		_clear()
+		return
+	_generation += 1  # (the chunks being placed from the old maps are placed again)
+	_in_flight.clear()
+	_placed.clear()
+	_running.clear()
+	_queue.clear()
+	_bounds.clear()
+	for c: Vector2i in dirty:
+		if _built.has(c):
+			_stale[c] = _built[c]
+			_built.erase(c)
+	_center = Vector2i(999999, 999999)  # (queued again from where the camera is: the changed ones and any not built)
 
 
 func _stream(pos: Vector3) -> void:
@@ -260,6 +296,9 @@ func _stream(pos: Vector3) -> void:
 			for node in _built[key]:
 				node.queue_free()
 			_built.erase(key)
+	for key: Vector2i in _stale.keys():
+		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
+			_free_stale(key)
 	var nc := int(HALF / CHUNK)
 	for x in range(maxi(-nc, center.x - REACH), mini(nc, center.x + REACH + 1)):
 		for z in range(maxi(-nc, center.y - REACH), mini(nc, center.y + REACH + 1)):
@@ -384,6 +423,7 @@ func _clear() -> void:
 			node.hide()
 			node.queue_free()
 	_built.clear()
+	_free_stale_all()
 	_queue.clear()
 	_generation += 1
 	_in_flight.clear()
@@ -391,6 +431,12 @@ func _clear() -> void:
 	_running.clear()
 	_center = Vector2i(999999, 999999)
 
+
+## What grass doesn't grow under (or a hand's breadth round).
+const CLEARS_GROUND := {"floor": true, "fob": true, "barracks": true, "factory": true, "medic_tent": true, "research": true,
+	"depot": true, "helipad": true, "bunker": true, "mortar_pit": true, "hmg_nest": true, "mg_nest": true, "at_post": true,
+	"tunnel": true, "house_wall": true, "tall_wall": true, "concrete_wall": true, "hesco": true, "barricade": true,
+	"ammo_cache": true, "wreck": true, "car": true, "crates": true, "bridge": true, "town": true}
 
 var _job: BlockedJob = null  # where grass can't grow, being worked out on a worker thread
 var _task := -1
@@ -410,8 +456,7 @@ func _blocked_job() -> BlockedJob:
 			continue
 		if st.skind == "tree":
 			j.trees.append(Vector3(st.position.x, 4.0 if st.variant == 1 else 7.0, st.position.z))
-		var big: bool = st.skind in ["floor", "fob", "barracks", "factory", "medic_tent", "research", "depot", "helipad", "bunker", "mortar_pit", "hmg_nest", "mg_nest", "at_post", "tunnel", "house_wall", "tall_wall", "concrete_wall", "hesco", "barricade", "ammo_cache", "wreck", "car", "crates", "bridge", "town"]
-		if big:
+		if CLEARS_GROUND.has(st.skind):
 			var cleared: Vector2 = st.foot + Vector2(0.4, 0.4)
 			if st.skind == "bunker":
 				# The two-metre earth bank buries plants beyond the building walls.
@@ -452,7 +497,8 @@ func _blocked_job() -> BlockedJob:
 	for t in 3:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
-	j.field_tracks = field_tracks(w, j.roads)
+	j.field_walls = field_walls(w)
+	j.town = _town_of(w)
 	j.aprons = GroundClutter.aprons(w)
 	return j
 
@@ -463,8 +509,19 @@ func _blocked_job() -> BlockedJob:
 ## same 45 degree heading, within a few metres of one another) make one track,
 ## on the side picked from where the line is.
 static func field_tracks(w, roads: Array = []) -> Array:
-	var walls := {}  # Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
-	var town: Rect2 = w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
+	return lay_field_tracks(field_walls(w), _town_of(w), roads)
+
+
+static func _town_of(w) -> Rect2:
+	return w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
+
+
+## The field walls out in the country, by the line they stand on (read off the
+## scenery on the main thread: lay_field_tracks does the rest anywhere).
+## Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
+static func field_walls(w) -> Dictionary:
+	var walls := {}
+	var town := _town_of(w)
 	for st in w.structures:
 		if st.gone or st.skind != "low_wall" or st.foot.x < 1.5:
 			continue
@@ -480,6 +537,14 @@ static func field_tracks(w, roads: Array = []) -> Array:
 		if not walls.has(key):
 			walls[key] = []
 		walls[key].append([t - foot, t + foot, p.dot(across)])
+	return walls
+
+
+## The tracks along the lines of `walls` (field_walls), clear of `roads` and
+## the town: data only, so it runs on the grass's worker (on the main thread,
+## checking each line against every road was a seventh of a second, a stutter
+## each time the sides' supply routes changed).
+static func lay_field_tracks(walls: Dictionary, town: Rect2, roads: Array) -> Array:
 	# A line is the walls along it that follow on with no more than a gateway
 	# between them: two fields' walls that happen to share a line a long way
 	# apart are two lines (one track across the map between them would cross
@@ -635,6 +700,21 @@ static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: i
 
 ## Whether every one of `points` is at least `reach` from all of `roads`
 ## (PackedVector3Array polylines).
+## Whether a square `size` texels across at (x0, z0) differs between two maps
+## `width` texels across, `bpp` bytes a texel (clipped to the map).
+static func region_differs(a: PackedByteArray, b: PackedByteArray, width: int, bpp: int, x0: int, z0: int, size: int) -> bool:
+	var xa := clampi(x0, 0, width)
+	var xb := clampi(x0 + size, 0, width)
+	if xb <= xa:
+		return false
+	for z in range(maxi(0, z0), mini(width, z0 + size)):
+		var i := (z * width + xa) * bpp
+		var j := (z * width + xb) * bpp
+		if a.slice(i, j) != b.slice(i, j):
+			return true
+	return false
+
+
 static func _road_clear(roads: Array, points: Array, reach: float) -> bool:
 	for poly: PackedVector3Array in roads:
 		for i in poly.size() - 1:
@@ -657,10 +737,21 @@ class BlockedJob:
 	var riprap := PackedByteArray()  # the banks' stone (TerrainMap.riprap): no meadow grows up through it
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
+	var field_walls := {}  # Grass.field_walls, laid out into field_tracks on the worker
+	var town := Rect2()
 	var field_tracks: Array = []  # PackedVector3Array: Grass.field_tracks
 	var aprons: Array = []  # what spreads debris round its foot (GroundClutter.aprons)
 	var pads := PackedFloat32Array()  # the helipads (Grass.wash_at)
 	var blocked := PackedByteArray()
+	## (laid out again) the maps the standing chunks were placed from, and
+	## those chunks: `dirty` gets the ones whose ground changed
+	var old_blocked := PackedByteArray()
+	var old_wear := PackedByteArray()
+	var old_canopy := PackedByteArray()
+	var old_roads := PackedByteArray()
+	var cells: Array[Vector2i] = []
+	var compared := false
+	var dirty := {}
 	## What wear and litter has marked the ground, a texel a metre (the ground
 	## shader draws it): red how near a field track's middle (as road_field's),
 	## green and blue the debris round the buildings (GroundClutter.paint).
@@ -719,6 +810,7 @@ class BlockedJob:
 					var index := z * n + x
 					canopy[index] = mini(255, canopy[index] + int(weight * 215.0))
 		wear.resize(MapDims.N * MapDims.N * 4)
+		field_tracks = Grass.lay_field_tracks(field_walls, town, roads)
 		if not field_tracks.is_empty():
 			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
 			for i in MapDims.N * MapDims.N:
@@ -732,6 +824,28 @@ class BlockedJob:
 			if not pads.is_empty():
 				field = Grass.wash_field(field, pads, biome.get_width())
 			biome = Grass.pack_biome(biome, Image.create_from_data(n, n, false, Image.FORMAT_R8, canopy), field)
+		if not cells.is_empty() and is_instance_valid(biome):
+			_compare()
+
+	## Which of `cells` stand on ground that's changed since they were placed
+	## (a chunk and a couple of metres round it, in every map a chunk reads).
+	func _compare() -> void:
+		var roads_now := biome.get_data()
+		if old_blocked.size() != blocked.size() or old_wear.size() != wear.size() or old_canopy.size() != canopy.size() or old_roads.size() != roads_now.size():
+			return  # (not the same maps: all of it again)
+		var n := MapDims.N
+		var rw := biome.get_width()
+		var half := n * 0.5
+		for c: Vector2i in cells:
+			var x0 := c.x * int(Grass.CHUNK) - 2
+			var z0 := c.y * int(Grass.CHUNK) - 2
+			var size := int(Grass.CHUNK) + 4
+			if Grass.region_differs(old_blocked, blocked, n, 1, x0 + n / 2, z0 + n / 2, size) \
+					or Grass.region_differs(old_wear, wear, n, 4, x0 + n / 2, z0 + n / 2, size) \
+					or Grass.region_differs(old_canopy, canopy, n >> 1, 1, (x0 + n / 2) >> 1, (z0 + n / 2) >> 1, (size >> 1) + 1) \
+					or Grass.region_differs(old_roads, roads_now, rw, 4, floori((x0 + half) / n * rw), floori((z0 + half) / n * rw), ceili(float(size) / n * rw) + 1):
+				dirty[c] = true
+		compared = true
 
 	## A cell's say from the water's mask (R depth, G shore, B sea, A water).
 	func _shore(i: int, x: int, z: int) -> void:
@@ -1113,6 +1227,21 @@ func _finish(job: ChunkJob) -> void:
 	if absi(c.x - _center.x) > REACH + 2 or absi(c.y - _center.y) > REACH + 2:
 		return  # (the camera has gone on: queued again if it comes back)
 	_built[c] = _nodes_for(job)
+	_free_stale(c)
+
+
+func _free_stale(c: Vector2i) -> void:
+	if not _stale.has(c):
+		return
+	for node in _stale[c]:
+		node.hide()
+		node.queue_free()
+	_stale.erase(c)
+
+
+func _free_stale_all() -> void:
+	for c: Vector2i in _stale.keys():
+		_free_stale(c)
 
 
 ## A chunk placed and built at once, on the main thread (the tests).
