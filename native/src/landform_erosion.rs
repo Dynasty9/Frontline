@@ -66,7 +66,7 @@ impl LandformErosion {
             || heights.len() != cells
             || reserve.len() != cells
             || steps.len() != weights.len()
-            || starts.len() % 2 != 0
+            || !starts.len().is_multiple_of(2)
         {
             return PackedFloat32Array::new();
         }
