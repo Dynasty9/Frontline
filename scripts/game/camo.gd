@@ -342,7 +342,7 @@ uniform bool recolour_gear = false;
 uniform bool body = true;  // the body surface (cloth and vest), or the kit
 uniform bool print_digital = false;  // reuse the texture's own pixels
 uniform bool reprint = true;  // or leave the cloth's own print
-instance uniform vec2 camo_seed = vec2(0.0);
+instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
 // CLOUD_SHADOW
 
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }

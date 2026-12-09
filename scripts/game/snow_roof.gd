@@ -254,7 +254,7 @@ render_mode cull_disabled;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 """ + Mats.THAW_GLSL + SnowLie.GLSL + """
 // (the roof's own: how much it holds, warm or not; Structure._snow_roof, melt_snow)
-instance uniform vec4 snow_k = vec4(1.0, -1.0, 10000.0, 10000.0);
+instance uniform vec4 snow_k : instance_index(2) = vec4(1.0, -1.0, 10000.0, 10000.0);
 // CLOUD_SHADOW
 varying vec3 wpos;
 varying float ice;

@@ -1229,6 +1229,25 @@ func scenario(sname: String) -> void:
 					eng.order_demolish(span))
 			if OS.has_environment("FL_DEBUG_BRIDGE"):
 				print("BRIDGEBLOW bridge at x=%.1f" % cx)
+		"bridge_seize":
+			# the same road bridge, rigged by the Rebels and left to fire later:
+			# a Coalition engineer team rushes over it ahead of a rifle squad,
+			# finds the charges under the deck and cuts them away, and the
+			# squad follows them over a bridge that stays up
+			_bridge_river()
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-4, 0, -4))
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12))
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			span.charge = 1.0
+			span.charge_team = 1
+			span.armed = true
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					eng.order_move(Vector3(-70, 0, -2), Vector3(-1, 0, 0))
+					sq.order_move(Vector3(-76, 0, 6), Vector3(-1, 0, 0)))
 		"stone_ford":
 			# the river with no bridge, only a ford: a humvee splashes across
 			# it at a wader's pace, then Coalition engineers pave it with stone

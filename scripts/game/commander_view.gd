@@ -247,9 +247,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "help"]):
+	match Keys.action_for(ev, ["foot_map", "foot_use", "foot_view", "foot_crouch", "foot_prone", "foot_mark", "help"]):
 		"foot_map":
 			pilot.release()
+		"foot_mark":
+			mark()
 		"foot_use":
 			var seat := boardable()
 			if seat != null:
@@ -274,6 +276,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## He marks what he's looking at, for his side (`FieldMarks`): never
+## himself, nor the vehicle he's beside.
+func mark() -> Dictionary:
+	return FieldMarks.mark(world, world.cam.cam, [s])
 
 
 ## Turn his head: left and up are positive (radians).

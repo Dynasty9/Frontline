@@ -4212,6 +4212,14 @@ const FIRE_DELAY := 2.0
 ## (client) The bridge is rigged by our side: only the side that rigged it is
 ## told (write_state).
 var _armed_seen := false
+## (server) How long another side's engineers have been out on the spans
+## cutting the charges away, and when they were last looked for.
+var _cut_t := 0.0
+var _cut_look := 0.0
+## Seconds an engineer on the deck takes to find the charges and cut their
+## leads: wire and fuse cord cut with pliers, the packs levered off the
+## girders into the river.
+const CUT_TIME := 4.0
 
 
 ## Is this bridge rigged to blow by side `t`, waiting for the word?
@@ -4264,6 +4272,8 @@ func fire_charges(by_team: int) -> bool:
 
 ## (server) The fuse burning down, and the charges going off.
 func _fuse_tick(dt: float) -> void:
+	if charge > 0.0 and charge_team >= 0:
+		_cut_tick(dt)
 	if fuse_t < 0.0:
 		return
 	if not can_demolish():
@@ -4284,6 +4294,47 @@ func _fuse_tick(dt: float) -> void:
 	var gap := size.z * BridgeModels.GAP
 	for k: float in [-0.5, 0.5]:
 		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
+
+
+## (server) The other side's engineers out on a bridge with charges on it,
+## laid or being laid: they find them and cut them away, the way the men who
+## rushed the Remagen bridge went under the deck with pliers for the firing
+## leads. Anyone can see charges strapped under a deck from on it; it takes an
+## engineer to know which wire to cut. A lit fuse can be beaten the same way
+## if he's out there in time.
+func _cut_tick(dt: float) -> void:
+	_cut_look -= dt
+	if _cut_look > 0.0:
+		return
+	var step := 0.5 - _cut_look
+	_cut_look = 0.5
+	var cutter: Soldier = null
+	var inv := Basis(Vector3.UP, yaw).inverse()
+	for s: Soldier in world.soldiers_near(position, size.z * 0.5 + 2.0):
+		if s.life != Soldier.Life.ALIVE or s.team < 0 or s.team == charge_team or s.riding != null \
+				or not s.udef.get("engineer", false):
+			continue
+		var l := inv * (s.position - position)
+		if absf(l.x) < size.x * 0.5 + 0.5 and absf(l.z) < size.z * 0.5:
+			cutter = s
+			break
+	if cutter == null:
+		_cut_t = 0.0
+		return
+	_cut_t += step
+	if _cut_t < CUT_TIME:
+		return
+	var what := display_name().to_lower()
+	var at := Defs.grid_ref(position)
+	world.stat("bridge_charges_cut")
+	world.send_msg(cutter.team, "info", "Our engineers cut the charges off the %s at %s." % [what, at], position)
+	world.send_msg(charge_team, "alert", "The enemy have cut our charges on the %s at %s." % [what, at], position)
+	cutter.say("Leads cut! Bridge is safe!", true)
+	charge = 0.0
+	charge_team = -1
+	armed = false
+	fuse_t = -1.0
+	_cut_t = 0.0
 
 
 ## Where an engineer lays his charges: on the deck over the middle spans, on
