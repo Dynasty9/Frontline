@@ -22,6 +22,7 @@ class Contact extends Entity:
 func same_as_pure(sight: Sight, eye: Vector3, enemy: Contact, ex: Array) -> void:
 	var exclude: Array[RID] = []
 	exclude.assign(ex + enemy.get_exclude())
+	sight.snap_smoke()  # (what the tick does before its workers start)
 	for still in [true, false]:
 		var pure := sight.sees_pure(sight.physics, eye, enemy.exposed_points(), exclude, still)
 		assert(pure == sight.can_see_from(eye, enemy, ex, still), "sees_pure agrees with can_see_from (still=%s)" % still)
