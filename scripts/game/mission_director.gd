@@ -28,6 +28,14 @@ var focus_yaw := 0.0
 var feat := {}  # the map's features (see Missions.survey)
 var content: Missions
 var dirty := true
+## A mission nobody can lose (the tutorial): the force being wiped out, or a
+## place it holds being overrun, doesn't end it.
+var safe := false
+## What the players have done so far, by name -> how often: every order they
+## give ("move", "assault", "support:mortar", "train:rifle_squad"...), and what
+## only their own screen sees, which their HUD reports ("tut:pan", "tut:select").
+## Steps that wait for the player to do something (kind "do") read it.
+var noted := {}
 var _events: Array = []  # [world time, Callable]
 var _eval_t := 0.0
 var _send_t := 0.0
@@ -45,6 +53,7 @@ func _init(w: World, mission_key: String, gen: MapGen) -> void:
 	def = MissionList.find(key)
 	side = int(def.get("side", 0))
 	foe = 1 - side
+	safe = bool(def.get("safe", false))
 	var pl: Dictionary = world.settings.get("players", {})
 	for id in pl:
 		if int(pl[id].team) == side:
@@ -102,8 +111,7 @@ func vehicle(vkind: String, pos: Vector3, yaw: float, team: int, owner: int) -> 
 ## A new objective (hidden until started). Ones with a place get a letter.
 func add(id: String, text: String, kind: String, extra := {}) -> Dictionary:
 	var o := {"id": id, "text": text, "kind": kind, "state": HIDDEN, "pos": Vector3.INF, "r": 30.0, "need": -1, "have": 0,
-		"secs": 0.0, "prog": 0.0, "eids": [], "optional": false, "label": "", "lost_t": 0.0, "grace": 30.0, "frac": 0.75, "track": false,
-		"on": [], "got": false, "fold": false}  # (on, got: a drill, "do"; fold: leaves the list once the next is done)
+		"secs": 0.0, "prog": 0.0, "eids": [], "optional": false, "label": "", "lost_t": 0.0, "grace": 30.0, "frac": 0.75, "track": false}
 	o.merge(extra, true)
 	# a place gets a letter and a marker, unless another objective already marks it
 	if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true):
@@ -120,6 +128,52 @@ func obj(id: String) -> Dictionary:
 	return {}
 
 
+## The prompt shown with an objective while it's the one to do (see HudCoach):
+## {"title", "text" with keys as {action} tokens, "target" what to point at,
+## "report" which things only the player's screen sees it waits to hear of}.
+func set_coach(id: String, coach: Dictionary) -> void:
+	var o := obj(id)
+	if not o.is_empty():
+		o["coach"] = coach
+		dirty = true
+
+
+## What the players' HUDs may report of their own screens.
+const REPORTS := ["pan", "turn", "zoom", "select"]
+
+
+## Notes something a player did.
+func note(what: String, d := {}) -> void:
+	noted[what] = int(noted.get(what, 0)) + 1
+	for o in objs:
+		if int(o.state) == ACTIVE and String(o.kind) == "do" and String(o.get("want", "")) == what:
+			var ok: Callable = o.get("check", Callable())
+			if not ok.is_valid() or ok.call(d):
+				o["did"] = true
+
+
+## Every order a player gives passes through here on its way to being carried
+## out (World.execute_cmd), so a step can wait for the order itself and not
+## only for what comes of it.
+func on_cmd(peer: int, d: Dictionary) -> void:
+	if not peer in owners:
+		return
+	var t := String(d.get("t", ""))
+	if t == "tut":
+		var did := String(d.get("did", ""))
+		if did in REPORTS:
+			note("tut:" + did, d)
+		return
+	if t == "":
+		return
+	note(t, d)
+	# which support, and what's being trained
+	if t == "support" and d.has("kind"):
+		note("support:%s" % String(d.kind), d)
+	elif t == "train" and d.has("item"):
+		note("train:%s" % String(d.item), d)
+
+
 ## Sets an objective going; done and failed (Callables) run when it ends.
 func start(id: String, done := Callable(), failed := Callable()) -> void:
 	var o := obj(id)
@@ -127,7 +181,6 @@ func start(id: String, done := Callable(), failed := Callable()) -> void:
 		return
 	o.state = ACTIVE
 	o.prog = 0.0
-	o.got = false
 	if done.is_valid():
 		o["on_done"] = done
 	if failed.is_valid():
@@ -139,7 +192,7 @@ func start(id: String, done := Callable(), failed := Callable()) -> void:
 
 ## A radio call to the players' side (who's talking goes at the front:
 ## "Overlord: ...").
-func radio(text: String, ping = null) -> void:
+func radio(text: String, ping: Variant = null) -> void:
 	world.send_msg(side, "radio", text, ping)
 
 
@@ -260,6 +313,14 @@ func _evaluate(dt: float) -> void:
 			continue
 		var c: Vector3 = o.pos if o.pos is Vector3 else Vector3.INF
 		var r: float = o.r
+		# "also": the world already as this step would leave it, however that
+		# came about (the men it sends to a wall have gone on past it and won
+		# the fight it was cover for): done, so no step hangs on a thing that
+		# no longer matters
+		var also: Callable = o.get("also", Callable())
+		if also.is_valid() and also.call():
+			_complete(o)
+			continue
 		match String(o.kind):
 			"reach":
 				if _held_by_us(o, c, r) >= maxi(1, int(o.need)):
@@ -281,8 +342,11 @@ func _evaluate(dt: float) -> void:
 				elif e > 0:
 					o.lost_t = float(o.lost_t) + dt
 					if float(o.lost_t) >= float(o.grace):
-						_failed(o)
-						continue
+						if safe:
+							o.lost_t = 0.0
+						else:
+							_failed(o)
+							continue
 				# Some defences secure a landing area: a friendly majority is not
 				# enough while attackers are still fighting inside it.
 				if float(o.prog) >= float(o.secs) and f > e and (not o.get("clear_end", false) or e == 0):
@@ -300,8 +364,11 @@ func _evaluate(dt: float) -> void:
 				elif e2 > 0:
 					o.lost_t = float(o.lost_t) + dt
 					if float(o.lost_t) >= float(o.grace):
-						_failed(o)
-						continue
+						if safe:
+							o.lost_t = 0.0
+						else:
+							_failed(o)
+							continue
 			"destroy":
 				var left := []
 				for id in o.eids:
@@ -330,8 +397,9 @@ func _evaluate(dt: float) -> void:
 				if lost > maxi(0, int(o.need)):
 					_failed(o)
 			"do":
-				# a drill: done once the player has done it (noted)
-				if o.got:
+				# something the player has to do himself: done once he's been
+				# seen to (note)
+				if o.get("did", false):
 					_complete(o)
 			"timer":
 				o.prog = float(o.prog) + dt
@@ -367,7 +435,7 @@ func _evaluate(dt: float) -> void:
 		return
 	if deadline > 0.0 and world.time >= deadline:
 		fail(deadline_text if deadline_text != "" else "Out of time.")
-	elif world.time - start_t > 5.0 and _force_gone():
+	elif not safe and world.time - start_t > 5.0 and _force_gone():
 		fail("Your force has been wiped out.")
 
 
@@ -447,20 +515,6 @@ func _finish(ok: bool, text: String) -> void:
 	world.declare_winner(side if ok else foe)
 
 
-## Something a commander on the players' side did: an order (its "t"), or
-## one of the things only his own screen sees ("drill", with "what": the
-## camera moved, a squad selected, the order of battle or the tactical map
-## opened). A drill objective ("do") waiting for it is met.
-func noted(team: int, t: String, d: Dictionary) -> void:
-	if team != side or over != 0:
-		return
-	var what := String(d.get("what", "")) if t == "drill" else t
-	for o in objs:
-		if int(o.state) == ACTIVE and String(o.kind) == "do" and not o.got and what in (o.on as Array):
-			o.got = true
-			dirty = true
-
-
 # --- players coming and going -----------------------------------------------------------
 
 ## A friend dropping in takes over a share of the force: every other squad (and
@@ -538,23 +592,11 @@ func owner_changed(old: int, new_owner: int) -> void:
 
 func info() -> Dictionary:
 	var ol := []
-	# drill steps ("fold") leave the list once the next is done: a course of
-	# a dozen steps shows the one just met and the one in hand, not all twelve
-	var last_fold := -1
-	for i in objs.size():
-		if objs[i].fold and int(objs[i].state) == DONE:
-			last_fold = i
-	var watch := []
-	for i in objs.size():
-		var o: Dictionary = objs[i]
+	for o in objs:
 		if int(o.state) == HIDDEN:
 			continue
-		if o.fold and int(o.state) == DONE and i != last_fold:
-			continue
-		if int(o.state) == ACTIVE and String(o.kind) == "do":
-			watch.append_array(o.on)
 		var p = o.pos if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true) else null
-		ol.append([String(o.label), String(o.text), int(o.state), String(o.kind), p, float(o.r), _prog_text(o), bool(o.optional)])
+		ol.append([String(o.label), String(o.text), int(o.state), String(o.kind), p, float(o.r), _prog_text(o), bool(o.optional), o.get("coach", {})])
 	var lost := 0
 	for id in _ours:
 		if _down(int(id)):
@@ -565,7 +607,7 @@ func info() -> Dictionary:
 			kills += 1
 	return {"key": key, "title": String(def.get("title", key)), "op": String(def.get("op", "")), "side": side, "over": over, "end": end_text,
 		"el": world.time - start_t, "left": (deadline - world.time) if deadline > 0.0 else -1.0, "objs": ol, "sup": support,
-		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills, "watch": watch}
+		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}
 
 
 func _prog_text(o: Dictionary) -> String:

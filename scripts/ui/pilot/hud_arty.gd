@@ -30,7 +30,7 @@ var _fired_at := -1000.0
 
 func _process(dt: float) -> void:
 	super(dt)
-	if v == null or not is_instance_valid(v) or view == null:
+	if not is_instance_valid(v) or view == null:
 		return
 	_clock += dt
 	# (the host says only "ready" or how far through the reload she is, so

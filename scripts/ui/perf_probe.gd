@@ -25,7 +25,7 @@ var f_sim := PackedFloat32Array()  # game logic (the host's simulation ticks run
 var f_view := PackedFloat32Array()  # the view's scripts
 var f_rcpu := PackedFloat32Array()  # the renderer's own CPU time
 var f_gpu := PackedFloat32Array()
-var f_ticks := PackedByteArray()  # simulation ticks run in the frame
+var f_ticks := PackedByteArray()  # battle ticks run in the frame (World.sim_ticks, not physics frames)
 var count := 0
 var frames := 0  # frames recorded since the game started (a hitch's "n" is its number)
 var _fi := 0
@@ -57,6 +57,31 @@ var hitch_ms := 0.0  # 0: judged against the frames round it; else a fixed thres
 
 var errors := ErrorCount.new()
 
+## (--hitch-log=PATH) Every stutter of the battle, one JSON line each, plus a
+## line a second with that second's frames and pipeline compiles: the opening
+## minutes' hitches laid out in time, for finding what loads on first use.
+var log_file: FileAccess = null
+var _log_s := 0.0
+var _log_frames := 0
+var _log_worst := 0.0
+var _log_compiles := 0
+var _log_ms := 0.0
+## (--hitch-log) The frame's nodes come and gone, by what they are (their
+## script's file, else their class): a stutter that frees a thousand nodes
+## says whose they were.
+var _added := {}
+var _removed := {}
+
+## Asking the renderer for its times makes the main thread wait for it to
+## finish the frame. With the renderer on a thread of its own (project.godot's
+## thread model) that wait would throw away the overlap that thread is for, so
+## the times are asked for only every so many frames and the last answer held
+## in between. (FL_RENDER_TIME_EVERY sets the interval, for comparisons.)
+static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") \
+		else (1 if RenderingServer.is_on_render_thread() else 30)
+var _rcpu := 0.0
+var _gpu := 0.0
+
 var main: Node  # main.gd, for its world
 var measuring := false
 ## Each system frame by frame (their worst frames, and which of them a stutter
@@ -66,7 +91,7 @@ var detail := false
 var _last_us := 0
 var _now_ms := 0
 var _now_s := 0.0
-var _phys0 := 0
+var _ticks0 := 0
 var _win_t := 0.0
 var _win_n := 0
 var _acc := {}  # view system -> usec this window
@@ -149,9 +174,17 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 		measuring = true
-	_phys0 = Engine.get_physics_frames()
 	_compiles0 = _compiles()
 	_nodes0 = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	if log_file != null:
+		get_tree().node_added.connect(func(n: Node) -> void: _count_node(_added, n))
+		get_tree().node_removed.connect(func(n: Node) -> void: _count_node(_removed, n))
+
+
+static func _count_node(d: Dictionary, n: Node) -> void:
+	var sc: Script = n.get_script()
+	var k := sc.resource_path.get_file() if sc != null and sc.resource_path != "" else n.get_class()
+	d[k] = int(d.get(k, 0)) + 1
 
 
 ## The battle (World), if one's running. Untyped: this is up from the first frame,
@@ -172,9 +205,6 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_us) / 1000.0 if _last_us > 0 else 16.7
 	_last_us = now
-	var phys := Engine.get_physics_frames()
-	var ticks := phys - _phys0
-	_phys0 = phys
 	_now_ms = Time.get_ticks_msec()
 	_now_s = _now_ms / 1000.0
 	var sim := 0.0
@@ -183,6 +213,14 @@ func _process(_dt: float) -> void:
 	if w != _world:
 		_world = w
 		_restart()
+		_ticks0 = int(w.sim_ticks) if w else 0
+	# (battle ticks, not the engine's physics frames: those run several to a
+	# tick when the skinned soldiers' physics wants finer steps)
+	var ticks := 0
+	if w:
+		var t: int = w.sim_ticks
+		ticks = t - _ticks0
+		_ticks0 = t
 	if w and (w.building or not w.loaded or w.time < 1.0):
 		# (the battle is still being built (or, joining, still coming in from the
 		# host), or has only just been: leave its costs for later)
@@ -201,12 +239,14 @@ func _process(_dt: float) -> void:
 		w.vp_usec = 0
 		if detail:
 			_take(w, ticks, hitch)
-	var rcpu := 0.0
-	var gpu := 0.0
-	if measuring:
+	var rcpu := _rcpu
+	var gpu := _gpu
+	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
 		var rid := get_viewport().get_viewport_rid()
 		rcpu = RenderingServer.viewport_get_measured_render_time_cpu(rid)
 		gpu = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		_rcpu = rcpu
+		_gpu = gpu
 	f_ms[_fi] = ms
 	f_sim[_fi] = sim
 	f_view[_fi] = view
@@ -219,6 +259,8 @@ func _process(_dt: float) -> void:
 	var comp := _compiles()
 	var errs := errors.total()
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	if log_file != null and w:
+		_log_second(w, ms, comp - _compiles0)
 	if hitch:
 		_hitch(w, ms, sim, view, rcpu, gpu, ticks, comp - _compiles0, errs - _errors0, nodes - _nodes0)
 		_fview.clear()
@@ -226,6 +268,9 @@ func _process(_dt: float) -> void:
 	_compiles0 = comp
 	_errors0 = errs
 	_nodes0 = nodes
+	if not _added.is_empty() or not _removed.is_empty():
+		_added.clear()
+		_removed.clear()
 	_acc_ms += ms
 	_acc_sim += sim
 	_acc_view += view
@@ -344,9 +389,31 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 	var h := {"n": frames - 1, "at": _now_ms, "t": w.time, "ms": ms, "median": median_ms, "sim": sim, "view": view, "rcpu": rcpu,
 		"gpu": gpu, "ticks": ticks, "compiles": compiles, "errors": errs, "nodes": nodes, "views": _top(_fview, 0.001), "sims": _top(_fsim, 1.0)}
 	h.cause = cause_of(h)
+	if log_file != null:
+		h["added"] = _top(_added, 1.0)
+		h["removed"] = _top(_removed, 1.0)
+		log_file.store_line(JSON.stringify(h))
+		log_file.flush()
 	hitches.append(h)
 	if hitches.size() > HITCH_KEEP:
 		hitches.pop_front()
+
+
+## (--hitch-log) Sums a second of frames into one line: battle time, frames,
+## mean and worst ms, pipelines compiled.
+func _log_second(w: Node3D, ms: float, compiles: int) -> void:
+	_log_frames += 1
+	_log_ms += ms
+	_log_worst = maxf(_log_worst, ms)
+	_log_compiles += compiles
+	if _log_ms < 1000.0:
+		return
+	log_file.store_line(JSON.stringify({"second": float(w.time), "frames": _log_frames, "mean": _log_ms / _log_frames,
+		"worst": _log_worst, "compiles": _log_compiles, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))}))
+	_log_frames = 0
+	_log_ms = 0.0
+	_log_worst = 0.0
+	_log_compiles = 0
 
 
 ## The biggest three of {key: amount}, as [[key, ms]...] (amount * scale = ms).
@@ -354,7 +421,7 @@ static func _top(d: Dictionary, scale: float) -> Array:
 	var out := []
 	for k in d:
 		out.append([k, float(d[k]) * scale])
-	out.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
+	out.sort_custom(func(a, b) -> bool: return float(a[1]) > float(b[1]))
 	return out.slice(0, 3)
 
 
@@ -411,7 +478,7 @@ func recent(secs: float) -> Dictionary:
 		list.append(ms)
 		n += 1
 	var nf := float(maxi(1, n))
-	for k in ["sim", "view", "rcpu", "gpu", "ticks"]:
+	for k: String in ["sim", "view", "rcpu", "gpu", "ticks"]:
 		r[k] = float(r[k]) / nf
 	r.frames = n
 	r.ms = tot / nf

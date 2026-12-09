@@ -90,3 +90,43 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	observer._scan_work()
 	assert(not sight.caches.has(false), "Men waiting for a route retain stationary obstruction caching")
 	w.free()
+
+
+func test_shared_observer_footprints_keep_eye_order_and_day_and_night_ranges() -> void:
+	var w := World.new()
+	var rules := Rules.new(w)
+	var cells := {Vector2i(-1, -1): [], Vector2i.ZERO: [], Vector2i(2, 2): []}
+	var footprints := {}
+	var first := Vector3(0, 2, 0)
+	var second := Vector3(0, 4, 0)
+	var r := Rules.VC
+	rules._add_obs(cells, footprints, first, r, 0.5)
+	rules._add_obs(cells, footprints, second, r)
+	assert(footprints.size() == 1 and cells.size() == 3)
+	var expected := [[first, r * r, r * r * 0.25], [second, r * r, r * r]]
+	assert(cells[Vector2i(-1, -1)] == expected and cells[Vector2i.ZERO] == expected)
+	assert(cells[Vector2i(2, 2)].is_empty())
+	w.free()
+
+
+func test_fog_horizon_reads_new_ground_after_terrain_changes() -> void:
+	var w := World.new()
+	w.terrain = TerrainMap.new(w)
+	var fog := FogView.new()
+	fog.world = w
+	var k := FogView.N / FogView.span()
+	var o := MapDims.HALF + FogView.MARGIN
+	fog._observers.append(Vector4(0, 2, 0, 56))
+	fog._update_terrain_mask(k, o)
+	var centre := floori(o * k)
+	var index := centre * FogView.N + centre + 1
+	assert(fog._pixel_heights[index] == 0.0)
+	var key: Vector4i = fog._visibility_cache.keys()[0]
+	var flat: PackedInt32Array = fog._visibility_cache[key]
+	w.terrain.dh.fill(10.0)
+	w.terrain.version += 1
+	fog._update_terrain_mask(k, o)
+	assert(fog._pixel_heights[index] == 10.0)
+	assert(fog._visibility_cache[key].size() < flat.size())
+	fog.free()
+	w.free()

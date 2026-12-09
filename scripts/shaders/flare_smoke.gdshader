@@ -14,6 +14,11 @@ uniform float amb_energy = 0.6;
 // reaches deep into a cloud, so pale dust needs less than dark smoke
 uniform float albedo_gain = 1.0;
 instance uniform vec3 local_light = vec3(0.0);
+// (w > 0) local_light comes from a point (xyz) rather than from the puff's own
+// heat: a star shell's charge lighting the smoke it trails, w the distance at
+// which its light has halved, falling away as the square of the distance
+// beyond. A puff beside the charge blazes; one ten metres up is dim.
+instance uniform vec4 local_at = vec4(0.0);
 instance uniform float smoke_density = 1.0;
 instance uniform float grille_heat = 0.0;
 // which stretch of the baked simulation a puff plays over its life: the fuel
@@ -29,6 +34,7 @@ varying vec3 sky_positive;
 varying vec3 sky_negative;
 varying vec3 v_air;  // the battle's lights on this puff (AirLights)
 varying vec3 v_al;  // and where they come from, in the puff's own frame
+varying float v_local;  // the share of local_light reaching this puff
 #include "res://scripts/game/air_lights.gdshaderinc"
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
@@ -38,6 +44,12 @@ varying vec3 v_al;  // and where they come from, in the puff's own frame
 
 void vertex() {
 	age = INSTANCE_CUSTOM.y;
+	if (local_at.w > 0.0) {
+		vec3 dl = MODEL_MATRIX[3].xyz - local_at.xyz;
+		v_local = local_at.w * local_at.w / (local_at.w * local_at.w + dot(dl, dl));
+	} else {
+		v_local = pow(1.0 - clamp(age, 0.0, 1.0), 4.0);
+	}
 	float start = mix(frame_start, 11.5, smoothstep(0.0, 0.25, grille_heat));
 	animation_frame = min(mix(start, frame_end, age) + 5.0 * fract(float(INSTANCE_ID) * 0.618034), 62.0);
 	vec4 a = textureLod(bounds_map, vec2((floor(animation_frame) + 0.5) / 128.0, 0.5), 0.0);
@@ -101,7 +113,7 @@ void fragment() {
 	float lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), light_local)), light_local * light_local) / max(p.a, 0.003);
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(p.a, 0.003);
 	vec3 color = COLOR.rgb * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6));
-	color += COLOR.rgb * local_light * pow(1.0 - age, 4.0);
+	color += COLOR.rgb * local_light * v_local;
 	if (v_air.r + v_air.g + v_air.b > 1e-3) {
 		// a flash, a fire or a tracer close by (AirLights), through the same
 		// baked lobes as the sun's light

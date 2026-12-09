@@ -1,0 +1,29 @@
+{
+  "entry": "changelog/unreleased/bridges-brought-down-and-built.md",
+  "summary": "Enough shells or bombs drop a bridge's middle into the river and cut the crossing until engineers mend it; engineers can also throw a field bridge across a river.",
+  "medium": "still",
+  "stage": "Off-screen game renders of --scenario=bridge_down, seed 1 (tools/launch.py shot): the road bridge after the bombs, the field bridge half launched, and the field bridge across with the road bridge mended beyond",
+  "rationale": "The new states are things to look at (a gap with a stub on each bank, a bridge reaching out from one bank, the finished crossing), so three stills of one scenario tell the story in order. That the crossing is really cut and restored is shown by the scenario test, not a picture.",
+  "source_ref": "this branch's working tree at the commit that adds the media; Godot 4.7.2, Compatibility fallback (llvmpipe) at Low",
+  "before_ref": "none: a new capability (before it, a bridge could not be damaged or built)",
+  "capture": {
+    "down": "shot (Low, 1280x720): --scenario=bridge_down --seed=1 --nohud --focus=-40,0 --zoom=34 --pitch=-30 --cam-yaw=0.75 --shot-at=13",
+    "field": "shot (Low, 1280x720): --scenario=bridge_down --seed=1 --nohud --focus=-38,75 --zoom=34 --pitch=-30 --cam-yaw=0.75 --shot-at=15 --shots=2 --shot-every=40"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests bridges and building_components pass; the bridges and bridge_down scenario rows pass",
+    "Mutation: with the deck never lifted, the bridge_down row fails (a man walks out over the gap)",
+    "--aivai --seed=3 for 600 s runs clean"
+  ],
+  "limitations": [
+    "Stills only: the collapse itself and the crossing are shown by the scenario test, not a clip.",
+    "Rendered at Low on a software renderer (1280x720), not at High."
+  ],
+  "sources": [
+    {"file": "changelog/unreleased/bridges-brought-down-and-built/bridge-down.jpg", "sha256": "5b6b7ee571602ceae09f1ba4aacbe38adcb295f1837639cf251e7fb6cfaa64ea"},
+    {"file": "changelog/unreleased/bridges-brought-down-and-built/field-bridge-going-up.jpg", "sha256": "7d90680c99cb5101d42a5152907c68274e075935ade36f7eec4246eb8c6594aa"},
+    {"file": "changelog/unreleased/bridges-brought-down-and-built/field-bridge-across.jpg", "sha256": "e7c0ea04954bcc39d142dec763f30877453300f15163b954d4a9e8634b1c4811"}
+  ],
+  "output": null
+}

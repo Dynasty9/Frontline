@@ -87,3 +87,129 @@ func test_the_menu_makes_the_trees_shapes_and_a_battle_copies_them() -> void:
 	warmed.free()
 	print("VIEW_WARM tree shapes=%d calls=%d" % [all, calls])
 	Structure.clear_tree_shapes()
+
+
+## The Rebels' headquarters is walled with runs of sandbags, each run one
+## joined mesh: the menu makes them, and the headquarters finds them made.
+func test_the_menu_makes_the_sandbag_runs_a_headquarters_wants() -> void:
+	BuildingDepot._bags_warmed = 0
+	var calls := 0
+	while not BuildingDepot.warm_bags() and calls < 100:
+		calls += 1
+	check(calls >= 2 and calls < 100, "the runs are made one a call (%d calls)" % calls)
+	var made := BuildingKit._shapes.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2 * 7919
+	var bake := Mats.Bake.new()
+	var before := 0
+	for key: String in BuildingKit._shapes:
+		if key.begins_with("hq_bags|"):
+			before += 1
+	BuildingDepot.compound(BuildingKit.baked(bake, rng), Vector3(17, 3, 11), 1, Color(0.6, 0.2, 0.2), rng)
+	var after := 0
+	for key: String in BuildingKit._shapes:
+		if key.begins_with("hq_bags|"):
+			after += 1
+	check(before > 0 and after == before, "a militia compound's wall is of runs made ahead (%d, then %d; %d shapes before)" % [before, after, made])
+
+
+## The ground's material layers hang on nothing of the battle: the menu puts
+## them together, a photograph a call, from the files it has read, and a
+## battle's ground takes the two sets as it finds them.
+func test_the_menu_puts_the_grounds_materials_together() -> void:
+	var held: Array[Resource] = []
+	for suffix: String in Atmosphere.MATERIAL_SETS:
+		for path: String in Atmosphere.material_paths(suffix):
+			held.append(load(path))
+	Atmosphere._material_arrays.clear()
+	Atmosphere._material_images.clear()
+	var calls := 0
+	while not Atmosphere.warm_materials() and calls < 100:
+		calls += 1
+	check(calls > 20 and calls < 100, "a layer a call, then the set of them (%d calls)" % calls)
+	eq(Atmosphere._material_arrays.size(), 2, "sets made")
+	var made := Atmosphere._material_arrays[0]
+	eq(made.get_layers(), 13, "layers in a set")
+	check(Atmosphere.terrain_materials()[0] == made, "A battle's ground takes the sets made ahead")
+	# a battle started half way through finishes them itself, from where they'd got to
+	Atmosphere._material_arrays.clear()
+	for i in 5:
+		Atmosphere.warm_materials()
+	eq(Atmosphere._material_images.size(), 5, "layers read when the battle came")
+	var finished := Atmosphere.terrain_materials()
+	eq(finished.size(), 2, "sets, finished by the battle")
+	eq(finished[1].get_layers(), 13, "layers in the second set")
+	check(Atmosphere._material_images.is_empty(), "Nothing is left half read")
+	check(Atmosphere.warm_materials(), "And the menu has nothing more to do")
+
+
+## The street's materials (the paving's shaders are the surface shader with a
+## line changed, compiled again) are made in the menu, a kind a call, and are
+## the ones the battle's rain and ground maps are then given.
+func test_the_menu_makes_the_streets_materials() -> void:
+	Mats._street_warmed = 0
+	var calls := 0
+	while not Mats.warm_street() and calls < 100:
+		calls += 1
+	eq(calls, Mats.STREET_WET.size() - 1, "calls that left more to make (a kind a call)")
+	var paving := Mats._paving.size()
+	var plain := Mats._cache.size()
+	var copies := Mats._vc_cache.size()
+	for kind: String in Mats.STREET_WET:
+		check(Mats._paving.has(kind), "The %s paving is made" % kind)
+	Mats.set_street_wet(1.0)
+	eq(Mats._paving.size(), paving, "pavings, after a battle's rain: none made anew")
+	eq(Mats._cache.size(), plain, "materials, after a battle's rain")
+	eq(Mats._vc_cache.size(), copies, "merged meshes' copies, after a battle's rain")
+	eq(float(Mats.paving("asphalt").get_shader_parameter("wet")), 1.0, "the rain on paving made ahead")
+	Mats.set_street_wet(0.0)
+
+
+## Every kind of man's distant prototype is built in the menu, one a call,
+## out of the tree, and the next battle's view takes them: the same model it
+## would have built itself.
+func test_the_menu_builds_the_mens_prototypes_and_a_view_takes_them() -> void:
+	for spare: SoldierModel in SoldierViewBatch._spares.values():
+		spare.free()
+	SoldierViewBatch._spares.clear()
+	var kinds := SoldierViewBatch._kinds()
+	check(kinds.size() > 10, "Both sides' kinds of men (%d)" % kinds.size())
+	var calls := 0
+	while not SoldierViewBatch.warm_prototypes() and calls < 200:
+		calls += 1
+	eq(calls, kinds.size(), "calls that built one")
+	eq(SoldierViewBatch._spares.size(), kinds.size(), "spares, one of each kind")
+	var fresh := SoldierViewBatch.new()
+	add_child(fresh)
+	var taken := SoldierViewBatch.new()
+	add_child(taken)
+	var key := "rifleman/0"
+	var spare: SoldierModel = SoldierViewBatch._spares[key]
+	check(not spare.is_inside_tree(), "A spare waits out of the tree")
+	SoldierViewBatch._spares.erase(key)
+	var built := fresh._prototype("rifleman", 0)  # (no spare of it: built here)
+	SoldierViewBatch._spares[key] = spare
+	var got := taken._prototype("rifleman", 0)
+	check(got == spare and got.get_parent() == taken, "The view takes the spare as its own")
+	check(not SoldierViewBatch._spares.has(key), "A spare is taken once")
+	var a := fresh._pose_groups(1, "rifleman", 0, 0, 0)
+	var b := taken._pose_groups(1, "rifleman", 0, 0, 0)
+	eq(b.size(), a.size(), "materials in a pose taken from the spare")
+	# (a man's stance has a sway of its own each time he's built, so the
+	# vertices differ between any two; his parts, their materials and their
+	# colours don't)
+	var ka := Mats._bake_key(a)
+	var kb := Mats._bake_key(b)
+	eq(kb.size(), ka.size(), "figures describing the pose")
+	for i in mini(ka.size(), kb.size()):
+		if i % 5 in [0, 3, 4]:
+			check(ka[i] == kb[i], "Part %d has the same material, colours and triangles" % (i / 5))
+	taken.prime_kinds()
+	check(SoldierViewBatch._spares.is_empty(), "A battle's view takes every spare")
+	eq(taken.prototypes.size(), kinds.size(), "prototypes in the view")
+	check(not SoldierViewBatch.warm_prototypes(), "Back in the menu, the next battle's are built again")
+	fresh.free()
+	taken.free()
+	for left: SoldierModel in SoldierViewBatch._spares.values():
+		left.free()
+	SoldierViewBatch._spares.clear()

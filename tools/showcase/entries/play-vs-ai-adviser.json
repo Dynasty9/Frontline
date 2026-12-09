@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/play-vs-ai-adviser.md",
+  "summary": "Play vs AI's adviser suggests the nearest towns to take, in the missions' lettered style, and says a quiet word when supply or squads sit idle or a FOB is attacked.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The earlier stills and clips were software renders and are dropped under the GPU-only rule. A clip of the panel, ground ring and minimap markers recorded on a real GPU can replace this text when one is made.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

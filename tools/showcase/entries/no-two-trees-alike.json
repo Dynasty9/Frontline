@@ -1,0 +1,43 @@
+{
+  "entry": "changelog/unreleased/no-two-trees-alike.md",
+  "summary": "Field trees grow in varied habits and greens, shrubs, field stones, grass tufts and sandbags no longer repeat one shape and colour, and trees cost fewer triangles than before.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look): a standard battle map, seed 3, fixed cameras, matched before/after",
+  "rationale": "The change is shape and colour variety at one moment: matched stills of the same seeded view show the repeated trees, round shrubs and identical sandbags beside the varied ones.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "0acdca05 (the branch's base) rendered with the same commands from a separate worktree",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900",
+    "meadow": "--aivai --seed=3 --nohud --focus-town=-300,200 --zoom=45 --pitch=-18 --shot-at=22",
+    "fob": "--aivai --seed=3 --nohud --focus-fob=0 --zoom=38 --pitch=-38 --shot-at=22"
+  },
+  "validation": [
+    "Godot import and a headless scenario run: no SCRIPT ERROR, Parse Error or SHADER ERROR",
+    "Unit tests structure_batches, structure_view, view_warm and grass_stream pass",
+    "Triangle corners per tree over 400 trees of kind 0: 17,394 before, 15,730 after",
+    "Off-screen renders at High (look) and on the browser's renderer (web): drawn, no shader errors"
+  ],
+  "limitations": [
+    "Stills only: the wind sway is unchanged and not shown.",
+    "The meadow's far hills and the scree are not shown matched: the high camera's framing drifted between runs."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/no-two-trees-alike/meadow-after.jpg",
+      "sha256": "53591baa596847ec63bb07067bd1e0494b8eb1e3b22a9ca25090268c96467ddd"
+    },
+    {
+      "file": "changelog/unreleased/no-two-trees-alike/meadow-before.jpg",
+      "sha256": "4942d8ed3d56b01f63e62842fcf0d0887b6931f141b72f09aadf04ed6013a01c"
+    },
+    {
+      "file": "changelog/unreleased/no-two-trees-alike/fob-after.jpg",
+      "sha256": "bdca4e0e5159b7d9d3e818f4a94d28b6f416f2ba6e07b34bbfbde256e18a99be"
+    },
+    {
+      "file": "changelog/unreleased/no-two-trees-alike/fob-before.jpg",
+      "sha256": "898bf9e8767e1dbcb0d65ded46c957d186322e057a47904dab5a5a4b0a342e32"
+    }
+  ],
+  "output": null
+}

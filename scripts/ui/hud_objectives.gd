@@ -4,23 +4,19 @@ extends Control
 ## objective with its letter (the same letter marks it on the ground and the
 ## minimap), what's left of it and whether it's done. When one is set, met or
 ## lost, a banner says so across the top of the screen with a radio chime.
-## Out of a mission, in Play vs AI, the same panel carries the adviser's
-## suggestions (Adviser), and under it whatever quiet word it has to say.
-## Keys named in a mission's text ({action}) are shown as this player has
-## them bound (Keys.fill).
 ## Objectives met or lost stay a few seconds, then fold into one line (3 DONE)
 ## so the list holds only what's still to do.
+## Out of a mission, in Play vs AI, the same panel carries the adviser's
+## suggestions (Adviser), and under them whatever quiet word it has to say.
 
 const W := 380.0
 
 var hud: Hud
 var need_h := 0.0  # how tall the panel is (the notifications go under it)
 var _states := {}  # objective text -> state, to spot the changes
-var _banners: Array = []  # [caption, text, colour, age, training]
-var _drilled := {}  # (a drill mission) what's been reported done already
+var _banners: Array = []  # [caption, text, colour, age]
 var _settled := {}  # objective text -> battle time it was met or lost
 const FOLD_AFTER := 6.0  # seconds a finished objective stays in the list
-var _drill0 := {}  # ...and how things stood when it started watching
 
 
 ## What the panel shows: the mission's objectives, else the adviser's
@@ -42,52 +38,11 @@ func _process(dt: float) -> void:
 	var rdt := dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	if not info.get("adviser", false):
 		_spot_changes(info)
-		_report_drills(info)
 	if not _banners.is_empty():
 		_banners[0][3] = float(_banners[0][3]) + rdt
 		if float(_banners[0][3]) > 4.2:
 			_banners.pop_front()
 	queue_redraw()
-
-
-## A drill (Boot Camp) waiting for something only this screen sees: the
-## camera moved, a squad picked up, the order of battle folded, the tactical
-## map opened. Each is told to the server once, as an order ("drill").
-func _report_drills(info: Dictionary) -> void:
-	var watch: Array = info.get("watch", [])
-	if watch.is_empty() or hud.world.local_team < 0:
-		return
-	var w := hud.world
-	var cam := w.cam
-	for what in watch:
-		if _drilled.has(what) or not what in ["camera", "select", "orbat", "tactical"]:
-			continue
-		var did := false
-		match String(what):
-			"camera":
-				if not _drill0.has("cam"):
-					_drill0.cam = [cam.focus_pos, cam.yaw, cam.target_dist]
-				var c0: Array = _drill0.cam
-				# panned a good way, and turned or zoomed too
-				var panned := Defs.flat(cam.focus_pos - (c0[0] as Vector3)).length() > 20.0
-				var turned := absf(angle_difference(cam.yaw, float(c0[1]))) > 0.5
-				var zoomed := absf(cam.target_dist - float(c0[2])) > float(c0[2]) * 0.3
-				did = panned and (turned or zoomed)
-			"select":
-				for sid in w.input.sel_squads:
-					did = true
-			"orbat":
-				if not _drill0.has("orbat"):
-					_drill0.orbat = hud.orbat.open
-				# folded away (or opened, if it started folded), then back
-				if hud.orbat.open != bool(_drill0.orbat):
-					_drill0.orbat_flip = true
-				did = _drill0.get("orbat_flip", false) and hud.orbat.open == bool(_drill0.orbat)
-			"tactical":
-				did = hud.tactical
-		if did:
-			_drilled[what] = true
-			w.send_cmd({"t": "drill", "what": what})
 
 
 func _spot_changes(info: Dictionary) -> void:
@@ -99,24 +54,27 @@ func _spot_changes(info: Dictionary) -> void:
 			continue
 		_states[key] = st
 		if st == MissionDirector.DONE or st == MissionDirector.FAILED:
-			_settled[key] = hud.world.time if was >= 0 and hud != null else -1e9
+			_settled[key] = hud.world.time if was >= 0 else -1e9
+		# a step with a prompt of its own (HudCoach) says what's wanted there:
+		# a banner across the top as well would only be in its way, and a run
+		# of quick steps would leave the banners a step or two behind
+		if o.size() > 8 and not (o[8] as Dictionary).is_empty():
+			if st == MissionDirector.DONE:
+				Sfx.ui("objective_done")
+			continue
 		match st:
 			MissionDirector.ACTIVE:
-				_banner("NEW OBJECTIVE" if not bool(o[7]) else "OPTIONAL OBJECTIVE", key, UiKit.ACCENT, "objective", info.get("key", "") == "bootcamp")
+				_banner("NEW OBJECTIVE" if not bool(o[7]) else "OPTIONAL OBJECTIVE", key, UiKit.ACCENT, "objective")
 			MissionDirector.DONE:
-				_banner("OBJECTIVE COMPLETE", key, UiKit.GOOD, "objective_done", info.get("key", "") == "bootcamp")
+				_banner("OBJECTIVE COMPLETE", key, UiKit.GOOD, "objective_done")
 			MissionDirector.FAILED:
-				_banner("OBJECTIVE FAILED", key, UiKit.BAD, "objective_failed", info.get("key", "") == "bootcamp")
+				_banner("OBJECTIVE FAILED", key, UiKit.BAD, "objective_failed")
 
 
-func _banner(cap: String, text: String, col: Color, snd: String, training := false) -> void:
+func _banner(cap: String, text: String, col: Color, snd: String) -> void:
 	# a run of them at once (the start of a mission, one done and the next set):
 	# each gets its turn
-	# Training advances as soon as the player acts. Never ask them to carry
-	# out an old instruction while the objective panel has already moved on.
-	if training:
-		_banners.clear()
-	_banners.append([cap, text, col, 0.0, training])
+	_banners.append([cap, text, col, 0.0])
 	if _banners.size() > 4:
 		_banners.remove_at(1)
 	Sfx.ui(snd)
@@ -146,10 +104,10 @@ func _draw_panel(info: Dictionary) -> void:
 	var x0 := size.x - W - 14.0
 	var y0 := 12.0 if int(Settings.get_v("perf")) < 1 else 34.0  # clear of the frame-rate readout
 	var objs: Array = info.get("objs", [])
+	var adv := bool(info.get("adviser", false))
 	# measure first: each objective's text wraps
 	var rows := []
 	var h := 50.0
-	var adv := bool(info.get("adviser", false))
 	var folded := 0
 	var lost := 0
 	for o in objs:
@@ -159,7 +117,7 @@ func _draw_panel(info: Dictionary) -> void:
 				lost += 1
 			rows.append([])
 			continue
-		var lines: Array = MapSymbols.wrap(Keys.fill(String(o[1])), 13, 400, W - 110.0)
+		var lines: Array = MapSymbols.wrap(String(o[1]), 13, 400, W - 110.0)
 		rows.append(lines)
 		h += 6.0 + lines.size() * 17.0
 	if folded > 0:
@@ -174,7 +132,7 @@ func _draw_panel(info: Dictionary) -> void:
 	if not word_lines.is_empty():
 		h += 26.0 + word_lines.size() * 17.0
 	need_h = h + y0 - 12.0
-	# the operation, the mission and the clock (the adviser: the key that turns it off)
+	# the operation, the mission and the clock (the adviser: where it's turned off)
 	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
 	if not adv:
 		var el := elapsed(info)
@@ -250,7 +208,7 @@ func _draw_panel(info: Dictionary) -> void:
 		UiKit.rule(self, Vector2(x0, y + 2.5), Vector2(x0 + W, y + 2.5))
 		draw_rect(Rect2(x0, y + 1.0, 3, 3), UiKit.ACCENT)
 		var wy := y + 22.0
-		for ln in word_lines:
+		for ln: Variant in word_lines:
 			UiKit.text(self, Vector2(x0, wy), String(ln), 13, UiKit.TEXT if wy == y + 22.0 else UiKit.DIM, 400)
 			wy += 17.0
 
@@ -263,32 +221,26 @@ func _folded(o: Array) -> bool:
 	return hud.world.time - float(_settled.get(String(o[1]), -1e9)) > FOLD_AFTER
 
 
-## A short label above a readable instruction. Long key bindings and training
-## directions wrap within the viewport instead of extending beyond its edges.
+## An objective set, met or lost, across the top of the screen: a band of ink
+## ruled off in its colour, the word, then the objective; it flickers on.
 func _draw_banner(b: Array) -> void:
 	var age: float = b[3]
-	var training := bool(b[4])
-	var a := 1.0 if UiMotion.reduced() else clampf((4.2 - age) / UiMotion.QUICK, 0.0, 1.0)
-	if not UiMotion.reduced():
-		if training:
-			a *= clampf(age / UiMotion.QUICK, 0.0, 1.0)
-		elif age < 0.12 and fmod(age, 0.12) >= 0.06:
-			a = 0.0
+	var a := clampf((4.2 - age) / 0.2, 0.0, 1.0)
+	if not UiMotion.reduced() and age < 0.12 and fmod(age, 0.12) >= 0.06:
+		a = 0.0
 	var col: Color = b[2]
+	var cy := 150.0
 	var cx := size.x * 0.5
-	var bw := minf(680.0, size.x - 32.0)
-	var lines := MapSymbols.wrap(Keys.fill(String(b[1])), 18, 500, bw - 40.0)
-	var r := Rect2(cx - bw * 0.5, 120.0, bw, 44.0 + lines.size() * 24.0)
-	draw_rect(r, UiKit.fa(UiKit.INK, 0.9 * a))
+	var text := String(b[1])
+	var tw := UiKit.caps_w(text, 22)
+	var bw := maxf(tw + 80.0, 360.0)
+	var r := Rect2(cx - bw * 0.5, cy - 30, bw, 64)
+	draw_rect(r, UiKit.fa(UiKit.INK, 0.82 * a))
 	draw_line(r.position + Vector2(0, 0.5), Vector2(r.end.x, r.position.y + 0.5), UiKit.fa(col, a), 1.0)
 	draw_line(Vector2(r.position.x, r.end.y - 0.5), r.end - Vector2(0, 0.5), UiKit.fa(col, a), 1.0)
 	var cap := String(b[0])
-	UiKit.caps_at(self, Vector2(cx - UiKit.caps_w(cap, 12) * 0.5, r.position.y + 22), cap, 12, UiKit.fa(col, a))
-	var y := r.position.y + 48.0
-	for line in lines:
-		var text := String(line)
-		UiKit.text(self, Vector2(cx - UiKit.text_width(text, 18, 500) * 0.5, y), text, 18, UiKit.fa(UiKit.TEXT, a), 500)
-		y += 24.0
+	UiKit.caps_at(self, Vector2(cx - UiKit.caps_w(cap, 12) * 0.5, cy - 8), cap, 12, UiKit.fa(col, a))
+	UiKit.caps_at(self, Vector2(cx - tw * 0.5, cy + 20), text, 22, UiKit.fa(UiKit.TEXT, a))
 
 
 ## Text set off a point: align 0 left of it, 0.5 centred on it, 1 right of it.

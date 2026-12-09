@@ -186,6 +186,21 @@ func _find_steady(cam: Vector3) -> void:
 		_steady.append(e[1])
 
 
+## How strong a steady light is in the air. Most of the battle's lights fall
+## off gently and give their energy as it is. A flare's light falls off with
+## the square of the distance, as real light does, so its energy (thousands)
+## is what it is a metre away: given as it was, the falloff here (far gentler)
+## had the dust of a convoy forty metres under it blazing pure white. Such a
+## light is matched to what it really gives a quarter of its reach out.
+static func steady_energy(l: OmniLight3D) -> float:
+	var e := l.light_energy
+	if l.omni_attenuation < 1.8:
+		return e
+	var r := maxf(l.omni_range, 1.0)
+	# (E / d^2 at d = r/4, over this falloff there: 0.879 / 2.25)
+	return e * (16.0 / (r * r)) / 0.39
+
+
 ## The steady lights near the camera (fires, flares, lamps), as last looked
 ## up, and the flashes burning now ([pos, colour (linear), energy, range, ...]):
 ## WetLights reflects them in wet ground.
@@ -209,7 +224,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		if not is_instance_valid(l) or l.light_energy < 0.05 or not l.is_inside_tree():
 			continue
 		var p := l.global_position
-		var e := l.light_energy
+		var e := steady_energy(l as OmniLight3D)
 		# (a fire's own glow says so: glass with it burning behind glows, Mats)
 		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
 	for m in _motors:
@@ -240,7 +255,7 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 	_taken.fill(0)
 	var n := 0
 	var nf := 0
-	for pass_fog in [1, 0]:
+	for pass_fog: int in [1, 0]:
 		var cap: int = FOG if pass_fog == 1 else MAX
 		while n < MAX and (nf < cap if pass_fog == 1 else true):
 			var best := -1
@@ -309,7 +324,7 @@ func _upload(n: int, nf: int) -> void:
 		return
 	_was = n > 0
 	if n > 0:
-		_img.set_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
+		_img = Image.create_from_data(MAX, 3, false, Image.FORMAT_RGBAF, _buf.to_byte_array())  # (new each time: the renderer's thread may still read the last)
 		_tex.update(_img)
 	var vol: bool = Settings.get_v("vol_fog") and not Vfx.gl
 	RenderingServer.global_shader_parameter_set(&"air_light_info", Vector4(n, nf if vol else 0, FOG_K * (_debug_k if _debug_k > 0.0 else 1.0), SMOKE_K * _dark_k()))

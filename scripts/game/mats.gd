@@ -324,9 +324,27 @@ static func shader() -> Shader:
 	return _shader
 
 
+static var _cut_shader: Shader
+
+## The surface shader for paving (see paving()): the same, but cut away over a
+## crater or trench. Only paving needs the hole, and a shader that can discard
+## loses the depth-only shadow and prepass draw Godot gives every opaque one,
+## so the walls, vehicles and props everywhere else are drawn with the shader
+## that never discards.
+static func cut_shader() -> Shader:
+	if _cut_shader == null:
+		_cut_shader = CloudShadow.make("#define CRATER_CUT\n" + surface_source(), SURFACE_FLAGS)
+	return _cut_shader
+
+
+## Whether a shader is the shared surface shader (either form).
+static func is_surface(sh: Shader) -> bool:
+	return sh != null and (sh == shader() or sh == _cut_shader)
+
+
 ## The shared surface shader as CloudShadow.make is given it (and ShaderBudget's test).
 static func surface_source() -> String:
-	var surface: String = SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL)
+	var surface: String = _with_man_lift(SURFACE_SHADER.replace("// CAMO_PRINT", Camo.GLSL), false)
 	return code(TerrainTexture.shader(surface.replace("// STREET_SURFACE", ASPHALT_SHADER).replace("// RAIN_DROPS", RAIN_DROPS + RAIN_COVER + WetLights.GLSL)))
 
 
@@ -348,7 +366,21 @@ static var _prune_at := 1024
 ## Shader source for this renderer: what every shader with instance uniforms
 ## is compiled from (see per_material).
 static func code(src: String) -> String:
-	return src.replace("instance uniform ", "uniform ") if per_material else src
+	if not per_material:
+		return src
+	return _slot_hint.sub(src.replace("instance uniform ", "uniform "), "", true)
+
+
+## Instance uniforms of shaders that can share one object (a merged block of
+## scenery, a man and his kit) share its slots by index, and Godot numbers them
+## in the order they're declared: SURFACE_SHADER holds tint 0, pofs 1, snow_k 2,
+## armour_section 3; the foliage, wire mesh and netting shaders tint 0; the
+## netting's other colours 4-6 and camo_seed 7 are pinned with instance_index,
+## snow_k on a snow cap 2. Two shaders giving one name different slots make the
+## engine warn for every object that carries both, and draw one of them wrong.
+const INSTANCE_SLOTS := {"tint": 0, "pofs": 1, "snow_k": 2, "armour_section": 3,
+		"net_b": 4, "net_c": 5, "net_d": 6, "camo_seed": 7}
+static var _slot_hint := RegEx.create_from_string("\\s*[,:]\\s*instance_index\\(\\d+\\)")
 
 
 ## Sets an object's own value of a shader parameter (an instance uniform).
@@ -356,6 +388,12 @@ static func code(src: String) -> String:
 static func set_inst(gi: GeometryInstance3D, param: StringName, value: Variant) -> void:
 	if not per_material:
 		gi.set_instance_shader_parameter(param, value)
+		# (kept here too: reading it back from the renderer waits for it, and with
+		# the renderer on its own thread that is a stall every time: get_inst)
+		# (a copy: a duplicated node shares its original's dictionary)
+		var own: Dictionary = (gi.get_meta(&"inst_own", {}) as Dictionary).duplicate()
+		own[param] = value
+		gi.set_meta(&"inst_own", own)
 		return
 	var vals: Dictionary = gi.get_meta(&"inst_vals", {})
 	vals[param] = _round(value)
@@ -363,10 +401,11 @@ static func set_inst(gi: GeometryInstance3D, param: StringName, value: Variant) 
 	_rederive(gi)
 
 
-## An object's own value of a shader parameter (null if it has none).
+## An object's own value of a shader parameter (null if it has none), as
+## set_inst gave it.
 static func get_inst(gi: GeometryInstance3D, param: StringName) -> Variant:
 	if not per_material:
-		return gi.get_instance_shader_parameter(param)
+		return (gi.get_meta(&"inst_own", {}) as Dictionary).get(param)
 	return (gi.get_meta(&"inst_vals", {}) as Dictionary).get(param)
 
 
@@ -453,7 +492,6 @@ static func set_melt(spots: PackedVector4Array) -> void:
 ## snow_k (Vehicle._snow_view, Structure.melt_snow).
 static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	var surface := shader()
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -463,7 +501,7 @@ static func snow_parts(root: Node) -> Array[MeshInstance3D]:
 			continue
 		for si in maxi(1, mi.get_surface_override_material_count()):
 			var m := base_of(mi.material_override if mi.material_override else mi.get_active_material(si)) as ShaderMaterial
-			if m and m.shader == surface:
+			if m and is_surface(m.shader):
 				out.append(mi)
 				break
 	return out
@@ -484,12 +522,44 @@ static func _round(v: Variant) -> Variant:
 	return v
 
 
+## Set while a soldier is built (SoldierModel.build): get_mat hands out the
+## men's copies of its materials, which are lifted from afar (MAN_LIFT_GLSL).
+static var for_man := false
+## (FL_DEBUG_UNIT_VIEW=0: men at their own colours, for before/after pictures)
+static var _man_lift := 0.0 if OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0" else 1.0
+## The side the man being built fights for (with for_man; -1: none), whose
+## key colour his materials carry (man_key).
+static var for_team := -1
+## Each side's key colour. From the command camera both sides' kit sits close
+## to the grass in hue and value (slate grey and olive on green), and which
+## side a man is on was left to the markers over him. A real army can't be
+## told apart that way either, but a player has to: so from afar each side's
+## men take on a little of one quiet colour, most on the faces that catch
+## the sky (helmet, shoulders, pack), as a cool or a warm light would lie on
+## them: steel blue on the Coalition, sand on the Rebels. Close up they are
+## their own colours. (FL_DEBUG_UNIT_VIEW=0: none, for before/after pictures)
+const MAN_KEYS: Array[Color] = [Color(0.12, 0.25, 0.55), Color(0.64, 0.43, 0.16)]
+
+
+## A side's key colour (MAN_KEYS) as the shaders take it (a vec3: a Color
+## would be dropped when the material is copied), or none (negative: skipped).
+static func man_key(team: int) -> Vector3:
+	if _man_lift <= 0.0 or team < 0 or team >= MAN_KEYS.size():
+		return Vector3(-1, -1, -1)
+	var c := MAN_KEYS[team]
+	return Vector3(c.r, c.g, c.b)
+
+
 ## kind: a preset name (see _preset). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
-	if _cache.has(kind):
-		return _cache[kind]
+	var key := kind + "#man%d" % for_team if for_man else kind
+	if _cache.has(key):
+		return _cache[key]
 	var m := ShaderMaterial.new()
 	m.resource_name = kind
+	if for_man:
+		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+		m.set_shader_parameter("man_key", man_key(for_team))
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
@@ -505,8 +575,15 @@ static func get_mat(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("crater_tex", _crater_tex)
 		m.set_shader_parameter("crater_half", MapDims.HALF)
 		m.set_shader_parameter("terrain_bound", true)
-	_cache[kind] = m
+	_cache[key] = m
 	return m
+
+
+## Whether a material (or the one it was copied from) is a man's (for_man).
+static func is_man(m: Material) -> bool:
+	var b := base_of(m) as ShaderMaterial
+	var v: Variant = b.get_shader_parameter(&"man_lift") if b else null
+	return v != null and float(v) > 0.0
 
 
 ## Paving - sidewalks, kerbs, the square, crossings, car parks: the material
@@ -522,6 +599,8 @@ static func paving(kind: String) -> ShaderMaterial:
 	if _paving.has(kind):
 		return _paving[kind]
 	var m := get_mat(kind).duplicate() as ShaderMaterial
+	if m.shader == shader():
+		m.shader = cut_shader()
 	if kind == "asphalt" or kind == "road_paint":
 		# Match the road ribbons' transparent lighting pass at junctions (and
 		# where paint has worn through to them); markings draw over both.
@@ -558,6 +637,45 @@ static func set_street_wet(value: float) -> void:
 		for m in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
+
+
+static var _street_warmed := 0
+
+
+## The street's materials made while the menu is up, a kind a call: the
+## paving's shaders are the surface shader over again with a line changed,
+## and compiling them was a sixth of a second of the first battle's loading
+## screen. They take the battle's ground maps and its rain when it comes, as
+## the ones a last battle left do (set_ground_maps, set_street_wet). True
+## once they're all made.
+static func warm_street() -> bool:
+	if _street_warmed < STREET_WET.size():
+		var kind := STREET_WET[_street_warmed]
+		for m: ShaderMaterial in [paving(kind), get_mat(kind)]:
+			vc_variant(m)
+		_street_warmed += 1
+	return _street_warmed == STREET_WET.size()
+
+
+## The street materials (STREET_WET's: the paving over the road ribbons, the
+## pavements, kerbs and the square) with every copy drawn of them (the merged
+## meshes' vertex-colour variants and, on Compatibility, the per-object
+## copies): what draws the shade round men and vehicles in town (UnitShade).
+static func street_mats() -> Array[ShaderMaterial]:
+	var bases := {}
+	for kind in STREET_WET:
+		for m: ShaderMaterial in [paving(kind), get_mat(kind)]:
+			bases[m] = true
+			bases[vc_variant(m)] = true
+	var out: Array[ShaderMaterial] = []
+	for m: ShaderMaterial in bases:
+		out.append(m)
+	if per_material:
+		for w in _derived.values():
+			var d: ShaderMaterial = (w as WeakRef).get_ref()
+			if d and bases.has(d.get_meta(&"inst_base")):
+				out.append(d)
+	return out
 
 
 ## The ground's deformation and trench masks (the atmosphere hands them over
@@ -669,14 +787,117 @@ static var _vc_cache := {}
 const VC_K := 9.0
 
 
+## A copy of a model's tree of plain nodes and meshes, made without asking
+## the renderer. Node.duplicate() reads every mesh's per-object shader values
+## back from it, and with the renderer on its own thread each read waits for
+## it: copying a stocked vehicle model for a wreck or a parked car was some
+## two hundred waits in a 2 km battle. Per-object values come from set_inst's
+## own record (inst_own). A node with a script, or of any other kind, is
+## still duplicated.
+static func copy_tree(node: Node3D) -> Node3D:
+	if node.get_script() != null or not (node.get_class() == "Node3D" or node.get_class() == "MeshInstance3D"):
+		return node.duplicate() as Node3D
+	var copy: Node3D
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var m := MeshInstance3D.new()
+		m.mesh = mi.mesh
+		m.skin = mi.skin
+		m.skeleton = mi.skeleton
+		m.material_override = mi.material_override
+		m.material_overlay = mi.material_overlay
+		for i in mi.get_surface_override_material_count():
+			m.set_surface_override_material(i, mi.get_surface_override_material(i))
+		m.cast_shadow = mi.cast_shadow
+		m.layers = mi.layers
+		m.gi_mode = mi.gi_mode
+		m.lod_bias = mi.lod_bias
+		m.extra_cull_margin = mi.extra_cull_margin
+		m.custom_aabb = mi.custom_aabb
+		m.visibility_range_begin = mi.visibility_range_begin
+		m.visibility_range_begin_margin = mi.visibility_range_begin_margin
+		m.visibility_range_end = mi.visibility_range_end
+		m.visibility_range_end_margin = mi.visibility_range_end_margin
+		m.visibility_range_fade_mode = mi.visibility_range_fade_mode
+		m.transparency = mi.transparency
+		m.ignore_occlusion_culling = mi.ignore_occlusion_culling
+		var own: Dictionary = mi.get_meta(&"inst_own", {})
+		for param: StringName in own:
+			m.set_instance_shader_parameter(param, own[param])
+		copy = m
+	else:
+		copy = Node3D.new()
+	copy.name = node.name
+	copy.transform = node.transform
+	copy.visible = node.visible
+	copy.top_level = node.top_level
+	for k: StringName in node.get_meta_list():
+		copy.set_meta(k, node.get_meta(k))
+	for c in node.get_children():
+		if c is Node3D:
+			copy.add_child(copy_tree(c as Node3D))
+		else:
+			copy.add_child(c.duplicate())
+	return copy
+
+
+## Each shader's uniform names, asked of the renderer once (_copy_material).
+static var _uniform_names := {}
+
+
+## A copy of a material, made without asking the renderer: duplicate() reads
+## every uniform's default back from it to tell which values to keep, and with
+## the renderer on a thread of its own each read waits for it. That was some
+## 1,100 waits in a 2 km battle as wrecks, cars and gunners came into view. A
+## material's own values are kept on it, so only its shader's uniform names
+## are needed, and those once per shader.
+static func _copy_material(m: ShaderMaterial) -> ShaderMaterial:
+	var v := ShaderMaterial.new()
+	v.resource_name = m.resource_name
+	v.render_priority = m.render_priority
+	v.next_pass = m.next_pass
+	v.shader = m.shader
+	if m.shader:
+		var sid := m.shader.get_instance_id()
+		if not _uniform_names.has(sid):
+			var names: Array[StringName] = []
+			for u: Dictionary in m.shader.get_shader_uniform_list():
+				names.append(StringName(u.name))
+			_uniform_names[sid] = names
+		for n: StringName in _uniform_names[sid]:
+			var value: Variant = m.get_shader_parameter(n)
+			if value != null:
+				v.set_shader_parameter(n, value)
+	for k: StringName in m.get_meta_list():
+		v.set_meta(k, m.get_meta(k))
+	return v
+
+
+## Whether a material reads the part colour from vertex colours. Asked of
+## the material itself, a parameter it was never given comes from its shader,
+## and that is a question for the renderer that waits for it: with the
+## renderer on its own thread, a stall for every merged part. So the answer is
+## kept on the material.
+static func uses_vcolor(m: Material) -> bool:
+	if m == null:
+		return false
+	if m.has_meta(&"vc"):
+		return m.get_meta(&"vc")
+	var sm := m as ShaderMaterial
+	var vc: bool = sm != null and sm.get_shader_parameter("use_vcolor") == true
+	m.set_meta(&"vc", vc)
+	return vc
+
+
 ## Same material, but reading the part colour from vertex colours (for merged meshes).
 static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 	var id := m.get_instance_id()
 	if _vc_cache.has(id):
 		return _vc_cache[id]
-	var v := m.duplicate() as ShaderMaterial
+	var v := _copy_material(m)
 	v.set_shader_parameter("use_vcolor", true)
-	if v.shader == shader():
+	v.set_meta(&"vc", true)
+	if is_surface(v.shader):
 		v.set_shader_parameter("vcolor_k", VC_K)
 	_vc_cache[id] = v
 	return v
@@ -712,12 +933,15 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 				arrays2[Mesh.ARRAY_TEX_UV] = g2.uv
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2)
-			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if g2.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g2.mat))
+			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], _lods_of(arrays2, g2))
+			_remember_lods(am2, am2.get_surface_count() - 1, g2)
+			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if uses_vcolor(g2.mat) else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			breathe()
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
+			am2.set_meta(&"flat_kept", true)
 		var mi2 := MeshInstance3D.new()
 		mi2.mesh = am2
 		mi2.cast_shadow = shadow
@@ -741,18 +965,45 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		if not g.uv.is_empty():
 			arrays[Mesh.ARRAY_TEX_UV] = g.uv
 		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods_of(arrays, g))
+		_remember_lods(am, 0, g)
 		if keep_flat:
 			am.set_meta(&"flat", {0: _flat_of(g)})
+			am.set_meta(&"flat_kept", true)
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
-		mi.material_override = g.mat if g.mat.get_shader_parameter("use_vcolor") == true else vc_variant(g.mat)
+		mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
 		mi.cast_shadow = g.shadow
 		if proxied and key in casters:
 			_cast_through_proxy(mi, g.shadow)
 		root.add_child(mi)
+		breathe()
 	if proxied:
 		_shadow_proxy(root, groups, casters)
+
+
+## A group's levels of detail onto its arrays, made here and now (the main
+## thread: the iota grown first).
+static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
+	var parts: Array = g.get("lod", [])
+	if parts.is_empty():
+		return {}
+	var count := (g.v as PackedVector3Array).size()
+	_grow_iota(count)
+	return lod_surface(arrays, parts, count, _iota)
+
+
+## A merged mesh remembers its surfaces' lod lists, so merging it again
+## (into a block) keeps them even where its triangles have to be read back
+## from the renderer (whatever was built without keep_flat): its corners come
+## back in the order they went in.
+static func _remember_lods(am: ArrayMesh, si: int, g: Dictionary) -> void:
+	var parts: Array = g.get("lod", [])
+	if parts.is_empty():
+		return
+	var known: Dictionary = am.get_meta(&"lod_parts", {})
+	known[si] = parts
+	am.set_meta(&"lod_parts", known)
 
 
 ## Whether the merged meshes being made keep the triangles they were made of,
@@ -760,9 +1011,10 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 ## blocks as the camera comes near (StructureView). Without them each one is
 ## read back from the graphics card, a millisecond and more apiece with the
 ## frame waiting. A mesh read back once kept them the same way, so this holds
-## nothing that merging didn't, only sooner. (Only while a view builds that
-## scenery: a host builds the whole map's models before it has a view, and
-## every one keeping its triangles would hold a gigabyte more.)
+## nothing that merging didn't, only sooner. (Only where there's a view to
+## merge for, a host's included: it builds the whole map's models before its
+## view exists, and keeps some 200 MB more for the ones it never merges, a
+## town's walls read back being the best part of a minute of merging.)
 static var keep_flat := false
 
 
@@ -771,7 +1023,7 @@ static func _flat_of(g: Dictionary) -> Array:
 	var v: PackedVector3Array = g.v
 	var c: PackedColorArray = g.c
 	var uv: PackedVector2Array = g.uv
-	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null]
+	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null, g.get("lod")]
 
 
 # --- shadow proxies ---------------------------------------------------------------------
@@ -826,10 +1078,12 @@ static func shadow_of(mi: GeometryInstance3D) -> int:
 static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> MeshInstance3D:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
+	var lod := {}
 	for key in keys:
+		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
-	var mi := shadow_proxy_node(v, n)
+	var mi := shadow_proxy_node(v, n, false, lod.get("lod", []))
 	root.add_child(mi)
 	return mi
 
@@ -837,13 +1091,17 @@ static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> Mesh
 ## A shadows-only mesh of these triangles (a plain list, with their normals,
 ## which the shadow's normal bias reads). `dynamic` lets parts be blanked out
 ## of it later (StructureView's batches).
-static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dynamic := false) -> MeshInstance3D:
+static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dynamic := false, lod: Array = []) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
+	var lods := {}
+	if not lod.is_empty():
+		_grow_iota(v.size())
+		lods = lod_surface(arrays, lod, v.size(), _iota)
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	return shadow_proxy_of(am)
 
 
@@ -853,8 +1111,18 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 	mi.name = &"ShadowProxy"
 	mi.mesh = am
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.lod_bias = SHADOW_LOD_BIAS
 	mi.set_meta(&"shadow_proxy", true)
 	return mi
+
+
+## How much sooner a shadow proxy steps down its levels of detail than the
+## meshes it shadows for (GeometryInstance3D.lod_bias; 1 is the same). The sun
+## draws a block's proxy into each of its four shadow maps, three times the
+## triangles the view itself draws, and a shadow a few texels across shows
+## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
+## million triangles lighter and looked the same.
+const SHADOW_LOD_BIAS := 0.25
 
 
 ## The parts that went into the merged meshes let go of their meshes now, and
@@ -971,7 +1239,14 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+
+
+## _make_distant, and its mesh made there too (the importer keeps it, so
+## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
+static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool) -> void:
+	_make_distant(arrays, importer, material, unit_normals)
+	importer.get_mesh()
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -993,6 +1268,7 @@ static func _bake_key(groups: Dictionary) -> PackedInt64Array:
 		key.append(hash((group.n as PackedVector3Array).to_byte_array()))
 		key.append(hash((group.c as PackedColorArray).to_byte_array()))
 		key.append((group.v as PackedVector3Array).size())
+		breathe()
 	return key
 
 
@@ -1023,15 +1299,22 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 		if not per_material:
 			base = base.srgb_to_linear()
 		var scale := VC_K
-		if material.get_shader_parameter("use_vcolor") == true:
+		if uses_vcolor(material):
 			scale = float(material.get_shader_parameter("vcolor_k"))
 		# (a vehicle part's mud and dust: the paint shows through by `keep`,
 		# under what the dirt adds)
 		var dirt := _distant_dirt(group, material)
 		var keep: float = scale * float(dirt[0])
 		var add: Color = dirt[1]
-		for tint: Color in group.c:
-			colors.append(Color(base.r * tint.r * keep + add.r, base.g * tint.g * keep + add.g, base.b * tint.b * keep + add.b, 1.0))
+		var at := colors.size()
+		var tints: PackedColorArray = group.c
+		colors.resize(at + tints.size())
+		for i in tints.size():
+			var tint := tints[i]
+			colors[at + i] = Color(base.r * tint.r * keep + add.r, base.g * tint.g * keep + add.g, base.b * tint.b * keep + add.b, 1.0)
+			if i & 2047 == 2047:
+				breathe()
+		breathe()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -1081,10 +1364,40 @@ static func _distant_dirt(group: Dictionary, material: ShaderMaterial) -> Array:
 ## What distant meshes are drawn with. At this distance cloth weave and metal
 ## wear are subpixel: the uniform, skin, equipment and vehicle paint colours
 ## keep to one surface.
+static var _distant_man := {}  # team -> its men's material
+
+
+## The distant material for the men's baked poses (SoldierViewBatch), lifted
+## and keyed from afar as their own models are (MAN_LIFT_GLSL).
+static func distant_man_material(team := -1) -> ShaderMaterial:
+	var m: ShaderMaterial = _distant_man.get(team)
+	if m == null:
+		m = distant_material().duplicate() as ShaderMaterial
+		m.set_shader_parameter("man_lift", maxf(_man_lift, 0.001))
+		m.set_shader_parameter("man_key", man_key(team))
+		_distant_man[team] = m
+	return m
+
+
+## `src` with the men's lift (MAN_LIFT_GLSL) at its markers, or for a shader
+## drawn only on men (the skinned riflemen's skin and camouflage, the
+## procedural men's flat colours: `own`), with it on by default, its uniform
+## with the cloud shadow's and its term ahead of the cloud's.
+static func _with_man_lift(src: String, own: bool) -> String:
+	if not own:
+		return src.replace("// MAN_LIFT_UNIFORMS", MAN_LIFT_UNIFORMS).replace("\t// MAN_LIFT\n", MAN_LIFT_GLSL)
+	var uniforms := MAN_LIFT_UNIFORMS.replace("man_lift = 0.0", "man_lift = %.3f" % maxf(_man_lift, 0.001))
+	return src.replace("// CLOUD_SHADOW", uniforms + "// CLOUD_SHADOW").replace("	// CLOUD_FRAGMENT", MAN_LIFT_GLSL + "	// CLOUD_FRAGMENT")
+
+
+static func man_shader(src: String) -> String:
+	return _with_man_lift(src, true)
+
+
 static func distant_material() -> ShaderMaterial:
 	if _distant_material == null:
 		_distant_material = ShaderMaterial.new()
-		_distant_material.shader = CloudShadow.make(DISTANT_SHADER)
+		_distant_material.shader = CloudShadow.make(_with_man_lift(DISTANT_SHADER, false))
 	return _distant_material
 
 
@@ -1127,8 +1440,23 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var hasuv: bool = uv != null and (uv as PackedVector2Array).size() == v.size()
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
 	var idx = arr[Mesh.ARRAY_INDEX]
-	if idx != null and not (idx as PackedInt32Array).is_empty():
+	var lod = null
+	# (a mesh merged here with levels of its own is already flat: its index
+	# is only there for the levels, corner k drawn as corner k (lod_surface),
+	# so it needs no unpicking, a loop over every corner in script)
+	var identity: bool = idx != null and (mesh.get_meta(&"lod_parts", {}) as Dictionary).has(si) and (idx as PackedInt32Array).size() == v.size()
+	if idx != null and not (idx as PackedInt32Array).is_empty() and not identity:
 		var ii: PackedInt32Array = idx
+		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})
+		if chains.has(si) and not (chains[si] as Array).is_empty():
+			# (its lighter versions, in its flat corners' numbering)
+			var first := PackedInt32Array()
+			first.resize(v.size())
+			first.fill(-1)
+			for k in ii.size():
+				if first[ii[k]] < 0:
+					first[ii[k]] = k
+			lod = [[0, ii.size(), _chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
 		var v2 := PackedVector3Array()
 		var n2 := PackedVector3Array()
 		var c2 := PackedColorArray()
@@ -1151,7 +1479,9 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 		n = n2
 		c = c2
 		uv = uv2
-	var out := [v, n, c if hasc else null, uv if hasuv else null]
+	if lod == null and mesh.has_meta(&"lod_parts"):
+		lod = (mesh.get_meta(&"lod_parts") as Dictionary).get(si)
+	var out := [v, n, c if hasc else null, uv if hasuv else null, lod]
 	if cacheable:
 		_flat_cache[key] = out
 	else:
@@ -1165,8 +1495,276 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 static func drop_flat(node: Node) -> void:
 	for child in node.get_children():
 		var mi := child as MeshInstance3D
-		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat"):
+		# (only a merged mesh's, kept for this: a part's own mesh, shared by
+		# every model of its kind, keeps the copy _flat made of it, its source
+		# arrays gone, or the next model to merge it would read it back from
+		# the renderer, and get its normals as the renderer packs them)
+		if mi != null and mi.mesh != null and mi.mesh.has_meta(&"flat_kept"):
 			mi.mesh.remove_meta(&"flat")
+			mi.mesh.remove_meta(&"flat_kept")
+
+
+# --- levels of detail through merges ----------------------------------------------------
+
+## A merged mesh is drawn as one, so the engine can't pick a lighter version of
+## each part in it the way it does for a model of its own: a wood merged into
+## a block drew every leaf card and every scanned bough at full detail out to
+## the horizon, and cast them all again into the sun's shadow maps. So merged
+## meshes are given levels of detail of their own, made of their parts' own:
+## a scanned trunk or bough brings the lighter versions its import baked, and
+## a crown of leaf cards thins out card by card (a whole card at a time, so
+## none is left a torn triangle). Each level is a list of the merged corners
+## to draw, so the mesh holds its vertices once and the engine picks a level
+## for the eye and the shadow maps alike, as it does for any mesh.
+##
+## What a group (or a part's flat triangles) carries for it, under "lod": a
+## list of [first corner, corners, chain, scale], in order, where the chain
+## lists the part's lighter versions as [how far off it is from the full part
+## (in the part's own units), its corners (counted from its first)], lightest
+## last, and scale is how much the part was scaled in the merge. A part with no
+## chain is drawn whole at every level.
+
+## The levels a merged mesh gets: how far each may stray from the full mesh,
+## in metres. The engine draws a level once that much shrinks under a pixel
+## or so (Settings' mesh LOD threshold): at 1080p a pixel is some 0.15 m at
+## 120 m and 0.6 m at 450 m, so these are distances, not counts.
+const LOD_LADDER: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
+## A crown thinned card by card: the share of its cards each step keeps, and
+## how far off that counts as, in cards' widths. A crown is a cloud of cut-out
+## leaves: with a third of its cards gone at a pixel a card it reads the same
+## (a lighter step taking only from the cards the one before it kept).
+const CARD_KEEP: Array[float] = [0.62, 0.4, 0.24]
+const CARD_ERROR: Array[float] = [0.25, 0.5, 1.0]
+
+## FL_DEBUG_NO_LOD: merged meshes without their levels, to compare.
+static var _no_lod := OS.has_environment("FL_DEBUG_NO_LOD")
+
+## 0, 1, 2...: a run of corners drawn in order is a slice of it, made without
+## a loop. Grown on the main thread only (workers only read it).
+static var _iota := PackedInt32Array()
+
+
+## Corners first .. first + count - 1, in order, sliced from `iota`.
+static func _iota_of(iota: PackedInt32Array, first: int, count: int) -> PackedInt32Array:
+	if first + count <= iota.size():
+		return iota.slice(first, first + count)
+	var out := PackedInt32Array()
+	out.resize(count)
+	for i in count:
+		out[i] = first + i
+	return out
+
+
+## The iota long enough for merges of up to `count` corners (main thread).
+static func _grow_iota(count: int) -> void:
+	if _iota.size() >= count:
+		return
+	var n := maxi(count, 1 << 17)
+	var old := _iota.size()
+	_iota.resize(n)
+	for i in range(old, n):
+		_iota[i] = i
+
+
+## The lighter versions an imported mesh's surface came with, as a chain (see
+## above) in its own vertices' numbering: [[edge length, indices], ...].
+static func engine_lods(mesh: Mesh, si: int, after := -1) -> Array:
+	var surface: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), si)
+	var lods: Array = surface.get("lods", [])
+	var out := []
+	if lods.is_empty():
+		return out
+	var full: PackedByteArray = surface.get("index_data", PackedByteArray())
+	var count := int(surface.get("index_count", 0))
+	var wide := count > 0 and full.size() >= count * 4
+	for li in range(after + 1, lods.size()):
+		var data: PackedByteArray = lods[li]["index_data"]
+		var picked := PackedInt32Array()
+		picked.resize(data.size() >> (2 if wide else 1))
+		for i in picked.size():
+			picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
+		out.append([float(lods[li]["edge_length"]), picked])
+	return out
+
+
+## Has a mesh's lighter versions (engine_lods, by surface) go with its
+## triangles when it's merged (see _flat). `bias` scales how far off they
+## count as: below 1 for a part mostly hidden (a tree's bark under its crown),
+## whose lighter versions can show sooner.
+static func carry_lods(mesh: Mesh, chains: Dictionary, bias := 1.0) -> void:
+	mesh.set_meta(&"lod_chain", chains)
+	if bias != 1.0:
+		mesh.set_meta(&"lod_bias", bias)
+
+
+## A chain in a mesh's vertex numbering, as a chain of its flat corners:
+## `first` holds, for each vertex, the first corner that was it.
+static func _chain_to_corners(chain: Array, first: PackedInt32Array) -> Array:
+	var out := []
+	for entry: Array in chain:
+		var src: PackedInt32Array = entry[1]
+		var mapped := PackedInt32Array()
+		mapped.resize(src.size())
+		for i in src.size():
+			mapped[i] = first[src[i]]
+		out.append([entry[0], mapped])
+	return out
+
+
+## A crown of leaf cards (flat triangles) thinned out card by card: a chain.
+## A card is the triangles that share corners; each keeps a fixed draw, so the
+## cards a lighter step keeps are among those the step before it kept.
+static func _card_chain(v: PackedVector3Array) -> Array:
+	var tris := v.size() / 3
+	if tris < 8:
+		return []
+	# each corner's place to the first triangle that had it, then joined
+	var parent := PackedInt32Array()
+	parent.resize(tris)
+	for t in tris:
+		parent[t] = t
+	var seen := {}
+	for t in tris:
+		for k in 3:
+			var p := v[t * 3 + k]
+			if seen.has(p):
+				var a := _root_of(parent, int(seen[p]))
+				var b := _root_of(parent, t)
+				if a != b:
+					parent[maxi(a, b)] = mini(a, b)
+			else:
+				seen[p] = t
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	var span := 0.0
+	var cards := 0
+	var card_of := PackedInt32Array()
+	card_of.resize(tris)
+	var number := {}
+	for t in tris:
+		var r := _root_of(parent, t)
+		if not number.has(r):
+			number[r] = cards
+			cards += 1
+		card_of[t] = int(number[r])
+	if cards < 6:
+		return []
+	# a card's width: the mean of each triangle's longest side
+	for t in tris:
+		var a := v[t * 3]
+		var b := v[t * 3 + 1]
+		var c := v[t * 3 + 2]
+		span += maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+	span /= tris
+	var chain := []
+	for s in CARD_KEEP.size():
+		var keep := CARD_KEEP[s]
+		var picked := PackedInt32Array()
+		for t in tris:
+			# (a fixed draw for each card)
+			if float(hash(card_of[t] * 7919 + 13) % 1000) / 1000.0 < keep:
+				picked.append(t * 3)
+				picked.append(t * 3 + 1)
+				picked.append(t * 3 + 2)
+		chain.append([span * CARD_ERROR[s], picked])
+	return chain
+
+
+static func _root_of(parent: PackedInt32Array, t: int) -> int:
+	while parent[t] != t:
+		t = parent[t]
+	return t
+
+
+## A model built of kit parts (a house's sills, gutters and window frames, a
+## wreck's fittings, a fence's rails) has no lighter versions of its parts,
+## but a part thinner than a fraction of a pixel adds nothing to the picture:
+## it goes from the levels where that's so. Its thickness is its middle
+## extent (a gutter's depth, not its length; a wall's height, not its
+## thickness), doubled, so it goes at under half a pixel. A part that would
+## never go (thicker than the last level allows) carries nothing.
+const SMALL_PART_K := 2.0
+static var _nothing := PackedInt32Array()
+
+
+static func _small_part(mesh: Mesh, cx: Transform3D, corners: int) -> Variant:
+	var size := mesh.get_aabb().size
+	var a := cx.basis.x.length() * size.x
+	var b := cx.basis.y.length() * size.y
+	var c := cx.basis.z.length() * size.z
+	var mid := maxf(minf(a, b), minf(maxf(a, b), c))
+	var err := mid * SMALL_PART_K
+	if err > LOD_LADDER[LOD_LADDER.size() - 1] or corners == 0:
+		return null
+	return [[0, corners, [[err, _nothing]], 1.0]]
+
+
+## A part's lod list placed at `offset` corners into a group and scaled by
+## `scale`, onto the group's.
+static func _add_lod(g: Dictionary, parts: Array, offset: int, scale: float) -> void:
+	if parts.is_empty():
+		return
+	var mine: Array = g.get("lod", [])
+	for p: Array in parts:
+		mine.append([int(p[0]) + offset, p[1], p[2], float(p[3]) * scale])
+	g["lod"] = mine
+
+
+## The levels of a merged surface of `count` corners from its lod list:
+## `arrays` given every corner in order as its indices (levels need them), and
+## the levels returned for add_surface_from_arrays ({} for none). Runs on a
+## worker for StructureView's blocks: typed values and no whole-number
+## division only (AGENTS.md); `iota` is the one it was handed (a copy of
+## _iota taken on the main thread, which may grow it meanwhile).
+static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt32Array) -> Dictionary:
+	var lods := {}
+	if parts.is_empty() or count <= 0 or _no_lod:
+		return lods
+	arrays[Mesh.ARRAY_INDEX] = _iota_of(iota, 0, count)
+	var last := count
+	for e: float in LOD_LADDER:
+		var idx := PackedInt32Array()
+		# (corners drawn whole are gathered into runs, appended a run at a time)
+		var run := 0
+		for p: Array in parts:
+			var chain: Array = p[2]
+			var s: float = p[3]
+			var src := PackedInt32Array()
+			var found := false
+			for entry: Array in chain:
+				var err: float = entry[0]
+				if err * s <= e:
+					src = entry[1]
+					found = true
+			if not found:
+				continue
+			var first: int = p[0]
+			if first > run:
+				idx.append_array(_iota_of(iota, run, first - run))
+			if not src.is_empty():
+				var shifted := PackedInt32Array()
+				shifted.resize(src.size())
+				for k in src.size():
+					shifted[k] = src[k] + first
+					if k & 4095 == 4095:
+						breathe()
+				idx.append_array(shifted)
+			var n: int = p[1]
+			run = first + n
+			breathe()
+		if run < count:
+			idx.append_array(_iota_of(iota, run, count - run))
+		# (a level only where it saves something worth a switch)
+		if idx.size() < last - (last >> 4):
+			# RenderingServer rejects an empty index buffer. A zero-area triangle
+			# keeps the vanished level valid without drawing any surface.
+			if idx.is_empty():
+				idx = PackedInt32Array([0, 0, 0])
+			lods[e] = idx
+			last = idx.size()
+	if lods.is_empty():
+		arrays[Mesh.ARRAY_INDEX] = null
+	return lods
 
 
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
@@ -1177,6 +1775,19 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 	mesh.set_meta(&"src", arrays)
 	if stored:
 		mesh.set_meta(&"stored", true)
+
+
+## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
+## into a model never reads it back from the renderer. (With no corners, what
+## commit() gives.)
+static func commit(st: SurfaceTool) -> ArrayMesh:
+	var arrays := st.commit_to_arrays()
+	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return st.commit()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(m, arrays)
+	return m
 
 
 ## A plain box's arrays as the renderer gives them back: the unit box's,
@@ -1225,6 +1836,71 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 		_unit_cylinders[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A round sphere's arrays as the renderer gives them back: the unit
+## sphere's with as many segments and rings, read back once, its corners
+## scaled (its normals point straight out whatever its size). Bolts, lamps and
+## knobs on vehicles came in dozens of sizes, each a readback, a wait on the
+## render thread, as a model was built.
+static var _unit_spheres := {}
+
+
+static func _sphere_arrays(sm: SphereMesh) -> Array:
+	var key := "%d|%d|%d%d|%s" % [sm.radial_segments, sm.rings, int(sm.flip_faces), int(sm.add_uv2), str(sm.uv2_padding)]
+	var unit: Array = _unit_spheres.get(key, [])
+	if unit.is_empty():
+		var u := SphereMesh.new()
+		u.radius = 1.0
+		u.height = 2.0
+		u.radial_segments = sm.radial_segments
+		u.rings = sm.rings
+		u.flip_faces = sm.flip_faces
+		u.add_uv2 = sm.add_uv2
+		u.uv2_padding = sm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_spheres[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3.ONE * sm.radius), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A torus's arrays as the renderer gives them back: its normals, UVs,
+## tangents and triangles are the unit torus's with as many rings and
+## segments (they don't hang on its radii), read back once; its corners are
+## worked out as TorusMesh does it, each its normal times the tube's radius
+## plus the ring's direction times the tube's distance from the centre.
+static var _unit_tori := {}
+
+
+static func _torus_arrays(tm: TorusMesh) -> Array:
+	var key := "%d|%d|%d%d|%s" % [tm.rings, tm.ring_segments, int(tm.flip_faces), int(tm.add_uv2), str(tm.uv2_padding)]
+	var unit: Array = _unit_tori.get(key, [])
+	if unit.is_empty():
+		var u := TorusMesh.new()
+		u.inner_radius = 1.0
+		u.outer_radius = 2.0
+		u.rings = tm.rings
+		u.ring_segments = tm.ring_segments
+		u.flip_faces = tm.flip_faces
+		u.add_uv2 = tm.add_uv2
+		u.uv2_padding = tm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_tori[key] = unit
+	var lo := minf(tm.inner_radius, tm.outer_radius)
+	var tube := (maxf(tm.inner_radius, tm.outer_radius) - lo) * 0.5
+	var verts := PackedVector3Array()
+	for i in tm.rings + 1:
+		var ang := float(i) / tm.rings * TAU
+		var ni := Vector2(0.0, -1.0) if i == tm.rings else Vector2(-sin(ang), -cos(ang))
+		for j in tm.ring_segments + 1:
+			var angj := float(j) / tm.ring_segments * TAU
+			var nj := Vector2(-1.0, 0.0) if j == tm.ring_segments else Vector2(-cos(angj), sin(angj))
+			var k := nj * tube + Vector2(lo + tube, 0.0)
+			verts.append(Vector3(ni.x * k.x, k.y, ni.y * k.x))
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = verts
 	return out
 
 
@@ -1311,6 +1987,14 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 			return _cylinder_arrays(cm)
 		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
 			return _tapered_arrays(cm)
+	if si == 0 and mesh is SphereMesh:
+		var sm := mesh as SphereMesh
+		if not sm.is_hemisphere and sm.radius > 0.0 and is_equal_approx(sm.height, sm.radius * 2.0):
+			return _sphere_arrays(sm)
+	if si == 0 and mesh is TorusMesh:
+		var tm := mesh as TorusMesh
+		if tm.inner_radius != tm.outer_radius:
+			return _torus_arrays(tm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
@@ -1395,8 +2079,8 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 			for si0 in mi.mesh.get_surface_count():
 				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
-				var vc0: bool = sm0 != null and sm0.get_shader_parameter("use_vcolor") == true
-				if sm0 == null or not (sm0.shader == shader() or sm0 == _foliage or (vc0 and (sm0.shader == shader() or sm0.shader == foliage().shader))) or (vc0 and not remerge):
+				var vc0: bool = sm0 != null and uses_vcolor(sm0)
+				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
 					# A vehicle's merged mesh can hold one part drawn with a shader
 					# of its own (a fighter's tinted canopy): far off it's a few
 					# dark pixels, so the distant mesh draws it as glass, rather
@@ -1429,7 +2113,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 	var nb := Transform3D(cx.basis.inverse().transposed(), Vector3.ZERO)
 	for si in mesh.get_surface_count():
 		var sm: ShaderMaterial = mats[si]
-		var vc: bool = sm.get_shader_parameter("use_vcolor") == true
+		var vc: bool = uses_vcolor(sm)
 		var vehicle: bool = sm.get_shader_parameter("vehicle_surface") == true
 		var key := str(sm.get_instance_id()) if single else "%d|%d" % [sm.get_instance_id(), shadow]
 		if not groups.has(key):
@@ -1439,8 +2123,25 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			g.shadow = shadow
 		# plain triangle lists, so parts are appended with native array
 		# ops (no index offsetting loop in script)
+		breathe()
 		var fa := _flat(mesh, si)
 		var verts: PackedVector3Array = fa[0]
+		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
+		var lod: Variant = fa[4] if fa.size() > 4 else null
+		if lod == null and sm.get_shader_parameter("leaf_cards") == true:
+			if fa.size() < 6:
+				fa.resize(6)
+				var cards := _card_chain(verts)
+				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
+			lod = fa[5]
+		if lod == null and sm.shader == shader():
+			lod = _small_part(mesh, cx, verts.size())
+			if lod != null:
+				_add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
+				lod = null
+		if lod != null:
+			var bs := cx.basis.get_scale().abs()
+			_add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
 		if vehicle:
@@ -1464,7 +2165,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			if vc:
 				var kp = sm.get_shader_parameter("vcolor_k")
 				fk = 1.0 / float(kp) if kp != null else 1.0
-			elif sm.shader == shader():
+			elif is_surface(sm.shader):
 				fk = 1.0 / VC_K
 			var cols := PackedColorArray()
 			cols.resize(verts.size())
@@ -1478,6 +2179,18 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 					g["run_c"] = PackedColorArray()
 				g.runs.append(verts.size())
 				g.run_c.append(fill)
+
+
+## A model built a slice at a time (VehicleModels.Sliced) while merging: the
+## merging hands back to the main thread at these points once the slice's time
+## is up. Only the slice's own thread ever waits here (see Sliced.check), so a
+## worker merging meanwhile goes straight on.
+static var slicer: Object = null
+
+
+static func breathe() -> void:
+	if slicer != null:
+		slicer.check()
 
 
 ## Parts written straight into merged meshes, for a model that knows as it goes
@@ -1558,6 +2271,7 @@ static func _lift_groups(groups: Dictionary, lift: float) -> void:
 			c.append_array(chunk)
 		if c.size() == (g.c as PackedColorArray).size():
 			g.c = c
+		breathe()
 
 
 ## A node's transform from its position, rotation and scale, worked out as
@@ -1961,7 +2675,7 @@ static func _preset(kind: String) -> Dictionary:
 		"canvas_l":
 			return {"pattern": CANVAS, "col_a": Color(0.42, 0.4, 0.29), "col_b": Color(0.33, 0.31, 0.22), "scale": 4.0, "rough": 0.95, "bump": 0.6, "grime": 0.2, "local_space": true}
 		"suit":
-			# close-woven uniform cloth (a sneaking suit, a field jacket): a faint
+			# close-woven uniform cloth (a combat shirt, a field jacket): a faint
 			# weave and soft folds, a little sheen
 			return {"pattern": CANVAS, "col_a": Color(0.5, 0.5, 0.5), "col_b": Color(0.43, 0.43, 0.43), "scale": 5.0, "rough": 0.78, "bump": 0.35, "grime": 0.3, "local_space": true, "snow_hold": 0.3}
 		"armor":
@@ -1980,10 +2694,44 @@ static func _preset(kind: String) -> Dictionary:
 	return {"pattern": PLAIN, "col_a": Color(0.6, 0.6, 0.6), "rough": 0.85}
 
 
+## A man's kit is dull and dark on purpose, and from the command height he is
+## a dozen pixels of it on grass, as dark as the shrubs round him. RTS games
+## draw their men a shade lighter than life from afar so they read; so does
+## this, his colours lifted toward the middle tones as the camera draws away
+## (from 25 to 75 m, as Soldier.view_grow draws him larger), so a close look, the Field
+## Manual or a photo shows him as he is. He is lifted only where he is drawn:
+## fog of war and concealment hide the whole man, so it gives nobody away.
+const MAN_LIFT_UNIFORMS := """
+uniform float man_lift = 0.0;  // a man's material (Mats.for_man)
+uniform vec3 man_key = vec3(-1.0);  // his side's key colour (Mats.man_key; negative: none)
+"""
+const MAN_LIFT_GLSL := """
+	if (man_lift > 0.0) {
+		// (a stronger lift for the darkest cloth, so black kit becomes a dark
+		// grey and an olive or a tan only a little lighter: his own colours,
+		// lighter, never a glow)
+		float m_far = smoothstep(25.0, 75.0, length(VERTEX)) * man_lift;
+		vec3 m_up = ALBEDO * 1.7 + vec3(0.012);
+		ALBEDO = mix(ALBEDO, min(m_up, max(ALBEDO, vec3(0.35))), m_far);
+		if (man_key.r >= 0.0) {
+			// his side's colour, laid on as a light would be: most on what
+			// faces the sky, a little on his sides, keeping his own shading
+			// (the key is scaled to his cloth's brightness, so a dark strap
+			// stays darker than the jacket under it)
+			float m_sky = clamp((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0, 1.0);
+			float m_lum = dot(ALBEDO, vec3(0.3, 0.59, 0.11));
+			vec3 m_keyed = man_key * (m_lum / max(dot(man_key, vec3(0.3, 0.59, 0.11)), 0.01));
+			ALBEDO = mix(ALBEDO, m_keyed, m_far * (0.4 + 0.5 * m_sky));
+		}
+	}
+"""
+
+
 ## Far off, a soldier is his colours (see _bake_groups).
 const DISTANT_SHADER := """
 shader_type spatial;
 // CLOUD_SHADOW
+// MAN_LIFT_UNIFORMS
 varying vec3 wpos;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1991,6 +2739,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.9;
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
@@ -2092,7 +2841,6 @@ uniform bool worn_armour = false;
 uniform sampler2D armour_field : filter_linear, repeat_disable;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
-instance uniform float armour_section = -1.0;
 uniform float rust = 0.0;
 uniform float kit_weather = 0.0;  // outdoor kit left out for years: sun-bleached tops, splashed feet, rust (see below)
 uniform float kit_rust = 1.0;  // how much of that is rust and chipped paint (none on plastic)
@@ -2156,7 +2904,9 @@ uniform sampler2DArray crater_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
 uniform sampler2D trench_tex : hint_default_black, filter_linear, repeat_disable;
 uniform float crater_half = 256.0;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// the streets (Mats.street_mats): the shade round the men and vehicles on them
+uniform bool unit_shade_on = false;
+""" + UnitShade.GLSL + """#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 // (paving: the grit and dust round the buildings, the ground's wear map's
 // green and blue: Mats.set_ground_wear. Not in the browser, where the
 // texture units are all spoken for.)
@@ -2172,6 +2922,9 @@ instance uniform vec3 pofs = vec3(0.0);
 // hull's frame). A burning structure's carry falls as its fire melts the snow
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
+// (declared after tint, pofs and snow_k: see Mats.INSTANCE_SLOTS)
+instance uniform float armour_section = -1.0;
+// MAN_LIFT_UNIFORMS
 // CLOUD_SHADOW
 
 varying vec3 tp;
@@ -2350,12 +3103,15 @@ void vertex() {
 }
 
 void fragment() {
+	#ifdef CRATER_CUT
+	// (paving only, Mats.cut_shader: the hole a crater or trench leaves in it)
 	if (crater_cut) {
 		vec2 cuv = (wpos.xz + crater_half) / (crater_half * 2.0);
 		if (terrain_height(crater_tex, cuv) - terrain_geology(crater_tex, cuv) < -0.07 || texture(trench_tex, cuv).r > 0.5) {
 			discard;
 		}
 	}
+	#endif
 	vec3 an = abs(tn);
 	// A vehicle's height above where it stands, in its own frame, so its dust
 	// and mud ride with it and keep their line however the hull pitches and
@@ -3106,6 +3862,12 @@ void fragment() {
 		float bulge = mix(0.6, clamp(1.0 - d * d * 2.4, 0.0, 1.0), keep(bs.y, px));
 		float weave = ((sin(uv.x * 420.0) * sin(uv.y * 420.0)) * 0.5 + 0.5 - 0.5) * keep(0.015, px) + 0.5;
 		col = mix(col_b, col_a, bulge * 0.7 + 0.3) * (0.88 + 0.18 * tnoise(uv * 13.0 + off) + weave * 0.04);
+		// no two bags alike: filled from different stacks, some new, some a
+		// season old and grey-green with weather and dirt (a wall of one
+		// clean colour reads as stacked bricks)
+		vec2 bag = vec2(floor(q.x), row) + off;
+		float age = mix(0.5, h12(bag * 1.31 + 7.7), keep(bs.y, px));
+		col *= mix(vec3(0.72, 0.72, 0.66), vec3(1.0, 0.97, 0.92), age) * mix(1.0, 0.86 + 0.2 * h12(bag + 3.3), keep(bs.y, px));
 		h = bulge;
 		r = 0.97;
 	} else if (pattern == 5) {
@@ -3793,6 +4555,9 @@ void fragment() {
 			r = mix(r, r * 0.86, wear.x * masonry);
 		}
 	}
+	if (unit_shade_on) {
+		col *= 1.0 - unit_shade(wpos, length(wpos - CAMERA_POSITION_WORLD));
+	}
 	ALBEDO = col;
 	ROUGHNESS = clamp(r + (macro - 0.5) * (vehicle_surface ? 0.04 : 0.12), 0.05, 1.0);
 	if ((pattern >= 18 && pattern <= 20 || pattern == 22 || pattern == 26) && an.y > 0.5) {
@@ -4131,6 +4896,7 @@ void fragment() {
 		// a soft blanket hides the plate seams and the bumps beneath it
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, settled * 0.4));
 	}
+	// MAN_LIFT
 	// CLOUD_FRAGMENT cloud_sun(wpos)
 }
 """
@@ -4156,6 +4922,7 @@ global uniform float snow_cover;  // (see SURFACE_SHADER)
 
 varying vec3 lpos;
 varying float shade;
+varying vec2 tone;  // (leaf cards) this crown's and this stand's own shade of green
 
 float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float n3(vec3 p) {
@@ -4176,6 +4943,11 @@ void vertex() {
 	VERTEX.z += sway * 0.6;
 	lpos = wp;
 	shade = clamp(NORMAL.y * 0.35 + 0.65, 0.0, 1.0);
+	// No two trees in a wood are one green, and a stand on wet ground is a
+	// deeper green than one on a dry bank: a tree-sized and a stand-sized
+	// blot of colour, worked out per corner (cheaper than per pixel).
+	tone = vec2(0.5);
+	if (leaf_cards) { tone = vec2(n3(wp * 0.16 + 3.7), n3(wp * 0.017 + 17.0)); }
 	// Leaf cards keep soft canopy lighting when the browser skips fragment normals.
 	if (leaf_cards && vertex_lit) {
 		vec3 canopy_normal = MODEL_NORMAL_MATRIX * NORMAL;
@@ -4216,6 +4988,9 @@ void fragment() {
 		if (photo.a < 0.22) { discard; }
 		if (OUTPUT_IS_SRGB) { photo.rgb = mix(photo.rgb / 12.92, pow((photo.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), photo.rgb)); }
 		c = photo.rgb * leaf_tone * mix(vec3(0.75), vec3(1.15), clamp(c * 12.0, vec3(0.0), vec3(1.0)));
+		float warm = clamp((tone.y - 0.5) * 3.4 + (tone.x - 0.5) * 2.0, -1.0, 1.0);
+		c *= mix(vec3(1.0), warm > 0.0 ? vec3(1.22, 1.08, 0.7) : vec3(0.78, 0.9, 0.92), abs(warm));
+		c *= 0.72 + 0.56 * tone.x;
 	}
 	c = mix(c, c * vec3(1.15, 1.1, 0.7), smoothstep(0.55, 0.8, gaps) * 0.5);
 	if (scorch > 0.0) {
@@ -4323,9 +5098,9 @@ shader_type spatial;
 render_mode cull_disabled;
 // the garnish's four colours (Camo.NETS): the ground, then the blotches printed over it
 instance uniform vec4 tint : source_color = vec4(0.3, 0.34, 0.2, 1.0);
-instance uniform vec4 net_b : source_color = vec4(0.2, 0.24, 0.15, 1.0);
-instance uniform vec4 net_c : source_color = vec4(0.3, 0.25, 0.17, 1.0);
-instance uniform vec4 net_d : source_color = vec4(0.1, 0.1, 0.09, 1.0);
+instance uniform vec4 net_b : source_color, instance_index(4) = vec4(0.2, 0.24, 0.15, 1.0);
+instance uniform vec4 net_c : source_color, instance_index(5) = vec4(0.3, 0.25, 0.17, 1.0);
+instance uniform vec4 net_d : source_color, instance_index(6) = vec4(0.1, 0.1, 0.09, 1.0);
 uniform float sag = 0.45;  // a flat net slung between poles sags in the middle
 uniform float uv_m = 7.2;  // metres the net's UV runs 0..1 across, along its surface
 global uniform float snow_cover;  // (see SURFACE_SHADER)

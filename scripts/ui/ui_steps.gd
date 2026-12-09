@@ -17,7 +17,7 @@ var _drag_from := 0.0
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	value_changed.connect(func(_v): queue_redraw())
+	value_changed.connect(func(_v) -> void: queue_redraw())
 	changed.connect(queue_redraw)
 
 

@@ -72,6 +72,6 @@ test("Settings > Interface > Adviser off hides it all", async () => {
 test("missions, scenarios and AI battles have none", async () => {
   await game.load({ scenario: "attack", seed: 3, play: true });
   assert.equal((await adviser()), null, "a scenario");
-  await game.load({ mission: "bootcamp", play: true });
+  await game.load({ mission: "tutorial", play: true });
   assert.equal((await adviser()), null, "a mission");
 });

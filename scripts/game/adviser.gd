@@ -80,16 +80,16 @@ func tick() -> void:
 
 func _suggest(ti: Dictionary) -> void:
 	if _towns.is_empty():
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "town":
 				_towns.append(st)
 	var held := 0
-	for tn in _towns:
+	for tn: Variant in _towns:
 		if is_instance_valid(tn) and tn.team == team:
 			held += 1
 	# a suggested town that's ours now is shown done a moment, then makes way
-	for eid in _picked.keys():
-		var tn = world.entities.get(int(eid))
+	for eid: int in _picked.keys():
+		var tn: Variant = world.entities.get(int(eid))
 		if tn == null or not is_instance_valid(tn):
 			_picked.erase(eid)
 			_taken.erase(eid)
@@ -99,22 +99,22 @@ func _suggest(ti: Dictionary) -> void:
 		elif tn.team != team:
 			# A completion is feedback about current ownership, not a latch.
 			_taken.erase(eid)
-	for eid in _taken.keys():
+	for eid: int in _taken.keys():
 		if world.time - float(_taken[eid]) > 8.0:
 			_taken.erase(eid)
 			_picked.erase(eid)
 	if held >= RETIRE_TOWNS:
 		# Keep valid acknowledgements for their remaining display time,
 		# but retire active suggestions before considering any new ones.
-		for eid in _picked.keys():
+		for eid: int in _picked.keys():
 			if not _taken.has(eid):
 				_picked.erase(eid)
 	else:
 		# from home: the middle of our FOBs (where the force comes from)
 		var home := Vector3.ZERO
 		var nf := 0
-		for f in ti.get("fobs", []):
-			var fe = world.entities.get(int(f[0]))
+		for f: Array in ti.get("fobs", []):
+			var fe: Variant = world.entities.get(int(f[0]))
 			if fe != null and is_instance_valid(fe):
 				home += fe.position
 				nf += 1
@@ -124,16 +124,16 @@ func _suggest(ti: Dictionary) -> void:
 		home /= float(nf)
 		# the nearest towns not ours: nobody's first, then the enemy's
 		var cands := []
-		for tn in _towns:
+		for tn: Variant in _towns:
 			if not is_instance_valid(tn) or tn.team == team or _picked.has(tn.eid):
 				continue
 			var dd := Defs.flat(tn.position - home).length() + (0.0 if tn.team < 0 else 250.0)
 			cands.append([dd, tn])
-		cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 		var used := {}
-		for eid in _picked:
+		for eid: int in _picked:
 			used[String(_picked[eid])] = true
-		for c in cands:
+		for c: Array in cands:
 			if _picked.size() >= 2:
 				break
 			var letter := "A" if not used.has("A") else "B"
@@ -141,7 +141,7 @@ func _suggest(ti: Dictionary) -> void:
 			_picked[c[1].eid] = letter
 			world.stat("adviser_suggest")
 	var out := []
-	for eid in _picked:
+	for eid: int in _picked:
 		var tn: Structure = world.entities[eid]
 		var what := "town" if tn.variant == 1 else "village"
 		var text := ("Take the %s of %s" % [what, tn.sname]) if tn.team < 0 or _taken.has(eid) else ("Take %s from the enemy" % tn.sname)
@@ -149,7 +149,7 @@ func _suggest(ti: Dictionary) -> void:
 			text = "Take the %s of %s" % [what, tn.sname]
 		var st := MissionDirector.DONE if _taken.has(eid) else MissionDirector.ACTIVE
 		out.append([String(_picked[eid]), text, st, "clear", tn.position, 40.0, "", true])
-	out.sort_custom(func(a, b): return String(a[0]) < String(b[0]))
+	out.sort_custom(func(a: Array, b: Array) -> bool: return String(a[0]) < String(b[0]))
 	objs = out
 
 
@@ -178,9 +178,9 @@ func current() -> String:
 
 
 func _watch_fobs(ti: Dictionary) -> void:
-	for f in ti.get("fobs", []):
+	for f: Array in ti.get("fobs", []):
 		var eid := int(f[0])
-		var fe = world.entities.get(eid)
+		var fe: Variant = world.entities.get(eid)
 		if fe == null or not is_instance_valid(fe) or fe.wrecked:
 			continue
 		var was := float(_fob_hp.get(eid, fe.hp))
@@ -192,8 +192,8 @@ func _watch_fobs(ti: Dictionary) -> void:
 func _watch_idle(ti: Dictionary) -> void:
 	var orders: Dictionary = ti.get("sq", {})
 	var delegated := {}
-	for it in ti.get("dg", []):
-		for sid in it[4]:
+	for it: Array in ti.get("dg", []):
+		for sid: Variant in it[4]:
 			delegated[int(sid)] = true
 	# my squads: those with a man of mine standing on his own feet
 	var mine := {}
@@ -207,7 +207,7 @@ func _watch_idle(ti: Dictionary) -> void:
 			busy[s.sid] = true
 		mine[s.sid] = true
 	var n := 0
-	for sid in mine:
+	for sid: int in mine:
 		var o: Array = orders.get(sid, [])
 		var idle := not o.is_empty() and String(o[0]) in ["hold", "stop"] and not busy.has(sid) and not delegated.has(sid)
 		var was: Array = _idle.get(sid, [-1, world.time])
@@ -216,7 +216,7 @@ func _watch_idle(ti: Dictionary) -> void:
 			continue
 		if world.time - float(was[1]) >= IDLE_SECS:
 			n += 1
-	for sid in _idle.keys():
+	for sid: int in _idle.keys():
 		if not mine.has(sid):
 			_idle.erase(sid)
 	if n > 0:

@@ -536,22 +536,61 @@ static func _front(k: BuildingKit, regular: bool, rng: RandomNumberGenerator) ->
 			hesco(k.at_point(Vector3(sx * side_x, 0, z0 + n * CELL.x * 0.5), Vector3(0, PI * 0.5, 0)), n, tint.darkened(0.04 * i))
 		return
 	# the militia's: runs of bags with a drum stood between each
+	var runs := bag_runs()
+	var x := -half
+	for r in runs.size() - 2:
+		var bags := runs[r].x
+		k.part(bag_run(bags, 8, runs[r].y), "canvas", Mats.place(Vector3(x + bags * 0.3, 0, FRONT_Z)), SACKING.darkened(0.04 * runs[r].y))
+		x += bags * 0.6
+		if x < half - 0.8:
+			BuildingFittings.drum(k, Vector3(x + 0.3, 0, FRONT_Z + rng.randf_range(-0.05, 0.05)), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU, "paint")
+			x += 0.6
+	for i in 2:
+		var sx := -1.0 if i == 0 else 1.0
+		var n := runs[runs.size() - 2 + i].x
+		k.part(bag_run(n, 8, i), "canvas", Mats.place(Vector3(sx * (half - 0.35), 0, FRONT_Z + 0.4 + n * 0.3), Vector3(0, PI * 0.5, 0)), SACKING.darkened(0.06))
+
+
+## The runs of bags a militia's wall is made of, each (bags long, which of
+## bag_run's layouts): along the front, a drum between each, then the two
+## returns back to the containers.
+static func bag_runs() -> Array[Vector2i]:
+	var runs: Array[Vector2i] = []
+	var half := 17 * CELL.x * 0.5
 	var x := -half
 	var v := 0
 	while x < half - 0.5:
 		var bags := mini(5, int((half - x) / 0.6))
 		if bags < 2:
 			break
-		k.part(bag_run(bags, 8, v % 3), "canvas", Mats.place(Vector3(x + bags * 0.3, 0, FRONT_Z)), SACKING.darkened(0.04 * (v % 3)))
+		runs.append(Vector2i(bags, v % 3))
 		x += bags * 0.6
 		v += 1
 		if x < half - 0.8:
-			BuildingFittings.drum(k, Vector3(x + 0.3, 0, FRONT_Z + rng.randf_range(-0.05, 0.05)), Color(0.32, 0.3, 0.26).lerp(Color(0.45, 0.17, 0.12), rng.randf()), false, rng.randf() * TAU, "paint")
 			x += 0.6
 	for i in 2:
-		var sx := -1.0 if i == 0 else 1.0
-		var n := roundi((float(back[i]) - (FRONT_Z + 0.4)) / 0.6)
-		k.part(bag_run(n, 8, i), "canvas", Mats.place(Vector3(sx * (half - 0.35), 0, FRONT_Z + 0.4 + n * 0.3), Vector3(0, PI * 0.5, 0)), SACKING.darkened(0.06))
+		runs.append(Vector2i(roundi((RETURNS[i] - (FRONT_Z + 0.4)) / 0.6), i))
+	return runs
+
+
+## How far back the wall's two returns run (to the office's front end on the
+## left, the stores' on the right).
+const RETURNS: Array[float] = [-1.3, -2.3]
+static var _bags_warmed := 0
+
+
+## The militia wall's runs of bags made ahead, one a call, while the menu is
+## up: each is some eighty bags joined into one mesh, a couple of dozen
+## milliseconds the first time it's wanted, and the Rebels' headquarters
+## wants them all in the one frame it's built (an eighth of a second of the
+## first battle's loading screen). They're kept, as every shape is. True once
+## they're all made.
+static func warm_bags() -> bool:
+	var runs := bag_runs()
+	if _bags_warmed < runs.size():
+		bag_run(runs[_bags_warmed].x, 8, runs[_bags_warmed].y)
+		_bags_warmed += 1
+	return _bags_warmed >= runs.size()
 
 
 ## The yard behind the wall, under the net: the map table with its set, the

@@ -15,7 +15,19 @@ const L_VEHICLE := 4
 const CAP_PER_FOB := 20
 const BASE_CAP := 6
 const FOB_RADIUS := 16.0
+## Damage a wrecked FOB takes, after it's wrecked, before it's razed to the
+## ground and gone for good (half a dozen tank shells; a long while for rifles).
+const FOB_RAZE_HP := 1000.0
+## A headquarters' yard: enemy men within this of it, with none of its own
+## side's, take it (Structure._hq_tick), at HQ_PACE of a FOB's pace - half a
+## minute for a full squad, a minute for a pair - and that wins the battle.
+const HQ_RADIUS := 22.0
+const HQ_PACE := 0.2
 const BUILD_RADIUS := 70.0
+## Field defences: what engineers dig, fill or string out with what they carry,
+## so they go up anywhere, not only round a FOB (still paid for out of the
+## side's supply). Bunkers, nests, walls and the rest need a FOB's stores.
+const FIELD_DEFENCES := ["trench", "sandbags", "wire", "barricade", "tank_trap", "mines", "camo_net"]
 const FOB_EXPAND_RADIUS := 130.0
 const FOB_MIN_SPACING := 45.0
 const SUPPLY_PER_TRUCK := [115, 130]  # a lorry load from HQ: the Rebels' Zamak carries a little more than the HEMTT (both sides can also fly supply in: the Coalition's supply helicopters, the Rebels' Taru)
@@ -99,25 +111,25 @@ const NAMES := [
 ]
 
 var WEAPONS := {
-	"rifle": {"name": "Rifle", "dmg": 30.0, "range": 60.0, "interval": 0.12, "burst": Vector2i(2, 4), "acc": 0.6, "mag": 30, "ammo": 210, "reload": 2.2, "supp": 11.0, "snd": "rifle"},
-	"ak": {"name": "AK", "dmg": 32.0, "range": 55.0, "interval": 0.11, "burst": Vector2i(2, 5), "acc": 0.535, "mag": 30, "ammo": 210, "reload": 2.4, "supp": 12.0, "snd": "rifle"},
-	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "snd": "smg"},
-	"lmg": {"name": "LMG", "dmg": 26.0, "range": 72.0, "interval": 0.075, "burst": Vector2i(6, 12), "acc": 0.42, "mag": 100, "ammo": 500, "reload": 4.5, "supp": 22.0, "snd": "mg"},
-	"pistol": {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "snd": "pistol"},
-	"hmg": {"name": "HMG", "dmg": 38.0, "range": 82.0, "interval": 0.09, "burst": Vector2i(6, 14), "acc": 0.45, "mag": 150, "ammo": 99999, "reload": 4.0, "supp": 30.0, "snd": "mg"},
-	"mmg": {"name": "GPMG", "dmg": 30.0, "range": 80.0, "interval": 0.08, "burst": Vector2i(6, 12), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.5, "supp": 26.0, "snd": "mg"},
-	"m2": {"name": ".50 cal", "dmg": 55.0, "range": 100.0, "interval": 0.12, "burst": Vector2i(4, 9), "acc": 0.5, "mag": 100, "ammo": 99999, "reload": 4.0, "supp": 38.0, "snd": "hmg", "ap": true},
+	"rifle": {"name": "Rifle", "dmg": 30.0, "range": 60.0, "interval": 0.12, "burst": Vector2i(2, 4), "acc": 0.6, "mag": 30, "ammo": 210, "reload": 2.2, "supp": 11.0, "cart": "5.56", "snd": "rifle"},
+	"ak": {"name": "AK", "dmg": 32.0, "range": 55.0, "interval": 0.11, "burst": Vector2i(2, 5), "acc": 0.535, "mag": 30, "ammo": 210, "reload": 2.4, "supp": 12.0, "cart": "7.62x39", "snd": "rifle"},
+	"smg": {"name": "SMG", "dmg": 21.0, "range": 38.0, "interval": 0.08, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 30, "ammo": 180, "reload": 2.0, "supp": 8.0, "cart": "9mm", "snd": "smg"},
+	"lmg": {"name": "LMG", "dmg": 26.0, "range": 72.0, "interval": 0.075, "burst": Vector2i(6, 12), "acc": 0.42, "mag": 100, "ammo": 500, "reload": 4.5, "supp": 22.0, "cart": "5.56", "snd": "mg"},
+	"pistol": {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "cart": "pistol", "snd": "pistol"},
+	"hmg": {"name": "HMG", "dmg": 38.0, "range": 82.0, "interval": 0.09, "burst": Vector2i(6, 14), "acc": 0.45, "mag": 150, "ammo": 99999, "reload": 4.0, "supp": 30.0, "cart": "12.7", "snd": "mg"},
+	"mmg": {"name": "GPMG", "dmg": 30.0, "range": 80.0, "interval": 0.08, "burst": Vector2i(6, 12), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.5, "supp": 26.0, "cart": "7.62", "snd": "mg"},
+	"m2": {"name": ".50 cal", "dmg": 55.0, "range": 100.0, "interval": 0.12, "burst": Vector2i(4, 9), "acc": 0.5, "mag": 100, "ammo": 99999, "reload": 4.0, "supp": 38.0, "cart": "12.7", "snd": "hmg", "ap": true},
 	"chaingun": {"name": "30 mm chain gun", "dmg": 30.0, "range": 115.0, "interval": 0.16, "burst": Vector2i(5, 9), "acc": 0.55, "mag": 300, "ammo": 99999, "reload": 4.0, "supp": 45.0, "snd": "hmg", "look": "ac", "ap": true, "he": 2.2},
 	"zu23": {"name": "Twin 23 mm", "dmg": 15.0, "range": 110.0, "interval": 0.08, "burst": Vector2i(8, 14), "acc": 0.5, "mag": 200, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "hmg", "look": "ac", "ap": true, "he": 1.2, "aa": true},
 	"bushmaster": {"name": "25 mm Bushmaster", "dmg": 32.0, "range": 115.0, "interval": 0.28, "burst": Vector2i(3, 6), "acc": 0.6, "mag": 300, "ammo": 99999, "reload": 4.0, "supp": 42.0, "snd": "hmg", "look": "ac", "ap": true, "he": 1.9, "airburst": true},
-	"kpvt": {"name": "14.5 mm KPVT", "dmg": 62.0, "range": 105.0, "interval": 0.14, "burst": Vector2i(4, 8), "acc": 0.5, "mag": 100, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "hmg", "ap": true},
-	"coax": {"name": "Coax MG", "dmg": 26.0, "range": 70.0, "interval": 0.08, "burst": Vector2i(5, 10), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.0, "supp": 22.0, "snd": "mg"},
+	"kpvt": {"name": "14.5 mm KPVT", "dmg": 62.0, "range": 105.0, "interval": 0.14, "burst": Vector2i(4, 8), "acc": 0.5, "mag": 100, "ammo": 99999, "reload": 4.0, "supp": 40.0, "cart": "14.5", "snd": "hmg", "ap": true},
+	"coax": {"name": "Coax MG", "dmg": 26.0, "range": 70.0, "interval": 0.08, "burst": Vector2i(5, 10), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.0, "supp": 22.0, "cart": "7.62", "snd": "mg"},
 	"gmg": {"name": "40 mm GMG", "dmg": 20.0, "range": 95.0, "interval": 0.17, "burst": Vector2i(3, 6), "acc": 0.42, "mag": 96, "ammo": 99999, "reload": 4.0, "supp": 34.0, "snd": "gmg", "he": 1.7},
 	"ac20": {"name": "20 mm autocannon", "dmg": 24.0, "range": 105.0, "interval": 0.12, "burst": Vector2i(3, 6), "acc": 0.55, "mag": 160, "ammo": 99999, "reload": 4.0, "supp": 34.0, "snd": "ac", "ap": true, "he": 1.2},
 	"ac30": {"name": "30 mm CTWS", "dmg": 30.0, "range": 115.0, "interval": 0.22, "burst": Vector2i(3, 5), "acc": 0.58, "mag": 140, "ammo": 99999, "reload": 4.0, "supp": 42.0, "snd": "ac", "ap": true, "he": 2.0},
 	"ac40": {"name": "40 mm cannon", "dmg": 38.0, "range": 120.0, "interval": 0.3, "burst": Vector2i(2, 4), "acc": 0.6, "mag": 100, "ammo": 99999, "reload": 4.0, "supp": 46.0, "snd": "ac", "ap": true, "he": 2.4},
 	"twin35": {"name": "Twin 35 mm", "dmg": 20.0, "range": 130.0, "interval": 0.06, "burst": Vector2i(8, 14), "acc": 0.5, "mag": 300, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.2, "aa": true},
-	"minigun": {"name": "Minigun", "dmg": 19.0, "range": 85.0, "interval": 0.035, "burst": Vector2i(14, 26), "acc": 0.3, "mag": 2000, "ammo": 99999, "reload": 3.0, "supp": 30.0, "snd": "minigun"},
+	"minigun": {"name": "Minigun", "dmg": 19.0, "range": 85.0, "interval": 0.035, "burst": Vector2i(14, 26), "acc": 0.3, "mag": 2000, "ammo": 99999, "reload": 3.0, "supp": 30.0, "cart": "7.62", "snd": "minigun"},
 	"m197": {"name": "20 mm chin gun", "dmg": 26.0, "range": 110.0, "interval": 0.1, "burst": Vector2i(5, 9), "acc": 0.52, "mag": 400, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "ac", "ap": true, "he": 1.3},
 	# the counter-rocket, artillery and mortar guns (MissileDefence): what they fire at aircraft and at the ground between rounds
 	"cram20": {"name": "20 mm rotary cannon", "dmg": 20.0, "range": 120.0, "interval": 0.04, "burst": Vector2i(14, 22), "acc": 0.45, "mag": 1500, "ammo": 99999, "reload": 4.0, "supp": 40.0, "snd": "minigun", "ap": true, "he": 1.0, "aa": true},
@@ -152,12 +164,12 @@ var UNITS := {
 
 var SQUADS := {
 	"rifle_squad": {"name": "Rifle Squad", "team": 0, "cost": 100, "time": 12.0, "members": ["rifleman", "rifleman", "rifleman", "rifleman", "medic"], "desc": "Four riflemen and a medic."},
-	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings."},
+	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings, blow bridges."},
 	"mg_team": {"name": "MG Team", "team": 0, "cost": 80, "time": 10.0, "members": ["mg_gunner", "rifleman"], "desc": "Machine gun that pins enemies down."},
 	"at_team": {"name": "AT Team", "team": 0, "cost": 90, "time": 11.0, "members": ["at_soldier", "at_soldier"], "desc": "Rocket launchers against vehicles."},
 	"mortar_team": {"name": "Mortar Team", "team": 0, "cost": 100, "time": 12.0, "members": ["mortar_gunner", "rifleman"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
 	"fighter_cell": {"name": "Fighter Cell", "team": 1, "cost": 85, "time": 10.0, "members": ["fighter", "fighter", "fighter", "fighter", "fighter", "r_medic"], "desc": "Five fighters and a medic."},
-	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast and dig tunnels."},
+	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast, dig tunnels and blow bridges."},
 	"pkm_team": {"name": "PKM Team", "team": 1, "cost": 70, "time": 9.0, "members": ["pkm", "fighter"], "desc": "Machine gun that pins enemies down."},
 	"rpg_team": {"name": "RPG Team", "team": 1, "cost": 80, "time": 10.0, "members": ["rpg", "rpg"], "desc": "RPGs against vehicles."},
 	"r_mortar_team": {"name": "Mortar Team", "team": 1, "cost": 90, "time": 11.0, "members": ["r_mortar", "fighter"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
@@ -199,7 +211,7 @@ var VEHICLES := {
 	"heli": {"name": "Supply Helicopter", "team": 0, "cost": 150, "time": 20.0, "hp": 320.0, "armor": 1, "speed": 20.0, "turn": 2.5, "cannon": false, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true,
 		"base": "lift_heli", "size": Vector3(2.2, 2.0, 6.0), "weight": 0, "gun_h": 1.0, "desc": "Keeps flying supply straight to your neediest FOB, ignoring roads. Can be shot down."},
 	"truck": {"name": "Supply Truck", "team": -1, "cost": 0, "time": 0.0, "hp": 240.0, "armor": 0, "speed": 9.0, "turn": 2.0, "cannon": false, "mg": "", "cap": 0, "auto": true,
-		"base": "supply", "size": Vector3(2.3, 2.6, 6.0), "weight": 1, "gun_h": 2.2, "desc": "Drives supply down the road."},
+		"base": "supply", "size": Vector3(2.4, 2.6, 6.9), "weight": 1, "gun_h": 2.2, "desc": "Drives supply down the road."},
 }
 
 ## Off-map support, called on a spot (Z). One per side, with a cooldown.
@@ -369,12 +381,14 @@ var BUILDINGS := {
 	"bunker": {"name": "Bunker", "cost": 160, "time": 30.0, "hp": 2600.0, "size": Vector2(5.6, 5.6), "teams": [0, 1], "desc": "Pillbox with firing slits and a roof that stops shrapnel. Right-click it with a squad to garrison."},
 	"at_post": {"name": "AT Post", "cost": 150, "time": 24.0, "hp": 900.0, "size": Vector2(4, 4), "teams": [0, 1], "desc": "Crewed anti-tank launcher (guided missile / recoilless rifle). Kills vehicles out to 130 m."},
 	"watchtower": {"name": "Watchtower", "cost": 50, "time": 14.0, "hp": 500.0, "size": Vector2(3, 3), "teams": [0, 1], "desc": "Sees 85 m over the hedges and roofs, 115 m with a lookout up it (any idle soldier beside it climbs up). Shoots over walls."},
+	"field_bridge": {"name": "Field Bridge", "cost": 180, "time": 60.0, "hp": 2800.0, "size": Vector2(7, 30), "teams": [0, 1], "desc": "A bridge thrown across a river or a lake from bank to bank: click on the water where it's to cross (it lies square across). Coalition engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge. Up to 60 m. Anybody can cross it, and it can be brought down like any bridge (engineers of either side mend a fallen one)."},
+	"stone_ford": {"name": "Stone Ford", "cost": 90, "time": 80.0, "hp": 5000.0, "size": Vector2(7, 24), "teams": [0, 1], "desc": "Quarry stone tipped into a ford and graded into a firm bed, with an apron up each bank: click on a ford. Vehicles cross it at nearly their pace on the road, men still wade. Anybody can use it, and no shell or charge can take it away."},
 	"tunnel": {"name": "Tunnel Entrance", "cost": 60, "time": 18.0, "hp": 700.0, "size": Vector2(3, 3), "teams": [1], "desc": "Move squads through the tunnel network. Prisoners are interrogated here."},
 }
 
 const BUILD_MENU := [
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "stone_ford", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "stone_ford", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
 ]
 
 ## Research: the doctrine tree (the Research Post). Four branches - the
@@ -545,6 +559,20 @@ func obb_overlap(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, 
 		if absf(d.dot(ax)) > p1 + p2:
 			return false
 	return true
+
+
+## How far two oriented rectangles overlap: the least they'd have to move
+## apart along any of their axes to come clear (0 or less: they don't touch).
+func obb_depth(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, r2: float) -> float:
+	var a1 := _axes(r1)
+	var a2 := _axes(r2)
+	var d := c2 - c1
+	var least := INF
+	for ax: Vector2 in [a1[0], a1[1], a2[0], a2[1]]:
+		var p1: float = h1.x * absf(a1[0].dot(ax)) + h1.y * absf(a1[1].dot(ax))
+		var p2: float = h2.x * absf(a2[0].dot(ax)) + h2.y * absf(a2[1].dot(ax))
+		least = minf(least, p1 + p2 - absf(d.dot(ax)))
+	return least
 
 
 func point_in_obb(p: Vector2, c: Vector2, h: Vector2, r: float) -> bool:

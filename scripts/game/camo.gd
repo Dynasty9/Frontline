@@ -50,7 +50,7 @@ const PATTERNS := {
 	# multi-terrain: a soft tan-to-green ground, brown shapes, thin dark
 	# branches and cream highlights
 	"multi": {"style": MULTI, "cols": ["9c8d68", "707350", "6a553e", "3a3127", "c0b18c"], "cover": [0.35, 0.3, 0.2, 0.08, 0.07], "scale": 3.6, "stretch": Vector3(1.0, 1.0, 1.0)},
-	# the Coalition's tonal slate: their sneaking suits' grey, broken up in
+	# the Coalition's tonal slate: their combat uniforms' grey, broken up in
 	# shades of itself
 	"slate": {"style": MULTI, "cols": ["4e524d", "414540", "343833", "232622", "5d615a"], "cover": [0.36, 0.3, 0.2, 0.08, 0.06], "scale": 3.6, "stretch": Vector3(1.0, 1.0, 1.0)},
 	"slate_digital": {"style": DIGITAL, "cols": ["474a45", "3c3f3a", "30332f", "252724", "252724"], "cover": [0.36, 0.3, 0.22, 0.12, 0.0], "scale": 5.5, "stretch": Vector3(1.0, 1.0, 1.0)},
@@ -342,7 +342,7 @@ uniform bool recolour_gear = false;
 uniform bool body = true;  // the body surface (cloth and vest), or the kit
 uniform bool print_digital = false;  // reuse the texture's own pixels
 uniform bool reprint = true;  // or leave the cloth's own print
-instance uniform vec2 camo_seed = vec2(0.0);
+instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
 // CLOUD_SHADOW
 
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -402,25 +402,26 @@ static var _swat_mats := {}
 ## The material for one surface of the imported character (0 the body, 1
 ## its kit), printed in `pattern` ("" for its own grey print) with the black
 ## kit in `gear` (or left black).
-static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant) -> ShaderMaterial:
-	var key := "%d|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear)]
+static func swat_material(original: StandardMaterial3D, surface: int, pattern: String, gear: Variant, side_key := Vector3(-1, -1, -1)) -> ShaderMaterial:
+	var key := "%d|%s|%s|%s|%s" % [original.get_instance_id(), surface, pattern, str(gear), str(side_key)]
 	if _swat_mats.has(key):
 		return _swat_mats[key]
 	if _swat_shader == null:
 		_swat_shader = Shader.new()
-		_swat_shader.code = Mats.code(LightProbes.inject(SWAT_SHADER.replace("// CAMO", GLSL)))
+		_swat_shader.code = Mats.code(LightProbes.inject(Mats.man_shader(SWAT_SHADER.replace("// CAMO", GLSL))))
 	var m := ShaderMaterial.new()
 	m.shader = _swat_shader
 	m.set_shader_parameter("albedo_tex", original.albedo_texture)
 	m.set_shader_parameter("normal_tex", original.normal_texture)
 	m.set_shader_parameter("noise_tex", Mats.noise_tex())
 	m.set_shader_parameter("body", surface == 0)
+	m.set_shader_parameter("man_key", side_key)  # (his side's colour from afar: Mats.MAN_KEYS)
 	if gear is Color:
 		m.set_shader_parameter("recolour_gear", true)
 		m.set_shader_parameter("gear", gear)
 	if pattern != "" and surface == 0:
 		var p := cloth_preset(pattern)
-		for k in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
+		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
 			m.set_shader_parameter(k, p[k])
 		# (UV runs about 2 m to the unit over this character)
 		m.set_shader_parameter("scale", float(p.scale) * 2.0)

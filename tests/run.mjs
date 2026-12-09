@@ -10,6 +10,11 @@
 //   node run.mjs --plan=4        print how 4 shards would split, run nothing
 //   node run.mjs --write-times   also record each file's time in timings.json
 //
+// A file that runs far past its usual time (4 times it, or 5 minutes: --file-timeout=S
+// sets one for all) is stopped, games and all, and its output so far printed,
+// so a hang names itself in minutes rather than holding the shard until the
+// job's timeout with nothing said. Every two minutes a line says what's running.
+//
 // Each file runs in its own `node --test`, as many at once as node would
 // (a core spare), and its output is printed whole when it finishes. (Run
 // with --import ./lib/low-priority.mjs, as npm test is, its files inherit
@@ -40,7 +45,7 @@ const opt = Object.fromEntries(
 /** Every test file node --test would find here. */
 export function testFiles(dir = here) {
   return readdirSync(dir)
-    .filter((f) => /\.test\.mjs$/.test(f))
+    .filter((f) => f.endsWith(".test.mjs"))
     .sort();
 }
 
@@ -63,6 +68,11 @@ export function plan(files, times, n) {
   return shards;
 }
 
+/** How long a file may run before it's taken to have hung (seconds). */
+export function limitFor(file, times, override = 0) {
+  return override > 0 ? override : Math.max(300, 4 * (times[file] ?? 0));
+}
+
 function readTimes() {
   try {
     return JSON.parse(readFileSync(TIMES, "utf8"));
@@ -71,15 +81,35 @@ function readTimes() {
   }
 }
 
-/** Runs one file in its own node --test; resolves with its output and time. */
-function runFile(file) {
+const running = new Map(); // file -> start time
+
+/**
+ * Runs one file in its own node --test (a process group of its own, so the
+ * games it starts go with it if it's stopped); resolves with its output and
+ * time, and whether it ran out of time.
+ */
+function runFile(file, limit) {
   return new Promise((resolve) => {
     const start = Date.now();
-    const child = spawn(process.execPath, ["--test", file], { cwd: here, env: process.env });
+    running.set(file, start);
+    const child = spawn(process.execPath, ["--test", file], { cwd: here, env: process.env, detached: true });
     let out = "";
+    let hung = false;
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
-    child.on("close", (code) => resolve({ file, code, out, secs: (Date.now() - start) / 1000 }));
+    const timer = setTimeout(() => {
+      hung = true;
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    }, limit * 1000);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      running.delete(file);
+      resolve({ file, code: hung ? `timed out after ${limit} s` : code, out, secs: (Date.now() - start) / 1000 });
+    });
   });
 }
 
@@ -102,21 +132,29 @@ async function main() {
   const results = [];
   const queue = [...mine];
   const t0 = Date.now();
+  const beat = setInterval(() => {
+    const now = Date.now();
+    const list = [...running].map(([f, t]) => `${f} ${Math.round((now - t) / 1000)} s`).join(", ");
+    console.log(`… ${Math.round((now - t0) / 1000)} s in, running: ${list || "nothing"}`);
+  }, 120_000);
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
       while (queue.length) {
-        const r = await runFile(queue.shift());
+        const f = queue.shift();
+        const r = await runFile(f, limitFor(f, times, Number(opt["file-timeout"]) || 0));
         results.push(r);
-        process.stdout.write(`\n── ${r.file} (${r.secs.toFixed(1)} s${r.code ? `, FAILED: exit ${r.code}` : ""})\n${r.out}`);
+        const why = typeof r.code === "string" ? `, TIMED OUT: stopped, ${r.code}` : r.code ? `, FAILED: exit ${r.code}` : "";
+        process.stdout.write(`\n── ${r.file} (${r.secs.toFixed(1)} s${why})\n${r.out}`);
       }
     }),
   );
+  clearInterval(beat);
   console.log(`\n── ${results.length} files in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${jobs} at a time`);
   for (const r of [...results].sort((a, b) => b.secs - a.secs)) {
-    console.log(`${r.code ? "FAIL" : "  ok"}  ${r.secs.toFixed(1).padStart(6)} s  ${r.file}`);
+    console.log(`${typeof r.code === "string" ? "HUNG" : r.code ? "FAIL" : "  ok"}  ${r.secs.toFixed(1).padStart(6)} s  ${r.file}`);
   }
   if (opt["write-times"]) {
-    for (const r of results) times[r.file] = Math.round(r.secs);
+    for (const r of results) if (typeof r.code !== "string") times[r.file] = Math.round(r.secs);
     const sorted = Object.fromEntries(
       Object.keys(times)
         .filter((f) => testFiles().includes(f))

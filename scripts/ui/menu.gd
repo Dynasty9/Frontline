@@ -15,6 +15,8 @@ var manual: Control  # the Field Manual (FieldManual), built the first time it's
 var backdrop: TopoBackdrop
 var op_panel: PanelContainer
 var ms_panel: PanelContainer  # the missions
+var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
+var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
 var _ms_cards := {}
 var _ms_detail: VBoxContainer
@@ -162,32 +164,32 @@ func _ready() -> void:
 	main_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(main_box)
 	main_box.add_child(_section("Command"))
-	main_box.add_child(_big("Play vs AI", "Command one side against the AI commander", func(): _open_op(0),
-		func() -> bool: return op_panel.visible and _op_side >= 0))
+	main_box.add_child(_big("Play vs AI", "Command one side against the AI commander", func() -> void: _open_op(0),
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side >= 0))
 	main_box.add_child(_big("Missions", "Short operations with objectives, alone or in co-op", _open_missions,
-		func() -> bool: return ms_panel.visible))
-	main_box.add_child(_big("Watch AI Battle", "Two AI commanders fight; the camera finds the action", func(): _open_op(-1),
-		func() -> bool: return op_panel.visible and _op_side < 0))
+		func() -> bool: return ms_panel != null and ms_panel.visible))
+	main_box.add_child(_big("Watch AI Battle", "Two AI commanders fight; the camera finds the action", func() -> void: _open_op(-1),
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side < 0))
 	main_box.add_child(_section("Multiplayer"))
 	if OS.has_feature("web"):
 		# a battle between players runs over direct connections (and hole
 		# punching) a browser can't make, so the browser build plays alone
 		main_box.add_child(_big("Get the Desktop Game", "Multiplayer and co-op need the desktop build",
-			func(): OS.shell_open(Updater.WEBSITE_URL + "/#download")))
+			func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/#download")))
 	else:
 		main_box.add_child(_big("Server Browser", "Every battle being hosted, online and on your network", _open_browser))
-		main_box.add_child(_big("Host a Battle", "Co-op against the AI, versus, or a mission with friends", func(): _open_host({}),
-			func() -> bool: return host_panel.visible))
+		main_box.add_child(_big("Host a Battle", "Co-op against the AI, versus, or a mission with friends", func() -> void: _open_host({}),
+			func() -> bool: return host_panel != null and host_panel.visible))
 		main_box.add_child(_big("Find Match", "Straight into the best open battle, or host one to be found", _find_match))
 	if not OS.has_feature("web"):
 		main_box.add_child(_big("Replays", "Watch a battle saved on this computer", _open_replay))
 	main_box.add_child(_section("Reference"))
-	main_box.add_child(_big("Field Manual", "Every soldier, weapon, vehicle and work, with its numbers", func(): open_manual(),
+	main_box.add_child(_big("Field Manual", "Every soldier, weapon, vehicle and work, with its numbers", func() -> void: open_manual(),
 		func() -> bool: return manual != null and manual.visible))
 	main_box.add_child(_big("Settings", "Graphics, display, interface, controls and sound", open_settings,
 		func() -> bool: return settings_panel != null and settings_panel.visible))
 	if not OS.has_feature("web"):  # (a browser tab is closed, not quit)
-		main_box.add_child(_big("Quit", "Back to the desktop", func(): get_tree().quit()))
+		main_box.add_child(_big("Quit", "Back to the desktop", func() -> void: get_tree().quit()))
 	var foot_gap := Control.new()
 	foot_gap.custom_minimum_size = Vector2(0, 20)
 	foot_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -198,7 +200,7 @@ func _ready() -> void:
 	name_change = UiKit.button("Change", "quiet", 0, 30)
 	name_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_change.tooltip_text = "Rename your account"
-	name_change.pressed.connect(func(): Sfx.ui("click"); _open_insignia(true))
+	name_change.pressed.connect(func() -> void: Sfx.ui("click"); _open_insignia(true))
 	name_change.visible = false
 	nr.add_child(name_change)
 	main_box.add_child(nr)
@@ -208,15 +210,10 @@ func _ready() -> void:
 	status.custom_minimum_size = Vector2(460, 0)
 	col.add_child(status)
 
-	_build_op_panel()
-	_build_mission_panel()
 	_build_multiplayer()
 	_build_account()
-	_build_insignia_panel()
 	# the join dialog stays over every panel
 	move_child(dialog, -1)
-	for p: Control in [op_panel, ms_panel, host_panel]:
-		p.visibility_changed.connect(_mark_items)
 	# the corner: the build and version in mono, faint
 	var build := ("ALPHA V%s" % Updater.version) if Updater.is_release() else "DEV BUILD"
 	var vi := Engine.get_version_info()
@@ -244,17 +241,18 @@ func _ready() -> void:
 	notices.offset_right = -32
 	notices.offset_top = 100  # under the account
 	add_child(notices)
-	for p: Control in [op_panel, ms_panel, host_panel, rec_panel, ins_panel]:
-		p.visibility_changed.connect(_side_panels_changed)
 	Updater.changed.connect(_update_notice)
 	_update_notice()
 	_on_account()
 	# (the server browser and the lobby take the menu's place, and the corner)
 	main_box.visibility_changed.connect(_refresh_rejoin)
 	_refresh_rejoin()
-	_offer_boot_camp.call_deferred()  # (after main has read the test switches: --set)
 	# a Join or Find Match link from the website: the one we were started with,
 	# and any a second copy hands on while we run
+	# a first launch: the tutorial is offered, once (not over a link from the
+	# website, which is already on its way somewhere)
+	if Settings.tutorial_due() and Links.pending == "":
+		_offer_tutorial.call_deferred()
 	Links.link_opened.connect(open_link)
 	if Links.pending != "":
 		open_link.call_deferred(Links.pending)
@@ -266,11 +264,7 @@ func _ready() -> void:
 ## The Settings, over the menu: built the first time they're opened.
 func open_settings() -> void:
 	if settings_panel == null:
-		settings_panel = SettingsPanel.new()
-		settings_panel.visible = false
-		settings_panel.closed.connect(func(): settings_panel.visible = false)
-		add_child(settings_panel)
-		UiKit.fit_center(settings_panel, Vector2(700, 600))
+		settings_panel = SettingsPanel.create_overlay(self)
 		_cover_menu(settings_panel)
 	settings_panel.visible = true
 
@@ -281,20 +275,9 @@ func open_settings() -> void:
 ## compiled (which this waits for, in the first seconds after the launch).
 func open_manual(cat := "", key := "", side := -1) -> void:
 	if manual == null:
-		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).new()
-		manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		manual.offset_left = 40
-		manual.offset_right = -40
-		manual.offset_top = 36
-		manual.offset_bottom = -36
-		manual.visible = false
-		manual.closed.connect(func(): manual.visible = false)
-		add_child(manual)
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
 		_cover_menu(manual)
-	if cat != "":
-		manual.open(cat, key, side)
-	else:
-		manual.visible = true
+	manual.open(cat, key, side)
 
 
 ## The Field Manual and Settings cover the menu while they're open, account
@@ -339,9 +322,9 @@ func _big(text: String, sub: String, cb: Callable, open := Callable()) -> Button
 	b.focus_mode = Control.FOCUS_NONE
 	var n := UiKit.bare()
 	var h := UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, Color(0, 0, 0, 0), 0, 0.0)
-	for st in ["normal", "disabled", "focus"]:
+	for st: String in ["normal", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, n)
-	for st in ["hover", "pressed", "hover_pressed"]:
+	for st: String in ["hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, h)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -363,16 +346,16 @@ func _big(text: String, sub: String, cb: Callable, open := Callable()) -> Button
 	row.add_child(s)
 	b.set_meta("name", l)
 	b.set_meta("open", open)
-	b.draw.connect(func():
+	b.draw.connect(func() -> void:
 		# the marker: a hollow square, filled while the entry's panel is open
 		var y := roundf(b.size.y * 0.5) - 4.0
 		if b.get_meta("on", false):
 			b.draw_rect(Rect2(6, y, 9, 9), UiKit.ACCENT)
 		else:
 			b.draw_rect(Rect2(6.5, y + 0.5, 8, 8), UiKit.TEXT if b.is_hovered() else UiKit.RULE2, false, 1.0))
-	b.mouse_entered.connect(func(): UiMotion.type_on(s, sub))
-	b.mouse_exited.connect(func(): s.text = "")
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call())
+	b.mouse_entered.connect(func() -> void: UiMotion.type_on(s, sub))
+	b.mouse_exited.connect(func() -> void: s.text = "")
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
 	_items.append(b)
 	return b
 
@@ -417,7 +400,7 @@ func _build_op_panel() -> void:
 		var sv: int = sd[0]
 		var row := _choice_row(String(sd[1]), String(sd[3]), Defs.TEAM_COLORS[sv] if sv >= 0 else UiKit.DIM)
 		row.tooltip_text = String(sd[2])
-		row.pressed.connect(func(): _pick_side(sv))
+		row.pressed.connect(func() -> void: _pick_side(sv))
 		v.add_child(row)
 		_side_cards[sv] = row
 	v.add_child(_gap(26))
@@ -433,7 +416,7 @@ func _build_op_panel() -> void:
 		for i in names.size():
 			var mk: String = MOODS[r + i][0]
 			(seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
-		seg.changed.connect(func(i: int): _pick_mood(String(MOODS[r + i][0])))
+		seg.changed.connect(func(i: int) -> void: _pick_mood(String(MOODS[r + i][0])))
 		if r > 0:
 			v.add_child(_gap(4))
 		v.add_child(seg)
@@ -448,7 +431,7 @@ func _build_op_panel() -> void:
 	_ai_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for i in Defs.AI_LEVEL_KEYS.size():
 		(_ai_seg.get_child(i) as Button).tooltip_text = String(Defs.AI_LEVELS[Defs.AI_LEVEL_KEYS[i]].blurb)
-	_ai_seg.changed.connect(func(i: int): _pick_ai(String(Defs.AI_LEVEL_KEYS[i])))
+	_ai_seg.changed.connect(func(i: int) -> void: _pick_ai(String(Defs.AI_LEVEL_KEYS[i])))
 	v.add_child(_ai_seg)
 	v.add_child(_gap(8))
 	_ai_note = UiKit.label("", 12, UiKit.DIM)
@@ -459,9 +442,9 @@ func _build_op_panel() -> void:
 	if not OS.has_feature("web"):
 		v.add_child(UiKit.label("Battlefield size", 15, UiKit.DIM, 600))
 		var dimensions := OptionButton.new()
-		for metres in [1024, 2048, 3072]:
+		for metres: int in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
-		dimensions.item_selected.connect(func(index: int):
+		dimensions.item_selected.connect(func(index: int) -> void:
 			_map_size = dimensions.get_item_id(index)
 			_hint_battle())
 		v.add_child(dimensions)
@@ -469,9 +452,9 @@ func _build_op_panel() -> void:
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(fill)
 	var back := UiKit.button("Back", "quiet")
-	back.pressed.connect(func(): op_panel.visible = false)
+	back.pressed.connect(func() -> void: op_panel.visible = false)
 	var go := UiKit.primary_button("Deploy", 200, 40, 15)
-	go.pressed.connect(func(): Sfx.ui("click"); _deploy())
+	go.pressed.connect(func() -> void: Sfx.ui("click"); _deploy())
 	v.add_child(_actions(back, [go]))
 
 
@@ -510,7 +493,7 @@ func _choice_row(title: String, code: String, mark: Color, tail := "") -> Button
 	var n := UiKit.bare()
 	var hv := UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, Color(0, 0, 0, 0), 0, 0.0)
 	var on := UiKit.box(UiKit.fa(UiKit.ACCENT, 0.1), 0, Color(0, 0, 0, 0), 0, 0.0)
-	for st in ["normal", "disabled", "focus"]:
+	for st: String in ["normal", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, n)
 	b.add_theme_stylebox_override("hover", hv)
 	b.add_theme_stylebox_override("pressed", on)
@@ -540,7 +523,7 @@ func _choice_row(title: String, code: String, mark: Color, tail := "") -> Button
 		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(tl)
 	b.set_meta("name", nm)
-	b.draw.connect(func():
+	b.draw.connect(func() -> void:
 		var y := b.size.y
 		b.draw_rect(Rect2(0, y - 1.0, b.size.x, 1.0), UiKit.LINE)
 		var my := roundf(y * 0.5) - 4.0
@@ -564,16 +547,20 @@ func _close_panels() -> void:
 	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel]:
 		if p:
 			p.visible = false
+	# going somewhere else in the menu is an answer to the tutorial's offer too
+	if offer_panel and offer_panel.visible:
+		offer_panel.visible = false
+		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
 
 
 func _open_op(side: int) -> void:
 	_close_panels()
+	if op_panel == null:
+		_build_op_panel()
 	_pick_side(side)
 	_pick_mood(String(Settings.get_v("mood")))
 	_pick_ai(String(Settings.get_v("ai_difficulty")))
-	op_panel.visible = true
-	_settle(op_panel)
-	UiMotion.arrive(op_panel, Vector2(1, 0))
+	_show_setup_panel(op_panel)
 
 
 func _pick_side(side: int) -> void:
@@ -633,6 +620,46 @@ func _unhandled_input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# --- the tutorial, offered on a first launch ------------------------------------------------
+
+## First Command, offered where the menu's panels open: begin it, or skip it.
+## Either answer is remembered, so it's asked once; the mission stays first
+## under Missions for whoever wants it later.
+func _offer_tutorial() -> void:
+	if offer_panel == null:
+		offer_panel = _side_panel(1140, -120, 120)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		offer_panel.add_child(v)
+		var m := MissionList.find("tutorial")
+		v.add_child(UiKit.caps("New to Frontline?", 12, UiKit.ACCENT))
+		v.add_child(_gap(14))
+		v.add_child(UiKit.caps(String(m.title), 30, UiKit.TEXT, 600, 3))
+		v.add_child(_gap(10))
+		var say := UiKit.label("Take a rifle squad through its first fight, one order at a time. About ten minutes, and nothing in it can be lost.", 15, UiKit.DIM)
+		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		say.custom_minimum_size = Vector2(420, 0)
+		v.add_child(say)
+		v.add_child(_gap(22))
+		var skip := UiKit.button("Skip, I know the drill", "quiet")
+		skip.pressed.connect(func() -> void: Sfx.ui("click"); _answer_tutorial(false))
+		var go := UiKit.primary_button("Begin", 180, 40, 15)
+		go.pressed.connect(func() -> void: Sfx.ui("click"); _answer_tutorial(true))
+		v.add_child(_actions(skip, [go]))
+	_close_panels()
+	offer_panel.visible = true
+	_settle(offer_panel)
+	UiMotion.arrive(offer_panel, Vector2(1, 0))
+
+
+func _answer_tutorial(begin: bool) -> void:
+	Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+	offer_panel.visible = false
+	if begin:
+		_ms_key = "tutorial"
+		_mission_solo()
+
+
 # --- missions ------------------------------------------------------------------------------
 
 ## The missions: a row for each, the chosen one's briefing, and play it
@@ -655,7 +682,7 @@ func _build_mission_panel() -> void:
 		var card := _choice_row(String(m.title), op, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
 		card.tooltip_text = "%s  \u00b7  %s" % [Defs.TEAM_NAMES[int(m.side)], String(m.blurb)]
 		var key: String = m.key
-		card.pressed.connect(func(): _pick_mission(key))
+		card.pressed.connect(func() -> void: _pick_mission(key))
 		v.add_child(card)
 		_ms_cards[key] = card
 	# the chosen mission's briefing: prose under a rule, then its facts
@@ -673,27 +700,28 @@ func _build_mission_panel() -> void:
 	_ms_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bsc.add_child(_ms_detail)
 	var back := UiKit.button("Back", "quiet")
-	back.pressed.connect(func(): ms_panel.visible = false)
+	back.pressed.connect(func() -> void: ms_panel.visible = false)
 	var rest := []
 	if not OS.has_feature("web"):
 		var co := UiKit.button("Host co-op", "secondary", 150, 40)
-		co.pressed.connect(func(): Sfx.ui("click"); _mission_coop())
+		_ms_coop = co
+		co.pressed.connect(func() -> void: Sfx.ui("click"); _mission_coop())
 		co.tooltip_text = "Host this mission for friends: it's listed in the server browser, and they share your force."
 		rest.append(co)
 	var go := UiKit.primary_button("Play solo", 180, 40, 15)
-	go.pressed.connect(func(): Sfx.ui("click"); _mission_solo())
+	go.pressed.connect(func() -> void: Sfx.ui("click"); _mission_solo())
 	rest.append(go)
 	v.add_child(_actions(back, rest))
 
 
 func _open_missions() -> void:
 	_close_panels()
+	if ms_panel == null:
+		_build_mission_panel()
 	if _ms_key == "":
 		_ms_key = String(MissionList.playable()[0].key)
 	_pick_mission(_ms_key)
-	ms_panel.visible = true
-	_settle(ms_panel)
-	UiMotion.arrive(ms_panel, Vector2(1, 0))
+	_show_setup_panel(ms_panel)
 
 
 func _pick_mission(key: String) -> void:
@@ -704,6 +732,8 @@ func _pick_mission(key: String) -> void:
 	for c in _ms_detail.get_children():
 		c.queue_free()
 	var m := MissionList.find(key)
+	if _ms_coop:
+		_ms_coop.visible = not bool(m.get("solo", false))  # (the tutorial is for one)
 	var bl := UiKit.label(String(m.blurb), 15, UiKit.TEXT, 500)
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ms_detail.add_child(bl)
@@ -732,8 +762,6 @@ func _mission_solo() -> void:
 	if not OS.has_feature("web"):
 		var local_err := LocalServer.launch(_mission_options(), int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
-		if local_err == OK and _ms_key == "bootcamp":
-			_acknowledge_boot_camp_offer()
 		return
 	var port := Net.DEFAULT_PORT
 	var err := ERR_CANT_CREATE
@@ -746,8 +774,6 @@ func _mission_solo() -> void:
 		return
 	Net.set_setting("mission", _ms_key)
 	Net.start_game()
-	if _ms_key == "bootcamp":
-		_acknowledge_boot_camp_offer()
 
 
 ## Host the chosen mission for friends: the host setup, on that mission.
@@ -773,7 +799,7 @@ func _make_name_edit() -> LineEdit:
 	name_edit.custom_minimum_size = Vector2(220, 30)
 	# signed out it's any name you like; signed in it's locked to the account's
 	# (_on_account), so a stray keystroke never renames anyone
-	name_edit.text_changed.connect(func(t): Net.my_name = t if t.strip_edges() != "" else "Commander")
+	name_edit.text_changed.connect(func(t) -> void: Net.my_name = t if t.strip_edges() != "" else "Commander")
 	return name_edit
 
 
@@ -800,9 +826,10 @@ func _over_menu(p: Control) -> void:
 ## (`msg` says why, in the dialog where it can't be missed).
 func show_menu(msg: String) -> void:
 	visible = true
-	var was_lobby := lobby.visible
-	lobby.visible = false
-	main_box.visible = not browser.visible
+	var was_lobby := _in_lobby()
+	if lobby:
+		lobby.hide()
+	main_box.visible = (browser == null or not browser.visible)
 	if _mm_busy and msg != "":
 		# that battle wouldn't take us: Find Match tries the next
 		_mm_next.call_deferred()
@@ -822,15 +849,27 @@ func _say(msg: String, bad := false) -> void:
 	status.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.DIM)
 
 
+func _in_lobby() -> bool:
+	return lobby != null and lobby.visible
+
+
 func _show_lobby() -> void:
 	_mm_busy = false
 	_attempt += 1
 	_join_target = {}
 	dialog.close()
 	_close_panels()
-	browser.visible = false
+	if browser:
+		browser.hide()
 	main_box.visible = false
 	status.text = ""
+	if lobby == null:
+		lobby = LobbyScreen.new()
+		lobby.visible = false
+		_add_multiplayer_screen(lobby)
+		lobby.leave_requested.connect(func() -> void:
+			await Net.close_lobby()
+			show_menu(""))
 	lobby.visible = true
 	UiMotion.arrive(lobby, Vector2(0, 1))
 	lobby.reset()
@@ -839,7 +878,7 @@ func _show_lobby() -> void:
 ## The host told us who's in the lobby: that's when a join has worked (and
 ## not before - a host that wants a password, or is full, turns us away first).
 func _on_lobby_updated() -> void:
-	if LocalServer.starting or Net.in_game or not visible or lobby.visible or multiplayer.is_server():
+	if LocalServer.starting or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
 		return
 	if Net.players.has(multiplayer.get_unique_id()) and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if _join_target.is_empty():
@@ -914,57 +953,37 @@ func _observe() -> void:
 # --- multiplayer -----------------------------------------------------------------------
 
 func _build_multiplayer() -> void:
-	browser = ServerBrowser.new()
-	browser.visible = false
-	add_child(browser)
-	_screen(browser)
-	browser.closed.connect(_close_browser)
-	browser.join_requested.connect(_join_entry)
-	browser.direct_requested.connect(_join_direct)
-	browser.host_requested.connect(func(): _open_host({}))
-	lobby = LobbyScreen.new()
-	lobby.visible = false
-	add_child(lobby)
-	_screen(lobby)
-	lobby.leave_requested.connect(func():
-		await Net.close_lobby()
-		show_menu(""))
-	host_panel = HostSetup.new()
-	host_panel.visible = false
-	host_panel.anchor_top = 0.5
-	host_panel.anchor_bottom = 0.5
-	host_panel.offset_left = 640
-	host_panel.offset_right = 1260
-	host_panel.offset_top = -305
-	host_panel.offset_bottom = 315
-	host_panel.set_meta("place", [-305.0, 315.0])
-	add_child(host_panel)
-	host_panel.closed.connect(func(): host_panel.visible = false)
-	host_panel.host_requested.connect(_host_with)
 	dialog = JoinDialog.new()
 	add_child(dialog)
 	dialog.cancelled.connect(_on_dialog_cancel)
 	dialog.password_entered.connect(_on_password)
 	Net.password_needed.connect(_on_password_needed)
 	Net.lobby_updated.connect(_on_lobby_updated)
-	Net.game_start.connect(func(_s):
+	Net.game_start.connect(func(_s) -> void:
 		# straight into a battle (dropping in, or the host starting): whatever
 		# we were doing is done, and afterwards it's back to the menu proper,
 		# not the screen we left from
 		_mm_busy = false
 		_attempt += 1
 		dialog.close()
-		browser.visible = false
+		if browser:
+			browser.hide()
 		_join_target = {})
-	multiplayer.connected_to_server.connect(func(): dialog.step("Connected: joining the lobby"))
-	Online.join_progress.connect(func(st: String): dialog.step(st))
+	multiplayer.connected_to_server.connect(func() -> void: dialog.step("Connected: joining the lobby"))
+	Online.join_progress.connect(func(st: String) -> void: dialog.step(st))
 
 
 ## A screen that takes the menu's place under the title: the server browser,
 ## the lobby.
+func _add_multiplayer_screen(c: Control) -> void:
+	add_child(c)
+	move_child(c, acct_card.get_index())
+	_screen(c)
+
+
 func _screen(c: Control) -> void:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var layout := func():
+	var layout := func() -> void:
 		UiMotion.finish_arrive(c)
 		# Leave more of a narrow window for the screen, not the decorative
 		# margins. These are logical pixels, after the interface scale.
@@ -977,17 +996,31 @@ func _screen(c: Control) -> void:
 	layout.call()
 
 
+func _ensure_browser() -> void:
+	if browser:
+		return
+	browser = ServerBrowser.new()
+	browser.visible = false
+	_add_multiplayer_screen(browser)
+	browser.closed.connect(_close_browser)
+	browser.join_requested.connect(_join_entry)
+	browser.direct_requested.connect(_join_direct)
+	browser.host_requested.connect(func() -> void: _open_host({}))
+
+
 func _open_browser() -> void:
 	_close_panels()
 	main_box.visible = false
 	status.text = ""
+	_ensure_browser()
 	browser.visible = true
 	UiMotion.arrive(browser, Vector2(0, 1))
 
 
 func _close_browser() -> void:
-	browser.visible = false
-	main_box.visible = not lobby.visible
+	if browser:
+		browser.hide()
+	main_box.visible = not _in_lobby()
 
 
 ## The host setup, on the right of the menu (`preset`: a mode or mission to
@@ -995,17 +1028,21 @@ func _close_browser() -> void:
 func _open_host(preset: Dictionary) -> void:
 	_close_panels()
 	_close_browser()
+	if host_panel == null:
+		host_panel = HostSetup.new()
+		_attach_side_panel(host_panel, 1260, -305, 315)
+		host_panel.closed.connect(host_panel.hide)
+		host_panel.host_requested.connect(_host_with)
 	host_panel.open(preset)
-	host_panel.visible = true
-	_settle(host_panel)
-	UiMotion.arrive(host_panel, Vector2(1, 0))
+	_show_setup_panel(host_panel)
 
 
 ## Host a battle as the host setup describes it (an empty `opts`: a public
 ## versus battle, as Find Match hosts when there's nothing to join). The
 ## router is checked first, then the lobby opens and the battle is listed.
 func _host_with(opts: Dictionary) -> void:
-	host_panel.visible = false
+	if host_panel:
+		host_panel.hide()
 	_attempt += 1
 	var attempt := _attempt
 	if dialog.mode != JoinDialog.Mode.PROGRESS:
@@ -1019,7 +1056,7 @@ func _host_with(opts: Dictionary) -> void:
 	elif mode == "coop":
 		side = clampi(int(opts.get("side", 0)), 0, 1)
 	var port := int(opts.get("port", Net.DEFAULT_PORT))
-	var err: int = await Online.host(port, side, false, func(): return attempt == _attempt)
+	var err: int = await Online.host(port, side, false, func() -> bool: return attempt == _attempt)
 	if attempt != _attempt:
 		# cancelled while the router was being checked (so nothing was hosted)
 		return
@@ -1098,7 +1135,7 @@ func _join_now() -> void:
 			dialog.fail("Couldn't join", "Couldn't start connecting to %s (error %d)." % [address, err])
 			return
 	else:
-		var r: Dictionary = await Online.join_listed(String(e.get("id", "")), func(): return attempt == _attempt)
+		var r: Dictionary = await Online.join_listed(String(e.get("id", "")), func() -> bool: return attempt == _attempt)
 		if attempt != _attempt:
 			return
 		if int(r.err) != OK:
@@ -1113,7 +1150,7 @@ func _on_dialog_cancel() -> void:
 	_join_target = {}
 	_mm_busy = false
 	var mp := multiplayer.multiplayer_peer
-	if mp is ENetMultiplayerPeer and not lobby.visible and not Net.in_game:
+	if mp is ENetMultiplayerPeer and not _in_lobby() and not Net.in_game:
 		Net.leave()
 
 
@@ -1137,44 +1174,12 @@ func _refresh_rejoin() -> void:
 	rejoin_card.tooltip_text = "You left %s %s. It may still be going: rejoin as the player you were." % [("%s's battle" % host) if host != "" else "a battle", when.to_lower()]
 	var h: HBoxContainer = rejoin_card.get_meta("row")
 	var forget := UiKit.button("Forget", "quiet", 0, 26)
-	forget.pressed.connect(func(): Net.forget_rejoin(); _refresh_rejoin())
+	forget.pressed.connect(func() -> void: Net.forget_rejoin(); _refresh_rejoin())
 	h.add_child(forget)
 	var go := UiKit.primary_button("Rejoin", 0, 26, 12)
 	go.pressed.connect(_rejoin)
 	h.add_child(go)
 	notices.add_child(rejoin_card)
-
-
-## On a first launch, top right: Boot Camp, the course that teaches the
-## controls. An accepted launch request or Not now puts the offer away
-## (it stays first under Missions).
-func _offer_boot_camp() -> void:
-	if not bool(Settings.get_v("boot_camp_offer")):
-		return
-	var p := _notice("New to Frontline?", "BOOT CAMP · 8 MIN", false)
-	p.name = "BootCampNotice"
-	p.tooltip_text = "A short course, a step at a time: the camera, orders, building, fire support and your XO."
-	var h: HBoxContainer = p.get_meta("row")
-	var later := UiKit.button("Not now", "quiet", 0, 26)
-	later.pressed.connect(_acknowledge_boot_camp_offer)
-	h.add_child(later)
-	var go := UiKit.primary_button("Start", 0, 26, 12)
-	go.pressed.connect(func():
-		Sfx.ui("click")
-		_ms_key = "bootcamp"
-		_mission_solo())
-	h.add_child(go)
-	notices.add_child(p)
-
-
-## Acknowledges the offer, not course readiness or completion. A rejected
-## launch keeps the card available to retry from either menu entry.
-func _acknowledge_boot_camp_offer() -> void:
-	Settings.set_v("boot_camp_offer", false)
-	if notices != null:
-		var card := notices.get_node_or_null("BootCampNotice")
-		if card != null:
-			card.queue_free()
 
 
 ## Back into that battle as the player we were there: the host gives us our
@@ -1201,7 +1206,7 @@ func _rejoin() -> void:
 	dialog.begin("Rejoining", "%s's battle" % host)
 	var err := FAILED
 	if lobby_id != "":
-		var j: Dictionary = await Online.join_listed(lobby_id, func(): return attempt == _attempt)
+		var j: Dictionary = await Online.join_listed(lobby_id, func() -> bool: return attempt == _attempt)
 		if attempt != _attempt:
 			return
 		err = int(j.err)
@@ -1258,7 +1263,7 @@ func _mm_next() -> void:
 	_join_target = (l as Dictionary).duplicate()
 	Net.join_password = ""
 	dialog.begin("Find Match", "Joining %s" % String(l.name))
-	var j: Dictionary = await Online.join_listed(String(l.id), func(): return _mm_busy and attempt == _attempt)
+	var j: Dictionary = await Online.join_listed(String(l.id), func() -> bool: return _mm_busy and attempt == _attempt)
 	if not _mm_busy or attempt != _attempt:
 		return
 	if int(j.err) != OK:
@@ -1272,7 +1277,7 @@ func _mm_next() -> void:
 ## match, move on to the next battle).
 func _watch_connect(attempt: int, host_name: String) -> void:
 	await get_tree().create_timer(12.0, true, false, true).timeout
-	if attempt != _attempt or lobby.visible or Net.in_game:
+	if attempt != _attempt or _in_lobby() or Net.in_game:
 		return
 	var mp := multiplayer.multiplayer_peer
 	if mp is ENetMultiplayerPeer and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
@@ -1297,8 +1302,9 @@ func _watch_connect(attempt: int, host_name: String) -> void:
 # --- a newer release -------------------------------------------------------------------
 
 ## The update notice in the corner: a newer release downloading, installed
-## and waiting for a restart, or (where the game can't update itself) a link
-## to the downloads. Playing online needs the same version as everyone else,
+## and counting down to the restart into it (while the menu is idle: see
+## _free_to_restart), or (where the game can't update itself) a link to the
+## downloads. Playing online needs the same version as everyone else,
 ## so it's worth the space: one line of codes and its buttons.
 func _update_notice() -> void:
 	var old := notices.get_node_or_null("UpdateNotice")
@@ -1315,9 +1321,9 @@ func _update_notice() -> void:
 	var h: HBoxContainer = p.get_meta("row")
 	var line: Label = p.get_meta("code")
 	var ver := "V%s" % Updater.latest
-	var website := func(): OS.shell_open(Updater.WEBSITE_URL + "/#download")
+	var website := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/#download")
 	# that version's changelog on the website: what the update brings
-	var whats_new := func(): OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
+	var whats_new := func() -> void: OS.shell_open(Updater.WEBSITE_URL + "/changelog/#v" + Updater.latest)
 	match Updater.state:
 		Updater.State.AVAILABLE:
 			line.text = "%s OUT" % ver
@@ -1329,7 +1335,7 @@ func _update_notice() -> void:
 			var t := Timer.new()
 			t.wait_time = 0.25
 			t.autostart = true
-			t.timeout.connect(func(): line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
+			t.timeout.connect(func() -> void: line.text = "%s DOWNLOADING %d%%" % [ver, int(Updater.progress() * 100.0)])
 			p.add_child(t)
 			line.text = "%s DOWNLOADING" % ver
 			(p.get_meta("sep") as Control).visible = false  # (nothing to press meanwhile)
@@ -1338,8 +1344,28 @@ func _update_notice() -> void:
 			line.text = "%s READY" % ver
 			p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
 			h.add_child(_notice_btn("What's new", whats_new))
-			var go := UiKit.primary_button("Restart", 0, 26, 12)
-			go.pressed.connect(func(): Updater.restart())
+			if Updater.auto_restart:
+				# restarts by itself, a few seconds after the menu is free
+				h.add_child(_notice_btn("Later", func() -> void:
+					Updater.auto_restart = false
+					_update_notice()))
+				var left := [Updater.AUTO_RESTART_S]
+				var t := Timer.new()
+				t.wait_time = 0.25
+				t.autostart = true
+				t.timeout.connect(func() -> void:
+					if not Updater.should_auto_restart(_free_to_restart()):
+						left[0] = Updater.AUTO_RESTART_S
+						line.text = "%s READY" % ver
+						return
+					left[0] -= t.wait_time
+					line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
+					if left[0] <= 0.0:
+						t.stop()
+						Updater.restart())
+				p.add_child(t)
+			var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
+			go.pressed.connect(func() -> void: Updater.restart())
 			h.add_child(go)
 		Updater.State.FAILED:
 			line.text = "%s UPDATE FAILED" % ver
@@ -1354,6 +1380,19 @@ func _update_notice() -> void:
 		(p.get_child(0) as VBoxContainer).add_child(why)
 	if acct_card:
 		_side_panels_changed()
+
+
+## Whether the game can restart into an update without taking anything from
+## the player: the menu is up and nothing is under way from it.
+func _free_to_restart() -> bool:
+	if not is_visible_in_tree() or Net.in_game or _in_lobby() or _mm_busy:
+		return false
+	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
+		return false
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return false
+	return not Online.web_sign_in_waiting()
 
 
 ## A line for the top right, under the account (docs/UI.md, the corner): a
@@ -1406,7 +1445,7 @@ func open_link(url: String) -> void:
 	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
 		return  # already joining (or hosting) something
 	var mp := multiplayer.multiplayer_peer
-	if lobby.visible or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
+	if _in_lobby() or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
 		dialog.fail("Already in a lobby", "Leave this lobby first to join another battle.")
 		return
 	match String(what[0]):
@@ -1444,6 +1483,11 @@ func _join_by_id(id: String) -> void:
 func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.frame_hot(26.0, 0.9))
+	_attach_side_panel(p, right, top, bottom)
+	return p
+
+
+func _attach_side_panel(p: Control, right: float, top: float, bottom: float) -> void:
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
 	p.offset_left = 640
@@ -1452,8 +1496,20 @@ func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	p.offset_bottom = bottom
 	p.set_meta("place", [top, bottom])
 	p.visible = false
+	_add_under_dialog(p)
+	p.visibility_changed.connect(_side_panels_changed)
+	p.visibility_changed.connect(_mark_items)
+
+
+func _add_under_dialog(p: Control) -> void:
 	add_child(p)
-	return p
+	move_child(p, dialog.get_index())
+
+
+func _show_setup_panel(p: Control) -> void:
+	p.visible = true
+	_settle(p)
+	UiMotion.arrive(p, Vector2(1, 0))
 
 
 ## A panel on the right that has just opened, back at its place a frame later.
@@ -1504,7 +1560,7 @@ func _build_account() -> void:
 	# the name, like the insignia beside it, opens the account page
 	acct_name.mouse_filter = Control.MOUSE_FILTER_STOP
 	acct_name.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	acct_name.gui_input.connect(func(e: InputEvent):
+	acct_name.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			Sfx.ui("click")
 			_open_insignia())
@@ -1526,7 +1582,7 @@ func _build_account() -> void:
 	row.add_child(gap)
 	acct_primary = UiKit.button("", "secondary", 0, 30)
 	acct_primary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	acct_primary.pressed.connect(func():
+	acct_primary.pressed.connect(func() -> void:
 		Sfx.ui("click")
 		if Online.signed_in():
 			_open_record()
@@ -1535,7 +1591,7 @@ func _build_account() -> void:
 	row.add_child(acct_primary)
 	acct_secondary = UiKit.button("", "quiet", 0, 30)
 	acct_secondary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	acct_secondary.pressed.connect(func():
+	acct_secondary.pressed.connect(func() -> void:
 		Sfx.ui("click")
 		if Online.signed_in():
 			_sign_out()
@@ -1547,11 +1603,6 @@ func _build_account() -> void:
 	acct_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(acct_line)
 
-	account_panel = AccountPanel.new()
-	add_child(account_panel)
-	UiKit.fit_center(account_panel, AccountPanel.SIZE)
-	account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
-	_build_record_panel()
 
 
 func _card_in() -> void:
@@ -1575,6 +1626,11 @@ func _side_panels_changed() -> void:
 
 func _open_account(create := false) -> void:
 	_close_panels()
+	if account_panel == null:
+		account_panel = AccountPanel.new()
+		_add_under_dialog(account_panel)
+		UiKit.fit_center(account_panel, AccountPanel.SIZE)
+		account_panel.signed_in.connect(func() -> void: _say("Signed in as %s." % Online.callsign))
 	account_panel.open(create, name_edit.text)
 
 
@@ -1667,7 +1723,7 @@ func _build_record_panel() -> void:
 	rec_list.add_theme_constant_override("separation", 0)
 	lv.add_child(rec_list)
 	rec_more = UiKit.button("Older battles", "quiet")
-	rec_more.pressed.connect(func(): Sfx.ui("click"); _load_battles(false))
+	rec_more.pressed.connect(func() -> void: Sfx.ui("click"); _load_battles(false))
 	rec_more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	lv.add_child(rec_more)
 	rec_msg = UiKit.label("", 13, UiKit.DIM)
@@ -1675,7 +1731,7 @@ func _build_record_panel() -> void:
 	v.add_child(rec_msg)
 	v.add_child(_gap(10))
 	var close := UiKit.button("Close", "quiet")
-	close.pressed.connect(func(): rec_panel.visible = false)
+	close.pressed.connect(func() -> void: rec_panel.visible = false)
 	v.add_child(_actions(close, []))
 
 
@@ -1707,7 +1763,7 @@ func _build_callsign(v: VBoxContainer) -> void:
 	rv.add_child(acct_note)
 	acct_change = UiKit.button("Change", "secondary", 96, 30)
 	acct_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	acct_change.pressed.connect(func(): Sfx.ui("click"); _show_rename(true))
+	acct_change.pressed.connect(func() -> void: Sfx.ui("click"); _show_rename(true))
 	acct_row.add_child(acct_change)
 
 	# the rename, in the setting's place
@@ -1727,8 +1783,8 @@ func _build_callsign(v: VBoxContainer) -> void:
 	acct_rename_edit.custom_minimum_size = Vector2(300, 32)
 	acct_rename_edit.add_theme_font_override("font", UiKit.mono())
 	acct_rename_edit.add_theme_font_size_override("font_size", 16)
-	acct_rename_edit.text_changed.connect(func(_t): _rename_check())
-	acct_rename_edit.text_submitted.connect(func(_t): _rename())
+	acct_rename_edit.text_changed.connect(func(_t) -> void: _rename_check())
+	acct_rename_edit.text_submitted.connect(func(_t) -> void: _rename())
 	fr.add_child(acct_rename_edit)
 	acct_rename_len = UiKit.mono_label("", 11, UiKit.FAINT)
 	acct_rename_len.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -1753,9 +1809,9 @@ func _build_callsign(v: VBoxContainer) -> void:
 	]))
 	acct_rename.add_child(_gap(18))
 	var cancel := UiKit.button("Cancel", "quiet")
-	cancel.pressed.connect(func(): Sfx.ui("click"); _show_rename(false))
+	cancel.pressed.connect(func() -> void: Sfx.ui("click"); _show_rename(false))
 	acct_rename_go = UiKit.primary_button("Rename", 190, 36, 13)
-	acct_rename_go.pressed.connect(func(): Sfx.ui("click"); _rename())
+	acct_rename_go.pressed.connect(func() -> void: Sfx.ui("click"); _rename())
 	acct_rename.add_child(_actions(cancel, [acct_rename_go]))
 
 
@@ -1861,6 +1917,8 @@ func _open_record() -> void:
 		_open_account()
 		return
 	_close_panels()
+	if rec_panel == null:
+		_build_record_panel()
 	rec_panel.visible = true
 	_settle(rec_panel)
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
@@ -1958,11 +2016,11 @@ func _record_row(b: Dictionary) -> Button:
 	var side := clampi(int(b.get("side", 0)), 0, 1)
 	var side_col: Color = Defs.TEAM_COLORS[side]
 	var hv := UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, Color(0, 0, 0, 0), 0, 0.0)
-	for st in ["normal", "disabled", "focus"]:
+	for st: String in ["normal", "disabled", "focus"]:
 		btn.add_theme_stylebox_override(st, UiKit.bare())
-	for st in ["hover", "pressed", "hover_pressed"]:
+	for st: String in ["hover", "pressed", "hover_pressed"]:
 		btn.add_theme_stylebox_override(st, hv)
-	btn.draw.connect(func():
+	btn.draw.connect(func() -> void:
 		var y := btn.size.y
 		btn.draw_rect(Rect2(0, y - 1.0, btn.size.x, 1.0), UiKit.LINE)
 		btn.draw_rect(Rect2(8, roundf(y * 0.5) - 4.0, 9, 9), side_col))
@@ -2013,7 +2071,7 @@ func _record_row(b: Dictionary) -> Button:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var id := String(b.get("id", ""))
 	var heading := "%s  \u00b7  %s  \u00b7  %s" % [String(b.get("title", "Battle")), _when(String(b.get("played_at", ""))), "Victory" if won else "Defeat"]
-	btn.pressed.connect(func(): Sfx.ui("click"); _open_battle(id, heading))
+	btn.pressed.connect(func() -> void: Sfx.ui("click"); _open_battle(id, heading))
 	return btn
 
 
@@ -2052,8 +2110,8 @@ func _make_rec_view() -> void:
 	rec_view = GameScripts.load_script(GameScripts.STATS_PANEL).new()
 	rec_view.title = "AFTER-ACTION REPORT"
 	rec_view.visible = false
-	rec_view.closed.connect(func(): rec_view.visible = false)
-	rec_view.visibility_changed.connect(func(): dim.visible = rec_view.visible)
+	rec_view.closed.connect(func() -> void: rec_view.visible = false)
+	rec_view.visibility_changed.connect(func() -> void: dim.visible = rec_view.visible)
 	add_child(rec_view)
 	move_child(rec_view, dim.get_index() + 1)
 	UiKit.fit_center(rec_view, Vector2(1180, 820), 30.0)
@@ -2086,7 +2144,7 @@ func _make_ins_btn() -> Button:
 	ins_tex.offset_right = -2
 	ins_tex.offset_bottom = -2
 	ins_btn.add_child(ins_tex)
-	ins_btn.pressed.connect(func(): Sfx.ui("click"); _open_insignia())
+	ins_btn.pressed.connect(func() -> void: Sfx.ui("click"); _open_insignia())
 	return ins_btn
 
 
@@ -2143,10 +2201,10 @@ func _build_insignia_panel() -> void:
 	kicker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(kicker)
 	var recb := UiKit.button("Service record", "quiet", 0, 26)
-	recb.pressed.connect(func(): Sfx.ui("click"); _open_record())
+	recb.pressed.connect(func() -> void: Sfx.ui("click"); _open_record())
 	top.add_child(recb)
 	var outb := UiKit.button("Sign out", "quiet", 0, 26)
-	outb.pressed.connect(func(): Sfx.ui("click"); _sign_out())
+	outb.pressed.connect(func() -> void: Sfx.ui("click"); _sign_out())
 	top.add_child(outb)
 	v.add_child(_gap(14))
 
@@ -2184,7 +2242,7 @@ func _build_insignia_panel() -> void:
 	figs.add_theme_constant_override("separation", 30)
 	hv.add_child(figs)
 	var fig := {}
-	for k in ["Battles", "Won", "Wearing"]:
+	for k: String in ["Battles", "Won", "Wearing"]:
 		var fv := VBoxContainer.new()
 		fv.add_theme_constant_override("separation", 0)
 		fv.add_child(UiKit.caps(k, 11, UiKit.FAINT))
@@ -2193,7 +2251,7 @@ func _build_insignia_panel() -> void:
 		figs.add_child(fv)
 		fig[k] = val
 	var sign := UiKit.button("Sign in", "secondary", 0, 30)
-	sign.pressed.connect(func(): Sfx.ui("click"); _open_account())
+	sign.pressed.connect(func() -> void: Sfx.ui("click"); _open_account())
 	sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(sign)
 	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign,
@@ -2257,7 +2315,7 @@ func _build_insignia_panel() -> void:
 	v.add_child(foot)
 	_ins_foot = foot
 	var close := UiKit.button("Close", "quiet")
-	close.pressed.connect(func(): ins_panel.visible = false)
+	close.pressed.connect(func() -> void: ins_panel.visible = false)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(close)
 	_ins_msg = UiKit.label("", 12, UiKit.DIM)
@@ -2294,10 +2352,10 @@ func _ins_tile(e: Dictionary) -> Button:
 	lock.offset_right = -4
 	lock.offset_bottom = 19
 	b.add_child(lock)
-	b.pressed.connect(func(): _pick_insignia(id))
+	b.pressed.connect(func() -> void: _pick_insignia(id))
 	# detail is one hover away (docs/UI.md): the name and how it's had, in the foot
-	b.mouse_entered.connect(func(): _ins_hover(id))
-	b.mouse_exited.connect(func(): if _ins_msg.get_meta("hover", "") == id: _ins_msg.text = "")
+	b.mouse_entered.connect(func() -> void: _ins_hover(id))
+	b.mouse_exited.connect(func() -> void: if _ins_msg.get_meta("hover", "") == id: _ins_msg.text = "")
 	_ins_tiles[id] = b
 	_ins_load.append(id)
 	return b
@@ -2305,6 +2363,8 @@ func _ins_tile(e: Dictionary) -> Button:
 
 func _open_insignia(rename := false) -> void:
 	_close_panels()
+	if ins_panel == null:
+		_build_insignia_panel()
 	_ins_msg.text = ""
 	_refresh_insignia()
 	_refresh_callsign()
@@ -2447,7 +2507,7 @@ class StepBar extends Range:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		value_changed.connect(func(_v): queue_redraw())
+		value_changed.connect(func(_v) -> void: queue_redraw())
 		changed.connect(queue_redraw)
 
 	func _get_minimum_size() -> Vector2:
@@ -2465,7 +2525,7 @@ func _open_replay() -> void:
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.current_dir = ProjectSettings.globalize_path("user://replays")
-	dialog.dir_selected.connect(func(path: String):
+	dialog.dir_selected.connect(func(path: String) -> void:
 		get_tree().root.get_node("Main").open_replay(path)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)

@@ -327,7 +327,7 @@ func rebuild() -> void:
 	var tiles := {}
 	for s in segs:
 		_raster(s[0], s[1], tiles)
-	img.set_data(N, N, false, Image.FORMAT_R8, mask)
+	img = Image.create_from_data(N, N, false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
 	var area := _changed_area(segs)
 	if world and world.phys:
 		world.phys.update_ground(mask, area)
@@ -472,7 +472,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 				if idx != 0:
 					var floor_corners := [_wp(x, z), _wp(x + 1, z), _wp(x + 1, z + 1), _wp(x, z + 1)]
 					fst.set_normal(Vector3.UP)
-					for k in [0, 1, 2, 0, 2, 3]:
+					for k: int in [0, 1, 2, 0, 2, 3]:
 						var p: Vector3 = floor_corners[k]
 						p.y -= _draw_depth(p, -0.3)
 						fst.add_vertex(p)
@@ -532,7 +532,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 			_board(dst, q, uv, 0.045)
 			board_count += 1
 		# Bearers carry the slats above drainage mud, rather than leaving them suspended.
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			for i in ceili(l):
 				var p: Vector3 = a + d * float(i) + sd.normalized() * side * 0.2
 				var span := minf(1.0, l - float(i))
@@ -549,7 +549,7 @@ func _build_meshes(tiles: Dictionary, segs: Array) -> void:
 
 func _board(dst: SurfaceTool, q: Array, uv: Array, thickness: float) -> void:
 	dst.set_normal(Vector3.UP)
-	for k in [0, 2, 1, 0, 3, 2]:
+	for k: int in [0, 2, 1, 0, 3, 2]:
 		dst.set_uv(uv[k])
 		dst.add_vertex(q[k])
 	for edge in 4:
@@ -714,7 +714,7 @@ func _berm_strip(bst: SurfaceTool, pts: Array, ins: Array) -> void:
 		var o: Vector3 = -(a + b).normalized() if (a + b).length() > 0.01 else -b
 		var p: Vector3 = pts[i]
 		var reach := 1.55
-		for k in [0.6, 1.0, 1.55]:
+		for k: float in [0.6, 1.0, 1.55]:
 			if _inside_w(p + o * k):
 				reach = maxf(0.0, k - 0.45)
 				break

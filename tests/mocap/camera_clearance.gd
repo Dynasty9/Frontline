@@ -105,7 +105,7 @@ func _ready() -> void:
 	var living := Subject.new()
 	add_child(fallen)
 	add_child(living)
-	squad.members = [fallen, living]
+	squad.members.assign([fallen, living])
 	var tank := Node3D.new()
 	add_child(tank)
 	rig.setup(squad, tank)

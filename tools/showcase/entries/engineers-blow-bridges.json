@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/engineers-blow-bridges.md",
+  "summary": "Engineers ordered to blow a bridge lay charges under its middle spans, pull back up the road, and bring it down after a fuse.",
+  "medium": "still",
+  "stage": "Off-screen game render: --scenario=bridge_blow, seed 1, the same camera before and after the fuse (tools/launch.py shot, 1280x720)",
+  "rationale": "The outcome is what a bridge looks like with engineers on it and after it drops: two stills from one camera show the charges being laid and the gap left behind. The scenario row bridge_blow and tests/bridge-demolish.test.mjs prove the behaviour end to end.",
+  "source_ref": "the bridge demolition branch (merged in v2.5.0); Godot 4.7.2 Forward+",
+  "sources": [
+    {
+      "file": "changelog/unreleased/engineers-blow-bridges/laying-charges.jpg",
+      "sha256": "3e9e8956e2ee74cbccfc7978a949a8bd54260c8b9a29afb2d7bfd7bd29e61cce"
+    },
+    {
+      "file": "changelog/unreleased/engineers-blow-bridges/blown.jpg",
+      "sha256": "8abb64b902eee374d4e3646c754be6a269ac6cc8a5451d644a64f3fbe6bdfac0"
+    }
+  ],
+  "output": null,
+  "capture": "shot (Low, 1280x720): --scenario=bridge_blow --seed=1 --nohud, a fixed camera over the bridge; one frame while the engineers lay charges, one just after the charges fire",
+  "limitations": [
+    "Stills at Low graphics; the pull-back and the fuse are shown by the scenario test, not a clip."
+  ]
+}

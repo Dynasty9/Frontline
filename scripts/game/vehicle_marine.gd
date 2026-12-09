@@ -2,15 +2,15 @@ class_name VehicleMarine
 extends RefCounted
 ## Deck hardware uses the same mounting construction at boat and ship scales.
 
-static func mooring(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, yaw := 0.0, style := "cleat", material := "steel", col = null) -> void:
+static func mooring(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, yaw := 0.0, style := "cleat", material := "steel", col: Variant = null) -> void:
 	assert(style in ["cleat", "bitts"])
 	var mount := k._pivot(parent, base)
 	mount.rotation.y = yaw
 	k._box(mount, Vector3(size.x * 1.02, size.y * 0.03, size.z * 1.02), Vector3(0, size.y * 0.015, 0), "rubber")
 	var foot := minf(size.y * 0.15, 0.04)
 	k._box(mount, Vector3(size.x, foot, size.z), Vector3(0, foot * 0.5, 0), material, col)
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
 			VehicleBody.fastener(k, mount, Vector3(x * size.x * 0.38, foot, z * size.z * 0.32), Vector3.UP, minf(0.015, size.z * 0.09))
 	for side: float in [-1.0, 1.0]:
 		k._cyl(mount, size.z * (0.31 if style == "bitts" else 0.18), size.z * (0.40 if style == "bitts" else 0.27), foot * 1.8, Vector3(side * size.x * (0.32 if style == "bitts" else 0.18), foot * 1.3, 0), Vector3.ZERO, material, col, 10, false)
@@ -30,7 +30,7 @@ static func mooring(k: VehicleModels, parent: Node3D, base: Vector3, size: Vecto
 
 ## Marine screw on local Z. Blade pitch is geometric and independent of aircraft
 ## propeller animation; callers retain any existing motor or rudder pivots.
-static func propeller(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, blades: int, mat: String, col = null) -> void:
+static func propeller(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, blades: int, mat: String, col: Variant = null) -> void:
 	k._cyl(parent, radius * 0.26, radius * 0.3, radius * 0.5, pos, Vector3(PI / 2, 0, 0), mat, col, 12, false)
 	k._cyl(parent, radius * 0.06, radius * 0.26, radius * 0.4, pos + Vector3(0, 0, radius * 0.45), Vector3(PI / 2, 0, 0), mat, col, 12, false)
 	var profile := [Vector2(0.12, -0.10), Vector2(0.42, -0.32), Vector2(0.86, -0.28), Vector2(1.0, -0.08), Vector2(0.88, 0.26), Vector2(0.42, 0.22)]
@@ -163,7 +163,7 @@ static func _ring(radius: float, wire: float, rings := 16, sides := 6) -> TorusM
 ## direction across `normal`). The loop's centre line meets the hull at
 ## `center` - `normal` * (`inner` + `outer`) / 2, where the plate lies; the
 ## loop stands as the old ring did, the plate reaching 2.4 wires past it.
-static func bow_eye(k: VehicleModels, parent: Node3D, center: Vector3, inner: float, outer: float, normal := Vector3.FORWARD, axis := Vector3.ZERO, mat := "steel", col = null) -> void:
+static func bow_eye(k: VehicleModels, parent: Node3D, center: Vector3, inner: float, outer: float, normal := Vector3.FORWARD, axis := Vector3.ZERO, mat := "steel", col: Variant = null) -> void:
 	var z := normal.normalized()
 	var x := axis - z * axis.dot(z)
 	if x.length_squared() < 0.000001:

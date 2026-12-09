@@ -82,7 +82,7 @@ func _init(w) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
-	wet = Atmosphere.is_rain(Atmosphere.pick_mood(w.settings))
+	wet = Atmosphere.is_rain(w.mood if w.mood != "" else Atmosphere.pick_mood(w.settings))  # (and World.take_mood, as it changes)
 
 
 ## Sets st alight, if it will burn and isn't burning already. heat: how hard
@@ -138,12 +138,16 @@ func blast(p: Vector3, size: float, r: float) -> void:
 			world.stat("grass_fire_lit")
 
 
-## A grass fire at p, r across, burning for `life` seconds.
-func start_patch(p: Vector3, r: float, life: float, gen: int) -> void:
+## A grass fire at p, r across, burning for `life` seconds. `fuel` is how
+## much there is to burn there, 0..1 (fuel_at when not given): it sets how
+## fierce the flames look, not how the fire behaves.
+func start_patch(p: Vector3, r: float, life: float, gen: int, fuel := -1.0) -> void:
 	var at := Vector3(p.x, world.ground_y(p), p.z)
 	patches.append([at, r, life, gen])
 	_stamp(at, r + 1.0, 1)
-	world.fx_event([Fx.FIRE, at, r, life])
+	if fuel < 0.0:
+		fuel = fuel_at(at)
+	world.fx_event([Fx.FIRE, at, r, life, snappedf(fuel, 0.05)])
 	world.stat("grass_fire")
 
 
@@ -168,7 +172,8 @@ func fuel_spill(p: Vector3, k: float) -> void:
 			at = q
 	if not _grass_at(at):
 		return
-	start_patch(at, world.rng.randf_range(2.2, 3.2) * sqrt(k), world.rng.randf_range(16.0, 26.0), 0)
+	# (grass soaked in fuel burns far fiercer than the grass alone)
+	start_patch(at, world.rng.randf_range(2.2, 3.2) * sqrt(k), world.rng.randf_range(16.0, 26.0), 0, maxf(fuel_at(at), 0.8))
 	world.stat("fuel_spill_fire")
 
 
@@ -533,6 +538,15 @@ func _grass_at(p: Vector3) -> bool:
 	if world.water and not world.water.is_empty() and world.water.wet_at(p):
 		return false
 	return tm.base[i] == TerrainMap.GROUND or tm.base[i] == TerrainMap.WOODS
+
+
+## How much a fire on the ground at p has to burn, 0..1. Open grass is light
+## fuel: it carries a low creeping line of flame that is gone in moments,
+## mostly smoke and a glowing edge. Among trees there is undergrowth, scrub,
+## bushes and dead wood, which stand up in flames well over a man's height.
+func fuel_at(p: Vector3) -> float:
+	var trees: int = world.terrain.woods[world.terrain.idx_of(p)]
+	return 0.3 if trees <= 0 else clampf(0.55 + 0.12 * float(trees), 0.55, 1.0)
 
 
 ## Marks (d = 1) or clears (d = -1) the ground a fire makes too hot to stand

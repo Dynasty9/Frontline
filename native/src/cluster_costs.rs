@@ -19,6 +19,7 @@ struct ClusterCosts {
     base: Base<RefCounted>,
     known: HashMap<Vec<u8>, usize>, // a cluster's cells and entrances -> its table, in `tables`
     tables: Vec<Vec<f64>>,
+    grid: Option<Grid>, // (costs_between's, kept from one call to the next)
 }
 
 const UNKNOWN: f64 = -2.0; // (HNav.UNKNOWN: a cost not worked out)
@@ -244,7 +245,11 @@ impl Grid {
         for &step in self.path.iter().rev() {
             let to = step as usize;
             let diagonal = self.xs[from] != self.xs[to] && self.ys[from] != self.ys[to];
-            total += (if diagonal { 1.4142 } else { 1.0 }) * self.weight[to] as f64;
+            // 1.4142, not SQRT_2: HNav's GDScript walk sums the same figure, and the
+            // two must give the same total to the last bit
+            #[allow(clippy::approx_constant)]
+            let step_len = if diagonal { 1.4142 } else { 1.0 };
+            total += step_len * self.weight[to] as f64;
             from = to;
         }
         total
@@ -274,7 +279,7 @@ impl ClusterCosts {
         cells: PackedInt32Array,
     ) -> PackedFloat64Array {
         let clusters = counts.len();
-        if side < 1 || c < 1 || c > 255 || corners.len() != clusters * 2 {
+        if side < 1 || !(1..=255).contains(&c) || corners.len() != clusters * 2 {
             return PackedFloat64Array::new();
         }
         let (side, c) = (side as usize, c as usize);
@@ -381,7 +386,9 @@ impl ClusterCosts {
                 done.push((slot, out));
             }
         };
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(jobs.len().max(1));
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(jobs.len().max(1));
         let parts: Vec<Vec<(usize, Vec<f64>)>> = std::thread::scope(|scope| {
             let hands: Vec<_> = (1..threads).map(|_| scope.spawn(work)).collect();
             let mut parts = vec![work()];
@@ -411,5 +418,70 @@ impl ClusterCosts {
             }
         }
         PackedFloat64Array::from(all.as_slice())
+    }
+
+    /// HNav._local_cost for a list of pairs in one cluster, as play repairs a
+    /// cluster whose ground changed (HNav._relink): the same search as
+    /// pair_costs, so the same costs to the bit, without a grid object for
+    /// the cluster nor a trip into Godot for each pair. `solid` and `weight`
+    /// are the whole map's cells, `side` across; the cluster is `c` cells
+    /// across from (x0, z0); `pairs` is each pair's two cells (x, z, x, z) in
+    /// map cells, the way searched from the first. Returns each pair's cost,
+    /// or an empty array if the inputs don't fit together.
+    #[func]
+    fn costs_between(
+        &mut self,
+        solid: PackedByteArray,
+        weight: PackedFloat32Array,
+        side: i64,
+        c: i64,
+        x0: i64,
+        z0: i64,
+        pairs: PackedInt32Array,
+    ) -> PackedFloat64Array {
+        if side < 1
+            || !(1..=255).contains(&c)
+            || x0 < 0
+            || z0 < 0
+            || x0 + c > side
+            || z0 + c > side
+            || !pairs.len().is_multiple_of(4)
+        {
+            return PackedFloat64Array::new();
+        }
+        let (side, c, x0, z0) = (side as usize, c as usize, x0 as usize, z0 as usize);
+        if solid.len() != side * side || weight.len() != side * side {
+            return PackedFloat64Array::new();
+        }
+        let pairs = pairs.as_slice();
+        let local = |x: i32, z: i32| -> Option<usize> {
+            let (x, z) = (x as i64 - x0 as i64, z as i64 - z0 as i64);
+            if x < 0 || z < 0 || x as usize >= c || z as usize >= c {
+                None
+            } else {
+                Some(z as usize * c + x as usize)
+            }
+        };
+        let mut at = Vec::with_capacity(pairs.len() / 2);
+        for q in pairs.chunks_exact(2) {
+            match local(q[0], q[1]) {
+                Some(i) => at.push(i),
+                None => return PackedFloat64Array::new(),
+            }
+        }
+        if self.grid.as_ref().is_none_or(|g| g.c != c) {
+            self.grid = Some(Grid::new(c));
+        }
+        let grid = self.grid.as_mut().unwrap();
+        let (solid, weight) = (solid.as_slice(), weight.as_slice());
+        for z in 0..c {
+            let row = (z0 + z) * side + x0;
+            for x in 0..c {
+                grid.solid[z * c + x] = solid[row + x] != 0;
+                grid.weight[z * c + x] = weight[row + x];
+            }
+        }
+        let out: Vec<f64> = at.chunks_exact(2).map(|p| grid.cost(p[0], p[1])).collect();
+        PackedFloat64Array::from(out.as_slice())
     }
 }

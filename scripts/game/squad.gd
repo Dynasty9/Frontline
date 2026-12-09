@@ -8,7 +8,7 @@ var sid := 0
 var team := 0
 var owner := 0
 var kind := ""
-var members: Array = []
+var members: Array[Soldier] = []
 var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
 var _combat_cache_t := -1.0
 var _combat_cache := false
@@ -44,6 +44,11 @@ var plan = null  # AttackPlan this squad is part of (untyped: shared between squ
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
 var morale := -1.0  # 0-100 (set from the side's base on the first tick)
+var _keep_up: Structure = null  # (go_up) the tower its men stay up as the order's given
+var vantage_t := 0.0  # (AI) when it next looks for a tower to put a man up (Vantage.squad_tick)
+var vet := 0  # its rank: 0 green .. Veterancy.TOP (Veterancy)
+var vet_xp := 0.0  # (host) the experience it has earned
+var _in_fight := false  # (host) in a firefight since it was last quiet (Veterancy.XP_FIGHT when it comes out)
 var drill := ""  # under way: "contact", "displace", "dugout", "withdraw", "rout" (or "")
 var drill_t := 0.0
 var drill_pos := Vector3.ZERO
@@ -111,9 +116,9 @@ func get_leader() -> Soldier:
 	if leader and had:
 		world.stat("leader_succession")
 		if team == 1:
-			leader.say(_pick(["I lead now! Follow me!", "Brothers, on me!", "I'm in command!"]), true)
+			leader.say(_pick(Barks.NEW_LEADER[1]), true)
 		else:
-			leader.say(_pick(["Sarge is down, I've got command!", "On me! I'm taking the squad!", "I've got it, form on me!"]), true)
+			leader.say(_pick(Barks.NEW_LEADER[0]), true)
 	return leader
 
 
@@ -144,8 +149,8 @@ func remove(s: Soldier) -> void:
 		s.sid = 0
 
 
-func alive_members() -> Array:
-	var out := []
+func alive_members() -> Array[Soldier]:
+	var out: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.life == Soldier.Life.ALIVE:
 			out.append(m)
@@ -335,47 +340,9 @@ func formation(center: Vector3, face: Vector3, n: int, wide := false) -> Array:
 	return out
 
 
-## A squad told to hold a trench line mans it: a man to every pace and a half
-## of fire step along the bays that face `face` near `pos`, nearest first, in
-## the trench rather than spread in a ring on the ground round it. Clear of a
-## gun bay's own crew. Fewer than n when the line there is short.
+## A squad told to hold a trench line mans it (see World.trench_spots).
 func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
-	var found := []
-	for st in world.structures_near(pos, 12.0):
-		if st.skind != "trench" or st.trench_depth() < 0.85:
-			continue
-		var sg := TrenchNet.seg_of(st)
-		var a := Defs.flat(sg[0])
-		var ab := Defs.flat(sg[1]) - a
-		var length := ab.length()
-		if length < 2.4:
-			continue
-		var dir := ab / length
-		var side := Vector3(-dir.z, 0, dir.x)
-		if absf(side.dot(face)) < 0.7:
-			continue  # running towards the enemy: nobody fires over its side
-		if side.dot(face) < 0.0:
-			side = -side
-		var guns := TrenchFittings.gun_bays(st)
-		var k := 0
-		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
-			var t := 0.8 + k * Cover.SPACING * 1.2
-			k += 1
-			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
-			var local := t - length * 0.5
-			var clear := true
-			for span in guns:
-				if local > span[0] - 0.4 and local < span[1] + 0.4:
-					clear = false
-			if clear and Defs.flat(q - pos).length() < 10.0 and world.trench_depth(q) >= 0.6:
-				found.append([Defs.flat(q - pos).length(), q])
-	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	var out := []
-	for f in found:
-		if out.size() >= n:
-			break
-		out.append(f[1])
-	return out
+	return world.trench_spots(pos, face, n)
 
 
 ## Any squad-wide order pulls individually commanded men back into the squad.
@@ -397,6 +364,9 @@ func _regroup() -> void:
 		ambush_plan = null
 	for m in members:
 		m.detached = false
+		# a man up a tower comes down for the new order (unless it's to go up it)
+		if m.perch >= 0 and m.task == "man" and m.mounted != _keep_up:
+			m._clear_task()
 
 
 func _assign(slots: Array, mems: Array) -> Array:
@@ -432,7 +402,13 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 			mems.append(m)
 	if mems.is_empty():
 		return
-	var slots := _assign(formation(pos, facing, mems.size()), mems)
+	# sent into a trench: onto its fire step, along the bays that face the
+	# way they were told, rather than spread in a ring round the spot (most
+	# of which is the open ground either side of it)
+	var spots := world.trench_spots_at(pos, facing, mems.size())
+	if spots.size() < mems.size():
+		spots.append_array(formation(pos, facing, mems.size() - spots.size()))
+	var slots := _assign(spots, mems)
 	final_slots.clear()
 	for i in mems.size():
 		final_slots[mems[i].eid] = slots[i]
@@ -476,7 +452,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 		for i in mems.size():
 			mems[i].cmd_move(slots[i], mode, facing)
 	var sayer: Soldier = ld if ld else mems[0]
-	sayer.say(_pick(["Moving!", "Move up!", "On me!", "Let's go!", "Copy, moving."]) if owner >= 0 else _pick(["Copy, moving to %s." % Defs.grid_ref(pos), "Roger, %s. On me!" % Defs.grid_ref(pos), "Moving to %s." % Defs.grid_ref(pos)]), true)
+	sayer.say(_pick(Barks.MOVE) if owner >= 0 else _pick(Barks.MOVE_TO) % Defs.grid_ref(pos), true)
 
 
 ## Followers can receive the new order before the leader takes the first step.
@@ -746,7 +722,7 @@ func order_attack(t: Entity) -> void:
 	var slots := _assign(formation(pos, facing, mems.size()), mems)
 	for i in mems.size():
 		mems[i].cmd_attack(t, slots[i])
-	mems[0].say(_pick(["Engaging!", "Target spotted, moving in!", "Light 'em up!"]), true)
+	mems[0].say(_pick(Barks.ENGAGE), true)
 
 
 func order_stop() -> void:
@@ -785,7 +761,64 @@ func order_work(t: Entity) -> void:
 			m.hold_pos = t.position
 			m.start_build(t)
 	if not members.is_empty():
-		members[0].say(_pick(["On it.", "Get building!", "Let's get this up."]), true)
+		members[0].say(_pick(Barks.BUILD), true)
+
+
+## Has the squad a living engineer (who can blow a bridge)?
+func has_engineer() -> bool:
+	for m in alive_members():
+		if m.udef.get("engineer", false):
+			return true
+	return false
+
+
+## Charges being laid to be held, not fired (Structure.add_charge's hold).
+var demolish_hold := false
+
+
+## Engineers out onto a bridge to blow it: they lay charges under its middle
+## spans and, when they're set, everyone pulls back up the road while the fuse
+## burns (Structure.add_charge). Only engineers know the work; the rest of the
+## squad waits at the end of the bridge.
+func order_demolish(st: Structure, hold := false) -> void:
+	_regroup()
+	demolish_hold = hold
+	order = "build"
+	build_target = st
+	order_pos = st.position
+	var any := false
+	for m in members:
+		if not m.can_take_orders():
+			continue
+		m.hold_pos = st.position
+		if m.udef.get("engineer", false):
+			m.start_demolish(st)
+			any = true
+		else:
+			m.go_to(world.nav.nearest_walkable(st.charge_cover(m.position)), "slot", 1)
+	if any:
+		world.stat("bridge_charging")
+		members[0].say(_pick(Barks.RIG), true)
+
+
+## The charges are set (or there's no bridge left to set them on): everyone off
+## the spans and up the road, and down in cover till it goes.
+func on_charges_set(st: Structure) -> void:
+	if build_target != st:
+		return
+	build_target = null
+	if st == null or not is_instance_valid(st):
+		order = "hold"
+		return
+	for m in alive_members():
+		if m.task == "demolish":
+			m._clear_task()
+	var back := st.charge_cover(centroid())
+	order_move(back, Defs.flat(st.position - back).normalized(), 1)
+	if st.armed and not members.is_empty():
+		members[0].say(_pick(Barks.RIGGED), true)
+	elif st.fuse_t >= 0.0 and not members.is_empty():
+		members[0].say(_pick(Barks.BLOW), true)
 
 
 ## Everyone who fits climbs into a friendly vehicle; it carries them until
@@ -803,11 +836,13 @@ func order_board(v: Vehicle) -> void:
 			m.order_board(v)
 			n += 1
 	if n > 0:
-		members[0].say(_pick(["Mount up!", "Everybody in!", "Load up, let's go!"]), true)
+		members[0].say(_pick(Barks.MOUNT), true)
 
 
 func order_enter(st: Structure) -> void:
+	_keep_up = st if Vantage.is_vantage(st) else null
 	_regroup()
+	_keep_up = null
 	if st.skind == "trench":
 		if TrenchNet.has_dugout(st):
 			SquadBrain.shelter(self, st, true)
@@ -824,7 +859,12 @@ func order_enter(st: Structure) -> void:
 		for m in members:
 			m.cmd_garrison(st)
 		if not members.is_empty():
-			members[0].say(_pick(["Into the bunker!", "Get inside!", "Man the slits!"]), true)
+			members[0].say(_pick(Barks.BUNKER), true)
+		return
+	if Vantage.is_vantage(st):
+		go_up(st, Vantage.room(st, team))
+		if not members.is_empty():
+			members[0].say(_pick(Barks.TOWER), true)
 		return
 	if st.is_mount():
 		var best: Soldier = null
@@ -847,6 +887,32 @@ func order_enter(st: Structure) -> void:
 		order_work(st)
 	else:
 		order_move(st.position, facing, 0)
+
+
+## Up a tower (Vantage): `n` men climb it, the best shots first (the gunner,
+## then the riflemen); the rest hold its foot.
+func go_up(st: Structure, n: int) -> void:
+	var men := alive_members().filter(func(m: Soldier) -> bool: return m.can_take_orders() and m.mounted != st)
+	men.sort_custom(func(a: Soldier, b: Soldier) -> bool:
+		var pa := Vantage.climber(a)
+		var pb := Vantage.climber(b)
+		return pa > pb or (pa == pb and a.eid < b.eid))
+	var up := men.slice(0, mini(n, men.size()))
+	var rest := men.slice(up.size())
+	var foot := Vantage.foot(st)
+	var face := Defs.flat(st.position - centroid())
+	order = "move"
+	order_pos = foot
+	facing = face.normalized() if face.length() > 0.5 else st.front_dir()
+	final_slots.clear()
+	if not rest.is_empty():
+		var slots := _assign(formation(foot, facing, rest.size()), rest)
+		for i in rest.size():
+			final_slots[rest[i].eid] = slots[i]
+			(rest[i] as Soldier).cmd_move(slots[i], 0, facing)
+	for m: Soldier in up:
+		m.start_man(st)
+	world.stat("vantage_ordered")
 
 
 ## Hold an area: spread out along a shallow arc facing `face`, every man in the
@@ -879,7 +945,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 		mems[i].leash = 7.0
 	# a fresh position the enemy doesn't know about: let them come close
 	ambush = not in_combat()
-	mems[0].say(_pick(["Dig in here!", "Hold this line!", "Find cover, watch your front!", "We hold here.", "Nobody gets past us."]), true)
+	mems[0].say(_pick(Barks.HOLD), true)
 
 
 ## Attack-move: push towards `pos` in bounds, one fire team dashing from cover
@@ -907,7 +973,7 @@ func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
 	_next_bound()
 	var lead := alive_members()
 	if not lead.is_empty():
-		lead[0].say(_pick(["Advance! Bounding, by teams!", "Move up, cover to cover!", "Let's push! Watch your sectors!", "Go, go! I'll cover!"]), true)
+		lead[0].say(_pick(Barks.ADVANCE), true)
 
 
 func _next_bound(leg_max := 14.0) -> void:
@@ -931,7 +997,7 @@ func _next_bound(leg_max := 14.0) -> void:
 	bound_team = 1 - bound_team
 	bound_t = world.time + 12.0
 	if group.size() > 0 and mems.size() > 2 and world.rng.randf() < 0.35:
-		group[0].say(_pick(["Moving!", "Covering!", "Set! Move up!", "Go!"]), false)
+		group[0].say(_pick(Barks.BOUND), false)
 
 
 ## Fire and movement: in contact the squad keeps closing in short rushes, one
@@ -958,7 +1024,7 @@ func _assault_logic() -> void:
 		if world.time > bound_t:
 			bound_t = world.time + 5.0
 			if world.rng.randf() < 0.3:
-				alive[0].say(_pick(["We're pinned!", "Can't move, too much fire!", "Hold here, return fire!"]), true)
+				alive[0].say(_pick(Barks.SQUAD_PINNED), true)
 		return
 	var c := centroid()
 	if Defs.flat(order_pos - c).length() < 7.0:
@@ -1023,8 +1089,15 @@ func on_member_down(s: Soldier) -> void:
 	if s.life == Soldier.Life.DOWNED:
 		for m in alive_members():
 			if Defs.flat(m.position - s.position).length() < 30.0:
-				m.say(_pick(["Man down!", "%s is hit!" % s.sname, "We've got wounded!", "Medic! %s is down!" % s.sname]), true)
+				m.say(Personality.named(m.line(Personality.MAN_DOWN, Barks.MAN_DOWN), s.sname), true)
 				break
+	elif s.life == Soldier.Life.DEAD:
+		# killed outright beside them: it stays with the men who saw it
+		var spoken: Soldier = null
+		for m in alive_members():
+			if Defs.flat(m.position - s.position).length() < 14.0 and m.on_buddy_killed(s, spoken != null) and spoken == null:
+				spoken = m
+		world.remember(team, Personality.M_LOST, spoken if spoken else s, s.sname)
 
 
 func on_build_done(t: Entity) -> void:
@@ -1035,7 +1108,7 @@ func on_build_done(t: Entity) -> void:
 			if m.task == "build":
 				return
 		if not members.is_empty():
-			members[0].say(_pick(["Done here.", "Construction complete.", "That should hold."]))
+			members[0].say(_pick(Barks.BUILT))
 
 
 # --- tick ---------------------------------------------------------------------------------
@@ -1046,7 +1119,7 @@ func tick(dt: float) -> void:
 		return
 	think_t = 0.5
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	var keep := []
+	var keep: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.squad == self:
 			keep.append(m)
@@ -1083,6 +1156,12 @@ func tick(dt: float) -> void:
 	if morale < 0.0:
 		morale = SquadBrain.base_morale(self)
 	SquadBrain.morale_tick(self, 0.5)
+	# a firefight come through: it learns from every one
+	if world.time - fired_on_t < 5.0:
+		_in_fight = true
+	elif _in_fight and world.time - fired_on_t > 30.0 and not in_combat():
+		_in_fight = false
+		Veterancy.gain(self, Veterancy.XP_FIGHT)
 	if stamp:
 		stamp = world.detail("squad upkeep", stamp)
 	if ambush_plan != null:
@@ -1099,6 +1178,7 @@ func tick(dt: float) -> void:
 	Tactics.overwatch_tick(self)
 	Tactics.then_defend_tick(self)
 	Tactics.clear_call_tick(self)
+	Vantage.squad_tick(self)
 	if stamp:
 		stamp = world.detail("squad tactics", stamp)
 	if drill == "rout":
@@ -1137,12 +1217,12 @@ const PIN_BY_MORALE: Array[float] = [60.0, 52.0, 44.0, 30.0]
 
 ## How well a squad in that state shoots.
 func acc_mult() -> float:
-	return ACC_BY_MORALE[morale_state()]
+	return ACC_BY_MORALE[morale_state()] * Veterancy.acc_mult(vet)
 
 
 ## How much fire it takes to pin a man of it.
 func pin_at() -> float:
-	return PIN_BY_MORALE[morale_state()]
+	return PIN_BY_MORALE[morale_state()] + Veterancy.pin_bonus(vet)
 
 
 func _pick(arr: Array) -> String:
@@ -1163,7 +1243,9 @@ func _rescue_logic() -> void:
 		w.rescue_claimed = null
 		var cands := []
 		for m in alive_members():
-			if m == w or m.is_bearer() or m.suppression > 78.0 or not (m.task == "" or m.task == "escort" or m.task == "build"):
+			# how much fire a man will run out through for a wounded friend is
+			# his own: more if he cares and dares, less if he doesn't
+			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) + (15.0 if m.buddy_id == w.eid else 0.0) or not (m.task == "" or m.task == "escort" or m.task == "build"):
 				continue
 			if Defs.flat(m.position - w.position).length() > 55.0:
 				continue
@@ -1176,7 +1258,7 @@ func _rescue_logic() -> void:
 			cover_fire_until = world.time + 7.0
 			cover_fire_pos = danger.pos
 			if newly:
-				cands[0].say(_pick(["Covering fire!", "Suppress them!", "Lay it down, get him out!"]), true)
+				cands[0].say(_pick(Barks.COVER_FIRE), true)
 				for m in alive_members():
 					m.next_cover_eval = world.time + 2.0
 			if not smoked.has(w.eid) or world.time - float(smoked[w.eid]) > 30.0:
@@ -1203,13 +1285,21 @@ func _rescue_logic() -> void:
 				rescuer = m
 				break
 		if rescuer == null:
+			# under fire the one who goes is the nearest willing man: a few
+			# metres further off, the one who cares is up first
 			var bd := 1e9
 			for m in cands:
 				var d: float = Defs.flat(m.position - w.position).length()
+				if not danger.is_empty():
+					d -= 6.0 * (m.heart + 0.5 * m.drive)
+				if m.buddy_id == w.eid:
+					d -= 12.0  # his mate: he's up and running before anyone else
 				if d < bd:
 					bd = d
 					rescuer = m
 		rescuer.start_rescue(w)
+		if not danger.is_empty():
+			world.remember(team, Personality.M_RESCUE, rescuer, w.sname)
 		cands.erase(rescuer)
 		if not danger.is_empty() and not cands.is_empty():
 			var esc: Soldier = null
@@ -1230,7 +1320,8 @@ func _surrender_logic() -> void:
 	if alive.size() != 1 or members.size() < 2:
 		return
 	var s: Soldier = alive[0]
-	if s.task != "" or s.suppression < 45.0 or s.is_bearer():
+	# a steady man holds on longer alone; a nervous one sooner puts his hands up
+	if s.task != "" or s.suppression < 45.0 + 20.0 * s.nerve_now() or s.is_bearer():
 		return
 	for o in world.soldiers_near(s.position, 25.0):
 		if o != s and o.team == team and o.life == Soldier.Life.ALIVE:
@@ -1242,7 +1333,7 @@ func _surrender_logic() -> void:
 			break
 	if not enemy_close:
 		return
-	if world.rng.randf() < 0.035:
+	if world.rng.randf() < 0.035 * clampf(1.0 - 0.6 * s.nerve_now() - 0.3 * s.disc, 0.25, 2.0):
 		s.surrender()
 
 

@@ -51,7 +51,7 @@ fn by_rows<T: Send, F: Fn(usize, &mut [T]) + Sync>(out: &mut [T], width: usize, 
         .map(|n| n.get())
         .unwrap_or(1)
         .clamp(1, 32);
-    let per = ((rows + threads - 1) / threads).max(1);
+    let per = rows.div_ceil(threads).max(1);
     thread::scope(|s| {
         for (k, chunk) in out.chunks_mut(per * width).enumerate() {
             let fill = &fill;
@@ -200,7 +200,7 @@ impl LandformRowsNative {
         let dh = dh_in.as_slice();
         let empty = h.is_empty();
         let rocks = !rk.is_empty();
-        let cells = crag_cells as i64;
+        let cells = crag_cells;
         if dh.len() != dside * dside
             || (!empty && (n < 2 || h.len() != n * n))
             || (rocks && rk.len() != n * n)
@@ -242,7 +242,7 @@ impl LandformRowsNative {
                                 let xb = ((x0 + 1) & mask) as usize;
                                 let za = ((z0 & mask) * cells) as usize;
                                 let zb = (((z0 + 1) & mask) * cells) as usize;
-                                g = g + rock
+                                g += rock
                                     * crag_metres
                                     * lerpf(
                                         lerpf(cr[za + xa] as f64, cr[za + xb] as f64, ux),

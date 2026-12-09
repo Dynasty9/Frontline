@@ -11,7 +11,7 @@ const displayArgs = process.platform === "darwin" && process.env.FL_SHOW_WINDOW 
 
 function render(scene, renderer, resolution, { engine = [], sceneArgs = [], timeout = 120_000 } = {}) {
   return promisify(execFile)(process.env.GODOT || "godot", [
-    ...displayArgs, "--path", ROOT, "--rendering-method", renderer, "--audio-driver", "Dummy",
+    ...displayArgs, "--path", ROOT, "--rendering-method", renderer, ...(renderer === "gl_compatibility" ? ["--render-thread", "safe"] : []), "--audio-driver", "Dummy",
     "--resolution", resolution, ...engine, `res://tests/fixtures/${scene}.tscn`, "--", ...sceneArgs,
   ], { timeout, env: { ...process.env, FL_CAPTURE_SIZE: resolution } });
 }

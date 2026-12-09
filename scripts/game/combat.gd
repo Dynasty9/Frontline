@@ -46,28 +46,84 @@ func ray(from: Vector3, to: Vector3, ex: Array = []) -> Dictionary:
 	return ground if not ground.is_empty() else hit
 
 
-func ent_of(col) -> Entity:
+func ent_of(col: Variant) -> Entity:
 	if col == null or not (col is Object) or not col.has_meta("eid"):
 		return null
 	return world.entity(int(col.get_meta("eid")))
 
 
+## The ground (a hill, a ridge, a trench's lip) stands between a and b.
+func ground_blocks(a: Vector3, b: Vector3) -> bool:
+	return world.terrain != null and not world.terrain.ray_ground(a, b).is_empty()
+
+
+## Every sight line asks this, a few hundred a tick in a big fight with a
+## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
+## in the same order) and a cloud nowhere near the line's box is passed over
+## on a few comparisons. Most lines asked about in a smoky fight are closed by
+## the same cloud as the last one (a screen across the front hides every man
+## behind it from every man in front), so that cloud is tried first: the answer
+## is the same whichever cloud is found to close the line.
+var _smoke_hit := -1  # the cloud that closed the last closed line: a smoke round's place in the list, or -2 - a fire's
+
+
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
-	for p: Projectile in world.smoke_projectiles:
-		if p.smoke_r > 0.8:
-			if Defs.seg_sphere(a, b, p.position + Vector3(0, 1.4, 0), p.smoke_r):
+	var ab := b - a
+	var l2 := ab.length_squared()
+	var lo := a.min(b)
+	var hi := a.max(b)
+	var rounds: Array = world.smoke_projectiles
+	var smokes: Array = world.fires.smokes
+	var first := _smoke_hit
+	if first >= 0 and first < rounds.size():
+		var p: Projectile = rounds[first]
+		var r := p.smoke_r
+		if r > 0.8:
+			var c := p.position + Vector3(0, 1.4, 0)
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 				return true
-	# the smoke rolling off a big fire is as good as a screen
-	for sm in world.fires.smokes:
-		if Defs.seg_sphere(a, b, sm[0], sm[1]):
+	elif first <= -2 and -2 - first < smokes.size():
+		var sm: Array = smokes[-2 - first]
+		var c: Vector3 = sm[0]
+		var r: float = sm[1]
+		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 			return true
+	var i := 0
+	for p: Projectile in rounds:
+		var r := p.smoke_r
+		if r > 0.8 and i != first:
+			var c := p.position + Vector3(0, 1.4, 0)
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
+				_smoke_hit = i
+				return true
+		i += 1
+	# the smoke rolling off a big fire is as good as a screen
+	i = -2
+	for sm: Array in smokes:
+		if i != first:
+			var c: Vector3 = sm[0]
+			var r: float = sm[1]
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
+				_smoke_hit = i
+				return true
+		i -= 1
 	return false
 
 
+## Defs.dist_point_segment with the segment's sums done once by the caller.
+static func _seg_dist(c: Vector3, a: Vector3, ab: Vector3, l2: float) -> float:
+	if l2 < 0.0001:
+		return c.distance_to(a)
+	var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+	return c.distance_to(a + ab * t)
+
+
 func clear_line(a: Vector3, b: Vector3, ex: Array = []) -> bool:
-	if not ray(a, b, ex).is_empty():
+	# Smoke first: it is a few sums in script, a ray is a trip into the physics
+	# world, and either one closes the line.
+	if smoke_blocks(a, b):
 		return false
-	return not smoke_blocks(a, b)
+	return ray(a, b, ex).is_empty()
 
 
 ## The nearest hostile man standing in a sight line, nearer than `far`: a
@@ -111,8 +167,12 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		_q.exclude = excluded
 		var sight_space := space()
 		for pt: Vector3 in pts:
+			if smoke_blocks(eye, pt):
+				continue
 			_q.to = pt
-			if sight_space.intersect_ray(_q).is_empty() and not smoke_blocks(eye, pt):
+			# (the ground as well as what stands on it: a walking man can't
+			# see through a hill any more than a standing one, see ray)
+			if sight_space.intersect_ray(_q).is_empty() and not ground_blocks(eye, pt):
 				return true
 		return false
 	var key := [eye, e.get_instance_id()]
@@ -125,12 +185,17 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 	var blockers := {}
 	var cacheable := true
 	for pt in pts:
+		# A line through smoke is closed whatever stands along it, so it costs
+		# no ray. (In a firefight most closed lines are smoke: a screen thrown
+		# across the front hides every man behind it from every man in front.)
+		# Smoke drifts and thins, so such a line is never remembered.
+		if smoke_blocks(eye, pt):
+			cacheable = false
+			continue
 		var hit := ray(eye, pt, ex2)
 		if hit.is_empty():
-			if not smoke_blocks(eye, pt):
-				_blocked_sight.erase(key)
-				return true
-			cacheable = false
+			_blocked_sight.erase(key)
+			return true
 		elif cacheable:
 			var body = hit.collider
 			if not body is StaticBody3D:
@@ -180,19 +245,30 @@ func sees_structure(eye: Vector3, st: Entity) -> bool:
 
 # --- shooting ------------------------------------------------------------------------
 
-func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0) -> void:
+## `aimed`: a player's own shot, his sights on what he means to hit and the
+## round's fall already in where he held (CommanderBody.sight traces it), so
+## the range tells against him only as it would a man at a rifle range, not
+## as it does a soldier snapping off rounds in a firefight.
+func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w: Dictionary, accm := 1.0, aimed := false) -> void:
 	var dist := muzzle.distance_to(aim)
 	var hit := false
+	var cart := Ballistics.of(w)
 	if tgt:
 		var p: float = float(w.acc) * accm
-		p *= clampf(1.25 - dist / float(w.range), 0.1, 1.0)
+		var reach: float = maxf(float(w.range), float(cart[4])) if aimed and not cart.is_empty() else float(w.range)
+		p *= clampf(1.25 - dist / reach, 0.1, 1.0)
+		if not aimed and not w.get("aa", false):
+			# set his sights or held over for a range he guessed: far enough
+			# out, the round falls short of a man or sails over him (a flak
+			# gun's radar ranges its mark for it)
+			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
 			p *= 1.0 - shooter.suppression * 0.0065
 		if world.rules.has_upgrade(shooter.team, "optics"):
 			p *= 1.15
 		if tgt is Soldier:
-			p *= world.terrain.hit_mul(tgt.position, muzzle)
+			p *= world.terrain.hit_mul(tgt.position, muzzle, (tgt as Soldier).posture == Soldier.Post.PRONE)
 			# a man in a trench is only really exposed to fire from along his bay
 			# (enfilade); from the front the parapet takes most of it
 			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
@@ -210,14 +286,19 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		var side := dir.cross(Vector3.UP).normalized()
 		var mr := world.rng.randf_range(0.5, 2.0) * (0.6 + dist / 60.0)
 		end = aim + side * world.rng.randf_range(-1.0, 1.0) * mr + Vector3.UP * world.rng.randf_range(-0.5, 0.9) * mr * 0.6
-		end = muzzle + (end - muzzle).normalized() * minf(dist * 1.5 + 6.0, float(w.range) * 1.4)
+		# it flies on past the mark (some way past a far one), dropping away
+		# under the line it was sent along
+		var on := minf(dist * 1.5 + 6.0, maxf(float(w.range) * 1.4, dist * 1.1 + 20.0))
+		end = Ballistics.past(cart, muzzle, end, on)
 	var r := ray(muzzle, end, shooter.get_exclude())
 	var impact := 0
 	var soft_tgt := tgt is Soldier or tgt is Drone
 	var dmg_k := 1.0
+	var spent := 1.0  # what the air has taken out of it by the time it gets there
 	if not r.is_empty():
 		var hp: Vector3 = r.position
 		var ent := ent_of(r.collider)
+		spent = Ballistics.dmg_k(cart, muzzle.distance_to(hp))
 		# what's in the way may not stop it: a hedge, a car door, a plaster wall
 		var through := false
 		var in_way := muzzle.distance_to(hp) < dist - 0.35
@@ -230,7 +311,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 				if world.settings.get("debug", false):
 					world.stat("t%d_pen" % shooter.team)
 				if not hit:
-					_through_hits(shooter, hp, end, w, dmg_k)
+					_through_hits(shooter, hp, end, w, dmg_k * spent)
 		if hit and soft_tgt and in_way and not through:
 			hit = false
 		if through and hit:
@@ -240,7 +321,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = Fx.HIT_DIRT
 			hit = false
 			if ent is Vehicle:
-				impact = ent.bullet_hit(hp, dir, w, shooter)
+				impact = ent.bullet_hit(hp, dir, w, shooter, spent)
 			elif ent is Structure:
 				ent.take_damage(float(w.dmg) * 0.05, shooter)
 				impact = Fx.surface_of(ent, hp)
@@ -251,7 +332,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			impact = 1
 	if hit:
 		if tgt is Soldier:
-			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k
+			var dmg := float(w.dmg) * world.rng.randf_range(0.8, 1.2) * dmg_k * Ballistics.dmg_k(cart, dist)
 			if world.rng.randf() < 0.08:
 				dmg *= 2.5
 			tgt.take_damage(dmg, shooter, dir, "bullet")
@@ -283,7 +364,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			hep = Vector3(tgt.position.x, world.terrain.landform.height(tgt.position) + 1.4, tgt.position.z) + Vector3(world.rng.randf_range(-0.8, 0.8), 0, world.rng.randf_range(-0.8, 0.8))
 		# (the burst is seen when the grenade the eye follows out gets there)
 		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
-		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen})
+		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen, "vfx": "ac"})
 	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
@@ -292,6 +373,19 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			if s.team != shooter.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
 				s.squad.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
+
+
+## How tall a mark is to a round coming in level: a man by how he holds
+## himself, a vehicle by its hull, an aircraft by its spread.
+func _tall(e: Entity) -> float:
+	if e is Soldier:
+		match (e as Soldier).posture:
+			Soldier.Post.PRONE:
+				return 0.45
+			Soldier.Post.CROUCH:
+				return 1.1
+		return 1.7
+	return 2.4 if e is Vehicle else 8.0
 
 
 ## A round that went through soft cover can still find someone sheltering
@@ -473,7 +567,9 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			if OS.has_environment("FL_DEBUG_BLAST") and world.terrain.in_trench(s.position):
 				print("BLAST on %s dist=%.1f pos=%s blast_in_trench=%s blocked=%s sheltered=%s dd=%.0f hp=%.0f" % [s.sname, dist, str(pos.snapped(Vector3.ONE * 0.1)), str(blast_in_trench), str(blocked), str(sheltered), dd, s.hp])
 			if s.posture == Soldier.Post.PRONE and s.life == Soldier.Life.ALIVE:
-				dd *= 0.55
+				# lying flat lets the fragments fly over him, but not a round
+				# that bursts on him: the shelter comes in over the first metre and a half
+				dd *= lerpf(1.0, 0.55, clampf(dist / 1.5, 0.0, 1.0))
 			if dd > 3.0:
 				s.take_damage(dd, src, (c - pos).normalized(), "explosion")
 			if not blocked and dist < r * 0.8 and fling > 0.0:
@@ -485,7 +581,8 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	for st in world.structures_near(pos, r + 1.0):
 		if st.gone:
 			continue
-		var sd: float = Defs.flat(st.position - pos).length() - st.radius * 0.5
+		# (a bridge is long and narrow: how far the burst was from it, not its middle)
+		var sd: float = st.box_dist(pos) if st.skind == "bridge" else Defs.flat(st.position - pos).length() - st.radius * 0.5
 		if sd < r:
 			var f2 := clampf(1.0 - sd / r, 0.2, 1.0)
 			var mult := 1.0
@@ -550,7 +647,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				var i := z * TerrainMap.N + x
 				if tm.cov[i] < 2 or tm.solid[i] > 0 or tm.trench[i] > 0:
 					continue
-				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0:
+				if tm.crater[i] == 0 and tm.rubble[i] == 0 and tm.woods[i] == 0 and tm.riprap[i] == 0:
 					continue  # cells beside walls: the wall's own positions are better
 				var p2 := tm.center(i)
 				var d3 := Defs.flat(p2 - anchor).length_squared()
@@ -558,7 +655,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 					cands.append([d3 + Defs.flat(p2 - s.position).length_squared() * 0.3 + 4.0, null, p2])
 	if cands.is_empty():
 		return {}
-	cands.sort_custom(func(a, b): return a[0] < b[0])
+	cands.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	var best := {}
 	var best_s := -1e9
 	var w := s.cur_weapon()
@@ -584,8 +681,9 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		else:
 			var p2: Vector3 = c[2]
 			var ti := tm.idx_of(p2)
-			# a crater's lip, a heap of rubble or the trees: lie or kneel in it
-			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else 0.0)
+			# a crater's lip, a heap of rubble, the boulders of a bank or the
+			# trees: lie or kneel in it
+			var gh := 0.45 if tm.crater[ti] > 0 else (0.75 if tm.rubble[ti] > 0 else (0.4 if tm.riprap[ti] > 0 else 0.0))
 			var tdir := Defs.flat(threats[0] - p2).normalized()
 			ev = {"type": Soldier.Cov.LOW, "prot": 0.45 if gh == 0.0 else 0.7, "fire": true, "lean": Vector3.ZERO,
 				"tdir": tdir, "pos": p2, "n": tdir if gh > 0.0 else Vector3.ZERO,
