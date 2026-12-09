@@ -47,7 +47,10 @@ void fragment() {
 	float brk = texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b;
 	// (smouldering, the line dims and brightens along its length rather than
 	// breaking into hard spots, which read as a print laid on the ground)
-	float broken = mix(smoothstep(0.35, 0.65, brk), 0.15 + 0.85 * smoothstep(0.25, 0.75, brk), bed);
+	// (and only stretches of it glow: between them the grass has gone out to
+	// smoking black, so the front is a broken chain, not a ring)
+	float stretch = smoothstep(0.48, 0.62, texture(noise_tex, wp * 0.22 + vec2(seed * 0.53, 8.7)).g);
+	float broken = mix(smoothstep(0.35, 0.65, brk), (0.1 + 0.9 * smoothstep(0.25, 0.75, brk)) * (0.04 + 0.96 * stretch), bed);
 	// (embers breathe as the air over them stirs, slow and patchy, where
 	// flames flicker fast; a fast flicker on embers reads as glitter)
 	float breath = texture(noise_tex, wp * 0.7 + vec2(TIME * 0.11, -TIME * 0.07)).r;
@@ -69,14 +72,14 @@ void fragment() {
 	// dull red rim round an orange heart, no two the same size)
 	float blob = texture(noise_tex, wp * 0.2 + vec2(seed * 0.37, 5.1)).g;
 	float grain = texture(noise_tex, wp * 2.3 + vec2(1.7, seed)).r;
-	float drift = smoothstep(0.42, 0.68, texture(noise_tex, wp * 0.09 + vec2(seed * 0.21, 2.3)).b);
+	float drift = smoothstep(0.55, 0.78, texture(noise_tex, wp * 0.09 + vec2(seed * 0.21, 2.3)).b);
 	float rag_b = blob + (grain - 0.5) * 0.3;
 	float spot = smoothstep(0.56, 0.82, rag_b) * drift;
 	float heart = smoothstep(0.7, 0.88, rag_b) * drift;
-	float coal = smoothstep(0.82 - 0.06 * fuel, 0.93, grain) * (0.15 + 0.85 * max(drift * 0.6, smoothstep(0.5, 0.7, rag_b)));
+	float coal = smoothstep(0.82 - 0.06 * fuel, 0.93, grain);
 	// (most of the coals lie in the band just behind the front, where the
 	// grass went up last)
-	coal *= 0.35 + 0.65 * (1.0 - smoothstep(0.3, 1.6 + 2.0 * fuel, behind)) + 0.5 * smoothstep(0.6, 0.8, rag_b);
+	coal *= (0.35 + 0.65 * (1.0 - smoothstep(0.3, 1.6 + 2.0 * fuel, behind))) * (0.15 + 0.85 * max(drift, stretch * (1.0 - smoothstep(0.3, 1.2, behind)))) + 0.4 * heart;
 	float pulse = 0.55 + 0.6 * smoothstep(0.2, 0.8, breath);
 	// (a hotspot swells and dulls slowly on its own, out of step with the next)
 	float swell = 0.45 + 0.9 * smoothstep(0.3, 0.75, texture(noise_tex, wp * 0.15 + vec2(TIME * 0.035, seed - TIME * 0.025)).r);
