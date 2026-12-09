@@ -177,7 +177,7 @@ const TOOLS = [
   },
   {
     name: "test_bot",
-    description: "Play a whole battle between a saved bot and an opponent (recruit, regular, veteran, starter, idle, or another saved bot) and report the result, the score, how many of its orders were refused, and the end of its log. The battle plays at its own pace: a 10-minute battle takes about ten minutes.",
+    description: "Play a whole battle between a saved bot and an opponent (recruit, regular, veteran, starter, idle, or another saved bot) and report the result, the score, how many of its orders were refused, and the end of its log. The battle is played 4 times as fast as the clock (the same game, the same ticks, so your bot has a quarter of the clock's time per second of battle): a 10-minute battle takes about three minutes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -195,7 +195,7 @@ const TOOLS = [
       const a = { name, kind: "bot", command: ["node", file] };
       const b = opponentEntrant(opponent);
       const out = path.join(ROOT, "build/arena/tests", `${slug(name)}-vs-${slug(b.name)}-${seed}-${team}-${Date.now()}`);
-      const g = await playGame({ a, b, aTeam: team, seed, replay: path.join(out, "replay"), logDir: out, opts: { timeLimit: minutes * 60, root: ROOT } });
+      const g = await playGame({ a, b, aTeam: team, seed, replay: path.join(out, "replay"), logDir: out, opts: { timeLimit: minutes * 60, speed: 4, root: ROOT } });
       const logs = fs.readdirSync(out).filter((f) => f.startsWith("a-") && f.endsWith(".log"));
       const tail = logs.length ? fs.readFileSync(path.join(out, logs[0]), "utf8").split("\n").slice(-40).join("\n") : "";
       return { result: g.winner === "a" ? "won" : g.winner === "b" ? "lost" : "draw", ...g, log_tail: tail };

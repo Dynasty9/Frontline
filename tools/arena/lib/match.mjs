@@ -16,8 +16,9 @@ import { BotApi, sleep } from "./api.mjs";
 import { BotProcess } from "./bot.mjs";
 
 export const DEFAULTS = {
-  timeLimit: 1800, // s of battle (the battle keeps the clock's time: this is also how long it takes)
+  timeLimit: 1800, // s of battle
   mapSize: 1024,
+  speed: 1, // s of battle to a second of the clock (the same ticks, run faster)
 };
 
 /**
@@ -34,7 +35,7 @@ export async function playGame({ a, b, aTeam, seed, replay = "", logDir = "", op
   if (replay) fs.mkdirSync(replay, { recursive: true });
   if (logDir) fs.mkdirSync(logDir, { recursive: true });
   const t0 = Date.now();
-  const game = await LiveGame.start({ seed, mapSize: o.mapSize, botSides: agents, levels, replay, godot: o.godot });
+  const game = await LiveGame.start({ seed, mapSize: o.mapSize, botSides: agents, levels, replay, speed: o.speed, godot: o.godot });
   const bots = [null, null];
   let ref = null;
   try {
@@ -52,7 +53,7 @@ export async function playGame({ a, b, aTeam, seed, replay = "", logDir = "", op
     }
     let s = await ref.running();
     while (s.winner < 0 && s.t < o.timeLimit) {
-      await sleep(Math.min(1000, Math.max(50, (o.timeLimit - s.t) * 1000)));
+      await sleep(Math.max(50, Math.min(1000, (o.timeLimit - s.t) * 1000) / o.speed));
       s = await ref.status();
     }
     const end = await ref.finish();

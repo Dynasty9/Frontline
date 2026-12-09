@@ -89,7 +89,7 @@ test("the score rules on a battle at its time limit", async () => {
   assert.ok(Array.isArray(spot.pos), "somewhere near the HQ takes a barracks");
 });
 
-test("a bot plays a battle against the built-in AI through the runner", { timeout: 300_000 }, async () => {
+test("a bot plays a battle against the built-in AI through the runner, faster than the clock", { timeout: 300_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-"));
   const r = await playGame({
     a: { name: "Starter", kind: "bot", command: ["node", path.join(ROOT, "tools/arena/bots/starter.mjs")] },
@@ -98,9 +98,10 @@ test("a bot plays a battle against the built-in AI through the runner", { timeou
     seed: 7,
     replay: path.join(dir, "replay"),
     logDir: dir,
-    opts: { timeLimit: 60, mapSize: 512, root: ROOT },
+    opts: { timeLimit: 60, mapSize: 512, speed: 4, root: ROOT },
   });
   assert.ok(r.t >= 60, "it ran to the time limit");
+  assert.ok(r.wall_s < 60, `played faster than the clock (${r.wall_s} s for 60 s of battle)`);
   assert.ok(r.bots.a.orders > 0, "the bot gave orders");
   assert.equal(r.crashed.a, false, fs.readdirSync(dir).filter((f) => f.endsWith(".log")).map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"));
   assert.match(r.report, /Starter\(Rebels\)/, "the report names the entrant");

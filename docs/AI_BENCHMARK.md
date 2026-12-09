@@ -55,8 +55,12 @@ vehicles go and what they attack, what gets built where, what is trained, resear
   are different armies). Game 3, if needed, is on a second map with sides drawn from its seed.
 - **Maps**: every series in a week uses the same two seeds, taken from the week's label.
 
-A 30-minute battle takes 30 minutes: the battle keeps the clock's time (measured: a 240 s battle took 251 s,
-loading included). The game's own simulation uses about a sixth of a core, so several battles share a machine.
+At the game's own pace a 30-minute battle takes 30 minutes (measured: a 240 s battle took 251 s, loading
+included). A battle can also be run faster than the clock (`--speed X` in the runner; in the game, `--fixed-fps
+30` with `--max-fps` at 30 X): the same 1/30 s ticks, only more of them a second, so it is still the same game. A
+10-minute battle on a 512 m map ran at 6x in 85 s. What changes is the bot's clock: at 4x it has a quarter of
+the clock's time per second of battle. The request and order limits count battle time, so they don't change.
+Practice battles (`test_bot`) run at 4x. The game's own simulation uses about a sixth of a core, so several battles share a machine.
 In the first measured battle nobody took every enemy FOB in 30 minutes, so most battles will be ruled on at the
 time limit for now. That is acceptable (the ruling rewards ground held and a good exchange) but the limit is a
 setting to revisit once real bots play.
@@ -186,7 +190,7 @@ node tools/arena/run.mjs round  --label 2026-W50 --jobs 3 --ratings build/arena/
 ```
 
 Entrants come from `tools/arena/entrants.json`: the built-in AI at three levels (fixed anchors that let weeks be
-compared), the starter bot, the idle bot, and the models' bots. `--time-limit` and `--map-size` change the
+compared), the starter bot, the idle bot, and the models' bots. `--time-limit`, `--map-size` and `--speed` change the
 settings. A round writes `build/arena/rounds/<label>/`: every game's replay and bot logs,
 `series.jsonl` (one line per series, so an interrupted round picks up where it stopped), `leaderboard.json`,
 `leaderboard.md` and `index.html`.

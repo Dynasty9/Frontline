@@ -26,10 +26,10 @@ extends Node
 ## it any program on this machine may take any seat (practice).
 ##
 ## What a program may ask is limited as a player's hands are: so many
-## requests a second, and orders at a commander's pace (a burst of
+## requests a second of battle, and orders at a commander's pace (a burst of
 ## ORDER_BURST, then ORDERS_PER_S a second of battle time).
 
-## Requests a connection may make a second; more wait their turn.
+## Requests a connection may make a second of battle; more wait their turn.
 const REQUESTS_PER_S := 20.0
 ## Orders a side may give a second of battle time, and at most at once.
 const ORDERS_PER_S := 10.0
@@ -97,8 +97,11 @@ func _process(_dt: float) -> void:
 			_conns.erase(c)
 			continue
 		_read(c)
-		var now := Time.get_ticks_msec()
-		c.req_budget = minf(REQUESTS_PER_S, c.req_budget + (now - c.req_ms) * REQUESTS_PER_S / 1000.0)
+		# (counted in battle time once it runs, so a battle played faster than
+		# the clock - --fixed-fps with --max-fps above it - gives a program the
+		# same requests a second of battle)
+		var now := roundi(w.time * 1000.0) if w else Time.get_ticks_msec()
+		c.req_budget = minf(REQUESTS_PER_S, c.req_budget + maxi(0, now - c.req_ms) * REQUESTS_PER_S / 1000.0)
 		c.req_ms = now
 		while not c.queue.is_empty() and c.req_budget >= 1.0:
 			c.req_budget -= 1.0

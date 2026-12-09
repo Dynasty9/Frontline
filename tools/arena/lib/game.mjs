@@ -23,7 +23,8 @@ export class LiveGame {
    * Starts a battle: AI against AI, except on `botSides`, which programs
    * command through the bot API. `levels`: the AI commanders' levels, as
    * --ai-difficulty takes them ("1:veteran"). `replay`: a folder to record the
-   * battle into (watched with `godot --path . -- --replay=FOLDER`). Each seat
+   * battle into (watched with `godot --path . -- --replay=FOLDER`). `speed`:
+   * how many seconds of battle to a second of the clock (the same ticks). Each seat
    * gets a token of its own (game.tokens), so a bot can take only its side.
    */
   static async start({
@@ -32,6 +33,7 @@ export class LiveGame {
     botSides = [0, 1],
     levels = [],
     replay = "",
+    speed = 1,
     args = [],
     godot = process.env.GODOT || "godot",
     timeout = 180_000,
@@ -42,9 +44,13 @@ export class LiveGame {
     if (botSides.length) extra.push(`--bot-sides=${botSides.join(",")}`);
     if (levels.length) extra.push(`--ai-difficulty=${levels.join(",")}`);
     if (replay) extra.push(`--record-replay=${path.resolve(replay)}`);
-    // (no --fixed-fps: the battle keeps the clock's time, as it does for players;
-    // --max-fps keeps a headless game from spinning a core on empty frames)
-    const proc = spawn(godot, ["--headless", "--max-fps", "60", "--path", ROOT, "--", "--aivai", ...extra, ...args], {
+    // speed 1: the battle keeps the clock's time, as it does for players
+    // (--max-fps keeps a headless game from spinning a core on empty frames).
+    // Faster: the same 1/30 s ticks, run `speed` times as often (--fixed-fps
+    // 30 makes every frame exactly one tick, --max-fps paces them); a machine
+    // that can't keep up plays it slower, never coarser.
+    const pace = speed === 1 ? ["--max-fps", "60"] : ["--fixed-fps", "30", "--max-fps", String(Math.round(30 * speed))];
+    const proc = spawn(godot, ["--headless", ...pace, "--path", ROOT, "--", "--aivai", ...extra, ...args], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, FL_BOT_TOKENS: Object.entries(tokens).map(([k, v]) => `${k}:${v}`).join(",") },
     });
