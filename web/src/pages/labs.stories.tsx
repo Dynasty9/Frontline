@@ -16,15 +16,27 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
 /** The latest published round (tools/arena/results/), as the site builds it in. */
 export const LatestRound: Story = {
   beforeEach: mockMatchmaker({ health }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole("heading", { level: 1, name: /best battlefield commander/ })).toBeVisible()
+    await expect(
+      await canvas.findByRole("heading", { level: 1, name: /AI commanders, tested in battle/ })
+    ).toBeVisible()
     const round = latestRound()
     if (!round) return
-    await expect(canvas.getByRole("heading", { level: 2, name: round.rows[0].name })).toBeVisible()
-    await expect(canvas.getByRole("heading", { level: 2, name: "Methods" })).toBeVisible()
+    // (further down the page, they rise into view as it scrolls)
+    await expect(canvas.getByRole("heading", { level: 2, name: round.rows[0].name })).toBeInTheDocument()
+    await expect(canvas.getByRole("heading", { level: 2, name: "Methods" })).toBeInTheDocument()
+    // scroll down the page so every part rises into view, and let those animations finish, so the
+    // accessibility check reads the colours as they settle
+    for (const part of canvasElement.querySelectorAll("section, figure, ol")) {
+      part.scrollIntoView({ block: "center" })
+      await wait(250)
+    }
+    await wait(2500)
   },
 }
