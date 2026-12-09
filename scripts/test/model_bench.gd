@@ -22,6 +22,7 @@ static func run(world: Node) -> void:
 	if n <= 0:
 		return
 	var picked := _pick(world, n)
+	Structure._shared.clear()  # (the shared models made again, their meshes noted as the bench builds them)
 	var rounds := maxi(1, int(OS.get_environment("FL_MODEL_BENCH_ROUNDS")) if OS.has_environment("FL_MODEL_BENCH_ROUNDS") else 4)
 	var total_old := 0
 	var total_new := 0
@@ -32,12 +33,25 @@ static func run(world: Node) -> void:
 		var us_old := 0
 		var us_new := 0
 		var hashes := {}
+		var lines := {}
 		var same := true
 		for r in rounds * 2:
 			old_way = r % 2 == 0
 			for st: Structure in list:
 				var t0 := Time.get_ticks_usec()
+				var was: Array[String] = []
+				if lines.has(st.eid):
+					was.assign(lines[st.eid])
 				var h := _rebuild(st)
+				lines[st.eid] = tree_lines(st.model)
+				if hashes.has(st.eid) and hashes[st.eid] != h and same:
+					var now: Array[String] = lines[st.eid]
+					for ln: String in was:
+						if not ln in now:
+							print("MODELBENCH   was: " + ln)
+					for ln: String in now:
+						if not ln in was:
+							print("MODELBENCH   now: " + ln)
 				if old_way:
 					us_old += Time.get_ticks_usec() - t0
 				else:
@@ -96,14 +110,20 @@ static func _rebuild(st: Structure) -> int:
 
 ## Every mesh under `root`: where it is, its arrays and its materials' looks.
 static func tree_hash(root: Node) -> int:
-	var h := 0
+	return hash(tree_lines(root))
+
+
+## The same, a line a node (to show where two builds differ).
+static func tree_lines(root: Node) -> Array[String]:
+	var out: Array[String] = []
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		for child in node.get_children():
 			stack.append(child)
+		var h := 0
 		if node is Node3D:
-			h = hash([h, (node as Node3D).transform, (node as Node3D).visible])
+			h = hash([h, (node as Node3D).transform, (node as Node3D).visible, node.get_meta(&"inst_own", {})])
 		if node is GeometryInstance3D:
 			var gi := node as GeometryInstance3D
 			h = hash([h, gi.cast_shadow, gi.visibility_range_begin, gi.visibility_range_end, _mat_hash(gi.material_override)])
@@ -121,9 +141,20 @@ static func tree_hash(root: Node) -> int:
 				h = hash([h, (mesh as PrimitiveMesh).get_mesh_arrays()])
 			else:
 				h = hash([h, mesh.get_surface_count(), mesh.get_aabb()])
-			for s in mesh.get_surface_count():
-				h = hash([h, _mat_hash(mesh.surface_get_material(s))])
-	return h
+			for si in mesh.get_surface_count():
+				h = hash([h, _mat_hash(mesh.surface_get_material(si))])
+		out.append("%s %s %d" % [_place(root, node), node.get_class(), h])
+	return out
+
+
+## Where a node is under root, by its place among its parent's children at
+## each step (a copy's nodes don't keep the engine's made-up names).
+static func _place(root: Node, node: Node) -> String:
+	var out := ""
+	while node != root:
+		out = "/%d%s" % [node.get_index(), out]
+		node = node.get_parent()
+	return "." + out
 
 
 ## A material by what it looks like (the same material, or an equal one).

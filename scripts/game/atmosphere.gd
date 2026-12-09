@@ -2978,7 +2978,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null or (riprap_view != null and riprap_view.warming())
+	return _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.

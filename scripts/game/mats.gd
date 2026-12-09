@@ -813,7 +813,8 @@ static func copy_tree(node: Node3D) -> Node3D:
 		copy = m
 	else:
 		copy = Node3D.new()
-	copy.name = node.name
+	if node.name != &"":
+		copy.name = node.name  # (a model's root out of the tree may have none)
 	copy.transform = node.transform
 	copy.visible = node.visible
 	copy.top_level = node.top_level
