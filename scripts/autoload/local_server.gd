@@ -161,7 +161,11 @@ func launch(options: Dictionary, team: int) -> int:
 ## (the launcher) Hosts on `port` with the battle's simulation in a process
 ## of its own (see `relay`); the host's game joins it on `team` once it's up.
 func host_relayed(port: int, team: int) -> int:
-	var err := launch({"relay": true}, team)
+	var options := {"relay": true}
+	var main := get_tree().root.get_node_or_null("Main")
+	if main != null and (main.get("args") as Dictionary).has("record-replay"):
+		options["record_replay"] = ProjectSettings.globalize_path(String(main.get("args")["record-replay"]))
+	var err := launch(options, team)
 	if err != OK:
 		return err
 	door = RelayDoor.new()

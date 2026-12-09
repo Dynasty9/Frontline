@@ -577,7 +577,9 @@ func build() -> void:
 		recording = BattleRecording.new()
 		recording.world = self
 		add_child(recording)
-	if srv and main != null and not main.args.has("play-orders") and (recording or main.args.has("record-orders")):
+	# (a hosted battle's own process keeps its orders too, recorded or not: the
+	# host's game shares its replays folder, so it doesn't keep a second copy)
+	if srv and main != null and not main.args.has("play-orders") and (recording or LocalServer.relay or main.args.has("record-orders")):
 		orders = BattleOrders.open(self, String(main.args.get("record-orders", BattleOrders.path_for(self))))
 
 

@@ -47,9 +47,21 @@ at the start of the tick after the one it came in. Headless with `--fixed-fps 30
 that's as fast as the computer goes: a small battle about ten times real time.
 `--check-replay=FOLDER` compares every soldier and vehicle with the battle's
 observer recording at each checkpoint; `tests/replay-orders.test.mjs` plays a
-single-player and a hosted battle as a person would (`scripts/test/orders_test.gd`:
+single-player and two hosted battles (in the host's game, and relayed from a
+process of its own as the menu hosts) as a person would (`scripts/test/orders_test.gd`:
 orders, a ping, speed changes, a commander and a tank driven by hand, a dropped
 connection) and expects them the same at every checkpoint.
+
+**Fingerprints.** Every 60 ticks (2 s) the orders hold `@sum`, the battle's
+`BattleOrders.fingerprint` as played: an MD5 over every live soldier's and
+vehicle's snapshot (as players are sent them), the battle's RNG state, the live
+count and the clock, cut to 48 bits. `OrderFeed` compares each as playback reaches
+its tick, prints `ORDERFEED drift at t=...` at the first that differs and ends with
+`fingerprints=M/N drift=never|T`; it writes `verify.json` beside the recording,
+which the viewer shows ("Matches the battle as played (N checks)", or when it
+stopped matching). So any replay checks itself, with no recording to compare.
+Measured: a 15-minute 2 km battle (a bot against the house AI) matched 450/450; the
+same file with one order taken out stopped matching at the next fingerprint.
 
 **Watching.** `main.watch_orders` (the menu's Replays, or `--watch=FILE`) starts a
 headless copy of the game playing the file with `--record-replay` into

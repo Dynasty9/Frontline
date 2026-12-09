@@ -190,6 +190,8 @@ func packed() -> PackedByteArray:
 ## (a player's computer) The battle's orders, sent by its host at the end:
 ## kept with this player's replays.
 static func keep(data: Variant) -> void:
+	if LocalServer.relaying:
+		return  # (hosting: the battle's own process already kept them, in the same folder)
 	if not data is PackedByteArray or (data as PackedByteArray).size() < 8:
 		return
 	var size := (data as PackedByteArray).decode_u64(0)
