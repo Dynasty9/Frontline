@@ -14,11 +14,11 @@ extends Node3D
 ## size (0: none), recoil kick, tracer share, tracer speed, tracer width]
 const MUZZLE := {
 	"pistol": [0.07, 0.15, 0.07, 0.03, 0.4, 0.12, 0.75, 0.55, 0.0, 380.0, 0.025],
-	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.2, 800.0, 0.03],
-	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.12, 420.0, 0.028],
-	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.25, 780.0, 0.035],
-	"minigun": [0.13, 0.36, 0.13, 0.03, 1.0, 0.3, 0.9, 0.3, 0.25, 820.0, 0.03],
-	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.25, 850.0, 0.05],
+	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
+	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
+	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.34, 780.0, 0.055],
+	"minigun": [0.13, 0.36, 0.13, 0.03, 1.0, 0.3, 0.9, 0.3, 0.34, 820.0, 0.05],
+	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.34, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
 	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.5, 950.0, 0.07],
 }
@@ -26,6 +26,7 @@ const MUZZLE := {
 ## (the Soviet-pattern ammunition), a hot orange for anyone else's.
 const TRACER_COLS := [Color(1.0, 0.2, 0.07, 9.0), Color(0.28, 1.0, 0.2, 8.0)]
 const TRACER_HOT := Color(1.0, 0.45, 0.14, 8.5)
+const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close by
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
 ## A muzzle flash's light in the volumetric fog, by day and by night (see Fx.BURST_FOG).
 const MUZZLE_FOG := Vector2(0.5, 6.0)
@@ -77,7 +78,7 @@ func _ready() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	var fx := Settings.fx_mult()
-	_tr = _ring(quad, TRACER_SHADER, int(320 * maxf(fx, 0.6)), true, 0.6)
+	_tr = _ring(quad, TRACER_SHADER, int(480 * maxf(fx, 0.6)), true, 0.6)
 	_fl = _ring(quad, FLASH_SHADER, 200, true, 0.8)
 	_pf = _ring(quad, PUFF_SHADER, int(3200 * maxf(fx, 0.5)), true, 0.0)
 	_sp = _ring(quad, SPARK_SHADER, int(700 * maxf(fx, 0.5)), true, 0.7)
@@ -576,13 +577,19 @@ func darkness() -> float:
 ## The round in flight: one in so many is a tracer, in its side's colour - a
 ## bright streak at night, a dimmer, shorter one by day (the others can't be
 ## seen at all). Returns how long the round takes to get there.
-func round_flight(from: Vector3, to: Vector3, kind: String, team: int, _cam_d: float) -> float:
+func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: float) -> float:
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
 	var speed: float = m[9]
 	var dist := from.distance_to(to)
 	last_tracer = randf() < float(m[8])
 	if kind == "gmg":
 		_grenade_round(from, to, flight_time(kind, dist))
+	elif not last_tracer and float(m[8]) > 0.0 and cam_d < 90.0:
+		# the rest of the belt has no tracer, but near the eye a round still
+		# shows as a faint pale flick through the air (the shock and heat
+		# shimmer of it going by), enough to see where every round went
+		var v := dist / maxf(flight_time(kind, dist), 0.001)
+		tracer(from, to, STREAK, v * 0.014, float(m[10]) * 0.6, v, 0.0, 3.0)
 	elif last_tracer:
 		var col: Color = TRACER_COLS[team] if team >= 0 and team < TRACER_COLS.size() else TRACER_HOT
 		var dark := darkness()
@@ -1152,8 +1159,8 @@ void vertex() {
 		// never thinner than a pixel or two, however far off: it dims instead
 		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(p, 1.0)).z, 0.1);
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		float w = max(prm.y, px * 1.6);
-		v_k = clamp(prm.y / w, 0.08, 1.0);
+		float w = max(prm.y, px * 2.6);
+		v_k = clamp(prm.y / w, 0.4, 1.0);
 		wp = p + side * (UV.x - 0.5) * w * 2.4;
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
