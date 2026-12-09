@@ -1,6 +1,6 @@
 +++
-title = "A crash when a soldier died mid-reload"
-summary = "A soldier killed with his magazine out no longer asks the renderer for the magazine's shape, a call that could crash the game since drawing moved to a thread of its own."
+title = "No more crash when a soldier dies reloading"
+summary = "The game could crash when a soldier was killed with his magazine out. It no longer does."
 kind = "fixed"
 +++
 
