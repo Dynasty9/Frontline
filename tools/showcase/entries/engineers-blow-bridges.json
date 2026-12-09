@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/engineers-blow-bridges.md",
+  "summary": "Engineers ordered to blow a bridge lay charges under its middle spans, pull back up the road, and bring it down after a fuse.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The scenario row bridge_blow and tests/bridge-demolish.test.mjs show the behaviour end to end: the engineers go out over the river, the charges are set, everyone is clear, and the bridge is down. Stills of the scenario are being rendered to follow.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

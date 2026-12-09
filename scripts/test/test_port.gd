@@ -394,7 +394,8 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 				if (team == -9 or st.team == team) and (st.skind == kind if kind != "" else not st.skind in SCENERY) and (ids.is_empty() or ids.has(st.eid)):
 					out.append({"id": st.eid, "kind": st.skind, "team": st.team, "built": st.built, "progress": snappedf(st.progress, 0.01),
 						"wrecked": st.wrecked, "hp": snappedf(st.hp, 0.1), "pos": _xz(st.position), "yaw": snappedf(st.yaw, 0.01),
-						"variant": st.variant, "size": [snappedf(st.size.x, 0.01), snappedf(st.size.y, 0.01), snappedf(st.size.z, 0.01)]})
+						"variant": st.variant, "size": [snappedf(st.size.x, 0.01), snappedf(st.size.y, 0.01), snappedf(st.size.z, 0.01)],
+						"rigged_by": st.charge_team if st.armed else -1})
 		"decor":
 			# (the scenery drawn on the map but not standing in it: lamps, zebras,
 			# parking bays... as World.decor has them, narrowed by "kind")

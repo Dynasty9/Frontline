@@ -22,6 +22,7 @@ extends Node
 ##   (and Online's own: --matchmaker=URL --account=PATH --no-stun)
 ##   --timescale=X --quit-after=SECONDS --stats=SECONDS --verbose
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
+##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
@@ -43,6 +44,7 @@ var _stats_every := 0.0
 var _stats_t := 0.0
 var _shot_done := false
 var _selected_near := false  # (--select-near done)
+var _god_opened := false  # (--god done)
 var _shot_i := 0
 var _perf_t0 := 0
 var _perf_frames := 0
@@ -54,6 +56,7 @@ var _perf_physics: Array[float] = []
 var _perf_render_cpu: Array[float] = []
 var _perf_render_gpu: Array[float] = []
 var _perf_process: Array[float] = []
+var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -136,17 +139,112 @@ func _scenery_triangles() -> Dictionary:
 	return out
 
 
-## The last frame's objects, triangles and draw calls, for the scene and for
-## the shadow maps apart: which of the two a scenery change saves on.
+## The last frame's objects, triangles and draw calls, for the scene, the
+## shadow maps and the interface apart: which of them a change saves on.
 func _render_passes() -> Dictionary:
 	var rid := get_viewport().get_viewport_rid()
 	var passes := {}
-	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]:
+	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
+			["canvas", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]]:
 		passes[row[0]] = {
 			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
 			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
 	return passes
+
+
+## --draw-census: which parts of the scene the draw calls go on. After the
+## benchmark's report, hides the drawn instances of one owner (the nearest
+## script above them: soldier batches, trees, buildings...) at a time for a few
+## frames and writes how many scene and shadow draw calls each was worth.
+## Diagnostic only: the battle carries on underneath, so it is approximate.
+func _draw_census(path: String) -> void:
+	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
+	if world == null:
+		return
+	var by_owner := {}
+	var stack: Array[Node] = [world]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree():
+			var o: Node = n.get_parent()
+			while o and o.get_script() == null:
+				o = o.get_parent()
+			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
+			if o and key == "structure.gd":
+				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
+			if not by_owner.has(key):
+				by_owner[key] = []
+			(by_owner[key] as Array).append(n)
+		for c in n.get_children():
+			stack.append(c)
+	for i in 3:
+		await get_tree().process_frame
+	var all := _render_passes()
+	var rows := []
+	# (and what each owner would draw by our own reckoning: the surfaces of its
+	# instances inside the camera's view and visibility range, for a renderer
+	# that counts nothing, such as a dummy one)
+	var cam := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam else []
+	var eye := cam.global_position if cam else Vector3.ZERO
+	for key: String in by_owner:
+		var nodes: Array = by_owner[key]
+		var in_view := 0
+		var surfaces := 0
+		var casters := 0
+		for n: Variant in nodes:
+			if not is_instance_valid(n):
+				continue
+			var gi := n as GeometryInstance3D
+			var box := gi.global_transform * gi.get_aabb()
+			var seen := true
+			for plane: Plane in planes:
+				var c := box.get_center()
+				if plane.distance_to(c) > plane.normal.abs().dot(box.size * 0.5):
+					seen = false
+					break
+			if seen and gi.visibility_range_end > 0.0 and eye.distance_to(box.get_center()) > gi.visibility_range_end + gi.visibility_range_end_margin:
+				seen = false
+			if not seen:
+				continue
+			in_view += 1
+			var mesh: Mesh = null
+			if gi is MeshInstance3D:
+				mesh = (gi as MeshInstance3D).mesh
+			elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+				mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+			var k := mesh.get_surface_count() if mesh else 1
+			surfaces += k
+			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				casters += k
+		for n: Variant in nodes:
+			if is_instance_valid(n):
+				(n as Node3D).visible = false
+		for i in 3:
+			await get_tree().process_frame
+		var without := _render_passes()
+		for n: Variant in nodes:
+			if is_instance_valid(n):
+				(n as Node3D).visible = true
+		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
+			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
+			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
+			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives)})
+		for i in 2:
+			await get_tree().process_frame
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		var sv: Object = world.get("structure_view")
+		var merging := {}
+		if sv:
+			for k: String in ["_draw_batches", "_draw_broken", "_draw_waiting", "_batch_jobs", "_draw_members", "pending", "_pending_cells"]:
+				merging[k] = (sv.get(k) as Dictionary).size()
+			if sv.has_method("unmerged_reasons"):
+				merging["unmerged"] = sv.call("unmerged_reasons")
+		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
+	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
 
 
 func _frame_change_report(values: Array[float]) -> Dictionary:
@@ -171,6 +269,8 @@ func _ready() -> void:
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
+		if OS.has_environment("FL_PHYSICS_HZ"):
+			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
 		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
@@ -1143,7 +1243,8 @@ var _ms_t := 0.0
 
 
 ## --model-sheet=key1,key2,... (or a family: nato, csat, indep, civ, heli,
-## plane, boat, all) --sheet-dir=DIR [--side=0|1] [--sheet-yaw=radians]:
+## plane, boat, all) --sheet-dir=DIR [--side=0|1] [--sheet-yaw=radians]
+## [--sheet-cat=infantry] (another Field Manual category's pages: men by unit key):
 ## puts each model on the Field Manual's turntable in turn and saves the
 ## preview as DIR/KEY.png, then quits. For checking models as they're built.
 func _model_sheet_tick() -> void:
@@ -1173,7 +1274,7 @@ func _model_sheet_tick() -> void:
 	if _ms_i >= keys.size():
 		TestRun.quit(get_tree())
 		return
-	menu.open_manual("model", keys[_ms_i], int(args.get("side", 0)))
+	menu.open_manual(String(args.get("sheet-cat", "model")), keys[_ms_i], int(args.get("side", 0)))
 	if args.has("sheet-yaw"):
 		menu.manual._yaw = float(args["sheet-yaw"])
 		menu.manual._idle_t = 99.0
@@ -1333,7 +1434,7 @@ func _process(_dt: float) -> void:
 			var frame_now := Time.get_ticks_usec()
 			if _perf_frame_us > 0:
 				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view:
+				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
 					var viewport := get_viewport().get_viewport_rid()
 					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
 					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
@@ -1356,6 +1457,11 @@ func _process(_dt: float) -> void:
 			_perf_physics.clear()
 			if world.has_view:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				if _anatomy == null:
+					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					add_child(_anatomy)
+				_anatomy.clear()
+				_anatomy.recording = true
 			world.measured_ticks.clear()
 			world.measured_systems.clear()
 			world.measured_worst_tick.clear()
@@ -1384,6 +1490,7 @@ func _process(_dt: float) -> void:
 				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
+				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
@@ -1403,6 +1510,8 @@ func _process(_dt: float) -> void:
 				var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
 				if report_file:
 					report_file.store_string(JSON.stringify(report, "\t"))
+				if args.has("draw-census") and world.has_view:
+					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
 			var samples: Array[float] = world.measured_ticks
 			if not samples.is_empty():
 				samples.sort()
@@ -1892,6 +2001,19 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
+	# one put down, a second in (for a picture of the editor)
+	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
+		_god_opened = true
+		var g: Node = world.god
+		var pick := String(args["god"]).split(":")
+		if String(g.enter()) == "" and pick.size() == 2:
+			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
+			g.set_cat(pick[0])
+			g.pick(pick[1])
+			# (and one put down left of the centre, as a click there would)
+			g.turn(PI * 0.25)
+			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:

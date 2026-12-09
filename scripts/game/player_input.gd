@@ -264,7 +264,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 const KEY_ACTIONS := ["chat_team", "chat", "support", "grenade", "smoke", "attack_move", "defend", "take_back", "delegate",
 	"intent_hold", "intent_take", "intent_screen", "intent_reserve", "intent_ambush", "cam_follow", "cam_mount",
 	"stance", "fire_discipline", "target_priority", "fast_rope", "dismount", "pilot_enter", "commander_drop",
-	"fire_mission", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
+	"fire_mission", "demolish", "rig_bridge", "cam_reset", "view_save_1", "view_save_2", "view_save_3", "view_save_4", "view_go_1", "view_go_2",
 	"view_go_3", "view_go_4", "retreat", "hold", "tactical", "cycle_fob", "orbat", "doctrine", "jump_alert", "log", "hide_hud",
 	"help", "manual", "photo_mode", "director", "pause", "slower", "faster", "view_side", "ping", "coop_next",
 	"group_set_1", "group_set_2", "group_set_3", "group_set_4", "group_set_5", "group_set_6", "group_set_7",
@@ -392,6 +392,12 @@ func _key(ev: InputEvent) -> void:
 				order_mode = "intent:" + act.trim_prefix("intent_")
 		"cam_follow":
 			world.cam.toggle_follow()
+		"demolish":
+			if not sel_squads.is_empty() and _has_engineers():
+				ability = "blow_bridge"
+		"rig_bridge":
+			if not sel_squads.is_empty() and _has_engineers():
+				ability = "rig_bridge"
 		"fire_mission":
 			if selection_has_mortar():
 				ability = "mortar_he"
@@ -1167,6 +1173,20 @@ func selection_has_arty() -> bool:
 
 func _use_ability() -> void:
 	var gp := world.cam.ground_point(_mouse())
+	if ability == "blow_bridge" or ability == "rig_bridge":
+		var br := bridge_at(gp)
+		if br == null or (ability == "rig_bridge" and br.armed_for(world.local_team)):
+			Sfx.ui("error")
+			return  # (still choosing: a click off any bridge doesn't spend the order)
+		if br.armed_for(world.local_team):
+			# (rigged already: the word to fire it)
+			world.send_cmd({"t": "detonate", "target": br.eid})
+		else:
+			world.send_cmd({"t": "demolish", "squads": sel_squads, "target": br.eid, "hold": ability == "rig_bridge"})
+		_marker(br.position, Color(1.0, 0.45, 0.2))
+		Sfx.ui("click")
+		ability = ""
+		return
 	var round_kind := ability.get_slice("_", 1)  # he, smoke or illum
 	match ability:
 		"mortar_he", "mortar_smoke", "mortar_illum":
@@ -1185,6 +1205,20 @@ func _use_ability() -> void:
 	_marker(gp, Color(0.85, 0.85, 0.85) if round_kind in ["smoke", "illum"] else Color(1.0, 0.6, 0.2))
 	Sfx.ui("click")
 	ability = ""
+
+
+## The standing bridge whose deck is under a point on the ground, if any (one
+## engineers could blow).
+func bridge_at(gp: Vector3) -> Structure:
+	for st in world.structures_near(gp, 40.0):
+		if st is Structure and st.can_demolish() and st.box_dist(gp) < 1.5:
+			return st
+	return null
+
+
+## Can the selection blow a bridge (has it engineers)?
+func selection_can_demolish() -> bool:
+	return not sel_squads.is_empty() and _has_engineers()
 
 
 func selection_has_mortar() -> bool:

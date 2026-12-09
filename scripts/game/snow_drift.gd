@@ -240,7 +240,7 @@ func _work() -> void:
 	if _stamp.is_empty() and _clear.is_empty():
 		if _changed:
 			_changed = false
-			img.set_data(n, n, false, Image.FORMAT_R8, data)
+			img = Image.create_from_data(n, n, false, Image.FORMAT_R8, data)  # (new each time: the renderer's thread may still read the last)
 			tex.update(img)
 			_retile()
 		return

@@ -132,7 +132,7 @@ func setup(d: MissionDirector) -> void:
 	d.add("select", TEXT.select % first.callsign(), "do", {"want": "tut:select"})
 	d.add("cover", TEXT.cover % first.callsign(), "reach", {"pos": WALL, "r": 11.0, "need": 3, "also": func() -> bool: return _picket_gone() or _past_wall(d)})
 	d.add("contact", TEXT.contact, "do", {"want": "contact:long_enough", "also": func() -> bool: return _picket_beaten()})
-	d.add("flank", TEXT.flank, "clear", {"pos": FARM, "r": 24.0, "also": func() -> bool: return _picket_gone()})
+	d.add("flank", TEXT.flank, "clear", {"pos": FARM, "r": 24.0, "also": func() -> bool: return _picket_gone() or _past_farm(d)})
 	d.add("fires", TEXT.fires, "destroy", {"pos": GUN, "eids": [gunner.eid], "r": 14.0})
 	d.add("village", TEXT.village, "do", {"want": "", "pos": VILLAGE, "r": float(Defs.TOWN_RADIUS[0]), "also": func() -> bool: return _town_ours(d)})
 	d.add("reinforce", TEXT.reinforce, "do", {"want": "", "also": func() -> bool: return _reinforced(d)})
@@ -339,6 +339,15 @@ func _picket_beaten() -> bool:
 func _past_wall(d: MissionDirector) -> bool:
 	var sq: Squad = d.world.squads.get(int(ctx.first))
 	return sq != null and not sq.members.is_empty() and sq.centroid().z < WALL.z - 8.0
+
+
+## He's taken his squads on past the farm and left what's left of the picket
+## behind him: the step it was teaching is behind him too.
+func _past_farm(d: MissionDirector) -> bool:
+	for sq in d.world.squads.values():
+		if sq.team == d.side and sq.owner in d.owners and not sq.members.is_empty() and sq.centroid().z < FARM.z - 30.0:
+			return true
+	return false
 
 
 func _picket_gone() -> bool:

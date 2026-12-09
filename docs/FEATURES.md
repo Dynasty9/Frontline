@@ -330,6 +330,35 @@ simulation runs about as fast as on the desktop. The first battle also waits whi
 shaders (it keeps them, so only the first time); to keep that short, surface lighting is worked out per vertex and emitter particles run on the processor. Animated blast clouds and
 batched debris still run in shaders; explosions, muzzle flashes and fires don't cast light.
 
+## God mode
+
+The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
+panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
+list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
+Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
+a player is driving, nor a player's own body). The panel's Pause holds the battle as the pause key does (alone
+only: a battle with others in it never stops for one player).
+
+- **The host does it.** The editor only sends orders (`god`, `god_place`, `god_remove`), which the host carries
+  out like any other (`GodMode.execute`, from `World.execute_cmd`), so a solo battle's private simulation, its
+  recording and everything after stay deterministic. The host takes them from any player, never from an AI
+  commander or in a replay; in multiplayer everyone hears when one turns god mode on, ends the battle or hands
+  out supply (`GodMode._announce`). Open to every player for now; who may use them is to be narrowed later.
+- **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
+  on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
+  only goes on water.
+- **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
+  supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
+  count, and the editor works the same check out on the player's machine to darken the footprint and say why.
+  Trenches are left out: they're dug as a connected line.
+- **Research** (`research STEP | all [side]`, and the panel's Research all): a step and every step it needs, done
+  at once through `Rules.apply_upgrade`, as the Research Post does it.
+- **Win, lose, supply.** The console's `win` and `lose` end the battle there and then for the player's side (a
+  mission through its own end, accomplished or failed), and `supply [AMOUNT]` shares supply out among his FOBs
+  that stand (1000 unless told). They are orders too (`god_end`, `god_supply`), under the same rule.
+- **No fog of war** while it's on: the host sends that player everything (`World.god_peers`), so a squad put down
+  behind the enemy's lines doesn't vanish from view, and a held battle sends what changed at once.
+
 ## The console: finding out why it's slow
 
 The key under Esc (**`** or **~**, rebindable in Settings > Controls) drops a console down from the top of the
@@ -508,8 +537,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
-- Kit: Coalition soldiers wear slate sneaking suits printed in a tonal slate camouflage under armour vests,
-  camouflage-covered helmets and goggles (or a bandana), codec headsets, shoulder, elbow, knee and shin pads, and
+- Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
+  camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
@@ -951,6 +980,31 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   route on runs over the gap plans another from where he is, rather than going on to the brink to find out.
   Every peer lays or lifts the deck for itself as the bridge's state reaches it, so a player who joins
   later sees the same crossings. `--scenario=bridge_down` bombs a bridge, strands a squad and has it mended.
+  Engineers can blow a standing bridge too, anybody's (`Blow bridge` on their command card, or the key, then click the
+  bridge: `Squad.order_demolish`). They go out onto the middle spans and lay charges under them, the work taking
+  longer the more the bridge takes to knock down (`BridgeModels.charge_time`: for a team of three, ten seconds on a
+  rope bridge, half a minute on a girder bridge, forty on stone), while the rest of the squad waits up the road. Once
+  the charges are set they all pull back 14 m past the end, and after a 10-second fuse the middle drops as if bombed,
+  with a blast on each pier for whoever is still out there. If the other side's engineers start laying their own on
+  the same bridge, the charges already laid are lost and the work starts again.
+  Engineers can also rig a bridge and leave it (`Rig bridge`, Shift+V: the demolish order with `hold`): they lay the
+  same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
+  the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
+  state, sent to that side's players alone), and only it can fire it.
+  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
+  from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
+  minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
+  takes too long to start once the enemy is in rifle range. When the enemy comes at a rigged bridge from the far side
+  (armour, or three or more men, seen within 120 m) the commander fires it, after a two-second delay (`detonate`),
+  unless its own men or vehicles are still on the spans. If the enemy reaches a bridge that isn't rigged, free
+  engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
+  recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
+  When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
+  a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
+  has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
 - Country roads come in from both HQs and both edges of the map and join the main streets. Villages sit on the
   cross road either side of town and on the road between each HQ and the town; farmsteads (a farmhouse, most on two floors with a wing, and a barn round a yard, round bales of straw (the spiral of the roll on their ends) and silage wrapped in black or green film, a fenced road frontage, an orchard; the barn weatherboarded
   under a corrugated sheet roof with loft doors in its gables; inside, hay stacked in a corner, stalls with mangers
@@ -2543,6 +2597,19 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   over it, a blink and a second round a third of a second behind, and the sound follows a second and a half to six
   seconds later, quieter the further off (`Atmosphere._gun_flash_tick`, the sky's `gunflash`;
   `FL_DEBUG_GUNFLASH=K` holds one up where the camera looks).
+- Sound travels (`Sfx.play`, `Sfx.travel_time`): a bang is heard when its sound reaches the player, at 343 m/s
+  from the ground the battle camera looks at (`Sfx.ear`, set by `RtsCamera`; from the camera itself in any other
+  view), so a shell 300 m off flashes and is heard most of a second later. Closer than 25 m it's at once, and no wait
+  is longer than 1.25 s. Big bangs (`Sfx.ROLLS_ON`) also roll on past the 300 m reach of the positional players as a
+  muffled far-off thump (`far_boom_*`, one bang with the hills answering), fading in over the last stretch of that
+  reach and out by two kilometres. A rifle or machine-gun round passing within 6 m of the player, zoomed in closer
+  than the usual view or through someone's eyes, cracks overhead before its shot is heard (`Fx._near_miss`,
+  `snap_*`: a supersonic N-wave and a tearing hiss). The film's buses keep their own microphone timing.
+  `FL_DEBUG_SOUND=1` prints each battle sound, how far off it's heard and how long it takes to arrive.
+- Camera shake (`RtsCamera.shake`) is trauma: blasts add to it and the view moves by its square on smooth noise,
+  sideways, up and a little roll, so a grenade nudges and a heavy shell close by throws the view about, and it dies
+  away quickly. The ground wave arrives with the bang (`shake(amount, delay)`), a heavy shell is felt further off
+  than a light one, and the jolt is scaled to the camera's height so it reads the same at any zoom.
 - Music (`music.gd`), synthesised at run time: a small orchestra (strings, low strings, horns, a wordless
   choir, piano, timpani, a war drum, a snare) rendered into samples at start-up and played by a sequencer through a
   hall reverb. The menu has a theme in D minor (piano, then the horn's tune over a parade snare, then the strings).
@@ -2553,14 +2620,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
   civilian paint, weathered concrete, subdued ID panels and faded flags).
-- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are styled after the early Metal Gear Solid games: heroic,
-  heavy-shouldered figures with a strong silhouette, sculpted from lofted cross-sections (a deep chest tapering
-  to the waist, muscle on the limbs, a squared jaw and a heavy brow over narrowed eyes, big gauntleted gloves and
-  boots). The Coalition are FOXHOUND operators: slate-grey sneaking suits with a segmented belly, armour vests with
-  a high padded collar, layered shoulder pads, elbow, knee and shin guards, black webbing, a pistol strapped to
-  the thigh, and a helmet with goggles, a Genome trooper's balaclava with goggles down, or Snake's bandana, whose
-  tails stream out behind him as he runs. The Rebels are Genome and Gurlukovich soldiers: balaclavas with goggles
-  pushed up, berets pulled down over balaclavas, ushankas, Soviet field caps, watch caps and shemaghs, field
+- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are sculpted from lofted cross-sections (a deep chest tapering
+  to the waist, muscle on the limbs, a squared jaw and brow, gloves and boots) and dressed in today's issue kit, to
+  sit beside the imported riflemen. The Coalition wear slate combat uniforms under square-cut plate carriers with a
+  cummerbund and magazine pouches, black webbing, a dump pouch on the thigh, knee pads, and a camouflage-covered
+  helmet with goggles and a radio headset (or a field cap). The Rebels are irregulars: balaclavas with goggles
+  pushed up, berets pulled down over balaclavas, ushankas, field caps, watch caps and shemaghs, field
   jackets worn long with turned-up collars and breast pockets, sleeves rolled on some, AK chest rigs or
   bandoliers. Each side reads at a glance from the camera: cool slate against warm olive and khaki. Kit worn
   over the body follows its shape (straps, pads and plates sit on the cross-sections they cover). Weapons at real
@@ -3015,7 +3080,7 @@ The detailed rifleman uses imported rifle locomotion, a captured kneel-to-prone 
 
 When the local Mixamo prone family is installed, forward/backward crawling, stops, idle, firing, reload and grenade throw use captured clips. The installed crouch-to-prone and prone-to-crouch transitions supply entry and recovery; the kneeling pair remains the fallback. A prone-specific captured flinch supplies frontal hit reactions while keeping the weapon grips. The shared controller preserves hand contacts during prone idle/fire and releases the hands for crawling, reloading and throwing. These local evaluation assets are not bundled automatically; missing clips retain the procedural fallback.
 
-Ordinary battles automatically use the bundled SWAT character for Coalition riflemen and medics. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. With only the original skinned pack installed, they use that character instead. Other units and missing-asset installations retain their procedural models. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
+Ordinary battles automatically use the bundled SWAT character for every man on foot of both sides, reprinted in his side's camouflage: riflemen keep the character's own carbine, and every other job holds his own weapon (M249, PKM, AKM, carbine) on the character's rifle grip and carries his launcher, mortar tube or spade on its back, the launcher still swinging to the shoulder to fire. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. Vehicle crews, stretcher bearers and the drone operator keep their procedural models, as do the distant men's baked poses (`SoldierViewBatch`) and missing-asset installations. With only the original skinned pack installed, riflemen use that character instead. `--scenario=lineup` stands every kind of man on foot of both sides in two rows. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
 
 Soldiers check space for the whole kneel-to-prone transition. If a wall blocks it, a stationary soldier can take a short backward step into clear space, settle the feet, and then lower into prone. The retreat is collision-swept, navigation-checked and bounded to 1.8 metres. New movement orders or a new obstruction cancel it. If no safe space exists, the soldier remains crouched. This authoritative movement is replicated normally.
 
