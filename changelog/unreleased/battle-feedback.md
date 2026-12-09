@@ -8,21 +8,6 @@ file = "repeated-moments.webm"
 poster = "repeated-moments.jpg"
 caption = "Matched in-game encounter: before, after, then reduced motion. A second HUMVEE destruction changes D4 to E4 and ×2; after the fix it returns to the top with the jump hint. The final segment shows immediate entry with reduced motion. Center viewport crop; controlled seed 3 and scripted damage, fixed-step 30 Hz recording, no runtime performance claim."
 
-[[screenshots]]
-file = "moments-in-battle.jpg"
-caption = "A tank battle: a vehicle lost and an enemy one destroyed, each a line under the status line, with the kill and loss count beside the clock"
-
-[[screenshots]]
-file = "fires-before-after.jpg"
-caption = "Before and after, seven minutes in: twelve ready fire missions folded to three and one line, and three idle squads counted above them"
-
-[[screenshots]]
-file = "squad-card-before-after.jpg"
-caption = "Before and after: what each man is doing fits his cell, and every name in the squad is his own"
-
-[[screenshots]]
-file = "before-after-timeline.jpg"
-caption = "The same battle before (left) and after (right), at 0:25, 4:00 and 7:30"
 +++
 
 - **Moments:** an enemy vehicle destroyed, a squad wiped out, a town or a FOB taken or lost shows for a few
