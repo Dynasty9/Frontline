@@ -547,3 +547,59 @@ The Separate model is now the project default (Safe on the web). The remaining
 per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
 bounds), and textures refilled in place now get a fresh Image each update. A
 cloud run with Separate logs no per-frame sync warnings.
+
+## Route repairs and smoke checks (9 Dec 2026)
+
+Headless `stress` 480 soldiers + 20 vehicles, 2048 m, `--perf-details`, 4-core
+cloud VM. On `f6f7945` the shared query primitives cost, per battle tick:
+sight checks (`Combat.can_see_from`) about 3.5 ms over ~180 calls, most of it
+`smoke_blocks` (~450 tests a tick against ~30 clouds, 90% of them closed by
+smoke); physics rays only ~0.2 ms (50 a tick) and `TerrainMap.ray_ground`
+~0.13 ms; `find_cover` ~0.14 ms; path searches ~0.27 ms, but the queue (4 jobs
+a tick) peaked at ~200 and men waited up to 4.7 s for a route; navigation
+rebuild ~1.6 ms with worst ticks of 20 to 29 ms, nearly all of it
+`HNav._local_cost` (an AStarGrid2D search per entrance pair, ~80 a tick).
+
+- `HNav._relink` now costs every pair it needs in one call to the native
+  search (`ClusterCosts.costs_between`), the same search `pair_costs` runs at
+  load, so costs match to the bit (tests/unit/cluster_costs.gd checks a run of
+  repairs both ways).
+- `smoke_blocks` tries the cloud that closed the last line first.
+
+Three alternating base/new pairs (`tools/benchmark_scaling.py`, no details):
+
+| Run | Tick p50 / p95 ms | Nav rebuild ms/tick | Nav rebuild worst tick ms |
+| --- | --- | --- | --- |
+| Base 1 / New 1 | 26.6 / 48.9 -> 26.3 / 47.2 | 1.61 -> 0.97 | 27.5 -> 10.6 |
+| Base 2 / New 2 | 27.5 / 47.4 -> 29.2 / 46.8 | 1.50 -> 1.10 | 20.2 -> 0.02 |
+| Base 3 / New 3 | 27.1 / 44.2 -> 25.7 / 42.3 | 1.49 -> 1.02 | 20.5 -> 0.02 |
+
+Next: the path queue's fixed 4 jobs a tick (latency, not cost), the spatial
+hash rebuild (~1.6 ms), and what is left of navigation rebuild (border
+re-picks and graph edits in script).
+
+### Route repairs in steps, path quota (9 Dec 2026)
+
+- `HNav.update(budget)` now spends work points on one step at a time: a
+  border pass (`_rebuild_cluster`, 4 points) or one cluster's links
+  (`_relink`, 1 point plus 1 per 32 searches). The relinks a border pass
+  needs wait in `_relink_q`, each keeping the entrance listing its links
+  were made from. A relink costs at most `SEARCHES_PER_STEP` (64) pairs
+  a step. Costs found on today's ground are kept in `costs[k]`
+  (`cost_ver`), and the links are made once they are all known.
+  `Nav.REPAIR_POINTS` = 6 a tick. A cluster changed again mid-repair just
+  carries on. `has_work` covers the queue, so a search that finds nothing
+  meanwhile is retried (`Nav.process_paths`).
+- Where the work came from in the stress battle: fire heat re-weights the
+  same few clusters every few ticks (mean cell weight 4.5 to 36), and each
+  repair costs up to 276 pairs (2.5 to 6 ms in one call).
+- Paired runs against the PR head (3 pairs): navigation rebuild
+  1.18 / 1.18 / 1.13 -> 0.76 / 0.79 / 0.77 ms a tick. Its largest single
+  tick (`--details`) went from 19.9 to 5.2 ms. What is left of that is
+  linking a big cluster's entrances in one step (graph edits in script).
+- `Nav.process_paths` plans 4 routes a tick, plus 1 for every 8 waiting,
+  up to 16. Ticks men stood waiting for a route went from 1,514 to 766,
+  for about 0.08 ms a tick.
+- The spatial hash's loop over soldiers is written out (about 1.08 ->
+  0.93 ms a tick). Moving it to Rust would not pay: the cost is reading
+  each man's state in script.

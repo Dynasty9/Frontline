@@ -13,9 +13,13 @@ plays exactly as before, and determinism holds.
    highlighting, no shader-editor checks and no line numbers in errors, and they
    bloat the scripts around them. They move to `scripts/shaders/`, one file at a
    time, with the built shader text compared byte for byte before and after.
-   Started with atmosphere.gd (ground, roads, scenery bake, backdrop, post).
+   Done: atmosphere.gd (ground, roads, scenery bake, backdrop, post; #466),
+   water_view.gd (sea and river surface, wakes, splashes, slicks, caustics,
+   shoreline; #471), wildlife.gd (#478), vfx.gd (#479). mats.gd waits for the
+   open pull request that changes it (#368).
 2. **Split the grab-bag scripts by the sections they already have** (started:
-   the flares moved out of atmosphere.gd into flare_views.gd).
+   the flares moved out of atmosphere.gd into flare_views.gd, #477; the animal
+   meshes out of wildlife.gd into wildlife_models.gd, #478).
    atmosphere.gd (sky, ground, rain, snow, flares, the clock, cinematic
    lighting, roads), wildlife.gd (each kind of animal), vfx.gd (explosions,
    pooled emitters, fire). Their `# --- section ---` headers are the seams.
@@ -29,7 +33,9 @@ plays exactly as before, and determinism holds.
 
 ## How a step is checked
 
-- `godot --headless --path . --import` prints no script errors.
+- `godot --headless --path . --import` prints no script errors, and
+  `godot --headless --path . --check-only --script res://<new script>` for each
+  new script: the import can miss an error in a script only another one names.
 - For a text move (shaders), a throwaway unit test writes the built strings to
   files on `main` and on the branch, and they must be identical.
 - `npm test` for the files near the change (at least `unit.test.mjs` and the

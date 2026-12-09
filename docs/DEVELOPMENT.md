@@ -321,9 +321,11 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
-                                                      solo: one squad against a stronger position)
+                                                      solo: one squad against a stronger position;
+                                                      gunnery: a tank and men frozen standing, kneeling and lying
+                                                      at 25-120 m, for its guns laid by hand: --pilot=tank)
 --play --select-first --tactical --nohud              command a scenario's Coalition side / select a squad /
                                                       open the tactical map / hide the HUD (perf tests)
 --focus-struct=kind[,n] [--select-struct]            camera on a structure of a kind (and select it: its info panel)

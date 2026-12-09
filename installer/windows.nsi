@@ -92,7 +92,7 @@ Section "Frontline"
 	WriteRegStr HKCU "${LINKS_KEY}" "" "URL:Frontline"
 	WriteRegStr HKCU "${LINKS_KEY}" "URL Protocol" ""
 	WriteRegStr HKCU "${LINKS_KEY}\DefaultIcon" "" '"$INSTDIR\${GAME}",0'
-	WriteRegStr HKCU "${LINKS_KEY}\shell\open\command" "" '"$INSTDIR\${GAME}" "%1"'
+	WriteRegStr HKCU "${LINKS_KEY}\shell\open\command" "" '"$INSTDIR\${GAME}" --headless -- "%1"'
 
 	; Settings > Apps. No DisplayVersion: the game updates itself, so the
 	; version it was installed at would soon be out of date.
@@ -136,7 +136,7 @@ Section "Uninstall"
 
 	; the links, unless another copy of the game has claimed them since
 	ReadRegStr $0 HKCU "${LINKS_KEY}\shell\open\command" ""
-	StrCmp $0 '"$INSTDIR\${GAME}" "%1"' 0 +2
+	StrCmp $0 '"$INSTDIR\${GAME}" --headless -- "%1"' 0 +2
 		DeleteRegKey HKCU "${LINKS_KEY}"
 
 	DeleteRegKey HKCU "${UNINSTALL_KEY}"

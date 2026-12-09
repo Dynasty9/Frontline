@@ -10,9 +10,14 @@ extends Node
 ## (Windows lets you rename a running program, though not overwrite it) and the
 ## new one takes its name. On a Mac the game is an app, which is a folder
 ## (Frontline.app: the program, the game it runs, and a signature over both),
-## so the whole folder is swapped the same way. The menu then offers a
-## restart; quitting does as well, since the next launch is the new version.
-## The old file (or app) is deleted on that next launch.
+## so the whole folder is swapped the same way. Then the game restarts itself
+## into the new version: the menu counts down a few seconds (with a Later
+## button) and restarts, but only while the player is sitting in the menu,
+## never out of a battle, a lobby or a join, which wait for the menu to come
+## back (menu.gd _update_notice). Quitting does as well, since the next launch
+## is the new version. The old file (or app) is deleted on that next launch.
+## A game left open is checked again every hour, so a daily release still
+## reaches it.
 ##
 ## Where the game can't update itself (a build from source, a folder it can't
 ## write to, no build for this platform, a Mac app run straight from the
@@ -33,6 +38,10 @@ enum State { NONE, AVAILABLE, DOWNLOADING, READY, FAILED }
 const LATEST_RELEASE_API := "https://api.github.com/repos/Dynasty9/Frontline/releases/latest"
 const WEBSITE_URL := "https://web-production-5a4c1.up.railway.app"
 const DOWNLOAD := "user://update.zip"
+## How long the menu counts down before it restarts into an installed update.
+const AUTO_RESTART_S := 5.0
+## How often a game that's been left open looks for a release again.
+const RECHECK_S := 3600.0
 
 ## This build's version: "0.1.4" for a release, "0.0.0-dev" from source,
 ## "0.1.5-pr.12" for a pull request's test build.
@@ -44,6 +53,10 @@ var _api := ""  # --update-api, else the matchmaker's /release, then GitHub's
 var _target := ""  # the executable an update replaces ("" when it can't)
 var _asset := {}  # this platform's zip in the latest release: url, digest, size
 var _req: HTTPRequest
+## Restart into an installed update by itself (the menu's countdown); the
+## player's Later turns it off until the next launch.
+var auto_restart := true
+var _pretending := false  # --menu-update: nothing real to restart into
 
 
 func _ready() -> void:
@@ -67,6 +80,13 @@ func _ready() -> void:
 	_clean_up()
 	if is_release():
 		check.call_deferred()
+		var again := Timer.new()
+		again.wait_time = RECHECK_S
+		again.autostart = true
+		again.timeout.connect(func():
+			if state == State.NONE:
+				check())
+		add_child(again)
 
 
 ## Whether this is a numbered release (not a build from source or a test build).
@@ -367,8 +387,19 @@ static func _remove_tree(path: String) -> void:
 		DirAccess.remove_absolute(path)
 
 
+## Whether the menu may restart into the update now, by itself: it's
+## installed, the player hasn't said Later, and the menu is idle (`idle`: no
+## battle, lobby or join under way, and no sign-in on its way back from the
+## website, whose link would arrive while neither copy was listening).
+func should_auto_restart(idle: bool) -> bool:
+	return state == State.READY and auto_restart and idle
+
+
 ## Start the new version and quit this one.
 func restart() -> void:
+	if _pretending:
+		_debug("restart (pretend)")
+		return
 	var bundle := bundle_of(_target)
 	if bundle != "" and DirAccess.dir_exists_absolute(bundle):
 		# the way the Finder opens an app (-n: a new copy, though this one
@@ -421,6 +452,7 @@ static func newer(a: String, b: String) -> bool:
 func pretend(v: String, s: State) -> void:
 	latest = v
 	state = s
+	_pretending = true
 	error = "The download didn't finish. It'll try again next time the game starts." if s == State.FAILED else ""
 	changed.emit()
 

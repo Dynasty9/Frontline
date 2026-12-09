@@ -28,7 +28,7 @@ var _range_in := 0
 
 func _process(dt: float) -> void:
 	super(dt)
-	if v == null or not is_instance_valid(v) or view == null:
+	if not is_instance_valid(v) or view == null:
 		return
 	_clock += dt
 	_rpm = lerpf(_rpm, _rpm_wanted(), clampf(dt * 5.0, 0.0, 1.0))

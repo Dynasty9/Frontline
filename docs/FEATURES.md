@@ -164,7 +164,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
   forwarded or over a LAN/VPN (Tailscale, ZeroTier, Hamachi).
 - **Accounts** are optional (Supabase, through the matchmaker). Signed in, your callsign is yours: no other account can register it, and
   battles you host are listed under it with a tick. The account card top right of the main menu signs you in or
-  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg`.
+  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg` (sealed with this computer's id; only the player's own game reads or writes it, never the solo battle's simulation process or a copy handing a link on, since a refresh token works once).
   - **The account page** opens from the insignia or the name on the account card: the rank, the way to the next and
     the career at a glance, the service record and Sign out, the callsign as a setting, and the insignia collection
     (pointing at one names it and says how it's unlocked). **Renaming** is deliberate: signed in, the menu's
@@ -3118,6 +3118,16 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   or bunker near the sight line; a gunship's rockets go where the nose points. Soldiers are no bodies a ray
   strikes, so the sight also looks for an enemy standing in its line (`Combat.man_on_line`, a little more room the
   further out he is) and the guns fire at him rather than past him.
+- **The gun is laid on what the sight is on** (`PilotView.lay`). The player's eye is not where the gun is (a metre
+  above the barrel from the hatch, metres above and behind it from outside), so a gun laid parallel to his line of
+  sight would pass under what he has in the middle of the screen, into the ground short of a man lying down. As a
+  tank's fire control does, the gun is laid from its own muzzle onto the point his line of sight meets (the ground,
+  a wall, a hull or a man in view: `PilotView.ranged`, out to 400 m), and the gun's mark is drawn at that range, so
+  once the turret has come round it sits on the sight's. Not for aircraft or for guns laid by range.
+- **Hand-laid fire on men.** A main gun's round bursts on the first enemy whose body is in its path
+  (`Vehicle._cannon_round`), for a crew's shot and a player's, rather than flying on through him to the ground
+  behind. A machine gun the player has laid on a man hits more often than a crew's (`PILOT_MG_ACC`: the aim is his),
+  out as far as the sight shows men (the gun's range times `Vision.PILOT_REACH_MG`), the odds thinning with range.
 - **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
   `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
   line as far as it reaches (400 m for a cannon, missile or gun; a machine gun's range and a half), as a chain of
