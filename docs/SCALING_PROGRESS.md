@@ -631,8 +631,13 @@ with another game this round, so absolute frame times are about double):
 | this change (3 runs) | 38.0 | 69.9 | 91.5 | 108.9 | 4.0 |
 
 On a quiet PC the earlier pair gave distant soldiers 4.0 -> 3.3 ms a frame. The
-first step of a wreck's build (`VehicleModels.Build`'s part listing) is still one
-piece of 25-35 ms on the PC; splitting that is the next step. A pre-pass casting
+first step of a wreck's build (`VehicleModels.Build`'s part listing) was still
+one piece of 25-35 ms on the PC. It now runs in slices (`VehicleModels.Sliced`):
+the builders run on a thread of their own, but only while the main thread waits
+for them, handing back with semaphores at the end of each slice (checked in
+`_add`), so they never run alongside the main thread and the shared caches are
+touched one thread at a time. In the cloud the largest wreck step fell from
+55 ms to 15 ms; `FL_SLICED_BUILD=0` lists in one go as before. A pre-pass casting
 soldiers' scan sight lines on worker threads (Combat.sees_pure) was tried and
 dropped: preparing the jobs on the main thread cost what the rays saved
 (soldiers + pre-pass 24.7 ms a tick against 23.4 without).
