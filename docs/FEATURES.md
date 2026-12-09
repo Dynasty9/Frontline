@@ -596,9 +596,11 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
   little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
   so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
-  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). Feelings show as a small badge
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
-  a start (fear), a chevron (resolve), a scribble (shaken) and a heart (love, when a dog or cat takes to a man).
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
+  cross (mercy).
 - **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
