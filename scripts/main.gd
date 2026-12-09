@@ -71,9 +71,16 @@ func _sample_report(values: Array[float]) -> Dictionary:
 		return {"count": 0}
 	var sorted := values.duplicate()
 	sorted.sort()
+	# how many frames miss 60 FPS (and by how much): a steady frame rate is
+	# judged by its slow frames, not its median
+	var over := {"16.7": 0, "20": 0, "33.3": 0, "50": 0}
+	for v: float in sorted:
+		for limit: String in over:
+			if v > float(limit):
+				over[limit] += 1
 	return {"count": sorted.size(), "p50_ms": sorted[sorted.size() / 2],
 		"p95_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.95) - 1)],
-		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back()}
+		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
 
 
 ## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
@@ -172,6 +179,14 @@ func _draw_census(path: String) -> void:
 			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
 			if o and key == "structure.gd":
 				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
+			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
+				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
+			elif o == world:
+				# (the world's own children: merged scenery blocks, roads, craters...)
+				var top: Node = n
+				while top.get_parent() != world:
+					top = top.get_parent()
+				key += ":" + ("scenery_block" if top.has_meta(&"scenery_block") else String(top.name).rstrip("0123456789@").lstrip("@"))
 			if not by_owner.has(key):
 				by_owner[key] = []
 			(by_owner[key] as Array).append(n)
@@ -193,7 +208,7 @@ func _draw_census(path: String) -> void:
 		var surfaces := 0
 		var casters := 0
 		for n: Variant in nodes:
-			if not is_instance_valid(n):
+			if not is_instance_valid(n) or not (n as Node).is_inside_tree():
 				continue
 			var gi := n as GeometryInstance3D
 			var box := gi.global_transform * gi.get_aabb()
@@ -1444,6 +1459,7 @@ func _process(_dt: float) -> void:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 				if _anatomy == null:
 					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+					_anatomy.world = world
 					add_child(_anatomy)
 				_anatomy.clear()
 				_anatomy.recording = true
@@ -1476,6 +1492,7 @@ func _process(_dt: float) -> void:
 				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
 				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
 				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
+				"worst_frames": _anatomy.worst if _anatomy != null else [],
 				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
 				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
 				"loading_ms": world.loading_ms.duplicate(),
@@ -1640,6 +1657,15 @@ func _process(_dt: float) -> void:
 			world.input.pinging = true
 			world.input.ping_at = world.input.debug_mouse + Vector2(-48, 46)
 			world.input._ping_ms = 0
+		# --drag-from=x,z: an order held down at that spot and dragged out to
+		# the cursor (its facing): the arrow, the ghosts, the cover they'd take
+		if args.has("drag-from") and world.input.has_units():
+			var df := String(args["drag-from"]).split(",")
+			var dg := Vector3(float(df[0]), 0, float(df[1]))
+			dg.y = world.ground_y(dg)
+			world.input.rmb = true
+			world.input.rmb_gp = dg
+			world.input.rmb_start = world.cam.cam.unproject_position(dg)
 		# --place=trench [--place-from=x,z]: preview building (a line) at the cursor
 		if args.has("place") and world.input.place_kind == "" and not world.input.sel_squads.is_empty():
 			world.input.start_place(String(args.place))

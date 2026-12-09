@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/facing-orders.md",
+  "summary": "Dragged-out move orders now set vehicles' facing; they back in or drive in to keep their front armour that way, and the drag shows each hull's ghost and how it will get there.",
+  "medium": "still",
+  "stage": "--scenario=marks --static --play with --select-near (a rifle squad and the tank), --drag-from and --cursor holding an order mid-drag (python tools/launch.py shot, hidden desktop, Low)",
+  "rationale": "The new interface is the drag preview, which a still shows whole: the facing arrow, the ghost hull with its front plate, the route and its Reverse in / Drive in label, and the men's facing ticks. The driving itself is backed by tests (tests/facing-orders.test.mjs, tests/unit/vehicle_approach.gd).",
+  "source_ref": "facing-orders branch working tree (Godot 4.7.2, Linux, llvmpipe)",
+  "capture": {
+    "reverse": "--select-near=14,-2;4,6 --drag-from=8,14 --cursor=0.85,0.5 --focus=10,4 --zoom=44 --shot-at=5, 1280x720 scaled to 1600x900, JPEG q82",
+    "drive": "--select-near=14,-2;4,6 --drag-from=0,-26 --cursor=0.2,0.3 --focus=6,-12 --zoom=44 --shot-at=5, 1280x720 scaled to 1600x900, JPEG q82"
+  },
+  "validation": [
+    "tests/unit/vehicle_approach.gd, tests/facing-orders.test.mjs, scenarios-armour and mixed-group-travel pass"
+  ],
+  "limitations": [
+    "The preview judges the approach on the straight line; the host judges it on the real route, so round a building the two can differ."
+  ],
+  "sources": [
+    {"file": "changelog/unreleased/facing-orders/reverse.jpg", "sha256": "20b9df19427e435ec89f076bd6275717bc5018ecd8eda804177cac14f85e922b"},
+    {"file": "changelog/unreleased/facing-orders/drive.jpg", "sha256": "83ea63d8914f4edcb8a020f2f356aefb5522179c7c95b4ff8e85f667c3ecd572"}
+  ],
+  "output": null
+}

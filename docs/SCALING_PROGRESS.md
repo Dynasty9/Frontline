@@ -580,21 +580,26 @@ re-picks and graph edits in script).
 
 - `HNav.update(budget)` now spends work points on one step at a time: a
   border pass (`_rebuild_cluster`, 4 points) or one cluster's links
-  (`_relink`, 1 point plus 1 per 32 searches). The relinks a border pass
-  needs wait in `_relink_q`, each keeping the entrance listing its links
-  were made from. A relink costs at most `SEARCHES_PER_STEP` (64) pairs
-  a step. Costs found on today's ground are kept in `costs[k]`
-  (`cost_ver`), and the links are made once they are all known.
-  `Nav.REPAIR_POINTS` = 6 a tick. A cluster changed again mid-repair just
+  (`_relink`, 1 point plus 1 per 8 searches and 1 per 16 links). The
+  relinks a border pass needs wait in `_relink_q`, each keeping the
+  entrance listing its links were made from. A step searches at most
+  `SEARCHES_PER_STEP` (16) pairs and makes at most `LINKS_PER_STEP` (48)
+  links. Costs found on today's ground are kept in `costs[k]`
+  (`cost_ver`), and linking picks up where the last step stopped
+  (`_link_at`) while the cluster's ground and entrances are unchanged.
+  `Nav.REPAIR_POINTS` = 20 a tick. A cluster changed again mid-repair just
   carries on. `has_work` covers the queue, so a search that finds nothing
   meanwhile is retried (`Nav.process_paths`).
 - Where the work came from in the stress battle: fire heat re-weights the
   same few clusters every few ticks (mean cell weight 4.5 to 36), and each
   repair costs up to 276 pairs (2.5 to 6 ms in one call).
-- Paired runs against the PR head (3 pairs): navigation rebuild
-  1.18 / 1.18 / 1.13 -> 0.76 / 0.79 / 0.77 ms a tick. Its largest single
-  tick (`--details`) went from 19.9 to 5.2 ms. What is left of that is
-  linking a big cluster's entrances in one step (graph edits in script).
+- Against the PR head (`--details`): navigation rebuild 1.17 -> 0.80 ms
+  a tick, and its largest single tick 19.2 -> 4.4 ms. Ticks with repairs
+  pending averaged 0.65 -> 0.68 graphs, and routes reused rose from 109 to
+  120. A smaller share (6 points: largest tick 2.5 ms) left all three
+  graphs always behind (2.45 pending), and `find_path` doesn't cache
+  routes while repairs are pending. One search can take 50 us on ground
+  fire has made dear: the remaining cost is the search itself.
 - `Nav.process_paths` plans 4 routes a tick, plus 1 for every 8 waiting,
   up to 16. Ticks men stood waiting for a route went from 1,514 to 766,
   for about 0.08 ms a tick.
@@ -622,6 +627,44 @@ build:
 All three are within the runs' own spread (soldiers 25.9 to 27.9 ms in each
 column); personalities change how the fight goes (who's pinned, who comes up)
 as much as anything they cost.
+
+## Hitches: wrecks built over frames, distant soldiers in one call (Dec 2026)
+
+The report gained `worst_frames` (the eight slowest frames of a run, each with
+its engine phases and the views' costs that frame, from `World.frame_views`) and
+`frames.over_ms` (frames over 16.7, 20, 33.3 and 50 ms). On the reference PC
+(stress 480 + 20, 2048 m, High, 2560x1440, local server) every run had one to
+four frames of 80-170 ms, all "scenery construction". `FL_DEBUG_SLOW_BUILD=1`
+(prints any piece built in one frame for more than 8 ms) showed them to be
+battle wrecks (variant 8), one per vehicle knocked out, 75-162 ms each: a
+wreck's model was built in the frame because the vehicle-model queue didn't
+carry the wreck flag. It now does, and the vehicle's own model (taken from the
+cleared-away vehicle, `World.gone_entity`) stands in until the wreck's arrives.
+
+Distant soldiers set each man's MultiMesh transform with a call into the
+renderer; they now fill a buffer kept per group and send it in one
+`multimesh_set_buffer`, which also ends the `multimesh_get_buffer` read-backs
+when a cell grew.
+
+Paired runs (base: this branch with main's three files; the PC's GPU was shared
+with another game this round, so absolute frame times are about double):
+
+| | Frame p50 | p95 | p99 | max | distant soldiers ms/frame |
+| --- | --- | --- | --- | --- | --- |
+| base (3 runs) | 37.0 | 67.9 | 171.0 | 204.2 | 5.4 |
+| this change (3 runs) | 38.0 | 69.9 | 91.5 | 108.9 | 4.0 |
+
+On a quiet PC the earlier pair gave distant soldiers 4.0 -> 3.3 ms a frame. The
+first step of a wreck's build (`VehicleModels.Build`'s part listing) was still
+one piece of 25-35 ms on the PC. It now runs in slices (`VehicleModels.Sliced`):
+the builders run on a thread of their own, but only while the main thread waits
+for them, handing back with semaphores at the end of each slice (checked in
+`_add`), so they never run alongside the main thread and the shared caches are
+touched one thread at a time. In the cloud the largest wreck step fell from
+55 ms to 15 ms; `FL_SLICED_BUILD=0` lists in one go as before. A pre-pass casting
+soldiers' scan sight lines on worker threads (Combat.sees_pure) was tried and
+dropped: preparing the jobs on the main thread cost what the rays saved
+(soldiers + pre-pass 24.7 ms a tick against 23.4 without).
 
 ## Quiet soldiers: what is left (8 December 2026)
 
