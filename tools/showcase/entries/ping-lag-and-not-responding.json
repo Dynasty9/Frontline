@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/ping-lag-and-not-responding.md",
+  "summary": "The performance overlay carries the line to the host (NetWatch): a ping readout behind a setting, a lag warning and a not-responding notice that are always on.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Checked end to end in a solo battle (--local-server) with FL_DEBUG_NET_WATCH: freezing the background simulation for 6 s raised the not-responding state after 3 s and cleared it on recovery; FL_NET_HUSH does the same without touching the process. A still of the readout and the notice is to be rendered on a real GPU.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

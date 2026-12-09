@@ -103,6 +103,15 @@ run and save the screen or a picture (listed with the other screenshot flags in 
 ## Multiplayer in detail
 
 - The host is the authoritative server and runs the entire simulation, including the AI.
+- **The line to the host** (`scripts/ui/net_watch.gd`, drawn by the performance overlay). **Ping** (Settings >
+  Display, off to begin with) shows the round trip beside the frame rate with four signal bars: LOCAL for a solo
+  battle's own simulation on this computer, HOST in a battle you host in this window. Whatever the settings, a **LAG**
+  warning comes up on the same line while the battle lags, saying why: the host's simulation running behind real time,
+  updates arriving far apart, packets lost, or a slow or swinging round trip (a solo battle's line never leaves the
+  computer, so only the first two count there). When the host sends nothing for 3 seconds while the battle runs (or,
+  paused, its connection goes quiet), **HOST NOT RESPONDING** (**SIMULATION NOT RESPONDING** in a solo battle)
+  appears across the top with how long it has been, and **CONNECTION RESTORED** when it answers again. A frame this
+  copy spent stalled isn't counted against the host.
 - **Hosting.** **Host a Battle** sets up the lobby: a name, the mode (**Co-op vs AI**: every player on one side and
   the AI commanding the other; **Versus**: players pick sides, and the AI can take an empty one; or a **Mission**
   played together), the seats (2 to 8), the time of day, drop-in, an AI commander alongside the players, and who
