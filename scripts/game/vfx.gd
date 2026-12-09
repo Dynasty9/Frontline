@@ -1508,18 +1508,40 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# many small short-lived tongues bent over by the wind rather than a few
 	# tall ones climbing on their own heat, as high as there is fuel to feed
 	# them: ankle to knee high in grass, above a man in brush
-	Mats.set_material(fl, grass_flame_mat)
-	pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
-	pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
-	pm_set(fl, &"initial_velocity_min", 0.1)
-	pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
-	pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
-	# (enough flames for the whole front once it has spread out: while it is
-	# still small only part of them burn, see _process, so the edge stays a
-	# line of fire at every size rather than thinning into separate tongues)
-	fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
-	fl.set_meta(&"amount", fl.get(&"amount"))
-	fl.set(&"lifetime", 0.3 + 0.3 * fuel)
+	# (their sizes stay as set here, a spread from small to tall, rather than
+	# set_burning's narrow band, which stood them in rows of even tongues)
+	fl.set_meta(&"own_sizes", true)
+	if oily:
+		# Spilt fuel burns as a pool, not a front: all over the wet ground at
+		# once, in a few broad sheets of flame that merge and roll up
+		# together, waist to head high, leaning with the wind and feeding the
+		# black smoke (the same flame as the wreck's own: blast_flame_mat).
+		# Not a ring of separate tongues, which read as birthday candles.
+		h.set_meta(&"pool", true)
+		pm_set(fl, &"emission_ring_inner_radius", 0.0)
+		Mats.set_material(fl, blast_flame_mat)
+		pm_set(fl, &"scale_min", 0.8)
+		pm_set(fl, &"scale_max", 2.1)
+		pm_set(fl, &"initial_velocity_min", 0.3)
+		pm_set(fl, &"initial_velocity_max", 1.0)
+		pm_set(fl, &"gravity", Vector3(0, 1.8, 0) + WIND * 0.7)
+		pm_set(fl, &"scale_curve", _curve([Vector2(0, 0.45), Vector2(0.25, 1.0), Vector2(0.7, 0.85), Vector2(1, 0.25)]))
+		fl.set(&"amount", clampi(int(r * 9.0), 10, 36))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 0.85)
+	else:
+		Mats.set_material(fl, grass_flame_mat)
+		pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
+		pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
+		pm_set(fl, &"initial_velocity_min", 0.1)
+		pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
+		pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
+		# (enough flames for the whole front once it has spread out: while it is
+		# still small only part of them burn, see _process, so the edge stays a
+		# line of fire at every size rather than thinning into separate tongues)
+		fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 0.3 + 0.3 * fuel)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	# (off the burning front, not the black ground inside it: _process moves
@@ -2055,7 +2077,8 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if is_emitting(f):
 		set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
 		# a fire dying down burns low
-		pm_set(f, &"scale_max", float(pm_get(f, &"scale_min")) * (1.15 + 0.6 * fire))
+		if not f.has_meta(&"own_sizes"):
+			pm_set(f, &"scale_max", float(pm_get(f, &"scale_min")) * (1.15 + 0.6 * fire))
 	set_emitting(e, fire > 0.2)
 	if is_emitting(e):
 		set_ratio(e, clampf(fire * fx, 0.05, 1.0))
@@ -2638,7 +2661,8 @@ func _view_process(dt: float) -> void:
 		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)
 		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
-		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		# (a pool of spilt fuel burns all over until it's gone, not at a front)
+		pm_set(gfl, &"emission_ring_inner_radius", 0.0 if hg.has_meta(&"pool") else ring * 0.7)
 		gfl.position = lean3
 		var gem := hg.get_node("Embers") as GeometryInstance3D
 		gem.position = lean3
