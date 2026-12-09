@@ -7,7 +7,13 @@ extends Node
 ## The browser starts the game with the link as its argument. If a copy is
 ## already running, the new one hands the link to it over a local socket and
 ## quits, so a click joins from the game you have open instead of starting a
-## second one. An exported build registers the scheme itself when it starts
+## second one. On Windows and Linux the scheme starts that copy headless (no
+## window, no splash): it used to come up as a whole second game, splash and
+## all, for the second or two it took to get as far as handing the link on,
+## which looked like the website opening another game. Only when no game is
+## open does it start the game properly, with the link, and quit (_relay). The
+## game that takes a link comes to the front: the player just clicked in a
+## browser, which Windows otherwise keeps in front of it. An exported build registers the scheme itself when it starts
 ## (per user: no admin rights needed) unless the system already sends links to
 ## it, which is why the website says to start the game once. On a Mac the app
 ## claims the scheme in its Info.plist (export_presets.cfg) and macOS takes note
@@ -52,6 +58,13 @@ func _ready() -> void:
 	if pending != "" and _hand_on(pending):
 		_debug("handed %s to the running game" % pending.get_slice("/", 2))
 		# it's theirs now: nothing in this copy may act on it before it quits
+		pending = ""
+		handed_on = true
+		get_tree().quit()
+		return
+	# the copy the scheme starts, headless, with the link and nothing else
+	if pending != "" and DisplayServer.get_name() == "headless" and user_args == PackedStringArray([pending]):
+		_relay(pending)
 		pending = ""
 		handed_on = true
 		get_tree().quit()
@@ -137,11 +150,37 @@ func _process(_dt: float) -> void:
 			line = line.get_slice("\n", 0).strip_edges()
 			if line.begins_with(SCHEME + "://"):
 				_debug("got %s from a second copy" % line.get_slice("/", 2))
-				# bring the game to the front: the player just clicked in a browser
-				if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED:
-					DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-				DisplayServer.window_move_to_foreground()
+				_to_front()
 				link_opened.emit(line)
+
+
+## Nothing was open to take the link (see the top): start the game for real,
+## with the link, as the browser would have.
+static func _relay(url: String) -> void:
+	var args := PackedStringArray()
+	if not OS.has_feature("template"):
+		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	args.append(url)
+	OS.create_process(OS.get_executable_path(), args)
+
+
+## Bring the game to the front: the player just clicked in a browser. Windows
+## won't let a program that isn't in front take the focus, only flash in the
+## taskbar, so the window is put over the others for a moment (which it does
+## allow) and then let go again.
+func _to_front() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var pinned := DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP)
+	if not pinned:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	DisplayServer.window_move_to_foreground()
+	DisplayServer.window_request_attention()
+	if not pinned:
+		get_tree().create_timer(0.3, true, false, true).timeout.connect(
+			func(): DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false))
 
 
 ## What a link asks for: ["join", lobby id], ["find-match", ""],
@@ -279,9 +318,10 @@ func _register_windows(exe: String) -> bool:
 	return code == 0
 
 
-## The .reg line that has a link start `exe`, the link as its argument.
+## The .reg line that has a link start `exe`, headless (see the top), the link
+## as its argument. installer/windows.nsi writes the same command.
 static func _windows_command(exe: String) -> String:
-	return "@=" + _reg_string("\"%s\" \"%%1\"" % exe.replace("/", "\\"))
+	return "@=" + _reg_string("\"%s\" --headless -- \"%%1\"" % exe.replace("/", "\\"))
 
 
 ## A string as a .reg file has it: in quotes, with \ and " escaped.
@@ -314,9 +354,9 @@ func _register_linux(exe: String) -> bool:
 	return code == 0
 
 
-## The .desktop line that has a link start `exe`, the link as its argument.
+## The .desktop line that has a link start `exe`, headless, the link as its argument.
 static func _desktop_exec(exe: String) -> String:
-	return "Exec=\"%s\" %%u" % exe.replace("\\", "\\\\").replace("\"", "\\\"")
+	return "Exec=\"%s\" --headless -- %%u" % exe.replace("\\", "\\\\").replace("\"", "\\\"")
 
 
 ## Where the player's own .desktop entries go.
