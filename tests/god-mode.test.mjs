@@ -111,3 +111,68 @@ test("research from the console: one step with what it needs, then all of it", a
   await game.console("research all");
   assert.equal((await game.stats()).counters.god_research, 3, "and nothing left to research");
 });
+
+test("walls, wire and trenches go down as a line, each piece where it fits", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const count = async (kind) => (await game.query("structures", { kind, team: 0 })).structures.length;
+  const bags = await count("sandbags");
+  const items = [0, 1, 2, 3].map((i) => [v3(-80 + i * 4, -40), 0, 4]);
+  await game.order(0, "god_line", { peer: PLAYER, key: "sandbags", side: 0, items });
+  const laid = (await game.query("structures", { kind: "sandbags", team: 0 })).structures.slice(bags);
+  assert.equal(laid.length, 4, "four lengths of sandbags");
+  assert.ok(laid.every((s) => s.built), "all of them finished");
+  // a trench, its pieces cut to the line's zigzag
+  const trenches = await count("trench");
+  await game.order(0, "god_line", { peer: PLAYER, key: "trench", side: 0, items: [[v3(-80, -60), 0, 4], [v3(-76, -60), 0, 4]] });
+  assert.equal(await count("trench"), trenches + 2, "a trench of two pieces");
+  // one on top of the sandbags is left out; the line still goes down where it can
+  const before = await count("sandbags");
+  await game.order(0, "god_line", { peer: PLAYER, key: "sandbags", side: 0, items: [[v3(-80, -40), 0, 4], [v3(-80, -30), 0, 4]] });
+  assert.equal(await count("sandbags"), before + 1, "only the piece that fits");
+  const { counters } = await game.stats();
+  assert.equal(counters.god_placed, 7);
+});
+
+// The build menu's field defences go up away from any FOB; the rest still need one.
+test("sandbags go up far from a FOB, a bunker doesn't", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const fobs = (await game.query("structures", { kind: "fob", team: 0 })).structures;
+  const far = ([x, z]) => fobs.every((f) => Math.hypot(f.pos[0] - x, f.pos[1] - z) > 100);
+  const spot = [[-180, -180], [180, -180], [-180, 180], [180, 180], [0, -180], [0, 180]].find(far);
+  assert.ok(spot, "a spot 100 m from every Coalition FOB");
+  const count = async (kind) => (await game.query("structures", { kind, team: 0 })).structures.length;
+  const bags = await count("sandbags");
+  const bunkers = await count("bunker");
+  await game.order(0, "build_many", { kind: "sandbags", items: [[v3(...spot), 0]], squads: [] });
+  await game.order(0, "build_many", { kind: "bunker", items: [[v3(spot[0] + 12, spot[1]), 0]], squads: [] });
+  assert.equal(await count("sandbags"), bags + 1, "the sandbags are laid out to fill");
+  assert.equal(await count("bunker"), bunkers, "the bunker needs a FOB");
+});
+
+// The weather is the battle's, not a player's: god mode turns it on the host,
+// and the rules follow (sight at night, fires in the rain) for everyone.
+test("god mode turns the battle's weather, and night and rain change the rules with it", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, mood: "day" });
+  let w = await game.query("world");
+  assert.equal(w.mood, "day");
+  assert.equal(w.dark, false);
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "rain_night" });
+  w = await game.query("world");
+  assert.equal(w.mood, "rain_night", "the host's weather changed");
+  assert.equal(w.dark, true, "night: men see a fraction as far");
+  assert.equal(w.wet, true, "rain: fires damped");
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "no_such_weather" });
+  await game.order(1, "god_weather", { mood: "day" });
+  assert.equal((await game.query("world")).mood, "rain_night", "nor an unknown one, nor an AI commander's");
+  await game.step(1);
+  assert.equal((await game.stats()).counters.god_weather, 1);
+});
+
+test("weather typed into the console changes it for the battle", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true, mood: "day" });
+  assert.ok((await game.console("weather")).join(" ").includes("midday"), "says what it is");
+  const out = await game.console("weather snow");
+  assert.ok(out.join(" ").toLowerCase().includes("snow"), out.join("\n"));
+  assert.equal((await game.query("world")).mood, "snow");
+  assert.ok((await game.console("weather tornado")).join(" ").includes("No weather"), "an unknown one is refused");
+});

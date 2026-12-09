@@ -131,11 +131,11 @@ func setup(d: MissionDirector) -> void:
 	d.add("defend", TEXT.defend, "hold", {"pos": VILLAGE, "r": 36.0, "secs": 90.0})
 	_coach(d)
 	d.radio("Mercer: Sergeant Mercer, sir. The squad's yours. Have a look at the ground before we step off.")
-	d.start("look", func():
+	d.start("look", func() -> void:
 		d.radio("Mercer: That's the lane. Farm ahead, village beyond it. Take hold of the squad.")
-		d.start("select", func():
+		d.start("select", func() -> void:
 			d.radio("Mercer: Get us up to that wall, sir. Something solid in front of us before anything else.", WALL)
-			d.start("cover", func(): _contact(d))))
+			d.start("cover", func() -> void: _contact(d))))
 
 
 ## The prompts: what each step shows beside the thing it's about.
@@ -161,8 +161,8 @@ func _contact(d: MissionDirector) -> void:
 	d.radio("Mercer: Contact front! Riflemen in the farm. Heads down, return fire.", FARM)
 	# pinned or not, it moves on: nobody should sit in a firefight wondering
 	# what he's meant to do about it
-	d.after(20.0, func(): d.note("contact:long_enough"))
-	d.start("contact", func():
+	d.after(20.0, func() -> void: d.note("contact:long_enough"))
+	d.start("contact", func() -> void:
 		var second := d.squad("rifle_squad", SECOND, SECOND + NORTH * 4.0)
 		ctx["second"] = second.sid
 		# (named now it's here: a squad's callsign comes with it)
@@ -170,7 +170,7 @@ func _contact(d: MissionDirector) -> void:
 		_prompt(d, "flank", {"title": "Attack-move", "target": "card:Attack-move|squad:%d" % second.sid, "report": [],
 			"text": "%s has come up behind you. Select it, press {attack_move}, and click beside the farm: they fight whatever they meet on the way." % second.callsign()})
 		d.radio("Mercer: We've got their heads down. %s is up behind us, sir: send them round the left of the farm while we keep firing." % second.callsign(), FLANK)
-		d.start("flank", func(): _gun(d)))
+		d.start("flank", func() -> void: _gun(d)))
 
 
 func _gun(d: MissionDirector) -> void:
@@ -178,9 +178,9 @@ func _gun(d: MissionDirector) -> void:
 	d.support = ["artillery"]
 	d.world.rules.support_ready[d.side]["artillery"] = 0.0
 	_grant(d, float(Defs.SUPPORT.artillery.cost))
-	d.start("fires", func():
+	d.start("fires", func() -> void:
 		d.radio("Mercer: Gun's gone. Village is ahead: get both squads onto it and it's ours.", VILLAGE)
-		d.start("village", func(): _reinforce(d)))
+		d.start("village", func() -> void: _reinforce(d)))
 	_watch_fires(d)
 
 
@@ -191,7 +191,7 @@ func _reinforce(d: MissionDirector) -> void:
 	_prompt(d, "reinforce", {"title": "Reinforce", "target": "card:Rifle Squad|struct:%d" % (bk.eid if is_instance_valid(bk) else 0), "report": [],
 		"text": "A village you hold sends supply back to your base, and supply buys men. Click the barracks by your base, then Rifle Squad."})
 	d.radio("Mercer: Aldern's ours, and its first lorry-load is in at the base. Supply buys men, sir: get another squad raised at the barracks.", BARRACKS)
-	d.start("reinforce", func(): _defend(d))
+	d.start("reinforce", func() -> void: _defend(d))
 	_watch_reinforce(d)
 
 
@@ -209,9 +209,9 @@ func _defend(d: MissionDirector) -> void:
 	for sq: Squad in _my_squads(d):
 		sq.morale = 100.0
 	d.radio("Mercer: They're coming back for it. Get the squads on the north edge and dug in. Hold ninety seconds and the company's here.", DEFENCE)
-	d.start("defend", func(): d.win("Aldern held. The squad's yours, sir."))
-	d.after(10.0, func(): _raiders(d, ENEMY_START + Vector3(-20, 0, 0), 4))
-	d.after(45.0, func(): _raiders(d, ENEMY_START + Vector3(24, 0, 0), 3))
+	d.start("defend", func() -> void: d.win("Aldern held. The squad's yours, sir."))
+	d.after(10.0, func() -> void: _raiders(d, ENEMY_START + Vector3(-20, 0, 0), 4))
+	d.after(45.0, func() -> void: _raiders(d, ENEMY_START + Vector3(24, 0, 0), 3))
 	_watch_defence(d)
 
 
@@ -258,7 +258,7 @@ func _watch_defence(d: MissionDirector) -> void:
 		d.squad("rifle_squad", VILLAGE - NORTH * 34.0).order_assault(VILLAGE, NORTH)
 		d.radio("Mercer: Third squad coming up behind you, sir. Hold on.", VILLAGE)
 		return
-	d.after(2.0, func(): _watch_defence(d))
+	d.after(2.0, func() -> void: _watch_defence(d))
 
 
 ## One fire mission is all the step's supply buys, and shells miss: if the
@@ -271,7 +271,7 @@ func _watch_fires(d: MissionDirector) -> void:
 		d.world.rules.support_ready[d.side]["artillery"] = 0.0
 		_afford(float(Defs.SUPPORT.artillery.cost))
 		d.radio("Mercer: He's still firing, sir. The battery's ready again: put it right on the gun, or take the squads round him.", GUN)
-	d.after(2.0, func(): _watch_fires(d))
+	d.after(2.0, func() -> void: _watch_fires(d))
 
 
 ## A fire mission was called, its shells have had time to land, and the gun
@@ -298,7 +298,7 @@ func _watch_reinforce(d: MissionDirector) -> void:
 	if int(d.obj("reinforce").state) != MissionDirector.ACTIVE:
 		return
 	_afford(float(Defs.SQUADS.rifle_squad.cost))
-	d.after(2.0, func(): _watch_reinforce(d))
+	d.after(2.0, func() -> void: _watch_reinforce(d))
 
 
 ## Make the base's supply up to what the step in hand costs.

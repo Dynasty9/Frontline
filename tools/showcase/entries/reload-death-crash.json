@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/reload-death-crash.md",
+  "summary": "SkinnedRagdoll sizes a dropped magazine from RifleMagazine.magazine_points instead of reading the mesh back with surface_get_arrays.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible crash fix: the magazine's box is the same, only where its corners come from changes. Traced from a Windows minidump to RenderingServer::_get_array_from_surface on the main thread.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

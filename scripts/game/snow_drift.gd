@@ -172,7 +172,7 @@ func _spec(st, k: float) -> Array:
 	# the texels it can reach: its footprint's corners, carried downwind and upwind
 	var lo := Vector2(INF, INF)
 	var hi := -lo
-	for corner in [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]:
+	for corner: Vector2 in [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]:
 		var w := Vector2(p.x + corner.x * c + corner.y * s, p.z - corner.x * s + corner.y * c)
 		for q in [w + WIND * reach, w - WIND * back, w]:
 			lo = lo.min(q)
@@ -419,7 +419,7 @@ func _build_region(rg: Vector2i) -> void:
 				continue
 			var centre := Vector3(tx * TILE - MapDims.HALF + TILE * 0.5, 0.0, tz * TILE - MapDims.HALF + TILE * 0.5)
 			xf.append(Transform3D(Basis.IDENTITY, centre))
-			for o in [Vector3.ZERO, Vector3(-16, 0, -16), Vector3(16, 0, -16), Vector3(-16, 0, 16), Vector3(16, 0, 16)]:
+			for o: Vector3 in [Vector3.ZERO, Vector3(-16, 0, -16), Vector3(16, 0, -16), Vector3(-16, 0, 16), Vector3(16, 0, 16)]:
 				var y: float = atmo.world.terrain.deform_at(centre + o)
 				low = minf(low, y)
 				high = maxf(high, y)

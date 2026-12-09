@@ -51,7 +51,7 @@ static func interior(k: VehicleModels, origin := Vector3.ZERO, scale := Vector3.
 		k._add(m, Res.torus(0.16, 0.18), "rubber", null, Vector3(-0.60, 2.26, -3.97), Vector3(0.65, 0, 0))
 		VehicleBody.rod(k, m, Vector3(-0.60, 1.97, -4.14), Vector3(-0.60, 2.26, -3.97), 0.035, "gunmetal_w", null, 8, true, -1.0, false, true)
 		k._box(m, Vector3(0.45, 0.13, 0.10), Vector3(-0.60, 2.17, -4.15), "rubber")
-		for x in [-0.73, -0.59, -0.47]:
+		for x: float in [-0.73, -0.59, -0.47]:
 			VehicleBody.cylinder(k, m, 0.04, 0.04, 0.012, Vector3(x, 2.18, -4.09), Vector3(PI / 2, 0, 0), "glass", Color(0.30, 0.32, 0.24), 12, false, true, false)
 		k._fold(m)
 		return
@@ -184,7 +184,7 @@ static func _cab_wheel(k: VehicleModels, parent: Node3D, center: Vector3, rotati
 
 ## A hollow glasshouse on a separately modelled lower cab. Frame members follow
 ## the windshield rake and inward lean; no solid panel sits behind a window.
-static func upper(k: VehicleModels, widths: Vector2, heights: Vector2, front: Vector2, rear: float, mat: String, col = null) -> void:
+static func upper(k: VehicleModels, widths: Vector2, heights: Vector2, front: Vector2, rear: float, mat: String, col: Variant = null) -> void:
 	var m := k.root
 	var h := heights.y - heights.x
 	var y := (heights.x + heights.y) * 0.5
@@ -243,7 +243,7 @@ static func _materials() -> void:
 
 
 ## Reusable hollow cabin face; openings are normalized rectangles on the quad.
-static func framed_face(k: VehicleModels, parent: Node3D, corners: Array, inside: Vector3, openings: Array[Rect2], mat: String, col = null, depth := 0.065) -> void:
+static func framed_face(k: VehicleModels, parent: Node3D, corners: Array, inside: Vector3, openings: Array[Rect2], mat: String, col: Variant = null, depth := 0.065) -> void:
 	var surface := VehicleSurface.quad(corners, inside)
 	k._add(parent, surface.shell(Rect2(0, 0, 1, 1), openings, depth), mat, col, Vector3.ZERO)
 	for hole in openings:
@@ -314,7 +314,7 @@ static func seat(k: VehicleModels, parent: Node3D, center: Vector3, size := Vect
 ## on a dark backing shell. Stays within the seat box and the backrest but for
 ## 2.5 cm of frame under a cushion, the legs down to the floor, 1.2 cm of stays
 ## behind a free-standing back, and 0.8 cm of hinge straps under the seat.
-static func bench(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, facing: Vector3, back := Vector3.ZERO, mat := "canvas", col = null, legs := 0.0, wall := false, recline := 0.0, inset := 0.0) -> void:
+static func bench(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, facing: Vector3, back := Vector3.ZERO, mat := "canvas", col: Variant = null, legs := 0.0, wall := false, recline := 0.0, inset := 0.0) -> void:
 	var front := Vector3(facing.x, 0, facing.z).normalized()
 	if front.is_zero_approx():
 		front = Vector3.FORWARD
@@ -415,7 +415,7 @@ static func bench(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 
 ## Dash with a driver-side gauge cluster on the rear face (+Z). Caller supplies
 ## the shell dimensions; no extra glass transparency or lighting is introduced.
-static func dashboard(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat := "plastic", col = null, rotation := Vector3.ZERO) -> void:
+static func dashboard(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat := "plastic", col: Variant = null, rotation := Vector3.ZERO) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	k._add(mount, BevelMesh.make(size, minf(size.y, size.z) * 0.12), mat, col, Vector3.ZERO)
@@ -429,7 +429,7 @@ static func dashboard(k: VehicleModels, parent: Node3D, size: Vector3, center: V
 	k._fold(mount)
 
 ## Torus rim, three spokes and hub; torus convention has local Y as the axis.
-static func steering_wheel(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, rotation: Vector3, mat := "rubber", col = null) -> void:
+static func steering_wheel(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, rotation: Vector3, mat := "rubber", col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	k._add(mount, Res.torus(radius * 0.84, radius), mat, col, Vector3.ZERO)

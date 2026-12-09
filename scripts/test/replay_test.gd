@@ -41,7 +41,7 @@ func _run() -> void:
 	if main.args.has("replay-wrecks"):
 		while world.time < 4.0:
 			await get_tree().physics_frame
-		for kind in ["tank", "slammer", "technical"]:
+		for kind: String in ["tank", "slammer", "technical"]:
 			var at := Vector3(70 + wreck_props.size() * 30, 0, 70)
 			var vehicle: Vehicle = world.spawn("vehicle", {"vkind": kind, "team": 0, "pos": at})
 			vehicle.brew_up_next = 1
@@ -75,7 +75,7 @@ func _run() -> void:
 	player.speed = 0
 	check(player.downloaded.size() == player.manifest.chunks.size(), "loads the complete replay before playback")
 	player.source = path.path_join("unavailable")
-	for target in [15.0, 3.0, 21.0, 0.0]:
+	for target: float in [15.0, 3.0, 21.0, 0.0]:
 		await player.seek(target)
 		check(not player.failed, "seek succeeds at %s" % target)
 		check(MapDims.N == int(main.args.get("map-size", 1024)), "seek restores recorded map dimensions")
@@ -176,5 +176,5 @@ func _check_wrecks(expected: Dictionary, at: float) -> void:
 			continue
 		check(wreck is Structure, "seek restores destroyed vehicle")
 		if wreck is Structure:
-			for key in ["wreck_finish", "turret_off", "wreck_turret_yaw", "bent_skirts"]:
+			for key: String in ["wreck_finish", "turret_off", "wreck_turret_yaw", "bent_skirts"]:
 				check(wreck.get_props().get(key) == expected[id].get(key), "seek restores " + key)

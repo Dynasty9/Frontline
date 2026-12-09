@@ -180,7 +180,7 @@ func _to_front() -> void:
 	DisplayServer.window_request_attention()
 	if not pinned:
 		get_tree().create_timer(0.3, true, false, true).timeout.connect(
-			func(): DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false))
+			func() -> void: DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false))
 
 
 ## What a link asks for: ["join", lobby id], ["find-match", ""],

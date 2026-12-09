@@ -46,7 +46,7 @@ static func seam(k: VehicleModels, parent: Node3D, points: Array, radius := 0.00
 ## capped (each span as it ends) or, with `balls`, filled with a ball as
 ## VehicleFrames.path fills every joint. A seam's or a hose's curve, then,
 ## costs its rods and nothing at its joints.
-static func bead(k: VehicleModels, parent: Node3D, points: Array, radius: float, mat: String, col = null, segments := 6, shadow := true, balls := false) -> void:
+static func bead(k: VehicleModels, parent: Node3D, points: Array, radius: float, mat: String, col: Variant = null, segments := 6, shadow := true, balls := false) -> void:
 	var n := points.size()
 	if n < 2:
 		return
@@ -106,13 +106,13 @@ static func drum(top: float, bottom: float, height: float, segments := 8, top_ca
 
 
 ## A drum placed as k._cyl places a cylinder (top radius first).
-static func cylinder(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col = null, segments := 8, shadow := true, top_cap := true, bottom_cap := true) -> Variant:
+static func cylinder(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col: Variant = null, segments := 8, shadow := true, top_cap := true, bottom_cap := true) -> Variant:
 	return k._add(parent, drum(top, bottom, height, segments, top_cap, bottom_cap), mat, col, pos, rot, Vector3.ONE, shadow)
 
 
 ## A drum from a to b, as VehicleFrames.tube runs one (`end_radius` at b);
 ## `a_cap` and `b_cap` close its two ends.
-static func rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col = null, segments := 8, shadow := true, end_radius := -1.0, a_cap := true, b_cap := true) -> Variant:
+static func rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col: Variant = null, segments := 8, shadow := true, end_radius := -1.0, a_cap := true, b_cap := true) -> Variant:
 	if a.distance_squared_to(b) < 0.00000001:
 		return null
 	return cylinder(k, parent, end_radius if end_radius >= 0 else radius, radius, a.distance_to(b), (a + b) * 0.5, VehicleFrames.aim(b - a).get_euler(), mat, col, segments, shadow, b_cap, a_cap)
@@ -158,20 +158,14 @@ static func _head(radius: float) -> ArrayMesh:
 		VehicleProfiles._tri(vs, ns, d0 * r + top, d1 * r + foot, d0 * r + foot, d0, d1, d0, f)
 	for i in range(1, sides - 1):
 		VehicleProfiles._tri(vs, ns, rim[0] * r + top, rim[i] * r + top, rim[i + 1] * r + top, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := Res.triangles(vs, ns)
 	_heads[r] = mesh
 	return mesh
 
 
 ## Local XY panel, +Z outward. Gasket, pressed sheet, flush screws and optional
 ## louvres share construction; callers choose the actual panel location.
-static func panel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col = null, louvres := false) -> void:
+static func panel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col: Variant = null, louvres := false) -> void:
 	var finish := VehicleMaterials.profile(mat, k.surface_family)
 	if finish == "canvas":
 		VehicleCloth.panel(k, parent, center, size, rotation, col if col is Color else Color(0.40, 0.42, 0.30), mat)
@@ -244,7 +238,7 @@ static func paint_mesh(mesh: Mesh) -> Mesh:
 
 ## Polygon panels share one outline for skin, edge fold, gasket and fasteners.
 ## Domain coordinates may be metres (flat sheet) or a family's surface domain.
-static func fitted(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, mat: String, col = null, thickness := 0.018, divisions := 0, screws := true) -> Variant:
+static func fitted(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, mat: String, col: Variant = null, thickness := 0.018, divisions := 0, screws := true) -> Variant:
 	var finish := VehicleMaterials.profile(mat, k.surface_family)
 	if finish == "glass":
 		return VehicleGlazing.polygon(k, parent, surface, outline, false, col, thickness, divisions)
@@ -271,7 +265,7 @@ const SEAL_ALL := 15
 
 ## Place seams and corner fasteners from the same boundary as the panel.
 ## Subdivision is explicit so tiny straight panels never inherit hull costs.
-static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift := 0.01, radius := 0.005, screws := false, divisions := 0, mat := "rubber", col = null) -> void:
+static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift := 0.01, radius := 0.005, screws := false, divisions := 0, mat := "rubber", col: Variant = null) -> void:
 	_seal(k, parent, surface, outline, lift, radius, divisions, mat, col, SEAL_ALL)
 	if screws:
 		_screws(k, parent, surface, outline, lift)
@@ -279,7 +273,7 @@ static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, 
 
 ## The seal of `boundary` with only the faces in `faces` (SEAL_*): a seal
 ## half buried in the panel it edges needs none of the faces inside it.
-static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float, radius: float, divisions: int, mat: String, col, faces: int) -> void:
+static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float, radius: float, divisions: int, mat: String, col: Variant, faces: int) -> void:
 	var center := Vector2.ZERO
 	for q in outline:
 		center += q
@@ -371,7 +365,7 @@ static func _screws(k: VehicleModels, parent: Node3D, surface: VehicleSurface, o
 ## stiffens the outer edge, bolts hold the inner edge and two stays brace it
 ## from below. A raked lip is another call with its own rotation; `valance`
 ## drops a skirt of that height from the outer edge.
-static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, rotation := Vector3.ZERO, valance := 0.0) -> void:
+static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, rotation := Vector3.ZERO, valance := 0.0) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var s := 1.0 if side >= 0.0 else -1.0
@@ -409,7 +403,7 @@ static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 ## on a sponson needs. Everything stays inside the sheet's own box but for the
 ## bead (0.55 of the thickness out), the flange (4 cm up at the inner edge) and
 ## what valance, brackets and mudguards add below and beyond the ends.
-static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, brackets := 0, valance := 0.0, front := Vector2.ZERO, rear := Vector2.ZERO, flange := true) -> void:
+static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, brackets := 0, valance := 0.0, front := Vector2.ZERO, rear := Vector2.ZERO, flange := true) -> void:
 	var mount := k._pivot(parent, center)
 	var s := 1.0 if side >= 0.0 else -1.0
 	var hx := size.x * 0.5

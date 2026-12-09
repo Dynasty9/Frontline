@@ -27,6 +27,20 @@ scenarioTests([
     },
   },
   {
+    scenario: "wrecks",
+    seed: 1,
+    secs: 20,
+    does: "five knocked-out tanks: shot up wrecks break up and one is blown apart; one is recycled into the ground",
+    check: async (f) => {
+      f.atLeast("vehicle_destroyed", 5, "all five were knocked out");
+      f.atLeast("wreck_battered", 2, "two wrecks were shot up further");
+      f.atLeast("wreck_obliterated", 1, "one was blown apart");
+      f.atLeast("wreck_recycled", 1, "and one settled into the ground and went");
+      const row = (await f.structures({ kind: "wreck" })).filter((w) => dist(w.pos, [0, 0]) < 32);
+      assert.equal(row.length, 3, `three of the five still stand (${row.length})`);
+    },
+  },
+  {
     scenario: "gunnery",
     seed: 1,
     secs: 20,
