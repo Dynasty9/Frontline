@@ -194,6 +194,7 @@ func _tab_rows(key: String) -> Array:
 				["option", "fps_cap", "Frame rate limit", Settings.LABELS.fps_cap, ""],
 				["slider", "fov", "Field of view", [35.0, 75.0, 1.0], "Camera lens angle.", "deg"],
 				["option", "perf", "Performance overlay", Settings.LABELS.perf, "From a simple FPS counter to a full breakdown of the frame. Its key (F3 to begin with) cycles it."],
+				["check", "ping", "Ping", null, "In a battle, the time a word takes to reach the host and come back, beside the frame rate. LOCAL is a solo battle's own simulation on this computer, HOST a battle you host. A lag warning and a notice if the host stops answering show whether or not this is on."],
 			]
 		"interface":
 			return [

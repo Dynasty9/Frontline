@@ -1,0 +1,52 @@
+{
+  "entry": "changelog/unreleased/a-clear-battlefield.md",
+  "summary": "The plain distance fog is depth fog that starts 300 m past the camera's focus instead of exponential fog from the eye, and the fog of war multiplies unseen ground by sRGB (0.8, 0.81, 0.85) instead of (0.6, 0.62, 0.68); together they took a pale blue-grey film off the battlefield at every preset and zoom.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look) in a player battle: --aivai --play --seed=3, the player's default camera, shot at 20 s; zoomed out with --zoom=220; matched before/after",
+  "rationale": "The fault is a veil over the whole view, so matched stills from the same seeded moment show it whole; the measured numbers (battlefield crop, rows 25-95%) back up what is visible.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, 1920x1080 downscaled to 1600x900",
+  "before_ref": "origin/main c2e016c4 rendered with the same commands.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, 1920x1080, --fixed-fps 30, shot at 20 s",
+    "medium": "the player's saved settings (Medium preset, mood day): --aivai --play --seed=3 --nohud --shot-at=20",
+    "zoomed-out": "the same with --zoom=220",
+    "high-golden": "--preset high --mood=golden, the same camera"
+  },
+  "validation": [
+    "Mean saturation of the battlefield crop, before -> after: Medium day default view 0.431 -> 0.501-0.508; Medium day zoomed out 0.410 -> 0.517; High day 0.451 -> 0.508; High day zoomed out 0.477 -> 0.523; High golden 0.568 -> 0.639; Medium golden 0.518 -> 0.578; Medium golden zoomed out 0.478 -> 0.676; Medium overcast 0.299 -> 0.337; Medium day at 3 min 0.433 -> 0.504",
+    "Switching sources off one at a time on the Medium day view: the plain fog off gave the same as after (saturation 0.503); glow, the grade, SSAO, ambient light and the post pass off changed nothing measurable; the fog of war changed nothing at the default zoom (all ground in sight) and dimmed the zoomed-out view from 0.418 to 0.262 mean luminance",
+    "scripts/test/visibility_test.tscn: 511 checks, 0 failures (its haze checks rewritten for depth fog)",
+    "Unit tests air_layers, cinematic_lighting, pilot_vision, visibility_working_set pass; --aivai --seed=3 headless battle, no SCRIPT ERROR"
+  ],
+  "limitations": [
+    "Stills only.",
+    "Colour grading, the tonemapper (AgX) and the presets' lighting are unchanged."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/high-golden-after.jpg",
+      "sha256": "24cc1b1746e9caf15b5455781d74ed9479043a7fbc2de3277c99a24a94765d82"
+    },
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/high-golden-before.jpg",
+      "sha256": "a3346d0863589b1b58422a05e24007eb6d2e173dab6b77ae8c9ff499bb82a8aa"
+    },
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/medium-after.jpg",
+      "sha256": "e8157dbb7ba77f6f9e4c9ed7253f8fda2f06ceee79d4e2f562da80f88bb7c103"
+    },
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/medium-before.jpg",
+      "sha256": "771d2e132b465577d71c4fe74e059ca08343b09e6aa7b25d9c93fd2bd02777bb"
+    },
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/zoomed-out-after.jpg",
+      "sha256": "8ac0709487588c7a6a9617f64cbc3b27821bd430f9a7febd64dcd604e3924c23"
+    },
+    {
+      "file": "changelog/unreleased/a-clear-battlefield/zoomed-out-before.jpg",
+      "sha256": "4dcb38160935e991b990189fef1139d290f2f113b687f473daf1ac662de9294e"
+    }
+  ],
+  "output": null
+}

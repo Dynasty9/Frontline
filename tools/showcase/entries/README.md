@@ -16,6 +16,18 @@ record, using the same fields as an item in the legacy catalog:
 }
 ```
 
+An entry with a clip, a before and after or a picture also says what rendered it:
+
+```json
+  "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, High",
+```
+
+It must be a real graphics card: the audit fails a new entry whose `rendered_on` is
+missing or names software (llvmpipe, lavapipe, SwiftShader) or a cloud machine, and
+one that names the Compatibility renderer without a `compatibility_reason` (only for
+changes that show nowhere else, such as the browser build).
+
 For evidence files, retain `sources` with each `file` and `sha256`, plus any capture
 settings and provenance used by the existing records. The audit still checks
 coverage, duplicate entries, missing assets and changed hashes. The renderer reads

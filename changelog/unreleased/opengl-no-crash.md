@@ -1,6 +1,6 @@
 +++
 title = "No more crash at the start of a battle on OpenGL"
-summary = "PCs that draw with OpenGL (graphics without Vulkan, or the Compatibility renderer chosen) no longer crash in a battle's first moments."
+summary = "Computers that run the game with OpenGL (no Vulkan, or the Compatibility option chosen) no longer crash in a battle's first moments."
 kind = "fixed"
 +++
 

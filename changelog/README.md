@@ -21,9 +21,10 @@ summary = "Woods, hedges, timber roofs and wrecks catch fire now, and spread it 
 kind = "new"
 headline = true
 
-[[screenshots]]
-file = "grass-fire.jpg"
-caption = "A grass fire creeping out from a shell hole"
+[[videos]]
+file = "grass-fire.webm"
+poster = "grass-fire.jpg"
+caption = "A shell lands in long grass and the fire creeps out from the hole, downwind"
 +++
 
 - **What burns:** trees, hedges, crates, watchtowers, tents, plank huts, timber roofs and parked cars.
@@ -33,50 +34,79 @@ caption = "A grass fire creeping out from a shell hole"
 ```
 
 - **The file name** is the entry's id: lower-case words joined by hyphens.
-- **`title`**: what changed, in a few words (at most 80 characters).
-- **`summary`**: one or two sentences a player reads first (at most 320 characters).
+- **`title`**: what changed, in a few words a player would use (at most 80 characters). Say what they'll see or
+  get, not what the code does: "Wounded soldiers limp and stagger", not "Captured injury motion"; "Cheaper shadows on
+  Medium and High", not "Remove cascade blending". No imperative developer verbs ("Give", "Reduce", "Skip").
+- **`summary`**: one or two sentences a player reads first (at most 320 characters). Plain words: no file, class,
+  shader, thread, buffer or renderer names, and no commit hashes or PR numbers.
 - **`kind`**: `new`, `improved` or `fixed`.
 - **`headline`** (optional): this entry names the release when several changes ship together. Otherwise the first
   new feature does. **`release_name`** (optional) names the release something else.
 - **Details**, below the `+++`: markdown, usually a short list. Say what a player will notice, in plain words. Leave
   out file names and implementation.
-- **Screenshots** go in a folder named like the entry, `changelog/unreleased/fire-and-smoke/`, listed under
-  `[[screenshots]]` in the order to show them. Render them off-screen (see "Off-screen screenshots" in
-  `docs/DEVELOPMENT.md`) and save them as JPEG at about quality 80, 1600×900, under 1.5 MB.
+- **Its clip or pictures** go in a folder named like the entry, `changelog/unreleased/fire-and-smoke/`. See
+  "Pictures and clips" below: one clip, or a before and after, rendered on a real graphics card.
 
 Check your entry with `python .github/scripts/changelog.py check`.
 
-## Gameplay clips
+## Pictures and clips
 
-Use **MP4 (H.264, yuv420p)** or **WebM (VP9)** for gameplay clips: both have pause, seek and fullscreen
-controls. **GIF** also works in a `[[videos]]` block, with a button to switch between animation and its still
-poster (restarting the GIF when played again). Clips loop muted while on screen and pause when scrolled away.
-Reduced-motion and Data Saver preferences disable autoplay; players can still start clips with the controls.
-Keep them short
-(about 5–15 seconds), silent, at 720p or 900p, under 15 MB, and enable fast start for MP4.
-Prefer video for detailed gameplay; reserve GIF for small, short loops.
-Describe the visible change in the caption and entry text so the clip is not the only explanation.
+The changelog is there to show a player what changed. Each change leads with **one** piece of evidence they can
+follow at a glance, not a gallery:
 
-Put the clip and a JPEG poster beside the entry's screenshots, and add this inside its `+++` block:
+- **A clip** (`[[videos]]`) for anything that moves, happens over time or is about how something plays: one short
+  WebM. This is the default for a change worth showing.
+- **A before and after** (`[[comparisons]]`) when the change is how one view looks: the same shot from the old build
+  and the new one. Two pairs at most, when a second really teaches something the first doesn't (day and night, say).
+  A clip and a before and after can go together.
+- **One picture** (`[[screenshots]]`) only for a change with nothing to compare and nothing moving, such as a new
+  screen of the interface. Never beside a clip or a before and after.
+- **Nothing** for fixes and speed-ups a player can't see: say what they'll notice in words. Don't add a decorative
+  shot to give every entry a picture.
+
+`changelog.py check` holds every entry to this: more than one clip, more than two before and afters, more than one
+picture, or a picture beside a clip or a before and after fails CI.
+
+What doesn't belong in a player's changelog: contact sheets and grids of many views, model sheets and studio
+turntables of a single part, animation-lab or test-stage footage, debug overlays, text burned into the picture
+(commit hashes, PR numbers, renderer names, "Current PR"), and anything rendered in software. Show the change in the
+game as a player will see it.
+
+### Render it on a real graphics card
+
+Every clip and picture a player sees is rendered on a real graphics card with Forward+ at High (or the preset the
+change is about), at 1600×900: on the reference PC (RTX 3090) with `python tools/launch.py look`, never in the
+cloud, on a software rasterizer (llvmpipe, lavapipe, SwiftShader) or with the Compatibility renderer. Cloud and
+software renders are for checking your own work only. The one exception is a change that only shows on the
+Compatibility renderer (the browser build, OpenGL machines): render that on the real GPU with Compatibility and say
+why in the presentation record.
+
+The entry's presentation record (`tools/showcase/entries/<slug>.json`) says what rendered it, in `rendered_on`
+(for example `"RTX 3090, Forward+, High"`), and `tools/showcase/audit.py` fails a new entry whose media has none,
+names software or a cloud machine, or names Compatibility without a `compatibility_reason`.
+
+### Clips
+
+**WebM (VP9)**, silent, 5 to 15 seconds, 1600×900 (or 720p), under 15 MB, with a JPEG poster from the clip. New
+entries take WebM only (older releases keep their MP4s and GIFs). Record with Godot's movie writer on the PC and
+encode with `ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm`. Establish the scene, show the change
+happen, hold the result: the clip must still make sense paused on its poster. Clips loop muted while on screen and
+pause when scrolled away; reduced motion and Data Saver turn autoplay off.
 
 ```toml
 [[videos]]
-file = "grass-fire.mp4"
+file = "grass-fire.webm"
 poster = "grass-fire.jpg"
 caption = "Fire spreads from the shell hole into the surrounding grass."
 ```
 
-The poster follows the screenshot format and size limits above. Both names must refer to files directly in
-the entry's folder. Multiple `[[videos]]` blocks appear in order below the screenshots. The website plays
-them inline; GitHub release notes and `CHANGELOG.md` include both the website player link and a
-direct link to each MP4, WebM or GIF file.
+The caption says what the clip shows. Both files sit directly in the entry's folder.
 
-## Before and after
+### Before and after
 
-When a change is best shown by the same view before and after it, give the pair as a **comparison** rather than
-pasting the two halves into one screenshot. Every comparison is then shown the same way everywhere: on the website,
-one picture over the other with a divider to drag between them, labelled **Before** on the left and **After** on
-the right; in the GitHub release notes and `CHANGELOG.md`, side by side under those same two headings.
+The website shows a pair as one picture over the other with a divider to drag between them, labelled **Before** on
+the left and **After** on the right; the GitHub release notes and `CHANGELOG.md` show them side by side under those
+headings.
 
 ```toml
 [[comparisons]]
@@ -86,13 +116,49 @@ caption = "Smoke now hangs low and drifts downwind instead of rising straight up
 ```
 
 - **Take both from the same place**: the same scenario, seed, time, camera (`--focus`, `--zoom`, `--pitch`,
-  `--cam-yaw`) and size, so that only the change differs between them. Render "before" from the commit before
-  yours (or `main`) and "after" from your branch.
+  `--cam-yaw`) and size, so only the change differs. Render "before" from `main` and "after" from your branch.
 - **Don't write "before" and "after" on the pictures**, or draw a divider into them: the labels are added for you.
-- **The caption** says what changed between the two, in one sentence. It's required.
-- Both pictures follow the screenshot format and size limits, live in the entry's folder, and must be two
-  different files. Several `[[comparisons]]` blocks appear in order, after the entry's clips and before its
-  screenshots.
+- **The caption** says what changed between the two, in one sentence.
+- JPEG at about quality 80, 1600×900, under 1.5 MB each, two different files in the entry's folder.
+
+### One picture
+
+```toml
+[[screenshots]]
+file = "server-browser.jpg"
+caption = "The server browser lists battles on your network beside the online ones."
+```
+
+JPEG at about quality 80, 1600×900, under 1.5 MB.
+
+## Showing it in the pull request
+
+The reviewer should see the change without checking out the branch: put the same
+clip and/or before and after in the pull request description, near the top.
+
+1. Commit the entry's media and push the branch. Pictures load from a pushed commit,
+   never from your working tree.
+2. Run `python3 tools/showcase/pr_media.py <entry-slug>`. It prints the markdown: the
+   clip's poster linked to the WebM with a "Play the clip" link, and each before and
+   after as a Before | After table. Every link is pinned to the pushed commit on
+   `raw.githubusercontent.com`, so it keeps loading after the branch is merged or
+   deleted, and the script refuses to print anything that doesn't load yet.
+3. Paste that into the description file. Use only markdown: no `<img>`, `<a>` or
+   `<video>` tags, no relative paths, no `blob/...?raw=true` links. Tags and
+   relative paths are what showed up as broken text or missing pictures before.
+4. Send the description as a file, not as an inline string:
+   `gh pr edit <n> --body-file body.md` (or
+   `gh api -X PATCH repos/Dynasty9/Frontline/pulls/<n> -F body=@body.md`).
+5. Check it rendered: `gh api repos/Dynasty9/Frontline/pulls/<n> -H "Accept: application/vnd.github.html+json" --jq .body_html | grep -c "<img"`
+   must count every picture. If it is 0, or the description shows backticks or
+   `&lt;`, the body was escaped on the way: write it again from the reference PC.
+6. If the description gains anything that wasn't in your file (a footer, a
+   signature), remove it: descriptions carry no tool or AI attribution.
+
+GitHub plays a clip inline only when it is uploaded into the description by dragging
+it into the web editor. A linked WebM opens in the browser instead, which is why the
+poster stands in for the player. If the change needs to be seen moving to make
+sense, a clip is required; a before and after alone won't do.
 
 ## What happens at release
 
@@ -111,32 +177,6 @@ improved before fixed, then by file name) names the release, unless the person r
 ## Choose the medium, then build the presentation
 
 Use the [changelog-presentation skill](../.agents/skills/changelog-presentation/SKILL.md)
-and [reusable showcase stages](../tools/showcase/README.md). The overview should
-answer “what will I notice?” in one short sentence, followed by one useful piece
-of evidence. Details and extra images belong in the expandable section.
-
-Stills suit layout and appearance; short WebM clips suit movement and interaction;
-sound needs an audible, user-started example; performance needs measured context.
-Invisible fixes often need only a clear explanation. Register the decision in
-`tools/showcase/catalog.json` and run `python3 tools/showcase/audit.py` with the
-usual changelog check. A clip must remain understandable when paused or when
-reduced motion prevents autoplay. Label current-build reenactments of old features.
-
-### Comparing changelog presentation
-
-For a requested presentation review, attach captures of the entry rendered through
-both layouts. Keep these separate from evidence of a gameplay change:
-
-```toml
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog layout comparison, not gameplay. Top 1,000 pixels at a matched 900-pixel width."
-```
-
-Both files live beside the entry's other media. The website exposes them through
-**Compare changelog layouts**, independently of the gameplay notes. They remain
-collapsed and lazy-loaded until requested. Record the two source revisions and
-viewport in the presentation catalog; newly added entries must say when the old
-layout is a reconstruction using their new content. These captures are review
-artifacts, not substitutes for the entry's actual feature evidence.
+and [reusable showcase stages](../tools/showcase/README.md). Register the decision in
+`tools/showcase/entries/<slug>.json` and run `python3 tools/showcase/audit.py` with the
+usual changelog check.

@@ -21,11 +21,15 @@ func _ready() -> void:
 		var previous := INF
 		for distance: float in [10.0, 22.0, 32.0, 45.0, 120.0, 260.0, 600.0, 1200.0]:
 			atmo._apply_haze(distance)
-			var density := atmo.env.fog_density + atmo.env.volumetric_fog_density
-			check(density > 0.0, "%s retains its atmosphere at %s m" % [mood, distance])
-			check(density <= previous, "%s haze cannot grow as the camera pulls back" % mood)
-			check(density * distance <= 0.0481, "%s haze obscures too much at %s m" % [mood, distance])
-			previous = density
+			var env := atmo.env
+			check(env.fog_density > 0.0, "%s retains its atmosphere at %s m" % [mood, distance])
+			check(env.fog_density < 1.0, "%s far scenery keeps its shape at %s m" % [mood, distance])
+			# the plain fog is depth fog that starts past the battlefield: none over the ground in view
+			check(env.fog_mode == Environment.FOG_MODE_DEPTH and env.fog_depth_begin >= distance + 40.0, "%s haze lies over the battlefield at %s m" % [mood, distance])
+			var volume := env.volumetric_fog_density
+			check(volume <= previous, "%s haze cannot grow as the camera pulls back" % mood)
+			check(volume * distance <= 0.0481, "%s haze obscures too much at %s m" % [mood, distance])
+			previous = volume
 	# Switching from haze to another mood must also reset the volume density.
 	atmo.mood = "day"
 	atmo._d = Atmosphere.MOODS.day
