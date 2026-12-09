@@ -157,7 +157,7 @@ func _choose_ground(start: Vector3) -> void:
 	# which side each element already stands on: the assault flanks on its own
 	# side and the base of fire sets up on the other, so their routes don't cross
 	var spread := (_centroid(_members(assault)) - _centroid(_members(support))).dot(lat)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var cand: Vector3 = objective - axis * 16.0 + lat * float(s) * 22.0
 		cand = world.nav.nearest_walkable(cand)
 		var sc := clampf(spread * float(s) / 6.0, -3.0, 3.0)
@@ -190,10 +190,10 @@ func _choose_ground(start: Vector3) -> void:
 	# the objective
 	sbf = world.nav.nearest_walkable(objective - axis * back - lat * side * minf(10.0, back * 0.2))
 	var bsc := -1e9
-	for r in [28.0, 38.0, 48.0, 58.0]:
+	for r: float in [28.0, 38.0, 48.0, 58.0]:
 		if r > dist + 4.0:
 			continue
-		for deg in [0.0, 12.0, 24.0, 36.0]:
+		for deg: float in [0.0, 12.0, 24.0, 36.0]:
 			var dirc: Vector3 = (-axis).rotated(Vector3.UP, deg_to_rad(float(deg)) * -side)
 			var cand: Vector3 = world.nav.nearest_walkable(objective + dirc * r)
 			if not Defs.in_map(cand, 6.0):

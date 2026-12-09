@@ -195,7 +195,7 @@ func start(id: String, done := Callable(), failed := Callable()) -> void:
 
 ## A radio call to the players' side (who's talking goes at the front:
 ## "Overlord: ...").
-func radio(text: String, ping = null) -> void:
+func radio(text: String, ping: Variant = null) -> void:
 	world.send_msg(side, "radio", text, ping)
 
 

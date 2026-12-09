@@ -126,7 +126,7 @@ func _draw_overlay() -> void:
 	var gh := 70.0
 	canvas.draw_rect(Rect2(x, y, 310, gh), Color(0, 0, 0, 0.35))
 	var gmax := 40.0
-	for ref in [16.7, 33.3]:
+	for ref: float in [16.7, 33.3]:
 		var ry: float = y + gh - ref / gmax * gh
 		canvas.draw_line(Vector2(x, ry), Vector2(x + 310, ry), Color(1, 1, 1, 0.18), 1.0)
 		_text(Vector2(x + 312 - 40, ry - 2), "%.0f ms" % ref, Color(1, 1, 1, 0.4), 10)
@@ -146,7 +146,7 @@ func _draw_overlay() -> void:
 		_text(Vector2(x, y), "SIMULATION (host) ms per tick", Color(1.0, 0.85, 0.5), 12)
 		y += 16
 		var keys: Array = w.prof.keys()
-		keys.sort_custom(func(a, b): return float(w.prof[a]) > float(w.prof[b]))
+		keys.sort_custom(func(a, b) -> bool: return float(w.prof[a]) > float(w.prof[b]))
 		for k in keys:
 			var ms: float = w.prof[k]
 			canvas.draw_rect(Rect2(x + 150, y - 9, minf(100.0, ms * 40.0), 8), Color(1.0, 0.75, 0.35, 0.8))
@@ -159,7 +159,7 @@ func _draw_overlay() -> void:
 	_text(Vector2(vx, y), "VIEW scripts ms per frame", Color(0.55, 0.85, 1.0), 12)
 	y += 16
 	var vkeys := view_avg.keys()
-	vkeys.sort_custom(func(a, b): return float(view_avg[a]) > float(view_avg[b]))
+	vkeys.sort_custom(func(a, b) -> bool: return float(view_avg[a]) > float(view_avg[b]))
 	var vsum := 0.0
 	for k in vkeys:
 		var ms2: float = view_avg[k]

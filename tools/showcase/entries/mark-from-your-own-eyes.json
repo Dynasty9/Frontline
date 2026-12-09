@@ -1,0 +1,39 @@
+{
+  "entry": "changelog/unreleased/mark-from-your-own-eyes.md",
+  "summary": "A mark key in first person, third person and at a vehicle's controls pings what's under the middle of the view for your side, and everyone's marks stand over the ground on that view. In first person the distant-figure stand-in of your own soldier is no longer drawn round the camera.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look) on the tank scenario, seed 3: the player's commander dropped at 60,80 and held in first person, looking down at his feet (matched before/after) and along the ground with a mark put down 0.2 s before the shot",
+  "rationale": "Both changes are what one frame looks like: the stand-in's shoulders and torso round the lens against the hands and rifle alone, and the mark's pin and tab on the glass. Matched stills from the same seeded moment show them directly.",
+  "source_ref": "claude/project-thread-8twa0l at c07cf49 (after); main at 7860e42 (before); Godot 4.7.2 Forward+, High preset, NVIDIA RTX 3090",
+  "before_ref": "main at 7860e42 rendered with the same commands",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, RTX 3090",
+    "feet": "--scenario=tank --seed=3 --static --play --drop=60,80 --pilot-view=Eyes --pilot-hold=aim:0.35,pitch:-0.75 --shot-at=23 --quit-after=24",
+    "mark": "--scenario=tank --seed=3 --static --play --drop=60,80 --pilot-view=Eyes --pilot-hold=aim:0.35,pitch:-0.08 --pilot-mark=22.8 --shot-at=23 --quit-after=24 (after only)"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Scene fixture tests/fixtures/field-marks (unseen enemy not marked, seen enemy marked on him, never himself, ground where the sight line meets it, the sky marks nothing, the mark goes out as a ping) passes",
+    "Unit tests (unit.test.mjs, unit-slow.test.mjs) and commander.test.mjs pass",
+    "Default bindings of the two new keys checked with Keys.clashes: none"
+  ],
+  "limitations": [
+    "Stills only: an enemy mark following its man is not shown.",
+    "The vehicle view's marks are drawn by the same code and are not pictured."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/mark-from-your-own-eyes/feet-before.jpg",
+      "sha256": "59e50f880ab4d3a49ee5f95e6ab5333c42a6d9e9f92518addfcdbf54def420ec"
+    },
+    {
+      "file": "changelog/unreleased/mark-from-your-own-eyes/feet-after.jpg",
+      "sha256": "cc218aa4ba56d1fc8081904e968fa070bcf9ce4758c0a9e6fdebf42076fca9a7"
+    },
+    {
+      "file": "changelog/unreleased/mark-from-your-own-eyes/mark.jpg",
+      "sha256": "f66166401d39c54528abeb88e2e05e8929b637531375b49cda0ffb6bf7b19b47"
+    }
+  ],
+  "output": null
+}

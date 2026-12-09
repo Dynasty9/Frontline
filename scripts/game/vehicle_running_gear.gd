@@ -46,7 +46,7 @@ static func axle(k: VehicleModels, parent: Node3D, center: Vector3, width: float
 ## `rotation` turns the whole tank about its centre (one sitting askew, or on a
 ## sloped fender), its axes then the tank's own; zero builds it straight in the
 ## parent's axes as before.
-static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, round := true, rotation := Vector3.ZERO) -> void:
+static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, round := true, rotation := Vector3.ZERO) -> void:
 	var p := parent
 	var c := center
 	if rotation != Vector3.ZERO:
@@ -88,7 +88,7 @@ static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 ## cylinder but for the joints (1.3 tube radii), the knuckle's spindle boss
 ## (1.3 tubes toward the wheel) and the damper eyes. Wheels, pivots and
 ## steering stay with the family.
-static func wishbone(k: VehicleModels, parent: Node3D, lower_in: Vector3, lower_out: Vector3, upper_in: Vector3, upper_out: Vector3, lower := Vector2(0.16, 0.07), upper := Vector2(0.14, 0.07), damper_top := Vector3.ZERO, damper_bottom := Vector3.ZERO, damper_radius := 0.06, upright := true, mat := "gunmetal_w", col = null, spring_col = null) -> void:
+static func wishbone(k: VehicleModels, parent: Node3D, lower_in: Vector3, lower_out: Vector3, upper_in: Vector3, upper_out: Vector3, lower := Vector2(0.16, 0.07), upper := Vector2(0.14, 0.07), damper_top := Vector3.ZERO, damper_bottom := Vector3.ZERO, damper_radius := 0.06, upright := true, mat := "gunmetal_w", col: Variant = null, spring_col = null) -> void:
 	_a_arm(k, parent, lower_in, lower_out, lower, mat, col)
 	_a_arm(k, parent, upper_in, upper_out, upper, mat, col)
 	if upright:
@@ -103,7 +103,7 @@ static func wishbone(k: VehicleModels, parent: Node3D, lower_in: Vector3, lower_
 
 
 ## One A-arm: two tube legs from bushed eyes to a ball joint, a cross brace.
-static func _a_arm(k: VehicleModels, parent: Node3D, inner: Vector3, outer: Vector3, dims: Vector2, mat: String, col) -> void:
+static func _a_arm(k: VehicleModels, parent: Node3D, inner: Vector3, outer: Vector3, dims: Vector2, mat: String, col: Variant) -> void:
 	var r := dims.y * 0.5
 	var eye := minf(dims.x * 0.3, r * 2.0)
 	# The legs and eyes keep inside the old arm's depth.
@@ -121,7 +121,7 @@ static func _a_arm(k: VehicleModels, parent: Node3D, inner: Vector3, outer: Vect
 
 ## A coil-over damper from its lower eye at `bottom` to its upper at `top`:
 ## the damper body, the bright rod, the spring between its seats.
-static func _coil_over(k: VehicleModels, parent: Node3D, bottom: Vector3, top: Vector3, radius: float, mat: String, col, spring_col) -> void:
+static func _coil_over(k: VehicleModels, parent: Node3D, bottom: Vector3, top: Vector3, radius: float, mat: String, col: Variant, spring_col) -> void:
 	var length := bottom.distance_to(top)
 	var d := (top - bottom) / length
 	var across := Vector3.BACK - d * d.dot(Vector3.BACK)
