@@ -2,32 +2,37 @@ class_name NukeFx
 extends Node3D
 ## (view) A nuclear burst as it's seen and heard (Nuke has what it does).
 ##
-## A flash that whites out the screen for a blink and lights the whole field;
-## the fireball, white-hot, swelling to some thirty metres in under a second,
-## then rising and cooling through orange and red to smoke; the condensation
-## and dust of the shock front racing out along the ground at the speed of
-## sound; the stem it sucks up behind it, and the cap rolling round itself at
-## the top - the mushroom; the base surge of dust spreading out over the
-## ground. Heard when the sound gets there, felt as the ground wave arrives.
-## A handful of meshes and one light for a minute and a half: no particles.
+## The flash first: for a blink the screen is white and the whole field is lit
+## from one point. The fireball swells to near fifty metres in under a second,
+## white-hot, with the shock front's condensation shell racing out ahead of it
+## over the ground; the dust of the base surge comes rolling out after. Then
+## it lifts: the hot gas turns itself inside out into a torus that rolls up
+## its outside and down through its middle, glowing orange through the smoke
+## underneath, and sucks a stem of dust up from the ground behind it - the
+## mushroom - climbing to some three hundred metres while it cools to smoke,
+## the wind leaning its top over, until it thins away. Heard when the sound
+## gets there: the crack, the long roll of it, the ground shaking.
+##
+## The cloud is one ray-marched volume (nuke_volume.gdshader) shaped here, a
+## moment at a time, from a few signed distances: one box, one light, no
+## particles.
 
-const LIFE := 95.0
-const CLOUD_SHADER := preload("res://scripts/shaders/nuke_cloud.gdshader")
+const LIFE := 120.0
+const VOLUME_SHADER := preload("res://scripts/shaders/nuke_volume.gdshader")
+const BOX := Vector3(560.0, 440.0, 560.0)
+const LIFT := 215.0  # the box's middle over ground zero (its floor a few metres under it)
 
 var world: World
 var gz := Vector3.ZERO  # ground zero, on the ground
 var tt := 0.0  # seconds since the burst
 
-var _ball: MeshInstance3D
-var _stem: MeshInstance3D
-var _cap: MeshInstance3D
-var _surge: MeshInstance3D
-var _shock: MeshInstance3D
+var _volume: MeshInstance3D
+var _mat: ShaderMaterial
 var _light: OmniLight3D
 var _flash: ColorRect
 var _flash_layer: CanvasLayer
-var _mats: Array[ShaderMaterial] = []
 var _shook := false
+var _shake_at := 0.0
 
 
 static func burst(w: World, p: Vector3) -> NukeFx:
@@ -43,60 +48,89 @@ static func burst(w: World, p: Vector3) -> NukeFx:
 func _ready() -> void:
 	top_level = true
 	global_position = gz
-	_ball = _part(_sphere(), 2.2, 1.0)
-	_stem = _part(_cyl(0.55, 1.0), 1.4, 1.6)
-	_cap = _part(_torus(), 2.0, -1.0)
-	_surge = _part(_cyl(0.75, 1.0), 1.6, 0.6)
-	_shock = _part(_torus(), 0.8, 0.4)
+	_build_volume()
 	_light = OmniLight3D.new()
-	_light.shadow_enabled = false
+	_light.shadow_enabled = true
 	_light.light_color = Color(1.0, 0.95, 0.85)
-	_light.omni_attenuation = 1.2
+	_light.omni_attenuation = 1.1
+	_light.light_size = 30.0
 	add_child(_light)
 	# the flash itself: for a blink nothing on the screen but white
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(gz) if cam else 0.0
-	if d < 2600.0:
+	if d < 3000.0:
 		_flash_layer = CanvasLayer.new()
 		_flash_layer.layer = 90
 		_flash = ColorRect.new()
 		_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_flash.color = Color(1.0, 0.97, 0.9, 0.0)
-		_flash.set_meta("k", clampf(1.25 - d / 2000.0, 0.25, 0.92))
+		_flash.color = Color(1.0, 0.98, 0.94, 0.0)
+		_flash.set_meta("k", clampf(1.3 - d / 2200.0, 0.3, 0.95))
 		_flash_layer.add_child(_flash)
 		add_child(_flash_layer)
 	# the air round it lights up (what the browser's renderer draws as its flash)
 	var air: AirLights = world.atmo.air.lights if world.atmo and world.atmo.air else null
 	if air:
-		air.flash(gz + Vector3(0, 30, 0), Color(1.0, 0.92, 0.8), 60.0, 420.0, 1.2)
+		air.flash(gz + Vector3(0, 40, 0), Color(1.0, 0.92, 0.8), 80.0, 600.0, 1.0)
 	if world.atmo:
-		world.atmo.heat.blast(gz, 6.0)
-		if world.atmo.air:
-			world.atmo.air.blast(gz, 4.0, false, 0.0)  # (the pall left hanging over the ground)
+		world.atmo.heat.blast(gz, 8.0)
 	if world.fx and world.fx.vfx:
-		world.fx.vfx.crater(gz, 6.0)
-		world.fx.vfx.explode(gz + Vector3(0, 0.5, 0), 3.0, "he")  # (earth and debris thrown up at its foot)
+		var vfx: Vfx = world.fx.vfx
+		vfx.crater(gz, 6.0)
+		# earth and wreckage thrown up at its foot, under the fireball
+		vfx.explode(gz + Vector3(0, 0.5, 0), 3.0, "he")
+		for i in 6:
+			var a := TAU * i / 6.0 + 0.4
+			vfx.explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
 	if world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(gz, 70.0, 1.0)  # the grass burnt off round ground zero
 	# the sound: the crack, then the long roll of it, when it gets here
-	var heard := d
-	var late := Sfx.travel_time(gz) if heard < 400.0 else minf(heard / Sfx.SOUND_SPEED, 8.0)
-	_play_later("nuke_boom", late, 8.0 - clampf(heard / 120.0, 0.0, 14.0))
-	_play_later("thunder", late + 1.2, 2.0 - clampf(heard / 150.0, 0.0, 12.0))
+	var late := Sfx.travel_time(gz) if d < 400.0 else minf(d / Sfx.SOUND_SPEED, 8.0)
+	_play_later("nuke_boom", late, 8.0 - clampf(d / 120.0, 0.0, 14.0))
+	_play_later("big_boom", late + 0.05, 6.0 - clampf(d / 120.0, 0.0, 14.0))
+	_play_later("thunder", late + 1.4, 3.0 - clampf(d / 150.0, 0.0, 12.0))
+	_play_later("thunder", late + 4.5, -2.0 - clampf(d / 150.0, 0.0, 12.0))
 	_shake_at = late
 	world.stat("nuke_fx")
 	_step()
 
 
-var _shake_at := 0.0
+func _build_volume() -> void:
+	_volume = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	_volume.mesh = box
+	_volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_volume.scale = BOX
+	_volume.position = Vector3(0, LIFT, 0)
+	_volume.extra_cull_margin = 40.0
+	_mat = ShaderMaterial.new()
+	_mat.shader = VOLUME_SHADER
+	var noise := VolumetricClouds.noise()
+	_mat.set_shader_parameter("shape_noise", noise[0])
+	_mat.set_shader_parameter("detail_noise", noise[1])
+	_mat.set_shader_parameter("box_size", BOX)
+	_mat.set_shader_parameter("box_lift", LIFT)
+	var fx := Settings.fx_mult()
+	_mat.set_shader_parameter("steps", 72 if fx >= 1.0 else (56 if fx >= 0.6 else 40))
+	_mat.set_shader_parameter("light_steps", 3 if fx >= 0.6 else 2)
+	# lit as the battle's own smoke is
+	var sm: ShaderMaterial = world.fx.vfx.smoke_mat if world.fx and world.fx.vfx else null
+	if sm:
+		for key in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
+			var value: Variant = sm.get_shader_parameter(key)
+			if value != null:
+				_mat.set_shader_parameter(key, value)
+	_mat.render_priority = 2  # (over the battle's own smoke and dust)
+	_volume.material_override = _mat
+	add_child(_volume)
 
 
 func _play_later(snd: String, after: float, vol: float) -> void:
 	if after <= 0.02:
-		Sfx.play_far(snd, vol, 1.0)
+		Sfx.play_far(snd, vol, 0.8)
 		return
-	get_tree().create_timer(after).timeout.connect(func(): Sfx.play_far(snd, vol, 1.0))
+	get_tree().create_timer(after).timeout.connect(func(): Sfx.play_far(snd, vol, 0.8))
 
 
 func _process(dt: float) -> void:
@@ -107,112 +141,53 @@ func _process(dt: float) -> void:
 	_step()
 
 
+## The cloud's shape at `tt`: the timings are those of film of low-yield
+## tests, scaled to the battlefield.
 func _step() -> void:
-	var heat := exp(-tt / 2.2)
-	# the fireball: out to thirty metres in under a second, then up and cooling
-	var r := 30.0 * (1.0 - exp(-tt * 5.0)) + 0.35 * tt
-	var rise := 0.0 if tt < 0.8 else 150.0 * (1.0 - exp(-(tt - 0.8) / 11.0))
-	var flat := lerpf(1.0, 0.6, clampf((tt - 2.0) / 10.0, 0.0, 1.0))
-	var wide := lerpf(1.0, 1.45, clampf((tt - 2.0) / 12.0, 0.0, 1.0))
-	var drift := Fires.WIND * maxf(0.0, tt - 15.0) * 0.6  # (and the wind takes it, in the end)
-	var top := Vector3(0, r * 0.85 + rise, 0) + drift
-	_ball.position = top
-	_ball.scale = Vector3(r * wide, r * flat, r * wide)
-	var fade := 1.0 - clampf((tt - 45.0) / (LIFE - 45.0), 0.0, 1.0)
-	_look(_ball, heat, 0.96 * fade)
-	# the stem it draws up after it, and the cap rolling round its rim
-	_look(_stem, 0.0, 0.0)
-	if tt > 1.2:
-		var h := maxf(1.0, top.y - r * flat * 0.6)
-		var sr := lerpf(6.0, 13.0, clampf(tt / 20.0, 0.0, 1.0))
-		_stem.position = Vector3(drift.x * 0.5, h * 0.5, drift.z * 0.5)
-		_stem.scale = Vector3(sr, h, sr)
-		_look(_stem, heat * 0.5, minf(1.0, (tt - 1.2) / 2.0) * 0.8 * fade)
-	_look(_cap, 0.0, 0.0)
-	if tt > 1.8:
-		var cr := r * wide * 0.95
-		_cap.position = top - Vector3(0, r * flat * 0.25, 0)
-		_cap.scale = Vector3(cr, cr * 0.55, cr)
-		_look(_cap, heat * 0.8, minf(1.0, (tt - 1.8) / 2.5) * 0.9 * fade)
-	# the base surge: dust driven out over the ground
-	var sr2 := 150.0 * (1.0 - exp(-tt / 4.5))
-	_surge.scale = Vector3(sr2, 9.0 + 5.0 * clampf(tt / 10.0, 0.0, 1.0), sr2)
-	_surge.position = Vector3(0, 2.0, 0) + drift * 0.3
-	_look(_surge, 0.0, 0.7 * clampf(tt / 1.5, 0.0, 1.0) * (1.0 - clampf((tt - 12.0) / 40.0, 0.0, 1.0)))
-	# the shock front: a pale ring racing out at the speed of sound
-	_look(_shock, 0.0, 0.0)
-	if tt < 1.4:
-		var shr := 20.0 + 340.0 * tt
-		_shock.scale = Vector3(shr, 4.0, shr)
-		_shock.position = Vector3(0, 2.5, 0)
-		_look(_shock, 0.0, 0.55 * (1.0 - tt / 1.4))
+	var t := tt
+	var heat := 1.0 if t < 0.4 else exp(-(t - 0.4) / 6.5)
+	var rf := 48.0 * (1.0 - exp(-t * 3.5))  # the fireball
+	var lift := 0.0 if t < 0.8 else 265.0 * (1.0 - exp(-(t - 0.8) / 15.0))
+	var turned := smoothstep(1.2, 10.0, t)  # from a ball to a ring rolling round itself
+	var cap_h := rf * 0.95 + lift
+	var ring_R := rf * 0.25 + 72.0 * (1.0 - exp(-maxf(0.0, t - 1.0) / 9.0))
+	var ring_r := rf * 0.8 + 20.0 * (1.0 - exp(-maxf(0.0, t - 1.0) / 12.0))
+	var stem_r := 0.0 if t < 1.0 else 21.0 * (1.0 - exp(-(t - 1.0) / 3.5))
+	var surge_R := 0.0 if t < 0.25 else 245.0 * (1.0 - exp(-(t - 0.25) / 4.5))
+	var surge_r := 6.0 + 15.0 * (1.0 - exp(-t / 6.0))
+	var fade := 1.0 - smoothstep(45.0, LIFE - 5.0, t)
+	var drift := Fires.WIND * maxf(0.0, t - 8.0) * 0.9
+	_mat.set_shader_parameter("age", t)
+	_mat.set_shader_parameter("cap_h", cap_h)
+	_mat.set_shader_parameter("ring_R", ring_R)
+	_mat.set_shader_parameter("ring_r", ring_r)
+	_mat.set_shader_parameter("core_k", 1.0 - turned)
+	_mat.set_shader_parameter("stem_r", stem_r * (0.6 + 0.4 * fade))
+	_mat.set_shader_parameter("surge_R", surge_R)
+	_mat.set_shader_parameter("surge_r", surge_r)
+	_mat.set_shader_parameter("shell_r", 30.0 + 360.0 * t)
+	_mat.set_shader_parameter("shell_a", 0.85 * (1.0 - smoothstep(0.15, 0.75, t)) if t < 0.75 else 0.0)
+	_mat.set_shader_parameter("roll", 1.6 * log(1.0 + t / 1.5))
+	_mat.set_shader_parameter("heat", heat)
+	_mat.set_shader_parameter("density", fade)
+	_mat.set_shader_parameter("drift", drift)
+	_mat.set_shader_parameter("glow_gain", 9.0 if t > 0.3 else 40.0)
 	# the light: a flash brighter than day, then the glow of the fireball
-	_light.position = top
-	_light.light_energy = 70.0 * exp(-tt * 3.0) + 7.0 * heat
-	_light.omni_range = lerpf(220.0, 600.0, exp(-tt * 0.8))
-	_light.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.45, 0.15), clampf(tt / 3.0, 0.0, 1.0))
-	_light.visible = tt < 12.0
+	_light.position = Vector3(drift.x * 0.5, cap_h, drift.z * 0.5)
+	_light.light_energy = 120.0 * exp(-t * 3.0) + 10.0 * heat * heat
+	_light.omni_range = lerpf(300.0, 800.0, exp(-t * 0.7))
+	_light.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.42, 0.12), clampf(t / 2.5, 0.0, 1.0))
+	_light.visible = t < 25.0
+	_light.shadow_enabled = t < 4.0
 	if _flash:
-		var a := float(_flash.get_meta("k")) * exp(-tt * 3.5)
+		var a := float(_flash.get_meta("k")) * exp(-t * 2.6)
 		_flash.color.a = a
-		if a < 0.01 and tt > 0.5:
+		if a < 0.01 and t > 0.5:
 			_flash_layer.queue_free()
 			_flash = null
-	if not _shook and tt >= _shake_at:
+	if not _shook and t >= _shake_at:
 		_shook = true
 		if world.cam and Settings.get_v("shake"):
 			var d := world.cam.focus_pos.distance_to(gz)
-			world.cam.shake(clampf(1.3 - d / 900.0, 0.15, 1.2))
-	for m in _mats:
-		m.set_shader_parameter("t", tt)
-
-
-func _look(mi: MeshInstance3D, heat: float, a: float) -> void:
-	var m: ShaderMaterial = mi.material_override
-	m.set_shader_parameter("heat", heat)
-	m.set_shader_parameter("alpha", a)
-	mi.visible = a > 0.005
-
-
-func _part(mesh: Mesh, sc: float, roll: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := ShaderMaterial.new()
-	m.shader = CLOUD_SHADER
-	m.set_shader_parameter("scale", sc)
-	m.set_shader_parameter("roll", roll)
-	mi.material_override = m
-	_mats.append(m)
-	add_child(mi)
-	return mi
-
-
-static func _sphere() -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = 1.0
-	s.height = 2.0
-	s.radial_segments = 40
-	s.rings = 20
-	return s
-
-
-static func _cyl(top: float, bottom: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = 1.0
-	c.radial_segments = 28
-	c.rings = 8
-	c.cap_top = false
-	c.cap_bottom = false
-	return c
-
-
-static func _torus() -> TorusMesh:
-	var t := TorusMesh.new()
-	t.inner_radius = 0.55
-	t.outer_radius = 1.0
-	t.rings = 40
-	t.ring_segments = 16
-	return t
+			world.cam.shake(clampf(1.4 - d / 900.0, 0.2, 1.2))
+	_volume.visible = fade > 0.01
