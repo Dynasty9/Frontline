@@ -7052,7 +7052,7 @@ func _window_fires_view() -> void:
 					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
 				found.append(st)
 		# (a few of them: the fire breaks out of one window here and another there)
-		found.sort_custom(func(a, b) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
+		found.sort_custom(func(a: Structure, b: Structure) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
 		for st: Structure in found.slice(0, WINDOW_FIRES):
 			var head := 1.75 if st.variant == 2 else 1.85
 			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
