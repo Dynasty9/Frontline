@@ -438,7 +438,9 @@ func apply_env(env: Environment) -> void:
 	if _flip_frame >= 0 and _ab_state == 0:
 		return  # (flipped off: the plain fog as it was)
 	if not vol:
-		env.fog_density += (mist * 0.0008 + murk * 0.0014 + air.y * 0.001 + _haze * 0.4) * s
+		# (the plain fog is depth fog, Atmosphere.HAZE_SPAN: this air thickens it)
+		var add := (mist * 0.0008 + murk * 0.0014 + air.y * 0.001 + _haze * 0.4) * s
+		env.fog_density = 1.0 - (1.0 - env.fog_density) * exp(-add * Atmosphere.HAZE_SPAN)
 		var tint: Color = SMOKE_COL.lerp(DUST_COL, air.z / maxf(murk, 0.001))
 		env.fog_light_color = fog.lerp(tint, clampf(murk * 0.8, 0.0, 0.6))
 	else:
