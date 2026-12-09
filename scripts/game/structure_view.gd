@@ -146,12 +146,12 @@ func _exit_tree() -> void:
 
 
 ## Builds a vehicle model with that look for `st` over the next frames.
-func build_vehicle(st: Structure, kind: String, vteam: int, vseed: int, is_burnt: bool, look: String) -> void:
+func build_vehicle(st: Structure, kind: String, vteam: int, vseed: int, is_burnt: bool, look: String, is_wreck := false) -> void:
 	for job: Array in _vehicle_jobs:
 		if job[0] == look:
 			(job[2] as Array).append([st, st.model])
 			return
-	_vehicle_jobs.append([look, VehicleModels.start(kind, vteam, vseed, is_burnt), [[st, st.model]]])
+	_vehicle_jobs.append([look, VehicleModels.start(kind, vteam, vseed, is_burnt, is_wreck), [[st, st.model]]])
 
 
 ## The next pieces of the oldest vehicle model being built; done, it goes to

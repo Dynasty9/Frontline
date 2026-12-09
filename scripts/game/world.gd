@@ -1307,8 +1307,6 @@ func _simulate(dt: float) -> void:
 	if pilot:
 		pilot.host_tick()
 		pilot.local_tick(dt)
-	scan_ahead(dt)
-	tp = _p("scan ahead", tp)
 	for e in soldiers.duplicate():
 		if not e.gone:
 			e.sim(dt)
@@ -1380,58 +1378,6 @@ func _simulate(dt: float) -> void:
 			measured_worst_tick = {"time": time, "total_ms": elapsed, "systems_ms": _measured_tick_systems.duplicate()}
 	net_out_bps = lerpf(net_out_bps, _net_out / maxf(dt, 0.001), 0.05)
 	_net_out = 0.0
-
-
-## The sight lines of every man who will scan this tick, cast on the worker
-## threads before anyone moves: line of sight is most of a soldier's scan,
-## each line is independent of the others, and the battle stands still while
-## they're cast (the main thread waits; no physics step, nothing spawned).
-## Each man's _scan then takes his answers if he looks from the same eye.
-## Every line is cast against the tick's opening state, the same on every
-## run, so the battle repeats itself on its seed as before.
-## FL_SCAN_AHEAD=0 turns it off (each man casts his own, live).
-var _scan_jobs: Array = []
-var _scan_seen: Array = []
-static var _scan_ahead_on := OS.get_environment("FL_SCAN_AHEAD") != "0"
-
-
-func scan_ahead(dt: float) -> void:
-	if not _scan_ahead_on or combat == null:
-		return
-	var men: Array[Soldier] = []
-	_scan_jobs.clear()
-	var firsts := PackedInt32Array()
-	for s: Soldier in soldiers:
-		if s.gone or not s.scans_next(dt):
-			continue
-		var jobs := s.scan_jobs()
-		men.append(s)
-		firsts.append(_scan_jobs.size())
-		_scan_jobs.append_array(jobs)
-	firsts.append(_scan_jobs.size())
-	if _scan_jobs.is_empty():
-		return
-	_scan_seen.resize(_scan_jobs.size())
-	var sight_space := combat.space()
-	combat.snap_smoke()
-	var task := WorkerThreadPool.add_group_task(_scan_line.bind(sight_space), _scan_jobs.size(), -1, true, "Sight lines")
-	WorkerThreadPool.wait_for_group_task_completion(task)
-	for i in men.size():
-		var s := men[i]
-		var ahead := []
-		for j in range(firsts[i], firsts[i + 1]):
-			var job: Array = _scan_jobs[j]
-			ahead.append([job[4], job[5], _scan_seen[j], job[1]])
-		s._ahead = ahead
-		s._ahead_tick = sim_ticks
-		s._ahead_eye = (_scan_jobs[firsts[i]][0] if firsts[i] < firsts[i + 1] else s.scan_eye())
-	_scan_jobs.clear()
-
-
-## (a worker) One sight line of scan_ahead's.
-func _scan_line(j: int, sight_space: PhysicsDirectSpaceState3D) -> void:
-	var job: Array = _scan_jobs[j]
-	_scan_seen[j] = combat.sees_pure(sight_space, job[0], job[1], job[2], job[3])
 
 
 ## Profiling helper: accumulates a smoothed per-tick cost for a named system.

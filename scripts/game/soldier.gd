@@ -266,13 +266,6 @@ var _path_revision := 0
 var pace := 1.0
 var pace_until := -1.0
 var scan_n := 0
-## What World.scan_ahead worked out for this tick's scan on the worker
-## threads: the tick, the eye it looked from, and [d2, contact, seen] for each
-## of the nearest contacts (scan_candidates' order, seven at most), with the
-## points of him the line was cast to.
-var _ahead_tick := -1
-var _ahead_eye := Vector3.INF
-var _ahead: Array = []
 var say_cd := 0.0
 var scream_t := 0.0
 var pistol_t := 0.0
@@ -1236,17 +1229,14 @@ func _scan_work() -> void:
 	if is_bearer():
 		target = null
 		return
-	var eye := scan_eye()
-	# (the sight lines were cast ahead on the workers, from this same eye,
-	# when the tick began: World.scan_ahead)
-	var ahead := _ahead_tick == world.sim_ticks and _ahead_eye == eye
-	var arr := _ahead if ahead else scan_candidates()
+	var arr := scan_candidates()
 	var best: Entity = null
 	if phase:
 		world.detail("scan candidates", phase)
 		phase = Time.get_ticks_usec()
 	var best_s := -1e9
 	var checked := 0
+	var eye := scan_eye()
 	var exclude := get_exclude()
 	var cache_sight := _path_pending or not is_moving()
 	_near_d2 = INF
@@ -1257,12 +1247,7 @@ func _scan_work() -> void:
 			break
 		checked += 1
 		var e: Entity = it[1]
-		if ahead and (e.gone or not _target_valid(e)):
-			continue  # (fallen since the tick began)
-		# (the line was cast to where he showed himself when the tick began: if
-		# he has come up, gone down or moved since, it is cast again)
-		var cast: bool = ahead and e.exposed_points() == it[3]
-		if bool(it[2]) if cast else world.combat.can_see_from(eye, e, exclude, cache_sight):
+		if world.combat.can_see_from(eye, e, exclude, cache_sight):
 			vis_targets.append(e)
 			if squad:
 				squad.report(e)
@@ -1310,35 +1295,6 @@ func _scan_work() -> void:
 ## Visit nearby cells first. Once seven eligible contacts are found, entire
 ## cells farther away can be rejected before touching their soldiers. The
 ## actual LOS and concealment rules are unchanged, including off-screen fights.
-## Whether this tick will bring him to _scan (what sim, _alive and _think
-## would do with him). A wrong guess costs only a wasted or a live look.
-func scans_next(dt: float) -> bool:
-	if life != Life.ALIVE or not debug_pose.is_empty() or roped != null or chute >= 0.0 or chute_cut > 0.0 or flinging:
-		return false
-	if dazed_t > 0.0 or dive_t > 0.0 or act_t > 0.0 or flinch_t > dt or ctl_peer != 0:
-		return false
-	if think_t - dt > 0.0:
-		return false
-	return ((scan_n + 1) % 2 == 0 or target == null) and not is_bearer()
-
-
-## The sight lines his next _scan would cast (World.scan_ahead): the eye, the
-## contacts and, for each, its exposed points and what the line may pass.
-func scan_jobs() -> Array:
-	var eye := scan_eye()
-	var exclude := get_exclude()
-	var ground := _path_pending or not is_moving()
-	var jobs := []
-	for it in scan_candidates():
-		if jobs.size() >= 7:
-			break
-		var e: Entity = it[1]
-		var ex: Array[RID] = []
-		ex.assign(exclude + e.get_exclude())
-		jobs.append([eye, e.exposed_points(), ex, ground, it[0], e])
-	return jobs
-
-
 func scan_candidates() -> Array:
 	var out := []
 	var p := position

@@ -190,67 +190,6 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 	return false
 
 
-## can_see_from's answer worked out without touching anything shared, for
-## sight checks run on several worker threads at once while the battle stands
-## still (no physics step, nothing moving, nothing spawned or freed): its own
-## query object, no obstruction cache read or written, no smoke cloud
-## remembered. `exclude` is the eye's and the target's together (what
-## can_see_from makes of `ex + e.get_exclude()`), `pts` the target's
-## exposed_points(). `ground` is the still man's check (can_see_from with
-## cache_obstruction): the ground can close the line as well as what stands on
-## it. Without it, the walking man's (cache_obstruction false): only what
-## stands on the ground. The same answer as can_see_from either way.
-## `sight_space` is space(), fetched on the main thread before the workers
-## start, and snap_smoke() called there too.
-func sees_pure(sight_space: PhysicsDirectSpaceState3D, eye: Vector3, pts: Array, exclude: Array[RID], ground: bool) -> bool:
-	var q := PhysicsRayQueryParameters3D.new()
-	q.from = eye
-	q.collision_mask = MASK
-	q.exclude = exclude
-	var tm: TerrainMap = world.terrain if ground else null
-	for pt: Vector3 in pts:
-		if _smoke_blocks_pure(eye, pt):
-			continue
-		q.to = pt
-		var hit := sight_space.intersect_ray(q)
-		if not hit.is_empty():
-			continue
-		if tm != null and not tm.ray_ground(eye, pt).is_empty():
-			continue
-		return true
-	return false
-
-
-## smoke_blocks, remembering nothing (see sees_pure). It reads the clouds
-## from snap_smoke's list: a cloud's position is a node's, which only the main
-## thread may read.
-func _smoke_blocks_pure(a: Vector3, b: Vector3) -> bool:
-	var ab := b - a
-	var l2 := ab.length_squared()
-	var lo := a.min(b)
-	var hi := a.max(b)
-	for sm: Array in _smoke_snap:
-		var c: Vector3 = sm[0]
-		var r: float = sm[1]
-		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-			return true
-	return false
-
-
-## (the main thread, before sees_pure's workers start) Every cloud that can
-## close a line, as [centre, radius]: smoke rounds' screens and big fires' smoke.
-var _smoke_snap: Array = []
-
-
-func snap_smoke() -> void:
-	_smoke_snap = []
-	for p: Projectile in world.smoke_projectiles:
-		if p.smoke_r > 0.8:
-			_smoke_snap.append([p.position + Vector3(0, 1.4, 0), p.smoke_r])
-	for sm: Array in world.fires.smokes:
-		_smoke_snap.append([sm[0], sm[1]])
-
-
 func _blockers_unchanged(blockers: Array) -> bool:
 	for blocker: Array in blockers:
 		var body = blocker[0]
