@@ -66,9 +66,20 @@ func cancel_path(id: int) -> void:
 	_path_jobs.erase(id)
 
 
-func process_paths(max_jobs := 4) -> void:
+## Routes planned a tick: a few as a rule, more while men stand waiting for
+## theirs (a whole army ordered off at once queues a couple of hundred), up to
+## a ceiling. Counted, not timed, so a battle plays out the same on any
+## computer. (A route is ~0.07 ms in a big battle: the ceiling costs ~1 ms.)
+const PATHS_PER_TICK := 4
+const PATHS_PER_TICK_MAX := 16
+const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
+
+
+func process_paths(max_jobs := -1) -> void:
 	# Fixed quotas keep command completion independent of machine speed.
 	# Each query uses bounded local grids and the abstract graph.
+	if max_jobs < 0:
+		max_jobs = mini(PATHS_PER_TICK_MAX, PATHS_PER_TICK + _path_jobs.size() / PATHS_BACKLOG_STEP)
 	var count := 0
 	var end := _path_order.size()
 	while _path_head < end and count < max_jobs:
