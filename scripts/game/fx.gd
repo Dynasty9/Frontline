@@ -30,6 +30,7 @@ const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, 
 const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
 const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (Soldier._incident)
+const NUKE := 34  # a nuclear burst: [NUKE, ground zero] (Nuke, NukeFx)
 const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
 
 const CANNON_TRACER_SPEED := 950.0
@@ -214,6 +215,12 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			if world.director:
 				world.director.cue(ev[1], float(ev[2]))
 			Sfx.ui("click")
+		NUKE:
+			NukeFx.burst(world, ev[1])
+			if world.director:
+				world.director.note(ev[1], 40.0)
+			if wl and wl.level > 0:
+				wl.startle(ev[1], 400.0)
 		DELIVER:
 			_float_text(ev[1], "+%d SUP" % int(ev[2]), UiKit.GOOD if int(ev[3]) == world.local_team or world.local_team < 0 else Color(1, 1, 1, 0))
 		FAR_SOUND:

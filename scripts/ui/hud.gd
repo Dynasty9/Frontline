@@ -1956,7 +1956,8 @@ static func fire_short(name: String) -> String:
 ## minimap. The ready ones are listed; the ones cooling down fold into a last
 ## row (+9 ON COOLDOWN · NEXT 81S) that opens them.
 func _update_support() -> void:
-	var kinds: Array = Defs.supports_for(world.local_team) if world.local_team >= 0 else []
+	# (the ones the doctrine tree hasn't unlocked yet appear when it does)
+	var kinds: Array = Defs.supports_open(world.local_team, world.team_info[world.local_team].get("up", [])) if world.local_team >= 0 else []
 	if not world.mission_info.is_empty():
 		# a mission has what's on call for it, and nothing else
 		var on_call: Array = world.mission_info.get("sup", [])

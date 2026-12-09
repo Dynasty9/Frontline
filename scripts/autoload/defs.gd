@@ -251,6 +251,14 @@ var SUPPORT := {
 	"illum": {"name": "M853A1 Illumination", "team": 0, "cost": 25, "cooldown": 50.0, "from": 0.0, "shape": "circle", "r": 60.0, "illum": true, "rounds": 2,
 		"pattern": "81 mm M853A1 illuminating cartridge, off-map mortar section",
 		"desc": "Two star shells burst high over the spot: each hangs a magnesium flare under a parachute that burns for about forty seconds as it drifts down on the wind. At night everyone in its light is seen as far as by day, your own men too."},
+	# the strategic weapon brought down to a battlefield: unlocked by the doctrine
+	# tree's last land step (Nuke has what it does when it gets there)
+	"nuke": {"name": "Tactical Nuclear Strike", "team": 0, "cost": 900, "cooldown": 900.0, "from": 0.0, "shape": "circle", "r": 75.0, "fly": "nuke",
+		"pattern": "Precision-guided ballistic missile, low-yield (0.3 kt) nuclear warhead",
+		"desc": "A ballistic missile with a low-yield warhead: ten seconds after the call it bursts over the spot. Nothing in the open within 30 m lives; men are thrown down and buildings flattened out to 75 m. The ground stays poisoned for two and a half minutes. Both sides are warned the moment it launches."},
+	"csat_nuke": {"name": "CSAT Tactical Nuclear Strike", "team": 1, "cost": 900, "cooldown": 900.0, "from": 0.0, "shape": "circle", "r": 75.0, "fly": "nuke",
+		"pattern": "CSAT short-range ballistic missile, low-yield (0.3 kt) nuclear warhead",
+		"desc": "CSAT's special weapons officers fire a short-range missile with a low-yield warhead: ten seconds later it bursts over the spot. Nothing in the open within 30 m lives; men are thrown down and buildings flattened out to 75 m. The ground stays poisoned for two and a half minutes. Both sides are warned the moment it launches."},
 	"r_illum": {"name": "82 mm Illumination", "team": 1, "cost": 20, "cooldown": 50.0, "from": 0.0, "shape": "circle", "r": 60.0, "illum": true, "rounds": 2,
 		"pattern": "82 mm S-832S illuminating bomb, off-map mortar battery",
 		"desc": "Two illuminating bombs burst high over the spot, each a magnesium flare under a parachute burning for about forty seconds. At night everyone under it is seen as far as by day, your own fighters too."},
@@ -324,6 +332,12 @@ func _init() -> void:
 ## When a support is first on call in a battle (world time, s).
 func support_from(kind: String) -> float:
 	return float(SUPPORT.get(kind, {}).get("from", 300.0))
+
+
+## The supports `team` may call now, given what it has researched (`have`,
+## upgrade keys): those on call from the start, and those the tree has unlocked.
+func supports_open(team: int, have: Array) -> Array:
+	return supports_for(team).filter(func(k: String) -> bool: return locked_by(team, k, have) == "")
 
 
 func supports_for(team: int) -> Array:
@@ -471,6 +485,13 @@ var UPGRADES := {
 	"r_navy": {"name": "CSAT Riverine Craft", "cost": 200, "time": 45.0, "teams": [1], "branch": "sea", "col": 1, "tier": 3, "requires": "r_gunboats",
 		"unlocks": ["speedboat_hmg"],
 		"desc": "CSAT's armoured riverine craft: a grenade launcher, a heavy machine gun and a squad aboard."},
+	# ---------------------------------------------------------------- the last step: special weapons
+	"c_nuke": {"name": "Nuclear Release", "cost": 600, "time": 120.0, "teams": [0], "branch": "land", "col": 2, "tier": 4, "requires": "c_armour",
+		"unlocks": ["nuke"],
+		"desc": "Release authority for one low-yield nuclear warhead at a time: a tactical strike called like any other, at a price, every fifteen minutes."},
+	"r_nuke": {"name": "CSAT Special Weapons", "cost": 600, "time": 120.0, "teams": [1], "branch": "land", "col": 2, "tier": 4, "requires": "r_armour",
+		"unlocks": ["csat_nuke"],
+		"desc": "CSAT sends a special weapons detachment with a low-yield warhead: a tactical nuclear strike on call, at a price, every fifteen minutes."},
 }
 
 ## team -> {item: the step of the tree that unlocks it}; filled on first use.
@@ -594,4 +615,6 @@ func item_name(key: String) -> String:
 		return BUILDINGS[key].name
 	if UPGRADES.has(key):
 		return UPGRADES[key].name
+	if SUPPORT.has(key):
+		return SUPPORT[key].name
 	return key

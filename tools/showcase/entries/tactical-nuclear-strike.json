@@ -1,0 +1,28 @@
+{
+  "entry": "changelog/unreleased/tactical-nuclear-strike.md",
+  "summary": "A researchable tactical nuclear strike: a ten-second warning for both sides, a fireball, blast and fallout, squads that run from it, and a mushroom cloud.",
+  "medium": "still",
+  "stage": "Off-screen game render (tools/launch.py shot), the new nuke scenario, seed 1, 3 s after the burst",
+  "rationale": "A new effect with nothing to compare against: one still shows the fireball and its stem; the gameplay is covered by tests and described in text.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Compatibility (llvmpipe), Low preset",
+  "capture": {
+    "renderer": "Godot 4.7.2 gl_compatibility on llvmpipe, Low preset, 1280x720, --fixed-fps 30",
+    "fireball": "--scenario=nuke --seed=1 --nohud --focus=0,60 --zoom=330 --pitch=14 --shot-at=13"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "tests/nuke.test.mjs, the nuke row of tests/scenarios-air-sea.test.mjs, unit economy_rules and determinism pass",
+    "The nuke scenario run twice with the same seed gives the same soldiers' states"
+  ],
+  "limitations": [
+    "One still at Low quality from the cloud renderer; the mushroom cap, the base surge and the flash are not shown.",
+    "Not yet judged at High on a GPU."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/tactical-nuclear-strike/fireball.jpg",
+      "sha256": "377929b2358fb664565d4a41b64f7f04b8dea67018e9f1a8e625cd5ad10db17e"
+    }
+  ],
+  "output": null
+}

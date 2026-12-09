@@ -44,7 +44,8 @@ var plan = null  # AttackPlan this squad is part of (untyped: shared between squ
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
 var morale := -1.0  # 0-100 (set from the side's base on the first tick)
-var drill := ""  # under way: "contact", "displace", "dugout", "withdraw", "rout" (or "")
+var drill := ""  # under way: "contact", "displace", "dugout", "withdraw", "rout", "nuke" (or "")
+var nuke_cd := 0.0  # not back out of a nuclear strike zone before this (SquadBrain.nuke_tick)
 var drill_t := 0.0
 var drill_pos := Vector3.ZERO
 var halt_dest := Vector3.ZERO  # where a move was going when contact stopped it

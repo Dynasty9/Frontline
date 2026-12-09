@@ -472,6 +472,7 @@ func _draw_content(phase := -1) -> void:
 			_ink.draw_set_transform_matrix(Transform2D.IDENTITY)
 		_draw_grid()
 		_draw_objectives(w)
+		_draw_nuke(w)
 		_draw_structures(w, sc)
 		if hud.map_layer("intel"):
 			_draw_intel(w, sc)
@@ -524,6 +525,28 @@ func _draw_objectives(w: World) -> void:
 			_ink.draw_circle(op, orad, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.08))
 			_ink.draw_arc(op, orad, 0, TAU, 32, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.6), 1.0, true)
 		HudObjectives.diamond(_ink, op, 7.0, String(o[0]), UiKit.ACCENT, 1.0)
+
+
+## A nuclear strike: the ground it's coming down on (a red ring, pulsing),
+## then the ground it has poisoned (hatched amber), until it's clear.
+func _draw_nuke(w: World) -> void:
+	var zs: Array = w.team_info[maxi(0, w.local_team)].get("nk", [])
+	if zs.is_empty():
+		return
+	var ph := fmod(Time.get_ticks_msec() / 1000.0 * 2.0, 1.0)
+	for z in zs:
+		var c := _pt(Vector3(float(z[0]), 0.0, float(z[1])))
+		var r := maxf(4.0, float(z[2]) * size.x / MapDims.SIZE)
+		var warn := int(z[4]) == Nuke.WARN
+		var col := UiKit.BAD if warn else UiKit.WARN
+		_ink.draw_circle(c, r, UiKit.fa(col, 0.22 if warn else 0.14))
+		_ink.draw_arc(c, r, 0, TAU, 32, UiKit.fa(col, 0.9 if warn else 0.7), 1.4, true)
+		if warn:
+			_ink.draw_arc(c, r * (1.0 + ph * 0.5), 0, TAU, 32, UiKit.fa(col, 0.8 * (1.0 - ph)), 1.2, true)
+		else:
+			for i in 3:
+				var a := TAU * i / 3.0 + PI / 2.0
+				_ink.draw_line(c + Vector2(cos(a), -sin(a)) * r * 0.2, c + Vector2(cos(a), -sin(a)) * r * 0.7, UiKit.fa(col, 0.6), 1.2, true)
 
 
 ## What the sides have built: FOBs and depots as squares, the rest as small

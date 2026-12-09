@@ -24,6 +24,22 @@ scenarioTests([
     },
   },
   {
+    scenario: "nuke",
+    seed: 1,
+    secs: 25,
+    does: "a nuclear strike on three Rebel cells: the squads under it run, the burst kills those it catches and leaves the ground hot",
+    check: async (f) => {
+      f.atLeast("nuke_launch", 1, "the missile was launched");
+      f.atLeast("nuke_clear", 3, "the squads in the warning ring ran for it");
+      f.atLeast("nuke_burst", 1, "it burst");
+      const rebels = await f.soldiers({ team: 1 });
+      assert.ok(rebels.filter(out).length >= 12, `the cells were caught (${rebels.filter(out).length} of 18 out of the fight)`);
+      assert.deepEqual((await f.vehicles({ team: 1 })).filter((v) => v.kind !== "truck").map((v) => v.kind), [], "the technical is gone");
+      const watchers = (await f.soldiers({ team: 0 })).filter((s) => s.pos[1] > 150);
+      assert.ok(watchers.length >= 5 && watchers.every((s) => s.life === "ALIVE"), "the squad watching from 220 m is untouched");
+    },
+  },
+  {
     scenario: "support",
     seed: 1,
     secs: 30,

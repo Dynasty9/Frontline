@@ -644,6 +644,21 @@ func scenario(sname: String) -> void:
 			r.support_ready = [{"airstrike": 0.0, "a10": 0.0, "wipeout": 0.0, "ac130": 0.0, "blackfish": 0.0, "artillery": 0.0}, {"barrage": 0.0, "mortars": 0.0}]
 			r.call_support(-1, 0, "airstrike", Vector3(0, 0, -30))
 			r.call_support(-2, 1, "barrage", Vector3(30, 0, 30))
+		"nuke":
+			# a tactical nuclear strike (Nuke): three Rebel cells, a technical and
+			# a machine-gun nest round the spot; a Coalition squad caught inside
+			# the warning ring (it has to run for it) and another watching from
+			# well outside. The strike is called at once and bursts ten
+			# seconds later; the fallout lingers. (static: nothing is called in.)
+			for i in 3:
+				r.spawn_squad("fighter_cell", 1, b, Vector3(-18 + i * 18, 0, -40))
+			world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(12, 0, -58), "yaw": PI}).order_stop()
+			_spawn("mg_nest", Vector3(-10, 0, -22), PI, 1, {"built": true})
+			r.spawn_squad("rifle_squad", 0, a, Vector3(30, 0, 30)).order_defend(Vector3(30, 0, 30), Vector3(0, 0, -1))
+			r.spawn_squad("rifle_squad", 0, a, Vector3(-20, 0, 180)).order_defend(Vector3(-20, 0, 180), Vector3(0, 0, -1))
+			r.upgrades[0]["c_nuke"] = true
+			if not world.settings.get("static", false):
+				r.call_support(-1, 0, "nuke", Vector3(0, 0, -40))
 		"recon":
 			# getting eyes on: a Coalition squad at a manned watchtower, three
 			# Rebel cells out beyond its sight (the west one inside the tower's

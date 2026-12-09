@@ -7,7 +7,7 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 102, support: 20, missions: 5 }
+export const COUNTS = { vehicles: 102, support: 22, missions: 5 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [

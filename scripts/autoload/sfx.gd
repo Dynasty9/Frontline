@@ -185,6 +185,7 @@ func _recipes() -> Array:
 		["falling_air", _airflow_loop.bind(false)],
 		["rack_release", _rack_release],
 		["big_boom", _boom.bind(2.6, 1.0, 38.0)],
+		["nuke_boom", _boom.bind(6.5, 1.0, 19.0)],  # a nuclear burst: the crack, then the long roll of it (NukeFx)
 		["rotor", _rotor_loop],
 		["wind", _wind_loop],
 		["far_gun_0", _far_gun],
