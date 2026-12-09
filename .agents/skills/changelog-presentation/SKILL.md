@@ -1,102 +1,109 @@
 ---
 name: changelog-presentation
-description: Write and present Frontline changelog entries, select evidence appropriate to each change, and render reusable showcase stages for PRs and release history.
+description: Write and present Frontline changelog entries so they teach a player what changed - one clear WebM or a before and after, recorded on a real GPU, titled in a player's words.
 ---
 
-Start from the player's question: what will I notice, and why is it useful? Give
-one short outcome in the summary, one clear piece of evidence, and optional
-details. Preserve the useful specifics in the body; do not repeat the summary.
+The changelog is for players. Each entry answers "what will I notice, and why is it
+good for me?" with a title, a one- or two-sentence summary, **one** piece of evidence,
+and optional detail below. `changelog/README.md` ("Pictures and clips") is the
+reference; CI enforces the limits.
 
-For visual tests and recordings on macOS, run the Godot editor binary natively
-with `--embedded --debug --ignore-error-breaks`. Use `--headless` for
-simulation-only checks. The showcase capture tool and renderer tests use the
-embedded display by default. Set `FL_SHOW_WINDOW=1` for a live review.
-Check the saved dimensions and inspect motion in the encoded clip.
+## Words
 
-Choose the medium by what proves the change:
-- Appearance/layout: a legible still, or a matched before/after pair given as a
-  `[[comparisons]]` block (changelog/README.md, "Before and after"): two unlabelled
-  stills from the same scenario, seed, time, camera and size. The website shows them
-  under one draggable divider and the release notes side by side, labelled the same
-  way every time, so don't bake labels or a divider into the pictures.
-- Movement, timing, interaction, effects: a short WebM with a poster and controls.
-  GIF is a secondary GitHub preview, not a replacement for seekable video.
-- Sound: a user-started recording with context/captions. Silent video cannot
-  demonstrate audio. If no authentic recording exists, use honest concise text.
-- Performance: a measured comparison with conditions and units, or an explanation
-  if measurements are unavailable. Do not invent a graph or imply speed through
-  edited playback.
-- Reliability, compatibility and invisible fixes: text is often the best medium.
-  Do not add decorative gameplay just to give every entry a picture.
+- **Title**: what the player sees or gets, in their words, under 80 characters.
+  "Wounded soldiers limp and stagger", "Cheaper shadows on Medium and High", "Tell
+  vehicles which way to face". Not what the code does ("Captured injury motion",
+  "Remove cascade blending"), and no imperative developer verbs ("Give", "Reduce",
+  "Skip", "Load ... on first use").
+- **Summary**: the outcome first, in plain words. No file, class, shader, thread,
+  buffer, renderer or engine names, no commit hashes or PR numbers. A measured speed-up
+  may give the number a player would feel (seconds of loading, ms a frame).
+- **Details** (body): a short list of what a player will notice. Leave the
+  implementation to the pull request.
 
-Keep repository media small by default:
-- Prefer one before/after pair (`[[comparisons]]`) for a single view's appearance, one
-  combined sheet where several subjects are compared at once, or one short
-  compressed video plus its poster for motion. For changes spanning many vehicles
-  or objects, combine representative examples rather than committing an image
-  for every object. Add another sheet only when it proves something distinct.
-- Capture and inspect as broadly as needed, but keep raw frames, individual
-  captures, full-roster sheets, alternate encodes and debugging renders in a
-  temporary directory outside the repository. Review coverage does not require
-  checking in every capture. Do not upload the raw set elsewhere unless requested.
-- Commit only the final compact presentation. Reuse those files from review docs
-  and the changelog instead of keeping duplicate copies in both directories.
-  Prefer JPEG/WebP for stills and WebM/MP4 for motion; avoid large PNG sequences
-  and GIFs when a video communicates the same evidence more efficiently.
-- Inspect encoded dimensions and total bytes before committing. Aim for under
-  1 MB of stills per change and only a few MB for a short video, while keeping the
-  evidence legible. These are targets, not approval gates: reduce resolution,
-  duration or redundant examples first, and explain any necessary larger output.
-- Keep source revisions, capture commands and settings in the inventory so the
-  evidence can be reproduced without storing raw captures in Git. Register the
-  final committed media in the catalog; local-only captures need not be listed
-  as repository assets. Preserve existing released evidence unless asked to
-  change it.
+## Evidence: one clip, or a before and after
 
-Use reusable stages in `tools/showcase/`: source media for release evidence,
-controlled motion stages for side-by-side physics, and the game's scenario/UI
-capture flags for actual gameplay and interactions. Consult `tools/showcase/README.md`
-and `changelog/README.md` from the repository root. Prefer extending a stage's
-configuration over making another one-off scene.
+Choose by what teaches the change:
 
-Before designing presentation, inspect the main site and its shared components.
-Use its shadcn/Radix primitives, theme tokens, condensed display headings, brass
-accent and thin rules. On the website, show source media directly with HTML
-headings and captions. Do not nest a branded poster or screenshot of a card inside
-another card, repeat the title inside the image, or introduce a separate palette.
-Keep source screenshots uncropped and legible within compact comparison sheets.
-Simple side-by-side or grid comparisons with short labels are encouraged; avoid
-decorative archive plates or nested UI chrome.
+- **Movement, timing, behaviour, effects, anything that plays differently**: one
+  silent WebM (VP9), 5-15 s, 1600x900, under 15 MB, with a poster from the clip.
+  Establish the scene, show the change happen, hold the result. This is the default.
+- **How one view looks**: a matched before and after (`[[comparisons]]`), same
+  scenario, seed, time, camera and size, "before" from `main`, "after" from the
+  branch, no labels or dividers burned in. A second pair only when it teaches
+  something the first doesn't (night as well as day). A clip and a pair can go together.
+- **A new screen with nothing to compare**: one picture.
+- **Invisible fixes and speed-ups**: text only. Never add a decorative shot.
 
-A stage should establish context, cue the action, hold the result, then loop
-without a jarring unexplained cut. Keep camera, seed, duration, controls and scale
-matched for comparisons. Give the subject enough screen space; use brief phase
-labels, tracks, distance marks or a focused crop only when they clarify the claim.
-Check composition, contrast and text at the actual embedded size, not just fullscreen.
+CI refuses more than one clip, more than two pairs, more than one picture, or a
+picture beside a clip or pair. New clips must be WebM.
 
-Use real output. Record source ref, scenario/seed, camera, timing and capture
-command in the presentation inventory. Preserve historical versions and dates.
-A current-build reenactment must say so; never call it historical before footage.
-If a historical medium cannot be reproduced, use its archived still with an
-explicit evidence limitation rather than synthesizing a purported demonstration.
+Never put in front of a player: contact sheets or grids of many views, model sheets
+and studio turntables of a part, animation-lab or test-stage footage, debug overlays,
+text burned into the frame (hashes, PR numbers, "Current PR", renderer names), or a
+second take of the same thing. Show the change in the game as a player sees it, at a
+size where it reads on the website's card.
 
-For each entry, register the medium, stage, evidence and rationale in
-`tools/showcase/entries/<entry-slug>.json` (one record per file, not an array).
-Do not append new records to the legacy `tools/showcase/catalog.json`: concurrent
-PRs conflict there. See `tools/showcase/entries/README.md` for the format. The presentation audit catches missing assets and
-unreviewed entries. Existing release content is regenerated only when requested;
-ordinary game changes add an unreleased entry, without rewriting release metadata.
+## Render on the reference PC, never in software
 
-Before publishing, view representative beginning/action/result frames and the
-encoded output, verify duration, audio policy and decode, run changelog validation
-and presentation audit, and exercise the website's disclosure/media controls.
-Make the final combined sheet or encoded clip available in the detail view; this
-does not require publishing individual source captures. Choose the clearest
-artifact for the overview, not an indiscriminate gallery. Give changed UI a small-window and
-reduced-motion pass. Never make autoplay the only way to understand an entry.
+Every clip and picture for the changelog and the pull request is recorded on a real
+graphics card: the reference PC (RTX 3090, Forward+, High), with
+`python tools/launch.py look` (the game-launch skill), through Remote Control or by
+asking Alexander. Never the cloud container, a software rasterizer (llvmpipe,
+lavapipe, SwiftShader) or the Compatibility renderer. Cloud and `shot` renders are for
+checking your own work only. Only a change that exists solely on the Compatibility
+renderer (browser build, OpenGL machines) is recorded with Compatibility, on the real
+GPU, with the reason stated.
 
-When reviewing changes to the changelog itself, distinguish layout comparisons
-from gameplay evidence. Use `[layout_comparison]` for entry-specific old/new layout
-captures, under a separate collapsed disclosure. Render actual components at a
-matched viewport, record revisions and label cropped viewport captures. If an
-entry is new, label its old-layout render as a reconstruction using current content.
+Record with Godot's movie writer (`--write-movie`), then encode:
+`ffmpeg -i take.avi -an -c:v libvpx-vp9 -crf 34 -b:v 0 clip.webm` and take the poster
+from a frame that explains the change. Check the encoded clip plays and reads when paused.
+
+If no GPU is available, ship the entry as text, and say in the pull request that the
+clip is still to be recorded on the PC. Don't substitute a software render.
+
+## Presentation record
+
+Add `tools/showcase/entries/<slug>.json` (format in that folder's README). For an
+entry with media, `rendered_on` names the card, renderer and preset
+(`"RTX 3090, Forward+, High"`); add `compatibility_reason` if it had to be
+Compatibility. Keep the capture command, seed, camera and source revisions in the
+record so the take can be repeated. `python3 tools/showcase/audit.py` and
+`python3 .github/scripts/changelog.py check` must pass.
+
+## Showing it in the pull request
+
+The reviewer should see the change without checking out the branch: put the same
+clip and/or before and after in the pull request description, near the top.
+
+1. Commit the entry's media and push the branch. Pictures load from a pushed commit,
+   never from your working tree.
+2. Run `python3 tools/showcase/pr_media.py <entry-slug>`. It prints the markdown: the
+   clip's poster linked to the WebM with a "Play the clip" link, and each before and
+   after as a Before | After table. Every link is pinned to the pushed commit on
+   `raw.githubusercontent.com`, so it keeps loading after the branch is merged or
+   deleted, and the script refuses to print anything that doesn't load yet.
+3. Paste that into the description file. Use only markdown: no `<img>`, `<a>` or
+   `<video>` tags, no relative paths, no `blob/...?raw=true` links. Tags and
+   relative paths are what showed up as broken text or missing pictures before.
+4. Send the description as a file, not as an inline string:
+   `gh pr edit <n> --body-file body.md` (or
+   `gh api -X PATCH repos/Dynasty9/Frontline/pulls/<n> -F body=@body.md`).
+5. Check it rendered: `gh api repos/Dynasty9/Frontline/pulls/<n> -H "Accept: application/vnd.github.html+json" --jq .body_html | grep -c "<img"`
+   must count every picture. If it is 0, or the description shows backticks or
+   `&lt;`, the body was escaped on the way: write it again from the reference PC.
+6. If the description gains anything that wasn't in your file (a footer, a
+   signature), remove it: descriptions carry no tool or AI attribution.
+
+GitHub plays a clip inline only when it is uploaded into the description by dragging
+it into the web editor. A linked WebM opens in the browser instead, which is why the
+poster stands in for the player. If the change needs to be seen moving to make
+sense, a clip is required; a before and after alone won't do.
+
+## Before publishing
+
+Look at the poster and a few frames of the encoded clip at the website's card size,
+check the before and after line up, and read the title and summary as a player who
+has never seen the code. Existing released entries change only when asked; when they
+are, regenerate `web/src/changelog.json` and `CHANGELOG.md` with
+`changelog.py build` without touching versions or dates.

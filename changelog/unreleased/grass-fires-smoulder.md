@@ -7,19 +7,6 @@ kind = "improved"
 before = "field-before.jpg"
 after = "field-after.jpg"
 caption = "The fire scenario at dusk: the grass fires glittered with sparks before, and now burn as a smouldering ember line."
-
-[[comparisons]]
-before = "close-before.jpg"
-after = "close-after.jpg"
-caption = "Closer in: white sparks scattered round the burn before, a broken band of glowing embers along its edge now."
-
-[[screenshots]]
-file = "catching.jpg"
-caption = "Grass fires a few seconds after catching: glowing ember lines working out over the field, with pale smoke."
-
-[[screenshots]]
-file = "close-night.jpg"
-caption = "At night: the ember front glows orange, with hotspots smouldering in the ash behind it."
 +++
 
 - **Embers, not sparkle.** Short open grass doesn't stand up in flames you can see from above: it burns along a
