@@ -45,7 +45,7 @@ const opt = Object.fromEntries(
 /** Every test file node --test would find here. */
 export function testFiles(dir = here) {
   return readdirSync(dir)
-    .filter((f) => /\.test\.mjs$/.test(f))
+    .filter((f) => f.endsWith(".test.mjs"))
     .sort();
 }
 

@@ -39,6 +39,7 @@ var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
+var fleck_mat: ShaderMaterial  # (burning grass lifted off a grass fire: _grass_flecks)
 var tracer_mat: ShaderMaterial
 var wave_mat: ShaderMaterial
 var fragment_light := Color(1.0, 0.95, 0.9)
@@ -340,6 +341,10 @@ func _make_materials() -> void:
 	spray_mat.set_shader_parameter("noise_tex", noise_tex)
 	flash_mat = _shader_mat(FLASH_SHADER)
 	spark_mat = _shader_mat(SPARK_SHADER)
+	# (a dull orange glow, not a white-hot spark)
+	fleck_mat = spark_mat.duplicate()
+	fleck_mat.set_shader_parameter("hot", Color(1.0, 0.36, 0.08))
+	fleck_mat.set_shader_parameter("intensity", 3.2)
 	tracer_mat = _shader_mat(TRACER_SHADER)
 	wave_mat = _shader_mat(WAVE_SHADER)
 	# Refraction samples the opaque scene. Composite it before transparent water
@@ -1038,8 +1043,9 @@ static func ember_flicker(t: float, seed_k: float) -> float:
 
 ## A fire filling the box `ext` (half extents) around the holder: flames,
 ## sparks, smoke, light and sound, all off until set_burning / set_fire.
-## Add it to the tree and place it where the fire is.
-func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -> Node3D:
+## Add it to the tree and place it where the fire is. `ground`: a grass fire
+## (ground_fire), which throws up flecks of burning grass, not sparks.
+func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, ground := false) -> Node3D:
 	var h := Node3D.new()
 	var fuel := smoke_kind == SMOKE_FUEL
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
@@ -1069,34 +1075,11 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	Mats.set_inst(fl, &"seed", randf() * 100.0)
 	fl.name = "Fire"
 	h.add_child(part(fl))
-	# sparks and burning flecks carried up and swirled about on the heat
-	pm = _pm(Vector3.UP, 30.0, 1.2, 3.4, Vector3(0, 0.9, 0) + WIND * 0.9, 0.5, 1.0)
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = ext * 0.8
-	pm.angle_min = 0.0
-	pm.angle_max = 0.0
-	pm.damping_min = 0.4
-	pm.damping_max = 0.9
-	pm.turbulence_enabled = true
-	pm.turbulence_noise_strength = 2.5
-	pm.turbulence_noise_scale = 2.2
-	pm.turbulence_influence_min = 0.06
-	pm.turbulence_influence_max = 0.16
-	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
-	pm.color_ramp = _ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
-	var emq := QuadMesh.new()
-	emq.size = Vector2(0.035, 0.13)
-	var em := _sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, spark_mat, emq)
-	em.one_shot = false
-	em.explosiveness = 0.0
-	em.randomness = 0.7
-	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	em.visibility_aabb = aabb
-	em.name = "Embers"
-	h.add_child(part(em))
-	if k >= 1.0 and not engine_grille:
-		# a big fire lofts burning flecks high up its column, where the wind
+	if ground:
+		h.add_child(part(_grass_flecks(ext, aabb)))
+	else:
+		h.add_child(part(_sparks(ext, area, aabb)))
+	if k >= 1.0 and not engine_grille and not ground:		# a big fire lofts burning flecks high up its column, where the wind
 		# takes them: they float off downwind well beyond the flames, glowing
 		# and winking out, some still alight when they come down (the ones
 		# that start fires are Fires._brands')
@@ -1212,6 +1195,74 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false) -
 	h.set_meta("ext", ext)  # (the heat haze over it: heat_sources)
 	_burners.append(h)
 	return h
+
+
+## Sparks and burning flecks a fire carries up and swirls about on its heat:
+## white-hot streaks off a burning wreck or house.
+func _sparks(ext: Vector3, area: float, aabb: AABB) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 30.0, 1.2, 3.4, Vector3(0, 0.9, 0) + WIND * 0.9, 0.5, 1.0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext * 0.8
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.4
+	pm.damping_max = 0.9
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 2.5
+	pm.turbulence_noise_scale = 2.2
+	pm.turbulence_influence_min = 0.06
+	pm.turbulence_influence_max = 0.16
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.7, 0.8), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.5, 1.0], [Color(1, 1, 1, 1), Color(1, 0.7, 0.4, 0.9), Color(1, 0.5, 0.2, 0)])
+	var emq := QuadMesh.new()
+	emq.size = Vector2(0.035, 0.13)
+	var em := _sys(clampi(int(6 + area * 1.4), 6, 32), 2.4, pm, spark_mat, emq)
+	em.one_shot = false
+	em.explosiveness = 0.0
+	em.randomness = 0.7
+	em.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	em.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	em.visibility_aabb = aabb
+	em.name = "Embers"
+	return em
+
+
+## What a grass fire throws up instead of sparks: a few flecks of burning
+## grass lifted off the front on the warm air, glowing orange and dulling to
+## red as they drift a little way downwind and go out. Not streaks, and not
+## white: a stem of grass burns far cooler than a timber, and it is ash in a
+## moment. They lift off the front itself (ground_fire moves the ring with it).
+func _grass_flecks(ext: Vector3, aabb: AABB) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 35.0, 0.15, 0.6, Vector3(0, 0.25, 0) + WIND * 0.5, 0.6, 1.0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_axis = Vector3.UP
+	pm.emission_ring_height = 0.1
+	pm.emission_ring_radius = ext.x * 0.8
+	pm.emission_ring_inner_radius = ext.x * 0.5
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.6
+	pm.damping_max = 1.2
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.2
+	pm.turbulence_noise_scale = 2.0
+	pm.turbulence_influence_min = 0.03
+	pm.turbulence_influence_max = 0.08
+	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.15, 1.0), Vector2(0.75, 0.7), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.12, 0.6, 1.0], [Color(1, 0.45, 0.12, 0), Color(1, 0.42, 0.1, 1), Color(0.85, 0.18, 0.04, 0.7), Color(0.5, 0.06, 0.01, 0)])
+	var fq := QuadMesh.new()
+	fq.size = Vector2(0.03, 0.04)
+	# (a handful to the metre of front, however big it grows: a field alight
+	# is a few hundred of these at most, against a wreck's sparks)
+	var fl := _sys(clampi(int(ext.x * 6.0), 6, 28), 1.6, pm, fleck_mat, fq)
+	fl.one_shot = false
+	fl.explosiveness = 0.0
+	fl.randomness = 0.8
+	fl.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY  # (facing the camera: SPARK_SHADER has no billboard of its own)
+	fl.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	fl.visibility_aabb = aabb
+	fl.name = "Embers"
+	return fl
 
 
 ## (view) The hot air over every fire that's alight and in sight, for the heat
@@ -1342,6 +1393,12 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 		_tread_prints.visible_instance_count += 1
 
 
+## How much there must be to burn (Fires.fuel_at) for a grass fire to stand up
+## in flames: open grass (0.3) smoulders along a glowing line, scrub and
+## undergrowth (0.55 up) and grass soaked in fuel (0.8 up) flame.
+const GRASS_FLAME_FUEL := 0.45
+
+
 ## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
 ## creeping outward over black ground, pale smoke, and the grass gone after.
 ## A grass fire (Fires.start_patch); `fuel` 0..1 how much there is to burn
@@ -1353,15 +1410,34 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		smoulder(old[0], 8.0, false)
 		if old[5] != null and is_instance_valid(old[5]):
 			_embers.append([old[5], 0.0, randf(), EMBER_LIFE])
-	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES)
+	var h := make_fire(Vector3(r * 0.5, 0.25, r * 0.5), SMOKE_LEAVES, false, true)
+	# Short open grass doesn't stand up in flames you'd see from above: it
+	# goes in a line of glowing, smoking embers creeping out through the
+	# stalks, a lick of flame here and there too small to pick out. Drawn as
+	# a field of tiny flames it only glittered, so there the front is the
+	# glowing line on the ground (BURN_SHADER's "bed") and the flecks lifting
+	# off it, and only scrub and undergrowth, or grass soaked in fuel, burn
+	# with flames standing up out of them.
+	var flames := fuel >= GRASS_FLAME_FUEL
+	if not flames:
+		h.set_meta(&"no_flames", true)
 	add_child(h)
 	# (on the ground where it burns, which may be a hillside)
 	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
 	# the ground itself: a glowing line where the flames meet the grass and
 	# black, ember-flecked ground behind it (drawn on every setting: without
 	# it the flames stand on green grass)
-	var burn := _burn_disc(r * 1.12, h.global_position)
+	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
+	# the flames, flecks and the grass it clears lean that way with it)
+	var drive := _fire_drive(p)
+	var burn := _burn_disc(r * 1.4, h.global_position)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
+	h.set_meta(&"drive", drive)
+	# (and each at its own pace: some take hold at once and run, some smoulder
+	# a while before they get going; scrub and brush slower than dry grass)
+	h.set_meta(&"pace", randf_range(0.35, 0.75) + 0.25 * fuel)
 	h.add_child(burn)
 	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
@@ -1404,6 +1480,21 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## Which way a grass fire at p runs fastest, and how much faster than it
+## backs (BURN_SHADER's "drive"): with the wind, and up a slope, where the
+## flames lean over the grass ahead and dry it before they reach it. Looks
+## only: where it spreads to is Fires'.
+func _fire_drive(p: Vector3) -> Vector2:
+	var d := Vector2(Fires.WIND.x, Fires.WIND.z).normalized() * 0.22
+	if world:
+		var h := 2.0
+		var gx: float = world.ground_y(p + Vector3(h, 0, 0)) - world.ground_y(p - Vector3(h, 0, 0))
+		var gz: float = world.ground_y(p + Vector3(0, 0, h)) - world.ground_y(p - Vector3(0, 0, h))
+		# (a one-in-five slope about as much again as the wind)
+		d += Vector2(gx, gz) / (2.0 * h) * 1.1
+	return d.limit_length(0.4)
 
 
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
@@ -1883,7 +1974,7 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if grille:
 		smoke = maxf(fire, smoke)
 		Mats.set_inst(s, &"grille_heat", fire)
-	set_emitting(f, fire > 0.02 and not grille)
+	set_emitting(f, fire > 0.02 and not grille and not h.has_meta(&"no_flames"))
 	if is_emitting(f):
 		set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
 		# a fire dying down burns low
@@ -2438,7 +2529,9 @@ func _view_process(dt: float) -> void:
 			continue
 		# the fire front creeps outward, leaving black ground and no grass
 		var gfl := hg.get_node("Fire") as GeometryInstance3D
-		var ring := r * (0.4 + 0.6 * sqrt(u))
+		var ring := r * (0.4 + 0.6 * pow(u, float(hg.get_meta(&"pace", 0.5))))
+		var lean: Vector2 = hg.get_meta(&"drive", Vector2.ZERO) * ring * 0.55
+		var lean3 := Vector3(lean.x, 0.0, lean.y)
 		if ember:
 			# the burnt ground behind the front glows, coming up as it's burnt over
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
@@ -2455,12 +2548,17 @@ func _view_process(dt: float) -> void:
 		# (the band the ragged front wanders through, BURN_SHADER)
 		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		gfl.position = lean3
+		var gem := hg.get_node("Embers") as GeometryInstance3D
+		gem.position = lean3
+		pm_set(gem, &"emission_ring_radius", ring * 1.1)
+		pm_set(gem, &"emission_ring_inner_radius", ring * 0.8)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
 		if u > 0.8 and int(gf[4]) == 0:
 			gf[4] = 1
 			set_fire(hg, 0.4)
 		if world and world.atmo and world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
-			world.atmo.grass.scar(hg.global_position, ring + 0.4, 1.0)
+			world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
