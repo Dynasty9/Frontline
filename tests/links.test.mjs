@@ -45,7 +45,10 @@ async function until(game, re) {
  */
 function openLink(link, asPlayer = false) {
   const args = ["--headless", "--path", ROOT, "--", link];
-  if (!asPlayer) args.splice(1, 0, "--fixed-fps", "30"), args.push("--quit-after=20");
+  if (!asPlayer) {
+    args.splice(1, 0, "--fixed-fps", "30");
+    args.push("--quit-after=20");
+  }
   const proc = spawn(process.env.GODOT || "godot", args, { stdio: ["ignore", "pipe", "pipe"], timeout: 30_000, killSignal: "SIGKILL" });
   let out = "";
   proc.stdout.on("data", (d) => (out += d));

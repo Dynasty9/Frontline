@@ -164,7 +164,7 @@ with (fir_source / 'fir_tree_01.bin').open('rb') as binary_file:
         indices = accessor(twig['indices']).reshape(-1)
         rng = random.Random(8831 + variant)
         samples = []
-        for i in range(1600):
+        for _ in range(1600):
             triangle = rng.randrange(len(indices) // 3) * 3
             point = positions[indices[triangle:triangle+3]].mean(axis=0)
             samples.append(Vector((float(point[0]), -float(point[2]), float(point[1]))))
