@@ -68,7 +68,7 @@ func _ready() -> void:
 		Sfx.ui("click")
 		hud.world.send_cmd({"t": "holdout", "ready": true}))
 	add_child(_now_btn)
-	_hide_btn = UiKit.button("Later", "quiet", 0, 26)
+	_hide_btn = UiKit.button("Later  ›", "quiet", 0, 26)
 	_hide_btn.tooltip_text = "Put the offers away to see the field. They wait under the wave plate."
 	_hide_btn.pressed.connect(func() -> void:
 		Sfx.ui("click")
@@ -131,17 +131,17 @@ func _process(dt: float) -> void:
 	var drafting := not cards.is_empty() and not _tucked
 	# the band: centred on the screen, the offers in one row across it
 	var n := maxi(1, cards.size())
-	var cw := clampf((size.x - 760.0 - 16.0 * (n - 1)) / n, 196.0, 236.0)
+	var cw := clampf((size.x - 800.0 - 16.0 * (n - 1)) / n, 180.0, 236.0)
 	for c: OfferCard in _cards:
 		c.custom_minimum_size.x = cw
 	var row_w := n * cw + 16.0 * (n - 1)
 	var top := roundf(size.y * 0.5 - 210.0)
-	_band = Rect2(0, top, size.x, 430.0)
+	_band = Rect2(0, top, size.x, 450.0)
 	_row.visible = drafting
 	_row.size = Vector2.ZERO
-	_row.position = Vector2(roundf((size.x - row_w) * 0.5), top + 104.0)
+	_row.position = Vector2(roundf((size.x - row_w) * 0.5), top + 124.0)
 	_hide_btn.visible = drafting
-	_hide_btn.position = Vector2(_row.position.x + row_w - _hide_btn.size.x, top + 22.0)
+	_hide_btn.position = Vector2(_row.position.x + row_w - _hide_btn.size.x, top + 124.0 + OfferCard.H + 30.0)
 	_open_btn.visible = not cards.is_empty() and _tucked
 	_open_btn.text = "%d OFFERS WAITING  ›" % cards.size()
 	_open_btn.position = Vector2(roundf((size.x - _open_btn.size.x) * 0.5), 140.0)
@@ -149,7 +149,7 @@ func _process(dt: float) -> void:
 	_train_btn.visible = brk
 	_redraw_btn.visible = drafting and bool(h.get("redraw", false))
 	_now_btn.visible = brk and _left(h) > 5.0
-	var by := (top + 104.0 + OfferCard.H + 26.0) if drafting else (178.0 if _open_btn.visible else 140.0)
+	var by := (top + 124.0 + OfferCard.H + 26.0) if drafting else (178.0 if _open_btn.visible else 140.0)
 	var btns: Array[Button] = [_train_btn, _redraw_btn, _now_btn]
 	var bw := 0.0
 	for b: Button in btns:
@@ -274,36 +274,35 @@ func _draw_draft(h: Dictionary, cards: Array) -> void:
 		draw_rect(Rect2(r.position.x, r.position.y - e, r.size.x, e), UiKit.fa(UiKit.INK, float(steps[i]) * 0.6))
 		draw_rect(Rect2(r.position.x, r.end.y, r.size.x, e), UiKit.fa(UiKit.INK, float(steps[i]) * 0.6))
 	draw_rect(r, UiKit.fa(UiKit.INK, 0.62))
-	# the rule cut across from the centre, in four steps
-	var k := 1.0 if calm else clampf(floorf(age / 0.05) / 4.0, 0.0, 1.0)
-	var cx := r.get_center().x
-	var half := r.size.x * 0.5 * k
-	draw_rect(Rect2(cx - half, r.position.y, half * 2.0, 2.0), UiKit.ACCENT)
-	draw_rect(Rect2(cx - half, r.end.y - 1.0, half * 2.0, 1.0), UiKit.RULE2)
-	if age < 0.16 and not calm:
-		return
+	# the rule cut across the offers from the centre, in four steps
 	var left := _row.position.x
 	var right := _row.position.x + maxf(_row.size.x, 400.0)
-	var y := r.position.y + 34.0
-	var lab := "REINFORCEMENTS"
-	var lw := UiKit.caps_at(self, Vector2(left, y), lab, 12, UiKit.ACCENT, false)
+	var k := 1.0 if calm else clampf(floorf(age / 0.05) / 4.0, 0.0, 1.0)
+	var cx := (left + right) * 0.5
+	var half := ((right - left) * 0.5 + 24.0) * k
+	draw_rect(Rect2(cx - half, r.position.y + 6.0, half * 2.0, 2.0), UiKit.ACCENT)
+	draw_rect(Rect2(cx - half, r.end.y - 6.0, half * 2.0, 1.0), UiKit.RULE2)
+	if age < 0.16 and not calm:
+		return
+	var y := r.position.y + 36.0
+	var lw := UiKit.caps_at(self, Vector2(left, y), "REINFORCEMENTS", 12, UiKit.ACCENT, false)
 	UiKit.mono_at(self, Vector2(left + lw + 12.0, y), "PICK 1 OF %d" % cards.size(), 12, UiKit.DIM, false)
 	var head := "CHOOSE ONE"
 	var typed := 1.0 if calm else clampf((age - 0.16) / minf(UiMotion.TYPE_MAX, head.length() * UiMotion.TYPE), 0.0, 1.0)
 	UiKit.text_f(self, UiKit.cond(700, 2), Vector2(left, y + 40.0), head.substr(0, ceili(head.length() * typed)), 38, UiKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
-	# the clock to contact, large, on the right (left of the Later button)
+	# the clock to contact, large, on the right
 	var t := _left(h)
 	var clock := "%d:%02d" % [int(t) / 60, int(t) % 60]
 	var ccol := UiKit.WARN if t < 10.0 else UiKit.TEXT
 	var cw := UiKit.mono_w(clock, 34)
-	var cxr := right - _hide_btn.size.x - 22.0 - cw
+	var cxr := right - cw
 	UiKit.text_f(self, UiKit.mono(700), Vector2(cxr, y + 40.0), clock, 34, ccol, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 	var tl := "WAVE %02d IN" % (int(h.get("wave", 0)) + 1)
-	UiKit.caps_at(self, Vector2(cxr + cw - UiKit.caps_w(tl, 11), y), tl, 11, UiKit.FAINT, false)
+	UiKit.caps_at(self, Vector2(right - UiKit.caps_w(tl, 11), y), tl, 11, UiKit.FAINT, false)
 	# the intel, in one line under the heading
 	var it: Variant = h.get("intel")
 	if it is Array:
-		_intel_line(Vector2(left, y + 58.0), it as Array)
+		_intel_line(Vector2(left, y + 54.0), it as Array)
 
 
 ## The next wave in one line: NEXT WAVE [W][C][E]  INF 4  VEH 1  LEAD REAPER · E.
